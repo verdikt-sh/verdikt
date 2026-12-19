@@ -246,6 +246,65 @@ test("New flow opens an empty file of the project in the default editor, and the
   );
 });
 
+test("Edit this flow shows the graph of what the working tree changed in a flow against its base ref, and the change of a step once it is clicked", async () => {
+  const platform = repoWithShipFlow();
+  scratch.push(platform);
+  git(platform.root, "add", "--all");
+  git(
+    platform.root,
+    "-c",
+    "user.name=Verdikt Test",
+    "-c",
+    "user.email=test@verdikt.invalid",
+    "-c",
+    "commit.gpgsign=false",
+    "commit",
+    "--quiet",
+    "-m",
+    "flows",
+  );
+  git(platform.root, "update-ref", "refs/remotes/origin/main", "HEAD");
+  git(
+    platform.root,
+    "symbolic-ref",
+    "refs/remotes/origin/HEAD",
+    "refs/remotes/origin/main",
+  );
+  writeFileSync(
+    join(platform.root, ".verdikt", "flows", "ship.yaml"),
+    `${SHIP}  - skill: review\n`,
+  );
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+
+    await openFlows(page);
+    await page.getByRole("link", { name: /^\/ship/u }).click();
+    const local = page.getByRole("region", { name: "Local changes" });
+    await expect(local.getByLabel("What changed")).toContainText(
+      "1 step added",
+    );
+
+    await page.getByRole("link", { name: "Edit this flow" }).click();
+    const edit = page.getByRole("main", { name: "Edit flow" });
+    await expect(edit).toContainText("local changes, not pushed");
+    await expect(edit.getByLabel("What changed")).toContainText("1 step added");
+    await expectNoAccessibilityViolations(page, { electron: true });
+
+    await edit.locator('[data-step="review"]').click();
+    await expect(
+      edit.getByRole("region", { name: "Change of /review" }),
+    ).toContainText("Added");
+    await expectNoAccessibilityViolations(page, { electron: true });
+
+    await edit.getByRole("link", { name: "Done" }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "/ship" }),
+    ).toBeVisible();
+  });
+});
+
 test("a personal flow and a flow of a repo cloned from GitHub both open in the default editor", async () => {
   const platform = repoWithShipFlow();
   scratch.push(platform);

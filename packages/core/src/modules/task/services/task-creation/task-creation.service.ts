@@ -147,6 +147,11 @@ export class TaskCreationService {
       }),
     });
     await this.tasks.save(task);
+    await this.flows.flowChangeAsked({
+      flowId: props.flowId,
+      taskId: task.id,
+      sessionId: session.id,
+    });
     const worktree = await this.worktrees.onCheckout({
       taskId: task.id,
       repoId: repo.id,

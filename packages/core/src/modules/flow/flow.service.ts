@@ -21,10 +21,14 @@ import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/servi
 import { StepDoneMarkerVO } from "@repo/core/modules/flow/domain/step-done-marker/step-done-marker.vo";
 import {
   FlowCatalogService,
-  type FlowChangeTarget,
   type LaunchableFlows,
   type WatchCatalogOptions,
 } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
+import {
+  type FlowChangeAsked,
+  FlowChangesService,
+  type FlowChangeTarget,
+} from "@repo/core/modules/flow/services/flow-changes/flow-changes.service";
 import {
   type NewFlowAsked,
   FlowNewService,
@@ -159,6 +163,7 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly views: FlowRunViewService,
     private readonly answers: FlowStepAnswerService,
     private readonly newFlows: FlowNewService,
+    private readonly flowChanges: FlowChangesService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -185,12 +190,8 @@ export class FlowService implements OnApplicationBootstrap {
     return this.catalog.launchable(repoId, "base");
   }
 
-  public async changeTargetOf(id: string): Promise<FlowChangeTarget> {
-    const target = await this.catalog.changeTargetOf(id);
-    if (target === null) {
-      throw new FlowNotFoundException("no flow of a repo has this id");
-    }
-    return target;
+  public changeTargetOf(id: string): Promise<FlowChangeTarget> {
+    return this.flowChanges.targetOf(id);
   }
 
   public newTargetOf(input: NewFlowTargetInput): Promise<NewFlowTarget> {
@@ -199,6 +200,10 @@ export class FlowService implements OnApplicationBootstrap {
 
   public newFlowAsked(input: NewFlowAsked): Promise<void> {
     return this.newFlows.asked(input);
+  }
+
+  public flowChangeAsked(input: FlowChangeAsked): Promise<void> {
+    return this.flowChanges.asked(input);
   }
 
   public async expand({

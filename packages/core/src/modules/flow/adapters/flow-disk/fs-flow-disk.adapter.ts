@@ -14,7 +14,10 @@ import {
   type ScriptBytes,
   type ScriptFound,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
-import { flowFileOf } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.schema";
+import {
+  flowFileOf,
+  stepTextsOf,
+} from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.schema";
 import { FlowFileNameVO } from "@repo/core/modules/flow/domain/flow-file-name/flow-file-name.vo";
 import type { FlowFile } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -75,6 +78,10 @@ export class FsFlowDiskAdapter implements FlowDiskPort {
   public parsed({ file, text }: FlowText): FlowFile | null {
     const named = namedOf(file);
     return named === null ? null : flowFileOf(named, text);
+  }
+
+  public stepTexts({ text }: FlowText): string[] {
+    return stepTextsOf(text);
   }
 
   public async scriptAt({ place, path }: ScriptAtInput): Promise<ScriptFound> {

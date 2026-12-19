@@ -79,7 +79,14 @@ const STORAGE_MESSAGES = {
   },
 } as const;
 
-type FlowCode = "FLOWS.NOT_LOADED" | "FLOWS.EMPTY" | "FLOW_START.QUESTION";
+type FlowCode =
+  | "FLOWS.NOT_LOADED"
+  | "FLOWS.EMPTY"
+  | "FLOW_START.QUESTION"
+  | "FLOW.CHANGES_NOT_LOADED"
+  | "FLOW.NO_CHANGES"
+  | "FLOW.CHANGE_UNREADABLE"
+  | "FLOW.NO_BASE_REF";
 
 const FLOW_MESSAGES = {
   "FLOWS.NOT_LOADED": { text: "Your flows could not be loaded." },
@@ -88,6 +95,18 @@ const FLOW_MESSAGES = {
   },
   "FLOW_START.QUESTION": {
     text: "Each script runs as you, with the network.",
+  },
+  "FLOW.CHANGES_NOT_LOADED": {
+    text: "What changed in this flow could not be loaded.",
+  },
+  "FLOW.NO_CHANGES": {
+    text: "Only a flow of a repo has changes to compare.",
+  },
+  "FLOW.CHANGE_UNREADABLE": {
+    text: "One version of the flow file does not read: there is no graph to compare.",
+  },
+  "FLOW.NO_BASE_REF": {
+    text: "This repo has no base ref to compare the flow with.",
   },
 } as const;
 

@@ -33,6 +33,10 @@ import {
   type DocumentOutboxTargetTable,
 } from "@repo/db/sqlite/tables/document-outbox.table";
 import {
+  FLOW_CHANGE_COLUMNS,
+  type FlowChangeTable,
+} from "@repo/db/sqlite/tables/flow-change.table";
+import {
   FLOW_EVENT_COLUMNS,
   type FlowEventTable,
 } from "@repo/db/sqlite/tables/flow-event.table";
@@ -234,6 +238,7 @@ export interface HostTables {
   friction_upload: FrictionUploadTable;
   notified_storage_alert: NotifiedStorageAlertTable;
   new_flow: NewFlowTable;
+  flow_change: FlowChangeTable;
   step_script_run: StepScriptRunTable;
   task_activity_outbox: TaskActivityOutboxTable;
   task_activity_outbox_target: TaskActivityOutboxTargetTable;
@@ -287,6 +292,7 @@ export const SQLITE_COLUMNS = {
   friction_upload: FRICTION_UPLOAD_COLUMNS,
   notified_storage_alert: NOTIFIED_STORAGE_ALERT_COLUMNS,
   new_flow: NEW_FLOW_COLUMNS,
+  flow_change: FLOW_CHANGE_COLUMNS,
   step_script_run: STEP_SCRIPT_RUN_COLUMNS,
   task_activity_outbox: TASK_ACTIVITY_OUTBOX_COLUMNS,
   task_activity_outbox_target: TASK_ACTIVITY_OUTBOX_TARGET_COLUMNS,

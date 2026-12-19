@@ -112,3 +112,23 @@ it("draws no end when no edge reaches it", () => {
 
   expect(graph.end).toBeNull();
 });
+
+it("keeps what a change did to each edge, and no change on an edge that has none", () => {
+  const graph = flowGraph([
+    {
+      id: "plan",
+      next: [
+        { ...edge("build"), change: "removed" },
+        { ...edge("ship"), change: "added" },
+      ],
+    },
+    step("build", [edge("ship")]),
+    step("ship", [edge(null)]),
+  ]);
+
+  const changeOf = (from: string, to: string) =>
+    graph.edges.find((each) => each.from === from && each.to === to)?.change;
+  expect(changeOf("plan", "build")).toBe("removed");
+  expect(changeOf("plan", "ship")).toBe("added");
+  expect(changeOf("build", "ship")).toBeNull();
+});

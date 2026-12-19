@@ -26,6 +26,7 @@ suite(rule, {
       "shortcuts.ts",
       "flow-run-step.ts",
       "flow-local.ts",
+      "flow-step.ts",
       "system.contract.ts",
       "feature-flags.contract.ts",
       "electron-client.spec.ts",

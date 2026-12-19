@@ -29,6 +29,7 @@ export interface FlowDiskPort {
   home(): string;
   files(flowsFolder: string): Promise<FlowFile[]>;
   parsed(flow: FlowText): FlowFile | null;
+  stepTexts(flow: FlowText): string[];
   scriptAt(input: ScriptAtInput): Promise<ScriptFound>;
   readScript(input: ScriptAtInput): Promise<ScriptBytes>;
   removeFile(input: ScriptAtInput): Promise<boolean>;

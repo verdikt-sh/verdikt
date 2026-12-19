@@ -9,6 +9,7 @@ export const SCREENS: ReadonlySet<string> = new Set([
   "/flows",
   "/flows/",
   "/flows/$flowId",
+  "/flows/$flowId/edit",
   "/flows/new",
   "/flows/new/",
   "/flows/new/$flowId",

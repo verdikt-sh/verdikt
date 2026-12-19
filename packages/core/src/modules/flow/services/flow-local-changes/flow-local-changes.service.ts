@@ -101,7 +101,7 @@ export class FlowLocalChangesService {
       : this.trust.diffBetween(before, after);
   }
 
-  private async baseText({
+  public async baseText({
     root,
     commit,
     path,
@@ -119,7 +119,7 @@ export class FlowLocalChangesService {
     return blob?.mode === "file" ? textOf(blob.bytes) : null;
   }
 
-  private async workingTreeText(
+  public async workingTreeText(
     root: string,
     path: string,
   ): Promise<string | null> {

@@ -34,6 +34,7 @@ import {
   isMap,
   isNode,
   isScalar,
+  isSeq,
   LineCounter,
   parseDocument,
   type YAMLError,
@@ -295,4 +296,21 @@ export function flowFileOf(
   return problem === null
     ? { name, file, definition, problem: null }
     : { name, file, definition: null, problem };
+}
+
+export function stepTextsOf(text: string): string[] {
+  const document = parseDocument(text);
+  const steps: unknown =
+    document.errors.length > 0 ? null : document.get("steps", true);
+  if (!isSeq(steps)) {
+    return [];
+  }
+  return steps.items.flatMap((item) => {
+    if (!isNode(item) || !item.range) {
+      return [];
+    }
+    const [start, end] = item.range;
+    const lineStart = text.lastIndexOf("\n", start - 1) + 1;
+    return [text.slice(lineStart, end).trimEnd()];
+  });
 }

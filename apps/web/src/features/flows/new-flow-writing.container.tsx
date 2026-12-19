@@ -15,7 +15,7 @@ import { Button, buttonVariants } from "~/components/ui/button";
 import { FlowProblem } from "~/features/flows/components/flow-problem";
 import { FlowsBreadcrumb } from "~/features/flows/components/flows-breadcrumb";
 import { NewFlowGraph } from "~/features/flows/components/new-flow-graph";
-import { useOpenFlowInEditor } from "~/features/flows/hooks/use-open-flow-in-editor";
+import { OpenFlowInEditor } from "~/features/flows/components/open-flow-in-editor";
 import { useSessionStatus } from "~/hooks/use-session-statuses";
 import { stepCountOf } from "~/lib/flow-node";
 import { MESSAGES } from "~/lib/messages";
@@ -97,24 +97,6 @@ function DiscardButton({ flowId, token }: { flowId: string; token: string }) {
   );
 }
 
-function OpenInEditor({ flowId }: { flowId: string }) {
-  const editor = useOpenFlowInEditor();
-  if (editor === null) {
-    return null;
-  }
-  return (
-    <Button
-      variant="outline"
-      size="sm"
-      onClick={() => {
-        editor.open(flowId);
-      }}
-    >
-      Open in {editor.editor}
-    </Button>
-  );
-}
-
 function CheckLine({ flow, path }: { flow: FlowDetail | null; path: string }) {
   if (flow === null) {
     return (
@@ -181,7 +163,7 @@ function StatusBar({
       <CheckLine flow={flow} path={newFlow.path} />
       <div className="flex shrink-0 items-center gap-2">
         <OpenSession newFlow={newFlow} />
-        <OpenInEditor flowId={flowId} />
+        <OpenFlowInEditor flowId={flowId} />
         <DiscardButton flowId={flowId} token={`/${newFlow.name}`} />
       </div>
     </div>

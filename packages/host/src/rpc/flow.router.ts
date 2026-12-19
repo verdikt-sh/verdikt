@@ -14,6 +14,8 @@ import {
   toDiscardNewFlowCommand,
   toFlowFileCreated,
   toGetNewFlowQuery,
+  toFlowChangesRead,
+  toGetFlowChangesQuery,
   toNewFlowRead,
   toFlowDetailRead,
   toLocalDiscarded,
@@ -138,6 +140,11 @@ export const flowRouter = {
   ),
   newFlow: os.flow.newFlow.handler(async ({ context, input }) =>
     toNewFlowRead(await context.queryBus.execute(toGetNewFlowQuery(input))),
+  ),
+  changes: os.flow.changes.handler(async ({ context, input }) =>
+    toFlowChangesRead(
+      await context.queryBus.execute(toGetFlowChangesQuery(input)),
+    ),
   ),
   discardNew: os.flow.discardNew.handler(async ({ context, input }) =>
     toLocalDiscarded(

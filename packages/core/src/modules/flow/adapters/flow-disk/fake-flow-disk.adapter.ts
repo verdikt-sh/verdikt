@@ -8,7 +8,10 @@ import {
   type ScriptBytes,
   type ScriptFound,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
-import { flowFileOf } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.schema";
+import {
+  flowFileOf,
+  stepTextsOf,
+} from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.schema";
 import { FlowFileNameVO } from "@repo/core/modules/flow/domain/flow-file-name/flow-file-name.vo";
 import type { FlowFileExtension } from "@repo/core/modules/flow/domain/flow/flow.catalog";
 import type { FlowFile } from "@repo/core/modules/flow/domain/flow/flow.types";
@@ -63,6 +66,10 @@ export class FakeFlowDiskAdapter implements FlowDiskPort {
   public parsed({ file, text }: FlowText): FlowFile | null {
     const name = new FlowFileNameVO({ file }).flowName();
     return name === null ? null : flowFileOf({ name, file }, text);
+  }
+
+  public stepTexts({ text }: FlowText): string[] {
+    return stepTextsOf(text);
   }
 
   public scriptAt(input: ScriptAtInput): Promise<ScriptFound> {

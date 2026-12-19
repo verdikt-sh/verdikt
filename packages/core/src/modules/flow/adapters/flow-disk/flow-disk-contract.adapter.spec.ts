@@ -638,6 +638,33 @@ describe.each([
     expect(disk.port.parsed({ file: "notes.md", text: "" })).toBeNull();
   });
 
+  it("gives the text of each step as the file writes it, in file order, and none for a file that does not read", () => {
+    const text = [
+      "description: Ship it",
+      "steps:",
+      "  - skill: plan",
+      "    args: small",
+      "  # checks first",
+      "  - run: scripts/check.sh",
+      "    next: end",
+      "",
+      "  - ask: Go on?",
+      "",
+    ].join("\n");
+
+    expect(disk.port.stepTexts({ file: "ship.yaml", text })).toEqual([
+      "  - skill: plan\n    args: small",
+      "  - run: scripts/check.sh\n    next: end",
+      "  - ask: Go on?",
+    ]);
+    expect(
+      disk.port.stepTexts({ file: "ship.yaml", text: "steps: [\n" }),
+    ).toEqual([]);
+    expect(
+      disk.port.stepTexts({ file: "ship.yaml", text: "steps:\n" }),
+    ).toEqual([]);
+  });
+
   it("reads a run: step, its path normalised, its timeout, and its place the run: line, and the commands the flow requires", async () => {
     const flows = join(disk.root, "flows");
     await disk.write(flows, [

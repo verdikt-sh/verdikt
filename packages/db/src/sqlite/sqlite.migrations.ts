@@ -71,6 +71,7 @@ import * as addFlowRunPausedAt from "@repo/db/sqlite/migrations/0069-add-flow-ru
 import * as addFlowRunStepAnswer from "@repo/db/sqlite/migrations/0070-add-flow-run-step-answer";
 import * as addWorktreeKind from "@repo/db/sqlite/migrations/0071-add-worktree-kind";
 import * as createNewFlow from "@repo/db/sqlite/migrations/0072-create-new-flow";
+import * as createFlowChange from "@repo/db/sqlite/migrations/0073-create-flow-change";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -146,4 +147,5 @@ export const sqliteMigrations: Migrations = {
   "0070-add-flow-run-step-answer": addFlowRunStepAnswer,
   "0071-add-worktree-kind": addWorktreeKind,
   "0072-create-new-flow": createNewFlow,
+  "0073-create-flow-change": createFlowChange,
 };

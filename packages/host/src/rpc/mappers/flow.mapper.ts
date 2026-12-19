@@ -41,6 +41,10 @@ import {
   toFlowRunRead,
 } from "@repo/host/rpc/mappers/flow-run.mapper";
 import {
+  toFlowStep,
+  toProblemPlace,
+} from "@repo/host/rpc/mappers/flow-step.mapper";
+import {
   toGetStepsOfRunQuery,
   toStepsOfRun,
   toSessionTarget,
@@ -58,11 +62,9 @@ import type {
   FlowList,
   FlowOpened,
   FlowProblemDetail,
-  ProblemPlace,
   FlowRunInput,
   FlowRunStepRead,
   FlowInput,
-  FlowStep,
   FlowTrusted,
   StepRerun,
   PrepareFlowInput,
@@ -292,40 +294,6 @@ export function toFlowInput(
   };
 }
 
-export function toFlowStep(
-  step: FlowDetailResponseDto["steps"][number],
-): FlowStep {
-  return {
-    id: step.id,
-    kind: step.kind,
-    next: step.next.map(({ answer, to }) => ({ answer, to })),
-    skill: step.skill,
-    args: step.args,
-    description: step.description,
-    transition: step.transition,
-    model: step.model,
-    effort: step.effort,
-    problem: step.problem,
-    place: step.place === null ? null : toProblemPlace(step.place),
-  };
-}
-
-export function toProblemPlace(
-  place: NonNullable<
-    NonNullable<FlowDetailResponseDto["problemDetail"]>["place"]
-  >,
-): ProblemPlace {
-  return {
-    line: place.line,
-    column: place.column,
-    excerpt: place.excerpt.map(({ number, text, mark }) => ({
-      number,
-      text,
-      mark: mark === null ? null : { start: mark.start, end: mark.end },
-    })),
-  };
-}
-
 export function toFlowProblemDetail(
   problem: NonNullable<FlowDetailResponseDto["problemDetail"]>,
 ): FlowProblemDetail {
@@ -472,6 +440,11 @@ export {
   toSuggestTrusted,
   toTrustSuggestScriptCommand,
 } from "@repo/host/rpc/mappers/flow-suggest.mapper";
+
+export {
+  toFlowChangesRead,
+  toGetFlowChangesQuery,
+} from "@repo/host/rpc/mappers/flow-step.mapper";
 
 export {
   toPauseRunCommand,

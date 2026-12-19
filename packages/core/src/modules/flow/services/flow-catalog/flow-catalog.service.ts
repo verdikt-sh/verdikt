@@ -24,7 +24,6 @@ import type {
   LocalFlow,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
-import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
 import type { FlowDetailResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import type { FlowGroupResponseDto } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.response.dto";
 import { FlowDetailService } from "@repo/core/modules/flow/services/flow-detail/flow-detail.service";
@@ -105,13 +104,6 @@ export interface LocalFlowAt {
   draft: boolean;
 }
 
-export interface FlowChangeTarget {
-  repoId: string;
-  name: string;
-  file: string;
-  scripts: string[];
-}
-
 export interface WatchCatalogOptions {
   signal?: AbortSignal | undefined;
 }
@@ -142,7 +134,6 @@ export class FlowCatalogService implements IEventHandler<
     private readonly folders: FlowFolderWatchService,
     private readonly details: FlowDetailService,
     private readonly localChanges: FlowLocalChangesService,
-    private readonly copies: LocalCopyDomainService,
     private readonly entries: FlowEntryService,
   ) {
     this.folders.onChanged(() => {
@@ -234,25 +225,6 @@ export class FlowCatalogService implements IEventHandler<
     return local === null || base === null || place.repoPath === null
       ? null
       : { root: place.repoPath, base, local, draft: flow.draft };
-  }
-
-  public async changeTargetOf(id: string): Promise<FlowChangeTarget | null> {
-    const found = await this.find(id);
-    if (found?.place.level !== "project") {
-      return null;
-    }
-    const repo = (await this.repos.all()).find(
-      (candidate) => candidate.root === found.place.repoPath,
-    );
-    const flow = found.locals.get(found.flow.ref.name)?.flow ?? found.flow;
-    return repo === undefined
-      ? null
-      : {
-          repoId: repo.id,
-          name: flow.ref.name,
-          file: `${FLOWS_FOLDER}/${flow.file}`,
-          scripts: this.copies.scriptsRunBy(flow.definition),
-        };
   }
 
   public async placeOf(
