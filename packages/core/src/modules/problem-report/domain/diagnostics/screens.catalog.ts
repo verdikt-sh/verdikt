@@ -24,6 +24,7 @@ export const SCREENS: ReadonlySet<string> = new Set([
   "/settings/organization/connect",
   "/settings/reports",
   "/settings/scripts",
+  "/settings/secrets",
   "/settings/shortcuts",
   "/tasks/$taskId",
   "/tasks/$taskId/",

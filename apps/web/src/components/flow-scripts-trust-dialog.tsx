@@ -1,17 +1,42 @@
-import type { StartCheck, StartQuestion } from "@repo/sdk";
+import type {
+  SecretFound,
+  StartCheck,
+  StartQuestion,
+  StartSecret,
+} from "@repo/sdk";
+import { Link } from "@tanstack/react-router";
 
 import { ScriptCardHead } from "~/components/script-card-head";
 import { ScriptLines } from "~/components/script-lines";
 import { ScriptQuestionDialog } from "~/components/script-question-dialog";
+import { Badge } from "~/components/ui/badge";
+import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { formatCount } from "~/lib/format";
 import { MESSAGES } from "~/lib/messages";
+import { THIS_DEVICE } from "~/lib/secret-place";
 
 type FlowScriptsTrustDialogProps = {
   check: StartCheck;
   onTrust: () => void;
   onCancel: () => void;
+  onAddSecret: () => void;
 };
+
+const SECRET_CHIPS = {
+  device: { label: THIS_DEVICE.device, variant: "yours", add: false },
+  shell: { label: "shell", variant: "tag", add: false },
+  limited: { label: "other flows only", variant: "caution", add: true },
+  missing: { label: "missing", variant: "destructive", add: true },
+  unreadable: { label: "unreadable", variant: "destructive", add: false },
+} as const satisfies Record<
+  SecretFound,
+  {
+    label: string;
+    variant: "yours" | "tag" | "caution" | "destructive";
+    add: boolean;
+  }
+>;
 
 const PLACES = {
   organisation: {
@@ -24,7 +49,16 @@ const PLACES = {
   Record<StartQuestion["reason"], string>
 >;
 
-function titleOf({ refused, missing, questions }: StartCheck): string {
+export function unfoundSecrets({ secrets }: StartCheck): StartSecret[] {
+  return secrets.filter(({ ready }) => !ready);
+}
+
+function flowLabel(flow: string | null): string {
+  return flow === null ? "This flow" : `/${flow}`;
+}
+
+function titleOf(check: StartCheck): string {
+  const { flow, refused, missing, secrets, questions } = check;
   if (refused !== null) {
     return MESSAGES["FLOW_START.REFUSED"].text;
   }
@@ -33,18 +67,69 @@ function titleOf({ refused, missing, questions }: StartCheck): string {
       ? "This flow requires a command Verdikt cannot find"
       : "This flow requires commands Verdikt cannot find";
   }
+  if (unfoundSecrets(check).length > 0) {
+    return secrets.length === 1
+      ? `${flowLabel(flow)} needs a secret`
+      : `${flowLabel(flow)} needs ${formatCount(secrets.length)} secrets`;
+  }
   return questions.length === 1
     ? "Run the script of this flow?"
     : `Run the ${formatCount(questions.length)} scripts of this flow?`;
 }
 
-function descriptionOf({ refused, missing }: StartCheck): string {
-  if (refused !== null) {
+function descriptionOf(check: StartCheck): string {
+  if (check.refused !== null) {
     return MESSAGES["FLOW_START.REFUSED"].detail;
   }
-  return missing.length > 0
-    ? MESSAGES["FLOW_START.MISSING"].detail
+  if (check.missing.length > 0) {
+    return MESSAGES["FLOW_START.MISSING"].detail;
+  }
+  return unfoundSecrets(check).length > 0
+    ? MESSAGES["FLOW_START.SECRETS"].detail
     : MESSAGES["FLOW_START.QUESTION"].text;
+}
+
+function SecretRows({
+  secrets,
+  onAdd,
+}: {
+  secrets: StartSecret[];
+  onAdd: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <Card size="list" role="list" aria-label="Secrets of this flow">
+        {secrets.map(({ name, found }) => (
+          <div
+            role="listitem"
+            key={name}
+            className="flex min-h-11 items-center gap-3 px-4 py-2"
+          >
+            <span className="min-w-0 flex-1 truncate font-mono text-row">
+              {name}
+            </span>
+            <Badge variant={SECRET_CHIPS[found].variant}>
+              {SECRET_CHIPS[found].label}
+            </Badge>
+            {SECRET_CHIPS[found].add ? (
+              <Button size="sm" variant="ghost" asChild>
+                <Link
+                  to="/settings/secrets"
+                  aria-label={`Add ${name}`}
+                  onClick={onAdd}
+                >
+                  Add
+                </Link>
+              </Button>
+            ) : null}
+          </div>
+        ))}
+      </Card>
+      <p className="text-note-muted">
+        Looked up on {THIS_DEVICE.device}, then in your shell.
+      </p>
+    </div>
+  );
 }
 
 function QuestionCard({ question }: { question: StartQuestion }) {
@@ -68,8 +153,10 @@ export function FlowScriptsTrustDialog({
   check,
   onTrust,
   onCancel,
+  onAddSecret,
 }: FlowScriptsTrustDialogProps) {
-  const blocked = check.refused !== null || check.missing.length > 0;
+  const lacking = unfoundSecrets(check).length > 0;
+  const blocked = check.refused !== null || check.missing.length > 0 || lacking;
   return (
     <ScriptQuestionDialog
       title={titleOf(check)}
@@ -80,7 +167,7 @@ export function FlowScriptsTrustDialog({
       <div className="flex min-h-0 flex-col gap-3 overflow-y-auto px-5">
         {check.refused !== null ? (
           <p className="font-mono text-command">{check.refused}</p>
-        ) : blocked ? (
+        ) : check.missing.length > 0 ? (
           <ul aria-label="Missing commands" className="flex flex-col gap-1">
             {check.missing.map((command) => (
               <li key={command} className="font-mono text-command">
@@ -88,6 +175,8 @@ export function FlowScriptsTrustDialog({
               </li>
             ))}
           </ul>
+        ) : lacking ? (
+          <SecretRows secrets={check.secrets} onAdd={onAddSecret} />
         ) : (
           check.questions.map((question) => (
             <QuestionCard

@@ -1,3 +1,6 @@
+import { homedir } from "node:os";
+import { join } from "node:path";
+
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import {
@@ -68,6 +71,10 @@ export class CoreConfigService extends ConfigService<CoreEnvironmentVariables> {
 
   public getLogsDir(): string | null {
     return this.readOptional("VERDIKT_LOGS_DIR");
+  }
+
+  public getUserConfigDir(): string {
+    return this.readOptional("XDG_CONFIG_HOME") ?? join(homedir(), ".config");
   }
 
   public getHostPlatform(): HostPlatform {

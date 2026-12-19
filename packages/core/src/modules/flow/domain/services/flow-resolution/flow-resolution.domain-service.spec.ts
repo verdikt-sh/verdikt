@@ -101,6 +101,7 @@ function script(path: string, line: number): ScriptStep {
     place: runLine(line),
     outputs: null,
     route: null,
+    secrets: [],
   };
 }
 

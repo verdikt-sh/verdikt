@@ -599,6 +599,7 @@ describe.each([
         place: expect.objectContaining({ line: 4 }),
         outputs: null,
         route: null,
+        secrets: [],
       },
       {
         kind: "script",
@@ -608,8 +609,80 @@ describe.each([
         place: expect.objectContaining({ line: 7 }),
         outputs: null,
         route: null,
+        secrets: [],
       },
     ]);
+  });
+
+  it("reads the secrets a run: step names, and refuses them on an agent step, a name that is not an environment variable, or a name twice", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "notify",
+        text: afterPlan([
+          "  - run: ./notify.sh",
+          "    secrets: [SLACK_BOT_TOKEN, SLACK_APP_TOKEN]",
+        ]),
+      },
+      {
+        name: "agent",
+        text: [
+          "steps:",
+          "  - skill: plan",
+          "    secrets: [SLACK_BOT_TOKEN]",
+          "",
+        ].join("\n"),
+      },
+      {
+        name: "lower",
+        text: afterPlan(["  - run: ./notify.sh", "    secrets: [slack-token]"]),
+      },
+      {
+        name: "twice",
+        text: afterPlan([
+          "  - run: ./notify.sh",
+          "    secrets: [TOKEN, TOKEN]",
+        ]),
+      },
+    ]);
+
+    const files = await disk.port.files(flows);
+    const notify = files.find(({ name }) => name === "notify");
+
+    expect(notify?.problem).toBeNull();
+    expect(notify?.definition?.steps[1]).toEqual(
+      expect.objectContaining({
+        kind: "script",
+        secrets: ["SLACK_BOT_TOKEN", "SLACK_APP_TOKEN"],
+      }),
+    );
+    expect(
+      files
+        .filter(({ name }) => name !== "notify")
+        .map(({ name, problem }) => [
+          name,
+          problem?.reason,
+          problem?.place?.line,
+        ]),
+    ).toEqual(
+      expect.arrayContaining([
+        [
+          "agent",
+          "The flow is not valid at steps.0.secrets: an agent step never gets a secret: give its tool the secret instead.",
+          3,
+        ],
+        [
+          "lower",
+          "The flow is not valid at steps.1.secrets.0: a secret is named like an environment variable, such as SLACK_BOT_TOKEN.",
+          4,
+        ],
+        [
+          "twice",
+          "The flow is not valid at steps.1.secrets: a step names each secret once.",
+          4,
+        ],
+      ]),
+    );
   });
 
   it("reports a requires: on a step, or a command of requires: that is empty, at its line", async () => {

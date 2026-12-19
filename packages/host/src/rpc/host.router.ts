@@ -11,6 +11,7 @@ import type { SyncService } from "@repo/core/modules/sync/sync.service";
 import type { TeamService } from "@repo/core/modules/team/team.service";
 import { documentRouter } from "@repo/host/rpc/document.router";
 import { exportRouter } from "@repo/host/rpc/export.router";
+import { flowSecretRouter } from "@repo/host/rpc/flow-secret.router";
 import { flowRouter } from "@repo/host/rpc/flow.router";
 import { insightsRouter } from "@repo/host/rpc/insights.router";
 import {
@@ -487,6 +488,7 @@ export const hostRouter = os.router({
   export: exportRouter,
   insights: insightsRouter,
   flow: flowRouter,
+  flowSecret: flowSecretRouter,
   organisationPlugin: organisationPluginRouter,
   team: teamRouter,
   taskPanel: taskPanelRouter,

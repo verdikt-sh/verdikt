@@ -168,6 +168,7 @@ describe("FlowScriptStepService, through FlowService", () => {
       seq: 1,
       round: 0,
       taskId: TASK_ID,
+      flow: "checked",
       script: {
         level: "project",
         root: FLOW_BED_ROOT,
@@ -179,6 +180,7 @@ describe("FlowScriptStepService, through FlowService", () => {
       argument: "add a button",
       inputs: [],
       declared: null,
+      secrets: [],
       steps: { implement: { outputs: {} } },
     });
     await expect(runOf()).resolves.toMatchObject({

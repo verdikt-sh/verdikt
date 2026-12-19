@@ -3,6 +3,10 @@ import { join } from "node:path";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
+import {
+  FlowSecretService,
+  type SecretEnvironment,
+} from "@repo/core/modules/flow-secret/flow-secret.service";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -80,6 +84,18 @@ const NOT_RUN = {
   outputs: {},
 } as const;
 
+function missingLine({
+  missing: names,
+  unreadable,
+}: Pick<SecretEnvironment, "missing" | "unreadable">): string {
+  if (unreadable) {
+    return "Verdikt could not read the secrets kept on this device: unlock the keychain or check Settings › Secrets, then run the step again.\n";
+  }
+  const listed = names.join(", ");
+  const noun = names.length === 1 ? "the secret" : "the secrets";
+  return `Verdikt could not find ${noun} ${listed}: add ${names.length === 1 ? "it" : "them"} in Settings › Secrets, then run the step again.\n`;
+}
+
 function inputsOf({
   argument,
   inputs,
@@ -124,6 +140,7 @@ export class StepScriptService
     private readonly watch: ScriptWatchService,
     private readonly launches: LaunchWaitService,
     private readonly clock: ClockService,
+    private readonly secrets: FlowSecretService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "script" });
@@ -304,6 +321,18 @@ export class StepScriptService
   ): Promise<StepEnd> {
     const { script } = step;
     const project = script.level === "project";
+    const secret = await this.secrets.environmentFor({
+      flow: step.flow,
+      names: step.secrets,
+    });
+    if (secret.missing.length > 0) {
+      this.watch.run(run.id);
+      this.watch.take(run.id, {
+        stream: "err",
+        bytes: new TextEncoder().encode(missingLine(secret)),
+      });
+      return { ending: "code", ...NOT_RUN };
+    }
     const [range, repo, views] = await Promise.all([
       this.ports.claim(step.taskId),
       this.repos.get(place.repoId),
@@ -317,7 +346,7 @@ export class StepScriptService
     const channel = await this.sessions.commandChannel({
       declared: step.declared,
       onOutput: ({ key, value }) => {
-        outputs[key] = value;
+        outputs[key] = this.secrets.maskText(value);
       },
     });
     try {
@@ -328,6 +357,7 @@ export class StepScriptService
         args,
         env: {
           ...this.environments.environmentOf(range),
+          ...secret.env,
           ...channel.env,
           VERDIKT_INPUT_ARGUMENTS: step.argument,
           VERDIKT_FLOW_DIR: project ? place.path : script.root,

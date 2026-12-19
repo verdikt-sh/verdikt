@@ -19,8 +19,19 @@ export interface ScriptLogBuffer {
   next: number;
   chars: number;
   readonly limits: ScriptLogLimits;
+  readonly mask: LineMask;
   readonly streams: Record<StreamName, LogStream>;
 }
+
+export interface LineMask {
+  text: (text: string) => string;
+  cutAt: (text: string) => number;
+}
+
+const UNMASKED: LineMask = {
+  text: (text) => text,
+  cutAt: (text) => text.length,
+};
 
 export interface LogPiece {
   stream: StreamName;
@@ -56,13 +67,17 @@ function isControl(code: number): boolean {
 
 @Injectable()
 export class ScriptLogDomainService {
-  public buffer(limits: ScriptLogLimits = SCRIPT_LOG_LIMITS): ScriptLogBuffer {
+  public buffer(
+    limits: ScriptLogLimits = SCRIPT_LOG_LIMITS,
+    mask: LineMask = UNMASKED,
+  ): ScriptLogBuffer {
     return {
       lines: [],
       dropped: 0,
       next: 0,
       chars: 0,
       limits,
+      mask,
       streams: {
         out: { decoder: new TextDecoder("utf-8"), pending: "" },
         err: { decoder: new TextDecoder("utf-8"), pending: "" },
@@ -79,9 +94,16 @@ export class ScriptLogDomainService {
     for (const raw of parts) {
       this.push(buffer, { stream: piece.stream, raw });
     }
-    if (stream.pending.length > buffer.limits.lineChars) {
-      this.push(buffer, { stream: piece.stream, raw: stream.pending });
-      stream.pending = "";
+    const at =
+      stream.pending.length > buffer.limits.lineChars
+        ? buffer.mask.cutAt(stream.pending)
+        : 0;
+    if (at > 0) {
+      this.push(buffer, {
+        stream: piece.stream,
+        raw: stream.pending.slice(0, at),
+      });
+      stream.pending = stream.pending.slice(at);
     }
     this.trim(buffer);
   }
@@ -129,7 +151,7 @@ export class ScriptLogDomainService {
     buffer: ScriptLogBuffer,
     { stream, raw }: { stream: StreamName; raw: string },
   ): void {
-    const text = this.clean(raw);
+    const text = buffer.mask.text(this.clean(raw));
     buffer.lines.push({ n: buffer.next, stream, text });
     buffer.next += 1;
     buffer.chars += text.length;

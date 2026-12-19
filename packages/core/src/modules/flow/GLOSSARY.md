@@ -69,7 +69,7 @@ The commands a flow needs on the user's machine before it may start (ADR-0205).
 _Avoid_: dependencies, prerequisites, needs
 
 **Start question**:
-The single question the start of a flow asks before anything is created, about the scripts of the flow the user does not trust yet and the commands it requires that are missing (ADR-0205).
+The single question the start of a flow asks before anything is created, about the scripts the user does not trust yet, the commands it requires and the step secrets that are missing (ADR-0205).
 _Avoid_: trust prompt, launch check, preflight
 
 **Step args**:

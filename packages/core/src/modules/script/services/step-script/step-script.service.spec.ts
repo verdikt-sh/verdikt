@@ -1,3 +1,4 @@
+import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import {
   FlowService,
@@ -32,10 +33,21 @@ const PERSONAL = "/fake/home/.verdikt";
 const RUN_ID = "0190a3c2-7b1e-7c00-8000-00000000f10e";
 const FIRST_PID = 5000;
 const MINUTE = 60_000;
+const TOKEN = "xoxb-planted-step-secret-4417";
 
 describe("StepScriptService", () => {
   let bed: ScriptBed;
+
   let ended: Mock<(input: ScriptStepEndInput) => Promise<void>>;
+
+  async function kept(): Promise<void> {
+    const set = await bed.module.get(FlowSecretService).set({
+      name: "SLACK_BOT_TOKEN",
+      value: TOKEN,
+      flows: null,
+    });
+    expect(set).toEqual({ state: "set" });
+  }
 
   afterEach(async () => {
     await bed.module.close();
@@ -86,11 +98,13 @@ describe("StepScriptService", () => {
       steps = {},
       inputs = [],
       declared = null,
+      secrets = [],
     }: {
       timeoutMs?: number;
       steps?: OutputsByStep;
       inputs?: InputValue[];
       declared?: string[] | null;
+      secrets?: string[];
     } = {},
   ): void {
     bed.events.publish(
@@ -99,11 +113,13 @@ describe("StepScriptService", () => {
         seq: 1,
         round: 1,
         taskId: scriptTaskId(1),
+        flow: "ship-compare",
         script,
         timeoutMs,
         argument: "the login form",
         inputs,
         declared,
+        secrets,
         steps,
       }),
     );
@@ -526,6 +542,163 @@ describe("StepScriptService", () => {
     expect(bed.processes.spawned.map((spawn) => spawn.args)).not.toContainEqual(
       ["bash", "scripts/check.sh"],
     );
+  });
+
+  describe("with the secrets its step names", () => {
+    it("hands a step script the secrets it names, and no other", async () => {
+      await boot();
+      await kept();
+      await bed.module.get(FlowSecretService).set({
+        name: "NPM_TOKEN",
+        value: "npm-planted-unnamed-8812",
+        flows: null,
+      });
+      const script = frozen();
+      bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+      await trusted(script);
+
+      start(script, { secrets: ["SLACK_BOT_TOKEN"] });
+      await spawned();
+      bed.processes.exit(FIRST_PID, { code: 0, signal: null, error: null });
+      await settled();
+
+      const env = bed.processes.spawned[0]?.env ?? {};
+      expect(env.SLACK_BOT_TOKEN).toBe(TOKEN);
+      expect(Object.values(env)).not.toContain("npm-planted-unnamed-8812");
+      expect(bed.processes.written(FIRST_PID).join("")).not.toContain(TOKEN);
+    });
+
+    it("hands no secret to a step script that names none", async () => {
+      await boot();
+      await kept();
+      const script = frozen();
+      bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+      await trusted(script);
+
+      start(script);
+      await spawned();
+      bed.processes.exit(FIRST_PID, { code: 0, signal: null, error: null });
+      await settled();
+
+      expect(Object.values(bed.processes.spawned[0]?.env ?? {})).not.toContain(
+        TOKEN,
+      );
+    });
+
+    it("runs nothing when a secret it names went missing after the launch, and says where to add it", async () => {
+      await boot();
+      const script = frozen();
+      bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+      await trusted(script);
+
+      start(script, { secrets: ["SLACK_BOT_TOKEN"] });
+      const step = await settled();
+
+      expect(bed.processes.spawned).toHaveLength(0);
+      expect(step).toMatchObject({
+        status: "failed",
+        ending: "code",
+        exitCode: null,
+      });
+      expect(step.log.lines.map((line) => line.text)).toEqual([
+        "Verdikt could not find the secret SLACK_BOT_TOKEN: add it in Settings › Secrets, then run the step again.",
+      ]);
+      expect(ended).toHaveBeenCalledWith({
+        runId: RUN_ID,
+        seq: 1,
+        status: "error",
+        outputs: {},
+      });
+    });
+
+    it("masks a secret, and its base64 and URL forms, in the log and the outputs of the step", async () => {
+      await boot();
+      await kept();
+      const script = frozen();
+      bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+      await trusted(script);
+      const base64 = Buffer.from(`Bearer ${TOKEN}`).toString("base64");
+      const url = encodeURIComponent(`${TOKEN}&x=1`);
+
+      start(script, { secrets: ["SLACK_BOT_TOKEN"] });
+      await spawned();
+      const token = bed.processes.spawned[0]?.env.VERDIKT_HOOK_TOKEN ?? "";
+      bed.processes.write(FIRST_PID, {
+        stream: "out",
+        text: `plain ${TOKEN}\n`,
+      });
+      bed.processes.write(FIRST_PID, {
+        stream: "err",
+        text: `b64 ${base64}\n`,
+      });
+      bed.processes.write(FIRST_PID, {
+        stream: "out",
+        text: `url ?t=${url}\n`,
+      });
+      bed.receiver.deliverOutput({ token, text: `pr_url=${TOKEN}` });
+      bed.processes.exit(FIRST_PID, { code: 0, signal: null, error: null });
+      const step = await settled();
+
+      const shown = JSON.stringify(step);
+      for (const form of [TOKEN, base64, encodeURIComponent(TOKEN)]) {
+        expect(shown).not.toContain(form);
+      }
+      expect(step.log.lines.map((line) => line.text)).toEqual([
+        "plain •••• SLACK_BOT_TOKEN",
+        expect.stringMatching(/^b64 .*•••• SLACK_BOT_TOKEN/u),
+        expect.stringMatching(/^url \?t=•••• SLACK_BOT_TOKEN/u),
+      ]);
+      await vi.waitFor(() => {
+        expect(ended).toHaveBeenCalledWith(
+          expect.objectContaining({
+            outputs: { pr_url: "•••• SLACK_BOT_TOKEN" },
+          }),
+        );
+      });
+    });
+
+    it("masks the value a secret had before it was replaced, in the log and the outputs of the step", async () => {
+      await boot();
+      await kept();
+      const replacing = "xoxb-planted-after-rotation-4471";
+      await bed.module.get(FlowSecretService).set({
+        name: "SLACK_BOT_TOKEN",
+        value: replacing,
+        flows: null,
+      });
+      const script = frozen();
+      bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+      await trusted(script);
+
+      start(script, { secrets: ["SLACK_BOT_TOKEN"] });
+      await spawned();
+      const env = bed.processes.spawned[0]?.env ?? {};
+      expect(env.SLACK_BOT_TOKEN).toBe(replacing);
+      bed.processes.write(FIRST_PID, {
+        stream: "out",
+        text: `old ${TOKEN} new ${replacing}\n`,
+      });
+      bed.receiver.deliverOutput({
+        token: env.VERDIKT_HOOK_TOKEN ?? "",
+        text: `old=${TOKEN}`,
+      });
+      bed.processes.exit(FIRST_PID, { code: 0, signal: null, error: null });
+      const step = await settled();
+
+      const shown = JSON.stringify(step);
+      expect(shown).not.toContain(TOKEN);
+      expect(shown).not.toContain(replacing);
+      expect(step.log.lines.map((line) => line.text)).toEqual([
+        "old •••• new •••• SLACK_BOT_TOKEN",
+      ]);
+      await vi.waitFor(() => {
+        expect(ended).toHaveBeenCalledWith(
+          expect.objectContaining({
+            outputs: { old: "••••" },
+          }),
+        );
+      });
+    });
   });
 
   it("marks the step scripts a stopped host left running as interrupted, with their log", async () => {

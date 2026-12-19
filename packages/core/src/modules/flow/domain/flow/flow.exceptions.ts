@@ -13,6 +13,10 @@ export class FlowCommandsMissingException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.FLOW_START_MISSING;
 }
 
+export class FlowSecretsUnavailableException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_START_SECRETS;
+}
+
 export class FlowInputsRefusedException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.FLOW_START_REFUSED;
 }

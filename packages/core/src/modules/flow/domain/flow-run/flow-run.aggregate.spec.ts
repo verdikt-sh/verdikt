@@ -56,6 +56,7 @@ const SCRIPT: SnapshotStep = {
   transition: "goes-on",
   outputs: null,
   route: null,
+  secrets: [],
 };
 
 function scripted(...after: Transition[]): FlowRunAggregate {

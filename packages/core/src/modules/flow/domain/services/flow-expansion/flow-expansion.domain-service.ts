@@ -243,6 +243,7 @@ export class FlowExpansionDomainService {
         transition: "goes-on",
         outputs: step.outputs,
         route: routeOf(step.route),
+        secrets: step.secrets,
       };
     });
   }

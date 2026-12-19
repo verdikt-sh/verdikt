@@ -8,6 +8,12 @@ import type { DatabaseDialectPort } from "@repo/core/modules/database/adapters/d
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
 import { CoreLoggingModule } from "@repo/core/modules/logging/logging.module";
+import { InMemorySecretStoreAdapter } from "@repo/core/modules/secret-store/adapters/secret-store/in-memory-secret-store.adapter";
+import {
+  SECRET_STORE_PORT,
+  type SecretCipher,
+} from "@repo/core/modules/secret-store/adapters/secret-store/secret-store.port";
+import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
 import type { Migrations } from "@repo/db/migrator/database-migrator";
 import type { ColumnsByTable } from "@repo/db/table-columns/table-columns";
 
@@ -15,6 +21,19 @@ export interface CoreTestingModule {
   module: TestingModule;
   logger: FakeLoggerAdapter;
   clock: FakeClockAdapter;
+}
+
+const OPEN_CIPHER: SecretCipher = {
+  encrypt: (plain) => Promise.resolve(plain),
+  decrypt: (cipher) => Promise.resolve(cipher),
+};
+
+function keepsSecrets(imports: readonly (Type | DynamicModule)[]): boolean {
+  return imports.some(
+    (imported) =>
+      imported === CoreSecretStoreModule ||
+      ("module" in imported && imported.module === CoreSecretStoreModule),
+  );
 }
 
 export async function createCoreTestingModule(options: {
@@ -27,6 +46,8 @@ export async function createCoreTestingModule(options: {
 }): Promise<CoreTestingModule> {
   const logger = new FakeLoggerAdapter();
   const clock = new FakeClockAdapter();
+  const imports = options.imports ?? [];
+  const secretsInMemory = !keepsSecrets(imports);
   const builder = Test.createTestingModule({
     imports: [
       CoreConfigModule.forRoot({
@@ -48,10 +69,18 @@ export async function createCoreTestingModule(options: {
           : { migrations: options.migrations }),
         ...(options.columns === undefined ? {} : { columns: options.columns }),
       }),
-      ...(options.imports ?? []),
+      ...(secretsInMemory
+        ? [CoreSecretStoreModule.forRoot({ cipher: OPEN_CIPHER })]
+        : []),
+      ...imports,
     ],
   });
   builder.overrideProvider(CLOCK_PORT).useValue(clock);
+  if (secretsInMemory) {
+    builder
+      .overrideProvider(SECRET_STORE_PORT)
+      .useValue(new InMemorySecretStoreAdapter());
+  }
   for (const { provide, useValue } of options.overrides ?? []) {
     builder.overrideProvider(provide).useValue(useValue);
   }

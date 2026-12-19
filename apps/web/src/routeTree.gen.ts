@@ -48,6 +48,7 @@ const SettingsOrganizationLazyRouteImport = createFileRoute(
 )()
 const SettingsReportsLazyRouteImport = createFileRoute('/settings/reports')()
 const SettingsScriptsLazyRouteImport = createFileRoute('/settings/scripts')()
+const SettingsSecretsLazyRouteImport = createFileRoute('/settings/secrets')()
 const SettingsShortcutsLazyRouteImport = createFileRoute(
   '/settings/shortcuts',
 )()
@@ -169,6 +170,13 @@ const SettingsScriptsLazyRoute = SettingsScriptsLazyRouteImport.update({
 } as any).lazy(() =>
   import('./routes/settings/scripts.lazy').then((d) => d.Route),
 )
+const SettingsSecretsLazyRoute = SettingsSecretsLazyRouteImport.update({
+  id: '/secrets',
+  path: '/secrets',
+  getParentRoute: () => SettingsRoute,
+} as any).lazy(() =>
+  import('./routes/settings/secrets.lazy').then((d) => d.Route),
+)
 const SettingsShortcutsLazyRoute = SettingsShortcutsLazyRouteImport.update({
   id: '/shortcuts',
   path: '/shortcuts',
@@ -273,6 +281,7 @@ export interface FileRoutesByFullPath {
   '/settings/organization': typeof SettingsOrganizationLazyRoute
   '/settings/reports': typeof SettingsReportsLazyRoute
   '/settings/scripts': typeof SettingsScriptsLazyRoute
+  '/settings/secrets': typeof SettingsSecretsLazyRoute
   '/settings/shortcuts': typeof SettingsShortcutsLazyRoute
   '/settings/': typeof SettingsIndexRoute
   '/flows/$flowId': typeof AppFlowsFlowIdRoute
@@ -302,6 +311,7 @@ export interface FileRoutesByTo {
   '/settings/organization': typeof SettingsOrganizationLazyRoute
   '/settings/reports': typeof SettingsReportsLazyRoute
   '/settings/scripts': typeof SettingsScriptsLazyRoute
+  '/settings/secrets': typeof SettingsSecretsLazyRoute
   '/settings/shortcuts': typeof SettingsShortcutsLazyRoute
   '/': typeof AppIndexRoute
   '/settings': typeof SettingsIndexRoute
@@ -335,6 +345,7 @@ export interface FileRoutesById {
   '/settings/organization': typeof SettingsOrganizationLazyRoute
   '/settings/reports': typeof SettingsReportsLazyRoute
   '/settings/scripts': typeof SettingsScriptsLazyRoute
+  '/settings/secrets': typeof SettingsSecretsLazyRoute
   '/settings/shortcuts': typeof SettingsShortcutsLazyRoute
   '/_app/': typeof AppIndexRoute
   '/settings/': typeof SettingsIndexRoute
@@ -369,6 +380,7 @@ export interface FileRouteTypes {
     | '/settings/organization'
     | '/settings/reports'
     | '/settings/scripts'
+    | '/settings/secrets'
     | '/settings/shortcuts'
     | '/settings/'
     | '/flows/$flowId'
@@ -398,6 +410,7 @@ export interface FileRouteTypes {
     | '/settings/organization'
     | '/settings/reports'
     | '/settings/scripts'
+    | '/settings/secrets'
     | '/settings/shortcuts'
     | '/'
     | '/settings'
@@ -430,6 +443,7 @@ export interface FileRouteTypes {
     | '/settings/organization'
     | '/settings/reports'
     | '/settings/scripts'
+    | '/settings/secrets'
     | '/settings/shortcuts'
     | '/_app/'
     | '/settings/'
@@ -587,6 +601,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsScriptsLazyRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/secrets': {
+      id: '/settings/secrets'
+      path: '/secrets'
+      fullPath: '/settings/secrets'
+      preLoaderRoute: typeof SettingsSecretsLazyRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/shortcuts': {
       id: '/settings/shortcuts'
       path: '/shortcuts'
@@ -713,6 +734,7 @@ interface SettingsRouteChildren {
   SettingsOrganizationLazyRoute: typeof SettingsOrganizationLazyRoute
   SettingsReportsLazyRoute: typeof SettingsReportsLazyRoute
   SettingsScriptsLazyRoute: typeof SettingsScriptsLazyRoute
+  SettingsSecretsLazyRoute: typeof SettingsSecretsLazyRoute
   SettingsShortcutsLazyRoute: typeof SettingsShortcutsLazyRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
   SettingsOrganizationConnectLazyRoute: typeof SettingsOrganizationConnectLazyRoute
@@ -728,6 +750,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsOrganizationLazyRoute: SettingsOrganizationLazyRoute,
   SettingsReportsLazyRoute: SettingsReportsLazyRoute,
   SettingsScriptsLazyRoute: SettingsScriptsLazyRoute,
+  SettingsSecretsLazyRoute: SettingsSecretsLazyRoute,
   SettingsShortcutsLazyRoute: SettingsShortcutsLazyRoute,
   SettingsIndexRoute: SettingsIndexRoute,
   SettingsOrganizationConnectLazyRoute: SettingsOrganizationConnectLazyRoute,

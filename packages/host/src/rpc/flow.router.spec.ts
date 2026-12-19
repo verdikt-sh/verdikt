@@ -312,8 +312,10 @@ describe("the flow routes", () => {
       trusted: 1,
     });
     await expect(client.flow.prepare(launch)).resolves.toEqual({
+      flow: "checked",
       refused: null,
       missing: [],
+      secrets: [],
       questions: [],
     });
     const created = await client.task.create({

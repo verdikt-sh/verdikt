@@ -161,6 +161,7 @@ export interface ScriptStep {
   place: ProblemPlace | null;
   outputs: OutputDeclaration[] | null;
   route: DefinedRoute | null;
+  secrets: string[];
 }
 
 export interface UnknownStep {
@@ -267,6 +268,7 @@ export interface SnapshotScriptStep {
   transition: "goes-on";
   outputs: OutputDeclaration[] | null;
   route: StepRoute | null;
+  secrets: string[];
 }
 
 export type SnapshotStep = SnapshotSkillStep | SnapshotScriptStep;

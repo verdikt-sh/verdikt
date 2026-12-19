@@ -3,7 +3,10 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 
 import { usePrepareFlow, useTrustFlowScripts } from "~/api/flow.mutations";
-import { FlowScriptsTrustDialog } from "~/components/flow-scripts-trust-dialog";
+import {
+  FlowScriptsTrustDialog,
+  unfoundSecrets,
+} from "~/components/flow-scripts-trust-dialog";
 import type { MessageCode } from "~/lib/messages";
 import { notifyFailure } from "~/lib/notify";
 
@@ -21,12 +24,13 @@ type Arrive = {
   dialog: ReactNode;
 };
 
-function startsWithQuestion({
-  refused,
-  missing,
-  questions,
-}: StartCheck): boolean {
-  return refused !== null || missing.length > 0 || questions.length > 0;
+function startsWithQuestion(check: StartCheck): boolean {
+  return (
+    check.refused !== null ||
+    check.missing.length > 0 ||
+    unfoundSecrets(check).length > 0 ||
+    check.questions.length > 0
+  );
 }
 
 function failed({ refused }: SessionArrival, error: unknown): void {
@@ -138,6 +142,10 @@ export function useSessionArrival(): Arrive {
             });
           }}
           onCancel={() => {
+            setAsked(null);
+            asked.arrival.refused.restore();
+          }}
+          onAddSecret={() => {
             setAsked(null);
             asked.arrival.refused.restore();
           }}

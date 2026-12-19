@@ -155,7 +155,12 @@ beforeEach(() => {
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
   for (const call of Object.values(host)) call.mockReset();
   host.listTasks.mockReturnValue(new Promise(() => undefined));
-  host.prepare.mockResolvedValue({ refused: null, missing: [], questions: [] });
+  host.prepare.mockResolvedValue({
+    refused: null,
+    missing: [],
+    secrets: [],
+    questions: [],
+  });
   host.listRepos.mockReturnValue(new Promise(() => undefined));
   host.getPreferences.mockReturnValue(new Promise(() => undefined));
   host.setPreference.mockResolvedValue(null);
@@ -376,6 +381,7 @@ it("asks once about the scripts of a flow, then approves them, creates the task 
   host.prepare.mockResolvedValue({
     refused: null,
     missing: [],
+    secrets: [],
     questions: [CHECK_QUESTION],
   });
   host.trust.mockResolvedValue({ trusted: 1 });
@@ -431,6 +437,7 @@ it("creates nothing and gives the prompt back when the question of a flow is can
   host.prepare.mockResolvedValue({
     refused: null,
     missing: ["jq"],
+    secrets: [],
     questions: [],
   });
   const { prompt } = await openNewTask({ flows: { flows: [CHECKED] } });

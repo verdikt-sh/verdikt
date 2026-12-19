@@ -12,12 +12,14 @@ import { CONVERSATION_UPLOAD_REPOSITORY } from "@repo/core/modules/conversation-
 import { ConversationChunkDomainService } from "@repo/core/modules/conversation-upload/domain/services/conversation-chunk/conversation-chunk.domain-service";
 import { ConversationFollowDomainService } from "@repo/core/modules/conversation-upload/domain/services/conversation-follow/conversation-follow.domain-service";
 import { ConversationUploadService } from "@repo/core/modules/conversation-upload/services/conversation-upload/conversation-upload.service";
+import { MaskedChunkService } from "@repo/core/modules/conversation-upload/services/masked-chunk/masked-chunk.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreFlowSecretModule } from "@repo/core/modules/flow-secret/flow-secret.module";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
 
 @Module({
-  imports: [CoreTaskModule, CoreSessionModule],
+  imports: [CoreTaskModule, CoreSessionModule, CoreFlowSecretModule],
   providers: [
     CoreDatabaseModule.provideTables(CONVERSATION_UPLOAD_DB),
     {
@@ -34,6 +36,7 @@ import { CoreTaskModule } from "@repo/core/modules/task/task.module";
     },
     ConversationFollowDomainService,
     ConversationChunkDomainService,
+    MaskedChunkService,
     ConversationUploadService,
   ],
 })

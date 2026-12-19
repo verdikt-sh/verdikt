@@ -322,3 +322,7 @@ export function flowGroupsQuery() {
 export function flowQuery(id: string) {
   return orpc.flow.get.queryOptions({ input: { id }, staleTime: Infinity });
 }
+
+export function secretsQuery() {
+  return orpc.flowSecret.list.queryOptions();
+}

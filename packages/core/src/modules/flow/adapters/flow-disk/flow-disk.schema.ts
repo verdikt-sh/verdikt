@@ -4,10 +4,13 @@ import {
   versionProblem,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-route.schema";
 import {
+  AGENT_SECRETS_PROBLEM,
   INPUT_KEYS,
   inputsSchema,
   OUTPUT_KEYS,
   outputsSchema,
+  SECRETS_KEY,
+  secretsSchema,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-values.schema";
 import { FlowProblemVO } from "@repo/core/modules/flow/domain/flow-problem/flow-problem.vo";
 import {
@@ -84,6 +87,7 @@ const runStepSchema = z.strictObject({
     .nullable()
     .default(null),
   outputs: outputsSchema,
+  secrets: secretsSchema,
   ...routeSchema,
 });
 
@@ -139,7 +143,7 @@ function scriptStepOf(
     addIssueOf(context, parsed.error.issues[0]);
     return z.NEVER;
   }
-  const { id, run, timeout, outputs, ...keys } = parsed.data;
+  const { id, run, timeout, outputs, secrets, ...keys } = parsed.data;
   const { path, problem } = scriptPaths.normalised(run);
   const timeoutMs =
     timeout === null
@@ -163,6 +167,7 @@ function scriptStepOf(
     place: null,
     outputs,
     route: route === null ? null : { ...route, place: null },
+    secrets,
   };
 }
 
@@ -180,6 +185,14 @@ const stepSchema = z
       context.addIssue({
         code: "custom",
         params: { problem: NO_SKILL_PROBLEM },
+      });
+      return z.NEVER;
+    }
+    if (SECRETS_KEY in raw) {
+      context.addIssue({
+        code: "custom",
+        message: AGENT_SECRETS_PROBLEM,
+        path: [SECRETS_KEY],
       });
       return z.NEVER;
     }

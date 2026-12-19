@@ -146,6 +146,52 @@ const DIAGNOSTICS_MESSAGES = {
   },
 } as const;
 
+type SecretCode =
+  | "SECRET.NAME"
+  | "SECRET.SHORT"
+  | "SECRET.FLOWS"
+  | "SECRET.NOT_SAVED"
+  | "SECRET.NO_PLACE"
+  | "SECRET.NO_KEYRING"
+  | "SECRET.FILE_OFFERED"
+  | "SECRET.UNREADABLE"
+  | "SECRET.UNREADABLE_NOT_SAVED"
+  | "SECRET.NOT_LOADED";
+
+const SECRET_MESSAGES = {
+  "SECRET.NAME": {
+    text: "A name holds capital letters, digits and _, and does not start with a digit.",
+  },
+  "SECRET.SHORT": {
+    text: "Shorter than {shortest} characters is refused: it could not be masked.",
+  },
+  "SECRET.FLOWS": {
+    text: "That flow is not one of yours anymore: pick another.",
+  },
+  "SECRET.NOT_SAVED": { text: "Verdikt could not save it on {device}." },
+  "SECRET.NO_PLACE": {
+    text: "Verdikt has nowhere to keep a secret on {device}.",
+  },
+  "SECRET.NO_KEYRING": {
+    text: "No keyring on {device}",
+    detail:
+      "Verdikt keeps no secret here. Your flows can still read the ones your shell sets.",
+  },
+  "SECRET.FILE_OFFERED": {
+    text: "No keyring on {device}",
+    detail:
+      "Secrets go to {file}, in plain text, readable by you only (0600). Anyone who can log in as you, or reads a backup of that folder, can read them.",
+  },
+  "SECRET.UNREADABLE": {
+    text: "Verdikt could not read the secrets it keeps",
+    detail: "A flow that needs one says so before launch and does not start.",
+  },
+  "SECRET.UNREADABLE_NOT_SAVED": {
+    text: "Verdikt could not read the secrets it keeps, so it saved nothing.",
+  },
+  "SECRET.NOT_LOADED": { text: "Your secrets could not be loaded." },
+} as const;
+
 export type MessageCode =
   | ExceptionCode
   | PageCode
@@ -154,7 +200,8 @@ export type MessageCode =
   | FlowStepCode
   | StorageCode
   | InsightsCode
-  | DiagnosticsCode;
+  | DiagnosticsCode
+  | SecretCode;
 
 export type MessageValues = Readonly<Record<string, string>>;
 
@@ -362,6 +409,11 @@ const EXCEPTION_MESSAGES = {
     detail:
       "Install what is missing where Claude finds it, then start the flow again.",
   },
+  "FLOW_START.SECRETS": {
+    text: "A secret this flow needs cannot be used",
+    detail:
+      "Add it, or unlock where it is kept, in Settings › Secrets, then start the flow again.",
+  },
   "FLOW_START.REFUSED": {
     text: "This flow cannot start with what you typed",
     detail: "Type what it asks for after its name, then start it again.",
@@ -393,6 +445,7 @@ export const MESSAGES = {
   ...STORAGE_MESSAGES,
   ...INSIGHTS_MESSAGES,
   ...DIAGNOSTICS_MESSAGES,
+  ...SECRET_MESSAGES,
   ...EXCEPTION_MESSAGES,
 } as const satisfies Record<MessageCode, Message>;
 

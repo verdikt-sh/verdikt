@@ -1,0 +1,94 @@
+import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
+import { ListSecretsQuery } from "@repo/core/modules/flow/queries/list-secrets/list-secrets.query";
+import {
+  FakeShellEnvironmentAdapter,
+  SHELL_ENVIRONMENT_PORT,
+} from "@repo/core/test-utils/fake-adapters";
+import {
+  bootFlows,
+  FAKE_HOME,
+  FLOW_BED_ROOT,
+  type FlowBed,
+} from "@repo/core/test-utils/flow-testing";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+const SLACK_TOKEN = "xoxb-planted-test-token-5521";
+const SHELL_TOKEN = "ghp_shell-token-from-zshrc";
+
+describe("ListSecretsQuery", () => {
+  let bed: FlowBed;
+
+  beforeEach(async () => {
+    bed = await bootFlows();
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      {
+        name: "ship",
+        text: "steps:\n  - run: ./notify.sh\n    secrets: [SLACK_BOT_TOKEN]\n",
+      },
+      {
+        name: "ship-compare",
+        text: "steps:\n  - run: ./notify.sh\n    secrets: [SLACK_BOT_TOKEN, SLACK_APP_TOKEN]\n",
+      },
+    ]);
+    bed.flowDisk.put(`${FAKE_HOME}/.verdikt/flows`, [
+      {
+        name: "release",
+        text: "steps:\n  - run: ./release.sh\n    secrets: [GITHUB_TOKEN]\n",
+      },
+    ]);
+    const port = bed.module.get<symbol, unknown>(SHELL_ENVIRONMENT_PORT);
+    if (!(port instanceof FakeShellEnvironmentAdapter)) {
+      throw new TypeError("the bed does not run the fake shell environment");
+    }
+    port.launchEnv = { ...port.launchEnv, GITHUB_TOKEN: SHELL_TOKEN };
+  });
+
+  afterEach(async () => {
+    await bed.module.close();
+  });
+
+  it("lists the secrets of this device with the flows that name them, the shell ones apart, and never a value", async () => {
+    await expect(
+      bed.module.get(FlowSecretService).set({
+        name: "SLACK_BOT_TOKEN",
+        value: SLACK_TOKEN,
+        flows: null,
+      }),
+    ).resolves.toEqual({ state: "set" });
+
+    const listed = await bed.queries.execute(new ListSecretsQuery());
+
+    expect(listed).toMatchObject({
+      place: "keychain",
+      fileOffered: false,
+      unreadable: false,
+      kept: [
+        {
+          name: "SLACK_BOT_TOKEN",
+          preview: "xoxb••••",
+          flows: null,
+          usedBy: ["ship", "ship-compare"],
+        },
+      ],
+      shell: [{ name: "GITHUB_TOKEN", usedBy: ["release"] }],
+      flows: ["release", "ship", "ship-compare"],
+    });
+    expect(JSON.stringify(listed)).not.toContain(SLACK_TOKEN);
+    expect(JSON.stringify(listed)).not.toContain(SHELL_TOKEN);
+  });
+
+  it("forgets a deleted secret", async () => {
+    await bed.module.get(FlowSecretService).set({
+      name: "SLACK_BOT_TOKEN",
+      value: SLACK_TOKEN,
+      flows: ["ship"],
+    });
+
+    await expect(
+      bed.module.get(FlowSecretService).forget("SLACK_BOT_TOKEN"),
+    ).resolves.toBe(true);
+
+    const { kept } = await bed.queries.execute(new ListSecretsQuery());
+    expect(kept).toEqual([]);
+  });
+});

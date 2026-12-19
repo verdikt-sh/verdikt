@@ -264,6 +264,7 @@ describe("FlowExpansionDomainService", () => {
           place: null,
           outputs: null,
           route: null,
+          secrets: [],
         },
       ],
     };
@@ -287,6 +288,7 @@ describe("FlowExpansionDomainService", () => {
       transition: "goes-on",
       outputs: null,
       route: null,
+      secrets: [],
     });
     expect(() =>
       expansion.expanded({
@@ -329,6 +331,7 @@ describe("FlowExpansionDomainService", () => {
                 place: null,
                 outputs: null,
                 route: null,
+                secrets: [],
               },
               ...SHIP.steps,
             ],

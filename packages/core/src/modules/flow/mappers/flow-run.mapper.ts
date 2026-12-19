@@ -107,15 +107,19 @@ const snapshotScriptStepSchema = z.object({
 interface SnapshotV5 extends Omit<FlowSnapshot, "inputs" | "steps"> {
   steps: (
     | Omit<SnapshotSkillStep, "outputs" | "route">
-    | Omit<SnapshotScriptStep, "outputs" | "route">
+    | Omit<SnapshotScriptStep, "outputs" | "route" | "secrets">
   )[];
 }
 
 interface SnapshotV6 extends Omit<FlowSnapshot, "steps"> {
   steps: (
     | Omit<SnapshotSkillStep, "route">
-    | Omit<SnapshotScriptStep, "route">
+    | Omit<SnapshotScriptStep, "route" | "secrets">
   )[];
+}
+
+interface SnapshotV7 extends Omit<FlowSnapshot, "steps"> {
+  steps: (SnapshotSkillStep | Omit<SnapshotScriptStep, "secrets">)[];
 }
 
 const outputDeclarationsSchema = z
@@ -321,7 +325,7 @@ export class FlowRunMapper implements PersistenceMapper<
           steps: snapshot.steps.map((step) => ({ ...step, outputs: null })),
         }),
       )
-      .nextVersion<FlowSnapshot>(
+      .nextVersion<SnapshotV7>(
         z.object({
           name: z.string(),
           argument: z.string(),
@@ -343,6 +347,33 @@ export class FlowRunMapper implements PersistenceMapper<
         (snapshot) => ({
           ...snapshot,
           steps: snapshot.steps.map((step) => ({ ...step, route: null })),
+        }),
+      )
+      .nextVersion<FlowSnapshot>(
+        z.object({
+          name: z.string(),
+          argument: z.string(),
+          inputs: z.array(inputValueSchema),
+          steps: z.array(
+            z.discriminatedUnion("kind", [
+              snapshotStepV3Schema.extend({
+                outputs: outputDeclarationsSchema,
+                route: stepRouteSchema.nullable(),
+              }),
+              snapshotScriptStepSchema.extend({
+                outputs: outputDeclarationsSchema,
+                route: stepRouteSchema.nullable(),
+                secrets: z.array(z.string()),
+              }),
+            ]),
+          ),
+          launch: snapshotLaunchSchema.nullable(),
+        }),
+        (snapshot) => ({
+          ...snapshot,
+          steps: snapshot.steps.map((step) =>
+            step.kind === "script" ? { ...step, secrets: [] } : step,
+          ),
         }),
       );
   }

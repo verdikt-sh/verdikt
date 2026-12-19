@@ -197,7 +197,12 @@ beforeEach(() => {
   host.findClaudeCode.mockReturnValue(new Promise(() => undefined));
   host.listModels.mockReturnValue(new Promise(() => undefined));
   host.getScript.mockReturnValue(new Promise(() => undefined));
-  host.prepare.mockResolvedValue({ refused: null, missing: [], questions: [] });
+  host.prepare.mockResolvedValue({
+    refused: null,
+    missing: [],
+    secrets: [],
+    questions: [],
+  });
   localStorage.clear();
 });
 

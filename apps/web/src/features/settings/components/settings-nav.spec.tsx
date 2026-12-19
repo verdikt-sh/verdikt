@@ -67,7 +67,7 @@ it("groups the sections under Preferences, Agents and Workspace", async () => {
     within(within(nav).getByRole("group", { name: "Agents" }))
       .getAllByRole("link")
       .map((link) => link.textContent),
-  ).toEqual(["Scripts", "Claude Code", "Text given to agents"]);
+  ).toEqual(["Scripts", "Secrets", "Claude Code", "Text given to agents"]);
   expect(
     within(nav)
       .getAllByRole("group")

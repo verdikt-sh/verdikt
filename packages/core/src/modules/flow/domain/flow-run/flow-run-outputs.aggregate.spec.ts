@@ -50,6 +50,7 @@ const CHECK: SnapshotStep = {
   transition: "goes-on",
   outputs: [{ key: "outcome", type: "text", required: true, secret: false }],
   route: null,
+  secrets: [],
 };
 
 function launched(...steps: SnapshotStep[]): FlowRunAggregate {

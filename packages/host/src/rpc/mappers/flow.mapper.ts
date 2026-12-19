@@ -386,8 +386,14 @@ export function toPrepareFlowQuery(input: PrepareFlowInput): PrepareFlowQuery {
 
 export function toStartCheck(check: StartCheckDto): StartCheck {
   return {
+    flow: check.flow,
     refused: check.refused,
     missing: [...check.missing],
+    secrets: check.secrets.map(({ name, found, ready }) => ({
+      name,
+      found,
+      ready,
+    })),
     questions: check.questions.map((question) => ({
       level: question.level,
       root: question.root,

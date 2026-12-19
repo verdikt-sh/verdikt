@@ -1,0 +1,45 @@
+import { join } from "node:path";
+
+import { Module } from "@nestjs/common";
+import { CoreConfigService } from "@repo/core/modules/config/config.service";
+import { InMemorySecretFileAdapter } from "@repo/core/modules/flow-secret/adapters/secret-file/in-memory-secret-file.adapter";
+import { NodeSecretFileAdapter } from "@repo/core/modules/flow-secret/adapters/secret-file/node-secret-file.adapter";
+import {
+  SECRET_FILE_PORT,
+  type SecretFilePort,
+} from "@repo/core/modules/flow-secret/adapters/secret-file/secret-file.port";
+import { DeleteSecretCommandHandler } from "@repo/core/modules/flow-secret/commands/delete-secret/delete-secret.command-handler";
+import { KeepSecretsInFileCommandHandler } from "@repo/core/modules/flow-secret/commands/keep-secrets-in-file/keep-secrets-in-file.command-handler";
+import { SetSecretCommandHandler } from "@repo/core/modules/flow-secret/commands/set-secret/set-secret.command-handler";
+import { SecretMaskDomainService } from "@repo/core/modules/flow-secret/domain/services/secret-mask/secret-mask.domain-service";
+import { SecretShelfDomainService } from "@repo/core/modules/flow-secret/domain/services/secret-shelf/secret-shelf.domain-service";
+import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
+import { SecretMaskService } from "@repo/core/modules/flow-secret/services/secret-mask/secret-mask.service";
+import { SecretShelfTextService } from "@repo/core/modules/flow-secret/services/secret-shelf-text/secret-shelf-text.service";
+
+const SECRETS_FILE = ["verdikt", "secrets.env"] as const;
+
+@Module({
+  providers: [
+    {
+      provide: SECRET_FILE_PORT,
+      useFactory: (config: CoreConfigService): SecretFilePort =>
+        config.getAdapterMode() === "fake"
+          ? new InMemorySecretFileAdapter()
+          : new NodeSecretFileAdapter(
+              join(config.getUserConfigDir(), ...SECRETS_FILE),
+            ),
+      inject: [CoreConfigService],
+    },
+    SecretMaskDomainService,
+    SecretShelfDomainService,
+    SecretShelfTextService,
+    SecretMaskService,
+    FlowSecretService,
+    SetSecretCommandHandler,
+    DeleteSecretCommandHandler,
+    KeepSecretsInFileCommandHandler,
+  ],
+  exports: [FlowSecretService],
+})
+export class CoreFlowSecretModule {}
