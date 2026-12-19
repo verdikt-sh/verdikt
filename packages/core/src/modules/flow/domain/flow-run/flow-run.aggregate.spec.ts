@@ -17,6 +17,7 @@ function snapshotOf(...transitions: Transition[]): FlowSnapshot {
     inputs: [],
     steps: transitions.map((transition, index) => ({
       kind: "skill",
+      confirm: false,
       foreach: null,
       id: `step-${String(index)}`,
       skill: "implement",
@@ -46,6 +47,7 @@ function launched(...transitions: Transition[]): FlowRunAggregate {
 
 const SCRIPT: SnapshotStep = {
   kind: "script",
+  confirm: false,
   foreach: null,
   id: "check",
   script: {

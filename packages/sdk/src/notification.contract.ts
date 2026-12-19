@@ -23,6 +23,13 @@ export const threadNotificationTargetSchema = z.strictObject({
   threadId: z.uuid(),
 });
 
+export const stepNotificationTargetSchema = z.strictObject({
+  kind: z.literal("step"),
+  taskId: z.uuid(),
+  runId: z.uuid(),
+  seq: z.number().int().nonnegative(),
+});
+
 export const storageNotificationTargetSchema = z.strictObject({
   kind: z.literal("storage"),
   orgId: z.uuid(),
@@ -31,6 +38,7 @@ export const storageNotificationTargetSchema = z.strictObject({
 export const notificationTargetSchema = z.discriminatedUnion("kind", [
   sessionNotificationTargetSchema,
   threadNotificationTargetSchema,
+  stepNotificationTargetSchema,
   storageNotificationTargetSchema,
 ]);
 
@@ -68,6 +76,9 @@ export type SessionNotificationTarget = z.infer<
 >;
 export type ThreadNotificationTarget = z.infer<
   typeof threadNotificationTargetSchema
+>;
+export type StepNotificationTarget = z.infer<
+  typeof stepNotificationTargetSchema
 >;
 export type StorageNotificationTarget = z.infer<
   typeof storageNotificationTargetSchema

@@ -44,7 +44,7 @@ function stepOf({
         ...placed,
         skill: stepLabelOf(step),
         args: null,
-        description: null,
+        description: step.kind === "ask" ? step.question : null,
         transition: step.kind === "script" ? "goes-on" : "waits",
         model: null,
         effort: null,

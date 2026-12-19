@@ -23,8 +23,8 @@ const STATUS_LOOK: Record<StatusShown, StatusLook> = {
   },
   suspended: {
     label: "Suspended",
-    glyph: "idle",
-    current: "strong",
+    glyph: "needs-input",
+    current: "warning",
     over: false,
     stopped: false,
   },

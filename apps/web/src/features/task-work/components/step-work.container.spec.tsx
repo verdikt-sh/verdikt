@@ -82,6 +82,7 @@ const RUN = {
   round: 0,
   missing: [],
   stop: null,
+  suspension: null,
   done: false,
   upcoming: 2,
   next: null,
@@ -309,4 +310,92 @@ it("says the script of the step could not be loaded when the host fails to read 
   expect(
     await screen.findByText("This step could not be loaded."),
   ).toBeInTheDocument();
+});
+
+it("shows a suspended ask step with its question above, and says the run waits for the answer", async () => {
+  host.runStep.mockResolvedValue({
+    run: {
+      ...RUN,
+      status: "suspended",
+      steps: RUN.steps.map((step, index) =>
+        index === 1
+          ? {
+              kind: "ask",
+              id: "scope",
+              question: "Which scope?",
+              transition: "goes-on",
+              status: "suspended",
+              round: 0,
+            }
+          : step,
+      ),
+      suspension: {
+        kind: "ask",
+        question: "Which scope?",
+        fields: [],
+        buttons: ["ok"],
+        continues: true,
+      },
+    },
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  openStep({ tasks: [task()] });
+
+  expect(
+    await screen.findByRole("form", { name: "Answer the step" }),
+  ).toHaveTextContent("Which scope?");
+  expect(screen.getByRole("banner")).toHaveTextContent("scope");
+  expect(
+    screen.getByText(
+      "The run waits for your answer to this question before it goes on.",
+    ),
+  ).toBeInTheDocument();
+  expect(host.step).not.toHaveBeenCalled();
+});
+
+it("shows a script step waiting for approval without reading a script run it has not started", async () => {
+  host.runStep.mockResolvedValue({
+    run: {
+      ...RUN,
+      status: "suspended",
+      suspension: { kind: "approval", payload: "./scripts/check.sh" },
+    },
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  openStep({ tasks: [task()] });
+
+  expect(
+    await screen.findByRole("group", { name: "Approve the step" }),
+  ).toHaveTextContent("./scripts/check.sh");
+  expect(
+    screen.getByText(
+      "This step runs once you approve it; rejecting it ends the run.",
+    ),
+  ).toBeInTheDocument();
+  expect(host.step).not.toHaveBeenCalled();
+});
+
+it("says a script step rejected before it ran ended its run, rather than loading a script run that never comes", async () => {
+  host.runStep.mockResolvedValue({
+    run: {
+      ...RUN,
+      status: "canceled",
+      steps: RUN.steps.map((step, index) =>
+        index === 1 ? { ...step, status: "canceled" } : step,
+      ),
+    },
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  host.step.mockResolvedValue(null);
+  openStep({ tasks: [task()] });
+
+  expect(
+    await screen.findByText("This step ended its run before it ran."),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("status", { name: "Loading" }),
+  ).not.toBeInTheDocument();
 });

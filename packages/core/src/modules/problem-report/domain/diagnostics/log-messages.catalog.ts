@@ -53,6 +53,7 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "a script stopped while it started was not killed",
   "a script that could not be prepared was not kept",
   "a script waiting for the same trust could not run",
+  "a step notification could not be prepared",
   "a step script could not run",
   "a section of the diagnostics could not be gathered",
   "a session notification could not be prepared",

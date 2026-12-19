@@ -59,6 +59,26 @@ const host = vi.hoisted(() => ({
         seq: number;
       }) => Promise<{ target: StepTarget | null }>
     >(),
+  answerStep:
+    vi.fn<
+      (input: {
+        runId: string;
+        seq: number;
+        answer: string;
+        fields: Record<string, string>;
+      }) => Promise<{ handled: boolean }>
+    >(),
+  approveStep:
+    vi.fn<
+      (input: {
+        runId: string;
+        seq: number;
+      }) => Promise<{ target: StepTarget | null }>
+    >(),
+  rejectStep:
+    vi.fn<
+      (input: { runId: string; seq: number }) => Promise<{ handled: boolean }>
+    >(),
   shortcuts: new Set<(fired: ShortcutFired) => void>(),
 }));
 
@@ -74,6 +94,9 @@ vi.mock("~/lib/host", async () => {
         enterOutput: host.enterOutput,
         rerunStep: host.rerunStep,
         oneMoreRound: host.oneMoreRound,
+        answerStep: host.answerStep,
+        approveStep: host.approveStep,
+        rejectStep: host.rejectStep,
       },
       script: { runs: () => Promise.resolve({ runs: [] }) },
     },
@@ -139,6 +162,7 @@ function runAt({
     round: 0,
     missing,
     stop: null,
+    suspension: null,
     done: stepIndex === 2,
     upcoming: stepIndex === 2 ? null : stepIndex + 1,
     next,
@@ -155,6 +179,9 @@ beforeEach(() => {
   host.enterOutput.mockReset();
   host.rerunStep.mockReset();
   host.oneMoreRound.mockReset();
+  host.answerStep.mockReset();
+  host.approveStep.mockReset();
+  host.rejectStep.mockReset();
   host.shortcuts.clear();
   return () => {
     vi.unstubAllGlobals();
@@ -399,6 +426,7 @@ function argsRun(): FlowRun {
     round: 0,
     missing: [],
     stop: null,
+    suspension: null,
     done: false,
     upcoming: 2,
     next: null,
@@ -493,6 +521,7 @@ function scriptRun(next: StepTarget | null): FlowRun {
     round: 0,
     missing: [],
     stop: null,
+    suspension: null,
     done: false,
     upcoming: 2,
     next,
@@ -926,4 +955,164 @@ it("leaves ⌥⌘↵ alone on a step's screen that offers no Next step", async (
   press("next-flow-step");
 
   expect(host.next).not.toHaveBeenCalled();
+});
+
+function suspendedRun(suspension: FlowRun["suspension"]): FlowRun {
+  const run = runAt({ stepIndex: 1 });
+  return {
+    ...run,
+    status: "suspended",
+    steps: run.steps.map((step, index) =>
+      index === 1
+        ? {
+            kind: "ask",
+            id: "ask",
+            question: "Open the PR as a draft?",
+            transition: "goes-on",
+            status: "suspended",
+            round: 0,
+          }
+        : step,
+    ),
+    suspension,
+  };
+}
+
+function renderSuspended(suspension: FlowRun["suspension"]) {
+  host.runStep.mockResolvedValue({
+    run: suspendedRun(suspension),
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  return renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+}
+
+it("asks the question of a suspended step above the strip, and answers it with a button its next: names and the fields filled", async () => {
+  host.answerStep.mockResolvedValue({ handled: true });
+  renderSuspended({
+    kind: "ask",
+    question: "Open the PR as a draft?",
+    fields: [
+      {
+        name: "note",
+        type: "text",
+        label: "Note for open-pr",
+        required: false,
+        options: [],
+      },
+    ],
+    buttons: ["Open as draft", "End the run"],
+    continues: false,
+  });
+
+  const form = await screen.findByRole("form", { name: "Answer the step" });
+  expect(form).toHaveTextContent("Suspended");
+  expect(form).toHaveTextContent("Open the PR as a draft?");
+  const note = screen.getByLabelText("Note for open-pr");
+  expect(note).toHaveAttribute("placeholder", "Note for open-pr (optional)");
+  fireEvent.change(note, { target: { value: " ship it " } });
+  fireEvent.click(screen.getByRole("button", { name: "Open as draft" }));
+
+  await vi.waitFor(() => {
+    expect(host.answerStep).toHaveBeenCalledExactlyOnceWith({
+      runId: "run-1",
+      seq: 1,
+      answer: "Open as draft",
+      fields: { note: "ship it" },
+    });
+  });
+});
+
+it("keeps the answer buttons off until every required field is filled, and shows a lone ok as Continue", async () => {
+  host.answerStep.mockResolvedValue({ handled: false });
+  renderSuspended({
+    kind: "ask",
+    question: "Which scope?",
+    fields: [
+      {
+        name: "scope",
+        type: "text",
+        label: null,
+        required: true,
+        options: [],
+      },
+    ],
+    buttons: ["ok"],
+    continues: true,
+  });
+
+  const send = await screen.findByRole("button", { name: "Continue" });
+  expect(screen.getByLabelText("scope")).toHaveAttribute(
+    "placeholder",
+    "scope",
+  );
+  expect(send).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("scope"), {
+    target: { value: "auth" },
+  });
+  fireEvent.click(send);
+
+  expect(
+    await screen.findByText("The answer could not be sent."),
+  ).toBeInTheDocument();
+  expect(host.answerStep).toHaveBeenCalledWith(
+    expect.objectContaining({ answer: "ok", fields: { scope: "auth" } }),
+  );
+});
+
+it("shows what a step waiting for approval will send, and follows it to its session once approved", async () => {
+  host.approveStep.mockResolvedValue({
+    target: { kind: "session", sessionId: NEXT_ID },
+  });
+  const { router } = renderSuspended({
+    kind: "approval",
+    payload: "/open-pr https://github.com/acme/platform/pull/7",
+  });
+
+  const group = await screen.findByRole("group", { name: "Approve the step" });
+  expect(group).toHaveTextContent(
+    "/open-pr https://github.com/acme/platform/pull/7",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(
+      `/tasks/${TASK_ID}/sessions/${NEXT_ID}`,
+    );
+  });
+  expect(host.approveStep).toHaveBeenCalledExactlyOnceWith({
+    runId: "run-1",
+    seq: 1,
+  });
+});
+
+it("rejects a step waiting for approval, and says so when the step no longer waits", async () => {
+  host.rejectStep.mockResolvedValue({ handled: false });
+  renderSuspended({ kind: "approval", payload: "./scripts/deploy.sh" });
+
+  fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+
+  expect(
+    await screen.findByText("The step could not be rejected."),
+  ).toBeInTheDocument();
+  expect(host.rejectStep).toHaveBeenCalledExactlyOnceWith({
+    runId: "run-1",
+    seq: 1,
+  });
+});
+
+it("shows the place of a suspended last step instead of Done, since the run has not ended", async () => {
+  host.runStep.mockResolvedValue({
+    run: {
+      ...suspendedRun({ kind: "approval", payload: "./scripts/deploy.sh" }),
+      done: true,
+    },
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  const strip = await screen.findByRole("region", { name: "Flow" });
+  await expect.poll(() => strip.textContent).toContain("Step 2 of 3");
+  expect(strip).not.toHaveTextContent("Done");
 });

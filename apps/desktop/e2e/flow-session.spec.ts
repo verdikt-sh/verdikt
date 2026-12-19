@@ -1,9 +1,10 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
+import { prepareTestHome } from "../../../scripts/test-env/isolated-env.mts";
 import { goBackTo } from "./created-task.js";
 import { withApp } from "./launch-app.js";
 import {
@@ -24,6 +25,7 @@ import {
   repoWithoutLaunch,
   type ScriptRepo,
 } from "./script-tasks.js";
+import { reopenApp } from "./server-screen.js";
 import {
   argumentAfter,
   claudeStarts,
@@ -129,6 +131,23 @@ echo "1 test failed" >&2
 exit 1
 `;
 
+const ASKED = `description: Ask who reviews, then greet them once approved
+version: 2
+steps:
+  - ask: Who reviews ${ARGUMENT}?
+    id: ask
+    fields:
+      reviewer: { label: Reviewer, required: true }
+  - run: ./scripts/greet.sh
+    confirm: true
+`;
+
+const GREET = `#!/bin/sh
+cat
+echo
+echo "greeted"
+`;
+
 const NEEDY = `description: Check with a tool this machine lacks
 requires: [verdikt-e2e-missing-tool]
 steps:
@@ -196,6 +215,22 @@ function writePersonalLoopedFlow(home: string): void {
   ] as const) {
     writeFileSync(join(verdikt, "scripts", name), script, { mode: 0o755 });
   }
+}
+
+function writePersonalAskedFlow(home: string): void {
+  const verdikt = join(home, ".verdikt");
+  mkdirSync(join(verdikt, "flows"), { recursive: true });
+  mkdirSync(join(verdikt, "scripts"), { recursive: true });
+  writeFileSync(join(verdikt, "flows", "asked.yaml"), ASKED);
+  writeFileSync(join(verdikt, "scripts", "greet.sh"), GREET, { mode: 0o755 });
+}
+
+function askBanner(page: Page): Locator {
+  return page.getByRole("form", { name: "Answer the step" });
+}
+
+function approveBanner(page: Page): Locator {
+  return page.getByRole("group", { name: "Approve the step" });
 }
 
 function repoWithProjectScriptFlow(name: string, flow: string): ScriptRepo {
@@ -541,6 +576,112 @@ test("a version 2 flow follows the answer of a step past the step it skips, goes
     await expect(
       flowStrip(page).getByRole("button", { name: /^test · round 2 of 2/u }),
     ).toBeVisible();
+    expect(claudeStarts()).toHaveLength(0);
+  });
+});
+
+test("an ask: step suspends the run until its question is answered in the banner, and a confirm: true step after it runs, with the answer on its stdin, only once approved", async () => {
+  const platform = repoWithSkills();
+  scratch.push(platform);
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+    writePersonalAskedFlow(await homeOf(app));
+    await prompt(page).fill(`/asked ${ARGUMENT}`);
+    await page.keyboard.press("ControlOrMeta+Enter");
+
+    await expect(askBanner(page)).toContainText(`Who reviews ${ARGUMENT}?`);
+    const go = askBanner(page).getByRole("button", { name: "Continue" });
+    await expect(go).toBeDisabled();
+    await askBanner(page)
+      .getByRole("textbox", { name: "Reviewer" })
+      .fill("ana");
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await expectNoAccessibilityViolations(page, { electron: true });
+    }
+    await go.click();
+
+    await expect(askBanner(page)).toBeHidden();
+    await expect(approveBanner(page)).toContainText("./scripts/greet.sh");
+    await approveBanner(page).getByRole("button", { name: "Approve" }).click();
+
+    await expect(approveBanner(page)).toBeHidden();
+    await expect(page).toHaveURL(/\/tasks\/[\w-]+\/runs\/[\w-]+\/steps\/1$/u);
+    await expect(stepArea(page)).toContainText("greeted");
+    await expect(stepArea(page)).toContainText('"reviewer":"ana"');
+    expect(claudeStarts()).toHaveLength(0);
+  });
+});
+
+test("a run suspended on an ask: step is still suspended, with its question in the banner, after Verdikt is quit and opened again", async () => {
+  const platform = repoWithSkills();
+  scratch.push(platform);
+  const userData = test.info().outputPath("user-data");
+  const home = prepareTestHome();
+  try {
+    await withApp(
+      userData,
+      async (app) => {
+        const page = await app.firstWindow();
+        await openNewTask(app, page);
+        await addGitRepository(app, page, platform.root);
+        writePersonalAskedFlow(await homeOf(app));
+        await prompt(page).fill(`/asked ${ARGUMENT}`);
+        await page.keyboard.press("ControlOrMeta+Enter");
+        await expect(askBanner(page)).toContainText(`Who reviews ${ARGUMENT}?`);
+      },
+      { home },
+    );
+
+    await withApp(
+      userData,
+      async (app) => {
+        const page = await reopenApp(app);
+        await expect(
+          tasksTree(page).getByRole("treeitem", {
+            level: 1,
+            name: /, 1 step needs you$/u,
+          }),
+        ).toBeVisible();
+        await stepSessionRow(page, "ask").getByRole("link").click();
+        await expect(askBanner(page)).toContainText(`Who reviews ${ARGUMENT}?`);
+        await askBanner(page)
+          .getByRole("textbox", { name: "Reviewer" })
+          .fill("ana");
+        await askBanner(page).getByRole("button", { name: "Continue" }).click();
+        await expect(approveBanner(page)).toContainText("./scripts/greet.sh");
+      },
+      { home },
+    );
+  } finally {
+    rmSync(home.home, { recursive: true, force: true });
+  }
+});
+
+test("rejecting a confirm: true step ends its run without running it", async () => {
+  const platform = repoWithSkills();
+  scratch.push(platform);
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+    writePersonalAskedFlow(await homeOf(app));
+    await prompt(page).fill(`/asked ${ARGUMENT}`);
+    await page.keyboard.press("ControlOrMeta+Enter");
+
+    await askBanner(page)
+      .getByRole("textbox", { name: "Reviewer" })
+      .fill("ana");
+    await askBanner(page).getByRole("button", { name: "Continue" }).click();
+    await approveBanner(page).getByRole("button", { name: "Reject" }).click();
+
+    await expect(approveBanner(page)).toBeHidden();
+    await expect(stepArea(page)).toContainText(
+      "This step ended its run before it ran.",
+    );
+    await expect(stepArea(page)).not.toContainText("greeted");
     expect(claudeStarts()).toHaveLength(0);
   });
 });

@@ -127,6 +127,30 @@ describe("GetFlowQuery", () => {
     ]);
   });
 
+  it("shows an ask step whose description is its question", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      {
+        name: "asks",
+        text: [
+          "steps:",
+          "  - skill: research",
+          "  - ask: Open the PR as a draft?",
+          "    id: decide",
+          "",
+        ].join("\n"),
+      },
+    ]);
+
+    const flow = await detailOf(`project:${FLOW_BED_ROOT}:asks`);
+
+    expect(
+      flow?.steps.map(({ kind, description }) => ({ kind, description })),
+    ).toEqual([
+      { kind: "skill", description: null },
+      { kind: "ask", description: "Open the PR as a draft?" },
+    ]);
+  });
+
   it("reads a flow from its .yml file and shows that file", async () => {
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
       { name: "ship", text: SHIP, extension: ".yml" },

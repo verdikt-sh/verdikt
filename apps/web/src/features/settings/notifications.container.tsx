@@ -25,7 +25,8 @@ const KIND_ROWS = [
     name: "notifyNeedsYou",
     kind: "needs-you",
     title: "A session needs you",
-    description: "Its agent asks for a permission or a question's answer.",
+    description:
+      "Its agent asks for a permission or an answer, or a flow step waits for your answer or approval.",
   },
   {
     name: "notifyComments",

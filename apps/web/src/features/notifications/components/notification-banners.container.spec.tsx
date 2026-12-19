@@ -72,6 +72,15 @@ const THREAD_TARGET: NotificationTarget = {
   threadId: THREAD,
 };
 
+const RUN = "0196a3c0-0000-7000-8000-00000000f10e";
+
+const STEP_TARGET: NotificationTarget = {
+  kind: "step",
+  taskId: TASK,
+  runId: RUN,
+  seq: 2,
+};
+
 let next = 0;
 
 function notification(overrides: Partial<Notification> = {}): Notification {
@@ -144,6 +153,7 @@ async function renderBanners(at = "/") {
       page("/"),
       page("/tasks/$taskId"),
       page("/tasks/$taskId/sessions/$sessionId"),
+      page("/tasks/$taskId/runs/$runId/steps/$seq"),
       page("/board/tasks/$taskId"),
       page("/insights"),
     ]),
@@ -696,4 +706,40 @@ it("stays where it is for an organisation that was left", async () => {
     ).not.toBeInTheDocument();
   });
   expect(router.state.location.pathname).toBe("/");
+});
+
+it("opens the suspended step a flow waits on, and closes it", async () => {
+  const { router } = await renderBanners();
+  arrive(
+    notification({
+      kind: "needs-you",
+      title: "/ship",
+      subtitle: "Has a question · Sync",
+      target: STEP_TARGET,
+    }),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Review" }));
+
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(
+      `/tasks/${TASK}/runs/${RUN}/steps/2`,
+    );
+  });
+  expect(
+    screen.queryByRole("group", { name: "/ship" }),
+  ).not.toBeInTheDocument();
+});
+
+it("shows nothing and stays silent for the suspended step on screen", async () => {
+  await renderBanners(`/tasks/${TASK}/runs/${RUN}/steps/2`);
+
+  arrive(
+    notification({ kind: "needs-you", title: "/ship", target: STEP_TARGET }),
+  );
+
+  expect(
+    screen.queryByRole("group", { name: "/ship" }),
+  ).not.toBeInTheDocument();
+  expect(chime.play).not.toHaveBeenCalled();
 });

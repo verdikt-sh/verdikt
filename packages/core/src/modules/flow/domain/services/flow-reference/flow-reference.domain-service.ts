@@ -18,7 +18,7 @@ const INPUT_EXPRESSION =
   /^inputs\.(?<name>[A-Za-z_][A-Za-z0-9_]*)(?<type>\.type)?$/u;
 
 const OUTPUT_EXPRESSION =
-  /^steps\.(?<step>[^.\s]+)\.outputs\.(?<key>[A-Za-z_][A-Za-z0-9_]*)$/u;
+  /^steps\.(?<step>[^.\s]+)\.(?<part>outputs|answer)\.(?<key>[A-Za-z_][A-Za-z0-9_]*)$/u;
 
 const ROUND_EXPRESSION = "loop.round";
 
@@ -26,9 +26,11 @@ const ITEM_EXPRESSION = /^item(?:\.(?<field>[A-Za-z_][A-Za-z0-9_]*))?$/u;
 
 const ITEM_LABEL_FIELD = "label";
 
+export type OutputPart = "outputs" | "answer";
+
 export type Reference =
   | { kind: "input"; name: string; part: "value" | "type" }
-  | { kind: "output"; step: string; key: string }
+  | { kind: "output"; step: string; part: OutputPart; key: string }
   | { kind: "round" }
   | { kind: "item"; field: string | null };
 
@@ -37,6 +39,7 @@ export interface ReferringStep {
   args: string | null;
   foreach: string | null;
   outputs: readonly Pick<OutputDeclaration, "key" | "secret">[] | null;
+  answers: readonly string[] | null;
 }
 
 export interface ReferenceProblem {
@@ -238,9 +241,49 @@ export class FlowReferenceDomainService {
       if (!data.some((one) => one.step === ref.step && one.key === ref.key)) {
         data.push({ step: ref.step, key: ref.key, value });
       }
-      return `[steps.${ref.step}.outputs.${ref.key}]`;
+      return `[steps.${ref.step}.${ref.part}.${ref.key}]`;
     });
     return { text: replaced, data };
+  }
+
+  public inlined(
+    text: string,
+    {
+      values,
+      secret,
+    }: {
+      values: Omit<ReferenceValues, "masked">;
+      secret: (output: { step: string; key: string }) => boolean;
+    },
+  ): string {
+    return text.replace(REFERENCE, (written, expression: string) => {
+      const ref = this.parsed(expression.trim());
+      if (ref === null) {
+        return written;
+      }
+      if (ref.kind === "round") {
+        return String(values.round);
+      }
+      if (ref.kind === "item") {
+        return values.item === null
+          ? ""
+          : this.itemText(values.item.value, ref.field);
+      }
+      if (ref.kind === "input") {
+        const input =
+          values.inputs.find((one) => one.name === ref.name) ?? null;
+        if (input === null) {
+          return "";
+        }
+        if (ref.part === "type") {
+          return input.type;
+        }
+        return input.secret ? MASK : input.value;
+      }
+      return secret(ref)
+        ? MASK
+        : (values.outputs[ref.step]?.outputs[ref.key] ?? "");
+    });
   }
 
   public dataBlock(
@@ -303,7 +346,12 @@ export class FlowReferenceDomainService {
     }
     const output = OUTPUT_EXPRESSION.exec(expression)?.groups;
     if (output?.step !== undefined && output.key !== undefined) {
-      return { kind: "output", step: output.step, key: output.key };
+      return {
+        kind: "output",
+        step: output.step,
+        part: output.part === "answer" ? "answer" : "outputs",
+        key: output.key,
+      };
     }
     return null;
   }
@@ -324,7 +372,7 @@ export class FlowReferenceDomainService {
   ): string | null {
     const at = `Step ${String(index + 1)} reads ${written}${inList ? " in its foreach:" : ""}`;
     if (ref === null) {
-      return `${at}, which is not \${{ inputs.<name> }}, \${{ steps.<id>.outputs.<key> }}, \${{ item }} nor \${{ loop.round }}.`;
+      return `${at}, which is not \${{ inputs.<name> }}, \${{ steps.<id>.outputs.<key> }}, \${{ steps.<id>.answer.<field> }}, \${{ item }} nor \${{ loop.round }}.`;
     }
     if (ref.kind === "round") {
       return null;
@@ -349,7 +397,26 @@ export class FlowReferenceDomainService {
     if (of >= index) {
       return `${at}, but step "${ref.step}" runs ${of === index ? "as" : "after"} this one.`;
     }
-    const declared = steps[of]?.outputs ?? [];
+    return this.readReason(ref, { at, read: steps[of] ?? null });
+  }
+
+  private readReason(
+    ref: { step: string; part: OutputPart; key: string },
+    { at, read }: { at: string; read: ReferringStep | null },
+  ): string | null {
+    const answers = read?.answers ?? null;
+    if (ref.part === "answer") {
+      if (answers === null) {
+        return `${at}, but step "${ref.step}" is not an ask: step, so it has no answer.`;
+      }
+      return answers.includes(ref.key)
+        ? null
+        : `${at}, but the answer of step "${ref.step}" has no field "${ref.key}".`;
+    }
+    if (answers !== null) {
+      return `${at}, but step "${ref.step}" is an ask: step: read its answer as \${{ steps.${ref.step}.answer.<field> }}.`;
+    }
+    const declared = read?.outputs ?? [];
     return declared.some((output) => output.key === ref.key)
       ? null
       : `${at}, but step "${ref.step}" declares no output "${ref.key}".`;

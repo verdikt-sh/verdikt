@@ -1,6 +1,21 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
+import type {
+  approvalSuspensionSchema,
+  askFieldSchema,
+  askSuspensionSchema,
+  flowRunAskStepSchema,
+  flowRunScriptStepSchema,
+  flowRunSkillStepSchema,
+} from "./flow-run-step.js";
+import {
+  flowRunStepSchema,
+  runStatusSchema,
+  stepStatusSchema,
+  suspensionSchema,
+  transitionSchema,
+} from "./flow-run-step.js";
 import { startSecretSchema } from "./flow-secret.contract.js";
 import {
   effortSchema,
@@ -19,8 +34,6 @@ import {
 import { PROMPT_MAX_LENGTH } from "./task-title.js";
 
 export const flowLevelSchema = z.enum(["organisation", "project", "personal"]);
-
-export const transitionSchema = z.enum(["goes-on", "waits"]);
 
 export const flowPermissionSchema = z.enum([
   "default",
@@ -56,47 +69,6 @@ export const nextStepInputSchema = z.object({
   fromStep: z.number().int().min(0),
 });
 
-export const runStatusSchema = z.enum([
-  "running",
-  "suspended",
-  "waiting",
-  "failed",
-  "success",
-  "canceled",
-  "interrupted",
-]);
-
-export const stepStatusSchema = z.union([
-  runStatusSchema,
-  z.literal("skipped"),
-  z.null(),
-]);
-
-export const flowRunSkillStepSchema = z.strictObject({
-  kind: z.literal("skill"),
-  skill: z.string(),
-  args: z.string().nullable(),
-  prompt: z.string(),
-  transition: transitionSchema,
-  status: stepStatusSchema,
-  round: z.number().int().nonnegative(),
-});
-
-export const flowRunScriptStepSchema = z.strictObject({
-  kind: z.literal("script"),
-  id: z.string(),
-  path: z.string(),
-  transition: z.literal("goes-on"),
-  outputs: z.record(z.string(), z.string()),
-  status: stepStatusSchema,
-  round: z.number().int().nonnegative(),
-});
-
-export const flowRunStepSchema = z.discriminatedUnion("kind", [
-  flowRunSkillStepSchema,
-  flowRunScriptStepSchema,
-]);
-
 export const sessionTargetSchema = z.strictObject({
   kind: z.literal("session"),
   sessionId: z.string(),
@@ -121,6 +93,11 @@ export const runStepInputSchema = z.object({
 export const enterOutputInputSchema = runStepInputSchema.extend({
   key: z.string().min(1),
   value: z.string().min(1),
+});
+
+export const answerStepInputSchema = runStepInputSchema.extend({
+  answer: z.string().min(1),
+  fields: z.record(z.string(), z.string()),
 });
 
 export const answerStopSchema = z.strictObject({
@@ -149,6 +126,7 @@ export const flowRunSchema = z.strictObject({
   round: z.number().int().nonnegative(),
   missing: z.array(z.string()),
   stop: routeStopSchema.nullable(),
+  suspension: suspensionSchema.nullable(),
   done: z.boolean(),
   upcoming: z.number().int().nonnegative().nullable(),
   next: stepTargetSchema.nullable(),
@@ -272,7 +250,7 @@ export const flowStepEdgeSchema = z.strictObject({
 
 export const flowStepSchema = z.strictObject({
   id: z.string(),
-  kind: z.enum(["skill", "script", "unknown"]),
+  kind: z.enum(["skill", "script", "ask", "unknown"]),
   next: z.array(flowStepEdgeSchema),
   skill: z.string(),
   args: z.string().nullable(),
@@ -425,6 +403,9 @@ export const flowContract = {
   enterOutput: oc.input(enterOutputInputSchema).output(stepHandledSchema),
   rerunStep: oc.input(runStepInputSchema).output(stepRerunSchema),
   oneMoreRound: oc.input(runStepInputSchema).output(stepRerunSchema),
+  answerStep: oc.input(answerStepInputSchema).output(stepHandledSchema),
+  approveStep: oc.input(runStepInputSchema).output(stepRerunSchema),
+  rejectStep: oc.input(runStepInputSchema).output(stepHandledSchema),
   watchRuns: oc.output(eventIterator(flowRunChangeSchema)),
   groups: oc.output(flowGroupsSchema),
   get: oc.input(flowIdInputSchema).output(flowDetailReadSchema),
@@ -436,20 +417,26 @@ export const flowContract = {
   trustSuggest: oc.input(trustSuggestInputSchema).output(suggestTrustedSchema),
 };
 
+export type RunStatus = z.infer<typeof runStatusSchema>;
+export type FlowRunStep = z.infer<typeof flowRunStepSchema>;
+export type StepStatus = z.infer<typeof stepStatusSchema>;
+export type FlowRunSkillStep = z.infer<typeof flowRunSkillStepSchema>;
+export type FlowRunScriptStep = z.infer<typeof flowRunScriptStepSchema>;
+export type FlowRunAskStep = z.infer<typeof flowRunAskStepSchema>;
+export type AskField = z.infer<typeof askFieldSchema>;
+export type Suspension = z.infer<typeof suspensionSchema>;
+export type AskSuspension = z.infer<typeof askSuspensionSchema>;
+export type ApprovalSuspension = z.infer<typeof approvalSuspensionSchema>;
 export type ListFlowsInput = z.infer<typeof listFlowsInputSchema>;
 export type FlowSummary = z.infer<typeof flowSummarySchema>;
 export type FlowList = z.infer<typeof flowListSchema>;
 export type FlowRunInput = z.infer<typeof flowRunInputSchema>;
 export type NextStepInput = z.infer<typeof nextStepInputSchema>;
-export type RunStatus = z.infer<typeof runStatusSchema>;
 export type FlowRun = z.infer<typeof flowRunSchema>;
-export type FlowRunStep = z.infer<typeof flowRunStepSchema>;
-export type StepStatus = z.infer<typeof stepStatusSchema>;
 export type RouteStop = z.infer<typeof routeStopSchema>;
 export type AnswerStop = z.infer<typeof answerStopSchema>;
 export type LimitStop = z.infer<typeof limitStopSchema>;
-export type FlowRunSkillStep = z.infer<typeof flowRunSkillStepSchema>;
-export type FlowRunScriptStep = z.infer<typeof flowRunScriptStepSchema>;
+export type AnswerStepInput = z.infer<typeof answerStepInputSchema>;
 export type FlowRunRead = z.infer<typeof flowRunReadSchema>;
 export type TaskRunsInput = z.infer<typeof taskRunsInputSchema>;
 export type TaskRun = z.infer<typeof taskRunSchema>;

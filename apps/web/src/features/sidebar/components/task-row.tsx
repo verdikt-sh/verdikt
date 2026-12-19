@@ -16,7 +16,12 @@ import {
 import { MESSAGES } from "~/lib/messages";
 import { isPickedUp, pickedUpEndOf } from "~/lib/picked-up-task";
 import { SESSION_STATUS_LOOK } from "~/lib/session-status";
-import { type Waiting, waitingLabel, waitingName } from "~/lib/unread-label";
+import {
+  type Waiting,
+  waitingCount,
+  waitingLabel,
+  waitingName,
+} from "~/lib/unread-label";
 
 type TaskRowProps = {
   row: Extract<TreeRow, { kind: "task" }>;
@@ -65,7 +70,7 @@ function titleNameOf(row: TaskRowProps["row"]): string {
 
 function nameOf(row: TaskRowProps["row"], waiting: Waiting): string {
   const title = titleNameOf(row);
-  return waiting.comments + waiting.sessions > 0
+  return waitingCount(waiting) > 0
     ? `${title}, ${waitingName(waiting)}`
     : title;
 }
@@ -80,11 +85,12 @@ function useAttention(row: TaskRowProps["row"]) {
   const waiting = {
     comments: useTaskUnreadComments(row.task.id),
     sessions: useSessionsWaitingOnYou(row.task.sessions),
+    steps: row.stepsWaiting,
   };
   const sessionFailed = useSessionsFailed(row.task.sessions);
   return {
     waiting,
-    waitingCount: waiting.comments + waiting.sessions,
+    waitCount: waitingCount(waiting),
     sessionFailed,
     failed: row.worktreeFailed || sessionFailed,
   };
@@ -92,16 +98,16 @@ function useAttention(row: TaskRowProps["row"]) {
 
 function AttentionMarks({
   row,
-  attention: { waiting, waitingCount, sessionFailed, failed },
+  attention: { waiting, waitCount, sessionFailed, failed },
 }: {
   row: TaskRowProps["row"];
   attention: ReturnType<typeof useAttention>;
 }) {
   return (
     <>
-      {waitingCount > 0 && (
+      {waitCount > 0 && (
         <WaitingPill
-          count={waitingCount}
+          count={waitCount}
           label={waitingLabel(waiting)}
           className="relative z-10"
         />
@@ -140,7 +146,7 @@ export function TaskRow({
     onClose: onRenameEnd,
   });
   const attention = useAttention(row);
-  const needsYou = attention.failed || attention.waitingCount > 0;
+  const needsYou = attention.failed || attention.waitCount > 0;
   const mark = markOf(row);
   const movable = !isPickedUp(row.task);
   return (

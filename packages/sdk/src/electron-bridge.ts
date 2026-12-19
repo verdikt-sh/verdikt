@@ -108,6 +108,17 @@ export function isNotificationTarget(
       isText(Reflect.get(value, "sessionId"))
     );
   }
+  if (kind === "step") {
+    const seq: unknown = Reflect.get(value, "seq");
+    return (
+      keys === 4 &&
+      isText(Reflect.get(value, "taskId")) &&
+      isText(Reflect.get(value, "runId")) &&
+      typeof seq === "number" &&
+      Number.isInteger(seq) &&
+      seq >= 0
+    );
+  }
   if (kind === "storage") {
     return keys === 2 && isText(Reflect.get(value, "orgId"));
   }

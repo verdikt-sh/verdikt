@@ -16,6 +16,7 @@ function scriptStep({
 }): SnapshotStep {
   return {
     kind: "script",
+    confirm: false,
     foreach: null,
     id: path,
     script: { level, root, path, fingerprint: "f", content: "echo ok" },
@@ -35,6 +36,7 @@ describe("AskedScriptsDomainService", () => {
       scriptStep({ level: "project", root: "/repo", path: "scripts/check.sh" }),
       {
         kind: "skill",
+        confirm: false,
         foreach: null,
         id: "review",
         skill: "review",

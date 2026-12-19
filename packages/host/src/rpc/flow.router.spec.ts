@@ -35,6 +35,20 @@ const SHIP_TEXT =
 const CHECK = "#!/bin/sh\nexit 0\n";
 const CHECKED_TEXT =
   "steps:\n  - run: ./scripts/check.sh\n  - skill: implement\n";
+const ASKED_TEXT = [
+  "version: 2",
+  "steps:",
+  "  - id: scope",
+  "    ask: Which scope?",
+  "    fields:",
+  "      note: { type: text }",
+  "    next:",
+  "      go: implement",
+  "      stop: end",
+  "  - skill: implement",
+  "    confirm: true",
+  "",
+].join("\n");
 const SILENT_KEYCHAIN = {
   encrypt: () => Promise.resolve(null),
   decrypt: () => Promise.resolve(null),
@@ -182,6 +196,7 @@ describe("the flow routes", () => {
       stepIndex: 0,
       round: 0,
       stop: null,
+      suspension: null,
       done: false,
       upcoming: 1,
       next: null,
@@ -419,6 +434,71 @@ describe("the flow routes", () => {
       kind: "step",
       runId: expect.any(String),
       seq: 0,
+    });
+  });
+
+  it("suspends a run on an ask step until its answer, then on a confirm step until its approval", async () => {
+    fakeFlowDiskOf(app).put(`${ROOT}/.verdikt/flows`, [
+      { name: "asked", text: ASKED_TEXT },
+    ]);
+    const created = await client.task.create({
+      orgId: null,
+      id: TASK,
+      prompt: "/asked the logout",
+      repoId,
+      session: { id: SESSION, ...CHOICES },
+    });
+    const runId =
+      created.flowStep?.kind === "step" ? created.flowStep.runId : "";
+
+    const asked = await client.flow.runStep({ runId, seq: 0 });
+
+    expect(asked?.run).toEqual(
+      expect.objectContaining({
+        status: "suspended",
+        suspension: {
+          kind: "ask",
+          question: "Which scope?",
+          fields: [
+            {
+              name: "note",
+              type: "text",
+              label: null,
+              required: false,
+              options: [],
+            },
+          ],
+          buttons: ["go", "stop"],
+          continues: false,
+        },
+      }),
+    );
+    await expect(
+      client.flow.answerStep({ runId, seq: 0, answer: "maybe", fields: {} }),
+    ).resolves.toEqual({ handled: false });
+    await expect(
+      client.flow.answerStep({
+        runId,
+        seq: 0,
+        answer: "go",
+        fields: { note: "only the logout" },
+      }),
+    ).resolves.toEqual({ handled: true });
+    await expect(client.flow.runStep({ runId, seq: 1 })).resolves.toEqual(
+      expect.objectContaining({
+        run: expect.objectContaining({
+          status: "suspended",
+          suspension: { kind: "approval", payload: "/implement the logout" },
+        }),
+      }),
+    );
+    const approved = await client.flow.approveStep({ runId, seq: 1 });
+    expect(approved.target).toEqual({
+      kind: "session",
+      sessionId: expect.any(String),
+    });
+    await expect(client.flow.rejectStep({ runId, seq: 1 })).resolves.toEqual({
+      handled: false,
     });
   });
 

@@ -48,6 +48,10 @@ export interface OpenInput {
   at: Date;
 }
 
+interface SessionOfInput extends Omit<OpenInput, "at"> {
+  undo: (seq: number) => Promise<void>;
+}
+
 @Injectable()
 export class FlowScriptStepService {
   private readonly logger: LoggerPort;
@@ -141,25 +145,53 @@ export class FlowScriptStepService {
     run: FlowRunAggregate,
     { from, next, at }: OpenInput,
   ): Promise<void> {
-    const sessionId = next.sessionId;
-    if (sessionId !== null) {
-      try {
-        await this.sessionOpened(run, { from, sessionId, seq: next.seq });
-      } catch (error) {
-        await this.takenBack(run, next.seq).catch((removal: unknown) => {
-          this.logger.error(
-            "the step of a session not created stays recorded",
-            {
-              sessionId,
-              err: removal,
-            },
-          );
-        });
-        throw error;
-      }
-      this.notice.changed(sessionId);
-    }
+    await this.sessionOf(run, {
+      from,
+      next,
+      undo: (seq) => this.takenBack(run, seq),
+    });
+    this.changedIn(next);
     this.notice.stepStarted(run, { step: next.seq, at });
+  }
+
+  public async resumed(
+    run: FlowRunAggregate,
+    { from, next }: Omit<OpenInput, "at">,
+  ): Promise<void> {
+    await this.sessionOf(run, {
+      from,
+      next,
+      undo: (seq) => this.suspendedAgain(run, seq),
+    });
+    this.changedIn(next);
+    this.notice.scriptStarted(run, next.seq);
+  }
+
+  private async sessionOf(
+    run: FlowRunAggregate,
+    { from, next, undo }: SessionOfInput,
+  ): Promise<void> {
+    const sessionId = next.sessionId;
+    if (sessionId === null) {
+      return;
+    }
+    try {
+      await this.sessionOpened(run, { from, sessionId, seq: next.seq });
+    } catch (error) {
+      await undo(next.seq).catch((removal: unknown) => {
+        this.logger.error("the step of a session not created stays recorded", {
+          sessionId,
+          err: removal,
+        });
+      });
+      throw error;
+    }
+  }
+
+  private changedIn(step: StepRunEntity): void {
+    if (step.sessionId !== null) {
+      this.notice.changed(step.sessionId);
+    }
   }
 
   private async sessionOpened(
@@ -190,6 +222,15 @@ export class FlowScriptStepService {
       },
       step,
     );
+  }
+
+  private async suspendedAgain(
+    run: FlowRunAggregate,
+    seq: number,
+  ): Promise<void> {
+    if (run.approvalFailed(seq, this.clock.now())) {
+      await this.runs.save(run);
+    }
   }
 
   private async takenBack(run: FlowRunAggregate, seq: number): Promise<void> {

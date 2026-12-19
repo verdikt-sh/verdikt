@@ -9,11 +9,13 @@ import {
   type FlowDb,
 } from "@repo/core/modules/flow/database/flow.tables";
 import { FlowStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-started.event";
+import { FlowStepSuspendedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-suspended.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetFlowRunQuery } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query";
 import { ListFlowGroupsQuery } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.query";
 import { ListFlowsQuery } from "@repo/core/modules/flow/queries/list-flows/list-flows.query";
 import { ListTaskRunsQuery } from "@repo/core/modules/flow/queries/list-task-runs/list-task-runs.query";
+import { FlowStepAnswerService } from "@repo/core/modules/flow/services/flow-step-answer/flow-step-answer.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import {
@@ -83,6 +85,13 @@ const PAIR = `steps:
   - skill: implement
 `;
 
+const GATED = `steps:
+  - skill: research
+    then: goes-on
+  - skill: implement
+    confirm: true
+`;
+
 function offeredAs({
   token,
   launchable,
@@ -123,6 +132,7 @@ describe("FlowService", () => {
       { name: "steps-with-args", text: STEPS_WITH_ARGS },
       { name: "together", text: GOES_ON_TOGETHER },
       { name: "each", text: EACH },
+      { name: "gated", text: GATED },
     ]);
   });
 
@@ -287,6 +297,7 @@ describe("FlowService", () => {
         stepIndex: 0,
         round: 0,
         stop: null,
+        suspension: null,
         done: false,
         upcoming: 1,
         next: null,
@@ -748,6 +759,96 @@ describe("FlowService", () => {
         at: new Date((run?.startedAt.getTime() ?? 0) + 1000),
       },
     ]);
+  });
+
+  it("suspends on a step that waits for approval, opening no session and telling it waits, then opens its session once approved", async () => {
+    const suspensions: FlowStepSuspendedEvent["props"][] = [];
+    const stepStarts: FlowStepStartedEvent["props"][] = [];
+    const bus = bed.module.get(EventBus);
+    bus
+      .pipe(ofType(FlowStepSuspendedEvent))
+      .subscribe((event) => suspensions.push(event.props));
+    bus
+      .pipe(ofType(FlowStepStartedEvent))
+      .subscribe((event) => stepStarts.push(event.props));
+    await launch("/gated add a button");
+    const runId =
+      (
+        await bed.module
+          .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+          .bySessionId(SESSION_ID)
+      )?.id ?? "";
+
+    await next(0);
+
+    expect(suspensions).toEqual([
+      {
+        runId,
+        taskId: TASK_ID,
+        seq: 1,
+        flow: "gated",
+        waitsFor: "approval",
+        text: "/implement add a button",
+      },
+    ]);
+    await expect(sessionsOfTask()).resolves.toHaveLength(1);
+    const service = bed.module.get(FlowStepAnswerService);
+    await expect(
+      service.answered({ runId, seq: 1, answer: "ok", fields: {} }),
+    ).resolves.toBe(false);
+
+    const target = await service.approved({ runId, seq: 1 });
+
+    expect(target).toEqual({ kind: "session", sessionId: expect.any(String) });
+    await expect(sessionsOfTask()).resolves.toHaveLength(2);
+    await expect(service.approved({ runId, seq: 1 })).resolves.toBeNull();
+    expect(stepStarts.map(({ step }) => step)).toEqual([0, 1]);
+  });
+
+  it("ends the run when a step that waits for approval is rejected", async () => {
+    await launch("/gated add a button");
+    const runId =
+      (
+        await bed.module
+          .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+          .bySessionId(SESSION_ID)
+      )?.id ?? "";
+    await next(0);
+
+    await expect(
+      bed.module.get(FlowStepAnswerService).rejected({ runId, seq: 1 }),
+    ).resolves.toBe(true);
+
+    const run = await bed.module
+      .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+      .getById(runId);
+    expect(run?.status).toBe("canceled");
+    await expect(sessionsOfTask()).resolves.toHaveLength(1);
+  });
+
+  it("keeps a step that waits for approval suspended when its approved session cannot start, so Approve starts it again", async () => {
+    await launch("/gated add a button");
+    const repository =
+      bed.module.get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY);
+    const runId = (await repository.bySessionId(SESSION_ID))?.id ?? "";
+    await next(0);
+    vi.spyOn(sessions, "startStep").mockRejectedValueOnce(
+      new Error("the step could not start"),
+    );
+    const service = bed.module.get(FlowStepAnswerService);
+
+    await expect(service.approved({ runId, seq: 1 })).rejects.toThrow(
+      "the step could not start",
+    );
+
+    const run = await repository.getById(runId);
+    expect(run?.status).toBe("suspended");
+    expect(run?.stepAt(1)?.status).toBe("suspended");
+    expect(run?.stepAt(1)?.sessionId).toBeNull();
+    await expect(service.approved({ runId, seq: 1 })).resolves.toEqual({
+      kind: "session",
+      sessionId: expect.any(String),
+    });
   });
 
   it("stays on its step and reports the failure when the next step cannot start, so Next starts that step again", async () => {

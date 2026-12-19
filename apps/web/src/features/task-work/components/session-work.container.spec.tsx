@@ -140,6 +140,7 @@ const SHIP_AT_FIRST_STEP = {
   round: 0,
   missing: [],
   stop: null,
+  suspension: null,
   done: false,
   upcoming: 1,
   next: null,

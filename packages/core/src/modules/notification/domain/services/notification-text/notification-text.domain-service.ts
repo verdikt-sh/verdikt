@@ -47,6 +47,17 @@ export interface InputNeededText {
   sound: boolean;
 }
 
+export interface StepSuspendedText {
+  taskId: string;
+  runId: string;
+  seq: number;
+  task: string;
+  flow: string;
+  waitsFor: "answer" | "approval";
+  text: string;
+  sound: boolean;
+}
+
 export interface CommentText {
   commentId: string;
   threadId: string;
@@ -197,6 +208,33 @@ export class NotificationTextDomainService {
         kind: "session",
         taskId: text.taskId,
         sessionId: text.sessionId,
+      },
+      sound: text.sound,
+    };
+  }
+
+  public stepSuspended(text: StepSuspendedText): Notification {
+    const flow = `/${text.flow}`;
+    return {
+      id: `needs-you:${text.runId}:${text.seq}`,
+      kind: "needs-you",
+      title: flow,
+      subtitle: whatHappens({
+        happens:
+          text.waitsFor === "answer" ? "Has a question" : "Needs your approval",
+        task: text.task,
+        session: flow,
+      }),
+      body: startOf(
+        text.waitsFor === "answer"
+          ? plainTextOf(text.text)
+          : flatten(text.text),
+      ),
+      target: {
+        kind: "step",
+        taskId: text.taskId,
+        runId: text.runId,
+        seq: text.seq,
       },
       sound: text.sound,
     };

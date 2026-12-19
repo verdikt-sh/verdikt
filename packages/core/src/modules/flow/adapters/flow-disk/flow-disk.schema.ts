@@ -1,21 +1,16 @@
 import { closestWord } from "@repo/core/libs/spelling/closest-word";
+import { versionProblem } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-route.schema";
 import {
-  foreachPicked,
-  foreachSchema,
-} from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-foreach.schema";
+  ASK_KEY,
+  NO_SKILL_PROBLEM,
+  RUN_KEY,
+  STEP_KEYS,
+  stepSchema,
+} from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-step.schema";
 import {
-  routeOf,
-  routeSchema,
-  versionProblem,
-} from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-route.schema";
-import {
-  AGENT_SECRETS_PROBLEM,
   INPUT_KEYS,
   inputsSchema,
   OUTPUT_KEYS,
-  outputsSchema,
-  SECRETS_KEY,
-  secretsSchema,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-values.schema";
 import { FlowProblemVO } from "@repo/core/modules/flow/domain/flow-problem/flow-problem.vo";
 import {
@@ -33,13 +28,7 @@ import type {
 import {
   FLOW_PERMISSIONS,
   FLOW_VERSIONS,
-  STEP_SESSIONS,
-  TRANSITIONS,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
-import {
-  DEFAULT_SCRIPT_TIMEOUT_MS,
-  ScriptPathDomainService,
-} from "@repo/core/modules/flow/domain/services/script-path/script-path.domain-service";
 import { SESSION_EFFORTS } from "@repo/core/modules/session/session.service";
 import {
   type Document,
@@ -51,190 +40,6 @@ import {
   type YAMLError,
 } from "yaml";
 import { z } from "zod";
-
-const RESERVED_ID_PREFIX = "__";
-
-const stepIdSchema = z
-  .string()
-  .trim()
-  .min(1, "a step id is not empty")
-  .regex(/^\S+$/u, "a step id has no space")
-  .refine(
-    (id) => !id.startsWith(RESERVED_ID_PREFIX),
-    `a step id does not start with ${RESERVED_ID_PREFIX}`,
-  );
-
-const skillStepSchema = z.strictObject({
-  id: stepIdSchema.nullable().default(null),
-  skill: z.string().trim().min(1),
-  args: z.string().trim().min(1).nullable().default(null),
-  transition: z.enum(TRANSITIONS).default("waits"),
-  model: z.string().trim().min(1).nullable().default(null),
-  effort: z.enum(SESSION_EFFORTS).nullable().default(null),
-  session: z.enum(STEP_SESSIONS).default("new"),
-  outputs: outputsSchema,
-  ...foreachSchema,
-  ...routeSchema,
-});
-
-const runStepSchema = z.strictObject({
-  id: stepIdSchema.nullable().default(null),
-  run: z
-    .string()
-    .trim()
-    .min(1, "a run: path is not empty")
-    .refine(
-      (run) => !run.includes("${{"),
-      "a run: line takes no ${{ }}: a script reads its inputs on stdin",
-    ),
-  timeout: z
-    .union([z.string(), z.number()])
-    .transform(String)
-    .nullable()
-    .default(null),
-  outputs: outputsSchema,
-  secrets: secretsSchema,
-  ...foreachSchema,
-  ...routeSchema,
-});
-
-const STEP_KEYS: readonly string[] = [
-  ...new Set([
-    ...skillStepSchema
-      .keyof()
-      .options.map((key) => (key === "transition" ? "then" : key)),
-    ...runStepSchema.keyof().options,
-  ]),
-];
-
-const NO_SKILL_PROBLEM = "no-skill";
-
-const TIMEOUT_PROBLEM = "a timeout is 90s, 10m or 2h, from 1s to 24h";
-
-const RUN_KEY = "run";
-
-const SCRIPT_STEP_REFUSED_KEYS = [
-  { key: "then", problem: "a run: step goes on by itself and has no then:" },
-  {
-    key: "session",
-    problem: "a run: step has no conversation and takes no session:",
-  },
-] as const;
-
-const scriptPaths = new ScriptPathDomainService();
-
-function addIssueOf(
-  context: z.RefinementCtx,
-  issue: z.core.$ZodIssue | undefined,
-): void {
-  const path = (issue?.path ?? []).map((key) =>
-    key === "transition" ? "then" : key,
-  );
-  if (issue?.code === "unrecognized_keys") {
-    context.addIssue({ code: "unrecognized_keys", keys: issue.keys, path });
-    return;
-  }
-  context.addIssue({
-    code: "custom",
-    message: issue?.message ?? "invalid step",
-    path,
-  });
-}
-
-function scriptStepOf(
-  raw: Record<string, unknown>,
-  context: z.RefinementCtx,
-): Step {
-  const refusedKey = SCRIPT_STEP_REFUSED_KEYS.find(({ key }) => key in raw);
-  if (refusedKey !== undefined) {
-    context.addIssue({
-      code: "custom",
-      message: refusedKey.problem,
-      path: [RUN_KEY],
-    });
-    return z.NEVER;
-  }
-  const parsed = runStepSchema.safeParse(raw);
-  if (!parsed.success) {
-    addIssueOf(context, parsed.error.issues[0]);
-    return z.NEVER;
-  }
-  const { id, run, timeout, outputs, secrets, foreach, ...keys } =
-    foreachPicked(parsed.data, context);
-  const { path, problem } = scriptPaths.normalised(run);
-  const timeoutMs =
-    timeout === null
-      ? DEFAULT_SCRIPT_TIMEOUT_MS
-      : scriptPaths.timeoutMs(timeout.trim());
-  const refused = problem ?? (timeoutMs === null ? TIMEOUT_PROBLEM : null);
-  if (refused !== null || timeoutMs === null) {
-    context.addIssue({
-      code: "custom",
-      message: refused ?? TIMEOUT_PROBLEM,
-      path: [RUN_KEY],
-    });
-    return z.NEVER;
-  }
-  const route = routeOf(keys, context);
-  return {
-    kind: "script",
-    id,
-    path,
-    timeoutMs,
-    place: null,
-    outputs,
-    route: route === null ? null : { ...route, place: null },
-    secrets,
-    foreach,
-  };
-}
-
-const stepSchema = z
-  .record(z.string(), z.unknown())
-  .transform((raw, context): Step => {
-    if ("run" in raw && !("skill" in raw)) {
-      return scriptStepOf(raw, context);
-    }
-    if (!("skill" in raw)) {
-      const type = Object.keys(raw).find((key) => !STEP_KEYS.includes(key));
-      if (type !== undefined) {
-        return { kind: "unknown", type };
-      }
-      context.addIssue({
-        code: "custom",
-        params: { problem: NO_SKILL_PROBLEM },
-      });
-      return z.NEVER;
-    }
-    if (SECRETS_KEY in raw) {
-      context.addIssue({
-        code: "custom",
-        message: AGENT_SECRETS_PROBLEM,
-        path: [SECRETS_KEY],
-      });
-      return z.NEVER;
-    }
-    const { then: transition, ...rest } = raw;
-    const parsed = skillStepSchema.safeParse({ ...rest, transition });
-    if (!parsed.success) {
-      addIssueOf(context, parsed.error.issues[0]);
-      return z.NEVER;
-    }
-    const {
-      answer,
-      next,
-      max,
-      on_fail: onFail,
-      ...step
-    } = foreachPicked(parsed.data, context);
-    const route = routeOf({ answer, next, max, on_fail: onFail }, context);
-    return {
-      kind: "skill",
-      ...step,
-      place: null,
-      route: route === null ? null : { ...route, place: null },
-    };
-  });
 
 const flowSchema = z.strictObject({
   version: z
@@ -294,7 +99,8 @@ function placedStep(
           ...step.route,
           place: spotOrNull(source, routeSpot(document, index)),
         };
-  const key = step.kind === "script" ? RUN_KEY : "skill";
+  const key =
+    step.kind === "script" ? RUN_KEY : step.kind === "ask" ? ASK_KEY : "skill";
   return {
     ...step,
     place: spotOrNull(source, nodeSpot(document, ["steps", index, key])),

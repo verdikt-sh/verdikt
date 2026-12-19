@@ -162,6 +162,7 @@ describe.each([
           steps: [
             {
               kind: "skill",
+              confirm: false,
               foreach: null,
               id: null,
               skill: "research",
@@ -176,6 +177,7 @@ describe.each([
             },
             {
               kind: "skill",
+              confirm: false,
               foreach: null,
               id: null,
               skill: "implement",
@@ -660,6 +662,7 @@ describe.each([
     expect(steps.slice(1)).toEqual([
       {
         kind: "script",
+        confirm: false,
         foreach: null,
         id: "gate",
         path: "scripts/check.sh",
@@ -671,6 +674,7 @@ describe.each([
       },
       {
         kind: "script",
+        confirm: false,
         foreach: null,
         id: null,
         path: "scripts/lint.sh",
@@ -722,6 +726,7 @@ describe.each([
     expect(notify?.definition?.steps[1]).toEqual(
       expect.objectContaining({
         kind: "script",
+        confirm: false,
         foreach: null,
         secrets: ["SLACK_BOT_TOKEN", "SLACK_APP_TOKEN"],
       }),
@@ -793,7 +798,7 @@ describe.each([
     expect(upgrade?.problem).toBeNull();
     expect(
       upgrade?.definition?.steps.map((step) =>
-        step.kind === "unknown" ? null : step.foreach,
+        step.kind === "unknown" || step.kind === "ask" ? null : step.foreach,
       ),
     ).toEqual([
       null,
@@ -1266,6 +1271,109 @@ describe.each([
       ),
       secret:
         "The flow is not valid at steps.1.outputs.pr.refresh: a secret output is never shown, so it has nothing to refresh.",
+    });
+  });
+
+  it("reads an ask: step, its question, its fields text by default, and the next: table whose answers are its buttons", () => {
+    const text = [
+      "version: 2",
+      "steps:",
+      "  - skill: review",
+      "  - ask: Review still asks for rework after ${{ loop.round }} rounds. Open the PR?",
+      "    id: decide",
+      "    fields:",
+      "      note: { label: Note for open-pr }",
+      "      size: { type: choice, options: [small, large], required: true }",
+      "    next: { Open as draft: open-pr, End the run: end }",
+      "  - run: ./open-pr.sh",
+      "    id: open-pr",
+      "    confirm: true",
+      "",
+    ].join("\n");
+
+    const file = disk.port.parsed({ file: "ship.yaml", text });
+    const steps = file?.definition?.steps ?? [];
+
+    expect(file?.problem).toBeNull();
+    expect(steps[1]).toEqual({
+      kind: "ask",
+      id: "decide",
+      question:
+        "Review still asks for rework after ${{ loop.round }} rounds. Open the PR?",
+      fields: [
+        {
+          name: "note",
+          type: "text",
+          label: "Note for open-pr",
+          required: false,
+          options: [],
+        },
+        {
+          name: "size",
+          type: "choice",
+          label: null,
+          required: true,
+          options: ["small", "large"],
+        },
+      ],
+      place: expect.objectContaining({ line: 4 }),
+      route: {
+        answer: null,
+        next: {
+          kind: "table",
+          edges: [
+            { answer: "Open as draft", to: { kind: "step", id: "open-pr" } },
+            { answer: "End the run", to: { kind: "end" } },
+          ],
+        },
+        max: null,
+        place: expect.objectContaining({ line: 9 }),
+      },
+    });
+    expect(steps.map((step) => "confirm" in step && step.confirm)).toEqual([
+      false,
+      false,
+      true,
+    ]);
+  });
+
+  it("reports an ask: step out of shape: an empty question, beside skill:, a choice with no options, a field named outcome, a key of another kind, a confirm: with foreach:", () => {
+    const reasons = Object.fromEntries(
+      Object.entries({
+        empty: ["  - ask: ''"],
+        beside: ["  - ask: Go on?", "    skill: build"],
+        choice: ["  - ask: Go on?", "    fields: { size: { type: choice } }"],
+        outcome: ["  - ask: Go on?", "    fields: { outcome: {} }"],
+        other: ["  - ask: Go on?", "    then: waits"],
+        unknown: ["  - ask: Go on?", "    timeoutt: 2m"],
+        foreach: [
+          "  - skill: build",
+          "    foreach: ${{ inputs.goal }}",
+          "    confirm: true",
+        ],
+      }).map(([name, lines]) => [
+        name,
+        disk.port.parsed({
+          file: `${name}.yaml`,
+          text: ["steps:", "  - skill: plan", ...lines, ""].join("\n"),
+        })?.problem?.reason,
+      ]),
+    );
+
+    expect(reasons).toEqual({
+      empty: expect.stringContaining("an ask: question is not empty"),
+      beside: expect.stringContaining("a step is one of skill:, run: or ask:"),
+      choice: expect.stringContaining("a choice field lists its options:"),
+      outcome: expect.stringContaining(
+        "outcome is the button the answer picks, not a field",
+      ),
+      other: expect.stringContaining(
+        "an ask: step takes only id:, fields:, next: and max:",
+      ),
+      unknown: expect.stringContaining("Unknown key `timeoutt`."),
+      foreach: expect.stringContaining(
+        "confirm: asks once before the step runs, so the step has no foreach:",
+      ),
     });
   });
 });

@@ -1,10 +1,13 @@
 import { SECRET_NAME_PATTERN } from "@repo/core/modules/flow-secret/flow-secret.service";
 import type {
+  AskField,
   FlowInput,
   OutputDeclaration,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
+  ASK_FIELD_TYPES,
   INPUT_TYPES,
+  OUTCOME_OUTPUT,
   OUTPUT_TYPES,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
@@ -121,6 +124,36 @@ export const inputsSchema = z
       return z.NEVER;
     }
     return Object.entries(inputs).map(([name, input]) => ({ name, ...input }));
+  });
+
+const askFieldSchema = z
+  .strictObject({
+    type: z.enum(ASK_FIELD_TYPES).default("text"),
+    label: z.string().trim().min(1).nullable().default(null),
+    required: z.boolean().default(false),
+    options: z.array(scalarText).default([]),
+  })
+  .refine((field) => field.type !== "choice" || field.options.length > 0, {
+    message: "a choice field lists its options:",
+    path: ["options"],
+  });
+
+export const askFieldsSchema = z
+  .record(
+    z.string().regex(VALUE_NAME, "a field name is letters, digits and _"),
+    askFieldSchema,
+  )
+  .prefault({})
+  .transform((fields, context): AskField[] => {
+    if (OUTCOME_OUTPUT in fields) {
+      context.addIssue({
+        code: "custom",
+        message: `${OUTCOME_OUTPUT} is the button the answer picks, not a field`,
+        path: [OUTCOME_OUTPUT],
+      });
+      return z.NEVER;
+    }
+    return Object.entries(fields).map(([name, field]) => ({ name, ...field }));
   });
 
 export const INPUT_KEYS: readonly string[] = Object.keys(inputFields);

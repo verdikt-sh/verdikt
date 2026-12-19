@@ -19,6 +19,7 @@ import {
 } from "~/components/ui/tooltip";
 import { HeldStepBanner } from "~/features/task-work/components/held-step-banner";
 import { RoundsMenu } from "~/features/task-work/components/rounds-menu";
+import { SuspendedStepBanner } from "~/features/task-work/components/suspended-step-banner";
 import { useAdvanceFlow } from "~/hooks/use-advance-flow";
 import { useShortcut } from "~/hooks/use-shortcut";
 import {
@@ -65,7 +66,9 @@ function WithPrompt({
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent>{step.prompt}</TooltipContent>
+      <TooltipContent>
+        {step.kind === "ask" ? step.question : step.prompt}
+      </TooltipContent>
     </Tooltip>
   );
 }
@@ -94,6 +97,7 @@ export function FlowStrip({ taskId, target, offersNextStep }: FlowStripProps) {
   const current = run.steps[run.stepIndex];
   return (
     <>
+      <SuspendedStepBanner taskId={taskId} run={run} />
       <section
         aria-label="Flow"
         className="flex h-header-row shrink-0 items-center gap-3 border-b px-4 text-row"
@@ -234,10 +238,10 @@ function FlowProgress({
       </>
     );
   }
-  if (run.done) {
+  if (run.done && run.suspension === null) {
     return <span className="shrink-0 text-muted-foreground">Done</span>;
   }
-  if (run.stop !== null) {
+  if (run.stop !== null || run.suspension !== null) {
     return position;
   }
   if (run.next !== null && next !== undefined && run.upcoming !== null) {

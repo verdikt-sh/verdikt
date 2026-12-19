@@ -6,7 +6,7 @@ import {
   documentKindSchema,
   fileReadSchema,
 } from "./document.contract.js";
-import { runStatusSchema } from "./flow.contract.js";
+import { runStatusSchema } from "./flow-run-step.js";
 import { taskDoneSchema, taskSchema } from "./task.contract.js";
 
 export const boardMemberSchema = z.strictObject({

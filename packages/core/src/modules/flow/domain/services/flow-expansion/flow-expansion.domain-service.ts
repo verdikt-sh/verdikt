@@ -211,6 +211,48 @@ export class FlowExpansionDomainService {
         );
   }
 
+  public questionOf(
+    snapshot: FlowSnapshot,
+    { index, round, outputs }: Omit<StepAt, "masked" | "item">,
+  ): string {
+    const step = snapshot.steps[index];
+    if (step?.kind !== "ask") {
+      throw new ArgumentInvalidException(
+        `flow ${snapshot.name} has no ask step ${index}`,
+      );
+    }
+    return this.references.inlined(step.question, {
+      values: { inputs: snapshot.inputs, outputs, round, item: null },
+      secret: (one) => this.references.isSecretOutput(one, snapshot.steps),
+    });
+  }
+
+  public payloadOf(snapshot: FlowSnapshot, at: StepAt): string {
+    const step = snapshot.steps[at.index];
+    if (step?.kind === "skill") {
+      return this.promptOf(snapshot, { ...at, masked: true });
+    }
+    if (step?.kind !== "script") {
+      throw new ArgumentInvalidException(
+        `flow ${snapshot.name} has no step ${at.index} to confirm`,
+      );
+    }
+    const line = `./${step.script.path}`;
+    const data = Object.entries(at.outputs).flatMap(([id, { outputs }]) =>
+      Object.entries(outputs).map(([key, value]) => ({ step: id, key, value })),
+    );
+    return data.length === 0
+      ? line
+      : [
+          line,
+          "",
+          DATA_INTRO,
+          this.references.dataBlock(data, (one) =>
+            this.references.isSecretOutput(one, snapshot.steps),
+          ),
+        ].join("\n");
+  }
+
   private skillStep(snapshot: FlowSnapshot, index: number): SnapshotSkillStep {
     const step = snapshot.steps[index];
     if (step?.kind !== "skill") {
@@ -277,6 +319,18 @@ export class FlowExpansionDomainService {
     const ids = this.ids.idsOf(steps.map((step) => this.ids.sourceOf(step)));
     return steps.map((step, index): SnapshotStep => {
       const id = ids[index] ?? step.id ?? "";
+      if (step.kind === "ask") {
+        return {
+          kind: "ask",
+          id,
+          question: step.question,
+          fields: step.fields,
+          transition: "goes-on",
+          foreach: null,
+          outputs: null,
+          route: routeOf(step.route),
+        };
+      }
       if (step.kind === "skill") {
         return {
           kind: "skill",
@@ -290,6 +344,7 @@ export class FlowExpansionDomainService {
           foreach: step.foreach,
           outputs: outputsOf(step.outputs, scripts),
           route: routeOf(step.route),
+          confirm: step.confirm,
         };
       }
       return {
@@ -302,6 +357,7 @@ export class FlowExpansionDomainService {
         route: routeOf(step.route),
         secrets: step.secrets,
         foreach: step.foreach,
+        confirm: step.confirm,
       };
     });
   }

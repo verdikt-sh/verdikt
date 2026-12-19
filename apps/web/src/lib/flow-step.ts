@@ -3,6 +3,7 @@ import type { FlowStep } from "@repo/sdk";
 export const STEP_KINDS = {
   skill: "Session",
   script: "Script",
+  ask: "Question",
   unknown: "Unknown",
 } as const satisfies Record<FlowStep["kind"], string>;
 
