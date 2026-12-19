@@ -21,8 +21,12 @@ type Arrive = {
   dialog: ReactNode;
 };
 
-function startsWithQuestion({ missing, questions }: StartCheck): boolean {
-  return missing.length > 0 || questions.length > 0;
+function startsWithQuestion({
+  refused,
+  missing,
+  questions,
+}: StartCheck): boolean {
+  return refused !== null || missing.length > 0 || questions.length > 0;
 }
 
 function failed({ refused }: SessionArrival, error: unknown): void {

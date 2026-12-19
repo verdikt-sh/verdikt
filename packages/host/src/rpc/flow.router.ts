@@ -8,16 +8,24 @@ import {
   toFlowRun,
   toFlowRunRead,
   toFlowRunStepRead,
+  toFlowSuggested,
   toFlowTrusted,
+  toSuggestFlowInputCommand,
+  toSuggestTrusted,
+  toTrustSuggestScriptCommand,
   toGetFlowQuery,
   toGetFlowRunQuery,
   toGetFlowRunStepQuery,
   toListFlowGroupsQuery,
   toListFlowsQuery,
   toNextStepCommand,
+  toEnterStepOutputCommand,
+  toRerunStepCommand,
   toOpenFlowCommand,
   toPrepareFlowQuery,
   toStartCheck,
+  toStepHandled,
+  toStepRerun,
   toTrustFlowScriptsCommand,
 } from "@repo/host/rpc/mappers/flow.mapper";
 import { hostContract } from "@repo/sdk";
@@ -38,6 +46,14 @@ export const flowRouter = {
     toFlowRunStepRead(
       await context.queryBus.execute(toGetFlowRunStepQuery(input)),
     ),
+  ),
+  enterOutput: os.flow.enterOutput.handler(async ({ context, input }) =>
+    toStepHandled(
+      await context.commandBus.execute(toEnterStepOutputCommand(input)),
+    ),
+  ),
+  rerunStep: os.flow.rerunStep.handler(async ({ context, input }) =>
+    toStepRerun(await context.commandBus.execute(toRerunStepCommand(input))),
   ),
   watchRuns: os.flow.watchRuns.handler(({ context, signal }) =>
     context.flows.watchRuns({ signal }),
@@ -60,6 +76,16 @@ export const flowRouter = {
   trust: os.flow.trust.handler(async ({ context, input }) =>
     toFlowTrusted(
       await context.commandBus.execute(toTrustFlowScriptsCommand(input)),
+    ),
+  ),
+  suggest: os.flow.suggest.handler(async ({ context, input }) =>
+    toFlowSuggested(
+      await context.commandBus.execute(toSuggestFlowInputCommand(input)),
+    ),
+  ),
+  trustSuggest: os.flow.trustSuggest.handler(async ({ context, input }) =>
+    toSuggestTrusted(
+      await context.commandBus.execute(toTrustSuggestScriptCommand(input)),
     ),
   ),
 };

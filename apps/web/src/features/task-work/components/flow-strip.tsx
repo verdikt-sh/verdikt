@@ -12,6 +12,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
+import { HeldStepBanner } from "~/features/task-work/components/held-step-banner";
 import { notifyFailure } from "~/lib/notify";
 
 const ARGS_SHOWN = 40;
@@ -80,33 +81,42 @@ export function FlowStrip({ taskId, target, offersNextStep }: FlowStripProps) {
   }
   const current = run.steps[run.stepIndex];
   return (
-    <section
-      aria-label="Flow"
-      className="flex h-header-row shrink-0 items-center gap-3 border-b px-4 text-row"
-    >
-      <Workflow aria-hidden="true" className="size-4 text-muted-foreground" />
-      <span className="min-w-0 flex-1 truncate font-mono">/{run.flowName}</span>
-      {current?.kind === "script" ? <LogBadge /> : null}
-      <FlowProgress
-        taskId={taskId}
-        run={run}
-        offersNextStep={offersNextStep && target.kind === "session"}
-        advancing={nextStep.isPending}
-        onNext={() => {
-          if (target.kind !== "session") {
-            return;
+    <>
+      <section
+        aria-label="Flow"
+        className="flex h-header-row shrink-0 items-center gap-3 border-b px-4 text-row"
+      >
+        <Workflow aria-hidden="true" className="size-4 text-muted-foreground" />
+        <span className="min-w-0 flex-1 truncate font-mono">
+          /{run.flowName}
+        </span>
+        {current?.kind === "script" ? <LogBadge /> : null}
+        <FlowProgress
+          taskId={taskId}
+          run={run}
+          offersNextStep={
+            offersNextStep &&
+            target.kind === "session" &&
+            run.missing.length === 0
           }
-          nextStep.mutate(
-            { sessionId: target.sessionId, fromStep: run.stepIndex },
-            {
-              onError: () => {
-                notifyFailure(null, "FLOW.STEP_NOT_STARTED");
+          advancing={nextStep.isPending}
+          onNext={() => {
+            if (target.kind !== "session") {
+              return;
+            }
+            nextStep.mutate(
+              { sessionId: target.sessionId, fromStep: run.stepIndex },
+              {
+                onError: () => {
+                  notifyFailure(null, "FLOW.STEP_NOT_STARTED");
+                },
               },
-            },
-          );
-        }}
-      />
-    </section>
+            );
+          }}
+        />
+      </section>
+      <HeldStepBanner taskId={taskId} run={run} />
+    </>
   );
 }
 

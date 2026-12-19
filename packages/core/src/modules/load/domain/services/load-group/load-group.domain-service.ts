@@ -22,7 +22,8 @@ export type LoadOwnerKind =
   | "account-name"
   | "problem-report"
   | "load"
-  | "flow-step";
+  | "flow-step"
+  | "flow-suggest";
 
 export interface LoadOwnedProcesses {
   owner: { kind: LoadOwnerKind; id: string };
@@ -88,6 +89,7 @@ const OWNER_RULE: Record<LoadOwnerKind, OwnerRule> = {
   "problem-report": "app",
   load: "app",
   "flow-step": "by-cwd",
+  "flow-suggest": "app",
 };
 
 const RULE_ORDER: Record<OwnerRule, number> = {

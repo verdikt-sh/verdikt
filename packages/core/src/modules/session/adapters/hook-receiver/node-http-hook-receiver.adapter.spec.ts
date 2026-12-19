@@ -48,6 +48,17 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
           reports.push(report);
         },
         onDiagnostics: () => Promise.resolve("all is well"),
+        onOutput: ({ text }) =>
+          Promise.resolve(
+            text.startsWith("branch=")
+              ? {
+                  accepted: false,
+                  refusal:
+                    'This step declares no output "branch": it declares pr_url.',
+                  reason: "undeclared",
+                }
+              : { accepted: true, refusal: null },
+          ),
         onFriction: (arrival) => {
           frictions.push(arrival);
           if (arrival.text === "flood") {
@@ -285,6 +296,7 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
       onReport: () => undefined,
       onFriction: () => ({ accepted: true, refusal: null }),
       onDiagnostics: () => Promise.resolve(null),
+      onOutput: () => Promise.resolve(null),
     });
     expect(again).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/u);
   });
@@ -443,16 +455,18 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
       },
     );
 
-    it("refuses with 403 the output of a session token, saying who can record one", async () => {
+    it("answers the output of a session token as its handler decided, 422 for an undeclared key", async () => {
       receiver.admit("a-session-token");
+      const session = { authorization: "Bearer a-session-token" };
 
       await expect(
-        postOutput({
-          headers: { authorization: "Bearer a-session-token" },
-        }),
+        postOutput({ headers: session, body: "pr_url=x" }),
+      ).resolves.toEqual({ status: 204, body: "" });
+      await expect(
+        postOutput({ headers: session, body: "branch=main" }),
       ).resolves.toEqual({
-        status: 403,
-        body: "Only a script step can record outputs yet.",
+        status: 422,
+        body: 'This step declares no output "branch": it declares pr_url.',
       });
       expect(outputs).toEqual([]);
     });
@@ -462,7 +476,7 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
         postOutput({ body: `k=${"x".repeat(OUTPUT_BODY_LIMIT_BYTES)}` }),
       ).resolves.toEqual({
         status: 413,
-        body: "An output value holds 16 KiB at most.",
+        body: "An output value holds 64 KiB at most.",
       });
       expect(outputs).toEqual([]);
     });

@@ -12,3 +12,11 @@ export class FlowScriptsNotTrustedException extends ExceptionBase {
 export class FlowCommandsMissingException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.FLOW_START_MISSING;
 }
+
+export class FlowInputsRefusedException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_START_REFUSED;
+}
+
+export class FlowValueRefusedException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_VALUE_REFUSED;
+}

@@ -1,7 +1,10 @@
+import { EnterStepOutputCommand } from "@repo/core/modules/flow/commands/enter-step-output/enter-step-output.command";
 import { NextStepCommand } from "@repo/core/modules/flow/commands/next-step/next-step.command";
 import { OpenFlowCommand } from "@repo/core/modules/flow/commands/open-flow/open-flow.command";
 import type { OpenFlowResponseDto } from "@repo/core/modules/flow/commands/open-flow/open-flow.response.dto";
+import { RerunStepCommand } from "@repo/core/modules/flow/commands/rerun-step/rerun-step.command";
 import { TrustFlowScriptsCommand } from "@repo/core/modules/flow/commands/trust-flow-scripts/trust-flow-scripts.command";
+import { TrustSuggestScriptCommand } from "@repo/core/modules/flow/commands/trust-suggest-script/trust-suggest-script.command";
 import type {
   StartCheck as StartCheckDto,
   StepTarget as StepTargetDto,
@@ -17,8 +20,18 @@ import type { ListFlowGroupsResponseDto } from "@repo/core/modules/flow/queries/
 import { ListFlowsQuery } from "@repo/core/modules/flow/queries/list-flows/list-flows.query";
 import type { ListFlowsResponseDto } from "@repo/core/modules/flow/queries/list-flows/list-flows.response.dto";
 import { PrepareFlowQuery } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query";
+import { SuggestFlowInputCommand } from "@repo/core/modules/script/commands/suggest-flow-input/suggest-flow-input.command";
+import type { SuggestFlowInputResponseDto } from "@repo/core/modules/script/commands/suggest-flow-input/suggest-flow-input.response.dto";
 import type {
+  EnterOutputInput,
+  FailedAnswer,
   FlowDefaults,
+  FlowSuggested,
+  SuggestedAnswer,
+  SuggestInput,
+  SuggestTrusted,
+  TrustSuggestInput,
+  UntrustedAnswer,
   FlowDetailRead,
   FlowGroups,
   FlowIdInput,
@@ -34,6 +47,8 @@ import type {
   FlowRunStepRead,
   FlowStep,
   FlowTrusted,
+  StepHandled,
+  StepRerun,
   PrepareFlowInput,
   RunStepInput,
   SessionTarget,
@@ -57,6 +72,36 @@ export function toNextStepCommand(input: NextStepInput): NextStepCommand {
     sessionId: input.sessionId,
     fromStep: input.fromStep,
   });
+}
+
+export function toEnterStepOutputCommand(
+  input: EnterOutputInput,
+): EnterStepOutputCommand {
+  return new EnterStepOutputCommand({
+    runId: input.runId,
+    seq: input.seq,
+    key: input.key,
+    value: input.value,
+  });
+}
+
+export function toRerunStepCommand(input: RunStepInput): RerunStepCommand {
+  return new RerunStepCommand({ runId: input.runId, seq: input.seq });
+}
+
+export function toStepHandled(handled: boolean): StepHandled {
+  return { handled };
+}
+
+export function toStepRerun(target: StepTargetDto | null): StepRerun {
+  return {
+    target:
+      target === null
+        ? null
+        : target.kind === "session"
+          ? toSessionTarget(target)
+          : toStepRunTarget(target),
+  };
 }
 
 export function toFlowList(list: ListFlowsResponseDto): FlowList {
@@ -123,6 +168,7 @@ export function toFlowRun(run: FlowRunResponseDto): FlowRun {
         : toFlowRunSkillStep(step),
     ),
     stepIndex: run.stepIndex,
+    missing: [...run.missing],
     done: run.done,
     next:
       run.next === null
@@ -147,6 +193,7 @@ export function toFlowRunRead(run: FlowRunResponseDto | null): FlowRunRead {
         : toFlowRunSkillStep(step),
     ),
     stepIndex: run.stepIndex,
+    missing: [...run.missing],
     done: run.done,
     next:
       run.next === null
@@ -306,6 +353,7 @@ export function toPrepareFlowQuery(input: PrepareFlowInput): PrepareFlowQuery {
 
 export function toStartCheck(check: StartCheckDto): StartCheck {
   return {
+    refused: check.refused,
     missing: [...check.missing],
     questions: check.questions.map((question) => ({
       level: question.level,
@@ -348,5 +396,76 @@ export function toTrustFlowScriptsCommand(
 }
 
 export function toFlowTrusted(trusted: number): FlowTrusted {
+  return { trusted };
+}
+
+export function toSuggestFlowInputCommand(
+  input: SuggestInput,
+): SuggestFlowInputCommand {
+  return new SuggestFlowInputCommand({
+    repoId: input.repoId,
+    flow: input.flow,
+    input: input.input,
+    query: input.query,
+  });
+}
+
+export function toTrustSuggestScriptCommand(
+  input: TrustSuggestInput,
+): TrustSuggestScriptCommand {
+  return new TrustSuggestScriptCommand({
+    repoId: input.repoId,
+    flow: input.flow,
+    input: input.input,
+    fingerprint: input.fingerprint,
+  });
+}
+
+type AnswerOf<K extends SuggestFlowInputResponseDto["kind"]> = Extract<
+  SuggestFlowInputResponseDto,
+  { kind: K }
+>;
+
+function toSuggestedAnswer(answer: AnswerOf<"suggestions">): SuggestedAnswer {
+  return {
+    kind: "suggestions",
+    suggestions: answer.suggestions.map((suggestion) => ({
+      value: suggestion.value,
+      label: suggestion.label,
+      url: suggestion.url,
+    })),
+  };
+}
+
+function toUntrustedAnswer(answer: AnswerOf<"untrusted">): UntrustedAnswer {
+  return {
+    kind: "untrusted",
+    script: answer.script,
+    reason: answer.reason,
+    fingerprint: answer.fingerprint,
+    content: answer.content,
+  };
+}
+
+function toFailedAnswer(answer: AnswerOf<"failed">): FailedAnswer {
+  return { kind: "failed", reason: answer.reason };
+}
+
+export function toFlowSuggested(
+  answer: SuggestFlowInputResponseDto | null,
+): FlowSuggested {
+  return {
+    answer:
+      answer === null
+        ? null
+        : answer.kind === "suggestions"
+          ? toSuggestedAnswer(answer)
+          : answer.kind === "untrusted"
+            ? toUntrustedAnswer(answer)
+            : toFailedAnswer(answer),
+  };
+}
+
+export function toSuggestTrusted(trusted: boolean): SuggestTrusted {
   return { trusted };
 }

@@ -72,6 +72,7 @@ const RUN = {
     },
   ],
   stepIndex: 1,
+  missing: [],
   done: false,
   next: null,
 } satisfies FlowRun;

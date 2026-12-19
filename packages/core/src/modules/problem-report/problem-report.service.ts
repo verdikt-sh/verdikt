@@ -65,13 +65,15 @@ export class ProblemReportService implements OnModuleInit {
   ) {}
 
   public onModuleInit(): void {
-    this.sessions.answerDiagnosticsWith(async (sessionId) => {
-      const { text } = await this.diagnostics.gather({
-        sessionId,
-        failure: null,
-        screen: SESSION_SCREEN,
-      });
-      return text;
+    this.sessions.answerHooksWith({
+      diagnostics: async (sessionId) => {
+        const { text } = await this.diagnostics.gather({
+          sessionId,
+          failure: null,
+          screen: SESSION_SCREEN,
+        });
+        return text;
+      },
     });
   }
 

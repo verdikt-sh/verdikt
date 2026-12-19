@@ -129,6 +129,13 @@ describe("FileAgentPluginAdapter", () => {
           fails
             ? Promise.reject(new Error("no diagnostics"))
             : Promise.resolve("## Versions\né"),
+        onOutput: () =>
+          Promise.resolve({
+            accepted: false,
+            refusal:
+              "Only a step of a flow records outputs: this session runs none.",
+            reason: "undeclared",
+          }),
       });
       receiver.admit(TOKEN);
       const written = await new FileAgentPluginAdapter({
@@ -329,13 +336,14 @@ describe("FileAgentPluginAdapter", () => {
         expect(outputs).toEqual([]);
       });
 
-      it("says that only a script step records outputs, from a session", async () => {
+      it("prints why a session's output was refused, from a session", async () => {
         await expect(
           run(command, { args: ["output", "a=b"], env: session() }),
         ).resolves.toEqual({
           code: 1,
           stdout: "",
-          stderr: "Only a script step can record outputs yet.\n",
+          stderr:
+            "Only a step of a flow records outputs: this session runs none.\n",
         });
       });
 

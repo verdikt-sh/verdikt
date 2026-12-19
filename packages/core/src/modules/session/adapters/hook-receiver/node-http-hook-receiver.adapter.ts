@@ -10,6 +10,7 @@ import {
   type HookHandlers,
   type HookReceiverPort,
   type OnOutputArrival,
+  type OutputVerdict,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import { FRICTION_SENTENCE_LONGEST } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
 import {
@@ -40,12 +41,10 @@ export const OUTPUT_BODY_LIMIT_BYTES =
 
 const OUTPUT_REFUSAL_STATUS: Record<StepOutputRefusalReason, number> = {
   invalid: 400,
+  undeclared: 422,
   "too-large": 413,
   "too-many": 429,
 };
-
-const SESSION_TOKEN_OUTPUT_REFUSAL =
-  "Only a script step can record outputs yet.";
 
 export interface NodeHttpHookReceiverOptions {
   maxBodyBytes?: number;
@@ -267,22 +266,12 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
     response: ServerResponse,
   ): void {
     const token = this.admittedOf(request, TEXT_TYPE);
-    const channel =
-      typeof token === "number"
-        ? null
-        : (this.tokens.get(token)?.channel ?? null);
-    if (channel === null) {
+    if (typeof token === "number") {
       request.resume();
-      if (typeof token === "number") {
-        response.writeHead(token, { "content-length": "0" }).end();
-        return;
-      }
-      this.answer(response, {
-        status: 403,
-        message: SESSION_TOKEN_OUTPUT_REFUSAL,
-      });
+      response.writeHead(token, { "content-length": "0" }).end();
       return;
     }
+    const channel = this.tokens.get(token)?.channel ?? null;
     const chunks: Buffer[] = [];
     let bytes = 0;
     request.on("data", (chunk: Buffer) => {
@@ -299,16 +288,44 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
         });
         return;
       }
-      const verdict = channel(Buffer.concat(chunks).toString("utf8"));
-      if (!verdict.accepted) {
-        this.answer(response, {
-          status: OUTPUT_REFUSAL_STATUS[verdict.reason],
-          message: verdict.refusal,
-        });
-        return;
-      }
-      response.writeHead(204).end();
+      const text = Buffer.concat(chunks).toString("utf8");
+      void this.verdictOf({ token, text }, channel).then(
+        (verdict) => {
+          this.answerOutput(response, verdict);
+        },
+        () => {
+          response.writeHead(500, { "content-length": "0" }).end();
+        },
+      );
     });
+  }
+
+  private async verdictOf(
+    arrival: { token: string; text: string },
+    channel: OnOutputArrival | null,
+  ): Promise<OutputVerdict | null> {
+    if (channel !== null) {
+      return channel(arrival.text);
+    }
+    return (await this.handlers?.onOutput(arrival)) ?? null;
+  }
+
+  private answerOutput(
+    response: ServerResponse,
+    verdict: OutputVerdict | null,
+  ): void {
+    if (verdict === null) {
+      response.writeHead(403, { "content-length": "0" }).end();
+      return;
+    }
+    if (!verdict.accepted) {
+      this.answer(response, {
+        status: OUTPUT_REFUSAL_STATUS[verdict.reason],
+        message: verdict.refusal,
+      });
+      return;
+    }
+    response.writeHead(204).end();
   }
 
   private answer(

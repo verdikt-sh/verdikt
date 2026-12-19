@@ -898,9 +898,10 @@ describe("SessionHooksService, with the real receiver", () => {
     });
 
     it("answers those of its own session, to its token only", async () => {
-      sessions.answerDiagnosticsWith((sessionId) =>
-        Promise.resolve(`diagnostics of ${sessionId}`),
-      );
+      sessions.answerHooksWith({
+        diagnostics: (sessionId) =>
+          Promise.resolve(`diagnostics of ${sessionId}`),
+      });
 
       await expect(
         askDiagnostics(start.env.VERDIKT_HOOK_TOKEN ?? ""),
@@ -915,7 +916,7 @@ describe("SessionHooksService, with the real receiver", () => {
 
     it("says in the log why it could not gather them", async () => {
       const error = new Error("no table");
-      sessions.answerDiagnosticsWith(() => Promise.reject(error));
+      sessions.answerHooksWith({ diagnostics: () => Promise.reject(error) });
 
       await expect(
         askDiagnostics(start.env.VERDIKT_HOOK_TOKEN ?? ""),

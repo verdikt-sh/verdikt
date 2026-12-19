@@ -26,6 +26,15 @@ export type OutputVerdict =
 
 export type OnOutputArrival = (text: string) => OutputVerdict;
 
+export interface OutputArrival {
+  token: string;
+  text: string;
+}
+
+export type OnOutput = (
+  arrival: OutputArrival,
+) => Promise<OutputVerdict | null>;
+
 export type OnHookReport = (report: HookReport) => void;
 
 export type OnFriction = (arrival: FrictionArrival) => FrictionVerdict;
@@ -36,6 +45,7 @@ export interface HookHandlers {
   onReport: OnHookReport;
   onFriction: OnFriction;
   onDiagnostics: OnDiagnostics;
+  onOutput: OnOutput;
 }
 
 export interface HookReceiverPort {

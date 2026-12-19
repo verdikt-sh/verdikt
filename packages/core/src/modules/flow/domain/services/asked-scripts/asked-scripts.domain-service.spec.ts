@@ -20,6 +20,7 @@ function scriptStep({
     script: { level, root, path, fingerprint: "f", content: "echo ok" },
     timeoutMs: 1000,
     transition: "goes-on",
+    outputs: null,
   };
 }
 
@@ -37,6 +38,7 @@ describe("AskedScriptsDomainService", () => {
         transition: "waits",
         model: "opus",
         effort: "high",
+        outputs: null,
       },
       scriptStep({ level: "project", root: "/repo", path: "scripts/check.sh" }),
       scriptStep({

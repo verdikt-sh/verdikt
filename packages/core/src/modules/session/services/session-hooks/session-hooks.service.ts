@@ -16,6 +16,8 @@ import {
   HOOK_RECEIVER_PORT,
   type HookReceiverPort,
   type HookReport,
+  type OutputArrival,
+  type OutputVerdict,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import { FrictionSentenceDomainService } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
 import { SessionAskDomainService } from "@repo/core/modules/session/domain/services/session-ask/session-ask.domain-service";
@@ -23,6 +25,10 @@ import {
   SkillCallDomainService,
   type StepPrompt,
 } from "@repo/core/modules/session/domain/services/skill-call/skill-call.domain-service";
+import {
+  type StepOutput,
+  StepOutputDomainService,
+} from "@repo/core/modules/session/domain/services/step-output/step-output.domain-service";
 import { FrictionReportedEvent } from "@repo/core/modules/session/domain/session/friction-reported.event";
 import { SessionFileWrittenEvent } from "@repo/core/modules/session/domain/session/session-file-written.event";
 import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
@@ -50,6 +56,24 @@ const TOKEN_BYTES = 32;
 const SUBAGENT_STOP = "SubagentStop";
 
 export type AnswerDiagnostics = (sessionId: string) => Promise<string>;
+
+export interface StepOutputKeys {
+  declared: readonly string[] | null;
+  recorded: readonly string[];
+}
+
+export interface StepOutputSink {
+  keysOf(sessionId: string): Promise<StepOutputKeys | null>;
+  record(sessionId: string, output: StepOutput): Promise<void>;
+}
+
+export interface HookAnswersInput {
+  diagnostics?: AnswerDiagnostics;
+  outputs?: StepOutputSink;
+}
+
+export const NO_STEP_OUTPUT_REFUSAL =
+  "Only a step of a flow records outputs: this session runs none.";
 
 export interface SessionHooks {
   url: string;
@@ -86,6 +110,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
   private readonly starts = new Map<string, StartHooks>();
   private readonly sessionOfToken = new Map<string, string>();
   private answerDiagnostics: AnswerDiagnostics | null = null;
+  private outputSink: StepOutputSink | null = null;
 
   public constructor(
     @Inject(HOOK_RECEIVER_PORT) private readonly receiver: HookReceiverPort,
@@ -100,6 +125,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     private readonly asks: SessionAskDomainService,
     private readonly skillCalls: SkillCallDomainService,
     private readonly sentences: FrictionSentenceDomainService,
+    private readonly outputs: StepOutputDomainService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session-hooks" });
@@ -113,6 +139,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
         },
         onFriction: (arrival) => this.reported(arrival),
         onDiagnostics: (token) => this.diagnosticsOf(token),
+        onOutput: (arrival) => this.outputOf(arrival),
       });
     } catch (error) {
       this.logger.warn("the hook receiver could not listen", { err: error });
@@ -147,8 +174,13 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     };
   }
 
-  public answerDiagnosticsWith(answer: AnswerDiagnostics): void {
-    this.answerDiagnostics = answer;
+  public answerHooksWith({ diagnostics, outputs }: HookAnswersInput): void {
+    this.answerDiagnostics = diagnostics ?? this.answerDiagnostics;
+    this.outputSink = outputs ?? this.outputSink;
+  }
+
+  public stepOutputRefusal(output: StepOutput): string | null {
+    return this.outputs.refusalOf(output);
   }
 
   public close(sessionId: string): void {
@@ -180,6 +212,40 @@ export class SessionHooksService implements BeforeApplicationShutdown {
       );
       throw error;
     }
+  }
+
+  private async outputOf({
+    token,
+    text,
+  }: OutputArrival): Promise<OutputVerdict | null> {
+    const sessionId = this.sessionOfToken.get(token) ?? null;
+    const start =
+      sessionId === null ? null : (this.starts.get(sessionId) ?? null);
+    if (sessionId === null || start === null) {
+      return null;
+    }
+    const sink = this.outputSink;
+    const keys =
+      start.stepIndex === null || sink === null
+        ? null
+        : await sink.keysOf(sessionId);
+    if (sink === null || keys === null) {
+      return {
+        accepted: false,
+        refusal: NO_STEP_OUTPUT_REFUSAL,
+        reason: "undeclared",
+      };
+    }
+    const read = this.outputs.read({
+      text,
+      keys: new Set(keys.recorded),
+      declared: keys.declared,
+    });
+    if (read.output === null) {
+      return { accepted: false, refusal: read.refusal, reason: read.reason };
+    }
+    await sink.record(sessionId, read.output);
+    return { accepted: true, refusal: null };
   }
 
   private reported(arrival: FrictionArrival): FrictionVerdict {

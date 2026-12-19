@@ -89,6 +89,13 @@ export const runStepInputSchema = z.object({
   seq: z.number().int().min(0),
 });
 
+export const enterOutputInputSchema = z.object({
+  runId: z.string().min(1),
+  seq: z.number().int().min(0),
+  key: z.string().min(1),
+  value: z.string().min(1),
+});
+
 export const runStatusSchema = z.enum([
   "running",
   "suspended",
@@ -105,6 +112,7 @@ export const flowRunSchema = z.strictObject({
   flowName: z.string(),
   steps: z.array(flowRunStepSchema),
   stepIndex: z.number().int().nonnegative(),
+  missing: z.array(z.string()),
   done: z.boolean(),
   next: stepTargetSchema.nullable(),
 });
@@ -232,6 +240,7 @@ export const startQuestionSchema = z.strictObject({
 });
 
 export const startCheckSchema = z.strictObject({
+  refused: z.string().nullable(),
   missing: z.array(z.string()),
   questions: z.array(startQuestionSchema),
 });
@@ -240,8 +249,75 @@ export const trustFlowInputSchema = prepareFlowInputSchema.extend({
   questions: z.array(startQuestionSchema),
 });
 
+export const stepHandledSchema = z.strictObject({
+  handled: z.boolean(),
+});
+
+export const stepRerunSchema = z.strictObject({
+  target: stepTargetSchema.nullable(),
+});
+
 export const flowTrustedSchema = z.strictObject({
   trusted: z.number().int().nonnegative(),
+});
+
+export const suggestInputSchema = z.object({
+  repoId: z.uuid(),
+  flow: z.string().min(1),
+  input: z.string().min(1),
+  query: z.string().max(1024),
+});
+
+export const trustSuggestInputSchema = z.object({
+  repoId: z.uuid(),
+  flow: z.string().min(1),
+  input: z.string().min(1),
+  fingerprint: z.string().min(1),
+});
+
+export const suggestionSchema = z.strictObject({
+  value: z.string(),
+  label: z.string(),
+  url: z.string().nullable(),
+});
+
+export const suggestedAnswerSchema = z.strictObject({
+  kind: z.literal("suggestions"),
+  suggestions: z.array(suggestionSchema),
+});
+
+export const untrustedAnswerSchema = z.strictObject({
+  kind: z.literal("untrusted"),
+  script: z.string(),
+  reason: z.enum(["new", "changed"]),
+  fingerprint: z.string(),
+  content: z.string(),
+});
+
+export const failedAnswerSchema = z.strictObject({
+  kind: z.literal("failed"),
+  reason: z.enum([
+    "changed",
+    "timed-out",
+    "too-big",
+    "exited",
+    "invalid",
+    "superseded",
+  ]),
+});
+
+export const suggestAnswerSchema = z.discriminatedUnion("kind", [
+  suggestedAnswerSchema,
+  untrustedAnswerSchema,
+  failedAnswerSchema,
+]);
+
+export const flowSuggestedSchema = z.strictObject({
+  answer: suggestAnswerSchema.nullable(),
+});
+
+export const suggestTrustedSchema = z.strictObject({
+  trusted: z.boolean(),
 });
 
 export const flowContract = {
@@ -249,6 +325,8 @@ export const flowContract = {
   run: oc.input(flowRunInputSchema).output(flowRunReadSchema),
   next: oc.input(nextStepInputSchema).output(flowRunSchema),
   runStep: oc.input(runStepInputSchema).output(flowRunStepReadSchema),
+  enterOutput: oc.input(enterOutputInputSchema).output(stepHandledSchema),
+  rerunStep: oc.input(runStepInputSchema).output(stepRerunSchema),
   watchRuns: oc.output(eventIterator(flowRunChangeSchema)),
   groups: oc.output(flowGroupsSchema),
   get: oc.input(flowIdInputSchema).output(flowDetailReadSchema),
@@ -256,6 +334,8 @@ export const flowContract = {
   watchCatalog: oc.output(eventIterator(flowCatalogChangeSchema)),
   prepare: oc.input(prepareFlowInputSchema).output(startCheckSchema),
   trust: oc.input(trustFlowInputSchema).output(flowTrustedSchema),
+  suggest: oc.input(suggestInputSchema).output(flowSuggestedSchema),
+  trustSuggest: oc.input(trustSuggestInputSchema).output(suggestTrustedSchema),
 };
 
 export type ListFlowsInput = z.infer<typeof listFlowsInputSchema>;
@@ -273,6 +353,7 @@ export type StepTarget = z.infer<typeof stepTargetSchema>;
 export type SessionTarget = z.infer<typeof sessionTargetSchema>;
 export type StepRunTarget = z.infer<typeof stepRunTargetSchema>;
 export type RunStepInput = z.infer<typeof runStepInputSchema>;
+export type EnterOutputInput = z.infer<typeof enterOutputInputSchema>;
 export type FlowRunStepRead = z.infer<typeof flowRunStepReadSchema>;
 export type FlowRunChange = z.infer<typeof flowRunChangeSchema>;
 export type FlowEntry = z.infer<typeof flowEntrySchema>;
@@ -296,3 +377,14 @@ export type StartQuestion = z.infer<typeof startQuestionSchema>;
 export type StartCheck = z.infer<typeof startCheckSchema>;
 export type TrustFlowInput = z.infer<typeof trustFlowInputSchema>;
 export type FlowTrusted = z.infer<typeof flowTrustedSchema>;
+export type StepHandled = z.infer<typeof stepHandledSchema>;
+export type StepRerun = z.infer<typeof stepRerunSchema>;
+export type SuggestInput = z.infer<typeof suggestInputSchema>;
+export type TrustSuggestInput = z.infer<typeof trustSuggestInputSchema>;
+export type Suggestion = z.infer<typeof suggestionSchema>;
+export type SuggestAnswer = z.infer<typeof suggestAnswerSchema>;
+export type SuggestedAnswer = z.infer<typeof suggestedAnswerSchema>;
+export type UntrustedAnswer = z.infer<typeof untrustedAnswerSchema>;
+export type FailedAnswer = z.infer<typeof failedAnswerSchema>;
+export type FlowSuggested = z.infer<typeof flowSuggestedSchema>;
+export type SuggestTrusted = z.infer<typeof suggestTrustedSchema>;

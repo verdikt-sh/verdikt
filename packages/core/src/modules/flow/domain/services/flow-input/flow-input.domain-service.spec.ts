@@ -1,0 +1,148 @@
+import type { FlowInput } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { FlowInputDomainService } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
+import { describe, expect, it } from "vitest";
+
+const inputs = new FlowInputDomainService();
+
+function input(
+  name: string,
+  rest: Partial<Omit<FlowInput, "name">> = {},
+): FlowInput {
+  return {
+    name,
+    types: ["text"],
+    required: false,
+    default: null,
+    label: null,
+    description: null,
+    options: [],
+    many: false,
+    min: null,
+    max: null,
+    suggest: null,
+    strict: false,
+    secret: false,
+    ...rest,
+  };
+}
+
+function bound(argument: string, declared: FlowInput[]) {
+  return inputs.bound(declared, { flow: "ship", argument });
+}
+
+function valueOf(argument: string, declared: FlowInput): string | null {
+  const binding = bound(argument, [declared]);
+  return binding.kind === "bound" ? (binding.values[0]?.value ?? null) : null;
+}
+
+describe("FlowInputDomainService", () => {
+  it("fills the first input with the text after /name, recognising the first of its types the text fits", () => {
+    const issue = input("issue", { types: ["url", "text"], required: true });
+
+    expect(bound("NW-482", [issue])).toEqual({
+      kind: "bound",
+      values: [{ name: "issue", value: "NW-482", type: "text", secret: false }],
+    });
+    expect(bound("https://example.com/issues/482", [issue])).toEqual({
+      kind: "bound",
+      values: [
+        {
+          name: "issue",
+          value: "https://example.com/issues/482",
+          type: "url",
+          secret: false,
+        },
+      ],
+    });
+  });
+
+  it("gives the other inputs their default, and leaves out an empty one that is not required", () => {
+    expect(
+      bound("NW-482", [
+        input("issue"),
+        input("base", { types: ["branch"], default: "main" }),
+        input("notes"),
+      ]),
+    ).toEqual({
+      kind: "bound",
+      values: [
+        { name: "issue", value: "NW-482", type: "text", secret: false },
+        { name: "base", value: "main", type: "branch", secret: false },
+      ],
+    });
+  });
+
+  it("recognises a number in its bounds, a switch, a day and a choice among its options", () => {
+    expect(valueOf("42", input("n", { types: ["number"], min: 1 }))).toBe("42");
+    expect(valueOf("0", input("n", { types: ["number"], min: 1 }))).toBeNull();
+    expect(valueOf("Yes", input("s", { types: ["switch"] }))).toBe("true");
+    expect(valueOf("2026-12-18", input("d", { types: ["date"] }))).toBe(
+      "2026-12-18",
+    );
+    expect(valueOf("18/12", input("d", { types: ["date"] }))).toBeNull();
+    expect(
+      valueOf(
+        "minor, patch",
+        input("k", {
+          types: ["choice"],
+          options: ["minor", "patch"],
+          many: true,
+        }),
+      ),
+    ).toBe("minor,patch");
+    expect(
+      valueOf("major", input("k", { types: ["choice"], options: ["minor"] })),
+    ).toBeNull();
+  });
+
+  it("refuses the launch, naming the input, when a required one is missing or no type fits its text", () => {
+    expect(bound("", [input("issue", { required: true })])).toEqual({
+      kind: "refused",
+      reason: "/ship needs its issue: type it after /ship.",
+    });
+    expect(
+      bound("NW-482", [
+        input("issue"),
+        input("goal", { types: ["prompt"], required: true }),
+      ]),
+    ).toEqual({
+      kind: "refused",
+      reason: "/ship needs its goal, and it has no default.",
+    });
+    expect(
+      bound("two words\nand a line", [
+        input("issue", { types: ["url", "text"] }),
+      ]),
+    ).toEqual({
+      kind: "refused",
+      reason:
+        '/ship takes url or text for issue, and "two words\nand a line" is not one.',
+    });
+  });
+
+  it("refuses a secret input of no type it takes without repeating its value", () => {
+    expect(
+      bound("hunter2", [input("port", { types: ["number"], secret: true })]),
+    ).toEqual({
+      kind: "refused",
+      reason: "/ship takes number for port, and what you typed is not one.",
+    });
+  });
+
+  it("titles a run with inputs by the flow and its first input, by the flow alone when that input is secret, and one without inputs as before", () => {
+    const named = { flow: "ship", argument: "NW-482" };
+
+    expect(
+      inputs.titleOf(named, [
+        { name: "issue", value: "NW-482", type: "text", secret: false },
+      ]),
+    ).toBe("/ship NW-482");
+    expect(
+      inputs.titleOf(named, [
+        { name: "token", value: "hunter2", type: "text", secret: true },
+      ]),
+    ).toBe("/ship");
+    expect(inputs.titleOf(named, null)).toBe("NW-482");
+    expect(inputs.titleOf({ flow: "ship", argument: "" }, null)).toBe("/ship");
+  });
+});

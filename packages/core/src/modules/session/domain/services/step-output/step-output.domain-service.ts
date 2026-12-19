@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 
 export const STEP_OUTPUT_KEY_LONGEST = 64;
 
-export const STEP_OUTPUT_VALUE_BYTES = 16 * 1024;
+export const STEP_OUTPUT_VALUE_BYTES = 64 * 1024;
 
 export const STEP_OUTPUTS_AT_MOST = 100;
 
@@ -12,6 +12,8 @@ const UTF8 = new TextEncoder();
 
 const KEY = /^[A-Za-z_][A-Za-z0-9_]*$/u;
 
+const INVALID_KEY = `Write an output as key=value, its key made of letters, digits and _, not starting with a digit, ${String(STEP_OUTPUT_KEY_LONGEST)} characters at most.`;
+
 export interface StepOutput {
   key: string;
   value: string;
@@ -20,9 +22,14 @@ export interface StepOutput {
 export interface StepOutputLine {
   text: string;
   keys: ReadonlySet<string>;
+  declared: readonly string[] | null;
 }
 
-export type StepOutputRefusalReason = "invalid" | "too-large" | "too-many";
+export type StepOutputRefusalReason =
+  | "invalid"
+  | "undeclared"
+  | "too-large"
+  | "too-many";
 
 export type StepOutputReading =
   | { output: StepOutput; refusal: null }
@@ -30,17 +37,22 @@ export type StepOutputReading =
 
 @Injectable()
 export class StepOutputDomainService {
-  public read({ text, keys }: StepOutputLine): StepOutputReading {
+  public read({ text, keys, declared }: StepOutputLine): StepOutputReading {
     const equals = text.indexOf("=");
     const key = equals === -1 ? "" : text.slice(0, equals);
-    if (!KEY.test(key) || key.length > STEP_OUTPUT_KEY_LONGEST) {
+    if (!this.validKey(key)) {
+      return this.refused("invalid", INVALID_KEY);
+    }
+    if (declared !== null && !declared.includes(key)) {
       return this.refused(
-        "invalid",
-        `Write an output as key=value, its key made of letters, digits and _, not starting with a digit, ${String(STEP_OUTPUT_KEY_LONGEST)} characters at most.`,
+        "undeclared",
+        declared.length === 0
+          ? `This step declares no output "${key}": it declares none.`
+          : `This step declares no output "${key}": it declares ${declared.join(", ")}.`,
       );
     }
     const value = text.slice(equals + 1);
-    if (UTF8.encode(value).length > STEP_OUTPUT_VALUE_BYTES) {
+    if (!this.fits(value)) {
       return this.refused("too-large", STEP_OUTPUT_TOO_LARGE);
     }
     if (!keys.has(key) && keys.size >= STEP_OUTPUTS_AT_MOST) {
@@ -50,6 +62,21 @@ export class StepOutputDomainService {
       );
     }
     return { output: { key, value }, refusal: null };
+  }
+
+  public refusalOf({ key, value }: StepOutput): string | null {
+    if (!this.validKey(key)) {
+      return INVALID_KEY;
+    }
+    return this.fits(value) ? null : STEP_OUTPUT_TOO_LARGE;
+  }
+
+  private validKey(key: string): boolean {
+    return KEY.test(key) && key.length <= STEP_OUTPUT_KEY_LONGEST;
+  }
+
+  private fits(value: string): boolean {
+    return UTF8.encode(value).length <= STEP_OUTPUT_VALUE_BYTES;
   }
 
   private refused(

@@ -46,6 +46,7 @@ async function open(check: StartCheck) {
 
 it("lists every script of the flow it has not run yet, with its place and its whole text", async () => {
   await open({
+    refused: null,
     missing: [],
     questions: [
       question(),
@@ -69,6 +70,7 @@ it("lists every script of the flow it has not run yet, with its place and its wh
 
 it("shows what changed in a new version of an organisation script", async () => {
   await open({
+    refused: null,
     missing: [],
     questions: [
       question({
@@ -98,6 +100,7 @@ it("shows what changed in a new version of an organisation script", async () => 
 
 it("puts the focus on Cancel, which starts nothing", async () => {
   const { onCancel, onTrust } = await open({
+    refused: null,
     missing: [],
     questions: [question()],
   });
@@ -112,6 +115,7 @@ it("puts the focus on Cancel, which starts nothing", async () => {
 
 it("cancels on Esc, and trusts on ⌘↵ or Trust and start", async () => {
   const { onCancel, onTrust } = await open({
+    refused: null,
     missing: [],
     questions: [question()],
   });
@@ -126,6 +130,7 @@ it("cancels on Esc, and trusts on ⌘↵ or Trust and start", async () => {
 
 it("names the missing commands and offers no way to start", async () => {
   const { onTrust } = await open({
+    refused: null,
     missing: ["jq", "yq"],
     questions: [question()],
   });
@@ -144,5 +149,26 @@ it("names the missing commands and offers no way to start", async () => {
     screen.queryByRole("button", { name: /Trust and start/u }),
   ).not.toBeInTheDocument();
   fireEvent.keyDown(window, { key: "Enter", code: "Enter", metaKey: true });
+  expect(onTrust).not.toHaveBeenCalled();
+});
+
+it("says why a flow cannot start with what was typed, and offers no way to start", async () => {
+  const { onTrust } = await open({
+    refused: "/ship needs its issue: type it after /ship.",
+    missing: ["jq"],
+    questions: [question()],
+  });
+
+  const dialog = screen.getByRole("dialog");
+  expect(dialog).toHaveTextContent(
+    "This flow cannot start with what you typed",
+  );
+  expect(dialog).toHaveTextContent(
+    "/ship needs its issue: type it after /ship.",
+  );
+  expect(dialog).not.toHaveTextContent("jq");
+  expect(
+    screen.queryByRole("button", { name: /Trust and start/u }),
+  ).not.toBeInTheDocument();
   expect(onTrust).not.toHaveBeenCalled();
 });

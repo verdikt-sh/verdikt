@@ -3,6 +3,7 @@ import type {
   FrictionArrival,
   HookReceiverPort,
   HookReport,
+  OutputArrival,
   OutputVerdict,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import { NodeHttpHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/node-http-hook-receiver.adapter";
@@ -34,11 +35,7 @@ interface Receiver {
 
 type FrictionOutcome = "accepted" | "unknown token" | { refused: string };
 
-type OutputOutcome =
-  | "accepted"
-  | "session token"
-  | "unknown token"
-  | { refused: string };
+type OutputOutcome = "accepted" | "unknown token" | { refused: string };
 
 function real(): Receiver {
   return {
@@ -91,10 +88,7 @@ function real(): Receiver {
       if (answer.status === 204) {
         return "accepted";
       }
-      if (answer.status === 403) {
-        return message === "" ? "unknown token" : "session token";
-      }
-      return { refused: message };
+      return answer.status === 403 ? "unknown token" : { refused: message };
     },
   };
 }
@@ -117,14 +111,16 @@ function fake(): Receiver {
       );
     },
     diagnostics: ({ token }) => port.askDiagnostics(token),
-    output: ({ token, text }) => {
-      const answer = port.deliverOutput({ token, text });
+    output: async ({ token, text }) => {
+      const channelAnswer = port.deliverOutput({ token, text });
+      const answer =
+        channelAnswer === "unknown token"
+          ? await port.deliverSessionOutput({ token, text })
+          : channelAnswer;
       if (typeof answer === "string") {
-        return Promise.resolve(answer);
+        return answer;
       }
-      return Promise.resolve(
-        answer.accepted ? "accepted" : { refused: answer.refusal },
-      );
+      return answer.accepted ? "accepted" : { refused: answer.refusal };
     },
   };
 }
@@ -158,10 +154,12 @@ describe.each([
     url: string;
     reports: HookReport[];
     frictions: FrictionArrival[];
+    outputs: OutputArrival[];
   }> {
     receiver = make();
     const reports: HookReport[] = [];
     const frictions: FrictionArrival[] = [];
+    const outputs: OutputArrival[] = [];
     const url = await receiver.port.listen({
       onReport: (report) => {
         reports.push(report);
@@ -178,8 +176,23 @@ describe.each([
       },
       onDiagnostics: (token) =>
         Promise.resolve(token === "token-off" ? null : `state of ${token}`),
+      onOutput: ({ token, text }) => {
+        outputs.push({ token, text });
+        if (token === "token-off") {
+          return Promise.resolve(null);
+        }
+        return Promise.resolve(
+          text.startsWith("refuse")
+            ? {
+                accepted: false,
+                refusal: 'This step declares no output "refuse".',
+                reason: "undeclared",
+              }
+            : { accepted: true, refusal: null },
+        );
+      },
     });
-    return { url, reports, frictions };
+    return { url, reports, frictions, outputs };
   }
 
   it("listens on the loopback, once whatever how often it is asked", async () => {
@@ -191,6 +204,7 @@ describe.each([
         onReport: () => undefined,
         onFriction: () => ({ accepted: true, refusal: null }),
         onDiagnostics: () => Promise.resolve(null),
+        onOutput: () => Promise.resolve(null),
       }),
     ).resolves.toBe(url);
   });
@@ -330,13 +344,25 @@ describe.each([
       expect(reports).toEqual([]);
     });
 
-    it("refuses the output of a session token, as a session token's", async () => {
-      const { url } = await listening();
+    it("hands the output of a session token to its handler, and answers what it decided", async () => {
+      const { url, outputs } = await listening();
       receiver.port.admit("token-a");
+      receiver.port.admit("token-off");
 
       await expect(
         receiver.output({ url, token: "token-a", text: "pr_url=x" }),
-      ).resolves.toBe("session token");
+      ).resolves.toBe("accepted");
+      await expect(
+        receiver.output({ url, token: "token-a", text: "refuse=x" }),
+      ).resolves.toEqual({ refused: 'This step declares no output "refuse".' });
+      await expect(
+        receiver.output({ url, token: "token-off", text: "a=b" }),
+      ).resolves.toBe("unknown token");
+      expect(outputs).toEqual([
+        { token: "token-a", text: "pr_url=x" },
+        { token: "token-a", text: "refuse=x" },
+        { token: "token-off", text: "a=b" },
+      ]);
     });
 
     it("refuses the output of a token it never admitted or revoked", async () => {

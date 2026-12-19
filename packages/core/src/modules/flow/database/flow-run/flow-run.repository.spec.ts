@@ -46,6 +46,7 @@ function step(id: string, skill: string) {
     transition: "waits" as const,
     model: "opus",
     effort: "max" as const,
+    outputs: null,
   };
 }
 
@@ -59,6 +60,7 @@ function run(index: number, at = AT): FlowRunAggregate {
     snapshot: {
       name: "ship",
       argument: "add a button",
+      inputs: [],
       steps: [
         step("research", "research"),
         step("build", "implement"),
@@ -141,6 +143,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         snapshot: {
           name: "ship",
           argument: "add a button",
+          inputs: [],
           steps: [
             {
               kind: "script",
@@ -154,6 +157,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
               },
               timeoutMs: 600_000,
               transition: "goes-on",
+              outputs: null,
             },
           ],
           launch: null,

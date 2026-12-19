@@ -49,6 +49,38 @@ A step starts with `/<skill>` followed by its text:
 
 `args` holds at least one character besides spaces; a flow whose `args` is empty or not text stays listed with its problem. The flow strip shows the next step's skill and the start of its `args`, and the whole prompt on hover; the flow's page in the Flows tab shows each step's `args` under its skill.
 
+## Inputs
+
+A flow can name the values it takes with `inputs:`, each with its type:
+
+```yaml
+# started with: /ship https://github.com/acme/api/issues/482
+inputs:
+  issue:
+    type: [url, text] # the first type the value is, here a URL, else one line of text
+    required: true
+    suggest: ./scripts/issues.sh # offers values while you type, see below
+  base:
+    type: branch
+    default: main
+
+steps:
+  - skill: implement
+    args: fix ${{ inputs.issue }} on top of ${{ inputs.base }}
+```
+
+The types are `prompt`, `text`, `number` (with `min:` and `max:`), `switch`, `date`, `choice` (with its `options:`, and `many: true` to take several, comma-separated), `list`, `path`, `member`, `model`, `file`, `branch` and `url`. An input also takes `label:`, `description:`, `default:` and `secret: true`, which hides its value in the flow run and the task title; the steps still receive it, and a skill step's session shows the prompt it was given. `arguments` is not an input name: it is the text after `/<name>`.
+
+The text after `/<name>` fills the first input; the others take their default. A required input with no value, or a value of none of its types, refuses the start with its reason, `/ship needs its issue: type it after /ship.`, and keeps your prompt. The task is titled `/<name>` and the first input's value, `/ship https://github.com/acme/api/issues/482`, or `/<name>` alone when that input is secret.
+
+### References
+
+In a step's `args`, `${{ inputs.<name> }}` stands for an input's value, `${{ inputs.<name>.type }}` for the type it was read as, and `${{ steps.<id>.outputs.<key> }}` for an output of an earlier step (see [Step outputs](#step-outputs)). An output is not pasted into the prompt: the reference becomes `[steps.<id>.outputs.<key>]`, and the value follows the prompt in a labelled `<output step="<id>" key="<key>">` block, as data a script wrote, not instructions. A reference to an input the flow lacks, to a step that is not before this one, or to an output that step does not declare keeps the flow listed with its problem, such as `Step 2 reads ${{ inputs.isue }}, but the flow has no input "isue".` A `run:` path takes no reference: a script reads its inputs on stdin.
+
+### Suggest
+
+An input with `suggest: ./<path>` names a script that offers values while you type it. The script gets one JSON object on stdin, `{"query": "<what you typed>", "flow": "<name>", "input": "<name>"}`, and prints a JSON list on stdout, `[{"value": "NW-482", "label": "NW-482 Rate limits", "url": "https://…"}]`; `label` defaults to the value, and a `url` other than `https:` is dropped. Verdikt keeps 50 values, gives the script 5 seconds and 1 MB of output, and runs one at a time per input: a newer query stops the one before. It runs in the repo's main checkout, only when the file there is the version at the base commit and you trusted that version, as for a step script; a personal script is yours and runs at once. The values only help: you may type any other one, unless the input sets `strict: true`.
+
 ## Step ids
 
 Each step has an id, which names it within its flow and in the record of each run. Write it with `id:`, for instance `id: build`; an id holds at least one character, no space, and does not start with `__`. A step without `id:` takes its skill as its id, or, when another step already has that id, the skill followed by `-2`, `-3` and on until the id is free, the ids written in the file being taken first: two `implement` steps without `id:` are `implement` and `implement-2`. Two steps with the same `id:` keep the flow listed with the problem `Step 3 has the id "build" of step 1.`, and it cannot start. The ids are fixed when the flow starts, with the rest of its settings.
@@ -77,10 +109,12 @@ The path starts with `./`, is relative and holds no `..`: it is read from the re
 
 The script is frozen when the flow starts: Verdikt keeps its bytes, read at the base commit for a project flow. When the run reaches the step, it reads the file again in the task's worktree; if it changed or is gone, the step does not run and shows the diff. A project or organisation script runs only once you trusted that version, as `launch` does: the question at Start asks for it, and a version still untrusted when the step comes fails the step without asking. A personal script is yours and runs at once. The script runs as you, with the network, in the task's worktree, through the interpreter its shebang names. It receives:
 
-- on stdin, one JSON object: `{"inputs": {"arguments": "<text of the flow>"}, "steps": {"<step id>": {"outputs": {…}}}, "task": {"id", "branch", "worktree", "repo"}}`, where `steps` holds every step of the run before it;
+- on stdin, one JSON object: `{"inputs": {"arguments": "<text of the flow>", "<input>": {"value", "type"}}, "steps": {"<step id>": {"outputs": {…}}}, "task": {"id", "branch", "worktree", "repo"}}`, where `inputs` holds each input that has a value and `steps` every step of the run before it;
 - in its environment, `VERDIKT_INPUT_ARGUMENTS` (the text of the flow), `VERDIKT_FLOW_DIR` (the folder its path is read from), `VERDIKT_PORT` (the base port of the task) and `VERDIKT_STEP_RUN_ID`.
 
-A script step can hand values to the script steps after it. It records each one with `"$VERDIKT_COMMAND" output key=value`, and the later scripts read it on stdin in `steps.<id>.outputs`:
+### Step outputs
+
+Any step can hand values to the steps after it. A script records each one with `"$VERDIKT_COMMAND" output key=value`, and the later scripts read it on stdin in `steps.<id>.outputs`:
 
 ```sh
 # scripts/open-pr.sh, the step with id: open-pr
@@ -94,9 +128,21 @@ pr_url=$(jq -r '.steps["open-pr"].outputs.pr_url')
 echo "Review $pr_url"
 ```
 
-A key is made of letters, digits and `_`, does not start with a digit and holds 64 characters at most; a value holds 16 KiB at most; a step records 100 keys at most, and writing a key again keeps its last value. The command prints why it refused a value and exits 1. Only a script step can record outputs yet: from a session, the command answers `Only a script step can record outputs yet.`
+A skill step records its outputs the same way, from its session: Claude is told the command and the outputs its step declares. A later skill step reads them through [references](#references) in its `args`.
 
-Exit code 0 starts the next step. Any other ending fails the step and the flow: an exit code, a signal, its time limit, a script changed or not trusted, a task whose worktree could not be created, Verdikt quitting while it ran, or the task turning off. The flow strip opens the step's page while it runs: a read-only log, streamed line by line, and how the step ended; a script that exits 127 also shows the command it could not find, when its shell named it, and the `PATH` it ran with.
+A step may declare its outputs with `outputs:`, each with its type, `url`, `text`, `file` or `summary`, `required: true` when the step must record it, and `secret: true` to hide it on screen:
+
+```yaml
+- skill: open-pr
+  outputs:
+    pr_url: { type: url, required: true }
+```
+
+A step that declares outputs refuses any other key; one that declares none takes any key. A key is made of letters, digits and `_`, does not start with a digit and holds 64 characters at most; a value holds 64 KiB at most; a step records 100 keys at most, and writing a key again keeps its last value. The command prints why it refused a value and exits 1. From a session that plays no step of a flow, it answers `Only a step of a flow records outputs: this session runs none.`
+
+A step whose session or script ends without a required output does not finish: its flow waits, and the task shows `pr_url missing` above the conversation or the log, instead of Next step. **Rerun the step** plays it again, a new session for a skill step or its script again, as the same step and round; **Enter the value** records the output by hand, and the next step starts once nothing is missing.
+
+Exit code 0 starts the next step, unless a required output is missing. Any other ending fails the step and the flow: an exit code, a signal, its time limit, a script changed or not trusted, a task whose worktree could not be created, Verdikt quitting while it ran, or the task turning off. The flow strip opens the step's page while it runs: a read-only log, streamed line by line, and how the step ended; a script that exits 127 also shows the command it could not find, when its shell named it, and the `PATH` it ran with.
 
 ### The question at Start
 

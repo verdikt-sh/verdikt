@@ -20,6 +20,7 @@ import { SessionPluginsService } from "@repo/core/modules/session/services/sessi
 const TOKEN_BYTES = 32;
 
 export interface CommandChannelInput {
+  declared: readonly string[] | null;
   onOutput: (output: StepOutput) => void;
 }
 
@@ -37,9 +38,7 @@ export class SessionCommandChannelService {
     private readonly outputs: StepOutputDomainService,
   ) {}
 
-  public async open({
-    onOutput,
-  }: CommandChannelInput): Promise<CommandChannel> {
+  public async open(input: CommandChannelInput): Promise<CommandChannel> {
     const [url, command] = await Promise.all([
       this.hooks.listen(),
       this.plugins.commandEnv(),
@@ -48,7 +47,7 @@ export class SessionCommandChannelService {
       return { env: command, close: () => undefined };
     }
     const token = randomBytes(TOKEN_BYTES).toString("base64url");
-    this.receiver.admitChannel(token, this.arrivals({ onOutput }));
+    this.receiver.admitChannel(token, this.arrivals(input));
     return {
       env: {
         ...command,
@@ -61,10 +60,13 @@ export class SessionCommandChannelService {
     };
   }
 
-  private arrivals({ onOutput }: CommandChannelInput): OnOutputArrival {
+  private arrivals({
+    declared,
+    onOutput,
+  }: CommandChannelInput): OnOutputArrival {
     const keys = new Set<string>();
     return (text) => {
-      const read = this.outputs.read({ text, keys });
+      const read = this.outputs.read({ text, keys, declared });
       if (read.output === null) {
         return { accepted: false, refusal: read.refusal, reason: read.reason };
       }

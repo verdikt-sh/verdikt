@@ -20,7 +20,7 @@ interface FakeOutputArrival {
   text: string;
 }
 
-type FakeOutputAnswer = OutputVerdict | "session token" | "unknown token";
+type FakeOutputAnswer = OutputVerdict | "unknown token";
 
 export class FakeHookReceiverAdapter implements HookReceiverPort {
   private readonly numbers = new Map<string, number>();
@@ -91,8 +91,18 @@ export class FakeHookReceiverAdapter implements HookReceiverPort {
   public deliverOutput({ token, text }: FakeOutputArrival): FakeOutputAnswer {
     const onArrival = this.channels.get(token) ?? null;
     if (onArrival === null || this.handlers === null) {
-      return this.numbers.has(token) ? "session token" : "unknown token";
+      return "unknown token";
     }
     return onArrival(text);
+  }
+
+  public async deliverSessionOutput({
+    token,
+    text,
+  }: FakeOutputArrival): Promise<FakeOutputAnswer> {
+    if (!this.numbers.has(token) || this.handlers === null) {
+      return "unknown token";
+    }
+    return (await this.handlers.onOutput({ token, text })) ?? "unknown token";
   }
 }

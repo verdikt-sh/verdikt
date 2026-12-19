@@ -348,6 +348,15 @@ const EXCEPTION_MESSAGES = {
     detail:
       "Install what is missing where Claude finds it, then start the flow again.",
   },
+  "FLOW_START.REFUSED": {
+    text: "This flow cannot start with what you typed",
+    detail: "Type what it asks for after its name, then start it again.",
+  },
+  "FLOW.VALUE_REFUSED": {
+    text: "This value cannot be recorded",
+    detail:
+      "The step could not record it either: its name or its size is not one a step output can have.",
+  },
   "PROBLEM_REPORT.NOT_SENT": {
     text: "GitHub did not confirm the issue",
     detail:

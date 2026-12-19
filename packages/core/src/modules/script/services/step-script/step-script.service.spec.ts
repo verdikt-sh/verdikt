@@ -2,6 +2,7 @@ import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-
 import {
   FlowService,
   type FrozenScript,
+  type InputValue,
   type OutputsByStep,
   type ScriptStepEndInput,
 } from "@repo/core/modules/flow/flow.service";
@@ -83,7 +84,14 @@ describe("StepScriptService", () => {
     {
       timeoutMs = 10 * MINUTE,
       steps = {},
-    }: { timeoutMs?: number; steps?: OutputsByStep } = {},
+      inputs = [],
+      declared = null,
+    }: {
+      timeoutMs?: number;
+      steps?: OutputsByStep;
+      inputs?: InputValue[];
+      declared?: string[] | null;
+    } = {},
   ): void {
     bed.events.publish(
       new FlowScriptStepStartedEvent({
@@ -94,6 +102,8 @@ describe("StepScriptService", () => {
         script,
         timeoutMs,
         argument: "the login form",
+        inputs,
+        declared,
         steps,
       }),
     );
@@ -221,6 +231,50 @@ describe("StepScriptService", () => {
       });
     });
     expect(bed.receiver.admitted()).not.toContain(token);
+  });
+
+  it("gives a script the flow's inputs with their type, and refuses an output its step does not declare", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+
+    start(script, {
+      inputs: [
+        { name: "ticket", value: "NW-482", type: "text", secret: false },
+      ],
+      declared: ["pr_url"],
+    });
+    await spawned();
+    const token = bed.processes.spawned[0]?.env?.VERDIKT_HOOK_TOKEN ?? "";
+    const answers = [
+      bed.receiver.deliverOutput({ token, text: "pr_url=https://x.dev/1" }),
+      bed.receiver.deliverOutput({ token, text: "branch=main" }),
+    ];
+    bed.processes.exit(FIRST_PID, { code: 0, signal: null, error: null });
+    await settled();
+
+    expect(JSON.parse(bed.processes.written(FIRST_PID)[0] ?? "")).toEqual(
+      expect.objectContaining({
+        inputs: {
+          arguments: "the login form",
+          ticket: { value: "NW-482", type: "text" },
+        },
+      }),
+    );
+    expect(answers).toEqual([
+      { accepted: true, refusal: null },
+      {
+        accepted: false,
+        reason: "undeclared",
+        refusal: 'This step declares no output "branch": it declares pr_url.',
+      },
+    ]);
+    await vi.waitFor(() => {
+      expect(ended).toHaveBeenCalledWith(
+        expect.objectContaining({ outputs: { pr_url: "https://x.dev/1" } }),
+      );
+    });
   });
 
   it("waits for the worktree created after the run and the end of its launch before it runs a first step script", async () => {

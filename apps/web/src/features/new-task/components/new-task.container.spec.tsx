@@ -155,7 +155,7 @@ beforeEach(() => {
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
   for (const call of Object.values(host)) call.mockReset();
   host.listTasks.mockReturnValue(new Promise(() => undefined));
-  host.prepare.mockResolvedValue({ missing: [], questions: [] });
+  host.prepare.mockResolvedValue({ refused: null, missing: [], questions: [] });
   host.listRepos.mockReturnValue(new Promise(() => undefined));
   host.getPreferences.mockReturnValue(new Promise(() => undefined));
   host.setPreference.mockResolvedValue(null);
@@ -373,7 +373,11 @@ const CHECK_QUESTION = {
 } as const;
 
 it("asks once about the scripts of a flow, then approves them, creates the task and opens its first step", async () => {
-  host.prepare.mockResolvedValue({ missing: [], questions: [CHECK_QUESTION] });
+  host.prepare.mockResolvedValue({
+    refused: null,
+    missing: [],
+    questions: [CHECK_QUESTION],
+  });
   host.trust.mockResolvedValue({ trusted: 1 });
   host.create.mockImplementation((input) =>
     Promise.resolve({
@@ -424,7 +428,11 @@ it("opens the first step of a flow the host started though the flow list had not
 });
 
 it("creates nothing and gives the prompt back when the question of a flow is cancelled", async () => {
-  host.prepare.mockResolvedValue({ missing: ["jq"], questions: [] });
+  host.prepare.mockResolvedValue({
+    refused: null,
+    missing: ["jq"],
+    questions: [],
+  });
   const { prompt } = await openNewTask({ flows: { flows: [CHECKED] } });
   fireEvent.change(prompt, { target: { value: "/checked the logout" } });
   fireEvent.click(launchButton());

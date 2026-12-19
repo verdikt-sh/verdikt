@@ -3,6 +3,11 @@ import type { RunStatus } from "@repo/core/modules/flow/domain/flow/flow.types";
 
 export type StepOutputs = Readonly<Record<string, string>>;
 
+export interface StepOutput {
+  key: string;
+  value: string;
+}
+
 export interface StepRunProps {
   seq: number;
   stepId: string;
@@ -93,9 +98,29 @@ export class StepRunEntity extends Entity<StepRunProps> {
     this.touch(at);
   }
 
+  public isHeld(): boolean {
+    return this.props.status === "waiting" && this.props.endedAt !== null;
+  }
+
+  public holds(at: Date): void {
+    this.props.status = "waiting";
+    this.props.endedAt = at;
+    this.touch(at);
+  }
+
   public records(outputs: StepOutputs, at: Date): void {
     this.props.outputs = { ...outputs };
     this.touch(at);
+  }
+
+  public adds({ key, value }: StepOutput, at: Date): void {
+    this.props.outputs = { ...this.props.outputs, [key]: value };
+    this.touch(at);
+  }
+
+  public reruns(sessionId: string | null, at: Date): void {
+    this.props.sessionId = sessionId;
+    this.becomes("running", at);
   }
 
   public ends(status: RunStatus, at: Date): void {

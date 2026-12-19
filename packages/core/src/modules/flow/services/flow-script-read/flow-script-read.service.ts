@@ -18,6 +18,10 @@ export interface FrozenScriptsInput {
   origin: FlowOrigin;
 }
 
+export interface FrozenScriptInput extends FrozenScriptsInput {
+  path: string;
+}
+
 @Injectable()
 export class FlowScriptReadService {
   public constructor(
@@ -35,24 +39,29 @@ export class FlowScriptReadService {
         step.kind === "script" ? [step.path] : [],
       ),
     );
-    const root = flow.ref.repoPath ?? origin.dir;
     return new Map(
       await Promise.all(
-        [...paths].map(async (path): Promise<[string, FrozenScript]> => {
-          const content = this.textOf(path, await this.bytesOf(origin, path));
-          return [
-            path,
-            {
-              level: flow.ref.level,
-              root,
-              path,
-              fingerprint: this.trust.fingerprintOf(content),
-              content,
-            },
-          ];
-        }),
+        [...paths].map(async (path): Promise<[string, FrozenScript]> => [
+          path,
+          await this.one({ flow, origin, path }),
+        ]),
       ),
     );
+  }
+
+  public async one({
+    flow,
+    origin,
+    path,
+  }: FrozenScriptInput): Promise<FrozenScript> {
+    const content = this.textOf(path, await this.bytesOf(origin, path));
+    return {
+      level: flow.ref.level,
+      root: flow.ref.repoPath ?? origin.dir,
+      path,
+      fingerprint: this.trust.fingerprintOf(content),
+      content,
+    };
   }
 
   private async bytesOf(
