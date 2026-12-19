@@ -13,10 +13,10 @@ import { Button } from "~/components/ui/button";
 import { InlineCode } from "~/components/ui/inline-code";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
-import { stepLink } from "~/features/task-work/lib/step-link";
 import { formatCount } from "~/lib/format";
 import { messageText } from "~/lib/message-text";
 import { notifyFailure } from "~/lib/notify";
+import { stepLink } from "~/lib/step-link";
 
 export function HeldStepBanner({
   taskId,

@@ -37,18 +37,18 @@ it("says the log only reads, with how the step ended and how long it ran", () =>
   expect(screen.getByRole("status")).toHaveTextContent(
     "Read-only log. This step runs a command; there is nothing to answer.",
   );
-  expect(screen.getByText("exit 1 · 48 s")).toBeInTheDocument();
+  expect(screen.getByText("exit 1 · 48s")).toBeInTheDocument();
 });
 
 it.each([
-  [{ ending: "signal", exitCode: null, signal: "SIGKILL" }, "SIGKILL · 48 s"],
-  [{ ending: "timeout", exitCode: null }, "timed out · 48 s"],
-  [{ ending: "untrusted", exitCode: null }, "not trusted · 48 s"],
-  [{ ending: "worktree-failed", exitCode: null }, "no worktree · 48 s"],
-  [{ ending: "interrupted", exitCode: null }, "interrupted · 48 s"],
-  [{ ending: "stopped", exitCode: null }, "stopped · 48 s"],
-  [{ ending: "code", exitCode: null }, "did not start · 48 s"],
-  [{ status: "success", ending: "code", exitCode: 0 }, "exit 0 · 48 s"],
+  [{ ending: "signal", exitCode: null, signal: "SIGKILL" }, "SIGKILL · 48s"],
+  [{ ending: "timeout", exitCode: null }, "timed out · 48s"],
+  [{ ending: "untrusted", exitCode: null }, "not trusted · 48s"],
+  [{ ending: "worktree-failed", exitCode: null }, "no worktree · 48s"],
+  [{ ending: "interrupted", exitCode: null }, "interrupted · 48s"],
+  [{ ending: "stopped", exitCode: null }, "stopped · 48s"],
+  [{ ending: "code", exitCode: null }, "did not start · 48s"],
+  [{ status: "success", ending: "code", exitCode: 0 }, "exit 0 · 48s"],
 ] as const)("names each ending in a word: %o", (over, shown) => {
   render(<StepLogBar step={step(over)} />);
 
@@ -68,7 +68,7 @@ it("counts the seconds of a step still running, with a spinner that pulses when 
     />,
   );
 
-  const aside = screen.getByText("running · 12 s");
+  const aside = screen.getByText("running · 12s");
   expect(aside.innerHTML).toContain("lucide-loader-circle");
   expect(aside.innerHTML).toContain(
     "animate-spin motion-reduce:animate-pulse!",

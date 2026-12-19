@@ -27,6 +27,7 @@ import { SuggestionListDomainService } from "@repo/core/modules/script/domain/se
 import { WorktreeEnvironmentDomainService } from "@repo/core/modules/script/domain/services/worktree-environment/worktree-environment.domain-service";
 import { GetScriptRunQueryHandler } from "@repo/core/modules/script/queries/get-script-run/get-script-run.query-handler";
 import { GetStepScriptRunQueryHandler } from "@repo/core/modules/script/queries/get-step-script-run/get-step-script-run.query-handler";
+import { ListStepScriptRunsQueryHandler } from "@repo/core/modules/script/queries/list-step-script-runs/list-step-script-runs.query-handler";
 import { ListTrustedReposQueryHandler } from "@repo/core/modules/script/queries/list-trusted-repos/list-trusted-repos.query-handler";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { FrozenScriptGateService } from "@repo/core/modules/script/services/frozen-script-gate/frozen-script-gate.service";
@@ -97,6 +98,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     StepScriptViewService,
     StepScriptService,
     GetStepScriptRunQueryHandler,
+    ListStepScriptRunsQueryHandler,
     SuggestionListDomainService,
     FrozenScriptGateService,
     SuggestRunService,

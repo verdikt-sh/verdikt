@@ -107,7 +107,7 @@ it("shows the flow run of the session once the host answers", async () => {
 it("reads the flow run of a step that has no session through the run and its step", async () => {
   host.runStep.mockResolvedValue({ run: RUN, seq: 0, taskId: "task-1" });
   const { result } = renderHook(
-    () => useFlowRunAt({ kind: "step", runId: "run-1", seq: 0 }),
+    () => useFlowRunAt({ kind: "step", runId: "run-1", seq: 0 }).run,
     { wrapper: wrapperOf(newClient()) },
   );
 
@@ -116,6 +116,43 @@ it("reads the flow run of a step that has no session through the run and its ste
   });
   expect(host.runStep).toHaveBeenCalledWith({ runId: "run-1", seq: 0 });
   expect(host.run).not.toHaveBeenCalled();
+});
+
+it("gives no next step from a run read before it changed, until the read again is in", async () => {
+  const queryClient = newClient();
+  queryClient.setQueryData(flowRunQuery(SESSION_ID).queryKey, RUN);
+  await queryClient.invalidateQueries();
+  const answer = Promise.withResolvers<FlowRun | null>();
+  host.run.mockReturnValue(answer.promise);
+  const { result } = renderHook(
+    () => useFlowRunAt({ kind: "session", sessionId: SESSION_ID }),
+    { wrapper: wrapperOf(queryClient) },
+  );
+
+  expect(result.current.next).toBeUndefined();
+  answer.resolve({ ...RUN, next: { kind: "session", sessionId: "next" } });
+  await waitFor(() => {
+    expect(result.current.next).toEqual({ kind: "session", sessionId: "next" });
+  });
+});
+
+it("gives no next step once a read again failed, so a run read before the failure is never followed", async () => {
+  const queryClient = newClient();
+  queryClient.setQueryData(flowRunQuery(SESSION_ID).queryKey, RUN);
+  await queryClient.invalidateQueries();
+  host.run.mockRejectedValue(new Error("host gone"));
+  const { result } = renderHook(
+    () => useFlowRunAt({ kind: "session", sessionId: SESSION_ID }),
+    { wrapper: wrapperOf(queryClient) },
+  );
+
+  await waitFor(() => {
+    expect(
+      queryClient.getQueryState(flowRunQuery(SESSION_ID).queryKey)?.status,
+    ).toBe("error");
+  });
+  expect(result.current.run).toEqual(RUN);
+  expect(result.current.next).toBeUndefined();
 });
 
 it("keeps the flow list read going when the composer closes before the host answers", async () => {

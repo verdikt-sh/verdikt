@@ -61,6 +61,7 @@ vi.mock("~/lib/host", async () => {
       listUnread: () => new Promise(() => undefined),
     },
     script: { get: never },
+    flow: { taskRuns: () => Promise.resolve({ runs: [] }) },
     server: { get: never },
     preference: { get: never, set: never },
     document: {

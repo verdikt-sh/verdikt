@@ -1,4 +1,9 @@
-import type { FlowRun, FlowRunStepRead, StepTarget } from "@repo/sdk";
+import type {
+  FlowRun,
+  FlowRunStepRead,
+  StepsOfRun,
+  StepTarget,
+} from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -14,12 +19,14 @@ import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { FlowStrip } from "~/features/task-work/components/flow-strip";
 import { flowRunQuery } from "~/lib/host-queries";
+import { stepLines } from "~/lib/step-runs";
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 const SESSION_ID = "0190a4c0-0000-7000-9000-000000000001";
 const NEXT_ID = "0190a4c0-0000-7000-9000-000000000002";
 
 const host = vi.hoisted(() => ({
+  stepsOfRun: vi.fn<(input: { runId: string }) => Promise<StepsOfRun | null>>(),
   run: vi.fn<(input: { sessionId: string }) => Promise<FlowRun | null>>(),
   next: vi.fn<
     (input: { sessionId: string; fromStep: number }) => Promise<FlowRun>
@@ -58,12 +65,14 @@ vi.mock("~/lib/host", async () => {
   return fakeHost({
     flow: {
       run: host.run,
+      stepsOfRun: host.stepsOfRun,
       next: host.next,
       runStep: host.runStep,
       enterOutput: host.enterOutput,
       rerunStep: host.rerunStep,
       oneMoreRound: host.oneMoreRound,
     },
+    script: { runs: () => Promise.resolve({ runs: [] }) },
   });
 });
 
@@ -127,6 +136,8 @@ function runAt({
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
   host.run.mockReset();
+  host.stepsOfRun.mockReset();
+  host.stepsOfRun.mockResolvedValue(null);
   host.next.mockReset();
   host.runStep.mockReset();
   host.enterOutput.mockReset();
@@ -139,10 +150,10 @@ beforeEach(() => {
 
 function renderStrip(
   target: StepTarget = { kind: "session", sessionId: SESSION_ID },
-) {
-  const queryClient = new QueryClient({
+  queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
-  });
+  }),
+) {
   const router = createRouter({
     routeTree: createRootRoute({
       component: () => (
@@ -270,6 +281,30 @@ it("shows the session of a step already ended with a link to the next step's ses
   expect(
     screen.queryByRole("button", { name: /Next step/u }),
   ).not.toBeInTheDocument();
+  expect(router.state.location.pathname).toBe(
+    `/tasks/${TASK_ID}/sessions/${SESSION_ID}`,
+  );
+});
+
+it("stays on a step opened again after it ended, though it was still running when last seen", async () => {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  queryClient.setQueryData(
+    flowRunQuery(SESSION_ID).queryKey,
+    runAt({ stepIndex: 0, transition: "goes-on" }),
+  );
+  await queryClient.invalidateQueries();
+  host.run.mockResolvedValue(
+    runAt({
+      stepIndex: 0,
+      transition: "goes-on",
+      next: { kind: "session", sessionId: NEXT_ID },
+    }),
+  );
+  const { router } = renderStrip(undefined, queryClient);
+
+  await screen.findByRole("link", { name: "Open step 2: /implement" });
   expect(router.state.location.pathname).toBe(
     `/tasks/${TASK_ID}/sessions/${SESSION_ID}`,
   );
@@ -655,19 +690,59 @@ it("offers a plain Next step while the step's answer, and so the next step, is n
   ).toBeInTheDocument();
 });
 
-it("shows the round of a step played again, and the status of each step, skipped ones too, in a tooltip", async () => {
+const RESEARCH_ROUNDS: StepsOfRun = {
+  startedAt: "2026-12-18T10:00:00.000Z",
+  base: "main",
+  steps: [
+    {
+      id: "research",
+      status: "running",
+      session: "new",
+      max: 3,
+      stepRuns: [0, 2, 4].map((seq, round) => ({
+        seq,
+        stepId: "research",
+        round,
+        looped: true,
+        status: seq === 4 ? "running" : "success",
+        target: { kind: "session", sessionId: `research-${String(seq)}` },
+        item: null,
+        answer: null,
+        startedAt: "2026-12-18T10:00:00.000Z",
+        endedAt: seq === 4 ? null : "2026-12-18T10:00:30.000Z",
+      })),
+    },
+  ],
+};
+
+it("shows the step without its round, and the state of each step, skipped ones too, in a tooltip, as the list of the task page reads it", async () => {
   host.run.mockResolvedValue(loopRun({}));
+  host.stepsOfRun.mockResolvedValue(RESEARCH_ROUNDS);
   renderStrip();
 
   const strip = await screen.findByRole("region", { name: "Flow" });
-  expect(strip).toHaveTextContent("Step 1 of 3, round 3");
+  expect(strip).toHaveTextContent("Step 1 of 3");
+  expect(strip).not.toHaveTextContent(/, round/u);
   act(() => {
     screen.getByText(/Step 1 of 3/u).focus();
   });
   const steps = await screen.findByRole("list", { name: "Steps of the run" });
-  expect(steps).toHaveTextContent("1. /research: running, round 3");
-  expect(steps).toHaveTextContent("2. /implement: skipped");
-  expect(steps).toHaveTextContent("3. /review: not run yet");
+  await vi.waitFor(() => {
+    expect(steps).toHaveTextContent("1. /research: round 3 of 4");
+  });
+  expect(stepLines(RESEARCH_ROUNDS, [])[0]?.state).toBe("round 3 of 4");
+  expect(steps).toHaveTextContent("2. /implement: Skipped");
+  expect(steps).toHaveTextContent("3. /review: Not reached");
+});
+
+it("offers the rounds of the step shown in a menu once it played more than once", async () => {
+  host.run.mockResolvedValue(loopRun({}));
+  host.stepsOfRun.mockResolvedValue(RESEARCH_ROUNDS);
+  renderStrip();
+
+  expect(
+    await screen.findByRole("button", { name: /^research · round 3 of 4/u }),
+  ).toBeInTheDocument();
 });
 
 it("says which answer a step gave that its next: does not list, offers no Next step, and reruns the step", async () => {

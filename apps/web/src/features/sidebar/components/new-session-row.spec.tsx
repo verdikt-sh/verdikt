@@ -1,3 +1,4 @@
+import type { TaskRun } from "@repo/sdk";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -15,9 +16,17 @@ import { toTreeRows } from "~/features/sidebar/lib/tree-rows";
 const TASK_ID = "0190a4c0-0000-7000-8000-0000000000aa";
 const MISSING = "Needs Claude Code, which is not installed on this device.";
 
-type Showing = { selected?: boolean; disabledReason?: string | null };
+type Showing = {
+  selected?: boolean;
+  disabledReason?: string | null;
+  runs?: TaskRun[];
+};
 
-function renderRow({ selected = false, disabledReason = null }: Showing = {}) {
+function renderRow({
+  selected = false,
+  disabledReason = null,
+  runs = [],
+}: Showing = {}) {
   const row = toTreeRows(
     [
       {
@@ -33,7 +42,7 @@ function renderRow({ selected = false, disabledReason = null }: Showing = {}) {
         state: "on",
       },
     ],
-    { expanded: new Set([taskRowKey(TASK_ID)]) },
+    { expanded: new Set([taskRowKey(TASK_ID)]), runs },
   ).at(-1);
   if (row?.kind !== "new-session") throw new Error("no New session row");
   const rootRoute = createRootRoute({
@@ -78,4 +87,31 @@ it("greys the row out, with no link, when Claude Code is missing", async () => {
   const row = await screen.findByRole("treeitem", { name: "New session" });
   expect(row).toHaveAttribute("aria-disabled", "true");
   expect(within(row).queryByRole("link")).not.toBeInTheDocument();
+});
+
+it("says New standalone session in a task that has a flow run, and still links to New session in its task", async () => {
+  renderRow({
+    runs: [
+      {
+        taskId: TASK_ID,
+        runId: "run-1",
+        flowName: "ship",
+        status: "success",
+        stepIndex: 0,
+        stepCount: 1,
+        steps: [],
+      },
+    ],
+  });
+
+  const row = await screen.findByRole("treeitem", {
+    name: "New standalone session",
+  });
+  expect(within(row).getByRole("link")).toHaveTextContent(
+    "New standalone session",
+  );
+  expect(within(row).getByRole("link")).toHaveAttribute(
+    "href",
+    `/tasks/${TASK_ID}/new-session`,
+  );
 });

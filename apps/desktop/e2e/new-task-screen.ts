@@ -114,21 +114,30 @@ export async function submitSession(
   return { taskId, sessionId };
 }
 
-export async function openTaskWork(page: Page, taskId: string): Promise<void> {
-  await page.evaluate((path) => {
+async function pushPath(page: Page, path: string): Promise<void> {
+  await page.evaluate((target) => {
     const state: unknown = window.history.state;
     const index = Number(Reflect.get(Object(state), "__TSR_index") ?? 0) + 1;
     const key = Math.random().toString(36).slice(2);
     window.history.pushState(
       { __TSR_index: index, key, __TSR_key: key },
       "",
-      path,
+      target,
     );
     window.dispatchEvent(
       new PopStateEvent("popstate", { state: window.history.state }),
     );
-  }, `/tasks/${taskId}/work`);
+  }, path);
+}
+
+export async function openTaskWork(page: Page, taskId: string): Promise<void> {
+  await pushPath(page, `/tasks/${taskId}/work`);
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}/work$`, "u"));
+}
+
+export async function openTaskView(page: Page, taskId: string): Promise<void> {
+  await pushPath(page, `/tasks/${taskId}`);
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`, "u"));
 }
 
 export async function submitTask(page: Page, text: string): Promise<string> {

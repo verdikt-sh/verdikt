@@ -276,6 +276,21 @@ it("says a flow waits for input on its step", async () => {
   expect(screen.getByRole("img", { name: "Needs input" })).toBeInTheDocument();
 });
 
+it("says a suspended flow is suspended on its step, as the task page does", async () => {
+  lay(
+    card({
+      activity: activity({
+        flow: { ...RUNNING, status: "suspended", step: "review", round: 1 },
+      }),
+    }),
+  );
+  await renderCard();
+
+  expect(screen.getByTestId("card-activity")).toHaveTextContent(
+    "review · suspended",
+  );
+});
+
 it("says a finished flow is done", async () => {
   lay(
     card({

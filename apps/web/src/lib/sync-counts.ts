@@ -1,8 +1,4 @@
-import { formatCount } from "~/lib/number-format";
-
-const PLURAL = new Intl.PluralRules("en");
-
-type Noun = { one: string; other: string };
+import { formatCounted, type Noun } from "~/lib/format";
 
 const TASK: Noun = { one: "task", other: "tasks" };
 
@@ -13,18 +9,14 @@ const CHANGE_WAITS: Noun = {
   other: "changes wait on this device and go up",
 };
 
-function counted(count: number, noun: Noun): string {
-  return `${formatCount(count)} ${PLURAL.select(count) === "one" ? noun.one : noun.other}`;
-}
-
 export function formatTasks(count: number): string {
-  return counted(count, TASK);
+  return formatCounted(count, TASK);
 }
 
 export function formatDocuments(count: number): string {
-  return counted(count, DOCUMENT);
+  return formatCounted(count, DOCUMENT);
 }
 
 export function formatChangesWaiting(count: number, until: string): string {
-  return `${counted(count, CHANGE_WAITS)} ${until}`;
+  return `${formatCounted(count, CHANGE_WAITS)} ${until}`;
 }

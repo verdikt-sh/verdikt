@@ -96,6 +96,7 @@ type FlowStepCode =
   | "FLOW_STEP.STOPPED"
   | "FLOW_STEP.READ_ONLY"
   | "FLOW_STEP.NOT_LOADED"
+  | "FLOW_STEP.RUNS_NOT_LOADED"
   | "FLOW_STEP.LIMIT_ONCE"
   | "FLOW_STEP.LIMIT"
   | "FLOW_STEP.NO_ANSWER"
@@ -124,6 +125,9 @@ const FLOW_STEP_MESSAGES = {
     text: "Read-only log. This step runs a command; there is nothing to answer.",
   },
   "FLOW_STEP.NOT_LOADED": { text: "This step could not be loaded." },
+  "FLOW_STEP.RUNS_NOT_LOADED": {
+    text: "The other runs of this step could not be loaded.",
+  },
   "FLOW_STEP.LIMIT_ONCE": {
     text: "Went back to {target} 1 time, as many as its max: allows",
   },
@@ -133,6 +137,14 @@ const FLOW_STEP_MESSAGES = {
   "FLOW_STEP.NO_ANSWER": { text: "Step {step} gave no answer" },
   "FLOW_STEP.UNLISTED_ANSWER": {
     text: 'Step {step} answered "{answer}", which its next: does not list',
+  },
+} as const;
+
+type FlowRunCode = "FLOW_RUN.STEPS_NOT_LOADED";
+
+const FLOW_RUN_MESSAGES = {
+  "FLOW_RUN.STEPS_NOT_LOADED": {
+    text: "The steps of this run could not be loaded.",
   },
 } as const;
 
@@ -198,6 +210,7 @@ export type MessageCode =
   | PickedUpCode
   | FlowCode
   | FlowStepCode
+  | FlowRunCode
   | StorageCode
   | InsightsCode
   | DiagnosticsCode
@@ -442,6 +455,7 @@ export const MESSAGES = {
   ...PICKED_UP_MESSAGES,
   ...FLOW_MESSAGES,
   ...FLOW_STEP_MESSAGES,
+  ...FLOW_RUN_MESSAGES,
   ...STORAGE_MESSAGES,
   ...INSIGHTS_MESSAGES,
   ...DIAGNOSTICS_MESSAGES,

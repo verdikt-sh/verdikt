@@ -140,6 +140,9 @@ describe("the scripts of a task over the host router", () => {
     await expect(
       client.script.step({ runId: RUN_ID, seq: 1 }),
     ).resolves.toBeNull();
+    await expect(client.script.runs({ runId: RUN_ID })).resolves.toEqual({
+      runs: [],
+    });
 
     app.get(EventBus).publish(
       new FlowScriptStepStartedEvent({
@@ -217,6 +220,18 @@ describe("the scripts of a task over the host router", () => {
       endedAt: expect.any(String),
       worktree: "~/Verdikt/worktrees/platform/fix-the-login",
       port: 4300,
+    });
+    await expect(client.script.runs({ runId: RUN_ID })).resolves.toEqual({
+      runs: [
+        {
+          seq: 1,
+          round: 1,
+          ending: "code",
+          exitCode: 0,
+          startedAt: expect.any(String),
+          endedAt: expect.any(String),
+        },
+      ],
     });
   });
 

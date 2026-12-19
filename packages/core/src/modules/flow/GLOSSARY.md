@@ -117,7 +117,7 @@ One step of a flow run as it is played, by a session of the task for a skill ste
 _Avoid_: step execution, run step, chain link
 
 **Step runs**:
-Every step run of one flow run, item runs included, in the order they were played.
+Every step run of one flow run, item runs included, in the order they were played; the step runs of a step are those of that step alone, in the same order.
 _Avoid_: step history, step list
 
 **Foreach step**:

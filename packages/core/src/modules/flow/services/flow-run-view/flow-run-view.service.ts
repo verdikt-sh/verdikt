@@ -4,9 +4,11 @@ import type {
   RouteStop,
   StepStatus,
 } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
+import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import type {
   FlowLevel,
   RunStatus,
+  StepSession,
   StepTarget,
   Transition,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
@@ -81,6 +83,26 @@ export interface TaskRunView {
   steps: TaskRunStepView[];
 }
 
+export interface StepRunView extends TaskRunStepView {
+  answer: string | null;
+  startedAt: string;
+  endedAt: string | null;
+}
+
+export interface StepWithRunsView {
+  id: string;
+  status: StepStatus;
+  session: StepSession | null;
+  max: number | null;
+  stepRuns: StepRunView[];
+}
+
+export interface StepsOfRunView {
+  startedAt: string;
+  base: string | null;
+  steps: StepWithRunsView[];
+}
+
 @Injectable()
 export class FlowRunViewService {
   public constructor(
@@ -99,41 +121,35 @@ export class FlowRunViewService {
       currentSeq: current?.seq ?? null,
       stepIndex: current === null ? 0 : run.path().placeOf(current.seq),
       stepCount: run.snapshot.steps.length,
-      steps: run.steps.flatMap((step): TaskRunStepView[] => {
-        const target = run.runs().targetAt(step.seq);
-        const list =
-          step.parentSeq === null
-            ? null
-            : (run.stepAt(step.parentSeq)?.items ?? null);
-        return target === null || step.items !== null
-          ? []
-          : [
-              {
-                seq: step.seq,
-                stepId: step.stepId,
-                round: step.round,
-                looped: run.steps.some(
-                  (other) =>
-                    other.stepId === step.stepId && other.round !== step.round,
-                ),
-                status: step.status,
-                target,
-                item:
-                  step.item === null
-                    ? null
-                    : {
-                        index: step.item.index,
-                        count: list?.length ?? 0,
-                        label: this.references.listsSecret(
-                          step.stepId,
-                          run.snapshot,
-                        )
-                          ? MASK
-                          : this.references.labelOf(step.item.value),
-                      },
-              },
-            ];
-      }),
+      steps: run.steps.flatMap((step) => this.stepRunOf(run, step) ?? []),
+    };
+  }
+
+  public steps(run: FlowRunAggregate): StepsOfRunView {
+    const statuses = run.path().statuses();
+    return {
+      startedAt: run.startedAt.toISOString(),
+      base: run.source?.kind === "base" ? run.source.ref : null,
+      steps: run.snapshot.steps.map((step, index): StepWithRunsView => ({
+        id: step.id,
+        status: statuses[index] ?? null,
+        session: step.kind === "skill" ? step.session : null,
+        max: step.route?.max ?? null,
+        stepRuns: run.steps.flatMap((played): StepRunView[] => {
+          const stepRun =
+            played.stepId === step.id ? this.stepRunOf(run, played) : null;
+          return stepRun === null
+            ? []
+            : [
+                {
+                  ...stepRun,
+                  answer: run.path().answerAt(played.seq),
+                  startedAt: played.startedAt.toISOString(),
+                  endedAt: played.endedAt?.toISOString() ?? null,
+                },
+              ];
+        }),
+      })),
     };
   }
 
@@ -192,6 +208,40 @@ export class FlowRunViewService {
       done: after?.kind === "end",
       upcoming: after?.kind === "step" ? after.index : null,
       next: run.runs().targetAt(seq + 1),
+    };
+  }
+
+  private stepRunOf(
+    run: FlowRunAggregate,
+    step: StepRunEntity,
+  ): TaskRunStepView | null {
+    const target = run.runs().targetAt(step.seq);
+    if (target === null || step.items !== null) {
+      return null;
+    }
+    const list =
+      step.parentSeq === null
+        ? null
+        : (run.stepAt(step.parentSeq)?.items ?? null);
+    return {
+      seq: step.seq,
+      stepId: step.stepId,
+      round: step.round,
+      looped: run.steps.some(
+        (other) => other.stepId === step.stepId && other.round !== step.round,
+      ),
+      status: step.status,
+      target,
+      item:
+        step.item === null
+          ? null
+          : {
+              index: step.item.index,
+              count: list?.length ?? 0,
+              label: this.references.listsSecret(step.stepId, run.snapshot)
+                ? MASK
+                : this.references.labelOf(step.item.value),
+            },
     };
   }
 }

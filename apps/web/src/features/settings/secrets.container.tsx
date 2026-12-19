@@ -20,6 +20,7 @@ import {
   ShellSecretRows,
 } from "~/features/settings/components/secret-rows";
 import { useNow } from "~/hooks/use-now";
+import { capitalized } from "~/lib/capitalized";
 import { secretsQuery } from "~/lib/host-queries";
 import { MESSAGES, messageOf } from "~/lib/messages";
 import { notifyFailure } from "~/lib/notify";
@@ -39,10 +40,6 @@ const PLACES = {
     kept: "Kept in secrets.env, in plain text, readable by you only.",
   },
 } as const satisfies Record<SecretPlace, { note: string; kept: string }>;
-
-function capitalized(text: string): string {
-  return text.charAt(0).toLocaleUpperCase("en") + text.slice(1);
-}
 
 function NoPlace({
   list,

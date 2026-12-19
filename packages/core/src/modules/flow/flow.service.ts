@@ -36,6 +36,7 @@ import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-ru
 import {
   type FlowRunView,
   FlowRunViewService,
+  type StepsOfRunView,
   type TaskRunView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
 import { FlowScriptReadService } from "@repo/core/modules/flow/services/flow-script-read/flow-script-read.service";
@@ -295,6 +296,11 @@ export class FlowService implements OnApplicationBootstrap {
   public async taskRuns(taskIds: readonly string[]): Promise<TaskRunView[]> {
     const runs = await this.runs.ofTasks(taskIds);
     return runs.map((run) => this.views.node(run));
+  }
+
+  public async stepsOfRun(runId: string): Promise<StepsOfRunView | null> {
+    const run = await this.runs.getById(runId);
+    return run === null ? null : this.views.steps(run);
   }
 
   public async runStep({

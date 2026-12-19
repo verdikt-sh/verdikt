@@ -1,6 +1,6 @@
-import type { Session } from "@repo/sdk";
+import type { Session, TaskRun } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
+import { Plus, Workflow } from "lucide-react";
 
 import { PageSection } from "~/components/app-shell/page";
 import { StatusGlyph } from "~/components/status-glyph";
@@ -13,9 +13,11 @@ import {
 } from "~/components/ui/tooltip";
 import { useSessionStatus } from "~/hooks/use-session-statuses";
 import { formatAge } from "~/lib/age";
-import { formatCount } from "~/lib/format";
+import { formatCount, type Noun, pluralOf } from "~/lib/format";
 import { MESSAGES } from "~/lib/messages";
+import { newSessionLabel, startsStandalone } from "~/lib/new-session-label";
 import { endedNoteOf, type PickedUpEnding } from "~/lib/picked-up-task";
+import { formatSessions, standaloneSessions } from "~/lib/run-sessions";
 import { askWake } from "~/lib/session-wake";
 
 type SessionListProps = {
@@ -24,10 +26,12 @@ type SessionListProps = {
   taskOff: boolean;
   newSessionDisabledReason: string | null;
   ended: PickedUpEnding | null;
+  runs: readonly TaskRun[];
+  shown: TaskRun | null;
   now: Date;
 };
 
-const NEW_SESSION = "New session";
+const IS: Noun = { one: "is", other: "are" };
 
 function byLatestActivity(sessions: readonly Session[]): Session[] {
   return sessions.toSorted(
@@ -37,12 +41,16 @@ function byLatestActivity(sessions: readonly Session[]): Session[] {
 
 export function SessionList({
   taskId,
-  sessions,
+  sessions: all,
   taskOff,
   newSessionDisabledReason,
   ended,
+  runs,
+  shown,
   now,
 }: SessionListProps) {
+  const sessions = standaloneSessions(all, runs);
+  const inFlow = all.length - sessions.length;
   return (
     <PageSection
       title="Sessions"
@@ -69,10 +77,14 @@ export function SessionList({
             ))}
           </ul>
         )}
+        {shown !== null && inFlow > 0 && (
+          <InFlow count={inFlow} flowName={shown.flowName} />
+        )}
         {ended === null ? (
           <>
             <NewSessionButton
               taskId={taskId}
+              label={newSessionLabel(startsStandalone(runs))}
               disabledReason={newSessionDisabledReason}
             />
             {taskOff && (
@@ -132,11 +144,26 @@ function SessionLine({
   );
 }
 
+function InFlow({ count, flowName }: { count: number; flowName: string }) {
+  return (
+    <p className="mt-2 flex items-center gap-1.5 text-note-muted">
+      <Workflow aria-hidden="true" className="size-3.5 shrink-0" />
+      <span className="min-w-0">
+        {formatSessions(count)} of{" "}
+        <span className="font-mono">/{flowName}</span> {pluralOf(count, IS)} in
+        the flow
+      </span>
+    </p>
+  );
+}
+
 function NewSessionButton({
   taskId,
+  label,
   disabledReason,
 }: {
   taskId: string;
+  label: string;
   disabledReason: string | null;
 }) {
   return (
@@ -151,7 +178,7 @@ function NewSessionButton({
           >
             <Link to="/tasks/$taskId/new-session" params={{ taskId }}>
               <Plus aria-hidden="true" />
-              {NEW_SESSION}
+              {label}
             </Link>
           </Button>
         ) : (
@@ -162,11 +189,11 @@ function NewSessionButton({
             aria-disabled={true}
           >
             <Plus aria-hidden="true" />
-            {NEW_SESSION}
+            {label}
           </Button>
         )}
       </TooltipTrigger>
-      <TooltipContent>{disabledReason ?? NEW_SESSION}</TooltipContent>
+      <TooltipContent>{disabledReason ?? label}</TooltipContent>
     </Tooltip>
   );
 }

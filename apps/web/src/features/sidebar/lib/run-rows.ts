@@ -1,4 +1,4 @@
-import type { Task, TaskRun, TaskRunStep } from "@repo/sdk";
+import type { Task, TaskRun } from "@repo/sdk";
 
 import {
   rowKeysOf,
@@ -7,7 +7,8 @@ import {
   stepRowKey,
 } from "~/features/sidebar/lib/row-keys";
 import type { TreeRow } from "~/features/sidebar/lib/tree-rows";
-import { RUN_STATUS_LOOK } from "~/lib/run-status";
+import { statusLook } from "~/lib/run-status";
+import { stepLabel } from "~/lib/step-runs";
 
 export type RunsShown = {
   expanded: ReadonlySet<string>;
@@ -16,13 +17,8 @@ export type RunsShown = {
   open: string | null;
 };
 
-function stepLabel(title: string, step: TaskRunStep): string {
-  const round = step.looped ? `${title} · ${step.round + 1}` : title;
-  return step.item === null ? round : `${round} · ${step.item.label}`;
-}
-
 export function runIsOn(run: TaskRun): boolean {
-  return !RUN_STATUS_LOOK[run.status].over;
+  return !statusLook(run.status).over;
 }
 
 export function runRows(

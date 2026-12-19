@@ -16,6 +16,8 @@ import {
   toGetFlowQuery,
   toGetFlowRunQuery,
   toGetFlowRunStepQuery,
+  toGetStepsOfRunQuery,
+  toStepsOfRun,
   toListFlowGroupsQuery,
   toListFlowsQuery,
   toListTaskRunsQuery,
@@ -52,6 +54,9 @@ export const flowRouter = {
     toFlowRunStepRead(
       await context.queryBus.execute(toGetFlowRunStepQuery(input)),
     ),
+  ),
+  stepsOfRun: os.flow.stepsOfRun.handler(async ({ context, input }) =>
+    toStepsOfRun(await context.queryBus.execute(toGetStepsOfRunQuery(input))),
   ),
   enterOutput: os.flow.enterOutput.handler(async ({ context, input }) =>
     toStepHandled(

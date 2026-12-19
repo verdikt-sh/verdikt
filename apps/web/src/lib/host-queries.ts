@@ -314,6 +314,24 @@ export function flowRunStepQuery(runId: string, seq: number) {
   });
 }
 
+export function stepsOfRunQuery(runId: string) {
+  const input = { runId };
+  return queryOptions({
+    queryKey: orpc.flow.stepsOfRun.queryKey({ input }),
+    queryFn: () => orpc.flow.stepsOfRun.call(input),
+    staleTime: Infinity,
+  });
+}
+
+export function scriptRunsQuery(runId: string) {
+  const input = { runId };
+  return queryOptions({
+    queryKey: orpc.script.runs.queryKey({ input }),
+    queryFn: () => orpc.script.runs.call(input),
+    staleTime: Infinity,
+  });
+}
+
 export function stepScriptRunQuery(runId: string, seq: number) {
   const input = { runId, seq };
   return queryOptions({

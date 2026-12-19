@@ -5,6 +5,7 @@ export const STEP_SCRIPT_RUN_REPOSITORY = Symbol("STEP_SCRIPT_RUN_REPOSITORY");
 
 export interface StepScriptRunRepositoryPort extends RepositoryPort<StepScriptRunAggregate> {
   findRunning(): Promise<StepScriptRunAggregate[]>;
+  ofRun(runId: string): Promise<StepScriptRunAggregate[]>;
   lastOf(input: {
     runId: string;
     seq: number;

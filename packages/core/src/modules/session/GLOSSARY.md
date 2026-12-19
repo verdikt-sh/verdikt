@@ -8,6 +8,10 @@ A session is one exchange with Claude Code inside a task, kept as a row of the h
 One exchange with a coding agent inside a task.
 _Avoid_: chat, run
 
+**Standalone session**:
+A session of a task that plays no step of the task's flow run: the user started it, in the task's worktree, outside the flow.
+_Avoid_: manual session, free session, side session
+
 **Title**:
 What a session is read by: the first non-empty line of its prompt, cut at 120 characters, then its short title, or what the user renamed it to; for a flow step's session, the first line of the pending prompt it was made with.
 _Avoid_: name, label
