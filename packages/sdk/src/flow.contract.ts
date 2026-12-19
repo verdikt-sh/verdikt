@@ -7,7 +7,7 @@ import {
   modelSchema,
   permissionModeSchema,
 } from "./preference.contract.js";
-import { scriptDiffSchema } from "./script.contract.js";
+import { scriptDiffSchema, suggestAnswerSchema } from "./script.contract.js";
 import { PROMPT_MAX_LENGTH } from "./task-title.js";
 
 export const flowLevelSchema = z.enum(["organisation", "project", "personal"]);
@@ -190,8 +190,16 @@ export const stepRunSchema = taskRunStepSchema.extend({
   endedAt: z.string().nullable(),
 });
 
+export const stepEdgeSchema = z.strictObject({
+  answer: z.string().nullable(),
+  to: z.string().nullable(),
+  taken: z.boolean(),
+});
+
 export const stepWithRunsSchema = z.strictObject({
   id: z.string(),
+  does: z.string(),
+  next: z.array(stepEdgeSchema),
   status: stepStatusSchema,
   session: z.enum(["new", "reuse", "fork"]).nullable(),
   max: z.number().int().nonnegative().nullable(),
@@ -364,43 +372,6 @@ export const trustSuggestInputSchema = z.object({
   fingerprint: z.string().min(1),
 });
 
-export const suggestionSchema = z.strictObject({
-  value: z.string(),
-  label: z.string(),
-  url: z.string().nullable(),
-});
-
-export const suggestedAnswerSchema = z.strictObject({
-  kind: z.literal("suggestions"),
-  suggestions: z.array(suggestionSchema),
-});
-
-export const untrustedAnswerSchema = z.strictObject({
-  kind: z.literal("untrusted"),
-  script: z.string(),
-  reason: z.enum(["new", "changed"]),
-  fingerprint: z.string(),
-  content: z.string(),
-});
-
-export const failedAnswerSchema = z.strictObject({
-  kind: z.literal("failed"),
-  reason: z.enum([
-    "changed",
-    "timed-out",
-    "too-big",
-    "exited",
-    "invalid",
-    "superseded",
-  ]),
-});
-
-export const suggestAnswerSchema = z.discriminatedUnion("kind", [
-  suggestedAnswerSchema,
-  untrustedAnswerSchema,
-  failedAnswerSchema,
-]);
-
 export const flowSuggestedSchema = z.strictObject({
   answer: suggestAnswerSchema.nullable(),
 });
@@ -451,6 +422,7 @@ export type TaskRunStep = z.infer<typeof taskRunStepSchema>;
 export type RunItem = z.infer<typeof runItemSchema>;
 export type StepsOfRunInput = z.infer<typeof stepsOfRunInputSchema>;
 export type StepRun = z.infer<typeof stepRunSchema>;
+export type StepEdge = z.infer<typeof stepEdgeSchema>;
 export type StepWithRuns = z.infer<typeof stepWithRunsSchema>;
 export type StepsOfRun = z.infer<typeof stepsOfRunSchema>;
 export type StepsOfRunRead = z.infer<typeof stepsOfRunReadSchema>;
@@ -487,10 +459,5 @@ export type StepHandled = z.infer<typeof stepHandledSchema>;
 export type StepRerun = z.infer<typeof stepRerunSchema>;
 export type SuggestInput = z.infer<typeof suggestInputSchema>;
 export type TrustSuggestInput = z.infer<typeof trustSuggestInputSchema>;
-export type Suggestion = z.infer<typeof suggestionSchema>;
-export type SuggestAnswer = z.infer<typeof suggestAnswerSchema>;
-export type SuggestedAnswer = z.infer<typeof suggestedAnswerSchema>;
-export type UntrustedAnswer = z.infer<typeof untrustedAnswerSchema>;
-export type FailedAnswer = z.infer<typeof failedAnswerSchema>;
 export type FlowSuggested = z.infer<typeof flowSuggestedSchema>;
 export type SuggestTrusted = z.infer<typeof suggestTrustedSchema>;

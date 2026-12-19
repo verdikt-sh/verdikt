@@ -97,14 +97,15 @@ function StepRow({
           {ageText(line, now)}
         </span>
       </div>
-      {line.stepRuns.map((stepRun) => (
-        <StepRunRow
-          key={stepRun.seq}
-          taskId={taskId}
-          stepRun={stepRun}
-          now={now}
-        />
-      ))}
+      {line.listsRuns &&
+        line.stepRuns.map((stepRun) => (
+          <StepRunRow
+            key={stepRun.seq}
+            taskId={taskId}
+            stepRun={stepRun}
+            now={now}
+          />
+        ))}
     </li>
   );
 }

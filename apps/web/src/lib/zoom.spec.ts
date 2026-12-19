@@ -8,7 +8,7 @@ import {
   PAN_STEP,
   wheelFactor,
   zoomAt,
-} from "~/features/reader/lib/mermaid/zoom";
+} from "~/lib/zoom";
 
 it("fits a small drawing above its natural size, centred with 56 px to spare", () => {
   const view = fit({ width: 1358, height: 774 }, { width: 699, height: 171 });

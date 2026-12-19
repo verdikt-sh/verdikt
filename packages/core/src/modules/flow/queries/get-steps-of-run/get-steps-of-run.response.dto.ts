@@ -8,8 +8,16 @@ export interface StepRunResponseDto extends TaskRunStepResponseDto {
   endedAt: string | null;
 }
 
+export interface StepEdgeResponseDto {
+  answer: string | null;
+  to: string | null;
+  taken: boolean;
+}
+
 export interface StepWithRunsResponseDto {
   id: string;
+  does: string;
+  next: StepEdgeResponseDto[];
   status: StepStatus;
   session: StepSession | null;
   max: number | null;

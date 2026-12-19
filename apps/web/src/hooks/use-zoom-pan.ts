@@ -1,5 +1,6 @@
 import { type RefObject, useLayoutEffect, useRef } from "react";
 
+import { formatPercent } from "~/lib/format";
 import {
   fit,
   KEY_IN,
@@ -11,8 +12,7 @@ import {
   type View,
   wheelFactor,
   zoomAt,
-} from "~/features/reader/lib/mermaid/zoom";
-import { formatPercent } from "~/lib/format";
+} from "~/lib/zoom";
 
 type ZoomPanTargets = {
   canvas: RefObject<HTMLElement | null>;
@@ -21,9 +21,22 @@ type ZoomPanTargets = {
   level: RefObject<HTMLElement | null>;
 };
 
-type ZoomPanOptions = { drawing: Size | null; enabled: boolean };
+type ZoomPanOptions = {
+  drawing: Size | null;
+  enabled: boolean;
+  wheel?: Wheel | undefined;
+  largestFit?: number | undefined;
+};
 
-type ZoomPan = { zoomIn: () => void; zoomOut: () => void; fit: () => void };
+type Wheel = "zooms" | "zooms-with-a-modifier";
+
+type Drawn = Size & { largest?: number | undefined };
+
+export type ZoomPan = {
+  zoomIn: () => void;
+  zoomOut: () => void;
+  fit: () => void;
+};
 
 type Elements = {
   canvas: HTMLElement;
@@ -76,7 +89,7 @@ function sizeOf(element: HTMLElement): Size {
   return { width: element.clientWidth, height: element.clientHeight };
 }
 
-function controllerOf(elements: Elements, drawing: Size): Controller {
+function controllerOf(elements: Elements, drawing: Drawn): Controller {
   let view = fit(sizeOf(elements.canvas), drawing);
   let fitted = true;
   const show = (next: View) => {
@@ -135,6 +148,12 @@ function dragOf(elements: Elements, zoom: Controller): () => void {
   let last: Point | null = null;
   const down = (event: PointerEvent) => {
     if (event.button !== 0) return;
+    if (
+      event.target instanceof Element &&
+      event.target.closest("button, a") !== null
+    ) {
+      return;
+    }
     last = { x: event.clientX, y: event.clientY };
     canvas.setPointerCapture(event.pointerId);
     canvas.setAttribute("data-dragging", "");
@@ -160,9 +179,19 @@ function dragOf(elements: Elements, zoom: Controller): () => void {
   };
 }
 
-function listen(elements: Elements, zoom: Controller): () => void {
+function listen(
+  elements: Elements,
+  { zoom, wheelZooms }: { zoom: Controller; wheelZooms: Wheel },
+): () => void {
   const { canvas, keys } = elements;
   const wheel = (event: WheelEvent) => {
+    if (
+      wheelZooms === "zooms-with-a-modifier" &&
+      !event.metaKey &&
+      !event.ctrlKey
+    ) {
+      return;
+    }
     event.preventDefault();
     const box = canvas.getBoundingClientRect();
     zoom.zoomBy(wheelFactor(event), {
@@ -198,7 +227,7 @@ function listen(elements: Elements, zoom: Controller): () => void {
 
 export function useZoomPan(
   targets: ZoomPanTargets,
-  { drawing, enabled }: ZoomPanOptions,
+  { drawing, enabled, wheel = "zooms", largestFit }: ZoomPanOptions,
 ): ZoomPan {
   const { canvas, layer, keys, level } = targets;
   const controller = useRef<Controller | null>(null);
@@ -211,14 +240,18 @@ export function useZoomPan(
       clearLevel(level);
       return;
     }
-    const zoom = controllerOf(elements, { width, height });
+    const zoom = controllerOf(elements, {
+      width,
+      height,
+      largest: largestFit,
+    });
     controller.current = zoom;
-    const stop = listen(elements, zoom);
+    const stop = listen(elements, { zoom, wheelZooms: wheel });
     return () => {
       stop();
       controller.current = null;
     };
-  }, [enabled, width, height, canvas, layer, keys, level]);
+  }, [enabled, width, height, largestFit, wheel, canvas, layer, keys, level]);
 
   return {
     zoomIn: () => controller.current?.zoomBy(KEY_IN),

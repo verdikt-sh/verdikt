@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useRef } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { useZoomPan } from "~/features/reader/hooks/use-zoom-pan";
+import { useZoomPan } from "~/hooks/use-zoom-pan";
 
 const observers = vi.hoisted(() => ({
   live: new Set<() => void>(),
@@ -29,15 +29,22 @@ class WatchingResizeObserver {
 function Zoomed({
   enabled = true,
   drawing = { width: 500, height: 100 },
+  wheel,
+  largestFit,
 }: {
   enabled?: boolean;
   drawing?: { width: number; height: number } | null;
+  wheel?: "zooms" | "zooms-with-a-modifier";
+  largestFit?: number;
 }) {
   const canvas = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const keys = useRef<HTMLDivElement>(null);
   const level = useRef<HTMLSpanElement>(null);
-  const zoom = useZoomPan({ canvas, layer, keys, level }, { drawing, enabled });
+  const zoom = useZoomPan(
+    { canvas, layer, keys, level },
+    { drawing, enabled, wheel, largestFit },
+  );
   return (
     <div ref={keys} data-testid="keys" tabIndex={-1}>
       <span ref={level} data-testid="level" />
@@ -51,7 +58,9 @@ function Zoomed({
         Fit
       </button>
       <div ref={canvas} data-testid="canvas">
-        <div ref={layer} data-testid="layer" />
+        <div ref={layer} data-testid="layer">
+          <button type="button">Node</button>
+        </div>
       </div>
     </div>
   );
@@ -119,6 +128,38 @@ it("zooms on the pointer at each wheel step, and keeps the page from scrolling",
   );
 });
 
+it("lets a plain wheel scroll the page when the wheel zooms only with a modifier", () => {
+  render(<Zoomed wheel="zooms-with-a-modifier" />);
+  const canvas = screen.getByTestId("canvas");
+
+  const plain = new WheelEvent("wheel", { deltaY: -100, cancelable: true });
+  act(() => {
+    canvas.dispatchEvent(plain);
+  });
+  expect(plain.defaultPrevented).toBe(false);
+  expect(levelShown()).toBe("200%");
+
+  for (const modifier of [{ metaKey: true }, { ctrlKey: true }]) {
+    const zooming = new WheelEvent("wheel", {
+      deltaY: -100,
+      cancelable: true,
+      ...modifier,
+    });
+    act(() => {
+      canvas.dispatchEvent(zooming);
+    });
+    expect(zooming.defaultPrevented).toBe(true);
+  }
+  expect(levelShown()).not.toBe("200%");
+});
+
+it("fits no larger than its largest fit", () => {
+  render(<Zoomed largestFit={1} />);
+
+  expect(levelShown()).toBe("100%");
+  expect(transform()).toBe("translate(306px, 106px) scale(1)");
+});
+
 it("zooms by the keys of the mockup, and moves by the arrows", () => {
   render(<Zoomed />);
   const keys = screen.getByTestId("keys");
@@ -169,6 +210,21 @@ it("follows a drag of the main button", () => {
 
   expect(transform()).toBe("translate(96px, 76px) scale(2)");
   expect(canvas).not.toHaveAttribute("data-dragging");
+});
+
+it("does not drag from a button inside the drawing", () => {
+  render(<Zoomed />);
+  const canvas = screen.getByTestId("canvas");
+
+  fireEvent.pointerDown(screen.getByRole("button", { name: "Node" }), {
+    button: 0,
+    clientX: 10,
+    clientY: 10,
+  });
+  fireEvent.pointerMove(canvas, { clientX: 40, clientY: 30 });
+
+  expect(canvas).not.toHaveAttribute("data-dragging");
+  expect(transform()).toBe("translate(56px, 56px) scale(2)");
 });
 
 it("does not drag with another button", () => {

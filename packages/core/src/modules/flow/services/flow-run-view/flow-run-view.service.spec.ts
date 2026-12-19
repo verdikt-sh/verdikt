@@ -254,6 +254,69 @@ describe("FlowRunViewService", () => {
     expect(steps.steps[3]?.stepRuns[0]?.endedAt).toBeNull();
   });
 
+  it("gives each step what it calls and every next: edge of the frozen flow, marking the edges the run took", () => {
+    const run = looped({ kind: "working-tree" });
+    playRounds(run, ["fail", "pass"]);
+
+    expect(
+      view.steps(run).steps.map(({ id, does, next }) => ({ id, does, next })),
+    ).toEqual([
+      {
+        id: "build",
+        does: "build",
+        next: [{ answer: null, to: "lint", taken: true }],
+      },
+      {
+        id: "lint",
+        does: "lint",
+        next: [{ answer: null, to: "test", taken: true }],
+      },
+      {
+        id: "test",
+        does: "scripts/test.sh",
+        next: [
+          { answer: "pass", to: "ship", taken: true },
+          { answer: "fail", to: "build", taken: true },
+        ],
+      },
+      {
+        id: "ship",
+        does: "ship",
+        next: [{ answer: null, to: "deploy", taken: false }],
+      },
+      {
+        id: "deploy",
+        does: "deploy",
+        next: [{ answer: null, to: null, taken: false }],
+      },
+    ]);
+  });
+
+  it("marks the edge to the end taken once the run is over", () => {
+    const run = FlowRunAggregate.start({
+      id: "run-1",
+      taskId: "task-1",
+      sessionId: "session-0",
+      ref: { level: "project", repoPath: "/code/platform", name: "one" },
+      source: { kind: "working-tree" },
+      snapshot: {
+        name: "one",
+        argument: "",
+        inputs: [],
+        steps: [skill("only", "new")],
+        launch: null,
+      },
+      at: LAUNCHED,
+    });
+    run.saved();
+    run.replyEnded({ seq: 0, marker: true, at: LATER });
+
+    expect(run.status).toBe("success");
+    expect(view.steps(run).steps[0]?.next).toEqual([
+      { answer: null, to: null, taken: true },
+    ]);
+  });
+
   it("names the base a run was launched from, and none for the local version", () => {
     const run = looped({ kind: "base", ref: "origin/main", commit: "c0ffee" });
 

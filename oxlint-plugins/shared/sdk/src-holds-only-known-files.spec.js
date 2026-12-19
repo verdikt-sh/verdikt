@@ -23,6 +23,7 @@ suite(rule, {
       "task-title.spec.ts",
       "storage-alert-words.ts",
       "storage-alert-words.spec.ts",
+      "shortcuts.ts",
       "system.contract.ts",
       "feature-flags.contract.ts",
       "electron-client.spec.ts",

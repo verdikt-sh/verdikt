@@ -168,7 +168,7 @@ function zoomLevel(overlay: Locator): Locator {
 }
 
 function layerOf(overlay: Locator): Locator {
-  return overlay.locator("[data-diagram-layer]");
+  return overlay.locator("[data-zoom-layer]");
 }
 
 async function transformOf(overlay: Locator): Promise<string> {
@@ -573,7 +573,7 @@ test("opens a diagram large, zooms, moves, fits, and closes on Esc without leavi
       await page.keyboard.press("0");
       await expect(zoomLevel(overlay)).toHaveText(opening ?? "");
 
-      const canvas = overlay.locator("[data-diagram-canvas]");
+      const canvas = overlay.locator("[data-zoom-canvas]");
       const box = await canvas.boundingBox();
       if (box === null) throw new Error("The canvas has no box.");
       const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };

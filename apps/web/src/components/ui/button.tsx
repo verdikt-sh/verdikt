@@ -54,6 +54,8 @@ const buttonVariants = cva(
           "rounded-none before:h-10 before:w-1 before:rounded-full before:bg-border before:transition-transform before:duration-150 before:content-[''] hover:before:scale-y-140 hover:before:bg-ring active:before:scale-y-160 focus-visible:border-transparent focus-visible:ring-0 focus-visible:before:bg-ring active:not-aria-[haspopup]:translate-y-0",
         "edge-zone":
           "text-transparent focus-visible:border-transparent active:not-aria-[haspopup]:translate-y-0",
+        "graph-node":
+          "border-border bg-card text-left font-normal hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60 active:not-aria-[haspopup]:translate-y-0 aria-pressed:ring-2 aria-pressed:ring-ring/60 aria-[current=step]:border-2 aria-[current=step]:border-foreground data-[reached=false]:border-dashed data-[reached=false]:text-muted-foreground",
         cover:
           "absolute inset-0 cursor-zoom-in rounded-[inherit] border-0 active:not-aria-[haspopup]:translate-y-0",
       },
@@ -81,6 +83,8 @@ const buttonVariants = cva(
         dot: "size-5 [&_svg:not([class*='size-'])]:size-3",
         "edge-zone": "h-auto w-4 rounded-none p-0",
         cover: "h-auto p-0",
+        "graph-node":
+          "size-full flex-col items-stretch justify-center gap-0.5 rounded-md px-2.5",
       },
     },
     defaultVariants: {

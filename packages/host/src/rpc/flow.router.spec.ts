@@ -262,6 +262,8 @@ describe("the flow routes", () => {
       steps: [
         {
           id: "research",
+          does: "research",
+          next: [{ answer: null, to: "implement", taken: true }],
           status: "success",
           session: "new",
           max: null,
@@ -282,6 +284,8 @@ describe("the flow routes", () => {
         },
         {
           id: "implement",
+          does: "implement",
+          next: [{ answer: null, to: null, taken: false }],
           status: "running",
           session: "new",
           max: null,

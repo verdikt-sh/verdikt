@@ -49,6 +49,8 @@ function scriptStepRun(
 function row(step: Partial<StepWithRuns> & { id: string }): StepWithRuns {
   return {
     id: step.id,
+    does: step.does ?? step.id,
+    next: step.next ?? [],
     status: step.status === undefined ? "success" : step.status,
     session: step.session === undefined ? "new" : step.session,
     max: step.max ?? null,
@@ -189,13 +191,13 @@ describe("stepLines", () => {
     ]);
   });
 
-  it("lists the step runs of a step played more than once", () => {
+  it("lines up the step runs of every step, and nests in the list only those of a step played more than once", () => {
     expect(
       lines.map((line) =>
         line.stepRuns.map((stepRun) => [stepRun.label, stepRun.note]),
       ),
     ).toEqual([
-      [],
+      [["Round 1", "Done"]],
       [
         ["Round 1", "after plan"],
         ["Round 2", "after review · 1 asked for rework"],
@@ -209,6 +211,13 @@ describe("stepLines", () => {
         ["review · 2", "Working"],
       ],
       [],
+    ]);
+    expect(lines.map((line) => line.listsRuns)).toEqual([
+      false,
+      true,
+      true,
+      true,
+      false,
     ]);
   });
 

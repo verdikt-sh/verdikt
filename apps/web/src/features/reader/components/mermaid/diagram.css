@@ -124,62 +124,22 @@
   font-weight: 400;
 }
 
-[data-diagram-zoom] {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-[data-zoom-level] {
-  width: 44px;
-  color: var(--muted-foreground);
-  font-size: var(--text-note-muted);
-  font-weight: var(--text-note-muted--font-weight);
-  line-height: var(--text-note-muted--line-height);
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
 [data-diagram-rule] {
   display: flex;
   height: 16px;
   margin: 0 6px;
 }
 
-[data-diagram-canvas] {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-  background-color: var(--card);
-  background-image: radial-gradient(
-    color-mix(in oklch, var(--foreground) 9%, transparent) 1px,
-    transparent 1px
-  );
-  background-size: 20px 20px;
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-}
-
-[data-diagram-canvas][data-dragging] {
-  cursor: grabbing;
-}
-
-[data-diagram-layer] {
-  position: absolute;
-  top: 0;
-  left: 0;
+[data-diagram-overlay] [data-zoom-layer] {
   width: max-content;
-  transform-origin: 0 0;
 }
 
-[data-diagram-layer] [data-diagram-svg] {
+[data-zoom-layer] [data-diagram-svg] {
   display: block;
   padding: 0;
 }
 
-[data-diagram-layer] [data-diagram-svg] > svg {
+[data-zoom-layer] [data-diagram-svg] > svg {
   max-width: none;
 }
 

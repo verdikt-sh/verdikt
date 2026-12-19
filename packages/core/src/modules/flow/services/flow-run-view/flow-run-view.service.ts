@@ -7,7 +7,9 @@ import type {
 import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import type {
   FlowLevel,
+  RouteEdge,
   RunStatus,
+  SnapshotStep,
   StepSession,
   StepTarget,
   Transition,
@@ -17,6 +19,7 @@ import {
   FlowReferenceDomainService,
   MASK,
 } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
+import { StepOrderVO } from "@repo/core/modules/flow/domain/step-order/step-order.vo";
 
 export interface FlowRunSkillStepView {
   kind: "skill";
@@ -89,8 +92,16 @@ export interface StepRunView extends TaskRunStepView {
   endedAt: string | null;
 }
 
+export interface StepEdgeView {
+  answer: string | null;
+  to: string | null;
+  taken: boolean;
+}
+
 export interface StepWithRunsView {
   id: string;
+  does: string;
+  next: StepEdgeView[];
   status: StepStatus;
   session: StepSession | null;
   max: number | null;
@@ -132,6 +143,8 @@ export class FlowRunViewService {
       base: run.source?.kind === "base" ? run.source.ref : null,
       steps: run.snapshot.steps.map((step, index): StepWithRunsView => ({
         id: step.id,
+        does: step.kind === "skill" ? step.skill : step.script.path,
+        next: this.edgesOf(run, index),
         status: statuses[index] ?? null,
         session: step.kind === "skill" ? step.session : null,
         max: step.route?.max ?? null,
@@ -209,6 +222,68 @@ export class FlowRunViewService {
       upcoming: after?.kind === "step" ? after.index : null,
       next: run.runs().targetAt(seq + 1),
     };
+  }
+
+  private edgesOf(run: FlowRunAggregate, index: number): StepEdgeView[] {
+    const steps = run.snapshot.steps;
+    const step = steps[index];
+    if (step === undefined) {
+      return [];
+    }
+    const order = new StepOrderVO({ ids: steps.map(({ id }) => id) });
+    const toward = (
+      edge: Omit<RouteEdge, "answer"> & { answer: string | null },
+    ) => {
+      const to = order.indexOf(edge.to, index);
+      return {
+        answer: edge.answer,
+        to: to === null ? null : (steps[to]?.id ?? null),
+      };
+    };
+    const taken = this.takenFrom(run, step);
+    return this.routeEdges(step).map((edge) => {
+      const shown = toward(edge);
+      return {
+        ...shown,
+        taken: taken.some(
+          (one) =>
+            one.to === shown.to &&
+            (shown.answer === null || one.answer === shown.answer),
+        ),
+      };
+    });
+  }
+
+  private routeEdges(
+    step: SnapshotStep,
+  ): (Omit<RouteEdge, "answer"> & { answer: string | null })[] {
+    const next = step.route?.next ?? null;
+    if (next === null) {
+      return [{ answer: null, to: { kind: "below" } }];
+    }
+    return next.kind === "jump" ? [{ answer: null, to: next.to }] : next.edges;
+  }
+
+  private takenFrom(
+    run: FlowRunAggregate,
+    step: SnapshotStep,
+  ): { to: string | null; answer: string | null }[] {
+    const plays = run.steps.filter(({ parentSeq }) => parentSeq === null);
+    return plays.flatMap((play, at) => {
+      if (play.stepId !== step.id) {
+        return [];
+      }
+      const after = plays[at + 1];
+      if (after === undefined && run.status !== "success") {
+        return [];
+      }
+      return [
+        {
+          to: after?.stepId ?? null,
+          answer: run.path().answerAt(play.seq),
+        },
+      ];
+    });
   }
 
   private stepRunOf(

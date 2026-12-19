@@ -189,6 +189,43 @@ export const stepScriptRunsSchema = z.strictObject({
   runs: z.array(stepScriptRunRowSchema),
 });
 
+export const suggestionSchema = z.strictObject({
+  value: z.string(),
+  label: z.string(),
+  url: z.string().nullable(),
+});
+
+export const suggestedAnswerSchema = z.strictObject({
+  kind: z.literal("suggestions"),
+  suggestions: z.array(suggestionSchema),
+});
+
+export const untrustedAnswerSchema = z.strictObject({
+  kind: z.literal("untrusted"),
+  script: z.string(),
+  reason: z.enum(["new", "changed"]),
+  fingerprint: z.string(),
+  content: z.string(),
+});
+
+export const failedAnswerSchema = z.strictObject({
+  kind: z.literal("failed"),
+  reason: z.enum([
+    "changed",
+    "timed-out",
+    "too-big",
+    "exited",
+    "invalid",
+    "superseded",
+  ]),
+});
+
+export const suggestAnswerSchema = z.discriminatedUnion("kind", [
+  suggestedAnswerSchema,
+  untrustedAnswerSchema,
+  failedAnswerSchema,
+]);
+
 export const scriptContract = {
   get: oc.input(scriptInputSchema).output(scriptRunSchema),
   watchRun: oc
@@ -230,3 +267,8 @@ export type StepScriptRead = z.infer<typeof stepScriptReadSchema>;
 export type StepScriptRunsInput = z.infer<typeof stepScriptRunsInputSchema>;
 export type StepScriptRunRow = z.infer<typeof stepScriptRunRowSchema>;
 export type StepScriptRuns = z.infer<typeof stepScriptRunsSchema>;
+export type Suggestion = z.infer<typeof suggestionSchema>;
+export type SuggestAnswer = z.infer<typeof suggestAnswerSchema>;
+export type SuggestedAnswer = z.infer<typeof suggestedAnswerSchema>;
+export type UntrustedAnswer = z.infer<typeof untrustedAnswerSchema>;
+export type FailedAnswer = z.infer<typeof failedAnswerSchema>;

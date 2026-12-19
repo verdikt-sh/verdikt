@@ -364,10 +364,15 @@ const ACTED_ON_IN_THE_TERMINAL = [
   "paste-in-terminal",
 ] as const satisfies readonly ShortcutId[];
 
+const ACTED_ON_IN_A_FLOW_RUN = [
+  "toggle-flow-graph",
+] as const satisfies readonly ShortcutId[];
+
 type WithTarget = Exclude<
   ShortcutId,
   | (typeof ACTED_ON_IN_THE_READER)[number]
   | (typeof ACTED_ON_IN_THE_TERMINAL)[number]
+  | (typeof ACTED_ON_IN_A_FLOW_RUN)[number]
 >;
 
 type Scene = {
@@ -383,9 +388,11 @@ const ESCAPE: KeyEvent[] = chord("Escape", []);
 const CONFIRM: KeyEvent[] = shortcut("confirm");
 
 function hasTarget(id: ShortcutId): id is WithTarget {
-  return ![...ACTED_ON_IN_THE_READER, ...ACTED_ON_IN_THE_TERMINAL].some(
-    (without) => without === id,
-  );
+  return [
+    ...ACTED_ON_IN_THE_READER,
+    ...ACTED_ON_IN_THE_TERMINAL,
+    ...ACTED_ON_IN_A_FLOW_RUN,
+  ].every((without) => without !== id);
 }
 
 function taskViewOf({ taskId }: Scene): string {
@@ -516,6 +523,7 @@ test("every fixed shortcut outside the reader does its action", async () => {
     "previous-tab",
     "go-to-tab",
     "switch-view",
+    "toggle-flow-graph",
     "copy-in-terminal",
     "paste-in-terminal",
   ]);

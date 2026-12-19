@@ -5,6 +5,7 @@ import type {
   StepScriptRuns,
   TaskRun,
 } from "@repo/sdk";
+import type { ShortcutFired } from "@repo/sdk/electron-bridge";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -12,10 +13,12 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import type * as Tooltips from "~/components/ui/tooltip";
 import type * as Component from "~/features/task-view/components/flow-run-line";
 
 const TASK_ID = "0190a4c0-0000-7000-8000-0000000000aa";
@@ -25,15 +28,26 @@ const host = vi.hoisted(() => ({
   stepsOfRun: vi.fn<(input: { runId: string }) => Promise<StepsOfRunRead>>(),
   runs: vi.fn<(input: { runId: string }) => Promise<StepScriptRuns>>(),
   author: vi.fn<() => Promise<CommentAuthor>>(),
+  shortcuts: new Set<(fired: ShortcutFired) => void>(),
 }));
 
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
-  return fakeHost({
-    flow: { stepsOfRun: host.stepsOfRun },
-    script: { runs: host.runs },
-    comment: { author: host.author },
-  });
+  return fakeHost(
+    {
+      flow: { stepsOfRun: host.stepsOfRun },
+      script: { runs: host.runs },
+      comment: { author: host.author },
+    },
+    {
+      onShortcut: (listener: (fired: ShortcutFired) => void) => {
+        host.shortcuts.add(listener);
+        return () => {
+          host.shortcuts.delete(listener);
+        };
+      },
+    },
+  );
 });
 
 const STEPS: StepsOfRun = {
@@ -42,6 +56,8 @@ const STEPS: StepsOfRun = {
   steps: [
     {
       id: "build",
+      does: "build",
+      next: [{ answer: null, to: "test", taken: true }],
       status: "success",
       session: "new",
       max: null,
@@ -62,6 +78,11 @@ const STEPS: StepsOfRun = {
     },
     {
       id: "test",
+      does: "scripts/test.sh",
+      next: [
+        { answer: "pass", to: "ship", taken: false },
+        { answer: "fail", to: "test", taken: true },
+      ],
       status: "running",
       session: null,
       max: 2,
@@ -92,7 +113,15 @@ const STEPS: StepsOfRun = {
         },
       ],
     },
-    { id: "ship", status: null, session: "new", max: null, stepRuns: [] },
+    {
+      id: "ship",
+      does: "ship",
+      next: [{ answer: null, to: null, taken: false }],
+      status: null,
+      session: "new",
+      max: null,
+      stepRuns: [],
+    },
   ],
 };
 
@@ -107,8 +136,12 @@ const RUN: TaskRun = {
 };
 
 let FlowRunLine: typeof Component.FlowRunLine;
+let TooltipProvider: typeof Tooltips.TooltipProvider;
 
 beforeEach(async () => {
+  localStorage.clear();
+  host.shortcuts.clear();
+  vi.stubGlobal("ResizeObserver", NoResizeObserver);
   host.stepsOfRun.mockReset();
   host.stepsOfRun.mockResolvedValue(STEPS);
   host.runs.mockReset();
@@ -132,7 +165,14 @@ beforeEach(async () => {
   vi.resetModules();
   ({ FlowRunLine } =
     await import("~/features/task-view/components/flow-run-line"));
+  ({ TooltipProvider } = await import("~/components/ui/tooltip"));
 });
+
+function press(id: ShortcutFired["id"]): void {
+  act(() => {
+    for (const listener of host.shortcuts) listener({ id, index: 0 });
+  });
+}
 
 function renderLine(run: TaskRun = RUN) {
   const client = new QueryClient({
@@ -147,7 +187,9 @@ function renderLine(run: TaskRun = RUN) {
   });
   render(
     <QueryClientProvider client={client}>
-      <RouterProvider router={router} />
+      <TooltipProvider>
+        <RouterProvider router={router} />
+      </TooltipProvider>
     </QueryClientProvider>,
   );
 }
@@ -304,4 +346,138 @@ it("lists no steps and shows no error when the host finds no such run", async ()
     screen.queryByText("The steps of this run could not be loaded."),
   ).not.toBeInTheDocument();
   expect(screen.queryByRole("list", { name: "Steps" })).not.toBeInTheDocument();
+});
+
+async function showGraph() {
+  renderLine();
+  await userEvent.click(await line());
+  await userEvent.click(await screen.findByRole("button", { name: "Graph" }));
+  return screen.findByRole("group", { name: "Flow graph" });
+}
+
+function node(graph: HTMLElement, name: RegExp) {
+  return within(graph).getByRole("button", { name });
+}
+
+it("shows the steps as a list first, and the graph in the same place with Graph", async () => {
+  renderLine();
+  await userEvent.click(await line());
+
+  const views = await screen.findByRole("group", { name: "View" });
+  expect(within(views).getByRole("button", { name: "List" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await userEvent.click(within(views).getByRole("button", { name: "Graph" }));
+
+  const graph = await screen.findByRole("group", { name: "Flow graph" });
+  expect(screen.queryByRole("list", { name: "Steps" })).not.toBeInTheDocument();
+  expect(within(graph).getByText("Read only")).toBeVisible();
+  expect(
+    within(graph).getByText("Drag to move · ⌘ + scroll to zoom"),
+  ).toBeVisible();
+  expect(
+    within(graph)
+      .getAllByRole("button", { name: /\/build|scripts\/test\.sh|\/ship/ })
+      .map((button) => button.dataset.step),
+  ).toEqual(["build", "test", "ship"]);
+  expect(within(graph).getByText("end")).toBeVisible();
+});
+
+it("keeps the last view of each task", async () => {
+  await showGraph();
+
+  document.body.replaceChildren();
+  renderLine();
+  await userEvent.click(await line());
+
+  expect(
+    await screen.findByRole("group", { name: "Flow graph" }),
+  ).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "List" }));
+  expect(await screen.findByRole("list", { name: "Steps" })).toBeVisible();
+});
+
+it("draws each node's title and counter on one line and its details below", async () => {
+  const graph = await showGraph();
+
+  const test = node(graph, /scripts\/test\.sh/);
+  expect(within(test).getByText("scripts/test.sh")).toBeVisible();
+  expect(within(test).getByText("2 runs")).toBeVisible();
+  expect(within(test).getByText("round 2 of 3")).toBeVisible();
+  expect(test).toHaveAccessibleDescription(/^Goes to ship/);
+  expect(test).toHaveAttribute("aria-current", "step");
+  expect(within(node(graph, /\/build/)).getByText("/build")).toBeVisible();
+  const ship = node(graph, /\/ship/);
+  expect(within(ship).getByText("Not reached")).toBeVisible();
+  expect(ship).toHaveAttribute("data-reached", "false");
+});
+
+it("tells on each node where its next: goes and labels the answers on the edges", async () => {
+  const graph = await showGraph();
+
+  expect(node(graph, /\/build/)).toHaveAccessibleDescription(
+    /Goes to test \(taken\)/,
+  );
+  expect(node(graph, /scripts\/test\.sh/)).toHaveAccessibleDescription(
+    /Goes to ship on pass, to test on fail \(taken\)/,
+  );
+  expect(node(graph, /\/ship/)).toHaveAccessibleDescription(/Goes to the end/);
+  expect(within(graph).getByText("pass")).toBeVisible();
+  expect(within(graph).getByText("fail")).toBeVisible();
+});
+
+it("fills the panel with the current step, then with the node clicked", async () => {
+  const graph = await showGraph();
+
+  const panel = screen.getByRole("region", { name: "Step test" });
+  expect(within(panel).getByText("Log")).toBeVisible();
+  expect(within(panel).getByText("round 2 of 3")).toBeVisible();
+  expect(within(panel).getByText("Runs · 2")).toBeVisible();
+  const opens = within(panel).getAllByRole("link", { name: /Open/ });
+  expect(opens.map((open) => open.getAttribute("href"))).toEqual([
+    `/tasks/${TASK_ID}/runs/run-1/steps/1`,
+    `/tasks/${TASK_ID}/runs/run-1/steps/2`,
+  ]);
+
+  await userEvent.click(node(graph, /\/build/));
+
+  const build = screen.getByRole("region", { name: "Step build" });
+  expect(node(graph, /\/build/)).toHaveAttribute("aria-pressed", "true");
+  expect(within(build).getByText("Session")).toBeVisible();
+  expect(within(build).getAllByText("Done")).toHaveLength(2);
+  expect(
+    within(build).getByRole("list", { name: "Sessions" }),
+  ).toHaveTextContent(/^Round 1\s*Done/);
+  expect(within(build).getByText("Sessions · 1")).toBeVisible();
+  expect(within(build).getByRole("link", { name: /Open/ })).toHaveAttribute(
+    "href",
+    `/tasks/${TASK_ID}/sessions/s-build`,
+  );
+
+  await userEvent.click(node(graph, /\/ship/));
+
+  const ship = screen.getByRole("region", { name: "Step ship" });
+  expect(within(ship).getByText("Sessions · 0")).toBeVisible();
+  expect(within(ship).queryByRole("link")).not.toBeInTheDocument();
+});
+
+it("opens the graph with ⌥⌘G, closes it with ⌥⌘G again or with esc", async () => {
+  renderLine();
+  const button = await line();
+
+  press("toggle-flow-graph");
+  expect(button).toHaveAttribute("aria-expanded", "true");
+  const graph = await screen.findByRole("group", { name: "Flow graph" });
+
+  press("toggle-flow-graph");
+  expect(await screen.findByRole("list", { name: "Steps" })).toBeVisible();
+  expect(graph).not.toBeInTheDocument();
+
+  press("toggle-flow-graph");
+  const again = await screen.findByRole("group", { name: "Flow graph" });
+  await userEvent.click(node(again, /\/build/));
+  await userEvent.keyboard("{Escape}");
+  expect(await screen.findByRole("list", { name: "Steps" })).toBeVisible();
+  expect(button).toHaveAttribute("aria-expanded", "true");
 });

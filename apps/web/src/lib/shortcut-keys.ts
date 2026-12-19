@@ -50,6 +50,10 @@ function modifierKeys(binding: ShortcutBinding, platform: string): string[] {
   return keys;
 }
 
+export function commandKeyOn(platform: string | null): string {
+  return platform === "darwin" ? "⌘" : "Ctrl";
+}
+
 export function actsWhereFocused(id: ShortcutId): boolean {
   return SHORTCUTS.find((candidate) => candidate.id === id)?.route === "local";
 }
