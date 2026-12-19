@@ -271,7 +271,7 @@ test(
       await nav.getByRole("link", { name: "Shortcuts" }).click();
       const shortcuts = page.getByRole("list", { name: "Shortcuts" });
       await expect(shortcuts.getByRole("listitem")).toHaveCount(
-        process.platform === "darwin" ? 25 : 27,
+        process.platform === "darwin" ? 26 : 28,
       );
       await expect(
         page.getByText(
