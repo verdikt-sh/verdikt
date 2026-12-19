@@ -11,6 +11,7 @@ import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { FlowDefaults } from "~/features/flows/components/flow-defaults";
 import { FlowHeading } from "~/features/flows/components/flow-heading";
+import { FlowInputs } from "~/features/flows/components/flow-inputs";
 import { FlowMenu } from "~/features/flows/components/flow-menu";
 import { FlowProblem } from "~/features/flows/components/flow-problem";
 import { StepCard } from "~/features/flows/components/step-card";
@@ -74,6 +75,7 @@ function FlowReader({ flow }: { flow: FlowDetail }) {
       <FlowHeading flow={flow} />
       {flow.problemDetail === null ? (
         <>
+          {flow.inputs.length > 0 && <FlowInputs inputs={flow.inputs} />}
           <FlowDefaults defaults={flow.defaults} models={models} />
           <FlowSteps flow={flow} models={models} />
         </>

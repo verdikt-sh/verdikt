@@ -1,10 +1,12 @@
 import type { ClaudeModel, FlowDefaults, FlowStep } from "@repo/sdk";
 import { Sparkles } from "lucide-react";
 
+import { Badge } from "~/components/ui/badge";
 import { Card } from "~/components/ui/card";
 import { modelOf } from "~/lib/choices";
 import { cn } from "~/lib/cn";
 import { EFFORT_LABELS } from "~/lib/effort";
+import { STEP_KINDS, stepTitleOf } from "~/lib/flow-step";
 
 type StepCardProps = {
   index: number;
@@ -38,7 +40,7 @@ export function StepCard({ index, step, defaults, models }: StepCardProps) {
       >
         <span className="text-note-muted tabular-nums">{index + 1}</span>
         <span className="flex min-w-0 flex-col font-mono">
-          <span className="truncate">/{step.skill}</span>
+          <span className="truncate">{stepTitleOf(step)}</span>
           {step.args === null ? null : (
             <span className="text-note-muted wrap-break-word">{step.args}</span>
           )}
@@ -52,8 +54,13 @@ export function StepCard({ index, step, defaults, models }: StepCardProps) {
           {step.problem ?? step.description}
         </span>
         <span className="flex items-center gap-1.5 px-2 text-note-muted">
-          <Sparkles aria-hidden="true" className="size-3.5" />
-          {settingsOf({ step, defaults, models })}
+          {step.kind === "skill" && (
+            <>
+              <Sparkles aria-hidden="true" className="size-3.5" />
+              {settingsOf({ step, defaults, models })}
+            </>
+          )}
+          <Badge variant="tag">{STEP_KINDS[step.kind]}</Badge>
         </span>
       </div>
     </Card>

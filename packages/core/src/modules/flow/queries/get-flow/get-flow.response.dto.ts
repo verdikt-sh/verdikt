@@ -59,7 +59,6 @@ export type FlowSourceResponseDto =
   | FlowInWorkingTreeResponseDto;
 
 export interface FlowDetailResponseDto extends FlowSummaryResponseDto {
-  editUrl: string | null;
   source: FlowSourceResponseDto | null;
   label: string;
   path: string;

@@ -116,7 +116,6 @@ const SHIP_SUMMARY: FlowSummary = {
 const SHIP: FlowDetail = {
   ...SHIP_SUMMARY,
   source: null,
-  editUrl: null,
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
   defaults: { model: null, effort: null, permissions: null },

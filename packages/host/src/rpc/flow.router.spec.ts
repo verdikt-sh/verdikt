@@ -424,6 +424,7 @@ describe("the flow routes", () => {
           flows: [
             expect.objectContaining({
               id: `project:${ROOT}:ship`,
+              inputCount: 0,
               chain: ["research", "implement"],
             }),
           ],
@@ -444,11 +445,10 @@ describe("the flow routes", () => {
     });
   });
 
-  it("reads a flow, its edit address on GitHub when its repo is cloned from there, and opens its file in the default editor", async () => {
+  it("reads a flow, a project flow at its base, and opens its file in the default editor", async () => {
     await expect(client.flow.get({ id: "personal::solo" })).resolves.toEqual(
       expect.objectContaining({
         id: "personal::solo",
-        editUrl: null,
         path: "~/.verdikt/flows/solo.yaml",
         defaults: { model: null, effort: null, permissions: null },
         inputs: [],
@@ -494,8 +494,6 @@ describe("the flow routes", () => {
           ref: "origin/main",
           commit: "a1b2c3d4e5f60718",
         },
-        editUrl:
-          "https://github.com/northwind/platform/blob/main/.verdikt/flows/ship.yaml",
       }),
     );
 

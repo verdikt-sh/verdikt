@@ -85,6 +85,7 @@ describe("ListFlowGroupsQuery", () => {
         level: "project",
         repoPath: FLOW_BED_ROOT,
         stepCount: 2,
+        inputCount: 0,
         chain: ["research", "open-pr"],
         extension: ".yaml",
         launchable: false,
@@ -153,6 +154,38 @@ describe("ListFlowGroupsQuery", () => {
     ]);
   });
 
+  it("counts the inputs a flow asks at launch, and none for a flow whose file has a problem", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      {
+        name: "ship",
+        text: [
+          "version: 2",
+          "inputs:",
+          "  goal: { type: prompt, required: true }",
+          "  issue: { type: [url, text] }",
+          "  base: { type: branch, default: main }",
+          "steps:",
+          "  - skill: research",
+          "",
+        ].join("\n"),
+      },
+      { name: "plain", text: "steps:\n  - skill: research\n" },
+      { name: "typo", text: "stpes:\n  - skill: research\n" },
+    ]);
+
+    const { groups } = await bed.queries.execute(new ListFlowGroupsQuery());
+
+    expect(
+      groups
+        .find((group) => group.repoPath === FLOW_BED_ROOT)
+        ?.flows.map(({ name, inputCount }) => ({ name, inputCount })),
+    ).toEqual([
+      { name: "plain", inputCount: 0 },
+      { name: "ship", inputCount: 3 },
+      { name: "typo", inputCount: 0 },
+    ]);
+  });
+
   it("gives no group when no flow is anywhere", async () => {
     await expect(
       bed.queries.execute(new ListFlowGroupsQuery()),
@@ -215,6 +248,7 @@ describe("ListFlowGroupsQuery with the organisation plugin", () => {
         level: "organisation",
         repoPath: null,
         stepCount: 1,
+        inputCount: 0,
         chain: ["northwind:review"],
         extension: ".yaml",
         launchable: true,

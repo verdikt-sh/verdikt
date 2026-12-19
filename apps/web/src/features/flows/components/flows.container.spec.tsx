@@ -15,6 +15,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
@@ -73,6 +74,7 @@ const ORGANISATION_GROUP: FlowGroups["groups"][number] = {
       level: "organisation",
       repoPath: null,
       stepCount: 1,
+      inputCount: 0,
       chain: ["northwind:review"],
       extension: ".yaml",
       launchable: true,
@@ -90,6 +92,7 @@ const SHIP_ENTRY: FlowEntry = {
   level: "project",
   repoPath: ROOT,
   stepCount: 2,
+  inputCount: 3,
   chain: ["research", "implement"],
   extension: ".yaml",
   launchable: true,
@@ -120,6 +123,7 @@ const GROUPS: FlowGroups = {
           level: "personal",
           repoPath: null,
           stepCount: 1,
+          inputCount: 0,
           chain: ["deploy"],
           extension: ".yaml",
           launchable: false,
@@ -143,7 +147,6 @@ const SHIP: FlowDetail = {
   problem: null,
   draft: false,
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5f60718" },
-  editUrl: null,
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
   defaults: { model: null, effort: "high", permissions: "default" },
@@ -187,8 +190,6 @@ const ORGANISATION_SHIP: FlowDetail = {
   repoPath: null,
   stepCount: 1,
   source: null,
-  editUrl:
-    "https://github.com/northwind/agent-skills/blob/HEAD/flows/ship.yaml",
   label: "northwind/agent-skills",
   path: "flows/ship.yaml",
   defaults: { model: null, effort: "high", permissions: "default" },
@@ -207,6 +208,54 @@ const ORGANISATION_SHIP: FlowDetail = {
     },
   ],
 };
+
+const INPUTS: FlowDetail["inputs"] = [
+  {
+    name: "goal",
+    types: ["prompt"],
+    required: true,
+    default: null,
+    label: null,
+    description: null,
+    options: [],
+    many: false,
+    min: null,
+    max: null,
+    suggests: false,
+    strict: false,
+    secret: false,
+  },
+  {
+    name: "issue",
+    types: ["url", "text"],
+    required: false,
+    default: null,
+    label: null,
+    description: null,
+    options: [],
+    many: false,
+    min: null,
+    max: null,
+    suggests: true,
+    strict: false,
+    secret: false,
+  },
+  {
+    name: "base",
+    types: ["branch"],
+    required: false,
+    default: "main",
+    label: null,
+    description: null,
+    options: [],
+    many: false,
+    min: null,
+    max: null,
+    suggests: false,
+    strict: false,
+    secret: false,
+  },
+];
 
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
@@ -286,19 +335,65 @@ function detailOf(id: string): string {
   return `/flows/${encodeURIComponent(id)}`;
 }
 
-it("lists the flows grouped by place, with the path of each group, the chain of skills and the count", async () => {
+function rowOf(region: HTMLElement, token: string): HTMLElement {
+  const row = within(region)
+    .getAllByRole("link")
+    .find((link) => within(link).queryByText(token, { exact: true }) !== null);
+  if (row === undefined) {
+    throw new Error(`No row for ${token}`);
+  }
+  return row;
+}
+
+it("lists the flows grouped by place, with the path of each group, the chain of skills, the inputs asked at launch and the count", async () => {
   renderAt("/flows");
 
   const platform = await screen.findByRole("region", { name: /^platform/u });
   expect(platform).toHaveTextContent("platform.verdikt/flows/");
-  expect(within(platform).getByRole("link")).toHaveTextContent(
-    "/shipResearch then build.researchimplement",
+  expect(rowOf(platform, "/ship")).toHaveTextContent(
+    "/shipResearch then build.researchimplement3 inputs",
   );
   const personal = screen.getByRole("region", { name: /^Personal/u });
-  expect(within(personal).getByRole("link")).toHaveTextContent(
-    "Step 1 calls /deploy, a skill this repo does not have.",
+  expect(rowOf(personal, "/solo")).toHaveTextContent(
+    /^\/soloStep 1 calls \/deploy, a skill this repo does not have\.deploy$/u,
   );
   expect(screen.getByRole("banner")).toHaveTextContent("Flows2");
+});
+
+it("says one input in the singular", async () => {
+  host.groups.mockResolvedValue({
+    groups: GROUPS.groups.map((group) =>
+      group.flows.includes(SHIP_ENTRY)
+        ? { ...group, flows: [{ ...SHIP_ENTRY, inputCount: 1 }] }
+        : group,
+    ),
+  });
+  renderAt("/flows");
+
+  const platform = await screen.findByRole("region", { name: /^platform/u });
+  expect(rowOf(platform, "/ship")).toHaveTextContent(/1 input$/u);
+});
+
+it("starts a new task with a flow from the New task its row shows, the flow already chosen", async () => {
+  const user = userEvent.setup();
+  const view = renderAt("/flows");
+
+  const platform = await screen.findByRole("region", { name: /^platform/u });
+  await user.click(within(platform).getByRole("link", { name: "New task" }));
+
+  await vi.waitFor(() => {
+    expect(view.pathname()).toBe("/new-task");
+  });
+  expect(view.search()).toEqual({ flow: SHIP_ID });
+});
+
+it("shows no New task on the row of a flow that cannot start", async () => {
+  renderAt("/flows");
+
+  const personal = await screen.findByRole("region", { name: /^Personal/u });
+  expect(
+    within(personal).queryByRole("link", { name: "New task" }),
+  ).not.toBeInTheDocument();
 });
 
 it("says there is no flow yet when no place has one", async () => {
@@ -331,8 +426,11 @@ it("shows a flow read-only: breadcrumb, name, description, place, defaults and s
   expect(screen.getByText("High · Default permissions")).toBeVisible();
   const steps = screen.getByRole("list", { name: "Steps" });
   expect(steps).toHaveTextContent(
-    "1/researchMap how the code works today.HighGoes on by itself2/implementMedium",
+    "1/researchMap how the code works today.HighSessionGoes on by itself2/implementMediumSession",
   );
+  expect(
+    screen.queryByRole("list", { name: "Inputs" }),
+  ).not.toBeInTheDocument();
   expect(
     await screen.findByRole("button", { name: "Open in Zed" }),
   ).toBeVisible();
@@ -342,6 +440,48 @@ it("shows a flow read-only: breadcrumb, name, description, place, defaults and s
       .getAllByRole("button")
       .map((button) => button.textContent),
   ).toEqual(["Open in Zed"]);
+});
+
+it("lists the inputs a flow asks at launch, with their types and whether each is required, optional or has a default", async () => {
+  host.get.mockResolvedValue({ ...SHIP, inputs: INPUTS });
+  renderAt(detailOf(SHIP_ID));
+
+  const inputs = await screen.findByRole("list", { name: "Inputs" });
+  expect(
+    within(inputs)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent),
+  ).toEqual([
+    "goalpromptrequired",
+    "issue[url, text]optional",
+    "basebranchdefault main",
+  ]);
+  expect(screen.getByRole("region", { name: /^Inputs/u })).toHaveTextContent(
+    /^Inputs3/u,
+  );
+});
+
+it("names a script step by its script, as a script, with no model", async () => {
+  host.get.mockResolvedValue({
+    ...SHIP,
+    steps: SHIP.steps.map((step, index) =>
+      index === 0
+        ? step
+        : {
+            ...step,
+            id: "test",
+            kind: "script",
+            skill: "./scripts/test.sh",
+            effort: null,
+          },
+    ),
+  });
+  renderAt(detailOf(SHIP_ID));
+
+  const steps = await screen.findByRole("list", { name: "Steps" });
+  expect(within(steps).getAllByRole("listitem").at(-1)).toHaveTextContent(
+    /^2\.\/scripts\/test\.shScript$/u,
+  );
 });
 
 it("shows a step's args under its skill, as written in the file", async () => {
@@ -367,25 +507,6 @@ it("opens the file of a flow its repo does not host on GitHub in the default edi
   await vi.waitFor(() => {
     expect(host.open).toHaveBeenCalledWith({ id: SHIP_ID });
   });
-});
-
-it("edits a flow of a repo hosted on GitHub there, and offers no editor", async () => {
-  const opened = vi.fn();
-  vi.stubGlobal("open", opened);
-  const editUrl =
-    "https://github.com/northwind/platform/blob/main/.verdikt/flows/ship.yaml";
-  host.get.mockResolvedValue({ ...SHIP, editUrl });
-  renderAt(detailOf(SHIP_ID));
-
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Edit on GitHub" }),
-  );
-
-  expect(opened).toHaveBeenCalledWith(editUrl, "_blank", "noopener");
-  expect(
-    screen.queryByRole("button", { name: /^Open in/u }),
-  ).not.toBeInTheDocument();
-  expect(host.open).not.toHaveBeenCalled();
 });
 
 it("marks a flow written in a .yml file, and shows the flow problem of each flow that is not launchable in red", async () => {
@@ -418,7 +539,8 @@ it("marks a flow written in a .yml file, and shows the flow problem of each flow
   const platformRegion = await screen.findByRole("region", {
     name: /^platform/u,
   });
-  const [ship, typo] = within(platformRegion).getAllByRole("link");
+  const ship = rowOf(platformRegion, "/ship");
+  const typo = rowOf(platformRegion, "/typo");
   expect(ship).toHaveTextContent("/ship.ymlResearch then build.");
   expect(
     within(typo ?? document.body).getByText(
@@ -444,9 +566,7 @@ it("marks a flow only the working tree has as a local draft, in the list and on 
   const platformRegion = await screen.findByRole("region", {
     name: /^platform/u,
   });
-  expect(within(platformRegion).getByRole("link")).toHaveTextContent(
-    "/shipLocal draft",
-  );
+  expect(rowOf(platformRegion, "/ship")).toHaveTextContent("/shipLocal draft");
 });
 
 it("marks a local draft on its page", async () => {
@@ -608,16 +728,14 @@ it("lists the organisation's flows first, under its name and repository, and fet
   expect(regions[0]).toHaveAccessibleName(/^Northwind/u);
   expect(regions[0]).toHaveTextContent("Northwindnorthwind/agent-skills");
   expect(
-    within(regions[0] ?? document.body).getByRole("link"),
+    rowOf(regions[0] ?? document.body, "/northwind:ship"),
   ).toHaveTextContent(
     "/northwind:shipReview then open the PR.northwind:review",
   );
   expect(host.refresh).toHaveBeenCalledTimes(1);
 });
 
-it("shows an organisation flow read-only, with a way to edit it on GitHub", async () => {
-  const opened = vi.fn();
-  vi.stubGlobal("open", opened);
+it("shows an organisation flow read-only, opened in the editor and never edited on GitHub", async () => {
   host.get.mockResolvedValue(ORGANISATION_SHIP);
   renderAt(detailOf(ORGANISATION_ID));
 
@@ -631,19 +749,13 @@ it("shows an organisation flow read-only, with a way to edit it on GitHub", asyn
   expect(screen.getByText("High · Default permissions")).toBeVisible();
   expect(screen.getByText("/northwind:review")).toBeVisible();
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  await screen.findByRole("button", { name: "Open in Zed" });
   expect(
     screen
       .getAllByRole("button")
       .map((button) => button.getAttribute("aria-label") ?? button.textContent),
-  ).toEqual(["More actions", "Edit on GitHub"]);
-
-  fireEvent.click(screen.getByRole("button", { name: "Edit on GitHub" }));
-
-  expect(opened).toHaveBeenCalledWith(
-    "https://github.com/northwind/agent-skills/blob/HEAD/flows/ship.yaml",
-    "_blank",
-    "noopener",
-  );
+  ).toEqual(["More actions", "Open in Zed"]);
+  expect(screen.queryByText("Edit on GitHub")).not.toBeInTheDocument();
 });
 
 it("opens a flow in the editor from the right click on its row, after starting a new task with it", async () => {
@@ -651,7 +763,7 @@ it("opens a flow in the editor from the right click on its row, after starting a
 
   const platform = await screen.findByRole("region", { name: /^platform/u });
   const menu = await vi.waitFor(() => {
-    fireEvent.contextMenu(within(platform).getByRole("link"));
+    fireEvent.contextMenu(rowOf(platform, "/ship"));
     return screen.getByRole("menu");
   });
   await vi.waitFor(() => {
@@ -676,7 +788,7 @@ it("starts a new task with a flow from the right click on its row, the flow alre
 
   const platform = await screen.findByRole("region", { name: /^platform/u });
   const menu = await vi.waitFor(() => {
-    fireEvent.contextMenu(within(platform).getByRole("link"));
+    fireEvent.contextMenu(rowOf(platform, "/ship"));
     return screen.getByRole("menu");
   });
   fireEvent.click(
@@ -694,7 +806,7 @@ it("offers no new task with a flow that cannot start", async () => {
 
   const personal = await screen.findByRole("region", { name: /^Personal/u });
   const menu = await vi.waitFor(() => {
-    fireEvent.contextMenu(within(personal).getByRole("link"));
+    fireEvent.contextMenu(rowOf(personal, "/solo"));
     return screen.getByRole("menu");
   });
   expect(
@@ -704,12 +816,7 @@ it("offers no new task with a flow that cannot start", async () => {
   ).toEqual(["Open in editor"]);
 });
 
-it("opens a flow in the editor from the … of its page, even one edited on GitHub", async () => {
-  host.get.mockResolvedValue({
-    ...SHIP,
-    editUrl:
-      "https://github.com/northwind/platform/blob/main/.verdikt/flows/ship.yaml",
-  });
+it("opens a flow in the editor from the … of its page", async () => {
   renderAt(detailOf(SHIP_ID));
 
   fireEvent.pointerDown(

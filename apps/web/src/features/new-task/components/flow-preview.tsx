@@ -8,18 +8,10 @@ import { Badge } from "~/components/ui/badge";
 import { buttonVariants } from "~/components/ui/button";
 import { labelOf } from "~/features/new-task/lib/flow-form";
 import { flowGraph } from "~/lib/flow-graph";
+import { asksValue, inputNeedLabel, inputNeedOf } from "~/lib/flow-input";
 import { stepCountOf } from "~/lib/flow-node";
+import { STEP_KINDS, stepTitleOf } from "~/lib/flow-step";
 import { MESSAGES } from "~/lib/messages";
-
-const KINDS = {
-  skill: "Session",
-  script: "Script",
-  unknown: "Unknown",
-} as const satisfies Record<FlowStep["kind"], string>;
-
-function titleOf(step: FlowStep): string {
-  return step.kind === "skill" ? `/${step.skill}` : step.skill;
-}
 
 function StepList({ steps }: { steps: readonly FlowStep[] }) {
   return (
@@ -29,9 +21,11 @@ function StepList({ steps }: { steps: readonly FlowStep[] }) {
           <span className="w-5 shrink-0 text-right text-detail-muted tabular-nums">
             {index + 1}
           </span>
-          <span className="min-w-0 truncate font-mono">{titleOf(step)}</span>
+          <span className="min-w-0 truncate font-mono">
+            {stepTitleOf(step)}
+          </span>
           <span className="ml-auto shrink-0 text-detail-muted">
-            {KINDS[step.kind]}
+            {STEP_KINDS[step.kind]}
           </span>
         </li>
       ))}
@@ -59,10 +53,10 @@ function PreviewGraph({ steps }: { steps: readonly FlowStep[] }) {
               })}
             >
               <span className="min-w-0 truncate font-mono text-item">
-                {titleOf(step)}
+                {stepTitleOf(step)}
               </span>
               <span className="truncate text-detail-muted">
-                {KINDS[step.kind]}
+                {STEP_KINDS[step.kind]}
               </span>
             </span>
           </PlacedBox>
@@ -84,12 +78,14 @@ export function AsksFor({ flow }: { flow: FlowDetail }) {
           <li key={input.name}>
             <Badge variant="tag">
               {labelOf(input)}
-              {input.required ? (
+              {asksValue(input) ? (
                 <span aria-label="required" className="text-destructive">
                   *
                 </span>
               ) : (
-                <span className="text-detail-muted">optional</span>
+                <span className="text-detail-muted">
+                  {inputNeedLabel(inputNeedOf(input))}
+                </span>
               )}
             </Badge>
           </li>

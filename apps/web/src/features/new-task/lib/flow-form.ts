@@ -1,5 +1,6 @@
 import type { FilledInputs, FlowDetail, FlowInput, InputType } from "@repo/sdk";
 
+import { asksValue, defaultOf } from "~/lib/flow-input";
 import { messageOf } from "~/lib/messages";
 
 export type FormValues = Readonly<Record<string, string>>;
@@ -52,8 +53,9 @@ function startOf(
   input: FlowInput,
   source: FlowDetail["source"],
 ): string | null {
-  if (input.default !== null) {
-    return input.default;
+  const value = defaultOf(input);
+  if (value !== null) {
+    return value;
   }
   if (controlOf(input) === "switch") {
     return SWITCH_OFF;
@@ -79,9 +81,7 @@ export function missingOf(
   return Object.fromEntries(
     inputs
       .filter(
-        (input) =>
-          input.required &&
-          ((values[input.name] ?? "").trim() || (input.default ?? "")) === "",
+        (input) => asksValue(input) && (values[input.name] ?? "").trim() === "",
       )
       .map((input) => [
         input.name,
