@@ -13,6 +13,7 @@ import type {
   FlowRunProps,
   GoneOn,
   GoOnInput,
+  KeptResults,
   OneMoreRoundInput,
   OutputInput,
   ReplyEndInput,
@@ -22,6 +23,7 @@ import type {
   ScriptEnd,
   ScriptEndInput,
   SkipInput,
+  StartAgainInput,
   StartFlowRunInput,
   StepStartInput,
   TakenBackStep,
@@ -63,6 +65,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
         snapshot: input.snapshot,
         status: "running",
         steps: [],
+        kept: null,
         startedAt: input.at,
         endedAt: null,
         pausedAt: null,
@@ -74,8 +77,67 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     return run;
   }
 
+  public static startAgain(input: StartAgainInput): FlowRunAggregate {
+    const run = new FlowRunAggregate({
+      id: input.id,
+      props: {
+        taskId: input.taskId,
+        ref: input.ref,
+        source: input.source,
+        snapshot: input.snapshot,
+        status: "running",
+        steps: input.kept.map((step) => step.keptIn(input.id)),
+        kept: input.keptResults,
+        startedAt: input.at,
+        endedAt: null,
+        pausedAt: null,
+      },
+      createdAt: input.at,
+      updatedAt: input.at,
+    });
+    run.entersStep({
+      index: input.index,
+      sessionId: run.sessionFor(input.index, input.sessionId),
+      at: input.at,
+    });
+    return run;
+  }
+
   public get taskId(): string {
     return this.props.taskId;
+  }
+
+  public numberIn(runs: readonly FlowRunAggregate[]): number {
+    return runs.filter(
+      (other) =>
+        this.sameFlowAs(other) &&
+        (other.startedAt.getTime() < this.startedAt.getTime() ||
+          (other.startedAt.getTime() === this.startedAt.getTime() &&
+            other.id <= this.id)),
+    ).length;
+  }
+
+  public startsAgainAt(now: Date): Date {
+    return new Date(Math.max(now.getTime(), this.startedAt.getTime() + 1));
+  }
+
+  public isOneOfManyIn(runs: readonly FlowRunAggregate[]): boolean {
+    return runs.some((other) => other.id !== this.id && this.sameFlowAs(other));
+  }
+
+  public nextNumberIn(runs: readonly FlowRunAggregate[]): number {
+    return runs.filter((other) => this.sameFlowAs(other)).length + 1;
+  }
+
+  public keptFromNumberIn(runs: readonly FlowRunAggregate[]): number | null {
+    const runId = this.steps.find((step) => step.isKept())?.keptRunId() ?? null;
+    return runs.find(({ id }) => id === runId)?.numberIn(runs) ?? null;
+  }
+
+  private sameFlowAs(other: FlowRunAggregate): boolean {
+    return (
+      other.taskId === this.taskId && other.snapshot.name === this.snapshot.name
+    );
   }
 
   public get ref(): FlowRef {
@@ -118,10 +180,18 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     return this.props.steps.find((step) => step.seq === seq) ?? null;
   }
 
+  public get kept(): KeptResults | null {
+    return this.props.kept;
+  }
+
   public runs(): StepRunsEntity {
     return new StepRunsEntity({
       id: this.id,
-      props: { snapshot: this.props.snapshot, steps: this.props.steps },
+      props: {
+        snapshot: this.props.snapshot,
+        steps: this.props.steps,
+        kept: this.props.kept,
+      },
       createdAt: this.createdAt,
       updatedAt: this.updatedAt,
     });
@@ -543,10 +613,9 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       return { kind: "next", step };
     }
     if (step.items === null || step.items.length > 0) {
-      return {
-        kind: "next",
-        step: first === null ? step : this.added(first, at),
-      };
+      return first === null
+        ? { kind: "next", step }
+        : this.itemEntered(first, { nextSessionId: sessionId, at });
     }
     step.records(this.runs().collected(step), at);
     return this.goesOn({
@@ -597,6 +666,18 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       : choices.outputsOf(choice, input.answer);
   }
 
+  private itemEntered(
+    item: StepRunEntity,
+    { nextSessionId, at }: { nextSessionId: string | null; at: Date },
+  ): GoneOn {
+    if (!item.isKept()) {
+      return { kind: "next", step: this.added(item, at) };
+    }
+    this.props.steps = [...this.props.steps, item];
+    this.touch(at);
+    return this.goesOn({ current: item, status: "success", nextSessionId, at });
+  }
+
   private added(step: StepRunEntity, at: Date): StepRunEntity {
     this.props.steps = [...this.props.steps, step];
     this.#pending = this.#pending.started(step, at);
@@ -620,7 +701,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
           : null;
       if (item !== null) {
         this.props.status = "running";
-        return { kind: "next", step: this.added(item, at) };
+        return this.itemEntered(item, { nextSessionId, at });
       }
       parent.records(this.runs().collected(parent), at);
     }
@@ -691,6 +772,9 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
   }
 
   private ends({ current, status, at }: FinishInput): void {
+    if (current.isKept()) {
+      return;
+    }
     current.ends(status, at);
     this.#pending = this.#pending.ended({ seq: current.seq, status, at });
   }

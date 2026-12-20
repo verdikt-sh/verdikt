@@ -146,6 +146,7 @@ export interface TaskRunStepView {
   status: RunStatus;
   target: StepTarget;
   item: TaskRunItemView | null;
+  kept: boolean;
 }
 
 export interface StepOutputView {
@@ -172,6 +173,9 @@ export interface TaskRunView {
   taskId: string;
   runId: string;
   flowName: string;
+  number: number;
+  keptFrom: number | null;
+  numbered: boolean;
   level: FlowLevel;
   status: RunStatus;
   currentSeq: number | null;

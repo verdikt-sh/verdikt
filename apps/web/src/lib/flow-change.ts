@@ -1,8 +1,7 @@
 import type { ChangedStep, FlowComparison, FlowDetail } from "@repo/sdk";
 
+import { STEP } from "~/lib/flow-node";
 import { formatCount, formatCounted, type Noun } from "~/lib/format";
-
-const STEP: Noun = { one: "step", other: "steps" };
 
 const LINK: Noun = { one: "link changed", other: "links changed" };
 

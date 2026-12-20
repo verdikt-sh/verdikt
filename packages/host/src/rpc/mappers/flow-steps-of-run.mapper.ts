@@ -58,6 +58,7 @@ export function toStepsOfRun(
             ? toSessionTarget(stepRun.target)
             : toStepRunTarget(stepRun.target),
         item: stepRun.item,
+        kept: stepRun.kept,
         outputs: stepRun.outputs.map(toStepOutput),
         answer: stepRun.answer,
         startedAt: stepRun.startedAt,

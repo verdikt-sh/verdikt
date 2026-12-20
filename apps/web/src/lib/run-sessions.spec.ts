@@ -13,6 +13,7 @@ function sessionStep(seq: number, sessionId: string): TaskRunStep {
     stepId: `step-${String(seq)}`,
     round: 0,
     looped: false,
+    kept: false,
     status: "success",
     target: { kind: "session", sessionId },
     item: null,

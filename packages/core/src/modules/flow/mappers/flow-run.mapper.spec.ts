@@ -31,6 +31,7 @@ function storedWith(flowSnapshot: string) {
       started_at: AT,
       ended_at: null,
       paused_at: null,
+      kept_results: null,
       created_at: AT,
       updated_at: AT,
     },

@@ -77,6 +77,19 @@ function ids(tasks: readonly Task[]): string[] {
   return tasks.map((kept) => kept.id);
 }
 
+function keptStep(seq: number, stepId: string) {
+  return {
+    seq,
+    stepId,
+    round: 0,
+    looped: false,
+    kept: true,
+    status: "success" as const,
+    target: { kind: "step" as const, runId: "r2", seq },
+    item: null,
+  };
+}
+
 describe("toTreeRows", () => {
   it("lists Pinned then Tasks, each task folded until it is expanded", () => {
     expect(keys(toTreeRows(TASKS, { expanded: new Set() }))).toEqual([
@@ -177,6 +190,9 @@ function run(options: Partial<TaskRun> = {}): TaskRun {
     taskId: "f",
     runId: "r",
     flowName: "ship",
+    number: 1,
+    keptFrom: null,
+    numbered: false,
     status: "running",
     stepIndex: 2,
     stepCount: 4,
@@ -187,6 +203,7 @@ function run(options: Partial<TaskRun> = {}): TaskRun {
         stepId: "plan",
         round: 0,
         looped: false,
+        kept: false,
         status: "success",
         target: { kind: "session", sessionId: "f1" },
         item: null,
@@ -196,6 +213,7 @@ function run(options: Partial<TaskRun> = {}): TaskRun {
         stepId: "tests",
         round: 0,
         looped: false,
+        kept: false,
         status: "success",
         target: { kind: "step", runId: "r", seq: 1 },
         item: null,
@@ -205,6 +223,7 @@ function run(options: Partial<TaskRun> = {}): TaskRun {
         stepId: "review",
         round: 1,
         looped: true,
+        kept: false,
         status: "running",
         target: { kind: "session", sessionId: "f2" },
         item: null,
@@ -259,6 +278,46 @@ describe("a task that runs a flow", () => {
     expect(rows[7]).toMatchObject({ kind: "new-session", standalone: true });
   });
 
+  it("folds the steps a run kept from an earlier run into one line, and numbers the runs of one flow", () => {
+    const again = run({
+      runId: "r2",
+      number: 2,
+      keptFrom: 1,
+      numbered: true,
+      steps: [
+        keptStep(0, "plan"),
+        keptStep(1, "tests"),
+        {
+          seq: 2,
+          stepId: "review",
+          round: 0,
+          looped: false,
+          kept: false,
+          status: "running",
+          target: { kind: "session", sessionId: "f2" },
+          item: null,
+        },
+      ],
+    });
+    const rows = toTreeRows([flowTask], {
+      expanded,
+      runs: [again, run({ status: "success" })],
+    });
+
+    expect(rows[2]).toMatchObject({ kind: "run", numbered: true });
+    expect(rows[3]).toMatchObject({
+      kind: "step",
+      label: "2 steps from run 1",
+      kept: true,
+      setSize: 2,
+      posInSet: 1,
+    });
+    expect(rows[4]).toMatchObject({ label: "Session f2", posInSet: 2 });
+    expect(
+      toTreeRows([flowTask], { expanded, runs: [run()] })[2],
+    ).toMatchObject({ kind: "run", numbered: false });
+  });
+
   it("labels each item run of a foreach: step after the item it plays", () => {
     const rows = toTreeRows([flowTask], {
       expanded,
@@ -270,6 +329,7 @@ describe("a task that runs a flow", () => {
               stepId: "fix",
               round: 0,
               looped: false,
+              kept: false,
               status: "success",
               target: { kind: "session", sessionId: "f1" },
               item: { index: 0, count: 2, label: "auth" },
@@ -279,6 +339,7 @@ describe("a task that runs a flow", () => {
               stepId: "fix",
               round: 1,
               looped: true,
+              kept: false,
               status: "running",
               target: { kind: "session", sessionId: "f2" },
               item: { index: 1, count: 2, label: "billing" },

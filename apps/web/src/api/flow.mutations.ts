@@ -6,6 +6,7 @@ import type {
   NextStepInput,
   PrepareFlowInput,
   RestartRunInput,
+  RunAgainInput,
   RunInput,
   RunStepInput,
   SignInServerInput,
@@ -141,6 +142,24 @@ export function useRestartRun() {
     mutationKey: orpc.flow.restartRun.mutationKey(),
     mutationFn: (input: RestartRunInput) => orpc.flow.restartRun.call(input),
     onSuccess: async ({ target }) => {
+      if (target?.kind === "session") {
+        await queryClient.invalidateQueries({
+          queryKey: taskListQuery().queryKey,
+        });
+      }
+    },
+  });
+}
+
+export function useRunFlowAgain() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: orpc.flow.runAgain.mutationKey(),
+    mutationFn: (input: RunAgainInput) => orpc.flow.runAgain.call(input),
+    onSuccess: async ({ target }) => {
+      await queryClient.invalidateQueries({
+        queryKey: orpc.flow.taskRuns.key(),
+      });
       if (target?.kind === "session") {
         await queryClient.invalidateQueries({
           queryKey: taskListQuery().queryKey,

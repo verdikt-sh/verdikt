@@ -145,6 +145,9 @@ export function toTaskRuns(read: ListTaskRunsResponseDto): TaskRuns {
       taskId: run.taskId,
       runId: run.runId,
       flowName: run.flowName,
+      number: run.number,
+      keptFrom: run.keptFrom,
+      numbered: run.numbered,
       status: run.status,
       stepIndex: run.stepIndex,
       stepCount: run.stepCount,
@@ -159,6 +162,7 @@ export function toTaskRuns(read: ListTaskRunsResponseDto): TaskRuns {
             ? toSessionTarget(step.target)
             : toStepRunTarget(step.target),
         item: step.item,
+        kept: step.kept,
       })),
       outputs: run.outputs.map(toTaskOutput),
     })),
@@ -450,6 +454,12 @@ export {
   toFlowChangesRead,
   toGetFlowChangesQuery,
 } from "@repo/host/rpc/mappers/flow-step.mapper";
+
+export {
+  toGetRunAgainQuery,
+  toRunAgainView,
+  toRunFlowAgainCommand,
+} from "@repo/host/rpc/mappers/flow-run-again.mapper";
 
 export {
   toPauseRunCommand,

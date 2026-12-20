@@ -309,6 +309,7 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         started_at: AT,
         ended_at: null,
         paused_at: null,
+        kept_results: null,
         created_at: AT,
         updated_at: LATEST,
       },

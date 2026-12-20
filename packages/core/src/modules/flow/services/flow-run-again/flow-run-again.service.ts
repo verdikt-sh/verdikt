@@ -1,0 +1,173 @@
+import { randomUUID } from "node:crypto";
+
+import { Inject, Injectable } from "@nestjs/common";
+import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
+import { ClockService } from "@repo/core/modules/clock/clock.service";
+import {
+  FLOW_RUN_REPOSITORY,
+  type FlowRunRepositoryPort,
+} from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
+import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { FlowNotFoundException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
+import type {
+  FlowLaunch,
+  FlowSnapshot,
+  FlowSource,
+  StepTarget,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
+import { RunAgainDomainService } from "@repo/core/modules/flow/domain/services/run-again/run-again.domain-service";
+import type { AgainStart } from "@repo/core/modules/flow/domain/services/run-again/run-again.types";
+import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
+import type {
+  AbAgain,
+  AgainExpand,
+  AgainLaunch,
+  RunAgainView,
+} from "@repo/core/modules/flow/services/flow-run-again/flow-run-again.types";
+import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
+import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
+import { FlowStartCheckService } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
+import type { ExpandInput } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
+import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
+
+const NO_SKILL_MODEL = "default";
+
+function commitOf(source: FlowSource | null): string | null {
+  return source?.kind === "base" ? source.commit : null;
+}
+
+@Injectable()
+export class FlowRunAgainService {
+  public constructor(
+    @Inject(FLOW_RUN_REPOSITORY) private readonly runs: FlowRunRepositoryPort,
+    private readonly again: RunAgainDomainService,
+    private readonly scriptSteps: FlowScriptStepService,
+    private readonly notice: FlowRunNoticeService,
+    private readonly clock: ClockService,
+    private readonly worktrees: WorktreeService,
+    private readonly catalog: FlowCatalogService,
+    private readonly startCheck: FlowStartCheckService,
+  ) {}
+
+  public async earlier(runId: string): Promise<FlowRunAggregate> {
+    const run = await this.runs.getById(runId);
+    if (run === null || !run.isOver()) {
+      throw new ArgumentInvalidException(
+        "only a flow run that is over can run again",
+        { metadata: { runId } },
+      );
+    }
+    return run;
+  }
+
+  public async expandOf(
+    run: FlowRunAggregate,
+    { from, goal }: AgainExpand,
+  ): Promise<ExpandInput> {
+    const place = await this.worktrees.placeOf(run.taskId);
+    if (place === null) {
+      throw new ArgumentInvalidException(
+        "the task of this flow run has no worktree ready",
+        { metadata: { runId: run.id } },
+      );
+    }
+    const argument = (goal ?? run.snapshot.argument).trim();
+    const { inputs, launch, steps } = run.snapshot;
+    const skill = steps.find((step) => step.kind === "skill") ?? null;
+    return {
+      repoId: place.repoId,
+      prompt: `/${run.ref.name} ${argument}`.trim(),
+      choices: {
+        model: skill?.model ?? NO_SKILL_MODEL,
+        effort: skill?.effort ?? "high",
+        permissionMode: launch?.permissionMode ?? "ask",
+        fastMode: launch?.fastMode ?? false,
+      },
+      inputs:
+        argument === "" && inputs.length > 0
+          ? Object.fromEntries(inputs.map(({ name, value }) => [name, value]))
+          : null,
+      from,
+    };
+  }
+
+  public async view(
+    run: FlowRunAggregate,
+    launch: FlowLaunch | null,
+  ): Promise<RunAgainView> {
+    const target = this.again.abOf(run);
+    const plan = launch === null ? null : this.again.modified(run, launch.flow);
+    return {
+      runId: run.id,
+      flowId: this.catalog.idOf(run.ref),
+      flowName: run.snapshot.name,
+      number: await this.nextNumberOf(run),
+      commitBefore: commitOf(run.source),
+      commitAfter: launch === null ? null : commitOf(launch.source),
+      refused: launch?.refused ?? null,
+      rows: plan?.rows ?? [],
+      flowGone: launch === null,
+      unchanged: plan?.start === null,
+      ab: target === null ? null : { ...target, goal: run.snapshot.argument },
+    };
+  }
+
+  public async started(
+    run: FlowRunAggregate,
+    { launch, ab }: AgainLaunch,
+  ): Promise<StepTarget | null> {
+    if (launch === null) {
+      throw new FlowNotFoundException(
+        "the flow of this run cannot be launched in this repository",
+      );
+    }
+    await this.startCheck.check(launch);
+    const { snapshot, start } = this.planOf(run, { flow: launch.flow, ab });
+    const at = run.startsAgainAt(this.clock.now());
+    const next = FlowRunAggregate.startAgain({
+      id: uuidV7(at),
+      taskId: run.taskId,
+      sessionId: randomUUID(),
+      ref: launch.ref,
+      source: launch.source,
+      snapshot,
+      at,
+      ...start,
+    });
+    await this.runs.save(next);
+    const current = next.currentStep();
+    if (current !== null && !next.isOver()) {
+      await this.scriptSteps.opened(next, { from: null, next: current, at });
+    }
+    this.notice.runChanged(next);
+    const last = next.currentStep();
+    return last === null ? null : next.runs().targetAt(last.seq);
+  }
+
+  private planOf(
+    run: FlowRunAggregate,
+    { flow, ab }: { flow: FlowSnapshot; ab: AbAgain | null },
+  ): { snapshot: FlowSnapshot; start: AgainStart } {
+    if (ab === null) {
+      const { start } = this.again.modified(run, flow);
+      if (start === null) {
+        throw new ArgumentInvalidException(
+          "nothing changed since the earlier run",
+          { metadata: { runId: run.id } },
+        );
+      }
+      return { snapshot: flow, start };
+    }
+    return this.again.ab(run, {
+      next: flow,
+      from: ab.from,
+      variants: ab.variants,
+    });
+  }
+
+  private async nextNumberOf(run: FlowRunAggregate): Promise<number> {
+    const runs = await this.runs.ofTasks([run.taskId]);
+    return run.nextNumberIn(runs);
+  }
+}

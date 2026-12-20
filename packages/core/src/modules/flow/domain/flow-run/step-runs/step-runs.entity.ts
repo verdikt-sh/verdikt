@@ -1,12 +1,14 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
 import { ArgumentOutOfRangeException } from "@repo/core/libs/exceptions/exception";
 import type {
+  KeptResults,
   MarkInput,
   OutputsByStep,
   StepStartInput,
   TakenBackStep,
 } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
 import {
+  type KeptItem,
   type StepOutputs,
   StepRunEntity,
 } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
@@ -30,6 +32,7 @@ import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/serv
 export interface StepRunsProps {
   snapshot: FlowSnapshot;
   steps: readonly StepRunEntity[];
+  kept: KeptResults | null;
 }
 
 export interface StartedStep {
@@ -242,7 +245,13 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
     });
     return {
       step,
-      first: step.itemRun({ runId, index: 0, sessionId: opened, at }),
+      first: step.itemRun({
+        runId,
+        index: 0,
+        sessionId: opened,
+        kept: this.keptItemOf(step, 0),
+        at,
+      }),
     };
   }
 
@@ -271,14 +280,31 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
     current: StepRunEntity,
     { sessionId, at }: NextItemInput,
   ): StepRunEntity | null {
-    return (
-      this.parentOf(current)?.itemRun({
-        runId: this.id,
-        index: (current.item?.index ?? 0) + 1,
-        sessionId: current.sessionId === null ? null : sessionId,
-        at,
-      }) ?? null
+    const parent = this.parentOf(current);
+    if (parent === null) {
+      return null;
+    }
+    const index = (current.item?.index ?? 0) + 1;
+    const step = this.props.snapshot.steps.find(
+      ({ id }) => id === parent.stepId,
     );
+    const opens =
+      step?.kind === "skill" && !suspension.suspends(step) ? sessionId : null;
+    return parent.itemRun({
+      runId: this.id,
+      index,
+      sessionId: opens,
+      kept: this.keptItemOf(parent, index),
+      at,
+    });
+  }
+
+  private keptItemOf(play: StepRunEntity, index: number): KeptItem | null {
+    const { kept } = this.props;
+    if (kept === null || kept.stepId !== play.stepId) {
+      return null;
+    }
+    return kept.items.find((one) => one.index === index) ?? null;
   }
 
   private pickOf(step: SnapshotChooseStep, seq: number): JudgePick | null {

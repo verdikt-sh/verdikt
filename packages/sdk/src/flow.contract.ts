@@ -17,6 +17,12 @@ import {
   newFlowReadSchema,
   type newFlowSchema,
   prepareFlowInputSchema,
+  type abAgainSchema,
+  type abAgainViewSchema,
+  type checkedVariantSchema,
+  runAgainInputSchema,
+  runAgainTargetSchema,
+  runAgainViewSchema,
   type problemPlaceSchema,
   type sourceLineSchema,
 } from "./flow-local.js";
@@ -179,12 +185,16 @@ export const taskRunStepSchema = z.strictObject({
   status: runStatusSchema,
   target: stepTargetSchema,
   item: runItemSchema.nullable(),
+  kept: z.boolean(),
 });
 
 export const taskRunSchema = z.strictObject({
   taskId: z.string(),
   runId: z.string(),
   flowName: z.string(),
+  number: z.number().int().positive(),
+  keptFrom: z.number().int().positive().nullable(),
+  numbered: z.boolean(),
   status: runStatusSchema,
   stepIndex: z.number().int().nonnegative(),
   stepCount: z.number().int().nonnegative(),
@@ -370,6 +380,8 @@ export const flowContract = {
   restartRun: oc.input(restartRunInputSchema).output(stepRerunSchema),
   pauseRun: oc.input(runInputSchema).output(stepHandledSchema),
   resumeRun: oc.input(runInputSchema).output(stepRerunSchema),
+  runAgainView: oc.input(runAgainTargetSchema).output(runAgainViewSchema),
+  runAgain: oc.input(runAgainInputSchema).output(stepRerunSchema),
   stopRun: oc.input(runInputSchema).output(stepHandledSchema),
   watchRuns: oc.output(eventIterator(flowRunChangeSchema)),
   groups: oc.output(flowGroupsSchema),
@@ -431,6 +443,12 @@ export type StepRunTarget = z.infer<typeof stepRunTargetSchema>;
 export type RunStepInput = z.infer<typeof runStepInputSchema>;
 export type RunInput = z.infer<typeof runInputSchema>;
 export type RestartRunInput = z.infer<typeof restartRunInputSchema>;
+export type RunAgainTarget = z.infer<typeof runAgainTargetSchema>;
+export type RunAgainInput = z.infer<typeof runAgainInputSchema>;
+export type CheckedVariant = z.infer<typeof checkedVariantSchema>;
+export type AbAgain = z.infer<typeof abAgainSchema>;
+export type AbAgainView = z.infer<typeof abAgainViewSchema>;
+export type RunAgainView = z.infer<typeof runAgainViewSchema>;
 export type EnterOutputInput = z.infer<typeof enterOutputInputSchema>;
 export type FlowRunStepRead = z.infer<typeof flowRunStepReadSchema>;
 export type FlowRunChange = z.infer<typeof flowRunChangeSchema>;

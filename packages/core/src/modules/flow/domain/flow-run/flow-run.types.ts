@@ -3,6 +3,7 @@ import type {
   FlowEventKey,
 } from "@repo/core/modules/flow/domain/flow-run/flow-event/flow-event.vo";
 import type {
+  KeptItem,
   StepOutput,
   StepOutputs,
   StepRunEntity,
@@ -22,9 +23,21 @@ export interface FlowRunProps {
   snapshot: FlowSnapshot;
   status: RunStatus;
   steps: StepRunEntity[];
+  kept: KeptResults | null;
   startedAt: Date;
   endedAt: Date | null;
   pausedAt: Date | null;
+}
+
+export interface KeptResults {
+  stepId: string;
+  items: readonly KeptItem[];
+}
+
+export interface StartAgainInput extends StartFlowRunInput {
+  kept: readonly StepRunEntity[];
+  keptResults: KeptResults | null;
+  index: number;
 }
 
 export interface StartFlowRunInput {

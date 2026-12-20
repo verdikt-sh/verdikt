@@ -109,6 +109,7 @@ function stepIn(seq: number, sessionId: string | null): TaskRunStep {
     stepId: `step-${String(seq)}`,
     round: 0,
     looped: false,
+    kept: false,
     status: "success",
     target:
       sessionId === null
@@ -123,6 +124,9 @@ function runOf(steps: TaskRunStep[], runId = "run-1"): TaskRun {
     taskId: TASK_ID,
     runId,
     flowName: "ship",
+    number: 1,
+    keptFrom: null,
+    numbered: false,
     status: "running",
     stepIndex: steps.length - 1,
     stepCount: 4,

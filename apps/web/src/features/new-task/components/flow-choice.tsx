@@ -5,6 +5,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useFlow } from "~/api/flow.queries";
 import { PageSection } from "~/components/app-shell/page";
 import { LocalCopyBadge } from "~/components/local-copy-badge";
+import { RunFrom } from "~/components/run-from";
 import { Button } from "~/components/ui/button";
 import {
   Command,
@@ -20,7 +21,6 @@ import {
   FlowNotLoaded,
   FlowPreview,
 } from "~/features/new-task/components/flow-preview";
-import { RunFrom } from "~/features/new-task/components/run-from";
 import { continueLabelOf, launchFromOf } from "~/lib/flow-launch-from";
 import { stepCountOf } from "~/lib/flow-node";
 import { NO_FLOW } from "~/lib/new-task-search";

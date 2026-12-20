@@ -1,4 +1,5 @@
 import { versionedJson } from "@repo/core/libs/json/versioned-json";
+import type { KeptResults } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
 import type {
   RecordedAnswer,
   StepItem,
@@ -18,6 +19,7 @@ interface StepInput {
   items: readonly ItemValue[] | null;
   item: StepItem | null;
   args: string | null;
+  keptFrom: string | null;
 }
 
 const itemValueSchema = z.union([
@@ -32,11 +34,36 @@ const stepItemsSchema = {
     .nullable(),
 };
 
-export const STEP_INPUT_JSON = versionedJson<Omit<StepInput, "args">>(
-  z.object(stepItemsSchema),
-).nextVersion<StepInput>(
-  z.object({ ...stepItemsSchema, args: z.string().nullable() }),
-  (previous) => ({ ...previous, args: null }),
+export const STEP_INPUT_JSON = versionedJson<
+  Omit<StepInput, "args" | "keptFrom">
+>(z.object(stepItemsSchema))
+  .nextVersion<Omit<StepInput, "keptFrom">>(
+    z.object({ ...stepItemsSchema, args: z.string().nullable() }),
+    (previous) => ({ ...previous, args: null }),
+  )
+  .nextVersion<StepInput>(
+    z.object({
+      ...stepItemsSchema,
+      args: z.string().nullable(),
+      keptFrom: z.string().nullable(),
+    }),
+    (previous) => ({ ...previous, keptFrom: null }),
+  );
+
+export const KEPT_RESULTS_JSON = versionedJson<KeptResults>(
+  z.object({
+    stepId: z.string(),
+    items: z.array(
+      z.object({
+        index: z.number().int().nonnegative(),
+        value: itemValueSchema,
+        from: z.string(),
+        outputs: z.record(z.string(), z.string()),
+        startedAt: z.coerce.date(),
+        endedAt: z.coerce.date(),
+      }),
+    ),
+  }),
 );
 
 export const RECORDED_ANSWER_JSON = versionedJson<RecordedAnswer>(

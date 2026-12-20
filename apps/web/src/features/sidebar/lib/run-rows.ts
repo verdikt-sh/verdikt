@@ -1,4 +1,4 @@
-import type { Task, TaskRun } from "@repo/sdk";
+import type { Task, TaskRun, TaskRunStep } from "@repo/sdk";
 
 import {
   rowKeysOf,
@@ -7,6 +7,9 @@ import {
   stepRowKey,
 } from "~/features/sidebar/lib/row-keys";
 import type { TreeRow } from "~/features/sidebar/lib/tree-rows";
+import { STEP } from "~/lib/flow-node";
+import { formatCounted } from "~/lib/format";
+import { runNumberLabel } from "~/lib/run-again";
 import { statusLook } from "~/lib/run-status";
 import { stepLabel } from "~/lib/step-runs";
 
@@ -17,8 +20,41 @@ export type RunsShown = {
   open: string | null;
 };
 
+type RunLine = { step: TaskRunStep; label: string | null; kept: boolean };
+
 export function runIsOn(run: TaskRun): boolean {
   return !statusLook(run.status).over;
+}
+
+function runLinesOf(run: TaskRun): RunLine[] {
+  const lines: RunLine[] = [];
+  let kept: TaskRunStep[] = [];
+  const fold = (): void => {
+    const [first] = kept;
+    if (first !== undefined) {
+      const from =
+        run.keptFrom === null ? "an earlier run" : runNumberLabel(run.keptFrom);
+      lines.push({
+        step: first,
+        label:
+          kept.length === 1
+            ? null
+            : `${formatCounted(kept.length, STEP)} from ${from}`,
+        kept: true,
+      });
+    }
+    kept = [];
+  };
+  for (const step of run.steps) {
+    if (step.kept) {
+      kept.push(step);
+    } else {
+      fold();
+      lines.push({ step, label: null, kept: false });
+    }
+  }
+  fold();
+  return lines;
 }
 
 export function runRows(
@@ -46,15 +82,17 @@ export function runRows(
     taskId: task.id,
     taskOff: place.off,
     run,
+    numbered: run.numbered,
     expanded,
     setSize: place.setSize,
     posInSet: place.posInSet,
   };
   if (!expanded) return [row];
-  const setSize = run.steps.length;
+  const lines = runLinesOf(run);
+  const setSize = lines.length;
   return [
     row,
-    ...run.steps.flatMap((step, index): TreeRow[] => {
+    ...lines.flatMap(({ step, label, kept }, index): TreeRow[] => {
       const position = {
         parent: key,
         taskId: task.id,
@@ -68,9 +106,10 @@ export function runRows(
           {
             kind: "step",
             key: stepRowKey({ ...run, seq: step.seq }),
-            label: stepLabel(step.stepId, step),
+            label: label ?? stepLabel(step.stepId, step),
             runId: run.runId,
             step,
+            kept,
             ...position,
           },
         ];

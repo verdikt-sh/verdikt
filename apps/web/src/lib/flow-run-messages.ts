@@ -4,6 +4,10 @@ export type FlowRunCode =
   | "FLOW.ROUND_NOT_STARTED"
   | "FLOW.STEP_NOT_SKIPPED"
   | "FLOW.RUN_NOT_RESTARTED"
+  | "FLOW.RUN_NOT_STARTED_AGAIN"
+  | "FLOW.RUN_AGAIN_FLOW_GONE"
+  | "FLOW.RUN_AGAIN_UNCHANGED"
+  | "FLOW.RUN_AGAIN_NO_VARIANTS"
   | "FLOW.RUN_NOT_PAUSED"
   | "FLOW.RUN_NOT_RESUMED"
   | "FLOW.RUN_NOT_STOPPED"
@@ -18,6 +22,14 @@ export const FLOW_RUN_MESSAGES = {
   "FLOW.ROUND_NOT_STARTED": { text: "One more round could not start." },
   "FLOW.STEP_NOT_SKIPPED": { text: "The step could not be skipped." },
   "FLOW.RUN_NOT_RESTARTED": { text: "The run could not restart." },
+  "FLOW.RUN_NOT_STARTED_AGAIN": { text: "The flow could not run again." },
+  "FLOW.RUN_AGAIN_FLOW_GONE": {
+    text: "/{flow} cannot be launched from here any more.",
+  },
+  "FLOW.RUN_AGAIN_UNCHANGED": { text: "Nothing changed since {run}." },
+  "FLOW.RUN_AGAIN_NO_VARIANTS": {
+    text: "This run has no variants to run again.",
+  },
   "FLOW.RUN_NOT_PAUSED": { text: "The flow could not be paused." },
   "FLOW.RUN_NOT_RESUMED": { text: "The flow could not resume." },
   "FLOW.RUN_NOT_STOPPED": { text: "The flow could not be stopped." },

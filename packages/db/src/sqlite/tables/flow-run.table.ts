@@ -23,6 +23,7 @@ export interface FlowRunTable {
   started_at: Date;
   ended_at: Date | null;
   paused_at: Date | null;
+  kept_results: string | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -38,6 +39,7 @@ export const FLOW_RUN_COLUMNS = {
   started_at: { kind: "timestamp", nullable: false, optional: false },
   ended_at: { kind: "timestamp", nullable: true, optional: true },
   paused_at: { kind: "timestamp", nullable: true, optional: true },
+  kept_results: { kind: "text", nullable: true, optional: true },
   created_at: { kind: "timestamp", nullable: false, optional: false },
   updated_at: { kind: "timestamp", nullable: false, optional: false },
 } as const satisfies TableColumns<FlowRunTable>;

@@ -41,6 +41,7 @@ function stepRun(
     stepId: more.stepId,
     round: more.round ?? 0,
     looped: more.looped ?? true,
+    kept: false,
     status: more.status ?? "success",
     target:
       more.sessionId === null

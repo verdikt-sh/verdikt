@@ -2,7 +2,7 @@ import type { StepEdge, StepWithRuns } from "@repo/sdk";
 
 import { formatCounted, type Noun } from "~/lib/format";
 
-const STEP: Noun = { one: "step", other: "steps" };
+export const STEP: Noun = { one: "step", other: "steps" };
 
 export function nodeTitle(
   step: Pick<StepWithRuns, "does" | "session">,

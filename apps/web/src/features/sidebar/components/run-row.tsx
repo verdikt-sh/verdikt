@@ -1,6 +1,7 @@
 import { ArrowRightLeft, ChevronRight } from "lucide-react";
 
 import type { TreeRow } from "~/features/sidebar/lib/tree-rows";
+import { runNumberLabel } from "~/lib/run-again";
 import { stepPlace } from "~/lib/run-status";
 
 type RunRowProps = {
@@ -41,6 +42,7 @@ export function RunRow({ row, selected, drop }: RunRowProps) {
         <span className="sr-only">Flow</span> {name}
       </span>{" "}
       <span className="shrink-0 text-label text-muted-foreground tabular-nums">
+        {row.numbered ? `${runNumberLabel(row.run.number)} · ` : null}
         {place}
       </span>
     </div>

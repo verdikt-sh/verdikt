@@ -5,7 +5,9 @@ import type {
   FlowRun,
   FlowRunStepRead,
   FlowSummary,
+  LaunchFrom,
   NewFlow,
+  RunAgainView,
   StepsOfRunRead,
   StepTarget,
   SuggestAnswer,
@@ -13,6 +15,7 @@ import type {
   TaskRun,
 } from "@repo/sdk";
 import {
+  keepPreviousData,
   type QueryClient,
   useQuery,
   useQueryClient,
@@ -31,6 +34,7 @@ import {
   flowRunStepQuery,
   flowSuggestQuery,
   newFlowQuery,
+  runAgainQuery,
   stepsOfRunQuery,
   taskListQuery,
   taskRunsQuery,
@@ -136,6 +140,17 @@ export function useFlowRunStep({
     loading: query.isPending,
     failed: query.isError,
   };
+}
+
+export function useRunAgainView(
+  runId: string,
+  from: LaunchFrom,
+): { view: RunAgainView | null; failed: boolean } {
+  const query = useQuery({
+    ...runAgainQuery(runId, from),
+    placeholderData: keepPreviousData,
+  });
+  return { view: query.data ?? null, failed: query.isError };
 }
 
 export function useTaskRuns(taskIds: readonly string[]): readonly TaskRun[] {

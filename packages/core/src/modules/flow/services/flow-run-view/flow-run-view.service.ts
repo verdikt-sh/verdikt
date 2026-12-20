@@ -41,12 +41,18 @@ export class FlowRunViewService {
     private readonly resolution: FlowResolutionDomainService,
   ) {}
 
-  public node(run: FlowRunAggregate): TaskRunView {
+  public node(
+    run: FlowRunAggregate,
+    runs: readonly FlowRunAggregate[],
+  ): TaskRunView {
     const current = run.currentStep();
     return {
       taskId: run.taskId,
       runId: run.id,
       flowName: run.snapshot.name,
+      number: run.numberIn(runs),
+      keptFrom: run.keptFromNumberIn(runs),
+      numbered: run.isOneOfManyIn(runs),
       level: run.ref.level,
       status: run.status,
       currentSeq: current?.seq ?? null,
@@ -408,6 +414,7 @@ export class FlowRunViewService {
       ),
       status: step.status,
       target,
+      kept: step.isKept(),
       item:
         step.item === null
           ? null

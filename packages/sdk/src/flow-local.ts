@@ -111,3 +111,71 @@ export const prepareFlowInputSchema = z.object({
   permissionMode: permissionModeSchema,
   fastMode: z.boolean(),
 });
+
+export const runAgainTargetSchema = z.object({
+  runId: z.string().min(1),
+  from: launchFromSchema,
+});
+
+const itemValueSchema = z.union([
+  z.string(),
+  z.record(z.string(), z.unknown()),
+]);
+
+export const checkedVariantSchema = z.object({
+  value: itemValueSchema,
+  checked: z.boolean(),
+});
+
+export const abAgainSchema = z.object({
+  from: z.string().min(1),
+  goal: z.string(),
+  variants: z.array(checkedVariantSchema).min(1),
+});
+
+export const runAgainInputSchema = runAgainTargetSchema.extend({
+  ab: abAgainSchema.nullable(),
+});
+
+const againReasonSchema = z.enum([
+  "unchanged",
+  "changed",
+  "new",
+  "unfinished",
+  "conversation",
+  "after",
+]);
+
+const againRowSchema = z.strictObject({
+  stepId: z.string(),
+  kept: z.boolean(),
+  reason: againReasonSchema,
+});
+
+const abVariantSchema = z.strictObject({
+  value: itemValueSchema,
+  label: z.string(),
+  ran: z.boolean(),
+});
+
+export const abAgainViewSchema = z.strictObject({
+  stepId: z.string(),
+  input: z.string(),
+  starts: z.array(z.string()),
+  variants: z.array(abVariantSchema),
+  goal: z.string(),
+});
+
+export const runAgainViewSchema = z.strictObject({
+  runId: z.string(),
+  flowId: z.string(),
+  flowName: z.string(),
+  number: z.number().int().positive(),
+  commitBefore: z.string().nullable(),
+  commitAfter: z.string().nullable(),
+  refused: z.string().nullable(),
+  rows: z.array(againRowSchema),
+  flowGone: z.boolean(),
+  unchanged: z.boolean(),
+  ab: abAgainViewSchema.nullable(),
+});

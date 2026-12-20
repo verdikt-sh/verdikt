@@ -1,4 +1,5 @@
 import type {
+  LaunchFrom,
   MemberDocumentPathInput,
   RefreshOutputInput,
   ScriptName,
@@ -314,6 +315,14 @@ export function taskRunsQuery(taskIds: readonly string[]) {
     queryKey: orpc.flow.taskRuns.queryKey({ input: { taskIds: [...taskIds] } }),
     queryFn: () => orpc.flow.taskRuns.call({ taskIds: [...taskIds] }),
     staleTime: Infinity,
+  });
+}
+
+export function runAgainQuery(runId: string, from: LaunchFrom) {
+  const input = { runId, from };
+  return queryOptions({
+    queryKey: orpc.flow.runAgainView.queryKey({ input }),
+    queryFn: () => orpc.flow.runAgainView.call(input),
   });
 }
 

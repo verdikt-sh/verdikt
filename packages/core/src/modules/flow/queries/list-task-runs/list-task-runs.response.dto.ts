@@ -18,6 +18,7 @@ export interface TaskRunStepResponseDto {
   status: RunStatus;
   target: StepTargetResponseDto;
   item: TaskRunItemResponseDto | null;
+  kept: boolean;
 }
 
 export interface StepOutputResponseDto {
@@ -38,6 +39,9 @@ export interface TaskRunResponseDto {
   taskId: string;
   runId: string;
   flowName: string;
+  number: number;
+  keptFrom: number | null;
+  numbered: boolean;
   status: RunStatus;
   stepIndex: number;
   stepCount: number;

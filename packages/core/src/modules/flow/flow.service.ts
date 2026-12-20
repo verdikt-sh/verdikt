@@ -354,7 +354,7 @@ export class FlowService implements OnApplicationBootstrap {
 
   public async taskRuns(taskIds: readonly string[]): Promise<TaskRunView[]> {
     const runs = await this.runs.ofTasks(taskIds);
-    return runs.map((run) => this.views.node(run));
+    return runs.map((run) => this.views.node(run, runs));
   }
 
   public async stepsOfRun(runId: string): Promise<StepsOfRunView | null> {

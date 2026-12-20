@@ -22,6 +22,15 @@ export interface StepItem {
   value: ItemValue;
 }
 
+export interface KeptItem {
+  index: number;
+  value: ItemValue;
+  from: string;
+  outputs: StepOutputs;
+  startedAt: Date;
+  endedAt: Date;
+}
+
 export interface StepRunProps {
   seq: number;
   stepId: string;
@@ -37,6 +46,7 @@ export interface StepRunProps {
   notifyFailedAt: Date | null;
   startedAt: Date;
   endedAt: Date | null;
+  keptFrom: string | null;
 }
 
 export interface StartStepRunInput {
@@ -53,6 +63,7 @@ export interface ItemRunInput {
   runId: string;
   index: number;
   sessionId: string | null;
+  kept: KeptItem | null;
   at: Date;
 }
 
@@ -74,6 +85,20 @@ export class StepRunEntity extends Entity<StepRunProps> {
     return step;
   }
 
+  public keptIn(runId: string): StepRunEntity {
+    return new StepRunEntity({
+      id: StepRunEntity.idOf(runId, this.props.seq),
+      props: {
+        ...this.props,
+        sessionId: null,
+        notifyFailedAt: null,
+        keptFrom: this.id,
+      },
+      createdAt: this.createdAt,
+      updatedAt: this.updatedAt,
+    });
+  }
+
   private static started(
     input: StartStepRunInput,
     place: Pick<StepRunProps, "parentSeq" | "items" | "item">,
@@ -93,6 +118,7 @@ export class StepRunEntity extends Entity<StepRunProps> {
         notifyFailedAt: null,
         startedAt: input.at,
         endedAt: null,
+        keptFrom: null,
       },
       createdAt: input.at,
       updatedAt: input.at,
@@ -103,6 +129,7 @@ export class StepRunEntity extends Entity<StepRunProps> {
     runId,
     index,
     sessionId,
+    kept,
     at,
   }: ItemRunInput): StepRunEntity | null {
     const value = this.props.items?.[index] ?? null;
@@ -110,14 +137,33 @@ export class StepRunEntity extends Entity<StepRunProps> {
       return null;
     }
     const { seq, stepId, round, args } = this.props;
-    return StepRunEntity.started(
-      { runId, seq: seq + 1 + index, stepId, round, sessionId, args, at },
+    const item = StepRunEntity.started(
+      {
+        runId,
+        seq: seq + 1 + index,
+        stepId,
+        round,
+        sessionId: kept === null ? sessionId : null,
+        args,
+        at: kept?.startedAt ?? at,
+      },
       { parentSeq: seq, items: null, item: { index, value } },
     );
+    if (kept !== null) {
+      item.props.keptFrom = kept.from;
+      item.props.outputs = kept.outputs;
+      item.props.status = "success";
+      item.props.endedAt = kept.endedAt;
+    }
+    return item;
   }
 
   public static idOf(runId: string, seq: number): string {
     return `${runId}/${String(seq)}`;
+  }
+
+  private static runIdOf(id: string): string {
+    return id.slice(0, id.lastIndexOf("/"));
   }
 
   public get seq(): number {
@@ -174,6 +220,19 @@ export class StepRunEntity extends Entity<StepRunProps> {
 
   public get endedAt(): Date | null {
     return this.props.endedAt;
+  }
+
+  public get keptFrom(): string | null {
+    return this.props.keptFrom;
+  }
+
+  public keptRunId(): string | null {
+    const from = this.props.keptFrom;
+    return from === null ? null : StepRunEntity.runIdOf(from);
+  }
+
+  public isKept(): boolean {
+    return this.props.keptFrom !== null;
   }
 
   public isIn(status: RunStatus): boolean {

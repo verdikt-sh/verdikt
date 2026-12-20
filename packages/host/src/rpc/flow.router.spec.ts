@@ -246,6 +246,9 @@ describe("the flow routes", () => {
           taskId: TASK,
           runId: ended.runId,
           flowName: "ship",
+          number: 1,
+          keptFrom: null,
+          numbered: false,
           status: "running",
           stepIndex: 1,
           stepCount: 2,
@@ -255,6 +258,7 @@ describe("the flow routes", () => {
               stepId: "research",
               round: 0,
               looped: false,
+              kept: false,
               status: "success",
               target: { kind: "session", sessionId: SESSION },
               item: null,
@@ -264,6 +268,7 @@ describe("the flow routes", () => {
               stepId: "implement",
               round: 0,
               looped: false,
+              kept: false,
               status: "running",
               target: { kind: "session", sessionId: nextId },
               item: null,
@@ -292,6 +297,7 @@ describe("the flow routes", () => {
               stepId: "research",
               round: 0,
               looped: false,
+              kept: false,
               status: "success",
               target: { kind: "session", sessionId: SESSION },
               item: null,
@@ -564,6 +570,51 @@ describe("the flow routes", () => {
           expect.objectContaining({ status: null }),
         ],
       }),
+    );
+  });
+
+  it("shows what a run started again keeps, starts it, and numbers it among the task's runs", async () => {
+    await client.task.create({
+      orgId: null,
+      id: TASK,
+      prompt: "/ship add a button",
+      repoId,
+      session: { id: SESSION, ...CHOICES },
+    });
+    const runId = (await client.flow.run({ sessionId: SESSION }))?.runId ?? "";
+    await client.flow.stopRun({ runId });
+
+    const view = await client.flow.runAgainView({ runId, from: "base" });
+    const started = await client.flow.runAgain({
+      runId,
+      from: "base",
+      ab: null,
+    });
+
+    expect(view).toEqual(
+      expect.objectContaining({
+        runId,
+        flowName: "ship",
+        number: 2,
+        refused: null,
+        flowGone: false,
+        unchanged: false,
+        ab: null,
+      }),
+    );
+    expect(view.rows.map(({ kept, reason }) => [kept, reason])).toEqual([
+      [false, "unfinished"],
+      [false, "after"],
+    ]);
+    expect(started.target?.kind).toBe("session");
+    const { runs } = await client.flow.taskRuns({ taskIds: [TASK] });
+    expect(
+      runs.map(({ number, status, numbered }) => [number, status, numbered]),
+    ).toEqual(
+      expect.arrayContaining([
+        [1, "canceled", true],
+        [2, "running", true],
+      ]),
     );
   });
 

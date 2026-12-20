@@ -214,7 +214,7 @@ describe("FlowRunViewService", () => {
       secret: false,
     });
 
-    expect(view.node(run).steps.map(({ item }) => item)).toEqual([
+    expect(view.node(run, [run]).steps.map(({ item }) => item)).toEqual([
       { index: 0, count: 2, label: "alpha" },
     ]);
   });
@@ -227,7 +227,7 @@ describe("FlowRunViewService", () => {
       secret: true,
     });
 
-    expect(view.node(run).steps.map(({ item }) => item)).toEqual([
+    expect(view.node(run, [run]).steps.map(({ item }) => item)).toEqual([
       { index: 0, count: 2, label: MASK },
     ]);
   });
@@ -500,7 +500,7 @@ describe("FlowRunViewService", () => {
         outcome: "pass",
       });
 
-      expect(view.node(run).outputs).toEqual([
+      expect(view.node(run, [run]).outputs).toEqual([
         {
           seq: 2,
           stepId: "build",
@@ -584,7 +584,9 @@ describe("FlowRunViewService", () => {
       }
 
       expect(
-        view.node(upgraded).outputs.map(({ seq, value }) => [seq, value]),
+        view
+          .node(upgraded, [upgraded])
+          .outputs.map(({ seq, value }) => [seq, value]),
       ).toEqual([
         [1, "https://example.test/alpha"],
         [2, "https://example.test/beta"],

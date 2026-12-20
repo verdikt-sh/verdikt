@@ -41,6 +41,10 @@ export function stopOffered(flow: FlowRun): boolean {
   return !isOver(flow.status);
 }
 
+export function againOffered(flow: FlowRun): boolean {
+  return isOver(flow.status);
+}
+
 export function restartOffered(status: RunStatus): boolean {
   return status !== "running";
 }

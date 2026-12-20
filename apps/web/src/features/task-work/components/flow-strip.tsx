@@ -26,11 +26,16 @@ import {
 } from "~/components/ui/tooltip";
 import { HeldStepBanner } from "~/features/task-work/components/held-step-banner";
 import { RoundsMenu } from "~/features/task-work/components/rounds-menu";
+import {
+  RunAgainDialogs,
+  RunAgainItems,
+} from "~/features/task-work/components/run-again-menu";
 import { StopRunDialog } from "~/features/task-work/components/stop-run-dialog";
 import { SuspendedStepBanner } from "~/features/task-work/components/suspended-step-banner";
 import { useAdvanceFlow } from "~/hooks/use-advance-flow";
 import { useRestartFrom } from "~/hooks/use-restart-from";
 import { useResumeFlow } from "~/hooks/use-resume-flow";
+import { useRunAgainFrom } from "~/hooks/use-run-again-from";
 import { useShortcut } from "~/hooks/use-shortcut";
 import {
   type FlowEntry,
@@ -45,6 +50,7 @@ import { runSourceOf } from "~/lib/flow-launch-from";
 import { formatCount } from "~/lib/format";
 import { notifyFailure } from "~/lib/notify";
 import {
+  againOffered,
   pauseOffered,
   playedSteps,
   restartOffered,
@@ -181,6 +187,9 @@ function FlowRunMenu({
   const pause = usePauseRun();
   const resumeFlow = useResumeFlow(taskId);
   const played = restartOffered(run.status) ? playedSteps(run) : [];
+  const [again, setAgain] = useState<"ab" | "modified" | null>(null);
+  const runAgain = useRunAgainFrom(taskId);
+  const over = againOffered(run);
   return (
     <>
       <DropdownMenu modal={false}>
@@ -247,6 +256,14 @@ function FlowRunMenu({
               </DropdownMenuSubContent>
             </DropdownMenuSub>
           ) : null}
+          {over ? (
+            <RunAgainItems
+              runId={run.runId}
+              onPick={(kind) => {
+                setAgain(kind);
+              }}
+            />
+          ) : null}
           {stopOffered(run) ? (
             <DropdownMenuItem
               variant="destructive"
@@ -274,6 +291,22 @@ function FlowRunMenu({
           }}
           onClose={() => {
             setRestartAt(null);
+          }}
+        />
+      )}
+      {again === null ? null : (
+        <RunAgainDialogs
+          taskId={taskId}
+          run={run}
+          kind={again}
+          starting={runAgain.starting}
+          onStart={(input) => {
+            runAgain.start(input, () => {
+              setAgain(null);
+            });
+          }}
+          onClose={() => {
+            setAgain(null);
           }}
         />
       )}

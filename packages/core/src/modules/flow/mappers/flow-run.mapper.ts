@@ -18,6 +18,7 @@ import {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import {
+  KEPT_RESULTS_JSON,
   RECORDED_ANSWER_JSON,
   STEP_INPUT_JSON,
   STEP_OUTPUTS_JSON,
@@ -90,6 +91,10 @@ export class FlowRunMapper implements PersistenceMapper<
         steps: steps
           .toSorted((a, b) => a.seq - b.seq)
           .map((step) => this.stepOf(step)),
+        kept:
+          run.kept_results === null
+            ? null
+            : KEPT_RESULTS_JSON.parse(run.kept_results),
         startedAt: run.started_at,
         endedAt: run.ended_at,
         pausedAt: run.paused_at,
@@ -113,6 +118,8 @@ export class FlowRunMapper implements PersistenceMapper<
         started_at: run.startedAt,
         ended_at: run.endedAt,
         paused_at: run.pausedAt,
+        kept_results:
+          run.kept === null ? null : KEPT_RESULTS_JSON.stringify(run.kept),
         created_at: run.createdAt,
         updated_at: run.updatedAt,
       },
@@ -124,12 +131,16 @@ export class FlowRunMapper implements PersistenceMapper<
         parent_seq: step.parentSeq,
         session_id: step.sessionId,
         input_json:
-          step.items === null && step.item === null && step.args === null
+          step.items === null &&
+          step.item === null &&
+          step.args === null &&
+          step.keptFrom === null
             ? null
             : STEP_INPUT_JSON.stringify({
                 items: step.items,
                 item: step.item,
                 args: step.args,
+                keptFrom: step.keptFrom,
               }),
         output_json:
           Object.keys(step.outputs).length === 0
@@ -181,7 +192,7 @@ export class FlowRunMapper implements PersistenceMapper<
             ? {}
             : STEP_OUTPUTS_JSON.parse(row.output_json),
         ...(row.input_json === null
-          ? { items: null, item: null, args: null }
+          ? { items: null, item: null, args: null, keptFrom: null }
           : STEP_INPUT_JSON.parse(row.input_json)),
         answer:
           row.answer_json === null

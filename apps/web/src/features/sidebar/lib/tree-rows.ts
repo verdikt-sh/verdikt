@@ -53,6 +53,7 @@ export type TreeRow =
       taskId: string;
       taskOff: boolean;
       run: TaskRun;
+      numbered: boolean;
       expanded: boolean;
       setSize: number;
       posInSet: number;
@@ -78,6 +79,7 @@ export type TreeRow =
       taskOff: boolean;
       runId: string;
       step: TaskRunStep;
+      kept: boolean;
       setSize: number;
       posInSet: number;
     }

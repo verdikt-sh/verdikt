@@ -3,6 +3,9 @@ import type { HostContext } from "@repo/host/rpc/host.router";
 import {
   toPauseRunCommand,
   toRestartRunCommand,
+  toGetRunAgainQuery,
+  toRunAgainView,
+  toRunFlowAgainCommand,
   toResumeRunCommand,
   toSkipStepCommand,
   toStopRunCommand,
@@ -106,6 +109,12 @@ export const flowRouter = {
   ),
   resumeRun: os.flow.resumeRun.handler(async ({ context, input }) =>
     toStepRerun(await context.commandBus.execute(toResumeRunCommand(input))),
+  ),
+  runAgainView: os.flow.runAgainView.handler(async ({ context, input }) =>
+    toRunAgainView(await context.queryBus.execute(toGetRunAgainQuery(input))),
+  ),
+  runAgain: os.flow.runAgain.handler(async ({ context, input }) =>
+    toStepRerun(await context.commandBus.execute(toRunFlowAgainCommand(input))),
   ),
   stopRun: os.flow.stopRun.handler(async ({ context, input }) =>
     toStepHandled(await context.commandBus.execute(toStopRunCommand(input))),

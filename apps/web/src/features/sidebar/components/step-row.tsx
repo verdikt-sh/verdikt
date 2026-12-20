@@ -20,7 +20,7 @@ export function StepRow({ row, selected, drop }: StepRowProps) {
       aria-setsize={row.setSize}
       aria-posinset={row.posInSet}
       aria-selected={selected}
-      aria-label={row.label}
+      aria-label={row.kept ? `${row.label}, kept` : row.label}
       data-dim={row.taskOff || undefined}
       data-drop-after={drop === "bottom" || undefined}
       className="group/row relative flex h-full cursor-pointer items-center gap-1 rounded-md pr-1.5 pl-10 select-none hover:bg-sidebar-accent/60 aria-selected:bg-sidebar-accent aria-selected:text-sidebar-accent-foreground data-drop-after:after:absolute data-drop-after:after:inset-x-1 data-drop-after:after:-bottom-px data-drop-after:after:h-0.5 data-drop-after:after:rounded-full data-drop-after:after:bg-ring"
@@ -41,6 +41,11 @@ export function StepRow({ row, selected, drop }: StepRowProps) {
       >
         {row.label}
       </Link>
+      {row.kept ? (
+        <span className="shrink-0 text-label text-muted-foreground group-data-dim/row:opacity-65">
+          kept
+        </span>
+      ) : null}
     </div>
   );
 }

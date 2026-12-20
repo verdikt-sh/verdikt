@@ -23,6 +23,7 @@ import { RejectStepCommandHandler } from "@repo/core/modules/flow/commands/rejec
 import { RerunStepCommandHandler } from "@repo/core/modules/flow/commands/rerun-step/rerun-step.command-handler";
 import { RestartRunCommandHandler } from "@repo/core/modules/flow/commands/restart-run/restart-run.command-handler";
 import { ResumeRunCommandHandler } from "@repo/core/modules/flow/commands/resume-run/resume-run.command-handler";
+import { RunFlowAgainCommandHandler } from "@repo/core/modules/flow/commands/run-flow-again/run-flow-again.command-handler";
 import { SignInFlowServerCommandHandler } from "@repo/core/modules/flow/commands/sign-in-flow-server/sign-in-flow-server.command-handler";
 import { SkipStepCommandHandler } from "@repo/core/modules/flow/commands/skip-step/skip-step.command-handler";
 import { StopRunCommandHandler } from "@repo/core/modules/flow/commands/stop-run/stop-run.command-handler";
@@ -42,6 +43,7 @@ import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/servi
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
+import { RunAgainDomainService } from "@repo/core/modules/flow/domain/services/run-again/run-again.domain-service";
 import { SkillStepDomainService } from "@repo/core/modules/flow/domain/services/skill-step/skill-step.domain-service";
 import { StepChangeDomainService } from "@repo/core/modules/flow/domain/services/step-change/step-change.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
@@ -53,6 +55,7 @@ import { GetFlowRunQueryHandler } from "@repo/core/modules/flow/queries/get-flow
 import { GetFlowSignInQueryHandler } from "@repo/core/modules/flow/queries/get-flow-sign-in/get-flow-sign-in.query-handler";
 import { GetFlowQueryHandler } from "@repo/core/modules/flow/queries/get-flow/get-flow.query-handler";
 import { GetNewFlowQueryHandler } from "@repo/core/modules/flow/queries/get-new-flow/get-new-flow.query-handler";
+import { GetRunAgainQueryHandler } from "@repo/core/modules/flow/queries/get-run-again/get-run-again.query-handler";
 import { GetStepsOfRunQueryHandler } from "@repo/core/modules/flow/queries/get-steps-of-run/get-steps-of-run.query-handler";
 import { ListFlowGroupsQueryHandler } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.query-handler";
 import { ListFlowsQueryHandler } from "@repo/core/modules/flow/queries/list-flows/list-flows.query-handler";
@@ -69,6 +72,7 @@ import { FlowLocalChangesService } from "@repo/core/modules/flow/services/flow-l
 import { FlowNewPlaceService } from "@repo/core/modules/flow/services/flow-new-place/flow-new-place.service";
 import { FlowNewService } from "@repo/core/modules/flow/services/flow-new/flow-new.service";
 import { FlowPlaceService } from "@repo/core/modules/flow/services/flow-place/flow-place.service";
+import { FlowRunAgainService } from "@repo/core/modules/flow/services/flow-run-again/flow-run-again.service";
 import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
@@ -146,6 +150,8 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FlowStepToolsService,
     FlowStepAnswerService,
     FlowRunControlService,
+    FlowRunAgainService,
+    RunAgainDomainService,
     FlowSuggestService,
     FlowFolderWatchService,
     FlowFolderReadService,
@@ -174,6 +180,8 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     OneMoreRoundCommandHandler,
     SkipStepCommandHandler,
     RestartRunCommandHandler,
+    RunFlowAgainCommandHandler,
+    GetRunAgainQueryHandler,
     PauseRunCommandHandler,
     ResumeRunCommandHandler,
     StopRunCommandHandler,
