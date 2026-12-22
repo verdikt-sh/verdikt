@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797536262486,
+  "lastUpdate": 1797962776741,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -56776,6 +56776,612 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 438.15274899999986,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3aace0883516865ae56c43c11b30179ae7884bd3",
+          "message": "feat(comments): style inline Markdown as a comment is typed (#345)\n\nCloses #212\n\n## Summary\n\n**Before**: a comment is typed as plain text: `**bold**`, `_italic_` or\n`` `code` `` only look styled once the comment is posted.\n**After**: the comment field styles inline Markdown as it is typed, in\nthe new thread, reply and edit fields: code on a grey chip, bold,\nitalic, strikethrough, links underlined, the markers kept and faded.\nEvery character keeps its width, so the caret and the selection stay on\nthe text. What is saved and copied is still the Markdown as typed.\n\n## Screenshots\n\n| State | Before | After |\n| ----- | ------ | ----- |\n| New thread on a document, light | ![Before,\nlight](https://github.com/verdikt-sh/verdikt/blob/5b156324a770a87a4f49990b6c2128608734fea8/comment-field-before-light.png?raw=true)\n| ![After,\nlight](https://github.com/verdikt-sh/verdikt/blob/5b156324a770a87a4f49990b6c2128608734fea8/comment-field-after-light.png?raw=true)\n|\n\n<details><summary>Dark theme</summary>\n\n| State | Before | After |\n| ----- | ------ | ----- |\n| New thread on a document, dark | ![Before,\ndark](https://github.com/verdikt-sh/verdikt/blob/5b156324a770a87a4f49990b6c2128608734fea8/comment-field-before-dark.png?raw=true)\n| ![After,\ndark](https://github.com/verdikt-sh/verdikt/blob/5b156324a770a87a4f49990b6c2128608734fea8/comment-field-after-dark.png?raw=true)\n|\n\n</details>\n\n## File map\n\n> [!IMPORTANT]\n> **Review 4 files, ~467 lines, top to bottom.** The tests and two small\nexports are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n**[`features/comments/lib/inline-markdown.ts`](https://github.com/verdikt-sh/verdikt/pull/345/files#diff-0a9982b337c5454dd57c91cc9679588b2bad412f41c06b22cd04a1c1ceaf2f53)**\n| +253 −30 | One walk over markdown-it's inline tokens, mapped back to\nthe source, gives two views: `inlinePieces` (the posted comment, same\nshape as before) and `sourcePieces` (the field, markers kept) |\n| 🟡 |\n**[`features/comments/components/thread/comment-field.tsx`](https://github.com/verdikt-sh/verdikt/pull/345/files#diff-fda82873c4e1c2878a5e481f563def454fc298be55a033ff9604c13693d8d6e2)**\n| +38 −3 | Renders `sourcePieces` as styled spans in the mirror behind\nthe textarea |\n| 🟡 |\n**[`components/ui/input-group.tsx`](https://github.com/verdikt-sh/verdikt/pull/345/files#diff-e13acbfb6bf48bbb6ac10deec9cc371f3d96f53287b157ea6a9881351f5dbfcf)**\n| +77 −7 | New `InputGroupMirroredTextarea`: transparent textarea over\nan aria-hidden copy with the same text box, scroll synced |\n| 🟡 |\n**[`components/ui/prompt-field.tsx`](https://github.com/verdikt-sh/verdikt/pull/345/files#diff-dc117b3e274fceeed405c479ef539481149ef793c3e389c63fbcd6d82311aa3c)**\n| +7 −52 | The New task prompt now uses the shared mirror instead of its\nown |\n\n<sub>Paths under `apps/web/src/` · 🟢 added · 🟡 modified · 🔴\ndeleted</sub>\n\n<details><summary>Tests: 7 files, +366 −7</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`features/comments/lib/inline-markdown.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/345/files#diff-67eeeec4aaff041c09569e72973bf99ef25fd447b75c0385f9c6eadc4e7ccc94)\n| +168 −1 | Markers kept, unclosed `**abc` plain,\nlinks/images/autolinks, every character kept, field and posted comment\nstyle the same things |\n| 🟡 |\n[`features/comments/components/thread/composer.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/345/files#diff-c686ed34664fe2a1bd726511fd984cd6a90e7189e7683528b17dd97f4e570af0)\n| +38 −0 | Reply field: mirror styled at once, aria-hidden, the text\nposted byte for byte as typed |\n| 🟡 |\n[`features/comments/components/thread/thread-card.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/345/files#diff-13f2d9ade10bea9d3d021b07de32723e80859cff9a18f64b9ed5811208e9b055)\n| +9 −1 | Edit field: the source being edited is styled |\n| 🟡 |\n[`apps/desktop/e2e/comments-document.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/345/files#diff-3848c9a005338478612b24c5c60b020fe6af4f3edb7bc099af9fef98e4e306bc)\n| +146 −0 | New-thread field in the app, light and dark: same metrics as\nthe textarea, same wrapped lines, every character under the caret (drift\n< 0.5 px) |\n| 🟡 |\n[`features/new-task/components/prompt-field.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/345/files#diff-14f482845d6668e78b37aa141b178af7d429c407905bf7a0dedc86498aeb7401)\n| +1 −1 | Slot renamed `prompt-field-mirror` → `input-group-mirror` |\n| 🟡 |\n[`apps/desktop/e2e/new-task-composer.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/345/files#diff-dc572d060358e68afa7bfa400847cb3998e259cc9ed5b28e31d6a63757bc1674)\n| +3 −3 | Same slot rename |\n| 🟡 |\n[`apps/desktop/e2e/prompt-layout.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/345/files#diff-329267ae08c280dd5fa3e5d05ce2334630b82600c2768e22dfd0bb406beffa08)\n| +1 −1 | Same slot rename |\n\n</details>\n\n<details><summary>Plumbing: 2 files, +21 −7</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`components/ui/textarea.tsx`](https://github.com/verdikt-sh/verdikt/pull/345/files#diff-94e319c18826ab1574e64f5db5d423dec27c731464bcd3f9aef12b8a6ee8764a)\n| +16 −5 | Exports `textareaText`, the text box classes the mirror\ncopies |\n| 🟡 |\n[`components/ui/inline-code.tsx`](https://github.com/verdikt-sh/verdikt/pull/345/files#diff-e88c92c4c77ba62f7005016e14f511b5bc88d6e7a6982748a133bdda0f03336e)\n| +5 −2 | Exports `INLINE_CODE_CHIP`, so the field's code chip is the\nposted comment's |\n\n</details>\n\n## Technical decisions\n\n- **A styled aria-hidden copy behind a transparent textarea (variant A\nof the validated scope).** The textarea keeps its value, caret,\nselection, undo and IME. *Set aside*: a contenteditable editor, which\nwould own the value and break ADR-0138 (the text saved is the Markdown\nas typed).\n- **One token walk, two views.** markdown-it's inline tokens (with\n`text_join` off) are mapped back to the source; `inlinePieces` keeps its\nexact shape from `main` (its old tests pass unchanged) and\n`sourcePieces` keeps the markers. Field and posted comment cannot style\ndifferent things; a spec checks it on odd inputs. *Set aside*: a second,\nmarker-keeping parser, which would drift from the renderer.\n- **An unclosed marker stays plain.** `**abc` is not styled, as\nmarkdown-it does not style it in the posted comment either.\n- **A line the walk cannot map back falls back to plain text**, in the\nfield and the posted comment alike, so the field never shows a character\nthat is not in the textarea. No input does it today (`html`, `linkify`\nand `typographer` are off); see Left for later.\n- **Widths kept**: bold is a light `text-shadow`, not a heavier weight;\nitalic is the synthetic slant (only the upright Inter is loaded, so\nwidths do not move); code keeps the text font, its `bg-muted` chip\ncovering the backticks as in the mockup. The e2e measures the drift of\nevery character against an unstyled copy.\n- **The mirror is shared with the New task prompt**\n(`InputGroupMirroredTextarea` in `input-group.tsx`), as the scope asks;\nits slot is renamed `prompt-field-mirror` → `input-group-mirror`, and\n`InputGroup` grows to fit it\n(`has-[>[data-slot=input-group-mirrored]]:h-auto`). The prompt looks the\nsame: its e2e specs pass.\n- **Every place reached is covered**: new thread (`draft-composer`) by\nthe e2e, reply (`composer`) by `composer.spec.tsx`, edit (`comment-row`)\nby `thread-card.spec.tsx`, light and dark by the e2e. The HTML frame\nthread (`[data-comment-host]`, ADR-0087) uses the same `CommentField`,\nand `thread.css` already sources `input-group.tsx`, `textarea.tsx` and\n`inline-code.tsx`, so it needed no change. ADR-0138 and ADR-0146 hold:\nthe textarea's value is untouched. No bounded context, glossary or ADR\nchanges.\n\n## Left for later\n\n- `InputGroupMirroredTextarea`'s `className` reaches only the textarea:\na caller passing padding or text classes would move the text off the\ncaret with no error. Options: a type that admits only heights and\nscrolling, or a separate `mirrorClassName`:\n`apps/web/src/components/ui/input-group.tsx`. *Why not now*: both\ncallers pass only heights and scrolling.\n- A generated-corpus test that every line maps back to its source, so\nthe plain-text fallback is a checked invariant:\n`apps/web/src/features/comments/lib/inline-markdown.ts`. *Why not now*:\nno input reaches the fallback today, and the specs keep every character\nof odd inputs.\n- `measureFieldMirror` repeats the field-versus-mirror metrics check of\n`new-task-composer.spec.ts`; a shared e2e helper would hold it once:\n`apps/desktop/e2e/comments-document.spec.ts`. *Why not now*: moving the\nprompt's check is outside this issue.\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] Every hard finding of the code review is fixed, and a review of\nthe fixes found none left.\n- [x] The docs this change makes wrong are updated: glossary, ADR,\n`docs/`. No doc describes this behaviour.\n\n---\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-22T18:43:28+01:00",
+          "tree_id": "62464c4d1283af4ff5b1f7992972c3f77ea9a58f",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/3aace0883516865ae56c43c11b30179ae7884bd3"
+        },
+        "date": 1797962775801,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 24232,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 349611,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 601.6,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 385.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 11,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 217,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 724.2000000000116,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 57,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 12.002874999999989,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 2529.003292,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 536.8,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 340,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 380.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 61.906708000000435,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 5.859,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.3093330000000094,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 1.1369589999999903,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 2.016916999999978,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.38954100000000835,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 20.084915999999993,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.26804200000000833,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 1.0060000000000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.20958300000000918,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 1.4262499999999818,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 4.228749999999991,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 0.9509580000000142,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.7943340000000205,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.8807079999999985,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 3.397958000000017,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 4.048666999999995,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.705916000000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.94987500000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 81.93316699999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in generated (one run)",
+            "value": 4.346125000000029,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in words (one run)",
+            "value": 4.68954199999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in generated (one run)",
+            "value": 7.639583000000016,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in words (one run)",
+            "value": 2.1909169999998994,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in generated (one run)",
+            "value": 4.811874999999986,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in words (one run)",
+            "value": 7.962916999999948,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in generated (one run)",
+            "value": 1.6000000000000227,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in words (one run)",
+            "value": 5.0675829999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in generated (one run)",
+            "value": 3.9913329999999405,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in words (one run)",
+            "value": 5.517291999999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in generated (one run)",
+            "value": 16.920124999999985,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in words (one run)",
+            "value": 8.754167000000052,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in generated (one run)",
+            "value": 12.671207999999979,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in words (one run)",
+            "value": 2.294583999999986,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in generated (one run)",
+            "value": 7.700665999999956,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in words (one run)",
+            "value": 6.8820420000000695,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in generated (one run)",
+            "value": 9.611084000000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in words (one run)",
+            "value": 7.258958000000007,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in generated (one run)",
+            "value": 5.917750000000069,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in words (one run)",
+            "value": 6.506500000000074,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of @ (one run)",
+            "value": 66.03370800000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of letters (one run)",
+            "value": 66.36462499999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of log lines (one run)",
+            "value": 105.48599999999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of nested folders (one run)",
+            "value": 70.65833299999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of quoted nested folders (one run)",
+            "value": 70.04058299999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated addresses (one run)",
+            "value": 66.66075000000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated apostrophes (one run)",
+            "value": 79.82537500000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated labels (one run)",
+            "value": 62.04041700000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of words that start like the values (one run)",
+            "value": 104.95429100000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 128.19999999995343,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 60,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 5,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 166,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 441.20000000001164,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 259,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 83,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 35.700000000186265,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 35.4000000001397,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 41.5999999998603,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 178.19999999995343,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.0279699999999998,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 285.689453125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 14.400000000023283,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 2.3999999999068677,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 5.2000000001862645,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 43.200000000186265,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 292,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 632,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 598.1656599999997,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
