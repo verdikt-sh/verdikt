@@ -204,6 +204,7 @@ describe("the flow routes", () => {
       next: null,
       missing: [],
       answer: null,
+      parent: null,
     });
     const ended = await client.flow.next({ sessionId: SESSION, fromStep: 0 });
     expect(ended).toEqual(
@@ -270,6 +271,7 @@ describe("the flow routes", () => {
               join: null,
               resolving: null,
               agent: "claude",
+              sub: null,
             },
             {
               seq: 1,
@@ -288,6 +290,7 @@ describe("the flow routes", () => {
               join: null,
               resolving: null,
               agent: "claude",
+              sub: null,
             },
           ],
           outputs: [],
@@ -471,6 +474,105 @@ describe("the flow routes", () => {
       kind: "step",
       runId: expect.any(String),
       seq: 0,
+    });
+  });
+
+  it("writes a flow step of a run whole, with the flow it runs", async () => {
+    fakeFlowDiskOf(app).put(`${ROOT}/.verdikt/flows`, [
+      {
+        name: "release",
+        text: "steps:\n  - skill: research\n  - flow: /final\n",
+      },
+      { name: "final", text: "steps:\n  - skill: implement\n" },
+    ]);
+    await client.task.create({
+      orgId: null,
+      id: TASK,
+      prompt: "/release the logout",
+      repoId,
+      session: { id: SESSION, ...CHOICES },
+    });
+
+    const run = await client.flow.run({ sessionId: SESSION });
+
+    expect(run?.steps[1]).toEqual({
+      kind: "flow",
+      id: "final",
+      flow: "final",
+      foreach: false,
+      transition: "goes-on",
+      outputs: {},
+      status: null,
+      round: 0,
+    });
+  });
+
+  it("writes the child run a flow: step plays, and the flow: step a sub-step plays in", async () => {
+    fakeFlowDiskOf(app).put(`${ROOT}/.verdikt/flows`, [
+      {
+        name: "release",
+        text: "steps:\n  - skill: research\n  - flow: /final\n",
+      },
+      { name: "final", text: "steps:\n  - skill: implement\n" },
+    ]);
+    await client.task.create({
+      orgId: null,
+      id: TASK,
+      prompt: "/release the logout",
+      repoId,
+      session: { id: SESSION, ...CHOICES },
+    });
+    const { runId } = await client.flow.next({
+      sessionId: SESSION,
+      fromStep: 0,
+    });
+
+    const final = await vi.waitFor(async () => {
+      const { runs } = await client.flow.taskRuns({ taskIds: [TASK] });
+      const sub = runs[0]?.steps[1]?.sub ?? null;
+      expect(sub?.steps).toHaveLength(1);
+      return { runs, sub };
+    });
+
+    expect(final.runs.map((run) => run.runId)).toEqual([runId]);
+    expect(final.runs[0]?.steps[0]?.sub).toBeNull();
+    expect(final.sub).toEqual({
+      runId: expect.any(String),
+      flowName: "final",
+      status: "running",
+      stepIndex: 0,
+      stepCount: 1,
+      steps: [
+        {
+          seq: 0,
+          stepId: "implement",
+          round: 0,
+          looped: false,
+          status: "running",
+          target: { kind: "session", sessionId: expect.any(String) },
+          item: null,
+          kept: false,
+          variants: null,
+          keepFailure: null,
+          lane: null,
+          workspace: "shared",
+          merge: null,
+          join: null,
+          resolving: null,
+          agent: "claude",
+        },
+      ],
+    });
+    const read = await client.flow.runStep({
+      runId: final.sub?.runId ?? "",
+      seq: 0,
+    });
+    expect(read?.run.parent).toEqual({
+      runId,
+      flowName: "release",
+      stepId: "final",
+      stepIndex: 1,
+      stepCount: 2,
     });
   });
 

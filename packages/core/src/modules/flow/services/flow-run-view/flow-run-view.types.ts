@@ -3,8 +3,8 @@ import type {
   RouteStop,
   StepStatus,
 } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
+import type { AnswererKind } from "@repo/core/modules/flow/domain/flow/answerer.types";
 import type {
-  AnswererKind,
   AskField,
   FlowLevel,
   FlowSource,
@@ -77,12 +77,24 @@ export interface FlowRunMergeStepView {
   round: number;
 }
 
+export interface FlowRunFlowStepView {
+  kind: "flow";
+  id: string;
+  flow: string;
+  foreach: boolean;
+  transition: "goes-on";
+  outputs: Record<string, string>;
+  status: StepStatus;
+  round: number;
+}
+
 export type FlowRunStepView =
   | FlowRunSkillStepView
   | FlowRunScriptStepView
   | FlowRunAskStepView
   | FlowRunChooseStepView
-  | FlowRunMergeStepView;
+  | FlowRunMergeStepView
+  | FlowRunFlowStepView;
 
 export interface NotifyView {
   script: string;
@@ -108,6 +120,8 @@ export interface VariantView {
   label: string;
   kind: VariantKind;
   agent: AgentName | null;
+  flow: string | null;
+  stepCount: number | null;
   minutes: number | null;
   rank: number | null;
   score: number | null;
@@ -157,6 +171,15 @@ export interface FlowRunView {
   done: boolean;
   upcoming: number | null;
   next: StepTarget | null;
+  parent: RunParentView | null;
+}
+
+export interface RunParentView {
+  runId: string;
+  flowName: string;
+  stepId: string;
+  stepIndex: number;
+  stepCount: number;
 }
 
 export interface TaskRunItemView {
@@ -181,7 +204,7 @@ export interface RunVariantView {
   worktree: string | null;
 }
 
-export interface TaskRunStepView {
+export interface SubStepView {
   seq: number;
   stepId: string;
   round: number;
@@ -225,6 +248,19 @@ export interface MergeAgentView {
   hunks: number;
 }
 
+export interface SubFlowView {
+  runId: string;
+  flowName: string;
+  status: RunStatus;
+  stepIndex: number;
+  stepCount: number;
+  steps: SubStepView[];
+}
+
+export interface TaskRunStepView extends SubStepView {
+  sub: SubFlowView | null;
+}
+
 export interface StepOutputView {
   key: string;
   value: string;
@@ -262,7 +298,7 @@ export interface TaskRunView {
   agent: AgentName;
 }
 
-export interface StepRunView extends TaskRunStepView {
+export interface StepRunView extends SubStepView {
   outputs: StepOutputView[];
   answer: string | null;
   startedAt: string;
@@ -314,7 +350,13 @@ export interface RunStepInput {
 
 export type LanedRun = { run: FlowRunAggregate; lanes: RunLanes };
 
-export type NodeInput = {
+export interface NodeInput {
   runs: readonly FlowRunAggregate[];
+  children: readonly FlowRunAggregate[];
   lanes?: RunLanes;
-};
+}
+
+export interface OfInput {
+  seq: number;
+  parent: FlowRunAggregate | null;
+}

@@ -1,6 +1,9 @@
 import { Injectable } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
-import { STEP_DONE_INSTRUCTION } from "@repo/core/modules/flow/domain/flow/flow.catalog";
+import {
+  FLOW_TOKEN,
+  STEP_DONE_INSTRUCTION,
+} from "@repo/core/modules/flow/domain/flow/flow.catalog";
 import type {
   Flow,
   FlowChoices,
@@ -13,10 +16,8 @@ import type {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { VariantValues } from "@repo/core/modules/flow/domain/flow/variant.types";
 import { FlowInputDomainService } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
-import {
-  FlowReferenceDomainService,
-  type OutputValues,
-} from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
+import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
+import type { OutputValues } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.types";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import {
   SnapshotStepsDomainService,
@@ -27,8 +28,6 @@ import type {
   SessionPermissionMode,
   StepConversation,
 } from "@repo/core/modules/session/domain/session/session.types";
-
-const FLOW_TOKEN = /^\/(?<name>\S+)(?:\s+(?<argument>[\s\S]*))?$/u;
 
 const ARGUMENTS_PLACEHOLDER = /[ \t]*\$ARGUMENTS[ \t]*/gu;
 const BETWEEN_WORDS = /^[ \t].*[ \t]$/u;
@@ -87,6 +86,7 @@ export class FlowExpansionDomainService {
     choices,
     scripts,
     servers,
+    subFlows,
     filled,
     skills,
   }: FlowExpansionInput): Omit<FlowLaunch, "source"> | null {
@@ -100,6 +100,7 @@ export class FlowExpansionDomainService {
     const named = { flow: flow.ref.name, argument };
     const binding = this.inputs.bound(definition.inputs, {
       ...named,
+      argumentSecret: false,
       filled,
     });
     const values = binding.kind === "bound" ? binding.values : [];
@@ -107,11 +108,13 @@ export class FlowExpansionDomainService {
     const snapshot: FlowSnapshot = {
       name: flow.ref.name,
       argument,
+      argumentSecret: binding.kind === "bound" && binding.argumentSecret,
       inputs: values,
       steps: this.snapshotSteps.stepsOf(definition, {
         choices,
         scripts,
         servers,
+        subFlows,
       }),
       launch: {
         permissionMode,
@@ -174,7 +177,10 @@ export class FlowExpansionDomainService {
   ): string {
     const step = this.skillStep(snapshot, { index, item });
     const { text, data } = this.references.substituted(
-      this.textOf(args ?? step.args, snapshot.argument),
+      this.textOf(
+        args ?? step.args,
+        masked ? this.references.shownArgument(snapshot) : snapshot.argument,
+      ),
       {
         inputs: snapshot.inputs,
         outputs,
@@ -185,12 +191,9 @@ export class FlowExpansionDomainService {
       },
     );
     const line = text === "" ? `/${step.skill}` : `/${step.skill} ${text}`;
-    const listsSecret = this.references.listsSecret(step.id, snapshot);
+    const secretOf = this.references.secretOf(step.id, snapshot);
     const secret = (one: { step: string; key: string }) =>
-      masked &&
-      (one.step === step.id
-        ? listsSecret
-        : this.references.isSecretOutput(one, snapshot.steps));
+      masked && secretOf(one);
     return data.length === 0
       ? line
       : this.withData({

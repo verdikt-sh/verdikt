@@ -26,6 +26,7 @@ type RuledStep =
       Extract<Step, { kind: "skill" | "script" }>,
       "kind" | "keep" | "state" | "budget" | "foreach" | "workspace"
     >
+  | Pick<Extract<Step, { kind: "flow" }>, "kind" | "foreach">
   | Pick<Extract<Step, { kind: "choose" }>, "kind" | "variants">
   | { kind: "ask" | "merge" | "unknown" };
 
@@ -44,22 +45,35 @@ export class VariantStepDomainService {
     const chosen = new Set(
       steps.flatMap((step) => (step.kind === "choose" ? [step.variants] : [])),
     );
-    return steps.map((step, index) =>
-      (step.kind === "skill" || step.kind === "script") &&
-      step.foreach !== null &&
-      (chosen.has(ids[index] ?? "") || step.workspace === "own")
+    return steps.map((step, index) => {
+      const id = ids[index] ?? "";
+      if (step.kind === "flow") {
+        return step.foreach !== null && chosen.has(id)
+          ? {
+              keep: definition.keep ?? "artifacts",
+              state: [],
+              budget: null,
+              workspace: "shared",
+            }
+          : null;
+      }
+      return (step.kind === "skill" || step.kind === "script") &&
+        step.foreach !== null &&
+        (chosen.has(id) || step.workspace === "own")
         ? {
             keep: step.keep ?? definition.keep ?? "artifacts",
             state: step.state,
             budget: step.budget,
             workspace: step.workspace,
           }
-        : null,
-    );
+        : null;
+    });
   }
 
   public variantStepOf(step: SnapshotStep | null): VariantStep | null {
-    return step?.kind === "skill" || step?.kind === "script"
+    return step?.kind === "skill" ||
+      step?.kind === "script" ||
+      step?.kind === "flow"
       ? step.variantStep
       : null;
   }

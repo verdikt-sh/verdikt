@@ -7,7 +7,7 @@ import {
   launchFromSchema,
   newFlowLevelSchema,
 } from "./flow-local.js";
-import { stepTargetSchema } from "./flow.contract.js";
+import { stepTargetSchema } from "./flow-run-step.js";
 import {
   sessionChoicesSchema,
   sessionPromptSchema,

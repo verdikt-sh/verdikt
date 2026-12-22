@@ -30,13 +30,14 @@ export function VariantsRow({ row, selected }: VariantsRowProps) {
       id={`row-${row.key}`}
       data-row-key={row.key}
       role="treeitem"
-      aria-level={3}
+      aria-level={row.level}
       aria-setsize={row.setSize}
       aria-posinset={row.posInSet}
       aria-selected={selected}
       aria-label={row.aside === null ? row.label : `${row.label}, ${row.aside}`}
       data-dim={row.taskOff || undefined}
-      className={cn(ROW, "pl-10")}
+      data-sub={row.level === 4 || undefined}
+      className={cn(ROW, "pl-10 data-sub:pl-14")}
     >
       <span className="size-4 shrink-0" />
       <span className={cn(LABEL, "flex-1")}>{row.label}</span>{" "}
@@ -79,7 +80,7 @@ export function VariantRow({ row, selected }: VariantRowProps) {
       id={`row-${row.key}`}
       data-row-key={row.key}
       role="treeitem"
-      aria-level={4}
+      aria-level={row.level + 1}
       aria-setsize={row.setSize}
       aria-posinset={row.posInSet}
       aria-selected={selected}
@@ -89,7 +90,8 @@ export function VariantRow({ row, selected }: VariantRowProps) {
           : `${name}, ${row.worktree} worktree, ${row.mark}`
       }
       data-dim={row.taskOff || undefined}
-      className={cn(ROW, "pl-14")}
+      data-sub={row.level === 4 || undefined}
+      className={cn(ROW, "pl-14 data-sub:pl-18")}
     >
       <span className="flex size-4 shrink-0 items-center justify-center group-data-dim/row:opacity-65">
         {row.colour !== null && <VariantDot colour={row.colour} />}

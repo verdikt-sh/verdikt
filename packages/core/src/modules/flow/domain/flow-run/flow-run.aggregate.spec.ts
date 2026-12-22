@@ -14,6 +14,7 @@ function snapshotOf(...transitions: Transition[]): FlowSnapshot {
   return {
     name: "ship",
     argument: "add a button",
+    argumentSecret: false,
     inputs: [],
     steps: transitions.map((transition, index) => ({
       kind: "skill",
@@ -42,6 +43,7 @@ function launched(...transitions: Transition[]): FlowRunAggregate {
   return FlowRunAggregate.start({
     id: "run-1",
     taskId: "task-1",
+    parent: null,
     sessionId: "session-0",
     ref: { level: "project", repoPath: "/code/platform", name: "ship" },
     source: { kind: "working-tree" },
@@ -77,6 +79,7 @@ function scripted(...after: Transition[]): FlowRunAggregate {
   return FlowRunAggregate.start({
     id: "run-1",
     taskId: "task-1",
+    parent: null,
     sessionId: "session-0",
     ref: { level: "project", repoPath: "/code/platform", name: "ship" },
     source: { kind: "working-tree" },
@@ -284,6 +287,7 @@ describe("FlowRunAggregate", () => {
       FlowRunAggregate.start({
         id: "run-1",
         taskId: "task-1",
+        parent: null,
         sessionId: "session-0",
         ref: { level: "project", repoPath: "/code/platform", name: "ship" },
         source: null,

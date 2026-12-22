@@ -18,12 +18,13 @@ const SWITCHES: Readonly<Record<string, string>> = {
 };
 
 export type InputBinding =
-  | { kind: "bound"; values: InputValue[] }
+  | { kind: "bound"; values: InputValue[]; argumentSecret: boolean }
   | { kind: "refused"; reason: string };
 
 export interface InputSources {
   flow: string;
   argument: string;
+  argumentSecret: boolean;
   filled: Readonly<Record<string, string>> | null;
 }
 
@@ -35,7 +36,7 @@ function oneLine(value: string): boolean {
 export class FlowInputDomainService {
   public bound(
     inputs: readonly FlowInput[],
-    { flow, argument, filled }: InputSources,
+    { flow, argument, argumentSecret, filled }: InputSources,
   ): InputBinding {
     if (filled !== null) {
       if (argument !== "") {
@@ -55,8 +56,13 @@ export class FlowInputDomainService {
         };
       }
     }
+    const secret =
+      argument !== "" && (argumentSecret || inputs.at(0)?.secret === true);
     const values: InputValue[] = [];
-    for (const [index, input] of inputs.entries()) {
+    for (const [index, declared] of inputs.entries()) {
+      const fromArgument = index === 0 && filled === null && argument !== "";
+      const input =
+        fromArgument && secret ? { ...declared, secret: true } : declared;
       const given = this.givenOf(input, { index, argument, filled });
       if (given === null || given === "") {
         if (input.required) {
@@ -76,7 +82,7 @@ export class FlowInputDomainService {
       }
       values.push(value);
     }
-    return { kind: "bound", values };
+    return { kind: "bound", values, argumentSecret: secret };
   }
 
   public titleOf(

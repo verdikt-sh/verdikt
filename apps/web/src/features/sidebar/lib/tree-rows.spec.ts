@@ -97,6 +97,7 @@ function keptStep(seq: number, stepId: string) {
     agent: null,
     variants: null,
     keepFailure: null,
+    sub: null,
   };
 }
 
@@ -226,6 +227,7 @@ function run(options: Partial<TaskRun> = {}): TaskRun {
         merge: null,
         join: null,
         resolving: null,
+        sub: null,
       },
       {
         agent: null,
@@ -244,6 +246,7 @@ function run(options: Partial<TaskRun> = {}): TaskRun {
         merge: null,
         join: null,
         resolving: null,
+        sub: null,
       },
       {
         agent: "claude",
@@ -262,6 +265,7 @@ function run(options: Partial<TaskRun> = {}): TaskRun {
         merge: null,
         join: null,
         resolving: null,
+        sub: null,
       },
     ],
     ...options,
@@ -305,6 +309,7 @@ function itemOf(
     status: seq === 1 ? "success" : "running",
     target: { kind: "session", sessionId: `f${String(seq)}` },
     item: { index: seq - 1, count: 3, label: seq === 1 ? "careful" : "deep" },
+    sub: null,
     lane: null,
     workspace: "shared",
     merge: null,
@@ -385,6 +390,7 @@ describe("a task that runs a flow", () => {
           merge: null,
           join: null,
           resolving: null,
+          sub: null,
         },
       ],
     });
@@ -430,6 +436,7 @@ describe("a task that runs a flow", () => {
               merge: null,
               join: null,
               resolving: null,
+              sub: null,
             },
             {
               agent: "claude",
@@ -448,6 +455,7 @@ describe("a task that runs a flow", () => {
               merge: null,
               join: null,
               resolving: null,
+              sub: null,
             },
           ],
         }),

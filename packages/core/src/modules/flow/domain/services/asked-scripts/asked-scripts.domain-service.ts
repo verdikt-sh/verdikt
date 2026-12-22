@@ -17,7 +17,9 @@ function isAsked(script: FrozenScript): script is AskedScript {
 export class AskedScriptsDomainService {
   public scriptsOf(steps: readonly SnapshotStep[]): AskedScript[] {
     const scripts = new Map<string, AskedScript>();
-    for (const step of steps) {
+    for (const step of steps.flatMap((played) =>
+      played.kind === "flow" ? [played, ...played.flow.steps] : [played],
+    )) {
       const frozen = [
         ...(step.kind === "script" ? [step.script] : []),
         ...(step.notify === null ? [] : [step.notify.script]),

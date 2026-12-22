@@ -49,6 +49,7 @@ import {
   type WatchRunsOptions,
 } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
+import { FlowRunReadService } from "@repo/core/modules/flow/services/flow-run-read/flow-run-read.service";
 import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
 import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
 import type {
@@ -60,7 +61,6 @@ import type {
   StepsOfRunView,
   TaskRunView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
-import { FlowScriptReadService } from "@repo/core/modules/flow/services/flow-script-read/flow-script-read.service";
 import {
   FlowScriptStepService,
   type ScriptStepEndInput,
@@ -103,6 +103,7 @@ import {
   FlowVariantStepService,
   type VariantOutcomeInput,
 } from "@repo/core/modules/flow/services/flow-variant-step/flow-variant-step.service";
+import { SubFlowFreezeService } from "@repo/core/modules/flow/services/sub-flow-freeze/sub-flow-freeze.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
@@ -191,7 +192,7 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly notice: FlowRunNoticeService,
     private readonly catalog: FlowCatalogService,
     private readonly recovery: FlowRunRecoveryService,
-    private readonly scripts: FlowScriptReadService,
+    private readonly freeze: SubFlowFreezeService,
     private readonly scriptSteps: FlowScriptStepService,
     private readonly startCheck: FlowStartCheckService,
     private readonly queue: FlowRunQueueService,
@@ -199,6 +200,7 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly suggesters: FlowSuggestService,
     private readonly views: FlowRunViewService,
     private readonly laneViews: FlowRunLaneViewService,
+    private readonly reads: FlowRunReadService,
     private readonly answers: FlowStepAnswerService,
     private readonly newFlows: FlowNewService,
     private readonly flowChanges: FlowChangesService,
@@ -267,24 +269,19 @@ export class FlowService implements OnApplicationBootstrap {
     if (!prompt.trimStart().startsWith("/")) {
       return this.refuseFilledInputs(inputs);
     }
-    const { flows, origins } = await this.catalog.launchable(repoId, from);
-    const flow = this.expansion.chosen({ prompt, flows });
+    const listed = await this.catalog.launchable(repoId, from);
+    const flow = this.expansion.chosen({ prompt, flows: listed.flows });
     const origin =
-      flow === null ? null : origins.get(this.catalog.idOf(flow.ref));
+      flow === null ? null : listed.origins.get(this.catalog.idOf(flow.ref));
     if (flow === null || origin === undefined || origin === null) {
       return this.refuseFilledInputs(inputs);
     }
-    const scripts = await this.scripts.frozen({ flow, origin });
     const launch = this.expansion.expanded({
       prompt,
-      flows,
-      choices,
-      scripts,
-      servers: new Map(
-        origin.servers.servers.map((server) => [server.name, server]),
-      ),
+      flows: listed.flows,
       filled: inputs,
       skills: origin.skills,
+      ...(await this.freeze.frozenOf({ ...listed, flow, origin, choices })),
     });
     return launch === null
       ? this.refuseFilledInputs(inputs)
@@ -322,17 +319,12 @@ export class FlowService implements OnApplicationBootstrap {
     return this.sessionStarts.created(session, launch);
   }
 
-  public async run(sessionId: string): Promise<FlowRunView | null> {
-    const run = await this.runs.bySessionId(sessionId);
-    return run === null
-      ? null
-      : this.views.of(run, run.runs().stepOf(sessionId)?.seq ?? 0);
+  public run(sessionId: string): Promise<FlowRunView | null> {
+    return this.reads.run(sessionId);
   }
 
-  public async taskRuns(taskIds: readonly string[]): Promise<TaskRunView[]> {
-    const runs = await this.runs.ofTasks(taskIds);
-    const lanes = await this.laneViews.ofTasks(taskIds);
-    return runs.map((run) => this.views.node(run, { runs, lanes }));
+  public taskRuns(taskIds: readonly string[]): Promise<TaskRunView[]> {
+    return this.reads.taskRuns(taskIds);
   }
 
   public async stepsOfRun(runId: string): Promise<StepsOfRunView | null> {
@@ -349,16 +341,8 @@ export class FlowService implements OnApplicationBootstrap {
     return run === null ? null : this.views.refresher(run, input);
   }
 
-  public async runStep({
-    runId,
-    seq,
-  }: RunStepInput): Promise<FlowRunStepRead | null> {
-    const run = await this.runs.getById(runId);
-    const step = run?.stepAt(seq) ?? null;
-    if (run === null || step === null) {
-      return null;
-    }
-    return { run: this.views.of(run, seq), seq, taskId: run.taskId };
+  public runStep(input: RunStepInput): Promise<FlowRunStepRead | null> {
+    return this.reads.runStep(input);
   }
 
   public enterOutput(input: EnterOutputInput): Promise<boolean> {

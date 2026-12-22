@@ -37,6 +37,7 @@ const RUN: FlowRun = {
   runId: "run-1",
   status: "suspended",
   flowName: "plan-ab",
+  parent: null,
   source: null,
   steps: [
     {
@@ -79,6 +80,8 @@ function variant(over: Partial<Variant> & { label: string }): Variant {
     score: null,
     why: [],
     dir: `${STEP}/${over.label}`,
+    flow: null,
+    stepCount: null,
     ...over,
   };
 }
@@ -136,6 +139,7 @@ function taskRunOf(variants: RunVariant[]): TaskRun {
         status: "success",
         target: { kind: "step", runId: "run-1", seq: 1 },
         item: null,
+        sub: null,
         lane: null,
         workspace: "shared",
         merge: null,

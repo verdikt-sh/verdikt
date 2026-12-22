@@ -32,16 +32,19 @@ import {
   type pausedStopSchema,
   budgetSchema,
   routeStopSchema,
-  runItemSchema,
-  runLaneSchema,
-  runMergeSchema,
-  stepAgentSchema,
+  type runItemSchema,
+  type runLaneSchema,
+  runParentSchema,
   runStatusSchema,
-  runVariantSchema,
   stepsOfRunInputSchema,
   taskRunsInputSchema,
   recordedAnswerSchema,
+  type sessionTargetSchema,
+  type stepRunTargetSchema,
   stepStatusSchema,
+  stepTargetSchema,
+  subFlowRunSchema,
+  subStepSchema,
   suspensionSchema,
 } from "./flow-run-step.js";
 import { startSecretSchema } from "./flow-secret.contract.js";
@@ -103,22 +106,6 @@ export const nextStepInputSchema = z.object({
   fromStep: z.number().int().min(0),
 });
 
-export const sessionTargetSchema = z.strictObject({
-  kind: z.literal("session"),
-  sessionId: z.string(),
-});
-
-export const stepRunTargetSchema = z.strictObject({
-  kind: z.literal("step"),
-  runId: z.string(),
-  seq: z.number().int().nonnegative(),
-});
-
-export const stepTargetSchema = z.discriminatedUnion("kind", [
-  sessionTargetSchema,
-  stepRunTargetSchema,
-]);
-
 export const runStepInputSchema = z.object({
   runId: z.string().min(1),
   seq: z.number().int().min(0),
@@ -160,27 +147,13 @@ export const flowRunSchema = z.strictObject({
   done: z.boolean(),
   upcoming: z.number().int().nonnegative().nullable(),
   next: stepTargetSchema.nullable(),
+  parent: runParentSchema.nullable(),
 });
 
 export const flowRunReadSchema = flowRunSchema.nullable();
 
-export const taskRunStepSchema = z.strictObject({
-  seq: z.number().int().nonnegative(),
-  stepId: z.string(),
-  round: z.number().int().nonnegative(),
-  looped: z.boolean(),
-  status: runStatusSchema,
-  target: stepTargetSchema,
-  item: runItemSchema.nullable(),
-  kept: z.boolean(),
-  variants: z.array(runVariantSchema).nullable(),
-  keepFailure: z.string().nullable(),
-  lane: runLaneSchema.nullable(),
-  workspace: z.enum(["shared", "own"]),
-  merge: runMergeSchema.nullable(),
-  join: z.enum(["winner", "all"]).nullable(),
-  resolving: stepAgentSchema.nullable(),
-  agent: agentNameSchema.nullable(),
+export const taskRunStepSchema = subStepSchema.extend({
+  sub: subFlowRunSchema.nullable(),
 });
 
 export const taskRunSchema = z.strictObject({
@@ -202,7 +175,7 @@ export const taskRunsSchema = z.strictObject({
   runs: z.array(taskRunSchema),
 });
 
-export const stepRunSchema = taskRunStepSchema.extend({
+export const stepRunSchema = subStepSchema.extend({
   outputs: z.array(stepOutputSchema),
   answer: z.string().nullable(),
   startedAt: z.string(),
@@ -424,6 +397,9 @@ export type FlowRunRead = z.infer<typeof flowRunReadSchema>;
 export type TaskRunsInput = z.infer<typeof taskRunsInputSchema>;
 export type TaskRun = z.infer<typeof taskRunSchema>;
 export type TaskRunStep = z.infer<typeof taskRunStepSchema>;
+export type SubStep = z.infer<typeof subStepSchema>;
+export type SubFlowRun = z.infer<typeof subFlowRunSchema>;
+export type RunParent = z.infer<typeof runParentSchema>;
 export type RunItem = z.infer<typeof runItemSchema>;
 export type RunLane = z.infer<typeof runLaneSchema>;
 export type Budget = z.infer<typeof budgetSchema>;

@@ -27,6 +27,7 @@ function stepRun(seq: number, agent: "claude" | "codex" | null) {
     join: null,
     resolving: null,
     agent,
+    sub: null,
   };
 }
 
@@ -115,6 +116,8 @@ it("gives each step of a run's flow and each of its step runs its agent", () => 
 
 it("gives each variant of a choice the agent that played it, and none for a script's", () => {
   const variant = {
+    flow: null,
+    stepCount: null,
     minutes: 7,
     rank: null,
     score: null,
@@ -138,5 +141,45 @@ it("gives each variant of a choice the agent that played it, and none for a scri
   expect(choice.variants.map(({ label, agent }) => [label, agent])).toEqual([
     ["terse", "codex"],
     ["check", null],
+  ]);
+});
+
+it("writes the sub-flow and the step count of a flow variant of a choice", () => {
+  const choice = toChoiceSuspension({
+    kind: "choice",
+    question: null,
+    variants: [
+      {
+        label: "careful",
+        kind: "flow",
+        agent: null,
+        flow: "ship-careful",
+        stepCount: 4,
+        minutes: 19,
+        rank: 1,
+        score: 0.86,
+        why: [],
+        dir: ".verdikt/runs/r1/try/careful",
+      },
+    ],
+    suggested: "careful",
+    reasons: [],
+    variantStep: true,
+    notify: null,
+  });
+
+  expect(choice.variants).toEqual([
+    {
+      label: "careful",
+      kind: "flow",
+      agent: null,
+      flow: "ship-careful",
+      stepCount: 4,
+      minutes: 19,
+      rank: 1,
+      score: 0.86,
+      why: [],
+      dir: ".verdikt/runs/r1/try/careful",
+    },
   ]);
 });

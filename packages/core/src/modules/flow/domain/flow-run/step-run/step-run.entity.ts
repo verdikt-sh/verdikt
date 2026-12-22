@@ -1,7 +1,7 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
 import type { PlayedStep } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
+import type { Answerer } from "@repo/core/modules/flow/domain/flow/answerer.types";
 import type {
-  Answerer,
   ItemValue,
   RunStatus,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
@@ -50,6 +50,7 @@ export interface StepRunProps {
   answer: RecordedAnswer | null;
   notifyFailedAt: Date | null;
   startedAt: Date;
+  rerunAt: Date | null;
   endedAt: Date | null;
   keptFrom: string | null;
   budgetReachedAt: Date | null;
@@ -134,6 +135,7 @@ export class StepRunEntity extends Entity<StepRunProps> {
         answer: null,
         notifyFailedAt: null,
         startedAt: input.at,
+        rerunAt: null,
         endedAt: null,
         keptFrom: null,
         budgetReachedAt: null,
@@ -292,6 +294,14 @@ export class StepRunEntity extends Entity<StepRunProps> {
     return this.props.startedAt;
   }
 
+  public get rerunAt(): Date | null {
+    return this.props.rerunAt;
+  }
+
+  public rerunAfter(at: Date): boolean {
+    return (this.rerunAt ?? this.startedAt).getTime() > at.getTime();
+  }
+
   public get endedAt(): Date | null {
     return this.props.endedAt;
   }
@@ -400,6 +410,11 @@ export class StepRunEntity extends Entity<StepRunProps> {
   }
 
   public reruns(sessionId: string | null, at: Date): void {
+    this.props.rerunAt = at;
+    this.resumes(sessionId, at);
+  }
+
+  public resumes(sessionId: string | null, at: Date): void {
     this.props.sessionId = sessionId;
     this.props.failure = null;
     this.props.merge = null;

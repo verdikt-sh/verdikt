@@ -124,6 +124,7 @@ function stepIn(seq: number, sessionId: string | null): TaskRunStep {
     merge: null,
     join: null,
     resolving: null,
+    sub: null,
   };
 }
 

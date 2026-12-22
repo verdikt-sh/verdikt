@@ -1,7 +1,5 @@
-import type {
-  FlowLevel,
-  SnapshotStep,
-} from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { FlowLevel } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { FrozenStep } from "@repo/core/modules/flow/domain/flow/sub-flow.types";
 import { AskedScriptsDomainService } from "@repo/core/modules/flow/domain/services/asked-scripts/asked-scripts.domain-service";
 import { describe, expect, it } from "vitest";
 
@@ -13,7 +11,7 @@ function scriptStep({
   level: FlowLevel;
   root: string;
   path: string;
-}): SnapshotStep {
+}): FrozenStep {
   return {
     kind: "script",
     notify: null,
@@ -70,6 +68,44 @@ describe("AskedScriptsDomainService", () => {
     expect(asked.map(({ root, path }) => `${root}/${path}`)).toEqual([
       "/repo/scripts/check.sh",
       "/other/scripts/check.sh",
+    ]);
+  });
+
+  it("asks about the scripts of a sub-flow frozen in a flow: step, the personal ones aside", () => {
+    const asked = rule.scriptsOf([
+      {
+        kind: "flow",
+        variantStep: null,
+        id: "final",
+        flow: {
+          ref: { level: "project", repoPath: "/repo", name: "final" },
+          source: { kind: "working-tree" },
+          inputs: [],
+          requires: [],
+          steps: [
+            scriptStep({
+              level: "project",
+              root: "/repo",
+              path: "scripts/tag.sh",
+            }),
+            scriptStep({
+              level: "personal",
+              root: "/home/flows",
+              path: "scripts/me.sh",
+            }),
+          ],
+        },
+        argument: null,
+        transition: "goes-on",
+        foreach: null,
+        outputs: null,
+        route: null,
+        notify: null,
+      },
+    ]);
+
+    expect(asked.map(({ root, path }) => `${root}/${path}`)).toEqual([
+      "/repo/scripts/tag.sh",
     ]);
   });
 });

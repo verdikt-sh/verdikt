@@ -16,6 +16,7 @@ import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/servic
 import { SnapshotStepsDomainService } from "@repo/core/modules/flow/domain/services/snapshot-steps/snapshot-steps.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import { SubFlowDomainService } from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import type { McpServer } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
 import { describe, expect, it } from "vitest";
@@ -123,6 +124,7 @@ const expansion = new FlowExpansionDomainService(
     new VariantStepDomainService(),
     new FlowJoinDomainService(),
     new StepAgentDomainService(),
+    new SubFlowDomainService(new FlowReferenceDomainService()),
   ),
   new ItemOverrideDomainService(
     new FlowReferenceDomainService(),
@@ -139,6 +141,7 @@ function variantStepOf(definition: FlowDefinition) {
       flows: [flow("ship", { definition })],
       choices: TOOLBAR,
       scripts: NO_SCRIPTS,
+      subFlows: new Map(),
       servers: NO_SERVERS,
       filled: null,
       skills: ["implement"],
@@ -161,6 +164,7 @@ function promptOf(args: string | null, argument: string): string {
   return expansion.firstStart({
     name: "rpi-flow",
     argument,
+    argumentSecret: false,
     inputs: [],
     steps: [
       {
@@ -261,6 +265,7 @@ function launchOf({
     flows: [flow("ship", { definition })],
     choices: TOOLBAR,
     scripts: NO_SCRIPTS,
+    subFlows: new Map(),
     servers: NO_SERVERS,
     filled,
     skills: ["implement"],
@@ -280,6 +285,31 @@ describe("FlowExpansionDomainService", () => {
     expect(startOf(launch).prompt).toBe("/research fix NW-482 (text)");
     expect(launchWithArgs("/ship", [null])?.refused).toBe(
       "/ship needs its issue: type it after /ship.",
+    );
+  });
+
+  it("marks the argument of a run secret when it fills a secret first input", () => {
+    const secretIssue = expansion.expanded({
+      prompt: "/ship NW-482",
+      flows: [
+        flow("ship", {
+          definition: { ...SHIP, inputs: [{ ...ISSUE, secret: true }] },
+        }),
+      ],
+      choices: TOOLBAR,
+      scripts: NO_SCRIPTS,
+      subFlows: new Map(),
+      servers: NO_SERVERS,
+      filled: null,
+      skills: [],
+    });
+
+    expect(secretIssue?.flow).toMatchObject({
+      argument: "NW-482",
+      argumentSecret: true,
+    });
+    expect(launchWithArgs("/ship NW-482", [null])?.flow.argumentSecret).toBe(
+      false,
     );
   });
 
@@ -572,6 +602,7 @@ describe("FlowExpansionDomainService", () => {
       flows: [flow("ship", { definition })],
       choices: TOOLBAR,
       scripts: NO_SCRIPTS,
+      subFlows: new Map(),
       servers: new Map([["linear", linear]]),
       filled: null,
       skills: ["implement"],
@@ -676,6 +707,7 @@ describe("FlowExpansionDomainService", () => {
       flows,
       choices: TOOLBAR,
       scripts: new Map([[CHECK.path, CHECK]]),
+      subFlows: new Map(),
       servers: NO_SERVERS,
       filled: null,
       skills: ["implement"],
@@ -704,6 +736,7 @@ describe("FlowExpansionDomainService", () => {
         flows,
         choices: TOOLBAR,
         scripts: NO_SCRIPTS,
+        subFlows: new Map(),
         servers: NO_SERVERS,
         filled: null,
         skills: ["implement"],
@@ -716,6 +749,7 @@ describe("FlowExpansionDomainService", () => {
         launch?.flow ?? {
           name: "",
           argument: "",
+          argumentSecret: false,
           inputs: [],
           steps: [],
           launch: null,
@@ -769,6 +803,7 @@ describe("FlowExpansionDomainService", () => {
       ],
       choices: TOOLBAR,
       scripts: new Map([[CHECK.path, CHECK]]),
+      subFlows: new Map(),
       servers: NO_SERVERS,
       filled: null,
       skills: ["implement"],
@@ -784,6 +819,7 @@ describe("FlowExpansionDomainService", () => {
       flows: [flow("ship", { definition: SHIP })],
       choices: TOOLBAR,
       scripts: NO_SCRIPTS,
+      subFlows: new Map(),
       servers: NO_SERVERS,
       filled: null,
       skills: ["implement"],
@@ -800,6 +836,7 @@ describe("FlowExpansionDomainService", () => {
         name: "ship",
         skills: ["implement"],
         argument: "add a button\nto the toolbar",
+        argumentSecret: false,
         inputs: [],
         steps: [
           {
@@ -860,6 +897,7 @@ describe("FlowExpansionDomainService", () => {
       flows: [flow("ship", { definition: SHIP })],
       choices: TOOLBAR,
       scripts: NO_SCRIPTS,
+      subFlows: new Map(),
       servers: NO_SERVERS,
       filled: null,
       skills: ["implement"],
@@ -878,6 +916,7 @@ describe("FlowExpansionDomainService", () => {
       ],
       choices: TOOLBAR,
       scripts: NO_SCRIPTS,
+      subFlows: new Map(),
       servers: NO_SERVERS,
       filled: null,
       skills: ["implement"],
@@ -911,6 +950,7 @@ describe("FlowExpansionDomainService", () => {
       ],
       choices: TOOLBAR,
       scripts: NO_SCRIPTS,
+      subFlows: new Map(),
       servers: NO_SERVERS,
       skills: ["plan", "implement"],
       filled: null,
@@ -932,6 +972,7 @@ describe("FlowExpansionDomainService", () => {
       expansion.firstStart({
         name: "ship",
         argument: "x",
+        argumentSecret: false,
         inputs: [],
         steps: [
           {
@@ -972,6 +1013,7 @@ describe("FlowExpansionDomainService", () => {
     const start = expansion.firstStart({
       name: "ship",
       argument: "x",
+      argumentSecret: false,
       inputs: [],
       steps: [
         {
@@ -1027,6 +1069,7 @@ describe("FlowExpansionDomainService", () => {
       ],
       choices: TOOLBAR,
       scripts: NO_SCRIPTS,
+      subFlows: new Map(),
       servers: NO_SERVERS,
       filled: null,
       skills: ["implement"],
@@ -1036,6 +1079,7 @@ describe("FlowExpansionDomainService", () => {
       flows: [flow("ship", { definition: { ...SHIP, permissions: "auto" } })],
       choices: TOOLBAR,
       scripts: NO_SCRIPTS,
+      subFlows: new Map(),
       servers: NO_SERVERS,
       filled: null,
       skills: ["implement"],
@@ -1054,6 +1098,7 @@ describe("FlowExpansionDomainService", () => {
         flows,
         choices: TOOLBAR,
         scripts: NO_SCRIPTS,
+        subFlows: new Map(),
         servers: NO_SERVERS,
         filled: null,
         skills: ["implement"],
@@ -1065,6 +1110,7 @@ describe("FlowExpansionDomainService", () => {
         flows,
         choices: TOOLBAR,
         scripts: NO_SCRIPTS,
+        subFlows: new Map(),
         servers: NO_SERVERS,
         filled: null,
         skills: ["implement"],
@@ -1076,6 +1122,7 @@ describe("FlowExpansionDomainService", () => {
         flows,
         choices: TOOLBAR,
         scripts: NO_SCRIPTS,
+        subFlows: new Map(),
         servers: NO_SERVERS,
         filled: null,
         skills: ["implement"],
@@ -1096,6 +1143,7 @@ describe("FlowExpansionDomainService", () => {
         ],
         choices: TOOLBAR,
         scripts: NO_SCRIPTS,
+        subFlows: new Map(),
         servers: NO_SERVERS,
         filled: null,
         skills: ["implement"],
@@ -1159,6 +1207,7 @@ describe("FlowExpansionDomainService", () => {
         ],
         choices: TOOLBAR,
         scripts: NO_SCRIPTS,
+        subFlows: new Map(),
         servers: NO_SERVERS,
         filled: null,
         skills: ["implement"],
@@ -1179,6 +1228,7 @@ describe("FlowExpansionDomainService, what a suspended step shows", () => {
   const SUSPENDED: FlowSnapshot = {
     name: "ship",
     argument: "",
+    argumentSecret: false,
     inputs: [],
     launch: null,
     skills: null,
@@ -1268,5 +1318,139 @@ describe("FlowExpansionDomainService, what a suspended step shows", () => {
         outputs: {},
       }),
     ).toThrow(/has no ask step 1/);
+  });
+});
+
+describe("FlowExpansionDomainService, the secrets of a sub-flow", () => {
+  const SECRET_KEY = {
+    key: "key",
+    type: "text" as const,
+    required: false,
+    secret: true,
+    refresh: null,
+    show: true,
+  };
+  const SHIPPED: FlowSnapshot = {
+    name: "ship",
+    argument: "",
+    argumentSecret: false,
+    inputs: [],
+    launch: null,
+    skills: null,
+    steps: [
+      {
+        kind: "flow",
+        variantStep: null,
+        id: "final",
+        flow: {
+          ref: { level: "personal", repoPath: null, name: "final" },
+          source: null,
+          inputs: [],
+          requires: [],
+          steps: [
+            {
+              kind: "script",
+              variantStep: null,
+              notify: null,
+              confirm: false,
+              foreach: null,
+              id: "tag",
+              script: CHECK,
+              timeoutMs: 600_000,
+              transition: "goes-on",
+              outputs: [SECRET_KEY],
+              route: null,
+              secrets: [],
+            },
+          ],
+        },
+        argument: null,
+        transition: "goes-on",
+        foreach: null,
+        outputs: null,
+        route: null,
+        notify: null,
+      },
+      {
+        kind: "script",
+        variantStep: null,
+        notify: null,
+        confirm: true,
+        foreach: null,
+        id: "deploy",
+        script: CHECK,
+        timeoutMs: 600_000,
+        transition: "goes-on",
+        outputs: null,
+        route: null,
+        secrets: [],
+      },
+    ],
+  };
+
+  it("masks an output of a flow: step that a step of its sub-flow declares secret", () => {
+    const at = {
+      index: 1,
+      round: 0,
+      masked: true,
+      item: null,
+      args: null,
+      variants: {},
+    };
+
+    expect(
+      expansion.payloadOf(SHIPPED, {
+        ...at,
+        outputs: { final: { outputs: { key: "k3y" } } },
+      }),
+    ).toContain('<output step="final" key="key">\n••••\n</output>');
+  });
+
+  it("shows a secret argument masked, and gives the step its value", () => {
+    const snapshot: FlowSnapshot = {
+      name: "final",
+      argument: "s3cret",
+      argumentSecret: true,
+      inputs: [
+        { name: "version", value: "s3cret", type: "text", secret: true },
+      ],
+      launch: null,
+      skills: null,
+      steps: [
+        {
+          kind: "skill",
+          variantStep: null,
+          notify: null,
+          confirm: false,
+          mcp: [],
+          agent: null,
+          foreach: null,
+          id: "rpi",
+          skill: "rpi",
+          args: "tag $ARGUMENTS",
+          transition: "goes-on",
+          model: "opus",
+          effort: "medium",
+          session: "new",
+          outputs: null,
+          route: null,
+        },
+      ],
+    };
+    const at = {
+      index: 0,
+      round: 0,
+      outputs: {},
+      item: null,
+      args: null,
+      variants: {},
+    };
+
+    expect(expansion.promptOf(snapshot, { ...at, masked: false })).toBe(
+      "/rpi tag s3cret",
+    );
+    expect(expansion.promptOf(snapshot, { ...at, masked: true })).toBe(
+      "/rpi tag ••••",
+    );
   });
 });

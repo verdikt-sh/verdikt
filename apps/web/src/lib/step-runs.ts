@@ -6,6 +6,8 @@ import type {
   StepStatus,
   StepTarget,
   StepWithRuns,
+  SubFlowRun,
+  SubStep,
   TaskRun,
   TaskRunStep,
 } from "@repo/sdk";
@@ -99,7 +101,14 @@ const RUN: Noun = { one: "run", other: "runs" };
 const ROUND: Noun = { one: "round", other: "rounds" };
 const BUDGET_REACHED = messageOf("FLOW_STEP.BUDGET_REACHED").text;
 
-export function stepLabel(title: string, step: TaskRunStep): string {
+export function subFlowAt(
+  steps: readonly TaskRunStep[],
+  seq: number,
+): SubFlowRun | null {
+  return steps.find((step) => step.seq === seq)?.sub ?? null;
+}
+
+export function stepLabel(title: string, step: SubStep): string {
   const round = step.looped
     ? `${title} · ${formatCount(step.round + 1)}`
     : title;

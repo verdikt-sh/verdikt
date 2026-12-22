@@ -28,7 +28,9 @@ export class LocalCopyDomainService {
     return [
       ...new Set(
         (definition?.steps ?? []).flatMap((step) =>
-          step.kind === "unknown" || step.kind === "merge"
+          step.kind === "unknown" ||
+          step.kind === "merge" ||
+          step.kind === "flow"
             ? []
             : [
                 ...(step.kind === "script" ? [step.path] : []),

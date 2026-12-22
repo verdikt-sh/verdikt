@@ -54,6 +54,7 @@ import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/
 import { StepChangeDomainService } from "@repo/core/modules/flow/domain/services/step-change/step-change.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
+import { SubFlowDomainService } from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetFlowChangesQueryHandler } from "@repo/core/modules/flow/queries/get-flow-changes/get-flow-changes.query-handler";
@@ -88,6 +89,7 @@ import { FlowRunLaneViewService } from "@repo/core/modules/flow/services/flow-ru
 import { FlowRunMergeViewService } from "@repo/core/modules/flow/services/flow-run-merge-view/flow-run-merge-view.service";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
+import { FlowRunReadService } from "@repo/core/modules/flow/services/flow-run-read/flow-run-read.service";
 import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
 import { FlowRunRowService } from "@repo/core/modules/flow/services/flow-run-row/flow-run-row.service";
 import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
@@ -105,6 +107,9 @@ import { FlowSuggestService } from "@repo/core/modules/flow/services/flow-sugges
 import { FlowVariantStepService } from "@repo/core/modules/flow/services/flow-variant-step/flow-variant-step.service";
 import { StepAdvanceService } from "@repo/core/modules/flow/services/step-advance/step-advance.service";
 import { StepWorkService } from "@repo/core/modules/flow/services/step-work/step-work.service";
+import { SubFlowFreezeService } from "@repo/core/modules/flow/services/sub-flow-freeze/sub-flow-freeze.service";
+import { SubFlowViewService } from "@repo/core/modules/flow/services/sub-flow-view/sub-flow-view.service";
+import { SubFlowService } from "@repo/core/modules/flow/services/sub-flow/sub-flow.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { CoreMcpServerModule } from "@repo/core/modules/mcp-server/mcp-server.module";
 import { CoreOpenInModule } from "@repo/core/modules/open-in/open-in.module";
@@ -158,6 +163,10 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     SnapshotStepsDomainService,
     ItemOverrideDomainService,
     VariantStepDomainService,
+    SubFlowDomainService,
+    SubFlowFreezeService,
+    SubFlowService,
+    SubFlowViewService,
     AskedScriptsDomainService,
     LocalCopyDomainService,
     FlowEntryService,
@@ -171,6 +180,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FlowRunRecoveryService,
     FlowRunQueueService,
     FlowBudgetService,
+    FlowRunReadService,
     FlowRunViewService,
     FlowRunLaneViewService,
     FlowRunLaneNoticeService,

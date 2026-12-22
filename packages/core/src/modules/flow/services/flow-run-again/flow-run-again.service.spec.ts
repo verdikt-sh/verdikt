@@ -167,12 +167,14 @@ describe("FlowRunAgainService", () => {
     const run = FlowRunAggregate.start({
       id: "run-agents",
       taskId: TASK_ID,
+      parent: null,
       sessionId: null,
       ref: { level: "project", repoPath: FLOW_BED_ROOT, name: "shipped" },
       source: { kind: "working-tree" },
       snapshot: {
         name: "shipped",
         argument: "",
+        argumentSecret: false,
         inputs: [],
         skills: null,
         steps: [

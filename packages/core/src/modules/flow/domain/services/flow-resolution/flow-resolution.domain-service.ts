@@ -124,6 +124,9 @@ export function stepLabelOf(step: Step): string {
   if (step.kind === "merge") {
     return MERGE_STEP_LABEL;
   }
+  if (step.kind === "flow") {
+    return `/${step.flow}`;
+  }
   return step.kind === "script" ? `./${step.path}` : step.type;
 }
 
@@ -189,6 +192,9 @@ export class FlowResolutionDomainService {
     }
     if (step.kind === "merge") {
       return MERGE_STEP_LABEL;
+    }
+    if (step.kind === "flow") {
+      return `/${step.flow.ref.name}`;
     }
     return step.kind === "script" ? `./${step.script.path}` : ASK_LABEL;
   }
@@ -371,11 +377,16 @@ export class FlowResolutionDomainService {
         id: ids[index] ?? "",
         args: argsOf(step),
         foreach:
-          step.kind === "skill" || step.kind === "script" ? step.foreach : null,
+          step.kind === "skill" ||
+          step.kind === "script" ||
+          step.kind === "flow"
+            ? step.foreach
+            : null,
         outputs:
           step.kind === "skill" || step.kind === "script" ? step.outputs : null,
         answers: answersOf(step, { steps: definition.steps, ids }),
         chooses: step.kind === "choose" ? step.variants : null,
+        anyOutput: step.kind === "flow",
       })),
     });
     if (wrong !== null) {

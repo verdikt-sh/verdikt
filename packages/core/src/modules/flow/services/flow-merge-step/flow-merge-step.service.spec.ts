@@ -64,11 +64,13 @@ function mergingWith(resolve: ResolvePolicy, report: MergeReport) {
     taskId: "task-1",
     sessionId: null,
     key: "r1",
+    parent: null,
     ref: { level: "project", repoPath: "/code/platform", name: "parts" },
     source: { kind: "working-tree" },
     snapshot: {
       name: "parts",
       argument: "",
+      argumentSecret: false,
       inputs: [],
       steps: [
         PARTS,

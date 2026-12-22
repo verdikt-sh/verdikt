@@ -52,9 +52,10 @@ function stepOf({
     : {
         ...placed,
         skill: stepLabelOf(step),
-        args: null,
+        args: step.kind === "flow" ? step.argument : null,
         description: step.kind === "ask" ? step.question : null,
-        transition: step.kind === "script" ? "goes-on" : "waits",
+        transition:
+          step.kind === "script" || step.kind === "flow" ? "goes-on" : "waits",
         model: null,
         effort: null,
       };

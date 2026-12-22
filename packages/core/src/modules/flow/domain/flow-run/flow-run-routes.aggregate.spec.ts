@@ -88,6 +88,7 @@ function launched(...steps: SnapshotStep[]): FlowRunAggregate {
   const snapshot: FlowSnapshot = {
     name: "ship",
     argument: "NW-482",
+    argumentSecret: false,
     inputs: [],
     steps,
     launch: null,
@@ -96,6 +97,7 @@ function launched(...steps: SnapshotStep[]): FlowRunAggregate {
   const run = FlowRunAggregate.start({
     id: "run-1",
     taskId: "task-1",
+    parent: null,
     sessionId: steps[0]?.kind === "skill" ? "session-0" : null,
     ref: { level: "project", repoPath: "/code/platform", name: "ship" },
     source: { kind: "working-tree" },

@@ -1,7 +1,7 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { stepTargetSchema } from "./flow.contract.js";
+import { stepTargetSchema } from "./flow-run-step.js";
 import {
   effortSchema,
   modelSchema,

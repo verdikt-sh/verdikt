@@ -37,6 +37,7 @@ const KIND_NAMES: Readonly<Record<Step["kind"], string>> = {
   ask: "an ask:",
   choose: "a choose:",
   merge: "a merge:",
+  flow: "a flow:",
   unknown: "a run:",
 };
 

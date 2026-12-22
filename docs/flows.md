@@ -425,8 +425,9 @@ steps:
       claude
       codex
 
-  - skill: compare # records choice: and reasons: as outputs
+  - skill: compare
     id: judge
+    outputs: { choice: { type: text }, reasons: { type: text } }
 
   - choose: ${{ steps.build.outputs }}
     id: pick
@@ -444,7 +445,7 @@ Who answers depends on the keys:
 - `ask:` and `suggest:`: the judge's ranking orders the card, its first variant is preselected, and you confirm or pick another.
 - `answer:` alone: the judge picks and the run goes on without asking anyone. `answer:` takes no `ask:`, `suggest:` or `notify:`.
 
-A judge is any earlier step. `${{ steps.judge.outputs }}` reads its `choice` output, and its `reasons` output as the lines under **Why**; `${{ steps.judge.outputs.winner }}` reads the `winner` output as the choice instead. The choice is either one label, or a JSON list in rank order whose entries are `{ "label": "codex", "score": 0.82, "why": "smaller diff" }`; the card shows the rank, the score as a bar and each reason. A judge that alone picks a label no variant has fails the step.
+A judge is any earlier skill or `run:` step that declares, in its `outputs:`, the output it is read from. `${{ steps.judge.outputs }}` reads its `choice` output, and its `reasons` output as the lines under **Why**; `${{ steps.judge.outputs.winner }}` reads the `winner` output as the choice instead. The choice is either one label, or a JSON list in rank order whose entries are `{ "label": "codex", "score": 0.82, "why": "smaller diff" }`; the card shows the rank, the score as a bar and each reason. A judge that alone picks a label no variant has fails the step.
 
 The variant kept gives its outputs to the step run, with its label as `outcome`: a later step reads `${{ steps.pick.outputs.pr_url }}` from the variant kept, and `next:` routes on the label. **End the run** on the card stops the run, as the flow strip's stop does.
 
@@ -507,6 +508,34 @@ While the step runs, the run's step list shows `try · 3 variants` and `variant 
 
 A variant that was not kept opens a page of what is left of it: its worktree and its code are gone, but its artifacts stay as task documents under `variants/<slug>/` and its session stays, read only.
 
+## Run another flow: `flow:`
+
+A `flow:` step runs another flow, the sub-flow, as one step of this one:
+
+```yaml
+# .verdikt/flows/ship.yaml
+steps:
+  - skill: implement
+    id: build
+
+  - flow: /final ${{ steps.build.outputs.summary }}
+    id: final
+
+  - skill: tell
+```
+
+The name resolves as the token `/<name>` does in the New task bar: a personal flow wins over a project flow of the same name, `/<namespace>:<name>` names the organisation's flow, and with **Launch from: Local** the copy in your checkout is the one that runs. The text after the name is the sub-flow's text, as if you had typed `/final <text>`, with its references replaced; without text, the sub-flow receives the text of this flow. That text fills the sub-flow's inputs the way it fills them at launch, and a required input it leaves empty fails the step.
+
+The steps of the sub-flow run in its file's order, each with its own agent and session, as they would in a run of their own: the first starts a new session, so the step after a `flow:` step cannot take `session: reuse`. The `flow:` step ends when the sub-flow's last step ends, and its outputs are that last step's: a later step reads `${{ steps.final.outputs.<key> }}`. A sub-flow step that fails fails the `flow:` step, and stopping the run stops its sub-flow too. A secret stays secret: text after the name that reads a secret input or output reaches the sub-flow's first input as a secret one, and an output a sub-flow step declares `secret: true` is secret as an output of the `flow:` step too.
+
+A `flow:` step takes only `id:`, `foreach:`, `max_parallel:`, `next:`, `max:`, `on_fail:` and `answer:`; the agent, model, session and arguments of each step are the sub-flow's own. With `foreach:`, the sub-flow plays once for each item, one after the other, and `${{ item }}` in the text after the name gives each play its item: each play is a variant a `choose:` step ranks like a skill variant, shown as `flow /<name> · <n> steps` on the card. Like any variant, each play starts from the same start and is set aside once it ends, and what stays of the plays not kept follows the flow's `keep:`; a `flow:` step takes no `budget:`, `state:` or `workspace:` of its own.
+
+The sub-flow is frozen with the run, like the flow itself: its file, the bytes of its scripts and its inputs, so editing it during the run changes nothing. A run started again with a changed flow keeps a `flow:` step only when the called file is unchanged too.
+
+A sub-flow runs one level deep. The flow is listed with its problem, and cannot start, when a `flow:` step names a flow that does not exist, names the flow it is in, or names a flow that has a problem of its own or holds a `flow:` step.
+
+The task shows the sub-flow under its step: in the sidebar, the step unfolds into its sub-steps, open while the sub-flow runs; in the task view, the sub-steps sit under the step, each opening its session or its log; in the graph, the sub-flow's steps are drawn in a frame named `final · /final`, while a `flow:` step with `foreach:` stays one node.
+
 ## Answer from elsewhere: `notify:`
 
 An `ask:` step, a `choose:` step that asks, or a step with `confirm: true` can also send its question through a script of the repo, which answers for you: the first answer, from the app or the script, wins. A notify reaches the person a step asks; it is not another way to answer, so a `choose:` step takes it with `ask:` or `suggest:`, and an `ask:` step with a `required: true` field takes none, since a relayed answer carries no fields.
@@ -549,7 +578,7 @@ It reads the question on stdin, as JSON:
 }
 ```
 
-`ask` is `ask`, `choose` or `confirm`. A variant of a `choose:` step says whether it ran a `skill` or a `script`, and its `minutes` once it ended, rounded up; its `artifacts` stay empty for now. For an `ask:` step the variants are its buttons; for `confirm: true` they are `approve` and `reject`, and `question` is what the step will run, secrets masked. The script answers once it knows:
+`ask` is `ask`, `choose` or `confirm`. A variant of a `choose:` step says whether it ran a `skill`, a `script` or a `flow`, and its `minutes` once it ended, rounded up; its `artifacts` stay empty for now. For an `ask:` step the variants are its buttons; for `confirm: true` they are `approve` and `reject`, and `question` is what the step will run, secrets masked. The script answers once it knows:
 
 ```sh
 "$VERDIKT_COMMAND" flow answer --ask "$VERDIKT_ASK_ID" --choice codex --by "@ana" --via "Slack #ship" --note "smaller diff"

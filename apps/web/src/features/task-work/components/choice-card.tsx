@@ -31,6 +31,7 @@ import { StopRunDialog } from "~/features/task-work/components/stop-run-dialog";
 import { useShowInReader } from "~/hooks/use-show-in-reader";
 import { agentLabel } from "~/lib/agent";
 import { formatDayTime } from "~/lib/date-format";
+import { STEP } from "~/lib/flow-node";
 import { runStepTitleOf, STEP_KINDS } from "~/lib/flow-step";
 import {
   formatCount,
@@ -82,7 +83,10 @@ function playedOf(
       ? null
       : formatDuration(variant.minutes * MINUTE_MS);
   return [
-    STEP_KINDS[variant.kind],
+    variant.flow === null
+      ? STEP_KINDS[variant.kind]
+      : messageOf("FLOW_STEP.SUB_FLOW", { flow: variant.flow }).text,
+    variant.stepCount === null ? null : formatCounted(variant.stepCount, STEP),
     variant.agent === null ? null : agentLabel(variant.agent),
     budgetReached ? messageOf("FLOW_STEP.BUDGET_REACHED").text : duration,
   ]

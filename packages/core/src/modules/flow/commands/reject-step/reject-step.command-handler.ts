@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { CommandHandler, type ICommandHandler } from "@nestjs/cqrs";
 import { RejectStepCommand } from "@repo/core/modules/flow/commands/reject-step/reject-step.command";
-import { IN_APP_ANSWERER } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { IN_APP_ANSWERER } from "@repo/core/modules/flow/domain/flow/answerer.types";
 import { FlowStepAnswerService } from "@repo/core/modules/flow/services/flow-step-answer/flow-step-answer.service";
 
 @CommandHandler(RejectStepCommand)

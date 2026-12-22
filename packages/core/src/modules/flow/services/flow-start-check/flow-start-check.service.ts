@@ -11,7 +11,10 @@ import {
   FlowSecretsUnavailableException,
   FlowSignInMissingException,
 } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
-import type { FlowLaunch } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type {
+  FlowLaunch,
+  SnapshotStep,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
   type AskedLevel,
   type AskedScript,
@@ -102,7 +105,13 @@ export class FlowStartCheckService {
       };
     }
     const [missing, questions, secrets, signIns] = await Promise.all([
-      this.shell.missing([...launch.requires, ...this.agentsOf(launch)]),
+      this.shell.missing([
+        ...launch.requires,
+        ...this.playedOf(launch).flatMap((step) =>
+          step.kind === "flow" ? step.flow.requires : [],
+        ),
+        ...this.agentsOf(launch),
+      ]),
       Promise.all(
         this.askedOf(launch).map((script) => this.questionOf(script)),
       ),
@@ -192,8 +201,14 @@ export class FlowStartCheckService {
     }
   }
 
-  private agentsOf(launch: FlowLaunch): string[] {
+  private playedOf(launch: FlowLaunch): SnapshotStep[] {
     return launch.flow.steps.flatMap((step) =>
+      step.kind === "flow" ? [step, ...step.flow.steps] : [step],
+    );
+  }
+
+  private agentsOf(launch: FlowLaunch): string[] {
+    return this.playedOf(launch).flatMap((step) =>
       step.kind === "skill"
         ? (this.agents.otherThanTask(step.agent) ?? [])
         : [],
@@ -202,7 +217,7 @@ export class FlowStartCheckService {
 
   private askedOf(launch: FlowLaunch): AskedScript[] {
     const commands = new Map<string, AskedScript>();
-    for (const step of launch.flow.steps) {
+    for (const step of this.playedOf(launch)) {
       for (const server of step.kind === "skill" ? step.mcp : []) {
         if (server.kind === "local") {
           const content = commandOf(server);
@@ -222,7 +237,7 @@ export class FlowStartCheckService {
   private secretsOf(launch: FlowLaunch): string[] {
     return [
       ...new Set(
-        launch.flow.steps.flatMap((step) => {
+        this.playedOf(launch).flatMap((step) => {
           if (step.kind === "script") {
             return step.secrets;
           }
@@ -238,7 +253,7 @@ export class FlowStartCheckService {
 
   private remotesOf(launch: FlowLaunch): RemoteServer[] {
     const byUrl = new Map<string, RemoteServer>();
-    for (const step of launch.flow.steps) {
+    for (const step of this.playedOf(launch)) {
       for (const server of step.kind === "skill" ? step.mcp : []) {
         if (server.kind === "remote" && !byUrl.has(server.url)) {
           byUrl.set(server.url, server);

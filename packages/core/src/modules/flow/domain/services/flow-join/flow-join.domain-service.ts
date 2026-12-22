@@ -136,7 +136,9 @@ export class FlowJoinDomainService {
     }
     if (
       target === null ||
-      (target.kind !== "skill" && target.kind !== "script") ||
+      (target.kind !== "skill" &&
+        target.kind !== "script" &&
+        target.kind !== "flow") ||
       target.foreach === null
     ) {
       return `${at} among the variants of ${step.variants}, but that step has no foreach:, so it makes no variants.`;

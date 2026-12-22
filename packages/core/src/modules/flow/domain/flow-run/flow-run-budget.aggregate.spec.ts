@@ -63,6 +63,7 @@ function playing(): FlowRunAggregate {
   const snapshot: FlowSnapshot = {
     name: "try-ab",
     argument: "",
+    argumentSecret: false,
     inputs: [],
     steps: [TRY, PICK],
     launch: null,
@@ -73,6 +74,7 @@ function playing(): FlowRunAggregate {
     taskId: "task-1",
     sessionId: null,
     key: "r1",
+    parent: null,
     ref: { level: "project", repoPath: "/code/platform", name: "try-ab" },
     source: { kind: "working-tree" },
     snapshot,

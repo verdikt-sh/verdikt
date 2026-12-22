@@ -1,18 +1,26 @@
-import type { Task, TaskRun, TaskRunStep } from "@repo/sdk";
+import type {
+  AgentName,
+  SubFlowRun,
+  Task,
+  TaskRun,
+  TaskRunStep,
+} from "@repo/sdk";
 
 import {
-  type RunRowKey,
   rowKeysOf,
+  type RunRowKey,
   runRowKey,
   sessionRowKey,
+  type StepRowKey,
   stepRowKey,
+  subRowKeysOf,
   variantRowKey,
   variantsRowKey,
 } from "~/features/sidebar/lib/row-keys";
 import type { TreeRow, VariantOpen } from "~/features/sidebar/lib/tree-rows";
 import { type AgentLabel, agentLabel } from "~/lib/agent";
 import { agentLabelOf } from "~/lib/agent-label";
-import { MERGE_ALL_PARTS } from "~/lib/flow-entries";
+import { flowStepLabel, MERGE_ALL_PARTS } from "~/lib/flow-entries";
 import { STEP } from "~/lib/flow-node";
 import { formatCounted } from "~/lib/format";
 import { LANE_OUTCOMES } from "~/lib/lanes";
@@ -37,25 +45,30 @@ type RunLine = { step: TaskRunStep; label: string | null; kept: boolean };
 
 type RunVariant = NonNullable<TaskRunStep["variants"]>[number];
 
-type Placed = {
-  parent: RunRowKey;
+type RowRun = Pick<TaskRun, "runId" | "taskId" | "agent" | "keptFrom"> & {
+  steps: readonly TaskRunStep[];
+};
+
+type RowPosition = {
+  parent: RunRowKey | StepRowKey;
+  level: 3 | 4;
   taskId: string;
   taskOff: boolean;
   setSize: number;
   posInSet: number;
 };
 
-function agentShown(run: TaskRun, step: TaskRunStep): AgentLabel | null {
-  return step.agent === null || step.agent === run.agent
-    ? null
-    : agentLabel(step.agent);
-}
+type SubShown = {
+  expanded: ReadonlySet<string>;
+  folded: ReadonlySet<string>;
+  open: string | null;
+};
 
 export function runIsOn(run: TaskRun): boolean {
   return !statusLook(run.status).over;
 }
 
-function runLinesOf(run: TaskRun): RunLine[] {
+function runLinesOf(run: RowRun): RunLine[] {
   const lines: RunLine[] = [];
   let kept: TaskRunStep[] = [];
   const fold = (): void => {
@@ -99,7 +112,7 @@ function asideOf(variants: readonly RunVariant[]): string | null {
   return kept === undefined ? variantPlaceOf(variants) : `${kept.label} kept`;
 }
 
-function openOf(run: TaskRun, variant: RunVariant): VariantOpen {
+function openOf(run: RowRun, variant: RunVariant): VariantOpen {
   const { seq } = variant;
   if (seq === null) return null;
   const target = run.steps.find((step) => step.seq === seq)?.target;
@@ -108,7 +121,7 @@ function openOf(run: TaskRun, variant: RunVariant): VariantOpen {
     : { kind: "step", seq };
 }
 
-function laneMarksOf(run: TaskRun, step: TaskRunStep): string[] | null {
+function laneMarksOf(run: RowRun, step: TaskRunStep): string[] | null {
   if (step.join !== "all") return null;
   const merge = run.steps.find(
     (other) => other.seq > step.seq && other.merge !== null,
@@ -116,14 +129,14 @@ function laneMarksOf(run: TaskRun, step: TaskRunStep): string[] | null {
   return merge?.lanes.map(({ outcome }) => LANE_OUTCOMES[outcome]) ?? null;
 }
 
-function variantAgentOf(run: TaskRun, { seq }: RunVariant): AgentLabel | null {
+function variantAgentOf(run: RowRun, { seq }: RunVariant): AgentLabel | null {
   const played = run.steps.find((step) => step.seq === seq);
   return played === undefined ? null : agentShown(run, played);
 }
 
 function variantRows(
-  { run, step }: { run: TaskRun; step: TaskRunStep },
-  position: Placed,
+  { run, step }: { run: RowRun; step: TaskRunStep },
+  position: RowPosition,
 ): TreeRow[] {
   const variants = step.variants ?? [];
   const key = variantsRowKey({ ...run, seq: step.seq });
@@ -162,8 +175,8 @@ function variantRows(
 }
 
 function agentRow(
-  { run, step }: { run: TaskRun; step: TaskRunStep },
-  position: Placed,
+  { run, step }: { run: RowRun; step: TaskRunStep },
+  position: RowPosition,
 ): TreeRow[] {
   const { resolving, target } = step;
   if (resolving === null || target.kind !== "session") {
@@ -217,57 +230,152 @@ export function runRows(
   };
   if (!expanded) return [row];
   const lines = runLinesOf(run);
-  const setSize = lines.length;
   return [
     row,
-    ...lines.flatMap(({ step, label, kept }, index): TreeRow[] => {
-      const position: Placed = {
-        parent: key,
-        taskId: task.id,
-        taskOff: place.off,
-        setSize,
-        posInSet: index + 1,
-      };
-      if (step.variants !== null && !kept) {
-        return variantRows({ run, step }, position);
-      }
-      if (step.resolving !== null) {
-        return agentRow({ run, step }, position);
-      }
-      const { target } = step;
-      if (target.kind === "step") {
-        return [
+    ...lines.flatMap((line, index) =>
+      stepRowsOf(task, {
+        run,
+        line,
+        shown: place.shown,
+        position: {
+          parent: key,
+          level: 3,
+          taskId: task.id,
+          taskOff: place.off,
+          setSize: lines.length,
+          posInSet: index + 1,
+        },
+      }),
+    ),
+  ];
+}
+
+function stepRowsOf(
+  task: Task,
+  {
+    run,
+    line: { step, label, kept },
+    shown,
+    position,
+  }: {
+    run: RowRun;
+    line: RunLine;
+    shown: SubShown;
+    position: RowPosition;
+  },
+): TreeRow[] {
+  if (step.variants !== null && !kept) {
+    return variantRows({ run, step }, position);
+  }
+  if (step.resolving !== null) {
+    return agentRow({ run, step }, position);
+  }
+  const { target, sub } = step;
+  if (target.kind === "session") {
+    const session = task.sessions.find(({ id }) => id === target.sessionId);
+    return session === undefined
+      ? []
+      : [
           {
-            kind: "step",
-            key: stepRowKey({ ...run, seq: step.seq }),
-            label:
-              label ??
-              stepLabel(
-                step.merge === null ? step.stepId : MERGE_ALL_PARTS,
-                step,
-              ),
-            agent: label === null ? agentShown(run, step) : null,
-            runId: run.runId,
-            step,
-            kept,
+            kind: "session",
+            key: sessionRowKey(task.id, session.id),
+            label: stepLabel(session.title, step),
+            agent: agentShown(run, step),
+            session,
             ...position,
           },
         ];
-      }
-      const session = task.sessions.find(({ id }) => id === target.sessionId);
-      return session === undefined
-        ? []
-        : [
-            {
-              kind: "session",
-              key: sessionRowKey(task.id, session.id),
-              level: 3,
-              label: stepLabel(session.title, step),
-              agent: agentShown(run, step),
-              session,
-              ...position,
-            },
-          ];
-    }),
+  }
+  const stepKey = stepRowKey({
+    taskId: task.id,
+    runId: run.runId,
+    seq: step.seq,
+  });
+  const open =
+    sub === null
+      ? null
+      : subFlowOpen({ key: stepKey, taskId: task.id, sub }, shown);
+  const title = stepLabel(
+    step.merge === null ? step.stepId : MERGE_ALL_PARTS,
+    step,
+  );
+  return [
+    {
+      kind: "step",
+      key: stepKey,
+      label:
+        label ?? (sub === null ? title : flowStepLabel(title, sub.flowName)),
+      agent: label === null ? agentShown(run, step) : null,
+      runId: run.runId,
+      step,
+      kept,
+      expanded: open,
+      ...position,
+    },
+    ...(sub === null || open !== true
+      ? []
+      : subRowsOf(task, { run, sub, key: stepKey, shown, position })),
   ];
+}
+
+function subRowsOf(
+  task: Task,
+  {
+    run,
+    sub,
+    key,
+    shown,
+    position,
+  }: {
+    run: RowRun;
+    sub: SubFlowRun;
+    key: StepRowKey;
+    shown: SubShown;
+    position: RowPosition;
+  },
+): TreeRow[] {
+  const child: RowRun = {
+    runId: sub.runId,
+    taskId: task.id,
+    agent: run.agent,
+    keptFrom: null,
+    steps: sub.steps.map((subStep) => ({ ...subStep, sub: null })),
+  };
+  const lines = runLinesOf(child);
+  return lines.flatMap((line, index) =>
+    stepRowsOf(task, {
+      run: child,
+      line,
+      shown,
+      position: {
+        parent: key,
+        level: 4,
+        taskId: task.id,
+        taskOff: position.taskOff,
+        setSize: lines.length,
+        posInSet: index + 1,
+      },
+    }),
+  );
+}
+
+function agentShown(
+  run: Pick<TaskRun, "agent">,
+  step: { agent: AgentName | null },
+): AgentLabel | null {
+  return step.agent === null || step.agent === run.agent
+    ? null
+    : agentLabel(step.agent);
+}
+
+function subFlowOpen(
+  { key, taskId, sub }: { key: StepRowKey; taskId: string; sub: SubFlowRun },
+  shown: SubShown,
+): boolean {
+  if (shown.expanded.has(key)) return true;
+  if (shown.folded.has(key)) return false;
+  return (
+    !statusLook(sub.status).over ||
+    (shown.open !== null && subRowKeysOf(taskId, sub).includes(shown.open))
+  );
 }

@@ -6,6 +6,7 @@ import {
   toFlowRunAskStep,
   toFlowRunChooseStep,
   toFlowRunMergeStep,
+  toFlowRunFlowStep,
   toFlowRunScriptStep,
   toFlowRunSkillStep,
   toRecordedAnswer,
@@ -14,6 +15,7 @@ import {
   toSessionTarget,
   toStepRunTarget,
 } from "@repo/host/rpc/mappers/flow-steps-of-run.mapper";
+import { toRunParent } from "@repo/host/rpc/mappers/flow-sub-flow.mapper";
 import type {
   AnswerStop,
   FailedStop,
@@ -41,7 +43,9 @@ export function toFlowRun(run: FlowRunResponseDto): FlowRun {
             ? toFlowRunChooseStep(step)
             : step.kind === "merge"
               ? toFlowRunMergeStep(step)
-              : toFlowRunSkillStep(step),
+              : step.kind === "flow"
+                ? toFlowRunFlowStep(step)
+                : toFlowRunSkillStep(step),
     ),
     seq: run.seq,
     stepIndex: run.stepIndex,
@@ -77,6 +81,7 @@ export function toFlowRun(run: FlowRunResponseDto): FlowRun {
         : run.next.kind === "session"
           ? toSessionTarget(run.next)
           : toStepRunTarget(run.next),
+    parent: run.parent === null ? null : toRunParent(run.parent),
   };
 }
 
@@ -124,6 +129,7 @@ export function toFlowRunRead(run: FlowRunResponseDto | null): FlowRunRead {
         : run.next.kind === "session"
           ? toSessionTarget(run.next)
           : toStepRunTarget(run.next),
+    parent: run.parent === null ? null : toRunParent(run.parent),
   };
 }
 

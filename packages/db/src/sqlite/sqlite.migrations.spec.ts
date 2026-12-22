@@ -311,6 +311,8 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         paused_at: null,
         kept_results: null,
         run_key: null,
+        parent_run_id: null,
+        parent_seq: null,
         created_at: AT,
         updated_at: LATEST,
       },
@@ -334,6 +336,7 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         failure: null,
         start_commit: null,
         merge_json: null,
+        rerun_at: null,
       },
       {
         run_id: "s0",
@@ -353,6 +356,7 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         failure: null,
         start_commit: null,
         merge_json: null,
+        rerun_at: null,
       },
       {
         run_id: "s0",
@@ -372,6 +376,7 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         failure: null,
         start_commit: null,
         merge_json: null,
+        rerun_at: null,
       },
     ]);
   });
@@ -880,6 +885,58 @@ describe("the SQLite migrations, for the agent a session runs", () => {
     ).resolves.toEqual([
       { id: "s0", agent: null },
       { id: "s1", agent: "codex" },
+    ]);
+  });
+});
+
+function flowRunRow(id: string) {
+  return {
+    id,
+    task_id: TASK,
+    flow_name: "ship",
+    flow_ref: "{}",
+    flow_source: null,
+    flow_snapshot: "{}",
+    status: "running",
+    started_at: AT,
+    ended_at: null,
+    created_at: AT,
+    updated_at: AT,
+  };
+}
+
+describe("the SQLite migrations, for the run a flow step starts", () => {
+  let db: Kysely<any>;
+
+  beforeEach(() => {
+    db = new Kysely({
+      dialect: new SqliteDialect({ database: new Database(":memory:") }),
+    });
+  });
+
+  afterEach(async () => {
+    await db.destroy();
+  });
+
+  it("leaves an earlier run without a parent, and keeps the run and step of a child run", async () => {
+    await new DatabaseMigrator(db, migrationsBefore("0089")).migrateToLatest();
+    await db.insertInto("flow_run").values(flowRunRow("run-0")).execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+    await db
+      .insertInto("flow_run")
+      .values({ ...flowRunRow("run-1"), parent_run_id: "run-0", parent_seq: 3 })
+      .execute();
+
+    await expect(
+      db
+        .selectFrom("flow_run")
+        .select(["id", "parent_run_id", "parent_seq"])
+        .orderBy("id")
+        .execute(),
+    ).resolves.toEqual([
+      { id: "run-0", parent_run_id: null, parent_seq: null },
+      { id: "run-1", parent_run_id: "run-0", parent_seq: 3 },
     ]);
   });
 });

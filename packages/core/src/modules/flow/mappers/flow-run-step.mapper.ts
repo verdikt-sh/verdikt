@@ -5,10 +5,8 @@ import type {
   StepItem,
   StepOutputs,
 } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
-import {
-  ANSWERER_KINDS,
-  type ItemValue,
-} from "@repo/core/modules/flow/domain/flow/flow.types";
+import { ANSWERER_KINDS } from "@repo/core/modules/flow/domain/flow/answerer.types";
+import type { ItemValue } from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
   MERGE_FAILURES,
   type MergeReport,

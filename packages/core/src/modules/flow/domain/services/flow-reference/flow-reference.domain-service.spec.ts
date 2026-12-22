@@ -13,6 +13,7 @@ const step = (
   outputs: null,
   answers: null,
   chooses: more.chooses ?? null,
+  anyOutput: false,
 });
 
 const VARIANTS = {

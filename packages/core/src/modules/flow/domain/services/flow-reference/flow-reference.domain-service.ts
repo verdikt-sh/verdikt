@@ -3,9 +3,23 @@ import type {
   FlowInput,
   InputValue,
   ItemValue,
-  OutputDeclaration,
+  FlowSnapshot,
+  SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { VariantValues } from "@repo/core/modules/flow/domain/flow/variant.types";
+import type {
+  OutputPart,
+  VariantPart,
+  Reference,
+  ReferringStep,
+  ReferenceProblem,
+  ReferenceValues,
+  StepArgument,
+  SecretSources,
+  ListValues,
+  OutputData,
+  Substituted,
+} from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.types";
 
 export const VALUE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/u;
 
@@ -28,62 +42,6 @@ const ROUND_EXPRESSION = "loop.round";
 const ITEM_EXPRESSION = /^item(?:\.(?<field>[A-Za-z_][A-Za-z0-9_]*))?$/u;
 
 const ITEM_LABEL_FIELD = "label";
-
-export type OutputPart = "outputs" | "answer";
-
-export type VariantPart = "dir" | "variants";
-
-export type Reference =
-  | { kind: "input"; name: string; part: "value" | "type" }
-  | { kind: "output"; step: string; part: OutputPart; key: string }
-  | { kind: "variant"; step: string; part: VariantPart }
-  | { kind: "round" }
-  | { kind: "item"; field: string | null };
-
-export interface ReferringStep {
-  id: string;
-  args: string | null;
-  foreach: string | null;
-  outputs: readonly Pick<OutputDeclaration, "key" | "secret">[] | null;
-  answers: readonly string[] | null;
-  chooses: string | null;
-}
-
-export interface ReferenceProblem {
-  step: number;
-  reason: string;
-}
-
-export type OutputValues = Readonly<
-  Record<string, { outputs: Readonly<Record<string, string>> }>
->;
-
-export interface PlayedItem {
-  step: string;
-  value: ItemValue;
-}
-
-export interface ReferenceValues {
-  inputs: readonly InputValue[];
-  outputs: OutputValues;
-  round: number;
-  masked: boolean;
-  item: PlayedItem | null;
-  variants: VariantValues;
-}
-
-export type ListValues = Omit<ReferenceValues, "masked" | "item" | "variants">;
-
-export interface OutputData {
-  step: string;
-  key: string;
-  value: string;
-}
-
-export interface Substituted {
-  text: string;
-  data: OutputData[];
-}
 
 const DATA_CLOSE = /<\/output/giu;
 
@@ -186,7 +144,7 @@ export class FlowReferenceDomainService {
       steps,
     }: {
       inputs: readonly InputValue[];
-      steps: readonly Pick<ReferringStep, "id" | "outputs">[];
+      steps: readonly SnapshotStep[];
     },
   ): boolean {
     return this.referencesOf(text).some(({ ref }) => {
@@ -202,24 +160,66 @@ export class FlowReferenceDomainService {
 
   public isSecretOutput(
     { step, key }: { step: string; key: string },
-    steps: readonly Pick<ReferringStep, "id" | "outputs">[],
+    steps: readonly SnapshotStep[],
   ): boolean {
+    const declaresSecret = (one: Pick<ReferringStep, "outputs">) =>
+      (one.outputs ?? []).some((output) => output.key === key && output.secret);
     return steps.some(
       (one) =>
         one.id === step &&
-        (one.outputs ?? []).some(
-          (output) => output.key === key && output.secret,
-        ),
+        (declaresSecret(one) ||
+          (one.kind === "flow" && one.flow.steps.some(declaresSecret))),
     );
   }
 
-  public listsSecret(
+  public secretOf(
     stepId: string,
-    snapshot: {
-      inputs: readonly InputValue[];
-      steps: readonly Pick<ReferringStep, "id" | "outputs" | "foreach">[];
+    snapshot: SecretSources,
+  ): (one: { step: string; key: string }) => boolean {
+    const listsSecret = this.listsSecret(stepId, snapshot);
+    return (one) =>
+      one.step === stepId
+        ? listsSecret
+        : this.isSecretOutput(one, snapshot.steps);
+  }
+
+  public shownArgument({
+    argument,
+    argumentSecret,
+  }: Pick<FlowSnapshot, "argument" | "argumentSecret">): string {
+    return argumentSecret ? MASK : argument;
+  }
+
+  public argumentOf(
+    { stepId, text }: { stepId: string; text: string },
+    {
+      snapshot,
+      values,
+    }: {
+      snapshot: SecretSources;
+      values: Omit<ReferenceValues, "masked" | "inputs">;
     },
-  ): boolean {
+  ): StepArgument {
+    const readsItem = this.referencesOf(text).some(
+      ({ ref }) => ref?.kind === "item",
+    );
+    return {
+      given: this.inlined(text, {
+        values: {
+          ...values,
+          inputs: snapshot.inputs.map((input) => ({ ...input, secret: false })),
+        },
+        secret: () => false,
+      }),
+      secret:
+        this.readsSecret(text, snapshot) ||
+        (readsItem &&
+          values.item !== null &&
+          this.listsSecret(stepId, snapshot)),
+    };
+  }
+
+  public listsSecret(stepId: string, snapshot: SecretSources): boolean {
     const foreach =
       snapshot.steps.find((step) => step.id === stepId)?.foreach ?? null;
     return foreach !== null && this.readsSecret(foreach, snapshot);
@@ -486,6 +486,9 @@ export class FlowReferenceDomainService {
     }
     if (answers !== null) {
       return `${at}, but step "${ref.step}" is an ask: step: read its answer as \${{ steps.${ref.step}.answer.<field> }}.`;
+    }
+    if (read?.anyOutput === true) {
+      return null;
     }
     const declared = read?.outputs ?? [];
     return declared.some((output) => output.key === ref.key)

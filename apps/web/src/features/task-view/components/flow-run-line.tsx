@@ -189,6 +189,7 @@ function RunPanel({
             status: run.status,
           }}
           steps={read.steps}
+          runSteps={run.steps}
           lines={lines}
           current={current}
           now={now}
@@ -200,6 +201,7 @@ function RunPanel({
         <StepRunList
           taskId={taskId}
           runId={run.runId}
+          runSteps={run.steps}
           steps={read.steps}
           lines={lines}
           current={current}

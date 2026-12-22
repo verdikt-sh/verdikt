@@ -241,3 +241,10 @@ export const snapshotStepSchema = z.discriminatedUnion("kind", [
   snapshotChooseStepSchema,
   snapshotMergeStepSchema,
 ]);
+
+export const snapshotHeadSchema = {
+  name: z.string(),
+  argument: z.string(),
+  inputs: z.array(inputValueSchema),
+  launch: snapshotLaunchSchema.nullable(),
+};

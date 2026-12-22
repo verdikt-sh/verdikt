@@ -13,6 +13,7 @@ export interface FlowRunStepTable {
   answer_json: string | null;
   status: FlowRunStatus;
   started_at: Date;
+  rerun_at: Date | null;
   ended_at: Date | null;
   notify_failed_at: Date | null;
   budget_reached_at: Date | null;
@@ -33,6 +34,7 @@ export const FLOW_RUN_STEP_COLUMNS = {
   answer_json: { kind: "text", nullable: true, optional: true },
   status: { kind: "text", nullable: false, optional: false },
   started_at: { kind: "timestamp", nullable: false, optional: false },
+  rerun_at: { kind: "timestamp", nullable: true, optional: true },
   ended_at: { kind: "timestamp", nullable: true, optional: true },
   notify_failed_at: { kind: "timestamp", nullable: true, optional: true },
   budget_reached_at: { kind: "timestamp", nullable: true, optional: true },

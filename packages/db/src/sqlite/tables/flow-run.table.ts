@@ -25,6 +25,8 @@ export interface FlowRunTable {
   paused_at: Date | null;
   kept_results: string | null;
   run_key: string | null;
+  parent_run_id: string | null;
+  parent_seq: number | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -42,6 +44,8 @@ export const FLOW_RUN_COLUMNS = {
   paused_at: { kind: "timestamp", nullable: true, optional: true },
   kept_results: { kind: "text", nullable: true, optional: true },
   run_key: { kind: "text", nullable: true, optional: true },
+  parent_run_id: { kind: "text", nullable: true, optional: true },
+  parent_seq: { kind: "number", nullable: true, optional: true },
   created_at: { kind: "timestamp", nullable: false, optional: false },
   updated_at: { kind: "timestamp", nullable: false, optional: false },
 } as const satisfies TableColumns<FlowRunTable>;

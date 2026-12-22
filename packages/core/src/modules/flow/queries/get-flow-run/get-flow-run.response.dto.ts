@@ -2,8 +2,8 @@ import type {
   RouteStop,
   StepStatus,
 } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
+import type { AnswererKind } from "@repo/core/modules/flow/domain/flow/answerer.types";
 import type {
-  AnswererKind,
   AskField,
   RunStatus,
   Transition,
@@ -52,6 +52,16 @@ export type FlowRunStepResponseDto =
       transition: "goes-on";
       status: StepStatus;
       round: number;
+    }
+  | {
+      kind: "flow";
+      id: string;
+      flow: string;
+      foreach: boolean;
+      transition: "goes-on";
+      outputs: Record<string, string>;
+      status: StepStatus;
+      round: number;
     };
 
 export interface NotifyResponseDto {
@@ -74,8 +84,10 @@ export type SuspensionResponseDto =
       question: string | null;
       variants: {
         label: string;
-        kind: "skill" | "script";
+        kind: "skill" | "script" | "flow";
         agent: AgentName | null;
+        flow: string | null;
+        stepCount: number | null;
         minutes: number | null;
         rank: number | null;
         score: number | null;
@@ -119,4 +131,13 @@ export interface FlowRunResponseDto {
   done: boolean;
   upcoming: number | null;
   next: StepTargetResponseDto | null;
+  parent: RunParentResponseDto | null;
+}
+
+export interface RunParentResponseDto {
+  runId: string;
+  flowName: string;
+  stepId: string;
+  stepIndex: number;
+  stepCount: number;
 }

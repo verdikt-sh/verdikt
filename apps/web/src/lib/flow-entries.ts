@@ -54,6 +54,10 @@ function argsShown(args: string): string {
     : shown;
 }
 
+export function flowStepLabel(step: string, flowName: string): string {
+  return `${step} · /${flowName}`;
+}
+
 export function stepLabel(step: FlowRunStep): string {
   if (step.kind === "script") {
     return `./${step.path}`;
@@ -66,6 +70,9 @@ export function stepLabel(step: FlowRunStep): string {
   }
   if (step.kind === "merge") {
     return MERGE_ALL_PARTS;
+  }
+  if (step.kind === "flow") {
+    return flowStepLabel(step.id, step.flow);
   }
   return step.args === null
     ? `/${step.skill}`

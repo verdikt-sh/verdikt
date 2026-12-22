@@ -15,7 +15,7 @@ import { FlowRunMergeViewService } from "@repo/core/modules/flow/services/flow-r
 import type {
   LanedRun,
   RunVariantView,
-  TaskRunStepView,
+  SubStepView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
 import type { AgentName } from "@repo/core/modules/session/session.service";
 import { variantDirOf } from "@repo/sdk/variant-path";
@@ -32,7 +32,7 @@ export class FlowRunRowService {
   ) {}
 
   public agentOf(
-    step: SnapshotStep | undefined,
+    step: SnapshotStep | null | undefined,
     item: ItemValue | null = null,
   ): AgentName | null {
     return step?.kind === "skill"
@@ -43,7 +43,7 @@ export class FlowRunRowService {
   public rowOf(
     { run, lanes }: LanedRun,
     step: StepRunEntity,
-  ): TaskRunStepView | null {
+  ): SubStepView | null {
     const target = run.runs().targetAt(step.seq);
     if (
       target === null ||
@@ -66,9 +66,7 @@ export class FlowRunRowService {
       target,
       kept: step.isKept(),
       agent: this.agentOf(
-        run.snapshot.steps.find(
-          (snapshotStep) => snapshotStep.id === step.stepId,
-        ),
+        run.path().snapshotStep(step.seq),
         step.item?.value ?? null,
       ),
       item:

@@ -41,7 +41,7 @@ export interface RunVariantResponseDto {
   worktree: string | null;
 }
 
-export interface TaskRunStepResponseDto {
+export interface SubStepResponseDto {
   seq: number;
   stepId: string;
   round: number;
@@ -81,6 +81,19 @@ export interface MergeAgentResponseDto {
   review: boolean;
   paths: string[];
   hunks: number;
+}
+
+export interface SubFlowRunResponseDto {
+  runId: string;
+  flowName: string;
+  status: RunStatus;
+  stepIndex: number;
+  stepCount: number;
+  steps: SubStepResponseDto[];
+}
+
+export interface TaskRunStepResponseDto extends SubStepResponseDto {
+  sub: SubFlowRunResponseDto | null;
 }
 
 export interface StepOutputResponseDto {

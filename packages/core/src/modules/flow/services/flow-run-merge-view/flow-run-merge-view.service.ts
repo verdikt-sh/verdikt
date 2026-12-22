@@ -20,7 +20,7 @@ import type {
   RunMergeView,
   StepAgentView,
   StepJoin,
-  TaskRunStepView,
+  SubStepView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
 
 interface MergeAgentRead extends MergeAgentState {
@@ -57,7 +57,7 @@ export class FlowRunMergeViewService {
   public viewsOf(
     run: FlowRunAggregate,
     input: MergeViewInput,
-  ): Pick<TaskRunStepView, "join" | "merge" | "resolving"> {
+  ): Pick<SubStepView, "join" | "merge" | "resolving"> {
     return {
       join: this.joinOf(run, input.step),
       merge: this.mergeViewOf(run, input),

@@ -219,3 +219,120 @@ it("draws no lane node for a step that played in no lane worktree", () => {
   expect(graph.lanes).toEqual([]);
   expect(graph.joins).toEqual([]);
 });
+
+function inside(
+  box: { x: number; y: number; width: number; height: number },
+  frame: { x: number; y: number; width: number; height: number },
+): boolean {
+  return (
+    box.x >= frame.x &&
+    box.y >= frame.y &&
+    box.x + box.width <= frame.x + frame.width &&
+    box.y + box.height <= frame.y + frame.height
+  );
+}
+
+it("draws no frame when no step is given one, as before", () => {
+  const graph = flowGraph([step("plan", [edge(null)])]);
+
+  expect(graph.frames).toEqual([]);
+  expect(graph.nodes.map(({ id }) => id)).toEqual(["plan"]);
+});
+
+it("draws a framed step as a frame holding the nodes and edges of its steps", () => {
+  const graph = flowGraph(
+    [
+      step("plan", [edge("final")]),
+      step("final", [edge("ship")]),
+      step("ship", [edge(null)]),
+    ],
+    new Map([
+      [
+        "final",
+        {
+          label: "final · /final",
+          steps: [step("plan", [edge("tell")]), step("tell", [edge(null)])],
+        },
+      ],
+    ]),
+  );
+  const [frame] = graph.frames;
+
+  expect(graph.nodes.map(({ id }) => id)).toEqual(["plan", "ship"]);
+  expect(frame?.id).toBe("final");
+  expect(frame?.label).toBe("final · /final");
+  expect(frame?.nodes.map(({ id }) => id)).toEqual(["plan", "tell"]);
+  expect(
+    frame?.edges.map(({ from, to, back }) => ({ from, to, back })),
+  ).toEqual([{ from: "plan", to: "tell", back: false }]);
+  expect(graph.edges.map(({ from, to }) => ({ from, to }))).toEqual([
+    { from: "plan", to: "final" },
+    { from: "final", to: "ship" },
+    { from: "ship", to: null },
+  ]);
+});
+
+it("lays the nodes of a frame inside it, between the steps around it", () => {
+  const graph = flowGraph(
+    [
+      step("plan", [edge("final")]),
+      step("final", [edge("ship")]),
+      step("ship", [edge(null)]),
+    ],
+    new Map([
+      [
+        "final",
+        {
+          label: "final · /final",
+          steps: [step("check", [edge("tell")]), step("tell", [edge(null)])],
+        },
+      ],
+    ]),
+  );
+  const [plan, ship] = graph.nodes;
+  const [frame] = graph.frames;
+
+  expect(frame).toBeDefined();
+  if (frame === undefined || plan === undefined || ship === undefined) return;
+  for (const node of frame.nodes) expect(inside(node, frame)).toBe(true);
+  expect(frame.y).toBeGreaterThan(plan.y + plan.height);
+  expect(ship.y).toBeGreaterThan(frame.y + frame.height);
+  expect(graph.height).toBeGreaterThan(ship.y + ship.height);
+});
+
+it("runs the edges into a frame to its first step, and out of it from its last", () => {
+  const graph = flowGraph(
+    [
+      step("plan", [edge("final")]),
+      step("final", [edge("ship")]),
+      step("ship", [edge(null)]),
+    ],
+    new Map([
+      [
+        "final",
+        {
+          label: "final · /final",
+          steps: [step("check", [edge("tell")]), step("tell", [edge(null)])],
+        },
+      ],
+    ]),
+  );
+  const [check, tell] = graph.frames[0]?.nodes ?? [];
+  const into = graph.edges[0]?.points.at(-1);
+  const out = graph.edges[1]?.points[0];
+
+  expect(check).toBeDefined();
+  if (
+    check === undefined ||
+    tell === undefined ||
+    into === undefined ||
+    out === undefined
+  )
+    return;
+  expect(distance(into, centre(check))).toBeLessThan(
+    distance(into, centre(tell)),
+  );
+  expect(distance(out, centre(tell))).toBeLessThan(
+    distance(out, centre(check)),
+  );
+});

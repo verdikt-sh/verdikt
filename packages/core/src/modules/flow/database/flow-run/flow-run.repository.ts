@@ -60,6 +60,7 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
       .selectFrom("flow_run")
       .selectAll()
       .where("task_id", "in", taskIds)
+      .where("parent_run_id", "is", null)
       .orderBy("started_at")
       .orderBy("id")
       .execute();
@@ -82,6 +83,22 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
         run.ref.name === ref.name,
     );
     return found ?? null;
+  }
+
+  public async childrenOf(
+    runIds: readonly string[],
+  ): Promise<FlowRunAggregate[]> {
+    if (runIds.length === 0) {
+      return [];
+    }
+    const runs = await this.db
+      .selectFrom("flow_run")
+      .selectAll()
+      .where("parent_run_id", "in", runIds)
+      .orderBy("started_at")
+      .orderBy("id")
+      .execute();
+    return this.withSteps(runs);
   }
 
   public async getById(id: AggregateID): Promise<FlowRunAggregate | null> {
@@ -174,6 +191,7 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
                 start_commit: update.ref("excluded.start_commit"),
                 merge_json: update.ref("excluded.merge_json"),
                 status: update.ref("excluded.status"),
+                rerun_at: update.ref("excluded.rerun_at"),
                 ended_at: update.ref("excluded.ended_at"),
               })),
             )

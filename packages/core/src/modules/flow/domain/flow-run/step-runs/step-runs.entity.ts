@@ -173,6 +173,22 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
     });
   }
 
+  public lastPlay(): StepRunEntity | null {
+    return this.props.steps.findLast((step) => step.parentSeq === null) ?? null;
+  }
+
+  public lastPlayOf(stepId: string): StepRunEntity | null {
+    return (
+      this.props.steps.findLast(
+        (step) => step.parentSeq === null && step.stepId === stepId,
+      ) ?? null
+    );
+  }
+
+  public lastOutputs(): StepOutputs {
+    return this.lastPlay()?.outputs ?? {};
+  }
+
   public stepBefore(seq: number): StepRunEntity | null {
     const step = this.stepAt(seq);
     const before =
@@ -271,7 +287,11 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
     const played = this.props.snapshot.steps.find(
       ({ id }) => id === play?.stepId,
     );
-    const kind: VariantKind = played?.kind === "script" ? "script" : "skill";
+    const kind: VariantKind =
+      played?.kind === "script" || played?.kind === "flow"
+        ? played.kind
+        : "skill";
+    const flow = played?.kind === "flow" ? played.flow : null;
     const variants = this.props.steps
       .filter((one) => play !== undefined && one.parentSeq === play.seq)
       .flatMap((one) =>
@@ -285,6 +305,8 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
                   played?.kind === "skill"
                     ? overrides.applied(played, one.item.value).agent
                     : null,
+                flow: flow?.ref.name ?? null,
+                stepCount: flow?.steps.length ?? null,
                 minutes: minutesOf(one),
                 outputs: one.outputs,
               },

@@ -176,7 +176,9 @@ const RUN: TaskRun = {
   stepIndex: 1,
   stepCount: 3,
   outputs: [],
-  steps: STEPS.steps.flatMap((step) => step.stepRuns),
+  steps: STEPS.steps
+    .flatMap((step) => step.stepRuns)
+    .map((stepRun) => ({ ...stepRun, sub: null })),
 };
 
 const NO_ASK: Component.GraphAskProps = {
@@ -640,6 +642,7 @@ const WAITING_FLOW: FlowRun = {
   done: false,
   upcoming: null,
   next: null,
+  parent: null,
 };
 
 it("restarts the run from a node it played, from its right click, once no step runs", async () => {
@@ -964,4 +967,222 @@ it("draws the join of a part in conflict in the destructive tone", async () => {
     .filter((edge) => edge.dataset.conflict === "true");
   expect(conflicts).toHaveLength(1);
   expect(conflicts[0]).toHaveClass("stroke-destructive");
+});
+
+const FINAL_RUN = {
+  agent: null,
+  seq: 3,
+  stepId: "ship",
+  round: 0,
+  looped: false,
+  kept: false,
+  status: "running" as const,
+  target: { kind: "step" as const, runId: "run-1", seq: 3 },
+  item: null,
+  lane: null,
+  workspace: "shared" as const,
+  merge: null,
+  join: null,
+  resolving: null,
+  variants: null,
+  keepFailure: null,
+  sub: null,
+};
+
+const WITH_SUB_FLOW: StepsOfRun = {
+  ...STEPS,
+  steps: STEPS.steps.map((step) =>
+    step.id === "ship"
+      ? {
+          ...step,
+          agent: null,
+          does: "/final",
+          status: "running" as const,
+          stepRuns: [
+            {
+              ...FINAL_RUN,
+              outputs: [],
+              answer: null,
+              startedAt: "2026-12-18T10:59:00.000Z",
+              endedAt: null,
+            },
+          ],
+        }
+      : step,
+  ),
+};
+
+const RUN_WITH_SUB_FLOW: TaskRun = {
+  ...RUN,
+  stepIndex: 2,
+  steps: [
+    ...RUN.steps,
+    {
+      ...FINAL_RUN,
+      sub: {
+        runId: "child",
+        flowName: "final",
+        status: "running",
+        stepIndex: 1,
+        stepCount: 2,
+        steps: [
+          {
+            ...FINAL_RUN,
+            agent: "claude",
+            seq: 0,
+            stepId: "open-pr",
+            status: "success",
+            target: { kind: "session", sessionId: "s-open-pr" },
+          },
+          {
+            ...FINAL_RUN,
+            seq: 1,
+            stepId: "tell",
+            target: { kind: "step", runId: "child", seq: 1 },
+          },
+        ],
+      },
+    },
+  ],
+};
+
+it("lists the sub-steps of a flow: step under it, each opening its session or its log, with the flow named on the step", async () => {
+  host.stepsOfRun.mockResolvedValue(WITH_SUB_FLOW);
+  renderLine(RUN_WITH_SUB_FLOW);
+  await userEvent.click(await line());
+
+  const steps = await screen.findByRole("list", { name: "Steps" });
+  expect(within(steps).getByText("flow /final")).toBeVisible();
+  const subSteps = within(steps).getByRole("list", {
+    name: "Sub-steps of ship",
+  });
+  expect(
+    within(subSteps).getByRole("link", { name: /open-pr/ }),
+  ).toHaveAttribute("href", `/tasks/${TASK_ID}/sessions/s-open-pr`);
+  expect(within(subSteps).getByRole("link", { name: /tell/ })).toHaveAttribute(
+    "href",
+    `/tasks/${TASK_ID}/runs/child/steps/1`,
+  );
+});
+
+it("names no flow on a step that runs none", async () => {
+  renderLine();
+  await userEvent.click(await line());
+
+  await screen.findByRole("list", { name: "Steps" });
+  expect(screen.queryByText(/^flow \//)).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("list", { name: /^Sub-steps of/ }),
+  ).not.toBeInTheDocument();
+});
+
+const CHILD_STEPS: StepsOfRun = {
+  startedAt: "2026-12-18T10:59:00.000Z",
+  base: null,
+  steps: [
+    {
+      agent: "claude",
+      id: "open-pr",
+      does: "open-pr",
+      next: [{ answer: null, to: "tell", taken: true }],
+      status: "success",
+      session: "new",
+      max: null,
+      stepRuns: [
+        {
+          ...FINAL_RUN,
+          agent: "claude",
+          seq: 0,
+          stepId: "open-pr",
+          status: "success",
+          target: { kind: "session", sessionId: "s-open-pr" },
+          outputs: [],
+          answer: null,
+          startedAt: "2026-12-18T10:59:00.000Z",
+          endedAt: "2026-12-18T10:59:30.000Z",
+        },
+      ],
+    },
+    {
+      agent: null,
+      id: "tell",
+      does: "scripts/tell.sh",
+      next: [{ answer: null, to: null, taken: false }],
+      status: "running",
+      session: null,
+      max: null,
+      stepRuns: [
+        {
+          ...FINAL_RUN,
+          seq: 1,
+          stepId: "tell",
+          target: { kind: "step", runId: "child", seq: 1 },
+          outputs: [],
+          answer: null,
+          startedAt: "2026-12-18T10:59:30.000Z",
+          endedAt: null,
+        },
+      ],
+    },
+  ],
+};
+
+const FLOW_WITH_SUB_FLOW: FlowRun = {
+  ...WAITING_FLOW,
+  status: "running",
+  steps: WAITING_FLOW.steps.map((step, index) =>
+    index === 2
+      ? {
+          kind: "flow",
+          id: "ship",
+          flow: "final",
+          foreach: false,
+          transition: "goes-on",
+          outputs: {},
+          status: "running",
+          round: 0,
+        }
+      : step,
+  ),
+};
+
+it("draws a flow: step in the graph as a frame named after it and its flow, holding the steps of its child", async () => {
+  host.stepsOfRun.mockImplementation(({ runId }) =>
+    Promise.resolve(runId === "child" ? CHILD_STEPS : WITH_SUB_FLOW),
+  );
+  host.runStep.mockResolvedValue({
+    run: FLOW_WITH_SUB_FLOW,
+    seq: 2,
+    taskId: TASK_ID,
+  });
+  const graph = await showGraph(RUN_WITH_SUB_FLOW);
+
+  const frame = await within(graph).findByRole("group", {
+    name: "ship · /final",
+  });
+  expect(within(frame).getByText("ship · /final")).toBeVisible();
+  expect(
+    within(frame).getByRole("link", { name: /\/open-pr/ }),
+  ).toHaveAttribute("href", `/tasks/${TASK_ID}/sessions/s-open-pr`);
+  const tell = within(frame).getByRole("link", { name: /scripts\/tell\.sh/ });
+  expect(tell).toHaveAttribute("href", `/tasks/${TASK_ID}/runs/child/steps/1`);
+  expect(tell).toHaveAttribute("aria-current", "step");
+  expect(
+    within(graph).queryByRole("button", { name: /\/final/ }),
+  ).not.toBeInTheDocument();
+  expect(
+    within(graph)
+      .getAllByRole("button", { name: /\/build|scripts\/test\.sh/ })
+      .map((button) => button.dataset.step),
+  ).toEqual(["build", "test"]);
+});
+
+it("draws a flow: step as a single node while its child has not started", async () => {
+  host.stepsOfRun.mockResolvedValue(WITH_SUB_FLOW);
+  const graph = await showGraph();
+
+  expect(
+    within(graph).queryByRole("group", { name: /· \// }),
+  ).not.toBeInTheDocument();
+  expect(node(graph, /\/final/)).toHaveAttribute("data-step", "ship");
 });

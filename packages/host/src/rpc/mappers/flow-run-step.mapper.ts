@@ -12,6 +12,7 @@ import type {
   FlowRunSkillStep,
   FlowRunChooseStep,
   FlowRunMergeStep,
+  FlowRunFlowStep,
   RunStepInput,
   RecordedAnswer,
 } from "@repo/sdk";
@@ -101,6 +102,21 @@ export function toFlowRunMergeStep(
   };
 }
 
+export function toFlowRunFlowStep(
+  step: Extract<FlowRunResponseDto["steps"][number], { kind: "flow" }>,
+): FlowRunFlowStep {
+  return {
+    kind: "flow",
+    id: step.id,
+    flow: step.flow,
+    foreach: step.foreach,
+    transition: step.transition,
+    outputs: { ...step.outputs },
+    status: step.status,
+    round: step.round,
+  };
+}
+
 export function toAskSuspension(
   suspension: Extract<SuspensionDto, { kind: "ask" }>,
 ): AskSuspension {
@@ -152,6 +168,8 @@ export function toChoiceSuspension(
       label: variant.label,
       kind: variant.kind,
       agent: variant.agent,
+      flow: variant.flow,
+      stepCount: variant.stepCount,
       minutes: variant.minutes,
       rank: variant.rank,
       score: variant.score,

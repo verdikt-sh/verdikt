@@ -2006,7 +2006,7 @@ describe.each([
     expect(reasons).toEqual({
       empty: expect.stringContaining("an ask: question is not empty"),
       beside: expect.stringContaining(
-        "a step is one of skill:, run:, ask:, choose: or merge:",
+        "a step is one of skill:, run:, ask:, choose:, merge: or flow:",
       ),
       choice: expect.stringContaining("a choice field lists its options:"),
       outcome: expect.stringContaining(
@@ -2020,6 +2020,106 @@ describe.each([
         "confirm: asks once before the step runs, so the step has no foreach:",
       ),
     });
+  });
+
+  it("reads a flow: step, its name with or without /, the argument after it, its foreach: and its route", () => {
+    const text = [
+      "version: 2",
+      "steps:",
+      "  - skill: plan",
+      "  - flow: /final ship it now",
+      "    id: wrap-up",
+      "    next: end",
+      "  - flow: acme:compare",
+      "    foreach: ${{ inputs.models }}",
+      "    max_parallel: 1",
+      "",
+    ].join("\n");
+
+    const file = disk.port.parsed({ file: "ship.yaml", text });
+    const steps = file?.definition?.steps ?? [];
+
+    expect(file?.problem).toBeNull();
+    expect(steps.slice(1)).toEqual([
+      {
+        kind: "flow",
+        id: "wrap-up",
+        flow: "final",
+        argument: "ship it now",
+        foreach: null,
+        place: expect.objectContaining({ line: 4 }),
+        route: {
+          answer: null,
+          next: { kind: "jump", to: { kind: "end" } },
+          max: null,
+          place: expect.objectContaining({ line: 6 }),
+        },
+      },
+      {
+        kind: "flow",
+        id: null,
+        flow: "acme:compare",
+        argument: null,
+        foreach: "${{ inputs.models }}",
+        place: expect.objectContaining({ line: 7 }),
+        route: null,
+      },
+    ]);
+  });
+
+  it("reports a flow: step out of shape: an empty name, a key of another kind, beside skill:, a max_parallel: other than 1, an unknown key", () => {
+    const reasons = Object.fromEntries(
+      Object.entries({
+        empty: ["  - flow: /"],
+        agent: ["  - flow: /final", "    agent: codex"],
+        outputs: ["  - flow: /final", "    outputs: [url]"],
+        beside: ["  - flow: /final", "    skill: build"],
+        run: ["  - run: ./build.sh", "    flow: /final"],
+        parallel: [
+          "  - flow: /final",
+          "    foreach: ${{ inputs.goal }}",
+          "    max_parallel: 2",
+        ],
+        unknown: ["  - flow: /final", "    foreahc: x"],
+      }).map(([name, lines]) => [
+        name,
+        disk.port.parsed({ file: `${name}.yaml`, text: afterPlan(lines) })
+          ?.problem?.reason,
+      ]),
+    );
+
+    expect(reasons).toEqual({
+      empty: expect.stringContaining("a flow: step names a flow, as /<name>"),
+      agent: expect.stringContaining(
+        "a flow: step takes only id:, foreach:, max_parallel:, next:, max:, on_fail: and answer:",
+      ),
+      outputs: expect.stringContaining(
+        "a flow: step takes only id:, foreach:, max_parallel:, next:, max:, on_fail: and answer:",
+      ),
+      beside: expect.stringContaining(
+        "a step is one of skill:, run:, ask:, choose:, merge: or flow:",
+      ),
+      run: expect.stringContaining(
+        "a step is one of skill:, run:, ask:, choose:, merge: or flow:",
+      ),
+      parallel: expect.stringContaining(
+        "max_parallel: is 1: the items of a foreach: step run one after the other",
+      ),
+      unknown: expect.stringContaining("Unknown key `foreahc`."),
+    });
+  });
+
+  it("reads a flow without a flow: step as it did before flow: steps", () => {
+    const file = disk.port.parsed({
+      file: "ship.yaml",
+      text: afterPlan(["  - run: ./build.sh"]),
+    });
+
+    expect(file?.problem).toBeNull();
+    expect(file?.definition?.steps.map(({ kind }) => kind)).toEqual([
+      "skill",
+      "script",
+    ]);
   });
 });
 

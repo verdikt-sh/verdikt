@@ -1,4 +1,4 @@
-import type { Session, Task, TaskRun, TaskRunStep } from "@repo/sdk";
+import type { Session, SubStep, Task, TaskRun } from "@repo/sdk";
 
 import {
   type NewSessionRowKey,
@@ -30,7 +30,7 @@ import {
 } from "~/lib/sidebar-sections";
 import type { VariantColour } from "~/lib/variant-colour";
 
-type RowLevel = 2 | 3;
+type RowLevel = 2 | 3 | 4;
 
 export type VariantOpen =
   | { kind: "session"; sessionId: string }
@@ -38,7 +38,8 @@ export type VariantOpen =
   | null;
 
 type RunChild = {
-  parent: RunRowKey;
+  parent: RunRowKey | StepRowKey;
+  level: 3 | 4;
   label: string;
   taskId: string;
   taskOff: boolean;
@@ -74,7 +75,7 @@ export type TreeRow =
   | {
       kind: "session";
       key: SessionRowKey;
-      parent: TaskRowKey | RunRowKey;
+      parent: TaskRowKey | RunRowKey | StepRowKey;
       level: RowLevel;
       label: string;
       agent: AgentLabel | null;
@@ -87,14 +88,16 @@ export type TreeRow =
   | {
       kind: "step";
       key: StepRowKey;
-      parent: RunRowKey;
+      parent: RunRowKey | StepRowKey;
+      level: 3 | 4;
       label: string;
       agent: AgentLabel | null;
       taskId: string;
       taskOff: boolean;
       runId: string;
-      step: TaskRunStep;
+      step: SubStep;
       kept: boolean;
+      expanded: boolean | null;
       setSize: number;
       posInSet: number;
     }
@@ -128,6 +131,8 @@ export type TreeMove = {
   expand: string | null;
   collapse: string | null;
 };
+
+type FoldableRow = Extract<TreeRow, { kind: "task" | "run" | "step" }>;
 
 type TreeShown = {
   expanded: ReadonlySet<string>;
@@ -327,8 +332,7 @@ export function moveSelection(
     case "ArrowUp":
       return { ...stay, selected: (items[at - 1] ?? current).key };
     case "ArrowRight":
-      return (current.kind === "task" || current.kind === "run") &&
-        !current.expanded
+      return foldable(current) && current.expanded === false
         ? { ...stay, expand: current.key }
         : stay;
     case "ArrowLeft":
@@ -336,8 +340,25 @@ export function moveSelection(
   }
 }
 
+function foldable(row: TreeRow): row is FoldableRow {
+  return (
+    row.kind === "task" ||
+    row.kind === "run" ||
+    (row.kind === "step" && row.expanded !== null)
+  );
+}
+
+function holds(
+  rows: readonly TreeRow[],
+  { key, selected }: { key: string; selected: string | null },
+): boolean {
+  const row = rows.find((candidate) => candidate.key === selected);
+  if (row === undefined || !("parent" in row)) return false;
+  return row.parent === key || holds(rows, { key, selected: row.parent });
+}
+
 export function toggleTask(
-  row: Extract<TreeRow, { kind: "task" | "run" }>,
+  row: FoldableRow,
   {
     selected,
     rows = [],
@@ -345,13 +366,8 @@ export function toggleTask(
 ): TreeMove {
   if (!row.expanded) return { selected, expand: row.key, collapse: null };
   const insideIt =
-    row.kind === "run"
-      ? rows.some(
-          (candidate) =>
-            candidate.key === selected &&
-            "parent" in candidate &&
-            candidate.parent === row.key,
-        )
+    row.kind !== "task"
+      ? holds(rows, { key: row.key, selected })
       : (selected?.startsWith(`session:${row.task.id}/`) ?? false) ||
         (selected?.startsWith(`step:${row.task.id}/`) ?? false) ||
         (selected?.startsWith(`variants:${row.task.id}/`) ?? false) ||
@@ -379,7 +395,7 @@ function parentOf(row: Exclude<TreeRow, { kind: "label" | "task" }>): string {
 }
 
 function collapseFrom(row: Exclude<TreeRow, { kind: "label" }>): TreeMove {
-  if (row.kind === "run" && row.expanded) {
+  if ((row.kind === "run" || row.kind === "step") && row.expanded === true) {
     return { selected: row.key, expand: null, collapse: row.key };
   }
   if (row.kind !== "task") {

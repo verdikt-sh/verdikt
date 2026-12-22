@@ -38,6 +38,7 @@ function stepOf({
     merge: null,
     join: null,
     resolving: null,
+    sub: null,
   };
 }
 
@@ -116,6 +117,7 @@ function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
     done: false,
     upcoming: 2,
     next: null,
+    parent: null,
     ...overrides,
   };
 }

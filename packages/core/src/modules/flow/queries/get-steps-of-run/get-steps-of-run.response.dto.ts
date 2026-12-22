@@ -2,11 +2,11 @@ import type { StepStatus } from "@repo/core/modules/flow/domain/flow-run/run-pat
 import type { StepSession } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type {
   StepOutputResponseDto,
-  TaskRunStepResponseDto,
+  SubStepResponseDto,
 } from "@repo/core/modules/flow/queries/list-task-runs/list-task-runs.response.dto";
 import type { AgentName } from "@repo/core/modules/session/session.service";
 
-export interface StepRunResponseDto extends TaskRunStepResponseDto {
+export interface StepRunResponseDto extends SubStepResponseDto {
   outputs: StepOutputResponseDto[];
   answer: string | null;
   startedAt: string;

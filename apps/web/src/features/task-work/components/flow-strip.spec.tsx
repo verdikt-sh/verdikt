@@ -220,6 +220,7 @@ function runAt({
     done: stepIndex === 2,
     upcoming: stepIndex === 2 ? null : stepIndex + 1,
     next,
+    parent: null,
   };
 }
 
@@ -518,6 +519,7 @@ function argsRun(): FlowRun {
     done: false,
     upcoming: 2,
     next: null,
+    parent: null,
   };
 }
 
@@ -616,6 +618,7 @@ function scriptRun(next: StepTarget | null): FlowRun {
     done: false,
     upcoming: 2,
     next,
+    parent: null,
   };
 }
 
@@ -1222,6 +1225,8 @@ const CHOICE = {
       agent: "claude",
       label: "careful",
       kind: "skill",
+      flow: null,
+      stepCount: null,
       minutes: 12,
       rank: 1,
       score: 0.82,
@@ -1232,6 +1237,8 @@ const CHOICE = {
       agent: "claude",
       label: "fast",
       kind: "skill",
+      flow: null,
+      stepCount: null,
       minutes: null,
       rank: 2,
       score: 0.4,
@@ -1367,6 +1374,34 @@ it("names the agent that played each skill variant of a choose: step, and none f
   const card = await screen.findByRole("group", { name: "Choose a variant" });
   expect(card).toHaveTextContent("Session · Codex · 12m");
   expect(card).toHaveTextContent("Script · 3m");
+});
+
+it("names the sub-flow and its step count of each flow variant of a choose: step, and no agent", async () => {
+  const [careful, fast] = CHOICE.variants;
+  host.runStep.mockResolvedValue({
+    run: choiceRun({
+      ...CHOICE,
+      variants: [
+        {
+          ...careful,
+          kind: "flow",
+          agent: null,
+          flow: "ship-careful",
+          stepCount: 4,
+          minutes: 19,
+        },
+        { ...fast, kind: "flow", agent: null, flow: "ship-fast" },
+      ],
+    }),
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  const card = await screen.findByRole("group", { name: "Choose a variant" });
+  expect(card).toHaveTextContent("flow /ship-careful · 4 steps · 19m");
+  expect(card).toHaveTextContent("flow /ship-fast");
+  expect(card).not.toHaveTextContent("Claude");
 });
 
 it("preselects no variant of a choose: step without a suggest:, so Keep waits for a pick", async () => {
@@ -2009,6 +2044,7 @@ function listsVariantsDoneAndAChoice(): void {
     looped: false,
     kept: false,
     item: null,
+    sub: null,
     lane: null,
     workspace: "shared" as const,
     merge: null,
@@ -2090,4 +2126,33 @@ it("stays on a variant opened by hand once the run went on past it", async () =>
   expect(router.state.location.pathname).toBe(
     `/tasks/${TASK_ID}/runs/run-1/steps/1`,
   );
+});
+
+it("heads a sub-step with its parent flow and flow: step, and counts both", async () => {
+  host.run.mockResolvedValue({
+    ...runAt({ stepIndex: 1 }),
+    flowName: "final",
+    parent: {
+      runId: "run-parent",
+      flowName: "ship-compare",
+      stepId: "final",
+      stepIndex: 3,
+      stepCount: 4,
+    },
+  });
+  renderStrip();
+
+  const strip = await screen.findByRole("region", { name: "Flow" });
+  expect(strip).toHaveTextContent("/ship-compare › final › /implement");
+  expect(strip).toHaveTextContent("Step 4 of 4 · sub-step 2 of 3");
+});
+
+it("shows no sub-step heading on a top-level step", async () => {
+  host.run.mockResolvedValue(runAt({ stepIndex: 1 }));
+  renderStrip();
+
+  const strip = await screen.findByRole("region", { name: "Flow" });
+  expect(strip).not.toHaveTextContent("›");
+  expect(strip).not.toHaveTextContent("sub-step");
+  expect(strip).toHaveTextContent("Step 2 of 3");
 });

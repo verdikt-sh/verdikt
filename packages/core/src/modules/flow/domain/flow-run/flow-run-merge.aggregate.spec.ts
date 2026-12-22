@@ -116,6 +116,7 @@ function launched(always = false): FlowRunAggregate {
   const snapshot: FlowSnapshot = {
     name: "parts",
     argument: "",
+    argumentSecret: false,
     inputs: [],
     steps: [PARTS, { ...MERGE, resolve: { ...MERGE.resolve, always } }, SHIP],
     launch: null,
@@ -126,6 +127,7 @@ function launched(always = false): FlowRunAggregate {
     taskId: "task-1",
     sessionId: null,
     key: "r1",
+    parent: null,
     ref: { level: "project", repoPath: "/code/platform", name: "parts" },
     source: { kind: "working-tree" },
     snapshot,

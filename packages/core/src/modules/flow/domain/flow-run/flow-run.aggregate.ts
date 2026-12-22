@@ -5,6 +5,7 @@ import type {
   AdvanceInput,
   Answered,
   AnswerInput,
+  ChildEndInput,
   ApproveInput,
   RejectInput,
   Entered,
@@ -19,6 +20,7 @@ import type {
   ReplyEndInput,
   RerunInput,
   RestartInput,
+  RunParent,
   ResumeInput,
   BudgetReachedInput,
   ScriptEnd,
@@ -146,6 +148,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       props: {
         taskId: input.taskId,
         key: input.key ?? null,
+        parent: input.parent,
         ref: input.ref,
         source: input.source,
         snapshot: input.snapshot,
@@ -169,6 +172,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       props: {
         taskId: input.taskId,
         key: input.key ?? null,
+        parent: null,
         ref: input.ref,
         source: input.source,
         snapshot: input.snapshot,
@@ -923,6 +927,10 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     });
   }
 
+  public parent(): RunParent | null {
+    return this.props.parent;
+  }
+
   public numberIn(runs: readonly FlowRunAggregate[]): number {
     return runs.filter(
       (other) =>
@@ -1152,6 +1160,35 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     current.startsNoSession(at);
     this.stops(current, at);
     return true;
+  }
+
+  public waitsOnChild(seq: number): boolean {
+    const current = this.currentStep();
+    return (
+      !this.isOver() &&
+      current?.seq === seq &&
+      current.isIn("running") &&
+      !this.isIn("starting", seq) &&
+      this.path().snapshotStep(seq)?.kind === "flow"
+    );
+  }
+
+  public childEnded({
+    seq,
+    status,
+    nextSessionId,
+    outputs,
+    at,
+  }: ChildEndInput): ScriptEnd {
+    const current = this.currentStep();
+    if (current === null || !this.waitsOnChild(seq)) {
+      return { kind: "ignored" };
+    }
+    if (status !== "success") {
+      return this.stops(current, at);
+    }
+    current.records(outputs, at);
+    return this.goesOn({ current, status, nextSessionId, at });
   }
 
   public replyEnded({ seq, marker, at }: ReplyEndInput): boolean {
@@ -1429,7 +1466,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       return false;
     }
     current.recordsAnswerer(answerer, at);
-    current.reruns(step?.kind === "skill" ? sessionId : null, at);
+    current.resumes(step?.kind === "skill" ? sessionId : null, at);
     this.#pending = this.#pending.resumed(seq, at);
     this.settles("running", at);
     return true;

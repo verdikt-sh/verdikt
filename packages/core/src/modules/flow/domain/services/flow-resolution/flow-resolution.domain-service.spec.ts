@@ -82,6 +82,31 @@ function stepReason(text: string, step: number): FlowProblem {
   return { reason: text, cause: null, place: null, step, files: null };
 }
 
+function abSteps(foreach: string | null): Step[] {
+  return [
+    {
+      kind: "flow",
+      id: "try",
+      flow: "final",
+      argument: foreach === null ? null : "${{ item }}",
+      foreach,
+      place: null,
+      route: null,
+    },
+    {
+      kind: "choose",
+      id: "pick",
+      variants: "try",
+      question: "Which one ships?",
+      judge: null,
+      decides: false,
+      notify: null,
+      place: null,
+      route: null,
+    },
+  ];
+}
+
 const resolution = new FlowResolutionDomainService(
   new StepIdDomainService(),
   new FlowReferenceDomainService(),
@@ -646,6 +671,43 @@ describe("FlowResolutionDomainService", () => {
 
     expect(flow?.problem).toEqual(
       stepReason('Step 3 has the id "check" of step 1.', 2),
+    );
+  });
+
+  it("lets a step read any output of a flow: step, named after the flow it runs, which declares none", () => {
+    const [skill] = definition("s1").steps;
+    const steps: Step[] = [
+      {
+        kind: "flow",
+        id: null,
+        flow: "acme:final",
+        argument: null,
+        foreach: null,
+        place: null,
+        route: null,
+      },
+      ...(skill?.kind === "skill"
+        ? [{ ...skill, args: "${{ steps.final.outputs.tag }}" }]
+        : []),
+    ];
+
+    const [flow] = project([file("ship", { ...definition(), steps })], ["s1"]);
+
+    expect(flow?.problem).toBeNull();
+  });
+
+  it("lets a choose: step rank the items of a flow: step, its variants, and not those of a flow: step without foreach:", () => {
+    const [compare, single] = project(
+      [
+        file("compare", { ...definition(), steps: abSteps("careful\nterse") }),
+        file("single", { ...definition(), steps: abSteps(null) }),
+      ],
+      [],
+    );
+
+    expect(compare?.problem).toBeNull();
+    expect(single?.problem?.reason).toBe(
+      "Step 2 chooses among the variants of try, but that step has no foreach:, so it makes no variants.",
     );
   });
 

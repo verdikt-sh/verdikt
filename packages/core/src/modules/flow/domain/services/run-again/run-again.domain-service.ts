@@ -24,7 +24,7 @@ import type {
 
 function definitionOf(step: SnapshotStep): string {
   return JSON.stringify(step, (key, value: unknown) => {
-    if (key === "root") {
+    if (key === "root" || key === "source") {
       return undefined;
     }
     if (value === null || typeof value !== "object" || Array.isArray(value)) {

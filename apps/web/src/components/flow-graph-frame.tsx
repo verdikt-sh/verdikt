@@ -7,7 +7,7 @@ import { Badge } from "~/components/ui/badge";
 import { Card } from "~/components/ui/card";
 import { ZoomControls } from "~/components/zoom-controls";
 import { useZoomPan } from "~/hooks/use-zoom-pan";
-import type { FlowGraph } from "~/lib/flow-graph";
+import type { FlowGraph, GraphFrame } from "~/lib/flow-graph";
 import { hostPlatform } from "~/lib/host";
 import { commandKeyOn } from "~/lib/shortcut-keys";
 
@@ -18,6 +18,31 @@ type FlowGraphFrameProps = {
 };
 
 const LARGEST_FIT = 1;
+
+export function GraphFrameBox({
+  frame,
+  children,
+}: {
+  frame: GraphFrame;
+  children: ReactNode;
+}) {
+  return (
+    <div role="group" aria-label={frame.label} data-frame={frame.id}>
+      <PlacedBox box={frame}>
+        <div className="relative size-full">
+          <Card size="figure" edge="dashed" className="size-full" />
+          <Badge
+            variant="edge"
+            className="absolute -top-2.5 left-3 whitespace-nowrap"
+          >
+            {frame.label}
+          </Badge>
+        </div>
+      </PlacedBox>
+      {children}
+    </div>
+  );
+}
 
 export function FlowGraphFrame({
   graph,

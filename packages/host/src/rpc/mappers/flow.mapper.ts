@@ -50,6 +50,7 @@ import {
   toSessionTarget,
   toStepRunTarget,
 } from "@repo/host/rpc/mappers/flow-steps-of-run.mapper";
+import { toTaskRunStep } from "@repo/host/rpc/mappers/flow-sub-flow.mapper";
 import { toScriptDiff } from "@repo/host/rpc/mappers/script.mapper";
 import type {
   CreateFlowFileInput,
@@ -151,27 +152,7 @@ export function toTaskRuns(read: ListTaskRunsResponseDto): TaskRuns {
       status: run.status,
       stepIndex: run.stepIndex,
       stepCount: run.stepCount,
-      steps: run.steps.map((step) => ({
-        seq: step.seq,
-        stepId: step.stepId,
-        round: step.round,
-        looped: step.looped,
-        status: step.status,
-        target:
-          step.target.kind === "session"
-            ? toSessionTarget(step.target)
-            : toStepRunTarget(step.target),
-        item: step.item,
-        kept: step.kept,
-        variants: step.variants,
-        keepFailure: step.keepFailure,
-        lane: step.lane,
-        workspace: step.workspace,
-        merge: step.merge,
-        join: step.join,
-        resolving: step.resolving,
-        agent: step.agent,
-      })),
+      steps: run.steps.map(toTaskRunStep),
       outputs: run.outputs.map(toTaskOutput),
       agent: run.agent,
     })),

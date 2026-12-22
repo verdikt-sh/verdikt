@@ -39,10 +39,26 @@ export type FlowStepCode =
   | "FLOW_STEP.MERGE_AGENT_FAILED"
   | "FLOW_STEP.MERGE_DOCUMENTS"
   | "FLOW_STEP.LANE_WORKTREE_MAKING"
-  | "FLOW_STEP.LANE_WORKTREE_REMOVED";
+  | "FLOW_STEP.LANE_WORKTREE_REMOVED"
+  | "FLOW_STEP.SUB_FLOW"
+  | "FLOW_STEP.SUB_FLOW_WAITING"
+  | "FLOW_STEP.SUB_FLOW_NOT_STARTED"
+  | "FLOW_STEP.SUB_FLOW_NOT_HERE"
+  | "FLOW_STEP.SUB_FLOW_ITEMS";
 
 export const FLOW_STEP_MESSAGES = {
   "FLOW_STEP.CODE": { text: "Exited with code {code}" },
+  "FLOW_STEP.SUB_FLOW": { text: "flow /{flow}" },
+  "FLOW_STEP.SUB_FLOW_WAITING": { text: "The sub-flow has not started yet." },
+  "FLOW_STEP.SUB_FLOW_NOT_STARTED": {
+    text: "The sub-flow did not start; this step failed.",
+  },
+  "FLOW_STEP.SUB_FLOW_NOT_HERE": {
+    text: "This step did not run its sub-flow in this run.",
+  },
+  "FLOW_STEP.SUB_FLOW_ITEMS": {
+    text: "Each item of this step runs the sub-flow in a child run of its own.",
+  },
   "FLOW_STEP.NOT_STARTED": { text: "The script could not start." },
   "FLOW_STEP.SIGNAL": { text: "Stopped by {signal}" },
   "FLOW_STEP.TIMEOUT": { text: "Stopped when it reached its time limit." },

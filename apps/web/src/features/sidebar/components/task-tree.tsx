@@ -152,6 +152,12 @@ export function TaskTree({
     }
     if (row.kind === "session") onSessionOpenAgain(row.session.id);
     if (
+      row.kind === "step" &&
+      row.expanded !== null &&
+      onChevron(event.target)
+    ) {
+      onNavigate(toggleTask(row, { selected: active, rows }));
+    } else if (
       row.kind === "session" ||
       row.kind === "step" ||
       row.kind === "variants" ||

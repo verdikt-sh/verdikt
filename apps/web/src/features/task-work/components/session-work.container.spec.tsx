@@ -146,6 +146,7 @@ const SHIP_AT_FIRST_STEP = {
   done: false,
   upcoming: 1,
   next: null,
+  parent: null,
   source: null,
 } satisfies FlowRun;
 

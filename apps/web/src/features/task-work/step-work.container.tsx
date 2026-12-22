@@ -1,7 +1,7 @@
 import type { FlowRunStep, StepScriptRun, Suspension } from "@repo/sdk";
-import { useParams } from "@tanstack/react-router";
+import { Navigate, useParams } from "@tanstack/react-router";
 
-import { useFlowRunStep, useTaskRuns } from "~/api/flow.queries";
+import { useFlowRunStep, useSubFlowOf, useTaskRuns } from "~/api/flow.queries";
 import { useTaskList } from "~/api/task.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { NotFound } from "~/components/app-shell/not-found";
@@ -24,9 +24,11 @@ import { runStepTitleOf } from "~/lib/flow-step";
 import { formatCount } from "~/lib/format";
 import { MESSAGES } from "~/lib/messages";
 import { statusLook } from "~/lib/run-status";
+import { stepLink } from "~/lib/step-link";
 import { leftVariantAt, mergeAt, variantPartAt } from "~/lib/step-runs";
 
 type ScriptStep = Extract<FlowRunStep, { kind: "script" }>;
+type SubFlowStep = Extract<FlowRunStep, { kind: "flow" }>;
 
 function headOf(step: StepScriptRun): string | null {
   if (step.worktree === null) {
@@ -128,17 +130,51 @@ export function StepWorkContainer() {
     step.kind === "choose"
   ) {
     return (
-      <SuspendedStepWork
+      <StepNotice
         taskId={task.id}
         taskTitle={task.title}
         runId={params.runId}
         seq={seq}
         step={step}
-        suspension={run.suspension}
+        message={suspendedMessageOf(run.suspension)}
       />
     );
   }
-  const merge = mergeAt(runs, { runId: params.runId, seq });
+  return (
+    <RunStepWork
+      task={task}
+      runId={params.runId}
+      seq={seq}
+      step={step}
+      merge={mergeAt(runs, { runId: params.runId, seq })}
+    />
+  );
+}
+
+function RunStepWork({
+  task,
+  runId,
+  seq,
+  step,
+  merge,
+}: {
+  task: { id: string; title: string };
+  runId: string;
+  seq: number;
+  step: FlowRunStep;
+  merge: ReturnType<typeof mergeAt>;
+}) {
+  if (step.kind === "flow") {
+    return (
+      <FlowStepWork
+        taskId={task.id}
+        taskTitle={task.title}
+        runId={runId}
+        seq={seq}
+        step={step}
+      />
+    );
+  }
   if (step.kind === "merge" && merge !== null) {
     return (
       <>
@@ -148,12 +184,12 @@ export function StepWorkContainer() {
         </StepHeader>
         <FlowStrip
           taskId={task.id}
-          target={{ kind: "step", runId: params.runId, seq }}
+          target={{ kind: "step", runId: runId, seq }}
           offersNextStep={false}
         />
         <MergeHeldBanner
           taskId={task.id}
-          runId={params.runId}
+          runId={runId}
           seq={seq}
           merge={merge}
         />
@@ -168,7 +204,7 @@ export function StepWorkContainer() {
     <StepWork
       taskId={task.id}
       taskTitle={task.title}
-      runId={params.runId}
+      runId={runId}
       seq={seq}
       step={step}
     />
@@ -224,20 +260,65 @@ function suspendedMessageOf(suspension: Suspension | null): string {
     : MESSAGES["FLOW_STEP.AWAITS_APPROVAL"].text;
 }
 
-function SuspendedStepWork({
+function subFlowMessageOf(step: SubFlowStep): string {
+  if (step.foreach) {
+    return MESSAGES["FLOW_STEP.SUB_FLOW_ITEMS"].text;
+  }
+  if (step.status === null || step.status === "running") {
+    return MESSAGES["FLOW_STEP.SUB_FLOW_WAITING"].text;
+  }
+  return step.status === "failed"
+    ? MESSAGES["FLOW_STEP.SUB_FLOW_NOT_STARTED"].text
+    : MESSAGES["FLOW_STEP.SUB_FLOW_NOT_HERE"].text;
+}
+
+function FlowStepWork({
   taskId,
   taskTitle,
   runId,
   seq,
   step,
-  suspension,
+}: {
+  taskId: string;
+  taskTitle: string;
+  runId: string;
+  seq: number;
+  step: SubFlowStep;
+}) {
+  const { sub, loading } = useSubFlowOf({ taskId, runId, seq });
+  const onNow = sub?.steps.at(-1);
+  if (onNow !== undefined) {
+    return <Navigate {...stepLink(taskId, onNow.target)} replace />;
+  }
+  if (loading) {
+    return <LoadingIndicator />;
+  }
+  return (
+    <StepNotice
+      taskId={taskId}
+      taskTitle={taskTitle}
+      runId={runId}
+      seq={seq}
+      step={step}
+      message={subFlowMessageOf(step)}
+    />
+  );
+}
+
+function StepNotice({
+  taskId,
+  taskTitle,
+  runId,
+  seq,
+  step,
+  message,
 }: {
   taskId: string;
   taskTitle: string;
   runId: string;
   seq: number;
   step: FlowRunStep;
-  suspension: Suspension | null;
+  message: string;
 }) {
   return (
     <>
@@ -251,7 +332,7 @@ function SuspendedStepWork({
         offersNextStep={false}
       />
       <section aria-label="Step" className="flex min-h-0 flex-1 flex-col">
-        <WorkLine>{suspendedMessageOf(suspension)}</WorkLine>
+        <WorkLine>{message}</WorkLine>
       </section>
     </>
   );

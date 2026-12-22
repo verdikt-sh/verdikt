@@ -28,9 +28,12 @@ import type {
   StepEdgeView,
   StepWithRunsView,
   StepsOfRunView,
+  TaskRunStepView,
   FlowStepOf,
   NodeInput,
+  OfInput,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
+import { SubFlowViewService } from "@repo/core/modules/flow/services/sub-flow-view/sub-flow-view.service";
 import { TASK_AGENT } from "@repo/core/modules/session/session.service";
 
 @Injectable()
@@ -42,11 +45,12 @@ export class FlowRunViewService {
     private readonly merges: FlowRunMergeViewService,
     private readonly agents: StepAgentDomainService,
     private readonly rows: FlowRunRowService,
+    private readonly subFlows: SubFlowViewService,
   ) {}
 
   public node(
     run: FlowRunAggregate,
-    { runs, lanes = new RunLanes() }: NodeInput,
+    { runs, children, lanes = new RunLanes() }: NodeInput,
   ): TaskRunView {
     const current = run.currentStep();
     const laned = { run, lanes };
@@ -62,7 +66,17 @@ export class FlowRunViewService {
       currentSeq: current?.seq ?? null,
       stepIndex: current === null ? 0 : run.path().placeOf(current.seq),
       stepCount: run.snapshot.steps.length,
-      steps: run.steps.flatMap((one) => this.rows.rowOf(laned, one) ?? []),
+      steps: run.steps.flatMap((step): TaskRunStepView[] => {
+        const row = this.rows.rowOf(laned, step);
+        return row === null
+          ? []
+          : [
+              {
+                ...row,
+                sub: this.subFlows.subOf({ run, step, children, lanes }),
+              },
+            ];
+      }),
       outputs: this.lastOutputsOf(run),
       agent: TASK_AGENT,
     };
@@ -117,7 +131,7 @@ export class FlowRunViewService {
         };
   }
 
-  public of(run: FlowRunAggregate, seq: number): FlowRunView {
+  public of(run: FlowRunAggregate, { seq, parent }: OfInput): FlowRunView {
     const recorded = run.runs().outputsById();
     const statuses = run.path().statuses();
     const after = run.path().routeAfter(seq);
@@ -137,6 +151,13 @@ export class FlowRunViewService {
         if (step.kind === "choose" || step.kind === "merge") {
           return this.merges.joinViewOf(step, { status, round });
         }
+        if (step.kind === "script" || step.kind === "flow") {
+          return this.goesOnStepOf(step, {
+            status,
+            round,
+            outputs: { ...recorded[step.id]?.outputs },
+          });
+        }
         if (step.kind === "ask") {
           return {
             kind: "ask",
@@ -147,38 +168,28 @@ export class FlowRunViewService {
               outputs,
               variants,
             }),
-            transition: "goes-on",
+            transition: step.transition,
             status,
             round,
           };
         }
-        return step.kind === "skill"
-          ? {
-              kind: "skill",
-              skill: step.skill,
-              args: played?.args ?? step.args,
-              prompt: this.expansion.promptOf(run.snapshot, {
-                index,
-                round,
-                outputs,
-                variants,
-                masked: true,
-                item: played?.item?.value ?? null,
-                args: played?.args ?? null,
-              }),
-              transition: step.transition,
-              status,
-              round,
-            }
-          : {
-              kind: "script",
-              id: step.id,
-              path: step.script.path,
-              transition: "goes-on",
-              outputs: { ...recorded[step.id]?.outputs },
-              status,
-              round,
-            };
+        return {
+          kind: "skill",
+          skill: step.skill,
+          args: played?.args ?? step.args,
+          prompt: this.expansion.promptOf(run.snapshot, {
+            index,
+            round,
+            outputs,
+            variants,
+            masked: true,
+            item: played?.item?.value ?? null,
+            args: played?.args ?? null,
+          }),
+          transition: step.transition,
+          status,
+          round,
+        };
       }),
       seq,
       stepIndex: run.path().placeOf(seq),
@@ -191,6 +202,7 @@ export class FlowRunViewService {
       done: after?.kind === "end",
       upcoming: after?.kind === "step" ? after.index : null,
       next: run.runs().targetAt(seq + 1),
+      parent: this.subFlows.parentOf({ run, parent }),
     };
   }
 
@@ -206,6 +218,30 @@ export class FlowRunViewService {
         (play) => play.stepId === stepId && play.items === null,
       ) ?? null
     );
+  }
+
+  private goesOnStepOf(
+    step: Extract<SnapshotStep, { kind: "script" | "flow" }>,
+    played: Pick<FlowRunStepView, "status" | "round"> & {
+      outputs: Record<string, string>;
+    },
+  ): FlowRunStepView {
+    return step.kind === "flow"
+      ? {
+          kind: "flow",
+          id: step.id,
+          flow: step.flow.ref.name,
+          foreach: step.foreach !== null,
+          transition: step.transition,
+          ...played,
+        }
+      : {
+          kind: "script",
+          id: step.id,
+          path: step.script.path,
+          transition: step.transition,
+          ...played,
+        };
   }
 
   public suspensionOf(
@@ -235,10 +271,22 @@ export class FlowRunViewService {
         kind: "choice",
         question: step.question,
         variants: (choice?.variants ?? []).map(
-          ({ label, kind, agent, minutes, rank, score, why }) => ({
+          ({
+            label,
+            kind,
+            agent,
+            flow,
+            stepCount,
+            minutes,
+            rank,
+            score,
+            why,
+          }) => ({
             label,
             kind,
             agent: kind === "skill" ? this.agents.agentOf(agent) : null,
+            flow,
+            stepCount,
             minutes,
             rank,
             score,
@@ -351,9 +399,8 @@ export class FlowRunViewService {
     run: FlowRunAggregate,
     { seq, key }: { seq: number; key: string },
   ): OutputRefresher | null {
-    const play = run.steps.find((step) => step.seq === seq) ?? null;
-    const step =
-      run.snapshot.steps.find(({ id }) => id === play?.stepId) ?? null;
+    const play = run.stepAt(seq);
+    const step = run.path().snapshotStep(seq);
     if (play === null || step === null) {
       return null;
     }
@@ -369,10 +416,7 @@ export class FlowRunViewService {
 
   private lastOutputsOf(run: FlowRunAggregate): TaskOutputView[] {
     return run.snapshot.steps.flatMap((step, stepIndex) => {
-      const last =
-        run.steps.findLast(
-          (play) => play.stepId === step.id && play.parentSeq === null,
-        ) ?? null;
+      const last = run.runs().lastPlayOf(step.id);
       if (last === null) {
         return [];
       }

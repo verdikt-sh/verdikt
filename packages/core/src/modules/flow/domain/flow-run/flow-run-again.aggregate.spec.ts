@@ -56,6 +56,7 @@ function snapshotOf(variants: string, steps: SnapshotStep[]): FlowSnapshot {
   return {
     name: "plan-ab",
     argument: "Add billing",
+    argumentSecret: false,
     inputs: [
       { name: "variants", value: variants, type: "list", secret: false },
     ],
@@ -71,6 +72,7 @@ function ranThrough(snapshot: FlowSnapshot): FlowRunAggregate {
   const run = FlowRunAggregate.start({
     id: "run-1",
     taskId: "task-1",
+    parent: null,
     sessionId: null,
     ref: { level: "project", repoPath: "/code/platform", name: "plan-ab" },
     source: { kind: "working-tree" },
@@ -237,6 +239,7 @@ describe("FlowRunAggregate, a run started again from an earlier run", () => {
     const other = FlowRunAggregate.start({
       id: "run-0",
       taskId: "task-1",
+      parent: null,
       sessionId: null,
       ref: { ...REF, level: "project", name: "other" },
       source: { kind: "working-tree" },

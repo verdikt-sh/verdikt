@@ -52,6 +52,7 @@ const RUN: FlowRun = {
   done: false,
   upcoming: 1,
   next: null,
+  parent: null,
 };
 
 beforeEach(() => {

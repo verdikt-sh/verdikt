@@ -2,6 +2,7 @@ import type { FlowRun } from "@repo/sdk";
 import { describe, expect, it } from "vitest";
 
 import {
+  againOffered,
   pauseOffered,
   playedSteps,
   restartOffered,
@@ -58,11 +59,28 @@ function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
     done: false,
     upcoming: null,
     next: null,
+    parent: null,
     ...overrides,
   };
 }
 
 describe("the controls of a run", () => {
+  it("runs again a run that is over, but never a child run: its parent's flow: step runs it again", () => {
+    expect(againOffered(flowRun({ status: "success" }))).toBe(true);
+    expect(againOffered(flowRun())).toBe(false);
+    const child = flowRun({
+      status: "success",
+      parent: {
+        runId: "run-0",
+        flowName: "ship",
+        stepId: "final",
+        stepIndex: 1,
+        stepCount: 2,
+      },
+    });
+    expect(againOffered(child)).toBe(false);
+  });
+
   it("retries and skips a failed or interrupted step, and only skips one that needs a skipped step", () => {
     expect(retryOffered(flowRun({ stop: { kind: "failed" } }))).toBe(true);
     expect(retryOffered(flowRun({ status: "interrupted" }))).toBe(true);

@@ -1,4 +1,10 @@
-import type { FlowRun, StepScriptRun, Task, TaskList } from "@repo/sdk";
+import type {
+  FlowRun,
+  StepScriptRun,
+  Task,
+  TaskList,
+  TaskRun,
+} from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -7,6 +13,7 @@ import {
   createRouter,
   Outlet,
   RouterProvider,
+  useParams,
 } from "@tanstack/react-router";
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -22,9 +29,9 @@ import { taskListQuery } from "~/lib/host-queries";
 
 const host = vi.hoisted(() => ({
   runStep: vi.fn<(input: unknown) => Promise<unknown>>(),
+  taskRuns: vi.fn<(input: unknown) => Promise<unknown>>(),
   step: vi.fn<(input: unknown) => Promise<unknown>>(),
   watchStep: vi.fn<(input: unknown) => Promise<AsyncIterable<unknown>>>(),
-  taskRuns: vi.fn<(input: unknown) => Promise<unknown>>(),
   documents: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
@@ -94,6 +101,7 @@ const RUN = {
   done: false,
   upcoming: 2,
   next: null,
+  parent: null,
   source: null,
 } satisfies FlowRun;
 
@@ -163,6 +171,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function SessionShown() {
+  const { sessionId } = useParams({ strict: false });
+  return <p>Session {sessionId}</p>;
+}
+
 function openStep(list: TaskList, seq = 1) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -192,6 +205,11 @@ function openStep(list: TaskList, seq = 1) {
           getParentRoute: () => app,
           path: "/tasks/$taskId/runs/$runId/steps/$seq",
           component: StepWorkContainer,
+        }),
+        createRoute({
+          getParentRoute: () => app,
+          path: "/tasks/$taskId/sessions/$sessionId",
+          component: SessionShown,
         }),
       ]),
     ]),
@@ -572,4 +590,169 @@ it("shows the join block of a merge step that joins every part, from the merge i
   expect(await screen.findByText("api merged into the task")).toBeVisible();
   expect(screen.getByText("Then tests runs")).toBeVisible();
   expect(host.step).not.toHaveBeenCalled();
+});
+
+const CHILD_RUN_ID = "0190a4c0-0000-7000-8000-00000000c41d";
+
+function flowStepRun(
+  status: "running" | "success" | null,
+  foreach = false,
+): FlowRun {
+  return {
+    ...RUN,
+    status: "running",
+    steps: RUN.steps.map((step, index) =>
+      index === 1
+        ? {
+            kind: "flow",
+            id: "final",
+            flow: "final",
+            foreach,
+            transition: "goes-on",
+            outputs: {},
+            status,
+            round: 0,
+          }
+        : step,
+    ),
+  };
+}
+
+function taskRunWithChild(sub: TaskRun["steps"][number]["sub"]): TaskRun {
+  return {
+    taskId: TASK_ID,
+    runId: RUN_ID,
+    flowName: "ship",
+    number: 1,
+    keptFrom: null,
+    numbered: false,
+    status: "running",
+    stepIndex: 1,
+    stepCount: 3,
+    steps: [
+      {
+        seq: 1,
+        stepId: "final",
+        round: 0,
+        looped: false,
+        status: "running",
+        target: { kind: "step", runId: RUN_ID, seq: 1 },
+        item: null,
+        lane: null,
+        workspace: "shared" as const,
+        merge: null,
+        join: null,
+        resolving: null,
+        variants: null,
+        keepFailure: null,
+        kept: false,
+        agent: null,
+        sub,
+      },
+    ],
+    outputs: [],
+    agent: "claude",
+  };
+}
+
+it("takes a flow step to the sub-step its sub-flow is on, rather than a page that is not found", async () => {
+  host.runStep.mockResolvedValue({
+    run: flowStepRun("running"),
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  host.taskRuns.mockResolvedValue({
+    runs: [
+      taskRunWithChild({
+        runId: CHILD_RUN_ID,
+        flowName: "final",
+        status: "running",
+        stepIndex: 1,
+        stepCount: 2,
+        steps: [
+          {
+            seq: 0,
+            stepId: "test",
+            round: 0,
+            looped: false,
+            status: "success",
+            target: { kind: "step", runId: CHILD_RUN_ID, seq: 0 },
+            item: null,
+            lane: null,
+            workspace: "shared" as const,
+            merge: null,
+            join: null,
+            resolving: null,
+            variants: null,
+            keepFailure: null,
+            kept: false,
+            agent: null,
+          },
+          {
+            seq: 1,
+            stepId: "review",
+            round: 0,
+            looped: false,
+            status: "running",
+            target: { kind: "session", sessionId: "review-session" },
+            item: null,
+            lane: null,
+            workspace: "shared" as const,
+            merge: null,
+            join: null,
+            resolving: null,
+            variants: null,
+            keepFailure: null,
+            kept: false,
+            agent: null,
+          },
+        ],
+      }),
+    ],
+  });
+  openStep({ tasks: [task()] });
+
+  expect(await screen.findByText("Session review-session")).toBeInTheDocument();
+  expect(screen.queryByText(/not found/iu)).not.toBeInTheDocument();
+  expect(host.step).not.toHaveBeenCalled();
+});
+
+it("shows a flow step whose sub-flow has not started with its name and says it has not started", async () => {
+  host.runStep.mockResolvedValue({
+    run: flowStepRun(null),
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  host.taskRuns.mockResolvedValue({ runs: [taskRunWithChild(null)] });
+  openStep({ tasks: [task()] });
+
+  expect(
+    await screen.findByText("The sub-flow has not started yet."),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("banner")).toHaveTextContent("final · /final");
+  expect(screen.getByRole("region", { name: "Flow" })).toHaveTextContent(
+    "Step 2 of 3",
+  );
+  expect(host.step).not.toHaveBeenCalled();
+});
+
+it("says a flow step with foreach: runs its sub-flow once per item, rather than that it did not run it, before any item started", async () => {
+  host.runStep.mockResolvedValue({
+    run: flowStepRun("success", true),
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  host.taskRuns.mockResolvedValue({
+    runs: [{ ...taskRunWithChild(null), steps: [] }],
+  });
+  openStep({ tasks: [task()] });
+
+  expect(
+    await screen.findByText(
+      "Each item of this step runs the sub-flow in a child run of its own.",
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByText("This step did not run its sub-flow in this run."),
+  ).not.toBeInTheDocument();
 });

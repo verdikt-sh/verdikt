@@ -62,6 +62,7 @@ export class FlowSessionStartService {
       ref: launch.ref,
       source: launch.source,
       snapshot: launch.flow,
+      parent: null,
       at,
     });
     const refusal = this.scriptSteps.refusalAt(

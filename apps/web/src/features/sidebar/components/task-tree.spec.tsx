@@ -99,9 +99,10 @@ function Tree({
   const [renaming, setRenaming] = useState<string | null>(renamingAtStart);
   const [menu, setMenu] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   return (
     <TaskTree
-      rows={toTreeRows(TASKS, { expanded: expanded, runs })}
+      rows={toTreeRows(TASKS, { expanded: expanded, folded, runs })}
       selected={selected}
       newSessionDisabledReason={newSessionDisabledReason}
       renaming={renaming}
@@ -128,6 +129,12 @@ function Tree({
           const next = new Set(current);
           if (move.expand !== null) next.add(move.expand);
           if (move.collapse !== null) next.delete(move.collapse);
+          return next;
+        });
+        setFolded((current) => {
+          const next = new Set(current);
+          if (move.expand !== null) next.delete(move.expand);
+          if (move.collapse !== null) next.add(move.collapse);
           return next;
         });
       }}
@@ -231,6 +238,7 @@ it("shows a task's flow run as a node of its steps, and opens a script step's lo
         status: "success",
         target: { kind: "session", sessionId: SESSION },
         item: null,
+        sub: null,
       },
       {
         agent: null,
@@ -249,6 +257,7 @@ it("shows a task's flow run as a node of its steps, and opens a script step's lo
         status: "running",
         target: { kind: "step", runId: RUN, seq: 1 },
         item: null,
+        sub: null,
       },
     ],
   };
@@ -319,6 +328,7 @@ it("nests the variants of a step under its line, and opens a variant that was no
       kept: false,
       variants,
       keepFailure: null,
+      sub: null,
       lane: {
         worktree: label === "careful" ? "try-careful" : null,
         port: null,
@@ -369,6 +379,118 @@ it("nests the variants of a step under its line, and opens a variant that was no
   });
 });
 
+function subFlowRun(): TaskRun {
+  const CHILD = "0190a4c0-0000-7000-a000-000000000002";
+  return {
+    agent: "claude",
+    taskId: FIRST,
+    runId: RUN,
+    flowName: "ship",
+    number: 1,
+    keptFrom: null,
+    numbered: false,
+    status: "running",
+    stepIndex: 0,
+    stepCount: 1,
+    outputs: [],
+    steps: [
+      {
+        agent: null,
+        seq: 0,
+        stepId: "final",
+        round: 0,
+        looped: false,
+        kept: false,
+        status: "running",
+        target: { kind: "step", runId: RUN, seq: 0 },
+        item: null,
+        lane: null,
+        workspace: "shared" as const,
+        merge: null,
+        join: null,
+        resolving: null,
+        variants: null,
+        keepFailure: null,
+        sub: {
+          runId: CHILD,
+          flowName: "final",
+          status: "running",
+          stepIndex: 0,
+          stepCount: 1,
+          steps: [
+            {
+              agent: "claude",
+              seq: 0,
+              stepId: "plan",
+              round: 0,
+              looped: false,
+              kept: false,
+              status: "running",
+              target: { kind: "session", sessionId: SESSION },
+              item: null,
+              lane: null,
+              workspace: "shared" as const,
+              merge: null,
+              join: null,
+              resolving: null,
+              variants: null,
+              keepFailure: null,
+            },
+          ],
+        },
+      },
+    ],
+  };
+}
+
+it("nests the sub-steps of a flow: step at level 4, and opens a sub-step's session on Enter", async () => {
+  withRoomForRows();
+  const { onSessionOpen, tree } = await renderTree(null, [subFlowRun()]);
+
+  fireEvent.keyDown(tree, { key: "ArrowDown" });
+  fireEvent.keyDown(tree, { key: "ArrowRight" });
+
+  const final = screen.getByRole("treeitem", { name: "final · /final" });
+  expect(final).toHaveAttribute("aria-level", "3");
+  expect(final).toHaveAttribute("aria-expanded", "true");
+  const plan = screen.getByRole("treeitem", { name: "Plan" });
+  expect(plan).toHaveAttribute("aria-level", "4");
+
+  for (let press = 0; press < 3; press += 1) {
+    fireEvent.keyDown(tree, { key: "ArrowDown" });
+  }
+  expect(tree).toHaveAttribute("aria-activedescendant", plan.id);
+  fireEvent.keyDown(tree, { key: "Enter" });
+
+  expect(onSessionOpen).toHaveBeenCalledExactlyOnceWith({
+    taskId: FIRST,
+    sessionId: SESSION,
+  });
+});
+
+it("folds a flow: step on a click on its chevron, and unfolds it on the next", async () => {
+  withRoomForRows();
+  const { tree } = await renderTree(null, [subFlowRun()]);
+  fireEvent.keyDown(tree, { key: "ArrowDown" });
+  fireEvent.keyDown(tree, { key: "ArrowRight" });
+  const final = screen.getByRole("treeitem", { name: "final · /final" });
+  const chevron = within(final).getByTestId("chevron");
+
+  fireEvent.click(chevron);
+
+  expect(final).toHaveAttribute("aria-expanded", "false");
+  expect(
+    screen.queryByRole("treeitem", { name: "Plan" }),
+  ).not.toBeInTheDocument();
+
+  fireEvent.click(chevron);
+
+  expect(screen.getByRole("treeitem", { name: "Plan" })).toHaveAttribute(
+    "aria-level",
+    "4",
+  );
+});
+
 it("keeps the agent of a step that differs from the task's in view, apart from the name it truncates", async () => {
   const run: TaskRun = {
     agent: "claude",
@@ -400,6 +522,7 @@ it("keeps the agent of a step that differs from the task's in view, apart from t
         merge: null,
         join: null,
         resolving: null,
+        sub: null,
       },
       {
         agent: "codex",
@@ -418,6 +541,7 @@ it("keeps the agent of a step that differs from the task's in view, apart from t
         merge: null,
         join: null,
         resolving: null,
+        sub: null,
       },
     ],
   };

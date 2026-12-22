@@ -200,6 +200,35 @@ steps:
     expect((await prepared("/codexed")).missing).toEqual(["jq"]);
   });
 
+  it("checks the steps of a sub-flow a flow: step runs before the start: its scripts, its requires, its agents and its secrets", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "checked", text: CHECKED_FIRST },
+      {
+        name: "final",
+        text: `requires: [gh]
+steps:
+  - run: ./scripts/check.sh
+    secrets: [NPM_TOKEN]
+  - skill: implement
+    agent: codex
+`,
+      },
+      {
+        name: "release",
+        text: "steps:\n  - skill: implement\n  - flow: /final\n",
+      },
+    ]);
+
+    const check = await prepared("/release");
+
+    expect(check).toMatchObject({
+      flow: "release",
+      missing: ["gh", "codex"],
+      questions: [expect.objectContaining({ script: "scripts/check.sh" })],
+      secrets: [{ name: "NPM_TOKEN", found: "missing", ready: false }],
+    });
+  });
+
   it("asks nothing about a personal script, which runs as the user without approval", async () => {
     shell.runnables.add("/fake/bin/jq");
     bed.flowDisk.put(`${FAKE_HOME}/.verdikt/flows`, [

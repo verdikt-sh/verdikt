@@ -5,6 +5,7 @@ import type {
   SnapshotOutput,
   SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { FrozenStep } from "@repo/core/modules/flow/domain/flow/sub-flow.types";
 import { describe, expect, it } from "vitest";
 
 const LAUNCHED = new Date("2026-12-01T10:00:00.000Z");
@@ -72,6 +73,7 @@ function launched(...steps: SnapshotStep[]): FlowRunAggregate {
   const snapshot: FlowSnapshot = {
     name: "plan-ab",
     argument: "",
+    argumentSecret: false,
     inputs: [],
     steps,
     launch: null,
@@ -80,6 +82,7 @@ function launched(...steps: SnapshotStep[]): FlowRunAggregate {
   const run = FlowRunAggregate.start({
     id: "run-1",
     taskId: "task-1",
+    parent: null,
     sessionId: null,
     ref: { level: "project", repoPath: "/code/platform", name: "plan-ab" },
     source: { kind: "working-tree" },
@@ -181,6 +184,78 @@ describe("FlowRunAggregate, a choose step that asks a person", () => {
         .choiceAt(4)
         ?.variants.map(({ agent }) => agent),
     ).toEqual([null, null]);
+  });
+
+  it("names the sub-flow and its step count of each variant a flow step played, and none for a skill's or a script's", () => {
+    const tryStep: SnapshotStep = {
+      kind: "flow",
+      variantStep: null,
+      id: "plan",
+      flow: {
+        ref: {
+          level: "project",
+          repoPath: "/code/platform",
+          name: "ship-careful",
+        },
+        source: { kind: "working-tree" },
+        inputs: [],
+        requires: [],
+        steps: [
+          script("research", []) as FrozenStep,
+          script("plan", []) as FrozenStep,
+          script("implement", []) as FrozenStep,
+          script("review", []) as FrozenStep,
+        ],
+      },
+      argument: null,
+      transition: "goes-on",
+      foreach: "A\nB",
+      outputs: null,
+      route: null,
+      notify: null,
+    };
+    const played = launched(tryStep, JUDGE, PICK, SHIP);
+    for (const seq of [1, 2]) {
+      played.childEnded({
+        seq,
+        status: "success",
+        outputs: { plan: `plan-${String(seq)}.md` },
+        nextSessionId: null,
+        at: PLANNED,
+      });
+    }
+    played.scriptEnded({
+      seq: 3,
+      status: "success",
+      outputs: { choice: "B", reasons: "Shorter." },
+      nextSessionId: null,
+      at: PLANNED,
+    });
+
+    expect(played.choiceAt(4)?.variants).toMatchObject([
+      {
+        label: "B",
+        kind: "flow",
+        agent: null,
+        flow: "ship-careful",
+        stepCount: 4,
+      },
+      {
+        label: "A",
+        kind: "flow",
+        agent: null,
+        flow: "ship-careful",
+        stepCount: 4,
+      },
+    ]);
+    expect(
+      judged("B", PICK, SHIP)
+        .choiceAt(4)
+        ?.variants.map(({ kind, flow, stepCount }) => [kind, flow, stepCount]),
+    ).toEqual([
+      ["script", null, null],
+      ["script", null, null],
+    ]);
   });
 
   it("keeps the variant answered: its outputs and its label become the step's, and who answered is recorded", () => {

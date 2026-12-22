@@ -64,12 +64,24 @@ export const flowRunMergeStepSchema = z.strictObject({
   round: z.number().int().nonnegative(),
 });
 
+export const flowRunFlowStepSchema = z.strictObject({
+  kind: z.literal("flow"),
+  id: z.string(),
+  flow: z.string(),
+  foreach: z.boolean(),
+  transition: z.literal("goes-on"),
+  outputs: z.record(z.string(), z.string()),
+  status: stepStatusSchema,
+  round: z.number().int().nonnegative(),
+});
+
 export const flowRunStepSchema = z.discriminatedUnion("kind", [
   flowRunSkillStepSchema,
   flowRunScriptStepSchema,
   flowRunAskStepSchema,
   flowRunChooseStepSchema,
   flowRunMergeStepSchema,
+  flowRunFlowStepSchema,
 ]);
 
 export const askFieldSchema = z.strictObject({
@@ -110,8 +122,10 @@ export const runItemSchema = z.strictObject({
 
 const variantSchema = z.strictObject({
   label: z.string(),
-  kind: z.enum(["skill", "script"]),
+  kind: z.enum(["skill", "script", "flow"]),
   agent: agentNameSchema.nullable(),
+  flow: z.string().nullable(),
+  stepCount: z.number().int().nonnegative().nullable(),
   minutes: z.number().int().nonnegative().nullable(),
   rank: z.number().int().positive().nullable(),
   score: z.number().nullable(),
@@ -252,6 +266,7 @@ export type FlowRunScriptStep = z.infer<typeof flowRunScriptStepSchema>;
 export type FlowRunAskStep = z.infer<typeof flowRunAskStepSchema>;
 export type FlowRunChooseStep = z.infer<typeof flowRunChooseStepSchema>;
 export type FlowRunMergeStep = z.infer<typeof flowRunMergeStepSchema>;
+export type FlowRunFlowStep = z.infer<typeof flowRunFlowStepSchema>;
 export type LaneMerge = z.infer<typeof laneMergeSchema>;
 export type RunMerge = z.infer<typeof runMergeSchema>;
 export type MergeAgent = z.infer<typeof mergeAgentSchema>;
@@ -264,3 +279,55 @@ export const leaveLaneOutInputSchema = z.object({
 });
 
 export type LeaveLaneOutInput = z.infer<typeof leaveLaneOutInputSchema>;
+
+export const sessionTargetSchema = z.strictObject({
+  kind: z.literal("session"),
+  sessionId: z.string(),
+});
+
+export const stepRunTargetSchema = z.strictObject({
+  kind: z.literal("step"),
+  runId: z.string(),
+  seq: z.number().int().nonnegative(),
+});
+
+export const stepTargetSchema = z.discriminatedUnion("kind", [
+  sessionTargetSchema,
+  stepRunTargetSchema,
+]);
+
+export const subStepSchema = z.strictObject({
+  seq: z.number().int().nonnegative(),
+  stepId: z.string(),
+  round: z.number().int().nonnegative(),
+  looped: z.boolean(),
+  status: runStatusSchema,
+  target: stepTargetSchema,
+  item: runItemSchema.nullable(),
+  kept: z.boolean(),
+  variants: z.array(runVariantSchema).nullable(),
+  keepFailure: z.string().nullable(),
+  lane: runLaneSchema.nullable(),
+  workspace: z.enum(["shared", "own"]),
+  merge: runMergeSchema.nullable(),
+  join: z.enum(["winner", "all"]).nullable(),
+  resolving: stepAgentSchema.nullable(),
+  agent: agentNameSchema.nullable(),
+});
+
+export const subFlowRunSchema = z.strictObject({
+  runId: z.string(),
+  flowName: z.string(),
+  status: runStatusSchema,
+  stepIndex: z.number().int().nonnegative(),
+  stepCount: z.number().int().nonnegative(),
+  steps: z.array(subStepSchema),
+});
+
+export const runParentSchema = z.strictObject({
+  runId: z.string(),
+  flowName: z.string(),
+  stepId: z.string(),
+  stepIndex: z.number().int().nonnegative(),
+  stepCount: z.number().int().nonnegative(),
+});

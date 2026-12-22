@@ -8,8 +8,8 @@ import type {
   StepOutputs,
   StepRunEntity,
 } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
+import type { Answerer } from "@repo/core/modules/flow/domain/flow/answerer.types";
 import type {
-  Answerer,
   FlowRef,
   FlowSnapshot,
   FlowSource,
@@ -22,9 +22,15 @@ import type {
   VariantPlace,
 } from "@repo/core/modules/flow/domain/flow/variant.types";
 
+export interface RunParent {
+  runId: string;
+  seq: number;
+}
+
 export interface FlowRunProps {
   taskId: string;
   key: string | null;
+  parent: RunParent | null;
   ref: FlowRef;
   source: FlowSource | null;
   snapshot: FlowSnapshot;
@@ -41,7 +47,7 @@ export interface KeptResults {
   items: readonly KeptItem[];
 }
 
-export interface StartAgainInput extends StartFlowRunInput {
+export interface StartAgainInput extends Omit<StartFlowRunInput, "parent"> {
   kept: readonly StepRunEntity[];
   keptResults: KeptResults | null;
   index: number;
@@ -115,6 +121,7 @@ export interface StartFlowRunInput {
   ref: FlowRef;
   source: FlowSource | null;
   snapshot: FlowSnapshot;
+  parent: RunParent | null;
   at: Date;
 }
 
@@ -129,6 +136,14 @@ export type ScriptEndStatus = "success" | "failed" | "error";
 export interface ScriptEndInput {
   seq: number;
   status: ScriptEndStatus;
+  nextSessionId: string | null;
+  outputs: StepOutputs;
+  at: Date;
+}
+
+export interface ChildEndInput {
+  seq: number;
+  status: "success" | "failed" | "canceled";
   nextSessionId: string | null;
   outputs: StepOutputs;
   at: Date;

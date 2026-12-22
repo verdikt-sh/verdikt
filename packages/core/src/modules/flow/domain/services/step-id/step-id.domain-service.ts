@@ -40,6 +40,12 @@ export class StepIdDomainService {
     if (step.kind === "merge") {
       return { id: step.id, skill: MERGE_STEP_ID };
     }
+    if (step.kind === "flow") {
+      return {
+        id: step.id,
+        skill: step.flow.slice(step.flow.indexOf(":") + 1),
+      };
+    }
     const name = posix.basename(step.path);
     const dot = name.lastIndexOf(".");
     return { id: step.id, skill: dot > 0 ? name.slice(0, dot) : name };

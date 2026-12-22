@@ -558,6 +558,7 @@ describe("leftVariantAt", () => {
         stepId: "try",
         round: 0,
         looped: false,
+        sub: null,
         kept: false,
         variants,
         keepFailure: null,
@@ -615,7 +616,9 @@ describe("runSummary", () => {
     stepIndex: 3,
     stepCount: 5,
     outputs: [],
-    steps: LOOPED.steps.flatMap((step) => step.stepRuns),
+    steps: LOOPED.steps
+      .flatMap((step) => step.stepRuns)
+      .map((stepRun) => ({ ...stepRun, sub: null })),
   };
 
   it("names the current step, its round and its place", () => {

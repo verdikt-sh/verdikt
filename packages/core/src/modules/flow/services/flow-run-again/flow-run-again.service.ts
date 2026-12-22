@@ -60,6 +60,12 @@ export class FlowRunAgainService {
         { metadata: { runId } },
       );
     }
+    if (run.parent() !== null) {
+      throw new ArgumentInvalidException(
+        "a child run runs again through its parent's flow: step",
+        { metadata: { runId } },
+      );
+    }
     return run;
   }
 

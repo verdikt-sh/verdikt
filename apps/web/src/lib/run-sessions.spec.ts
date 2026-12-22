@@ -25,6 +25,7 @@ function sessionStep(seq: number, sessionId: string): TaskRunStep {
     merge: null,
     join: null,
     resolving: null,
+    sub: null,
   };
 }
 
@@ -64,6 +65,26 @@ it("keeps the standalone sessions: those no step run of any run of the task play
     ]),
   ).toEqual([{ id: "explore" }]);
   expect(standaloneSessions(sessions, [])).toEqual(sessions);
+});
+
+it("counts a session a sub-step of a flow: step plays as one of the run's", () => {
+  const final: TaskRunStep = {
+    ...scriptStep(1),
+    sub: {
+      runId: "run-2",
+      flowName: "final",
+      status: "running",
+      stepIndex: 0,
+      stepCount: 1,
+      steps: [sessionStep(0, "tell")],
+    },
+  };
+  expect(
+    standaloneSessions(
+      [{ id: "plan" }, { id: "tell" }, { id: "explore" }],
+      [{ steps: [sessionStep(0, "plan"), final] }],
+    ),
+  ).toEqual([{ id: "explore" }]);
 });
 
 it("names a count of sessions", () => {

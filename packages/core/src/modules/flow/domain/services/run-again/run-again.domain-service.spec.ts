@@ -5,6 +5,7 @@ import type {
   SnapshotSkillStep,
   SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { FrozenStep } from "@repo/core/modules/flow/domain/flow/sub-flow.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { RunAgainDomainService } from "@repo/core/modules/flow/domain/services/run-again/run-again.domain-service";
 import { describe, expect, it } from "vitest";
@@ -17,7 +18,7 @@ const service = new RunAgainDomainService(new FlowReferenceDomainService());
 function script(
   id: string,
   { content = "exit 0\n", root = "/code/platform" } = {},
-): SnapshotStep {
+): FrozenStep {
   return {
     kind: "script",
     confirm: false,
@@ -87,6 +88,7 @@ function snapshotOf(steps: SnapshotStep[], variants = "A"): FlowSnapshot {
   return {
     name: "ship",
     argument: "Add billing",
+    argumentSecret: false,
     inputs: [
       { name: "variants", value: variants, type: "list", secret: false },
     ],
@@ -103,6 +105,7 @@ function ranThrough(
   const run = FlowRunAggregate.start({
     id: "run-1",
     taskId: "task-1",
+    parent: null,
     sessionId: null,
     ref: { level: "project", repoPath: "/code/platform", name: "ship" },
     source: { kind: "working-tree" },
@@ -115,18 +118,49 @@ function ranThrough(
       break;
     }
     const fails = current.stepId === failing;
-    run.scriptEnded({
+    const ended = {
       seq: current.seq,
-      status: fails ? "failed" : "success",
+      status: fails ? ("failed" as const) : ("success" as const),
       outputs: { done: `${current.stepId}-${String(current.seq)}` },
       nextSessionId: null,
       at: ENDED,
-    });
+    };
+    if (
+      snapshot.steps.find(({ id }) => id === current.stepId)?.kind === "flow"
+    ) {
+      run.childEnded(ended);
+    } else {
+      run.scriptEnded(ended);
+    }
     if (fails) {
       run.cancel(ENDED);
     }
   }
   return run;
+}
+
+function subFlow(
+  id: string,
+  { content = "exit 0\n", commit = "abc1234" } = {},
+): SnapshotStep {
+  return {
+    kind: "flow",
+    variantStep: null,
+    id,
+    flow: {
+      ref: { level: "project", repoPath: "/code/platform", name: id },
+      source: { kind: "base", ref: "origin/main", commit },
+      inputs: [],
+      requires: [],
+      steps: [script("tag", { content })],
+    },
+    argument: null,
+    transition: "goes-on",
+    foreach: null,
+    outputs: null,
+    route: null,
+    notify: null,
+  };
 }
 
 function listOf(snapshot: FlowSnapshot): string | undefined {
@@ -238,6 +272,7 @@ describe("RunAgainDomainService, a run again with a modified flow", () => {
     const previous = FlowRunAggregate.start({
       id: "run-1",
       taskId: "task-1",
+      parent: null,
       sessionId: "s1",
       ref: { level: "project", repoPath: "/code/platform", name: "ship" },
       source: { kind: "working-tree" },
@@ -388,5 +423,34 @@ describe("RunAgainDomainService, another A/B", () => {
         variants: [{ value: "C", checked: true }],
       }),
     ).toThrow("research changed since the earlier run");
+  });
+
+  it("runs again a flow: step whose sub-flow changed, and keeps, without running it again, one whose sub-flow only moved to another commit", () => {
+    const ran = ranThrough(snapshotOf([subFlow("final"), script("ship")]));
+
+    const changed = service.modified(
+      ran,
+      snapshotOf([subFlow("final", { content: "exit 1\n" }), script("ship")]),
+    );
+    const moved = service.modified(
+      ran,
+      snapshotOf([
+        subFlow("final", { commit: "def5678" }),
+        script("ship", { content: "exit 1\n" }),
+      ]),
+    );
+
+    expect(changed.rows).toEqual([
+      { stepId: "final", kept: false, reason: "changed" },
+      { stepId: "ship", kept: false, reason: "after" },
+    ]);
+    expect(moved.rows.map(({ kept }) => kept)).toEqual([true, false]);
+    expect(moved.start?.kept).toEqual([
+      expect.objectContaining({
+        seq: 0,
+        stepId: "final",
+        outputs: { done: "final-0" },
+      }),
+    ]);
   });
 });

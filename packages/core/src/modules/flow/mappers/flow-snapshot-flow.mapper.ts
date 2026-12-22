@@ -1,0 +1,86 @@
+import {
+  FLOW_LEVELS,
+  INPUT_TYPES,
+  type FlowInput,
+  type FlowSnapshot,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
+import type {
+  FrozenStep,
+  SnapshotFlowStep,
+} from "@repo/core/modules/flow/domain/flow/sub-flow.types";
+import {
+  snapshotHeadSchema,
+  stepRouteSchema,
+  variantStepSchema,
+} from "@repo/core/modules/flow/mappers/flow-snapshot-step.mapper";
+import { z } from "zod";
+
+const flowInputSchema: z.ZodType<FlowInput> = z.object({
+  name: z.string(),
+  types: z.array(z.enum(INPUT_TYPES)),
+  required: z.boolean(),
+  default: z.string().nullable(),
+  label: z.string().nullable(),
+  description: z.string().nullable(),
+  options: z.array(z.string()),
+  many: z.boolean(),
+  min: z.number().nullable(),
+  max: z.number().nullable(),
+  suggest: z.string().nullable(),
+  strict: z.boolean(),
+  secret: z.boolean(),
+});
+
+function snapshotFlowStepSchemaOf(
+  frozenStepSchema: z.ZodType<FrozenStep>,
+): z.ZodType<SnapshotFlowStep> {
+  return z.object({
+    kind: z.literal("flow"),
+    id: z.string(),
+    flow: z.object({
+      ref: z.object({
+        level: z.enum(FLOW_LEVELS),
+        repoPath: z.string().nullable(),
+        name: z.string(),
+      }),
+      source: z
+        .discriminatedUnion("kind", [
+          z.object({
+            kind: z.literal("base"),
+            ref: z.string(),
+            commit: z.string(),
+          }),
+          z.object({ kind: z.literal("working-tree") }),
+        ])
+        .nullable(),
+      inputs: z.array(flowInputSchema),
+      requires: z.array(z.string()),
+      steps: z.array(frozenStepSchema),
+    }),
+    argument: z.string().nullable(),
+    transition: z.literal("goes-on"),
+    foreach: z.string().nullable(),
+    variantStep: variantStepSchema,
+    outputs: z.null(),
+    route: stepRouteSchema.nullable(),
+    notify: z.null(),
+  });
+}
+
+export interface SnapshotSchemas {
+  v19: z.ZodType<Omit<FlowSnapshot, "argumentSecret">>;
+  v20: z.ZodType<FlowSnapshot>;
+}
+
+export function snapshotSchemasOf(
+  frozenStepSchema: z.ZodType<FrozenStep>,
+): SnapshotSchemas {
+  const v19 = z.object({
+    ...snapshotHeadSchema,
+    steps: z.array(
+      z.union([frozenStepSchema, snapshotFlowStepSchemaOf(frozenStepSchema)]),
+    ),
+    skills: z.array(z.string()).nullable(),
+  });
+  return { v19, v20: v19.extend({ argumentSecret: z.boolean() }) };
+}

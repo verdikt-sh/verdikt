@@ -241,6 +241,40 @@ describe("the project flows of a repo read at its base ref", () => {
     ]);
   });
 
+  it("offers a flow that runs another flow, and lists one whose flow: step cannot run with its reason, not launchable, on the step of its detail", async () => {
+    bed.git.commitBase({
+      root: FLOW_BED_ROOT,
+      commit: BASE_COMMIT,
+      tree: {
+        ...MERGED,
+        ".verdikt/flows/release.yaml": "steps:\n  - flow: /ship\n",
+        ".verdikt/flows/broken.yaml": "steps:\n  - flow: /missing\n",
+        ".verdikt/flows/nested.yaml": "steps:\n  - flow: /release\n",
+      },
+    });
+
+    await expect(offered()).resolves.toEqual([
+      { name: "broken", launchable: false, local: null },
+      { name: "nested", launchable: false, local: null },
+      { name: "release", launchable: true, local: null },
+      { name: "ship", launchable: true, local: null },
+    ]);
+    await expect(
+      bed.queries.execute(
+        new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:nested` }),
+      ),
+    ).resolves.toMatchObject({
+      steps: [
+        {
+          kind: "flow",
+          transition: "goes-on",
+          problem:
+            "Step 1 runs /release, which runs another flow at its step 1; a sub-flow cannot run one.",
+        },
+      ],
+    });
+  });
+
   it("reads the working tree of a repo without origin/HEAD, and says so", async () => {
     bed.git.addRepository({ root: FLOW_BED_ROOT, originHead: null });
     bed.flowDisk.put(PROJECT_FLOWS, [{ name: "tidy", text: "steps:\n" }]);

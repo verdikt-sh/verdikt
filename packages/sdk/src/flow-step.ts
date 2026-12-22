@@ -12,7 +12,15 @@ export const flowStepEdgeSchema = z.strictObject({
 
 export const flowStepSchema = z.strictObject({
   id: z.string(),
-  kind: z.enum(["skill", "script", "ask", "choose", "merge", "unknown"]),
+  kind: z.enum([
+    "skill",
+    "script",
+    "ask",
+    "choose",
+    "merge",
+    "flow",
+    "unknown",
+  ]),
   next: z.array(flowStepEdgeSchema),
   skill: z.string(),
   args: z.string().nullable(),

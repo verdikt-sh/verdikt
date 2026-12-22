@@ -58,6 +58,7 @@ function snapshotOf(steps: SnapshotStep[]): FlowSnapshot {
   return {
     name: "ship",
     argument: "add a button",
+    argumentSecret: false,
     inputs: [],
     steps,
     launch: null,
@@ -69,6 +70,7 @@ function launched(...steps: SnapshotStep[]): FlowRunAggregate {
   return FlowRunAggregate.start({
     id: "run-1",
     taskId: "task-1",
+    parent: null,
     sessionId: "session-0",
     ref: { level: "project", repoPath: "/code/platform", name: "ship" },
     source: { kind: "working-tree" },

@@ -12,9 +12,11 @@ import type {
   SnapshotStep,
   StepRoute,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { FrozenFlow } from "@repo/core/modules/flow/domain/flow/sub-flow.types";
 import { FlowJoinDomainService } from "@repo/core/modules/flow/domain/services/flow-join/flow-join.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import { SubFlowDomainService } from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import type { McpServer } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
 import { AGENT_DEFAULT_MODEL } from "@repo/core/modules/session/domain/session/agent.catalog";
@@ -23,6 +25,7 @@ export interface SnapshotStepsInput {
   choices: FlowChoices;
   scripts: ReadonlyMap<string, FrozenScript>;
   servers: ReadonlyMap<string, McpServer>;
+  subFlows: ReadonlyMap<string, FrozenFlow>;
 }
 
 function routeOf(route: DefinedRoute | null): StepRoute | null {
@@ -93,11 +96,12 @@ export class SnapshotStepsDomainService {
     private readonly variants: VariantStepDomainService,
     private readonly joins: FlowJoinDomainService,
     private readonly agents: StepAgentDomainService,
+    private readonly subFlows: SubFlowDomainService,
   ) {}
 
   public stepsOf(
     definition: FlowDefinition,
-    { choices, scripts, servers }: SnapshotStepsInput,
+    { choices, scripts, servers, subFlows }: SnapshotStepsInput,
   ): SnapshotStep[] {
     const steps = definition.steps.flatMap((step) =>
       step.kind === "unknown" ? [] : [step],
@@ -111,6 +115,12 @@ export class SnapshotStepsDomainService {
     return steps.map((step, index): SnapshotStep => {
       const id = ids[index] ?? step.id ?? "";
       const variantStep = variantStepAt[index] ?? null;
+      if (step.kind === "flow") {
+        return {
+          ...this.subFlows.snapshotOf(step, { id, subFlows }),
+          variantStep,
+        };
+      }
       if (step.kind === "ask") {
         return {
           kind: "ask",

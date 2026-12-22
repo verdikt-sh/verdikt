@@ -1,4 +1,4 @@
-import type { MoveTaskInput, RenameTaskInput } from "@repo/sdk";
+import type { MoveTaskInput, RenameTaskInput, TaskRun } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -54,6 +54,7 @@ const host = vi.hoisted(() => ({
   worktreePresence: vi.fn<(input: unknown) => Promise<unknown>>(),
   listUnread: vi.fn<() => Promise<unknown>>(),
   markAllRead: vi.fn<(input: unknown) => Promise<null>>(),
+  taskRuns: vi.fn<() => Promise<unknown>>(),
 }));
 
 function answer<Input>(
@@ -89,6 +90,7 @@ vi.mock("~/lib/host", async () => {
     server: { get: answer(() => host.server()) },
     claudeCode: { find: answer(() => host.find()) },
     release: { newer: answer(() => host.newer()) },
+    flow: { taskRuns: answer(() => host.taskRuns()) },
   });
 });
 
@@ -274,6 +276,8 @@ function firstTaskWith(...sessions: ReturnType<typeof session>[]) {
 
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
+  host.taskRuns.mockReset();
+  host.taskRuns.mockResolvedValue({ runs: [] });
   host.listUnread.mockReset();
   host.listUnread.mockResolvedValue({ threads: [] });
   host.markAllRead.mockReset();
@@ -705,6 +709,117 @@ it.each([
     ).toHaveTextContent(`task:${FIRST}`);
   },
 );
+
+const RUN = "0190a4c0-0000-7000-a000-000000000001";
+const FLOW_STEP = `step:${FIRST}/${RUN}/0`;
+
+function runOverWithSubStep(): TaskRun {
+  const step = {
+    agent: null,
+    seq: 0,
+    stepId: "final",
+    round: 0,
+    looped: false,
+    kept: false,
+    status: "success" as const,
+    target: { kind: "step" as const, runId: RUN, seq: 0 },
+    item: null,
+    lane: null,
+    workspace: "shared" as const,
+    merge: null,
+    join: null,
+    resolving: null,
+    variants: null,
+    keepFailure: null,
+    sub: null,
+  };
+  return {
+    agent: "claude",
+    taskId: FIRST,
+    runId: RUN,
+    flowName: "ship",
+    number: 1,
+    keptFrom: null,
+    numbered: false,
+    status: "success",
+    stepIndex: 0,
+    stepCount: 1,
+    outputs: [],
+    steps: [
+      {
+        ...step,
+        sub: {
+          runId: "child",
+          flowName: "final",
+          status: "success",
+          stepIndex: 0,
+          stepCount: 1,
+          steps: [
+            {
+              ...step,
+              agent: "claude",
+              stepId: "tell",
+              target: { kind: "session", sessionId: OTHER_SESSION },
+            },
+          ],
+        },
+      },
+    ],
+  };
+}
+
+function FoldTheFlowStep() {
+  const actions = useSidebarActions();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        actions.navigate({
+          selected: null,
+          expand: null,
+          collapse: FLOW_STEP,
+        });
+      }}
+    >
+      Fold the flow: step
+    </button>
+  );
+}
+
+it("unfolds the flow: step the user folded when the route opens one of its sub-steps", async () => {
+  host.list.mockResolvedValue({
+    tasks: [
+      {
+        ...task(FIRST, "First"),
+        sessions: [session(SESSION), session(OTHER_SESSION)],
+      },
+    ],
+  });
+  host.taskRuns.mockResolvedValue({ runs: [runOverWithSubStep()] });
+  const view = renderSidebar(<FoldTheFlowStep />, `/tasks/${FIRST}/work`);
+  await vi.waitFor(() => {
+    expect(screen.getByRole("status", { name: "Rows" })).toHaveTextContent(
+      `task:${FIRST}`,
+    );
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Fold the flow: step" }));
+
+  await act(async () => {
+    await view.navigate({
+      to: "/tasks/$taskId/sessions/$sessionId",
+      params: { taskId: FIRST, sessionId: OTHER_SESSION },
+    });
+  });
+
+  await vi.waitFor(() => {
+    expect(screen.getByRole("status", { name: "Rows" })).toHaveTextContent(
+      `session:${FIRST}/${OTHER_SESSION}`,
+    );
+  });
+  expect(
+    screen.getByRole("status", { name: "Selected row" }),
+  ).toHaveTextContent(`session:${FIRST}/${OTHER_SESSION}`);
+});
 
 it("unfolds the task of an open New session and highlights no row, as the mockup does", async () => {
   host.list.mockResolvedValue({

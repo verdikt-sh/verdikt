@@ -189,4 +189,7 @@ it("says the issue was created, and opens it on GitHub", async () => {
   expect(await screen.findByText("Issue #288 created")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Open on GitHub" }));
   expect(host.openOutside).toHaveBeenCalledExactlyOnceWith(ISSUE_URL);
+  await waitFor(() => {
+    expect(screen.queryByText("Issue #288 created")).not.toBeInTheDocument();
+  });
 });

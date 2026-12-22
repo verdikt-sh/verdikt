@@ -1,4 +1,4 @@
-import type { TaskRun } from "@repo/sdk";
+import type { StepTarget, SubFlowRun, TaskRun } from "@repo/sdk";
 
 export type TaskRowKey = `task:${string}`;
 
@@ -64,12 +64,24 @@ export function variantRowKey(
   return `variant:${taskId}/${runId}/${seq}/${rank}`;
 }
 
+function targetRowKey(
+  { taskId, runId }: { taskId: string; runId: string },
+  step: { seq: number; target: StepTarget },
+): string {
+  return step.target.kind === "session"
+    ? sessionRowKey(taskId, step.target.sessionId)
+    : stepRowKey({ taskId, runId, seq: step.seq });
+}
+
+export function subRowKeysOf(taskId: string, sub: SubFlowRun): string[] {
+  return sub.steps.map((step) => targetRowKey({ taskId, ...sub }, step));
+}
+
 export function rowKeysOf(run: TaskRun): string[] {
-  return run.steps.map((step) =>
-    step.target.kind === "session"
-      ? sessionRowKey(run.taskId, step.target.sessionId)
-      : stepRowKey({ ...run, seq: step.seq }),
-  );
+  return run.steps.flatMap((step) => [
+    targetRowKey(run, step),
+    ...(step.sub === null ? [] : subRowKeysOf(run.taskId, step.sub)),
+  ]);
 }
 
 export function runRowHolding(
@@ -79,4 +91,18 @@ export function runRowHolding(
   if (key === null) return null;
   const run = runs.find((candidate) => rowKeysOf(candidate).includes(key));
   return run === undefined ? null : runRowKey(run.taskId, run.runId);
+}
+
+export function stepRowHolding(
+  runs: readonly TaskRun[],
+  key: string | null,
+): StepRowKey | null {
+  if (key === null) return null;
+  for (const run of runs) {
+    const step = run.steps.find(
+      ({ sub }) => sub !== null && subRowKeysOf(run.taskId, sub).includes(key),
+    );
+    if (step !== undefined) return stepRowKey({ ...run, seq: step.seq });
+  }
+  return null;
 }

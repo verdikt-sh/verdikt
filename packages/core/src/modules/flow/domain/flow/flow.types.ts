@@ -3,6 +3,10 @@ import type {
   SnapshotMergeStep,
 } from "@repo/core/modules/flow/domain/flow/merge.types";
 import type {
+  FlowStep,
+  SnapshotFlowStep,
+} from "@repo/core/modules/flow/domain/flow/sub-flow.types";
+import type {
   KeepRule,
   VariantStep,
   VariantRules,
@@ -193,26 +197,6 @@ export const JUDGE_CHOICE_OUTPUT = "choice";
 
 export const JUDGE_REASONS_OUTPUT = "reasons";
 
-export const ANSWERER_KINDS = ["person", "step", "script"] as const;
-
-export type AnswererKind = (typeof ANSWERER_KINDS)[number];
-
-export interface Answerer {
-  kind: AnswererKind;
-  by: string | null;
-  via: string | null;
-  note: string | null;
-  script: string | null;
-}
-
-export const IN_APP_ANSWERER: Answerer = {
-  kind: "person",
-  by: null,
-  via: null,
-  note: null,
-  script: null,
-};
-
 export interface SkillStep extends VariantRules {
   kind: "skill";
   id: string | null;
@@ -279,6 +263,7 @@ export type Step =
   | AskStep
   | ChooseStep
   | MergeStep
+  | FlowStep
   | UnknownStep;
 
 export type ScriptPresence = "file" | "link" | "missing" | "other";
@@ -438,7 +423,8 @@ export type SnapshotStep =
   | SnapshotScriptStep
   | SnapshotAskStep
   | SnapshotChooseStep
-  | SnapshotMergeStep;
+  | SnapshotMergeStep
+  | SnapshotFlowStep;
 
 export interface FlowSnapshotLaunch {
   permissionMode: SessionPermissionMode;
@@ -455,6 +441,7 @@ export interface InputValue {
 export interface FlowSnapshot {
   name: string;
   argument: string;
+  argumentSecret: boolean;
   inputs: InputValue[];
   steps: SnapshotStep[];
   launch: FlowSnapshotLaunch | null;

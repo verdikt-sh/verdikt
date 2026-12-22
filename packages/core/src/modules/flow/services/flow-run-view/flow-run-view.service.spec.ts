@@ -56,6 +56,10 @@ const UPGRADE: SnapshotStep = {
 
 const LATER = new Date("2026-12-01T10:05:00.000Z");
 
+const ENDED = new Date("2026-12-01T10:07:00.000Z");
+
+const AGAIN = new Date("2026-12-01T10:09:00.000Z");
+
 const BACK_TO_BUILD: StepRoute = {
   answer: null,
   max: 2,
@@ -114,12 +118,14 @@ function looped(source: FlowSource): FlowRunAggregate {
   const run = FlowRunAggregate.start({
     id: "run-1",
     taskId: "task-1",
+    parent: null,
     sessionId: "session-0",
     ref: { level: "project", repoPath: "/code/platform", name: "ship" },
     source,
     snapshot: {
       name: "ship",
       argument: "",
+      argumentSecret: false,
       inputs: [],
       steps: [
         skill("build", "new"),
@@ -162,12 +168,14 @@ function launchedWith(hosts: InputValue): FlowRunAggregate {
   const run = FlowRunAggregate.start({
     id: "run-1",
     taskId: "task-1",
+    parent: null,
     sessionId: "session-0",
     ref: { level: "project", repoPath: "/code/platform", name: "upgrade" },
     source: { kind: "working-tree" },
     snapshot: {
       name: "upgrade",
       argument: "",
+      argumentSecret: false,
       inputs: [hosts],
       steps: [UPGRADE],
       launch: null,
@@ -197,6 +205,12 @@ function playBuild(
   });
 }
 
+function subOf(run: FlowRunAggregate, children: FlowRunAggregate[]) {
+  return view
+    .node(run, { runs: [run], children })
+    .steps.map(({ stepId, sub }) => ({ stepId, sub }));
+}
+
 describe("FlowRunViewService", () => {
   it("labels each item run of a task's run with its item", () => {
     const run = launchedWith({
@@ -207,7 +221,9 @@ describe("FlowRunViewService", () => {
     });
 
     expect(
-      view.node(run, { runs: [run] }).steps.map(({ item }) => item),
+      view
+        .node(run, { runs: [run], children: [] })
+        .steps.map(({ item }) => item),
     ).toEqual([{ index: 0, count: 2, label: "alpha" }]);
   });
 
@@ -220,7 +236,9 @@ describe("FlowRunViewService", () => {
     });
 
     expect(
-      view.node(run, { runs: [run] }).steps.map(({ item }) => item),
+      view
+        .node(run, { runs: [run], children: [] })
+        .steps.map(({ item }) => item),
     ).toEqual([{ index: 0, count: 2, label: MASK }]);
   });
 
@@ -298,12 +316,15 @@ describe("FlowRunViewService", () => {
     const run = FlowRunAggregate.start({
       id: "run-1",
       taskId: "task-1",
+      key: "r1",
+      parent: null,
       sessionId: "session-0",
       ref: { level: "project", repoPath: "/code/platform", name: "ship" },
       source: { kind: "working-tree" },
       snapshot: {
         name: "ship",
         argument: "",
+        argumentSecret: false,
         inputs: [],
         skills: null,
         steps: [
@@ -318,7 +339,7 @@ describe("FlowRunViewService", () => {
     run.advance({ fromSeq: 0, nextSessionId: "session-1", at: LATER });
     run.advance({ fromSeq: 1, nextSessionId: null, at: LATER });
 
-    const node = view.node(run, { runs: [run] });
+    const node = view.node(run, { runs: [run], children: [] });
     const { steps } = view.steps(run);
 
     expect(node.agent).toBe("claude");
@@ -382,12 +403,15 @@ describe("FlowRunViewService", () => {
     const run = FlowRunAggregate.start({
       id: "run-1",
       taskId: "task-1",
+      key: "r1",
+      parent: null,
       sessionId: "session-0",
       ref: { level: "project", repoPath: "/code/platform", name: "one" },
       source: { kind: "working-tree" },
       snapshot: {
         name: "one",
         argument: "",
+        argumentSecret: false,
         inputs: [],
         steps: [skill("only", "new")],
         launch: null,
@@ -423,12 +447,14 @@ describe("FlowRunViewService", () => {
       const run = FlowRunAggregate.start({
         id: "run-1",
         taskId: "task-1",
+        parent: null,
         sessionId: "session-0",
         ref: { level: "project", repoPath: "/code/platform", name: "ship" },
         source: { kind: "working-tree" },
         snapshot: {
           name: "ship",
           argument: "",
+          argumentSecret: false,
           inputs: [],
           steps: [
             {
@@ -540,7 +566,7 @@ describe("FlowRunViewService", () => {
         outcome: "pass",
       });
 
-      expect(view.node(run, { runs: [run] }).outputs).toEqual([
+      expect(view.node(run, { runs: [run], children: [] }).outputs).toEqual([
         {
           seq: 2,
           stepId: "build",
@@ -586,6 +612,7 @@ describe("FlowRunViewService", () => {
       const upgraded = FlowRunAggregate.start({
         id: run.id,
         taskId: run.taskId,
+        parent: null,
         sessionId: "session-0",
         ref: run.ref,
         source: { kind: "working-tree" },
@@ -625,7 +652,7 @@ describe("FlowRunViewService", () => {
 
       expect(
         view
-          .node(upgraded, { runs: [upgraded] })
+          .node(upgraded, { runs: [upgraded], children: [] })
           .outputs.map(({ seq, value }) => [seq, value]),
       ).toEqual([
         [1, "https://example.test/alpha"],
@@ -660,12 +687,15 @@ describe("FlowRunViewService, a suspended step", () => {
     const run = FlowRunAggregate.start({
       id: "run-1",
       taskId: "task-1",
+      key: "r1",
+      parent: null,
       sessionId: "session-0",
       ref: { level: "project", repoPath: "/code/platform", name: "ship" },
       source: { kind: "working-tree" },
       snapshot: {
         name: "ship",
         argument: "",
+        argumentSecret: false,
         inputs: [],
         steps: [
           skill("build", "new"),
@@ -688,7 +718,7 @@ describe("FlowRunViewService, a suspended step", () => {
   it("shows the question of an ask step, filled, with its fields and its buttons", () => {
     const run = suspended();
 
-    expect(view.of(run, 1).suspension).toEqual({
+    expect(view.of(run, { seq: 1, parent: null }).suspension).toEqual({
       kind: "ask",
       notify: null,
       question: "Round 0: which scope?",
@@ -696,7 +726,7 @@ describe("FlowRunViewService, a suspended step", () => {
       buttons: ["ok"],
       continues: true,
     });
-    expect(view.of(run, 0).suspension).toBeNull();
+    expect(view.of(run, { seq: 0, parent: null }).suspension).toBeNull();
   });
 
   it("shows what a step waiting for approval will send, then nothing once the run is over", () => {
@@ -738,11 +768,13 @@ function launched(
     taskId: "task-1",
     sessionId: null,
     key: "r1",
+    parent: null,
     ref: { level: "project", repoPath: "/code/platform", name: "try-ab" },
     source: { kind: "working-tree" },
     snapshot: {
       name: "try-ab",
       argument: "",
+      argumentSecret: false,
       inputs: [],
       steps,
       launch: null,
@@ -771,15 +803,17 @@ function playedOver(run: FlowRunAggregate, seq: number): void {
 }
 
 function variantsOf(run: FlowRunAggregate) {
-  return view.node(run, { runs: [run] }).steps.map(({ seq, variants }) => ({
-    seq,
-    variants: variants?.map(({ label, status, kept, seq: at }) => ({
-      label,
-      status,
-      kept,
-      seq: at,
-    })),
-  }));
+  return view
+    .node(run, { runs: [run], children: [] })
+    .steps.map(({ seq, variants }) => ({
+      seq,
+      variants: variants?.map(({ label, status, kept, seq: at }) => ({
+        label,
+        status,
+        kept,
+        seq: at,
+      })),
+    }));
 }
 
 describe("FlowRunViewService, the variants of a step", () => {
@@ -812,7 +846,7 @@ describe("FlowRunViewService, the variants of a step", () => {
     const run = launched([TRY, PICK]);
     const EACH = { minutes: 30, tokens: 400_000 };
 
-    expect(view.node(run, { runs: [run] }).steps).toEqual([
+    expect(view.node(run, { runs: [run], children: [] }).steps).toEqual([
       expect.objectContaining({
         seq: 1,
         variants: [
@@ -872,7 +906,7 @@ describe("FlowRunViewService, the variants of a step", () => {
 
     expect(
       view
-        .node(run, { runs: [run] })
+        .node(run, { runs: [run], children: [] })
         .steps.at(0)
         ?.variants?.map(({ label, budgetReached }) => ({
           label,
@@ -900,7 +934,7 @@ describe("FlowRunViewService, the variants of a step", () => {
 
     expect(
       view
-        .node(run, { runs: [run] })
+        .node(run, { runs: [run], children: [] })
         .steps.at(0)
         ?.variants?.map(({ label, failure }) => ({ label, failure })),
     ).toEqual([
@@ -911,7 +945,9 @@ describe("FlowRunViewService, the variants of a step", () => {
       { label: "terse", failure: null },
       { label: "deep", failure: null },
     ]);
-    expect(view.node(run, { runs: [run] }).steps.at(0)?.keepFailure).toBeNull();
+    expect(
+      view.node(run, { runs: [run], children: [] }).steps.at(0)?.keepFailure,
+    ).toBeNull();
   });
 
   it("says why no variant started on the first variant, when the task's worktree could not be made", () => {
@@ -922,7 +958,7 @@ describe("FlowRunViewService, the variants of a step", () => {
 
     expect(
       view
-        .node(run, { runs: [run] })
+        .node(run, { runs: [run], children: [] })
         .steps.map(({ seq, status, variants }) => ({
           seq,
           status,
@@ -972,7 +1008,7 @@ describe("FlowRunViewService, the variants of a step", () => {
 
     expect(
       view
-        .node(run, { runs: [run] })
+        .node(run, { runs: [run], children: [] })
         .steps.map(({ seq, keepFailure }) => ({ seq, keepFailure })),
     ).toEqual([
       { seq: 1, keepFailure: null },
@@ -1031,6 +1067,206 @@ describe("FlowRunViewService, the variants of a step", () => {
       { seq: 4, variants: undefined },
       { seq: 6, variants: undefined },
     ]);
-    expect(view.node(run, { runs: [run] }).steps.at(-1)?.variants).toBeNull();
+    expect(
+      view.node(run, { runs: [run], children: [] }).steps.at(-1)?.variants,
+    ).toBeNull();
+  });
+});
+
+describe("FlowRunViewService, a flow: step", () => {
+  const FINAL: SnapshotStep = {
+    kind: "flow",
+    id: "final",
+    flow: {
+      ref: { level: "project", repoPath: "/code/platform", name: "final" },
+      source: { kind: "working-tree" },
+      inputs: [],
+      requires: [],
+      steps: [skill("open-pr", "new"), skill("tell", "new")],
+    },
+    argument: null,
+    transition: "goes-on",
+    foreach: null,
+    variantStep: null,
+    outputs: null,
+    route: null,
+    notify: null,
+  };
+
+  function parentRun(final: SnapshotStep): FlowRunAggregate {
+    const run = FlowRunAggregate.start({
+      id: "run-1",
+      taskId: "task-1",
+      key: "r1",
+      parent: null,
+      sessionId: "session-0",
+      ref: { level: "project", repoPath: "/code/platform", name: "ship" },
+      source: { kind: "working-tree" },
+      snapshot: {
+        name: "ship",
+        argument: "",
+        argumentSecret: false,
+        inputs: [
+          {
+            name: "variants",
+            value: "careful\nterse",
+            type: "list",
+            secret: false,
+          },
+        ],
+        steps: [skill("build", "new"), final, skill("deploy", "new")],
+        launch: null,
+        skills: null,
+      },
+      at: LAUNCHED,
+    });
+    run.advance({ fromSeq: 0, nextSessionId: null, at: LATER });
+    run.saved();
+    return run;
+  }
+
+  function childOf(
+    { id, seq }: { id: string; seq: number },
+    at: Date,
+  ): FlowRunAggregate {
+    const child = FlowRunAggregate.start({
+      id,
+      taskId: "task-1",
+      key: null,
+      parent: { runId: "run-1", seq },
+      sessionId: `${id}-session-0`,
+      ref: { level: "project", repoPath: "/code/platform", name: "final" },
+      source: { kind: "working-tree" },
+      snapshot: {
+        name: "final",
+        argument: "",
+        argumentSecret: false,
+        inputs: [],
+        steps: [skill("open-pr", "new"), skill("tell", "new")],
+        launch: null,
+        skills: null,
+      },
+      at,
+    });
+    child.saved();
+    return child;
+  }
+
+  it("describes the child run a flow: step plays, with its steps, while it runs", () => {
+    const run = parentRun(FINAL);
+    const child = childOf({ id: "run-2", seq: 1 }, LATER);
+
+    expect(subOf(run, [child])).toEqual([
+      { stepId: "build", sub: null },
+      {
+        stepId: "final",
+        sub: {
+          runId: "run-2",
+          flowName: "final",
+          status: "running",
+          stepIndex: 0,
+          stepCount: 2,
+          steps: [
+            {
+              seq: 0,
+              stepId: "open-pr",
+              round: 0,
+              looped: false,
+              status: "running",
+              target: { kind: "session", sessionId: "run-2-session-0" },
+              item: null,
+              kept: false,
+              variants: null,
+              keepFailure: null,
+              lane: null,
+              workspace: "shared",
+              merge: null,
+              join: null,
+              resolving: null,
+              agent: "claude",
+            },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it("describes the last child run of the step once it is over, and none for a step whose child has not started", () => {
+    const run = parentRun(FINAL);
+    const first = childOf({ id: "run-2", seq: 1 }, LAUNCHED);
+    const last = childOf({ id: "run-3", seq: 1 }, LATER);
+    last.advance({ fromSeq: 0, nextSessionId: "run-3-session-1", at: LATER });
+    last.cancel(LATER);
+
+    expect(subOf(run, [first, last])[1]?.sub).toMatchObject({
+      runId: "run-3",
+      status: "canceled",
+      steps: [{ stepId: "open-pr" }, { stepId: "tell" }],
+    });
+    expect(subOf(run, [])[1]?.sub).toBeNull();
+  });
+
+  it("describes the new child run of a flow: step run again, not the failed one", () => {
+    const run = parentRun(FINAL);
+    const failed = childOf({ id: "run-2", seq: 1 }, LATER);
+    run.childEnded({
+      seq: 1,
+      status: "failed",
+      nextSessionId: null,
+      outputs: {},
+      at: ENDED,
+    });
+    run.rerun({ seq: 1, sessionId: null, at: AGAIN });
+    const again = childOf({ id: "run-3", seq: 1 }, AGAIN);
+
+    expect(subOf(run, [again, failed])[1]?.sub).toMatchObject({
+      runId: "run-3",
+      status: "running",
+    });
+  });
+
+  it("describes the child run of each item of a flow: step with a foreach:", () => {
+    const run = parentRun({ ...FINAL, foreach: "${{ inputs.variants }}" });
+    const careful = childOf({ id: "run-2", seq: 2 }, LATER);
+
+    expect(
+      view
+        .node(run, { runs: [run], children: [careful] })
+        .steps.map(({ item, sub }) => ({
+          item: item?.label,
+          runId: sub?.runId ?? null,
+        })),
+    ).toEqual([
+      { item: undefined, runId: null },
+      { item: "careful", runId: "run-2" },
+    ]);
+  });
+
+  it("says whether a flow: step plays its sub-flow once per item of a foreach:", () => {
+    const once = parentRun(FINAL);
+    const each = parentRun({ ...FINAL, foreach: "${{ inputs.variants }}" });
+
+    expect(view.of(once, { seq: 1, parent: null }).steps[1]).toMatchObject({
+      kind: "flow",
+      foreach: false,
+    });
+    expect(view.of(each, { seq: 1, parent: null }).steps[1]).toMatchObject({
+      kind: "flow",
+      foreach: true,
+    });
+  });
+
+  it("tells a sub-step's detail the run, the step and the place of the flow: step it plays in", () => {
+    const run = parentRun(FINAL);
+    const child = childOf({ id: "run-2", seq: 1 }, LATER);
+
+    expect(view.of(child, { seq: 0, parent: run }).parent).toEqual({
+      runId: "run-1",
+      flowName: "ship",
+      stepId: "final",
+      stepIndex: 1,
+      stepCount: 3,
+    });
+    expect(view.of(run, { seq: 1, parent: null }).parent).toBeNull();
   });
 });

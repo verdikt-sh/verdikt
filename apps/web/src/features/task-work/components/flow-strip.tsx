@@ -32,6 +32,10 @@ import {
   RunAgainItems,
 } from "~/features/task-work/components/run-again-menu";
 import { StopRunDialog } from "~/features/task-work/components/stop-run-dialog";
+import {
+  stepCountOf,
+  SubStepHeading,
+} from "~/features/task-work/components/sub-step-heading";
 import { SuspendedStepBanner } from "~/features/task-work/components/suspended-step-banner";
 import { useFollowsTheNextStep } from "~/features/task-work/hooks/use-follows-the-next-step";
 import { useAdvanceFlow } from "~/hooks/use-advance-flow";
@@ -80,7 +84,7 @@ function WithPrompt({
   step: FlowRunStep;
   children: ReactNode;
 }) {
-  if (step.kind === "script" || step.kind === "merge") {
+  if (step.kind === "script" || step.kind === "merge" || step.kind === "flow") {
     return children;
   }
   return (
@@ -128,7 +132,7 @@ export function FlowStrip({ taskId, target, offersNextStep }: FlowStripProps) {
       >
         <Workflow aria-hidden="true" className="size-4 text-muted-foreground" />
         <span className="flex min-w-0 flex-1 items-baseline gap-2">
-          <span className="min-w-0 truncate font-mono">/{run.flowName}</span>
+          <SubStepHeading run={run} />
           {run.source !== null && (
             <span className="shrink-0 font-mono text-note-muted">
               {runSourceOf(run.source)}
@@ -414,8 +418,7 @@ function StepPosition({ run }: { run: FlowRun }) {
     <Tooltip>
       <TooltipTrigger asChild>
         <Button variant="ghost-muted" size="xs" className="shrink-0">
-          Step {formatCount(run.stepIndex + 1)} of{" "}
-          {formatCount(run.steps.length)}
+          {stepCountOf(run)}
         </Button>
       </TooltipTrigger>
       <TooltipContent>

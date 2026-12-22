@@ -22,6 +22,7 @@ import { SidebarNav } from "~/features/sidebar/components/sidebar-nav";
 import { TaskTree } from "~/features/sidebar/components/task-tree";
 import {
   runRowHolding,
+  stepRowHolding,
   sessionRowKey,
   stepRowKey,
   taskRowKey,
@@ -117,6 +118,7 @@ function reselectionOf(
   const openRow = openRowOf(place);
   const task = taskToUnfoldOf(place);
   const run = runRowHolding(shown.runs, openRow);
+  const step = stepRowHolding(shown.runs, openRow);
   const selected =
     openRow !== null &&
     task !== null &&
@@ -125,7 +127,9 @@ function reselectionOf(
       ? task
       : run !== null && shown.folded.has(run)
         ? run
-        : openRow;
+        : step !== null && shown.folded.has(step)
+          ? step
+          : openRow;
   return { selected, expand: null, collapse: null };
 }
 
@@ -218,9 +222,13 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
   });
 
   const unfoldRunOf = useEffectEvent((openRow: string | null) => {
-    const run = runRowHolding(runs, openRow);
-    if (run !== null && foldedRowsNow().has(run)) {
-      actions.navigate({ selected: openRow, expand: run, collapse: null });
+    for (const row of [
+      runRowHolding(runs, openRow),
+      stepRowHolding(runs, openRow),
+    ]) {
+      if (row !== null && foldedRowsNow().has(row)) {
+        actions.navigate({ selected: openRow, expand: row, collapse: null });
+      }
     }
   });
 

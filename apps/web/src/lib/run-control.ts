@@ -42,7 +42,7 @@ export function stopOffered(flow: FlowRun): boolean {
 }
 
 export function againOffered(flow: FlowRun): boolean {
-  return isOver(flow.status);
+  return isOver(flow.status) && flow.parent === null;
 }
 
 export function restartOffered(status: RunStatus): boolean {

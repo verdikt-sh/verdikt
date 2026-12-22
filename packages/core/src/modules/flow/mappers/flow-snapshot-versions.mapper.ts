@@ -5,8 +5,8 @@ import type {
   SnapshotOutput,
   SnapshotScriptStep,
   SnapshotSkillStep,
-  SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { FrozenStep } from "@repo/core/modules/flow/domain/flow/sub-flow.types";
 
 type SkillBeforeAgent = Omit<SnapshotSkillStep, "agent">;
 
@@ -45,11 +45,17 @@ type LegacyStartStep<Step> = Step extends { variantStep: infer Rules }
   ? Omit<Step, "variantStep"> & { sameStart: Rules }
   : Step;
 
-export interface SnapshotV17 extends Omit<FlowSnapshot, "steps"> {
-  steps: (Exclude<SnapshotStep, SnapshotSkillStep> | SkillBeforeAgent)[];
+export type SnapshotV19 = Omit<FlowSnapshot, "argumentSecret">;
+
+export interface SnapshotV18 extends Omit<SnapshotV19, "steps"> {
+  steps: FrozenStep[];
 }
 
-export interface SnapshotV16 extends Omit<FlowSnapshot, "steps"> {
+export interface SnapshotV17 extends Omit<SnapshotV18, "steps"> {
+  steps: (Exclude<FrozenStep, SnapshotSkillStep> | SkillBeforeAgent)[];
+}
+
+export interface SnapshotV16 extends Omit<SnapshotV18, "steps"> {
   steps: LegacyStartStep<SnapshotV17["steps"][number]>[];
 }
 

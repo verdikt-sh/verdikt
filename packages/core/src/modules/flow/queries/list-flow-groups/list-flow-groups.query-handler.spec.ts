@@ -159,6 +159,34 @@ describe("ListFlowGroupsQuery", () => {
     ]);
   });
 
+  it("lists a flow whose flow: step calls a flow nobody wrote with that problem, and a personal flow calling a project flow of its repo without one", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "final", text: "steps:\n  - skill: research\n" },
+      { name: "ship", text: "steps:\n  - flow: /final\n" },
+    ]);
+    bed.flowDisk.put(`${FAKE_HOME}/.verdikt/flows`, [
+      { name: "broken", text: "steps:\n  - flow: /missing\n" },
+      { name: "deploy", text: "steps:\n  - flow: /final\n" },
+    ]);
+
+    const { groups } = await bed.queries.execute(new ListFlowGroupsQuery());
+
+    expect(
+      groups.flatMap(({ flows }) =>
+        flows.map(({ name, problem }) => ({ name, problem })),
+      ),
+    ).toEqual([
+      { name: "final", problem: null },
+      { name: "ship", problem: null },
+      {
+        name: "broken",
+        problem:
+          "Line 2: step 1 runs /missing, a flow this repo does not have.",
+      },
+      { name: "deploy", problem: null },
+    ]);
+  });
+
   it("counts the inputs a flow asks at launch, and none for a flow whose file has a problem", async () => {
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
       {

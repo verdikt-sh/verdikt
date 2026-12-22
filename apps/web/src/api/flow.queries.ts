@@ -11,12 +11,14 @@ import type {
   StepsOfRunRead,
   StepTarget,
   SuggestAnswer,
+  SubFlowRun,
   SuggestInput,
   TaskRun,
 } from "@repo/sdk";
 import {
   keepPreviousData,
   type QueryClient,
+  useQueries,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -39,6 +41,7 @@ import {
   taskListQuery,
   taskRunsQuery,
 } from "~/lib/host-queries";
+import { subFlowAt } from "~/lib/step-runs";
 import { tellStepStartWaiting } from "~/lib/step-starts";
 
 type FlowRunAt = {
@@ -160,6 +163,21 @@ export function useTaskRuns(taskIds: readonly string[]): readonly TaskRun[] {
   );
 }
 
+export function useSubFlowOf({
+  taskId,
+  runId,
+  seq,
+}: {
+  taskId: string;
+  runId: string;
+  seq: number;
+}): { sub: SubFlowRun | null; loading: boolean } {
+  const query = useQuery(taskRunsQuery([taskId]));
+  const steps =
+    query.data?.runs.find((run) => run.runId === runId)?.steps ?? [];
+  return { sub: subFlowAt(steps, seq), loading: query.isPending };
+}
+
 export function useStepsOfRun(runId: string): {
   steps: StepsOfRunRead;
   loading: boolean;
@@ -171,6 +189,14 @@ export function useStepsOfRun(runId: string): {
     loading: query.isPending,
     failed: query.isError,
   };
+}
+
+export function useStepsOfRuns(
+  runIds: readonly string[],
+): readonly StepsOfRunRead[] {
+  return useQueries({
+    queries: runIds.map((runId) => stepsOfRunQuery(runId)),
+  }).map((result) => result.data ?? null);
 }
 
 function flowRunAt(

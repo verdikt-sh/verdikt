@@ -101,6 +101,7 @@ function launched(...steps: SnapshotStep[]): FlowRunAggregate {
   const snapshot: FlowSnapshot = {
     name: "ship",
     argument: "",
+    argumentSecret: false,
     inputs: [],
     steps,
     launch: null,
@@ -109,6 +110,7 @@ function launched(...steps: SnapshotStep[]): FlowRunAggregate {
   const run = FlowRunAggregate.start({
     id: "run-1",
     taskId: "task-1",
+    parent: null,
     sessionId: "session-0",
     ref: { level: "project", repoPath: "/code/platform", name: "ship" },
     source: { kind: "working-tree" },
@@ -255,6 +257,7 @@ describe("FlowRunAggregate, a step with confirm: true", () => {
     expect(run.status).toBe("running");
     expect(run.stepAt(1)?.status).toBe("running");
     expect(run.stepAt(1)?.sessionId).toBe("session-2");
+    expect(run.stepAt(1)?.rerunAt).toBeNull();
     expect(typesOf(run)).toContainEqual({ seq: 1, type: "resumed" });
     expect(
       run.approved({

@@ -83,6 +83,10 @@ export class FlowRunMapper implements PersistenceMapper<
       props: {
         taskId: run.task_id,
         key: run.run_key,
+        parent:
+          run.parent_run_id === null || run.parent_seq === null
+            ? null
+            : { runId: run.parent_run_id, seq: run.parent_seq },
         ref: FLOW_REF_JSON.parse(run.flow_ref),
         source:
           run.flow_source === null
@@ -111,6 +115,8 @@ export class FlowRunMapper implements PersistenceMapper<
       run: {
         id: run.id,
         task_id: run.taskId,
+        parent_run_id: run.parent()?.runId ?? null,
+        parent_seq: run.parent()?.seq ?? null,
         flow_name: run.snapshot.name,
         flow_ref: FLOW_REF_JSON.stringify(run.ref),
         flow_source:
@@ -155,6 +161,7 @@ export class FlowRunMapper implements PersistenceMapper<
             : RECORDED_ANSWER_JSON.stringify(step.answer),
         status: step.status,
         started_at: step.startedAt,
+        rerun_at: step.rerunAt,
         ended_at: step.endedAt,
         notify_failed_at: step.notifyFailedAt,
         budget_reached_at: step.budgetReachedAt,
@@ -213,6 +220,7 @@ export class FlowRunMapper implements PersistenceMapper<
         merge:
           row.merge_json === null ? null : MERGE_JSON.parse(row.merge_json),
         startedAt: row.started_at,
+        rerunAt: row.rerun_at ?? null,
         endedAt: row.ended_at,
       },
       createdAt: row.started_at,

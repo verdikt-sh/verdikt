@@ -1,4 +1,4 @@
-import type { StepTarget } from "@repo/sdk";
+import type { StepTarget, TaskRunStep } from "@repo/sdk";
 
 import { formatCounted, type Noun } from "~/lib/format";
 
@@ -16,9 +16,13 @@ export function sessionsOf(
 
 export function standaloneSessions<Session extends { id: string }>(
   sessions: readonly Session[],
-  runs: readonly { steps: readonly { target: StepTarget }[] }[],
+  runs: readonly { steps: readonly Pick<TaskRunStep, "target" | "sub">[] }[],
 ): Session[] {
-  const inRuns = sessionsOf(runs.flatMap((run) => run.steps));
+  const inRuns = sessionsOf(
+    runs.flatMap((run) =>
+      run.steps.flatMap((step) => [step, ...(step.sub?.steps ?? [])]),
+    ),
+  );
   return sessions.filter(({ id }) => !inRuns.has(id));
 }
 

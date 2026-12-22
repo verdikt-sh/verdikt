@@ -6,7 +6,7 @@ import {
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
-import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
+import { FlowRunReadService } from "@repo/core/modules/flow/services/flow-run-read/flow-run-read.service";
 import type { FlowRunView } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
 import type {
@@ -19,7 +19,7 @@ export class FlowStepHandoverService {
   public constructor(
     @Inject(FLOW_RUN_REPOSITORY) private readonly runs: FlowRunRepositoryPort,
     private readonly scriptSteps: FlowScriptStepService,
-    private readonly views: FlowRunViewService,
+    private readonly reads: FlowRunReadService,
     private readonly clock: ClockService,
     private readonly notice: FlowRunNoticeService,
   ) {}
@@ -41,7 +41,7 @@ export class FlowStepHandoverService {
         seq: fromStep,
       });
     }
-    return this.views.of(run, run.runs().stepOf(sessionId)?.seq ?? 0);
+    return this.reads.viewOf(run, run.runs().stepOf(sessionId)?.seq ?? 0);
   }
 
   public async replyEnded({
@@ -68,7 +68,11 @@ export class FlowStepHandoverService {
     }
     if (run.replyEnded({ seq: emittedFor, marker, at: this.clock.now() })) {
       await this.runs.save(run);
-      this.notice.changed(sessionId);
+      if (run.isOver()) {
+        this.notice.runChanged(run);
+      } else {
+        this.notice.changed(sessionId);
+      }
     }
     return false;
   }

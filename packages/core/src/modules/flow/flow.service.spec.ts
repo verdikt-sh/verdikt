@@ -15,7 +15,7 @@ import { FlowBudgetReachedEvent } from "@repo/core/modules/flow/domain/flow-run/
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import { FlowStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-started.event";
 import { FlowStepSuspendedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-suspended.event";
-import { IN_APP_ANSWERER } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { IN_APP_ANSWERER } from "@repo/core/modules/flow/domain/flow/answerer.types";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetFlowRunQuery } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query";
 import { ListFlowGroupsQuery } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.query";
@@ -497,6 +497,7 @@ describe("FlowService", () => {
         upcoming: 1,
         next: null,
         missing: [],
+        parent: null,
       });
     });
     await expect(taskTitles(bed)).resolves.toEqual(["add a button"]);
@@ -609,6 +610,7 @@ describe("FlowService", () => {
             join: null,
             resolving: null,
             agent: "claude",
+            sub: null,
           },
           {
             seq: 1,
@@ -627,6 +629,7 @@ describe("FlowService", () => {
             join: null,
             resolving: null,
             agent: "claude",
+            sub: null,
           },
         ],
         outputs: [],
@@ -670,6 +673,7 @@ describe("FlowService", () => {
         join: null,
         resolving: null,
         agent: "claude",
+        sub: null,
       },
       {
         seq: 2,
@@ -688,6 +692,7 @@ describe("FlowService", () => {
         join: null,
         resolving: null,
         agent: "claude",
+        sub: null,
       },
     ]);
     expect(runs[0]).toMatchObject({ currentSeq: 2, stepIndex: 0 });

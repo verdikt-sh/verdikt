@@ -5,6 +5,7 @@ import {
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { SubFlowService } from "@repo/core/modules/flow/services/sub-flow/sub-flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -17,6 +18,7 @@ export class FlowRunRecoveryService {
     @Inject(FLOW_RUN_REPOSITORY) private readonly runs: FlowRunRepositoryPort,
     private readonly sessions: SessionService,
     private readonly clock: ClockService,
+    private readonly subFlows: SubFlowService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -45,6 +47,14 @@ export class FlowRunRecoveryService {
         "the steps handed over to no session stay handed over",
         { runId: run.id, err: error },
       );
+    }
+    try {
+      await this.subFlows.resumedOnFlowStep(run);
+    } catch (error) {
+      this.logger.error("a run waiting on its sub-flow stays waiting", {
+        runId: run.id,
+        err: error,
+      });
     }
     try {
       return await this.interrupted(run);

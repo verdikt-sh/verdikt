@@ -123,8 +123,21 @@ function EdgeLine({ edge, id }: { edge: GraphEdge; id: string }) {
   );
 }
 
+function placedEdgesOf(graph: FlowGraph): { key: string; edge: GraphEdge }[] {
+  return [
+    ...graph.edges.map((edge) => ({ key: nameOf(edge), edge })),
+    ...graph.frames.flatMap((frame) =>
+      frame.edges.map((edge) => ({
+        key: `${frame.id}/${nameOf(edge)}`,
+        edge,
+      })),
+    ),
+  ];
+}
+
 export function FlowGraphEdges({ graph }: FlowGraphEdgesProps) {
   const id = useId();
+  const edges = placedEdgesOf(graph);
   return (
     <>
       <svg
@@ -143,21 +156,13 @@ export function FlowGraphEdges({ graph }: FlowGraphEdgesProps) {
           ))}
           <AddedMark id={addedMarkOf(id)} />
         </defs>
-        {graph.edges.map((edge) => (
-          <EdgeLine
-            key={nameOf(edge) + String(edge.answer)}
-            edge={edge}
-            id={id}
-          />
+        {edges.map(({ key, edge }) => (
+          <EdgeLine key={key + String(edge.answer)} edge={edge} id={id} />
         ))}
       </svg>
-      {graph.edges.map((edge) =>
+      {edges.map(({ key, edge }) =>
         edge.label === null || edge.answer === null ? null : (
-          <PlacedBox
-            key={`${nameOf(edge)}:${edge.answer}`}
-            box={edge.label}
-            hidden
-          >
+          <PlacedBox key={`${key}:${edge.answer}`} box={edge.label} hidden>
             <Badge
               variant="edge"
               data-taken={edge.taken}

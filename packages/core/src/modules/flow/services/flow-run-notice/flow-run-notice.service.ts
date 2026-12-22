@@ -1,6 +1,8 @@
 import { Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import { leftOf } from "@repo/core/libs/async/versioned-stream";
+import { ChildRunDueEvent } from "@repo/core/modules/flow/domain/flow-run/child-run-due.event";
+import { ChildRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/child-run-ended.event";
 import { FlowAskClosedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-ask-closed.event";
 import {
   FlowAskOpenedEvent,
@@ -71,6 +73,10 @@ export class FlowRunNoticeService {
 
   public runChanged(run: FlowRunAggregate): void {
     this.events.publish(new TaskRunChangedEvent(run.taskId));
+    const parent = run.parent();
+    if (parent !== null && run.isOver()) {
+      this.events.publish(new ChildRunEndedEvent({ runId: run.id, parent }));
+    }
     const sessionIds = run.runs().sessionIds();
     for (const sessionId of sessionIds) {
       this.changed(sessionId);
@@ -251,6 +257,15 @@ export class FlowRunNoticeService {
 
   public scriptStarted(run: FlowRunAggregate, seq: number): void {
     const started = run.path().snapshotStep(seq);
+    if (started?.kind === "flow") {
+      this.events.publish(
+        new ChildRunDueEvent({
+          runId: run.id,
+          seq,
+          item: run.stepAt(seq)?.item?.value ?? null,
+        }),
+      );
+    }
     if (started?.kind !== "script") {
       return;
     }
@@ -363,10 +378,17 @@ export class FlowRunNoticeService {
       return {
         ask: "choose",
         question: suspension.question,
-        variants: suspension.variants.map(({ agent: _agent, ...variant }) => ({
-          ...plainVariant(variant.label),
-          ...variant,
-        })),
+        variants: suspension.variants.map(
+          ({
+            agent: _agent,
+            flow: _flow,
+            stepCount: _stepCount,
+            ...variant
+          }) => ({
+            ...plainVariant(variant.label),
+            ...variant,
+          }),
+        ),
       };
     }
     return suspension.kind === "ask"

@@ -27,7 +27,12 @@ function input(
 }
 
 function bound(argument: string, declared: FlowInput[]) {
-  return inputs.bound(declared, { flow: "ship", argument, filled: null });
+  return inputs.bound(declared, {
+    flow: "ship",
+    argument,
+    argumentSecret: false,
+    filled: null,
+  });
 }
 
 function valueOf(argument: string, declared: FlowInput): string | null {
@@ -41,10 +46,12 @@ describe("FlowInputDomainService", () => {
 
     expect(bound("NW-482", [issue])).toEqual({
       kind: "bound",
+      argumentSecret: false,
       values: [{ name: "issue", value: "NW-482", type: "text", secret: false }],
     });
     expect(bound("https://example.com/issues/482", [issue])).toEqual({
       kind: "bound",
+      argumentSecret: false,
       values: [
         {
           name: "issue",
@@ -65,6 +72,7 @@ describe("FlowInputDomainService", () => {
       ]),
     ).toEqual({
       kind: "bound",
+      argumentSecret: false,
       values: [
         { name: "issue", value: "NW-482", type: "text", secret: false },
         { name: "base", value: "main", type: "branch", secret: false },
@@ -140,10 +148,12 @@ describe("FlowInputDomainService", () => {
       inputs.bound(declared, {
         flow: "ship",
         argument: "",
+        argumentSecret: false,
         filled: { goal: "Add a dark theme", issue: "NW-482", base: "" },
       }),
     ).toEqual({
       kind: "bound",
+      argumentSecret: false,
       values: [
         {
           name: "goal",
@@ -164,6 +174,7 @@ describe("FlowInputDomainService", () => {
       inputs.bound([goal], {
         flow: "ship",
         argument: "",
+        argumentSecret: false,
         filled: { goal: " " },
       }),
     ).toEqual({ kind: "refused", reason: "/ship needs its goal." });
@@ -171,6 +182,7 @@ describe("FlowInputDomainService", () => {
       inputs.bound([goal], {
         flow: "ship",
         argument: "",
+        argumentSecret: false,
         filled: { goal: "Ship it", colour: "red" },
       }),
     ).toEqual({ kind: "refused", reason: "/ship has no input named colour." });
@@ -183,6 +195,7 @@ describe("FlowInputDomainService", () => {
       inputs.bound([{ ...goal, label: "Goal" }], {
         flow: "ship",
         argument: "",
+        argumentSecret: false,
         filled: {},
       }),
     ).toEqual({ kind: "refused", reason: "/ship needs its Goal." });
@@ -190,6 +203,7 @@ describe("FlowInputDomainService", () => {
       inputs.bound([goal], {
         flow: "ship",
         argument: "Ship it",
+        argumentSecret: false,
         filled: { goal: "Ship it" },
       }),
     ).toEqual({
@@ -231,5 +245,49 @@ describe("FlowInputDomainService", () => {
         { name: "goal", value: "cache", type: "text", secret: false },
       ]),
     ).toBe("/try cache");
+  });
+
+  it("marks the argument secret when the first input it fills is secret, or when it carries a secret, and that input secret with it", () => {
+    const token = input("token", { secret: true });
+    const goal = input("goal");
+
+    expect(bound("s3cret", [token, goal])).toMatchObject({
+      argumentSecret: true,
+      values: [{ name: "token", secret: true }],
+    });
+    expect(
+      inputs.bound([goal, token], {
+        flow: "ship",
+        argument: "k3y",
+        argumentSecret: true,
+        filled: null,
+      }),
+    ).toMatchObject({
+      argumentSecret: true,
+      values: [{ name: "goal", value: "k3y", secret: true }],
+    });
+    expect(
+      inputs.bound([token], {
+        flow: "ship",
+        argument: "",
+        argumentSecret: false,
+        filled: { token: "s3cret" },
+      }),
+    ).toMatchObject({ argumentSecret: false });
+    expect(bound("plain", [goal])).toMatchObject({ argumentSecret: false });
+  });
+
+  it("refuses a value the argument fills without repeating it when the argument carries a secret", () => {
+    expect(
+      inputs.bound([input("port", { types: ["number"] })], {
+        flow: "ship",
+        argument: "hunter2",
+        argumentSecret: true,
+        filled: null,
+      }),
+    ).toEqual({
+      kind: "refused",
+      reason: "/ship takes number for port, and what you typed is not one.",
+    });
   });
 });

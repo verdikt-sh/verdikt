@@ -6,10 +6,8 @@ import {
   FLOW_RUN_REPOSITORY,
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
-import type {
-  Answerer,
-  StepTarget,
-} from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { Answerer } from "@repo/core/modules/flow/domain/flow/answerer.types";
+import type { StepTarget } from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
   CONFIRM_CHOICES,
   FlowRunNoticeService,

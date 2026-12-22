@@ -47,7 +47,7 @@ A step that keeps one of the variants of a foreach step, picked by the user, sug
 _Avoid_: pick step, selection step, compare step
 
 **Variant**:
-One item run of the foreach step a choose step reads, named by its item's label, with the step outputs it recorded (ADR-0217).
+One item run of the foreach step a choose step reads, named by its item's label, with the step outputs it recorded, those of its child run's last step for a flow step (ADR-0217, ADR-0228).
 _Avoid_: candidate, alternative
 
 **Variant step**:
@@ -93,6 +93,18 @@ _Avoid_: responder, answered-by
 **Script step**:
 A step that runs a script of the folder its flow comes from instead of calling a skill, with no session of its own (ADR-0204).
 _Avoid_: command step, shell step, script task
+
+**Flow step**:
+A step of a flow that stands for a whole other flow, its sub-flow, and whose step outputs are those of its child run's last step (ADR-0228).
+_Avoid_: call step, nested step
+
+**Sub-flow**:
+The flow a flow step runs, frozen in its parent's flow snapshot when the parent starts; it cannot run a flow itself (ADR-0228).
+_Avoid_: nested flow, called flow
+
+**Child run**:
+A flow run of a sub-flow that belongs to one pass or item of a flow step rather than to the task, which never lists it among its runs (ADR-0228).
+_Avoid_: nested run
 
 **Step output**:
 A named value a step, script, skill or ask step, hands to the steps after it in its flow run (ADR-0206, ADR-0207, ADR-0215).
@@ -147,7 +159,7 @@ Ending a flow run as canceled at the user's request, with its unfinished step ru
 _Avoid_: kill, abort
 
 **Run again**:
-A new flow run, in the same task, of a flow run that is over, frozen from the flow as it reads today, made of kept steps and the steps after them (ADR-0223).
+A new flow run, in the same task, of a flow run that is over and is not a child run, frozen from the flow as it reads today, made of kept steps and the steps after them (ADR-0223, ADR-0228).
 _Avoid_: run it twice, clone the run
 
 **Another A/B**:

@@ -108,6 +108,7 @@ function launchedIn(
   const snapshot: FlowSnapshot = {
     name: "try-ab",
     argument: "",
+    argumentSecret: false,
     inputs: [],
     steps,
     launch: null,
@@ -118,6 +119,7 @@ function launchedIn(
     taskId: "task-1",
     sessionId,
     key: "r1",
+    parent: null,
     ref: { level: "project", repoPath: "/code/platform", name: "try-ab" },
     source: { kind: "working-tree" },
     snapshot,

@@ -7,11 +7,13 @@ import {
   STEP_SESSIONS,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import { snapshotSchemasOf } from "@repo/core/modules/flow/mappers/flow-snapshot-flow.mapper";
 import {
   inputValueSchema,
   outputDeclarationsSchema,
   snapshotAskStepSchema,
   snapshotChooseStepSchema,
+  snapshotHeadSchema,
   snapshotLaunchSchema,
   snapshotNotifySchema,
   snapshotOutputsSchema,
@@ -40,15 +42,10 @@ import type {
   SnapshotV15,
   SnapshotV16,
   SnapshotV17,
+  SnapshotV18,
+  SnapshotV19,
 } from "@repo/core/modules/flow/mappers/flow-snapshot-versions.mapper";
 import { z } from "zod";
-
-const snapshotHeadSchema = {
-  name: z.string(),
-  argument: z.string(),
-  inputs: z.array(inputValueSchema),
-  launch: snapshotLaunchSchema.nullable(),
-};
 
 const skillStepV12Schema = snapshotStepV3Schema.extend({
   outputs: snapshotOutputsSchema,
@@ -73,6 +70,8 @@ const scriptStepV12Schema = snapshotScriptStepSchema.extend({
 const askStepV13Schema = snapshotAskStepSchema.extend({
   notify: snapshotNotifySchema,
 });
+
+const snapshotSchemas = snapshotSchemasOf(snapshotStepSchema);
 
 export function flowSnapshotJson(
   stepIds: StepIdDomainService,
@@ -390,7 +389,7 @@ export function flowSnapshotJson(
         }),
       }),
     )
-    .nextVersion<FlowSnapshot>(
+    .nextVersion<SnapshotV18>(
       z.object({
         ...snapshotHeadSchema,
         steps: z.array(snapshotStepSchema),
@@ -402,5 +401,11 @@ export function flowSnapshotJson(
           step.kind === "skill" ? { ...step, agent: null } : step,
         ),
       }),
-    );
+    )
+    .nextVersion<SnapshotV19>(snapshotSchemas.v19, (snapshot) => snapshot)
+    .nextVersion<FlowSnapshot>(snapshotSchemas.v20, (snapshot) => ({
+      ...snapshot,
+      argumentSecret:
+        snapshot.argument !== "" && snapshot.inputs.at(0)?.secret === true,
+    }));
 }

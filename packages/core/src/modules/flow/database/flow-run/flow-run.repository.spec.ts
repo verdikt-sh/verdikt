@@ -11,6 +11,7 @@ import {
   type FlowDb,
 } from "@repo/core/modules/flow/database/flow.tables";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import type { RunParent } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { FlowRunMapper } from "@repo/core/modules/flow/mappers/flow-run.mapper";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
@@ -58,17 +59,22 @@ function step(id: string, skill: string) {
   };
 }
 
-function run(index: number, at = AT): FlowRunAggregate {
+function run(
+  index: number,
+  { at = AT, parent = null }: { at?: Date; parent?: RunParent | null } = {},
+): FlowRunAggregate {
   return FlowRunAggregate.start({
     id: idOf(index),
     taskId: "task-1",
     key: `r${index}`,
+    parent,
     sessionId: idOf(100 + index),
     ref: { level: "project", repoPath: "/code/a:b platform", name: "ship" },
     source: { kind: "base", ref: "origin/main", commit: "abc123" },
     snapshot: {
       name: "ship",
       argument: "add a button",
+      argumentSecret: false,
       inputs: [],
       steps: [
         step("research", "research"),
@@ -148,12 +154,14 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       const saved = FlowRunAggregate.start({
         id: idOf(1),
         taskId: "task-1",
+        parent: null,
         sessionId: null,
         ref: { level: "project", repoPath: "/code/platform", name: "ship" },
         source: { kind: "working-tree" },
         snapshot: {
           name: "ship",
           argument: "add a button",
+          argumentSecret: false,
           inputs: [],
           steps: [
             {
@@ -204,11 +212,13 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         taskId: "task-1",
         sessionId: null,
         key: "r1",
+        parent: null,
         ref: { level: "project", repoPath: "/code/platform", name: "try-ab" },
         source: { kind: "working-tree" },
         snapshot: {
           name: "try-ab",
           argument: "",
+          argumentSecret: false,
           inputs: [],
           steps: [
             {
@@ -280,7 +290,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
     });
 
     it("lists every run, the oldest first, and deletes one with its steps and events", async () => {
-      await runs.save([run(2, LATER), run(1)]);
+      await runs.save([run(2, { at: LATER }), run(1)]);
 
       expect((await runs.findAll()).map((found) => found.id)).toEqual([
         idOf(1),
@@ -292,13 +302,43 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await expect(eventsOf(idOf(1))).resolves.toEqual([]);
     });
 
+    it("lists the runs of a task without the child runs its flow steps started", async () => {
+      await runs.save([
+        run(1),
+        run(2, { at: LATER, parent: { runId: idOf(1), seq: 1 } }),
+      ]);
+
+      expect((await runs.ofTasks(["task-1"])).map((found) => found.id)).toEqual(
+        [idOf(1)],
+      );
+      expect((await runs.getById(idOf(2)))?.parent()).toEqual({
+        runId: idOf(1),
+        seq: 1,
+      });
+    });
+
+    it("finds every child run of some runs, the oldest first", async () => {
+      await runs.save([
+        run(1),
+        run(2, { parent: { runId: idOf(1), seq: 1 } }),
+        run(3, { at: LATER, parent: { runId: idOf(1), seq: 1 } }),
+        run(4, { parent: { runId: idOf(5), seq: 0 } }),
+        run(5),
+      ]);
+
+      expect(
+        (await runs.childrenOf([idOf(1)])).map((found) => found.id),
+      ).toEqual([idOf(2), idOf(3)]);
+      await expect(runs.childrenOf([])).resolves.toEqual([]);
+    });
+
     it("lists only the runs not over, the oldest first", async () => {
       const over = run(3);
       over.replyEnded({ seq: 0, marker: false, at: LATER });
       over.advance({ fromSeq: 0, nextSessionId: idOf(301), at: LATER });
       over.advance({ fromSeq: 1, nextSessionId: idOf(302), at: LATER });
       over.replyEnded({ seq: 2, marker: false, at: LATER });
-      const waiting = run(2, LATER);
+      const waiting = run(2, { at: LATER });
       waiting.replyEnded({ seq: 0, marker: false, at: LATER });
       await runs.save([over, waiting, run(1)]);
 
@@ -313,13 +353,14 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       const elsewhere = FlowRunAggregate.start({
         id: idOf(9),
         taskId: "task-9",
+        parent: null,
         sessionId: idOf(109),
         ref: { level: "project", repoPath: "/code/other", name: "ship" },
         source: null,
         snapshot: run(9).snapshot,
         at: new Date("2026-12-04T10:00:00.000Z"),
       });
-      await runs.save([run(1), run(2, LATER), elsewhere]);
+      await runs.save([run(1), run(2, { at: LATER }), elsewhere]);
 
       const ref = run(1).ref;
       await expect(runs.latestOf(ref)).resolves.toMatchObject({ id: idOf(2) });

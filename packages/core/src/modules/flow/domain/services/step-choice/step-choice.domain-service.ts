@@ -2,12 +2,14 @@ import { Injectable } from "@nestjs/common";
 import { OUTCOME_OUTPUT } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { AgentName } from "@repo/core/modules/session/domain/session/agent.catalog";
 
-export type VariantKind = "skill" | "script";
+export type VariantKind = "skill" | "script" | "flow";
 
 export interface Variant {
   label: string;
   kind: VariantKind;
   agent: AgentName | null;
+  flow: string | null;
+  stepCount: number | null;
   minutes: number | null;
   outputs: Readonly<Record<string, string>>;
 }

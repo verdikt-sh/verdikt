@@ -103,6 +103,7 @@ function launched(
   const snapshot: FlowSnapshot = {
     name: "upgrade-all",
     argument: "",
+    argumentSecret: false,
     inputs,
     steps,
     launch: null,
@@ -111,6 +112,7 @@ function launched(
   const run = FlowRunAggregate.start({
     id: "run-1",
     taskId: "task-1",
+    parent: null,
     sessionId: steps[0]?.kind === "skill" ? "session-0" : null,
     ref: { level: "project", repoPath: "/code/platform", name: "upgrade-all" },
     source: { kind: "working-tree" },

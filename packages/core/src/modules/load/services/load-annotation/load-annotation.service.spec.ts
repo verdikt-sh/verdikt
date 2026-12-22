@@ -149,6 +149,7 @@ describe("LoadAnnotationService", () => {
       done: false,
       upcoming: null,
       next: null,
+      parent: null,
     });
     bed.sources.flows.set("session-b", {
       runId: "run-1",
@@ -177,6 +178,7 @@ describe("LoadAnnotationService", () => {
       done: false,
       upcoming: null,
       next: null,
+      parent: null,
     });
 
     await bed.history.flush();
@@ -218,6 +220,7 @@ describe("LoadAnnotationService", () => {
       done: false,
       upcoming: null,
       next: null,
+      parent: null,
     });
 
     await bed.history.flush();
@@ -266,6 +269,7 @@ describe("LoadAnnotationService", () => {
       done: false,
       upcoming: null,
       next: { kind: "session", sessionId: "session-b" },
+      parent: null,
     });
     bed.sources.flows.set("session-b", {
       runId: "run-1",
@@ -303,6 +307,7 @@ describe("LoadAnnotationService", () => {
       done: false,
       upcoming: null,
       next: null,
+      parent: null,
     });
 
     await bed.history.flush();
@@ -354,6 +359,7 @@ describe("LoadAnnotationService", () => {
       done: false,
       upcoming: null,
       next: null,
+      parent: null,
     });
     await bed.history.flush();
     bed.clock.advance(1000);

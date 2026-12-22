@@ -539,6 +539,7 @@ it("keeps the cards of a flow task plain, with no location label, no plan chip a
             merge: null,
             join: null,
             resolving: null,
+            sub: null,
           },
         ],
       },
@@ -1565,6 +1566,7 @@ const FLOW_TASK_RUN: TaskRun = {
       merge: null,
       join: null,
       resolving: null,
+      sub: null,
     },
   ],
 };
@@ -1605,6 +1607,7 @@ const FLOW_RUN: FlowRun = {
   done: false,
   upcoming: 1,
   next: null,
+  parent: null,
 };
 
 it("adds the flow's next step and its graph to More actions, before Archive, and opens the graph from it", async () => {

@@ -17,6 +17,7 @@ import type {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { LocalFlow } from "@repo/core/modules/flow/domain/flow/local-flow.types";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
+import { SubFlowDomainService } from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
 import type { FlowDetailResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import type { FlowGroupResponseDto } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.response.dto";
 import { FlowDetailService } from "@repo/core/modules/flow/services/flow-detail/flow-detail.service";
@@ -78,6 +79,11 @@ export interface LocalFlowAt {
   draft: boolean;
 }
 
+interface PlaceRead {
+  place: Place;
+  read: FlowsRead;
+}
+
 export interface WatchCatalogOptions {
   signal?: AbortSignal | undefined;
 }
@@ -102,6 +108,7 @@ export class FlowCatalogService implements IEventHandler<
     private readonly details: FlowDetailService,
     private readonly localChanges: FlowLocalChangesService,
     private readonly entries: FlowEntryService,
+    private readonly subFlows: SubFlowDomainService,
   ) {
     this.folders.onChanged(() => {
       this.changed();
@@ -118,24 +125,25 @@ export class FlowCatalogService implements IEventHandler<
   public async groups(
     newIds: ReadonlySet<string>,
   ): Promise<FlowGroupResponseDto[]> {
-    const places = await this.placesService.all();
-    const groups = await Promise.all(
-      places.map(async (place) => ({
-        kind: place.level,
-        repoPath: place.repoPath,
-        label: place.label,
-        path: place.heading,
-        flows: this.entries.entriesOf(await this.read(place), newIds),
-      })),
-    );
+    const reads = await this.readAll();
+    const groups = reads.map(({ place, read }) => ({
+      kind: place.level,
+      repoPath: place.repoPath,
+      label: place.label,
+      path: place.heading,
+      flows: this.entries.entriesOf(
+        {
+          ...read,
+          flows: this.checked(read.flows, this.offeredAmong(place, reads)),
+        },
+        newIds,
+      ),
+    }));
     return groups.filter((group) => group.flows.length > 0);
   }
 
   public async every(): Promise<Flow[]> {
-    const read = await Promise.all(
-      (await this.placesService.all()).map(async (place) => this.read(place)),
-    );
-    return read.flatMap(({ flows }) => flows);
+    return (await this.readAll()).flatMap(({ read }) => read.flows);
   }
 
   public async launchable(
@@ -160,7 +168,9 @@ export class FlowCatalogService implements IEventHandler<
       }),
     );
     return {
-      flows: this.resolution.offered(read.map(({ flows }) => flows)),
+      flows: this.checked(
+        this.resolution.offered(read.map(({ flows }) => flows)),
+      ),
       origins: new Map(
         await Promise.all(
           read.flatMap(({ place, flows, base }) =>
@@ -221,9 +231,11 @@ export class FlowCatalogService implements IEventHandler<
       return null;
     }
     const local = await this.localOf(id);
+    const offered = await this.offeredBeside(found.place);
     return {
       ...this.detailOf({
         ...found,
+        flow: this.checked([found.flow], offered)[0] ?? found.flow,
         file: found.flow.file,
         skills: await this.reader.skillsOf({
           ...found.place,
@@ -346,6 +358,40 @@ export class FlowCatalogService implements IEventHandler<
       steps,
       problemDetail: this.entries.problemDetailOf(flow),
     };
+  }
+
+  private checked(flows: Flow[], offered: readonly Flow[] = flows): Flow[] {
+    return flows.map((flow) =>
+      flow.problem === null
+        ? { ...flow, problem: this.subFlows.problemOf({ flow, offered }) }
+        : flow,
+    );
+  }
+
+  private async offeredBeside(place: Place): Promise<Flow[]> {
+    return this.offeredAmong(place, await this.readAll());
+  }
+
+  private offeredAmong(place: Place, reads: readonly PlaceRead[]): Flow[] {
+    return this.resolution.offered(
+      reads
+        .filter(
+          (candidate) =>
+            place.repoPath === null ||
+            candidate.place.repoPath === null ||
+            candidate.place.repoPath === place.repoPath,
+        )
+        .map(({ read }) => read.flows),
+    );
+  }
+
+  private async readAll(): Promise<PlaceRead[]> {
+    return Promise.all(
+      (await this.placesService.all()).map(async (place) => ({
+        place,
+        read: await this.read(place),
+      })),
+    );
   }
 
   public async find(id: string): Promise<FoundRead | null> {

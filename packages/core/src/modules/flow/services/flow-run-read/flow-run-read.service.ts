@@ -1,0 +1,58 @@
+import { Inject, Injectable } from "@nestjs/common";
+import {
+  FLOW_RUN_REPOSITORY,
+  type FlowRunRepositoryPort,
+} from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
+import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { FlowRunLaneViewService } from "@repo/core/modules/flow/services/flow-run-lane-view/flow-run-lane-view.service";
+import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
+import type {
+  FlowRunStepRead,
+  FlowRunView,
+  RunStepInput,
+  TaskRunView,
+} from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
+
+@Injectable()
+export class FlowRunReadService {
+  public constructor(
+    @Inject(FLOW_RUN_REPOSITORY) private readonly runs: FlowRunRepositoryPort,
+    private readonly views: FlowRunViewService,
+    private readonly laneViews: FlowRunLaneViewService,
+  ) {}
+
+  public async taskRuns(taskIds: readonly string[]): Promise<TaskRunView[]> {
+    const runs = await this.runs.ofTasks(taskIds);
+    const children = await this.runs.childrenOf(runs.map(({ id }) => id));
+    const lanes = await this.laneViews.ofTasks(taskIds);
+    return runs.map((run) => this.views.node(run, { runs, children, lanes }));
+  }
+
+  public async run(sessionId: string): Promise<FlowRunView | null> {
+    const run = await this.runs.bySessionId(sessionId);
+    return run === null
+      ? null
+      : this.viewOf(run, run.runs().stepOf(sessionId)?.seq ?? 0);
+  }
+
+  public async runStep({
+    runId,
+    seq,
+  }: RunStepInput): Promise<FlowRunStepRead | null> {
+    const run = await this.runs.getById(runId);
+    const step = run?.stepAt(seq) ?? null;
+    if (run === null || step === null) {
+      return null;
+    }
+    return { run: await this.viewOf(run, seq), seq, taskId: run.taskId };
+  }
+
+  public async viewOf(
+    run: FlowRunAggregate,
+    seq: number,
+  ): Promise<FlowRunView> {
+    const runId = run.parent()?.runId ?? null;
+    const parent = runId === null ? null : await this.runs.getById(runId);
+    return this.views.of(run, { seq, parent });
+  }
+}
