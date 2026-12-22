@@ -2,6 +2,13 @@ import type { SessionStatus } from "@repo/sdk";
 
 export type StatusRole = "muted" | "strong" | "warning" | "danger";
 
+export const ROLE_CLASSES: Record<StatusRole, string> = {
+  muted: "text-muted-foreground",
+  strong: "text-foreground",
+  warning: "text-warning",
+  danger: "text-destructive",
+};
+
 type TitleEmphasis = "none" | "raised" | "bold";
 
 type SessionStatusLook = {

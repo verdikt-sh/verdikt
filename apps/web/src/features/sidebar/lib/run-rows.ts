@@ -24,6 +24,8 @@ import {
 } from "~/features/sidebar/lib/row-keys";
 import {
   attentionOf,
+  groupAttention,
+  NO_ATTENTION,
   runIsOn,
   scopeIn,
 } from "~/features/sidebar/lib/run-attention";
@@ -35,13 +37,14 @@ import { STEP } from "~/lib/flow-node";
 import { formatCounted } from "~/lib/format";
 import { LANE_OUTCOMES } from "~/lib/lanes";
 import { runNumberLabel } from "~/lib/run-again";
+import { stepLabel, subFlowAt } from "~/lib/step-runs";
 import {
-  stepLabel,
+  type RunVariant,
   variantCountOf,
   variantDotOf,
   variantMarkOf,
   variantPlaceOf,
-} from "~/lib/step-runs";
+} from "~/lib/step-variants";
 import type { WorkflowStepShown } from "~/lib/workflow-status";
 
 export type RunsShown = {
@@ -70,8 +73,6 @@ type PhasesOf = (step: {
 }) => readonly WorkflowPhase[];
 
 type RunLine = { step: TaskRunStep; label: string | null; kept: boolean };
-
-type RunVariant = NonNullable<TaskRunStep["variants"]>[number];
 
 type RowRun = Pick<TaskRun, "runId" | "taskId" | "agent" | "keptFrom"> & {
   steps: readonly TaskRunStep[];
@@ -168,12 +169,19 @@ function variantRows(
   const key = variantsRowKey({ ...run, seq: step.seq });
   const child = { ...position, runId: run.runId, setSize: variants.length };
   const marks = laneMarksOf(run, step);
+  const attentions = variants.map((variant) =>
+    attentionOf(
+      run,
+      run.steps.filter(({ seq }) => seq === variant.seq),
+    ),
+  );
   return [
     {
       kind: "variants",
       key,
       label: `${step.stepId} · ${variantCountOf(variants, step.join)}`,
       aside: asideOf(variants),
+      attention: groupAttention([attentionOf(run, [step]), ...attentions]),
       ...position,
       runId: run.runId,
     },
@@ -188,15 +196,14 @@ function variantRows(
               ? sessionRowKey(run.taskId, open.sessionId)
               : stepRowKey({ ...run, seq: open.seq }),
         label: variant.label,
-        mark: marks?.[index] ?? variantMarkOf(variant),
+        mark:
+          marks?.[index] ??
+          variantMarkOf(variant, subFlowAt(run.steps, variant.seq)),
         agent: variantAgentOf(run, variant),
         colour: variantDotOf(variant),
         open,
         worktree: variant.worktree,
-        attention: attentionOf(
-          run,
-          run.steps.filter(({ seq }) => seq === variant.seq),
-        ),
+        attention: attentions[index] ?? NO_ATTENTION,
         ...child,
         posInSet: index + 1,
       };

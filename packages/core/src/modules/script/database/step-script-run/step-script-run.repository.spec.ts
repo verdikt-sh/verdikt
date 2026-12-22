@@ -121,6 +121,22 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       });
     });
 
+    it("keeps the last start when a step script runs again in the same round", async () => {
+      await runs.save(step(1));
+      const again = StepScriptRunAggregate.open({
+        runId: RUN_ID,
+        seq: 1,
+        round: 1,
+        taskId: TASK_ID,
+        script: "scripts/check.sh",
+        at: ENDED,
+      });
+
+      await runs.save(again);
+
+      expect((await runs.getById(`${RUN_ID}/1/1`))?.startedAt).toEqual(ENDED);
+    });
+
     it("finds the last round of a step and the ones still running", async () => {
       const first = step(1);
       first.end({

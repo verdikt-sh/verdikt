@@ -264,6 +264,8 @@ export interface SubFlowView {
   runId: string;
   flowName: string;
   status: RunStatus;
+  stop: RouteStop | null;
+  paused: boolean;
   stepIndex: number;
   stepCount: number;
   steps: SubStepView[];
@@ -302,6 +304,8 @@ export interface TaskRunView {
   numbered: boolean;
   level: FlowLevel;
   status: RunStatus;
+  stop: RouteStop | null;
+  paused: boolean;
   currentSeq: number | null;
   stepIndex: number;
   stepCount: number;

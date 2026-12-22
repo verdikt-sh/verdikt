@@ -5,6 +5,8 @@ import type {
   StepsOfRun,
   StepsOfRunRead,
   StepScriptRuns,
+  StepRerun,
+  SubFlowRun,
   TaskRun,
 } from "@repo/sdk";
 import type { ShortcutFired } from "@repo/sdk/electron-bridge";
@@ -34,6 +36,7 @@ const host = vi.hoisted(() => ({
     vi.fn<
       (input: { runId: string; seq: number }) => Promise<FlowRunStepRead>
     >(),
+  resumeRun: vi.fn<(input: { runId: string }) => Promise<StepRerun>>(),
   shortcuts: new Set<(fired: ShortcutFired) => void>(),
 }));
 
@@ -41,7 +44,11 @@ vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   return fakeHost(
     {
-      flow: { stepsOfRun: host.stepsOfRun, runStep: host.runStep },
+      flow: {
+        stepsOfRun: host.stepsOfRun,
+        runStep: host.runStep,
+        resumeRun: host.resumeRun,
+      },
       script: { runs: host.runs },
       comment: { author: host.author },
     },
@@ -176,6 +183,8 @@ const RUN: TaskRun = {
   keptFrom: null,
   numbered: false,
   status: "running",
+  stop: null,
+  paused: false,
   stepIndex: 1,
   stepCount: 3,
   outputs: [],
@@ -211,6 +220,7 @@ beforeEach(async () => {
       },
     ],
   });
+  host.resumeRun.mockReset();
   host.author.mockReset();
   host.author.mockResolvedValue({
     id: "0190a4c0-0000-7000-8000-0000000000cc",
@@ -365,6 +375,63 @@ it("says where a failed run stopped", async () => {
   renderLine({ ...RUN, status: "failed" });
 
   expect(await within(await line()).findByText("Failed at test")).toBeVisible();
+});
+
+function failedAt<Step extends { seq: number }>(step: Step) {
+  return step.seq === 2 ? { ...step, status: "failed" as const } : step;
+}
+
+it("says Failed in red, on the run and on its step, while the run waits on a failed step", async () => {
+  host.stepsOfRun.mockResolvedValue({
+    ...STEPS,
+    steps: STEPS.steps.map((step) =>
+      step.id === "test"
+        ? { ...step, status: "failed", stepRuns: step.stepRuns.map(failedAt) }
+        : step,
+    ),
+  });
+  renderLine({
+    ...RUN,
+    status: "waiting",
+    stop: { kind: "failed" },
+    steps: RUN.steps.map(failedAt),
+  });
+
+  const button = await line();
+  expect(await within(button).findByText("Failed at test")).toHaveClass(
+    "text-destructive",
+  );
+  expect(within(button).getByRole("img", { name: "Failed" })).toBeVisible();
+  expect(within(button).getAllByTestId("run-segment")[1]).toHaveClass(
+    "bg-destructive",
+  );
+
+  await userEvent.click(button);
+  const steps = await screen.findByRole("list", { name: "Steps" });
+  const [build, test] = within(steps).getAllByRole("listitem");
+  if (build === undefined || test === undefined) throw new Error("no step");
+  for (const said of within(test).getAllByText("Failed")) {
+    expect(said).toHaveClass("text-destructive");
+  }
+  expect(within(build).getByText("Done")).not.toHaveClass("text-destructive");
+});
+
+it("says a run is paused and resumes it", async () => {
+  host.resumeRun.mockResolvedValue({ target: null });
+  renderLine({
+    ...RUN,
+    stop: { kind: "paused" },
+    paused: true,
+    status: "waiting",
+    steps: RUN.steps.map((step) => ({ ...step, status: "success" })),
+  });
+
+  const button = await line();
+  expect(await within(button).findByText("Paused at test")).toBeVisible();
+  expect(within(button).getByRole("img", { name: "Paused" })).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Resume" }));
+
+  expect(host.resumeRun).toHaveBeenCalledExactlyOnceWith({ runId: "run-1" });
 });
 
 it("calls a run from the working tree a local version", async () => {
@@ -1028,6 +1095,8 @@ const RUN_WITH_SUB_FLOW: TaskRun = {
         runId: "child",
         flowName: "final",
         status: "running",
+        stop: null,
+        paused: false,
         stepIndex: 1,
         stepCount: 2,
         steps: [
@@ -1068,6 +1137,75 @@ it("lists the sub-steps of a flow: step under it, each opening its session or it
     "href",
     `/tasks/${TASK_ID}/runs/child/steps/1`,
   );
+});
+
+function withPausedChild(): TaskRun {
+  const steps = RUN_WITH_SUB_FLOW.steps.at(-1)?.sub?.steps ?? [];
+  return withChild({
+    status: "waiting",
+    stop: { kind: "paused" },
+    paused: true,
+    steps: steps.map((step) => ({ ...step, status: "success" })),
+  });
+}
+
+function withChild(over: Partial<SubFlowRun>): TaskRun {
+  return {
+    ...RUN_WITH_SUB_FLOW,
+    steps: RUN_WITH_SUB_FLOW.steps.map((step) =>
+      step.sub === null ? step : { ...step, sub: { ...step.sub, ...over } },
+    ),
+  };
+}
+
+it("says on the run and on the step that a sub-flow stopped on a failure waits for a decision, and opens the sub-step", async () => {
+  host.stepsOfRun.mockResolvedValue(WITH_SUB_FLOW);
+  const child = RUN_WITH_SUB_FLOW.steps.at(-1)?.sub?.steps ?? [];
+  renderLine(
+    withChild({
+      status: "waiting",
+      stop: { kind: "failed" },
+      steps: child.map((step) =>
+        step.seq === 1 ? { ...step, status: "failed" } : step,
+      ),
+    }),
+  );
+
+  const button = await line();
+  expect(
+    await within(button).findByText("ship · sub-flow waits for a decision"),
+  ).toHaveClass("text-destructive");
+  expect(screen.getByRole("link", { name: "Open step" })).toHaveAttribute(
+    "href",
+    `/tasks/${TASK_ID}/runs/child/steps/1`,
+  );
+  expect(
+    screen.queryByRole("button", { name: "Resume" }),
+  ).not.toBeInTheDocument();
+
+  await userEvent.click(button);
+  const steps = await screen.findByRole("list", { name: "Steps" });
+  expect(
+    within(steps).getByText("Sub-flow waits for a decision"),
+  ).toBeVisible();
+  expect(within(steps).getByText("Failed")).toHaveClass("text-destructive");
+});
+
+it("says on the run and on the step that a sub-flow is paused, and resumes the sub-flow", async () => {
+  host.stepsOfRun.mockResolvedValue(WITH_SUB_FLOW);
+  host.resumeRun.mockResolvedValue({ target: null });
+  renderLine(withPausedChild());
+
+  const button = await line();
+  expect(
+    await within(button).findByText("ship · sub-flow paused"),
+  ).toBeVisible();
+  await userEvent.click(button);
+  const steps = await screen.findByRole("list", { name: "Steps" });
+  expect(within(steps).getByText("Sub-flow paused")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Resume" }));
+
+  expect(host.resumeRun).toHaveBeenCalledExactlyOnceWith({ runId: "child" });
 });
 
 it("names no flow on a step that runs none", async () => {
@@ -1180,6 +1318,24 @@ it("draws a flow: step in the graph as a frame named after it and its flow, hold
       .getAllByRole("button", { name: /\/build|scripts\/test\.sh/ })
       .map((button) => button.dataset.step),
   ).toEqual(["build", "test"]);
+});
+
+it("says on the frame of a flow: step that its sub-flow is paused", async () => {
+  host.stepsOfRun.mockImplementation(({ runId }) =>
+    Promise.resolve(runId === "child" ? CHILD_STEPS : WITH_SUB_FLOW),
+  );
+  host.runStep.mockResolvedValue({
+    run: FLOW_WITH_SUB_FLOW,
+    seq: 2,
+    taskId: TASK_ID,
+  });
+  const graph = await showGraph(withPausedChild());
+
+  expect(
+    await within(graph).findByRole("group", {
+      name: "ship · /final · paused",
+    }),
+  ).toBeInTheDocument();
 });
 
 it("draws a flow: step as a single node while its child has not started", async () => {

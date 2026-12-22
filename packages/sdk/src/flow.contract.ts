@@ -151,6 +151,8 @@ export const flowRunSchema = z.strictObject({
   parent: runParentSchema.nullable(),
 });
 
+export const runStopSchema = flowRunSchema.pick({ stop: true });
+
 export const flowRunReadSchema = flowRunSchema.nullable();
 
 export const taskRunStepSchema = subStepSchema.extend({
@@ -165,6 +167,8 @@ export const taskRunSchema = z.strictObject({
   keptFrom: z.number().int().positive().nullable(),
   numbered: z.boolean(),
   status: runStatusSchema,
+  stop: routeStopSchema.nullable(),
+  paused: z.boolean(),
   stepIndex: z.number().int().nonnegative(),
   stepCount: z.number().int().nonnegative(),
   steps: z.array(taskRunStepSchema),
@@ -389,6 +393,7 @@ export type FlowRunInput = z.infer<typeof flowRunInputSchema>;
 export type NextStepInput = z.infer<typeof nextStepInputSchema>;
 export type FlowRun = z.infer<typeof flowRunSchema>;
 export type RouteStop = z.infer<typeof routeStopSchema>;
+export type RunStop = z.infer<typeof runStopSchema>;
 export type AnswerStop = z.infer<typeof answerStopSchema>;
 export type LimitStop = z.infer<typeof limitStopSchema>;
 export type FailedStop = z.infer<typeof failedStopSchema>;

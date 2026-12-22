@@ -117,6 +117,7 @@ export type TreeRow =
       kind: "variants";
       key: VariantsRowKey;
       aside: string | null;
+      attention: RunAttention;
     } & RunChild)
   | ({
       kind: "variant";

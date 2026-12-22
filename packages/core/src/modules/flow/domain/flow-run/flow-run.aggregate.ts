@@ -40,7 +40,10 @@ import type {
 } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
 import { FlowStepFailedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-failed.event";
 import { PendingEventsVO } from "@repo/core/modules/flow/domain/flow-run/pending-events/pending-events.vo";
-import { RunPathVO } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
+import {
+  type RouteStop,
+  RunPathVO,
+} from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
 import { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import { StepRunsEntity } from "@repo/core/modules/flow/domain/flow-run/step-runs/step-runs.entity";
 import {
@@ -668,6 +671,26 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
   public isLaneAt(seq: number): boolean {
     const step = this.stepAt(seq);
     return step !== null && this.isLane(step);
+  }
+
+  public stopAt(seq: number): RouteStop | null {
+    const stop = this.path().stop();
+    if (this.currentStep()?.seq === seq) {
+      return stop;
+    }
+    const step = this.stepAt(seq);
+    const failedBeside =
+      step !== null &&
+      step.isIn("failed") &&
+      this.isLane(step) &&
+      step.parentSeq === this.currentPlay()?.seq;
+    return failedBeside && stop?.kind === "failed" ? stop : null;
+  }
+
+  public shownStatusOf(seq: number): RunStatus | null {
+    return this.stopAt(seq)?.kind === "needs"
+      ? "waiting"
+      : (this.stepAt(seq)?.status ?? null);
   }
 
   public sessionFrom(): string | null {

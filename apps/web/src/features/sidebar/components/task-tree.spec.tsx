@@ -247,6 +247,8 @@ it("shows a task's flow run as a node of its steps, and opens a script step's lo
     keptFrom: null,
     numbered: false,
     status: "running",
+    stop: null,
+    paused: false,
     stepIndex: 1,
     stepCount: 8,
     outputs: [],
@@ -335,7 +337,7 @@ it("nests the variants of a step under its line, and opens a variant that was no
     dir: null,
     documents: `variants/${variant.label}`,
     budget: null,
-    budgetReached: false,
+    budgetReached: index === 1,
     failure: null,
     worktree: index === 0 ? "try-careful" : null,
     ...variant,
@@ -349,6 +351,8 @@ it("nests the variants of a step under its line, and opens a variant that was no
     keptFrom: null,
     numbered: false,
     status: "running",
+    stop: null,
+    paused: false,
     stepIndex: 1,
     stepCount: 3,
     outputs: [],
@@ -387,12 +391,18 @@ it("nests the variants of a step under its line, and opens a variant that was no
   });
   expect(group).toHaveAttribute("aria-level", "3");
   expect(within(group).getByText("careful kept")).toBeVisible();
+  expect(
+    within(group).getByRole("img", { name: "Step failed" }),
+  ).toBeInTheDocument();
   const kept = screen.getByRole("treeitem", {
     name: "careful, try-careful worktree, kept",
   });
   expect(kept).toHaveAttribute("aria-level", "4");
   expect(within(kept).getByText("try-careful")).toBeVisible();
   expect(kept).toHaveTextContent(/^careful try-careful$/u);
+  expect(
+    within(kept).queryByRole("img", { name: "Step failed" }),
+  ).not.toBeInTheDocument();
   const terse = screen.getByRole("treeitem", { name: "terse, not kept" });
   expect(within(terse).getByRole("link", { name: "terse" })).toHaveAttribute(
     "href",
@@ -423,6 +433,8 @@ function subFlowRun(): TaskRun {
     keptFrom: null,
     numbered: false,
     status: "running",
+    stop: null,
+    paused: false,
     stepIndex: 0,
     stepCount: 1,
     outputs: [],
@@ -449,6 +461,8 @@ function subFlowRun(): TaskRun {
           runId: CHILD,
           flowName: "final",
           status: "running",
+          stop: null,
+          paused: false,
           stepIndex: 0,
           stepCount: 1,
           steps: [
@@ -501,6 +515,38 @@ it("nests the sub-steps of a flow: step at level 4, and opens a sub-step's sessi
     taskId: FIRST,
     sessionId: SESSION,
   });
+});
+
+it("shows a paused sub-flow on its step and on its run", async () => {
+  withRoomForRows();
+  const base = subFlowRun();
+  const { tree } = await renderTree(null, [
+    {
+      ...base,
+      steps: base.steps.map((step) => ({
+        ...step,
+        sub:
+          step.sub === null
+            ? null
+            : {
+                ...step.sub,
+                status: "waiting" as const,
+                stop: { kind: "paused" as const },
+                paused: true,
+              },
+      })),
+    },
+  ]);
+  fireEvent.keyDown(tree, { key: "ArrowDown" });
+  fireEvent.keyDown(tree, { key: "ArrowRight" });
+
+  for (const name of [/\/ship/u, "final · /final"]) {
+    expect(
+      within(screen.getByRole("treeitem", { name })).getByRole("img", {
+        name: "Sub-flow paused",
+      }),
+    ).toBeInTheDocument();
+  }
 });
 
 it("folds a flow: step on a click on its chevron, and unfolds it on the next", async () => {
@@ -623,6 +669,8 @@ it("keeps the agent of a step that differs from the task's in view, apart from t
     keptFrom: null,
     numbered: false,
     status: "running",
+    stop: null,
+    paused: false,
     stepIndex: 0,
     stepCount: 2,
     outputs: [],

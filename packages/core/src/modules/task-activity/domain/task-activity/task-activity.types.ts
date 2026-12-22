@@ -41,6 +41,7 @@ export interface ActivityRun {
   flowName: string;
   personal: boolean;
   status: RunStatus;
+  failedStop: boolean;
   currentSeq: number | null;
   stepIndex: number;
   stepCount: number;

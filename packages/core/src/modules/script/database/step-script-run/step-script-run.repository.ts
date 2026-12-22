@@ -96,6 +96,7 @@ export class StepScriptRunRepository implements StepScriptRunRepositoryPort {
             missing_command: update.ref("excluded.missing_command"),
             log: update.ref("excluded.log"),
             diff: update.ref("excluded.diff"),
+            started_at: update.ref("excluded.started_at"),
             ended_at: update.ref("excluded.ended_at"),
           })),
         )

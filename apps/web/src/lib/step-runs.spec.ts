@@ -3,21 +3,26 @@ import type {
   StepWithRuns,
   StepsOfRun,
   StepScriptRunRow,
+  SubFlowRun,
   TaskRun,
 } from "@repo/sdk";
 import { describe, expect, it } from "vitest";
 
 import { lanesOf } from "~/lib/lanes";
+import { runSummary } from "~/lib/run-summary";
 import {
   leftVariantAt,
   stepRunsAt,
   roundText,
-  runSummary,
   stepLabel,
   stepLines,
-  variantMarkOf,
   variantPartAt,
 } from "~/lib/step-runs";
+import { variantMarkOf } from "~/lib/step-variants";
+
+function shownLines(run: StepsOfRun, scripts: readonly StepScriptRunRow[]) {
+  return stepLines({ run, scripts, runSteps: [] });
+}
 
 function sessionStepRun(
   seq: number,
@@ -165,7 +170,7 @@ describe("roundText", () => {
 });
 
 describe("stepLines", () => {
-  const lines = stepLines(LOOPED, SCRIPTS);
+  const lines = shownLines(LOOPED, SCRIPTS);
 
   it("gives one line per step of the flow, a script as a log", () => {
     expect(lines.map((line) => [line.id, line.kind])).toEqual([
@@ -248,7 +253,7 @@ describe("stepLines", () => {
   });
 
   it("counts the items of a foreach step, even a single one", () => {
-    const [line] = stepLines(
+    const [line] = shownLines(
       {
         ...LOOPED,
         steps: [
@@ -273,7 +278,7 @@ describe("stepLines", () => {
   });
 
   it("leaves the exit code out while a script still runs", () => {
-    const [line] = stepLines(
+    const [line] = shownLines(
       {
         ...LOOPED,
         steps: [
@@ -347,7 +352,7 @@ function tried(variants: NonNullable<StepRun["variants"]>): StepsOfRun {
 
 describe("stepLines, a step of variants", () => {
   it("counts every variant, says which one plays, and lists the queued ones with no link", () => {
-    const [line] = stepLines(
+    const [line] = shownLines(
       tried([
         variant({ label: "careful", rank: 1, status: "success", seq: 1 }),
         variant({
@@ -422,13 +427,13 @@ describe("stepLines, a step of variants", () => {
       })),
     };
 
-    const [line] = stepLines(parts, []);
+    const [line] = shownLines(parts, []);
 
     expect(line).toMatchObject({ pill: "2 parts", state: "part 1 of 2" });
   });
 
   it("says which variant was kept once the choice is made, and lists no variants for an ordinary foreach", () => {
-    const [line] = stepLines(
+    const [line] = shownLines(
       tried([
         variant({
           label: "careful",
@@ -457,7 +462,7 @@ describe("stepLines, a step of variants", () => {
       "bg-variant-1",
       "bg-variant-2",
     ]);
-    expect(stepLines(LOOPED, [])[0]?.variants).toBeNull();
+    expect(shownLines(LOOPED, [])[0]?.variants).toBeNull();
   });
 
   it("says budget reached for a variant stopped at its budget, with its declared limit and never a count of tokens used", () => {
@@ -473,7 +478,7 @@ describe("stepLines, a step of variants", () => {
       stopped,
       variant({ label: "terse", rank: 2, status: "running", seq: 2 }),
     ];
-    const [line] = stepLines(tried(variants), []);
+    const [line] = shownLines(tried(variants), []);
 
     expect(line?.variants?.map(({ note }) => note)).toEqual([
       "skill /implement · opus · budget reached",
@@ -482,6 +487,11 @@ describe("stepLines, a step of variants", () => {
     expect(line?.variants?.some(({ note }) => /\d|tokens/u.test(note))).toBe(
       false,
     );
+    expect(line?.variants?.[0]?.look).toMatchObject({
+      label: "Budget reached",
+      glyph: "failed",
+      current: "danger",
+    });
     expect(variants.map((one) => variantMarkOf(one))).toEqual([
       "budget reached",
       "working",
@@ -500,7 +510,7 @@ describe("stepLines, a step of variants", () => {
       }),
       variant({ label: "terse", rank: 2, status: "success", seq: 2 }),
     ]);
-    const [line] = stepLines(steps, []);
+    const [line] = shownLines(steps, []);
 
     expect(line?.variants?.map(({ failure }) => failure)).toEqual([
       "Its changes could not be set aside.",
@@ -508,7 +518,7 @@ describe("stepLines, a step of variants", () => {
     ]);
     expect(line?.keepFailure).toBeNull();
 
-    const [kept] = stepLines(
+    const [kept] = shownLines(
       {
         ...steps,
         steps: steps.steps.map((step) => ({
@@ -522,6 +532,50 @@ describe("stepLines, a step of variants", () => {
       [],
     );
     expect(kept?.keepFailure).toBe("The winner could not be applied.");
+  });
+
+  it("shows a variant by the sub-flow it plays, by its failure, and by its colour alone once the choice is made", () => {
+    const failed = variant({ label: "a", rank: 1, status: "failed", seq: 1 });
+    const steps = tried([
+      failed,
+      variant({ label: "b", rank: 2, status: "running", seq: 2 }),
+      variant({ label: "c", rank: 3, failure: "No worktree." }),
+      { ...failed, label: "d", rank: 4, seq: 4, kept: "not-kept" },
+    ]);
+    const child: SubFlowRun = {
+      runId: "child",
+      flowName: "final",
+      status: "waiting",
+      stop: { kind: "paused" },
+      paused: true,
+      stepIndex: 0,
+      stepCount: 1,
+      steps: [],
+    };
+    const [line] = stepLines({
+      run: steps,
+      scripts: [],
+      runSteps: steps.steps.flatMap((step) =>
+        step.stepRuns.map((stepRun) => ({
+          ...stepRun,
+          sub: stepRun.seq === 2 ? child : null,
+        })),
+      ),
+    });
+
+    expect(
+      line?.variants?.map(({ look, note, live }) => ({
+        glyph: look?.glyph,
+        state: note.split(" · ").at(-1),
+        live,
+      })),
+    ).toEqual([
+      { glyph: "failed", state: "Failed", live: false },
+      { glyph: "paused", state: "Sub-flow paused", live: false },
+      { glyph: "failed", state: "Failed", live: false },
+      { glyph: undefined, state: "not kept", live: false },
+    ]);
+    expect(line?.state).toBe("Sub-flow paused");
   });
 });
 
@@ -551,6 +605,8 @@ describe("leftVariantAt", () => {
       keptFrom: null,
       numbered: false,
       status: "success",
+      stop: null,
+      paused: false,
       stepIndex: 1,
       stepCount: 2,
       outputs: [],
@@ -615,6 +671,8 @@ describe("runSummary", () => {
     keptFrom: null,
     numbered: false,
     status: "running",
+    stop: null,
+    paused: false,
     stepIndex: 3,
     stepCount: 5,
     outputs: [],
@@ -629,6 +687,75 @@ describe("runSummary", () => {
       place: "Step 4 of 5",
       open: { kind: "session", sessionId: "s-review-2" },
     });
+  });
+
+  it("says a run stopped on its failed step failed there, and what its sub-flow waits for, opening the sub-step", () => {
+    const [plan] = run.steps;
+    if (plan === undefined) throw new Error("no step");
+    const failed = { ...plan, status: "failed" as const };
+    const child: SubFlowRun = {
+      runId: "child",
+      flowName: "final",
+      status: "waiting",
+      stop: { kind: "failed" },
+      paused: false,
+      stepIndex: 0,
+      stepCount: 1,
+      steps: [{ ...failed, target: { kind: "step", runId: "child", seq: 0 } }],
+    };
+
+    expect(
+      runSummary(
+        {
+          ...run,
+          status: "waiting",
+          stop: { kind: "failed" },
+          stepIndex: 0,
+          steps: [failed],
+        },
+        LOOPED,
+      ),
+    ).toEqual({ text: "Failed at plan", place: null, open: plan.target });
+    expect(
+      runSummary(
+        {
+          ...run,
+          stepIndex: 0,
+          steps: [{ ...plan, status: "running", sub: child }],
+        },
+        LOOPED,
+      ),
+    ).toEqual({
+      text: "plan · sub-flow waits for a decision",
+      place: "Step 1 of 5",
+      open: { kind: "step", runId: "child", seq: 0 },
+    });
+  });
+
+  it("opens the question a sub-flow asks, not a step that failed before it", () => {
+    const [plan] = run.steps;
+    if (plan === undefined) throw new Error("no step");
+    const target = { kind: "step", runId: "child", seq: 1 } as const;
+    const child: SubFlowRun = {
+      runId: "child",
+      flowName: "final",
+      status: "suspended",
+      stop: null,
+      paused: false,
+      stepIndex: 1,
+      stepCount: 2,
+      steps: [
+        { ...plan, status: "failed" },
+        { ...plan, status: "suspended", target },
+      ],
+    };
+
+    expect(
+      runSummary(
+        { ...run, steps: [{ ...plan, status: "running", sub: child }] },
+        LOOPED,
+      ).open,
+    ).toEqual(target);
   });
 
   it("says Done once the run succeeded, with nothing to open", () => {

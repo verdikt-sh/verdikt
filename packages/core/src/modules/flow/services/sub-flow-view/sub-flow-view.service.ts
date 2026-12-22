@@ -38,6 +38,8 @@ export class SubFlowViewService {
       runId: child.id,
       flowName: child.snapshot.name,
       status: child.status,
+      stop: child.path().stop(),
+      paused: child.isPaused(),
       stepIndex: current === null ? 0 : child.path().placeOf(current.seq),
       stepCount: child.snapshot.steps.length,
       steps: child.steps.flatMap(

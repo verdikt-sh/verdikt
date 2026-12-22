@@ -1,3 +1,4 @@
+import type { RouteStop } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
 import type {
   OutputType,
   RunStatus,
@@ -88,6 +89,8 @@ export interface SubFlowRunResponseDto {
   runId: string;
   flowName: string;
   status: RunStatus;
+  stop: RouteStop | null;
+  paused: boolean;
   stepIndex: number;
   stepCount: number;
   steps: SubStepResponseDto[];
@@ -119,6 +122,8 @@ export interface TaskRunResponseDto {
   keptFrom: number | null;
   numbered: boolean;
   status: RunStatus;
+  stop: RouteStop | null;
+  paused: boolean;
   stepIndex: number;
   stepCount: number;
   steps: TaskRunStepResponseDto[];

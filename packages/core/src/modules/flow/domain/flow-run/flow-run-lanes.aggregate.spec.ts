@@ -269,6 +269,44 @@ describe("FlowRunAggregate, the own lanes of a foreach: step", () => {
     expect(run.variantPhase()).toStrictEqual({ kind: "setting-aside", seq: 0 });
   });
 
+  it("gives the stop to each lane that failed and to the last one, once every lane ended, never to a lane that worked", () => {
+    const run = launched(PARTS, PICK, SHIP);
+    ready(run);
+    ended(run, { seq: 1, status: "failed" });
+
+    expect(run.stopAt(1)).toBeNull();
+
+    ended(run, { seq: 2 });
+    ended(run, { seq: 3 });
+    setAside(run, 0);
+
+    expect(run.stopAt(1)).toEqual({ kind: "failed" });
+    expect(run.stopAt(2)).toBeNull();
+    expect(run.stopAt(3)).toEqual({ kind: "failed" });
+  });
+
+  it("gives a limit to the last lane alone, the only one that can take one more round", () => {
+    const run = launched(
+      {
+        ...PARTS,
+        route: {
+          answer: null,
+          max: 0,
+          next: { kind: "jump", to: { kind: "step", id: "parts" } },
+        },
+      },
+      PICK,
+    );
+    ready(run);
+    ended(run, { seq: 1, status: "failed" });
+    ended(run, { seq: 2 });
+    ended(run, { seq: 3 });
+    setAside(run, 0);
+
+    expect(run.stopAt(1)).toBeNull();
+    expect(run.stopAt(3)).toMatchObject({ kind: "limit" });
+  });
+
   it("fails the lane whose worktree could not be made, and starts the others", () => {
     const run = launched(PARTS, PICK, SHIP);
 

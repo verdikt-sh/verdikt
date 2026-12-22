@@ -65,7 +65,7 @@ export class FlowRunRowService {
       looped: run.steps.some(
         (other) => other.stepId === step.stepId && other.round !== step.round,
       ),
-      status: step.status,
+      status: run.shownStatusOf(step.seq) ?? step.status,
       target,
       kept: step.isKept(),
       agent: this.agentOf(played, step.item?.value ?? null),

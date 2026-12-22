@@ -1,14 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 
-import { StatusGlyph } from "~/components/status-glyph";
+import { RunGlyph } from "~/components/run-glyph";
 import {
   AttentionMarks,
   useRowAttention,
 } from "~/features/sidebar/components/attention-marks";
 import { RowAgent } from "~/features/sidebar/components/row-agent";
 import { namedWithAgent, type TreeRow } from "~/features/sidebar/lib/tree-rows";
-import { statusLook } from "~/lib/run-status";
+import { stepLook } from "~/lib/run-look";
 
 type StepRowProps = {
   row: Extract<TreeRow, { kind: "step" }>;
@@ -47,7 +47,7 @@ export function StepRow({ row, selected, drop }: StepRowProps) {
         </span>
       )}
       <span className="flex size-4 shrink-0 items-center justify-center group-data-dim/row:opacity-65">
-        <StatusGlyph status={statusLook(row.step.status).glyph} />
+        <RunGlyph look={stepLook(row.step)} />
       </span>
       <span className="flex min-w-0 flex-1 items-center gap-1">
         <Link

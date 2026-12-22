@@ -4,6 +4,7 @@ import type {
   SubStepResponseDto,
   TaskRunStepResponseDto,
 } from "@repo/core/modules/flow/queries/list-task-runs/list-task-runs.response.dto";
+import { toRouteStop } from "@repo/host/rpc/mappers/flow-route-stop.mapper";
 import {
   toSessionTarget,
   toStepRunTarget,
@@ -40,6 +41,8 @@ export function toSubFlowRun(sub: SubFlowRunResponseDto): SubFlowRun {
     runId: sub.runId,
     flowName: sub.flowName,
     status: sub.status,
+    stop: toRouteStop(sub).stop,
+    paused: sub.paused,
     stepIndex: sub.stepIndex,
     stepCount: sub.stepCount,
     steps: sub.steps.map(toSubStep),

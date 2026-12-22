@@ -198,7 +198,7 @@ function PausedBanner({ taskId, run }: { taskId: string; run: FlowRun }) {
       role="status"
       icon={<Pause aria-hidden="true" />}
       title={messageText(
-        run.stop?.kind === "paused" ? "FLOW_STEP.PAUSED" : "FLOW_STEP.PAUSING",
+        run.status === "waiting" ? "FLOW_STEP.PAUSED" : "FLOW_STEP.PAUSING",
       )}
       actions={[
         {

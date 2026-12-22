@@ -210,6 +210,9 @@ describe("FlowRunAggregate, when a step fails or the app stops", () => {
     });
     expect(run.status).toBe("waiting");
     expect(run.path().stop()).toEqual({ kind: "needs", steps: ["check"] });
+    expect(run.path().statuses().at(-1)).toBe("waiting");
+    expect(run.shownStatusOf(2)).toBe("waiting");
+    expect(run.shownStatusOf(0)).toBe("success");
     expect(run.rerun({ seq: 2, sessionId: "session-3", at: LATER })).toBeNull();
     expect(run.skip({ seq: 2, nextSessionId: null, at: LATER })).toEqual({
       kind: "over",

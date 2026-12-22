@@ -1,19 +1,25 @@
 import type { SessionStatus, StepStatus } from "@repo/sdk";
 
 import { formatCount } from "~/lib/format";
-import type { StatusRole } from "~/lib/session-status";
+import { messageOf } from "~/lib/messages";
+import { ROLE_CLASSES, type StatusRole } from "~/lib/session-status";
 
-type StatusLook = {
+export type RunLook = {
   label: string;
-  glyph: SessionStatus;
+  glyph: SessionStatus | "paused";
   current: StatusRole;
   over: boolean;
   stopped: boolean;
 };
 
+type StatusLook = RunLook & { glyph: SessionStatus };
+
+type PauseState = "paused" | "pausing";
+
 type StatusShown = NonNullable<StepStatus> | "unreached";
 
-const STATUS_LOOK: Record<StatusShown, StatusLook> = {
+const STATUS_LOOK: Record<StatusShown, StatusLook> &
+  Record<PauseState, RunLook> = {
   running: {
     label: "Working",
     glyph: "working",
@@ -70,6 +76,20 @@ const STATUS_LOOK: Record<StatusShown, StatusLook> = {
     over: true,
     stopped: false,
   },
+  paused: {
+    label: messageOf("FLOW.PAUSED_NAME").text,
+    glyph: "paused",
+    current: "muted",
+    over: false,
+    stopped: true,
+  },
+  pausing: {
+    label: messageOf("FLOW.PAUSING_NAME").text,
+    glyph: "paused",
+    current: "muted",
+    over: false,
+    stopped: true,
+  },
   unreached: {
     label: "Not reached",
     glyph: "idle",
@@ -79,8 +99,14 @@ const STATUS_LOOK: Record<StatusShown, StatusLook> = {
   },
 };
 
-export function statusLook(status: StepStatus): StatusLook {
+export function statusLook(status: StepStatus): StatusLook;
+export function statusLook(status: StepStatus | PauseState): RunLook;
+export function statusLook(status: StepStatus | PauseState): RunLook {
   return STATUS_LOOK[status ?? "unreached"];
+}
+
+export function failureClass({ current }: RunLook): string | null {
+  return current === "danger" ? ROLE_CLASSES[current] : null;
 }
 
 export function stepPlace(index: number, count: number): string {

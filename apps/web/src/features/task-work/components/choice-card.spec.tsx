@@ -127,6 +127,8 @@ function taskRunOf(variants: RunVariant[]): TaskRun {
     keptFrom: null,
     numbered: false,
     status: "suspended",
+    stop: null,
+    paused: false,
     stepIndex: 1,
     stepCount: 2,
     outputs: [],

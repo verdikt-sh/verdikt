@@ -212,8 +212,12 @@ export class RunPathVO extends ValueObject<RunPathProps> {
     const { runStatus } = this.props;
     const current = this.plays().at(-1);
     const at = current === undefined ? null : this.indexOf(current.stepId);
+    const needs = this.stop()?.kind === "needs";
     return this.props.steps.map(({ id }, index): StepStatus => {
       const played = this.plays().findLast((step) => step.stepId === id);
+      if (played !== undefined && played === current && needs) {
+        return "waiting";
+      }
       if (played !== undefined) {
         return this.isSkipped(played) ? "skipped" : played.status;
       }

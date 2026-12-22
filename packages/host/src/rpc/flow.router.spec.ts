@@ -210,6 +210,8 @@ describe("the flow routes", () => {
     expect(ended).toEqual(
       expect.objectContaining({
         status: "running",
+        stop: null,
+        paused: false,
         stepIndex: 0,
         next: { kind: "session", sessionId: expect.any(String) },
       }),
@@ -251,6 +253,8 @@ describe("the flow routes", () => {
           keptFrom: null,
           numbered: false,
           status: "running",
+          stop: null,
+          paused: false,
           stepIndex: 1,
           stepCount: 2,
           steps: [
@@ -546,6 +550,8 @@ describe("the flow routes", () => {
       runId: expect.any(String),
       flowName: "final",
       status: "running",
+      stop: null,
+      paused: false,
       stepIndex: 0,
       stepCount: 1,
       steps: [

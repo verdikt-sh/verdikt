@@ -61,6 +61,8 @@ function sub(options: Partial<SubFlowRun> = {}): SubFlowRun {
     runId: "child",
     flowName: "final",
     status: "running",
+    stop: null,
+    paused: false,
     stepIndex: 1,
     stepCount: 2,
     steps: [
@@ -140,6 +142,8 @@ function run(child: SubFlowRun | null, options: Partial<TaskRun> = {}) {
     keptFrom: null,
     numbered: false,
     status: "running",
+    stop: null,
+    paused: false,
     stepIndex: 1,
     stepCount: 2,
     outputs: [],
@@ -512,10 +516,10 @@ describe("a workflow: step in the sidebar", () => {
   });
 });
 
-const careful = {
+const careful: NonNullable<TaskRunStep["variants"]>[number] = {
   label: "careful",
   rank: 1,
-  status: "running" as const,
+  status: "running",
   kept: null,
   skill: null,
   model: null,
@@ -541,9 +545,7 @@ function waitingSub(status: TaskRunStep["status"] = "suspended") {
 function attentionAt(rows: readonly TreeRow[], key: string) {
   const row = rowOf(rows, key);
   if (row?.kind === "task") return row.steps;
-  if (row?.kind === "run" || row?.kind === "step" || row?.kind === "variant") {
-    return row.attention;
-  }
+  if (row !== undefined && "attention" in row) return row.attention;
   throw new Error(`no row ${key} that carries attention`);
 }
 
@@ -632,6 +634,79 @@ describe("a step that needs you deep in a run", () => {
     });
 
     expect(row).toMatchObject({ steps: { failed: true } });
+  });
+
+  it("marks the variant that failed or reached its budget and the line of its step, never the variants beside it", () => {
+    const deep = { ...careful, label: "deep", rank: 2, seq: 2 };
+    const terse = { ...careful, label: "terse", rank: 3, seq: 3 };
+    const marksOf = (over: Partial<typeof deep>) => {
+      const variants = [careful, { ...deep, ...over }, terse];
+      const steps = [1, 2, 3].map((seq) => ({
+        ...finalStep(null),
+        seq,
+        stepId: "try",
+        target: { kind: "step" as const, runId: "r", seq },
+        variants,
+      }));
+      return toTreeRows([flowTask], { expanded, runs: [run(null, { steps })] })
+        .filter((row) => row.kind === "variants" || row.kind === "variant")
+        .map(({ label, attention }) => ({ label, failed: attention.failed }));
+    };
+
+    const marked = [
+      { label: "try · 3 variants", failed: true },
+      { label: "careful", failed: false },
+      { label: "deep", failed: true },
+      { label: "terse", failed: false },
+    ];
+    expect(marksOf({ budgetReached: true })).toEqual(marked);
+    expect(marksOf({ status: "failed" })).toEqual(marked);
+    expect(marksOf({}).filter(({ failed }) => failed)).toEqual([]);
+  });
+
+  it("marks the line of a step none of whose variants could start", () => {
+    const unstarted = { ...careful, status: null, seq: null };
+    const step = {
+      ...finalStep(null),
+      stepId: "try",
+      status: "failed" as const,
+      variants: [
+        { ...unstarted, failure: "No worktree." },
+        { ...unstarted, label: "deep", rank: 2 },
+      ],
+    };
+    const rows = toTreeRows([flowTask], {
+      expanded,
+      runs: [run(null, { steps: [step] })],
+    }).filter((row) => row.kind === "variants" || row.kind === "variant");
+
+    expect(rows).toMatchObject([
+      { label: "try · 2 variants", attention: { failed: true } },
+      { label: "careful", mark: "failed" },
+      { label: "deep", mark: "queued" },
+    ]);
+  });
+
+  it("marks a variant by what the sub-flow it plays waits for", () => {
+    const paused = sub({
+      status: "waiting",
+      stop: { kind: "paused" },
+      paused: true,
+    });
+    const step = {
+      ...finalStep(paused),
+      status: "running" as const,
+      stepId: "try",
+      variants: [careful],
+    };
+    const rows = toTreeRows([flowTask], {
+      expanded,
+      runs: [run(null, { steps: [step] })],
+    });
+
+    expect(rows.find(({ kind }) => kind === "variant")).toMatchObject({
+      mark: "paused",
+    });
   });
 
   it("counts nothing for a step kept from an earlier run", () => {

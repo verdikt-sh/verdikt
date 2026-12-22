@@ -591,6 +591,8 @@ describe("FlowService", () => {
         numbered: false,
         level: "project",
         status: "running",
+        stop: null,
+        paused: false,
         currentSeq: 1,
         stepIndex: 1,
         stepCount: 3,

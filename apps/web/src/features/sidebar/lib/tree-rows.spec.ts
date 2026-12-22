@@ -207,6 +207,8 @@ function run(options: Partial<TaskRun> = {}): TaskRun {
     keptFrom: null,
     numbered: false,
     status: "running",
+    stop: null,
+    paused: false,
     stepIndex: 2,
     stepCount: 4,
     outputs: [],

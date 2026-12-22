@@ -1,20 +1,18 @@
 import type { SessionStatus } from "@repo/sdk";
 
 import { cn } from "~/lib/cn";
-import { SESSION_STATUS_LOOK, type StatusRole } from "~/lib/session-status";
+import {
+  ROLE_CLASSES,
+  SESSION_STATUS_LOOK,
+  type StatusRole,
+} from "~/lib/session-status";
 
 type StatusGlyphProps = {
   status: SessionStatus;
+  name?: string;
 };
 
 type StatusDotProps = React.ComponentProps<"span"> & { tone: StatusRole };
-
-const ROLE_CLASSES: Record<StatusRole, string> = {
-  muted: "text-muted-foreground",
-  strong: "text-foreground",
-  warning: "text-warning",
-  danger: "text-destructive",
-};
 
 const GLYPHS: Record<Exclude<SessionStatus, "idle">, React.ReactNode> = {
   working: (
@@ -67,14 +65,15 @@ const GLYPHS: Record<Exclude<SessionStatus, "idle">, React.ReactNode> = {
   ),
 };
 
-export function StatusGlyph({ status }: StatusGlyphProps) {
+export function StatusGlyph({ status, name }: StatusGlyphProps) {
   if (status === "idle") return null;
   const { label, role } = SESSION_STATUS_LOOK[status];
+  const shown = name ?? label ?? undefined;
   return (
     <span
       role="img"
-      aria-label={label ?? undefined}
-      title={label ?? undefined}
+      aria-label={shown}
+      title={shown}
       className={cn(
         "inline-grid size-3.5 shrink-0 place-items-center",
         ROLE_CLASSES[role],

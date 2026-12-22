@@ -75,6 +75,8 @@ it("counts a session a sub-step of a flow: step plays as one of the run's", () =
       runId: "run-2",
       flowName: "final",
       status: "running",
+      stop: null,
+      paused: false,
       stepIndex: 0,
       stepCount: 1,
       steps: [sessionStep(0, "tell")],

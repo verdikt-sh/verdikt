@@ -969,6 +969,8 @@ it("offers the flow of the task on screen in its own group before Go to, and ope
         runId: "run-1",
         flowName: "ship",
         status: "running",
+        stop: null,
+        paused: false,
         stepIndex: 0,
         stepCount: 3,
         steps: [

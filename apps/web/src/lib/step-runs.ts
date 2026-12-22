@@ -12,17 +12,24 @@ import type {
   TaskRunStep,
 } from "@repo/sdk";
 
-import { capitalized } from "~/lib/capitalized";
 import {
   formatCount,
   formatCounted,
   formatDuration,
   type Noun,
 } from "~/lib/format";
-import { messageOf } from "~/lib/messages";
+import { stepLook, waitingSubFlowOf } from "~/lib/run-look";
 import { formatSessions, sessionsOf } from "~/lib/run-sessions";
-import { statusLook, stepPlace } from "~/lib/run-status";
-import { type VariantColour, variantColourOf } from "~/lib/variant-colour";
+import { type RunLook, statusLook } from "~/lib/run-status";
+import {
+  joinOf,
+  type RunVariant,
+  variantCountOf,
+  type VariantLine,
+  variantLines,
+  variantPlaying,
+  variantsOf,
+} from "~/lib/step-variants";
 
 export type StepRunLine = {
   seq: number;
@@ -30,25 +37,10 @@ export type StepRunLine = {
   pick: string;
   note: string;
   status: RunStatus;
+  look: RunLook;
   target: StepTarget;
   live: boolean;
   at: string;
-};
-
-type RunVariant = NonNullable<TaskRunStep["variants"]>[number];
-
-type Join = TaskRunStep["join"];
-
-export type VariantLine = {
-  rank: number;
-  label: string;
-  note: string;
-  status: RunStatus | null;
-  colour: VariantColour | null;
-  target: StepTarget | null;
-  live: boolean;
-  at: string | null;
-  failure: string | null;
 };
 
 export type StepLine = {
@@ -56,6 +48,7 @@ export type StepLine = {
   id: string;
   kind: "session" | "log";
   status: StepStatus;
+  look: RunLook;
   state: string;
   note: string | null;
   pill: string | null;
@@ -74,17 +67,12 @@ export type StepRunsAt = {
   stepRuns: StepRunLine[];
 };
 
-export type RunSummary = {
-  text: string;
-  place: string | null;
-  open: StepTarget | null;
-};
-
 export type LeftVariant = { variant: RunVariant; target: StepTarget };
 
 type Joined = {
   stepRuns: readonly StepRun[];
   scripts: ReadonlyMap<number, StepScriptRunRow>;
+  subFlows: ReadonlyMap<number, SubFlowRun>;
 };
 
 type Placed = {
@@ -94,16 +82,12 @@ type Placed = {
 };
 
 const ITEM: Noun = { one: "item", other: "items" };
-const VARIANT: Noun = { one: "variant", other: "variants" };
-
-const PART: Noun = { one: "part", other: "parts" };
 const RUN: Noun = { one: "run", other: "runs" };
 const ROUND: Noun = { one: "round", other: "rounds" };
-const BUDGET_REACHED = messageOf("FLOW_STEP.BUDGET_REACHED").text;
 
 export function subFlowAt(
   steps: readonly TaskRunStep[],
-  seq: number,
+  seq: number | null,
 ): SubFlowRun | null {
   return steps.find((step) => step.seq === seq)?.sub ?? null;
 }
@@ -125,7 +109,7 @@ export function roundText(
   return stepRun.round > 0 ? `round ${round}` : "";
 }
 
-function withRound(name: string, round: string): string {
+export function withRound(name: string, round: string): string {
   return [name, round].filter((part) => part !== "").join(" · ");
 }
 
@@ -167,35 +151,6 @@ function sessionNote(
     .slice(index + 1)
     .find((other) => other.session === "reuse" && shares(step, other));
   return taker === undefined ? null : `same session as ${taker.id}`;
-}
-
-function variantsOf(step: StepWithRuns): readonly RunVariant[] | null {
-  return step.stepRuns.at(0)?.variants ?? null;
-}
-
-export function variantMarkOf({
-  status,
-  kept,
-  budgetReached,
-}: RunVariant): string {
-  if (kept !== null) return kept === "kept" ? "kept" : "not kept";
-  if (budgetReached) return BUDGET_REACHED;
-  if (status === null) return "queued";
-  return status === "success" ? "done" : statusLook(status).label.toLowerCase();
-}
-
-function variantState(variant: RunVariant): string {
-  if (variant.kept !== null || variant.budgetReached) {
-    return variantMarkOf(variant);
-  }
-  if (variant.status === null) return "queued, starts from the same point";
-  return variant.status === "success"
-    ? "changes set aside"
-    : statusLook(variant.status).label;
-}
-
-export function variantDotOf({ kept, rank }: RunVariant): VariantColour | null {
-  return kept === null ? null : variantColourOf(rank);
 }
 
 export function leftVariantAt(
@@ -251,65 +206,11 @@ export function variantPartAt(
   return playsAVariant(after) ? "parent" : null;
 }
 
-function laneNounOf(join: Join): Noun {
-  return join === "all" ? PART : VARIANT;
-}
-
-export function variantCountOf(
-  variants: readonly RunVariant[],
-  join: Join,
-): string {
-  return formatCounted(variants.length, laneNounOf(join));
-}
-
-export function variantPlaceOf(variants: readonly RunVariant[]): string | null {
-  const playing = variants.find(({ status }) => status === "running");
-  return playing === undefined
-    ? null
-    : `${formatCount(playing.rank)} of ${formatCount(variants.length)}`;
-}
-
-function variantLines(step: StepWithRuns): VariantLine[] | null {
-  return (
-    variantsOf(step)?.map((variant) => {
-      const played = step.stepRuns.find(({ seq }) => seq === variant.seq);
-      const live = variant.status === "running";
-      return {
-        rank: variant.rank,
-        label: variant.label,
-        note: [
-          variant.skill === null ? null : `skill /${variant.skill}`,
-          variant.model,
-          variantState(variant),
-        ]
-          .filter((part) => part !== null)
-          .join(" · "),
-        status: variant.status,
-        colour: variantDotOf(variant),
-        target: played?.target ?? null,
-        live,
-        at: played === undefined ? null : (played.endedAt ?? played.startedAt),
-        failure: variant.failure,
-      };
-    }) ?? null
-  );
-}
-
 function keepFailureOf(step: StepWithRuns): string | null {
   return (
     step.stepRuns.find((stepRun) => stepRun.keepFailure !== null)
       ?.keepFailure ?? null
   );
-}
-
-function joinOf(step: StepWithRuns): Join {
-  return step.stepRuns.at(0)?.join ?? null;
-}
-
-function variantPlaying(step: StepWithRuns): string | null {
-  const variants = variantsOf(step);
-  const place = variants === null ? null : variantPlaceOf(variants);
-  return place === null ? null : `${laneNounOf(joinOf(step)).one} ${place}`;
 }
 
 function pillOf(step: StepWithRuns): string | null {
@@ -385,37 +286,61 @@ function listsRuns(step: StepWithRuns): boolean {
 }
 
 function stepRunLines(step: StepWithRuns, joined: Joined): StepRunLine[] {
-  return step.stepRuns.map((stepRun, place) => ({
-    seq: stepRun.seq,
-    label: stepRunLabel({ step, stepRun, place }),
-    pick: placeLabel({ step, stepRun, place }),
-    note: stepRunNote({ step, stepRun, place }, joined),
-    status: stepRun.status,
-    target: stepRun.target,
-    live: stepRun.status === "running",
-    at: stepRun.endedAt ?? stepRun.startedAt,
-  }));
+  return step.stepRuns.map((stepRun, place) => {
+    const sub = joined.subFlows.get(stepRun.seq) ?? null;
+    const waiting = waitingSubFlowOf([{ ...stepRun, sub }]);
+    return {
+      seq: stepRun.seq,
+      label: stepRunLabel({ step, stepRun, place }),
+      pick: placeLabel({ step, stepRun, place }),
+      note:
+        waiting?.look.label ?? stepRunNote({ step, stepRun, place }, joined),
+      status: stepRun.status,
+      look: stepLook({ ...stepRun, sub }),
+      target: stepRun.target,
+      live: stepRun.status === "running" && waiting === null,
+      at: stepRun.endedAt ?? stepRun.startedAt,
+    };
+  });
 }
 
-export function stepLines(
-  run: StepsOfRun,
-  scripts: readonly StepScriptRunRow[],
-): StepLine[] {
+export function stepLines({
+  run,
+  scripts,
+  runSteps,
+}: {
+  run: StepsOfRun;
+  scripts: readonly StepScriptRunRow[];
+  runSteps: readonly TaskRunStep[];
+}): StepLine[] {
   const joined: Joined = {
     stepRuns: run.steps
       .flatMap((step) => step.stepRuns)
       .toSorted((one, other) => one.seq - other.seq),
     scripts: new Map(scripts.map((script) => [script.seq, script])),
+    subFlows: new Map(
+      runSteps.flatMap(({ seq, sub }) => (sub === null ? [] : [[seq, sub]])),
+    ),
   };
   return run.steps.map((step, index) => {
     const last = step.stepRuns.at(-1);
-    const live = step.status === "running";
+    const waiting = statusLook(step.status).over
+      ? null
+      : waitingSubFlowOf(
+          step.stepRuns.map((stepRun) => ({
+            ...stepRun,
+            sub: joined.subFlows.get(stepRun.seq) ?? null,
+          })),
+        );
+    const live = step.status === "running" && waiting === null;
     return {
       index,
       id: step.id,
       kind: step.session === null ? "log" : "session",
       status: step.status,
-      state: variantPlaying(step) ?? stepState(step, last),
+      look: waiting?.look ?? statusLook(step.status),
+      state:
+        waiting?.look.label ?? variantPlaying(step) ?? stepState(step, last),
       note:
         step.session === null
           ? live || last === undefined
@@ -432,36 +357,10 @@ export function stepLines(
             : (last.endedAt ?? last.startedAt),
       stepRuns: stepRunLines(step, joined),
       listsRuns: listsRuns(step),
-      variants: variantLines(step),
+      variants: variantLines(step, joined.subFlows),
       keepFailure: keepFailureOf(step),
     };
   });
-}
-
-export function runSummary(run: TaskRun, steps: StepsOfRun | null): RunSummary {
-  if (run.status === "success")
-    return { text: "Done", place: null, open: null };
-  const row = steps?.steps[run.stepIndex] ?? null;
-  const stepId = row?.id ?? null;
-  const stepRun =
-    run.steps.findLast((step) => stepId !== null && step.stepId === stepId) ??
-    run.steps.at(-1) ??
-    null;
-  const open = stepRun?.target ?? null;
-  const name = stepId ?? stepRun?.stepId ?? "";
-  if (statusLook(run.status).stopped) {
-    return {
-      text: `${statusLook(run.status).label} at ${name}`,
-      place: null,
-      open,
-    };
-  }
-  const round = row === null || stepRun === null ? "" : roundText(row, stepRun);
-  return {
-    text: withRound(name, round),
-    place: capitalized(stepPlace(run.stepIndex, run.stepCount)),
-    open,
-  };
 }
 
 export function stepRunsAt({
@@ -477,7 +376,7 @@ export function stepRunsAt({
     step.stepRuns.some((stepRun) => stepRun.seq === seq),
   );
   const step = run.steps[index];
-  const line = stepLines(run, scripts)[index];
+  const line = stepLines({ run, scripts, runSteps: [] })[index];
   const viewed = step?.stepRuns.find((stepRun) => stepRun.seq === seq);
   const shown = line?.stepRuns.find((stepRun) => stepRun.seq === seq);
   if (

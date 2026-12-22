@@ -9,7 +9,7 @@ import { Lock, SquareTerminal } from "lucide-react";
 import { Fragment } from "react";
 
 import { OutputChips } from "~/components/app-shell/output-chips";
-import { StatusGlyph } from "~/components/status-glyph";
+import { RunGlyph } from "~/components/run-glyph";
 import { Badge } from "~/components/ui/badge";
 import { VariantDot } from "~/components/variant-dot";
 import { formatAge } from "~/lib/age";
@@ -18,15 +18,15 @@ import { cn } from "~/lib/cn";
 import { formatCount } from "~/lib/format";
 import { messageText } from "~/lib/message-text";
 import { type OutputChipEntry, stepOutputsOf } from "~/lib/output-chips";
-import { statusLook } from "~/lib/run-status";
+import { failureClass, statusLook } from "~/lib/run-status";
 import { stepLink } from "~/lib/step-link";
 import {
   stepLabel,
   subFlowAt,
   type StepRunLine,
   type StepLine,
-  type VariantLine,
 } from "~/lib/step-runs";
+import type { VariantLine } from "~/lib/step-variants";
 
 type StepRunListProps = {
   taskId: string;
@@ -40,7 +40,7 @@ type StepRunListProps = {
 
 const VARIANT_ROW = "flex h-9 items-center gap-3 border-t pr-3 pl-9 text-item";
 
-type RunRow = Pick<StepRunLine, "label" | "note" | "status" | "target"> & {
+type RunRow = Pick<StepRunLine, "label" | "note" | "look" | "target"> & {
   live: boolean;
   at: string | null;
 };
@@ -94,12 +94,17 @@ function StepRunRow({
       )}
     >
       <span className="flex size-3.5 shrink-0 items-center justify-center">
-        <StatusGlyph status={statusLook(row.status).glyph} />
+        <RunGlyph look={row.look} />
       </span>
       <span className={cn("shrink-0 truncate font-mono", INDENT[indent].label)}>
         {row.label}
       </span>
-      <span className="min-w-0 flex-1 truncate text-detail-muted">
+      <span
+        className={cn(
+          "min-w-0 flex-1 truncate text-detail-muted",
+          failureClass(row.look),
+        )}
+      >
         {row.note}
       </span>
       <span className="shrink-0 text-detail-muted tabular-nums">
@@ -121,10 +126,16 @@ function VariantRunRow({
   const content = (
     <>
       <span className="flex size-3.5 shrink-0 items-center justify-center">
+        {variant.look !== null && <RunGlyph look={variant.look} />}
         {variant.colour !== null && <VariantDot colour={variant.colour} />}
       </span>
       <span className="w-40 shrink-0 truncate font-mono">{variant.label}</span>
-      <span className="min-w-0 flex-1 truncate text-detail-muted">
+      <span
+        className={cn(
+          "min-w-0 flex-1 truncate text-detail-muted",
+          variant.look !== null && failureClass(variant.look),
+        )}
+      >
         {variant.note}
       </span>
       <span className="shrink-0 text-detail-muted tabular-nums">
@@ -165,7 +176,7 @@ function SubSteps({
             row={{
               label: stepLabel(step.stepId, step),
               note: statusLook(step.status).label,
-              status: step.status,
+              look: statusLook(step.status),
               target: step.target,
               live: false,
               at: null,
@@ -210,11 +221,10 @@ function StepRow({
         <KindIcon kind={line.kind} />
         <span className="w-36 shrink-0 truncate font-mono">{line.id}</span>
         <span className="flex min-w-0 flex-1 items-center gap-1.5 text-detail-muted">
-          {line.live && <StatusGlyph status="working" />}
+          <RunGlyph look={line.look} />
           <span className="truncate">
-            {[line.state, line.note]
-              .filter((part) => part !== null)
-              .join(" · ")}
+            <span className={cn(failureClass(line.look))}>{line.state}</span>
+            {line.note === null ? null : ` · ${line.note}`}
           </span>
         </span>
         {step !== undefined && step.agent !== null && (

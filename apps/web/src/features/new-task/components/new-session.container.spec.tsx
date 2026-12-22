@@ -342,6 +342,8 @@ it("asks for a new standalone session in a task that has a flow run, and says it
         keptFrom: null,
         numbered: false,
         status: "running",
+        stop: null,
+        paused: false,
         stepIndex: 0,
         stepCount: 2,
         outputs: [],

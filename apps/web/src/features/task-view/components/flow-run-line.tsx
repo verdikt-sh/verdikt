@@ -7,8 +7,8 @@ import { useCommentAuthor } from "~/api/comment.queries";
 import { useStepsOfRun } from "~/api/flow.queries";
 import { useScriptRuns } from "~/api/script.queries";
 import { LoadingIndicator } from "~/components/loading-indicator";
+import { RunGlyph } from "~/components/run-glyph";
 import { ShortcutHint } from "~/components/shortcut-hint";
-import { StatusGlyph } from "~/components/status-glyph";
 import { Button } from "~/components/ui/button";
 import {
   SegmentedControl,
@@ -22,8 +22,10 @@ import {
 import { RunSegments } from "~/features/task-view/components/run-segments";
 import { StepRunList } from "~/features/task-view/components/step-run-list";
 import { useCloseWithin } from "~/hooks/use-close";
+import { useResumeFlow } from "~/hooks/use-resume-flow";
 import { useShortcut } from "~/hooks/use-shortcut";
 import { formatAge } from "~/lib/age";
+import { cn } from "~/lib/cn";
 import {
   type FlowView,
   readFlowView,
@@ -31,9 +33,11 @@ import {
 } from "~/lib/flow-view-storage";
 import { loadedCode, loadedComponent } from "~/lib/loaded-code";
 import { MESSAGES } from "~/lib/messages";
-import { statusLook } from "~/lib/run-status";
+import { pausedRunOf, runLook } from "~/lib/run-look";
+import { failureClass, statusLook } from "~/lib/run-status";
+import { runSummary } from "~/lib/run-summary";
 import { stepLink } from "~/lib/step-link";
-import { runSummary, stepLines } from "~/lib/step-runs";
+import { stepLines } from "~/lib/step-runs";
 import type { GraphAsk } from "~/lib/task-view-search";
 
 export type GraphAskProps = {
@@ -175,7 +179,11 @@ function RunPanel({
   if (read.steps === null) {
     return null;
   }
-  const lines = stepLines(read.steps, scripts.runs);
+  const lines = stepLines({
+    run: read.steps,
+    scripts: scripts.runs,
+    runSteps: run.steps,
+  });
   const current = statusLook(run.status).over ? null : run.stepIndex;
   return (
     <>
@@ -230,6 +238,22 @@ function useFlowView(taskId: string) {
     setShown({ taskId, view, byKeys });
   };
   return { view: current.view, byKeys: current.byKeys, show, see };
+}
+
+function ResumeButton({ taskId, runId }: { taskId: string; runId: string }) {
+  const resumeFlow = useResumeFlow(taskId);
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={resumeFlow.resuming}
+      onClick={() => {
+        resumeFlow.resume(runId);
+      }}
+    >
+      Resume
+    </Button>
+  );
 }
 
 function askKeyOf(ask: GraphAsk | null): string | null {
@@ -290,7 +314,9 @@ export function FlowRunLine({
   const scripts = useScriptRuns(run.runId);
   const { steps } = read;
   const summary = runSummary(run, steps);
-  const live = run.status === "running";
+  const look = runLook(run);
+  const live = look.glyph === "working";
+  const pausedRun = pausedRunOf(run);
   const at = lastActiveAt(steps);
   return (
     <section aria-label="Flow run" className="mt-6 rounded-lg border">
@@ -316,8 +342,13 @@ export function FlowRunLine({
           <Workflow aria-hidden="true" className="size-3.5 shrink-0" />
           <span className="shrink-0 font-mono">/{run.flowName}</span>
           <RunSegments run={run} />
-          <StatusGlyph status={statusLook(run.status).glyph} />
-          <span className="min-w-0 truncate text-detail-muted">
+          <RunGlyph look={look} />
+          <span
+            className={cn(
+              "min-w-0 truncate text-detail-muted",
+              failureClass(look),
+            )}
+          >
             {summary.text}
           </span>
           {summary.place !== null && (
@@ -335,6 +366,9 @@ export function FlowRunLine({
           <span className="sr-only">Last activity </span>
           {live ? "now" : at === null ? "" : formatAge(new Date(at), now)}
         </span>
+        {pausedRun !== null && (
+          <ResumeButton taskId={taskId} runId={pausedRun} />
+        )}
         {summary.open !== null && (
           <Button asChild variant="outline" size="sm">
             <Link {...stepLink(taskId, summary.open)}>Open step</Link>
