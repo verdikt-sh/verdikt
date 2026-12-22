@@ -12,6 +12,7 @@ export interface LaneWorktreeProps {
   path: string;
   status: LaneWorktreeStatus;
   failure: string | null;
+  state: readonly string[];
 }
 
 export interface StartLaneWorktreeInput {
@@ -21,8 +22,11 @@ export interface StartLaneWorktreeInput {
   seq: number;
   name: string;
   path: string;
+  state: readonly string[];
   at: Date;
 }
+
+const NOT_REMOVED = "Its worktree could not be removed yet.";
 
 export class LaneWorktreeAggregate extends Entity<LaneWorktreeProps> {
   public static start({
@@ -66,6 +70,14 @@ export class LaneWorktreeAggregate extends Entity<LaneWorktreeProps> {
     return this.props.failure;
   }
 
+  public get state(): readonly string[] {
+    return this.props.state;
+  }
+
+  public hasFolder(): boolean {
+    return this.props.status !== "failed" || this.isLeaving();
+  }
+
   public place(): LanePlace {
     return {
       laneId: this.id,
@@ -82,6 +94,16 @@ export class LaneWorktreeAggregate extends Entity<LaneWorktreeProps> {
       return;
     }
     this.props.status = "ready";
+    this.touch(at);
+  }
+
+  public isLeaving(): boolean {
+    return this.props.status === "failed" && this.props.failure === NOT_REMOVED;
+  }
+
+  public leaves(at: Date): void {
+    this.props.status = "failed";
+    this.props.failure = NOT_REMOVED;
     this.touch(at);
   }
 

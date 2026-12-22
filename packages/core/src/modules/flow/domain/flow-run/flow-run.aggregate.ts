@@ -135,6 +135,12 @@ function mergeFailureOf(report: MergeReport): string {
 
 type LanesRequest = Extract<VariantRequest, { kind: "setting-aside-lanes" }>;
 
+interface BudgetEndInput {
+  current: StepRunEntity;
+  nextSessionId: string | null;
+  at: Date;
+}
+
 interface ResolveInput {
   lane: LaneMergeOutcome | null;
   nextSessionId: string | null;
@@ -325,7 +331,12 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       const place = request.places[current.item?.index ?? -1] ?? null;
       return place === null
         ? null
-        : { kind: "setting-aside", ...request, place };
+        : {
+            kind: "setting-aside",
+            ...request,
+            place,
+            playedAt: current.lastStartedAt.getTime(),
+          };
     }
     const lanes = this.lanesOf(own).flatMap((lane) => {
       const place = request.places[lane.item?.index ?? -1] ?? null;
@@ -1213,6 +1224,8 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     current.records(outputs, at);
     if (failure !== null) {
       current.fails(failure, at);
+    } else if (current.budgetReachedAt !== null) {
+      return this.budgetEnded({ current, nextSessionId, at });
     }
     if (this.isLane(current)) {
       return this.laneEnded({
@@ -1240,15 +1253,31 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     at,
   }: BudgetReachedInput): ScriptEnd {
     const current = this.liveAt(seq);
-    if (!current?.item || !current.isIn("running") || this.isOver()) {
+    if (
+      !current?.item ||
+      !current.isIn("running") ||
+      current.budgetReachedAt !== null ||
+      this.isOver()
+    ) {
       return { kind: "ignored" };
     }
     current.reachesBudget(at);
     this.#pending = this.#pending.budgetReached(seq, at);
-    if (this.isLane(current)) {
-      return this.laneEnded({ current, status: "success", at });
+    if (this.path().snapshotStep(seq)?.kind === "script") {
+      this.touch(at);
+      return { kind: "held" };
     }
-    return this.goesOn({ current, status: "success", nextSessionId, at });
+    return this.budgetEnded({ current, nextSessionId, at });
+  }
+
+  private budgetEnded({
+    current,
+    nextSessionId,
+    at,
+  }: BudgetEndInput): ScriptEnd {
+    return this.isLane(current)
+      ? this.laneEnded({ current, status: "success", at })
+      : this.goesOn({ current, status: "success", nextSessionId, at });
   }
 
   public startFailed({ seq, reason, at }: StepFailInput): boolean {
@@ -1498,10 +1527,10 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     if (current === null || this.props.status !== "running") {
       return false;
     }
-    for (const lane of this.liveLanes() ?? []) {
-      this.runs().marks({ step: lane, status: "interrupted", at });
+    const lanes = this.liveLanes()?.filter((lane) => lane.isIn("running"));
+    for (const step of lanes ?? [current]) {
+      this.runs().marks({ step, status: "interrupted", at });
     }
-    this.runs().marks({ step: current, status: "interrupted", at });
     this.settles("interrupted", at);
     return true;
   }

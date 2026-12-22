@@ -25,6 +25,7 @@ export class FlowScriptStepStartedEvent {
       runKey: string | null;
       stepId: string;
       variant: VariantPlace | null;
+      lane: boolean;
     },
   ) {}
 }

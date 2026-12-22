@@ -25,7 +25,7 @@ export interface GitAddFailureClientOptions {
 
 const decoder = new TextDecoder();
 
-async function exists(path: string): Promise<boolean> {
+export async function isThere(path: string): Promise<boolean> {
   try {
     await stat(path);
     return true;
@@ -67,7 +67,7 @@ export class GitAddFailureClient {
     const { git, root, path, base } = input;
     const { reads } = this.options;
     if (
-      !(await exists(root)) ||
+      !(await isThere(root)) ||
       (await reads.findRepository({ git, folder: root })) === null
     ) {
       return "repo-missing";
@@ -75,7 +75,7 @@ export class GitAddFailureClient {
     if (input.create && !(await reads.resolves(input, `${base}^{commit}`))) {
       return "base-missing";
     }
-    if (await exists(path)) {
+    if (await isThere(path)) {
       return "path-taken";
     }
     return (await this.branchTaken(input)) ? "branch-unavailable" : "unknown";
@@ -92,9 +92,11 @@ export class GitAddFailureClient {
     return taken.some((name) => clashes(wanted, name.toLowerCase()));
   }
 
-  private async isRegistered(input: AddWorktreeInput): Promise<boolean> {
+  public async isRegistered(
+    input: GitRepositoryInput & { path: string },
+  ): Promise<boolean> {
     const { path } = input;
-    if (!(await exists(path))) {
+    if (!(await isThere(path))) {
       return false;
     }
     const [entries, real] = await Promise.all([

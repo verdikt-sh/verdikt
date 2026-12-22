@@ -460,6 +460,7 @@ export class StepRunEntity extends Entity<StepRunProps> {
 
   public reruns(sessionId: string | null, at: Date): void {
     this.props.rerunAt = at;
+    this.props.budgetReachedAt = null;
     this.resumes(sessionId, at);
   }
 

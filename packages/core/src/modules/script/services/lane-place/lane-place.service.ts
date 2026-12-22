@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import {
   PortService,
   type PortRange,
@@ -8,6 +9,7 @@ import { ScriptWorktreeNotReadyException } from "@repo/core/modules/script/domai
 import { LaneScriptService } from "@repo/core/modules/script/services/lane-script/lane-script.service";
 import { LaneWorktreeRemovedEvent } from "@repo/core/modules/worktree/domain/lane-worktree/lane-worktree-removed.event";
 import {
+  type LanePlace,
   type LaneStep,
   type WorktreePlace,
   WorktreeService,
@@ -18,6 +20,13 @@ interface ClosedLanes {
   runId: string;
   seqs: readonly number[];
 }
+
+interface PlayedStep extends LaneStep {
+  lane: boolean;
+}
+
+const LANE_NOT_LAUNCHED =
+  "The launch script could not run in the worktree of this lane.";
 
 export interface LaneShell {
   path: string;
@@ -31,17 +40,18 @@ export class LanePlaceService implements IEventHandler<LaneWorktreeRemovedEvent>
     private readonly worktrees: WorktreeService,
     private readonly ports: PortService,
     private readonly scripts: LaneScriptService,
+    private readonly flows: FlowService,
   ) {}
 
   public async placeFor(
-    step: LaneStep,
+    step: PlayedStep,
     place: WorktreePlace,
-  ): Promise<WorktreePlace> {
+  ): Promise<WorktreePlace | null> {
     const lane = await this.worktrees.laneAt(step);
     if (lane === null) {
-      return place;
+      return step.lane ? null : place;
     }
-    await this.scripts.launched(lane, place.repoId);
+    await this.launched(lane, place);
     return { path: lane.path, repoId: place.repoId };
   }
 
@@ -57,7 +67,7 @@ export class LanePlaceService implements IEventHandler<LaneWorktreeRemovedEvent>
         { metadata: { taskId, laneId } },
       );
     }
-    await this.scripts.launched(lane, place.repoId);
+    await this.launched(lane, place);
     return { path: lane.path, range: await this.ports.claimLane(laneId) };
   }
 
@@ -70,8 +80,14 @@ export class LanePlaceService implements IEventHandler<LaneWorktreeRemovedEvent>
     );
   }
 
-  public async rangeFor(step: LaneStep): Promise<PortRange> {
+  public async rangeFor(step: PlayedStep): Promise<PortRange> {
     const lane = await this.worktrees.laneAt(step);
+    if (lane === null && step.lane) {
+      throw new ScriptWorktreeNotReadyException(
+        "the worktree of this lane is gone",
+        { metadata: { runId: step.runId, seq: step.seq } },
+      );
+    }
     return lane === null
       ? this.ports.claim(step.taskId)
       : this.ports.claimLane(lane.laneId);
@@ -80,5 +96,26 @@ export class LanePlaceService implements IEventHandler<LaneWorktreeRemovedEvent>
   public async handle(event: LaneWorktreeRemovedEvent): Promise<void> {
     this.scripts.forget(event.laneId);
     await this.ports.releaseLane(event.laneId);
+  }
+
+  private async launched(
+    lane: LanePlace,
+    { repoId }: WorktreePlace,
+  ): Promise<void> {
+    try {
+      await this.scripts.launched(lane, repoId);
+    } catch (error) {
+      if (error instanceof ScriptWorktreeNotReadyException) {
+        throw error;
+      }
+      const { runId, seq } = lane;
+      await this.flows.stepFailed({
+        runId,
+        seq,
+        reason: LANE_NOT_LAUNCHED,
+        err: error,
+      });
+      throw error;
+    }
   }
 }

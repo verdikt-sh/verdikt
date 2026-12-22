@@ -10,6 +10,7 @@ import {
   type ArchiveStep,
 } from "@repo/core/modules/archive/domain/archive-run/archive-run.aggregate";
 import { AwaitArchiveQuery } from "@repo/core/modules/archive/queries/await-archive/await-archive.query";
+import { ArchiveRunService } from "@repo/core/modules/archive/services/archive-run/archive-run.service";
 import { FlowRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-ended.event";
 import { FlowStepFailedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-failed.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
@@ -58,6 +59,14 @@ const TEARDOWN = "#!/bin/sh\ndocker compose down\n";
 const FIRST_PID = 5000;
 const OUTSIDE = "docs/rate-limits.md";
 const TEARDOWN_MS = 200;
+const LANE = {
+  laneId: "lane-1",
+  taskId: TASK,
+  runId: RUN_ID,
+  seq: 2,
+  name: "try-a",
+  path: `${WORKTREE}.lanes/00000000f10e/try-a`,
+};
 const EXITED = { code: 0, signal: null, error: null };
 
 type ScriptView = Awaited<ReturnType<ArchiveBed["views"]["view"]>>;
@@ -469,6 +478,37 @@ describe("ArchiveService", () => {
       await expect(listedIds()).resolves.toEqual([]);
     },
   );
+
+  it("keeps the worktree of the task while a lane of it stays, and removes both when it is asked again", async () => {
+    await boot();
+    await readyTask();
+    const worktrees = bed.module.get(WorktreeService);
+    vi.spyOn(worktrees, "lanesOfTask")
+      .mockResolvedValueOnce([LANE])
+      .mockResolvedValueOnce([LANE])
+      .mockResolvedValue([]);
+    const removed = vi.spyOn(worktrees, "remove");
+
+    await archive();
+
+    await expect(settled()).resolves.toMatchObject({ outcome: "failed" });
+    expect(removed).not.toHaveBeenCalled();
+    await expect(bed.runs.getById(TASK)).resolves.toMatchObject({
+      failure: "lanes",
+      step: "removal",
+    });
+
+    await bed.module.get(ArchiveRunService).resume(
+      (await bed.runs.getById(TASK)) ??
+        ArchiveRunAggregate.start({
+          taskId: TASK,
+          repoRoot: ROOT,
+          at: new Date(),
+        }),
+    );
+
+    expect(removed).toHaveBeenCalledTimes(1);
+  });
 
   it("fails on a worktree someone else locked, and leaves it", async () => {
     await boot();

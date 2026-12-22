@@ -25,6 +25,7 @@ export const VARIANT_TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
 export const VARIANT_RUN_ID = "0190a3c2-7b1e-7c00-8000-0000000000a1";
 
 export interface VariantPlayOptions {
+  playedAt?: number;
   file: string;
   text: string;
   plan: string;
@@ -87,7 +88,7 @@ export async function bootVariants(): Promise<VariantBed> {
   const bed = await bootFlows();
   const disk = inMemoryDiskOf(bed);
   const flows = bed.module.get(FlowService);
-  const ready = vi.spyOn(flows, "variantsReady").mockResolvedValue();
+  const ready = vi.spyOn(flows, "variantsReady").mockResolvedValue(true);
   const setAside = vi.spyOn(flows, "variantSetAside").mockResolvedValue();
   const kept = vi.spyOn(flows, "variantKept").mockResolvedValue();
   const merged = vi.spyOn(flows, "lanesMerged").mockResolvedValue();
@@ -140,7 +141,10 @@ export async function bootVariants(): Promise<VariantBed> {
         expect(ready).toHaveBeenCalledTimes(1);
       });
     },
-    play: async (place, { taskId = VARIANT_TASK_ID, ...writes }) => {
+    play: async (
+      place,
+      { taskId = VARIANT_TASK_ID, playedAt = 1, ...writes },
+    ) => {
       const calls = setAside.mock.calls.length;
       bed.git.filesOf(worktree).set(writes.file, writes.text);
       disk.put(`${documents}/plan.md`, writes.plan);
@@ -153,6 +157,7 @@ export async function bootVariants(): Promise<VariantBed> {
           variantStep: variantStepRules(),
           start: startCommit(),
           place,
+          playedAt,
         }),
       );
       await vi.waitFor(() => {

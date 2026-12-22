@@ -329,6 +329,21 @@ describe("FlowRunAggregate, the own lanes of a foreach: step", () => {
     expect(run.liveSeqs()).toEqual([1, 3]);
   });
 
+  it("interrupts only the lanes that still run, and leaves a last lane that ended as it ended", () => {
+    const run = launched(PARTS, PICK, SHIP);
+    ready(run);
+    ended(run, { seq: 3 });
+
+    run.interrupt(LATER);
+
+    expect(statuses(run).slice(1)).toEqual([
+      [1, "interrupted"],
+      [2, "interrupted"],
+      [3, "success"],
+    ]);
+    expect(run.stepAt(3)?.endedAt).toEqual(LATER);
+  });
+
   it("cancels the lanes still running on Skip, and goes on below the step, held at the choose step that needed them", () => {
     const run = launched(PARTS, PICK, SHIP);
     ready(run);
@@ -455,6 +470,22 @@ describe("FlowRunAggregate, the own lanes of a foreach: step", () => {
 
       expect(run.status).toBe("waiting");
       expect(run.liveSeqs()).toEqual([2, 3]);
+    });
+
+    it("leaves a lane that waits for the user as it is when the lanes that ran are interrupted", () => {
+      const run = draftsStarted();
+      run.replyEnded({ seq: 2, marker: false, at: LATER });
+
+      expect(run.interrupt(LATER)).toBe(true);
+
+      expect(run.stepAt(2)?.status).toBe("waiting");
+      expect(run.stepAt(3)?.status).toBe("interrupted");
+      expect(run.status).toBe("interrupted");
+      run.advance({ fromSeq: 2, nextSessionId: null, at: LATER });
+      expect(run.stepAt(2)?.status).toBe("success");
+      run.rerun({ seq: 3, sessionId: "s-web-2", at: LATER });
+      expect(run.stepAt(3)?.status).toBe("running");
+      expect(run.status).toBe("running");
     });
 
     it("starts the step after the join from the last session of the task's worktree, never from a lane's", () => {

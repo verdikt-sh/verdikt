@@ -32,4 +32,8 @@ _Avoid_: diff view, side by side
 
 **Set aside**:
 Said of a variant that ended, whatever its end, whose changes are held apart from the worktree, on a run ref and in its variant folder.
-_Avoid_: stash, park, reset
+_Avoid_: stash, park
+
+**Reset marker**:
+The run ref that marks a variant already set aside whose worktree is not yet back at the start snapshot; what changed there since is kept under a ref before the reset ends (ADR-0244).
+_Avoid_: reset flag, reset lock

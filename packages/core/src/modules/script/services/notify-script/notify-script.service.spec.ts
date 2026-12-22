@@ -329,6 +329,38 @@ describe("NotifyScriptService", () => {
     });
   });
 
+  it("starts one script for an ask opened again while its script still runs", async () => {
+    await trusted();
+    open();
+    await spawned();
+
+    open();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(bed.processes.spawned).toHaveLength(1);
+  });
+
+  it("has the asks of a task opened again once the task is turned on", async () => {
+    const again = vi.spyOn(bed.module.get(FlowService), "openAsksAgain");
+
+    bed.events.publish(new TaskStateChangedEvent(scriptTaskId(1), "on"));
+
+    await vi.waitFor(() => {
+      expect(again).toHaveBeenCalledWith(scriptTaskId(1));
+    });
+  });
+
+  it("starts no script for the ask of a task that is off, and marks no notify failed", async () => {
+    await trusted();
+    await bed.turnTask({ index: 1, state: "off" });
+
+    open();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(bed.processes.spawned).toEqual([]);
+    expect(failed).not.toHaveBeenCalled();
+  });
+
   it("never starts the script of an ask closed while it was being opened", async () => {
     await trusted();
 

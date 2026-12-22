@@ -183,6 +183,15 @@ describe.each([
     ]);
   });
 
+  it("lists the same worktrees from a linked one as from the main one", async () => {
+    await begin();
+    const linked = await added("linked");
+
+    await expect(
+      world.port.worktrees({ ...repository, root: linked }),
+    ).resolves.toEqual(await world.port.worktrees(repository));
+  });
+
   it("says an unlocked entry whose folder is gone is prunable, and never a locked one", async () => {
     await begin();
     const held = await added("held");

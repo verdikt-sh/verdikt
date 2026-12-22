@@ -125,7 +125,7 @@ export class FlowRunNoticeService {
         }),
       );
     } else if (request.kind === "setting-aside") {
-      const { seq, variantStep, start, place } = request;
+      const { seq, variantStep, start, place, playedAt } = request;
       this.events.publish(
         new FlowVariantEndedEvent({
           runId,
@@ -134,6 +134,7 @@ export class FlowRunNoticeService {
           variantStep,
           start,
           place,
+          playedAt,
         }),
       );
     } else if (request.kind === "setting-aside-lanes") {
@@ -280,6 +281,7 @@ export class FlowRunNoticeService {
         runKey: run.key,
         stepId: started.id,
         variant: run.variantOf(seq),
+        lane: run.isLaneAt(seq),
       }),
     );
   }
@@ -343,6 +345,14 @@ export class FlowRunNoticeService {
       }),
     );
     this.askOpened(run, { seq, suspension });
+  }
+
+  public askOpenedAgain(run: FlowRunAggregate): void {
+    const seq = run.currentStep()?.seq ?? null;
+    const suspension = seq === null ? null : this.views.suspensionOf(run, seq);
+    if (seq !== null && suspension !== null) {
+      this.askOpened(run, { seq, suspension });
+    }
   }
 
   private askOpened(

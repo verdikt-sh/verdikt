@@ -13,7 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog";
-import { hasLaneWorktrees, LANES_LOST } from "~/lib/lanes";
+import { hasLaneWorktrees, LANES_CLOSED } from "~/lib/lanes";
 import { notifyFailure } from "~/lib/notify";
 
 export function StopRunDialog({
@@ -68,12 +68,7 @@ export function StopRunDialog({
           <DialogDescription scale="dialog">
             The run ends as canceled: no later step starts, and the session or
             script that runs is stopped. Steps that ended keep their results.
-            {run !== undefined && hasLaneWorktrees(run) && (
-              <>
-                {" "}
-                <span className="text-destructive">{LANES_LOST}</span>
-              </>
-            )}
+            {run !== undefined && hasLaneWorktrees(run) && ` ${LANES_CLOSED}`}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter className="mt-0">

@@ -1,7 +1,11 @@
 import type { PersistenceMapper } from "@repo/core/libs/ddd/mapper.interface";
+import { versionedJson } from "@repo/core/libs/json/versioned-json";
 import { LaneWorktreeAggregate } from "@repo/core/modules/worktree/domain/lane-worktree/lane-worktree.aggregate";
 import type { LaneWorktreeTable } from "@repo/db/sqlite/tables/lane-worktree.table";
 import type { Insertable, Selectable } from "kysely";
+import { z } from "zod";
+
+const STATE_PATHS = versionedJson(z.array(z.string()));
 
 export class LaneWorktreeMapper implements PersistenceMapper<
   LaneWorktreeAggregate,
@@ -18,6 +22,8 @@ export class LaneWorktreeMapper implements PersistenceMapper<
         path: row.path,
         status: row.status,
         failure: row.failure,
+        state:
+          row.state_paths === null ? [] : STATE_PATHS.parse(row.state_paths),
       },
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -36,6 +42,8 @@ export class LaneWorktreeMapper implements PersistenceMapper<
       path: lane.path,
       status: lane.status,
       failure: lane.failure,
+      state_paths:
+        lane.state.length === 0 ? null : STATE_PATHS.stringify([...lane.state]),
       created_at: lane.createdAt,
       updated_at: lane.updatedAt,
     };

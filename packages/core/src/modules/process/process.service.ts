@@ -15,7 +15,6 @@ import {
   type ProcessOwner,
   type ProcessRegistryPort,
   type RegisteredProcess,
-  type SuspectProcess,
 } from "@repo/core/modules/process/adapters/process-registry/process-registry.port";
 import {
   PROCESS_PORT,
@@ -32,6 +31,7 @@ import type {
   AfterExit,
   Dialogue,
   DialogueInput,
+  FolderClosure,
   Launched,
   ManagedProcess,
   OutputPiece,
@@ -47,6 +47,7 @@ import type {
   StartProcessInput,
   StartThroughInput,
 } from "@repo/core/modules/process/services/process-launch/process-launch.types";
+import { ProcessLeftoverService } from "@repo/core/modules/process/services/process-leftover/process-leftover.service";
 import {
   ProcessReaperService,
   type ReapOptions,
@@ -60,6 +61,7 @@ export type {
   Dialogue,
   ManagedProcess,
   OutputPiece,
+  ProcessOwner,
   ProcessSnapshot,
   ReapOutcome,
   RunInput,
@@ -72,8 +74,6 @@ export class ProcessService
   implements OnApplicationBootstrap, BeforeApplicationShutdown
 {
   private readonly records = new Map<string, ProcessRecord>();
-  private leftovers: RegisteredProcess[] = [];
-  private suspects: SuspectProcess[] = [];
   private ready: Promise<void> = Promise.resolve();
   private stopping = false;
   private scanTimer: NodeJS.Timeout | null = null;
@@ -88,6 +88,7 @@ export class ProcessService
     private readonly watchdog: ProcessWatchdogService,
     private readonly cleanup: ProcessCleanupService,
     private readonly launcher: ProcessLaunchService,
+    private readonly leftovers: ProcessLeftoverService,
     private readonly reaper: ProcessReaperService,
     private readonly scanner: ProcessScanService,
     private readonly shellEnvironment: ShellEnvironmentService,
@@ -225,6 +226,19 @@ export class ProcessService
     );
   }
 
+  public async closeFolders(closure: FolderClosure): Promise<boolean> {
+    this.launcher.close(closure);
+    if (await this.leftovers.recheck(closure.folders)) {
+      this.sync();
+    }
+    const started = [...this.held(), ...this.leftovers.suspects];
+    return !this.launcher.isHeld(closure, started);
+  }
+
+  public openFolders(folders: readonly string[]): void {
+    this.launcher.open(folders);
+  }
+
   public snapshot(): Promise<ProcessSnapshot> {
     return this.scanner.snapshot(this.records.values());
   }
@@ -337,18 +351,9 @@ export class ProcessService
     if (previous === null) {
       return;
     }
-    this.leftovers = previous.processes;
-    this.suspects = previous.suspects;
-    const { unconfirmed, suspects } = await this.cleanup.clean({
-      ...previous,
-      reap: this.reaper.optionsOf(this.timings.cleanupGraceMs),
-    });
-    if (this.stopping) {
-      return;
+    if (await this.leftovers.clean(previous, () => this.stopping)) {
+      this.persist();
     }
-    this.leftovers = unconfirmed;
-    this.suspects = suspects;
-    this.persist();
   }
 
   private async handleExit(
@@ -372,11 +377,7 @@ export class ProcessService
   ): Promise<ReapOutcome> {
     const record = this.records.get(id);
     if (record === undefined) {
-      return Promise.resolve(
-        this.leftovers.some((entry) => entry.id === id)
-          ? "unconfirmed"
-          : "dead",
-      );
+      return Promise.resolve(this.leftovers.has(id) ? "unconfirmed" : "dead");
     }
     const hangupMs =
       hangUp && record.owner.kind === "session" ? this.timings.hangupMs : null;
@@ -398,7 +399,7 @@ export class ProcessService
     this.launcher.stopTimeout(record);
     this.records.delete(record.id);
     if (outcome === "unconfirmed") {
-      this.leftovers.push({
+      this.leftovers.add({
         id: record.id,
         owner: record.owner,
         cwd: record.cwd,
@@ -450,11 +451,12 @@ export class ProcessService
     this.changes = Promise.withResolvers<void>();
   }
 
+  private held(): RegisteredProcess[] {
+    return [...this.records.values(), ...this.leftovers.processes];
+  }
+
   private trees(): ProcessTree[] {
-    return [
-      ...[...this.records.values()].map((record) => record.tree),
-      ...this.leftovers.map((entry) => entry.tree),
-    ];
+    return this.held().map(({ tree }) => tree);
   }
 
   private writeIntent(input: StartThroughInput): ProcessIntent {
@@ -484,17 +486,9 @@ export class ProcessService
   private write(): void {
     this.registry.write({
       bootTimeSeconds: this.port.bootTimeSeconds(),
-      processes: [
-        ...[...this.records.values()].map(({ id, owner, cwd, tree }) => ({
-          id,
-          owner,
-          cwd,
-          tree,
-        })),
-        ...this.leftovers,
-      ],
+      processes: this.held().map((held) => this.launcher.registered(held)),
       intents: this.launcher.pending(),
-      suspects: this.suspects,
+      suspects: [...this.leftovers.suspects],
     });
   }
 }

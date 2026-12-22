@@ -2,6 +2,7 @@ import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.se
 import { FlowBudgetReachedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-budget-reached.event";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import {
+  LANE_GONE,
   FlowService,
   type FrozenScript,
   type InputValue,
@@ -115,6 +116,7 @@ describe("StepScriptService", () => {
       secrets = [],
       item = null,
       variant = null,
+      lane = false,
     }: {
       timeoutMs?: number;
       steps?: OutputsByStep;
@@ -123,6 +125,7 @@ describe("StepScriptService", () => {
       secrets?: string[];
       item?: ItemValue | null;
       variant?: VariantPlace | null;
+      lane?: boolean;
     } = {},
   ): void {
     bed.events.publish(
@@ -143,6 +146,7 @@ describe("StepScriptService", () => {
         runKey: "r1",
         stepId: "check",
         variant,
+        lane,
       }),
     );
   }
@@ -257,6 +261,7 @@ describe("StepScriptService", () => {
     const worktrees = bed.module.get(WorktreeService);
     const [lane] = await worktrees.addLanes([
       {
+        state: [],
         taskId: scriptTaskId(1),
         runId: RUN_ID,
         seq: 1,
@@ -269,7 +274,7 @@ describe("StepScriptService", () => {
     bed.scripts.write(`${path}/scripts/check.sh`, CHECK);
     await trusted(script);
 
-    start(script);
+    start(script, { lane: true });
     await spawned();
 
     const laneId = lane?.place.laneId ?? "";
@@ -292,10 +297,38 @@ describe("StepScriptService", () => {
     bed.processes.exit(FIRST_PID, { code: 0, signal: null, error: null });
     await settled();
     await worktrees.removeLanes([laneId]);
+    await expect(ports.findLane(laneId)).resolves.toEqual(range);
+    bed.processes.exit(FIRST_PID, { code: 0, signal: null, error: null });
+    await settled();
+    await worktrees.removeLanes([laneId]);
     await vi.waitFor(async () => {
       await expect(ports.findLane(laneId)).resolves.toBeNull();
     });
     expect(await view()).toMatchObject({ worktree: null, port: null });
+  });
+
+  it("fails the script of a lane whose worktree is gone, and never runs it in the task's worktree", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+
+    start(script, { lane: true });
+    await vi.waitFor(() => {
+      expect(
+        ended.mock.calls.length + bed.processes.spawned.length,
+      ).toBeGreaterThan(0);
+    });
+
+    expect(bed.processes.spawned).toEqual([]);
+    expect(ended).toHaveBeenCalledWith(
+      expect.objectContaining({
+        runId: RUN_ID,
+        seq: 1,
+        status: "error",
+        failure: LANE_GONE,
+      }),
+    );
   });
 
   it("runs the repository's trusted launch once in a lane, on the lane's port range, before the lane's first script", async () => {
@@ -304,6 +337,7 @@ describe("StepScriptService", () => {
     const worktrees = bed.module.get(WorktreeService);
     const [lane] = await worktrees.addLanes([
       {
+        state: [],
         taskId: scriptTaskId(1),
         runId: RUN_ID,
         seq: 1,
@@ -342,11 +376,68 @@ describe("StepScriptService", () => {
     });
   });
 
+  it("fails the lane's step when its launch cannot start, and launches the lane again when the step runs again", async () => {
+    await boot();
+    const failed = vi.spyOn(bed.module.get(FlowService), "stepFailed");
+    const script = frozen();
+    const [lane] = await bed.module.get(WorktreeService).addLanes([
+      {
+        state: [],
+        taskId: scriptTaskId(1),
+        runId: RUN_ID,
+        seq: 1,
+        name: "try-careful",
+        commit: "HEAD",
+      },
+    ]);
+    const path = lane?.place.path ?? "";
+    bed.scripts.write(`${path}/scripts/check.sh`, CHECK);
+    bed.scripts.write(`${path}/.verdikt/launch.sh`, TEARDOWN);
+    await trusted(script);
+    await bed.module.get(TrustService).approve({
+      root: ROOT,
+      script: "launch",
+      content: TEARDOWN,
+      fingerprint: bed.module.get(TrustService).fingerprintOf(TEARDOWN),
+    });
+
+    start(script);
+    await spawned();
+    bed.processes.exit(FIRST_PID, {
+      code: null,
+      signal: null,
+      error: "spawn ENOENT",
+    });
+
+    await vi.waitFor(() => {
+      expect(failed).toHaveBeenCalledWith(
+        expect.objectContaining({
+          runId: RUN_ID,
+          seq: 1,
+          reason:
+            "The launch script could not run in the worktree of this lane.",
+        }),
+      );
+    });
+    await settled();
+    expect(bed.processes.spawned).toHaveLength(1);
+
+    start(script);
+    await vi.waitFor(() => {
+      expect(bed.processes.spawned).toHaveLength(2);
+    });
+    expect(bed.processes.spawned[1]).toMatchObject({
+      args: ["bash", ".verdikt/launch.sh"],
+      cwd: path,
+    });
+  });
+
   it("runs the repository's trusted teardown in a lane, and stops what its launch left running, before the lane is removed", async () => {
     await boot();
     const worktrees = bed.module.get(WorktreeService);
     const [lane] = await worktrees.addLanes([
       {
+        state: [],
         taskId: scriptTaskId(1),
         runId: RUN_ID,
         seq: 1,

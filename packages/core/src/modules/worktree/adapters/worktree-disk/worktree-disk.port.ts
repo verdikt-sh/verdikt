@@ -135,6 +135,7 @@ export interface WorktreeDiskPort {
   resolveFolder(input: WorktreeResolveInput): Promise<string | null>;
   presence(path: string): Promise<FolderPresence>;
   removeLaneFolder(input: LaneFolderInput): Promise<LaneFolderRemoval>;
+  removeFolderIfEmpty(path: string): Promise<boolean>;
   realPath(path: string): Promise<string | null>;
   removalFacts(input: RemovalFactsInput): Promise<RemovalFacts>;
   keepDocuments(input: KeepDocumentsInput): Promise<KeptDocuments>;

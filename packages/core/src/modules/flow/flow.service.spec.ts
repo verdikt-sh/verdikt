@@ -18,14 +18,18 @@ import { FlowStepFailedEvent } from "@repo/core/modules/flow/domain/flow-run/flo
 import { FlowStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-started.event";
 import { FlowStepSuspendedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-suspended.event";
 import { IN_APP_ANSWERER } from "@repo/core/modules/flow/domain/flow/answerer.types";
+import { LANE_GONE } from "@repo/core/modules/flow/domain/flow/lane-failure.catalog";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetFlowRunQuery } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query";
 import { ListFlowGroupsQuery } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.query";
 import { ListFlowsQuery } from "@repo/core/modules/flow/queries/list-flows/list-flows.query";
 import { ListTaskRunsQuery } from "@repo/core/modules/flow/queries/list-task-runs/list-task-runs.query";
 import { FlowBudgetService } from "@repo/core/modules/flow/services/flow-budget/flow-budget.service";
+import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
+import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
 import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
 import { FlowStepAnswerService } from "@repo/core/modules/flow/services/flow-step-answer/flow-step-answer.service";
+import { SubFlowService } from "@repo/core/modules/flow/services/sub-flow/sub-flow.service";
 import { PortService } from "@repo/core/modules/port/port.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import { CoreScriptModule } from "@repo/core/modules/script/script.module";
@@ -1262,6 +1266,42 @@ describe("FlowService", () => {
     expect([...files.keys()].toSorted()).toEqual(["app.ts", "terse.ts"]);
   });
 
+  it("leaves no lane worktree when the run is stopped while git makes them", async () => {
+    const worktrees = bed.module.get(WorktreeService);
+    const flows = bed.module.get(FlowService);
+    const gitAdds = Promise.withResolvers<null>();
+    const add = bed.git.addDetachedWorktree.bind(bed.git);
+    const adding = vi
+      .spyOn(bed.git, "addDetachedWorktree")
+      .mockImplementation(async (input) => {
+        await gitAdds.promise;
+        return add(input);
+      });
+    const ready = vi.spyOn(flows, "variantsReady");
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/try.sh": TRY });
+    const trust = bed.module.get(TrustService);
+    await trust.approve({
+      root: FLOW_BED_ROOT,
+      script: "scripts/try.sh",
+      content: TRY,
+      fingerprint: trust.fingerprintOf(TRY),
+    });
+    await launch("/lanes add a button");
+    replyEnds(DONE_REPLY);
+    await vi.waitFor(() => {
+      expect(adding).toHaveBeenCalledTimes(2);
+    });
+    const [playing] = await flows.taskRuns([TASK_ID]);
+
+    await bed.module.get(FlowRunControlService).stop(playing?.runId ?? "");
+    gitAdds.resolve(null);
+
+    await vi.waitFor(async () => {
+      expect(ready).toHaveBeenCalledTimes(1);
+      expect(await worktrees.lanesOfTask(TASK_ID)).toEqual([]);
+    });
+  });
+
   it("plays two own run: variants at once, each in a lane worktree of its own, and keeps only the winner's file once the lanes are gone", async () => {
     const scripts: FlowScriptStepStartedEvent["props"][] = [];
     const worktrees = bed.module.get(WorktreeService);
@@ -1562,6 +1602,7 @@ describe("FlowService", () => {
     const laneSessions = [2, 3].map((seq) => run?.stepAt(seq)?.sessionId ?? "");
     const lanes = await worktrees.lanesOfTask(TASK_ID);
 
+    vi.spyOn(sessions, "turn").mockRejectedValueOnce(new Error("held"));
     for (const sessionId of laneSessions) {
       await sessions.start({ sessionId }, async (start) => {
         hookToken = start.env.VERDIKT_HOOK_TOKEN ?? "";
@@ -1600,11 +1641,16 @@ describe("FlowService", () => {
       written.map(({ expected }) => expected),
     );
     expect(new Set(written.map(({ read }) => read)).size).toBe(2);
-    expect(
-      (await sessionsOfTask())
-        .filter(({ id }) => laneSessions.includes(id))
-        .map(({ state }) => state),
-    ).toEqual(["off", "off"]);
+    const states = new Map(
+      (await sessionsOfTask()).map(({ id, state }) => [id, state]),
+    );
+    expect(laneSessions.map((id) => states.get(id))).toEqual(["on", "off"]);
+    expect(bed.logger.entries).toContainEqual(
+      expect.objectContaining({
+        message: "the session a flow step leaves stays on",
+        fields: expect.objectContaining({ runId, seq: 2 }),
+      }),
+    );
     await expect(
       bed.module.get(FlowService).relayAnswer({
         runId,
@@ -1618,6 +1664,7 @@ describe("FlowService", () => {
         (await repository.getById(runId))?.stepAt(5)?.sessionId,
       ).toBeTruthy();
     });
+    expect(await worktrees.lanesOfTask(TASK_ID)).toEqual([]);
     const review =
       (await repository.getById(runId))?.stepAt(5)?.sessionId ?? "";
     const start = await sessions.startOf(review);
@@ -1651,6 +1698,7 @@ describe("FlowService", () => {
 
   async function variantsTried(
     prompt: string,
+    playing = 1,
   ): Promise<FlowScriptStepStartedEvent["props"][]> {
     const scripts: FlowScriptStepStartedEvent["props"][] = [];
     bed.module
@@ -1668,9 +1716,23 @@ describe("FlowService", () => {
     await launch(prompt);
     replyEnds(DONE_REPLY);
     await vi.waitFor(() => {
-      expect(scripts).toHaveLength(1);
+      expect(scripts).toHaveLength(playing);
     });
     return scripts;
+  }
+
+  function budgetEndsScripts(): void {
+    bed.module
+      .get(EventBus)
+      .pipe(ofType(FlowBudgetReachedEvent))
+      .subscribe(({ props: { runId, seq } }) => {
+        void bed.module.get(FlowService).scriptStepEnded({
+          runId,
+          seq,
+          status: "success",
+          outputs: {},
+        });
+      });
   }
 
   async function storedRun(runId: string) {
@@ -1685,6 +1747,7 @@ describe("FlowService", () => {
       .get(EventBus)
       .pipe(ofType(FlowBudgetReachedEvent))
       .subscribe((event) => reached.push(event.props));
+    budgetEndsScripts();
     const scripts = await variantsTried("/budgeted add a button");
     const careful = scripts[0];
     if (careful === undefined) throw new Error("no variant started");
@@ -1716,6 +1779,29 @@ describe("FlowService", () => {
     ]);
   });
 
+  it("sets nothing aside and plays no next variant while the script of a variant past its budget still runs", async () => {
+    const scripts = await variantsTried("/budgeted add a button");
+    const { runId, seq } = scripts[0] ?? { runId: "", seq: 0 };
+    bed.clock.advance(30 * 60_000);
+    await vi.waitFor(async () => {
+      expect((await storedRun(runId))?.stepAt(seq)?.budgetReachedAt).toEqual(
+        new Date(FAKE_CLOCK_START.getTime() + 30 * 60_000),
+      );
+    });
+
+    const run = await storedRun(runId);
+    expect(run?.stepAt(seq)?.status).toBe("running");
+    expect(run?.variantPhase()?.kind).toBe("playing");
+    expect(scripts).toHaveLength(1);
+
+    await bed.module
+      .get(FlowService)
+      .scriptStepEnded({ runId, seq, status: "success", outputs: {} });
+    await vi.waitFor(() => {
+      expect(scripts).toHaveLength(2);
+    });
+  });
+
   it("limits the tokens of a skill variant's session, ends it when the session says the limit is crossed, and times the next by its own budget", async () => {
     const limits = vi.spyOn(bed.module.get(SessionService), "limitTokens");
     await launch("/tokened add a button");
@@ -1736,6 +1822,7 @@ describe("FlowService", () => {
     await vi.waitFor(() => {
       expect(limits).toHaveBeenCalledWith(claude, 400_000);
     });
+    vi.spyOn(sessions, "turn").mockRejectedValueOnce(new Error("held"));
 
     bed.module
       .get(EventBus)
@@ -1758,9 +1845,16 @@ describe("FlowService", () => {
       budgetReachedAt: FAKE_CLOCK_START,
     });
     expect(limits).toHaveBeenCalledTimes(1);
+    expect(bed.logger.entries).toContainEqual(
+      expect.objectContaining({
+        message: "the session of a variant past its budget stays on",
+        fields: expect.objectContaining({ runId: run?.id, sessionId: claude }),
+      }),
+    );
   });
 
   it("watches again at start-up the budget of the variant that runs, from when it started", async () => {
+    budgetEndsScripts();
     const scripts = await variantsTried("/budgeted add a button");
     const budgets = bed.module.get(FlowBudgetService);
     budgets.onModuleDestroy();
@@ -2143,6 +2237,141 @@ describe("FlowService", () => {
     await bed.module.get(FlowService).onApplicationBootstrap();
 
     await expect(runOf()).resolves.toMatchObject({ status: "waiting" });
+  });
+
+  it("tells the script module which script steps play a lane", async () => {
+    const lanes = await variantsTried("/lanes add a button", 2);
+
+    expect(lanes.map(({ lane }) => lane)).toEqual([true, true]);
+  });
+
+  it("fails the retry of a skill lane whose worktree is gone, and starts no session in the task's worktree", async () => {
+    await bed.module.close();
+    await bootWith({ imports: [CoreScriptModule] });
+    const worktrees = bed.module.get(WorktreeService);
+    const flows = bed.module.get(FlowService);
+    await launch("/skill-lanes add a button");
+    const runId = (await runOf())?.runId ?? "";
+    replyEnds(DONE_REPLY);
+    await vi.waitFor(async () => {
+      expect((await storedRun(runId))?.stepAt(3)?.sessionId).toEqual(
+        expect.any(String),
+      );
+      expect(await worktrees.lanesOfTask(TASK_ID)).toHaveLength(2);
+    });
+    await flows.onApplicationBootstrap();
+    await worktrees.removeLanes(
+      (await worktrees.lanesOfTask(TASK_ID)).map(({ laneId }) => laneId),
+    );
+    const stepStarted = vi.spyOn(sessions, "startStep");
+    const created = vi.spyOn(sessions, "create");
+
+    await flows.rerunStep({ runId, seq: 2 });
+
+    expect(stepStarted).not.toHaveBeenCalled();
+    expect(created).not.toHaveBeenCalled();
+    expect((await storedRun(runId))?.stepAt(2)).toMatchObject({
+      status: "failed",
+      failure: LANE_GONE,
+    });
+  });
+
+  it("interrupts at start-up the lanes that still ran when the app stopped, even once the last one had ended", async () => {
+    const scripts = await variantsTried("/lanes add a button", 2);
+    const last = scripts[1];
+    if (last === undefined) throw new Error("no lane started");
+    const flows = bed.module.get(FlowService);
+    await flows.scriptStepEnded({
+      runId: last.runId,
+      seq: last.seq,
+      status: "success",
+      outputs: {},
+    });
+
+    await flows.onApplicationBootstrap();
+
+    const run = await storedRun(last.runId);
+    expect(run?.status).toBe("interrupted");
+    expect(run?.stepAt(scripts[0]?.seq ?? 0)?.status).toBe("interrupted");
+    expect(run?.stepAt(last.seq)?.status).toBe("success");
+  });
+
+  it("recovers the other runs at start-up when one of them cannot be read, and says which", async () => {
+    await launch("/ship add a button");
+    const repository =
+      bed.module.get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY);
+    const [run] = await repository.findAll();
+    if (run === undefined) throw new Error("no run");
+    const unreadable = "0190a3c2-7b1e-7c00-8000-0000000000ee";
+    const recovery = bed.module.get(FlowRunRecoveryService);
+    vi.spyOn(recovery, "unfinished").mockResolvedValue([unreadable, run.id]);
+    const read = repository.getById.bind(repository);
+    vi.spyOn(repository, "getById").mockImplementation((id) =>
+      id === unreadable
+        ? Promise.reject(new Error("unreadable snapshot"))
+        : read(id),
+    );
+
+    await bed.module.get(FlowService).onApplicationBootstrap();
+
+    await expect(runOf()).resolves.toMatchObject({ status: "interrupted" });
+    expect(bed.logger.entries).toContainEqual(
+      expect.objectContaining({
+        message: "an unfinished run stays as the app left it",
+        fields: expect.objectContaining({ runId: unreadable }),
+      }),
+    );
+  });
+
+  it("fails the step it could not pick up at start-up, with a reason the run shows", async () => {
+    await launch("/ship add a button");
+    vi.spyOn(
+      bed.module.get(SubFlowService),
+      "resumedOnFlowStep",
+    ).mockRejectedValueOnce(new Error("gone"));
+
+    await bed.module.get(FlowService).onApplicationBootstrap();
+
+    const run = await bed.module
+      .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+      .bySessionId(SESSION_ID);
+    expect(run?.stepAt(0)).toMatchObject({
+      status: "failed",
+      failure: "This step could not be picked up after Verdikt restarted.",
+    });
+  });
+
+  it("opens an ask's notify: script again at start-up, without notifying the person a second time", async () => {
+    const opened: FlowAskOpenedEvent["props"][] = [];
+    const suspended: string[] = [];
+    const bus = bed.module.get(EventBus);
+    bus
+      .pipe(ofType(FlowAskOpenedEvent))
+      .subscribe((event) => opened.push(event.props));
+    bus
+      .pipe(ofType(FlowStepSuspendedEvent))
+      .subscribe((event) => suspended.push(event.props.runId));
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/notify.sh": NOTIFY });
+    const trust = bed.module.get(TrustService);
+    await trust.approve({
+      root: FLOW_BED_ROOT,
+      script: "scripts/notify.sh",
+      content: NOTIFY,
+      fingerprint: trust.fingerprintOf(NOTIFY),
+    });
+    await launch("/relayed add a button");
+    await next(0);
+    expect(opened).toHaveLength(1);
+
+    await bed.module.get(FlowService).onApplicationBootstrap();
+
+    expect(opened).toHaveLength(2);
+    expect(opened[1]).toEqual(opened[0]);
+    await bed.module.get(FlowService).openAsksAgain(TASK_ID);
+    expect(opened).toHaveLength(3);
+    await bed.module.get(FlowService).openAsksAgain("another-task");
+    expect(opened).toHaveLength(3);
+    expect(suspended).toHaveLength(1);
   });
 
   it("keeps running at start-up a run whose step's claude still runs", async () => {

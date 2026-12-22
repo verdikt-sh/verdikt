@@ -25,6 +25,7 @@ export interface VariantFolderInput {
 export interface VariantFoldersInput {
   worktree: string;
   taskId: string;
+  runId: string;
   places: readonly VariantPlace[];
 }
 
@@ -49,6 +50,7 @@ export class VariantArtifactsService {
 
   public async foldersMade({
     places,
+    runId,
     ...task
   }: VariantFoldersInput): Promise<void> {
     for (const place of places) {
@@ -57,6 +59,7 @@ export class VariantArtifactsService {
         this.logger.warn(
           "the artifacts folder of a variant could not be made",
           {
+            runId,
             taskId: task.taskId,
             folder,
           },

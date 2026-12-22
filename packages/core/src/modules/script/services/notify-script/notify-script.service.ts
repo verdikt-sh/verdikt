@@ -14,6 +14,7 @@ import { FrozenScriptGateService } from "@repo/core/modules/script/services/froz
 import type { AnswerAcceptance } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
+import { TaskService } from "@repo/core/modules/task/task.service";
 import {
   WorktreeService,
   type WorktreeSettled,
@@ -91,13 +92,17 @@ export class NotifyScriptService
     private readonly sessions: SessionService,
     private readonly processes: ProcessService,
     private readonly interpreters: ScriptInterpreterDomainService,
+    private readonly tasks: TaskService,
   ) {}
 
   public async handle(event: NotifyEvent): Promise<void> {
     if (event instanceof FlowAskOpenedEvent) {
-      const { runId, taskId } = event.props;
+      const { runId, taskId, askId } = event.props;
+      if (this.live.has(askId)) {
+        return;
+      }
       const live: LiveNotify = { runId, taskId, answered: false };
-      this.live.set(event.props.askId, live);
+      this.live.set(askId, live);
       await this.launched(event.props, live);
       return;
     }
@@ -108,6 +113,8 @@ export class NotifyScriptService
     if (event instanceof TaskStateChangedEvent) {
       if (event.state === "off") {
         await this.stopped(event.taskId);
+      } else {
+        await this.flows.openAsksAgain(event.taskId);
       }
       return;
     }
@@ -169,6 +176,10 @@ export class NotifyScriptService
     if (settled === null || !this.isLive(askId, live)) {
       return;
     }
+    if ((await this.tasks.stateOf(ask.taskId)) === "off") {
+      this.live.delete(askId);
+      return;
+    }
     if (settled.kind === "failed") {
       await this.failed(ask, live);
       return;
@@ -199,10 +210,10 @@ export class NotifyScriptService
       });
     } finally {
       channel.close();
-      this.processIds.delete(askId);
-      clearTimeout(this.lingering.get(askId));
-      this.lingering.delete(askId);
-      if (this.isLive(askId, live)) {
+      if ((this.live.get(askId) ?? live) === live) {
+        this.processIds.delete(askId);
+        clearTimeout(this.lingering.get(askId));
+        this.lingering.delete(askId);
         this.live.delete(askId);
       }
     }

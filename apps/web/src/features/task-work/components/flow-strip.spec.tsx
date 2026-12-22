@@ -1752,8 +1752,8 @@ it("pauses the flow from its menu, then says it is paused and resumes it", async
   });
 });
 
-const LANES_LOST =
-  "The lane worktrees are deleted, with their uncommitted work.";
+const LANES_CLOSED =
+  "The lane worktrees are deleted; their uncommitted work is kept until the task is archived.";
 
 it("says in the stop dialog that what runs is stopped, and nothing of lanes when the run has none", async () => {
   host.run.mockResolvedValue(runAt({ stepIndex: 0 }));
@@ -1766,7 +1766,7 @@ it("says in the stop dialog that what runs is stopped, and nothing of lanes when
   expect(dialog).toHaveTextContent(
     "the session or script that runs is stopped",
   );
-  expect(dialog).not.toHaveTextContent(LANES_LOST);
+  expect(dialog).not.toHaveTextContent(LANES_CLOSED);
 });
 
 it("says in the stop dialog that the lane worktrees go when the run has some", async () => {
@@ -1817,7 +1817,7 @@ it("says in the stop dialog that the lane worktrees go when the run has some", a
   await openFlowActions();
   fireEvent.click(screen.getByRole("menuitem", { name: "Stop flow…" }));
 
-  expect(await screen.findByText(LANES_LOST)).toBeInTheDocument();
+  expect(await screen.findByRole("dialog")).toHaveTextContent(LANES_CLOSED);
 });
 
 it("stops the flow once its dialog is confirmed", async () => {

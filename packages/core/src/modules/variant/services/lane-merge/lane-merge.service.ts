@@ -82,6 +82,8 @@ export class LaneMergeService implements IEventHandler<
         : this.merged(event.props)
     ).catch((error: unknown): MergeReport => {
       this.logger.warn("the lanes of a step could not be merged", {
+        runId,
+        seq,
         err: error,
         reason: error instanceof VariantWorkFailed ? error.message : null,
       });
@@ -92,13 +94,24 @@ export class LaneMergeService implements IEventHandler<
       outcome.failure === null &&
       outcome.checked.every((lane) => lane.outcome !== "conflict")
     ) {
-      await this.worktrees
-        .removeLanesOfSteps({ taskId, runId, seqs: laneSeqs })
-        .catch((error: unknown) => {
-          this.logger.warn("the lanes of a merged step stayed", { err: error });
-        });
+      await this.lanesRemoved({ taskId, runId, seqs: laneSeqs }).catch(
+        (error: unknown) => {
+          this.logger.warn("the lanes of a merged step stayed", {
+            runId,
+            seq,
+            err: error,
+          });
+        },
+      );
       await this.mergeRefsDropped(event.props);
     }
+  }
+
+  private async lanesRemoved(
+    lanes: Parameters<WorktreeService["removeLanesOfSteps"]>[0],
+  ): Promise<void> {
+    await this.flows.endLaneSessions(lanes);
+    await this.worktrees.removeLanesOfSteps(lanes);
   }
 
   private async merged(props: MergeRequest): Promise<MergeReport> {
@@ -193,7 +206,10 @@ export class LaneMergeService implements IEventHandler<
           prefix: ref,
         }))
       ) {
-        this.logger.warn("the start of a merge stayed", { ref });
+        this.logger.warn("the start of a merge stayed", {
+          runId: props.runId,
+          ref,
+        });
       }
     }
   }
@@ -258,7 +274,10 @@ export class LaneMergeService implements IEventHandler<
       commit = next;
     }
     await this.written(root, { from: now, to: commit });
-    const broughtBack = await this.documentsBack(work, checked);
+    const broughtBack = await this.documentsBack(work, {
+      runId: props.runId,
+      checked,
+    });
     const wrote =
       commit !== now || checked.some(({ outcome }) => outcome === "merged");
     return {
@@ -332,7 +351,7 @@ export class LaneMergeService implements IEventHandler<
 
   private async documentsBack(
     work: StepWork,
-    checked: LaneMergeOutcome[],
+    { runId, checked }: { runId: string; checked: LaneMergeOutcome[] },
   ): Promise<boolean> {
     const { taskFolder } = work.workspace;
     if (taskFolder === null) {
@@ -354,6 +373,7 @@ export class LaneMergeService implements IEventHandler<
         taken.add(name);
         if (!(await this.disk.copyFile({ from: path, to }))) {
           this.logger.warn("a document of a merged lane stayed in its lane", {
+            runId,
             lane,
             name,
           });

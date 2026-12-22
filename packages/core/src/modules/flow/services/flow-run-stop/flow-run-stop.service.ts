@@ -4,6 +4,10 @@ import {
   Injectable,
 } from "@nestjs/common";
 import { InFlight } from "@repo/core/libs/async/in-flight";
+import {
+  FLOW_RUN_REPOSITORY,
+  type FlowRunRepositoryPort,
+} from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import {
@@ -27,6 +31,11 @@ export interface CanceledRun {
   sessionIds: readonly string[];
 }
 
+export interface LaneSteps {
+  runId: string;
+  seqs: readonly number[];
+}
+
 @Injectable()
 export class FlowRunStopService implements BeforeApplicationShutdown {
   readonly #clearing = new InFlight();
@@ -34,6 +43,7 @@ export class FlowRunStopService implements BeforeApplicationShutdown {
   private stopScripts: ScriptStop = () => Promise.resolve(true);
 
   public constructor(
+    @Inject(FLOW_RUN_REPOSITORY) private readonly runs: FlowRunRepositoryPort,
     private readonly sessions: SessionService,
     private readonly notice: FlowRunNoticeService,
     @Inject(FLOW_STOP_TIMINGS) private readonly timings: FlowStopTimings,
@@ -55,6 +65,21 @@ export class FlowRunStopService implements BeforeApplicationShutdown {
 
   public cleared(canceled: CanceledRun): Promise<void> {
     return this.#clearing.track(() => this.clear(canceled));
+  }
+
+  public async laneSessionsEnded({ runId, seqs }: LaneSteps): Promise<void> {
+    const run = await this.runs.getById(runId);
+    if (run === null) {
+      return;
+    }
+    await Promise.all(
+      seqs.map(async (seq) => {
+        const sessionId = run.stepAt(seq)?.sessionId ?? null;
+        if (run.isLaneAt(seq) && sessionId !== null) {
+          await this.sessionGone(run.id, sessionId);
+        }
+      }),
+    );
   }
 
   public async waitedByArchive(

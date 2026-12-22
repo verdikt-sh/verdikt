@@ -63,7 +63,7 @@ The most minutes, tokens or both that one variant of a variant step may spend be
 _Avoid_: quota, allowance, cost cap
 
 **Budget reached**:
-The end of a variant that its budget stopped before it finished (ADR-0224).
+The end of a variant that its budget stopped before it finished (ADR-0224, ADR-0244).
 _Avoid_: timed out, over budget, budget exceeded
 
 **Run key**:

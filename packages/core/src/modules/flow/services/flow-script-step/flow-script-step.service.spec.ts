@@ -197,6 +197,7 @@ describe("FlowScriptStepService, through FlowService", () => {
       runKey: "r1",
       stepId: "check",
       variant: null,
+      lane: false,
     });
     await expect(runOf()).resolves.toMatchObject({
       steps: [

@@ -14,6 +14,8 @@ import {
 } from "@repo/core/modules/flow/flow.service";
 import { NodeVariantDiskAdapter } from "@repo/core/modules/variant/adapters/variant-disk/node-variant-disk.adapter";
 import { VARIANT_DISK_PORT } from "@repo/core/modules/variant/adapters/variant-disk/variant-disk.port";
+import { LaneWorkspaceService } from "@repo/core/modules/variant/services/lane-workspace/lane-workspace.service";
+import { VariantArtifactsService } from "@repo/core/modules/variant/services/variant-artifacts/variant-artifacts.service";
 import {
   VariantWorkFailed,
   VariantWorkService,
@@ -301,10 +303,166 @@ describe("LaneWorkspaceService", () => {
     ).toBeNull();
   });
 
+  it("ends the sessions of the lanes of a kept step before it removes the lanes", async () => {
+    const start = await setAside();
+    const order: string[] = [];
+    vi.spyOn(
+      variants.bed.module.get(FlowService),
+      "endLaneSessions",
+    ).mockImplementation(({ runId, seqs }) => {
+      order.push(`${runId} ${seqs.join()}`);
+      return Promise.resolve();
+    });
+    vi.spyOn(worktrees, "removeLanesOfSteps").mockImplementation(() => {
+      order.push("removed");
+      return Promise.resolve();
+    });
+
+    variants.bed.events.publish(
+      new FlowVariantKeepRequestedEvent({
+        runId: RUN_ID,
+        taskId: TASK_ID,
+        seq: 4,
+        variantStep: OWN,
+        start,
+        winner: CAREFUL,
+        keptResult: false,
+        losers: [TERSE],
+        laneSeqs: [2, 3],
+      }),
+    );
+
+    await vi.waitFor(() => {
+      expect(order).toEqual([`${RUN_ID} 2,3`, "removed"]);
+    });
+  });
+
+  it("keeps the winner even when the lanes cannot be removed, and says so in the log", async () => {
+    vi.spyOn(worktrees, "removeLanesOfSteps").mockRejectedValue(
+      new Error("busy"),
+    );
+
+    variants.bed.events.publish(
+      new FlowVariantKeepRequestedEvent({
+        runId: RUN_ID,
+        taskId: TASK_ID,
+        seq: 4,
+        variantStep: OWN,
+        start: null,
+        winner: CAREFUL,
+        keptResult: false,
+        losers: [TERSE],
+        laneSeqs: [2, 3],
+      }),
+    );
+
+    await vi.waitFor(() => {
+      expect(variants.kept).toHaveBeenCalledWith({
+        runId: RUN_ID,
+        seq: 4,
+        outcome: { kind: "kept" },
+      });
+    });
+    expect(variants.bed.logger.entries).toContainEqual(
+      expect.objectContaining({
+        message: "the lanes of a flow run stay",
+        fields: expect.objectContaining({ runId: RUN_ID }),
+      }),
+    );
+  });
+
+  it("removes at start-up the lanes of a run that is over, and those of no other", async () => {
+    await started();
+    const over = vi
+      .spyOn(variants.bed.module.get(FlowService), "isOver")
+      .mockResolvedValue(false);
+    const lanes = variants.bed.module.get(LaneWorkspaceService);
+    lanes.onApplicationBootstrap();
+    await vi.waitFor(() => {
+      expect(over).toHaveBeenCalledTimes(2);
+    });
+    expect(await lanePaths()).toHaveLength(2);
+
+    over.mockResolvedValue(true);
+    lanes.onApplicationBootstrap();
+
+    await vi.waitFor(async () => {
+      expect(await lanePaths()).toEqual([]);
+    });
+  });
+
+  it("removes the lanes it made for a run that stopped meanwhile, and only those", async () => {
+    await seedFlowRun(variants.bed.module, {
+      runId: "another-run",
+      taskId: TASK_ID,
+    });
+    await worktrees.addLanes([
+      {
+        state: [],
+        taskId: TASK_ID,
+        runId: "another-run",
+        seq: 2,
+        name: "try-other",
+        commit: variants.bed.git.headOf(variants.worktree) ?? "",
+      },
+    ]);
+    variants.ready.mockResolvedValue(false);
+
+    await started();
+
+    await vi.waitFor(async () => {
+      expect(
+        (await worktrees.lanesOfTask(TASK_ID)).map(({ runId }) => runId),
+      ).toEqual(["another-run"]);
+    });
+  });
+
+  it("removes the lanes it made when the start fails after them", async () => {
+    vi.spyOn(
+      variants.bed.module.get(VariantArtifactsService),
+      "foldersMade",
+    ).mockRejectedValueOnce(new Error("disk full"));
+
+    await started();
+
+    await vi.waitFor(async () => {
+      expect(await lanePaths()).toEqual([]);
+    });
+  });
+
+  it("makes the lanes of a restarted run once those of its stopped start are gone, and keeps them", async () => {
+    variants.ready.mockResolvedValueOnce(false);
+    for (const seq of [1, 2]) {
+      variants.bed.events.publish(
+        new FlowVariantsStartingEvent({
+          runId: RUN_ID,
+          taskId: TASK_ID,
+          seq,
+          variantStep: OWN,
+          places: [CAREFUL, TERSE],
+        }),
+      );
+    }
+
+    await vi.waitFor(() => {
+      expect(variants.ready).toHaveBeenCalledTimes(2);
+    });
+
+    expect(variants.ready).toHaveBeenLastCalledWith({
+      runId: RUN_ID,
+      seq: 2,
+      outcome: { kind: "lanes", commit: expect.any(String), failed: [] },
+    });
+    expect(
+      (await worktrees.lanesOfTask(TASK_ID)).map(({ seq }) => seq),
+    ).toEqual([3, 4]);
+  });
+
   it("removes the lanes a run that is over closes, and leaves those a restart of that run made since", async () => {
     await started();
     const [since] = await worktrees.addLanes([
       {
+        state: [],
         taskId: TASK_ID,
         runId: RUN_ID,
         seq: 7,
@@ -400,7 +558,7 @@ describe("LaneWorkspaceService, on this device's git and disk", () => {
 
   it("keeps the winning lane's code in the task's worktree and leaves no lane worktree behind", async () => {
     const flows = bed.module.get(FlowService);
-    const ready = vi.spyOn(flows, "variantsReady").mockResolvedValue();
+    const ready = vi.spyOn(flows, "variantsReady").mockResolvedValue(true);
     const setAside = vi.spyOn(flows, "variantSetAside").mockResolvedValue();
     const kept = vi.spyOn(flows, "variantKept").mockResolvedValue();
     const worktrees = bed.module.get(WorktreeService);

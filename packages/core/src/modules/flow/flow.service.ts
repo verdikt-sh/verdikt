@@ -50,6 +50,7 @@ import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-ru
 import {
   FlowRunStopService,
   type ScriptStop,
+  type LaneSteps,
 } from "@repo/core/modules/flow/services/flow-run-stop/flow-run-stop.service";
 import type {
   FlowRunStepRead,
@@ -116,6 +117,7 @@ import {
   SessionService,
 } from "@repo/core/modules/session/session.service";
 
+export { LANE_GONE } from "@repo/core/modules/flow/domain/flow/lane-failure.catalog";
 export type {
   KeepRule,
   LaneFailure,
@@ -217,6 +219,14 @@ export class FlowService implements OnApplicationBootstrap {
     this.logger = logging.child({ context: "flow" });
   }
 
+  public endLaneSessions(lanes: LaneSteps): Promise<void> {
+    return this.stops.laneSessionsEnded(lanes);
+  }
+
+  public async isOver(runId: string): Promise<boolean> {
+    return (await this.runs.getById(runId))?.isOver() ?? true;
+  }
+
   public async onApplicationBootstrap(): Promise<void> {
     await this.runs.hideStoredSecrets().catch((error: unknown) => {
       this.logger.warn("the secret values of older flow runs stay stored", {
@@ -224,13 +234,7 @@ export class FlowService implements OnApplicationBootstrap {
       });
     });
     for (const runId of await this.recovery.unfinished()) {
-      const changed = await this.queued(runId, () =>
-        this.recovery.recovered(runId),
-      );
-      for (const sessionId of changed) {
-        this.notice.changed(sessionId);
-      }
-      await this.variantSteps.resent(runId);
+      await this.recovery.recovered(runId);
     }
   }
 
@@ -379,6 +383,10 @@ export class FlowService implements OnApplicationBootstrap {
     return this.suggesters.trust(input);
   }
 
+  public openAsksAgain(taskId: string): Promise<void> {
+    return this.answers.openedAgain(taskId);
+  }
+
   public relayAnswer(input: RelayedAnswerInput): Promise<RelayOutcome> {
     return this.answers.relayed(input);
   }
@@ -401,7 +409,7 @@ export class FlowService implements OnApplicationBootstrap {
 
   public variantsReady(
     input: VariantOutcomeInput<VariantsReady>,
-  ): Promise<void> {
+  ): Promise<boolean> {
     return this.queued(input.runId, () => this.variantSteps.ready(input));
   }
 

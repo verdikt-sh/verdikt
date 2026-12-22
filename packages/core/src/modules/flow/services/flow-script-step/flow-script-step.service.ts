@@ -20,6 +20,7 @@ import type {
   StepStart,
   StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { LANE_GONE } from "@repo/core/modules/flow/domain/flow/lane-failure.catalog";
 import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
 import type { WorkflowResume } from "@repo/core/modules/flow/domain/flow/workflow-step.types";
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
@@ -382,12 +383,15 @@ export class FlowScriptStepService {
     open: SessionOpenInput,
   ): Promise<void> {
     const { from, sessionId, seq } = open;
-    const reason = await this.leftSkillAt(run, seq);
+    const lane = await this.laneAt(run, seq);
+    const reason =
+      lane === null && run.isLaneAt(seq)
+        ? LANE_GONE
+        : await this.leftSkillAt(run, seq);
     if (reason !== null) {
       await this.startFailed(run, { seq, reason, at: this.clock.now() });
       return;
     }
-    const lane = await this.laneAt(run, seq);
     const start = await this.stepStartOf(run, { seq, resume: open.resume });
     if (start === null) {
       await this.startFailed(run, {

@@ -79,10 +79,10 @@ export class LaneScriptService implements OnModuleInit {
 
   private launchOf(lane: LanePlace, repoId: string): Promise<void> {
     const launch = this.launch(lane, repoId).catch((error: unknown) => {
-      this.logger.warn("a lane's launch could not run", {
-        laneId: lane.laneId,
-        err: error,
-      });
+      if (this.launches.get(lane.laneId) === launch) {
+        this.launches.delete(lane.laneId);
+      }
+      throw error;
     });
     this.launches.set(lane.laneId, launch);
     return launch;
@@ -101,7 +101,10 @@ export class LaneScriptService implements OnModuleInit {
     if (this.closed.has(lane.laneId)) {
       await this.processes.reap(started.id);
     }
-    await started.exited;
+    const { error } = await started.exited;
+    if (error !== null) {
+      throw new Error(`The launch of the lane did not start: ${error}`);
+    }
   }
 
   private async tornDown(lane: LanePlace): Promise<void> {

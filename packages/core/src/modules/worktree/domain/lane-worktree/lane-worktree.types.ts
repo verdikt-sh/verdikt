@@ -6,18 +6,16 @@ export interface LaneStep {
   seq: number;
 }
 
-export interface LaneRun {
+export interface LaneSteps {
   taskId: string;
   runId: string;
-}
-
-export interface LaneSteps extends LaneRun {
   seqs: readonly number[];
 }
 
 export interface LaneRequest extends LaneStep {
   name: string;
   commit: string;
+  state: readonly string[];
 }
 
 export interface LanePlace extends LaneStep {
@@ -25,6 +23,8 @@ export interface LanePlace extends LaneStep {
   name: string;
   path: string;
 }
+
+export type RunIsOver = (runId: string) => Promise<boolean>;
 
 export type LaneTeardown = (lane: LanePlace) => Promise<void>;
 

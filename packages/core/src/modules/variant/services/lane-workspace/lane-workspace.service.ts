@@ -1,4 +1,8 @@
-import { Inject, Injectable } from "@nestjs/common";
+import {
+  Inject,
+  Injectable,
+  type OnApplicationBootstrap,
+} from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { FlowLanesClosingEvent } from "@repo/core/modules/flow/domain/flow-run/flow-lanes-closing.event";
@@ -39,9 +43,15 @@ const NO_START =
 const LANE_GONE = "The worktree of a lane is gone, so its work was not kept.";
 const NO_WORK = "The task's worktree is gone, so the lanes were not kept.";
 
+function laneSeqOf(playSeq: number, index: number): number {
+  return playSeq + 1 + index;
+}
+
 @EventsHandler(FlowLanesEndedEvent, FlowLanesClosingEvent)
 @Injectable()
-export class LaneWorkspaceService implements IEventHandler<LaneEvent> {
+export class LaneWorkspaceService
+  implements IEventHandler<LaneEvent>, OnApplicationBootstrap
+{
   private readonly logger: LoggerPort;
 
   public constructor(
@@ -56,15 +66,23 @@ export class LaneWorkspaceService implements IEventHandler<LaneEvent> {
     this.logger = logging.child({ context: "variant" });
   }
 
+  public onApplicationBootstrap(): void {
+    void this.leftRemoved();
+  }
+
   public async handle(event: LaneEvent): Promise<void> {
     if (event instanceof FlowLanesClosingEvent) {
-      await this.worktrees.removeLanesOfSteps(event.props);
+      await this.lanesClosed(event.props);
       return;
     }
     const { runId, seq } = event.props;
     const outcome = await this.setAside(event.props).catch(
       (error: unknown): VariantSetAside => {
-        this.logger.warn("the lanes of a step stayed out", { err: error });
+        this.logger.warn("the lanes of a step stayed out", {
+          runId,
+          seq: event.props.seq,
+          err: error,
+        });
         return {
           kind: "failed",
           reason:
@@ -86,8 +104,9 @@ export class LaneWorkspaceService implements IEventHandler<LaneEvent> {
       props.places.map((place, index) => ({
         taskId,
         runId,
-        seq: seq + 1 + index,
+        seq: laneSeqOf(seq, index),
         name: `${place.folder}-${place.slug}`,
+        state: props.variantStep.state,
         commit,
       })),
     );
@@ -107,14 +126,50 @@ export class LaneWorkspaceService implements IEventHandler<LaneEvent> {
     return { kind: "lanes", commit, failed };
   }
 
-  public async kept(
-    props: FlowVariantKeepRequestedEvent["props"],
+  public unused({
+    runId,
+    taskId,
+    seq,
+    places,
+  }: FlowVariantsStartingEvent["props"]): Promise<void> {
+    return this.lanesClosed({
+      runId,
+      taskId,
+      seqs: places.map((_, index) => laneSeqOf(seq, index)),
+    });
+  }
+
+  public async kept({
+    runId,
+    taskId,
+    laneSeqs,
+    variantStep,
+  }: FlowVariantKeepRequestedEvent["props"]): Promise<void> {
+    if (variantStep.workspace === "own") {
+      await this.lanesClosed({ runId, taskId, seqs: laneSeqs });
+    }
+  }
+
+  private async lanesClosed(
+    lanes: FlowLanesClosingEvent["props"],
   ): Promise<void> {
-    if (props.variantStep.workspace === "own") {
-      await this.worktrees.removeLanesOfSteps({
-        runId: props.runId,
-        taskId: props.taskId,
-        seqs: props.laneSeqs,
+    try {
+      await this.flows.endLaneSessions(lanes);
+      await this.worktrees.removeLanesOfSteps(lanes);
+    } catch (error) {
+      this.logger.error("the lanes of a flow run stay", {
+        runId: lanes.runId,
+        err: error,
+      });
+    }
+  }
+
+  private async leftRemoved(): Promise<void> {
+    try {
+      await this.worktrees.removeLanesLeft((runId) => this.flows.isOver(runId));
+    } catch (error) {
+      this.logger.error("the lanes left by an earlier start stay", {
+        err: error,
       });
     }
   }

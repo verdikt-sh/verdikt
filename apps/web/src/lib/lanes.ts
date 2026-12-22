@@ -16,6 +16,9 @@ export const LANE_OUTCOMES = {
 export const LANES_LOST =
   "The lane worktrees are deleted, with their uncommitted work.";
 
+export const LANES_CLOSED =
+  "The lane worktrees are deleted; their uncommitted work is kept until the task is archived.";
+
 const MERGE_FAILURES = {
   conflict: "FLOW_STEP.MERGE_CONFLICT",
   git: "FLOW_STEP.MERGE_FAILED",

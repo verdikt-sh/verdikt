@@ -199,6 +199,24 @@ describe.each([
     ).resolves.toBe("present");
   });
 
+  it("removes a folder only once nothing is left in it", async () => {
+    const lanes = join(disk.root, "platform.lanes");
+    await disk.makeFolder(join(lanes, "0190a3c2"));
+
+    await expect(disk.port.removeFolderIfEmpty(lanes)).resolves.toBe(false);
+    await expect(
+      disk.port.removeFolderIfEmpty(join(lanes, "0190a3c2")),
+    ).resolves.toBe(true);
+    await disk.makeFile(join(lanes, "kept.txt"));
+    await expect(disk.port.removeFolderIfEmpty(lanes)).resolves.toBe(false);
+    await expect(disk.port.presence(join(lanes, "kept.txt"))).resolves.toBe(
+      "present",
+    );
+    await expect(
+      disk.port.removeFolderIfEmpty(join(disk.root, "nowhere")),
+    ).resolves.toBe(false);
+  });
+
   it("refuses to remove a folder that is not strictly under its task's lanes folder, through `..` or a symlink", async () => {
     const taskWorktree = join(disk.root, "platform");
     const lanes = join(disk.root, "platform.lanes");

@@ -10,6 +10,7 @@ export interface LaneWorktreeTable {
   path: string;
   status: WorktreeStatus;
   failure: string | null;
+  state_paths: string | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -23,6 +24,7 @@ export const LANE_WORKTREE_COLUMNS = {
   path: { kind: "text", nullable: false, optional: false },
   status: { kind: "text", nullable: false, optional: false },
   failure: { kind: "text", nullable: true, optional: true },
+  state_paths: { kind: "text", nullable: true, optional: true },
   created_at: { kind: "timestamp", nullable: false, optional: false },
   updated_at: { kind: "timestamp", nullable: false, optional: false },
 } as const satisfies TableColumns<LaneWorktreeTable>;

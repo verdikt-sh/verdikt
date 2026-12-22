@@ -68,6 +68,7 @@ export type VariantRequest =
       variantStep: VariantStep;
       start: string | null;
       place: VariantPlace;
+      playedAt: number;
       places: VariantPlace[];
     }
   | {

@@ -4,7 +4,7 @@ import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import { FlowBudgetReachedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-budget-reached.event";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
-import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { LANE_GONE, FlowService } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
@@ -234,6 +234,9 @@ export class StepScriptService
       return { ending: "stopped", ...NOT_RUN };
     }
     const place = await this.lanes.placeFor(step, after.place);
+    if (place === null) {
+      return { ending: "code", ...NOT_RUN, failure: LANE_GONE };
+    }
     const refused = await this.refused(step, place);
     if (refused !== null) {
       return refused;

@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { mkdirSync } from "node:fs";
 import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -313,6 +314,37 @@ describe("CliGitAdapter's worktree commands", () => {
       "--force",
       "/w/fix",
     ]);
+  });
+
+  it("takes away the half checkout of a detached worktree whose add ran out of time, but never a folder that was there before", async () => {
+    const top = await realpath(await mkdtemp(join(tmpdir(), "verdikt-add-")));
+    const path = join(top, "lane");
+    const processes = new RecordingProcesses();
+    processes.answer = (input) => {
+      if (input.args.includes("add")) {
+        mkdirSync(path, { recursive: true });
+        return output(null, { timedOut: true });
+      }
+      return input.args.includes("list")
+        ? output(0, { printed: `worktree ${path}\0HEAD ${"0".repeat(40)}\0\0` })
+        : output(0);
+    };
+    const add = () =>
+      adapterOn(processes).addDetachedWorktree({
+        ...repository,
+        path,
+        commit: "HEAD",
+      });
+    const removals = () =>
+      processes.runs.filter(({ args }) => args.includes("remove")).length;
+
+    await expect(add()).resolves.toBe(false);
+    const after = removals();
+    await expect(add()).resolves.toBe(false);
+    await rm(top, { recursive: true, force: true });
+
+    expect(after).toBe(1);
+    expect(removals()).toBe(1);
   });
 
   it("says a removal that ran out of time timed out", async () => {
