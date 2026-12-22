@@ -170,6 +170,24 @@ it("says the first upload is over, with what it shared and with whom", () => {
   });
 });
 
+it("says which task the server refused as another member's, where it stays, and offers a report", () => {
+  expect(PAGE_MESSAGES["SYNC.REFUSED_ONE"]).toEqual({
+    text: "{organisation} refused “{title}”",
+    detail:
+      "It belongs to another member on {server}, so it stays on this device only.",
+    action: "Report a problem",
+  });
+});
+
+it("counts the changes the server refused as another member's, where they stay, and offers a report", () => {
+  expect(PAGE_MESSAGES["SYNC.REFUSED_MANY"]).toEqual({
+    text: "{organisation} refused {changes}",
+    detail:
+      "They belong to another member on {server}, so they stay on this device only.",
+    action: "Report a problem",
+  });
+});
+
 it("says where a task moved, with an action that opens it there", () => {
   expect(PAGE_MESSAGES["TASK.MOVED"]).toEqual({
     text: "Moved to {organisation}",

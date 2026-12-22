@@ -16,7 +16,6 @@ import {
   type WriteIdentity,
 } from "@repo/core/modules/preference/preference.service";
 import type {
-  PushedMutation,
   SyncMutation,
   SyncMutationName,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
@@ -42,7 +41,9 @@ import {
   type SyncUploadPosition,
 } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.types";
 import {
+  pairedAnswers,
   refusedIds,
+  type PushAnswered,
   type PushInput,
   type Pushed,
   type UploadedPage,
@@ -52,9 +53,9 @@ import { SyncLeaveService } from "@repo/core/modules/sync/services/sync-leave/sy
 import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outboxes/sync-outboxes.service";
 import { SyncPokeService } from "@repo/core/modules/sync/services/sync-poke/sync-poke.service";
 import { SyncPullService } from "@repo/core/modules/sync/services/sync-pull/sync-pull.service";
+import { SyncRefusalService } from "@repo/core/modules/sync/services/sync-refusal/sync-refusal.service";
 import { SyncRunnersService } from "@repo/core/modules/sync/services/sync-runners/sync-runners.service";
 import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
-import type { SyncPushed } from "@repo/core/modules/sync/services/sync-session/sync-session.types";
 import { SyncStatusService } from "@repo/core/modules/sync/services/sync-status/sync-status.service";
 import { TaskActivitySavedEvent } from "@repo/core/modules/task-activity/task-activity.service";
 import { TaskSavedEvent } from "@repo/core/modules/task/domain/task/task-saved.event";
@@ -97,6 +98,7 @@ export class SyncEngineService
     private readonly pulls: SyncPullService,
     private readonly runners: SyncRunnersService,
     private readonly leaves: SyncLeaveService,
+    private readonly refusals: SyncRefusalService,
     private readonly events: EventBus,
     logging: LoggingService,
   ) {
@@ -159,6 +161,7 @@ export class SyncEngineService
       await this.run(orgId);
     } finally {
       await this.showStatus();
+      await this.refusals.runEnded(orgId);
     }
   }
 
@@ -394,7 +397,10 @@ export class SyncEngineService
       batch: { clientId: organisation.clientId, mutations },
     });
     if (answer.ok) {
-      return this.answered(mutations, answer.value);
+      return this.answered(organisation.orgId, {
+        mutations,
+        value: answer.value,
+      });
     }
     if (answer.failure === "out-of-order" && realign) {
       organisation.realign(answer.lastMutationId);
@@ -410,32 +416,20 @@ export class SyncEngineService
     return null;
   }
 
-  private answered(
-    mutations: readonly SyncMutation[],
-    value: SyncPushed,
-  ): Pushed | null {
-    const byId = new Map(value.results.map((result) => [result.id, result]));
-    const outcomes: PushedMutation["outcome"][] = [];
-    for (const { id } of mutations) {
-      const result = byId.get(id) ?? null;
-      if (result === null) {
-        this.logger.warn(
-          "the server did not answer every change, so the sync engine waits for the next trigger",
-          { mutation: id },
-        );
-        return null;
-      }
-      if (result.code !== null) {
-        this.logger.warn("the server refused a change", {
-          mutation: id,
-          code: result.code,
-        });
-      }
-      outcomes.push(result.outcome);
+  private answered(orgId: string, answer: PushAnswered): Pushed | null {
+    const paired = pairedAnswers(answer);
+    if (!paired.ok) {
+      this.logger.warn(
+        "the server did not answer every change, so the sync engine waits for the next trigger",
+        { mutation: paired.unanswered },
+      );
+      return null;
     }
+    this.refusals.answered(orgId, paired.answered);
+    const { value } = answer;
     return {
       lastMutationId: value.lastMutationId,
-      outcomes,
+      outcomes: paired.answered.map(({ outcome }) => outcome),
       applied: value.results.some(({ outcome }) => outcome === "applied"),
       reached: value.reached,
     };

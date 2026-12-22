@@ -1,8 +1,11 @@
 import type { SyncOutbox, SyncRow } from "@repo/core/libs/sync/sync-outbox";
 import type {
   PushedMutation,
+  SyncMutation,
   SyncMutationName,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
+import type { AnsweredMutation } from "@repo/core/modules/sync/services/sync-refusal/sync-refusal.types";
+import type { SyncPushed } from "@repo/core/modules/sync/services/sync-session/sync-session.types";
 
 export interface Carried {
   rows: readonly SyncRow[];
@@ -13,6 +16,11 @@ export interface PushInput {
   name: SyncMutationName;
   rows: readonly SyncRow[];
   realign?: boolean;
+}
+
+export interface PushAnswered {
+  mutations: readonly SyncMutation[];
+  value: SyncPushed;
 }
 
 export interface Pushed {
@@ -39,4 +47,24 @@ export function refusedIds(
   return rows
     .filter((_row, index) => pushed?.outcomes[index] === "refused")
     .map(({ id }) => id);
+}
+
+export type PairedAnswers =
+  | { ok: true; answered: AnsweredMutation[] }
+  | { ok: false; unanswered: number };
+
+export function pairedAnswers({
+  mutations,
+  value,
+}: PushAnswered): PairedAnswers {
+  const byId = new Map(value.results.map((result) => [result.id, result]));
+  const answered: AnsweredMutation[] = [];
+  for (const mutation of mutations) {
+    const result = byId.get(mutation.id);
+    if (result === undefined) {
+      return { ok: false, unanswered: mutation.id };
+    }
+    answered.push({ ...mutation, ...result });
+  }
+  return { ok: true, answered };
 }

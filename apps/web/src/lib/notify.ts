@@ -117,6 +117,22 @@ export function notifyWithAction(
   );
 }
 
+export function notifyReportable(
+  code: CodeWithAction,
+  values: MessageValues,
+): void {
+  const { action, ...message } = messageOf(code, values);
+  show(({ showNotice }) =>
+    showNotice({
+      ...message,
+      id: code,
+      tone: "warning",
+      reportLabel: action,
+      onReport: reportOpener(failureOf(code, null), null),
+    }),
+  );
+}
+
 export function notifyDismissible(code: MessageCode): () => void {
   return showDismissible(({ showNotice }) => showNotice(messageOf(code)));
 }
@@ -147,22 +163,34 @@ export function notifySaveRefused(error: unknown, retry?: () => void): void {
 
 function failureNotice(error: unknown, code: MessageCode) {
   const request = failedRequestOf(error);
-  const failure: ReportedFailure = {
+  return {
+    tone: "error",
+    onReport: reportOpener(
+      failureOf(code, request),
+      request?.sessionId ?? null,
+    ),
+  } as const;
+}
+
+function failureOf(
+  code: MessageCode,
+  request: ReturnType<typeof failedRequestOf>,
+): ReportedFailure {
+  return {
     code,
     requestId: request?.requestId ?? null,
     procedure: request?.procedure ?? null,
     at: new Date().toISOString(),
   };
-  return {
-    tone: "error",
-    onReport: (anchor: DOMRect) => {
-      askProblemReport("report", {
-        failure,
-        anchor,
-        sessionId: request?.sessionId ?? null,
-      });
-    },
-  } as const;
+}
+
+function reportOpener(
+  failure: ReportedFailure,
+  sessionId: string | null,
+): (anchor: DOMRect) => void {
+  return (anchor) => {
+    askProblemReport("report", { failure, anchor, sessionId });
+  };
 }
 
 function noticeOf(code: MessageCode, values?: MessageValues) {

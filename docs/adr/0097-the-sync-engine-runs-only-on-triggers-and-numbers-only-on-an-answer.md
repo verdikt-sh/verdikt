@@ -17,3 +17,5 @@ status: accepted
 Set aside: a timer that retries with a backoff, which [ADR-0034](0034-the-app-learns-the-server-s-state-when-it-calls-it-or-comes-to-the-front.md) rules out and which would wake a Mac at rest; advancing the number at send time, which a lost answer would leave with a gap the server refuses; sending the outbox during the first upload, which would send a comment before the task it belongs to.
 
 [ADR-0125](0125-synced-means-every-outbox-is-empty-and-the-pull-caught-up.md) nuances "Busy" in "Each answer has one handling, mutation by mutation": a push or a pull refused as busy schedules one run after the wait the server asked for, capped at 2 min, then the engine waits for the next trigger again.
+
+[ADR-0232](0232-a-change-refused-as-another-member-s-is-told-to-the-page.md) nuances "Refused" in "Each answer has one handling, mutation by mutation": a write refused as another member's (`SYNC.NOT_OWNER`) is still dropped, but is logged as an error and told to the page in one notice per run.

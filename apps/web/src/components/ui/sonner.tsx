@@ -13,7 +13,7 @@ import { Button } from "~/components/ui/button";
 const ICONS = {
   success: <CircleCheck className="size-4 text-success" />,
   info: <Info className="size-4" />,
-  warning: <TriangleAlert className="size-4" />,
+  warning: <TriangleAlert className="size-4 text-warning" />,
   error: <OctagonX className="size-4 text-destructive" />,
   loading: (
     <LoaderCircle className="size-4 animate-spin motion-reduce:animate-pulse!" />
@@ -38,6 +38,7 @@ function Toaster() {
           description: "text-item-detail-muted",
           error: "flex-wrap",
           success: "flex-wrap",
+          warning: "flex-wrap",
           content: "min-w-0 flex-1",
         },
       }}
@@ -50,15 +51,17 @@ type Notice = {
   detail?: string | undefined;
   action?: string | undefined;
   id?: string | undefined;
-  tone?: "neutral" | "success" | "error" | undefined;
+  tone?: "neutral" | "success" | "warning" | "error" | undefined;
   blurOnAction?: boolean | undefined;
   onAction?: (() => void) | undefined;
+  reportLabel?: string | undefined;
   onReport?: ((anchor: DOMRect) => void) | undefined;
 };
 
 const POSTS = {
   neutral: toast,
   success: toast.success,
+  warning: toast.warning,
   error: toast.error,
 } as const;
 
@@ -130,6 +133,7 @@ function showNotice({
   tone = "neutral",
   blurOnAction,
   onAction,
+  reportLabel = "Report",
   onReport,
 }: Notice): () => void {
   const toastId = id === undefined ? undefined : toastIdOf(id);
@@ -155,7 +159,7 @@ function showNotice({
     onReport === undefined
       ? null
       : {
-          label: "Report",
+          label: reportLabel,
           onClick: (button) => {
             closing();
             const anchor = rectOfToast(button);
