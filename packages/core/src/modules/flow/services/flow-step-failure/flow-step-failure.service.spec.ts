@@ -117,7 +117,9 @@ describe("FlowStepFailureService, on a run whose step works in a session", () =>
   it("keeps the session of a failed step on, and turns it off only when the step is stopped", async () => {
     const { id } = await runOf();
     vi.spyOn(sessions, "isLive").mockReturnValue(true);
-    const turned = vi.spyOn(sessions, "turn").mockResolvedValue(TASK_ID);
+    const turned = vi
+      .spyOn(sessions, "turn")
+      .mockResolvedValue({ taskId: TASK_ID, gone: true });
     const failure = { runId: id, seq: 0, reason: REASON, err: null };
 
     await failures.failed(failure);

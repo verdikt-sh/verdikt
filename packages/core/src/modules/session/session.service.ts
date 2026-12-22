@@ -39,6 +39,7 @@ import type {
   StatusReportState,
   StepSessionInput,
   StepStart,
+  TurnedSession,
   WorkflowEnd,
   WorkflowEndInput,
   WorkflowPhasesOf,
@@ -279,16 +280,16 @@ export class SessionService implements OnApplicationBootstrap {
     return this.views.archived();
   }
 
-  public async turn(sessionId: string, state: SessionState): Promise<string> {
+  public async turn(id: string, state: SessionState): Promise<TurnedSession> {
     if (state === "off") {
-      return (await this.turnOff(sessionId)).taskId;
+      return this.turnOff(id);
     }
-    const session = await this.writer.run(sessionId, async (queued) => {
-      await this.refuseIfLocked((await this.writer.found(sessionId)).taskId);
-      await this.conversations.requireKept(sessionId);
+    const session = await this.writer.run(id, async (queued) => {
+      await this.refuseIfLocked((await this.writer.found(id)).taskId);
+      await this.conversations.requireKept(id);
       return this.writer.write(queued, (found, at) => found.turn("on", at));
     });
-    return session.taskId;
+    return { taskId: session.taskId, gone: false };
   }
 
   public async startStep(
@@ -488,12 +489,12 @@ export class SessionService implements OnApplicationBootstrap {
     this.sessionStart.refuseIfRefused(taskId, await this.locks.lockOf(taskId));
   }
 
-  private async turnOff(sessionId: string): Promise<SessionAggregate> {
-    const session = await this.writer.change(sessionId, (found, at) => {
-      this.endedByTurn.add(sessionId);
+  private async turnOff(id: string): Promise<TurnedSession> {
+    const { taskId } = await this.writer.change(id, (found, at) => {
+      this.endedByTurn.add(id);
       return found.turn("off", at);
     });
-    await this.processes.reapOwner({ kind: "session", id: sessionId });
-    return session;
+    const reaped = await this.processes.reapOwner({ kind: "session", id });
+    return { taskId, gone: !reaped.includes("unconfirmed") };
   }
 }

@@ -99,6 +99,11 @@ import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-q
 import { FlowRunReadService } from "@repo/core/modules/flow/services/flow-run-read/flow-run-read.service";
 import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
 import { FlowRunRowService } from "@repo/core/modules/flow/services/flow-run-row/flow-run-row.service";
+import {
+  DEFAULT_FLOW_STOP_TIMINGS,
+  FLOW_STOP_TIMINGS,
+} from "@repo/core/modules/flow/services/flow-run-stop/flow-run-stop.config";
+import { FlowRunStopService } from "@repo/core/modules/flow/services/flow-run-stop/flow-run-stop.service";
 import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
 import { FlowScriptReadService } from "@repo/core/modules/flow/services/flow-script-read/flow-script-read.service";
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
@@ -208,6 +213,8 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FlowStepSkillService,
     FlowStepAnswerService,
     FlowRunControlService,
+    { provide: FLOW_STOP_TIMINGS, useValue: DEFAULT_FLOW_STOP_TIMINGS },
+    FlowRunStopService,
     FlowRunAgainService,
     FlowRunKeyService,
     RunAgainDomainService,

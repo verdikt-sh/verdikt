@@ -26,6 +26,7 @@ type TaskInput = { taskId: string };
 
 const host = vi.hoisted(() => ({
   uncommitted: vi.fn<(input: TaskInput) => Promise<unknown>>(),
+  taskRuns: vi.fn<(input: { taskIds: string[] }) => Promise<unknown>>(),
   documents: vi.fn<(input: TaskInput) => Promise<unknown>>(),
   archive: vi.fn<(input: TaskInput) => Promise<null>>(),
   archiveSettled: vi.fn<(input: TaskInput) => Promise<unknown>>(),
@@ -52,6 +53,9 @@ vi.mock("~/lib/host", async () => {
       restoreSettled: () => new Promise(() => undefined),
       restoreWorktree: () => new Promise(() => undefined),
       worktreePresence: () => new Promise(() => undefined),
+    },
+    flow: {
+      taskRuns: (input: { taskIds: string[] }) => host.taskRuns(input),
     },
     document: {
       list: (input: TaskInput) => host.documents(input),
@@ -147,6 +151,7 @@ beforeEach(() => {
   host.documents.mockResolvedValue({
     documents: [{ path: "a.md" }, { path: "b.md" }, { path: "c.md" }],
   });
+  host.taskRuns.mockResolvedValue({ runs: [] });
   host.archiveSettled.mockResolvedValue({ outcome: "done" });
 });
 
@@ -178,6 +183,48 @@ it("opens at once from the cache, then counts the documents and the uncommitted 
   expect(
     await screen.findByText("2 uncommitted files will be lost."),
   ).toBeInTheDocument();
+});
+
+it("warns of the runs of the task that are not over, and not of those that are", async () => {
+  host.uncommitted.mockResolvedValue({ uncommitted: { kind: "none" } });
+  host.taskRuns.mockResolvedValue({
+    runs: [
+      { status: "success", flowName: "plan", steps: [] },
+      { status: "waiting", flowName: "ship", steps: [] },
+      {
+        status: "running",
+        flowName: "compare",
+        steps: [{ lane: { worktree: "try-careful", port: null }, sub: null }],
+      },
+    ],
+  });
+  await mount();
+
+  ask(TASK);
+
+  expect(
+    await screen.findByText(
+      "The flows ship, compare are not finished: they will be stopped, with their sessions. The lane worktrees are deleted, with their uncommitted work.",
+    ),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("dialog")).not.toHaveTextContent("plan");
+  expect(host.taskRuns).toHaveBeenCalledWith({ taskIds: [TASK.id] });
+});
+
+it("warns that a flow would be stopped until the runs of the task are read, and when they cannot be", async () => {
+  const runs = Promise.withResolvers<unknown>();
+  host.uncommitted.mockResolvedValue({ uncommitted: { kind: "none" } });
+  host.taskRuns.mockReturnValue(runs.promise);
+  await mount();
+
+  ask(TASK);
+
+  const text =
+    "A flow that is not finished will be stopped, with its sessions.";
+  expect(await screen.findByText(text)).toBeInTheDocument();
+  runs.reject(new Error("the host is gone"));
+  await act(() => Promise.resolve());
+  expect(screen.getByText(text)).toBeInTheDocument();
 });
 
 it("archives the task and closes on Archive", async () => {

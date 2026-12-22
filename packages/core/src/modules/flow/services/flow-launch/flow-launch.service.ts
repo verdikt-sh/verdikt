@@ -1,7 +1,10 @@
 import { Injectable } from "@nestjs/common";
 import { FlowNotFoundException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type { FlowLaunch } from "@repo/core/modules/flow/domain/flow/flow.types";
-import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
+import {
+  FlowExpansionDomainService,
+  type StepAddition,
+} from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { FlowServerApprovalService } from "@repo/core/modules/flow/services/flow-server-approval/flow-server-approval.service";
 import type { ExpandInput } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
@@ -15,6 +18,10 @@ export class FlowLaunchService {
     private readonly freeze: SubFlowFreezeService,
     private readonly serverApprovals: FlowServerApprovalService,
   ) {}
+
+  public addition(): StepAddition {
+    return this.expansion.addition();
+  }
 
   public async expand({
     repoId,

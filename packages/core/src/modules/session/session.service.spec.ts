@@ -784,7 +784,10 @@ describe("SessionService", () => {
       await sessions.create(newSession());
       const { pid } = await runClaude(FIRST);
 
-      await expect(sessions.turn(FIRST, "off")).resolves.toBe(TASK);
+      await expect(sessions.turn(FIRST, "off")).resolves.toEqual({
+        taskId: TASK,
+        gone: true,
+      });
 
       expect(port.signals[0]).toEqual({
         target: { pgid: pid },
@@ -1675,7 +1678,10 @@ describe("SessionService", () => {
       );
       store.write(file, "{}\n");
 
-      await expect(sessions.turn(FIRST, "on")).resolves.toBe(TASK);
+      await expect(sessions.turn(FIRST, "on")).resolves.toEqual({
+        taskId: TASK,
+        gone: false,
+      });
 
       expect(await firstListed()).toMatchObject({
         state: "on",
@@ -1688,7 +1694,10 @@ describe("SessionService", () => {
       await sessions.ended(FIRST, CLEAN);
       await archive(FIRST);
 
-      await expect(sessions.turn(FIRST, "on")).resolves.toBe(TASK);
+      await expect(sessions.turn(FIRST, "on")).resolves.toEqual({
+        taskId: TASK,
+        gone: false,
+      });
 
       const repository = bed.module.get<symbol, SessionRepositoryPort>(
         SESSION_REPOSITORY,
@@ -1700,7 +1709,10 @@ describe("SessionService", () => {
     it("checks nothing when a session that is already on is turned on", async () => {
       await reported("Stop");
 
-      await expect(sessions.turn(FIRST, "on")).resolves.toBe(TASK);
+      await expect(sessions.turn(FIRST, "on")).resolves.toEqual({
+        taskId: TASK,
+        gone: false,
+      });
 
       expect(store.putBacks).toEqual([]);
     });

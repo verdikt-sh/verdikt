@@ -13,7 +13,7 @@ export class TurnSessionCommandHandler implements ICommandHandler<TurnSessionCom
   ) {}
 
   public async execute({ props }: TurnSessionCommand): Promise<void> {
-    const taskId = await this.sessions.turn(props.sessionId, props.state);
+    const { taskId } = await this.sessions.turn(props.sessionId, props.state);
     if (props.state === "on") {
       this.events.publish(new SessionTurnedOnEvent(taskId));
     }

@@ -13,6 +13,12 @@ import {
   WorktreeService,
 } from "@repo/core/modules/worktree/worktree.service";
 
+interface ClosedLanes {
+  taskId: string;
+  runId: string;
+  seqs: readonly number[];
+}
+
 export interface LaneShell {
   path: string;
   range: PortRange;
@@ -55,6 +61,15 @@ export class LanePlaceService implements IEventHandler<LaneWorktreeRemovedEvent>
     return { path: lane.path, range: await this.ports.claimLane(laneId) };
   }
 
+  public async close({ taskId, runId, seqs }: ClosedLanes): Promise<boolean> {
+    const lanes = await this.worktrees.lanesOfTask(taskId);
+    return this.scripts.close(
+      lanes
+        .filter((lane) => lane.runId === runId && seqs.includes(lane.seq))
+        .map(({ laneId }) => laneId),
+    );
+  }
+
   public async rangeFor(step: LaneStep): Promise<PortRange> {
     const lane = await this.worktrees.laneAt(step);
     return lane === null
@@ -63,6 +78,7 @@ export class LanePlaceService implements IEventHandler<LaneWorktreeRemovedEvent>
   }
 
   public async handle(event: LaneWorktreeRemovedEvent): Promise<void> {
+    this.scripts.forget(event.laneId);
     await this.ports.releaseLane(event.laneId);
   }
 }

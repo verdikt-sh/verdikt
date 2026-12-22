@@ -11,6 +11,7 @@ import type {
   FlowRunStepRead,
   FlowRunView,
   FlowStepOf,
+  OutputRefresher,
   PlayedStep,
   RunStepInput,
   StepsOfRunView,
@@ -45,6 +46,13 @@ export class FlowRunReadService {
     return run === null
       ? null
       : this.viewOf(run, run.runs().stepOf(sessionId)?.seq ?? 0);
+  }
+
+  public async refresher(
+    input: RunStepInput & { key: string },
+  ): Promise<OutputRefresher | null> {
+    const run = await this.runs.getById(input.runId);
+    return run === null ? null : this.views.refresher(run, input);
   }
 
   public async runStep({

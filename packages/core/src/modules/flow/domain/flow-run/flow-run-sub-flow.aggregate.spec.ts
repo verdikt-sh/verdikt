@@ -154,22 +154,11 @@ describe("FlowRunAggregate, on a flow step whose child run ends", () => {
     });
   });
 
-  it("fails the flow step of a child run that fails or is canceled, and the run waits", () => {
+  it("fails the flow step of a child run that fails, and the run waits", () => {
     const failed = failedOnFinal();
-    const canceled = onFinal();
-
-    canceled.childEnded({
-      seq: 1,
-      status: "canceled",
-      nextSessionId: null,
-      outputs: {},
-      at: ENDED,
-    });
 
     expect(failed.status).toBe("waiting");
     expect(failed.stepAt(1)).toMatchObject({ status: "failed" });
-    expect(canceled.status).toBe("waiting");
-    expect(canceled.stepAt(1)).toMatchObject({ status: "failed" });
   });
 
   it("runs a failed flow step again in the same step run, or skips it to the step below", () => {
@@ -335,9 +324,9 @@ describe("FlowRunAggregate, on the items of a flow step", () => {
     });
   });
 
-  it("fails the step at an item whose child run fails or is canceled, and plays no item after it", () => {
+  it("fails the step at an item whose child run fails, the first or a later one, and plays no item after it", () => {
     const failed = onVariants();
-    const canceled = onVariants();
+    const onSecond = onVariants();
 
     failed.childEnded({
       seq: 1,
@@ -346,16 +335,16 @@ describe("FlowRunAggregate, on the items of a flow step", () => {
       outputs: {},
       at: ENDED,
     });
-    canceled.childEnded({
+    onSecond.childEnded({
       seq: 1,
       status: "success",
       nextSessionId: null,
       outputs: {},
       at: HANDED,
     });
-    canceled.childEnded({
+    onSecond.childEnded({
       seq: 2,
-      status: "canceled",
+      status: "failed",
       nextSessionId: null,
       outputs: {},
       at: ENDED,
@@ -365,9 +354,9 @@ describe("FlowRunAggregate, on the items of a flow step", () => {
     expect(failed.stepAt(0)).toMatchObject({ status: "failed" });
     expect(failed.stepAt(1)).toMatchObject({ status: "failed" });
     expect(failed.stepAt(2)).toBeNull();
-    expect(canceled.status).toBe("waiting");
-    expect(canceled.stepAt(2)).toMatchObject({ status: "failed" });
-    expect(canceled.stepAt(3)).toBeNull();
+    expect(onSecond.status).toBe("waiting");
+    expect(onSecond.stepAt(2)).toMatchObject({ status: "failed" });
+    expect(onSecond.stepAt(3)).toBeNull();
   });
 
   it("ignores the end of a child run on the step that holds the items", () => {

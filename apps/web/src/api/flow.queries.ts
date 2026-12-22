@@ -163,11 +163,17 @@ export function useRunAgainView(
   return { view: query.data ?? null, failed: query.isError };
 }
 
-export function useTaskRuns(taskIds: readonly string[]): readonly TaskRun[] {
+export function useTaskRunsRead(
+  taskIds: readonly string[],
+): readonly TaskRun[] | null {
   return (
     useQuery({ ...taskRunsQuery(taskIds), enabled: taskIds.length > 0 }).data
-      ?.runs ?? NO_RUNS
+      ?.runs ?? null
   );
+}
+
+export function useTaskRuns(taskIds: readonly string[]): readonly TaskRun[] {
+  return useTaskRunsRead(taskIds) ?? NO_RUNS;
 }
 
 export function useSubFlowOf({

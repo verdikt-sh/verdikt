@@ -236,6 +236,7 @@ export function ChoiceCard({
       </Card>
       {stopping ? (
         <StopRunDialog
+          taskId={taskId}
           flow={run}
           onClose={() => {
             setStopping(false);

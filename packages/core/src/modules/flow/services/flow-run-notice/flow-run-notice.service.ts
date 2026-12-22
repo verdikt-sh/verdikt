@@ -74,22 +74,22 @@ export class FlowRunNoticeService {
   }
 
   public runChanged(run: FlowRunAggregate): void {
-    this.events.publish(new TaskRunChangedEvent(run.taskId));
-    const parent = run.parent();
-    if (parent !== null && run.isOver()) {
-      this.events.publish(new ChildRunEndedEvent({ runId: run.id, parent }));
-    }
-    const sessionIds = run.runs().sessionIds();
-    for (const sessionId of sessionIds) {
-      this.changed(sessionId);
-    }
-    if (sessionIds.length === 0) {
-      this.noted(run.id, null);
-    }
-    this.variantRequested(run);
-    if (run.closesLanes()) {
+    this.runMoved(run);
+    this.lanesClosing(run);
+  }
+
+  public runStopped(run: FlowRunAggregate): void {
+    this.events.publish(
+      new FlowRunStoppedEvent({ runId: run.id, taskId: run.taskId }),
+    );
+    this.runMoved(run);
+  }
+
+  public lanesClosing(run: FlowRunAggregate): void {
+    const seqs = run.closingLanes();
+    if (seqs.length > 0) {
       this.events.publish(
-        new FlowLanesClosingEvent({ runId: run.id, taskId: run.taskId }),
+        new FlowLanesClosingEvent({ runId: run.id, taskId: run.taskId, seqs }),
       );
     }
   }
@@ -199,12 +199,6 @@ export class FlowRunNoticeService {
         }),
       );
     }
-  }
-
-  public stopped(run: FlowRunAggregate): void {
-    this.events.publish(
-      new FlowRunStoppedEvent({ runId: run.id, taskId: run.taskId }),
-    );
   }
 
   public askClosed(run: FlowRunAggregate, seq: number): void {
@@ -317,6 +311,22 @@ export class FlowRunNoticeService {
       }
       await Promise.race([woken, left]);
     }
+  }
+
+  private runMoved(run: FlowRunAggregate): void {
+    this.events.publish(new TaskRunChangedEvent(run.taskId));
+    const parent = run.parent();
+    if (parent !== null && run.isOver()) {
+      this.events.publish(new ChildRunEndedEvent({ runId: run.id, parent }));
+    }
+    const sessionIds = run.runs().sessionIds();
+    for (const sessionId of sessionIds) {
+      this.changed(sessionId);
+    }
+    if (sessionIds.length === 0) {
+      this.noted(run.id, null);
+    }
+    this.variantRequested(run);
   }
 
   private suspended(run: FlowRunAggregate, seq: number): void {

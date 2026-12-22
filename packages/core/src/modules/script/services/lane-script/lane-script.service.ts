@@ -8,6 +8,7 @@ import {
   SCRIPT_DISK_PORT,
   type ScriptDiskPort,
 } from "@repo/core/modules/script/adapters/script-disk/script-disk.port";
+import { ScriptWorktreeNotReadyException } from "@repo/core/modules/script/domain/script-run/script-run.exceptions";
 import type { ScriptName } from "@repo/core/modules/script/domain/script-run/script-run.types";
 import { ScriptInterpreterDomainService } from "@repo/core/modules/script/domain/services/script-interpreter/script-interpreter.domain-service";
 import { WorktreeEnvironmentDomainService } from "@repo/core/modules/script/domain/services/worktree-environment/worktree-environment.domain-service";
@@ -24,6 +25,7 @@ const TEARDOWN_MAX_BYTES = 64 * 1024;
 export class LaneScriptService implements OnModuleInit {
   private readonly logger: LoggerPort;
   private readonly launches = new Map<string, Promise<void>>();
+  private readonly closed = new Set<string>();
 
   public constructor(
     private readonly worktrees: WorktreeService,
@@ -43,11 +45,39 @@ export class LaneScriptService implements OnModuleInit {
     this.worktrees.tearsDownLanesWith((lane) => this.tornDown(lane));
   }
 
-  public launched(lane: LanePlace, repoId: string): Promise<void> {
-    const known = this.launches.get(lane.laneId) ?? null;
-    if (known !== null) {
-      return known;
+  public async launched(lane: LanePlace, repoId: string): Promise<void> {
+    this.refuseClosed(lane.laneId);
+    await (this.launches.get(lane.laneId) ?? this.launchOf(lane, repoId));
+    this.refuseClosed(lane.laneId);
+  }
+
+  public async close(laneIds: readonly string[]): Promise<boolean> {
+    for (const laneId of laneIds) {
+      this.closed.add(laneId);
     }
+    const reaped = await Promise.all(
+      laneIds.map((id) =>
+        this.processes.reapOwner({ kind: "lane-worktree", id }),
+      ),
+    );
+    return !reaped.flat().includes("unconfirmed");
+  }
+
+  public forget(laneId: string): void {
+    this.launches.delete(laneId);
+    this.closed.delete(laneId);
+  }
+
+  private refuseClosed(laneId: string): void {
+    if (this.closed.has(laneId)) {
+      throw new ScriptWorktreeNotReadyException(
+        "the flow run of this lane is over",
+        { metadata: { laneId } },
+      );
+    }
+  }
+
+  private launchOf(lane: LanePlace, repoId: string): Promise<void> {
     const launch = this.launch(lane, repoId).catch((error: unknown) => {
       this.logger.warn("a lane's launch could not run", {
         laneId: lane.laneId,
@@ -60,7 +90,7 @@ export class LaneScriptService implements OnModuleInit {
 
   private async launch(lane: LanePlace, repoId: string): Promise<void> {
     const command = await this.commandOf({ lane, script: "launch", repoId });
-    if (command === null) {
+    if (command === null || this.closed.has(lane.laneId)) {
       return;
     }
     const started = await this.processes.start({
@@ -68,6 +98,9 @@ export class LaneScriptService implements OnModuleInit {
       ...command,
       afterExit: "keep",
     });
+    if (this.closed.has(lane.laneId)) {
+      await this.processes.reap(started.id);
+    }
     await started.exited;
   }
 

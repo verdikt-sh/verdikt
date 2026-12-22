@@ -14,11 +14,15 @@ import {
 } from "~/components/ui/dialog";
 import { useConfirm } from "~/hooks/use-confirm";
 import { formatCount } from "~/lib/format";
+import { LANES_LOST } from "~/lib/lanes";
+
+type UnfinishedFlows = { flows: readonly string[]; lanes: boolean };
 
 type ArchiveConfirmDialogProps = {
   task: Task;
   documents: number | null;
   uncommitted: Uncommitted | undefined;
+  unfinished: UnfinishedFlows | null;
   onClose: () => void;
   onConfirm: () => void;
 };
@@ -28,6 +32,21 @@ function documentsOf(count: number | null): string {
     return "documents";
   }
   return `${formatCount(count)} ${count === 1 ? "document" : "documents"}`;
+}
+
+function stopOf(unfinished: UnfinishedFlows | null): string | null {
+  if (unfinished === null) {
+    return "A flow that is not finished will be stopped, with its sessions.";
+  }
+  const { flows, lanes } = unfinished;
+  if (flows.length === 0) {
+    return null;
+  }
+  const stop =
+    flows.length === 1
+      ? `The flow ${flows.join()} is not finished: it will be stopped, with its sessions.`
+      : `The flows ${flows.join(", ")} are not finished: they will be stopped, with their sessions.`;
+  return lanes ? `${stop} ${LANES_LOST}` : stop;
 }
 
 function lossOf(uncommitted: Uncommitted | undefined): string | null {
@@ -44,9 +63,22 @@ function lossOf(uncommitted: Uncommitted | undefined): string | null {
   return `${formatCount(total)} uncommitted ${total === 1 ? "file" : "files"} will be lost.`;
 }
 
+function StopWarning({
+  unfinished,
+}: Pick<ArchiveConfirmDialogProps, "unfinished">) {
+  const stop = stopOf(unfinished);
+  return stop === null ? null : (
+    <>
+      {" "}
+      <span className="text-destructive">{stop}</span>
+    </>
+  );
+}
+
 function CheckoutDescription({
   task,
-}: Pick<ArchiveConfirmDialogProps, "task">) {
+  unfinished,
+}: Pick<ArchiveConfirmDialogProps, "task" | "unfinished">) {
   return (
     <>
       This task works in the folder of {task.repoName} itself. The folder,{" "}
@@ -59,6 +91,7 @@ function CheckoutDescription({
         </>
       )}
       and its uncommitted files are kept as they are.
+      <StopWarning unfinished={unfinished} />
     </>
   );
 }
@@ -67,9 +100,13 @@ function TaskDescription({
   task,
   documents,
   uncommitted,
-}: Pick<ArchiveConfirmDialogProps, "task" | "documents" | "uncommitted">) {
+  unfinished,
+}: Pick<
+  ArchiveConfirmDialogProps,
+  "task" | "documents" | "uncommitted" | "unfinished"
+>) {
   if (task.worktree.kind === "checkout") {
-    return <CheckoutDescription task={task} />;
+    return <CheckoutDescription task={task} unfinished={unfinished} />;
   }
   const loss = lossOf(uncommitted);
   return (
@@ -86,6 +123,7 @@ function TaskDescription({
           is kept.
         </>
       )}
+      <StopWarning unfinished={unfinished} />
       {loss !== null && (
         <>
           {" "}
@@ -100,6 +138,7 @@ export function ArchiveConfirmDialog({
   task,
   documents,
   uncommitted,
+  unfinished,
   onClose,
   onConfirm,
 }: ArchiveConfirmDialogProps) {
@@ -136,6 +175,7 @@ export function ArchiveConfirmDialog({
               task={task}
               documents={documents}
               uncommitted={uncommitted}
+              unfinished={unfinished}
             />
           </DialogDescription>
         </DialogHeader>

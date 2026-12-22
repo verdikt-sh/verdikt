@@ -1752,6 +1752,74 @@ it("pauses the flow from its menu, then says it is paused and resumes it", async
   });
 });
 
+const LANES_LOST =
+  "The lane worktrees are deleted, with their uncommitted work.";
+
+it("says in the stop dialog that what runs is stopped, and nothing of lanes when the run has none", async () => {
+  host.run.mockResolvedValue(runAt({ stepIndex: 0 }));
+  renderStrip();
+
+  await openFlowActions();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Stop flow…" }));
+
+  const dialog = await screen.findByRole("dialog", { name: "Stop /ship?" });
+  expect(dialog).toHaveTextContent(
+    "the session or script that runs is stopped",
+  );
+  expect(dialog).not.toHaveTextContent(LANES_LOST);
+});
+
+it("says in the stop dialog that the lane worktrees go when the run has some", async () => {
+  host.run.mockResolvedValue(runAt({ stepIndex: 0 }));
+  host.taskRuns.mockResolvedValue({
+    runs: [
+      {
+        agent: "claude",
+        taskId: TASK_ID,
+        runId: "run-1",
+        flowName: "ship",
+        number: 1,
+        keptFrom: null,
+        numbered: false,
+        status: "running",
+        stop: null,
+        paused: false,
+        stepIndex: 1,
+        stepCount: 3,
+        steps: [
+          {
+            seq: 1,
+            stepId: "try",
+            round: 0,
+            looped: false,
+            status: "running",
+            target: { kind: "step", runId: "run-1", seq: 1 },
+            item: null,
+            kept: false,
+            variants: null,
+            keepFailure: null,
+            lane: { worktree: "try-careful", port: null },
+            workspace: "own",
+            merge: null,
+            join: null,
+            resolving: null,
+            agent: null,
+            workflow: null,
+            sub: null,
+          },
+        ],
+        outputs: [],
+      },
+    ],
+  });
+  renderStrip();
+
+  await openFlowActions();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Stop flow…" }));
+
+  expect(await screen.findByText(LANES_LOST)).toBeInTheDocument();
+});
+
 it("stops the flow once its dialog is confirmed", async () => {
   host.run.mockResolvedValue(runAt({ stepIndex: 0 }));
   host.stopRun.mockResolvedValue({ handled: true });

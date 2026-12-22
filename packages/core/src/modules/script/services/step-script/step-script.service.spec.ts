@@ -1,6 +1,5 @@
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import { FlowBudgetReachedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-budget-reached.event";
-import { FlowRunStoppedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-stopped.event";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import {
   FlowService,
@@ -13,6 +12,7 @@ import {
 } from "@repo/core/modules/flow/flow.service";
 import { OrganisationPluginService } from "@repo/core/modules/organisation-plugin/organisation-plugin.service";
 import { PortService } from "@repo/core/modules/port/port.service";
+import { ProcessService } from "@repo/core/modules/process/process.service";
 import { IN_MEMORY_COPIES } from "@repo/core/modules/script/adapters/script-disk/in-memory-script-disk.adapter";
 import {
   STEP_SCRIPT_RUN_REPOSITORY,
@@ -872,10 +872,14 @@ describe("StepScriptService", () => {
 
     start(script);
     await spawned();
-    bed.events.publish(
-      new FlowRunStoppedEvent({ runId: RUN_ID, taskId: scriptTaskId(1) }),
-    );
+    const live = (): boolean =>
+      bed.module
+        .get(ProcessService)
+        .isOwnerLive({ kind: "flow-step", id: `${RUN_ID}/1/1` });
+    expect(live()).toBe(true);
+    await bed.module.get(FlowService).stopRunsOf(scriptTaskId(1));
 
+    expect(live()).toBe(false);
     expect(await settled()).toMatchObject({
       status: "failed",
       ending: "stopped",

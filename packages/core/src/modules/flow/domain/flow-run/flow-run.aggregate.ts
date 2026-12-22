@@ -715,13 +715,12 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     return (this.liveLanes() ?? []).filter((lane) => lane.isIn("running"));
   }
 
-  public closesLanes(): boolean {
-    return (
-      this.isOver() &&
-      this.props.steps.some(
-        (step) => step.parentSeq !== null && this.isOwn(step.parentSeq),
-      )
-    );
+  public closingLanes(): number[] {
+    return this.isOver()
+      ? this.props.steps
+          .filter((step) => this.isLane(step))
+          .map(({ seq }) => seq)
+      : [];
   }
 
   private isOwn(seq: number): boolean {

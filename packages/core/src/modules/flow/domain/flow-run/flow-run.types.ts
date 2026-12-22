@@ -151,7 +151,7 @@ export interface ScriptEndInput {
 
 export interface ChildEndInput {
   seq: number;
-  status: "success" | "failed" | "canceled";
+  status: "success" | "failed";
   failure?: string | null;
   nextSessionId: string | null;
   outputs: StepOutputs;

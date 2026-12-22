@@ -404,12 +404,12 @@ describe("FlowRunAggregate, the own lanes of a foreach: step", () => {
     const run = launched(PARTS, PICK, SHIP);
     ready(run);
 
-    expect(run.closesLanes()).toBe(false);
+    expect(run.closingLanes()).toEqual([]);
 
     run.cancel(LATER);
 
-    expect(run.closesLanes()).toBe(true);
-    expect(launched(SHIP).closesLanes()).toBe(false);
+    expect(run.closingLanes()).toEqual([1, 2, 3]);
+    expect(launched(SHIP).closingLanes()).toEqual([]);
   });
 
   describe("of a skill step", () => {

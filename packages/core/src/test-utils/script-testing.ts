@@ -6,6 +6,8 @@ import {
   FLOW_DB,
   type FlowDb,
 } from "@repo/core/modules/flow/database/flow.tables";
+import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import { flowSnapshotJson } from "@repo/core/modules/flow/mappers/flow-snapshot.mapper";
 import { GIT_PORT } from "@repo/core/modules/git/adapters/git/git.port";
 import { FakeProcessAdapter } from "@repo/core/modules/process/adapters/process/fake-process.adapter";
 import { PROCESS_PORT } from "@repo/core/modules/process/adapters/process/process.port";
@@ -191,12 +193,21 @@ export async function seedFlowRun(
       flow_name: "checked",
       flow_ref: JSON.stringify({
         v: 1,
-        value: { level: "personal", repoPath: null, name: "checked" },
+        value: {
+          level: "project",
+          repoPath: SCRIPT_TEST_ROOT,
+          name: "checked",
+        },
       }),
       flow_source: null,
-      flow_snapshot: JSON.stringify({
-        v: 1,
-        value: { name: "checked", argument: "", steps: [] },
+      flow_snapshot: flowSnapshotJson(new StepIdDomainService()).stringify({
+        name: "checked",
+        argument: "",
+        argumentSecret: false,
+        inputs: [],
+        steps: [],
+        launch: null,
+        skills: null,
       }),
       status: "running",
       started_at: at,

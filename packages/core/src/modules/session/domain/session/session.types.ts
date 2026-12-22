@@ -208,6 +208,11 @@ export type WorkflowEnd =
   | { kind: "stopped"; status: string }
   | { kind: "unreadable"; reason: string };
 
+export interface TurnedSession {
+  taskId: string;
+  gone: boolean;
+}
+
 export interface WorkflowEndInput {
   sessionId: string;
   runId: string | null;

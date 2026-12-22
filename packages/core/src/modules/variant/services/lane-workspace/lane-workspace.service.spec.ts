@@ -301,15 +301,28 @@ describe("LaneWorkspaceService", () => {
     ).toBeNull();
   });
 
-  it("removes every lane of a run that closes before its join", async () => {
+  it("removes the lanes a run that is over closes, and leaves those a restart of that run made since", async () => {
     await started();
+    const [since] = await worktrees.addLanes([
+      {
+        taskId: TASK_ID,
+        runId: RUN_ID,
+        seq: 7,
+        name: "try.2-careful",
+        commit: "HEAD",
+      },
+    ]);
 
     variants.bed.events.publish(
-      new FlowLanesClosingEvent({ runId: RUN_ID, taskId: TASK_ID }),
+      new FlowLanesClosingEvent({
+        runId: RUN_ID,
+        taskId: TASK_ID,
+        seqs: [2, 3],
+      }),
     );
 
     await vi.waitFor(async () => {
-      expect(await lanePaths()).toEqual([]);
+      expect(await lanePaths()).toEqual([since?.place.path]);
     });
   });
 });

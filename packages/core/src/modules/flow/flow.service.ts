@@ -19,10 +19,7 @@ import type {
   VariantSetAside,
   VariantsReady,
 } from "@repo/core/modules/flow/domain/flow/variant.types";
-import {
-  FlowExpansionDomainService,
-  type StepAddition,
-} from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
+import type { StepAddition } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { StepDoneMarkerVO } from "@repo/core/modules/flow/domain/step-done-marker/step-done-marker.vo";
 import {
   FlowCatalogService,
@@ -41,6 +38,7 @@ import {
   type NewFlowTarget,
   type NewFlowTargetInput,
 } from "@repo/core/modules/flow/services/flow-new/flow-new.service";
+import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
 import {
   type FlowRunChange,
   FlowRunNoticeService,
@@ -49,7 +47,10 @@ import {
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowRunReadService } from "@repo/core/modules/flow/services/flow-run-read/flow-run-read.service";
 import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
-import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
+import {
+  FlowRunStopService,
+  type ScriptStop,
+} from "@repo/core/modules/flow/services/flow-run-stop/flow-run-stop.service";
 import type {
   FlowRunStepRead,
   FlowRunView,
@@ -190,17 +191,17 @@ export class FlowService implements OnApplicationBootstrap {
   public constructor(
     @Inject(FLOW_RUN_REPOSITORY) private readonly runs: FlowRunRepositoryPort,
     private readonly sessions: SessionService,
-    private readonly expansion: FlowExpansionDomainService,
+    private readonly launches: FlowLaunchService,
     private readonly notice: FlowRunNoticeService,
     private readonly catalog: FlowCatalogService,
     private readonly recovery: FlowRunRecoveryService,
-    private readonly launches: FlowLaunchService,
     private readonly scriptSteps: FlowScriptStepService,
     private readonly startCheck: FlowStartCheckService,
     private readonly queue: FlowRunQueueService,
     private readonly stepOutputs: FlowStepOutputService,
     private readonly suggesters: FlowSuggestService,
-    private readonly views: FlowRunViewService,
+    private readonly control: FlowRunControlService,
+    private readonly stops: FlowRunStopService,
     private readonly reads: FlowRunReadService,
     private readonly answers: FlowStepAnswerService,
     private readonly newFlows: FlowNewService,
@@ -265,7 +266,7 @@ export class FlowService implements OnApplicationBootstrap {
   }
 
   public stepAddition(): StepAddition {
-    return this.expansion.addition();
+    return this.launches.addition();
   }
 
   public stepTestOf(target: StepTestTarget): Promise<StepTestPlan | null> {
@@ -319,11 +320,18 @@ export class FlowService implements OnApplicationBootstrap {
     return this.reads.stepsOfRun(runId);
   }
 
-  public async refresher(
+  public refresher(
     input: RunStepInput & { key: string },
   ): Promise<OutputRefresher | null> {
-    const run = await this.runs.getById(input.runId);
-    return run === null ? null : this.views.refresher(run, input);
+    return this.reads.refresher(input);
+  }
+
+  public stopRunsOf(taskId: string): Promise<void> {
+    return this.control.stopRunsOf(taskId);
+  }
+
+  public stopsScriptsWith(stop: ScriptStop): void {
+    this.stops.stopsScriptsWith(stop);
   }
 
   public runStep(input: RunStepInput): Promise<FlowRunStepRead | null> {

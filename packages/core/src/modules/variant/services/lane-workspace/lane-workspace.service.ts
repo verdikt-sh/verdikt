@@ -57,14 +57,11 @@ export class LaneWorkspaceService implements IEventHandler<LaneEvent> {
   }
 
   public async handle(event: LaneEvent): Promise<void> {
-    const { runId } = event.props;
     if (event instanceof FlowLanesClosingEvent) {
-      await this.worktrees.removeLanesOfRun({
-        runId,
-        taskId: event.props.taskId,
-      });
+      await this.worktrees.removeLanesOfSteps(event.props);
       return;
     }
+    const { runId, seq } = event.props;
     const outcome = await this.setAside(event.props).catch(
       (error: unknown): VariantSetAside => {
         this.logger.warn("the lanes of a step stayed out", { err: error });
@@ -77,7 +74,7 @@ export class LaneWorkspaceService implements IEventHandler<LaneEvent> {
         };
       },
     );
-    await this.flows.variantSetAside({ runId, seq: event.props.seq, outcome });
+    await this.flows.variantSetAside({ runId, seq, outcome });
   }
 
   public async started(

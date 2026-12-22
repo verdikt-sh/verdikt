@@ -1,4 +1,5 @@
 import { CommandBus, EventBus, ofType, QueryBus } from "@nestjs/cqrs";
+import { RejectStepCommand } from "@repo/core/modules/flow/commands/reject-step/reject-step.command";
 import { RunFlowAgainCommand } from "@repo/core/modules/flow/commands/run-flow-again/run-flow-again.command";
 import {
   FLOW_RUN_REPOSITORY,
@@ -9,10 +10,15 @@ import {
   type FlowDb,
 } from "@repo/core/modules/flow/database/flow.tables";
 import { ChildRunDueEvent } from "@repo/core/modules/flow/domain/flow-run/child-run-due.event";
+import { ChildRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/child-run-ended.event";
+import { FlowRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-ended.event";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
+import { FlowStepFailedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-failed.event";
+import { FlowStepSuspendedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-suspended.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetRunAgainQuery } from "@repo/core/modules/flow/queries/get-run-again/get-run-again.query";
 import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
+import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
 import { FlowStepAnswerService } from "@repo/core/modules/flow/services/flow-step-answer/flow-step-answer.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
@@ -156,6 +162,20 @@ describe("SubFlowService, through FlowService", () => {
     });
     const { runId } = await scriptStarted("scripts/tag.sh");
     return runId;
+  }
+
+  async function childFails(parentId: string, childId: string): Promise<void> {
+    await db()
+      .updateTable("flow_run")
+      .set({ status: "failed" })
+      .where("id", "=", childId)
+      .execute();
+    bed.module.get(EventBus).publish(
+      new ChildRunEndedEvent({
+        runId: childId,
+        parent: { runId: parentId, seq: 1 },
+      }),
+    );
   }
 
   it("plays the sub-flow frozen at the launch in a child run tied to its step, then goes on with the outputs of its last step", async () => {
@@ -434,10 +454,10 @@ steps:
     ).toHaveLength(1);
   });
 
-  it("starts a new child run when its flow: step, failed by a stopped child, runs again, and shows that one on the step", async () => {
+  it("starts a new child run when its flow: step, failed by its child, runs again, and shows that one on the step", async () => {
     const parentId = await launched();
     const failedId = await onChild(parentId);
-    await bed.module.get(FlowRunControlService).stop(failedId);
+    await childFails(parentId, failedId);
     await vi.waitFor(async () => {
       await expect(runsOf()).resolves.toContainEqual(
         expect.objectContaining({ id: parentId, status: "waiting" }),
@@ -446,9 +466,7 @@ steps:
     const parent = await bed.module
       .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
       .getById(parentId);
-    expect(parent?.stepAt(1)?.failure).toBe(
-      'The sub-flow "final" was stopped.',
-    );
+    expect(parent?.stepAt(1)?.failure).toBe('The sub-flow "final" failed.');
 
     bed.clock.advance(1000);
     await flows.rerunStep({ runId: parentId, seq: 1 });
@@ -566,10 +584,131 @@ steps:
     });
   });
 
+  it("stops the parent of a child run that stops, without a word to the user", async () => {
+    const told: object[] = [];
+    bed.module
+      .get(EventBus)
+      .pipe(ofType(FlowRunEndedEvent, FlowStepFailedEvent))
+      .subscribe((event) => told.push(event));
+    const parentId = await launched();
+    const childId = await onChild(parentId);
+
+    await bed.module.get(FlowRunControlService).stop(childId);
+
+    await vi.waitFor(async () => {
+      await expect(runsOf()).resolves.toEqual([
+        expect.objectContaining({ id: parentId, status: "canceled" }),
+        expect.objectContaining({ id: childId, status: "canceled" }),
+      ]);
+    });
+    const parent = await bed.module
+      .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+      .getById(parentId);
+    expect(parent?.stepAt(1)).toMatchObject({
+      status: "canceled",
+      failure: null,
+    });
+    expect(told).toEqual([]);
+  });
+
+  it("cancels the parent of a child run whose approval is refused, without a word to the user", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "ship", text: SHIP },
+      { name: "final", text: `${FINAL}    confirm: true\n` },
+    ]);
+    const told: object[] = [];
+    const asked: FlowStepSuspendedEvent["props"][] = [];
+    const events = bed.module.get(EventBus);
+    events
+      .pipe(ofType(FlowRunEndedEvent, FlowStepFailedEvent))
+      .subscribe((event) => told.push(event));
+    events
+      .pipe(ofType(FlowStepSuspendedEvent))
+      .subscribe((event) => asked.push(event.props));
+    const parentId = await launched();
+    await flows.scriptStepEnded({
+      runId: parentId,
+      seq: 0,
+      status: "success",
+      outputs: {},
+    });
+    await vi.waitFor(() => {
+      expect(asked).toHaveLength(1);
+    });
+    const childId = asked[0]?.runId ?? "";
+    expect(childId).not.toBe(parentId);
+
+    await expect(
+      bed.module
+        .get(CommandBus)
+        .execute(new RejectStepCommand({ runId: childId, seq: 0 })),
+    ).resolves.toBe(true);
+
+    await vi.waitFor(async () => {
+      await expect(runsOf()).resolves.toEqual([
+        expect.objectContaining({ id: parentId, status: "canceled" }),
+        expect.objectContaining({ id: childId, status: "canceled" }),
+      ]);
+    });
+    expect(told).toEqual([]);
+  });
+
+  it("stops on restart the child run of a parent that was stopped just before the app quit", async () => {
+    const parentId = await launched();
+    const childId = await onChild(parentId);
+    await db()
+      .updateTable("flow_run")
+      .set({ status: "canceled" })
+      .where("id", "=", parentId)
+      .execute();
+
+    await bed.module.get(FlowRunRecoveryService).recovered(childId);
+
+    await expect(runsOf()).resolves.toContainEqual(
+      expect.objectContaining({ id: childId, status: "canceled" }),
+    );
+  });
+
+  it("leaves the parent waiting on a stopped child run that was restarted before the parent heard of its end", async () => {
+    const parentId = await launched();
+    const childId = await onChild(parentId);
+
+    bed.module.get(EventBus).publish(
+      new ChildRunEndedEvent({
+        runId: childId,
+        parent: { runId: parentId, seq: 1 },
+      }),
+    );
+    await bed.module
+      .get(FlowRunQueueService)
+      .queued(parentId, () => Promise.resolve());
+
+    await expect(runsOf()).resolves.toEqual([
+      expect.objectContaining({ id: parentId, status: "running" }),
+      expect.objectContaining({ id: childId, status: "running" }),
+    ]);
+  });
+
+  it("stops on restart a parent whose child run was stopped just before the app quit", async () => {
+    const parentId = await launched();
+    const childId = await onChild(parentId);
+    await db()
+      .updateTable("flow_run")
+      .set({ status: "canceled" })
+      .where("id", "=", childId)
+      .execute();
+
+    await bed.module.get(FlowRunRecoveryService).recovered(parentId);
+
+    await expect(runsOf()).resolves.toContainEqual(
+      expect.objectContaining({ id: parentId, status: "canceled" }),
+    );
+  });
+
   it("starts a new child run on restart when its flow: step ran again but the app quit before its child started", async () => {
     const parentId = await launched();
     const failedId = await onChild(parentId);
-    await bed.module.get(FlowRunControlService).stop(failedId);
+    await childFails(parentId, failedId);
     await vi.waitFor(async () => {
       await expect(runsOf()).resolves.toContainEqual(
         expect.objectContaining({ id: parentId, status: "waiting" }),

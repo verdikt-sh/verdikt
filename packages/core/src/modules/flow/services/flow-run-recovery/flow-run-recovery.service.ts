@@ -38,7 +38,10 @@ export class FlowRunRecoveryService {
 
   public async recovered(runId: string): Promise<string[]> {
     const run = await this.stored(runId);
-    if (run?.variantRequest() !== null) {
+    if (run === null || (await this.stoppedWithParent(run))) {
+      return [];
+    }
+    if (run.variantRequest() !== null) {
       return [];
     }
     try {
@@ -65,6 +68,18 @@ export class FlowRunRecoveryService {
         err: error,
       });
       return [];
+    }
+  }
+
+  private async stoppedWithParent(run: FlowRunAggregate): Promise<boolean> {
+    try {
+      return await this.subFlows.stoppedWithParent(run);
+    } catch (error) {
+      this.logger.error("the sub-flow of a stopped run could not be stopped", {
+        runId: run.id,
+        err: error,
+      });
+      return false;
     }
   }
 
