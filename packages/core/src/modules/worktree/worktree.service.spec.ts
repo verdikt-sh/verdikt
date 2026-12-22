@@ -119,7 +119,7 @@ describe("WorktreeService", () => {
       },
       { status: "creating", path: null, branch: null, failure: null },
       { status: "creating", path: null, branch: null, failure: null },
-      { status: "failed", path: null, branch: null, failure: "interrupted" },
+      { status: "failed", path: null, branch: null, failure: "never-made" },
     ]);
     listed.resolve([]);
     await making;
@@ -153,12 +153,10 @@ describe("WorktreeService", () => {
     const service = bed.module.get(WorktreeService);
     const { taskId } = input({ repoId, index: 1 });
 
-    const view = await service.onCheckout({
-      taskId,
-      repoId,
-      repoRoot: ROOT,
-      branch: "main",
-    });
+    const view = await service.onCheckout(
+      { taskId, repoId, repoRoot: ROOT, branch: "main" },
+      kept,
+    );
     const removal = await service.remove({
       taskId,
       repoRoot: ROOT,
@@ -315,12 +313,10 @@ describe("WorktreeService", () => {
         service.settled(checkout.taskId, new AbortController().signal),
       ]);
       await service.create(made, kept);
-      await service.onCheckout({
-        taskId: checkout.taskId,
-        repoId,
-        repoRoot: ROOT,
-        branch: "main",
-      });
+      await service.onCheckout(
+        { taskId: checkout.taskId, repoId, repoRoot: ROOT, branch: "main" },
+        kept,
+      );
 
       await expect(settled).resolves.toEqual([
         {
@@ -349,6 +345,33 @@ describe("WorktreeService", () => {
       await expect(
         service.settled(before.taskId, new AbortController().signal),
       ).resolves.toEqual({ kind: "failed", failure: "unknown" });
+      await expect(waiting).resolves.toEqual({
+        kind: "failed",
+        failure: "unknown",
+      });
+    });
+
+    it("gives the failure again to who waits during a retry that is refused", async () => {
+      bed = await bootTaskCreation();
+      const repoId = await addRepo(bed);
+      const service = bed.module.get(WorktreeService);
+      const failed = input({ repoId, index: 1 });
+      vi.spyOn(bed.git, "addWorktree").mockResolvedValue("unknown");
+      await service.create(failed, kept);
+      const plan = Promise.withResolvers<never>();
+
+      const retrying = service.retry(failed.taskId, () => plan.promise);
+      const waiting = service.settled(
+        failed.taskId,
+        new AbortController().signal,
+      );
+      await vi.waitFor(async () => {
+        await expect(service.failureOf(failed.taskId)).resolves.toBeNull();
+      });
+      await new Promise(setImmediate);
+      plan.reject(new Error("refused"));
+
+      await expect(retrying).rejects.toThrow("refused");
       await expect(waiting).resolves.toEqual({
         kind: "failed",
         failure: "unknown",

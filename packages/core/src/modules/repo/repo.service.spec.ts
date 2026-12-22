@@ -52,4 +52,33 @@ describe("RepoService", () => {
       ["/code/widget", "widget"],
     ]);
   });
+
+  it("matches the one repo of a remote before one of the same name, and none when two clones could be it", async () => {
+    const originUrl = "git@example.com:northwind/platform.git";
+    for (const input of [
+      { root: "/code/renamed", originUrl },
+      { root: "/other/platform" },
+    ]) {
+      bed.git.addRepository(input);
+      bed.picker.answer(input.root);
+      await bed.commands.execute(new AddRepoCommand());
+    }
+    const repos = bed.module.get(RepoService);
+    const wanted = {
+      remote: "example.com/northwind/platform",
+      name: "platform",
+    };
+
+    expect((await repos.onlyMatching(wanted))?.root).toBe("/code/renamed");
+    expect((await repos.onlyMatching({ ...wanted, remote: null }))?.root).toBe(
+      "/other/platform",
+    );
+
+    bed.git.addRepository({ root: "/code/second", originUrl });
+    bed.picker.answer("/code/second");
+    await bed.commands.execute(new AddRepoCommand());
+
+    await expect(repos.onlyMatching(wanted)).resolves.toBeNull();
+    await expect(repos.matching(wanted)).resolves.not.toBeNull();
+  });
 });

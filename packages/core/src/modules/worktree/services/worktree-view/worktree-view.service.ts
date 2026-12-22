@@ -22,6 +22,10 @@ export const NEVER_STARTED: WorktreeView = {
   status: "failed",
   path: null,
   branch: null,
+  failure: "never-made",
+};
+export const LEFT_WITHOUT_CHECKOUT: WorktreeView = {
+  ...NEVER_STARTED,
   failure: "interrupted",
 };
 export const NOT_WRITTEN_DOWN: WorktreeView = {

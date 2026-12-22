@@ -47,6 +47,7 @@ vi.mock("~/lib/host", async () => {
       archived: never,
       rename: never,
       turn: never,
+      retryWorktree: never,
       restore: never,
       restoreSettled: never,
       watchRestore: never,

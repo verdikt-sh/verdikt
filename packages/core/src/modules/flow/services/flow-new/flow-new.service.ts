@@ -160,6 +160,12 @@ export class FlowNewService {
     return new Set((await this.records.findAll()).map((record) => record.id));
   }
 
+  public async askedTaskIds(): Promise<string[]> {
+    return (await this.records.findAll()).flatMap(({ taskId }) =>
+      taskId === null ? [] : [taskId],
+    );
+  }
+
   public async launched(id: string): Promise<void> {
     const record = await this.records.getById(id);
     if (record !== null) {

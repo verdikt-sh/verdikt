@@ -3,6 +3,7 @@ import type {
   FlowSource,
   FlowSummary,
   LaunchFrom,
+  LocalCopy,
 } from "@repo/sdk";
 
 import { formatCounted, pluralOf } from "~/lib/format";
@@ -11,15 +12,16 @@ const FILE = { one: "file", other: "files" };
 const DIFFER = { one: "differs", other: "differ" };
 
 const SHORT_COMMIT = 7;
+const WORKING_TREE = "working tree";
 
 export function shortSourceOf(source: FlowSource): string {
   return source.kind === "base"
     ? `${source.ref} · ${source.commit.slice(0, SHORT_COMMIT)}`
-    : "working tree";
+    : WORKING_TREE;
 }
 
-export function runSourceOf(source: FlowSource): string {
-  return source.kind === "base" ? shortSourceOf(source) : "local";
+export function localSourceOf(local: LocalCopy): string {
+  return local.branch ?? WORKING_TREE;
 }
 
 export function filesCountOf(count: number): string {
@@ -54,11 +56,11 @@ export function launchFromOf(
 }
 
 export function continueLabelOf(
-  flow: Pick<FlowDetail, "token">,
+  flow: Pick<FlowDetail, "token" | "local">,
   from: LaunchFrom,
 ): string {
-  return from === "local"
-    ? `Continue with local ${flow.token}`
+  return from === "local" && flow.local !== null
+    ? `Continue with ${flow.token} from ${localSourceOf(flow.local)}`
     : `Continue with ${flow.token}`;
 }
 

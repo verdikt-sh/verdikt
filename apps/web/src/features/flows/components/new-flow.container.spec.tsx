@@ -19,7 +19,7 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -141,7 +141,7 @@ const RELEASE_NOTES: FlowDetail = {
   stepCount: 2,
   launchable: true,
   problem: null,
-  local: { only: true, files: 1 },
+  local: { only: true, files: 1, branch: "feat/ship" },
   source: null,
   label: "platform",
   path: ".verdikt/flows/release-notes.yaml",
@@ -342,6 +342,80 @@ it("asks Claude for the flow with its name, place and request, then opens its Ne
       request: "Draft release notes.",
     }),
   );
+});
+
+it("asks Claude once when the button is clicked twice at once", async () => {
+  const user = userEvent.setup();
+  host.newFlowTask.mockReturnValue(new Promise(() => undefined));
+  renderAt("/flows/new");
+  const ask = await screen.findByRole("button", { name: "Ask Claude" });
+  await user.type(screen.getByRole("textbox", { name: "Name" }), "notes");
+  await user.type(
+    screen.getByRole("textbox", { name: "What the flow should do" }),
+    "Draft release notes.",
+  );
+  await vi.waitFor(() => {
+    expect(ask).toBeEnabled();
+  });
+
+  act(() => {
+    ask.click();
+    ask.click();
+  });
+
+  await vi.waitFor(() => {
+    expect(host.newFlowTask).toHaveBeenCalled();
+  });
+  expect(host.newFlowTask).toHaveBeenCalledTimes(1);
+  expect(ask).toBeDisabled();
+  expect(
+    screen.getByRole("button", { name: "Open an empty file in Zed" }),
+  ).toBeDisabled();
+});
+
+it("lets the user ask again once Claude could not be asked", async () => {
+  const user = userEvent.setup();
+  host.newFlowTask.mockRejectedValue(new Error("refused"));
+  renderAt("/flows/new");
+  const ask = await screen.findByRole("button", { name: "Ask Claude" });
+  await user.type(screen.getByRole("textbox", { name: "Name" }), "notes");
+  await user.type(
+    screen.getByRole("textbox", { name: "What the flow should do" }),
+    "Draft release notes.",
+  );
+  await user.click(ask);
+  await vi.waitFor(() => {
+    expect(host.newFlowTask).toHaveBeenCalledTimes(1);
+  });
+  await vi.waitFor(() => {
+    expect(ask).toBeEnabled();
+  });
+
+  await user.click(ask);
+
+  await vi.waitFor(() => {
+    expect(host.newFlowTask).toHaveBeenCalledTimes(2);
+  });
+});
+
+it("creates one empty file when the button is clicked twice at once", async () => {
+  const user = userEvent.setup();
+  host.createFile.mockReturnValue(new Promise(() => undefined));
+  renderAt("/flows/new");
+  const open = await screen.findByRole("button", {
+    name: "Open an empty file in Zed",
+  });
+  await user.type(screen.getByRole("textbox", { name: "Name" }), "notes");
+
+  act(() => {
+    open.click();
+    open.click();
+  });
+
+  await vi.waitFor(() => {
+    expect(host.createFile).toHaveBeenCalled();
+  });
+  expect(host.createFile).toHaveBeenCalledTimes(1);
 });
 
 it("opens an empty file in the editor without asking Claude", async () => {

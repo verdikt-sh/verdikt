@@ -82,6 +82,44 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await expect(worktrees.getById("unknown")).resolves.toBeNull();
     });
 
+    it("keeps the checkout worktrees of several tasks on one repo's folder", async () => {
+      const checkouts = [1, 2].map((index) =>
+        WorktreeAggregate.onCheckout({
+          taskId: worktree(index).taskId,
+          repoId: REPO_ID,
+          path: "/code/platform",
+          branch: "main",
+          at: STARTED,
+        }),
+      );
+      for (const checkout of checkouts) {
+        await worktrees.save(checkout);
+      }
+
+      expect(
+        (await worktrees.findAll()).map(({ taskId, kind, path }) => ({
+          taskId,
+          kind,
+          path,
+        })),
+      ).toEqual(
+        checkouts.map(({ taskId }) => ({
+          taskId,
+          kind: "checkout",
+          path: "/code/platform",
+        })),
+      );
+    });
+
+    it("reads a checkout worktree stored with its folder alone", async () => {
+      const { taskId } = worktree(1);
+      await sql`insert into worktree (task_id, repo_id, path, branch, status, kind, created_at, updated_at) values (${taskId}, ${REPO_ID}, '/code/platform', 'main', 'ready', 'checkout', '2026-11-14T10:00:00.000Z', '2026-11-14T10:00:00.000Z')`.execute(
+        db,
+      );
+
+      expect((await worktrees.getById(taskId))?.path).toBe("/code/platform");
+    });
+
     it("writes the end of a worktree over its start", async () => {
       const saved = worktree(1);
       await worktrees.save(saved);

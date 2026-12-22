@@ -44,6 +44,7 @@ vi.mock("~/lib/host", async () => {
       restore: () => new Promise(() => undefined),
       restoreSettled: () => new Promise(() => undefined),
       restoreWorktree: () => new Promise(() => undefined),
+      retryWorktree: () => new Promise(() => undefined),
       worktreePresence: () => new Promise(() => undefined),
     },
     session: { restore: () => new Promise(() => undefined) },
@@ -435,7 +436,7 @@ it("says when the scripts could not be read", async () => {
   ).toBeInTheDocument();
 });
 
-it("says why the worktree failed", async () => {
+it("says why the worktree failed, and tries it again", async () => {
   await openWork({
     tasks: [task({ status: "failed", path: null, failure: "base-missing" })],
   });
@@ -443,6 +444,21 @@ it("says why the worktree failed", async () => {
   expect(screen.getByRole("alert")).toHaveTextContent(
     "The repository has no branch to start the worktree from.",
   );
+
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+  expect(await screen.findByText("Creating the worktree…")).toBeInTheDocument();
+});
+
+it("offers no other try for a worktree that was never made", async () => {
+  await openWork({
+    tasks: [task({ status: "failed", path: null, failure: "never-made" })],
+  });
+
+  expect(screen.getByRole("alert")).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: "Try again" }),
+  ).not.toBeInTheDocument();
 });
 
 it("shows the page is not found for a task it does not know", async () => {

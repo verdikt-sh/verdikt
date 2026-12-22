@@ -3,6 +3,7 @@ import { EventBus } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
@@ -14,6 +15,7 @@ import { MoveTaskCommandHandler } from "@repo/core/modules/task/commands/move-ta
 import { NewFlowCommandHandler } from "@repo/core/modules/task/commands/new-flow/new-flow.command-handler";
 import { PinTaskCommandHandler } from "@repo/core/modules/task/commands/pin-task/pin-task.command-handler";
 import { RenameTaskCommandHandler } from "@repo/core/modules/task/commands/rename-task/rename-task.command-handler";
+import { RetryWorktreeCommandHandler } from "@repo/core/modules/task/commands/retry-worktree/retry-worktree.command-handler";
 import { TurnTaskCommandHandler } from "@repo/core/modules/task/commands/turn-task/turn-task.command-handler";
 import { UnpinTaskCommandHandler } from "@repo/core/modules/task/commands/unpin-task/unpin-task.command-handler";
 import { PickedUpTaskRepository } from "@repo/core/modules/task/database/picked-up-task/picked-up-task.repository";
@@ -70,6 +72,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
         pickedUp: PickedUpTaskRepositoryPort,
         pickUps: TaskPickUpService,
         preferences: PreferenceService,
+        flows: FlowService,
       ): TaskListPort =>
         new StoredTaskListService(
           tasks,
@@ -81,6 +84,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
           pickedUp,
           pickUps,
           preferences,
+          flows,
         ),
       inject: [
         TASK_REPOSITORY,
@@ -92,6 +96,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
         PICKED_UP_TASK_REPOSITORY,
         TaskPickUpService,
         PreferenceService,
+        FlowService,
       ],
     },
     TaskOrderDomainService,
@@ -108,6 +113,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
     CreateTaskCommandHandler,
     ChangeFlowCommandHandler,
     NewFlowCommandHandler,
+    RetryWorktreeCommandHandler,
     AddSessionCommandHandler,
     RenameTaskCommandHandler,
     TurnTaskCommandHandler,

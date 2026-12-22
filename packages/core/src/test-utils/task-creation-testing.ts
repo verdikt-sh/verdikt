@@ -48,6 +48,7 @@ import {
   CreateTaskCommand,
   type CreateTaskSession,
 } from "@repo/core/modules/task/commands/create-task/create-task.command";
+import { RetryWorktreeCommand } from "@repo/core/modules/task/commands/retry-worktree/retry-worktree.command";
 import { TaskAggregate } from "@repo/core/modules/task/domain/task/task.aggregate";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
 import {
@@ -382,4 +383,11 @@ export async function createTaskInRepo(
       session: firstSessionOf(taskId),
     }),
   );
+}
+
+export function retryWorktree(
+  { commands }: Pick<TaskCreationBed, "commands">,
+  taskId: string,
+): Promise<void> {
+  return commands.execute(new RetryWorktreeCommand({ taskId }));
 }

@@ -9,3 +9,7 @@ export interface LocalFlow {
   flow: Flow;
   files: LocalFileChange[];
 }
+
+export interface CheckedOutLocalFlow extends LocalFlow {
+  branch: string | null;
+}

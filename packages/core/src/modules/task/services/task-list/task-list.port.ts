@@ -39,6 +39,7 @@ export interface TaskListPort {
   pin(taskId: string): Promise<void>;
   unpin(taskId: string): Promise<void>;
   archive(taskId: string, archive: TaskArchive): Promise<boolean>;
+  keepBranch(taskId: string, branch: string): Promise<void>;
   isArchived(taskId: string): Promise<boolean>;
   restore(taskId: string): Promise<TaskResponseDto>;
   applyRemote(tasks: readonly TaskAggregate[]): Promise<void>;

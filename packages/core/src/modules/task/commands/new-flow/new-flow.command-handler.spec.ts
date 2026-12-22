@@ -4,6 +4,7 @@ import {
 } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { NewFlowCommand } from "@repo/core/modules/task/commands/new-flow/new-flow.command";
+import { RetryWorktreeCommand } from "@repo/core/modules/task/commands/retry-worktree/retry-worktree.command";
 import {
   bootFlows,
   FAKE_HOME,
@@ -12,7 +13,7 @@ import {
   newFlowOf,
 } from "@repo/core/test-utils/flow-testing";
 import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
 const BASE_COMMIT = "abc1234def5678abc1234def5678abc1234def56";
@@ -123,6 +124,30 @@ describe("NewFlowCommand", () => {
         "Copy the scripts it runs too: scripts/build.sh.",
       ].join("\n"),
     );
+  });
+
+  it("records no new flow when its task cannot start", async () => {
+    vi.spyOn(bed.worktreeRows, "save").mockRejectedValue(new Error("full"));
+
+    await expect(ask()).rejects.toThrow("full");
+
+    await expect(
+      newFlowOf(bed, `project:${FLOW_BED_ROOT}:release`),
+    ).resolves.toBeNull();
+  });
+
+  it("tries a new flow left without a worktree again on the repo's checkout", async () => {
+    await ask({ level: "personal" });
+    const row = await bed.worktreeRows.getById(TASK_ID);
+    if (row === null) {
+      throw new Error("the checkout was not written down");
+    }
+    await bed.worktreeRows.delete(row);
+
+    await bed.commands.execute(new RetryWorktreeCommand({ taskId: TASK_ID }));
+
+    expect((await bed.worktreeRows.getById(TASK_ID))?.kind).toBe("checkout");
+    expect(bed.git.worktreesOf(FLOW_BED_ROOT)).toEqual([]);
   });
 
   it("starts nothing for a name a flow already has at that place, or one a file cannot carry", async () => {

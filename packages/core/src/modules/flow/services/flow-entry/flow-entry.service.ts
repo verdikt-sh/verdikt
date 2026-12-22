@@ -5,7 +5,7 @@ import type {
   Flow,
   FlowRef,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
-import type { LocalFlow } from "@repo/core/modules/flow/domain/flow/local-flow.types";
+import type { CheckedOutLocalFlow } from "@repo/core/modules/flow/domain/flow/local-flow.types";
 import { stepLabelOf } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import type {
   FlowProblemDetailResponseDto,
@@ -40,11 +40,11 @@ export class FlowEntryService {
 
   public localCopyOf(
     flow: Flow,
-    local: LocalFlow | null,
+    local: CheckedOutLocalFlow | null,
   ): FlowEntryResponseDto["local"] {
     return local === null
       ? null
-      : { files: local.files.length, only: flow.draft };
+      : { files: local.files.length, only: flow.draft, branch: local.branch };
   }
 
   public entryOf(
@@ -99,7 +99,7 @@ export class FlowEntryService {
       locals,
     }: {
       flows: readonly Flow[];
-      locals: ReadonlyMap<string, LocalFlow>;
+      locals: ReadonlyMap<string, CheckedOutLocalFlow>;
     },
     newIds: ReadonlySet<string>,
   ): FlowEntryResponseDto[] {

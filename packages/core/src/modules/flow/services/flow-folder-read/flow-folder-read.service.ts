@@ -15,6 +15,7 @@ import type {
   ScriptPresence,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type {
+  CheckedOutLocalFlow,
   LocalFileChange,
   LocalFlow,
 } from "@repo/core/modules/flow/domain/flow/local-flow.types";
@@ -39,12 +40,12 @@ import {
 export interface FlowsRead {
   flows: Flow[];
   base: RepoBase | null;
-  locals: ReadonlyMap<string, LocalFlow>;
+  locals: ReadonlyMap<string, CheckedOutLocalFlow>;
 }
 
 type ScriptChanges = ReadonlyMap<string, LocalFileChange["change"]>;
 
-const NO_LOCALS: ReadonlyMap<string, LocalFlow> = new Map();
+const NO_LOCALS: ReadonlyMap<string, CheckedOutLocalFlow> = new Map();
 
 function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((byte, index) => byte === b[index]);
@@ -146,7 +147,11 @@ export class FlowFolderReadService {
       },
       changedScripts,
     });
-    return { flows, base: atBase.base, locals };
+    return {
+      flows,
+      base: atBase.base,
+      locals: await this.checkedOut({ root: input.repoPath, locals }),
+    };
   }
 
   public async skillsOf({
@@ -175,6 +180,25 @@ export class FlowFolderReadService {
       servers,
       await this.mcp.projectAt({ root: repoPath, commit: null }),
     ]);
+  }
+
+  private async checkedOut({
+    root,
+    locals,
+  }: {
+    root: string;
+    locals: ReadonlyMap<string, LocalFlow>;
+  }): Promise<ReadonlyMap<string, CheckedOutLocalFlow>> {
+    if (locals.size === 0) {
+      return NO_LOCALS;
+    }
+    const branch = await this.repos.currentBranch({ root });
+    return new Map(
+      [...locals].map(([name, local]): [string, CheckedOutLocalFlow] => [
+        name,
+        { ...local, branch },
+      ]),
+    );
   }
 
   private async scriptsOnDisk(

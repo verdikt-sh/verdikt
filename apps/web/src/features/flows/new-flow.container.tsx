@@ -33,6 +33,7 @@ import {
 import { Textarea } from "~/components/ui/textarea";
 import { FlowsBreadcrumb } from "~/features/flows/components/flows-breadcrumb";
 import { useChosenRepo } from "~/hooks/use-chosen-repo";
+import { useInFlight } from "~/hooks/use-in-flight";
 import { useDefaultEditorName } from "~/hooks/use-open-path";
 import { startChoiceOf } from "~/lib/choices";
 import { notifyFailure } from "~/lib/notify";
@@ -113,6 +114,7 @@ function NewFlowForm({
   const editor = useDefaultEditorName();
   const ask = useAskNewFlow();
   const createFile = useCreateFlowFile();
+  const { inFlight, begin, end } = useInFlight();
   const [name, setName] = useState("");
   const [level, setLevel] = useState<NewFlowLevel>("project");
   const [start, setStart] = useState<StartFrom>("empty");
@@ -127,10 +129,10 @@ function NewFlowForm({
     request.trim() !== "" &&
     (start === "empty" || from !== null) &&
     choice?.offered === true &&
-    !ask.isPending;
+    !inFlight;
 
   const askClaude = (): void => {
-    if (!asking) {
+    if (!asking || !begin()) {
       return;
     }
     ask.mutate(
@@ -155,6 +157,7 @@ function NewFlowForm({
           void navigate({ to: "/flows/new/$flowId", params: { flowId } });
         },
         onError: (error) => {
+          end();
           notifyFailure(error, "TASK.NOT_CREATED");
         },
       },
@@ -162,7 +165,7 @@ function NewFlowForm({
   };
 
   const openEmpty = (): void => {
-    if (!named || editor === undefined) {
+    if (!named || editor === undefined || !begin()) {
       return;
     }
     createFile.mutate(
@@ -172,6 +175,7 @@ function NewFlowForm({
           void navigate({ to: "/flows/new/$flowId", params: { flowId: id } });
         },
         onError: (error) => {
+          end();
           notifyFailure(error, {
             code: "UNEXPECTED",
             values: { name: editor },
@@ -274,7 +278,7 @@ function NewFlowForm({
           <Button
             variant="outline"
             size="sm"
-            disabled={!named || createFile.isPending}
+            disabled={!named || inFlight}
             onClick={openEmpty}
           >
             <SquareArrowOutUpRight

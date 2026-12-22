@@ -61,6 +61,7 @@ const host = vi.hoisted(() => ({
   list: vi.fn<() => Promise<unknown>>(),
   rename: vi.fn<(input: unknown) => Promise<null>>(),
   turn: vi.fn<(input: unknown) => Promise<null>>(),
+  retryWorktree: vi.fn<(input: unknown) => Promise<null>>(),
   find: vi.fn<() => Promise<unknown>>(),
   documents: vi.fn<(input: unknown) => Promise<DocumentList>>(),
   openTask: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -89,6 +90,7 @@ vi.mock("~/lib/host", async () => {
       create: () => host.list(),
       rename: (input: unknown) => host.rename(input),
       turn: (input: unknown) => host.turn(input),
+      retryWorktree: (input: unknown) => host.retryWorktree(input),
       worktreePresence: (input: unknown) => host.presence(input),
       restore: () => new Promise(() => undefined),
       restoreSettled: () => new Promise(() => undefined),
@@ -591,6 +593,31 @@ it("says why the worktree could not be created", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "The repository has no branch to start the worktree from.",
   );
+});
+
+it("tries the worktree again, saying so meanwhile, and shows it once made", async () => {
+  const made = Promise.withResolvers<null>();
+  host.retryWorktree.mockReturnValue(made.promise);
+  openView({
+    tasks: [task({ status: "failed", path: null, failure: "timed-out" })],
+  });
+
+  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+
+  const view = screen.getByRole("main", { name: "Task" });
+  await vi.waitFor(() => {
+    expect(view).toHaveTextContent("Creating the worktree…");
+  });
+  expect(
+    screen.queryByRole("button", { name: "Try again" }),
+  ).not.toBeInTheDocument();
+  expect(host.retryWorktree).toHaveBeenCalledWith({ taskId: TASK_ID });
+  host.list.mockResolvedValue({ tasks: [task(READY)] });
+  made.resolve(null);
+  await vi.waitFor(() => {
+    expect(view).not.toHaveTextContent("Creating the worktree…");
+  });
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
 it("shows the page is not found for a task it does not know", async () => {

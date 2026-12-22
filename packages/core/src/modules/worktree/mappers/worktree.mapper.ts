@@ -6,6 +6,25 @@ import {
 import type { WorktreeTable } from "@repo/db/sqlite/tables/worktree.table";
 import type { Insertable, Selectable } from "kysely";
 
+function checkoutMark(taskId: string): string {
+  return `#${taskId}`;
+}
+
+function storedPathOf({ kind, path, taskId }: WorktreeAggregate): string {
+  return kind === "checkout" ? `${path}${checkoutMark(taskId)}` : path;
+}
+
+function folderOf({
+  kind,
+  path,
+  task_id: taskId,
+}: Pick<Selectable<WorktreeTable>, "kind" | "path" | "task_id">): string {
+  const mark = checkoutMark(taskId);
+  return kind === "checkout" && path.endsWith(mark)
+    ? path.slice(0, -mark.length)
+    : path;
+}
+
 export class WorktreeMapper implements PersistenceMapper<
   WorktreeAggregate,
   WorktreeTable
@@ -16,7 +35,7 @@ export class WorktreeMapper implements PersistenceMapper<
       id: row.task_id,
       props: {
         repoId: row.repo_id,
-        path: row.path,
+        path: folderOf(row),
         branch: row.branch,
         status: row.status,
         kind: row.kind,
@@ -32,7 +51,7 @@ export class WorktreeMapper implements PersistenceMapper<
     return {
       task_id: worktree.taskId,
       repo_id: worktree.repoId,
-      path: worktree.path,
+      path: storedPathOf(worktree),
       branch: worktree.branch,
       status: worktree.status,
       kind: worktree.kind,

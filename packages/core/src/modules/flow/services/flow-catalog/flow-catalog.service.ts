@@ -15,7 +15,7 @@ import type {
   FlowLaunchFrom,
   FlowSource,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
-import type { LocalFlow } from "@repo/core/modules/flow/domain/flow/local-flow.types";
+import type { CheckedOutLocalFlow } from "@repo/core/modules/flow/domain/flow/local-flow.types";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { SubFlowDomainService } from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
 import type { FlowDetailResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
@@ -50,7 +50,7 @@ interface Found {
 
 export interface FoundRead extends Found {
   base: RepoBase | null;
-  locals: ReadonlyMap<string, LocalFlow>;
+  locals: ReadonlyMap<string, CheckedOutLocalFlow>;
 }
 
 function sourceOf({
@@ -69,13 +69,13 @@ function sourceOf({
 export interface LaunchableFlows {
   flows: Flow[];
   origins: ReadonlyMap<string, FlowOrigin>;
-  locals: ReadonlyMap<string, LocalFlow>;
+  locals: ReadonlyMap<string, CheckedOutLocalFlow>;
 }
 
 export interface LocalFlowAt {
   root: string;
   base: RepoBase;
-  local: LocalFlow;
+  local: CheckedOutLocalFlow;
   draft: boolean;
 }
 

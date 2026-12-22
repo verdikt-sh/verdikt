@@ -1,11 +1,8 @@
-import { join } from "node:path";
-
 import {
   Inject,
   Injectable,
   type OnApplicationBootstrap,
 } from "@nestjs/common";
-import { EventBus } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { FileWatch } from "@repo/core/modules/file-watcher/adapters/file-watcher/file-watcher.port";
 import {
@@ -21,8 +18,6 @@ import {
   type KeptDocuments,
   type PutBackDocuments,
   type TaskFileDeletion,
-  WORKTREE_DISK_PORT,
-  type WorktreeDiskPort,
 } from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
 import type { WorktreeFileListing } from "@repo/core/modules/worktree/adapters/worktree-files/worktree-files.port";
 import {
@@ -43,13 +38,7 @@ import {
   type TaskFolderName,
   WorktreePathDomainService,
 } from "@repo/core/modules/worktree/domain/services/worktree-path/worktree-path.domain-service";
-import { CheckoutReadyEvent } from "@repo/core/modules/worktree/domain/worktree/checkout-ready.event";
-import { WorktreeFailedEvent } from "@repo/core/modules/worktree/domain/worktree/worktree-failed.event";
-import { WorktreeReadyEvent } from "@repo/core/modules/worktree/domain/worktree/worktree-ready.event";
-import type {
-  WorktreeAggregate,
-  WorktreeFailure,
-} from "@repo/core/modules/worktree/domain/worktree/worktree.aggregate";
+import type { WorktreeFailure } from "@repo/core/modules/worktree/domain/worktree/worktree.aggregate";
 import type {
   WorktreePlace,
   WorktreeSettled,
@@ -78,13 +67,17 @@ import {
   type WorktreeFileTarget,
   type WorktreeProbeRequest,
 } from "@repo/core/modules/worktree/services/worktree-file/worktree-file.service";
-import { WorktreeLineService } from "@repo/core/modules/worktree/services/worktree-line/worktree-line.service";
 import {
   type LeaveLockedFolderInput,
   type RewriteLockedCopiesInput,
   type WriteLockedCopiesInput,
   WorktreeLockedCopiesService,
 } from "@repo/core/modules/worktree/services/worktree-locked-copies/worktree-locked-copies.service";
+import {
+  WorktreeMakingService,
+  type WorktreeRetryPlan,
+  type WorktreeRetryRead,
+} from "@repo/core/modules/worktree/services/worktree-making/worktree-making.service";
 import {
   type RecreateWorktreeInput,
   type WorktreeBranch,
@@ -97,13 +90,7 @@ import {
   type WorktreeRemoval,
   WorktreeRemovalService,
 } from "@repo/core/modules/worktree/services/worktree-removal/worktree-removal.service";
-import {
-  BEING_MADE,
-  NEVER_STARTED,
-  NOT_WRITTEN_DOWN,
-  type WorktreeView,
-  WorktreeViewService,
-} from "@repo/core/modules/worktree/services/worktree-view/worktree-view.service";
+import type { WorktreeView } from "@repo/core/modules/worktree/services/worktree-view/worktree-view.service";
 import { WorktreeWaitService } from "@repo/core/modules/worktree/services/worktree-wait/worktree-wait.service";
 
 export type {
@@ -153,6 +140,11 @@ export type {
   FileWatch,
   FileWatchSignal,
 } from "@repo/core/modules/file-watcher/adapters/file-watcher/file-watcher.port";
+export { LEFT_WITHOUT_CHECKOUT } from "@repo/core/modules/worktree/services/worktree-view/worktree-view.service";
+export type {
+  WorktreeRetryPlan,
+  WorktreeRetryRead,
+} from "@repo/core/modules/worktree/services/worktree-making/worktree-making.service";
 export type { WorktreeView } from "@repo/core/modules/worktree/services/worktree-view/worktree-view.service";
 export type {
   TaskFolderEntry,
@@ -172,26 +164,21 @@ export type {
 @Injectable()
 export class WorktreeService implements OnApplicationBootstrap {
   private readonly logger: LoggerPort;
-  private readonly making = new Set<string>();
-  private readonly unwritten = new Set<string>();
 
   public constructor(
     @Inject(WORKTREE_REPOSITORY)
     private readonly worktrees: WorktreeRepositoryPort,
-    @Inject(WORKTREE_DISK_PORT) private readonly disk: WorktreeDiskPort,
     private readonly git: GitService,
     private readonly branchName: BranchNameDomainService,
     private readonly paths: WorktreePathDomainService,
     private readonly clock: ClockService,
     private readonly files: WorktreeFileService,
-    private readonly line: WorktreeLineService,
     private readonly creation: WorktreeCreationService,
+    private readonly makings: WorktreeMakingService,
     private readonly removal: WorktreeRemovalService,
     private readonly recreation: WorktreeRecreationService,
     private readonly documents: WorktreeDocumentsService,
     private readonly lockedCopies: WorktreeLockedCopiesService,
-    private readonly events: EventBus,
-    private readonly views: WorktreeViewService,
     private readonly waits: WorktreeWaitService,
     private readonly lanes: LaneWorktreeService,
     logging: LoggingService,
@@ -215,91 +202,43 @@ export class WorktreeService implements OnApplicationBootstrap {
     await this.lanes.clearInterrupted();
   }
 
-  public async create(
-    input: CreateWorktreeInput,
-    keepTask: () => Promise<void>,
-  ): Promise<WorktreeView> {
-    this.making.add(input.taskId);
-    try {
-      await keepTask();
-    } catch (error) {
-      this.making.delete(input.taskId);
-      throw error;
-    }
-    const folder = join(this.disk.worktreesFolder(), input.repoName);
-    return this.line
-      .run(folder, () => this.creation.build(input, folder))
-      .then((worktree) => this.views.viewOf(worktree))
-      .catch((error: unknown) => {
-        this.logger.error("a worktree could not be written down", {
-          err: error,
-        });
-        this.unwritten.add(input.taskId);
-        return NOT_WRITTEN_DOWN;
-      })
-      .then((view) => {
-        this.published(input, view);
-        return view;
-      })
-      .finally(() => this.making.delete(input.taskId));
-  }
-
   public async ownsFolder(taskId: string): Promise<boolean> {
     return (await this.worktrees.getById(taskId))?.ownsFolder() === true;
   }
 
-  public async onCheckout(input: CheckoutTaskInput): Promise<WorktreeView> {
-    const view = this.views.viewOf(await this.creation.onCheckout(input));
-    this.events.publish(new CheckoutReadyEvent(input.taskId));
-    this.waits.wake(input.taskId);
-    return view;
+  public create(
+    input: CreateWorktreeInput,
+    keepTask: () => Promise<void>,
+  ): Promise<WorktreeView> {
+    return this.makings.create(input, keepTask);
   }
 
-  private published(input: CreateWorktreeInput, view: WorktreeView): void {
-    this.waits.wake(input.taskId);
-    if (view.status === "ready" && view.path !== null) {
-      this.events.publish(
-        new WorktreeReadyEvent(input.taskId, input.repoRoot, view.path),
-      );
-      return;
-    }
-    const failure = this.views.failureIn(view);
-    if (failure !== null) {
-      this.events.publish(new WorktreeFailedEvent(input.taskId, failure));
-    }
-  }
-
-  public async failureOf(taskId: string): Promise<WorktreeFailure | null> {
-    const view = this.writtenViewOf(
-      taskId,
-      (await this.worktrees.getById(taskId)) ?? undefined,
-    );
-    return view === null ? null : this.views.failureIn(view);
-  }
-
-  private writtenViewOf(
+  public retry(
     taskId: string,
-    worktree: WorktreeAggregate | undefined,
-  ): WorktreeView | null {
-    if (this.unwritten.has(taskId)) {
-      return NOT_WRITTEN_DOWN;
-    }
-    return worktree === undefined ? null : this.views.viewOf(worktree);
+    planOf: (read: WorktreeRetryRead) => Promise<WorktreeRetryPlan>,
+  ): Promise<WorktreeView> {
+    return this.makings.retry(taskId, planOf);
   }
 
-  public async forTasks(
+  public onCheckout(
+    input: CheckoutTaskInput,
+    keepTask: () => Promise<void>,
+  ): Promise<WorktreeView> {
+    return this.makings.onCheckout(input, keepTask);
+  }
+
+  public failureOf(taskId: string): Promise<WorktreeFailure | null> {
+    return this.makings.failureOf(taskId);
+  }
+
+  public forTasks(
     taskIds: readonly string[],
   ): Promise<Map<string, WorktreeView>> {
-    const making = new Set(this.making);
-    const all = await this.worktrees.findAll();
-    const byTask = new Map(all.map((worktree) => [worktree.taskId, worktree]));
-    return new Map(
-      taskIds.map((taskId): [string, WorktreeView] => [
-        taskId,
-        this.writtenViewOf(taskId, byTask.get(taskId)) ??
-          (making.has(taskId) ? BEING_MADE : NEVER_STARTED),
-      ]),
-    );
+    return this.makings.forTasks(taskIds);
+  }
+
+  public whenMade(taskId: string, signal: AbortSignal): Promise<void> {
+    return this.makings.whenMade(taskId, signal);
   }
 
   public firstName(root: string): Promise<string> {

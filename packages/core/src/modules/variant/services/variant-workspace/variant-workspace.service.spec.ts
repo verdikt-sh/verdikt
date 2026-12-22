@@ -416,12 +416,15 @@ describe("VariantWorkspaceService", () => {
 
   it("shares the folder of a task that works in the repo's own checkout", async () => {
     const other = "0190a3c2-7b1e-7c00-8000-0000000000ff";
-    await bed.module.get(WorktreeService).onCheckout({
-      taskId: other,
-      repoId: bed.repoId,
-      repoRoot: FLOW_BED_ROOT,
-      branch: "main",
-    });
+    await bed.module.get(WorktreeService).onCheckout(
+      {
+        taskId: other,
+        repoId: bed.repoId,
+        repoRoot: FLOW_BED_ROOT,
+        branch: "main",
+      },
+      () => Promise.resolve(),
+    );
 
     await start(other);
     await play(CAREFUL, {

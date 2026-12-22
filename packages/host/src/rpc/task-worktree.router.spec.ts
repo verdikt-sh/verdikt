@@ -68,12 +68,10 @@ describe("a missing worktree over the host router", () => {
     client = createORPCClient(new RPCLink({ port: channel.port1 }));
   }
 
-  async function readyTask(): Promise<string> {
-    const { git, picker } = fakeTaskCreationOf(app);
-    git.addRepository({ root: ROOT, userName: "Ada Lovelace" });
-    picker.answer(ROOT);
+  async function createTask() {
+    fakeTaskCreationOf(app).picker.answer(ROOT);
     const repo = await client.repo.add();
-    await client.task.create({
+    return client.task.create({
       orgId: null,
       id: TASK,
       prompt: "Fix the login",
@@ -86,6 +84,12 @@ describe("a missing worktree over the host router", () => {
         fastMode: false,
       },
     });
+  }
+
+  async function readyTask(): Promise<string> {
+    const { git } = fakeTaskCreationOf(app);
+    git.addRepository({ root: ROOT, userName: "Ada Lovelace" });
+    await createTask();
     let path = "";
     await vi.waitFor(async () => {
       const place = await app.get(WorktreeService).placeOf(TASK);
@@ -133,5 +137,21 @@ describe("a missing worktree over the host router", () => {
     await expect(
       client.task.worktreePresence({ taskId: TASK }),
     ).resolves.toEqual({ kind: "present", shown: null, branch: null });
+  });
+
+  it("makes the worktree of a task whose first try failed", async () => {
+    await start();
+    const { git } = fakeTaskCreationOf(app);
+    vi.spyOn(git, "addWorktree").mockResolvedValueOnce("timed-out");
+    git.addRepository({ root: ROOT, userName: "Ada Lovelace" });
+    await expect(createTask()).resolves.toMatchObject({
+      worktree: { status: "failed", failure: "timed-out" },
+    });
+
+    await client.task.retryWorktree({ taskId: TASK });
+
+    expect((await client.task.list()).tasks).toMatchObject([
+      { id: TASK, worktree: { status: "ready", failure: null } },
+    ]);
   });
 });

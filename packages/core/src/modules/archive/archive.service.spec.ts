@@ -1,6 +1,7 @@
 import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 import {
   ArchiveRunAggregate,
@@ -30,6 +31,7 @@ import {
   FAKE_GIT,
   FAKE_HEAD,
   firstSessionIdOf,
+  retryWorktree,
 } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -452,6 +454,32 @@ describe("ArchiveService", () => {
 
     await expect(settled()).resolves.toEqual({ outcome: "done" });
     await expect(runs()).resolves.toEqual([]);
+  });
+
+  it("waits for a worktree being tried again, then deletes it", async () => {
+    await boot();
+    vi.spyOn(bed.git, "addWorktree").mockResolvedValueOnce("timed-out");
+    await bed.createTask({ index: 1, title: "Fix the login" });
+    const listed = Promise.withResolvers<[]>();
+    const reading = vi
+      .spyOn(bed.git, "worktrees")
+      .mockReturnValueOnce(listed.promise);
+    const retrying = retryWorktree(bed, TASK);
+    await vi.waitFor(() => {
+      expect(reading).toHaveBeenCalled();
+    });
+
+    await archive();
+    const ending = settled();
+    await expect(
+      Promise.race([ending, delay(TEARDOWN_MS * 2, "waiting")]),
+    ).resolves.toBe("waiting");
+    listed.resolve([]);
+    await retrying;
+
+    await expect(ending).resolves.toEqual({ outcome: "done" });
+    expect(worktreePaths()).toEqual([]);
+    await expect(listedIds()).resolves.toEqual([]);
   });
 
   it("is done with no repo read when the task has no ready worktree", async () => {

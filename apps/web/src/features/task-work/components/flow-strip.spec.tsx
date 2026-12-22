@@ -312,7 +312,7 @@ it("shows the flow, the current step and the next skill on a step that waits", a
   ).toBeInTheDocument();
 });
 
-it("shows where the run's flow was read: its base ref and commit, or local", async () => {
+it("shows where the run's flow was read: its base ref and commit, or the working tree", async () => {
   host.run.mockResolvedValue({
     ...runAt({ stepIndex: 0 }),
     source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5" },
@@ -323,7 +323,7 @@ it("shows where the run's flow was read: its base ref and commit, or local", asy
   expect(strip).toHaveTextContent("/shiporigin/main · a1b2c3d");
 });
 
-it("says local for a run read from the working tree", async () => {
+it("says so for a run read from the working tree", async () => {
   host.run.mockResolvedValue({
     ...runAt({ stepIndex: 0 }),
     source: { kind: "working-tree" },
@@ -331,7 +331,7 @@ it("says local for a run read from the working tree", async () => {
   renderStrip();
 
   const strip = await screen.findByRole("region", { name: "Flow" });
-  expect(strip).toHaveTextContent("/shiplocal");
+  expect(strip).toHaveTextContent("/shipworking tree");
 });
 
 it("says a step goes on by itself, and still offers Next step", async () => {

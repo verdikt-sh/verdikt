@@ -42,6 +42,7 @@ import { WorktreeDocumentsService } from "@repo/core/modules/worktree/services/w
 import { WorktreeFileService } from "@repo/core/modules/worktree/services/worktree-file/worktree-file.service";
 import { WorktreeLineService } from "@repo/core/modules/worktree/services/worktree-line/worktree-line.service";
 import { WorktreeLockedCopiesService } from "@repo/core/modules/worktree/services/worktree-locked-copies/worktree-locked-copies.service";
+import { WorktreeMakingService } from "@repo/core/modules/worktree/services/worktree-making/worktree-making.service";
 import { WorktreeRecreationService } from "@repo/core/modules/worktree/services/worktree-recreation/worktree-recreation.service";
 import { WorktreeRemovalService } from "@repo/core/modules/worktree/services/worktree-removal/worktree-removal.service";
 import { WorktreeViewService } from "@repo/core/modules/worktree/services/worktree-view/worktree-view.service";
@@ -96,6 +97,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
     WorktreeFileService,
     WorktreeLineService,
     WorktreeCreationService,
+    WorktreeMakingService,
     WorktreeRemovalService,
     WorktreeRecreationService,
     WorktreeDocumentsService,

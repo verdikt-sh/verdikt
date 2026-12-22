@@ -8,6 +8,7 @@ import {
 import {
   filesDiffer,
   localNoteOf,
+  localSourceOf,
   offersLocal,
   shortSourceOf,
 } from "~/lib/flow-launch-from";
@@ -46,7 +47,7 @@ export function RunFrom({ flow, from, onChange }: RunFromProps) {
               onChange("local");
             }}
           >
-            <span className="font-mono">Local</span> ·{" "}
+            <span className="font-mono">{localSourceOf(flow.local)}</span> ·{" "}
             {filesDiffer(flow.local.files)}
           </SegmentedControlItem>
         </SegmentedControl>

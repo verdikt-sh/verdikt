@@ -22,6 +22,7 @@ import { NotFound } from "~/components/app-shell/not-found";
 import { Page, PageHeader, PageTitle } from "~/components/app-shell/page";
 import { TaskOpenIn } from "~/components/app-shell/task-open-in";
 import { LoadingIndicator } from "~/components/loading-indicator";
+import { WorktreeFailed } from "~/components/worktree-failed";
 import { DocumentList } from "~/features/task-view/components/document-list";
 import {
   FlowRunLine,
@@ -46,6 +47,7 @@ import { useFlowEntries } from "~/hooks/use-flow-entries";
 import { useMoveToOrganisation } from "~/hooks/use-move-to-organisation";
 import { useNow } from "~/hooks/use-now";
 import { useRestore } from "~/hooks/use-restore";
+import { useRetryWorktree } from "~/hooks/use-retry-worktree";
 import { useSharingPause } from "~/hooks/use-sharing-pause";
 import { useShortcut } from "~/hooks/use-shortcut";
 import { useTaskRunning } from "~/hooks/use-task-running";
@@ -68,7 +70,6 @@ import {
 } from "~/lib/picked-up-task";
 import { canArchive } from "~/lib/row-actions";
 import { documentViewOf, type GraphAsk } from "~/lib/task-view-search";
-import { worktreeFailureMessage } from "~/lib/worktree-failure";
 
 export function TaskViewContainer({ question }: { question: React.ReactNode }) {
   const taskId = useParams({
@@ -260,7 +261,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
               }
             />
           ) : (
-            <WorktreeLine worktree={task.worktree} />
+            <WorktreeLine task={task} />
           )}
         </Page>
         {question}
@@ -465,20 +466,16 @@ function RestoreInPlace({
   );
 }
 
-function WorktreeLine({
-  worktree,
-}: {
-  worktree: NonNullable<Task["worktree"]>;
-}) {
+function WorktreeLine({ task }: { task: Task }) {
+  const { worktree } = task;
+  const retry = useRetryWorktree(task);
   if (worktree.status === "creating") {
     return <TaskLine>{MESSAGES["WORKTREE.CREATING"].text}</TaskLine>;
   }
   if (worktree.status === "failed") {
     return (
       <TaskLine>
-        <span role="alert">
-          {MESSAGES[worktreeFailureMessage(worktree.failure)].text}
-        </span>
+        <WorktreeFailed failure={worktree.failure} {...retry} />
       </TaskLine>
     );
   }

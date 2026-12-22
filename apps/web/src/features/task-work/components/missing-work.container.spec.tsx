@@ -48,6 +48,7 @@ vi.mock("~/lib/host", async () => {
       watchRestore: () => new Promise(() => undefined),
       restore: () => new Promise(() => undefined),
       restoreSettled: () => new Promise(() => undefined),
+      retryWorktree: () => new Promise(() => undefined),
       restoreWorktree: (input: WorktreeInput) => host.restoreWorktree(input),
       worktreePresence: (input: TaskInput) => host.worktreePresence(input),
     },
