@@ -25,6 +25,7 @@ import {
   SCRIPT_TEST_WORKTREES,
   type ScriptBed,
   scriptTaskId,
+  seedFlowRun,
 } from "@repo/core/test-utils/script-testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -138,6 +139,7 @@ describe("ScriptService", () => {
     bed = await bootScripts();
     await startTask();
     await settled(1, ["absent"]);
+    await seedFlowRun(bed.module, { runId: "run-1", taskId: scriptTaskId(1) });
     const worktrees = bed.module.get(WorktreeService);
     const [lane] = await worktrees.addLanes([
       {

@@ -13,6 +13,10 @@ import {
   startDatabaseUnderTest,
   testDatabaseKind,
 } from "@repo/core/test-utils/database-under-test";
+import {
+  FlowRunSeedModule,
+  seedTasks,
+} from "@repo/core/test-utils/script-testing";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -57,8 +61,12 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       ({ module } = await createCoreTestingModule({
         dialect: database.dialect(),
         migrations: sqliteMigrations,
-        imports: [NewFlowFixtureModule],
+        imports: [NewFlowFixtureModule, FlowRunSeedModule],
       }));
+      await seedTasks(module, [
+        "0193f5a0-7c1e-7a00-8000-000000000001",
+        "0193f5a0-7c1e-7a00-8000-000000000003",
+      ]);
       flows = module.get<symbol, NewFlowRepositoryPort>(NEW_FLOW_REPOSITORY);
     });
 

@@ -266,6 +266,14 @@ export class SyncFixtures {
     );
   }
 
+  public async runStatusOf(taskId: string): Promise<string | null> {
+    const [row] = await this.accounts.query<{ run_status: string | null }>(
+      "select run_status from task_activity where id = $1",
+      [taskId],
+    );
+    return row?.run_status ?? null;
+  }
+
   public async copyTask(id: string, copies: number): Promise<void> {
     await this.accounts.query(
       `with counter as (

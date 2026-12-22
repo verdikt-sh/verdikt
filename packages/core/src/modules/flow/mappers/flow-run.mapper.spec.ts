@@ -91,46 +91,6 @@ const SAVED_BEFORE_ARGS = JSON.stringify({
   },
 });
 
-const SAVED_BEFORE_SCRIPTS = JSON.stringify({
-  v: 3,
-  value: {
-    name: "ship",
-    argument: "add a button",
-    argumentSecret: false,
-    inputs: [],
-    steps: [{ ...stepV1("implement"), args: null, kind: "skill", id: "build" }],
-  },
-});
-
-const SAVED_BEFORE_SECRETS = JSON.stringify({
-  v: 7,
-  value: {
-    name: "ship",
-    argument: "add a button",
-    argumentSecret: false,
-    inputs: [],
-    steps: [
-      {
-        kind: "script",
-        notify: null,
-        id: "check",
-        script: {
-          level: "project",
-          root: "/code/platform",
-          path: "scripts/check.sh",
-          fingerprint: "f1",
-          content: "#!/bin/sh\nexit 0\n",
-        },
-        timeoutMs: 90_000,
-        transition: "goes-on",
-        outputs: null,
-        route: null,
-      },
-    ],
-    launch: null,
-  },
-});
-
 const PR_STATUS = {
   level: "project" as const,
   root: "/code/platform",
@@ -138,93 +98,6 @@ const PR_STATUS = {
   fingerprint: "f2",
   content: "#!/bin/sh\necho '{}'\n",
 };
-
-const SAVED_BEFORE_REFRESH = JSON.stringify({
-  v: 10,
-  value: {
-    name: "ship",
-    argument: "add a button",
-    argumentSecret: false,
-    inputs: [],
-    steps: [
-      {
-        ...stepV1("implement"),
-        args: null,
-        kind: "skill",
-        notify: null,
-        id: "build",
-        session: "new",
-        foreach: null,
-        variantStep: null,
-        route: null,
-        outputs: [
-          { key: "pr_url", type: "url", required: true, secret: false },
-        ],
-      },
-    ],
-    launch: null,
-  },
-});
-
-const SAVED_BEFORE_CONFIRM = JSON.stringify({
-  v: 11,
-  value: {
-    name: "ship",
-    argument: "add a button",
-    argumentSecret: false,
-    inputs: [],
-    steps: [
-      {
-        ...stepV1("implement"),
-        args: null,
-        kind: "skill",
-        notify: null,
-        id: "build",
-        session: "new",
-        foreach: null,
-        variantStep: null,
-        route: null,
-        outputs: null,
-      },
-    ],
-    launch: null,
-  },
-});
-
-const SAVED_BEFORE_NOTIFY = JSON.stringify({
-  v: 12,
-  value: {
-    name: "ship",
-    argument: "add a button",
-    argumentSecret: false,
-    inputs: [],
-    steps: [
-      {
-        ...stepV1("implement"),
-        args: null,
-        kind: "skill",
-        id: "build",
-        session: "new",
-        confirm: true,
-        foreach: null,
-        variantStep: null,
-        route: null,
-        outputs: null,
-      },
-      {
-        kind: "ask",
-        id: "decide",
-        question: "Ship it?",
-        fields: [],
-        transition: "goes-on",
-        foreach: null,
-        outputs: null,
-        route: null,
-      },
-    ],
-    launch: null,
-  },
-});
 
 const SAVED_BEFORE_IDS = JSON.stringify({
   v: 2,
@@ -238,6 +111,38 @@ const SAVED_BEFORE_IDS = JSON.stringify({
       { ...stepV1("implement-2"), args: null },
       { ...stepV1("implement"), args: null },
     ],
+  },
+});
+
+const BUILD: Extract<SnapshotStep, { kind: "skill" }> = {
+  skill: "implement",
+  transition: "waits",
+  model: "opus",
+  effort: "max",
+  args: null,
+  kind: "skill",
+  id: "build",
+  outputs: null,
+  route: null,
+  session: "new",
+  foreach: null,
+  confirm: false,
+  notify: null,
+  mcp: [],
+  variantStep: null,
+  agent: null,
+};
+
+const SAVED = JSON.stringify({
+  v: 3,
+  value: {
+    name: "ship",
+    argument: "add a button",
+    argumentSecret: false,
+    inputs: [],
+    launch: null,
+    skills: null,
+    steps: [BUILD],
   },
 });
 
@@ -313,6 +218,21 @@ describe("FlowRunMapper", () => {
     ]);
   });
 
+  it("reads a run a released app saved, at version 2, with every default the flows of steps added since", () => {
+    expect(mapper.toDomain(storedWith(SAVED_BEFORE_IDS)).snapshot).toEqual({
+      name: "ship",
+      argument: "add a button",
+      argumentSecret: false,
+      inputs: [],
+      launch: null,
+      skills: null,
+      steps: [
+        { ...BUILD, id: "implement", args: "scope $ARGUMENTS" },
+        { ...BUILD, skill: "implement-2", id: "implement-2" },
+        { ...BUILD, id: "implement-3" },
+      ],
+    });
+  });
   it("keeps the snapshot, the source and the steps through a save and a read", () => {
     const run = FlowRunAggregate.start({
       id: RUN_ID,
@@ -417,38 +337,28 @@ describe("FlowRunMapper", () => {
     ]);
   });
 
-  it("reads the variants of a step saved before steps had a workspace as sharing the task's worktree, and keeps an own workspace through a save and a read", () => {
-    const run = mapper.toDomain(storedWith(SAVED_BEFORE_IDS));
-    const rows = mapper.toPersistence(run);
-    const json = JSON.parse(rows.run.flow_snapshot) as {
-      value: { steps: [{ variantStep: Record<string, unknown> }] };
-    };
-    json.value.steps[0].variantStep = {
-      keep: "artifacts",
+  it("keeps the variants of a step, their budget and their own workspace, through a save and a read", () => {
+    const { snapshot } = mapper.toDomain(storedWith(SAVED));
+    const variantStep = {
+      keep: "artifacts" as const,
       state: [],
       budget: null,
+      workspace: "own" as const,
     };
-    const before = mapper.toDomain({
-      ...rows,
-      run: { ...rows.run, flow_snapshot: JSON.stringify(json) },
+    const run = FlowRunAggregate.start({
+      id: RUN_ID,
+      taskId: "task-1",
+      parent: null,
+      sessionId: "session-0",
+      ref: { level: "project", repoPath: "/code/platform", name: "ship" },
+      source: null,
+      snapshot: { ...snapshot, steps: [{ ...BUILD, variantStep }] },
+      at: AT,
     });
-    json.value.steps[0].variantStep.workspace = "own";
-    const own = mapper.toDomain(
-      mapper.toPersistence(
-        mapper.toDomain({
-          ...rows,
-          run: { ...rows.run, flow_snapshot: JSON.stringify(json) },
-        }),
-      ),
-    );
 
     expect(
-      [before, own].map(({ snapshot }) =>
-        snapshot.steps[0]?.kind === "skill"
-          ? snapshot.steps[0].variantStep?.workspace
-          : null,
-      ),
-    ).toEqual(["shared", "own"]);
+      mapper.toDomain(mapper.toPersistence(run)).snapshot.steps[0],
+    ).toMatchObject({ variantStep });
   });
 
   it("keeps the input a restarted step was given and the run's pause through a save and a read", () => {
@@ -480,59 +390,8 @@ describe("FlowRunMapper", () => {
     expect(again.pausedAt).toEqual(LATER);
   });
 
-  it("reads the input of a step saved before steps had their own input as no input", () => {
-    const stored = storedWith(SAVED_BEFORE_IDS);
-    const run = mapper.toDomain({
-      ...stored,
-      steps: stored.steps.map((step) => ({
-        ...step,
-        input_json: JSON.stringify({
-          v: 1,
-          value: { items: ["a"], item: null },
-        }),
-      })),
-    });
-
-    expect(run.stepAt(0)).toMatchObject({ items: ["a"], args: null });
-  });
-
-  it("reads a run saved before steps could run a script as it was saved, its skill steps with no MCP server", () => {
-    const run = mapper.toDomain(storedWith(SAVED_BEFORE_SCRIPTS));
-
-    expect(run.snapshot.steps).toEqual([
-      {
-        ...stepV1("implement"),
-        args: null,
-        kind: "skill",
-        notify: null,
-        confirm: false,
-        foreach: null,
-        variantStep: null,
-        id: "build",
-        mcp: [],
-        agent: null,
-        outputs: null,
-        route: null,
-        session: "new",
-      },
-    ]);
-  });
-
-  it("reads a run saved before the snapshot kept its launch choices with no launch", () => {
-    expect(
-      mapper.toDomain(storedWith(SAVED_BEFORE_SCRIPTS)).snapshot.launch,
-    ).toBeNull();
-  });
-
-  it("reads a run saved before flows had inputs with no input, and its steps with no output declared", () => {
-    const { snapshot } = mapper.toDomain(storedWith(SAVED_BEFORE_SCRIPTS));
-
-    expect(snapshot.inputs).toEqual([]);
-    expect(snapshot.steps.map((step) => step.outputs)).toEqual([null]);
-  });
-
-  it("reads a run saved before steps had a next: with no route, and keeps a route through a save and a read", () => {
-    const { snapshot } = mapper.toDomain(storedWith(SAVED_BEFORE_SCRIPTS));
+  it("keeps a route through a save and a read", () => {
+    const { snapshot } = mapper.toDomain(storedWith(SAVED));
     const [skill] = snapshot.steps;
     const route = {
       answer: { step: "build", key: "outcome" },
@@ -560,22 +419,13 @@ describe("FlowRunMapper", () => {
       at: new Date("2026-12-01T10:00:00.000Z"),
     });
 
-    expect(snapshot.steps.map((step) => step.route)).toEqual([null]);
     expect(
       mapper.toDomain(mapper.toPersistence(run)).snapshot.steps[0]?.route,
     ).toEqual(route);
   });
 
-  it("reads a script step saved before steps named their secrets with no secret", () => {
-    const { snapshot } = mapper.toDomain(storedWith(SAVED_BEFORE_SECRETS));
-
-    expect(
-      snapshot.steps.map((step) => step.kind === "script" && step.secrets),
-    ).toEqual([[]]);
-  });
-
-  it("reads a skill step saved before steps chose their session as one in a new session, and keeps a session through a save and a read", () => {
-    const { snapshot } = mapper.toDomain(storedWith(SAVED_BEFORE_SCRIPTS));
+  it("keeps the session a skill step plays in through a save and a read", () => {
+    const { snapshot } = mapper.toDomain(storedWith(SAVED));
     const run = FlowRunAggregate.start({
       id: RUN_ID,
       taskId: "task-1",
@@ -593,9 +443,6 @@ describe("FlowRunMapper", () => {
     });
 
     expect(
-      snapshot.steps.map((step) => step.kind === "skill" && step.session),
-    ).toEqual(["new"]);
-    expect(
       mapper
         .toDomain(mapper.toPersistence(run))
         .snapshot.steps.map((step) => step.kind === "skill" && step.session),
@@ -603,8 +450,7 @@ describe("FlowRunMapper", () => {
   });
 
   it("keeps a frozen script and a step without a session through a save and a read", () => {
-    const [skill] = mapper.toDomain(storedWith(SAVED_BEFORE_SCRIPTS)).snapshot
-      .steps;
+    const [skill] = mapper.toDomain(storedWith(SAVED)).snapshot.steps;
     const run = FlowRunAggregate.start({
       id: RUN_ID,
       taskId: "task-1",
@@ -674,8 +520,8 @@ describe("FlowRunMapper", () => {
     ]);
   });
 
-  it("reads a step saved before steps had foreach: with no list, and keeps a foreach step's list and each item run through a save and a read", () => {
-    const { snapshot } = mapper.toDomain(storedWith(SAVED_BEFORE_SCRIPTS));
+  it("keeps a foreach step's list and each item run through a save and a read", () => {
+    const { snapshot } = mapper.toDomain(storedWith(SAVED));
     const run = FlowRunAggregate.start({
       id: RUN_ID,
       taskId: "task-1",
@@ -700,7 +546,6 @@ describe("FlowRunMapper", () => {
     const rows = mapper.toPersistence(run);
     const again = mapper.toDomain(rows);
 
-    expect(snapshot.steps.map((step) => step.foreach)).toEqual([null]);
     expect(again.snapshot).toEqual(run.snapshot);
     expect(
       again.steps.map(({ seq, parentSeq, sessionId, items, item }) => [
@@ -722,8 +567,8 @@ describe("FlowRunMapper", () => {
     ]);
   });
 
-  it("reads an output saved before outputs had refresh: and show: as shown with no refresh, and keeps a frozen refresh script through a save and a read", () => {
-    const { snapshot } = mapper.toDomain(storedWith(SAVED_BEFORE_REFRESH));
+  it("keeps an output's frozen refresh script and whether it is shown through a save and a read", () => {
+    const { snapshot } = mapper.toDomain(storedWith(SAVED));
     const run = FlowRunAggregate.start({
       id: RUN_ID,
       taskId: "task-1",
@@ -759,23 +604,11 @@ describe("FlowRunMapper", () => {
 
     const again = mapper.toDomain(mapper.toPersistence(run));
 
-    expect(snapshot.steps.map((step) => step.outputs)).toEqual([
-      [
-        {
-          key: "pr_url",
-          type: "url",
-          required: true,
-          secret: false,
-          refresh: null,
-          show: true,
-        },
-      ],
-    ]);
     expect(again.snapshot).toEqual(run.snapshot);
   });
 
-  it("reads a step saved before steps could wait for approval as one that runs at once, and keeps a question and an approval through a save and a read", () => {
-    const { snapshot } = mapper.toDomain(storedWith(SAVED_BEFORE_CONFIRM));
+  it("keeps a question and an approval through a save and a read", () => {
+    const { snapshot } = mapper.toDomain(storedWith(SAVED));
     const run = FlowRunAggregate.start({
       id: RUN_ID,
       taskId: "task-1",
@@ -815,68 +648,42 @@ describe("FlowRunMapper", () => {
 
     const again = mapper.toDomain(mapper.toPersistence(run));
 
-    expect(
-      snapshot.steps.map(
-        (step) =>
-          (step.kind === "skill" || step.kind === "script") && step.confirm,
-      ),
-    ).toEqual([false]);
     expect(again.snapshot).toEqual(run.snapshot);
   });
 
-  it("reads a skill step saved before steps named their agent with no agent, keeping its MCP servers, and keeps an agent through a save and a read", () => {
-    const { snapshot } = mapper.toDomain(storedWith(SAVED_BEFORE_SCRIPTS));
+  it("keeps the MCP servers and the agent of a skill step through a save and a read", () => {
+    const { snapshot } = mapper.toDomain(storedWith(SAVED));
     const linear = {
       kind: "remote" as const,
       name: "linear",
       origin: "project" as const,
       url: "https://mcp.linear.app/mcp",
     };
-    const savedV17 = storedWith(
-      JSON.stringify({
-        v: 17,
-        value: {
-          ...snapshot,
-          steps: snapshot.steps.map((step) => {
-            if (step.kind !== "skill") {
-              return step;
-            }
-            const { agent: _agent, ...before } = step;
-            return { ...before, mcp: [linear] };
-          }),
-        },
-      }),
-    );
-
-    const run = mapper.toDomain(savedV17);
-    const codex = storedWith(
-      JSON.stringify({
-        v: 18,
-        value: {
-          ...run.snapshot,
-          steps: run.snapshot.steps.map((step) =>
-            step.kind === "skill" ? { ...step, agent: "codex" } : step,
-          ),
-        },
-      }),
-    );
-    const again = mapper.toDomain(mapper.toPersistence(mapper.toDomain(codex)));
+    const run = FlowRunAggregate.start({
+      id: RUN_ID,
+      taskId: "task-1",
+      parent: null,
+      sessionId: "session-0",
+      ref: { level: "project", repoPath: "/code/platform", name: "ship" },
+      source: null,
+      snapshot: {
+        ...snapshot,
+        steps: [{ ...BUILD, mcp: [linear], agent: "codex" }],
+      },
+      at: AT,
+    });
 
     expect(
-      run.snapshot.steps.map((step) =>
-        step.kind === "skill" ? [step.agent, step.mcp.length] : null,
-      ),
-    ).toEqual([[null, 1]]);
-    expect(
-      again.snapshot.steps.map((step) =>
-        step.kind === "skill" ? step.agent : null,
-      ),
-    ).toEqual(["codex"]);
+      mapper
+        .toDomain(mapper.toPersistence(run))
+        .snapshot.steps.map((step) =>
+          step.kind === "skill" ? [step.agent, step.mcp] : null,
+        ),
+    ).toEqual([["codex", [linear]]]);
   });
 
-  it("reads a run saved before flow: steps as it was saved, and keeps a flow: step, its frozen sub-flow and the run's parent through a save and a read", () => {
-    const { snapshot } = mapper.toDomain(storedWith(SAVED_BEFORE_SCRIPTS));
-    const savedV18 = storedWith(JSON.stringify({ v: 18, value: snapshot }));
+  it("keeps a flow: step, its frozen sub-flow and the run's parent through a save and a read", () => {
+    const { snapshot } = mapper.toDomain(storedWith(SAVED));
     const [frozen] = snapshot.steps;
     const final: SnapshotStep = {
       kind: "flow",
@@ -909,45 +716,16 @@ describe("FlowRunMapper", () => {
 
     const again = mapper.toDomain(mapper.toPersistence(child));
 
-    expect(mapper.toDomain(savedV18).snapshot).toEqual(snapshot);
     expect(again.snapshot.steps.at(-1)).toEqual(final);
     expect(again.parent()).toEqual({ runId: "parent-run", seq: 3 });
     expect(mapper.toPersistence(child).run).toMatchObject({
       parent_run_id: "parent-run",
       parent_seq: 3,
     });
-    expect(mapper.toDomain(savedV18).parent()).toBeNull();
   });
 
-  it("reads a run saved before the snapshot said its argument was secret as secret when the argument filled a secret first input", () => {
-    const { snapshot } = mapper.toDomain(storedWith(SAVED_BEFORE_SCRIPTS));
-    const { argumentSecret: _, ...head } = snapshot;
-    const token = { name: "token", value: "s3cret", type: "text" as const };
-    const savedV19 = (value: object) =>
-      mapper.toDomain(storedWith(JSON.stringify({ v: 19, value })));
-
-    expect(
-      savedV19({
-        ...head,
-        argument: "s3cret",
-        inputs: [{ ...token, secret: true }],
-      }).snapshot.argumentSecret,
-    ).toBe(true);
-    expect(
-      savedV19({
-        ...head,
-        argument: "s3cret",
-        inputs: [{ ...token, secret: false }],
-      }).snapshot.argumentSecret,
-    ).toBe(false);
-    expect(
-      savedV19({ ...head, argument: "", inputs: [{ ...token, secret: true }] })
-        .snapshot.argumentSecret,
-    ).toBe(false);
-  });
-
-  it("reads steps saved before a question could be relayed with no notify: script, and keeps a choose: step, its notify: script and who answered through a save and a read", () => {
-    const { snapshot } = mapper.toDomain(storedWith(SAVED_BEFORE_NOTIFY));
+  it("keeps a choose: step, its notify: script and who answered through a save and a read", () => {
+    const { snapshot } = mapper.toDomain(storedWith(SAVED));
     const notify = {
       script: {
         level: "project" as const,
@@ -961,7 +739,7 @@ describe("FlowRunMapper", () => {
     };
     const stored = storedWith(
       JSON.stringify({
-        v: 13,
+        v: 3,
         value: {
           ...snapshot,
           steps: [
@@ -1005,8 +783,7 @@ describe("FlowRunMapper", () => {
     const run = mapper.toDomain(answered);
     const again = mapper.toPersistence(run);
 
-    expect(snapshot.steps.map((step) => step.notify)).toEqual([null, null]);
-    expect(run.snapshot.steps[2]).toMatchObject({ kind: "choose", notify });
+    expect(run.snapshot.steps[1]).toMatchObject({ kind: "choose", notify });
     expect(run.stepAt(0)?.answer).toEqual({
       kind: "script",
       by: "@ana",

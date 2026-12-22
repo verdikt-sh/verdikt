@@ -24,6 +24,7 @@ import {
   bootRealProcessService,
   type RealProcessBed,
 } from "@repo/core/test-utils/process-testing";
+import { seedFlowRun } from "@repo/core/test-utils/script-testing";
 import {
   bootTaskCreation,
   realGitAndDisk,
@@ -375,6 +376,7 @@ describe("LaneWorkspaceService, on this device's git and disk", () => {
       () => Promise.resolve(),
     );
     taskPath = view.path ?? "";
+    await seedFlowRun(bed.module, { runId: RUN_ID, taskId: TASK_ID });
   });
 
   afterEach(async () => {

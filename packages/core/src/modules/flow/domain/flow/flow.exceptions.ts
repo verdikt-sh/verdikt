@@ -40,3 +40,7 @@ export class FlowNameRefusedException extends ExceptionBase {
 export class FlowNameTakenException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.FLOW_NAME_TAKEN;
 }
+
+export class FlowRunUnreadableException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_RUN_UNREADABLE;
+}

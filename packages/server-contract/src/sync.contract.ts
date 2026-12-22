@@ -112,17 +112,12 @@ const activityCountSchema = z
   .min(0)
   .max(SYNC_ACTIVITY_COUNT_MAX);
 
+export const SYNC_RUN_STATUS_MAX = 32;
+
 export const activityRunStatusSchema = z
-  .enum([
-    "running",
-    "suspended",
-    "waiting",
-    "failed",
-    "success",
-    "canceled",
-    "interrupted",
-  ])
-  .catch("running");
+  .string()
+  .min(1)
+  .max(SYNC_RUN_STATUS_MAX);
 
 export const taskActivitySaveArgsSchema = z.object({
   ...syncedRowSchema,

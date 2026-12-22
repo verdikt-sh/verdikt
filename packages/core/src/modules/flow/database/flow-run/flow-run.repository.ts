@@ -7,6 +7,7 @@ import {
   type FlowDb,
 } from "@repo/core/modules/flow/database/flow.tables";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { FlowRunUnreadableException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import {
   type FlowRef,
   OVER_RUN_STATUSES,
@@ -16,6 +17,7 @@ import {
   FlowRunMapper,
   type StoredFlowRun,
 } from "@repo/core/modules/flow/mappers/flow-run.mapper";
+import { LoggingService } from "@repo/core/modules/logging/logging.service";
 
 const LATEST_SCAN = 50;
 
@@ -27,6 +29,7 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
     @Inject(FLOW_DB) private readonly db: FlowDb,
     stepIds: StepIdDomainService,
     private readonly events: EventBus,
+    private readonly logger: LoggingService,
   ) {
     this.#mapper = new FlowRunMapper(stepIds);
   }
@@ -109,8 +112,7 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
       .selectAll()
       .where("id", "=", id)
       .execute();
-    const [found] = await this.withSteps(runs);
-    return found ?? null;
+    return this.oneOf(runs);
   }
 
   public async bySessionId(
@@ -130,8 +132,7 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
         ),
       )
       .execute();
-    const [found] = await this.withSteps(runs);
-    return found ?? null;
+    return this.oneOf(runs);
   }
 
   public async save(
@@ -234,6 +235,32 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
   private async withSteps(
     runs: readonly StoredFlowRun["run"][],
   ): Promise<FlowRunAggregate[]> {
+    const read = await this.read(runs);
+    return read.filter((run): run is FlowRunAggregate => {
+      if (run instanceof FlowRunUnreadableException) {
+        this.logger.warn("a flow run could not be read and is left out", {
+          ...run.metadata,
+          err: run,
+        });
+        return false;
+      }
+      return true;
+    });
+  }
+
+  private async oneOf(
+    runs: readonly StoredFlowRun["run"][],
+  ): Promise<FlowRunAggregate | null> {
+    const [found] = await this.read(runs);
+    if (found instanceof FlowRunUnreadableException) {
+      throw found;
+    }
+    return found ?? null;
+  }
+
+  private async read(
+    runs: readonly StoredFlowRun["run"][],
+  ): Promise<(FlowRunAggregate | FlowRunUnreadableException)[]> {
     if (runs.length === 0) {
       return [];
     }
@@ -247,11 +274,18 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
       )
       .orderBy("seq")
       .execute();
-    return runs.map((run) =>
-      this.#mapper.toDomain({
-        run,
-        steps: steps.filter(({ run_id }) => run_id === run.id),
-      }),
-    );
+    return runs.map((run) => {
+      try {
+        return this.#mapper.toDomain({
+          run,
+          steps: steps.filter(({ run_id }) => run_id === run.id),
+        });
+      } catch (error) {
+        if (error instanceof FlowRunUnreadableException) {
+          return error;
+        }
+        throw error;
+      }
+    });
   }
 }

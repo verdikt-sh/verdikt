@@ -9,6 +9,7 @@ import type {
 } from "@repo/core/modules/flow/domain/flow-run/flow-event/flow-event.vo";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
+import { FlowRunUnreadableException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import {
   FLOW_LEVELS,
   type FlowRef,
@@ -34,6 +35,28 @@ import { z } from "zod";
 export interface StoredFlowRun {
   run: Selectable<FlowRunTable>;
   steps: readonly Selectable<FlowRunStepTable>[];
+}
+
+function columnOf<T>({
+  runId,
+  column,
+  read,
+}: {
+  runId: string;
+  column: string;
+  read: () => T;
+}): T {
+  try {
+    return read();
+  } catch (error) {
+    throw new FlowRunUnreadableException(
+      `the flow run ${runId} cannot be read: its ${column} does not parse`,
+      {
+        ...(error instanceof Error ? { cause: error } : {}),
+        metadata: { runId, column },
+      },
+    );
+  }
 }
 
 const FLOW_REF_JSON = versionedJson<FlowRef>(
@@ -78,6 +101,7 @@ export class FlowRunMapper implements PersistenceMapper<
 
   public toDomain(stored: StoredFlowRun): FlowRunAggregate {
     const { run, steps } = stored;
+    const { flow_source: flowSource, kept_results: keptResults } = run;
     return new FlowRunAggregate({
       id: run.id,
       props: {
@@ -87,20 +111,36 @@ export class FlowRunMapper implements PersistenceMapper<
           run.parent_run_id === null || run.parent_seq === null
             ? null
             : { runId: run.parent_run_id, seq: run.parent_seq },
-        ref: FLOW_REF_JSON.parse(run.flow_ref),
+        ref: columnOf({
+          runId: run.id,
+          column: "flow_run.flow_ref",
+          read: () => FLOW_REF_JSON.parse(run.flow_ref),
+        }),
         source:
-          run.flow_source === null
+          flowSource === null
             ? null
-            : FLOW_SOURCE_JSON.parse(run.flow_source),
-        snapshot: this.#snapshotJson.parse(run.flow_snapshot),
+            : columnOf({
+                runId: run.id,
+                column: "flow_run.flow_source",
+                read: () => FLOW_SOURCE_JSON.parse(flowSource),
+              }),
+        snapshot: columnOf({
+          runId: run.id,
+          column: "flow_run.flow_snapshot",
+          read: () => this.#snapshotJson.parse(run.flow_snapshot),
+        }),
         status: run.status,
         steps: steps
           .toSorted((a, b) => a.seq - b.seq)
           .map((step) => this.stepOf(step)),
         kept:
-          run.kept_results === null
+          keptResults === null
             ? null
-            : KEPT_RESULTS_JSON.parse(run.kept_results),
+            : columnOf({
+                runId: run.id,
+                column: "flow_run.kept_results",
+                read: () => KEPT_RESULTS_JSON.parse(keptResults),
+              }),
         startedAt: run.started_at,
         endedAt: run.ended_at,
         pausedAt: run.paused_at,
@@ -194,6 +234,12 @@ export class FlowRunMapper implements PersistenceMapper<
   }
 
   private stepOf(row: Selectable<FlowRunStepTable>): StepRunEntity {
+    const {
+      output_json: outputJson,
+      input_json: inputJson,
+      answer_json: answerJson,
+      merge_json: mergeJson,
+    } = row;
     return new StepRunEntity({
       id: StepRunEntity.idOf(row.run_id, row.seq),
       props: {
@@ -204,22 +250,40 @@ export class FlowRunMapper implements PersistenceMapper<
         sessionId: row.session_id,
         status: row.status,
         outputs:
-          row.output_json === null
+          outputJson === null
             ? {}
-            : STEP_OUTPUTS_JSON.parse(row.output_json),
-        ...(row.input_json === null
+            : columnOf({
+                runId: row.run_id,
+                column: "flow_run_step.output_json",
+                read: () => STEP_OUTPUTS_JSON.parse(outputJson),
+              }),
+        ...(inputJson === null
           ? { items: null, item: null, args: null, keptFrom: null }
-          : STEP_INPUT_JSON.parse(row.input_json)),
+          : columnOf({
+              runId: row.run_id,
+              column: "flow_run_step.input_json",
+              read: () => STEP_INPUT_JSON.parse(inputJson),
+            })),
         answer:
-          row.answer_json === null
+          answerJson === null
             ? null
-            : RECORDED_ANSWER_JSON.parse(row.answer_json),
+            : columnOf({
+                runId: row.run_id,
+                column: "flow_run_step.answer_json",
+                read: () => RECORDED_ANSWER_JSON.parse(answerJson),
+              }),
         notifyFailedAt: row.notify_failed_at,
         budgetReachedAt: row.budget_reached_at,
         failure: row.failure,
         startCommit: row.start_commit,
         merge:
-          row.merge_json === null ? null : MERGE_JSON.parse(row.merge_json),
+          mergeJson === null
+            ? null
+            : columnOf({
+                runId: row.run_id,
+                column: "flow_run_step.merge_json",
+                read: () => MERGE_JSON.parse(mergeJson),
+              }),
         workflowRunId: row.workflow_run_id ?? null,
         startedAt: row.started_at,
         rerunAt: row.rerun_at ?? null,

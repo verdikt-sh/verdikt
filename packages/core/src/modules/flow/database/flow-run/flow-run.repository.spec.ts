@@ -13,9 +13,13 @@ import {
 } from "@repo/core/modules/flow/database/flow.tables";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import type { RunParent } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
+import { FlowRunUnreadableException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { FlowRunMapper } from "@repo/core/modules/flow/mappers/flow-run.mapper";
-import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
+import {
+  type CoreTestingModule,
+  createCoreTestingModule,
+} from "@repo/core/test-utils/core-testing";
 import {
   startDatabaseUnderTest,
   testDatabaseKind,
@@ -96,10 +100,11 @@ describe.runIf(testDatabaseKind() === "sqlite")(
     let module: TestingModule;
     let runs: FlowRunRepositoryPort;
     let db: FlowDb;
+    let logger: CoreTestingModule["logger"];
 
     beforeEach(async () => {
       const database = await startDatabaseUnderTest("sqlite");
-      ({ module } = await createCoreTestingModule({
+      ({ module, logger } = await createCoreTestingModule({
         dialect: database.dialect(),
         migrations: sqliteMigrations,
         imports: [FlowRunFixtureModule],
@@ -324,8 +329,8 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         run(1),
         run(2, { parent: { runId: idOf(1), seq: 1 } }),
         run(3, { at: LATER, parent: { runId: idOf(1), seq: 1 } }),
-        run(4, { parent: { runId: idOf(5), seq: 0 } }),
         run(5),
+        run(4, { parent: { runId: idOf(5), seq: 0 } }),
       ]);
 
       expect(
@@ -369,6 +374,49 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await expect(
         runs.latestOf({ ...ref, name: "review" }),
       ).resolves.toBeNull();
+    });
+
+    async function breakSnapshotOf(runId: string): Promise<void> {
+      await db
+        .updateTable("flow_run")
+        .set({ flow_snapshot: "{not json" })
+        .where("id", "=", runId)
+        .execute();
+    }
+
+    it("leaves out a run it cannot read and logs it, so every other run of the task stays readable", async () => {
+      await runs.save([run(1), run(2, { at: LATER })]);
+      await breakSnapshotOf(idOf(1));
+
+      expect((await runs.findAll()).map((found) => found.id)).toEqual([
+        idOf(2),
+      ]);
+      expect((await runs.ofTasks(["task-1"])).map((found) => found.id)).toEqual(
+        [idOf(2)],
+      );
+      expect((await runs.unfinished()).map((found) => found.id)).toEqual([
+        idOf(2),
+      ]);
+      expect(
+        logger.entries.find(({ level }) => level === "warn")?.fields,
+      ).toMatchObject({ runId: idOf(1), column: "flow_run.flow_snapshot" });
+    });
+
+    it("refuses the run it cannot read, by its id or a session, with an error that names the run and its column", async () => {
+      await runs.save(run(1));
+      await breakSnapshotOf(idOf(1));
+
+      const refusal = await runs
+        .getById(idOf(1))
+        .catch((error: unknown) => error);
+      expect(refusal).toBeInstanceOf(FlowRunUnreadableException);
+      expect((refusal as FlowRunUnreadableException).metadata).toEqual({
+        runId: idOf(1),
+        column: "flow_run.flow_snapshot",
+      });
+      await expect(runs.bySessionId(idOf(101))).rejects.toBeInstanceOf(
+        FlowRunUnreadableException,
+      );
     });
 
     it("reads back the rows the mapper writes", async () => {
