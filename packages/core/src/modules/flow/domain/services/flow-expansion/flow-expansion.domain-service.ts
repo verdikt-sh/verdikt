@@ -66,6 +66,11 @@ export interface FlowExpansionInput
   skills: readonly string[];
 }
 
+export type ExpandedLaunch = Omit<
+  FlowLaunch,
+  "source" | "serverScripts" | "unread"
+>;
+
 @Injectable()
 export class FlowExpansionDomainService {
   public constructor(
@@ -92,7 +97,7 @@ export class FlowExpansionDomainService {
     subFlows,
     filled,
     skills,
-  }: FlowExpansionInput): Omit<FlowLaunch, "source"> | null {
+  }: FlowExpansionInput): ExpandedLaunch | null {
     const flow = this.chosen({ prompt, flows });
     const definition = flow?.definition ?? null;
     if (flow === null || definition === null) {

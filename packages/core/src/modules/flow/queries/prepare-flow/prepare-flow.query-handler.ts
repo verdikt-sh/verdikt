@@ -5,13 +5,17 @@ import {
   type StartCheck,
 } from "@repo/core/modules/flow/flow.service";
 import { PrepareFlowQuery } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query";
+import { FlowRunAgainService } from "@repo/core/modules/flow/services/flow-run-again/flow-run-again.service";
 
 @QueryHandler(PrepareFlowQuery)
 @Injectable()
 export class PrepareFlowQueryHandler implements IQueryHandler<PrepareFlowQuery> {
-  public constructor(private readonly flows: FlowService) {}
+  public constructor(
+    private readonly flows: FlowService,
+    private readonly again: FlowRunAgainService,
+  ) {}
 
-  public execute(query: PrepareFlowQuery): Promise<StartCheck> {
-    return this.flows.prepare(query.props);
+  public async execute(query: PrepareFlowQuery): Promise<StartCheck> {
+    return this.flows.prepare(await this.again.startOf(query.props));
   }
 }

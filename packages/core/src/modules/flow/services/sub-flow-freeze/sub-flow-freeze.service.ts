@@ -3,12 +3,12 @@ import type {
   Flow,
   FlowChoices,
   FlowOrigin,
-  FrozenScript,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type {
   FrozenFlow,
   FrozenStep,
 } from "@repo/core/modules/flow/domain/flow/sub-flow.types";
+import type { UnreadScript } from "@repo/core/modules/flow/domain/flow/unread-script.types";
 import {
   SnapshotStepsDomainService,
   type SnapshotStepsInput,
@@ -17,6 +17,7 @@ import { SubFlowDomainService } from "@repo/core/modules/flow/domain/services/su
 import { FlowEntryService } from "@repo/core/modules/flow/services/flow-entry/flow-entry.service";
 import { FlowScriptReadService } from "@repo/core/modules/flow/services/flow-script-read/flow-script-read.service";
 import type { McpServer } from "@repo/core/modules/mcp-server/mcp-server.service";
+import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 export interface SubFlowFreezeInput {
   flow: Flow;
@@ -24,12 +25,19 @@ export interface SubFlowFreezeInput {
   flows: readonly Flow[];
   origins: ReadonlyMap<string, FlowOrigin>;
   choices: FlowChoices;
+  taskId: string | null;
 }
 
 interface CalleeFreezeInput {
   callee: Flow;
   origin: FlowOrigin;
   choices: FlowChoices;
+  worktree: string | null;
+}
+
+export interface FrozenLaunch {
+  steps: SnapshotStepsInput;
+  unread: UnreadScript[];
 }
 
 @Injectable()
@@ -39,6 +47,7 @@ export class SubFlowFreezeService {
     private readonly snapshotSteps: SnapshotStepsDomainService,
     private readonly subFlows: SubFlowDomainService,
     private readonly entries: FlowEntryService,
+    private readonly worktrees: WorktreeService,
   ) {}
 
   public async frozenOf({
@@ -47,7 +56,12 @@ export class SubFlowFreezeService {
     flows,
     origins,
     choices,
-  }: SubFlowFreezeInput): Promise<SnapshotStepsInput> {
+    taskId,
+  }: SubFlowFreezeInput): Promise<FrozenLaunch> {
+    const place = taskId === null ? null : await this.worktrees.placeOf(taskId);
+    const worktree = place?.path ?? null;
+    const own = await this.scripts.frozen({ flow, origin, worktree });
+    const unread = new Map(own.unread.map((one) => [one.path, one]));
     const frozen = new Map<string, FrozenFlow>();
     for (const step of flow.definition?.steps ?? []) {
       if (step.kind !== "flow" || frozen.has(step.flow)) {
@@ -59,17 +73,26 @@ export class SubFlowFreezeService {
           ? undefined
           : origins.get(this.entries.idOf(callee.ref));
       if (callee !== null && calleeOrigin !== undefined) {
-        frozen.set(
-          step.flow,
-          await this.frozenFlowOf({ callee, origin: calleeOrigin, choices }),
-        );
+        const called = await this.frozenFlowOf({
+          callee,
+          origin: calleeOrigin,
+          choices,
+          worktree,
+        });
+        frozen.set(step.flow, called.flow);
+        for (const one of called.unread) {
+          unread.set(one.path, one);
+        }
       }
     }
     return {
-      choices,
-      scripts: await this.scripts.frozen({ flow, origin }),
-      servers: this.serversOf(origin),
-      subFlows: frozen,
+      steps: {
+        choices,
+        scripts: own.scripts,
+        servers: this.serversOf(origin),
+        subFlows: frozen,
+      },
+      unread: [...unread.values()],
     };
   }
 
@@ -77,10 +100,14 @@ export class SubFlowFreezeService {
     callee,
     origin,
     choices,
-  }: CalleeFreezeInput): Promise<FrozenFlow> {
+    worktree,
+  }: CalleeFreezeInput): Promise<{ flow: FrozenFlow; unread: UnreadScript[] }> {
     const definition = callee.definition;
-    const scripts: ReadonlyMap<string, FrozenScript> =
-      await this.scripts.frozen({ flow: callee, origin });
+    const { scripts, unread } = await this.scripts.frozen({
+      flow: callee,
+      origin,
+      worktree,
+    });
     const steps =
       definition === null
         ? []
@@ -96,11 +123,14 @@ export class SubFlowFreezeService {
               step.kind === "flow" ? [] : [step],
             );
     return {
-      ref: callee.ref,
-      source: origin.source,
-      inputs: definition?.inputs ?? [],
-      requires: definition?.requires ?? [],
-      steps,
+      flow: {
+        ref: callee.ref,
+        source: origin.source,
+        inputs: definition?.inputs ?? [],
+        requires: definition?.requires ?? [],
+        steps,
+      },
+      unread,
     };
   }
 

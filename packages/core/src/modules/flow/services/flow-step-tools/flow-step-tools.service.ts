@@ -5,13 +5,16 @@ import {
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import { FlowRunChangedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-changed.event";
+import { FlowScriptsNotTrustedException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import {
   OVER_RUN_STATUSES,
   type RunStatus,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { FlowStepTrustService } from "@repo/core/modules/flow/services/flow-step-trust/flow-step-trust.service";
 import { FlowWorkflowStepService } from "@repo/core/modules/flow/services/flow-workflow-step/flow-workflow-step.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { McpServerService } from "@repo/core/modules/mcp-server/mcp-server.service";
+import { RepoService } from "@repo/core/modules/repo/repo.service";
 import {
   SessionService,
   type SessionToolGrant,
@@ -33,7 +36,9 @@ export class FlowStepToolsService
     private readonly sessions: SessionService,
     private readonly mcp: McpServerService,
     private readonly worktrees: WorktreeService,
+    private readonly repos: RepoService,
     private readonly workflowSteps: FlowWorkflowStepService,
+    private readonly trust: FlowStepTrustService,
     private readonly logging: LoggingService,
   ) {}
 
@@ -79,11 +84,22 @@ export class FlowStepToolsService
       });
       return null;
     }
+    const untrusted = run.isPast(sessionId)
+      ? []
+      : await this.trust.untrustedOf({ servers: snapshot.mcp, place });
+    if (untrusted.length > 0) {
+      throw new FlowScriptsNotTrustedException(
+        "what an MCP server of the step runs is not the version approved",
+        { metadata: { scripts: untrusted } },
+      );
+    }
+    const { root } = await this.repos.get(place.repoId);
     const grant = await this.mcp.grant({
       id: sessionId,
       servers: snapshot.mcp,
       flow: run.snapshot.name,
       cwd: place.path,
+      checkout: root,
     });
     return grant === null ? null : { ...grant, workflowScript: null };
   }

@@ -21,6 +21,7 @@ import {
   createFlowTask,
   FLOW_BED_ROOT,
   type FlowBed,
+  putOnBranch,
 } from "@repo/core/test-utils/flow-testing";
 import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -737,6 +738,13 @@ steps:
         );
       });
 
+      await putOnBranch(bed, {
+        taskId: TASK_ID,
+        scripts: {
+          "scripts/check.sh": CHECK,
+          "scripts/tag.sh": TAG,
+        },
+      });
       const view = await bed.module
         .get(QueryBus)
         .execute(new GetRunAgainQuery({ runId: parentId, from: "base" }));

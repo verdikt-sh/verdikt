@@ -4,6 +4,7 @@ import { GetFlowSignInQuery } from "@repo/core/modules/flow/queries/get-flow-sig
 import type {
   ServerSignIn,
   ServerSignInSettled,
+  SignInServerAgainInput,
   SignInServerInput,
 } from "@repo/sdk";
 
@@ -11,15 +12,18 @@ export function toSignInFlowServerCommand(
   input: SignInServerInput,
 ): SignInFlowServerCommand {
   return new SignInFlowServerCommand({
-    repoId: input.repoId,
-    prompt: input.prompt,
-    inputs: input.inputs === null ? null : { ...input.inputs },
-    from: input.from,
-    choices: {
-      model: input.model,
-      effort: input.effort,
-      permissionMode: input.permissionMode,
-      fastMode: input.fastMode,
+    start: {
+      repoId: input.repoId,
+      prompt: input.prompt,
+      inputs: input.inputs === null ? null : { ...input.inputs },
+      from: input.from,
+      choices: {
+        model: input.model,
+        effort: input.effort,
+        permissionMode: input.permissionMode,
+        fastMode: input.fastMode,
+      },
+      taskId: input.taskId,
     },
     server: input.server,
   });
@@ -29,16 +33,37 @@ export function toGetFlowSignInQuery(
   input: SignInServerInput,
 ): GetFlowSignInQuery {
   return new GetFlowSignInQuery({
-    repoId: input.repoId,
-    prompt: input.prompt,
-    inputs: input.inputs === null ? null : { ...input.inputs },
-    from: input.from,
-    choices: {
-      model: input.model,
-      effort: input.effort,
-      permissionMode: input.permissionMode,
-      fastMode: input.fastMode,
+    start: {
+      repoId: input.repoId,
+      prompt: input.prompt,
+      inputs: input.inputs === null ? null : { ...input.inputs },
+      from: input.from,
+      choices: {
+        model: input.model,
+        effort: input.effort,
+        permissionMode: input.permissionMode,
+        fastMode: input.fastMode,
+      },
+      taskId: input.taskId,
     },
+    server: input.server,
+  });
+}
+
+export function toSignInServerAgainCommand(
+  input: SignInServerAgainInput,
+): SignInFlowServerCommand {
+  return new SignInFlowServerCommand({
+    start: { runId: input.runId, from: input.from, ab: input.ab },
+    server: input.server,
+  });
+}
+
+export function toGetSignInAgainQuery(
+  input: SignInServerAgainInput,
+): GetFlowSignInQuery {
+  return new GetFlowSignInQuery({
+    start: { runId: input.runId, from: input.from, ab: input.ab },
     server: input.server,
   });
 }

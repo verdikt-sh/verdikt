@@ -26,6 +26,7 @@ export interface McpGrantRequest {
   servers: readonly McpServer[];
   flow: string;
   cwd: string;
+  checkout: string;
 }
 
 export interface McpGrant {
@@ -51,18 +52,18 @@ export class McpGrantService {
       return null;
     }
     await this.revoke(request.id);
-    const servers = await this.approvedOf(request);
-    if (servers.length === 0) {
-      return null;
-    }
-    const { url, token } = await this.admitted({ ...request, servers }).catch(
+    const admitted = await this.admitted(request).catch(
       async (error: unknown) => {
         await this.revoke(request.id);
         throw error;
       },
     );
+    if (admitted === null) {
+      return null;
+    }
+    const { url, token } = admitted.admission;
     const mcpServers = Object.fromEntries(
-      servers.map(({ name }) => [
+      admitted.names.map((name) => [
         name,
         {
           type: "http",
@@ -88,41 +89,28 @@ export class McpGrantService {
     return this.revocations.has(id);
   }
 
-  private async approvedOf({
-    servers,
-    cwd,
-  }: McpGrantRequest): Promise<McpServer[]> {
-    const approved: McpServer[] = [];
-    for (const server of servers) {
-      if (
-        server.kind === "remote" ||
-        (await this.approvals.approved(server, cwd))
-      ) {
-        approved.push(server);
-        continue;
-      }
-      this.logging.warn("an MCP server changed since it was approved", {
-        context: "mcp-grant",
-        server: server.name,
-      });
-    }
-    return approved;
-  }
-
-  private async admitted(request: McpGrantRequest): Promise<McpAdmission> {
+  private async admitted(
+    request: McpGrantRequest,
+  ): Promise<{ admission: McpAdmission; names: string[] } | null> {
     const routes = new Map<string, McpRoute>();
     for (const server of request.servers) {
-      routes.set(server.name, await this.routeOf(server, request));
+      const route = await this.routeOf(server, request);
+      if (route !== null) {
+        routes.set(server.name, route);
+      }
+    }
+    if (routes.size === 0) {
+      return null;
     }
     const admission = await this.gateway.admit(routes);
     this.revocations.set(request.id, admission.revoke);
-    return admission;
+    return { admission, names: [...routes.keys()] };
   }
 
   private async routeOf(
     server: McpServer,
     request: McpGrantRequest,
-  ): Promise<McpRoute> {
+  ): Promise<McpRoute | null> {
     if (server.kind === "remote") {
       return {
         kind: "remote",
@@ -130,17 +118,25 @@ export class McpGrantService {
         bearer: () => this.signIns.bearerOf(server.url),
       };
     }
-    return { kind: "local", exchange: await this.started(server, request) };
+    const exchange = await this.started(server, request);
+    return exchange === null ? null : { kind: "local", exchange };
   }
 
   private async started(
     server: LocalMcpServer,
-    { id, flow, cwd }: McpGrantRequest,
-  ): Promise<McpStdioExchange["exchange"]> {
+    { id, flow, cwd, checkout }: McpGrantRequest,
+  ): Promise<McpStdioExchange["exchange"] | null> {
     const { env } = await this.secrets.environmentFor({
       flow,
       names: server.secrets,
     });
+    if (!(await this.approvals.approved(server, { checkout, worktree: cwd }))) {
+      this.logging.warn("an MCP server changed since it was approved", {
+        context: "mcp-grant",
+        server: server.name,
+      });
+      return null;
+    }
     const writes: { write: (text: string) => void } = { write: () => {} };
     const exchange = new McpStdioExchange({
       write: (text) => writes.write(text),

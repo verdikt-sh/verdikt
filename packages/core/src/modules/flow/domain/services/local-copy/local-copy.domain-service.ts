@@ -31,6 +31,17 @@ export class LocalCopyDomainService {
     return colon === -1 ? ref.name : ref.name.slice(colon + 1);
   }
 
+  public workflowsRunBy(
+    definition: FlowDefinition | null,
+    level: FlowLevel,
+  ): string[] {
+    return (definition?.steps ?? []).flatMap((step) =>
+      step.kind === "workflow"
+        ? [this.workflowSteps.pathOf({ workflow: step.workflow, level })]
+        : [],
+    );
+  }
+
   public scriptsRunBy(
     definition: FlowDefinition | null,
     level: FlowLevel,

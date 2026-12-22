@@ -33,6 +33,16 @@ export interface RemoteMcpServer {
 
 export type McpServer = LocalMcpServer | RemoteMcpServer;
 
+export type McpCode =
+  | { kind: "file"; content: string }
+  | {
+      kind: "hidden";
+      why: "link" | "too-big" | "not-text";
+      target: string | null;
+      sha256: string | null;
+    }
+  | { kind: "missing" | "other" | "unreadable" };
+
 export interface McpDeclarations {
   servers: McpServer[];
   problem: string | null;

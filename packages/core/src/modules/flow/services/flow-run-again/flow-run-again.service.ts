@@ -17,6 +17,7 @@ import type {
   SnapshotSkillStep,
   StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { UnreadScript } from "@repo/core/modules/flow/domain/flow/unread-script.types";
 import { RunAgainDomainService } from "@repo/core/modules/flow/domain/services/run-again/run-again.domain-service";
 import type { AgainStart } from "@repo/core/modules/flow/domain/services/run-again/run-again.types";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
@@ -25,6 +26,7 @@ import type {
   AbAgain,
   AgainExpand,
   AgainLaunch,
+  FlowStartTarget,
   RunAgainView,
 } from "@repo/core/modules/flow/services/flow-run-again/flow-run-again.types";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
@@ -36,6 +38,20 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 function commitOf(source: FlowSource | null): string | null {
   return source?.kind === "base" ? source.commit : null;
+}
+
+function listed(scripts: readonly UnreadScript[]): string {
+  return scripts.map(({ path }) => `./${path}`).join(", ");
+}
+
+function refusalOf({ refused, unread }: FlowLaunch): string | null {
+  const gone = unread.filter(({ missing }) => missing);
+  if (gone.length > 0) {
+    return `The task's branch has no ${listed(gone)}: bring it in from the base branch, then run the flow again.`;
+  }
+  return unread.length === 0
+    ? refused
+    : `Verdikt cannot read ${listed(unread)}: a script is a regular UTF-8 file of at most 256 KiB, and a file an MCP server runs one of at most 128 MiB.`;
 }
 
 @Injectable()
@@ -67,6 +83,15 @@ export class FlowRunAgainService {
       );
     }
     return run;
+  }
+
+  public async startOf(target: FlowStartTarget): Promise<ExpandInput> {
+    return "runId" in target
+      ? this.expandOf(await this.earlier(target.runId), {
+          from: target.from,
+          goal: target.ab?.goal ?? null,
+        })
+      : target;
   }
 
   public async expandOf(
@@ -101,6 +126,7 @@ export class FlowRunAgainService {
           ? Object.fromEntries(inputs.map(({ name, value }) => [name, value]))
           : null,
       from,
+      taskId: run.taskId,
     };
   }
 
@@ -117,7 +143,7 @@ export class FlowRunAgainService {
       number: await this.nextNumberOf(run),
       commitBefore: commitOf(run.source),
       commitAfter: launch === null ? null : commitOf(launch.source),
-      refused: launch?.refused ?? null,
+      refused: launch === null ? null : refusalOf(launch),
       rows: plan?.rows ?? [],
       flowGone: launch === null,
       unchanged: plan?.start === null,

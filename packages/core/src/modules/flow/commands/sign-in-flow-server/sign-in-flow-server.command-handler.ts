@@ -5,13 +5,22 @@ import {
   FlowService,
   type McpSignInStart,
 } from "@repo/core/modules/flow/flow.service";
+import { FlowRunAgainService } from "@repo/core/modules/flow/services/flow-run-again/flow-run-again.service";
 
 @CommandHandler(SignInFlowServerCommand)
 @Injectable()
 export class SignInFlowServerCommandHandler implements ICommandHandler<SignInFlowServerCommand> {
-  public constructor(private readonly flows: FlowService) {}
+  public constructor(
+    private readonly flows: FlowService,
+    private readonly again: FlowRunAgainService,
+  ) {}
 
-  public execute(command: SignInFlowServerCommand): Promise<McpSignInStart> {
-    return this.flows.signIn(command.props);
+  public async execute({
+    props: { start, server },
+  }: SignInFlowServerCommand): Promise<McpSignInStart> {
+    return this.flows.signIn({
+      ...(await this.again.startOf(start)),
+      server,
+    });
   }
 }

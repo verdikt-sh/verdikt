@@ -727,6 +727,25 @@ describe("the flow routes", () => {
     );
   });
 
+  it("asks nothing about a step whose servers run no file of the repo", async () => {
+    await client.task.create({
+      orgId: null,
+      id: TASK,
+      prompt: "/ship add a button",
+      repoId,
+      session: { id: SESSION, ...CHOICES },
+    });
+    await vi.waitFor(async () => {
+      await expect(
+        client.flow.prepareStep({ sessionId: SESSION }),
+      ).resolves.toMatchObject({ flow: "ship", questions: [] });
+    });
+
+    await expect(
+      client.flow.trustStep({ sessionId: SESSION, questions: [] }),
+    ).resolves.toEqual({ trusted: 0 });
+  });
+
   it("shows what a run started again keeps, starts it, and numbers it among the task's runs", async () => {
     await client.task.create({
       orgId: null,
@@ -739,12 +758,14 @@ describe("the flow routes", () => {
     await client.flow.stopRun({ runId });
 
     const view = await client.flow.runAgainView({ runId, from: "base" });
-    const started = await client.flow.runAgain({
-      runId,
-      from: "base",
-      ab: null,
-    });
+    const again = { runId, from: "base", ab: null } as const;
+    const check = await client.flow.prepareAgain(again);
+    await expect(
+      client.flow.trustAgain({ ...again, questions: check.questions }),
+    ).resolves.toEqual({ trusted: 0 });
+    const started = await client.flow.runAgain(again);
 
+    expect(check).toMatchObject({ flow: "ship", questions: [] });
     expect(view).toEqual(
       expect.objectContaining({
         runId,

@@ -55,6 +55,7 @@ function useLaunch(back: () => void): Launch {
               prompt: start.prompt,
               inputs: start.inputs,
               from: start.from,
+              taskId: null,
               model: start.session.model,
               effort: start.session.effort,
               permissionMode: start.session.permissionMode,

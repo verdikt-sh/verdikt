@@ -506,3 +506,25 @@ describe("a toast a test leaves open", () => {
     expect(screen.queryByText(NOT_SAVED)).not.toBeInTheDocument();
   });
 });
+
+it.each([
+  [
+    "FLOW_START.SCRIPT_GONE",
+    "The task's branch does not have scripts/check.sh, scripts/tag.sh",
+  ],
+  [
+    "FLOW_START.SCRIPT_UNREADABLE",
+    "Verdikt cannot read scripts/check.sh, scripts/tag.sh",
+  ],
+] as const)("names the files a refusal of %s carries", async (code, text) => {
+  render(<Toaster />);
+
+  notifyFailure(
+    new ORPCError(code, {
+      data: { scripts: ["scripts/check.sh", "scripts/tag.sh"] },
+    }),
+    "TASK.NOT_CREATED",
+  );
+
+  expect(await screen.findByText(text)).toBeInTheDocument();
+});

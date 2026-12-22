@@ -1064,6 +1064,13 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     this.#pending = PendingEventsVO.none();
   }
 
+  public isPast(sessionId: string): boolean {
+    const step = this.runs().stepOf(sessionId);
+    return (
+      this.isOver() || step === null || this.laneOrCurrentAt(step.seq) === null
+    );
+  }
+
   public movedOnFrom(sessionId: string): boolean {
     const step =
       this.props.steps.findLast((played) => played.sessionId === sessionId) ??

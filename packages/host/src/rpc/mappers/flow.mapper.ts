@@ -371,6 +371,7 @@ export function toPrepareFlowQuery(input: PrepareFlowInput): PrepareFlowQuery {
       permissionMode: input.permissionMode,
       fastMode: input.fastMode,
     },
+    taskId: input.taskId,
   });
 }
 
@@ -417,15 +418,18 @@ export function toTrustFlowScriptsCommand(
   input: TrustFlowInput,
 ): TrustFlowScriptsCommand {
   return new TrustFlowScriptsCommand({
-    repoId: input.repoId,
-    prompt: input.prompt,
-    inputs: input.inputs === null ? null : { ...input.inputs },
-    from: input.from,
-    choices: {
-      model: input.model,
-      effort: input.effort,
-      permissionMode: input.permissionMode,
-      fastMode: input.fastMode,
+    start: {
+      repoId: input.repoId,
+      prompt: input.prompt,
+      inputs: input.inputs === null ? null : { ...input.inputs },
+      from: input.from,
+      choices: {
+        model: input.model,
+        effort: input.effort,
+        permissionMode: input.permissionMode,
+        fastMode: input.fastMode,
+      },
+      taskId: input.taskId,
     },
     questions: input.questions,
   });
@@ -450,15 +454,19 @@ export {
 export {
   toGetRunAgainQuery,
   toRunAgainView,
+  toPrepareRunAgainQuery,
   toRunFlowAgainCommand,
+  toTrustRunAgainCommand,
 } from "@repo/host/rpc/mappers/flow-run-again.mapper";
 
 export {
   toPauseRunCommand,
+  toPrepareStepQuery,
   toRestartRunCommand,
   toResumeRunCommand,
   toSkipStepCommand,
   toStopRunCommand,
+  toTrustStepCommand,
 } from "@repo/host/rpc/mappers/flow-run-control.mapper";
 
 export { toLeaveLaneOutCommand } from "@repo/host/rpc/mappers/leave-lane-out.mapper";

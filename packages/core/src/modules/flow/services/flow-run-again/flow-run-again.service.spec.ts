@@ -1,18 +1,28 @@
 import { CommandBus, EventBus, ofType, QueryBus } from "@nestjs/cqrs";
 import { RunFlowAgainCommand } from "@repo/core/modules/flow/commands/run-flow-again/run-flow-again.command";
+import { StopRunCommand } from "@repo/core/modules/flow/commands/stop-run/stop-run.command";
+import { TrustFlowScriptsCommand } from "@repo/core/modules/flow/commands/trust-flow-scripts/trust-flow-scripts.command";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
+import {
+  FlowScriptGoneException,
+  FlowScriptUnreadableException,
+  FlowScriptsNotTrustedException,
+} from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type { SnapshotStep } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetRunAgainQuery } from "@repo/core/modules/flow/queries/get-run-again/get-run-again.query";
+import { PrepareFlowQuery } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query";
 import { FlowRunAgainService } from "@repo/core/modules/flow/services/flow-run-again/flow-run-again.service";
 import type { AgentName } from "@repo/core/modules/session/session.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import {
+  addFlowSession,
   bootFlows,
   createFlowTask,
   FLOW_BED_ROOT,
   type FlowBed,
+  putOnBranch,
 } from "@repo/core/test-utils/flow-testing";
 import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -87,7 +97,9 @@ describe("FlowRunAgainService", () => {
     await bed.module.close();
   });
 
-  async function shipped(): Promise<string> {
+  async function shipped(
+    end: "success" | "failed" = "success",
+  ): Promise<string> {
     await createFlowTask(bed, {
       inputs: null,
       from: "base",
@@ -112,8 +124,15 @@ describe("FlowRunAgainService", () => {
     await flows.scriptStepEnded({
       runId,
       seq: 1,
-      status: "success",
+      status: end,
       outputs: {},
+    });
+    await putOnBranch(bed, {
+      taskId: TASK_ID,
+      scripts: {
+        "scripts/check.sh": CHECK,
+        "scripts/ship.sh": SHIP,
+      },
     });
     return runId;
   }
@@ -140,6 +159,10 @@ describe("FlowRunAgainService", () => {
   it("keeps the unchanged check and runs again the changed ship script", async () => {
     const runId = await shipped();
     await approved("scripts/ship.sh", SHIP_FIXED);
+    await putOnBranch(bed, {
+      taskId: TASK_ID,
+      scripts: { "scripts/ship.sh": SHIP_FIXED },
+    });
 
     const view = await bed.module
       .get(QueryBus)
@@ -160,6 +183,123 @@ describe("FlowRunAgainService", () => {
     expect(scriptSteps[2]?.props.runId).not.toBe(runId);
     expect(scriptSteps[2]?.props.seq).toBe(1);
     expect(started).not.toBeNull();
+  });
+
+  it("asks before a run again about the script the task's branch changed, with its diff, and starts once it is trusted", async () => {
+    const runId = await shipped();
+    await putOnBranch(bed, {
+      taskId: TASK_ID,
+      scripts: { "scripts/ship.sh": SHIP_FIXED },
+    });
+    const again = { runId, from: "base", ab: null } as const;
+
+    const check = await bed.queries.execute(new PrepareFlowQuery(again));
+
+    expect(check.questions).toMatchObject([
+      {
+        root: FLOW_BED_ROOT,
+        script: "scripts/ship.sh",
+        reason: "changed",
+        content: SHIP_FIXED,
+        diff: { added: 1, removed: 1 },
+      },
+    ]);
+    await expect(
+      bed.commands.execute(new RunFlowAgainCommand(again)),
+    ).rejects.toBeInstanceOf(FlowScriptsNotTrustedException);
+
+    await expect(
+      bed.commands.execute(
+        new TrustFlowScriptsCommand({
+          start: again,
+          questions: check.questions,
+        }),
+      ),
+    ).resolves.toBe(1);
+    await expect(
+      bed.commands.execute(new RunFlowAgainCommand(again)),
+    ).resolves.not.toBeNull();
+    await vi.waitFor(() => {
+      expect(scriptSteps).toHaveLength(3);
+    });
+    expect(scriptSteps[2]?.props.script.content).toBe(SHIP_FIXED);
+  });
+
+  it("freezes the version of a script the task's branch holds, not the one the base moved to", async () => {
+    const runId = await shipped("failed");
+    await bed.commands.execute(new StopRunCommand({ runId }));
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/ship.sh": SHIP_FIXED });
+
+    await bed.commands.execute(
+      new RunFlowAgainCommand({ runId, from: "base", ab: null }),
+    );
+
+    await vi.waitFor(() => {
+      expect(scriptSteps).toHaveLength(3);
+    });
+    expect(scriptSteps[2]?.props.script.content).toBe(SHIP);
+  });
+
+  it("freezes the branch's version of a script for a flow added to a task too", async () => {
+    await shipped();
+    await putOnBranch(bed, {
+      taskId: TASK_ID,
+      scripts: { "scripts/check.sh": SHIP_FIXED },
+    });
+    await trust.approve({
+      root: FLOW_BED_ROOT,
+      script: "scripts/check.sh",
+      content: SHIP_FIXED,
+      fingerprint: trust.fingerprintOf(SHIP_FIXED),
+    });
+
+    await addFlowSession(bed, {
+      ...firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),
+      id: "0190a3c2-7b1e-7c00-8000-0000000000aa",
+      taskId: TASK_ID,
+      prompt: "/shipped",
+    });
+
+    await vi.waitFor(() => {
+      expect(scriptSteps).toHaveLength(3);
+    });
+    expect(scriptSteps[2]?.props.script.content).toBe(SHIP_FIXED);
+  });
+
+  it("refuses a run again whose script the task's branch does not have, naming it", async () => {
+    const runId = await shipped();
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "shipped", text: `${SHIPPED}  - run: ./scripts/tag.sh\n` },
+    ]);
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/tag.sh": SHIP });
+    const again = { runId, from: "base" } as const;
+
+    const view = await bed.queries.execute(new GetRunAgainQuery(again));
+
+    expect(view.refused).toBe(
+      "The task's branch has no ./scripts/tag.sh: bring it in from the base branch, then run the flow again.",
+    );
+    await expect(
+      bed.commands.execute(new RunFlowAgainCommand({ ...again, ab: null })),
+    ).rejects.toBeInstanceOf(FlowScriptGoneException);
+  });
+
+  it("refuses a run again whose script the task's branch holds as a link, saying why", async () => {
+    const runId = await shipped();
+    await putOnBranch(bed, {
+      taskId: TASK_ID,
+      scripts: { "scripts/ship.sh": { link: "/opt/ship.sh" } },
+    });
+    const again = { runId, from: "base" } as const;
+
+    const view = await bed.queries.execute(new GetRunAgainQuery(again));
+
+    expect(view.refused).toBe(
+      "Verdikt cannot read ./scripts/ship.sh: a script is a regular UTF-8 file of at most 256 KiB, and a file an MCP server runs one of at most 128 MiB.",
+    );
+    await expect(
+      bed.commands.execute(new RunFlowAgainCommand({ ...again, ab: null })),
+    ).rejects.toBeInstanceOf(FlowScriptUnreadableException);
   });
 
   it("takes the toolbar's choices of a run again from its first step run by the task's agent", async () => {

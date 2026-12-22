@@ -5,6 +5,7 @@ export type FlowRunCode =
   | "FLOW.STEP_NOT_SKIPPED"
   | "FLOW.RUN_NOT_RESTARTED"
   | "FLOW.RUN_NOT_STARTED_AGAIN"
+  | "FLOW_STEP.NOT_REVIEWED"
   | "FLOW.RUN_AGAIN_FLOW_GONE"
   | "FLOW.RUN_AGAIN_UNCHANGED"
   | "FLOW.RUN_AGAIN_NO_VARIANTS"
@@ -28,6 +29,7 @@ export const FLOW_RUN_MESSAGES = {
   "FLOW.STEP_NOT_SKIPPED": { text: "The step could not be skipped." },
   "FLOW.RUN_NOT_RESTARTED": { text: "The run could not restart." },
   "FLOW.RUN_NOT_STARTED_AGAIN": { text: "The flow could not run again." },
+  "FLOW_STEP.NOT_REVIEWED": { text: "The step could not start." },
   "FLOW.RUN_AGAIN_FLOW_GONE": {
     text: "/{flow} cannot be launched from here any more.",
   },

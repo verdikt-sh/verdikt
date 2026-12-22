@@ -7,11 +7,15 @@ import type {
   NextStepInput,
   PrepareFlowInput,
   RestartRunInput,
+  FlowRunInput,
   RunAgainInput,
   RunInput,
   RunStepInput,
+  SignInServerAgainInput,
   SignInServerInput,
   TrustFlowInput,
+  TrustRunAgainInput,
+  TrustStepInput,
   TrustSuggestInput,
 } from "@repo/sdk";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -68,6 +72,50 @@ export function useTrustFlowScripts() {
   return useMutation({
     mutationKey: orpc.flow.trust.mutationKey(),
     mutationFn: (input: TrustFlowInput) => orpc.flow.trust.call(input),
+  });
+}
+
+export function usePrepareRunAgain() {
+  return useMutation({
+    mutationKey: orpc.flow.prepareAgain.mutationKey(),
+    mutationFn: (input: RunAgainInput) => orpc.flow.prepareAgain.call(input),
+  });
+}
+
+export function useTrustRunAgain() {
+  return useMutation({
+    mutationKey: orpc.flow.trustAgain.mutationKey(),
+    mutationFn: (input: TrustRunAgainInput) => orpc.flow.trustAgain.call(input),
+  });
+}
+
+export function usePrepareStep() {
+  return useMutation({
+    mutationKey: orpc.flow.prepareStep.mutationKey(),
+    mutationFn: (input: FlowRunInput) => orpc.flow.prepareStep.call(input),
+  });
+}
+
+export function useTrustStep() {
+  return useMutation({
+    mutationKey: orpc.flow.trustStep.mutationKey(),
+    mutationFn: (input: TrustStepInput) => orpc.flow.trustStep.call(input),
+  });
+}
+
+export function useSignInServerAgain() {
+  return useMutation({
+    mutationKey: orpc.mcpServer.signInAgain.mutationKey(),
+    mutationFn: (input: SignInServerAgainInput) =>
+      orpc.mcpServer.signInAgain.call(input),
+  });
+}
+
+export function useSignInSettledAgain() {
+  return useMutation({
+    mutationKey: orpc.mcpServer.signInSettledAgain.mutationKey(),
+    mutationFn: (input: SignInServerAgainInput) =>
+      orpc.mcpServer.signInSettledAgain.call(input),
   });
 }
 

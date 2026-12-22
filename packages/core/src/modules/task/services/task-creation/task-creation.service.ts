@@ -98,6 +98,7 @@ export class TaskCreationService {
       choices: props.session,
       inputs: props.inputs,
       from: props.from,
+      taskId: null,
     });
     const prompt = launch?.title ?? props.prompt;
     const started = await this.started({ ...props, repo, title: prompt });

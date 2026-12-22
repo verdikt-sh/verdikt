@@ -8,6 +8,7 @@ import type {
   AgainRow,
   CheckedVariant,
 } from "@repo/core/modules/flow/domain/services/run-again/run-again.types";
+import type { ExpandInput } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
 
 export interface RunAgainTarget {
   runId: string;
@@ -23,6 +24,8 @@ export interface AbAgain {
 export interface RunAgainInput extends RunAgainTarget {
   ab: AbAgain | null;
 }
+
+export type FlowStartTarget = ExpandInput | RunAgainInput;
 
 export interface AbAgainView extends AbTarget {
   goal: string;

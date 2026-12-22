@@ -64,6 +64,19 @@ describe.each([
       TEXT,
     );
   });
+
+  it("says a file is missing before it is written, then gives its code", async () => {
+    const disk = await create();
+    const file = { root: disk.root, path: FILE };
+
+    await expect(disk.port.code(file)).resolves.toEqual({ kind: "missing" });
+    await disk.write(TEXT);
+
+    await expect(disk.port.code(file)).resolves.toEqual({
+      kind: "file",
+      content: TEXT,
+    });
+  });
 });
 
 describe("NodeMcpDiskAdapter on disk", () => {
@@ -77,5 +90,12 @@ describe("NodeMcpDiskAdapter on disk", () => {
     await expect(
       disk.port.read({ root: disk.root, path: FILE }),
     ).resolves.toBeNull();
+    await expect(
+      disk.port.code({ root: disk.root, path: FILE }),
+    ).resolves.toMatchObject({
+      kind: "hidden",
+      why: "link",
+      target: "outside.yaml",
+    });
   });
 });

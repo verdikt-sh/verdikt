@@ -315,6 +315,7 @@ function FlowRunMenu({
           }}
         />
       )}
+      {runAgain.dialog}
       {stopping ? (
         <StopRunDialog
           flow={run}

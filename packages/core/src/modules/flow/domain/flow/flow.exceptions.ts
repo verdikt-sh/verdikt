@@ -9,6 +9,18 @@ export class FlowScriptsNotTrustedException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.FLOW_START_NOT_TRUSTED;
 }
 
+export class FlowScriptGoneException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_START_SCRIPT_GONE;
+
+  public override readonly isMetadataPublic = true;
+}
+
+export class FlowScriptUnreadableException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_START_SCRIPT_UNREADABLE;
+
+  public override readonly isMetadataPublic = true;
+}
+
 export class FlowCommandsMissingException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.FLOW_START_MISSING;
 }

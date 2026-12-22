@@ -50,10 +50,14 @@ import {
   toRerunStepCommand,
   toOpenFlowCommand,
   toPrepareFlowQuery,
+  toPrepareRunAgainQuery,
+  toPrepareStepQuery,
   toStartCheck,
   toStepHandled,
   toStepRerun,
   toTrustFlowScriptsCommand,
+  toTrustRunAgainCommand,
+  toTrustStepCommand,
   toWorkflowPhases,
 } from "@repo/host/rpc/mappers/flow.mapper";
 import { hostContract } from "@repo/sdk";
@@ -123,6 +127,20 @@ export const flowRouter = {
   ),
   runAgain: os.flow.runAgain.handler(async ({ context, input }) =>
     toStepRerun(await context.commandBus.execute(toRunFlowAgainCommand(input))),
+  ),
+  prepareAgain: os.flow.prepareAgain.handler(async ({ context, input }) =>
+    toStartCheck(await context.queryBus.execute(toPrepareRunAgainQuery(input))),
+  ),
+  trustAgain: os.flow.trustAgain.handler(async ({ context, input }) =>
+    toFlowTrusted(
+      await context.commandBus.execute(toTrustRunAgainCommand(input)),
+    ),
+  ),
+  prepareStep: os.flow.prepareStep.handler(async ({ context, input }) =>
+    toStartCheck(await context.queryBus.execute(toPrepareStepQuery(input))),
+  ),
+  trustStep: os.flow.trustStep.handler(async ({ context, input }) =>
+    toFlowTrusted(await context.commandBus.execute(toTrustStepCommand(input))),
   ),
   stopRun: os.flow.stopRun.handler(async ({ context, input }) =>
     toStepHandled(await context.commandBus.execute(toStopRunCommand(input))),

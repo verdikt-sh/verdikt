@@ -63,6 +63,37 @@ describe("VariantStepDomainService", () => {
     });
   });
 
+  it("cuts the folder name of a long label short, ended by a fingerprint that tells two labels with the same start apart", () => {
+    const start = "Rewrite the checkout page so that it loads faster ".repeat(
+      8,
+    );
+    const placed = variants.placesOf({
+      key: "r1",
+      stepId: "try",
+      round: 0,
+      labels: [`${start}on phones`, `${start}on laptops`],
+    });
+
+    const slugs =
+      placed.kind === "places" ? placed.places.map(({ slug }) => slug) : [];
+    expect(slugs).toHaveLength(2);
+    expect(new Set(slugs).size).toBe(2);
+    for (const slug of slugs) {
+      expect(slug).toMatch(
+        /^rewrite-the-checkout-page-so-that-it-loads-faster-r-[0-9a-f]{12}$/u,
+      );
+    }
+    expect(variants.slugOf(`${start}on phones`)).toBe(slugs[0]);
+  });
+
+  it("keeps a folder name of 64 characters whole, and never one longer", () => {
+    expect(variants.slugOf("a".repeat(64))).toBe("a".repeat(64));
+    expect(variants.slugOf("a".repeat(65))).toHaveLength(64);
+    expect(variants.slugOf(`${"a".repeat(50)}- ${"b".repeat(40)}`)).toMatch(
+      /^a{50}-[0-9a-f]{12}$/u,
+    );
+  });
+
   it("gives a step played again a folder of its own, numbered from its second round", () => {
     const placed = variants.placesOf({
       key: "r2",
@@ -185,5 +216,13 @@ describe("VariantStepDomainService", () => {
       null,
       null,
     ]);
+  });
+
+  it.each([
+    ["v1..v2", "v1.v2"],
+    ["yarn.lock", "yarn-lock"],
+    ["a.LOCK.", "a-lock"],
+  ])("names the folder of %s so that Git takes its ref", (label, slug) => {
+    expect(variants.slugOf(label)).toBe(slug);
   });
 });

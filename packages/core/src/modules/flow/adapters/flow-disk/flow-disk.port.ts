@@ -18,7 +18,7 @@ export interface ScriptFound {
 
 export type ScriptBytes =
   | { kind: "file"; bytes: Uint8Array }
-  | { kind: "link" | "missing" | "other" | "too-big" };
+  | { kind: "link" | "missing" | "other" | "too-big" | "unreadable" };
 
 export interface FlowText {
   file: string;

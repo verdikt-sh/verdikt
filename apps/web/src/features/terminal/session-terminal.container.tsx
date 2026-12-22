@@ -14,6 +14,7 @@ import { WakingBar } from "~/components/waking-bar";
 import { KeptScreen } from "~/features/terminal/components/kept-screen";
 import { LoadedTerminalView } from "~/features/terminal/components/loaded-terminal-view";
 import { endingText } from "~/features/terminal/components/shell-ended";
+import { useStepTrust } from "~/features/terminal/hooks/use-step-trust";
 import { claudeOf } from "~/features/terminal/lib/claude-terminal";
 import { hasKeptXterm } from "~/features/terminal/lib/xterm-keep";
 import {
@@ -148,6 +149,17 @@ function NotOpened({
   if (ending.kind === "refused" && ending.code === "SESSION.RUNS_ONCE") {
     return <RanOnceScreen sessionId={sessionId} cause={endingText(ending)} />;
   }
+  if (ending.kind === "refused" && ending.code === "FLOW_START.NOT_TRUSTED") {
+    return (
+      <NotTrusted
+        cause={endingText(ending)}
+        sessionId={sessionId}
+        taskId={taskId}
+        disabledReason={disabledReason}
+        onTrusted={onRetry}
+      />
+    );
+  }
   return (
     <>
       <KeptScreen place={sessionId} />
@@ -159,6 +171,37 @@ function NotOpened({
         retrying={false}
         onRetry={onRetry}
       />
+    </>
+  );
+}
+
+function NotTrusted({
+  cause,
+  sessionId,
+  taskId,
+  disabledReason,
+  onTrusted,
+}: {
+  cause: string;
+  sessionId: string;
+  taskId: string;
+  disabledReason: string | null;
+  onTrusted: () => void;
+}) {
+  const trust = useStepTrust(sessionId, onTrusted);
+  return (
+    <>
+      <KeptScreen place={sessionId} />
+      <SessionFailedBar
+        cause={cause}
+        taskId={taskId}
+        action="Review and start"
+        retry="Read what the server runs, then start the step"
+        disabledReason={disabledReason}
+        retrying={trust.reviewing}
+        onRetry={trust.review}
+      />
+      {trust.dialog}
     </>
   );
 }

@@ -1,4 +1,5 @@
 import {
+  chmod,
   mkdir,
   mkdtemp,
   realpath,
@@ -2269,6 +2270,22 @@ describe("FsFlowDiskAdapter on a real disk", () => {
     await expect(
       port.readScript({ place, path: "scripts/check.sh" }),
     ).resolves.toEqual({ kind: "link" });
+  });
+
+  it("tells a script it may not read from a folder, and a name too long for a file from both", async () => {
+    await mkdir(join(root, "tools"));
+    await writeFile(join(root, "locked.js"), "one");
+    await chmod(join(root, "locked.js"), 0o100);
+
+    await expect(
+      port.readScript({ place: root, path: "locked.js" }),
+    ).resolves.toEqual({ kind: "unreadable" });
+    await expect(
+      port.readScript({ place: root, path: "tools" }),
+    ).resolves.toEqual({ kind: "other" });
+    await expect(
+      port.readScript({ place: root, path: "a".repeat(300) }),
+    ).resolves.toEqual({ kind: "missing" });
   });
 
   it("skips a .yaml it cannot read, and says so", async () => {

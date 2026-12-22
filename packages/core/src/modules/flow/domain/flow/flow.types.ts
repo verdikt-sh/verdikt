@@ -6,6 +6,7 @@ import type {
   FlowStep,
   SnapshotFlowStep,
 } from "@repo/core/modules/flow/domain/flow/sub-flow.types";
+import type { UnreadScript } from "@repo/core/modules/flow/domain/flow/unread-script.types";
 import type {
   KeepRule,
   VariantStep,
@@ -485,6 +486,8 @@ export interface FlowLaunch {
   permissionMode: SessionPermissionMode;
   requires: string[];
   refused: string | null;
+  serverScripts: FrozenScript[];
+  unread: UnreadScript[];
 }
 
 export type StepTarget =

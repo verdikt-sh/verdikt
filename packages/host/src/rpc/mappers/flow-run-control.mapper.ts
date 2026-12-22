@@ -3,7 +3,15 @@ import { RestartRunCommand } from "@repo/core/modules/flow/commands/restart-run/
 import { ResumeRunCommand } from "@repo/core/modules/flow/commands/resume-run/resume-run.command";
 import { SkipStepCommand } from "@repo/core/modules/flow/commands/skip-step/skip-step.command";
 import { StopRunCommand } from "@repo/core/modules/flow/commands/stop-run/stop-run.command";
-import type { RestartRunInput, RunInput, RunStepInput } from "@repo/sdk";
+import { TrustStepCommand } from "@repo/core/modules/flow/commands/trust-step/trust-step.command";
+import { PrepareStepQuery } from "@repo/core/modules/flow/queries/prepare-step/prepare-step.query";
+import type {
+  FlowRunInput,
+  RestartRunInput,
+  RunInput,
+  RunStepInput,
+  TrustStepInput,
+} from "@repo/sdk";
 
 export function toSkipStepCommand(input: RunStepInput): SkipStepCommand {
   return new SkipStepCommand({ runId: input.runId, seq: input.seq });
@@ -27,4 +35,15 @@ export function toResumeRunCommand(input: RunInput): ResumeRunCommand {
 
 export function toStopRunCommand(input: RunInput): StopRunCommand {
   return new StopRunCommand({ runId: input.runId });
+}
+
+export function toPrepareStepQuery(input: FlowRunInput): PrepareStepQuery {
+  return new PrepareStepQuery({ sessionId: input.sessionId });
+}
+
+export function toTrustStepCommand(input: TrustStepInput): TrustStepCommand {
+  return new TrustStepCommand({
+    sessionId: input.sessionId,
+    questions: input.questions,
+  });
 }

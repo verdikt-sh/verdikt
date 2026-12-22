@@ -163,6 +163,7 @@ describe("the project flows of a repo read at its base ref", () => {
       choices: CHOICES,
       inputs: null,
       from: "base",
+      taskId: null,
     });
     const fromLocal = await flows.expand({
       repoId: bed.repoId,
@@ -170,6 +171,7 @@ describe("the project flows of a repo read at its base ref", () => {
       choices: CHOICES,
       inputs: null,
       from: "local",
+      taskId: null,
     });
 
     expect(fromBase?.source).toEqual({

@@ -3,7 +3,9 @@ import type {
   FlowRunStepRead,
   RunAgainInput,
   RunAgainView,
+  ServerSignIn,
   TaskRun,
+  StartCheck,
   StepsOfRun,
   StepTarget,
 } from "@repo/sdk";
@@ -26,6 +28,15 @@ import { TooltipProvider } from "~/components/ui/tooltip";
 import { FlowStrip } from "~/features/task-work/components/flow-strip";
 import { flowRunQuery } from "~/lib/host-queries";
 import { stepLines } from "~/lib/step-runs";
+
+const NOTHING_ASKED: StartCheck = {
+  flow: "ship",
+  refused: null,
+  missing: [],
+  secrets: [],
+  signIns: [],
+  questions: [],
+};
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 const SESSION_ID = "0190a4c0-0000-7000-9000-000000000001";
@@ -113,6 +124,10 @@ const host = vi.hoisted(() => ({
         from?: string | undefined;
       }) => Promise<RunAgainView>
     >(),
+  prepare: vi.fn<(input: unknown) => Promise<StartCheck>>(),
+  trust: vi.fn<(input: unknown) => Promise<{ trusted: number }>>(),
+  signIn: vi.fn<(input: unknown) => Promise<ServerSignIn>>(),
+  signInSettled: vi.fn<(input: unknown) => Promise<{ signedIn: boolean }>>(),
   runAgain: vi.fn<
     (
       input: Omit<RunAgainInput, "from"> & {
@@ -147,7 +162,13 @@ vi.mock("~/lib/host", async () => {
         stopRun: host.stopRun,
         runAgainView: host.runAgainView,
         runAgain: host.runAgain,
+        prepareAgain: host.prepare,
+        trustAgain: host.trust,
         taskRuns: host.taskRuns,
+      },
+      mcpServer: {
+        signInAgain: host.signIn,
+        signInSettledAgain: host.signInSettled,
       },
       script: { runs: () => Promise.resolve({ runs: [] }) },
     },
@@ -244,6 +265,12 @@ beforeEach(() => {
   host.stopRun.mockReset();
   host.runAgainView.mockReset();
   host.runAgain.mockReset();
+  host.prepare.mockReset();
+  host.prepare.mockResolvedValue(NOTHING_ASKED);
+  host.trust.mockReset();
+  host.signIn.mockReset();
+  host.signInSettled.mockReset();
+  host.trust.mockResolvedValue({ trusted: 1 });
   host.taskRuns.mockReset();
   host.taskRuns.mockResolvedValue({ runs: [] });
   host.shortcuts.clear();
@@ -1869,6 +1896,167 @@ it("shows which steps a run again keeps and runs again, and starts it from the b
       `/tasks/${TASK_ID}/sessions/${NEXT_ID}`,
     );
   });
+});
+
+const CHANGED_SCRIPT = {
+  level: "project" as const,
+  root: "/code/platform",
+  script: "scripts/ship.sh",
+  reason: "changed" as const,
+  fingerprint: "f".repeat(64),
+  content: "echo ship --fixed\n",
+  diff: {
+    added: 1,
+    removed: 1,
+    lines: [
+      { change: "removed" as const, before: 1, after: null, text: "echo old" },
+      {
+        change: "added" as const,
+        before: null,
+        after: 1,
+        text: "echo ship --fixed",
+      },
+    ],
+  },
+};
+
+async function startsAgain(
+  asked: Partial<StartCheck> = { questions: [CHANGED_SCRIPT] },
+) {
+  host.run.mockResolvedValue(overRun());
+  listsOverRun();
+  host.runAgainView.mockResolvedValue(AGAIN);
+  host.prepare.mockResolvedValue({ ...NOTHING_ASKED, ...asked });
+  host.runAgain.mockResolvedValue({
+    target: { kind: "session", sessionId: NEXT_ID },
+  });
+  renderStrip();
+  await openMenu();
+  fireEvent.click(
+    await screen.findByRole("menuitem", {
+      name: "Run again with the modified flow…",
+    }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Start run 2" }));
+  return screen.findByRole("dialog", {
+    name: /^(?:Run the script of this flow|\/ship needs you to sign in)/u,
+  });
+}
+
+it("asks before a run again about a script that changed, with its diff, then trusts it and starts", async () => {
+  const question = await startsAgain();
+
+  expect(within(question).getByText("project, changed")).toBeInTheDocument();
+  expect(question).toHaveTextContent("+1 −1");
+  expect(host.runAgain).not.toHaveBeenCalled();
+  fireEvent.click(
+    within(question).getByRole("button", { name: /^Trust and start/u }),
+  );
+
+  const again = { runId: "run-1", from: "base", ab: null };
+  await vi.waitFor(() => {
+    expect(host.runAgain).toHaveBeenCalledExactlyOnceWith(again);
+  });
+  expect(host.prepare).toHaveBeenCalledExactlyOnceWith(again);
+  expect(host.trust).toHaveBeenCalledExactlyOnceWith({
+    ...again,
+    questions: [CHANGED_SCRIPT],
+  });
+});
+
+it("signs in to a server from the question of a run again, then starts it", async () => {
+  const question = await startsAgain({
+    signIns: [
+      { server: "linear", url: "https://mcp.linear.app/mcp", signedIn: false },
+    ],
+  });
+  host.signIn.mockResolvedValue({ state: "signed-in", url: null });
+  host.prepare.mockResolvedValue(NOTHING_ASKED);
+
+  fireEvent.click(
+    within(question).getByRole("button", { name: "Sign in to linear" }),
+  );
+
+  const again = { runId: "run-1", from: "base", ab: null };
+  await vi.waitFor(() => {
+    expect(host.runAgain).toHaveBeenCalledExactlyOnceWith(again);
+  });
+  expect(host.signIn).toHaveBeenCalledExactlyOnceWith({
+    ...again,
+    server: "linear",
+  });
+});
+
+it("starts nothing when the question is cancelled while it is checked again after a sign-in", async () => {
+  const question = await startsAgain({
+    signIns: [
+      { server: "linear", url: "https://mcp.linear.app/mcp", signedIn: false },
+    ],
+  });
+  host.signIn.mockResolvedValue({ state: "signed-in", url: null });
+  const checked = Promise.withResolvers<StartCheck>();
+  host.prepare.mockReturnValue(checked.promise);
+  fireEvent.click(
+    within(question).getByRole("button", { name: "Sign in to linear" }),
+  );
+  await vi.waitFor(() => {
+    expect(host.prepare).toHaveBeenCalledTimes(2);
+  });
+
+  fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
+  await act(async () => {
+    checked.resolve(NOTHING_ASKED);
+    await checked.promise;
+  });
+
+  await vi.waitFor(() => {
+    expect(
+      screen.getByRole("button", { name: "Start run 2" }),
+    ).not.toHaveAttribute("aria-disabled");
+  });
+  expect(host.runAgain).not.toHaveBeenCalled();
+});
+
+it("checks and starts one run when its start is clicked again before the check, and before the run", async () => {
+  await startsAgain();
+  const [first] = host.prepare.mock.calls;
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  host.prepare.mockClear();
+  const start = await screen.findByRole("button", { name: "Start run 2" });
+
+  fireEvent.click(start);
+  fireEvent.click(start);
+  const question = await screen.findByRole("dialog", {
+    name: "Run the script of this flow?",
+  });
+  expect(host.prepare).toHaveBeenCalledExactlyOnceWith(...(first ?? []));
+
+  fireEvent.click(
+    within(question).getByRole("button", { name: /^Trust and start/u }),
+  );
+  fireEvent.click(start);
+
+  await vi.waitFor(() => {
+    expect(host.runAgain).toHaveBeenCalledOnce();
+  });
+  expect(host.prepare).toHaveBeenCalledOnce();
+  expect(host.trust).toHaveBeenCalledOnce();
+});
+
+it("goes back to the steps of the run again when its script is not trusted", async () => {
+  const question = await startsAgain();
+  fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
+
+  await vi.waitFor(() => {
+    expect(
+      screen.queryByRole("dialog", { name: "Run the script of this flow?" }),
+    ).not.toBeInTheDocument();
+  });
+  expect(
+    screen.getByRole("button", { name: "Start run 2" }),
+  ).toBeInTheDocument();
+  expect(host.trust).not.toHaveBeenCalled();
+  expect(host.runAgain).not.toHaveBeenCalled();
 });
 
 it("offers no start when nothing changed since the earlier run", async () => {

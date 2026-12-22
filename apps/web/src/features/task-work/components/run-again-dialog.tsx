@@ -24,7 +24,7 @@ import {
 } from "~/lib/run-again";
 
 export const WORKTREE_STAYS =
-  "The worktree stays as it is: kept steps are not redone, and their scripts do not act again.";
+  "The worktree stays as it is: kept steps are not redone, and the other scripts run as the branch of this task has them.";
 
 type RunAgainDialogProps = {
   runId: string;

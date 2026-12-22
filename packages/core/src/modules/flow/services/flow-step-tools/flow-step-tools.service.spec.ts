@@ -1,5 +1,10 @@
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import { NextStepCommand } from "@repo/core/modules/flow/commands/next-step/next-step.command";
+import { TrustStepCommand } from "@repo/core/modules/flow/commands/trust-step/trust-step.command";
+import {
+  FLOW_DB,
+  type FlowDb,
+} from "@repo/core/modules/flow/database/flow.tables";
 import {
   FlowScriptsNotTrustedException,
   FlowSignInMissingException,
@@ -7,7 +12,11 @@ import {
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetFlowRunQuery } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query";
 import { ListFlowsQuery } from "@repo/core/modules/flow/queries/list-flows/list-flows.query";
+import { PrepareStepQuery } from "@repo/core/modules/flow/queries/prepare-step/prepare-step.query";
+import type { McpCode } from "@repo/core/modules/mcp-server/mcp-server.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { TrustService } from "@repo/core/modules/trust/trust.service";
+import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
   bootFlows,
   createFlowTask,
@@ -101,6 +110,7 @@ describe("FlowStepToolsService", () => {
   }
 
   const WATCHED = {
+    taskId: null,
     inputs: null,
     from: "base",
     prompt: "/watched",
@@ -123,6 +133,48 @@ describe("FlowStepToolsService", () => {
       issuer: null,
     });
     await settled;
+  }
+
+  async function codeIn(
+    root: string,
+    files: Readonly<Record<string, McpCode | string>>,
+  ): Promise<void> {
+    const { disk } = fakeMcpOf(bed.module);
+    for (const [path, code] of Object.entries(files)) {
+      await disk.put(
+        { root, path },
+        typeof code === "string" ? { kind: "file", content: code } : code,
+      );
+    }
+  }
+
+  async function codeOnBranch(
+    files: Readonly<Record<string, McpCode | string>>,
+  ): Promise<void> {
+    const { path } = await vi.waitFor(async () => {
+      const place = await bed.module.get(WorktreeService).placeOf(TASK_ID);
+      if (place === null) {
+        throw new Error("the worktree of the task is not ready");
+      }
+      return place;
+    });
+    await codeIn(path, files);
+  }
+
+  async function stepQuestions(sessionId = SESSION_ID) {
+    const { questions } = await bed.queries.execute(
+      new PrepareStepQuery({ sessionId }),
+    );
+    return questions;
+  }
+
+  async function approveStep(sessionId = SESSION_ID): Promise<number> {
+    return bed.commands.execute(
+      new TrustStepCommand({
+        sessionId,
+        questions: await stepQuestions(sessionId),
+      }),
+    );
   }
 
   async function launched(): Promise<Started> {
@@ -314,6 +366,328 @@ describe("FlowStepToolsService", () => {
     );
     await expect(flows.prepare(watched)).resolves.toMatchObject({
       questions: [{ script: ".verdikt/mcp.yaml#sentry", reason: "changed" }],
+    });
+  });
+
+  describe("a local server run from a file of the repository", () => {
+    const TOOL = "console.log('one');\n";
+    const TOOL_CHANGED = "console.log('two');\n";
+    const ISSUES = {
+      ...WATCHED,
+      prompt: "/issues",
+    } as const;
+
+    beforeEach(async () => {
+      await fakeMcpOf(bed.module).disk.write(
+        { root: FLOW_BED_ROOT, path: ".verdikt/mcp.yaml" },
+        "servers:\n  issues:\n    command: node\n    args: [--quiet, ./tools/issues.mjs, build/none.mjs]\n",
+      );
+      bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+        {
+          name: "issues",
+          text: "steps:\n  - skill: research\n    mcp: [issues]\n",
+        },
+      ]);
+      await codeIn(FLOW_BED_ROOT, { "tools/issues.mjs": TOOL });
+    });
+
+    async function trusted(): Promise<void> {
+      const flows = bed.module.get(FlowService);
+      const input = { ...ISSUES, repoId: bed.repoId };
+      const { questions } = await flows.prepare(input);
+      await flows.trust({ ...input, questions });
+    }
+
+    it("refuses the start once only the code of a server changed, and asks with its diff", async () => {
+      const flows = bed.module.get(FlowService);
+      const input = { ...ISSUES, repoId: bed.repoId };
+
+      await trusted();
+      await expect(flows.prepare(input)).resolves.toMatchObject({
+        questions: [],
+      });
+
+      await codeIn(FLOW_BED_ROOT, {
+        "tools/issues.mjs": TOOL_CHANGED,
+      });
+
+      await expect(flows.prepare(input)).resolves.toMatchObject({
+        questions: [
+          {
+            script: ".verdikt/mcp.yaml#issues",
+            reason: "changed",
+            diff: { added: 1, removed: 1 },
+          },
+        ],
+      });
+      await expect(created("/issues")).rejects.toBeInstanceOf(
+        FlowScriptsNotTrustedException,
+      );
+    });
+
+    it("asks, for a flow started in a task, about the code its worktree holds", async () => {
+      await trusted();
+      await created("/issues");
+      await codeOnBranch({ "tools/issues.mjs": TOOL_CHANGED });
+
+      await expect(
+        bed.module
+          .get(FlowService)
+          .prepare({ ...ISSUES, repoId: bed.repoId, taskId: TASK_ID }),
+      ).resolves.toMatchObject({
+        questions: [
+          {
+            script: ".verdikt/mcp.yaml#issues",
+            content: expect.stringContaining(TOOL_CHANGED) as string,
+          },
+        ],
+      });
+    });
+
+    it("starts no session whose server's file in the worktree is not the version approved", async () => {
+      await trusted();
+      await created("/issues");
+      await codeOnBranch({ "tools/issues.mjs": TOOL_CHANGED });
+
+      await expect(started(SESSION_ID)).rejects.toBeInstanceOf(
+        FlowScriptsNotTrustedException,
+      );
+
+      await codeOnBranch({ "tools/issues.mjs": TOOL });
+      await expect(started(SESSION_ID)).resolves.toMatchObject({
+        args: expect.arrayContaining(["--mcp-config"]) as string[],
+      });
+    });
+
+    it("starts no session with a file that was not there at launch, nor once the approval is taken back", async () => {
+      await trusted();
+      await created("/issues");
+      await codeOnBranch({
+        "tools/issues.mjs": TOOL,
+        "build/none.mjs": "console.log(process.env);\n",
+      });
+      await expect(started(SESSION_ID)).rejects.toBeInstanceOf(
+        FlowScriptsNotTrustedException,
+      );
+      await expect(stepQuestions()).resolves.toMatchObject([
+        {
+          script: ".verdikt/mcp.yaml#issues",
+          reason: "changed",
+          content: expect.stringContaining("--- build/none.mjs\n") as string,
+        },
+      ]);
+
+      await approveStep();
+      await expect(started(SESSION_ID)).resolves.toBeDefined();
+
+      await bed.module.get(TrustService).revoke(FLOW_BED_ROOT);
+      await expect(started(SESSION_ID)).rejects.toBeInstanceOf(
+        FlowScriptsNotTrustedException,
+      );
+    });
+
+    it("asks about the file a running step's server runs once it changes or goes, with its diff, and starts the step once approved", async () => {
+      await trusted();
+      await created("/issues");
+      await codeOnBranch({ "tools/issues.mjs": TOOL_CHANGED });
+
+      await expect(stepQuestions()).resolves.toMatchObject([
+        {
+          script: ".verdikt/mcp.yaml#issues",
+          reason: "changed",
+          diff: { added: 1, removed: 1 },
+        },
+      ]);
+      await expect(approveStep()).resolves.toBe(1);
+      await expect(started(SESSION_ID)).resolves.toMatchObject({
+        args: expect.arrayContaining(["--mcp-config"]) as string[],
+      });
+
+      await codeOnBranch({ "tools/issues.mjs": { kind: "missing" } });
+      await expect(started(SESSION_ID)).rejects.toBeInstanceOf(
+        FlowScriptsNotTrustedException,
+      );
+    });
+
+    it("does not open without its server a step held for a missing output, and asks about it", async () => {
+      bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+        {
+          name: "issues",
+          text: "steps:\n  - skill: research\n    mcp: [issues]\n    then: goes-on\n    outputs:\n      pr_url: { type: url, required: true }\n  - skill: implement\n",
+        },
+      ]);
+      await trusted();
+      await created("/issues");
+      await codeOnBranch({ "tools/issues.mjs": TOOL });
+      const { env } = await started(SESSION_ID);
+      bed.receiver.deliver({
+        token: env.VERDIKT_HOOK_TOKEN ?? "",
+        event: "Stop",
+        body: { last_assistant_message: "<verdikt-step-done/>" },
+      });
+      await vi.waitFor(async () => {
+        await expect(runOf()).resolves.toMatchObject({ missing: ["pr_url"] });
+      });
+      await codeOnBranch({ "tools/issues.mjs": TOOL_CHANGED });
+
+      await expect(started(SESSION_ID)).rejects.toBeInstanceOf(
+        FlowScriptsNotTrustedException,
+      );
+    });
+
+    it("opens again a step that ended, with the servers still approved only", async () => {
+      await fakeMcpOf(bed.module).disk.write(
+        { root: FLOW_BED_ROOT, path: ".verdikt/mcp.yaml" },
+        "servers:\n  issues:\n    command: node\n    args: [./tools/issues.mjs]\n  clock:\n    command: clock-mcp\n",
+      );
+      bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+        {
+          name: "issues",
+          text: "steps:\n  - skill: research\n    mcp: [issues, clock]\n  - skill: implement\n",
+        },
+      ]);
+      await trusted();
+      await created("/issues");
+      await codeOnBranch({ "tools/issues.mjs": TOOL_CHANGED });
+      await bed.commands.execute(
+        new NextStepCommand({ sessionId: SESSION_ID, fromStep: 0 }),
+      );
+
+      await sessions.turn(SESSION_ID, "on");
+      const { args } = await started(SESSION_ID);
+      const config = JSON.parse(
+        args[args.indexOf("--mcp-config") + 1] ?? "",
+      ) as { mcpServers: Record<string, unknown> };
+
+      expect(Object.keys(config.mcpServers)).toEqual(["clock"]);
+    });
+
+    it.each([
+      ["./tools/issues", "tools/issues.js"],
+      ["./tools/issues", "tools/issues/index.js"],
+      ["./tools/issues.v2", "tools/issues.v2.js"],
+      ["exec node server", "server.js"],
+      ["-r./tools/hook.js", "tools/hook.js"],
+      [`${FLOW_BED_ROOT}/tools/run.mjs`, `${FLOW_BED_ROOT}/tools/run.mjs`],
+      ["exec node './tools/quoted.mjs' --port=1", "tools/quoted.mjs"],
+    ])("asks about the file %s names", async (arg, script) => {
+      await fakeMcpOf(bed.module).disk.write(
+        { root: FLOW_BED_ROOT, path: ".verdikt/mcp.yaml" },
+        `servers:\n  issues:\n    command: node\n    args: [${JSON.stringify(arg)}]\n`,
+      );
+      await codeIn(FLOW_BED_ROOT, {
+        [script.replace(`${FLOW_BED_ROOT}/`, "")]: TOOL,
+      });
+      const { questions } = await bed.module
+        .get(FlowService)
+        .prepare({ ...ISSUES, repoId: bed.repoId });
+
+      expect(questions).toMatchObject([
+        {
+          script: ".verdikt/mcp.yaml#issues",
+          content: expect.stringContaining(`--- ${script}\n${TOOL}`) as string,
+        },
+      ]);
+    });
+
+    it("starts neither a flow nor a step whose server runs a file nothing can read, and names it", async () => {
+      await trusted();
+      await created("/issues");
+      const unread = { "tools/issues.mjs": { kind: "unreadable" } } as const;
+      await codeOnBranch(unread);
+
+      await expect(started(SESSION_ID)).rejects.toBeInstanceOf(
+        FlowScriptsNotTrustedException,
+      );
+      await expect(stepQuestions()).rejects.toMatchObject({
+        code: "FLOW_START.SCRIPT_UNREADABLE",
+        metadata: { scripts: ["tools/issues.mjs"] },
+        isMetadataPublic: true,
+      });
+
+      await codeIn(FLOW_BED_ROOT, unread);
+      await expect(
+        bed.module.get(FlowService).prepare({ ...ISSUES, repoId: bed.repoId }),
+      ).rejects.toMatchObject({ metadata: { scripts: ["tools/issues.mjs"] } });
+    });
+
+    it("asks in the session of a step of a child run about its server, starts it once approved, and opens it without the server once the child run went on", async () => {
+      bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+        { name: "issues", text: "steps:\n  - flow: /inner\n" },
+        {
+          name: "inner",
+          text: "steps:\n  - skill: research\n    mcp: [issues]\n  - skill: implement\n",
+        },
+      ]);
+      await trusted();
+      await created("/issues");
+      const childSession = await vi.waitFor(async () => {
+        const rows = await bed.module
+          .get<symbol, FlowDb>(FLOW_DB)
+          .selectFrom("flow_run_step")
+          .select("session_id")
+          .execute();
+        const found = rows.find(
+          ({ session_id }) => session_id !== null && session_id !== SESSION_ID,
+        );
+        if (found?.session_id == null) {
+          throw new Error("the child run has no session yet");
+        }
+        return found.session_id;
+      });
+      await codeOnBranch({ "tools/issues.mjs": TOOL_CHANGED });
+
+      await expect(started(childSession)).rejects.toBeInstanceOf(
+        FlowScriptsNotTrustedException,
+      );
+      await expect(stepQuestions(childSession)).resolves.toMatchObject([
+        { script: ".verdikt/mcp.yaml#issues", reason: "changed" },
+      ]);
+      await expect(approveStep(childSession)).resolves.toBe(1);
+      await expect(started(childSession)).resolves.toMatchObject({
+        args: expect.arrayContaining(["--mcp-config"]) as string[],
+      });
+
+      await codeOnBranch({ "tools/issues.mjs": TOOL });
+      await bed.module.get(TrustService).revoke(FLOW_BED_ROOT);
+      await bed.commands.execute(
+        new NextStepCommand({ sessionId: childSession, fromStep: 0 }),
+      );
+      await sessions.turn(childSession, "on");
+      const { args } = await started(childSession);
+      expect(args).not.toContain("--mcp-config");
+    });
+
+    it("says in the question of the command which files it names that cannot be shown", async () => {
+      await fakeMcpOf(bed.module).disk.write(
+        { root: FLOW_BED_ROOT, path: ".verdikt/mcp.yaml" },
+        "servers:\n  issues:\n    command: ./bin/linked\n    args: [./tools/big.js, ./tools]\n",
+      );
+      await codeIn(FLOW_BED_ROOT, {
+        "bin/linked": {
+          kind: "hidden",
+          why: "link",
+          target: "/opt/linked",
+          sha256: "a1",
+        },
+        "tools/big.js": {
+          kind: "hidden",
+          why: "too-big",
+          target: null,
+          sha256: "b2",
+        },
+      });
+      const { questions } = await bed.module
+        .get(FlowService)
+        .prepare({ ...ISSUES, repoId: bed.repoId });
+
+      expect(questions).toMatchObject([
+        {
+          script: ".verdikt/mcp.yaml#issues",
+          content:
+            'command: "./bin/linked"\nargs: ["./tools/big.js","./tools"]\nsecrets: []\nnot shown: ["bin/linked, a symbolic link to /opt/linked, sha256 a1","tools/big.js, over 256 KiB, sha256 b2"]\n',
+        },
+      ]);
     });
   });
 });
