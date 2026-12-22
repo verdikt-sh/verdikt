@@ -310,6 +310,7 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         ended_at: null,
         paused_at: null,
         kept_results: null,
+        run_key: null,
         created_at: AT,
         updated_at: LATEST,
       },
@@ -329,6 +330,9 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         started_at: AT,
         ended_at: LATER,
         notify_failed_at: null,
+        budget_reached_at: null,
+        failure: null,
+        start_commit: null,
       },
       {
         run_id: "s0",
@@ -344,6 +348,9 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         started_at: LATER,
         ended_at: LATEST,
         notify_failed_at: null,
+        budget_reached_at: null,
+        failure: null,
+        start_commit: null,
       },
       {
         run_id: "s0",
@@ -359,6 +366,9 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         started_at: LATEST,
         ended_at: null,
         notify_failed_at: null,
+        budget_reached_at: null,
+        failure: null,
+        start_commit: null,
       },
     ]);
   });
@@ -558,6 +568,7 @@ describe("the SQLite migrations, for a step that reuses the conversation before 
         pending_prompt: "/review",
         step_instruction: "End with the marker.",
         step_index: 2,
+        step_env_json: null,
         resumed_conversation_id: null,
       },
       {
@@ -568,6 +579,7 @@ describe("the SQLite migrations, for a step that reuses the conversation before 
         pending_prompt: null,
         step_instruction: null,
         step_index: null,
+        step_env_json: null,
         resumed_conversation_id: "conversation-s0",
       },
     ]);
@@ -577,5 +589,152 @@ describe("the SQLite migrations, for a step that reuses the conversation before 
         .values({ ...session("s2"), state: "paused" })
         .execute(),
     ).rejects.toThrow("CHECK constraint failed");
+  });
+});
+
+describe("the SQLite migrations, for a variant that reaches its budget", () => {
+  let db: Kysely<any>;
+
+  const RUN = {
+    id: "run-1",
+    task_id: "task-1",
+    flow_name: "try-ab",
+    flow_ref: "{}",
+    flow_source: null,
+    flow_snapshot: "{}",
+    status: "running",
+    started_at: AT,
+    ended_at: null,
+    created_at: AT,
+    updated_at: AT,
+  };
+
+  const STEP = {
+    run_id: "run-1",
+    seq: 1,
+    step_id: "try",
+    round: 0,
+    parent_seq: 0,
+    session_id: null,
+    input_json: null,
+    output_json: null,
+    status: "running",
+    started_at: AT,
+    ended_at: null,
+  };
+
+  function event(id: string, type: string) {
+    return {
+      id,
+      run_id: "run-1",
+      seq: 1,
+      type,
+      payload_json: "{}",
+      created_at: AT,
+    };
+  }
+
+  beforeEach(() => {
+    db = new Kysely({
+      dialect: new SqliteDialect({ database: new Database(":memory:") }),
+    });
+  });
+
+  afterEach(async () => {
+    await db.destroy();
+  });
+
+  it("keeps every step, with no failure and no start snapshot, and records why a variant failed and the commit its variants start from", async () => {
+    await new DatabaseMigrator(db, migrationsBefore("0084")).migrateToLatest();
+    await db.insertInto("flow_run").values(RUN).execute();
+    await db.insertInto("flow_run_step").values(STEP).execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+    await db
+      .insertInto("flow_run_step")
+      .values({
+        ...STEP,
+        seq: 2,
+        failure: "Git could not snapshot the worktree.",
+        start_commit: "abc123",
+      })
+      .execute();
+
+    await expect(
+      db
+        .selectFrom("flow_run_step")
+        .select(["seq", "failure", "start_commit"])
+        .orderBy("seq")
+        .execute(),
+    ).resolves.toEqual([
+      { seq: 1, failure: null, start_commit: null },
+      {
+        seq: 2,
+        failure: "Git could not snapshot the worktree.",
+        start_commit: "abc123",
+      },
+    ]);
+  });
+
+  it("keeps every step, event and script run, and records when a step reached its budget", async () => {
+    await sql`pragma foreign_keys = on`.execute(db);
+    await new DatabaseMigrator(db, migrationsBefore("0077")).migrateToLatest();
+    await db.insertInto("flow_run").values(RUN).execute();
+    await db.insertInto("flow_run_step").values(STEP).execute();
+    await db
+      .insertInto("flow_event")
+      .values(event("e1", "step-start"))
+      .execute();
+    await db
+      .insertInto("step_script_run")
+      .values(stepScriptRun("timeout"))
+      .execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+    await db
+      .insertInto("flow_event")
+      .values(event("e2", "budget-reached"))
+      .execute();
+    await db
+      .insertInto("step_script_run")
+      .values({ ...stepScriptRun("budget"), id: "run-1/1/1" })
+      .execute();
+
+    await expect(
+      db
+        .selectFrom("flow_run_step")
+        .select(["seq", "budget_reached_at"])
+        .execute(),
+    ).resolves.toEqual([{ seq: 1, budget_reached_at: null }]);
+    await expect(
+      db
+        .selectFrom("flow_event")
+        .select(["id", "type"])
+        .orderBy("id")
+        .execute(),
+    ).resolves.toEqual([
+      { id: "e1", type: "step-start" },
+      { id: "e2", type: "budget-reached" },
+    ]);
+    await expect(
+      db
+        .selectFrom("step_script_run")
+        .select(["id", "ending"])
+        .orderBy("id")
+        .execute(),
+    ).resolves.toEqual([
+      { id: "run-1/1/0", ending: "timeout" },
+      { id: "run-1/1/1", ending: "budget" },
+    ]);
+    await expect(
+      db.insertInto("flow_event").values(event("e3", "spent")).execute(),
+    ).rejects.toThrow("CHECK constraint failed");
+    await db.deleteFrom("flow_run").execute();
+    await expect(
+      db.selectFrom("flow_event").selectAll().execute(),
+    ).resolves.toEqual([]);
+    await expect(
+      db.selectFrom("step_script_run").selectAll().execute(),
+    ).resolves.toEqual([]);
   });
 });

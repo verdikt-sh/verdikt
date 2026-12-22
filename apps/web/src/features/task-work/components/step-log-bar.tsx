@@ -30,6 +30,8 @@ function endingWord(step: StepScriptRun): string {
       return "no worktree";
     case "interrupted":
       return "interrupted";
+    case "budget":
+      return MESSAGES["FLOW_STEP.BUDGET_REACHED"].text;
     case "stopped":
     case null:
       return "stopped";

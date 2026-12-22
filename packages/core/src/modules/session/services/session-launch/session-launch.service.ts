@@ -80,6 +80,7 @@ export class SessionLaunchService {
         ...plugins.env,
         ...hooks?.env,
         ...tools?.env,
+        ...session.stepEnvironment,
       }),
     };
   }

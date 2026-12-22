@@ -17,6 +17,7 @@ import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TaskPanelService } from "@repo/core/modules/task-panel/task-panel.service";
+import { VariantService } from "@repo/core/modules/variant/variant.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 export type ArchiveOutcome = "done" | "failed";
@@ -46,6 +47,7 @@ export class ArchiveRunService implements BeforeApplicationShutdown {
     private readonly sessions: SessionService,
     private readonly taskPanels: TaskPanelService,
     private readonly clock: ClockService,
+    private readonly variants: VariantService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "archive" });
@@ -171,9 +173,11 @@ export class ArchiveRunService implements BeforeApplicationShutdown {
       repoRoot,
       discardUncommitted: true,
     });
-    return removal.stopped === null || removal.stopped === "no-worktree"
-      ? { kind: "done" }
-      : { kind: "failed", failure: removal.stopped };
+    if (removal.stopped !== null && removal.stopped !== "no-worktree") {
+      return { kind: "failed", failure: removal.stopped };
+    }
+    await this.variants.dropTaskRefs({ root: repoRoot, taskId: run.taskId });
+    return { kind: "done" };
   }
 
   private async repoRootOf(taskId: string): Promise<string | StepsResult> {

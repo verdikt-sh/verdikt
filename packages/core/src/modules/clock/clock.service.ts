@@ -2,6 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import {
   CLOCK_PORT,
   type ClockPort,
+  type ClockTimer,
 } from "@repo/core/modules/clock/adapters/clock/clock.port";
 
 @Injectable()
@@ -10,5 +11,9 @@ export class ClockService {
 
   public now(): Date {
     return this.clock.now();
+  }
+
+  public timer(at: Date, fire: () => void): ClockTimer {
+    return this.clock.timer(at, fire);
   }
 }

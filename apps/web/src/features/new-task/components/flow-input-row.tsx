@@ -1,5 +1,5 @@
 import type { FlowInput } from "@repo/sdk";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 import { useClaudeModels } from "~/api/claude-code.queries";
 import { ChoiceMenu } from "~/components/choice-menu";
@@ -14,6 +14,7 @@ import { Input } from "~/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
 import { Switch } from "~/components/ui/switch";
 import { Textarea } from "~/components/ui/textarea";
+import { VariantTable } from "~/components/variant-table";
 import {
   controlOf,
   labelOf,
@@ -27,6 +28,14 @@ import {
   inputNeedLabel,
   inputNeedOf,
 } from "~/lib/flow-input";
+import {
+  addedRows,
+  listedRowsOf,
+  listValueOf,
+  toggledRows,
+  variantColumnsOf,
+  type VariantRow,
+} from "~/lib/run-again";
 
 const SWITCH_ON = "true";
 
@@ -75,6 +84,35 @@ function ChoiceControl({ input, value, onChange, id }: ControlProps) {
         </RadioGroupItem>
       ))}
     </RadioGroup>
+  );
+}
+
+function VariantsControl({ input, onChange }: ControlProps) {
+  const [rows, setRows] = useState(() => listedRowsOf(input.items ?? []));
+  const columns = variantColumnsOf(rows);
+  const changed = (next: VariantRow[]): void => {
+    setRows(next);
+    onChange(listValueOf(next));
+  };
+  return (
+    <VariantTable
+      columns={columns}
+      rows={rows}
+      heading="Run"
+      note={
+        <>
+          <span className="font-mono">{input.name}</span> · from the file, edit
+          for this run
+        </>
+      }
+      earlier={null}
+      onToggle={(at) => {
+        changed(toggledRows(rows, at));
+      }}
+      onAdd={(cells) => {
+        changed(addedRows(rows, { columns, cells, budget: input.budget }));
+      }}
+    />
   );
 }
 
@@ -180,6 +218,20 @@ function Control(props: ControlProps) {
 export function FlowInputRow({ error, note, ...props }: FlowInputRowProps) {
   const id = useId();
   const { input } = props;
+  if (controlOf(input) === "variants") {
+    return (
+      <Field data-invalid={error !== undefined || undefined}>
+        <VariantsControl
+          {...props}
+          id={id}
+          described=""
+          invalid={error !== undefined}
+        />
+        {note}
+        <FieldError>{error}</FieldError>
+      </Field>
+    );
+  }
   const label = labelOf(input);
   const described = [
     input.description === null ? null : `${id}-about`,

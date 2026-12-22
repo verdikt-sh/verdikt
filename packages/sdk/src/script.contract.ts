@@ -137,6 +137,7 @@ export const stepScriptEndingSchema = z.enum([
   "worktree-failed",
   "interrupted",
   "stopped",
+  "budget",
 ]);
 
 export const stepScriptRunSchema = z.strictObject({

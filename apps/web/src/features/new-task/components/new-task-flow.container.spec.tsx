@@ -136,6 +136,8 @@ const SHIP: FlowDetail = {
       suggests: false,
       strict: false,
       secret: false,
+      items: null,
+      budget: null,
     },
   ],
   steps: [
@@ -151,6 +153,8 @@ const SHIP: FlowDetail = {
       effort: null,
       problem: null,
       place: null,
+      variantStep: false,
+      listInput: null,
     },
     {
       id: "build",
@@ -164,6 +168,8 @@ const SHIP: FlowDetail = {
       effort: null,
       problem: null,
       place: null,
+      variantStep: false,
+      listInput: null,
     },
   ],
 };

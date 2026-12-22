@@ -15,6 +15,7 @@ import { Button } from "~/components/ui/button";
 import { FieldGroup } from "~/components/ui/field";
 import { FlowInputRow } from "~/features/new-task/components/flow-input-row";
 import { FlowNotLoaded } from "~/features/new-task/components/flow-preview";
+import { FlowStepsCard } from "~/features/new-task/components/flow-steps-card";
 import { NewTaskNote } from "~/features/new-task/components/new-task-note";
 import { RepositoryMenu } from "~/features/new-task/components/repository-menu";
 import { SuggestNote } from "~/features/new-task/components/suggest-note";
@@ -240,6 +241,7 @@ function LoadedForm({
           </p>
         )}
       </div>
+      <FlowStepsCard steps={flow.steps} values={values} />
       {flow.inputs.length === 0 ? (
         <p className="text-note-muted">This flow asks for nothing.</p>
       ) : (

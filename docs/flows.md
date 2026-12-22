@@ -217,6 +217,16 @@ The list is read when the step starts, from a reference or from text written in 
 
 Each item is an item run of its own, under the step in the task's sidebar, labelled with its item, with its own session for a skill step and its own log for a script. Every item of a skill step starts from the session of the step before the `foreach:` step, as its `session:` says. Once the last item ends, the step's outputs are, for each key, a JSON list of what each item recorded, in their order (`null` for an item that recorded nothing), so the steps after it read `${{ steps.upgrade.outputs.<key> }}` as one list; an empty list plays no item and gives `[]`. An item that fails fails the step, and its `next:` answers `failed`, with the outputs of the items before it.
 
+An item object of a skill step may change how its own session starts: its `skill`, `model`, `effort`, `args` and `budget` fields replace the step's for that item alone, and a field it leaves out keeps the step's. An item that calls a skill the repository does not have, or an effort that is none of Verdikt's, fails without a session and fails the step; if it is the step's first item at launch, the run does not start. A `run:` step reads only `budget`.
+
+```yaml
+- skill: implement
+  id: try
+  foreach: |
+    [{ "label": "careful", "model": "opus" },
+     { "label": "terse", "skill": "implement-terse", "effort": "low" }]
+```
+
 ## How a step ends
 
 - `then: waits`, the default: the session stops after the step's reply, and the next step starts when you click **Next step**.
@@ -347,6 +357,65 @@ Who answers depends on the keys:
 A judge is any earlier step. `${{ steps.judge.outputs }}` reads its `choice` output, and its `reasons` output as the lines under **Why**; `${{ steps.judge.outputs.winner }}` reads the `winner` output as the choice instead. The choice is either one label, or a JSON list in rank order whose entries are `{ "label": "codex", "score": 0.82, "why": "smaller diff" }`; the card shows the rank, the score as a bar and each reason. A judge that alone picks a label no variant has fails the step.
 
 The variant kept gives its outputs to the step run, with its label as `outcome`: a later step reads `${{ steps.pick.outputs.pr_url }}` from the variant kept, and `next:` routes on the label. **End the run** on the card stops the run, as the flow strip's stop does.
+
+### Each variant from the same start
+
+A `foreach:` step that a `choose:` step reads plays every variant from the same start, and only the kept one reaches the steps after the choice:
+
+- Before the first variant, Verdikt snapshots the worktree, tracked files and new ones alike, minus what git ignores, into a ref of its own, `refs/verdikt/runs/<task>/<run>/<step>/start`. Your branch, `HEAD` and the index do not move.
+- After each variant, however it ended, its changes are set aside on a ref beside the start, and the worktree, the task folder and the `state:` paths go back to the start, so the next variant sees none of them.
+- **Keep** merges the kept variant into the worktree as it is, against the start, and brings back its task documents and `state:` paths. If the merge conflicts, the choose step fails and nothing is written; **Retry** tries the Keep again.
+
+Each step a flow plays gets `VERDIKT_RUN` (the run, `r1` for the task's first flow run, `r2` for the next, whatever the flow), `VERDIKT_STEP` (the step id) and `VERDIKT_VARIANT` (the variant's label, empty outside a variant). A variant also gets `VERDIKT_ARTIFACTS_DIR`, the absolute path of its own folder, `.verdikt/runs/<run>/<step>/<slug>` in the worktree, where it writes what a judge should read: a summary, a benchmark, a screenshot. Git ignores `.verdikt/runs/`. The `<slug>` is the label folded to lowercase letters, digits, `.`, `_` and `-`, so `Très rapide` writes to `tres-rapide`; two labels with the same slug, or a label with no letter or digit, fail the step before its first variant. A skill session keeps these values for every later launch, a resume included.
+
+```yaml
+steps:
+  - run: ./scripts/try.sh # writes $VERDIKT_ARTIFACTS_DIR/summary.md
+    id: try
+    foreach: |
+      careful
+      terse
+    keep: artifacts # the default; `none` keeps nothing of the others
+    state:
+      - .cache/bench # goes back to the start after each variant
+
+  - skill: compare
+    id: judge
+    args: "Compare the variants in ${{ steps.try.dir }}: ${{ steps.try.variants }}"
+
+  - choose: ${{ steps.try.outputs }}
+    id: pick
+    ask: Which one goes on?
+    suggest: ${{ steps.judge.outputs }}
+```
+
+- `${{ steps.<id>.dir }}` is the folder of the step's variants, relative to the worktree, `.verdikt/runs/r1/try`.
+- `${{ steps.<id>.variants }}` is a JSON list of the variants, each with its `label`, `status`, `dir` and `outputs`, handed to a skill step as a data block after the prompt. Both refuse a step that is not a variant step.
+- `keep:` on the flow or on the step says what stays of the variants not kept: with `artifacts`, the files of each one's folder become task documents under `variants/<slug>/` of the task folder; with `none`, nothing stays. Their refs go either way. The start ref and the kept variant's ref stay until you archive the task: once the archive has removed its worktree, Verdikt drops every ref under `refs/verdikt/runs/<task>/`.
+- `state:` lists paths of the worktree, relative and inside it, that go back to the start with the rest though git ignores them, such as a cache or a local database.
+
+### A budget for each variant
+
+`budget:` on a variant step gives each variant a limit, in `minutes` from its start, in `tokens` its session spends (input and output, read from its transcript), or both; an item's own `budget` replaces the step's. A `run:` step reads only `minutes`.
+
+```yaml
+- id: try
+  foreach: ${{ inputs.variants }}
+  skill: implement
+  budget:
+    minutes: 30
+    tokens: 400000
+```
+
+When a variant reaches its budget, it is stopped: its session is turned off, or its script ended. It ends without its required outputs, is set aside like the others, and the run goes on with the next variant. The run records a `budget-reached` event, and a notification, **Budget reached · careful**, opens the variant. The budget is a limit, never a measure: Verdikt shows what you set, `30 min, 400k tokens`, and never what a variant spent.
+
+### Launch and follow the variants
+
+When a flow's `foreach:` list reads one of its inputs, the New task form shows that input as a table of variants, all checked, with **Add a variant**; only the checked ones are played, sent as a JSON list, and with every one unchecked **Launch** stays disabled. The budget each variant gets shows once in the header, `each: 30 min, 400k tokens`, or in a `budget` column when they differ. A **Steps** card, from the file, says which step plays the variants below one after another, each from the same start.
+
+While the step runs, the run's step list shows `try · 3 variants` and `variant 2 of 3`, then one line for each variant with its skill, its model, its state and its time; a variant that ran opens its session. In the sidebar the step is one line, `try · 3 variants`, with each variant under it marked `done`, `working`, `queued`, `failed` or `budget reached`, then `kept` or `not kept` once the choice is made, when each gets the colour of its rank.
+
+A variant that was not kept opens a page of what is left of it: its worktree and its code are gone, but its artifacts stay as task documents under `variants/<slug>/` and its session stays, read only.
 
 ## Answer from elsewhere: `notify:`
 

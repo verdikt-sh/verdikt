@@ -158,6 +158,8 @@ describe("stepOutputsOf", () => {
         round,
         looped: false,
         kept: false,
+        variants: null,
+        keepFailure: null,
         status: "success",
         target: { kind: "step", runId: "run", seq },
         item: null,

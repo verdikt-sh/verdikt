@@ -4,6 +4,11 @@ const COUNT = new Intl.NumberFormat("en");
 
 const PLURAL = new Intl.PluralRules("en");
 
+const COMPACT = new Intl.NumberFormat("en", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
 const SECOND_MS = 1000;
 const MINUTE_MS = 60 * SECOND_MS;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -149,6 +154,10 @@ export function formatChange(value: number): string {
 
 export function formatCount(value: number): string {
   return COUNT.format(value);
+}
+
+export function formatCompactCount(value: number): string {
+  return COMPACT.format(value).toLowerCase();
 }
 
 export function pluralOf(count: number, noun: Noun): string {

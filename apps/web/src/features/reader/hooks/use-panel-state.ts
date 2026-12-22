@@ -21,6 +21,7 @@ export type ShownPlace = {
   view: ReaderView;
   lines: LineRange | null;
   at: string | null;
+  compare: string | null;
 };
 
 const NO_TABS: readonly string[] = [];
@@ -30,6 +31,7 @@ export function shownPlace(place: TabPlace): ShownPlace {
     view: place.dv === "source" ? "source" : "rendered",
     lines: place.lines === undefined ? null : lineRangeOf(place.lines),
     at: place.at ?? null,
+    compare: place.cmp ?? null,
   };
 }
 

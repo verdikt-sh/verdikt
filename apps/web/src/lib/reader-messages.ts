@@ -17,7 +17,10 @@ export type ReaderCode =
   | "READER.DIAGRAM_LINE_ENDS_EARLY"
   | "READER.DIAGRAM_UNRECOGNISED"
   | "READER.DIAGRAM_EMPTY"
-  | "READER.DIAGRAM_UNKNOWN_TYPE";
+  | "READER.DIAGRAM_UNKNOWN_TYPE"
+  | "READER.VARIANT_NOT_READ"
+  | "READER.VARIANT_GONE"
+  | "READER.VARIANT_BINARY";
 
 export const READER_MESSAGES = {
   "READER.TOO_LARGE": {
@@ -57,6 +60,16 @@ export const READER_MESSAGES = {
   "READER.DIAGRAM_UNRECOGNISED": { text: "Unrecognised text." },
   "READER.DIAGRAM_EMPTY": { text: "The diagram is empty." },
   "READER.DIAGRAM_UNKNOWN_TYPE": { text: "Unknown diagram type {type}." },
+  "READER.VARIANT_NOT_READ": {
+    text: "The changes of {variant} could not be read.",
+  },
+  "READER.VARIANT_GONE": {
+    text: "{file} has nothing left to show",
+    detail: "Its changes and its artifacts are no longer in the worktree.",
+  },
+  "READER.VARIANT_BINARY": {
+    text: "{file} is a binary file: no line to show.",
+  },
 } as const satisfies Record<
   ReaderCode,
   { text: string; detail?: string; action?: string }

@@ -49,6 +49,8 @@ const buttonVariants = cva(
         "sidebar-entry": `text-sidebar-foreground/85 aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-foreground aria-disabled:hover:bg-transparent aria-disabled:hover:text-sidebar-foreground/85 ${SIDEBAR_NAV}`,
         "file-row":
           "text-foreground hover:bg-accent focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-ring/60 active:not-aria-[haspopup]:translate-y-0 data-open:bg-accent",
+        "file-band":
+          "text-foreground hover:bg-accent/50 focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset active:not-aria-[haspopup]:translate-y-0 aria-pressed:bg-accent",
         "file-option":
           "text-foreground focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-ring/60 active:not-aria-[haspopup]:translate-y-0 data-selected:bg-accent",
         grip: "cursor-grab touch-none text-muted-foreground/60 hover:text-foreground data-[dragging=true]:text-foreground focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-ring/60 active:not-aria-[haspopup]:translate-y-0",
@@ -81,6 +83,8 @@ const buttonVariants = cva(
         "prompt-choice": `${SMALL} gap-1.5 font-normal`,
         "file-row":
           "h-8 w-full justify-start gap-2 rounded-md px-2 text-left font-normal transition-colors duration-75",
+        "file-band":
+          "h-7 w-full justify-start gap-2 rounded-none px-4 text-left font-normal transition-colors duration-75",
         "edge-handle": "h-16 w-3 text-sm",
         grip: "h-7 w-5 rounded-sm [&_svg:not([class*='size-'])]:size-3.5",
         inline: "h-auto rounded-sm p-0 font-normal",
@@ -106,6 +110,7 @@ const TEXT_ROLES: Partial<Record<ButtonSize, string>> = {
   "list-action": "text-row",
   "prompt-choice": "text-row",
   "file-row": "text-item",
+  "file-band": "text-item",
   chip: "text-tag",
 };
 

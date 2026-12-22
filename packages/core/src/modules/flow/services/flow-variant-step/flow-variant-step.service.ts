@@ -1,0 +1,150 @@
+import { randomUUID } from "node:crypto";
+
+import { Inject, Injectable } from "@nestjs/common";
+import { ClockService } from "@repo/core/modules/clock/clock.service";
+import {
+  FLOW_RUN_REPOSITORY,
+  type FlowRunRepositoryPort,
+} from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
+import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import type {
+  VariantAnswered,
+  VariantAnswerInput,
+} from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
+import type {
+  VariantKept,
+  VariantSetAside,
+  VariantsReady,
+} from "@repo/core/modules/flow/domain/flow/variant.types";
+import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
+import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
+import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
+import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
+import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { SessionService } from "@repo/core/modules/session/session.service";
+
+export interface VariantBudgetInput {
+  runId: string;
+  seq: number;
+}
+
+export interface VariantOutcomeInput<Outcome> {
+  runId: string;
+  seq: number;
+  outcome: Outcome;
+}
+
+type Answer<Outcome> = (
+  run: FlowRunAggregate,
+  input: VariantAnswerInput<Outcome>,
+) => VariantAnswered;
+
+@Injectable()
+export class FlowVariantStepService {
+  private readonly logger: LoggerPort;
+
+  public constructor(
+    @Inject(FLOW_RUN_REPOSITORY) private readonly runs: FlowRunRepositoryPort,
+    private readonly scriptSteps: FlowScriptStepService,
+    private readonly notice: FlowRunNoticeService,
+    private readonly references: FlowReferenceDomainService,
+    private readonly sessions: SessionService,
+    private readonly clock: ClockService,
+    logging: LoggingService,
+  ) {
+    this.logger = logging.child({ context: "flow" });
+  }
+
+  public ready(input: VariantOutcomeInput<VariantsReady>): Promise<void> {
+    const { runId, seq, outcome } = input;
+    if (outcome.kind === "failed") {
+      this.logger.warn("a variant step stops on its worktree", {
+        runId,
+        seq,
+        reason: outcome.reason,
+      });
+    }
+    return this.answered(input, (run, answer) => run.variantsReady(answer));
+  }
+
+  public setAside(input: VariantOutcomeInput<VariantSetAside>): Promise<void> {
+    return this.answered(input, (run, answer) => run.variantSetAside(answer));
+  }
+
+  public kept(input: VariantOutcomeInput<VariantKept>): Promise<void> {
+    return this.answered(input, (run, answer) => run.variantKept(answer));
+  }
+
+  public async budgetReached({
+    runId,
+    seq,
+  }: VariantBudgetInput): Promise<void> {
+    const run = await this.runs.getById(runId);
+    const step = run?.stepAt(seq) ?? null;
+    const item = step?.item ?? null;
+    if (run === null || step === null || item === null) {
+      return;
+    }
+    const at = this.clock.now();
+    const from = run.runs().sessionIds().at(-1) ?? null;
+    const end = run.budgetReached({ seq, nextSessionId: randomUUID(), at });
+    if (end.kind === "ignored") {
+      return;
+    }
+    await this.turnedOff(step.sessionId);
+    await this.runs.save(run);
+    this.notice.budgetReached(run, {
+      seq,
+      label: this.references.labelOf(item.value),
+    });
+    if (end.kind === "next") {
+      await this.scriptSteps.opened(run, { from, next: end.step, at });
+    }
+    this.notice.runChanged(run);
+  }
+
+  public async resent(runId: string): Promise<void> {
+    const run = await this.runs.getById(runId);
+    if (run !== null) {
+      this.notice.variantRequested(run);
+    }
+  }
+
+  private async answered<Outcome extends { kind: string }>(
+    { runId, seq, outcome }: VariantOutcomeInput<Outcome>,
+    answer: Answer<Outcome>,
+  ): Promise<void> {
+    const run = await this.runs.getById(runId);
+    if (run === null) {
+      return;
+    }
+    const at = this.clock.now();
+    const from = run.runs().sessionIds().at(-1) ?? null;
+    const end = answer(run, {
+      seq,
+      outcome,
+      nextSessionId: randomUUID(),
+      at,
+    });
+    if (end.kind === "ignored") {
+      return;
+    }
+    await this.runs.save(run);
+    if (end.kind === "next") {
+      await this.scriptSteps.opened(run, { from, next: end.step, at });
+    }
+    this.notice.runChanged(run);
+  }
+
+  private async turnedOff(sessionId: string | null): Promise<void> {
+    if (sessionId === null) {
+      return;
+    }
+    await this.sessions.turn(sessionId, "off").catch((error: unknown) => {
+      this.logger.warn("the session of a variant past its budget stays on", {
+        sessionId,
+        err: error,
+      });
+    });
+  }
+}

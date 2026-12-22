@@ -45,6 +45,14 @@ const PIPED = `steps:
     id: comment
 `;
 
+const CHECKED_EACH = `steps:
+  - skill: implement
+    then: goes-on
+  - run: ./scripts/check.sh
+    foreach: |
+      [{"label": "deep", "skill": "deploy", "model": "haiku"}]
+`;
+
 const LOOPED = `version: 2
 steps:
   - skill: implement
@@ -78,6 +86,7 @@ describe("FlowScriptStepService, through FlowService", () => {
       { name: "checked-last", text: CHECKED_LAST },
       { name: "piped", text: PIPED },
       { name: "looped", text: LOOPED },
+      { name: "checked-each", text: CHECKED_EACH },
     ]);
     bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/check.sh": CHECK });
     const trust = bed.module.get(TrustService);
@@ -185,6 +194,9 @@ describe("FlowScriptStepService, through FlowService", () => {
       secrets: [],
       steps: { implement: { outputs: {} } },
       item: null,
+      runKey: "r1",
+      stepId: "check",
+      variant: null,
     });
     await expect(runOf()).resolves.toMatchObject({
       steps: [
@@ -200,6 +212,17 @@ describe("FlowScriptStepService, through FlowService", () => {
       run: { stepIndex: 1, done: false, next: null },
     });
     await expect(flows.runStep({ runId, seq: 7 })).resolves.toBeNull();
+  });
+
+  it("starts the script of an item whose object names a skill and a model, which only a skill step takes", async () => {
+    await launch("/checked-each add a button");
+
+    await onScript();
+
+    expect(scriptSteps[0]?.props).toMatchObject({
+      seq: 2,
+      item: { label: "deep", skill: "deploy", model: "haiku" },
+    });
   });
 
   it("starts the skill after a script that ends well in a new session of the task", async () => {

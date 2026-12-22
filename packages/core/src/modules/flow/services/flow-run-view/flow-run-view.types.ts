@@ -14,6 +14,7 @@ import type {
   StepTarget,
   Transition,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { Budget } from "@repo/core/modules/flow/domain/flow/variant.types";
 import type { VariantKind } from "@repo/core/modules/flow/domain/services/step-choice/step-choice.domain-service";
 
 export interface FlowRunSkillStepView {
@@ -87,6 +88,7 @@ export interface VariantView {
   rank: number | null;
   score: number | null;
   why: string[];
+  dir: string | null;
 }
 
 export interface ChoiceSuspensionView {
@@ -95,6 +97,7 @@ export interface ChoiceSuspensionView {
   variants: VariantView[];
   suggested: string | null;
   reasons: string[];
+  variantStep: boolean;
   notify: NotifyView | null;
 }
 
@@ -138,6 +141,21 @@ export interface TaskRunItemView {
   label: string;
 }
 
+export interface RunVariantView {
+  label: string;
+  rank: number;
+  status: RunStatus | null;
+  kept: "kept" | "not-kept" | null;
+  skill: string | null;
+  model: string | null;
+  dir: string | null;
+  documents: string | null;
+  seq: number | null;
+  budget: Budget | null;
+  budgetReached: boolean;
+  failure: string | null;
+}
+
 export interface TaskRunStepView {
   seq: number;
   stepId: string;
@@ -147,6 +165,8 @@ export interface TaskRunStepView {
   target: StepTarget;
   item: TaskRunItemView | null;
   kept: boolean;
+  variants: RunVariantView[] | null;
+  keepFailure: string | null;
 }
 
 export interface StepOutputView {

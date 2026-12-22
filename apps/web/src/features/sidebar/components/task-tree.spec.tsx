@@ -6,7 +6,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
 
@@ -219,6 +219,8 @@ it("shows a task's flow run as a node of its steps, and opens a script step's lo
         round: 0,
         looped: false,
         kept: false,
+        variants: null,
+        keepFailure: null,
         status: "success",
         target: { kind: "session", sessionId: SESSION },
         item: null,
@@ -229,6 +231,8 @@ it("shows a task's flow run as a node of its steps, and opens a script step's lo
         round: 0,
         looped: false,
         kept: false,
+        variants: null,
+        keepFailure: null,
         status: "running",
         target: { kind: "step", runId: RUN, seq: 1 },
         item: null,
@@ -257,6 +261,77 @@ it("shows a task's flow run as a node of its steps, and opens a script step's lo
     fireEvent.keyDown(tree, { key: "ArrowDown" });
   }
   expect(tree).toHaveAttribute("aria-activedescendant", step.id);
+  fireEvent.keyDown(tree, { key: "Enter" });
+
+  expect(onStepOpen).toHaveBeenCalledExactlyOnceWith({
+    taskId: FIRST,
+    runId: RUN,
+    seq: 1,
+  });
+});
+
+it("nests the variants of a step under its line, and opens a variant that was not kept on Enter", async () => {
+  const variants = [
+    { label: "careful", rank: 1, status: "success" as const, seq: 0 },
+    { label: "terse", rank: 2, status: "success" as const, seq: 1 },
+  ].map((variant, index) => ({
+    kept: index === 0 ? ("kept" as const) : ("not-kept" as const),
+    skill: null,
+    model: null,
+    dir: null,
+    documents: `variants/${variant.label}`,
+    budget: null,
+    budgetReached: false,
+    failure: null,
+    ...variant,
+  }));
+  const run: TaskRun = {
+    taskId: FIRST,
+    runId: RUN,
+    flowName: "ship",
+    number: 1,
+    keptFrom: null,
+    numbered: false,
+    status: "running",
+    stepIndex: 1,
+    stepCount: 3,
+    outputs: [],
+    steps: variants.map(({ seq, label }) => ({
+      seq,
+      stepId: "try",
+      round: seq,
+      looped: false,
+      kept: false,
+      variants,
+      keepFailure: null,
+      status: "success",
+      target: { kind: "session", sessionId: seq === 0 ? SESSION : "gone" },
+      item: { index: seq, count: 2, label },
+    })),
+  };
+  withRoomForRows();
+  const { onStepOpen, tree } = await renderTree(null, [run]);
+
+  fireEvent.keyDown(tree, { key: "ArrowDown" });
+  fireEvent.keyDown(tree, { key: "ArrowRight" });
+
+  const group = screen.getByRole("treeitem", {
+    name: "try · 2 variants, careful kept",
+  });
+  expect(group).toHaveAttribute("aria-level", "3");
+  expect(within(group).getByText("careful kept")).toBeVisible();
+  const kept = screen.getByRole("treeitem", { name: "careful, kept" });
+  expect(kept).toHaveAttribute("aria-level", "4");
+  const terse = screen.getByRole("treeitem", { name: "terse, not kept" });
+  expect(within(terse).getByRole("link", { name: "terse" })).toHaveAttribute(
+    "href",
+    `/tasks/${FIRST}/runs/${RUN}/steps/1`,
+  );
+
+  for (let press = 0; press < 4; press += 1) {
+    fireEvent.keyDown(tree, { key: "ArrowDown" });
+  }
+  expect(tree).toHaveAttribute("aria-activedescendant", terse.id);
   fireEvent.keyDown(tree, { key: "Enter" });
 
   expect(onStepOpen).toHaveBeenCalledExactlyOnceWith({

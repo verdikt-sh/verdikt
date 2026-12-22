@@ -36,12 +36,16 @@ const OUTPUT_MESSAGES = {
 
 export type FlowFormCode =
   | "FLOW_FORM.MISSING"
+  | "FLOW_FORM.NO_VARIANT"
   | "FLOW_FORM.OTHER_REPO"
   | "FLOW_SUGGEST.FAILED"
   | OutputCode;
 
 export const FLOW_FORM_MESSAGES = {
   "FLOW_FORM.MISSING": { text: "{flow} needs its {input}." },
+  "FLOW_FORM.NO_VARIANT": {
+    text: "{flow} has no variant to run. Check at least one.",
+  },
   "FLOW_FORM.OTHER_REPO": {
     text: "{flow} is not in {repo}. Choose the repository it lives in.",
   },

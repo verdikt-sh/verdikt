@@ -7,6 +7,7 @@ import type {
   StepRoute,
   StepSession,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { VariantsReady } from "@repo/core/modules/flow/domain/flow/variant.types";
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { FlowInputDomainService } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
 import {
@@ -15,10 +16,13 @@ import {
 } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
+import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
 import { SkillStepDomainService } from "@repo/core/modules/flow/domain/services/skill-step/skill-step.domain-service";
+import { SnapshotStepsDomainService } from "@repo/core/modules/flow/domain/services/snapshot-steps/snapshot-steps.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
+import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
 import { describe, expect, it } from "vitest";
 
@@ -35,9 +39,13 @@ const LAUNCHED = new Date("2026-12-01T10:00:00.000Z");
 const references = new FlowReferenceDomainService();
 const view = new FlowRunViewService(
   new FlowExpansionDomainService(
-    new StepIdDomainService(),
     new FlowInputDomainService(),
     references,
+    new SnapshotStepsDomainService(
+      new StepIdDomainService(),
+      new VariantStepDomainService(),
+    ),
+    new ItemOverrideDomainService(references, new VariantStepDomainService()),
   ),
   references,
   new StepSuspensionDomainService(),
@@ -48,6 +56,7 @@ const view = new FlowRunViewService(
     new LocalCopyDomainService(),
     new SkillStepDomainService(),
   ),
+  new ItemOverrideDomainService(references, new VariantStepDomainService()),
 );
 
 const UPGRADE: SnapshotStep = {
@@ -63,6 +72,7 @@ const UPGRADE: SnapshotStep = {
   effort: "high",
   session: "new",
   foreach: "${{ inputs.hosts }}",
+  variantStep: null,
   outputs: null,
   route: null,
 };
@@ -95,6 +105,7 @@ function skill(id: string, session: StepSession): SnapshotSkillStep {
     effort: "high",
     session,
     foreach: null,
+    variantStep: null,
     outputs: null,
     route: null,
   };
@@ -105,6 +116,7 @@ const TEST: SnapshotStep = {
   notify: null,
   confirm: false,
   foreach: null,
+  variantStep: null,
   id: "test",
   script: {
     level: "project",
@@ -139,6 +151,7 @@ function looped(source: FlowSource): FlowRunAggregate {
         skill("deploy", "new"),
       ],
       launch: null,
+      skills: null,
     },
     at: LAUNCHED,
   });
@@ -180,6 +193,7 @@ function launchedWith(hosts: InputValue): FlowRunAggregate {
       inputs: [hosts],
       steps: [UPGRADE],
       launch: null,
+      skills: null,
     },
     at: LAUNCHED,
   });
@@ -353,6 +367,7 @@ describe("FlowRunViewService", () => {
         inputs: [],
         steps: [skill("only", "new")],
         launch: null,
+        skills: null,
       },
       at: LAUNCHED,
     });
@@ -425,6 +440,7 @@ describe("FlowRunViewService", () => {
             skill("ship", "new"),
           ],
           launch: null,
+          skills: null,
         },
         at: LAUNCHED,
       });
@@ -637,6 +653,7 @@ describe("FlowRunViewService, a suspended step", () => {
           },
         ],
         launch: null,
+        skills: null,
       },
       at: LAUNCHED,
     });
@@ -685,5 +702,305 @@ describe("FlowRunViewService, a suspended step", () => {
     run.rejected({ answerer: PERSON, seq: 2, at: LATER });
 
     expect(view.suspensionOf(run, 2)).toBeNull();
+  });
+});
+
+function launched(
+  steps: SnapshotStep[],
+  outcome: VariantsReady = { kind: "start", commit: "c0" },
+): FlowRunAggregate {
+  const run = FlowRunAggregate.start({
+    id: "run-1",
+    taskId: "task-1",
+    sessionId: null,
+    key: "r1",
+    ref: { level: "project", repoPath: "/code/platform", name: "try-ab" },
+    source: { kind: "working-tree" },
+    snapshot: {
+      name: "try-ab",
+      argument: "",
+      inputs: [],
+      steps,
+      launch: null,
+      skills: null,
+    },
+    at: LAUNCHED,
+  });
+  run.variantsReady({
+    seq: 0,
+    outcome,
+    nextSessionId: "session-1",
+    at: LATER,
+  });
+  run.saved();
+  return run;
+}
+
+function playedOver(run: FlowRunAggregate, seq: number): void {
+  run.advance({ fromSeq: seq, nextSessionId: null, at: LATER });
+  run.variantSetAside({
+    seq,
+    outcome: { kind: "set-aside" },
+    nextSessionId: `session-${String(seq + 1)}`,
+    at: LATER,
+  });
+}
+
+function variantsOf(run: FlowRunAggregate) {
+  return view.node(run, [run]).steps.map(({ seq, variants }) => ({
+    seq,
+    variants: variants?.map(({ label, status, kept, seq: at }) => ({
+      label,
+      status,
+      kept,
+      seq: at,
+    })),
+  }));
+}
+
+describe("FlowRunViewService, the variants of a step", () => {
+  const TRY: SnapshotSkillStep = {
+    ...skill("try", "new"),
+    foreach:
+      '[{"label": "careful"}, {"label": "terse", "skill": "terse-plan", "model": "haiku", "budget": {"tokens": 1000}}, {"label": "deep"}]',
+    variantStep: {
+      keep: "artifacts",
+      state: [],
+      budget: { minutes: 30, tokens: 400_000 },
+    },
+  };
+  const PICK: SnapshotStep = {
+    kind: "choose",
+    id: "pick",
+    variants: "try",
+    question: null,
+    judge: null,
+    decides: false,
+    transition: "goes-on",
+    foreach: null,
+    outputs: null,
+    route: null,
+    notify: null,
+  };
+
+  it("lists every variant of the frozen list on each of its item runs, the ones not played yet queued, each with its skill, model, rank and folder", () => {
+    const run = launched([TRY, PICK]);
+    const EACH = { minutes: 30, tokens: 400_000 };
+
+    expect(view.node(run, [run]).steps).toEqual([
+      expect.objectContaining({
+        seq: 1,
+        variants: [
+          {
+            label: "careful",
+            rank: 1,
+            status: "running",
+            kept: null,
+            skill: "try",
+            model: "opus",
+            dir: ".verdikt/runs/r1/try/careful",
+            documents: "variants/careful",
+            seq: 1,
+            budget: EACH,
+            budgetReached: false,
+            failure: null,
+          },
+          {
+            label: "terse",
+            rank: 2,
+            status: null,
+            kept: null,
+            skill: "terse-plan",
+            model: "haiku",
+            dir: ".verdikt/runs/r1/try/terse",
+            documents: "variants/terse",
+            seq: null,
+            budget: { minutes: null, tokens: 1000 },
+            budgetReached: false,
+            failure: null,
+          },
+          {
+            label: "deep",
+            rank: 3,
+            status: null,
+            kept: null,
+            skill: "try",
+            model: "opus",
+            dir: ".verdikt/runs/r1/try/deep",
+            documents: "variants/deep",
+            seq: null,
+            budget: EACH,
+            budgetReached: false,
+            failure: null,
+          },
+        ],
+      }),
+    ]);
+  });
+
+  it("marks a variant that reached its budget, never what it spent", () => {
+    const run = launched([TRY, PICK]);
+    run.budgetReached({ seq: 1, nextSessionId: "session-2", at: LATER });
+
+    expect(
+      view
+        .node(run, [run])
+        .steps.at(0)
+        ?.variants?.map(({ label, budgetReached }) => ({
+          label,
+          budgetReached,
+        })),
+    ).toEqual([
+      { label: "careful", budgetReached: true },
+      { label: "terse", budgetReached: false },
+      { label: "deep", budgetReached: false },
+    ]);
+  });
+
+  it("says why a variant could not be set aside on that variant alone", () => {
+    const run = launched([TRY, PICK]);
+    run.advance({ fromSeq: 1, nextSessionId: null, at: LATER });
+    run.variantSetAside({
+      seq: 1,
+      outcome: {
+        kind: "failed",
+        reason: "The files of the variant could not be set aside.",
+      },
+      nextSessionId: null,
+      at: LATER,
+    });
+
+    expect(
+      view
+        .node(run, [run])
+        .steps.at(0)
+        ?.variants?.map(({ label, failure }) => ({ label, failure })),
+    ).toEqual([
+      {
+        label: "careful",
+        failure: "The files of the variant could not be set aside.",
+      },
+      { label: "terse", failure: null },
+      { label: "deep", failure: null },
+    ]);
+    expect(view.node(run, [run]).steps.at(0)?.keepFailure).toBeNull();
+  });
+
+  it("says why no variant started on the first variant, when the task's worktree could not be made", () => {
+    const run = launched([TRY, PICK], {
+      kind: "failed",
+      reason: "The task's worktree could not be made, so no variant started.",
+    });
+
+    expect(
+      view.node(run, [run]).steps.map(({ seq, status, variants }) => ({
+        seq,
+        status,
+        variants: variants?.map(({ label, status: played, failure }) => ({
+          label,
+          status: played,
+          failure,
+        })),
+      })),
+    ).toEqual([
+      {
+        seq: 0,
+        status: "failed",
+        variants: [
+          {
+            label: "careful",
+            status: null,
+            failure:
+              "The task's worktree could not be made, so no variant started.",
+          },
+          { label: "terse", status: null, failure: null },
+          { label: "deep", status: null, failure: null },
+        ],
+      },
+    ]);
+  });
+
+  it("says why the Keep wrote nothing on the step that keeps the variants, naming the paths both changed", () => {
+    const run = launched([TRY, PICK]);
+    playedOver(run, 1);
+    playedOver(run, 2);
+    playedOver(run, 3);
+    run.answered({
+      seq: 4,
+      answer: "terse",
+      fields: {},
+      answerer: PERSON,
+      nextSessionId: null,
+      at: LATER,
+    });
+    run.variantKept({
+      seq: 4,
+      outcome: { kind: "conflict", paths: ["a.ts", "b.ts"] },
+      nextSessionId: null,
+      at: LATER,
+    });
+
+    expect(
+      view
+        .node(run, [run])
+        .steps.map(({ seq, keepFailure }) => ({ seq, keepFailure })),
+    ).toEqual([
+      { seq: 1, keepFailure: null },
+      { seq: 2, keepFailure: null },
+      { seq: 3, keepFailure: null },
+      {
+        seq: 4,
+        keepFailure:
+          "The worktree and the kept variant both changed a.ts, b.ts, so Keep wrote nothing.",
+      },
+    ]);
+  });
+
+  it("marks the variant kept and the others not kept once the choice is kept, and lists no variants on an ordinary foreach step", () => {
+    const run = launched([
+      TRY,
+      PICK,
+      { ...skill("ship", "new"), foreach: "a\nb" },
+    ]);
+    playedOver(run, 1);
+    playedOver(run, 2);
+    playedOver(run, 3);
+    run.answered({
+      seq: 4,
+      answer: "terse",
+      fields: {},
+      answerer: PERSON,
+      nextSessionId: null,
+      at: LATER,
+    });
+
+    expect(variantsOf(run).at(0)?.variants).toEqual([
+      { label: "careful", status: "success", kept: null, seq: 1 },
+      { label: "terse", status: "success", kept: null, seq: 2 },
+      { label: "deep", status: "success", kept: null, seq: 3 },
+    ]);
+
+    run.variantKept({
+      seq: 4,
+      outcome: { kind: "kept" },
+      nextSessionId: "session-6",
+      at: LATER,
+    });
+
+    expect(variantsOf(run)).toEqual([
+      {
+        seq: 1,
+        variants: [
+          { label: "careful", status: "success", kept: "not-kept", seq: 1 },
+          { label: "terse", status: "success", kept: "kept", seq: 2 },
+          { label: "deep", status: "success", kept: "not-kept", seq: 3 },
+        ],
+      },
+      expect.objectContaining({ seq: 2 }),
+      expect.objectContaining({ seq: 3 }),
+      { seq: 4, variants: undefined },
+      { seq: 6, variants: undefined },
+    ]);
+    expect(view.node(run, [run]).steps.at(-1)?.variants).toBeNull();
   });
 });

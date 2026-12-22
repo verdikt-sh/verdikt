@@ -25,3 +25,15 @@ _Avoid_: error message, error text
 **Worktree entry**:
 A worktree as git has registered it for a repository, whether or not its folder is still on disk (ADR-0088).
 _Avoid_: worktree record, registration
+
+**Snapshot**:
+A commit of everything a worktree holds at one moment, tracked files and new ones alike, minus what git ignores, that no branch points at (ADR-0224).
+_Avoid_: stash, backup commit
+
+**Run ref**:
+A ref of Verdikt's own, outside the branches and tags, that keeps a snapshot a flow run of a task needs (ADR-0224).
+_Avoid_: hidden branch, temporary branch
+
+**Three-way merge**:
+The merge of two commits against the commit both started from, computed by git without touching the worktree, that yields a tree or the paths both changed apart.
+_Avoid_: rebase, cherry-pick

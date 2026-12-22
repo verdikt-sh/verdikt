@@ -98,3 +98,21 @@ export function withAnchor(
 ): PanelSearch {
   return { ...search, at: anchor ?? undefined };
 }
+
+export function withTabSwapped(
+  search: PanelSearch,
+  { from, to }: { from: string; to: string },
+): PanelSearch {
+  const tabs = (search.tabs ?? []).flatMap((tab) => {
+    if (tab === from) return [to];
+    return tab === to ? [] : [tab];
+  });
+  return withTab({ ...search, tabs }, { path: to });
+}
+
+export function withCompared(
+  search: PanelSearch,
+  slug: string | null,
+): PanelSearch {
+  return { ...search, cmp: slug ?? undefined };
+}

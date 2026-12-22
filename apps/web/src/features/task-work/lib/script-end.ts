@@ -123,6 +123,8 @@ function stepEndText(step: StepScriptRun): string | null {
       return messageText("FLOW_STEP.INTERRUPTED");
     case "stopped":
       return messageText("FLOW_STEP.STOPPED");
+    case "budget":
+      return messageText("FLOW_STEP.BUDGET");
   }
 }
 

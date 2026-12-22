@@ -231,6 +231,7 @@ async function follow(
       queryKey: orpc.flow.stepsOfRun.key(),
     });
     void queryClient.invalidateQueries({ queryKey: orpc.script.runs.key() });
+    void queryClient.invalidateQueries({ queryKey: orpc.variant.key() });
     if (sessionId !== null && stepStartWaiting) {
       tellStepStartWaiting(sessionId);
     }

@@ -27,6 +27,7 @@ function script(confirm: boolean): SnapshotStep {
     notify: null,
     confirm,
     foreach: null,
+    variantStep: null,
     id: "deploy",
     script: {
       level: "project",

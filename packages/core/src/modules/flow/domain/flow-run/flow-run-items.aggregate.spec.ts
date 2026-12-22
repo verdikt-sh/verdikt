@@ -25,6 +25,7 @@ const PLAN: SnapshotStep = {
   timeoutMs: 600_000,
   transition: "goes-on",
   foreach: null,
+  variantStep: null,
   outputs: [
     {
       key: "packages",
@@ -52,6 +53,7 @@ const UPGRADE: SnapshotStep = {
   effort: "high",
   session: "new",
   foreach: "${{ steps.plan.outputs.packages }}",
+  variantStep: null,
   outputs: [
     {
       key: "version",
@@ -70,6 +72,7 @@ const BUMP: SnapshotStep = {
   id: "bump",
   script: { ...PLAN.script, path: "scripts/bump.sh" },
   foreach: "${{ steps.plan.outputs.packages }}",
+  variantStep: null,
   outputs: [
     {
       key: "version",
@@ -88,6 +91,7 @@ const REPORT: SnapshotStep = {
   skill: "report",
   args: null,
   foreach: null,
+  variantStep: null,
   outputs: null,
 };
 
@@ -101,6 +105,7 @@ function launched(
     inputs,
     steps,
     launch: null,
+    skills: null,
   };
   const run = FlowRunAggregate.start({
     id: "run-1",
@@ -286,6 +291,35 @@ describe("FlowRunAggregate over the items of a foreach step", () => {
     expect(run.stepAt(1)?.outputs).toEqual({ version: '["19.0",null]' });
     expect(run.status).toBe("waiting");
     expect(run.path().stop()).toEqual({ kind: "failed" });
+  });
+
+  it("fails an item refused at its start with no session, the step failing and the run waiting as at a failing item", () => {
+    const run = planned([UPGRADE, REPORT], '["react 19","vite 7"]');
+
+    expect(run.itemRefused(2, ENDED)).toBe(true);
+
+    expect(rowsOf(run).slice(1)).toEqual([
+      {
+        seq: 1,
+        stepId: "upgrade",
+        parentSeq: null,
+        item: null,
+        sessionId: null,
+        status: "failed",
+      },
+      {
+        seq: 2,
+        stepId: "upgrade",
+        parentSeq: 1,
+        item: { index: 0, value: "react 19" },
+        sessionId: null,
+        status: "failed",
+      },
+    ]);
+    expect(run.status).toBe("waiting");
+    expect(run.path().stop()).toEqual({ kind: "failed" });
+    expect(run.itemRefused(2, ENDED)).toBe(false);
+    expect(run.itemRefused(0, ENDED)).toBe(false);
   });
 
   it("ends a step with an empty list at once, with each output an empty list, and goes on", () => {

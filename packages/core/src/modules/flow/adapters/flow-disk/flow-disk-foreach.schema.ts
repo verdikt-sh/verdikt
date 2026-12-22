@@ -1,6 +1,32 @@
+import {
+  KEEP_RULES,
+  budgetSchema,
+} from "@repo/core/modules/flow/domain/flow/variant.types";
 import { z } from "zod";
 
+const OUTSIDE_PATH = /^(?:[/\\]|[A-Za-z]:)|(?:^|[/\\])\.\.(?:[/\\]|$)/u;
+
+export const keepSchema = z
+  .enum(KEEP_RULES, "keep: is artifacts or none")
+  .nullable()
+  .default(null);
+
 export const foreachSchema = {
+  keep: keepSchema,
+  budget: budgetSchema.nullable().default(null),
+  state: z
+    .array(
+      z
+        .string("a state: path is text")
+        .trim()
+        .min(1, "a state: path is not empty")
+        .refine(
+          (path) => !OUTSIDE_PATH.test(path),
+          "a state: path is relative and stays inside the worktree",
+        ),
+      "state: is a list of paths",
+    )
+    .default([]),
   foreach: z
     .string()
     .trim()

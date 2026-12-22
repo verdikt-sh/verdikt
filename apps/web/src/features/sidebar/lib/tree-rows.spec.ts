@@ -87,6 +87,8 @@ function keptStep(seq: number, stepId: string) {
     status: "success" as const,
     target: { kind: "step" as const, runId: "r2", seq },
     item: null,
+    variants: null,
+    keepFailure: null,
   };
 }
 
@@ -204,6 +206,8 @@ function run(options: Partial<TaskRun> = {}): TaskRun {
         round: 0,
         looped: false,
         kept: false,
+        variants: null,
+        keepFailure: null,
         status: "success",
         target: { kind: "session", sessionId: "f1" },
         item: null,
@@ -214,6 +218,8 @@ function run(options: Partial<TaskRun> = {}): TaskRun {
         round: 0,
         looped: false,
         kept: false,
+        variants: null,
+        keepFailure: null,
         status: "success",
         target: { kind: "step", runId: "r", seq: 1 },
         item: null,
@@ -224,12 +230,53 @@ function run(options: Partial<TaskRun> = {}): TaskRun {
         round: 1,
         looped: true,
         kept: false,
+        variants: null,
+        keepFailure: null,
         status: "running",
         target: { kind: "session", sessionId: "f2" },
         item: null,
       },
     ],
     ...options,
+  };
+}
+
+function tried(
+  over: Partial<NonNullable<TaskRun["steps"][number]["variants"]>[number]>[],
+) {
+  return [
+    { label: "careful", rank: 1, status: "success" as const, seq: 1 },
+    { label: "deep", rank: 2, status: "running" as const, seq: 2 },
+    { label: "terse", rank: 3, status: null, seq: null },
+  ].map((variant, index) => ({
+    kept: null,
+    skill: "implement",
+    model: null,
+    dir: `.verdikt/runs/r/try/${variant.label}`,
+    documents: `variants/${variant.label}`,
+    budget: null,
+    budgetReached: false,
+    failure: null,
+    ...variant,
+    ...over[index],
+  }));
+}
+
+function itemOf(
+  seq: number,
+  variants: ReturnType<typeof tried>,
+): TaskRun["steps"][number] {
+  return {
+    seq,
+    stepId: "try",
+    round: 0,
+    looped: false,
+    kept: false,
+    variants,
+    keepFailure: null,
+    status: seq === 1 ? "success" : "running",
+    target: { kind: "session", sessionId: `f${String(seq)}` },
+    item: { index: seq - 1, count: 3, label: seq === 1 ? "careful" : "deep" },
   };
 }
 
@@ -293,6 +340,8 @@ describe("a task that runs a flow", () => {
           round: 0,
           looped: false,
           kept: false,
+          variants: null,
+          keepFailure: null,
           status: "running",
           target: { kind: "session", sessionId: "f2" },
           item: null,
@@ -330,6 +379,8 @@ describe("a task that runs a flow", () => {
               round: 0,
               looped: false,
               kept: false,
+              variants: null,
+              keepFailure: null,
               status: "success",
               target: { kind: "session", sessionId: "f1" },
               item: { index: 0, count: 2, label: "auth" },
@@ -340,6 +391,8 @@ describe("a task that runs a flow", () => {
               round: 1,
               looped: true,
               kept: false,
+              variants: null,
+              keepFailure: null,
               status: "running",
               target: { kind: "session", sessionId: "f2" },
               item: { index: 1, count: 2, label: "billing" },
@@ -351,6 +404,61 @@ describe("a task that runs a flow", () => {
 
     expect(rows[3]).toMatchObject({ label: "Session f1 · auth" });
     expect(rows[4]).toMatchObject({ label: "Session f2 · 2 · billing" });
+  });
+
+  it("nests the variants of a step under one line, each with its state, and links the played ones", () => {
+    const playing = tried([]);
+    const rows = toTreeRows([flowTask], {
+      expanded,
+      runs: [run({ steps: [itemOf(1, playing), itemOf(2, playing)] })],
+    });
+
+    expect(rows.slice(3, 7)).toMatchObject([
+      { kind: "variants", label: "try · 3 variants", aside: "2 of 3" },
+      {
+        kind: "variant",
+        key: sessionRowKey("f", "f1"),
+        label: "careful",
+        mark: "done",
+        colour: null,
+        open: { kind: "session", sessionId: "f1" },
+      },
+      { kind: "variant", label: "deep", mark: "working" },
+      { kind: "variant", label: "terse", mark: "queued", open: null },
+    ]);
+
+    const broken = tried([{ status: "failed" }]);
+    expect(
+      toTreeRows([flowTask], {
+        expanded,
+        runs: [run({ steps: [itemOf(1, broken), itemOf(2, broken)] })],
+      })[4],
+    ).toMatchObject({ kind: "variant", label: "careful", mark: "failed" });
+
+    const chosen = tried([
+      { kept: "not-kept" },
+      { status: "success", kept: "kept" },
+      { status: "failed", seq: 3, kept: "not-kept" },
+    ]);
+    const after = toTreeRows([flowTask], {
+      expanded,
+      runs: [run({ steps: [itemOf(1, chosen), itemOf(2, chosen)] })],
+    });
+    expect(after.slice(3, 7)).toMatchObject([
+      { kind: "variants", aside: "deep kept" },
+      {
+        key: stepRowKey({ taskId: "f", runId: "r", seq: 1 }),
+        mark: "not kept",
+        colour: "bg-variant-1",
+        open: { kind: "step", seq: 1 },
+      },
+      {
+        mark: "kept",
+        colour: "bg-variant-2",
+        open: { kind: "session", sessionId: "f2" },
+      },
+      { mark: "not kept", open: { kind: "step", seq: 3 } },
+    ]);
   });
 
   it("keeps a run that is over folded, and one the user folded, until it is expanded or holds the open row", () => {

@@ -14,6 +14,8 @@ function sessionStep(seq: number, sessionId: string): TaskRunStep {
     round: 0,
     looped: false,
     kept: false,
+    variants: null,
+    keepFailure: null,
     status: "success",
     target: { kind: "session", sessionId },
     item: null,

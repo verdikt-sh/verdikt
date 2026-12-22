@@ -7,12 +7,16 @@ import {
   type NotifyAskInput,
   type NotifyVariant,
 } from "@repo/core/modules/flow/domain/flow-run/flow-ask-opened.event";
+import { FlowBudgetReachedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-budget-reached.event";
 import { FlowRunChangedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-changed.event";
 import { FlowRunStoppedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-stopped.event";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import { FlowStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-started.event";
 import { FlowStepSuspendedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-suspended.event";
+import { FlowVariantEndedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-variant-ended.event";
+import { FlowVariantKeepRequestedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-variant-keep-requested.event";
+import { FlowVariantsStartingEvent } from "@repo/core/modules/flow/domain/flow-run/flow-variants-starting.event";
 import { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import { TaskRunChangedEvent } from "@repo/core/modules/flow/domain/flow-run/task-run-changed.event";
 import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
@@ -30,6 +34,11 @@ export interface WatchRunsOptions {
   signal?: AbortSignal | undefined;
 }
 
+export interface BudgetReachedNotice {
+  seq: number;
+  label: string;
+}
+
 export interface StepStartedInput {
   step: number;
   at: Date;
@@ -43,6 +52,7 @@ export class FlowRunNoticeService {
     { sessionId: string | null; change: number }
   >();
   private wake = Promise.withResolvers<void>();
+  private readonly requested = new Map<string, string>();
 
   public constructor(
     private readonly sessions: SessionService,
@@ -64,6 +74,60 @@ export class FlowRunNoticeService {
     if (sessionIds.length === 0) {
       this.noted(run.id, null);
     }
+    this.variantRequested(run);
+  }
+
+  public variantRequested(run: FlowRunAggregate): void {
+    const request = run.variantRequest();
+    if (request === null) {
+      this.requested.delete(run.id);
+      return;
+    }
+    const key = `${request.kind}:${String(request.seq)}`;
+    if (this.requested.get(run.id) === key) {
+      return;
+    }
+    this.requested.set(run.id, key);
+    const { runId, taskId } = { runId: run.id, taskId: run.taskId };
+    if (request.kind === "starting") {
+      const { seq, variantStep, places } = request;
+      this.events.publish(
+        new FlowVariantsStartingEvent({
+          runId,
+          taskId,
+          seq,
+          variantStep,
+          places,
+        }),
+      );
+    } else if (request.kind === "setting-aside") {
+      const { seq, variantStep, start, place } = request;
+      this.events.publish(
+        new FlowVariantEndedEvent({
+          runId,
+          taskId,
+          seq,
+          variantStep,
+          start,
+          place,
+        }),
+      );
+    } else {
+      const { seq, variantStep, start, winner, keptResult, places } = request;
+      const losers = places.filter((place) => place.slug !== winner?.slug);
+      this.events.publish(
+        new FlowVariantKeepRequestedEvent({
+          runId,
+          taskId,
+          seq,
+          variantStep,
+          start,
+          winner,
+          keptResult,
+          losers,
+        }),
+      );
+    }
   }
 
   public stopped(run: FlowRunAggregate): void {
@@ -82,6 +146,23 @@ export class FlowRunNoticeService {
     );
   }
 
+  public budgetReached(
+    run: FlowRunAggregate,
+    { seq, label }: BudgetReachedNotice,
+  ): void {
+    this.events.publish(
+      new FlowBudgetReachedEvent({
+        runId: run.id,
+        taskId: run.taskId,
+        seq,
+        flow: run.snapshot.name,
+        label,
+        kind:
+          run.path().snapshotStep(seq)?.kind === "script" ? "script" : "skill",
+      }),
+    );
+  }
+
   public stepStarted(
     run: FlowRunAggregate,
     { step, at }: StepStartedInput,
@@ -90,6 +171,7 @@ export class FlowRunNoticeService {
       new FlowStepStartedEvent({
         runId: run.id,
         taskId: run.taskId,
+        seq: step,
         flow: run.snapshot.name,
         level: run.ref.level,
         step: run.path().placeOf(step),
@@ -124,6 +206,9 @@ export class FlowRunNoticeService {
         secrets: started.secrets,
         steps: run.runs().outputsBefore(seq),
         item: run.stepAt(seq)?.item?.value ?? null,
+        runKey: run.key,
+        stepId: started.id,
+        variant: run.variantOf(seq),
       }),
     );
   }

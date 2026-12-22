@@ -1,0 +1,16 @@
+export const TRANSCRIPT_PORT = Symbol("TRANSCRIPT_PORT");
+
+export interface TranscriptLine {
+  text: string;
+  end: number;
+}
+
+export interface TranscriptRead {
+  file: string;
+  offset: number;
+  maxLines: number;
+}
+
+export interface TranscriptPort {
+  linesFrom(read: TranscriptRead): Promise<readonly TranscriptLine[]>;
+}

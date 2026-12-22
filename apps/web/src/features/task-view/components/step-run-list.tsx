@@ -1,16 +1,19 @@
 import type { StepWithRuns, StepsOfRun } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
 import { Lock, SquareTerminal } from "lucide-react";
+import { Fragment } from "react";
 
 import { OutputChips } from "~/components/app-shell/output-chips";
 import { StatusGlyph } from "~/components/status-glyph";
 import { Badge } from "~/components/ui/badge";
+import { VariantDot } from "~/components/variant-dot";
 import { formatAge } from "~/lib/age";
+import { cn } from "~/lib/cn";
 import { formatCount } from "~/lib/format";
 import { type OutputChipEntry, stepOutputsOf } from "~/lib/output-chips";
 import { statusLook } from "~/lib/run-status";
 import { stepLink } from "~/lib/step-link";
-import type { StepRunLine, StepLine } from "~/lib/step-runs";
+import type { StepRunLine, StepLine, VariantLine } from "~/lib/step-runs";
 
 type StepRunListProps = {
   taskId: string;
@@ -20,6 +23,14 @@ type StepRunListProps = {
   current: number | null;
   now: Date;
 };
+
+const VARIANT_ROW = "flex h-9 items-center gap-3 border-t pr-3 pl-9 text-item";
+
+function FailureLine({ failure }: { failure: string | null }) {
+  return failure === null ? null : (
+    <p className="py-1.5 pr-3 pl-9 text-detail text-destructive">{failure}</p>
+  );
+}
 
 function ageText(
   { live, at }: { live: boolean; at: string | null },
@@ -63,6 +74,41 @@ function StepRunRow({
       <span className="shrink-0 text-detail-muted tabular-nums">
         {ageText(stepRun, now)}
       </span>
+    </Link>
+  );
+}
+
+function VariantRunRow({
+  taskId,
+  variant,
+  now,
+}: {
+  taskId: string;
+  variant: VariantLine;
+  now: Date;
+}) {
+  const content = (
+    <>
+      <span className="flex size-3.5 shrink-0 items-center justify-center">
+        {variant.colour !== null && <VariantDot colour={variant.colour} />}
+      </span>
+      <span className="w-40 shrink-0 truncate font-mono">{variant.label}</span>
+      <span className="min-w-0 flex-1 truncate text-detail-muted">
+        {variant.note}
+      </span>
+      <span className="shrink-0 text-detail-muted tabular-nums">
+        {ageText(variant, now)}
+      </span>
+    </>
+  );
+  if (variant.target === null)
+    return <div className={VARIANT_ROW}>{content}</div>;
+  return (
+    <Link
+      {...stepLink(taskId, variant.target)}
+      className={cn(VARIANT_ROW, "hover:bg-accent/50")}
+    >
+      {content}
     </Link>
   );
 }
@@ -115,6 +161,13 @@ function StepRow({
             now={now}
           />
         ))}
+      {line.variants?.map((variant) => (
+        <Fragment key={variant.rank}>
+          <VariantRunRow taskId={taskId} variant={variant} now={now} />
+          <FailureLine failure={variant.failure} />
+        </Fragment>
+      ))}
+      <FailureLine failure={line.keepFailure} />
       {step !== undefined && (
         <StepOutputsRow
           id={line.id}

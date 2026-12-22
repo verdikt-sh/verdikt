@@ -2,30 +2,26 @@ import { Injectable } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { STEP_DONE_INSTRUCTION } from "@repo/core/modules/flow/domain/flow/flow.catalog";
 import type {
-  DefinedRoute,
   Flow,
   FlowChoices,
   FlowDefinition,
   FlowLaunch,
   FlowSnapshot,
-  FrozenScript,
   ItemValue,
-  NotifyScript,
-  OutputDeclaration,
-  SnapshotNotify,
-  SnapshotOutput,
   SnapshotSkillStep,
-  SnapshotStep,
-  StepRoute,
   StepStart,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { VariantValues } from "@repo/core/modules/flow/domain/flow/variant.types";
 import { FlowInputDomainService } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
 import {
   FlowReferenceDomainService,
   type OutputValues,
 } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
-import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
-import type { McpServer } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
+import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
+import {
+  SnapshotStepsDomainService,
+  type SnapshotStepsInput,
+} from "@repo/core/modules/flow/domain/services/snapshot-steps/snapshot-steps.domain-service";
 import type {
   SessionPermissionMode,
   StepConversation,
@@ -41,67 +37,6 @@ export interface FlowChoiceInput {
   flows: readonly Flow[];
 }
 
-function routeOf(route: DefinedRoute | null): StepRoute | null {
-  if (route === null) {
-    return null;
-  }
-  const { answer, next, max } = route;
-  return { answer, next, max };
-}
-
-function frozenAt(
-  path: string,
-  scripts: ReadonlyMap<string, FrozenScript>,
-): FrozenScript {
-  const script = scripts.get(path);
-  if (script === undefined) {
-    throw new ArgumentInvalidException(
-      `the script ./${path} of a flow was not read at its launch`,
-    );
-  }
-  return script;
-}
-
-function notifyOf(
-  notify: NotifyScript | null,
-  scripts: ReadonlyMap<string, FrozenScript>,
-): SnapshotNotify | null {
-  if (notify === null) {
-    return null;
-  }
-  return {
-    script: frozenAt(notify.path, scripts),
-    with: notify.with,
-    secrets: notify.secrets,
-  };
-}
-
-function outputsOf(
-  outputs: readonly OutputDeclaration[] | null,
-  scripts: ReadonlyMap<string, FrozenScript>,
-): SnapshotOutput[] | null {
-  return (
-    outputs?.map((output) => ({
-      ...output,
-      refresh:
-        output.refresh === null ? null : frozenAt(output.refresh, scripts),
-    })) ?? null
-  );
-}
-
-function frozenServerOf(
-  name: string,
-  servers: ReadonlyMap<string, McpServer>,
-): McpServer {
-  const server = servers.get(name) ?? null;
-  if (server === null) {
-    throw new ArgumentInvalidException(
-      `the MCP server ${name} of a flow was not declared at its launch`,
-    );
-  }
-  return server;
-}
-
 export interface StepAt {
   index: number;
   round: number;
@@ -109,6 +44,7 @@ export interface StepAt {
   masked: boolean;
   item: ItemValue | null;
   args: string | null;
+  variants: VariantValues;
 }
 
 const OUTPUTS_INTRO =
@@ -122,19 +58,19 @@ export interface StepAddition {
   prompt: string;
 }
 
-export interface FlowExpansionInput extends FlowChoiceInput {
-  choices: FlowChoices;
-  scripts: ReadonlyMap<string, FrozenScript>;
-  servers: ReadonlyMap<string, McpServer>;
+export interface FlowExpansionInput
+  extends FlowChoiceInput, SnapshotStepsInput {
   filled: Readonly<Record<string, string>> | null;
+  skills: readonly string[];
 }
 
 @Injectable()
 export class FlowExpansionDomainService {
   public constructor(
-    private readonly ids: StepIdDomainService,
     private readonly inputs: FlowInputDomainService,
     private readonly references: FlowReferenceDomainService,
+    private readonly snapshotSteps: SnapshotStepsDomainService,
+    private readonly overrides: ItemOverrideDomainService,
   ) {}
 
   public chosen({ prompt, flows }: FlowChoiceInput): Flow | null {
@@ -150,6 +86,7 @@ export class FlowExpansionDomainService {
     scripts,
     servers,
     filled,
+    skills,
   }: FlowExpansionInput): Omit<FlowLaunch, "source"> | null {
     const flow = this.chosen({ prompt, flows });
     const definition = flow?.definition ?? null;
@@ -169,11 +106,16 @@ export class FlowExpansionDomainService {
       name: flow.ref.name,
       argument,
       inputs: values,
-      steps: this.stepsOf(definition, { choices, scripts, servers }),
+      steps: this.snapshotSteps.stepsOf(definition, {
+        choices,
+        scripts,
+        servers,
+      }),
       launch: {
         permissionMode,
         fastMode: choices.fastMode,
       },
+      skills: [...skills],
     };
     return {
       flow: snapshot,
@@ -198,6 +140,7 @@ export class FlowExpansionDomainService {
       masked: false,
       item: null,
       args: null,
+      variants: {},
       sessionBefore: null,
     });
   }
@@ -210,7 +153,7 @@ export class FlowExpansionDomainService {
       ...at
     }: StepAt & { seq: number; sessionBefore: string | null },
   ): StepStart {
-    const step = this.skillStep(snapshot, at.index);
+    const step = this.skillStep(snapshot, at);
     return {
       seq,
       prompt: this.promptOf(snapshot, at),
@@ -218,14 +161,15 @@ export class FlowExpansionDomainService {
       effort: step.effort,
       instruction: this.instructionOf(step),
       conversation: this.conversationOf(step, sessionBefore),
+      environment: {},
     };
   }
 
   public promptOf(
     snapshot: FlowSnapshot,
-    { index, round, outputs, masked, item, args }: StepAt,
+    { index, round, outputs, masked, item, args, variants }: StepAt,
   ): string {
-    const step = this.skillStep(snapshot, index);
+    const step = this.skillStep(snapshot, { index, item });
     const { text, data } = this.references.substituted(
       this.textOf(args ?? step.args, snapshot.argument),
       {
@@ -234,6 +178,7 @@ export class FlowExpansionDomainService {
         round,
         masked,
         item: item === null ? null : { step: step.id, value: item },
+        variants,
       },
     );
     const line = text === "" ? `/${step.skill}` : `/${step.skill} ${text}`;
@@ -270,22 +215,27 @@ export class FlowExpansionDomainService {
 
   public questionOf(
     snapshot: FlowSnapshot,
-    { index, round, outputs }: Omit<StepAt, "masked" | "item" | "args">,
+    {
+      index,
+      round,
+      outputs,
+      variants,
+    }: Omit<StepAt, "masked" | "item" | "args">,
   ): string {
-    const step = snapshot.steps[index];
+    const step = snapshot.steps[index] ?? null;
     if (step?.kind !== "ask") {
       throw new ArgumentInvalidException(
         `flow ${snapshot.name} has no ask step ${index}`,
       );
     }
     return this.references.inlined(step.question, {
-      values: { inputs: snapshot.inputs, outputs, round, item: null },
+      values: { inputs: snapshot.inputs, outputs, round, item: null, variants },
       secret: (one) => this.references.isSecretOutput(one, snapshot.steps),
     });
   }
 
   public payloadOf(snapshot: FlowSnapshot, at: StepAt): string {
-    const step = snapshot.steps[at.index];
+    const step = snapshot.steps[at.index] ?? null;
     if (step?.kind === "skill") {
       return this.promptOf(snapshot, { ...at, masked: true });
     }
@@ -310,14 +260,17 @@ export class FlowExpansionDomainService {
         ].join("\n");
   }
 
-  private skillStep(snapshot: FlowSnapshot, index: number): SnapshotSkillStep {
-    const step = snapshot.steps[index];
+  private skillStep(
+    snapshot: FlowSnapshot,
+    { index, item }: Pick<StepAt, "index" | "item">,
+  ): SnapshotSkillStep {
+    const step = snapshot.steps[index] ?? null;
     if (step?.kind !== "skill") {
       throw new ArgumentInvalidException(
         `flow ${snapshot.name} has no skill step ${index}`,
       );
     }
-    return step;
+    return this.overrides.applied(step, item);
   }
 
   private conversationOf(
@@ -391,82 +344,6 @@ export class FlowExpansionDomainService {
         return BETWEEN_WORDS.test(placeholder) ? " " : "";
       })
       .trim();
-  }
-
-  private stepsOf(
-    definition: FlowDefinition,
-    {
-      choices,
-      scripts,
-      servers,
-    }: Pick<FlowExpansionInput, "choices" | "scripts" | "servers">,
-  ): SnapshotStep[] {
-    const steps = definition.steps.flatMap((step) =>
-      step.kind === "unknown" ? [] : [step],
-    );
-    const ids = this.ids.idsOf(steps.map((step) => this.ids.sourceOf(step)));
-    return steps.map((step, index): SnapshotStep => {
-      const id = ids[index] ?? step.id ?? "";
-      if (step.kind === "ask") {
-        return {
-          kind: "ask",
-          id,
-          question: step.question,
-          fields: step.fields,
-          transition: "goes-on",
-          foreach: null,
-          outputs: null,
-          route: routeOf(step.route),
-          notify: notifyOf(step.notify, scripts),
-        };
-      }
-      if (step.kind === "choose") {
-        return {
-          kind: "choose",
-          id,
-          variants: step.variants,
-          question: step.question,
-          judge: step.judge,
-          decides: step.decides,
-          transition: "goes-on",
-          foreach: null,
-          outputs: null,
-          route: routeOf(step.route),
-          notify: notifyOf(step.notify, scripts),
-        };
-      }
-      if (step.kind === "skill") {
-        return {
-          kind: "skill",
-          mcp: step.mcp.map((name) => frozenServerOf(name, servers)),
-          id,
-          skill: step.skill,
-          args: step.args,
-          transition: step.transition,
-          model: step.model ?? definition.model ?? choices.model,
-          effort: step.effort ?? definition.effort ?? choices.effort,
-          session: step.session,
-          foreach: step.foreach,
-          outputs: outputsOf(step.outputs, scripts),
-          route: routeOf(step.route),
-          confirm: step.confirm,
-          notify: notifyOf(step.notify, scripts),
-        };
-      }
-      return {
-        kind: "script",
-        id,
-        script: frozenAt(step.path, scripts),
-        timeoutMs: step.timeoutMs,
-        transition: "goes-on",
-        outputs: outputsOf(step.outputs, scripts),
-        route: routeOf(step.route),
-        secrets: step.secrets,
-        foreach: step.foreach,
-        confirm: step.confirm,
-        notify: notifyOf(step.notify, scripts),
-      };
-    });
   }
 
   private permissionOf(

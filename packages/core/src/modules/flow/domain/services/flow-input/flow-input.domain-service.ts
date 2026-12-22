@@ -86,7 +86,7 @@ export class FlowInputDomainService {
     if (values === null) {
       return argument === "" ? `/${flow}` : argument;
     }
-    const first = values.at(0) ?? null;
+    const first = values.find(({ type }) => type !== "list") ?? null;
     return first === null || first.secret
       ? `/${flow}`
       : `/${flow} ${first.value}`;

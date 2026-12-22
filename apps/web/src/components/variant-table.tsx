@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -14,13 +14,19 @@ import {
   TableHeader,
   TableRow,
 } from "~/components/ui/table";
-import { cellOf, type VariantRow, runNumberLabel } from "~/lib/run-again";
+import {
+  budgetSummaryOf,
+  cellOf,
+  type VariantRow,
+  runNumberLabel,
+} from "~/lib/run-again";
 
 type VariantTableProps = {
   columns: readonly string[];
   rows: readonly VariantRow[];
-  earlier: number;
-  input: string;
+  heading: string | null;
+  note: ReactNode;
+  earlier: number | null;
   onToggle: (at: number) => void;
   onAdd: (cells: Record<string, string>) => void;
 };
@@ -28,30 +34,33 @@ type VariantTableProps = {
 export function VariantTable({
   columns,
   rows,
+  heading,
+  note,
   earlier,
-  input,
   onToggle,
   onAdd,
 }: VariantTableProps) {
   const [adding, setAdding] = useState<Record<string, string> | null>(null);
+  const budget = budgetSummaryOf(rows);
   return (
     <section aria-label="Variants" className="flex flex-col gap-1.5">
       <FieldTitle className="items-baseline">
         <span className="font-medium">Variants</span>
-        <span className="text-note-muted">
-          <span className="font-mono">{input}</span> · one session each, one
-          after the other
-        </span>
+        <span className="text-note-muted">{note}</span>
+        {budget.each === null ? null : (
+          <span className="ml-auto text-note-muted">{budget.each}</span>
+        )}
       </FieldTitle>
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead className="w-6">
-              <span className="sr-only">Runs</span>
+              {heading ?? <span className="sr-only">Runs</span>}
             </TableHead>
             {columns.map((column) => (
               <TableHead key={column}>{column}</TableHead>
             ))}
+            {budget.cells === null ? null : <TableHead>budget</TableHead>}
             <TableHead>
               <span className="sr-only">Result</span>
             </TableHead>
@@ -74,8 +83,13 @@ export function VariantTable({
                   <span className="font-mono">{cellOf(row.value, column)}</span>
                 </TableCell>
               ))}
+              {budget.cells === null ? null : (
+                <TableCell>
+                  <span className="text-note-muted">{budget.cells[index]}</span>
+                </TableCell>
+              )}
               <TableCell className="text-right">
-                {!row.checked && row.ran ? (
+                {earlier !== null && !row.checked && row.ran ? (
                   <Badge variant="change" data-tone="success">
                     {runNumberLabel(earlier)} result kept
                   </Badge>
@@ -99,6 +113,7 @@ export function VariantTable({
                   />
                 </TableCell>
               ))}
+              {budget.cells === null ? null : <TableCell />}
               <TableCell className="text-right">
                 <Button
                   size="xs"

@@ -21,7 +21,7 @@ export interface StepStartContent {
 }
 
 export interface StatusContent {
-  type: "step-result" | "suspended" | "resumed" | "finish";
+  type: "step-result" | "suspended" | "resumed" | "finish" | "budget-reached";
   payload: StatusPayload;
 }
 

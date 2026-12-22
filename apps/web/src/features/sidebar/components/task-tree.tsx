@@ -9,6 +9,10 @@ import { RunRow } from "~/features/sidebar/components/run-row";
 import { SessionRow } from "~/features/sidebar/components/session-row";
 import { StepRow } from "~/features/sidebar/components/step-row";
 import { TaskRow } from "~/features/sidebar/components/task-row";
+import {
+  VariantRow,
+  VariantsRow,
+} from "~/features/sidebar/components/variant-row";
 import { pressesRowShortcut } from "~/features/sidebar/lib/row-shortcut";
 import {
   dropLine,
@@ -151,6 +155,8 @@ export function TaskTree({
     if (
       row.kind === "session" ||
       row.kind === "step" ||
+      row.kind === "variants" ||
+      row.kind === "variant" ||
       row.kind === "new-session"
     ) {
       onNavigate({ selected: row.key, expand: null, collapse: null });
@@ -177,6 +183,18 @@ export function TaskTree({
     onMenu({ key: row.key, x: event.clientX, y: event.clientY });
   };
 
+  const openVariant = ({
+    taskId,
+    runId,
+    open,
+  }: Extract<TreeRow, { kind: "variant" }>): void => {
+    if (open?.kind === "session") {
+      onSessionOpen({ taskId, sessionId: open.sessionId });
+    } else if (open?.kind === "step") {
+      onStepOpen({ taskId, runId, seq: open.seq });
+    }
+  };
+
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
     const { key } = event;
     if (pressesRowShortcut(event, "mark-unread")) {
@@ -198,6 +216,10 @@ export function TaskTree({
       }
       if (row?.kind === "step") {
         onStepOpen({ taskId: row.taskId, runId: row.runId, seq: row.step.seq });
+        return;
+      }
+      if (row?.kind === "variant") {
+        openVariant(row);
         return;
       }
       if (row?.kind !== "session") return;
@@ -323,6 +345,10 @@ export function TaskTree({
             drop={edge === "bottom" ? edge : null}
           />
         );
+      case "variants":
+        return <VariantsRow row={row} selected={row.key === active} />;
+      case "variant":
+        return <VariantRow row={row} selected={row.key === active} />;
       case "new-session":
         return (
           <NewSessionRow

@@ -1,0 +1,365 @@
+import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import type {
+  FlowSnapshot,
+  SnapshotChooseStep,
+  SnapshotScriptStep,
+  SnapshotStep,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
+import { describe, expect, it } from "vitest";
+
+const LAUNCHED = new Date("2026-12-01T10:00:00.000Z");
+const LATER = new Date("2026-12-01T10:05:00.000Z");
+
+function script(id: string): SnapshotScriptStep {
+  return {
+    kind: "script",
+    confirm: false,
+    foreach: null,
+    variantStep: null,
+    id,
+    script: {
+      level: "project",
+      root: "/code/platform",
+      path: `scripts/${id}.sh`,
+      fingerprint: "f1",
+      content: "exit 0\n",
+    },
+    timeoutMs: 600_000,
+    transition: "goes-on",
+    outputs: null,
+    route: null,
+    secrets: [],
+    notify: null,
+  };
+}
+
+const TRY: SnapshotStep = {
+  ...script("try"),
+  foreach: "careful\nterse",
+  variantStep: { keep: "artifacts", state: [], budget: null },
+};
+
+const PICK: SnapshotChooseStep = {
+  kind: "choose",
+  id: "pick",
+  variants: "try",
+  question: null,
+  judge: null,
+  decides: false,
+  transition: "goes-on",
+  foreach: null,
+  outputs: null,
+  route: null,
+  notify: null,
+};
+
+const SHIP = script("ship");
+
+const PERSON = {
+  kind: "person" as const,
+  by: null,
+  via: null,
+  note: null,
+  script: null,
+};
+
+function launched(...steps: SnapshotStep[]): FlowRunAggregate {
+  const snapshot: FlowSnapshot = {
+    name: "try-ab",
+    argument: "",
+    inputs: [],
+    steps,
+    launch: null,
+    skills: null,
+  };
+  const run = FlowRunAggregate.start({
+    id: "run-1",
+    taskId: "task-1",
+    sessionId: null,
+    key: "r1",
+    ref: { level: "project", repoPath: "/code/platform", name: "try-ab" },
+    source: { kind: "working-tree" },
+    snapshot,
+    at: LAUNCHED,
+  });
+  run.saved();
+  return run;
+}
+
+function ended(
+  run: FlowRunAggregate,
+  { seq, status = "success" }: { seq: number; status?: "success" | "failed" },
+) {
+  return run.scriptEnded({
+    seq,
+    status,
+    outputs: {},
+    nextSessionId: null,
+    at: LATER,
+  });
+}
+
+function setAside(run: FlowRunAggregate, seq: number) {
+  return run.variantSetAside({
+    seq,
+    outcome: { kind: "set-aside" },
+    nextSessionId: null,
+    at: LATER,
+  });
+}
+
+function ready(run: FlowRunAggregate) {
+  return run.variantsReady({
+    seq: 0,
+    outcome: { kind: "start", commit: "c0" },
+    nextSessionId: null,
+    at: LATER,
+  });
+}
+
+function played(): FlowRunAggregate {
+  const run = launched(TRY, PICK, SHIP);
+  ready(run);
+  ended(run, { seq: 1 });
+  setAside(run, 1);
+  ended(run, { seq: 2 });
+  setAside(run, 2);
+  return run;
+}
+
+describe("FlowRunAggregate, a variant step", () => {
+  it("waits for the start snapshot before its first variant plays", () => {
+    const run = launched(TRY, PICK, SHIP);
+
+    expect(run.key).toBe("r1");
+    expect(run.variantPhase()).toStrictEqual({ kind: "starting", seq: 0 });
+    expect(run.steps.map(({ seq }) => seq)).toStrictEqual([0]);
+
+    const gone = ready(run);
+
+    expect(gone.kind).toBe("next");
+    expect(run.currentStep()?.item?.value).toBe("careful");
+    expect(run.variantPhase()).toStrictEqual({ kind: "playing", seq: 0 });
+  });
+
+  it("sets each ended variant aside before the next one plays from the same start", () => {
+    const run = launched(TRY, PICK, SHIP);
+    ready(run);
+
+    ended(run, { seq: 1 });
+
+    expect(run.variantPhase()).toStrictEqual({ kind: "setting-aside", seq: 1 });
+    expect(run.currentStep()?.seq).toBe(1);
+    expect(run.currentStep()?.status).toBe("success");
+
+    setAside(run, 1);
+
+    expect(run.currentStep()?.item?.value).toBe("terse");
+    expect(run.variantPhase()).toStrictEqual({ kind: "playing", seq: 0 });
+  });
+
+  it("collects the variants once the last one is set aside, and goes on to the choose step", () => {
+    const run = played();
+
+    expect(run.currentStep()?.stepId).toBe("pick");
+    expect(run.status).toBe("suspended");
+    expect(run.variantPhase()).toBeNull();
+  });
+
+  it("fails the step, held, when a variant fails, once that variant is set aside", () => {
+    const run = launched(TRY, PICK, SHIP);
+    ready(run);
+
+    ended(run, { seq: 1, status: "failed" });
+
+    expect(run.variantPhase()).toStrictEqual({ kind: "setting-aside", seq: 1 });
+    expect(run.stepAt(0)?.endedAt).toBeNull();
+
+    setAside(run, 1);
+
+    expect(run.stepAt(0)?.status).toBe("failed");
+    expect(run.status).toBe("waiting");
+    expect(run.variantPhase()).toBeNull();
+  });
+
+  it("fails the step, held, when the start snapshot cannot be taken, and asks for it again on Retry", () => {
+    const run = launched(TRY, PICK, SHIP);
+
+    run.variantsReady({
+      seq: 0,
+      outcome: { kind: "failed", reason: "git is missing" },
+      nextSessionId: null,
+      at: LATER,
+    });
+
+    expect(run.stepAt(0)?.status).toBe("failed");
+    expect(run.stepAt(0)?.failure).toBe("git is missing");
+    expect(run.status).toBe("waiting");
+    expect(run.variantPhase()).toBeNull();
+
+    run.rerun({ seq: 0, sessionId: null, at: LATER });
+
+    expect(run.variantPhase()).toStrictEqual({ kind: "starting", seq: 0 });
+    expect(run.stepAt(0)?.failure).toBeNull();
+  });
+
+  it("asks to keep the variant answered before the next step starts, and goes on once it is kept", () => {
+    const run = played();
+
+    const answered = run.answered({
+      seq: 3,
+      answer: "terse",
+      fields: {},
+      answerer: PERSON,
+      nextSessionId: null,
+      at: LATER,
+    });
+
+    expect(answered.kind).toBe("held");
+    expect(run.currentStep()?.stepId).toBe("pick");
+    expect(run.variantPhase()).toStrictEqual({ kind: "keeping", seq: 3 });
+    expect(run.keptLabel(3)).toBe("terse");
+
+    const kept = run.variantKept({
+      seq: 3,
+      outcome: { kind: "kept" },
+      nextSessionId: null,
+      at: LATER,
+    });
+
+    expect(kept.kind).toBe("next");
+    expect(run.currentStep()?.stepId).toBe("ship");
+    expect(run.variantPhase()).toBeNull();
+  });
+
+  it("fails the choose step, held, when the winner does not merge, and keeps it again on Retry", () => {
+    const run = played();
+    run.answered({
+      seq: 3,
+      answer: "terse",
+      fields: {},
+      answerer: PERSON,
+      nextSessionId: null,
+      at: LATER,
+    });
+
+    run.variantKept({
+      seq: 3,
+      outcome: { kind: "conflict", paths: ["a.txt"] },
+      nextSessionId: null,
+      at: LATER,
+    });
+
+    expect(run.stepAt(3)?.status).toBe("failed");
+    expect(run.stepAt(3)?.failure).toBe(
+      "The worktree and the kept variant both changed a.txt, so Keep wrote nothing.",
+    );
+    expect(run.status).toBe("waiting");
+    expect(run.variantPhase()).toBeNull();
+
+    run.rerun({ seq: 3, sessionId: null, at: LATER });
+
+    expect(run.variantPhase()).toStrictEqual({ kind: "keeping", seq: 3 });
+    expect(run.stepAt(3)?.failure).toBeNull();
+  });
+
+  it("asks to set aside and keep from the start snapshot it was given, and from none when the variants share the worktree", () => {
+    const run = launched(TRY, PICK, SHIP);
+    ready(run);
+    ended(run, { seq: 1 });
+
+    expect(run.variantRequest()).toMatchObject({
+      kind: "setting-aside",
+      start: "c0",
+    });
+
+    const shared = launched(TRY, PICK, SHIP);
+    shared.variantsReady({
+      seq: 0,
+      outcome: { kind: "shared" },
+      nextSessionId: null,
+      at: LATER,
+    });
+    ended(shared, { seq: 1 });
+
+    expect(shared.variantRequest()).toMatchObject({
+      kind: "setting-aside",
+      start: null,
+    });
+  });
+
+  it("asks to keep a winner played in this run as no kept result", () => {
+    const run = played();
+    run.answered({
+      seq: 3,
+      answer: "terse",
+      fields: {},
+      answerer: PERSON,
+      nextSessionId: null,
+      at: LATER,
+    });
+
+    expect(run.variantRequest()).toMatchObject({
+      kind: "keeping",
+      start: "c0",
+      keptResult: false,
+    });
+  });
+
+  it("records why a variant could not be set aside on the variant", () => {
+    const run = launched(TRY, PICK, SHIP);
+    ready(run);
+    ended(run, { seq: 1 });
+
+    run.variantSetAside({
+      seq: 1,
+      outcome: {
+        kind: "failed",
+        reason: "Git could not snapshot the worktree.",
+      },
+      nextSessionId: null,
+      at: LATER,
+    });
+
+    expect(run.stepAt(1)?.failure).toBe("Git could not snapshot the worktree.");
+    expect(run.stepAt(0)?.status).toBe("failed");
+  });
+
+  it("ignores an answer from git for a step that is not waiting for it", () => {
+    const run = launched(TRY, PICK, SHIP);
+
+    expect(setAside(run, 1).kind).toBe("ignored");
+    expect(
+      run.variantKept({
+        seq: 0,
+        outcome: { kind: "kept" },
+        nextSessionId: null,
+        at: LATER,
+      }).kind,
+    ).toBe("ignored");
+    ready(run);
+    expect(ready(run).kind).toBe("ignored");
+  });
+
+  it("ends the run at once when it is canceled while a variant is set aside", () => {
+    const run = launched(TRY, PICK, SHIP);
+    ready(run);
+    ended(run, { seq: 1 });
+
+    expect(run.cancel(LATER)).toBe(true);
+    expect(run.status).toBe("canceled");
+    expect(run.variantPhase()).toBeNull();
+  });
+
+  it("plays a foreach: step no choose: step names one item after the other, as before", () => {
+    const run = launched({ ...TRY, variantStep: null }, SHIP);
+
+    expect(run.currentStep()?.seq).toBe(1);
+    expect(run.variantPhase()).toBeNull();
+
+    ended(run, { seq: 1 });
+
+    expect(run.currentStep()?.seq).toBe(2);
+    expect(run.variantPhase()).toBeNull();
+  });
+});

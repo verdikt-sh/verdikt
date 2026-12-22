@@ -128,6 +128,7 @@ export class FlowRunAgainService {
     const next = FlowRunAggregate.startAgain({
       id: uuidV7(at),
       taskId: run.taskId,
+      key: await this.keyOf(run.taskId),
       sessionId: randomUUID(),
       ref: launch.ref,
       source: launch.source,
@@ -169,5 +170,9 @@ export class FlowRunAgainService {
   private async nextNumberOf(run: FlowRunAggregate): Promise<number> {
     const runs = await this.runs.ofTasks([run.taskId]);
     return run.nextNumberIn(runs);
+  }
+
+  private async keyOf(taskId: string): Promise<string> {
+    return `r${String((await this.runs.ofTasks([taskId])).length + 1)}`;
   }
 }

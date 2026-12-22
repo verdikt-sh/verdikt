@@ -29,6 +29,12 @@
   --success: oklch(0.5 0.13 154);
   --warning: oklch(0.55 0.13 65);
   --info: oklch(0.5 0.19 264);
+  --variant-1: oklch(0.56 0.12 215);
+  --variant-2: oklch(0.56 0.2 335);
+  --variant-3: oklch(0.54 0.2 295);
+  --variant-4: oklch(0.56 0.13 115);
+  --variant-5: oklch(0.56 0.11 185);
+  --variant-6: oklch(0.6 0.16 45);
   --diff-added: oklch(0.75 0.16 154 / 24%);
   --diff-added-foreground: oklch(0.45 0.13 154);
   --diff-removed: oklch(0.72 0.17 22 / 22%);
@@ -98,6 +104,12 @@
   --success: oklch(0.75 0.16 154);
   --warning: oklch(0.82 0.14 84);
   --info: oklch(0.72 0.15 262);
+  --variant-1: oklch(0.74 0.12 215);
+  --variant-2: oklch(0.74 0.17 335);
+  --variant-3: oklch(0.72 0.16 295);
+  --variant-4: oklch(0.78 0.14 115);
+  --variant-5: oklch(0.76 0.11 185);
+  --variant-6: oklch(0.76 0.14 45);
   --diff-added: oklch(0.72 0.17 154 / 22%);
   --diff-added-foreground: oklch(0.85 0.15 154);
   --diff-removed: oklch(0.68 0.19 22 / 22%);
@@ -161,6 +173,12 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-info: var(--info);
+  --color-variant-1: var(--variant-1);
+  --color-variant-2: var(--variant-2);
+  --color-variant-3: var(--variant-3);
+  --color-variant-4: var(--variant-4);
+  --color-variant-5: var(--variant-5);
+  --color-variant-6: var(--variant-6);
   --color-callout-important: var(--callout-important);
   --color-diff-added: var(--diff-added);
   --color-diff-added-foreground: var(--diff-added-foreground);

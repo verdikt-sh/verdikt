@@ -24,6 +24,7 @@ import { taskContract } from "./task.contract.js";
 import { teamContract } from "./team.contract.js";
 export type { ActivityFlow, TaskActivity } from "./team.contract.js";
 import { terminalContract } from "./terminal.contract.js";
+import { variantContract } from "./variant.contract.js";
 
 export const hostContract = {
   system: systemContract,
@@ -51,6 +52,7 @@ export const hostContract = {
   notification: notificationContract,
   taskPanel: taskPanelContract,
   problemReport: problemReportContract,
+  variant: variantContract,
 };
 
 export type HostContract = typeof hostContract;

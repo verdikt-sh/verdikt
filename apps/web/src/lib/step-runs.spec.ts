@@ -8,11 +8,14 @@ import type {
 import { describe, expect, it } from "vitest";
 
 import {
+  leftVariantAt,
   stepRunsAt,
   roundText,
   runSummary,
   stepLabel,
   stepLines,
+  variantMarkOf,
+  variantPartAt,
 } from "~/lib/step-runs";
 
 function sessionStepRun(
@@ -25,6 +28,8 @@ function sessionStepRun(
     round: stepRun.round ?? 0,
     looped: stepRun.looped ?? false,
     kept: false,
+    variants: null,
+    keepFailure: null,
     status: stepRun.status ?? "success",
     target: { kind: "session", sessionId: stepRun.sessionId },
     item: stepRun.item ?? null,
@@ -280,6 +285,282 @@ describe("stepLines", () => {
       [script(0, null)],
     );
     expect([line?.state, line?.note]).toEqual(["Working", null]);
+  });
+});
+
+function variant(
+  over: Partial<NonNullable<StepRun["variants"]>[number]> & {
+    label: string;
+    rank: number;
+  },
+): NonNullable<StepRun["variants"]>[number] {
+  return {
+    status: null,
+    kept: null,
+    skill: "implement",
+    model: "opus",
+    dir: `.verdikt/runs/r1/try/${over.label}`,
+    documents: `variants/${over.label}`,
+    seq: null,
+    budget: null,
+    budgetReached: false,
+    failure: null,
+    ...over,
+  };
+}
+
+function tried(variants: NonNullable<StepRun["variants"]>): StepsOfRun {
+  const played = variants.filter((one) => one.seq !== null);
+  return {
+    startedAt: "2026-12-18T10:00:00.000Z",
+    base: "origin/main",
+    steps: [
+      row({
+        id: "try",
+        status: played.some((one) => one.status === "running")
+          ? "running"
+          : "success",
+        stepRuns: played.map((one, index) => ({
+          ...sessionStepRun(one.seq ?? 0, {
+            stepId: "try",
+            sessionId: `s${String(index)}`,
+            status: one.status ?? "success",
+            item: { index, count: variants.length, label: one.label },
+            ...(one.status === "running" ? { endedAt: null } : {}),
+          }),
+          variants,
+        })),
+      }),
+    ],
+  };
+}
+
+describe("stepLines, a step of variants", () => {
+  it("counts every variant, says which one plays, and lists the queued ones with no link", () => {
+    const [line] = stepLines(
+      tried([
+        variant({ label: "careful", rank: 1, status: "success", seq: 1 }),
+        variant({
+          label: "deep",
+          rank: 2,
+          status: "running",
+          seq: 2,
+          model: null,
+          skill: null,
+        }),
+        variant({
+          label: "terse",
+          rank: 3,
+          skill: "terse-plan",
+          model: "haiku",
+        }),
+      ]),
+      [],
+    );
+
+    expect(line).toMatchObject({
+      pill: "3 variants",
+      state: "variant 2 of 3",
+      listsRuns: false,
+    });
+    expect(
+      line?.variants?.map(({ label, rank, note, target, colour }) => ({
+        label,
+        rank,
+        note,
+        target,
+        colour,
+      })),
+    ).toEqual([
+      {
+        label: "careful",
+        rank: 1,
+        note: "skill /implement · opus · changes set aside",
+        target: { kind: "session", sessionId: "s0" },
+        colour: null,
+      },
+      {
+        label: "deep",
+        rank: 2,
+        note: "Working",
+        target: { kind: "session", sessionId: "s1" },
+        colour: null,
+      },
+      {
+        label: "terse",
+        rank: 3,
+        note: "skill /terse-plan · haiku · queued, starts from the same point",
+        target: null,
+        colour: null,
+      },
+    ]);
+  });
+
+  it("says which variant was kept once the choice is made, and lists no variants for an ordinary foreach", () => {
+    const [line] = stepLines(
+      tried([
+        variant({
+          label: "careful",
+          rank: 1,
+          status: "success",
+          seq: 1,
+          kept: "not-kept",
+        }),
+        variant({
+          label: "terse",
+          rank: 2,
+          status: "failed",
+          seq: 2,
+          kept: "kept",
+        }),
+      ]),
+      [],
+    );
+
+    expect(line?.state).toBe("Done");
+    expect(line?.variants?.map(({ note }) => note)).toEqual([
+      "skill /implement · opus · not kept",
+      "skill /implement · opus · kept",
+    ]);
+    expect(line?.variants?.map(({ colour }) => colour)).toEqual([
+      "bg-variant-1",
+      "bg-variant-2",
+    ]);
+    expect(stepLines(LOOPED, [])[0]?.variants).toBeNull();
+  });
+
+  it("says budget reached for a variant stopped at its budget, with its declared limit and never a count of tokens used", () => {
+    const stopped = variant({
+      label: "careful",
+      rank: 1,
+      status: "success",
+      seq: 1,
+      budget: { minutes: 30, tokens: 400_000 },
+      budgetReached: true,
+    });
+    const variants = [
+      stopped,
+      variant({ label: "terse", rank: 2, status: "running", seq: 2 }),
+    ];
+    const [line] = stepLines(tried(variants), []);
+
+    expect(line?.variants?.map(({ note }) => note)).toEqual([
+      "skill /implement · opus · budget reached",
+      "skill /implement · opus · Working",
+    ]);
+    expect(line?.variants?.some(({ note }) => /\d|tokens/u.test(note))).toBe(
+      false,
+    );
+    expect(variants.map((one) => variantMarkOf(one))).toEqual([
+      "budget reached",
+      "working",
+    ]);
+    expect(variantMarkOf({ ...stopped, kept: "not-kept" })).toBe("not kept");
+  });
+
+  it("carries why a variant could not be set aside and why its keep failed, and nothing when all went well", () => {
+    const steps = tried([
+      variant({
+        label: "careful",
+        rank: 1,
+        status: "failed",
+        seq: 1,
+        failure: "Its changes could not be set aside.",
+      }),
+      variant({ label: "terse", rank: 2, status: "success", seq: 2 }),
+    ]);
+    const [line] = stepLines(steps, []);
+
+    expect(line?.variants?.map(({ failure }) => failure)).toEqual([
+      "Its changes could not be set aside.",
+      null,
+    ]);
+    expect(line?.keepFailure).toBeNull();
+
+    const [kept] = stepLines(
+      {
+        ...steps,
+        steps: steps.steps.map((step) => ({
+          ...step,
+          stepRuns: step.stepRuns.map((stepRun) => ({
+            ...stepRun,
+            keepFailure: "The winner could not be applied.",
+          })),
+        })),
+      },
+      [],
+    );
+    expect(kept?.keepFailure).toBe("The winner could not be applied.");
+  });
+});
+
+describe("leftVariantAt", () => {
+  const variants = [
+    { label: "careful", rank: 1, kept: "kept" as const, seq: 1 },
+    { label: "terse", rank: 2, kept: "not-kept" as const, seq: 2 },
+  ].map((listed) => ({
+    status: "success" as const,
+    skill: null,
+    model: null,
+    dir: null,
+    documents: `variants/${listed.label}`,
+    budget: null,
+    budgetReached: false,
+    failure: null,
+    ...listed,
+  }));
+  const runs: TaskRun[] = [
+    {
+      taskId: "task-1",
+      runId: "run-1",
+      flowName: "ship",
+      number: 1,
+      keptFrom: null,
+      numbered: false,
+      status: "success",
+      stepIndex: 1,
+      stepCount: 2,
+      outputs: [],
+      steps: variants.map(({ seq, label }) => ({
+        seq,
+        stepId: "try",
+        round: 0,
+        looped: false,
+        kept: false,
+        variants,
+        keepFailure: null,
+        status: "success",
+        target: { kind: "session", sessionId: `s${String(seq)}` },
+        item: { index: seq - 1, count: 2, label },
+      })),
+    },
+  ];
+
+  it("finds the variant a step run played when it was not kept, with the target of its run", () => {
+    expect(leftVariantAt(runs, { runId: "run-1", seq: 2 })).toEqual({
+      variant: variants[1],
+      target: { kind: "session", sessionId: "s2" },
+    });
+    expect(leftVariantAt(runs, { runId: "run-1", seq: 1 })).toBeNull();
+    expect(leftVariantAt(runs, { runId: "run-2", seq: 2 })).toBeNull();
+  });
+
+  it("tells the landing of a variant step and its variants apart from the other step runs", () => {
+    expect(variantPartAt(runs, { kind: "step", runId: "run-1", seq: 0 })).toBe(
+      "parent",
+    );
+    expect(variantPartAt(runs, { kind: "session", sessionId: "s2" })).toBe(
+      "variant",
+    );
+    expect(
+      variantPartAt(runs, { kind: "step", runId: "run-1", seq: 3 }),
+    ).toBeNull();
+    expect(
+      variantPartAt(runs, { kind: "step", runId: "run-2", seq: 0 }),
+    ).toBeNull();
+    expect(
+      variantPartAt(runs, { kind: "session", sessionId: "s9" }),
+    ).toBeNull();
   });
 });
 

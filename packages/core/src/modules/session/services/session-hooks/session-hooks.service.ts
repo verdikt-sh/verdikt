@@ -46,6 +46,7 @@ import { SessionEventLogService } from "@repo/core/modules/session/services/sess
 import { SessionReplyFinishService } from "@repo/core/modules/session/services/session-reply-finish/session-reply-finish.service";
 import { SessionStatusReportService } from "@repo/core/modules/session/services/session-status-report/session-status-report.service";
 import { SessionStatusService } from "@repo/core/modules/session/services/session-status/session-status.service";
+import { SessionUsageService } from "@repo/core/modules/session/services/session-usage/session-usage.service";
 import {
   type QueuedSession,
   SessionWriteService,
@@ -126,6 +127,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     private readonly skillCalls: SkillCallDomainService,
     private readonly sentences: FrictionSentenceDomainService,
     private readonly outputs: StepOutputDomainService,
+    private readonly usage: SessionUsageService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session-hooks" });
@@ -192,6 +194,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     this.sessionOfToken.delete(start.token);
     this.starts.delete(sessionId);
     this.finishes.forget(sessionId);
+    this.usage.forget(sessionId);
   }
 
   public async beforeApplicationShutdown(): Promise<void> {
@@ -366,6 +369,11 @@ export class SessionHooksService implements BeforeApplicationShutdown {
       });
     }
     this.calledSkill({ queued, start, report, facts, at });
+    void this.usage.heard(queued.sessionId, {
+      event: report.event,
+      file: facts.conversationFile,
+      taskId: start.taskId,
+    });
     if (report.event === "PostToolUse" && facts.writtenFile !== null) {
       this.events.publish(
         new SessionFileWrittenEvent(

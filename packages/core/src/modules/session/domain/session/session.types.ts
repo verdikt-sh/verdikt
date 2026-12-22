@@ -52,6 +52,7 @@ export interface StepStart {
   effort: SessionEffort;
   instruction: string | null;
   conversation: StepConversation;
+  environment: Record<string, string>;
 }
 
 export const HOOK_EVENTS = [

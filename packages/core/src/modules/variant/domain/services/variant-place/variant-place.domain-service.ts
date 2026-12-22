@@ -1,0 +1,85 @@
+import { Injectable } from "@nestjs/common";
+import type { VariantPlace } from "@repo/core/modules/flow/domain/flow/variant.types";
+import {
+  absoluteVariantDirOf,
+  namesAVariant,
+  VARIANT_RUNS_FOLDER,
+  VARIANT_START_FOLDER,
+  type VariantDir,
+} from "@repo/sdk/variant-path";
+
+const DOCUMENTS = "documents";
+const STATE = "state";
+const FILES = "files";
+
+export interface VariantStepPlace {
+  worktree: string;
+  taskId: string;
+  key: string;
+  folder: string;
+}
+
+export interface VariantDirPlace {
+  step: VariantStepPlace;
+  slug: string;
+}
+
+@Injectable()
+export class VariantPlaceDomainService {
+  public stepOf(
+    { worktree, taskId }: { worktree: string; taskId: string },
+    place: VariantPlace,
+  ): VariantStepPlace {
+    return { worktree, taskId, key: place.key, folder: place.folder };
+  }
+
+  public dirPlaceOf(
+    { worktree, taskId }: { worktree: string; taskId: string },
+    { key, folder, slug }: VariantDir,
+  ): VariantDirPlace | null {
+    return namesAVariant({ key, folder, slug })
+      ? { step: { worktree, taskId, key, folder }, slug }
+      : null;
+  }
+
+  public pathIn(worktree: string, absolute: string): string {
+    return absolute.slice(worktree.length + 1);
+  }
+
+  public runsFolder(worktree: string): string {
+    return `${worktree}/${VARIANT_RUNS_FOLDER}`;
+  }
+
+  public taskRefs(taskId: string): string {
+    return `refs/verdikt/runs/${taskId}/`;
+  }
+
+  public startRef(step: VariantStepPlace): string {
+    return this.refOf(step, VARIANT_START_FOLDER);
+  }
+
+  public refOf(step: VariantStepPlace, slug: string): string {
+    return `${this.taskRefs(step.taskId)}${step.key}/${step.folder}/${slug}`;
+  }
+
+  public startFolder(step: VariantStepPlace): string {
+    return this.folderOf(step, VARIANT_START_FOLDER);
+  }
+
+  public folderOf(step: VariantStepPlace, slug: string): string {
+    const { worktree, key, folder } = step;
+    return absoluteVariantDirOf(worktree, { key, folder, slug });
+  }
+
+  public documentsOf(folder: string): string {
+    return `${folder}/${DOCUMENTS}`;
+  }
+
+  public stateOf(folder: string, path: string): string {
+    return `${folder}/${STATE}/${path}`;
+  }
+
+  public filesOf(folder: string): string {
+    return `${folder}/${FILES}`;
+  }
+}

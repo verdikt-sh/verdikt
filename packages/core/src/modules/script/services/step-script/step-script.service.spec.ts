@@ -1,4 +1,5 @@
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
+import { FlowBudgetReachedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-budget-reached.event";
 import { FlowRunStoppedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-stopped.event";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import {
@@ -8,6 +9,7 @@ import {
   type ItemValue,
   type OutputsByStep,
   type ScriptStepEndInput,
+  type VariantPlace,
 } from "@repo/core/modules/flow/flow.service";
 import {
   STEP_SCRIPT_RUN_REPOSITORY,
@@ -18,6 +20,7 @@ import { ScriptService } from "@repo/core/modules/script/script.service";
 import type { StepScriptRunResponseDto } from "@repo/core/modules/script/script.service";
 import { StepScriptViewService } from "@repo/core/modules/script/services/step-script/step-script-view.service";
 import { StepScriptService } from "@repo/core/modules/script/services/step-script/step-script.service";
+import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import {
   bootScripts,
@@ -103,6 +106,7 @@ describe("StepScriptService", () => {
       declared = null,
       secrets = [],
       item = null,
+      variant = null,
     }: {
       timeoutMs?: number;
       steps?: OutputsByStep;
@@ -110,6 +114,7 @@ describe("StepScriptService", () => {
       declared?: string[] | null;
       secrets?: string[];
       item?: ItemValue | null;
+      variant?: VariantPlace | null;
     } = {},
   ): void {
     bed.events.publish(
@@ -127,6 +132,9 @@ describe("StepScriptService", () => {
         secrets,
         steps,
         item,
+        runKey: "r1",
+        stepId: "check",
+        variant,
       }),
     );
   }
@@ -178,6 +186,9 @@ describe("StepScriptService", () => {
         VERDIKT_INPUT_ARGUMENTS: "the login form",
         VERDIKT_FLOW_DIR: WORKTREE,
         VERDIKT_STEP_RUN_ID: `${RUN_ID}/1/1`,
+        VERDIKT_RUN: "r1",
+        VERDIKT_STEP: "check",
+        VERDIKT_VARIANT: "",
       }),
     });
     expect(JSON.parse(bed.processes.written(FIRST_PID)[0] ?? "")).toEqual({
@@ -203,6 +214,32 @@ describe("StepScriptService", () => {
       seq: 1,
       status: "success",
       outputs: {},
+    });
+  });
+
+  it("gives a variant its run, its step, its label and the folder for its artifacts", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+
+    start(script, {
+      item: "careful",
+      variant: {
+        key: "r1",
+        stepId: "try",
+        folder: "try.2",
+        label: "Careful",
+        slug: "careful",
+      },
+    });
+    await spawned();
+
+    expect(bed.processes.spawned[0]?.env).toMatchObject({
+      VERDIKT_RUN: "r1",
+      VERDIKT_STEP: "check",
+      VERDIKT_VARIANT: "Careful",
+      VERDIKT_ARTIFACTS_DIR: `${WORKTREE}/.verdikt/runs/r1/try.2/careful`,
     });
   });
 
@@ -382,6 +419,29 @@ describe("StepScriptService", () => {
       status: "failed",
       ending: "worktree-failed",
     });
+    expect(bed.processes.spawned).toHaveLength(0);
+  });
+
+  it("ends a first step script as stopped, and runs nothing, when its task goes off while it waits for the worktree", async () => {
+    bed = await bootScripts();
+    ended = vi.fn((_input: ScriptStepEndInput) => Promise.resolve());
+    vi.spyOn(bed.module.get(FlowService), "scriptStepEnded").mockImplementation(
+      ended,
+    );
+    await seedFlowRun(bed.module, { runId: RUN_ID, taskId: scriptTaskId(1) });
+    const script = frozen();
+    await trusted(script);
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+
+    start(script);
+    await expect(view()).resolves.toMatchObject({ status: "running" });
+    bed.events.publish(new TaskStateChangedEvent(scriptTaskId(1), "off"));
+
+    await expect(settled()).resolves.toMatchObject({
+      status: "failed",
+      ending: "stopped",
+    });
+    await bed.createTask({ index: 1, title: "Fix the login" });
     expect(bed.processes.spawned).toHaveLength(0);
   });
 
@@ -589,6 +649,31 @@ describe("StepScriptService", () => {
     expect(await settled()).toMatchObject({
       status: "failed",
       ending: "stopped",
+    });
+  });
+
+  it("stops the script of a variant that reached its budget, and keeps that it ended on its budget", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+
+    start(script);
+    await spawned();
+    bed.events.publish(
+      new FlowBudgetReachedEvent({
+        runId: RUN_ID,
+        taskId: scriptTaskId(1),
+        seq: 1,
+        flow: "ship-compare",
+        label: "careful",
+        kind: "script",
+      }),
+    );
+
+    expect(await settled()).toMatchObject({
+      status: "success",
+      ending: "budget",
     });
   });
 

@@ -10,6 +10,10 @@ export type RunRowKey = `run:${string}/${string}`;
 
 export type StepRowKey = `step:${string}/${string}/${number}`;
 
+export type VariantsRowKey = `variants:${string}/${string}/${number}`;
+
+export type VariantRowKey = `variant:${string}/${string}/${number}/${number}`;
+
 export function taskRowKey(taskId: string): TaskRowKey {
   return `task:${taskId}`;
 }
@@ -39,6 +43,25 @@ export function stepRowKey({
   seq: number;
 }): StepRowKey {
   return `step:${taskId}/${runId}/${seq}`;
+}
+
+export function variantsRowKey({
+  taskId,
+  runId,
+  seq,
+}: {
+  taskId: string;
+  runId: string;
+  seq: number;
+}): VariantsRowKey {
+  return `variants:${taskId}/${runId}/${seq}`;
+}
+
+export function variantRowKey(
+  { taskId, runId, seq }: { taskId: string; runId: string; seq: number },
+  rank: number,
+): VariantRowKey {
+  return `variant:${taskId}/${runId}/${seq}/${rank}`;
 }
 
 export function rowKeysOf(run: TaskRun): string[] {

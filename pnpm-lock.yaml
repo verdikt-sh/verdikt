@@ -786,6 +786,9 @@ importers:
       '@repo/logging':
         specifier: workspace:*
         version: link:../logging
+      '@repo/sdk':
+        specifier: workspace:*
+        version: link:../sdk
       '@repo/server-contract':
         specifier: workspace:*
         version: link:../server-contract

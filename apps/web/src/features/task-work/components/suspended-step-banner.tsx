@@ -61,6 +61,7 @@ export function SuspendedStepBanner({
     return (
       <ChoiceCard
         key={`${run.runId}:${String(run.seq)}`}
+        taskId={taskId}
         run={run}
         choice={run.suspension}
       />

@@ -24,12 +24,18 @@ const host = vi.hoisted(() => ({
   runStep: vi.fn<(input: unknown) => Promise<unknown>>(),
   step: vi.fn<(input: unknown) => Promise<unknown>>(),
   watchStep: vi.fn<(input: unknown) => Promise<AsyncIterable<unknown>>>(),
+  taskRuns: vi.fn<(input: unknown) => Promise<unknown>>(),
+  documents: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   const client = {
-    flow: { runStep: (input: unknown) => host.runStep(input) },
+    flow: {
+      runStep: (input: unknown) => host.runStep(input),
+      taskRuns: (input: unknown) => host.taskRuns(input),
+    },
+    document: { list: (input: unknown) => host.documents(input) },
     script: {
       step: (input: unknown) => host.step(input),
       watchStep: (input: unknown) => host.watchStep(input),
@@ -146,6 +152,8 @@ beforeEach(() => {
   for (const call of Object.values(host)) call.mockReset();
   host.runStep.mockResolvedValue({ run: RUN, seq: 1, taskId: TASK_ID });
   host.watchStep.mockResolvedValue(noChange());
+  host.taskRuns.mockResolvedValue({ runs: [] });
+  host.documents.mockResolvedValue({ documents: [] });
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
 });
@@ -445,4 +453,66 @@ it("says a script step rejected before it ran ended its run, rather than loading
   expect(
     screen.queryByRole("status", { name: "Loading" }),
   ).not.toBeInTheDocument();
+});
+
+it("shows what is left of a variant that was not kept, rather than its step", async () => {
+  const variants = [
+    { label: "careful", rank: 1, kept: "kept" as const, seq: 0 },
+    { label: "terse", rank: 2, kept: "not-kept" as const, seq: 1 },
+  ].map((variant) => ({
+    status: "success" as const,
+    skill: "implement",
+    model: null,
+    dir: null,
+    documents: `variants/${variant.label}`,
+    ...variant,
+  }));
+  host.taskRuns.mockResolvedValue({
+    runs: [
+      {
+        taskId: TASK_ID,
+        runId: RUN_ID,
+        flowName: "ship",
+        number: 1,
+        keptFrom: null,
+        numbered: false,
+        status: "success",
+        stepIndex: 1,
+        stepCount: 2,
+        outputs: [],
+        steps: variants.map(({ seq, label }) => ({
+          seq,
+          stepId: "try",
+          round: 0,
+          looped: false,
+          kept: false,
+          variants,
+          status: "success",
+          target: { kind: "session", sessionId: `gone-${label}` },
+          item: { index: seq, count: 2, label },
+        })),
+      },
+    ],
+  });
+  host.documents.mockResolvedValue({
+    documents: ["variants/terse/plan.md", "variants/careful/plan.md"].map(
+      (name) => ({
+        name,
+        path: `/tasks/${name}`,
+        kind: "markdown",
+        title: name,
+        excerpt: "",
+        modifiedAt: "2026-12-18T10:00:00.000Z",
+        initialPrompt: false,
+      }),
+    ),
+  });
+  openStep({ tasks: [task()] });
+
+  expect(
+    await screen.findByRole("heading", { name: "terse · not kept" }),
+  ).toBeVisible();
+  expect(
+    await screen.findByRole("list", { name: "Artifacts · 1" }),
+  ).toHaveTextContent("variants/terse/plan.md");
 });

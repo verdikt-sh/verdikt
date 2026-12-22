@@ -465,6 +465,7 @@ describe("SessionStartDomainService", () => {
       effort: "low",
       instruction: "End with the marker.",
       conversation: { kind: "new" },
+      environment: {},
     } as const;
     const EARLIER = "9c2e4d1a-5b6f-4a7c-8d9e-0f1a2b3c4d5e";
 

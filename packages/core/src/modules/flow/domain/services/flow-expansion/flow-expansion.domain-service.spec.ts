@@ -11,7 +11,10 @@ import type {
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { FlowInputDomainService } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
+import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
+import { SnapshotStepsDomainService } from "@repo/core/modules/flow/domain/services/snapshot-steps/snapshot-steps.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import type { McpServer } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
 import { describe, expect, it } from "vitest";
 
@@ -29,6 +32,7 @@ const SHIP: FlowDefinition = {
   model: "opus",
   effort: null,
   permissions: null,
+  keep: null,
   requires: [],
   steps: [
     {
@@ -37,6 +41,9 @@ const SHIP: FlowDefinition = {
       confirm: false,
       mcp: [],
       foreach: null,
+      keep: null,
+      state: [],
+      budget: null,
       id: null,
       skill: "research",
       args: null,
@@ -54,6 +61,9 @@ const SHIP: FlowDefinition = {
       confirm: false,
       mcp: [],
       foreach: null,
+      keep: null,
+      state: [],
+      budget: null,
       id: "build",
       skill: "implement",
       args: null,
@@ -100,10 +110,35 @@ const CHECK: FrozenScript = {
 };
 
 const expansion = new FlowExpansionDomainService(
-  new StepIdDomainService(),
   new FlowInputDomainService(),
   new FlowReferenceDomainService(),
+  new SnapshotStepsDomainService(
+    new StepIdDomainService(),
+    new VariantStepDomainService(),
+  ),
+  new ItemOverrideDomainService(
+    new FlowReferenceDomainService(),
+    new VariantStepDomainService(),
+  ),
 );
+
+function variantStepOf(definition: FlowDefinition) {
+  return expansion
+    .expanded({
+      prompt: "/ship",
+      flows: [flow("ship", { definition })],
+      choices: TOOLBAR,
+      scripts: NO_SCRIPTS,
+      servers: NO_SERVERS,
+      filled: null,
+      skills: ["implement"],
+    })
+    ?.flow.steps.map((step) =>
+      step.kind === "skill" || step.kind === "script"
+        ? step.variantStep
+        : "not a variant step",
+    );
+}
 
 function startOf(launch: { flow: FlowSnapshot } | null): StepStart {
   if (launch === null) {
@@ -124,6 +159,7 @@ function promptOf(args: string | null, argument: string): string {
         confirm: false,
         mcp: [],
         foreach: null,
+        variantStep: null,
         id: "rpi",
         skill: "rpi",
         args,
@@ -136,6 +172,7 @@ function promptOf(args: string | null, argument: string): string {
       },
     ],
     launch: null,
+    skills: null,
   }).prompt;
 }
 
@@ -215,6 +252,7 @@ function launchOf({
     scripts: NO_SCRIPTS,
     servers: NO_SERVERS,
     filled,
+    skills: ["implement"],
   });
 }
 
@@ -274,6 +312,7 @@ describe("FlowExpansionDomainService", () => {
 
     expect(
       expansion.startOf(snapshot, {
+        variants: {},
         index: 1,
         seq: 1,
         round: 0,
@@ -298,6 +337,7 @@ describe("FlowExpansionDomainService", () => {
     );
     expect(
       expansion.startOf(snapshot, {
+        variants: {},
         index: 1,
         seq: 1,
         round: 0,
@@ -339,6 +379,7 @@ describe("FlowExpansionDomainService", () => {
 
     expect(
       expansion.startOf(listed("${{ steps.research.outputs.pr_url }}"), {
+        variants: {},
         ...at,
         masked: true,
       }).prompt,
@@ -357,16 +398,71 @@ describe("FlowExpansionDomainService", () => {
     );
     expect(
       expansion.startOf(listed("${{ steps.research.outputs.token }}"), {
+        variants: {},
         ...at,
         masked: true,
       }).prompt,
     ).toContain('<output step="build" key="item">\n••••\n</output>');
     expect(
       expansion.startOf(listed("${{ steps.research.outputs.token }}"), {
+        variants: {},
         ...at,
         masked: false,
       }).prompt,
     ).toContain('<output step="build" key="item.label">\nreact\n</output>');
+  });
+
+  it("starts an item with the skill, model, effort and args its object overrides, and the step's own for what it leaves out", () => {
+    const snapshot = launchWithArgs("/ship NW-482", [null, "plan it"])?.flow;
+    if (snapshot === undefined) {
+      throw new Error("no launch");
+    }
+    const at = {
+      variants: {},
+      index: 1,
+      seq: 2,
+      round: 0,
+      outputs: {},
+      masked: false,
+      args: null,
+      sessionBefore: null,
+    };
+
+    const terse = expansion.startOf(snapshot, {
+      ...at,
+      item: {
+        label: "terse",
+        skill: "terse-plan",
+        model: "haiku",
+        effort: "low",
+        args: "briefly, as ${{ item.label }}",
+      },
+    });
+    const careful = expansion.startOf(snapshot, {
+      ...at,
+      item: { label: "careful", model: "opus" },
+    });
+
+    expect(terse.prompt.split("\n")[0]).toBe(
+      "/terse-plan briefly, as [item.label]",
+    );
+    expect([terse.model, terse.effort]).toEqual(["haiku", "low"]);
+    expect(careful.prompt.split("\n")[0]).toBe("/implement plan it");
+    expect([careful.model, careful.effort]).toEqual(["opus", "medium"]);
+    expect(
+      expansion
+        .startOf(snapshot, { ...at, item: "deep" })
+        .prompt.split("\n")[0],
+    ).toBe("/implement plan it");
+    expect(
+      expansion
+        .startOf(snapshot, {
+          ...at,
+          item: { label: "terse", args: "briefly" },
+          args: "as edited",
+        })
+        .prompt.split("\n")[0],
+    ).toBe("/implement as edited");
   });
 
   it("puts the round of a step's play in ${{ loop.round }}, and starts the session at the step's place in play order", () => {
@@ -380,6 +476,7 @@ describe("FlowExpansionDomainService", () => {
     }
 
     const start = expansion.startOf(snapshot, {
+      variants: {},
       index: 1,
       seq: 5,
       round: 2,
@@ -418,18 +515,24 @@ describe("FlowExpansionDomainService", () => {
 
     expect(
       expansion.startOf(withSession("reuse"), {
+        variants: {},
         ...at,
         sessionBefore: "session-1",
       }).conversation,
     ).toEqual({ kind: "reuse", sessionId: "session-1" });
     expect(
       expansion.startOf(withSession("fork"), {
+        variants: {},
         ...at,
         sessionBefore: "session-1",
       }).conversation,
     ).toEqual({ kind: "fork", sessionId: "session-1" });
     expect(() =>
-      expansion.startOf(withSession("fork"), { ...at, sessionBefore: null }),
+      expansion.startOf(withSession("fork"), {
+        variants: {},
+        ...at,
+        sessionBefore: null,
+      }),
     ).toThrow("no session before it to go on from");
   });
 
@@ -460,6 +563,7 @@ describe("FlowExpansionDomainService", () => {
       scripts: NO_SCRIPTS,
       servers: new Map([["linear", linear]]),
       filled: null,
+      skills: ["implement"],
     });
 
     expect(
@@ -467,6 +571,57 @@ describe("FlowExpansionDomainService", () => {
         step.kind === "skill" ? step.mcp : null,
       ),
     ).toStrictEqual([[linear], []]);
+  });
+
+  it("starts the variants of a foreach: step a choose: step names from one start, keeping artifacts unless the step or the flow says otherwise", () => {
+    const [research, build] = SHIP.steps;
+    if (research?.kind !== "skill" || build?.kind !== "skill") {
+      throw new Error("SHIP has two skill steps");
+    }
+    const choose = {
+      kind: "choose",
+      id: "pick",
+      variants: "try",
+      question: null,
+      judge: null,
+      decides: false,
+      notify: null,
+      place: null,
+      route: null,
+    } as const;
+    const BUDGET = { minutes: 30, tokens: null };
+    const tried = {
+      ...research,
+      id: "try",
+      foreach: "[a, b]",
+      state: [".cache"],
+      budget: BUDGET,
+    };
+    const listed = { ...build, id: "list", foreach: "[x, y]" };
+
+    expect(
+      variantStepOf({ ...SHIP, steps: [tried, choose, listed] }),
+    ).toStrictEqual([
+      { keep: "artifacts", state: [".cache"], budget: BUDGET },
+      "not a variant step",
+      null,
+    ]);
+    expect(
+      variantStepOf({ ...SHIP, keep: "none", steps: [tried, choose] }),
+    ).toStrictEqual([
+      { keep: "none", state: [".cache"], budget: BUDGET },
+      "not a variant step",
+    ]);
+    expect(
+      variantStepOf({
+        ...SHIP,
+        keep: "none",
+        steps: [{ ...tried, keep: "artifacts" }, choose],
+      }),
+    ).toStrictEqual([
+      { keep: "artifacts", state: [".cache"], budget: BUDGET },
+      "not a variant step",
+    ]);
   });
 
   it("freezes a script step with the bytes read at the launch, and its id from the file's name", () => {
@@ -479,6 +634,9 @@ describe("FlowExpansionDomainService", () => {
           notify: null,
           confirm: false,
           foreach: null,
+          keep: null,
+          state: [],
+          budget: null,
           id: null,
           path: "scripts/check.sh",
           timeoutMs: 90_000,
@@ -498,6 +656,7 @@ describe("FlowExpansionDomainService", () => {
       scripts: new Map([[CHECK.path, CHECK]]),
       servers: NO_SERVERS,
       filled: null,
+      skills: ["implement"],
     });
 
     expect(expansion.chosen({ prompt: "/ship now", flows })?.ref.name).toBe(
@@ -508,6 +667,7 @@ describe("FlowExpansionDomainService", () => {
       notify: null,
       confirm: false,
       foreach: null,
+      variantStep: null,
       id: "check",
       script: CHECK,
       timeoutMs: 90_000,
@@ -524,6 +684,7 @@ describe("FlowExpansionDomainService", () => {
         scripts: NO_SCRIPTS,
         servers: NO_SERVERS,
         filled: null,
+        skills: ["implement"],
       }),
     ).toThrow(
       "the script ./scripts/check.sh of a flow was not read at its launch",
@@ -536,8 +697,10 @@ describe("FlowExpansionDomainService", () => {
           inputs: [],
           steps: [],
           launch: null,
+          skills: null,
         },
         {
+          variants: {},
           index: 2,
           seq: 2,
           round: 0,
@@ -565,6 +728,9 @@ describe("FlowExpansionDomainService", () => {
                 notify: null,
                 confirm: false,
                 foreach: null,
+                keep: null,
+                state: [],
+                budget: null,
                 id: null,
                 path: "scripts/check.sh",
                 timeoutMs: 90_000,
@@ -582,6 +748,7 @@ describe("FlowExpansionDomainService", () => {
       scripts: new Map([[CHECK.path, CHECK]]),
       servers: NO_SERVERS,
       filled: null,
+      skills: ["implement"],
     });
 
     expect(launch?.flow.steps[0]?.kind).toBe("script");
@@ -596,6 +763,7 @@ describe("FlowExpansionDomainService", () => {
       scripts: NO_SCRIPTS,
       servers: NO_SERVERS,
       filled: null,
+      skills: ["implement"],
     });
 
     expect(launch).toEqual({
@@ -607,6 +775,7 @@ describe("FlowExpansionDomainService", () => {
       requires: [],
       flow: {
         name: "ship",
+        skills: ["implement"],
         argument: "add a button\nto the toolbar",
         inputs: [],
         steps: [
@@ -616,6 +785,7 @@ describe("FlowExpansionDomainService", () => {
             confirm: false,
             mcp: [],
             foreach: null,
+            variantStep: null,
             id: "research",
             skill: "research",
             args: null,
@@ -632,6 +802,7 @@ describe("FlowExpansionDomainService", () => {
             confirm: false,
             mcp: [],
             foreach: null,
+            variantStep: null,
             id: "build",
             skill: "implement",
             args: null,
@@ -653,6 +824,7 @@ describe("FlowExpansionDomainService", () => {
       effort: "high",
       instruction: STEP_DONE_INSTRUCTION,
       conversation: { kind: "new" },
+      environment: {},
     });
   });
 
@@ -664,6 +836,7 @@ describe("FlowExpansionDomainService", () => {
       scripts: NO_SCRIPTS,
       servers: NO_SERVERS,
       filled: null,
+      skills: ["implement"],
     });
 
     expect(launch?.title).toBe("/ship");
@@ -681,6 +854,7 @@ describe("FlowExpansionDomainService", () => {
       scripts: NO_SCRIPTS,
       servers: NO_SERVERS,
       filled: null,
+      skills: ["implement"],
     });
 
     expect(
@@ -706,6 +880,7 @@ describe("FlowExpansionDomainService", () => {
             confirm: false,
             mcp: [],
             foreach: null,
+            variantStep: null,
             id: "implement",
             skill: "implement",
             args: null,
@@ -718,6 +893,7 @@ describe("FlowExpansionDomainService", () => {
           },
         ],
         launch: null,
+        skills: null,
       }),
     ).toEqual({
       seq: 0,
@@ -726,6 +902,7 @@ describe("FlowExpansionDomainService", () => {
       effort: "max",
       instruction: null,
       conversation: { kind: "new" },
+      environment: {},
     });
   });
 
@@ -741,6 +918,7 @@ describe("FlowExpansionDomainService", () => {
           confirm: false,
           mcp: [],
           foreach: null,
+          variantStep: null,
           id: "implement",
           skill: "implement",
           args: null,
@@ -770,6 +948,7 @@ describe("FlowExpansionDomainService", () => {
         },
       ],
       launch: null,
+      skills: null,
     });
 
     expect(start.instruction).toBe(
@@ -787,6 +966,7 @@ describe("FlowExpansionDomainService", () => {
       scripts: NO_SCRIPTS,
       servers: NO_SERVERS,
       filled: null,
+      skills: ["implement"],
     });
     const auto = expansion.expanded({
       prompt: "/ship",
@@ -795,6 +975,7 @@ describe("FlowExpansionDomainService", () => {
       scripts: NO_SCRIPTS,
       servers: NO_SERVERS,
       filled: null,
+      skills: ["implement"],
     });
 
     expect(own?.permissionMode).toBe("own");
@@ -812,6 +993,7 @@ describe("FlowExpansionDomainService", () => {
         scripts: NO_SCRIPTS,
         servers: NO_SERVERS,
         filled: null,
+        skills: ["implement"],
       }),
     ).toBeNull();
     expect(
@@ -822,6 +1004,7 @@ describe("FlowExpansionDomainService", () => {
         scripts: NO_SCRIPTS,
         servers: NO_SERVERS,
         filled: null,
+        skills: ["implement"],
       }),
     ).toBeNull();
     expect(
@@ -832,6 +1015,7 @@ describe("FlowExpansionDomainService", () => {
         scripts: NO_SCRIPTS,
         servers: NO_SERVERS,
         filled: null,
+        skills: ["implement"],
       }),
     ).toBeNull();
   });
@@ -851,6 +1035,7 @@ describe("FlowExpansionDomainService", () => {
         scripts: NO_SCRIPTS,
         servers: NO_SERVERS,
         filled: null,
+        skills: ["implement"],
       }),
     ).toBeNull();
   });
@@ -913,6 +1098,7 @@ describe("FlowExpansionDomainService", () => {
         scripts: NO_SCRIPTS,
         servers: NO_SERVERS,
         filled: null,
+        skills: ["implement"],
       });
 
       expect(
@@ -932,6 +1118,7 @@ describe("FlowExpansionDomainService, what a suspended step shows", () => {
     argument: "",
     inputs: [],
     launch: null,
+    skills: null,
     steps: [
       {
         kind: "ask",
@@ -950,6 +1137,7 @@ describe("FlowExpansionDomainService, what a suspended step shows", () => {
         notify: null,
         confirm: true,
         foreach: null,
+        variantStep: null,
         id: "deploy",
         script: CHECK,
         timeoutMs: 600_000,
@@ -966,17 +1154,24 @@ describe("FlowExpansionDomainService, what a suspended step shows", () => {
 
   it("fills the question of an ask step with the outputs before it and the round", () => {
     expect(
-      expansion.questionOf(SUSPENDED, { index: 0, round: 1, outputs: OUTPUTS }),
+      expansion.questionOf(SUSPENDED, {
+        variants: {},
+        index: 0,
+        round: 1,
+        outputs: OUTPUTS,
+      }),
     ).toBe("Round 1: open https://x.test/7?");
   });
 
   it("shows a script step waiting for approval as the command it runs, then the values it reads as data", () => {
     const at = { index: 1, round: 0, masked: true, item: null, args: null };
 
-    expect(expansion.payloadOf(SUSPENDED, { ...at, outputs: {} })).toBe(
-      "./scripts/check.sh",
-    );
-    expect(expansion.payloadOf(SUSPENDED, { ...at, outputs: OUTPUTS })).toBe(
+    expect(
+      expansion.payloadOf(SUSPENDED, { variants: {}, ...at, outputs: {} }),
+    ).toBe("./scripts/check.sh");
+    expect(
+      expansion.payloadOf(SUSPENDED, { variants: {}, ...at, outputs: OUTPUTS }),
+    ).toBe(
       [
         "./scripts/check.sh",
         "",
@@ -996,13 +1191,19 @@ describe("FlowExpansionDomainService, what a suspended step shows", () => {
       item: null,
       args: null,
       outputs: {},
+      variants: {},
     };
 
     expect(() => expansion.payloadOf(SUSPENDED, at)).toThrow(
       /has no step 0 to confirm/,
     );
     expect(() =>
-      expansion.questionOf(SUSPENDED, { index: 1, round: 0, outputs: {} }),
+      expansion.questionOf(SUSPENDED, {
+        variants: {},
+        index: 1,
+        round: 0,
+        outputs: {},
+      }),
     ).toThrow(/has no ask step 1/);
   });
 });

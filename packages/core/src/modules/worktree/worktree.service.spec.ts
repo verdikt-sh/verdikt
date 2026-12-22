@@ -302,6 +302,77 @@ describe("WorktreeService", () => {
     ]);
   });
 
+  describe("the wait for a worktree to settle", () => {
+    it("gives the place of a worktree made after the wait began, and of a checkout set after it", async () => {
+      bed = await bootTaskCreation();
+      const repoId = await addRepo(bed);
+      const service = bed.module.get(WorktreeService);
+      const made = input({ repoId, index: 1 });
+      const checkout = input({ repoId, index: 2, title: "Other" });
+
+      const settled = Promise.all([
+        service.settled(made.taskId, new AbortController().signal),
+        service.settled(checkout.taskId, new AbortController().signal),
+      ]);
+      await service.create(made, kept);
+      await service.onCheckout({
+        taskId: checkout.taskId,
+        repoId,
+        repoRoot: ROOT,
+        branch: "main",
+      });
+
+      await expect(settled).resolves.toEqual([
+        {
+          kind: "ready",
+          place: { path: `${WORKTREES}/fix-the-login`, repoId },
+        },
+        { kind: "ready", place: { path: ROOT, repoId } },
+      ]);
+    });
+
+    it("gives the failure of a worktree that failed before the wait, or while it waits", async () => {
+      bed = await bootTaskCreation();
+      const repoId = await addRepo(bed);
+      const service = bed.module.get(WorktreeService);
+      const before = input({ repoId, index: 1 });
+      const after = input({ repoId, index: 2, title: "Other" });
+      vi.spyOn(bed.git, "addWorktree").mockResolvedValue("unknown");
+      await service.create(before, kept);
+
+      const waiting = service.settled(
+        after.taskId,
+        new AbortController().signal,
+      );
+      await service.create(after, kept);
+
+      await expect(
+        service.settled(before.taskId, new AbortController().signal),
+      ).resolves.toEqual({ kind: "failed", failure: "unknown" });
+      await expect(waiting).resolves.toEqual({
+        kind: "failed",
+        failure: "unknown",
+      });
+    });
+
+    it("drops the wait when its signal aborts, and gives nothing once the worktree is made", async () => {
+      bed = await bootTaskCreation();
+      const repoId = await addRepo(bed);
+      const service = bed.module.get(WorktreeService);
+      const made = input({ repoId, index: 1 });
+      const drop = new AbortController();
+
+      const waiting = service.settled(made.taskId, drop.signal);
+      drop.abort();
+      await service.create(made, kept);
+
+      await expect(waiting).resolves.toBeNull();
+      await expect(
+        service.settled(made.taskId, drop.signal),
+      ).resolves.toBeNull();
+    });
+  });
+
   describe("the entries of a task folder", () => {
     const REQUEST = {
       keep: (name: string) => name !== "notes.txt",
@@ -466,7 +537,7 @@ describe("WorktreeService", () => {
   describe("the watch of a task folder", () => {
     const FOLDER = `${WORKTREES}/fix-the-login/.verdikt/tasks/fix-the-login`;
 
-    it("watches only the task folder of a ready worktree, for the files the request keeps", async () => {
+    it("watches only the task folder of a ready worktree and its variants/<label>/ folders, for the files the request keeps", async () => {
       bed = await bootTaskCreation();
       const repoId = await addRepo(bed);
       const service = bed.module.get(WorktreeService);
@@ -482,10 +553,13 @@ describe("WorktreeService", () => {
       bed.watcher.write(`${FOLDER}/page.html`);
       bed.watcher.write(`${FOLDER}/notes.txt`);
       bed.watcher.write(`${WORKTREES}/fix-the-login/README.md`);
+      bed.watcher.write(`${FOLDER}/variants/terse/plan.md`);
+      bed.watcher.write(`${FOLDER}/variants/terse/deep/plan.md`);
+      bed.watcher.write(`${FOLDER}/drafts/plan.md`);
 
       expect(watch).not.toBeNull();
       expect(bed.watcher.watched).toEqual([FOLDER]);
-      expect(signals).toEqual(["changed", "changed"]);
+      expect(signals).toEqual(["changed", "changed", "changed"]);
     });
 
     it("watches nothing for a worktree not ready, an unknown task, or a task folder that is gone", async () => {

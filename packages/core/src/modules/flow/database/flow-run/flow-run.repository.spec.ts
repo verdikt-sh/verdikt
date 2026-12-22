@@ -44,6 +44,7 @@ function step(id: string, skill: string) {
     mcp: [],
     confirm: false,
     foreach: null,
+    variantStep: null,
     id,
     skill,
     args: null,
@@ -60,6 +61,7 @@ function run(index: number, at = AT): FlowRunAggregate {
   return FlowRunAggregate.start({
     id: idOf(index),
     taskId: "task-1",
+    key: `r${index}`,
     sessionId: idOf(100 + index),
     ref: { level: "project", repoPath: "/code/a:b platform", name: "ship" },
     source: { kind: "base", ref: "origin/main", commit: "abc123" },
@@ -73,6 +75,7 @@ function run(index: number, at = AT): FlowRunAggregate {
         step("review", "review"),
       ],
       launch: null,
+      skills: null,
     },
     at,
   });
@@ -109,10 +112,11 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         .execute();
     }
 
-    it("gives back a saved flow run with its source, its snapshot, its steps and its dates", async () => {
+    it("gives back a saved flow run with its key, its source, its snapshot, its steps and its dates", async () => {
       await runs.save(run(1));
 
       await expect(runs.getById(idOf(1))).resolves.toEqual(run(1));
+      expect((await runs.getById(idOf(1)))?.key).toBe("r1");
     });
 
     it("writes the run, its steps and its events together, and finds the run by the session of any step", async () => {
@@ -156,6 +160,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
               notify: null,
               confirm: false,
               foreach: null,
+              variantStep: null,
               id: "check",
               script: {
                 level: "project",
@@ -172,6 +177,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
             },
           ],
           launch: null,
+          skills: null,
         },
         at: AT,
       });
@@ -188,6 +194,67 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       const found = await runs.getById(idOf(1));
       expect(found?.stepAt(0)?.outputs).toEqual({
         pr_url: "https://example.test/pr/1",
+      });
+    });
+
+    it("writes when a variant reached its budget, with its budget-reached event", async () => {
+      const saved = FlowRunAggregate.start({
+        id: idOf(1),
+        taskId: "task-1",
+        sessionId: null,
+        key: "r1",
+        ref: { level: "project", repoPath: "/code/platform", name: "try-ab" },
+        source: { kind: "working-tree" },
+        snapshot: {
+          name: "try-ab",
+          argument: "",
+          inputs: [],
+          steps: [
+            {
+              ...step("try", "implement"),
+              transition: "goes-on",
+              foreach: "careful\nterse",
+              variantStep: {
+                keep: "artifacts",
+                state: [],
+                budget: { minutes: 30, tokens: 400_000 },
+              },
+            },
+            {
+              kind: "choose",
+              id: "pick",
+              variants: "try",
+              question: null,
+              judge: null,
+              decides: false,
+              transition: "goes-on",
+              foreach: null,
+              outputs: null,
+              route: null,
+              notify: null,
+            },
+          ],
+          launch: null,
+          skills: null,
+        },
+        at: AT,
+      });
+      saved.variantsReady({
+        seq: 0,
+        outcome: { kind: "start", commit: "c0" },
+        nextSessionId: idOf(201),
+        at: AT,
+      });
+      await runs.save(saved);
+      saved.budgetReached({ seq: 1, nextSessionId: null, at: LATER });
+      await runs.save(saved);
+
+      const found = await runs.getById(idOf(1));
+      expect(found?.stepAt(1)?.budgetReachedAt).toEqual(LATER);
+      expect(found?.snapshot).toEqual(saved.snapshot);
+      await expect(eventsOf(idOf(1))).resolves.toContainEqual({
+        seq: 1,
+        type: "budget-reached",
       });
     });
 

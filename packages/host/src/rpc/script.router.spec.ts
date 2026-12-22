@@ -151,6 +151,9 @@ describe("the scripts of a task over the host router", () => {
         round: 1,
         taskId: TASK_ID,
         flow: "check",
+        runKey: null,
+        stepId: "check",
+        variant: null,
         script: {
           level: "personal",
           root: PERSONAL,

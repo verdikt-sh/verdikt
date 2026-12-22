@@ -11,6 +11,10 @@ export type FlowStepCode =
   | "FLOW_STEP.COMMAND_NOT_FOUND"
   | "FLOW_STEP.INTERRUPTED"
   | "FLOW_STEP.STOPPED"
+  | "FLOW_STEP.BUDGET"
+  | "FLOW_STEP.BUDGET_REACHED"
+  | "FLOW_STEP.VARIANT_GONE"
+  | "FLOW_STEP.VARIANT_DOCUMENTS"
   | "FLOW_STEP.READ_ONLY"
   | "FLOW_STEP.NOT_LOADED"
   | "FLOW_STEP.RUNS_NOT_LOADED"
@@ -49,6 +53,16 @@ export const FLOW_STEP_MESSAGES = {
     text: "Verdikt stopped while this step ran.",
   },
   "FLOW_STEP.STOPPED": { text: "Stopped when the task turned off." },
+  "FLOW_STEP.BUDGET": {
+    text: "Stopped when this variant reached its budget; the run went on.",
+  },
+  "FLOW_STEP.BUDGET_REACHED": { text: "budget reached" },
+  "FLOW_STEP.VARIANT_GONE": {
+    text: "Its worktree and its code are gone. What is left:",
+  },
+  "FLOW_STEP.VARIANT_DOCUMENTS": {
+    text: "The artifacts are documents of the task: on this device, and on the organization's server when it syncs.",
+  },
   "FLOW_STEP.READ_ONLY": {
     text: "Read-only log. This step runs a command; there is nothing to answer.",
   },

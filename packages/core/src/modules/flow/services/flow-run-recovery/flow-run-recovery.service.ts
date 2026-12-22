@@ -35,7 +35,7 @@ export class FlowRunRecoveryService {
 
   public async recovered(runId: string): Promise<string[]> {
     const run = await this.stored(runId);
-    if (run === null) {
+    if (run?.variantRequest() !== null) {
       return [];
     }
     try {

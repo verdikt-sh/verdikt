@@ -20,6 +20,8 @@ function stepOf(change: ChangedStep["change"], linkChanged: boolean) {
     effort: null,
     problem: null,
     place: null,
+    variantStep: false,
+    listInput: null,
     change,
     linkChanged,
     diff: { added: 0, removed: 0, lines: [] },

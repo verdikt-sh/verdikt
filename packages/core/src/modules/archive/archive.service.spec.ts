@@ -26,7 +26,11 @@ import {
   SCRIPT_TEST_WORKTREES,
   scriptTaskId,
 } from "@repo/core/test-utils/script-testing";
-import { firstSessionIdOf } from "@repo/core/test-utils/task-creation-testing";
+import {
+  FAKE_GIT,
+  FAKE_HEAD,
+  firstSessionIdOf,
+} from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const ROOT = "/code/platform";
@@ -354,6 +358,35 @@ describe("ArchiveService", () => {
 
     await expect(settled()).resolves.toEqual({ outcome: "done" });
     expect(worktreePaths()).toEqual([]);
+  });
+
+  it("drops the run refs of the archived task with its worktree, and only those", async () => {
+    await boot();
+    await readyTask();
+    await readyTask(2, "Fix the logout");
+    for (const index of [1, 2]) {
+      const place = await bed.module
+        .get(WorktreeService)
+        .placeOf(scriptTaskId(index));
+      const at = { git: FAKE_GIT, root: place?.path ?? "" };
+      const commit = await bed.git.snapshot({
+        ...at,
+        parent: FAKE_HEAD,
+        message: "start",
+      });
+      await bed.git.setRef({
+        ...at,
+        ref: `refs/verdikt/runs/${scriptTaskId(index)}/r1/try/start`,
+        commit: commit ?? "",
+      });
+    }
+
+    await archive();
+
+    await expect(settled()).resolves.toEqual({ outcome: "done" });
+    expect(bed.git.refsOf(ROOT)).toEqual([
+      `refs/verdikt/runs/${scriptTaskId(2)}/r1/try/start`,
+    ]);
   });
 
   it.each([

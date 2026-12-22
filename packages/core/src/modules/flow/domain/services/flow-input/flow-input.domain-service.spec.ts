@@ -214,4 +214,22 @@ describe("FlowInputDomainService", () => {
     expect(inputs.titleOf(named, null)).toBe("NW-482");
     expect(inputs.titleOf({ flow: "ship", argument: "" }, null)).toBe("/ship");
   });
+
+  it("leaves the JSON of a list input out of the title", () => {
+    const named = { flow: "try", argument: "" };
+    const list = {
+      name: "approaches",
+      value: '["fast","safe"]',
+      type: "list" as const,
+      secret: false,
+    };
+
+    expect(inputs.titleOf(named, [list])).toBe("/try");
+    expect(
+      inputs.titleOf(named, [
+        list,
+        { name: "goal", value: "cache", type: "text", secret: false },
+      ]),
+    ).toBe("/try cache");
+  });
 });

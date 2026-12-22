@@ -17,6 +17,7 @@ export const STEP_SCRIPT_ENDINGS = [
   "worktree-failed",
   "interrupted",
   "stopped",
+  "budget",
 ] as const;
 
 export type StepScriptEnding = (typeof STEP_SCRIPT_ENDINGS)[number];

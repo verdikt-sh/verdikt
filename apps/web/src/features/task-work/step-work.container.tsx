@@ -1,7 +1,7 @@
 import type { FlowRunStep, StepScriptRun, Suspension } from "@repo/sdk";
 import { useParams } from "@tanstack/react-router";
 
-import { useFlowRunStep } from "~/api/flow.queries";
+import { useFlowRunStep, useTaskRuns } from "~/api/flow.queries";
 import { useTaskList } from "~/api/task.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { NotFound } from "~/components/app-shell/not-found";
@@ -15,11 +15,14 @@ import { FlowStrip } from "~/features/task-work/components/flow-strip";
 import { ScriptLog } from "~/features/task-work/components/script-log";
 import { StepLogBar } from "~/features/task-work/components/step-log-bar";
 import { StepScriptDiff } from "~/features/task-work/components/step-script-diff";
+import { VariantLeft } from "~/features/task-work/components/variant-left";
 import { WorkLine } from "~/features/task-work/components/work-switch";
 import { stepScriptEnding } from "~/features/task-work/lib/script-end";
+import { runStepTitleOf } from "~/lib/flow-step";
 import { formatCount } from "~/lib/format";
 import { MESSAGES } from "~/lib/messages";
 import { statusLook } from "~/lib/run-status";
+import { leftVariantAt, variantPartAt } from "~/lib/step-runs";
 
 type ScriptStep = Extract<FlowRunStep, { kind: "script" }>;
 
@@ -49,6 +52,11 @@ export function StepWorkContainer() {
   const seq = Number(params.seq);
   const taskList = useTaskList();
   const read = useFlowRunStep({ runId: params.runId, seq });
+  const runs = useTaskRuns([params.taskId]);
+  const left = leftVariantAt(runs, { runId: params.runId, seq });
+  const landing =
+    variantPartAt(runs, { kind: "step", runId: params.runId, seq }) ===
+    "parent";
   if (read.failed) {
     return <WorkLine>{MESSAGES["FLOW_STEP.NOT_LOADED"].text}</WorkLine>;
   }
@@ -62,6 +70,21 @@ export function StepWorkContainer() {
   const task = taskList.data.tasks.find(
     (candidate) => candidate.id === params.taskId,
   );
+  if (task !== undefined && left !== null) {
+    return <VariantLeft task={task} left={left} />;
+  }
+  if (task !== undefined && landing) {
+    return (
+      <>
+        <FlowStrip
+          taskId={task.id}
+          target={{ kind: "step", runId: params.runId, seq }}
+          offersNextStep={false}
+        />
+        <LoadingIndicator />
+      </>
+    );
+  }
   const run = read.step?.run;
   const step = run?.steps[run.stepIndex];
   if (task === undefined || run === undefined || step === undefined) {
@@ -149,10 +172,6 @@ function StepWork({
   );
 }
 
-function suspendedTitleOf(step: FlowRunStep): string {
-  return step.kind === "skill" ? `/${step.skill}` : step.id;
-}
-
 function suspendedMessageOf(suspension: Suspension | null): string {
   if (suspension === null) {
     return MESSAGES["FLOW_STEP.ASKED"].text;
@@ -188,7 +207,7 @@ function SuspendedStepWork({
           >
             /
           </span>
-          <HeaderTitle>{suspendedTitleOf(step)}</HeaderTitle>
+          <HeaderTitle>{runStepTitleOf(step)}</HeaderTitle>
           <StatusGlyph status={statusLook(step.status).glyph} />
         </span>
       </HeaderPortal>

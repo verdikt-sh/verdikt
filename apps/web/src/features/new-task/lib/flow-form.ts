@@ -2,6 +2,7 @@ import type { FilledInputs, FlowDetail, FlowInput, InputType } from "@repo/sdk";
 
 import { asksValue, defaultOf } from "~/lib/flow-input";
 import { messageOf } from "~/lib/messages";
+import { listedRowsOf, listValueOf } from "~/lib/run-again";
 
 export type FormValues = Readonly<Record<string, string>>;
 
@@ -14,6 +15,7 @@ export type FormControl =
   | "url"
   | "code"
   | "model"
+  | "variants"
   | "text";
 
 const CONTROLS = {
@@ -22,7 +24,7 @@ const CONTROLS = {
   number: "number",
   date: "date",
   prompt: "textarea",
-  list: "textarea",
+  list: "variants",
   url: "url",
   path: "code",
   file: "code",
@@ -53,6 +55,9 @@ function startOf(
   input: FlowInput,
   source: FlowDetail["source"],
 ): string | null {
+  if (controlOf(input) === "variants" && input.items !== null) {
+    return listValueOf(listedRowsOf(input.items));
+  }
   const value = defaultOf(input);
   if (value !== null) {
     return value;
@@ -74,20 +79,33 @@ export function initialValuesOf({
   );
 }
 
+function missingReasonOf(
+  { token, input }: { token: string; input: FlowInput },
+  value: string,
+): string | null {
+  if (asksValue(input) && value === "") {
+    return messageOf("FLOW_FORM.MISSING", {
+      flow: token,
+      input: labelOf(input),
+    }).text;
+  }
+  return controlOf(input) === "variants" && value === listValueOf([])
+    ? messageOf("FLOW_FORM.NO_VARIANT", { flow: token }).text
+    : null;
+}
+
 export function missingOf(
   { token, inputs }: Pick<FlowDetail, "token" | "inputs">,
   values: FormValues,
 ): FormValues {
   return Object.fromEntries(
-    inputs
-      .filter(
-        (input) => asksValue(input) && (values[input.name] ?? "").trim() === "",
-      )
-      .map((input) => [
-        input.name,
-        messageOf("FLOW_FORM.MISSING", { flow: token, input: labelOf(input) })
-          .text,
-      ]),
+    inputs.flatMap((input) => {
+      const reason = missingReasonOf(
+        { token, input },
+        (values[input.name] ?? "").trim(),
+      );
+      return reason === null ? [] : [[input.name, reason]];
+    }),
   );
 }
 

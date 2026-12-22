@@ -27,6 +27,8 @@ function stepOf({
     round: 0,
     looped: false,
     kept: false,
+    variants: null,
+    keepFailure: null,
     status: "success",
     target,
     item: null,

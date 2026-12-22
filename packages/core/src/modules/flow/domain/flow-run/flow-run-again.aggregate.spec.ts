@@ -15,6 +15,7 @@ function script(id: string, content = "exit 0\n"): SnapshotStep {
     kind: "script",
     confirm: false,
     foreach: null,
+    variantStep: null,
     id,
     script: {
       level: "project",
@@ -60,6 +61,7 @@ function snapshotOf(variants: string, steps: SnapshotStep[]): FlowSnapshot {
     ],
     steps,
     launch: null,
+    skills: null,
   };
 }
 

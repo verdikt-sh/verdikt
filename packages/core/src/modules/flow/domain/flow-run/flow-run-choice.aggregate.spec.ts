@@ -27,6 +27,7 @@ function script(id: string, keys: string[]): SnapshotStep {
     kind: "script",
     confirm: false,
     foreach: null,
+    variantStep: null,
     id,
     script: {
       level: "project",
@@ -74,6 +75,7 @@ function launched(...steps: SnapshotStep[]): FlowRunAggregate {
     inputs: [],
     steps,
     launch: null,
+    skills: null,
   };
   const run = FlowRunAggregate.start({
     id: "run-1",
@@ -221,6 +223,7 @@ describe("FlowRunAggregate, a choose step whose judge decides alone", () => {
       mcp: [],
       confirm: false,
       foreach: null,
+      variantStep: null,
       id: "review",
       skill: "review",
       args: null,

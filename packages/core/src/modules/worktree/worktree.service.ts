@@ -42,6 +42,10 @@ import type {
   WorktreeAggregate,
   WorktreeFailure,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.aggregate";
+import type {
+  WorktreePlace,
+  WorktreeSettled,
+} from "@repo/core/modules/worktree/domain/worktree/worktree.types";
 import {
   type CheckoutTaskInput,
   type CreateWorktreeInput,
@@ -91,6 +95,7 @@ import {
   type WorktreeView,
   WorktreeViewService,
 } from "@repo/core/modules/worktree/services/worktree-view/worktree-view.service";
+import { WorktreeWaitService } from "@repo/core/modules/worktree/services/worktree-wait/worktree-wait.service";
 
 export type {
   FolderPresence,
@@ -162,10 +167,10 @@ export type {
   WorktreeProbeRequest,
 } from "@repo/core/modules/worktree/services/worktree-file/worktree-file.service";
 
-export interface WorktreePlace {
-  path: string;
-  repoId: string;
-}
+export type {
+  WorktreePlace,
+  WorktreeSettled,
+} from "@repo/core/modules/worktree/domain/worktree/worktree.types";
 
 const FIRST_NAME_WAIT_MS = 1000;
 
@@ -192,6 +197,7 @@ export class WorktreeService implements OnApplicationBootstrap {
     private readonly lockedCopies: WorktreeLockedCopiesService,
     private readonly events: EventBus,
     private readonly views: WorktreeViewService,
+    private readonly waits: WorktreeWaitService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "worktree" });
@@ -258,10 +264,12 @@ export class WorktreeService implements OnApplicationBootstrap {
   public async onCheckout(input: CheckoutTaskInput): Promise<WorktreeView> {
     const view = this.views.viewOf(await this.creation.onCheckout(input));
     this.events.publish(new CheckoutReadyEvent(input.taskId));
+    this.waits.wake(input.taskId);
     return view;
   }
 
   private published(input: CreateWorktreeInput, view: WorktreeView): void {
+    this.waits.wake(input.taskId);
     if (view.status === "ready" && view.path !== null) {
       this.events.publish(
         new WorktreeReadyEvent(input.taskId, input.repoRoot, view.path),
@@ -468,6 +476,17 @@ export class WorktreeService implements OnApplicationBootstrap {
     return worktree?.ownsFolder() === true
       ? this.lockedCopies.folderOf(worktree.path, folder)
       : null;
+  }
+
+  public settled(
+    taskId: string,
+    signal: AbortSignal,
+  ): Promise<WorktreeSettled | null> {
+    return this.waits.settled(taskId, {
+      signal,
+      failure: () => this.failureOf(taskId),
+      place: () => this.placeOf(taskId),
+    });
   }
 
   public async placeOf(taskId: string): Promise<WorktreePlace | null> {

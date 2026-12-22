@@ -4,6 +4,7 @@ import type {
   InputValue,
   ItemValue,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { VariantPlace } from "@repo/core/modules/flow/domain/flow/variant.types";
 
 export class FlowScriptStepStartedEvent {
   public constructor(
@@ -21,6 +22,9 @@ export class FlowScriptStepStartedEvent {
       secrets: string[];
       steps: OutputsByStep;
       item: ItemValue | null;
+      runKey: string | null;
+      stepId: string;
+      variant: VariantPlace | null;
     },
   ) {}
 }

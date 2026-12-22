@@ -33,6 +33,8 @@ function stack(tabs: readonly string[], doc: string) {
         setView: NOTHING,
         clearLines: NOTHING,
         followAnchor: NOTHING,
+        swap: NOTHING,
+        compare: NOTHING,
       }}
     />
   );

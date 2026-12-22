@@ -1,4 +1,9 @@
 import type {
+  KeepRule,
+  VariantStep,
+  VariantRules,
+} from "@repo/core/modules/flow/domain/flow/variant.types";
+import type {
   McpDeclarations,
   McpServer,
 } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
@@ -63,6 +68,7 @@ export const FLOW_EVENT_TYPES = [
   "suspended",
   "resumed",
   "finish",
+  "budget-reached",
 ] as const;
 
 export type FlowEventType = (typeof FLOW_EVENT_TYPES)[number];
@@ -202,7 +208,7 @@ export const IN_APP_ANSWERER: Answerer = {
   script: null,
 };
 
-export interface SkillStep {
+export interface SkillStep extends VariantRules {
   kind: "skill";
   id: string | null;
   skill: string;
@@ -220,7 +226,7 @@ export interface SkillStep {
   route: DefinedRoute | null;
 }
 
-export interface ScriptStep {
+export interface ScriptStep extends VariantRules {
   kind: "script";
   id: string | null;
   path: string;
@@ -273,6 +279,7 @@ export interface FlowDefaults {
 
 export interface FlowDefinition extends FlowDefaults {
   version: FlowVersion;
+  keep: KeepRule | null;
   description: string | null;
   inputs: FlowInput[];
   requires: string[];
@@ -358,6 +365,7 @@ export interface SnapshotSkillStep {
   effort: SessionEffort;
   session: StepSession;
   foreach: string | null;
+  variantStep: VariantStep | null;
   outputs: SnapshotOutput[] | null;
   route: StepRoute | null;
   confirm: boolean;
@@ -380,6 +388,7 @@ export interface SnapshotScriptStep {
   timeoutMs: number;
   transition: "goes-on";
   foreach: string | null;
+  variantStep: VariantStep | null;
   outputs: SnapshotOutput[] | null;
   route: StepRoute | null;
   secrets: string[];
@@ -445,6 +454,7 @@ export interface FlowSnapshot {
   inputs: InputValue[];
   steps: SnapshotStep[];
   launch: FlowSnapshotLaunch | null;
+  skills: string[] | null;
 }
 
 export interface StepStart {
@@ -454,24 +464,18 @@ export interface StepStart {
   effort: SessionEffort;
   instruction: string | null;
   conversation: StepConversation;
+  environment: Record<string, string>;
 }
 
-export interface FlowAtBase {
-  kind: "base";
-  ref: string;
-  commit: string;
-}
-
-export interface FlowInWorkingTree {
-  kind: "working-tree";
-}
-
-export type FlowSource = FlowAtBase | FlowInWorkingTree;
+export type FlowSource =
+  | { kind: "base"; ref: string; commit: string }
+  | { kind: "working-tree" };
 
 export interface FlowOrigin {
   source: FlowSource | null;
   dir: string;
   servers: McpDeclarations;
+  skills: string[];
 }
 
 export interface FlowLaunch {

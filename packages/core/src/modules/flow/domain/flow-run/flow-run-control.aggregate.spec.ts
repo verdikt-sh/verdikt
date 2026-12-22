@@ -17,6 +17,7 @@ function skill(id: string, args: string | null = null): SnapshotStep {
     notify: null,
     confirm: false,
     foreach: null,
+    variantStep: null,
     id,
     skill: "implement",
     args,
@@ -35,6 +36,7 @@ function script(id: string): SnapshotStep {
     notify: null,
     confirm: false,
     foreach: null,
+    variantStep: null,
     id,
     script: {
       level: "project",
@@ -58,6 +60,7 @@ function snapshotOf(steps: SnapshotStep[]): FlowSnapshot {
     inputs: [],
     steps,
     launch: null,
+    skills: null,
   };
 }
 

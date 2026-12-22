@@ -9,7 +9,8 @@ type FileNotShownProps = {
     | "READER.NOT_IN_TASK"
     | "READER.CANNOT_SHOW"
     | "READER.PDF_NOT_READ"
-    | "READER.MEMBER_DOCUMENT_UNAVAILABLE";
+    | "READER.MEMBER_DOCUMENT_UNAVAILABLE"
+    | "READER.VARIANT_GONE";
   action?: { label: string; onPress: () => void } | undefined;
 };
 

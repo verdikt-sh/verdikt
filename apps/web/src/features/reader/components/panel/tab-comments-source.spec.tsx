@@ -161,7 +161,7 @@ function tabOf(path: string) {
             shown
             live
             focusOnShow={false}
-            place={{ view: "source", lines: null, at: null }}
+            place={{ view: "source", lines: null, at: null, compare: null }}
             links={LINKS}
             actions={{
               leaveOut: () => undefined,
@@ -169,6 +169,8 @@ function tabOf(path: string) {
               setView: () => undefined,
               clearLines: () => undefined,
               followAnchor: () => undefined,
+              swap: () => undefined,
+              compare: () => undefined,
             }}
           />
         </CommentsSlotProvider>

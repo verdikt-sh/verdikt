@@ -163,6 +163,8 @@ export function toTaskRuns(read: ListTaskRunsResponseDto): TaskRuns {
             : toStepRunTarget(step.target),
         item: step.item,
         kept: step.kept,
+        variants: step.variants,
+        keepFailure: step.keepFailure,
       })),
       outputs: run.outputs.map(toTaskOutput),
     })),
@@ -295,6 +297,8 @@ export function toFlowInput(
     suggests: input.suggests,
     strict: input.strict,
     secret: input.secret,
+    items: input.items,
+    budget: input.budget,
   };
 }
 

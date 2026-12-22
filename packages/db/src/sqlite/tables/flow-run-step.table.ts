@@ -15,6 +15,9 @@ export interface FlowRunStepTable {
   started_at: Date;
   ended_at: Date | null;
   notify_failed_at: Date | null;
+  budget_reached_at: Date | null;
+  failure: string | null;
+  start_commit: string | null;
 }
 
 export const FLOW_RUN_STEP_COLUMNS = {
@@ -31,4 +34,7 @@ export const FLOW_RUN_STEP_COLUMNS = {
   started_at: { kind: "timestamp", nullable: false, optional: false },
   ended_at: { kind: "timestamp", nullable: true, optional: true },
   notify_failed_at: { kind: "timestamp", nullable: true, optional: true },
+  budget_reached_at: { kind: "timestamp", nullable: true, optional: true },
+  failure: { kind: "text", nullable: true, optional: true },
+  start_commit: { kind: "text", nullable: true, optional: true },
 } as const satisfies TableColumns<FlowRunStepTable>;

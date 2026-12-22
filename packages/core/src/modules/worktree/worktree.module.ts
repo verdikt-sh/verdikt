@@ -41,6 +41,7 @@ import { WorktreeLockedCopiesService } from "@repo/core/modules/worktree/service
 import { WorktreeRecreationService } from "@repo/core/modules/worktree/services/worktree-recreation/worktree-recreation.service";
 import { WorktreeRemovalService } from "@repo/core/modules/worktree/services/worktree-removal/worktree-removal.service";
 import { WorktreeViewService } from "@repo/core/modules/worktree/services/worktree-view/worktree-view.service";
+import { WorktreeWaitService } from "@repo/core/modules/worktree/services/worktree-wait/worktree-wait.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 @Module({
@@ -107,6 +108,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
     LockedCopiesPathService,
     WorktreeLockedCopiesService,
     WorktreeViewService,
+    WorktreeWaitService,
   ],
   exports: [WorktreeService],
 })

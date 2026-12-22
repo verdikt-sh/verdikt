@@ -142,9 +142,11 @@ export function toChoiceSuspension(
       rank: variant.rank,
       score: variant.score,
       why: [...variant.why],
+      dir: variant.dir,
     })),
     suggested: suspension.suggested,
     reasons: [...suspension.reasons],
+    variantStep: suspension.variantStep,
     notify:
       suspension.notify === null
         ? null

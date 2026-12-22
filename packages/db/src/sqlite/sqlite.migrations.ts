@@ -73,6 +73,16 @@ import * as addWorktreeKind from "@repo/db/sqlite/migrations/0071-add-worktree-k
 import * as createNewFlow from "@repo/db/sqlite/migrations/0072-create-new-flow";
 import * as createFlowChange from "@repo/db/sqlite/migrations/0073-create-flow-change";
 import * as addFlowRunKeptResults from "@repo/db/sqlite/migrations/0074-add-flow-run-kept-results";
+import * as addFlowRunKey from "@repo/db/sqlite/migrations/0075-add-flow-run-key";
+import * as addSessionStepEnv from "@repo/db/sqlite/migrations/0076-add-session-step-env";
+import * as addFlowRunStepBudgetReached from "@repo/db/sqlite/migrations/0077-add-flow-run-step-budget-reached";
+import * as createFlowEventBudgetReached from "@repo/db/sqlite/migrations/0078-create-flow-event-budget-reached";
+import * as copyFlowEventRows from "@repo/db/sqlite/migrations/0079-copy-flow-event-rows";
+import * as replaceFlowEvent from "@repo/db/sqlite/migrations/0080-replace-flow-event";
+import * as createStepScriptRunBudget from "@repo/db/sqlite/migrations/0081-create-step-script-run-budget";
+import * as copyStepScriptRunRows from "@repo/db/sqlite/migrations/0082-copy-step-script-run-rows";
+import * as replaceStepScriptRun from "@repo/db/sqlite/migrations/0083-replace-step-script-run";
+import * as addFlowRunStepFailure from "@repo/db/sqlite/migrations/0084-add-flow-run-step-failure";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -150,4 +160,14 @@ export const sqliteMigrations: Migrations = {
   "0072-create-new-flow": createNewFlow,
   "0073-create-flow-change": createFlowChange,
   "0074-add-flow-run-kept-results": addFlowRunKeptResults,
+  "0075-add-flow-run-key": addFlowRunKey,
+  "0076-add-session-step-env": addSessionStepEnv,
+  "0077-add-flow-run-step-budget-reached": addFlowRunStepBudgetReached,
+  "0078-create-flow-event-budget-reached": createFlowEventBudgetReached,
+  "0079-copy-flow-event-rows": copyFlowEventRows,
+  "0080-replace-flow-event": replaceFlowEvent,
+  "0081-create-step-script-run-budget": createStepScriptRunBudget,
+  "0082-copy-step-script-run-rows": copyStepScriptRunRows,
+  "0083-replace-step-script-run": replaceStepScriptRun,
+  "0084-add-flow-run-step-failure": addFlowRunStepFailure,
 };

@@ -5,6 +5,7 @@ import type {
   ItemValue,
   OutputDeclaration,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { VariantValues } from "@repo/core/modules/flow/domain/flow/variant.types";
 
 export const VALUE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/u;
 
@@ -20,6 +21,8 @@ const INPUT_EXPRESSION =
 const OUTPUT_EXPRESSION =
   /^steps\.(?<step>[^.\s]+)\.(?<part>outputs|answer)\.(?<key>[A-Za-z_][A-Za-z0-9_]*)$/u;
 
+const VARIANT_EXPRESSION = /^steps\.(?<step>[^.\s]+)\.(?<part>dir|variants)$/u;
+
 const ROUND_EXPRESSION = "loop.round";
 
 const ITEM_EXPRESSION = /^item(?:\.(?<field>[A-Za-z_][A-Za-z0-9_]*))?$/u;
@@ -28,9 +31,12 @@ const ITEM_LABEL_FIELD = "label";
 
 export type OutputPart = "outputs" | "answer";
 
+export type VariantPart = "dir" | "variants";
+
 export type Reference =
   | { kind: "input"; name: string; part: "value" | "type" }
   | { kind: "output"; step: string; part: OutputPart; key: string }
+  | { kind: "variant"; step: string; part: VariantPart }
   | { kind: "round" }
   | { kind: "item"; field: string | null };
 
@@ -40,6 +46,7 @@ export interface ReferringStep {
   foreach: string | null;
   outputs: readonly Pick<OutputDeclaration, "key" | "secret">[] | null;
   answers: readonly string[] | null;
+  chooses: string | null;
 }
 
 export interface ReferenceProblem {
@@ -62,9 +69,10 @@ export interface ReferenceValues {
   round: number;
   masked: boolean;
   item: PlayedItem | null;
+  variants: VariantValues;
 }
 
-export type ListValues = Omit<ReferenceValues, "masked" | "item">;
+export type ListValues = Omit<ReferenceValues, "masked" | "item" | "variants">;
 
 export interface OutputData {
   step: string;
@@ -81,6 +89,12 @@ const DATA_CLOSE = /<\/output/giu;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function added(data: OutputData[], one: OutputData): void {
+  if (!data.some((known) => known.step === one.step && known.key === one.key)) {
+    data.push(one);
+  }
 }
 
 @Injectable()
@@ -134,7 +148,7 @@ export class FlowReferenceDomainService {
   public listed(text: string, values: ListValues): ItemValue[] {
     const resolved = text.replace(REFERENCE, (written, expression: string) => {
       const ref = this.parsed(expression.trim());
-      if (ref === null || ref.kind === "item") {
+      if (ref === null || ref.kind === "item" || ref.kind === "variant") {
         return written;
       }
       if (ref.kind === "round") {
@@ -221,19 +235,25 @@ export class FlowReferenceDomainService {
       if (ref.kind === "round") {
         return String(values.round);
       }
+      if (ref.kind === "variant") {
+        const shown = this.variantText(ref, values.variants);
+        if (ref.part === "dir") {
+          return shown;
+        }
+        added(data, { step: ref.step, key: ref.part, value: shown });
+        return `[steps.${ref.step}.${ref.part}]`;
+      }
       if (ref.kind === "item") {
         const key = ref.field === null ? "item" : `item.${ref.field}`;
         const step = values.item?.step ?? "";
-        if (!data.some((one) => one.step === step && one.key === key)) {
-          data.push({
-            step,
-            key,
-            value:
-              values.item === null
-                ? ""
-                : this.itemText(values.item.value, ref.field),
-          });
-        }
+        added(data, {
+          step,
+          key,
+          value:
+            values.item === null
+              ? ""
+              : this.itemText(values.item.value, ref.field),
+        });
         return `[${key}]`;
       }
       if (ref.kind === "input") {
@@ -248,9 +268,7 @@ export class FlowReferenceDomainService {
         return input.secret && values.masked ? MASK : input.value;
       }
       const value = values.outputs[ref.step]?.outputs[ref.key] ?? "";
-      if (!data.some((one) => one.step === ref.step && one.key === ref.key)) {
-        data.push({ step: ref.step, key: ref.key, value });
-      }
+      added(data, { step: ref.step, key: ref.key, value });
       return `[steps.${ref.step}.${ref.part}.${ref.key}]`;
     });
     return { text: replaced, data };
@@ -273,6 +291,9 @@ export class FlowReferenceDomainService {
       }
       if (ref.kind === "round") {
         return String(values.round);
+      }
+      if (ref.kind === "variant") {
+        return this.variantText(ref, values.variants);
       }
       if (ref.kind === "item") {
         return values.item === null
@@ -310,7 +331,18 @@ export class FlowReferenceDomainService {
       .join("\n");
   }
 
-  private itemsOf(text: string): ItemValue[] {
+  private variantText(
+    { step, part }: { step: string; part: VariantPart },
+    variants: VariantValues,
+  ): string {
+    const played = variants[step] ?? null;
+    if (played === null) {
+      return "";
+    }
+    return part === "dir" ? played.dir : JSON.stringify(played.variants);
+  }
+
+  public itemsOf(text: string): ItemValue[] {
     const listed = this.jsonList(text);
     if (listed !== null) {
       return listed.map((one): ItemValue => {
@@ -354,6 +386,14 @@ export class FlowReferenceDomainService {
         part: input.type === undefined ? "value" : "type",
       };
     }
+    const variant = VARIANT_EXPRESSION.exec(expression)?.groups;
+    if (variant?.step !== undefined) {
+      return {
+        kind: "variant",
+        step: variant.step,
+        part: variant.part === "dir" ? "dir" : "variants",
+      };
+    }
     const output = OUTPUT_EXPRESSION.exec(expression)?.groups;
     if (output?.step !== undefined && output.key !== undefined) {
       return {
@@ -382,7 +422,7 @@ export class FlowReferenceDomainService {
   ): string | null {
     const at = `Step ${String(index + 1)} reads ${written}${inList ? " in its foreach:" : ""}`;
     if (ref === null) {
-      return `${at}, which is not \${{ inputs.<name> }}, \${{ steps.<id>.outputs.<key> }}, \${{ steps.<id>.answer.<field> }}, \${{ item }} nor \${{ loop.round }}.`;
+      return `${at}, which is not \${{ inputs.<name> }}, \${{ steps.<id>.outputs.<key> }}, \${{ steps.<id>.answer.<field> }}, \${{ steps.<id>.dir }}, \${{ steps.<id>.variants }}, \${{ item }} nor \${{ loop.round }}.`;
     }
     if (ref.kind === "round") {
       return null;
@@ -407,7 +447,28 @@ export class FlowReferenceDomainService {
     if (of >= index) {
       return `${at}, but step "${ref.step}" runs ${of === index ? "as" : "after"} this one.`;
     }
+    if (ref.kind === "variant") {
+      return this.variantReason(ref, { at, steps, inList });
+    }
     return this.readReason(ref, { at, read: steps[of] ?? null });
+  }
+
+  private variantReason(
+    ref: { step: string; part: VariantPart },
+    {
+      at,
+      steps,
+      inList,
+    }: { at: string; steps: readonly ReferringStep[]; inList: boolean },
+  ): string | null {
+    if (inList) {
+      return `${at}, but a list does not read the variants of a step.`;
+    }
+    const read = steps.find((step) => step.id === ref.step) ?? null;
+    return read?.foreach !== null &&
+      steps.some((step) => step.chooses === ref.step)
+      ? null
+      : `${at}, but step "${ref.step}" is not a variant step: only a foreach: step a choose: step names has a ${ref.part}.`;
   }
 
   private readReason(

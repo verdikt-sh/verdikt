@@ -311,6 +311,9 @@ function scriptStepOf(
     confirm,
     notify,
     foreach,
+    keep,
+    state,
+    budget,
     ...keys
   } = foreachPicked(parsed.data, context);
   if (confirmProblem({ confirm, foreach }, context)) {
@@ -343,6 +346,9 @@ function scriptStepOf(
     confirm,
     notify: notifyOf({ notify, asks: confirm }, context),
     foreach,
+    keep,
+    state,
+    budget,
   };
 }
 

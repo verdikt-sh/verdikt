@@ -17,8 +17,10 @@ import {
   formatDuration,
   type Noun,
 } from "~/lib/format";
+import { messageOf } from "~/lib/messages";
 import { formatSessions, sessionsOf } from "~/lib/run-sessions";
 import { statusLook, stepPlace } from "~/lib/run-status";
+import { type VariantColour, variantColourOf } from "~/lib/variant-colour";
 
 export type StepRunLine = {
   seq: number;
@@ -29,6 +31,20 @@ export type StepRunLine = {
   target: StepTarget;
   live: boolean;
   at: string;
+};
+
+type RunVariant = NonNullable<TaskRunStep["variants"]>[number];
+
+export type VariantLine = {
+  rank: number;
+  label: string;
+  note: string;
+  status: RunStatus | null;
+  colour: VariantColour | null;
+  target: StepTarget | null;
+  live: boolean;
+  at: string | null;
+  failure: string | null;
 };
 
 export type StepLine = {
@@ -43,6 +59,8 @@ export type StepLine = {
   at: string | null;
   stepRuns: StepRunLine[];
   listsRuns: boolean;
+  variants: VariantLine[] | null;
+  keepFailure: string | null;
 };
 
 export type StepRunsAt = {
@@ -58,6 +76,8 @@ export type RunSummary = {
   open: StepTarget | null;
 };
 
+export type LeftVariant = { variant: RunVariant; target: StepTarget };
+
 type Joined = {
   stepRuns: readonly StepRun[];
   scripts: ReadonlyMap<number, StepScriptRunRow>;
@@ -70,8 +90,10 @@ type Placed = {
 };
 
 const ITEM: Noun = { one: "item", other: "items" };
+const VARIANT: Noun = { one: "variant", other: "variants" };
 const RUN: Noun = { one: "run", other: "runs" };
 const ROUND: Noun = { one: "round", other: "rounds" };
+const BUDGET_REACHED = messageOf("FLOW_STEP.BUDGET_REACHED").text;
 
 export function stepLabel(title: string, step: TaskRunStep): string {
   const round = step.looped
@@ -134,7 +156,130 @@ function sessionNote(
   return taker === undefined ? null : `same session as ${taker.id}`;
 }
 
+function variantsOf(step: StepWithRuns): readonly RunVariant[] | null {
+  return step.stepRuns.at(0)?.variants ?? null;
+}
+
+export function variantMarkOf({
+  status,
+  kept,
+  budgetReached,
+}: RunVariant): string {
+  if (kept !== null) return kept === "kept" ? "kept" : "not kept";
+  if (budgetReached) return BUDGET_REACHED;
+  if (status === null) return "queued";
+  return status === "success" ? "done" : statusLook(status).label.toLowerCase();
+}
+
+function variantState(variant: RunVariant): string {
+  if (variant.kept !== null || variant.budgetReached) {
+    return variantMarkOf(variant);
+  }
+  if (variant.status === null) return "queued, starts from the same point";
+  return variant.status === "success"
+    ? "changes set aside"
+    : statusLook(variant.status).label;
+}
+
+export function variantDotOf({ kept, rank }: RunVariant): VariantColour | null {
+  return kept === null ? null : variantColourOf(rank);
+}
+
+export function leftVariantAt(
+  runs: readonly TaskRun[],
+  { runId, seq }: { runId: string; seq: number },
+): LeftVariant | null {
+  const step = runs
+    .find((run) => run.runId === runId)
+    ?.steps.find((candidate) => candidate.seq === seq);
+  const variant = step?.variants?.find(
+    (candidate) => candidate.seq === seq && candidate.kept === "not-kept",
+  );
+  return step === undefined || variant === undefined
+    ? null
+    : { variant, target: step.target };
+}
+
+function playsAVariant(step: TaskRunStep | undefined): boolean {
+  return step?.variants?.some((variant) => variant.seq === step.seq) ?? false;
+}
+
+function sameTarget(one: StepTarget, other: StepTarget): boolean {
+  return one.kind === "session"
+    ? other.kind === "session" && one.sessionId === other.sessionId
+    : other.kind === "step" &&
+        one.runId === other.runId &&
+        one.seq === other.seq;
+}
+
+export function variantPartAt(
+  runs: readonly TaskRun[],
+  target: StepTarget,
+): "parent" | "variant" | null {
+  const steps = runs.flatMap((run) => run.steps);
+  const listed = steps.find((step) => sameTarget(step.target, target));
+  if (listed !== undefined || target.kind === "session") {
+    return playsAVariant(listed) ? "variant" : null;
+  }
+  const after = runs
+    .find((run) => run.runId === target.runId)
+    ?.steps.find((step) => step.seq > target.seq);
+  return playsAVariant(after) ? "parent" : null;
+}
+
+export function variantCountOf(variants: readonly RunVariant[]): string {
+  return formatCounted(variants.length, VARIANT);
+}
+
+export function variantPlaceOf(variants: readonly RunVariant[]): string | null {
+  const playing = variants.find(({ status }) => status === "running");
+  return playing === undefined
+    ? null
+    : `${formatCount(playing.rank)} of ${formatCount(variants.length)}`;
+}
+
+function variantLines(step: StepWithRuns): VariantLine[] | null {
+  return (
+    variantsOf(step)?.map((variant) => {
+      const played = step.stepRuns.find(({ seq }) => seq === variant.seq);
+      const live = variant.status === "running";
+      return {
+        rank: variant.rank,
+        label: variant.label,
+        note: [
+          variant.skill === null ? null : `skill /${variant.skill}`,
+          variant.model,
+          variantState(variant),
+        ]
+          .filter((part) => part !== null)
+          .join(" · "),
+        status: variant.status,
+        colour: variantDotOf(variant),
+        target: played?.target ?? null,
+        live,
+        at: played === undefined ? null : (played.endedAt ?? played.startedAt),
+        failure: variant.failure,
+      };
+    }) ?? null
+  );
+}
+
+function keepFailureOf(step: StepWithRuns): string | null {
+  return (
+    step.stepRuns.find((stepRun) => stepRun.keepFailure !== null)
+      ?.keepFailure ?? null
+  );
+}
+
+function variantPlaying(step: StepWithRuns): string | null {
+  const variants = variantsOf(step);
+  const place = variants === null ? null : variantPlaceOf(variants);
+  return place === null ? null : `variant ${place}`;
+}
+
 function pillOf(step: StepWithRuns): string | null {
+  const variants = variantsOf(step);
+  if (variants !== null) return variantCountOf(variants);
   const count = step.stepRuns.length;
   if (step.stepRuns.some((stepRun) => stepRun.item !== null)) {
     return formatCounted(count, ITEM);
@@ -198,8 +343,9 @@ function stepRunLabel(placed: Placed): string {
 
 function listsRuns(step: StepWithRuns): boolean {
   return (
-    step.stepRuns.length > 1 ||
-    step.stepRuns.some((stepRun) => stepRun.item !== null)
+    variantsOf(step) === null &&
+    (step.stepRuns.length > 1 ||
+      step.stepRuns.some((stepRun) => stepRun.item !== null))
   );
 }
 
@@ -234,7 +380,7 @@ export function stepLines(
       id: step.id,
       kind: step.session === null ? "log" : "session",
       status: step.status,
-      state: stepState(step, last),
+      state: variantPlaying(step) ?? stepState(step, last),
       note:
         step.session === null
           ? live || last === undefined
@@ -251,6 +397,8 @@ export function stepLines(
             : (last.endedAt ?? last.startedAt),
       stepRuns: stepRunLines(step, joined),
       listsRuns: listsRuns(step),
+      variants: variantLines(step),
+      keepFailure: keepFailureOf(step),
     };
   });
 }

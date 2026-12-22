@@ -6,6 +6,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 const TASK = "0190a3c2-7b1e-7c00-8000-000000000001";
+const RUN = "0190a3c2-7b1e-7c00-d000-000000000001";
 const SESSION = "0190a3c2-7b1e-7c00-9000-000000000001";
 const THREAD = "0190a3c2-7b1e-7c00-a000-000000000001";
 const COMMENT = "0190a3c2-7b1e-7c00-b000-000000000001";
@@ -225,7 +226,6 @@ describe("NotificationTextDomainService", () => {
   });
 
   it("names the flow of a suspended step, says what it waits for, in which task, and opens that step", () => {
-    const RUN = "0190a3c2-7b1e-7c00-d000-000000000001";
     const suspended = (waitsFor: "answer" | "approval", text: string) =>
       texts.stepSuspended({
         taskId: TASK,
@@ -250,6 +250,28 @@ describe("NotificationTextDomainService", () => {
     expect(suspended("approval", "./scripts/deploy.sh **x**")).toMatchObject({
       subtitle: "Needs your approval · in Fix the login",
       body: "./scripts/deploy.sh **x**",
+    });
+  });
+
+  it("says which variant of a flow reached its budget, in which task, and opens that variant", () => {
+    expect(
+      texts.budgetReached({
+        taskId: TASK,
+        runId: RUN,
+        seq: 4,
+        task: "Fix the login",
+        flow: "ship",
+        label: "careful",
+        sound: false,
+      }),
+    ).toEqual({
+      id: `budget:${RUN}:4`,
+      kind: "needs-you",
+      title: "/ship",
+      subtitle: "Budget reached · careful · in Fix the login",
+      body: "This variant stopped at its budget. The run went on.",
+      target: { kind: "step", taskId: TASK, runId: RUN, seq: 4 },
+      sound: false,
     });
   });
 

@@ -54,7 +54,10 @@ function tickOf({
     { refresh },
     { organizationId: () => "org-1" } as AccountsService,
     { getConversationsMaxBytes: () => maxBytes },
-    new ClockService({ now: () => new Date() }),
+    new ClockService({
+      now: () => new Date(),
+      timer: () => ({ cancel: () => {} }),
+    }),
     {
       warn: (message) => {
         warnings.push(message);

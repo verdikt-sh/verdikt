@@ -14,9 +14,10 @@ import { FrozenScriptGateService } from "@repo/core/modules/script/services/froz
 import type { AnswerAcceptance } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
-import { WorktreeFailedEvent } from "@repo/core/modules/worktree/domain/worktree/worktree-failed.event";
-import { WorktreeReadyEvent } from "@repo/core/modules/worktree/domain/worktree/worktree-ready.event";
-import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
+import {
+  WorktreeService,
+  type WorktreeSettled,
+} from "@repo/core/modules/worktree/worktree.service";
 import { z } from "zod";
 
 export const NOTIFY_GRACE_MS = 10_000;
@@ -34,9 +35,7 @@ type NotifyEvent =
   | FlowAskOpenedEvent
   | FlowAskClosedEvent
   | FlowRunStoppedEvent
-  | TaskStateChangedEvent
-  | WorktreeReadyEvent
-  | WorktreeFailedEvent;
+  | TaskStateChangedEvent;
 
 type Ask = FlowAskOpenedEvent["props"];
 
@@ -50,11 +49,6 @@ interface PlayedNotify {
   live: LiveNotify;
   cwd: string;
   env: Record<string, string>;
-}
-
-interface ParkedNotify {
-  ask: Ask;
-  live: LiveNotify;
 }
 
 const answerSchema = z.object({
@@ -79,8 +73,6 @@ function parsed(text: string): unknown {
   FlowAskClosedEvent,
   FlowRunStoppedEvent,
   TaskStateChangedEvent,
-  WorktreeReadyEvent,
-  WorktreeFailedEvent,
 )
 @Injectable()
 export class NotifyScriptService
@@ -88,7 +80,7 @@ export class NotifyScriptService
 {
   private readonly live = new Map<string, LiveNotify>();
   private readonly processIds = new Map<string, string>();
-  private readonly parked = new Map<string, ParkedNotify>();
+  private readonly waits = new Map<string, AbortController>();
   private readonly lingering = new Map<string, NodeJS.Timeout>();
 
   public constructor(
@@ -111,22 +103,6 @@ export class NotifyScriptService
     }
     if (event instanceof FlowAskClosedEvent) {
       await this.closed(event.props.askId);
-      return;
-    }
-    if (event instanceof WorktreeReadyEvent) {
-      await Promise.all(
-        this.unparked(event.taskId).map(({ ask, live }) =>
-          this.launched(ask, live),
-        ),
-      );
-      return;
-    }
-    if (event instanceof WorktreeFailedEvent) {
-      await Promise.all(
-        this.unparked(event.taskId).map(({ ask, live }) =>
-          this.failed(ask, live),
-        ),
-      );
       return;
     }
     if (event instanceof TaskStateChangedEvent) {
@@ -154,14 +130,10 @@ export class NotifyScriptService
     const asks = [...this.live].flatMap(([askId, live]) =>
       live.taskId === taskId ? [askId] : [],
     );
-    for (const [askId, parked] of this.parked) {
-      if (parked.ask.taskId === taskId) {
-        this.parked.delete(askId);
-      }
-    }
     await Promise.all(
       asks.map(async (askId) => {
         this.live.delete(askId);
+        this.waits.get(askId)?.abort();
         await this.reaped(askId);
       }),
     );
@@ -169,16 +141,6 @@ export class NotifyScriptService
 
   private isLive(askId: string, live: LiveNotify): boolean {
     return this.live.get(askId) === live;
-  }
-
-  private unparked(taskId: string): ParkedNotify[] {
-    const ready = [...this.parked].filter(
-      ([, parked]) => parked.ask.taskId === taskId,
-    );
-    for (const [askId] of ready) {
-      this.parked.delete(askId);
-    }
-    return ready.map(([, parked]) => parked);
   }
 
   private async failed(ask: Ask, live: LiveNotify): Promise<void> {
@@ -189,32 +151,29 @@ export class NotifyScriptService
     await this.flows.notifyFailed({ runId: ask.runId, seq: ask.seq });
   }
 
-  private async parkedUntilReady(ask: Ask, live: LiveNotify): Promise<void> {
-    this.parked.set(ask.askId, { ask, live });
-    const failure = await this.worktrees.failureOf(ask.taskId);
-    const place =
-      failure === null ? await this.worktrees.placeOf(ask.taskId) : null;
-    if (failure === null && place === null) {
-      return;
+  private async settled(ask: Ask): Promise<WorktreeSettled | null> {
+    const drop = new AbortController();
+    this.waits.set(ask.askId, drop);
+    try {
+      return await this.worktrees.settled(ask.taskId, drop.signal);
+    } finally {
+      if (this.waits.get(ask.askId) === drop) {
+        this.waits.delete(ask.askId);
+      }
     }
-    if (!this.parked.delete(ask.askId)) {
-      return;
-    }
-    await (failure === null
-      ? this.launched(ask, live)
-      : this.failed(ask, live));
   }
 
   private async launched(ask: Ask, live: LiveNotify): Promise<void> {
     const { askId, script } = ask;
-    const place = await this.worktrees.placeOf(ask.taskId);
-    if (!this.isLive(askId, live)) {
+    const settled = await this.settled(ask);
+    if (settled === null || !this.isLive(askId, live)) {
       return;
     }
-    if (place === null) {
-      await this.parkedUntilReady(ask, live);
+    if (settled.kind === "failed") {
+      await this.failed(ask, live);
       return;
     }
+    const { place } = settled;
     const verdict = await this.gate.verdictIn({ script, place: place.path });
     const secret = await this.secrets.environmentFor({
       flow: ask.flow,
@@ -313,7 +272,7 @@ export class NotifyScriptService
   private async closed(askId: string): Promise<void> {
     const live = this.live.get(askId) ?? null;
     this.live.delete(askId);
-    this.parked.delete(askId);
+    this.waits.get(askId)?.abort();
     if (live === null) {
       return;
     }

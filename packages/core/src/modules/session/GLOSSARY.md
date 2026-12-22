@@ -52,6 +52,10 @@ _Avoid_: parent conversation
 The file Claude Code writes a conversation to, at the path its hook reports give.
 _Avoid_: session file, jsonl
 
+**Token limit**:
+The most tokens a step session may spend before it is stopped, which a flow sets for a variant with a budget (ADR-0224).
+_Avoid_: token quota, usage cap, token budget
+
 **Conversation copy**:
 What the host keeps of a conversation file and its tool results, to put them back before a resume.
 _Avoid_: backup, mirror

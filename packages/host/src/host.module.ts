@@ -45,6 +45,7 @@ import { CoreTaskModule } from "@repo/core/modules/task/task.module";
 import { CoreTeamModule } from "@repo/core/modules/team/team.module";
 import { CoreTerminalModule } from "@repo/core/modules/terminal/terminal.module";
 import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
+import { CoreVariantModule } from "@repo/core/modules/variant/variant.module";
 import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 import { HOST_SERVICE } from "@repo/host/host-protocol";
@@ -154,6 +155,7 @@ export class HostModule {
         CorePortModule,
         CoreTrustModule,
         CoreScriptModule,
+        CoreVariantModule,
         CoreDocumentModule,
         CoreShareableDocumentModule,
         CoreSkillModule,

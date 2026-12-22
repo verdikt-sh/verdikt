@@ -6,7 +6,10 @@ import {
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { FlowInputDomainService } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
+import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
+import { SnapshotStepsDomainService } from "@repo/core/modules/flow/domain/services/snapshot-steps/snapshot-steps.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import { FlowRunMapper } from "@repo/core/modules/flow/mappers/flow-run.mapper";
 import { flowRunCopiedFromChain } from "@repo/core/test-utils/flow-run-migration-testing";
 import { FLOW_EVENT_TYPES as STORED_EVENT_TYPES } from "@repo/db/sqlite/tables/flow-event.table";
@@ -32,6 +35,7 @@ function storedWith(flowSnapshot: string) {
       ended_at: null,
       paused_at: null,
       kept_results: null,
+      run_key: null,
       created_at: AT,
       updated_at: AT,
     },
@@ -50,6 +54,9 @@ function storedWith(flowSnapshot: string) {
         started_at: AT,
         ended_at: null,
         notify_failed_at: null,
+        budget_reached_at: null,
+        failure: null,
+        start_commit: null,
       },
     ],
   };
@@ -133,6 +140,7 @@ const SAVED_BEFORE_REFRESH = JSON.stringify({
         id: "build",
         session: "new",
         foreach: null,
+        variantStep: null,
         route: null,
         outputs: [
           { key: "pr_url", type: "url", required: true, secret: false },
@@ -158,6 +166,7 @@ const SAVED_BEFORE_CONFIRM = JSON.stringify({
         id: "build",
         session: "new",
         foreach: null,
+        variantStep: null,
         route: null,
         outputs: null,
       },
@@ -181,6 +190,7 @@ const SAVED_BEFORE_NOTIFY = JSON.stringify({
         session: "new",
         confirm: true,
         foreach: null,
+        variantStep: null,
         route: null,
         outputs: null,
       },
@@ -234,10 +244,18 @@ describe("FlowRunMapper", () => {
     ]);
     expect(
       new FlowExpansionDomainService(
-        new StepIdDomainService(),
         new FlowInputDomainService(),
         new FlowReferenceDomainService(),
+        new SnapshotStepsDomainService(
+          new StepIdDomainService(),
+          new VariantStepDomainService(),
+        ),
+        new ItemOverrideDomainService(
+          new FlowReferenceDomainService(),
+          new VariantStepDomainService(),
+        ),
       ).promptOf(run.snapshot, {
+        variants: {},
         index: 1,
         round: 0,
         outputs: {},
@@ -300,6 +318,18 @@ describe("FlowRunMapper", () => {
     ]);
   });
 
+  it("keeps why a step failed and the commit its variants start from through a save and a read", () => {
+    const run = mapper.toDomain(storedWith(SAVED_BEFORE_IDS));
+    run.steps[0]?.fails("Git could not snapshot the worktree.", LATER);
+    run.steps[0]?.startsFrom("c0", LATER);
+
+    const again = mapper.toDomain(mapper.toPersistence(run));
+
+    expect(
+      again.steps.map(({ failure, startCommit }) => [failure, startCommit]),
+    ).toEqual([["Git could not snapshot the worktree.", "c0"]]);
+  });
+
   it("keeps the input a restarted step was given and the run's pause through a save and a read", () => {
     const run = FlowRunAggregate.start({
       id: RUN_ID,
@@ -355,6 +385,7 @@ describe("FlowRunMapper", () => {
         notify: null,
         confirm: false,
         foreach: null,
+        variantStep: null,
         id: "build",
         mcp: [],
         outputs: null,
@@ -466,6 +497,7 @@ describe("FlowRunMapper", () => {
             notify: null,
             confirm: false,
             foreach: null,
+            variantStep: null,
             id: "check",
             script: {
               level: "project",
@@ -482,6 +514,7 @@ describe("FlowRunMapper", () => {
           },
         ],
         launch: { permissionMode: "accept-edits", fastMode: true },
+        skills: null,
       },
       at: AT,
     });

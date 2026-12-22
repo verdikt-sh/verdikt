@@ -108,6 +108,7 @@ export class SessionRepository implements SessionRepositoryPort {
             pending_prompt: update.ref("excluded.pending_prompt"),
             step_instruction: update.ref("excluded.step_instruction"),
             step_index: update.ref("excluded.step_index"),
+            step_env_json: update.ref("excluded.step_env_json"),
             archived_at: update.ref("excluded.archived_at"),
             last_active_at: update.ref("excluded.last_active_at"),
             updated_at: update.ref("excluded.updated_at"),

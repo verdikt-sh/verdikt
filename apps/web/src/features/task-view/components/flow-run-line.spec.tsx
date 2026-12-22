@@ -74,6 +74,8 @@ const STEPS: StepsOfRun = {
           round: 0,
           looped: false,
           kept: false,
+          variants: null,
+          keepFailure: null,
           status: "success",
           target: { kind: "session", sessionId: "s-build" },
           item: null,
@@ -101,6 +103,8 @@ const STEPS: StepsOfRun = {
           round: 0,
           looped: true,
           kept: false,
+          variants: null,
+          keepFailure: null,
           status: "failed",
           target: { kind: "step", runId: "run-1", seq: 1 },
           item: null,
@@ -115,6 +119,8 @@ const STEPS: StepsOfRun = {
           round: 1,
           looped: true,
           kept: false,
+          variants: null,
+          keepFailure: null,
           status: "running",
           target: { kind: "step", runId: "run-1", seq: 2 },
           item: null,
@@ -683,4 +689,114 @@ it("lists the picked node's outputs in the panel", async () => {
   expect(
     within(outputs).getByRole("button", { name: /^report:\s?run\.html/u }),
   ).toBeVisible();
+});
+
+const TRY_VARIANTS: StepsOfRun = {
+  ...STEPS,
+  steps: STEPS.steps.map((step, index) =>
+    index === 0
+      ? {
+          ...step,
+          id: "try",
+          status: "running",
+          stepRuns: [
+            {
+              seq: 0,
+              stepId: "try",
+              round: 0,
+              looped: false,
+              kept: false,
+              outputs: [],
+              answer: null,
+              keepFailure: null,
+              variants: [
+                {
+                  label: "terse",
+                  rank: 1,
+                  status: "success",
+                  kept: null,
+                  skill: "terse",
+                  model: "opus",
+                  dir: ".verdikt/runs/run-1/try/terse",
+                  documents: "variants/terse",
+                  budget: null,
+                  budgetReached: false,
+                  failure: null,
+                  seq: 0,
+                },
+                {
+                  label: "bold",
+                  rank: 2,
+                  status: null,
+                  kept: null,
+                  skill: null,
+                  model: null,
+                  dir: ".verdikt/runs/run-1/try/bold",
+                  documents: "variants/bold",
+                  budget: null,
+                  budgetReached: false,
+                  failure: null,
+                  seq: null,
+                },
+              ],
+              status: "success",
+              target: { kind: "session", sessionId: "s-terse" },
+              item: { index: 0, count: 2, label: "terse" },
+              startedAt: "2026-12-18T10:15:00.000Z",
+              endedAt: "2026-12-18T10:20:00.000Z",
+            },
+          ],
+        }
+      : step,
+  ),
+};
+
+it("lists the variants of a step, opening the session of each one that ran", async () => {
+  host.stepsOfRun.mockResolvedValue(TRY_VARIANTS);
+  renderLine();
+  await userEvent.click(await line());
+
+  const steps = await screen.findByRole("list", { name: "Steps" });
+  expect(await within(steps).findByText("2 variants")).toBeVisible();
+  const terse = within(steps).getByRole("link", { name: /terse/ });
+  expect(terse).toHaveAttribute("href", `/tasks/${TASK_ID}/sessions/s-terse`);
+  expect(
+    within(terse).getByText("skill /terse · opus · changes set aside"),
+  ).toBeVisible();
+  expect(
+    within(steps).getByText("queued, starts from the same point"),
+  ).toBeVisible();
+  expect(
+    within(steps).queryByRole("link", { name: /bold/ }),
+  ).not.toBeInTheDocument();
+});
+
+it("says once, under its row, why a variant failed and why the keep of its step failed", async () => {
+  host.stepsOfRun.mockResolvedValue({
+    ...TRY_VARIANTS,
+    steps: TRY_VARIANTS.steps.map((step) => ({
+      ...step,
+      stepRuns: step.stepRuns.map((stepRun) => ({
+        ...stepRun,
+        keepFailure:
+          stepRun.variants === null ? null : "The winner could not be applied.",
+        variants:
+          stepRun.variants?.map((variant) =>
+            variant.label === "terse"
+              ? { ...variant, failure: "Its changes could not be set aside." }
+              : variant,
+          ) ?? null,
+      })),
+    })),
+  });
+  renderLine();
+  await userEvent.click(await line());
+
+  const steps = await screen.findByRole("list", { name: "Steps" });
+  expect(
+    await within(steps).findByText("Its changes could not be set aside."),
+  ).toBeVisible();
+  expect(
+    within(steps).getAllByText("The winner could not be applied."),
+  ).toHaveLength(1);
 });

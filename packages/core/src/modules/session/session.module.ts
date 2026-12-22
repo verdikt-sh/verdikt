@@ -24,6 +24,12 @@ import {
   type HookReceiverPort,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import { NodeHttpHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/node-http-hook-receiver.adapter";
+import { InMemoryTranscriptAdapter } from "@repo/core/modules/session/adapters/transcript/in-memory-transcript.adapter";
+import { NodeTranscriptAdapter } from "@repo/core/modules/session/adapters/transcript/node-transcript.adapter";
+import {
+  TRANSCRIPT_PORT,
+  type TranscriptPort,
+} from "@repo/core/modules/session/adapters/transcript/transcript.port";
 import { ArchiveSessionCommandHandler } from "@repo/core/modules/session/commands/archive-session/archive-session.command-handler";
 import { CreateSessionCommandHandler } from "@repo/core/modules/session/commands/create-session/create-session.command-handler";
 import { MarkSessionUnreadCommandHandler } from "@repo/core/modules/session/commands/mark-session-unread/mark-session-unread.command-handler";
@@ -72,6 +78,7 @@ import {
 import { SessionStatusReportService } from "@repo/core/modules/session/services/session-status-report/session-status-report.service";
 import { SessionStatusService } from "@repo/core/modules/session/services/session-status/session-status.service";
 import { SessionTitleService } from "@repo/core/modules/session/services/session-title/session-title.service";
+import { SessionUsageService } from "@repo/core/modules/session/services/session-usage/session-usage.service";
 import { SessionViewService } from "@repo/core/modules/session/services/session-view/session-view.service";
 import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -129,6 +136,14 @@ import { SessionService } from "@repo/core/modules/session/session.service";
             }),
       inject: [CoreConfigService],
     },
+    {
+      provide: TRANSCRIPT_PORT,
+      useFactory: (config: CoreConfigService): TranscriptPort =>
+        config.getAdapterMode() === "fake"
+          ? new InMemoryTranscriptAdapter()
+          : new NodeTranscriptAdapter(),
+      inject: [CoreConfigService],
+    },
     ConversationFileDomainService,
     SessionStartDomainService,
     SessionStatusDomainService,
@@ -149,6 +164,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionViewService,
     SessionStatusReportService,
     SessionReplyFinishService,
+    SessionUsageService,
     SessionHooksService,
     SessionCommandChannelService,
     SessionScreenService,

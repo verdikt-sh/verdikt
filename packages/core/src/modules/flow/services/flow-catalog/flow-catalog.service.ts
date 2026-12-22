@@ -170,6 +170,9 @@ export class FlowCatalogService implements IEventHandler<
                 source: sourceOf({ place, flow, base }),
                 dir: flowDirOf(place),
                 servers: await this.reader.serversOf({ ...place, flow }),
+                skills: (await this.reader.skillsOf({ ...place, flow })).map(
+                  (skill) => skill.name,
+                ),
               },
             ]),
           ),
@@ -336,7 +339,10 @@ export class FlowCatalogService implements IEventHandler<
         effort: definition?.effort ?? null,
         permissions: definition?.permissions ?? null,
       },
-      inputs: this.details.inputsOf(definition?.inputs ?? []),
+      inputs: this.details.inputsOf(
+        definition?.inputs ?? [],
+        definition?.steps ?? [],
+      ),
       steps,
       problemDetail: this.entries.problemDetailOf(flow),
     };

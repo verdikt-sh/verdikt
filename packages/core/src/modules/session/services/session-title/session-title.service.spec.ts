@@ -193,6 +193,7 @@ describe("SessionTitleService", () => {
       effort: "low",
       instruction: null,
       conversation: { kind: "new" },
+      environment: {},
     });
 
     printed.resolve({ kind: "answered", text: "Login crash on Safari" });
@@ -224,6 +225,7 @@ describe("SessionTitleService", () => {
           effort: "high",
           instruction: null,
           conversation: { kind: "new" },
+          environment: {},
         },
       ),
     ).resolves.toMatchObject({ title: "/plan Fix the login page" });

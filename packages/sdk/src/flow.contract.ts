@@ -10,6 +10,7 @@ import {
   flowSourceSchema,
   type launchFromSchema,
   localChangesSchema,
+  listedItemSchema,
   localCopySchema,
   localDiscardedSchema,
   type localFileSchema,
@@ -41,8 +42,11 @@ import {
   type limitStopSchema,
   type needsStopSchema,
   type pausedStopSchema,
+  budgetSchema,
   routeStopSchema,
+  runItemSchema,
   runStatusSchema,
+  runVariantSchema,
   recordedAnswerSchema,
   stepStatusSchema,
   suspensionSchema,
@@ -171,12 +175,6 @@ export const taskRunsInputSchema = z.object({
   taskIds: z.array(z.uuid()).max(1000),
 });
 
-export const runItemSchema = z.strictObject({
-  index: z.number().int().nonnegative(),
-  count: z.number().int().positive(),
-  label: z.string(),
-});
-
 export const taskRunStepSchema = z.strictObject({
   seq: z.number().int().nonnegative(),
   stepId: z.string(),
@@ -186,6 +184,8 @@ export const taskRunStepSchema = z.strictObject({
   target: stepTargetSchema,
   item: runItemSchema.nullable(),
   kept: z.boolean(),
+  variants: z.array(runVariantSchema).nullable(),
+  keepFailure: z.string().nullable(),
 });
 
 export const taskRunSchema = z.strictObject({
@@ -311,6 +311,8 @@ export const flowInputSchema = z.strictObject({
   suggests: z.boolean(),
   strict: z.boolean(),
   secret: z.boolean(),
+  items: z.array(listedItemSchema).nullable(),
+  budget: budgetSchema.nullable(),
 });
 
 export const flowDetailSchema = flowSummarySchema.extend({
@@ -430,6 +432,7 @@ export type TaskRunsInput = z.infer<typeof taskRunsInputSchema>;
 export type TaskRun = z.infer<typeof taskRunSchema>;
 export type TaskRunStep = z.infer<typeof taskRunStepSchema>;
 export type RunItem = z.infer<typeof runItemSchema>;
+export type Budget = z.infer<typeof budgetSchema>;
 export type StepsOfRunInput = z.infer<typeof stepsOfRunInputSchema>;
 export type StepRun = z.infer<typeof stepRunSchema>;
 export type StepEdge = z.infer<typeof stepEdgeSchema>;

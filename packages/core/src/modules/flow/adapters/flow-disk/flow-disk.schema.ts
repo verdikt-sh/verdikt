@@ -1,4 +1,5 @@
 import { closestWord } from "@repo/core/libs/spelling/closest-word";
+import { keepSchema } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-foreach.schema";
 import { versionProblem } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-route.schema";
 import {
   NO_SKILL_PROBLEM,
@@ -53,6 +54,7 @@ const flowSchema = z.strictObject({
   model: z.string().trim().min(1).nullable().default(null),
   effort: z.enum(SESSION_EFFORTS).nullable().default(null),
   permissions: z.enum(FLOW_PERMISSIONS).nullable().default(null),
+  keep: keepSchema,
   requires: z
     .array(z.string().trim().min(1, "a command of requires: is not empty"))
     .default([]),

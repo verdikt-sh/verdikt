@@ -26,6 +26,7 @@ import {
 } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import type { CreateTaskResponseDto } from "@repo/core/modules/task/commands/create-task/create-task.response.dto";
 import { ListTasksQuery } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query";
+import { CoreVariantModule } from "@repo/core/modules/variant/variant.module";
 import type { PluginBedOptions } from "@repo/core/test-utils/organisation-plugin-testing";
 import {
   bootTaskCreation,
@@ -60,6 +61,7 @@ export async function bootFlows(
   const receiver = new FakeHookReceiverAdapter();
   const bed = await bootTaskCreation({
     ...options,
+    imports: [CoreVariantModule, ...(options.imports ?? [])],
     overrides: [
       { provide: FLOW_DISK_PORT, useValue: flowDisk },
       { provide: SKILL_DISK_PORT, useValue: skillDisk },

@@ -12,6 +12,7 @@ import {
   MASK,
 } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
+import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
 import { StepOrderVO } from "@repo/core/modules/flow/domain/step-order/step-order.vo";
 import type {
@@ -21,6 +22,7 @@ import type {
   RecordedAnswerView,
   FlowRunView,
   TaskRunStepView,
+  RunVariantView,
   StepOutputView,
   TaskOutputView,
   OutputRefresher,
@@ -31,6 +33,8 @@ import type {
   StepsOfRunView,
   FlowStepOf,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
+import { variantDirOf } from "@repo/sdk/variant-path";
+import { variantDocumentsOf } from "@repo/server-contract/document-path";
 
 @Injectable()
 export class FlowRunViewService {
@@ -39,6 +43,7 @@ export class FlowRunViewService {
     private readonly references: FlowReferenceDomainService,
     private readonly suspension: StepSuspensionDomainService,
     private readonly resolution: FlowResolutionDomainService,
+    private readonly overrides: ItemOverrideDomainService,
   ) {}
 
   public node(
@@ -123,16 +128,12 @@ export class FlowRunViewService {
       flowName: run.snapshot.name,
       source: run.source,
       steps: run.snapshot.steps.map((step, index): FlowRunStepView => {
-        const played =
-          viewed?.stepId === step.id && viewed.items === null
-            ? viewed
-            : (run.steps.findLast(
-                (play) => play.stepId === step.id && play.items === null,
-              ) ?? null);
+        const played = this.playedOf(run, { viewed, stepId: step.id });
         const status = statuses[index] ?? null;
         const round = played?.round ?? 0;
         const outputs =
           played === null ? recorded : run.runs().outputsBefore(played.seq);
+        const variants = played === null ? {} : run.variantsBefore(played.seq);
         if (step.kind === "choose") {
           return {
             kind: "choose",
@@ -151,6 +152,7 @@ export class FlowRunViewService {
               index,
               round,
               outputs,
+              variants,
             }),
             transition: "goes-on",
             status,
@@ -166,6 +168,7 @@ export class FlowRunViewService {
                 index,
                 round,
                 outputs,
+                variants,
                 masked: true,
                 item: played?.item?.value ?? null,
                 args: played?.args ?? null,
@@ -198,6 +201,20 @@ export class FlowRunViewService {
     };
   }
 
+  private playedOf(
+    run: FlowRunAggregate,
+    { viewed, stepId }: { viewed: StepRunEntity | null; stepId: string },
+  ): StepRunEntity | null {
+    if (viewed?.stepId === stepId && viewed.items === null) {
+      return viewed;
+    }
+    return (
+      run.steps.findLast(
+        (play) => play.stepId === stepId && play.items === null,
+      ) ?? null
+    );
+  }
+
   public suspensionOf(
     run: FlowRunAggregate,
     seq: number,
@@ -215,10 +232,12 @@ export class FlowRunViewService {
       index,
       round: played.round,
       outputs: run.runs().outputsBefore(seq),
+      variants: run.variantsBefore(seq),
     };
     const notify = this.notifyOf(step.notify, played);
     if (step.kind === "choose") {
       const choice = run.choiceAt(seq);
+      const ran = at.variants[step.variants]?.variants ?? [];
       return {
         kind: "choice",
         question: step.question,
@@ -230,10 +249,12 @@ export class FlowRunViewService {
             rank,
             score,
             why,
+            dir: ran.find((one) => one.label === label)?.dir ?? null,
           }),
         ),
         suggested: choice?.suggested ?? null,
         reasons: choice?.reasons ?? [],
+        variantStep: run.keepsVariantStep(seq),
         notify,
       };
     }
@@ -398,7 +419,10 @@ export class FlowRunViewService {
     step: StepRunEntity,
   ): TaskRunStepView | null {
     const target = run.runs().targetAt(step.seq);
-    if (target === null || step.items !== null) {
+    if (
+      target === null ||
+      (step.items !== null && !run.variantsNeverStarted(step.seq))
+    ) {
       return null;
     }
     const list =
@@ -425,6 +449,42 @@ export class FlowRunViewService {
                 ? MASK
                 : this.references.labelOf(step.item.value),
             },
+      variants: this.variantsOf(run, step.seq),
+      keepFailure: run.keepsVariantStep(step.seq) ? step.failure : null,
     };
+  }
+
+  private variantsOf(
+    run: FlowRunAggregate,
+    seq: number,
+  ): RunVariantView[] | null {
+    const list = run.variantListAt(seq);
+    const step = run.path().snapshotStep(seq);
+    if (list === null || step === null) {
+      return null;
+    }
+    const unstarted = run.variantsNeverStarted(seq)
+      ? (run.stepAt(seq)?.failure ?? null)
+      : null;
+    return list.variants.map(({ value, place, played }, index) => {
+      const label = this.references.labelOf(value);
+      const started =
+        step.kind === "skill" ? this.overrides.applied(step, value) : null;
+      return {
+        label,
+        rank: index + 1,
+        status: played?.status ?? null,
+        kept:
+          list.kept === null ? null : list.kept === label ? "kept" : "not-kept",
+        skill: started?.skill ?? null,
+        model: started?.model ?? null,
+        dir: place === null ? null : variantDirOf(place),
+        documents: place === null ? null : variantDocumentsOf(place.slug),
+        seq: played?.seq ?? null,
+        budget: this.overrides.budgetOf(step, value),
+        budgetReached: (played?.budgetReachedAt ?? null) !== null,
+        failure: played?.failure ?? (index === 0 ? unstarted : null),
+      };
+    });
   }
 }

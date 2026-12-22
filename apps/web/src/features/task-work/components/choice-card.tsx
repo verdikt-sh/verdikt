@@ -3,11 +3,16 @@ import type {
   FlowRun,
   FlowRunStep,
   RecordedAnswer,
+  TaskRun,
 } from "@repo/sdk";
-import { BellOff, CheckCheck, ListChecks } from "lucide-react";
+import type { VariantChanges } from "@repo/sdk/variant";
+import { BellOff, CheckCheck, FileDiff, ListChecks } from "lucide-react";
 import { useState } from "react";
 
 import { useAnswerStep } from "~/api/flow.mutations";
+import { useTaskRuns } from "~/api/flow.queries";
+import { useVariantChanges } from "~/api/variant.queries";
+import { ChangeCounts } from "~/components/change-counts";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -21,16 +26,29 @@ import {
 import { Label } from "~/components/ui/label";
 import { Progress } from "~/components/ui/progress";
 import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
+import { VariantDot } from "~/components/variant-dot";
 import { StopRunDialog } from "~/features/task-work/components/stop-run-dialog";
+import { useShowInReader } from "~/hooks/use-show-in-reader";
 import { formatDayTime } from "~/lib/date-format";
-import { STEP_KINDS } from "~/lib/flow-step";
-import { formatCount, formatDuration, formatScore } from "~/lib/format";
+import { runStepTitleOf, STEP_KINDS } from "~/lib/flow-step";
+import {
+  formatCount,
+  formatCounted,
+  formatDuration,
+  formatScore,
+  type Noun,
+} from "~/lib/format";
 import { messageOf } from "~/lib/messages";
 import { notifyFailure } from "~/lib/notify";
+import { type VariantColour, variantColoursOf } from "~/lib/variant-colour";
 
 const DEFAULT_QUESTION = "Which one goes on?";
 
 const MINUTE_MS = 60_000;
+
+const SUMMARY_FILES = 3;
+
+const FILE: Noun = { one: "file", other: "files" };
 
 const ANSWERERS: Record<RecordedAnswer["kind"], string> = {
   person: "you, in the app",
@@ -54,11 +72,48 @@ function answeredOf(
   return answer.choice === "rejected" ? "Rejected" : "Approved";
 }
 
-function playedOf(variant: ChoiceSuspension["variants"][number]): string {
+function playedOf(
+  variant: ChoiceSuspension["variants"][number],
+  budgetReached: boolean,
+): string {
   const kind = STEP_KINDS[variant.kind];
+  if (budgetReached) {
+    return `${kind} · ${messageOf("FLOW_STEP.BUDGET_REACHED").text}`;
+  }
   return variant.minutes === null
     ? kind
     : `${kind} · ${formatDuration(variant.minutes * MINUTE_MS)}`;
+}
+
+function filesLineOf(changes: VariantChanges): string | null {
+  const paths = changes.files.map((file) => file.path);
+  if (paths.length === 0) return null;
+  const shown = paths.slice(0, SUMMARY_FILES).join(", ");
+  const more = paths.length - SUMMARY_FILES;
+  return more > 0 ? `${shown} and ${formatCount(more)} more` : shown;
+}
+
+function budgetReachedOf(
+  runs: readonly TaskRun[],
+  run: Pick<FlowRun, "runId" | "seq">,
+): ReadonlySet<string> {
+  const step = runs
+    .find((candidate) => candidate.runId === run.runId)
+    ?.steps.findLast(
+      (candidate) => candidate.seq < run.seq && candidate.variants !== null,
+    );
+  return new Set(
+    (step?.variants ?? [])
+      .filter((variant) => variant.budgetReached)
+      .map((variant) => variant.label),
+  );
+}
+
+function keepingNoteOf(next: FlowRunStep | null): string {
+  const applies = "Keeping one applies its changes to the worktree";
+  return next === null
+    ? `${applies}.`
+    : `${applies}, then ${runStepTitleOf(next)} starts with the winner and this ranking.`;
 }
 
 function filledOf(score: number): number {
@@ -66,15 +121,19 @@ function filledOf(score: number): number {
 }
 
 export function ChoiceCard({
+  taskId,
   run,
   choice,
 }: {
+  taskId: string;
   run: FlowRun;
   choice: ChoiceSuspension;
 }) {
+  const reached = budgetReachedOf(useTaskRuns([taskId]), run);
   const [picked, setPicked] = useState<string | null>(choice.suggested);
   const [stopping, setStopping] = useState(false);
   const answer = useAnswerStep();
+  const colours = variantColoursOf(choice.variants);
   const step = run.steps[run.stepIndex];
   const stepId = step?.kind === "choose" ? step.id : "";
   const keep = (label: string): void => {
@@ -117,14 +176,24 @@ export function ChoiceCard({
             value={picked ?? ""}
             onValueChange={setPicked}
           >
-            {choice.variants.map((variant) => (
+            {choice.variants.map((variant, index) => (
               <VariantRow
                 key={variant.label}
+                taskId={taskId}
                 variant={variant}
-                suggested={variant.label === choice.suggested}
+                look={{
+                  colour: colours[index] ?? null,
+                  suggested: variant.label === choice.suggested,
+                  budgetReached: reached.has(variant.label),
+                }}
               />
             ))}
           </RadioGroup>
+          {choice.variantStep ? (
+            <p className="text-muted-foreground">
+              {keepingNoteOf(run.steps[run.stepIndex + 1] ?? null)}
+            </p>
+          ) : null}
           {choice.reasons.length > 0 ? (
             <ul aria-label="Why" className="text-muted-foreground">
               {choice.reasons.map((reason) => (
@@ -172,13 +241,36 @@ export function ChoiceCard({
   );
 }
 
+function Changed({ changes }: { changes: VariantChanges }) {
+  return (
+    <span className="shrink-0 text-detail-muted tabular-nums">
+      <ChangeCounts added={changes.added} removed={changes.removed} />
+      {` · ${formatCounted(changes.files.length, FILE)}`}
+    </span>
+  );
+}
+
 function VariantRow({
+  taskId,
   variant,
-  suggested,
+  look,
 }: {
+  taskId: string;
   variant: ChoiceSuspension["variants"][number];
-  suggested: boolean;
+  look: {
+    colour: VariantColour | null;
+    suggested: boolean;
+    budgetReached: boolean;
+  };
 }) {
+  const show = useShowInReader();
+  const { dir } = variant;
+  const { colour, suggested, budgetReached } = look;
+  const changes = useVariantChanges(
+    dir === null ? null : { taskId, dir: `${dir}/` },
+  ).data;
+  const filesLine =
+    variant.why.length > 0 || changes === null ? null : filesLineOf(changes);
   const name =
     variant.rank === null
       ? variant.label
@@ -194,11 +286,32 @@ function VariantRow({
       />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex items-center gap-2">
+          {colour === null ? null : <VariantDot colour={colour} />}
           <Label htmlFor={id}>{name}</Label>
-          <span className="text-muted-foreground">{playedOf(variant)}</span>
+          <span className="text-muted-foreground">
+            {playedOf(variant, budgetReached)}
+          </span>
           {suggested ? <Badge variant="tag">suggested</Badge> : null}
+          {dir === null ? null : (
+            <Button
+              size="xs"
+              variant="ghost-muted"
+              aria-label={`Changes of ${variant.label}`}
+              onClick={() => {
+                show({ path: `${dir}/` });
+              }}
+            >
+              <FileDiff aria-hidden="true" />
+              Changes
+            </Button>
+          )}
+          {changes === null ? null : (
+            <span className="ml-auto">
+              <Changed changes={changes} />
+            </span>
+          )}
           {variant.score === null ? null : (
-            <span className="ml-auto flex w-32 items-center gap-2">
+            <span className="flex w-32 items-center gap-2">
               <Progress
                 value={filledOf(variant.score)}
                 aria-label={`Score of ${variant.label}`}
@@ -214,6 +327,9 @@ function VariantRow({
             {line}
           </span>
         ))}
+        {filesLine === null ? null : (
+          <span className="truncate text-muted-foreground">{filesLine}</span>
+        )}
       </span>
     </div>
   );

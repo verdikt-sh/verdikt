@@ -5,6 +5,7 @@ export class FlowStepStartedEvent {
     public readonly props: {
       runId: string;
       taskId: string;
+      seq: number;
       flow: string;
       level: FlowLevel;
       step: number;

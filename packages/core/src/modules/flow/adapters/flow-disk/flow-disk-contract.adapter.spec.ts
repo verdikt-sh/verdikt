@@ -159,6 +159,7 @@ describe.each([
           permissions: "auto",
           inputs: [],
           requires: [],
+          keep: null,
           steps: [
             {
               kind: "skill",
@@ -166,6 +167,9 @@ describe.each([
               confirm: false,
               mcp: [],
               foreach: null,
+              keep: null,
+              state: [],
+              budget: null,
               id: null,
               skill: "research",
               args: null,
@@ -183,6 +187,9 @@ describe.each([
               confirm: false,
               mcp: [],
               foreach: null,
+              keep: null,
+              state: [],
+              budget: null,
               id: null,
               skill: "implement",
               args: null,
@@ -283,6 +290,95 @@ describe.each([
       "Unknown key `thne`. Did you mean `then`?",
     );
     expect(file?.problem?.place?.line).toBe(3);
+  });
+
+  it("reads keep: on a flow and on a step, and the state: paths of a step, and refuses a state: path that leaves the worktree", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "tried",
+        text: [
+          "keep: none",
+          "steps:",
+          "  - run: ./scripts/try.sh",
+          "    id: try",
+          '    foreach: "careful\\nterse"',
+          "    keep: artifacts",
+          "    state: [.cache/notes.json, ' data/db.sqlite ']",
+          "  - choose: ${{ steps.try.outputs }}",
+          "    ask: Which one goes on?",
+          "",
+        ].join("\n"),
+      },
+      {
+        name: "outside",
+        text: "steps:\n  - skill: research\n    state: [../secrets.env]\n",
+      },
+    ]);
+
+    const files = await disk.port.files(flows);
+    const tried = files.find(({ name }) => name === "tried");
+    const outside = files.find(({ name }) => name === "outside");
+
+    expect(tried?.problem).toBeNull();
+    expect(tried?.definition?.keep).toBe("none");
+    expect(tried?.definition?.steps[0]).toMatchObject({
+      keep: "artifacts",
+      state: [".cache/notes.json", "data/db.sqlite"],
+    });
+    expect(outside?.problem?.reason).toBe(
+      "The flow is not valid at steps.0.state.0: a state: path is relative and stays inside the worktree.",
+    );
+  });
+
+  it("reads the budget of a skill step and of a run step, minutes, tokens or both, and refuses a budget below 1 or with no limit", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "budgeted",
+        text: [
+          "steps:",
+          "  - skill: implement",
+          "    id: try",
+          '    foreach: "careful\\nterse"',
+          "    budget: { minutes: 30, tokens: 400000 }",
+          "  - run: ./scripts/try.sh",
+          "    id: check",
+          '    foreach: "fast\\nslow"',
+          "    budget: { minutes: 5 }",
+          "  - skill: review",
+          "",
+        ].join("\n"),
+      },
+      {
+        name: "zero",
+        text: "steps:\n  - skill: research\n    budget: { tokens: 0 }\n",
+      },
+      {
+        name: "empty",
+        text: "steps:\n  - skill: research\n    budget: {}\n",
+      },
+    ]);
+
+    const files = await disk.port.files(flows);
+    const of = (name: string) => files.find((file) => file.name === name);
+
+    expect(of("budgeted")?.problem).toBeNull();
+    expect(
+      of("budgeted")?.definition?.steps.map((step) =>
+        step.kind === "skill" || step.kind === "script" ? step.budget : null,
+      ),
+    ).toEqual([
+      { minutes: 30, tokens: 400_000 },
+      { minutes: 5, tokens: null },
+      null,
+    ]);
+    expect(of("zero")?.problem?.reason).toBe(
+      "The flow is not valid at steps.0.budget.tokens: budget: tokens: is above 0.",
+    );
+    expect(of("empty")?.problem?.reason).toBe(
+      "The flow is not valid at steps.0.budget: budget: holds minutes:, tokens: or both.",
+    );
   });
 
   it("names an unknown key with no known key close to it, without a guess", async () => {
@@ -688,6 +784,7 @@ describe.each([
           permissions: null,
           inputs: [],
           requires: [],
+          keep: null,
           steps: [],
         },
       },
@@ -761,6 +858,9 @@ describe.each([
         notify: null,
         confirm: false,
         foreach: null,
+        keep: null,
+        state: [],
+        budget: null,
         id: "gate",
         path: "scripts/check.sh",
         timeoutMs: 90_000,
@@ -774,6 +874,9 @@ describe.each([
         notify: null,
         confirm: false,
         foreach: null,
+        keep: null,
+        state: [],
+        budget: null,
         id: null,
         path: "scripts/lint.sh",
         timeoutMs: 600_000,

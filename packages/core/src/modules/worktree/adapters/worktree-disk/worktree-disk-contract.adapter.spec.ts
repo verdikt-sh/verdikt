@@ -278,6 +278,29 @@ describe.each([
       ]);
     });
 
+    it("lists the files of each variants/<label>/ folder too, and nothing deeper or in another subfolder", async () => {
+      const worktree = join(disk.root, "fix");
+      const folder = folderOf(worktree);
+      for (const path of [
+        "plan.md",
+        "variants/terse/plan.md",
+        "variants/terse/deep/inside.md",
+        "variants/plan.md",
+        "drafts/terse/plan.md",
+      ]) {
+        await disk.write({ path: join(folder, path), content: path, at: AT });
+      }
+
+      const files = await filesOf(worktree);
+      const names = await disk.port.taskFolderNames({ worktree, slug: "fix" });
+
+      expect(files.map((file) => file.name)).toEqual([
+        "plan.md",
+        "variants/terse/plan.md",
+      ]);
+      expect(names.toSorted()).toEqual(["plan.md", "variants/terse/plan.md"]);
+    });
+
     it("reads the head of each file only, without cutting a character in two", async () => {
       const worktree = join(disk.root, "fix");
       await disk.write({

@@ -234,4 +234,76 @@ describe("GetFlowQuery", () => {
       },
     ]);
   });
+
+  it("gives the variants a list input starts with, and marks the step that runs each of them from the same start", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      {
+        name: "ab",
+        text: [
+          "version: 2",
+          "inputs:",
+          "  variants:",
+          "    type: list",
+          '    default: \'[{"label":"careful"},{"label":"terse","skill":"terse-plan","budget":{"minutes":5}}]\'',
+          '  notes: { type: list, default: "a\\nb" }',
+          "  goal: { type: prompt }",
+          "steps:",
+          "  - skill: implement",
+          "    id: try",
+          "    foreach: ${{ inputs.variants }}",
+          "    budget: { minutes: 30, tokens: 400000 }",
+          "  - choose: ${{ steps.try.outputs }}",
+          "    id: pick",
+          "    ask: Which one goes on?",
+          "  - skill: review",
+          "    foreach: ${{ inputs.notes }}",
+          "",
+        ].join("\n"),
+      },
+    ]);
+
+    const flow = await detailOf(`project:${FLOW_BED_ROOT}:ab`);
+
+    const each = { minutes: 30, tokens: 400_000 };
+    expect(
+      flow?.inputs.map(({ name, items, budget }) => ({ name, items, budget })),
+    ).toEqual([
+      {
+        name: "variants",
+        items: [
+          { value: { label: "careful" }, label: "careful", budget: each },
+          {
+            value: {
+              label: "terse",
+              skill: "terse-plan",
+              budget: { minutes: 5 },
+            },
+            label: "terse",
+            budget: { minutes: 5, tokens: null },
+          },
+        ],
+        budget: each,
+      },
+      {
+        name: "notes",
+        items: [
+          { value: "a", label: "a", budget: null },
+          { value: "b", label: "b", budget: null },
+        ],
+        budget: null,
+      },
+      { name: "goal", items: null, budget: null },
+    ]);
+    expect(
+      flow?.steps.map(({ id, variantStep, listInput }) => ({
+        id,
+        variantStep,
+        listInput,
+      })),
+    ).toEqual([
+      { id: "try", variantStep: true, listInput: "variants" },
+      { id: "pick", variantStep: false, listInput: null },
+      { id: "review", variantStep: false, listInput: "notes" },
+    ]);
+  });
 });

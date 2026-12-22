@@ -523,6 +523,7 @@ describe("SessionHooksService, with the real receiver", () => {
           effort: "low",
           instruction: null,
           conversation: { kind: "new" },
+          environment: {},
         },
       });
       submitted = [];
@@ -699,6 +700,7 @@ describe("SessionHooksService, with the real receiver", () => {
           effort: "low",
           instruction: null,
           conversation: { kind: "new" },
+          environment: {},
         },
       });
       await started(STEP_SESSION);

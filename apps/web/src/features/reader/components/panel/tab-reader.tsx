@@ -40,6 +40,8 @@ import {
   NotLoaded,
   useMissingAtFirstRead,
 } from "~/features/reader/components/panel/tab-reader-states";
+import { VariantCompare } from "~/features/reader/components/variant/variant-compare";
+import { VariantSelect } from "~/features/reader/components/variant/variant-select";
 
 import "~/features/reader/components/find/find.css";
 import { useFindBar } from "~/features/reader/hooks/use-find-bar";
@@ -58,6 +60,7 @@ import type {
   ReaderLinks,
   ReaderSource,
 } from "~/features/reader/lib/reader-document";
+import { comparedOf } from "~/features/reader/lib/variant-path";
 import { useCloseWithin } from "~/hooks/use-close";
 import {
   useCommentDraft,
@@ -75,7 +78,13 @@ import { terminalHasFocus } from "~/lib/terminal-focus";
 
 export type TabReaderActions = Pick<
   PanelActions,
-  "leaveOut" | "switchView" | "followAnchor" | "setView" | "clearLines"
+  | "leaveOut"
+  | "switchView"
+  | "followAnchor"
+  | "setView"
+  | "clearLines"
+  | "swap"
+  | "compare"
 >;
 
 type TabReaderProps = {
@@ -353,6 +362,7 @@ export function TabReader({
     fingerprint: read.fingerprint,
   };
   const commented = commenting && read.kind === "markdown";
+  const compared = comparedOf(path, place.compare);
   const body: BodyProps = {
     document,
     kind: read.kind,
@@ -384,6 +394,15 @@ export function TabReader({
           onViewChange={actions.setView}
           onClearLines={actions.clearLines}
           find={<FindButton pressed={bar.open} onToggle={bar.toggle} />}
+          variant={
+            <VariantSelect
+              taskId={taskId}
+              path={path}
+              compare={compared}
+              onSwap={actions.swap}
+              onCompare={actions.compare}
+            />
+          }
           comments={
             commented ? (
               <HeaderComments
@@ -411,7 +430,16 @@ export function TabReader({
               onClose={closeFind}
             />
           )}
-          {commented ? (
+          {compared !== null ? (
+            <VariantCompare
+              taskId={taskId}
+              path={path}
+              other={compared}
+              onStop={() => {
+                actions.compare(null);
+              }}
+            />
+          ) : commented ? (
             <CommentedBody
               taskId={taskId}
               owner={source.kind === "member" ? "member" : "me"}

@@ -1,12 +1,22 @@
-import type { AbAgainView, CheckedVariant, RunAgainView } from "@repo/sdk";
+import type {
+  AbAgainView,
+  Budget,
+  CheckedVariant,
+  FlowInput,
+  RunAgainView,
+} from "@repo/sdk";
 
 import { STEP } from "~/lib/flow-node";
-import { formatCount, formatCounted } from "~/lib/format";
+import { formatCompactCount, formatCount, formatCounted } from "~/lib/format";
 import { messageOf } from "~/lib/messages";
 
 const VARIANT = { one: "variant", other: "variants" };
 
+const BUDGET_FIELD = "budget";
+
 type AbVariant = AbAgainView["variants"][number];
+
+type ListedItem = NonNullable<FlowInput["items"]>[number];
 
 type AgainReason = RunAgainView["rows"][number]["reason"];
 
@@ -15,6 +25,12 @@ export type VariantRow = {
   label: string;
   ran: boolean;
   checked: boolean;
+  budget: Budget | null;
+};
+
+export type BudgetSummary = {
+  each: string | null;
+  cells: string[] | null;
 };
 
 export function runNumberLabel(number: number): string {
@@ -64,7 +80,9 @@ export function variantColumnsOf(variants: readonly AbVariant[]): string[] {
   const keys = new Set<string>();
   for (const { value } of variants) {
     if (typeof value !== "string") {
-      for (const key of Object.keys(value)) keys.add(key);
+      for (const key of Object.keys(value)) {
+        if (key !== BUDGET_FIELD) keys.add(key);
+      }
     }
   }
   return keys.size === 0 ? ["value"] : [...keys];
@@ -95,7 +113,88 @@ export function variantRowsOf(ab: AbAgainView): VariantRow[] {
     label,
     ran,
     checked: !ran,
+    budget: null,
   }));
+}
+
+export function listedRowsOf(items: readonly ListedItem[]): VariantRow[] {
+  return items.map(({ value, label, budget }) => ({
+    value,
+    label,
+    ran: false,
+    checked: true,
+    budget,
+  }));
+}
+
+export function toggledRows(
+  rows: readonly VariantRow[],
+  at: number,
+): VariantRow[] {
+  return rows.map((row, index) =>
+    index === at ? { ...row, checked: !row.checked } : row,
+  );
+}
+
+export function addedRows(
+  rows: readonly VariantRow[],
+  {
+    columns,
+    cells,
+    budget,
+  }: {
+    columns: readonly string[];
+    cells: Readonly<Record<string, string>>;
+    budget: Budget | null;
+  },
+): VariantRow[] {
+  return [
+    ...rows,
+    {
+      value: newVariantOf(columns, cells),
+      label: Object.values(cells).join(" "),
+      ran: false,
+      checked: true,
+      budget,
+    },
+  ];
+}
+
+export function budgetTextOf(budget: Budget | null): string | null {
+  if (budget === null) return null;
+  const parts = [
+    budget.minutes === null ? null : `${formatCount(budget.minutes)} min`,
+    budget.tokens === null
+      ? null
+      : `${formatCompactCount(budget.tokens)} tokens`,
+  ].filter((part) => part !== null);
+  return parts.length === 0 ? null : parts.join(", ");
+}
+
+export function budgetSummaryOf(rows: readonly VariantRow[]): BudgetSummary {
+  const texts = rows.map(({ budget }) => budgetTextOf(budget));
+  const shown = new Set(texts);
+  if (texts.every((text) => text === null)) return { each: null, cells: null };
+  const [first] = texts;
+  return shown.size === 1 && first !== undefined && first !== null
+    ? { each: `each: ${first}`, cells: null }
+    : { each: null, cells: texts.map((text) => text ?? "no budget") };
+}
+
+export function listValueOf(rows: readonly VariantRow[]): string {
+  return JSON.stringify(
+    rows.filter(({ checked }) => checked).map(({ value }) => value),
+  );
+}
+
+export function listCountOf(value: string): number {
+  if (value === "") return 0;
+  const listed: unknown = JSON.parse(value);
+  return Array.isArray(listed) ? listed.length : 0;
+}
+
+export function variantStepLineOf(count: number): string {
+  return `the ${formatCounted(count, VARIANT)} below, one after another, each from the same start`;
 }
 
 export function abSummaryOf({

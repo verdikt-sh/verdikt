@@ -33,6 +33,7 @@ export interface SessionTable {
   pending_prompt: string | null;
   step_instruction: string | null;
   step_index: number | null;
+  step_env_json: string | null;
   archived_at: Date | null;
   last_active_at: Date;
   created_at: Date;
@@ -58,6 +59,7 @@ export const SESSION_COLUMNS = {
   pending_prompt: { kind: "text", nullable: true, optional: true },
   step_instruction: { kind: "text", nullable: true, optional: true },
   step_index: { kind: "number", nullable: true, optional: true },
+  step_env_json: { kind: "text", nullable: true, optional: true },
   archived_at: { kind: "timestamp", nullable: true, optional: true },
   last_active_at: { kind: "timestamp", nullable: false, optional: false },
   created_at: { kind: "timestamp", nullable: false, optional: false },

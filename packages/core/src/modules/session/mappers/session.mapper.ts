@@ -1,4 +1,5 @@
 import type { PersistenceMapper } from "@repo/core/libs/ddd/mapper.interface";
+import { versionedJson } from "@repo/core/libs/json/versioned-json";
 import { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 import {
   isSessionEffort,
@@ -6,6 +7,9 @@ import {
 } from "@repo/core/modules/session/domain/session/session.types";
 import type { SessionTable } from "@repo/db/sqlite/tables/session.table";
 import type { Insertable, Selectable } from "kysely";
+import { z } from "zod";
+
+const STEP_ENVIRONMENT = versionedJson(z.record(z.string(), z.string()));
 
 export class SessionMapper implements PersistenceMapper<
   SessionAggregate,
@@ -34,6 +38,10 @@ export class SessionMapper implements PersistenceMapper<
         pendingPrompt: row.pending_prompt ?? null,
         stepInstruction: row.step_instruction ?? null,
         stepIndex: row.step_index ?? null,
+        stepEnvironment:
+          row.step_env_json === null
+            ? null
+            : STEP_ENVIRONMENT.parse(row.step_env_json),
         lastActiveAt: row.last_active_at,
         archivedAt: row.archived_at,
       },
@@ -62,6 +70,10 @@ export class SessionMapper implements PersistenceMapper<
       pending_prompt: session.pendingPrompt,
       step_instruction: session.stepInstruction,
       step_index: session.stepIndex,
+      step_env_json:
+        session.stepEnvironment === null
+          ? null
+          : STEP_ENVIRONMENT.stringify(session.stepEnvironment),
       last_active_at: session.lastActiveAt,
       archived_at: session.archivedAt,
       created_at: session.createdAt,

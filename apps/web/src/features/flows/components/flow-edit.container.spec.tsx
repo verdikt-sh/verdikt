@@ -115,6 +115,8 @@ function stepOf({
     effort: null,
     problem: null,
     place: null,
+    variantStep: false,
+    listInput: null,
     change,
     linkChanged: false,
     diff: NO_LINES,

@@ -372,6 +372,7 @@ describe("SessionService", () => {
         effort: "low",
         instruction: null,
         conversation: { kind: "new" },
+        environment: {},
       });
 
       const first = await sessions.startOf(FIRST);
@@ -400,6 +401,7 @@ describe("SessionService", () => {
           effort: "max",
           instruction: "End with the marker.",
           conversation: { kind: "new" },
+          environment: {},
         },
       });
 
@@ -442,6 +444,7 @@ describe("SessionService", () => {
           effort: "high",
           instruction: null,
           conversation: { kind: "new" },
+          environment: {},
         },
       });
 
@@ -469,6 +472,7 @@ describe("SessionService", () => {
           effort: "high",
           instruction: null,
           conversation: { kind: "new" },
+          environment: {},
         },
       });
 
@@ -491,6 +495,7 @@ describe("SessionService", () => {
           effort: "high",
           instruction: null,
           conversation: { kind: "reuse", sessionId: FIRST },
+          environment: {},
         },
       });
 
@@ -511,6 +516,7 @@ describe("SessionService", () => {
           effort: "high",
           instruction: null,
           conversation: { kind: "reuse", sessionId: FIRST },
+          environment: {},
         },
       });
       await sessions.turn(FIRST, "on");
@@ -533,6 +539,7 @@ describe("SessionService", () => {
           effort: "high",
           instruction: null,
           conversation: { kind: "reuse", sessionId: FIRST },
+          environment: {},
         },
       });
       await runClaude(SECOND);
@@ -557,6 +564,7 @@ describe("SessionService", () => {
           effort: "high",
           instruction: null,
           conversation: { kind: "fork", sessionId: FIRST },
+          environment: {},
         },
       });
 
@@ -585,6 +593,7 @@ describe("SessionService", () => {
             effort: "high",
             instruction: null,
             conversation: { kind: "reuse", sessionId: THIRD },
+            environment: {},
           },
         }),
       ).rejects.toThrow("the conversation a step goes on from");
@@ -602,6 +611,7 @@ describe("SessionService", () => {
             effort: "high",
             instruction: null,
             conversation: { kind: "new" },
+            environment: {},
           },
         }),
       ).rejects.toThrow("no session has this id");
@@ -1140,6 +1150,7 @@ describe("SessionService", () => {
           effort: "max",
           instruction: "End with the marker.",
           conversation: { kind: "new" },
+          environment: {},
         },
       });
       await started(SECOND);

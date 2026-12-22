@@ -12,8 +12,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
+  createRoute,
   createRouter,
   RouterProvider,
+  useRouterState,
 } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -844,6 +846,8 @@ const RESEARCH_ROUNDS: StepsOfRun = {
         round,
         looped: true,
         kept: false,
+        variants: null,
+        keepFailure: null,
         status: seq === 4 ? "running" : "success",
         target: { kind: "session", sessionId: `research-${String(seq)}` },
         item: null,
@@ -1214,6 +1218,7 @@ const CHOICE = {
       rank: 1,
       score: 0.82,
       why: ["Smallest diff"],
+      dir: null,
     },
     {
       label: "fast",
@@ -1222,10 +1227,12 @@ const CHOICE = {
       rank: 2,
       score: 0.4,
       why: [],
+      dir: null,
     },
   ],
   suggested: "careful",
   reasons: ["Both pass the tests."],
+  variantStep: false,
   notify: { script: "scripts/ask-slack.sh", failed: false },
 } as const satisfies FlowRun["suspension"];
 
@@ -1272,6 +1279,7 @@ it("lists the variants of a choose: step in the judge's order, the suggested one
   expect(card).toHaveTextContent("0.82");
   expect(card).toHaveTextContent("Smallest diff");
   expect(card).toHaveTextContent("Both pass the tests.");
+  expect(card).not.toHaveTextContent("Keeping one applies");
   expect(card).toHaveTextContent(
     "Also asked through scripts/ask-slack.sh: the first answer wins.",
   );
@@ -1286,6 +1294,50 @@ it("lists the variants of a choose: step in the judge's order, the suggested one
       fields: {},
     });
   });
+});
+
+it("says that keeping a variant played from the same start applies it, and what starts next with it", async () => {
+  host.runStep.mockResolvedValue({
+    run: choiceRun({ ...CHOICE, variantStep: true }),
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  const card = await screen.findByRole("group", { name: "Choose a variant" });
+  expect(card).toHaveTextContent(
+    "Keeping one applies its changes to the worktree, then /review starts with the winner and this ranking.",
+  );
+});
+
+it("opens the changes of a variant played from the same start in a reader tab, without leaving the choice", async () => {
+  const dir = ".verdikt/runs/ship-1/pick/careful";
+  host.runStep.mockResolvedValue({
+    run: choiceRun({
+      ...CHOICE,
+      variantStep: true,
+      variants: [{ ...CHOICE.variants[0], dir }, CHOICE.variants[1]],
+    }),
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  const { router } = renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  const card = await screen.findByRole("group", { name: "Choose a variant" });
+  expect(
+    within(card).queryByRole("button", { name: "Changes of fast" }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(
+    within(card).getByRole("button", { name: "Changes of careful" }),
+  );
+
+  await vi.waitFor(() => {
+    expect(router.state.location.search).toMatchObject({
+      tabs: [`${dir}/`],
+    });
+  });
+  expect(card).toBeInTheDocument();
+  expect(within(card).getByRole("radio", { name: "careful" })).toBeChecked();
 });
 
 it("preselects no variant of a choose: step without a suggest:, so Keep waits for a pick", async () => {
@@ -1863,4 +1915,141 @@ it("offers no launch of another A/B once the flow cannot be launched any more", 
   expect(
     within(dialog).getByRole("button", { name: "Launch 1 variant" }),
   ).toBeDisabled();
+});
+
+function renderFollowing(seq: number) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const root = createRootRoute();
+  const step = createRoute({
+    getParentRoute: () => root,
+    path: "/tasks/$taskId/runs/$runId/steps/$seq",
+    component: function Step() {
+      const path = useRouterState({
+        select: (state) => state.location.pathname,
+      });
+      return (
+        <FlowStrip
+          taskId={TASK_ID}
+          target={{
+            kind: "step",
+            runId: "run-1",
+            seq: Number(path.split("/").at(-1)),
+          }}
+          offersNextStep={false}
+        />
+      );
+    },
+  });
+  const router = createRouter({
+    routeTree: root.addChildren([step]),
+    history: createMemoryHistory({
+      initialEntries: [`/tasks/${TASK_ID}/runs/run-1/steps/${String(seq)}`],
+    }),
+  });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <RouterProvider router={router} />
+      </TooltipProvider>
+    </QueryClientProvider>,
+  );
+  return { router };
+}
+
+function listsVariantsDoneAndAChoice(): void {
+  const variants = ["plain", "fancy"].map((label, index) => ({
+    label,
+    rank: index + 1,
+    status: "success" as const,
+    kept: null,
+    skill: null,
+    model: null,
+    dir: null,
+    documents: `variants/${label}`,
+    seq: index + 1,
+    budget: null,
+    budgetReached: false,
+    failure: null,
+  }));
+  const played = {
+    round: 0,
+    looped: false,
+    kept: false,
+    item: null,
+    keepFailure: null,
+  };
+  host.taskRuns.mockResolvedValue({
+    runs: [
+      {
+        taskId: TASK_ID,
+        runId: "run-1",
+        flowName: "chosen",
+        number: 1,
+        keptFrom: null,
+        numbered: false,
+        status: "suspended",
+        stepIndex: 1,
+        stepCount: 3,
+        outputs: [],
+        steps: [
+          ...variants.map(({ seq }) => ({
+            ...played,
+            seq,
+            stepId: "build",
+            status: "success" as const,
+            target: { kind: "step" as const, runId: "run-1", seq },
+            variants,
+          })),
+          {
+            ...played,
+            seq: 3,
+            stepId: "pick",
+            status: "suspended" as const,
+            target: { kind: "step" as const, runId: "run-1", seq: 3 },
+            variants: null,
+          },
+        ],
+      },
+    ],
+  });
+  host.runStep.mockImplementation(({ seq }) =>
+    Promise.resolve({
+      run: {
+        ...scriptRun(
+          seq < 3 ? { kind: "step", runId: "run-1", seq: seq + 1 } : null,
+        ),
+        seq,
+      },
+      seq,
+      taskId: TASK_ID,
+    }),
+  );
+}
+
+it("follows the run from the landing of a variant step through the variants already done to the step it is on", async () => {
+  listsVariantsDoneAndAChoice();
+  const { router } = renderFollowing(0);
+
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(
+      `/tasks/${TASK_ID}/runs/run-1/steps/3`,
+    );
+  });
+});
+
+it("stays on a variant opened by hand once the run went on past it", async () => {
+  listsVariantsDoneAndAChoice();
+  const { router } = renderFollowing(1);
+
+  await vi.waitFor(() => {
+    expect(host.runStep).toHaveBeenCalledWith({ runId: "run-1", seq: 1 });
+    expect(host.taskRuns).toHaveBeenCalled();
+  });
+  await screen.findByRole("region", { name: "Flow" });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(router.state.location.pathname).toBe(
+    `/tasks/${TASK_ID}/runs/run-1/steps/1`,
+  );
 });

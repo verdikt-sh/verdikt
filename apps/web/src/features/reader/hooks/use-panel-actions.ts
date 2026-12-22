@@ -4,12 +4,14 @@ import { useWritePanel } from "~/features/reader/hooks/use-write-panel";
 import type { ReaderView } from "~/features/reader/lib/reader-document";
 import {
   withAnchor,
+  withCompared,
   withLines,
   withOtherView,
   withoutTab,
   withTabBeside,
   withTabMoved,
   withTabNumbered,
+  withTabSwapped,
   withView,
 } from "~/features/reader/lib/tab-moves";
 import { rememberClosedTab } from "~/features/reader/stores/closed-tabs";
@@ -28,6 +30,8 @@ export type PanelActions = {
   switchView: () => void;
   clearLines: () => void;
   followAnchor: (anchor: string | null) => void;
+  swap: (from: string, to: string) => void;
+  compare: (slug: string | null) => void;
 };
 
 function anyTab(): boolean {
@@ -87,6 +91,12 @@ export function usePanelActions(
     },
     followAnchor: (anchor) => {
       write((search) => withAnchor(search, anchor));
+    },
+    swap: (from, to) => {
+      write((search) => withTabSwapped(search, { from, to }));
+    },
+    compare: (slug) => {
+      write((search) => withCompared(search, slug));
     },
   };
 }

@@ -25,6 +25,8 @@ function input(overrides: Partial<FlowInput> = {}): FlowInput {
     suggests: false,
     strict: false,
     secret: false,
+    items: null,
+    budget: null,
     ...overrides,
   };
 }
@@ -35,7 +37,7 @@ describe("controlOf", () => {
     [["number"], "number"],
     [["date"], "date"],
     [["prompt"], "textarea"],
-    [["list"], "textarea"],
+    [["list"], "variants"],
     [["url"], "url"],
     [["text"], "text"],
     [["path"], "code"],
@@ -82,6 +84,26 @@ describe("initialValuesOf", () => {
     ).toEqual({ base: "origin/main", goal: "", draft: "false" });
   });
 
+  it("starts a list from every variant it lists, as a JSON list", () => {
+    expect(
+      initialValuesOf({
+        source: null,
+        inputs: [
+          input({
+            name: "variants",
+            types: ["list"],
+            default: "careful\nterse",
+            items: [
+              { value: "careful", label: "careful", budget: null },
+              { value: "terse", label: "terse", budget: null },
+            ],
+          }),
+          input({ name: "empty", types: ["list"] }),
+        ],
+      }),
+    ).toEqual({ variants: '["careful","terse"]', empty: "" });
+  });
+
   it("starts a branch without a default from the base the flow was read at", () => {
     expect(
       initialValuesOf({
@@ -111,6 +133,26 @@ describe("missingOf", () => {
       missingOf(
         { token: "/ship", inputs },
         { goal: "Ship it", base: "", note: "Soon" },
+      ),
+    ).toEqual({});
+  });
+});
+
+describe("missingOf, a list of variants", () => {
+  it("names a list whose variants are all unchecked, even when it is optional", () => {
+    const variants = input({
+      name: "variants",
+      types: ["list"],
+      default: "careful\nterse",
+    });
+
+    expect(
+      missingOf({ token: "/ship", inputs: [variants] }, { variants: "[]" }),
+    ).toEqual({ variants: "/ship has no variant to run. Check at least one." });
+    expect(
+      missingOf(
+        { token: "/ship", inputs: [variants] },
+        { variants: '["terse"]' },
       ),
     ).toEqual({});
   });

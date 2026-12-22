@@ -81,6 +81,7 @@ export class FlowRunMapper implements PersistenceMapper<
       id: run.id,
       props: {
         taskId: run.task_id,
+        key: run.run_key,
         ref: FLOW_REF_JSON.parse(run.flow_ref),
         source:
           run.flow_source === null
@@ -120,6 +121,7 @@ export class FlowRunMapper implements PersistenceMapper<
         paused_at: run.pausedAt,
         kept_results:
           run.kept === null ? null : KEPT_RESULTS_JSON.stringify(run.kept),
+        run_key: run.key,
         created_at: run.createdAt,
         updated_at: run.updatedAt,
       },
@@ -154,6 +156,9 @@ export class FlowRunMapper implements PersistenceMapper<
         started_at: step.startedAt,
         ended_at: step.endedAt,
         notify_failed_at: step.notifyFailedAt,
+        budget_reached_at: step.budgetReachedAt,
+        failure: step.failure,
+        start_commit: step.startCommit,
       })),
     };
   }
@@ -199,6 +204,9 @@ export class FlowRunMapper implements PersistenceMapper<
             ? null
             : RECORDED_ANSWER_JSON.parse(row.answer_json),
         notifyFailedAt: row.notify_failed_at,
+        budgetReachedAt: row.budget_reached_at,
+        failure: row.failure,
+        startCommit: row.start_commit,
         startedAt: row.started_at,
         endedAt: row.ended_at,
       },

@@ -15,6 +15,7 @@ const IMPLEMENT: SnapshotStep = {
   notify: null,
   confirm: false,
   foreach: null,
+  variantStep: null,
   id: "impl",
   skill: "implement",
   args: null,
@@ -49,6 +50,7 @@ const REVIEW: SnapshotStep = {
   notify: null,
   confirm: false,
   foreach: null,
+  variantStep: null,
   id: "review",
   skill: "review",
   args: null,
@@ -65,6 +67,7 @@ const CHECK: SnapshotStep = {
   notify: null,
   confirm: false,
   foreach: null,
+  variantStep: null,
   id: "check",
   script: {
     level: "project",
@@ -96,6 +99,7 @@ function launched(...steps: SnapshotStep[]): FlowRunAggregate {
     inputs: [],
     steps,
     launch: null,
+    skills: null,
   };
   const run = FlowRunAggregate.start({
     id: "run-1",

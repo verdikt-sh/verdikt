@@ -20,6 +20,7 @@ import type {
   RerunInput,
   RestartInput,
   ResumeInput,
+  BudgetReachedInput,
   ScriptEnd,
   ScriptEndInput,
   SkipInput,
@@ -27,6 +28,10 @@ import type {
   StartFlowRunInput,
   StepStartInput,
   TakenBackStep,
+  VariantAnswered,
+  VariantAnswerInput,
+  VariantList,
+  VariantRequest,
   WorkStartInput,
 } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
 import { PendingEventsVO } from "@repo/core/modules/flow/domain/flow-run/pending-events/pending-events.vo";
@@ -34,23 +39,57 @@ import { RunPathVO } from "@repo/core/modules/flow/domain/flow-run/run-path/run-
 import { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import { StepRunsEntity } from "@repo/core/modules/flow/domain/flow-run/step-runs/step-runs.entity";
 import {
+  type PhaseStep,
+  type VariantPhase,
+  type VariantPhaseKind,
+  VariantPhaseVO,
+} from "@repo/core/modules/flow/domain/flow-run/variant-phase/variant-phase.vo";
+import {
   type FlowRef,
   type FlowSnapshot,
   type FlowSource,
+  OUTCOME_OUTPUT,
   OVER_RUN_STATUSES,
   type RunStatus,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type {
+  VariantKept,
+  VariantPlace,
+  VariantSetAside,
+  VariantsReady,
+  VariantStep,
+  VariantValues,
+} from "@repo/core/modules/flow/domain/flow/variant.types";
 import {
   type Choice,
   StepChoiceDomainService,
 } from "@repo/core/modules/flow/domain/services/step-choice/step-choice.domain-service";
 import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
+import {
+  type VariantPlaces,
+  VariantStepDomainService,
+} from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 
 const OVER: ReadonlySet<RunStatus> = new Set(OVER_RUN_STATUSES);
 
 const suspension = new StepSuspensionDomainService();
 
 const choices = new StepChoiceDomainService();
+
+const variantSteps = new VariantStepDomainService();
+
+function phaseStepOf(step: StepRunEntity): PhaseStep {
+  return {
+    seq: step.seq,
+    stepId: step.stepId,
+    status: step.status,
+    ended: step.endedAt !== null,
+    held: step.isHeld(),
+    kept: step.isKept(),
+    answered: step.answer !== null,
+    items: step.items?.length ?? null,
+  };
+}
 
 export class FlowRunAggregate extends Entity<FlowRunProps> {
   #pending = PendingEventsVO.none();
@@ -60,6 +99,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       id: input.id,
       props: {
         taskId: input.taskId,
+        key: input.key ?? null,
         ref: input.ref,
         source: input.source,
         snapshot: input.snapshot,
@@ -82,6 +122,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       id: input.id,
       props: {
         taskId: input.taskId,
+        key: input.key ?? null,
         ref: input.ref,
         source: input.source,
         snapshot: input.snapshot,
@@ -105,6 +146,259 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
 
   public get taskId(): string {
     return this.props.taskId;
+  }
+
+  public get key(): string | null {
+    return this.props.key;
+  }
+
+  public variantPhase(): VariantPhase | null {
+    return this.phases().phase();
+  }
+
+  public variantsBefore(seq: number): VariantValues {
+    return this.runs().variantsOf(seq, {
+      key: this.props.key,
+      roundOf: (one) => this.path().playAt(one).round,
+      variantSteps,
+    });
+  }
+
+  public variantRequest(): VariantRequest | null {
+    const phase = this.variantPhase();
+    const current = this.currentStep();
+    if (phase === null || phase.kind === "playing" || current === null) {
+      return null;
+    }
+    const parent =
+      phase.kind === "starting"
+        ? current
+        : phase.kind === "setting-aside"
+          ? this.runs().parentOf(current)
+          : this.playChosenAt(phase.seq);
+    const variantStep = parent === null ? null : this.variantStepAt(parent.seq);
+    const placed = parent === null ? null : this.placesAt(parent);
+    if (parent === null || variantStep === null || placed?.kind !== "places") {
+      return null;
+    }
+    const { seq } = phase;
+    const { places } = placed;
+    if (phase.kind === "starting") {
+      return { kind: "starting", seq, variantStep, places };
+    }
+    const start = parent.startCommit;
+    if (phase.kind === "setting-aside") {
+      const place = places[current.item?.index ?? -1] ?? null;
+      return place === null
+        ? null
+        : { kind: "setting-aside", seq, variantStep, start, place, places };
+    }
+    const index = places.findIndex(
+      (place) => place.label === this.keptLabel(seq),
+    );
+    return {
+      kind: "keeping",
+      seq,
+      variantStep,
+      start,
+      winner: places[index] ?? null,
+      keptResult: this.keptResultAt(parent, index),
+      places,
+    };
+  }
+
+  private keptResultAt(parent: StepRunEntity, index: number): boolean {
+    return (
+      this.props.steps
+        .findLast(
+          (one) => one.parentSeq === parent.seq && one.item?.index === index,
+        )
+        ?.isKept() ?? false
+    );
+  }
+
+  public variantOf(seq: number): VariantPlace | null {
+    const step = this.stepAt(seq);
+    const item = step?.item ?? null;
+    const parent = step === null ? null : this.runs().parentOf(step);
+    if (
+      item === null ||
+      parent === null ||
+      this.variantStepAt(parent.seq) === null
+    ) {
+      return null;
+    }
+    const placed = this.placesAt(parent);
+    return placed.kind === "places"
+      ? (placed.places[item.index] ?? null)
+      : null;
+  }
+
+  public variantListAt(seq: number): VariantList | null {
+    const step = this.stepAt(seq);
+    const parent =
+      step?.items === null ? this.runs().parentOf(step) : (step ?? null);
+    if (parent === null) {
+      return null;
+    }
+    if (parent.items === null || this.variantStepAt(parent.seq) === null) {
+      return null;
+    }
+    const placed = this.placesAt(parent);
+    const choice =
+      this.props.steps.find(
+        (one) =>
+          one.isIn("success") && this.playChosenAt(one.seq)?.seq === parent.seq,
+      ) ?? null;
+    return {
+      kept: choice === null ? null : this.keptLabel(choice.seq),
+      variants: parent.items.map((value, index) => ({
+        value,
+        place: placed.kind === "places" ? (placed.places[index] ?? null) : null,
+        played:
+          this.props.steps.find(
+            (one) => one.parentSeq === parent.seq && one.item?.index === index,
+          ) ?? null,
+      })),
+    };
+  }
+
+  public variantsNeverStarted(seq: number): boolean {
+    const step = this.stepAt(seq);
+    return (
+      step !== null &&
+      step.items !== null &&
+      step.failure !== null &&
+      this.variantStepAt(seq) !== null &&
+      !this.props.steps.some((one) => one.parentSeq === seq)
+    );
+  }
+
+  public keepsVariantStep(seq: number): boolean {
+    const chosen = this.playChosenAt(seq);
+    return chosen !== null && this.variantStepAt(chosen.seq) !== null;
+  }
+
+  public keptLabel(seq: number): string | null {
+    return this.stepAt(seq)?.outputs[OUTCOME_OUTPUT] ?? null;
+  }
+
+  public variantsReady({
+    seq,
+    outcome,
+    nextSessionId,
+    at,
+  }: VariantAnswerInput<VariantsReady>): VariantAnswered {
+    const step = this.currentStep();
+    if (!this.isIn("starting", seq) || step === null) {
+      return { kind: "ignored" };
+    }
+    if (outcome.kind === "failed") {
+      step.fails(outcome.reason, at);
+      return this.stops(step, at);
+    }
+    step.startsFrom(outcome.kind === "start" ? outcome.commit : null, at);
+    const first = this.runs().itemOf(step, {
+      index: 0,
+      sessionId: nextSessionId,
+      at,
+    });
+    if (first === null) {
+      return this.stops(step, at);
+    }
+    return this.itemEntered(first, { nextSessionId, at });
+  }
+
+  public variantSetAside({
+    seq,
+    outcome,
+    nextSessionId,
+    at,
+  }: VariantAnswerInput<VariantSetAside>): VariantAnswered {
+    const current = this.currentStep();
+    if (!this.isIn("setting-aside", seq) || current === null) {
+      return { kind: "ignored" };
+    }
+    const status = current.isIn("success") ? "success" : "failed";
+    if (outcome.kind === "failed") {
+      current.fails(outcome.reason, at);
+    }
+    if (
+      outcome.kind === "failed" ||
+      (status === "failed" && !this.path().decides(seq))
+    ) {
+      this.endsParent({ current, status: "failed", at });
+      this.settles("waiting", at);
+      return { kind: "held" };
+    }
+    return this.goesOn({ current, status, setAside: true, nextSessionId, at });
+  }
+
+  public variantKept({
+    seq,
+    outcome,
+    nextSessionId,
+    at,
+  }: VariantAnswerInput<VariantKept>): VariantAnswered {
+    const current = this.currentStep();
+    if (!this.isIn("keeping", seq) || current === null) {
+      return { kind: "ignored" };
+    }
+    if (outcome.kind !== "kept") {
+      current.fails(
+        outcome.kind === "conflict"
+          ? `The worktree and the kept variant both changed ${outcome.paths.join(", ")}, so Keep wrote nothing.`
+          : outcome.reason,
+        at,
+      );
+      return this.stops(current, at);
+    }
+    return this.goesOn({ current, status: "success", nextSessionId, at });
+  }
+
+  private placesAt(parent: StepRunEntity): VariantPlaces {
+    return this.runs().placesOf(parent, {
+      key: this.props.key ?? this.id,
+      round: this.path().playAt(parent.seq).round,
+      variantSteps,
+    });
+  }
+
+  private variantStepAt(seq: number): VariantStep | null {
+    return variantSteps.variantStepOf(this.path().snapshotStep(seq));
+  }
+
+  private playChosenAt(seq: number): StepRunEntity | null {
+    const step = this.path().snapshotStep(seq);
+    const target = step?.kind === "choose" ? step.variants : null;
+    return (
+      this.props.steps.findLast(
+        (one) =>
+          one.parentSeq === null && one.stepId === target && one.seq < seq,
+      ) ?? null
+    );
+  }
+
+  private isIn(kind: VariantPhaseKind, seq: number): boolean {
+    const phase = this.variantPhase();
+    return phase?.kind === kind && phase.seq === seq;
+  }
+
+  private phases(): VariantPhaseVO {
+    const current = this.currentStep();
+    const parent = current === null ? null : this.runs().parentOf(current);
+    return new VariantPhaseVO({
+      steps: this.props.snapshot.steps,
+      over: this.isOver(),
+      current: current === null ? null : phaseStepOf(current),
+      parent: parent === null ? null : phaseStepOf(parent),
+      children: this.props.steps.filter(
+        (step) => current !== null && step.parentSeq === current.seq,
+      ).length,
+      variantStepIds: this.props.snapshot.steps
+        .filter((step) => variantSteps.variantStepOf(step) !== null)
+        .map(({ id }) => id),
+    });
   }
 
   public numberIn(runs: readonly FlowRunAggregate[]): number {
@@ -293,6 +587,40 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       return { kind: "held" };
     }
     return this.goesOn({ current, status, nextSessionId, at });
+  }
+
+  public budgetReached({
+    seq,
+    nextSessionId,
+    at,
+  }: BudgetReachedInput): ScriptEnd {
+    const current = this.currentStep();
+    if (
+      current?.seq !== seq ||
+      current.item === null ||
+      !current.isIn("running") ||
+      this.isOver()
+    ) {
+      return { kind: "ignored" };
+    }
+    current.reachesBudget(at);
+    this.#pending = this.#pending.budgetReached(seq, at);
+    return this.goesOn({ current, status: "success", nextSessionId, at });
+  }
+
+  public itemRefused(seq: number, at: Date): boolean {
+    const current = this.currentStep();
+    if (
+      current?.seq !== seq ||
+      current.item === null ||
+      current.endedAt !== null ||
+      this.isOver()
+    ) {
+      return false;
+    }
+    current.startsNoSession(at);
+    this.stops(current, at);
+    return true;
   }
 
   public replyEnded({ seq, marker, at }: ReplyEndInput): boolean {
@@ -529,6 +857,10 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     current.recordsAnswerer(answerer, at);
     this.#pending = this.#pending.resumed(seq, at);
     this.settles("running", at);
+    if (this.phases().keepsVariant(current.stepId)) {
+      current.becomes("running", at);
+      return { kind: "held" };
+    }
     return this.goesOn({ current, status: "success", nextSessionId, at });
   }
 
@@ -612,6 +944,11 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       this.#pending = this.#pending.suspended(step.seq, at);
       return { kind: "next", step };
     }
+    if (this.isIn("starting", step.seq)) {
+      return this.placesAt(step).kind === "failed"
+        ? this.stops(step, at)
+        : { kind: "held" };
+    }
     if (step.items === null || step.items.length > 0) {
       return first === null
         ? { kind: "next", step }
@@ -653,7 +990,14 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       },
       at,
     );
-    return this.goesOn({ current: step, status: "success", nextSessionId, at });
+    return (
+      this.keeps(step) ??
+      this.goesOn({ current: step, status: "success", nextSessionId, at })
+    );
+  }
+
+  private keeps(step: StepRunEntity): GoneOn | null {
+    return this.phases().keepsVariant(step.stepId) ? { kind: "held" } : null;
   }
 
   private answerOutputs(input: AnswerInput): Record<string, string> | null {
@@ -689,12 +1033,18 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     current,
     status,
     beyondLimit = false,
+    setAside = false,
     nextSessionId,
     at,
   }: GoOnInput): GoneOn {
     const parent = this.runs().parentOf(current);
     if (parent !== null && !this.path().isHeldOnRoute()) {
-      this.ends({ current, status, at });
+      if (!setAside) {
+        this.ends({ current, status, at });
+      }
+      if (!setAside && this.isIn("setting-aside", current.seq)) {
+        return { kind: "held" };
+      }
       const item =
         status === "success"
           ? this.runs().nextItem(current, { sessionId: nextSessionId, at })
@@ -739,8 +1089,11 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     );
   }
 
-  private stops(current: StepRunEntity, at: Date): ScriptEnd {
+  private stops(current: StepRunEntity, at: Date): { kind: "held" } {
     this.ends({ current, status: "failed", at });
+    if (this.isIn("setting-aside", current.seq)) {
+      return { kind: "held" };
+    }
     this.endsParent({ current, status: "failed", at });
     this.settles("waiting", at);
     return { kind: "held" };

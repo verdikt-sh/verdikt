@@ -357,6 +357,7 @@ export class FlowResolutionDomainService {
         outputs:
           step.kind === "skill" || step.kind === "script" ? step.outputs : null,
         answers: answersOf(step, { steps: definition.steps, ids }),
+        chooses: step.kind === "choose" ? step.variants : null,
       })),
     });
     if (wrong !== null) {

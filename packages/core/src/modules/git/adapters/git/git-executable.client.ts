@@ -7,6 +7,7 @@ import {
   text,
 } from "@repo/core/modules/git/adapters/git/git-output.mapper";
 import type { GitReadInvocation } from "@repo/core/modules/git/adapters/git/git-uncommitted.client";
+import { filterOverridesOf } from "@repo/core/modules/git/adapters/git/git-worktree.mapper";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import type {
   ProcessService,
@@ -26,11 +27,17 @@ export interface GitInternalOptions {
   maxBytes?: number;
   overrides?: string[];
   input?: Uint8Array;
+  env?: Record<string, string>;
 }
 
 export const READ_TIMEOUT_MS = 10_000;
 export const MAX_BYTES = 1024 * 1024;
 const XCODE_SELECT = "/usr/bin/xcode-select";
+const NO_MATCH_EXIT = 1;
+
+export type GitFilters = string[] | "timed-out" | null;
+
+const decoder = new TextDecoder();
 
 const INTERNAL_CONFIG = [
   "-c",
@@ -114,7 +121,7 @@ export class GitExecutableClient {
     return this.run({
       invocation,
       config: [...config, ...(options.overrides ?? [])],
-      env: { ...env, ...INTERNAL_ENV },
+      env: { ...env, ...INTERNAL_ENV, ...options.env },
       timeoutMs: options.timeoutMs ?? READ_TIMEOUT_MS,
       maxBytes: options.maxBytes ?? MAX_BYTES,
       ...(options.input === undefined ? {} : { input: options.input }),
@@ -139,6 +146,39 @@ export class GitExecutableClient {
       timeoutMs,
       maxBytes: MAX_BYTES,
     });
+  }
+
+  public async filterOverrides(
+    invocation: GitReadInvocation,
+  ): Promise<string[]> {
+    const overrides = await this.filters(invocation, READ_TIMEOUT_MS);
+    if (Array.isArray(overrides)) {
+      return overrides;
+    }
+    throw new Error("git could not read the repository's filters", {
+      cause: { read: overrides ?? "failed" },
+    });
+  }
+
+  public async filters(
+    { git, cwd }: GitReadInvocation,
+    timeoutMs: number,
+  ): Promise<GitFilters> {
+    const ran = await this.internal(
+      {
+        git,
+        args: ["config", "-z", "--name-only", "--get-regexp", "^filter\\."],
+        cwd,
+      },
+      { timeoutMs },
+    );
+    if (succeeded(ran)) {
+      return filterOverridesOf(decoder.decode(ran.output));
+    }
+    if (ran.timedOut) {
+      return "timed-out";
+    }
+    return ran.exit.code === NO_MATCH_EXIT ? [] : null;
   }
 
   private async run({

@@ -27,6 +27,8 @@ suite(rule, {
       "flow-run-step.ts",
       "flow-local.ts",
       "flow-step.ts",
+      "variant-path.ts",
+      "variant-path.spec.ts",
       "system.contract.ts",
       "feature-flags.contract.ts",
       "electron-client.spec.ts",

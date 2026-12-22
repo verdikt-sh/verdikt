@@ -71,9 +71,11 @@ export type SuspensionResponseDto =
         rank: number | null;
         score: number | null;
         why: string[];
+        dir: string | null;
       }[];
       suggested: string | null;
       reasons: string[];
+      variantStep: boolean;
       notify: NotifyResponseDto | null;
     };
 

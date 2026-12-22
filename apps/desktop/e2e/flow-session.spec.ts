@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, type Locator, type Page, test } from "@playwright/test";
@@ -11,6 +11,7 @@ import {
   addGitRepository,
   openNewTask,
   openTaskView,
+  pressNewTask,
   prompt,
   submitSession,
 } from "./new-task-screen.js";
@@ -18,6 +19,7 @@ import {
   documentHeader,
   taskDocumentList,
   taskDocumentRow,
+  taskPanel,
 } from "./reader-screen.js";
 import {
   commitAll,
@@ -188,6 +190,41 @@ steps:
   - skill: research
 `;
 
+const TRIED = `description: Try each way from the same start, then keep one
+version: 2
+inputs:
+  variants:
+    type: list
+    default: |
+      careful
+      terse
+      quick
+      wild
+steps:
+  - run: ./scripts/try-way.sh
+    id: try
+    foreach: \${{ inputs.variants }}
+  - choose: \${{ steps.try.outputs }}
+    id: pick
+    ask: Which way goes on?
+  - run: ./scripts/ship-way.sh
+`;
+
+function tryWayScript(seen: string): string {
+  return `#!/bin/sh
+printf '%s saw %s with [%s]\\n' "$VERDIKT_VARIANT" "$(cat notes.txt)" "$(ls variant-*.txt 2>/dev/null | tr '\\n' ' ')" >> '${seen}'
+echo "$VERDIKT_VARIANT" > notes.txt
+echo "$VERDIKT_VARIANT" > "variant-$VERDIKT_VARIANT.txt"
+echo "how $VERDIKT_VARIANT went" > "$VERDIKT_ARTIFACTS_DIR/summary.md"
+"$VERDIKT_COMMAND" output note=tried
+`;
+}
+
+const SHIP_WAY = `#!/bin/sh
+echo "notes: $(cat notes.txt)"
+echo "files: $(ls variant-*.txt | tr '\\n' ' ')"
+`;
+
 const scratch: ScriptRepo[] = [];
 
 test.afterEach(() => {
@@ -267,6 +304,19 @@ function writePersonalChosenFlow(home: string, flow: string): void {
     ["build-way.sh", BUILD_WAY],
     ["ship.sh", SHIP],
     ["answer.sh", ANSWER],
+  ] as const) {
+    writeFileSync(join(verdikt, "scripts", name), body, { mode: 0o755 });
+  }
+}
+
+function writePersonalTriedFlow(home: string, seen: string): void {
+  const verdikt = join(home, ".verdikt");
+  mkdirSync(join(verdikt, "flows"), { recursive: true });
+  mkdirSync(join(verdikt, "scripts"), { recursive: true });
+  writeFileSync(join(verdikt, "flows", "tried.yaml"), TRIED);
+  for (const [name, body] of [
+    ["try-way.sh", tryWayScript(seen)],
+    ["ship-way.sh", SHIP_WAY],
   ] as const) {
     writeFileSync(join(verdikt, "scripts", name), body, { mode: 0o755 });
   }
@@ -716,6 +766,77 @@ test("a notify: script answers a choose: step with the agent command, and the ru
     await expect(stepArea(page)).toContainText("shipped");
     await expect(stepArea(page)).toContainText('"outcome":"fancy"');
     await expect(choiceCard(page)).toBeHidden();
+  });
+});
+
+test("the variants checked at launch each run from the same start, the card shows what each changed, and Keep leaves only the winner's change in the worktree and the others' artifacts as task documents", async () => {
+  const platform = repoWithSkills();
+  scratch.push(platform);
+  writeFileSync(join(platform.root, "notes.txt"), "start\n");
+  commitAll(platform.root, "add the notes");
+  const seen = join(platform.root, "..", "seen.log");
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    writePersonalTriedFlow(await homeOf(app), seen);
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+    await pressNewTask(app);
+    await page.getByRole("option", { name: /^\/tried/u }).click();
+    await page.getByRole("link", { name: /^Continue with \/tried/u }).click();
+    const form = page.getByRole("form", { name: "Inputs of /tried" });
+    await form.getByRole("checkbox", { name: "Run wild" }).uncheck();
+    await form.getByRole("button", { name: /^Launch/u }).click();
+
+    const variants = choiceCard(page)
+      .getByRole("radiogroup", { name: "Variants" })
+      .locator(":scope > div");
+    await expect(variants).toHaveText([
+      /careful.*\+2 −1 · 2 files/u,
+      /terse.*\+2 −1 · 2 files/u,
+      /quick.*\+2 −1 · 2 files/u,
+    ]);
+    expect(readFileSync(seen, "utf8")).toBe(
+      [
+        "careful saw start with []",
+        "terse saw start with []",
+        "quick saw start with []",
+        "",
+      ].join("\n"),
+    );
+    await expect(tasksTree(page)).toContainText("try · 3 variants");
+    await expect(tasksTree(page)).not.toContainText("wild");
+
+    await choiceCard(page)
+      .getByRole("button", { name: "Changes of careful" })
+      .click();
+    await expect(
+      taskPanel(page).getByRole("region", { name: "Changed files" }),
+    ).toContainText("variant-careful.txt");
+    await taskPanel(page)
+      .getByRole("button", {
+        name: "Close changes · careful",
+        includeHidden: true,
+      })
+      .click();
+    await expect(taskDocumentRow(page, "task.md")).toBeVisible();
+
+    await choiceCard(page).getByRole("radio", { name: "terse" }).check();
+    await choiceCard(page).getByRole("button", { name: "Keep terse" }).click();
+    await expect(choiceCard(page)).toBeHidden();
+    await stepSessionRow(page, /ship-way/u)
+      .getByRole("link")
+      .click();
+    await expect(stepArea(page)).toContainText("notes: terse");
+    await expect(stepArea(page)).toContainText("files: variant-terse.txt");
+    await expect(stepArea(page)).not.toContainText("variant-careful.txt");
+    await expect(stepArea(page)).not.toContainText("variant-quick.txt");
+
+    for (const loser of ["careful", "quick"]) {
+      await expect(taskDocumentRow(page, `variants/${loser}`)).toContainText(
+        "summary.md",
+      );
+    }
+    await expect(taskDocumentRow(page, "variants/terse")).toHaveCount(0);
   });
 });
 

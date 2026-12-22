@@ -22,6 +22,8 @@ export const flowStepSchema = z.strictObject({
   effort: effortSchema.nullable(),
   problem: z.string().nullable(),
   place: problemPlaceSchema.nullable(),
+  variantStep: z.boolean(),
+  listInput: z.string().nullable(),
 });
 
 const stepChangeSchema = z.enum(["same", "added", "changed", "removed"]);

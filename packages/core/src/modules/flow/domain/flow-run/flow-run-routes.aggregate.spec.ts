@@ -47,6 +47,7 @@ function skill(id: string, route: StepRoute | null = null): SnapshotStep {
     notify: null,
     confirm: false,
     foreach: null,
+    variantStep: null,
     id,
     skill: id,
     args: null,
@@ -65,6 +66,7 @@ function script(id: string, route: StepRoute | null = null): SnapshotStep {
     notify: null,
     confirm: false,
     foreach: null,
+    variantStep: null,
     id,
     script: {
       level: "project",
@@ -88,6 +90,7 @@ function launched(...steps: SnapshotStep[]): FlowRunAggregate {
     inputs: [],
     steps,
     launch: null,
+    skills: null,
   };
   const run = FlowRunAggregate.start({
     id: "run-1",

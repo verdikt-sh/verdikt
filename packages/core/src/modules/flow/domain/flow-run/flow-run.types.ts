@@ -13,11 +13,17 @@ import type {
   FlowRef,
   FlowSnapshot,
   FlowSource,
+  ItemValue,
   RunStatus,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type {
+  VariantStep,
+  VariantPlace,
+} from "@repo/core/modules/flow/domain/flow/variant.types";
 
 export interface FlowRunProps {
   taskId: string;
+  key: string | null;
   ref: FlowRef;
   source: FlowSource | null;
   snapshot: FlowSnapshot;
@@ -40,9 +46,35 @@ export interface StartAgainInput extends StartFlowRunInput {
   index: number;
 }
 
+export type VariantRequest =
+  | {
+      kind: "starting";
+      seq: number;
+      variantStep: VariantStep;
+      places: VariantPlace[];
+    }
+  | {
+      kind: "setting-aside";
+      seq: number;
+      variantStep: VariantStep;
+      start: string | null;
+      place: VariantPlace;
+      places: VariantPlace[];
+    }
+  | {
+      kind: "keeping";
+      seq: number;
+      variantStep: VariantStep;
+      start: string | null;
+      winner: VariantPlace | null;
+      keptResult: boolean;
+      places: VariantPlace[];
+    };
+
 export interface StartFlowRunInput {
   id: string;
   taskId: string;
+  key?: string | null;
   sessionId: string | null;
   ref: FlowRef;
   source: FlowSource | null;
@@ -68,6 +100,12 @@ export interface ScriptEndInput {
 
 export type OutputsByStep = Record<string, { outputs: StepOutputs }>;
 
+export interface BudgetReachedInput {
+  seq: number;
+  nextSessionId: string | null;
+  at: Date;
+}
+
 export type ScriptEnd =
   | { kind: "ignored" }
   | { kind: "held" }
@@ -89,9 +127,19 @@ export interface GoOnInput {
   current: StepRunEntity;
   status: "success" | "failed";
   beyondLimit?: boolean;
+  setAside?: boolean;
   nextSessionId: string | null;
   at: Date;
 }
+
+export interface VariantAnswerInput<Outcome> {
+  seq: number;
+  outcome: Outcome;
+  nextSessionId: string | null;
+  at: Date;
+}
+
+export type VariantAnswered = GoneOn | { kind: "ignored" };
 
 export interface ReplyEndInput {
   seq: number;
@@ -196,4 +244,15 @@ export interface MarkInput {
   step: StepRunEntity;
   status: RunStatus;
   at: Date;
+}
+
+export interface ListedVariant {
+  value: ItemValue;
+  place: VariantPlace | null;
+  played: StepRunEntity | null;
+}
+
+export interface VariantList {
+  kept: string | null;
+  variants: ListedVariant[];
 }

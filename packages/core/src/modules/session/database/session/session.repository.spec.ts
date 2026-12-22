@@ -267,6 +267,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           effort: "low",
           instruction: "End with the marker.",
           conversation: { kind: "new" },
+          environment: {},
         },
         LATER,
       );

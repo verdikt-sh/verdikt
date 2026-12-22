@@ -7,6 +7,7 @@ export const FLOW_EVENT_TYPES = [
   "suspended",
   "resumed",
   "finish",
+  "budget-reached",
 ] as const;
 
 export type FlowEventType = (typeof FLOW_EVENT_TYPES)[number];

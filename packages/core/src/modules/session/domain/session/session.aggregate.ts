@@ -57,6 +57,7 @@ export interface SessionProps extends SessionChoices {
   pendingPrompt: string | null;
   stepInstruction: string | null;
   stepIndex: number | null;
+  stepEnvironment: Record<string, string> | null;
   lastActiveAt: Date;
   archivedAt: Date | null;
 }
@@ -92,6 +93,7 @@ export class SessionAggregate extends Entity<SessionProps> {
         pendingPrompt: null,
         stepInstruction: null,
         stepIndex: null,
+        stepEnvironment: null,
         model: input.model,
         effort: input.effort,
         permissionMode: input.permissionMode,
@@ -154,6 +156,10 @@ export class SessionAggregate extends Entity<SessionProps> {
 
   public get stepInstruction(): string | null {
     return this.props.stepInstruction;
+  }
+
+  public get stepEnvironment(): Record<string, string> | null {
+    return this.props.stepEnvironment;
   }
 
   public get stepIndex(): number | null {
@@ -238,6 +244,7 @@ export class SessionAggregate extends Entity<SessionProps> {
     this.props.pendingPrompt = step.prompt;
     this.props.title = titleOf(step.prompt);
     this.props.stepInstruction = step.instruction;
+    this.props.stepEnvironment = step.environment;
     this.props.model = step.model;
     this.props.effort = step.effort;
     this.touch(at);

@@ -122,6 +122,53 @@ export interface GitRestoreInput extends GitRepositoryInput {
   paths: string[];
 }
 
+export interface GitSnapshotInput extends GitRepositoryInput {
+  parent: string;
+  message: string;
+}
+
+export interface GitSetRefInput extends GitRepositoryInput {
+  ref: string;
+  commit: string;
+}
+
+export interface GitRefPrefixInput extends GitRepositoryInput {
+  prefix: string;
+}
+
+export interface GitBetweenInput extends GitRepositoryInput {
+  from: string;
+  to: string;
+}
+
+export interface GitMergeInput extends GitRepositoryInput {
+  base: string;
+  ours: string;
+  theirs: string;
+}
+
+export interface GitResetHeadInput extends GitRepositoryInput {
+  commit: string;
+}
+
+export interface GitRevisionInput extends GitRepositoryInput {
+  revision: string;
+}
+
+export type GitChangeKind = "added" | "modified" | "deleted";
+
+export interface GitChange {
+  path: string;
+  change: GitChangeKind;
+  added: number | null;
+  removed: number | null;
+}
+
+export type GitMerge =
+  | { kind: "merged"; tree: string }
+  | { kind: "conflict"; paths: string[] }
+  | { kind: "failed" };
+
 export interface GitPort {
   locate(searchPath: string): Promise<string | null>;
   developerToolsInstalled(): Promise<boolean>;
@@ -147,4 +194,12 @@ export interface GitPort {
   treeFiles(input: GitTreeFilesInput): Promise<GitTreeFile[] | null>;
   treeFile(input: GitTreeFileInput): Promise<GitTreeBlob | null>;
   fetch(input: GitRepositoryInput): Promise<boolean>;
+  snapshot(input: GitSnapshotInput): Promise<string | null>;
+  setRef(input: GitSetRefInput): Promise<boolean>;
+  deleteRefs(input: GitRefPrefixInput): Promise<boolean>;
+  changesBetween(input: GitBetweenInput): Promise<GitChange[] | null>;
+  mergeTrees(input: GitMergeInput): Promise<GitMerge>;
+  writeTree(input: GitBetweenInput): Promise<boolean>;
+  resetHead(input: GitResetHeadInput): Promise<boolean>;
+  commitOf(input: GitRevisionInput): Promise<string | null>;
 }

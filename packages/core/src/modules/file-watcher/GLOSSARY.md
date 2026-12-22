@@ -2,7 +2,7 @@
 
 Capability: tells a module when the files of a folder it watches change.
 
-`FileWatcherService` watches one folder, not its subfolders, through `@parcel/watcher` in the host (ADR-0070), and gives the folder's watcher a `changed` signal when a file it keeps changes, or a `lost` signal when the folder goes. The worktree module watches a task folder with it, and the flow module the folders its flows are read from.
+`FileWatcherService` watches one folder, and its subfolders only down to the depth a watch asks for (none by default), through `@parcel/watcher` in the host (ADR-0070), and gives the folder's watcher a `changed` signal when a file it keeps changes, the filter getting the file's path from the folder, or a `lost` signal when the folder goes. The worktree module watches a task folder with it, two levels down for its `variants/<label>/` folders (ADR-0225), and the flow module the folders its flows are read from.
 
 ## Language
 

@@ -70,6 +70,7 @@ import {
   SessionTitleService,
   type WatchTitlesOptions,
 } from "@repo/core/modules/session/services/session-title/session-title.service";
+import { SessionUsageService } from "@repo/core/modules/session/services/session-usage/session-usage.service";
 import {
   type ArchivedSessionView,
   type SessionView,
@@ -156,6 +157,7 @@ export class SessionService implements OnApplicationBootstrap {
     private readonly launches: SessionLaunchService,
     private readonly environments: SessionEnvironmentService,
     private readonly channels: SessionCommandChannelService,
+    private readonly usage: SessionUsageService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session" });
@@ -297,6 +299,10 @@ export class SessionService implements OnApplicationBootstrap {
       });
     });
     return created;
+  }
+
+  public limitTokens(sessionId: string, tokens: number): void {
+    this.usage.limit(sessionId, tokens);
   }
 
   public async waitsForStepStart(sessionId: string): Promise<boolean> {

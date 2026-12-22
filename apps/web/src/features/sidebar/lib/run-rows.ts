@@ -1,17 +1,26 @@
 import type { Task, TaskRun, TaskRunStep } from "@repo/sdk";
 
 import {
+  type RunRowKey,
   rowKeysOf,
   runRowKey,
   sessionRowKey,
   stepRowKey,
+  variantRowKey,
+  variantsRowKey,
 } from "~/features/sidebar/lib/row-keys";
-import type { TreeRow } from "~/features/sidebar/lib/tree-rows";
+import type { TreeRow, VariantOpen } from "~/features/sidebar/lib/tree-rows";
 import { STEP } from "~/lib/flow-node";
 import { formatCounted } from "~/lib/format";
 import { runNumberLabel } from "~/lib/run-again";
 import { statusLook } from "~/lib/run-status";
-import { stepLabel } from "~/lib/step-runs";
+import {
+  stepLabel,
+  variantCountOf,
+  variantDotOf,
+  variantMarkOf,
+  variantPlaceOf,
+} from "~/lib/step-runs";
 
 export type RunsShown = {
   expanded: ReadonlySet<string>;
@@ -21,6 +30,16 @@ export type RunsShown = {
 };
 
 type RunLine = { step: TaskRunStep; label: string | null; kept: boolean };
+
+type RunVariant = NonNullable<TaskRunStep["variants"]>[number];
+
+type Placed = {
+  parent: RunRowKey;
+  taskId: string;
+  taskOff: boolean;
+  setSize: number;
+  posInSet: number;
+};
 
 export function runIsOn(run: TaskRun): boolean {
   return !statusLook(run.status).over;
@@ -46,6 +65,14 @@ function runLinesOf(run: TaskRun): RunLine[] {
     kept = [];
   };
   for (const step of run.steps) {
+    const last = lines.at(-1)?.step;
+    if (
+      step.variants !== null &&
+      last?.variants !== null &&
+      last?.stepId === step.stepId
+    ) {
+      continue;
+    }
     if (step.kept) {
       kept.push(step);
     } else {
@@ -55,6 +82,57 @@ function runLinesOf(run: TaskRun): RunLine[] {
   }
   fold();
   return lines;
+}
+
+function asideOf(variants: readonly RunVariant[]): string | null {
+  const kept = variants.find((variant) => variant.kept === "kept");
+  return kept === undefined ? variantPlaceOf(variants) : `${kept.label} kept`;
+}
+
+function openOf(run: TaskRun, variant: RunVariant): VariantOpen {
+  const { seq } = variant;
+  if (seq === null) return null;
+  const target = run.steps.find((step) => step.seq === seq)?.target;
+  return variant.kept !== "not-kept" && target?.kind === "session"
+    ? { kind: "session", sessionId: target.sessionId }
+    : { kind: "step", seq };
+}
+
+function variantRows(
+  { run, step }: { run: TaskRun; step: TaskRunStep },
+  position: Placed,
+): TreeRow[] {
+  const variants = step.variants ?? [];
+  const key = variantsRowKey({ ...run, seq: step.seq });
+  const child = { ...position, runId: run.runId, setSize: variants.length };
+  return [
+    {
+      kind: "variants",
+      key,
+      label: `${step.stepId} · ${variantCountOf(variants)}`,
+      aside: asideOf(variants),
+      ...position,
+      runId: run.runId,
+    },
+    ...variants.map((variant, index): TreeRow => {
+      const open = openOf(run, variant);
+      return {
+        kind: "variant",
+        key:
+          open === null
+            ? variantRowKey({ ...run, seq: step.seq }, variant.rank)
+            : open.kind === "session"
+              ? sessionRowKey(run.taskId, open.sessionId)
+              : stepRowKey({ ...run, seq: open.seq }),
+        label: variant.label,
+        mark: variantMarkOf(variant),
+        colour: variantDotOf(variant),
+        open,
+        ...child,
+        posInSet: index + 1,
+      };
+    }),
+  ];
 }
 
 export function runRows(
@@ -93,13 +171,16 @@ export function runRows(
   return [
     row,
     ...lines.flatMap(({ step, label, kept }, index): TreeRow[] => {
-      const position = {
+      const position: Placed = {
         parent: key,
         taskId: task.id,
         taskOff: place.off,
         setSize,
         posInSet: index + 1,
       };
+      if (step.variants !== null && !kept) {
+        return variantRows({ run, step }, position);
+      }
       const { target } = step;
       if (target.kind === "step") {
         return [

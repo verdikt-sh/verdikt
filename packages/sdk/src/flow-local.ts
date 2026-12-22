@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { budgetSchema } from "./flow-run-step.js";
 import {
   effortSchema,
   modelSchema,
@@ -121,6 +122,12 @@ const itemValueSchema = z.union([
   z.string(),
   z.record(z.string(), z.unknown()),
 ]);
+
+export const listedItemSchema = z.strictObject({
+  value: itemValueSchema,
+  label: z.string(),
+  budget: budgetSchema.nullable(),
+});
 
 export const checkedVariantSchema = z.object({
   value: itemValueSchema,

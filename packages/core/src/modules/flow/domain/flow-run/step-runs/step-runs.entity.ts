@@ -20,6 +20,7 @@ import {
   type SnapshotChooseStep,
   type StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { VariantValues } from "@repo/core/modules/flow/domain/flow/variant.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import {
   type Choice,
@@ -28,6 +29,11 @@ import {
   type JudgePick,
 } from "@repo/core/modules/flow/domain/services/step-choice/step-choice.domain-service";
 import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
+import type {
+  VariantPlaces,
+  VariantStepDomainService,
+} from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
+import { variantDirOf, variantStepDirOf } from "@repo/sdk/variant-path";
 
 export interface StepRunsProps {
   snapshot: FlowSnapshot;
@@ -61,6 +67,18 @@ function minutesOf(step: StepRunEntity): number | null {
       );
 }
 
+export interface VariantsOfInput {
+  key: string | null;
+  roundOf: (seq: number) => number;
+  variantSteps: VariantStepDomainService;
+}
+
+export interface PlacesOfInput {
+  key: string;
+  round: number;
+  variantSteps: VariantStepDomainService;
+}
+
 export class StepRunsEntity extends Entity<StepRunsProps> {
   public sessionIds(): string[] {
     return this.props.steps.flatMap(({ sessionId }) =>
@@ -85,6 +103,66 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
         .filter((step) => step.seq < play && step.parentSeq === null)
         .map((step) => [step.stepId, { outputs: step.outputs }]),
     );
+  }
+
+  public variantsOf(
+    seq: number,
+    { key, roundOf, variantSteps }: VariantsOfInput,
+  ): VariantValues {
+    if (key === null) {
+      return {};
+    }
+    const play = this.stepAt(seq)?.parentSeq ?? seq;
+    const parents = this.props.steps.filter(
+      (step) =>
+        step.seq < play &&
+        step.parentSeq === null &&
+        variantSteps.variantStepOf(
+          this.props.snapshot.steps.find(({ id }) => id === step.stepId) ??
+            null,
+        ) !== null,
+    );
+    return Object.fromEntries(
+      parents.map((parent) => {
+        const folder = variantSteps.folderOf(
+          parent.stepId,
+          roundOf(parent.seq),
+        );
+        const dir = variantStepDirOf({ key, folder });
+        const variants = this.props.steps.flatMap((one) => {
+          if (one.parentSeq !== parent.seq || one.item === null) {
+            return [];
+          }
+          const label = references.labelOf(one.item.value);
+          return [
+            {
+              label,
+              status: one.status,
+              budgetReached: one.budgetReachedAt !== null,
+              dir: variantDirOf({
+                key,
+                folder,
+                slug: variantSteps.slugOf(label),
+              }),
+              outputs: one.outputs,
+            },
+          ];
+        });
+        return [parent.stepId, { dir, variants }];
+      }),
+    );
+  }
+
+  public placesOf(
+    parent: StepRunEntity,
+    { key, round, variantSteps }: PlacesOfInput,
+  ): VariantPlaces {
+    return variantSteps.placesOf({
+      key,
+      stepId: parent.stepId,
+      round,
+      labels: (parent.items ?? []).map((item) => references.labelOf(item)),
+    });
   }
 
   public stepBefore(seq: number): StepRunEntity | null {
@@ -284,7 +362,17 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
     if (parent === null) {
       return null;
     }
-    const index = (current.item?.index ?? 0) + 1;
+    return this.itemOf(parent, {
+      index: (current.item?.index ?? 0) + 1,
+      sessionId,
+      at,
+    });
+  }
+
+  public itemOf(
+    parent: StepRunEntity,
+    { index, sessionId, at }: NextItemInput & { index: number },
+  ): StepRunEntity | null {
     const step = this.props.snapshot.steps.find(
       ({ id }) => id === parent.stepId,
     );

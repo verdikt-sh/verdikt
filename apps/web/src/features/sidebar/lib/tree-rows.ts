@@ -15,6 +15,8 @@ import {
   type StepRowKey,
   type TaskRowKey,
   taskRowKey,
+  type VariantRowKey,
+  type VariantsRowKey,
 } from "~/features/sidebar/lib/row-keys";
 import {
   type RunsShown,
@@ -31,8 +33,24 @@ import {
   type SidebarSectionKey,
   sidebarSectionOf,
 } from "~/lib/sidebar-sections";
+import type { VariantColour } from "~/lib/variant-colour";
 
 type RowLevel = 2 | 3;
+
+export type VariantOpen =
+  | { kind: "session"; sessionId: string }
+  | { kind: "step"; seq: number }
+  | null;
+
+type RunChild = {
+  parent: RunRowKey;
+  label: string;
+  taskId: string;
+  taskOff: boolean;
+  runId: string;
+  setSize: number;
+  posInSet: number;
+};
 
 export type TreeRow =
   | { kind: "label"; key: SidebarSectionKey; text: string }
@@ -83,6 +101,18 @@ export type TreeRow =
       setSize: number;
       posInSet: number;
     }
+  | ({
+      kind: "variants";
+      key: VariantsRowKey;
+      aside: string | null;
+    } & RunChild)
+  | ({
+      kind: "variant";
+      key: VariantRowKey | SessionRowKey | StepRowKey;
+      mark: string;
+      colour: VariantColour | null;
+      open: VariantOpen;
+    } & RunChild)
   | {
       kind: "new-session";
       key: NewSessionRowKey;
@@ -313,11 +343,13 @@ export function toggleTask(
       ? rows.some(
           (candidate) =>
             candidate.key === selected &&
-            (candidate.kind === "session" || candidate.kind === "step") &&
+            "parent" in candidate &&
             candidate.parent === row.key,
         )
       : (selected?.startsWith(`session:${row.task.id}/`) ?? false) ||
         (selected?.startsWith(`step:${row.task.id}/`) ?? false) ||
+        (selected?.startsWith(`variants:${row.task.id}/`) ?? false) ||
+        (selected?.startsWith(`variant:${row.task.id}/`) ?? false) ||
         (selected?.startsWith(`run:${row.task.id}/`) ?? false) ||
         selected === newSessionRowKey(row.task.id);
   return {
@@ -331,6 +363,8 @@ function parentOf(row: Exclude<TreeRow, { kind: "label" | "task" }>): string {
   switch (row.kind) {
     case "session":
     case "step":
+    case "variants":
+    case "variant":
       return row.parent;
     case "run":
     case "new-session":

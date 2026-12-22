@@ -15,6 +15,7 @@ const sdkHelpers = new Set([
   "@repo/sdk/task-title",
   "@repo/sdk/terminal-channel",
   "@repo/sdk/uuid-v7",
+  "@repo/sdk/variant-path",
 ]);
 const casts = new Set([
   "TSAsExpression",

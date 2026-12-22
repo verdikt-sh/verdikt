@@ -3,9 +3,18 @@ import {
   FLOW_LEVELS,
   INPUT_TYPES,
   OUTPUT_TYPES,
+  STEP_SESSIONS,
+  TRANSITIONS,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import {
+  KEEP_RULES,
+  budgetSchema,
+} from "@repo/core/modules/flow/domain/flow/variant.types";
 import { MCP_SERVER_ORIGINS } from "@repo/core/modules/mcp-server/mcp-server.service";
-import { SESSION_PERMISSION_MODES } from "@repo/core/modules/session/session.service";
+import {
+  SESSION_EFFORTS,
+  SESSION_PERMISSION_MODES,
+} from "@repo/core/modules/session/session.service";
 import { z } from "zod";
 
 export const frozenMcpServerSchema = z.discriminatedUnion("kind", [
@@ -129,3 +138,75 @@ export const snapshotLaunchSchema = z.object({
   permissionMode: z.enum(SESSION_PERMISSION_MODES),
   fastMode: z.boolean(),
 });
+
+export const snapshotStepV1Schema = z.object({
+  skill: z.string(),
+  transition: z.enum(TRANSITIONS),
+  model: z.string(),
+  effort: z.enum(SESSION_EFFORTS),
+});
+
+export const snapshotStepV2Schema = snapshotStepV1Schema.extend({
+  args: z.string().nullable(),
+});
+
+export const snapshotStepV3Schema = snapshotStepV2Schema.extend({
+  kind: z.literal("skill"),
+  id: z.string(),
+});
+
+export const snapshotScriptStepSchema = z.object({
+  kind: z.literal("script"),
+  id: z.string(),
+  script: frozenScriptSchema,
+  timeoutMs: z.number().int().positive(),
+  transition: z.literal("goes-on"),
+});
+
+export const snapshotSkillStepV4Schema = snapshotStepV3Schema.extend({
+  outputs: snapshotOutputsSchema,
+  route: stepRouteSchema.nullable(),
+  session: z.enum(STEP_SESSIONS),
+  foreach: z.string().nullable(),
+  confirm: z.boolean(),
+  notify: snapshotNotifySchema,
+  mcp: z.array(frozenMcpServerSchema),
+});
+
+export const snapshotScriptStepV2Schema = snapshotScriptStepSchema.extend({
+  outputs: snapshotOutputsSchema,
+  route: stepRouteSchema.nullable(),
+  secrets: z.array(z.string()),
+  foreach: z.string().nullable(),
+  confirm: z.boolean(),
+  notify: snapshotNotifySchema,
+});
+
+export const variantStepSchema = z
+  .object({
+    keep: z.enum(KEEP_RULES),
+    state: z.array(z.string()),
+    budget: budgetSchema.nullable().default(null),
+  })
+  .nullable();
+
+export const snapshotStepV4Schema = z.discriminatedUnion("kind", [
+  snapshotSkillStepV4Schema,
+  snapshotScriptStepV2Schema,
+  snapshotAskStepSchema.extend({ notify: snapshotNotifySchema }),
+  snapshotChooseStepSchema,
+]);
+
+export const snapshotStepV5Schema = z.discriminatedUnion("kind", [
+  snapshotSkillStepV4Schema.extend({ sameStart: variantStepSchema }),
+  snapshotScriptStepV2Schema.extend({ sameStart: variantStepSchema }),
+  snapshotAskStepSchema.extend({ notify: snapshotNotifySchema }),
+  snapshotChooseStepSchema,
+]);
+
+export const snapshotStepSchema = z.discriminatedUnion("kind", [
+  snapshotSkillStepV4Schema.extend({ variantStep: variantStepSchema }),
+  snapshotScriptStepV2Schema.extend({ variantStep: variantStepSchema }),
+  snapshotAskStepSchema.extend({ notify: snapshotNotifySchema }),
+  snapshotChooseStepSchema,
+]);

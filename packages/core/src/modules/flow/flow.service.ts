@@ -4,19 +4,22 @@ import {
   type OnApplicationBootstrap,
 } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
-import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
   FLOW_RUN_REPOSITORY,
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
-import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { FlowNotFoundException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type {
   FlowLaunch,
   FrozenScript,
   StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type {
+  VariantKept,
+  VariantSetAside,
+  VariantsReady,
+} from "@repo/core/modules/flow/domain/flow/variant.types";
 import {
   FlowExpansionDomainService,
   type StepAddition,
@@ -60,6 +63,7 @@ import {
   FlowScriptStepService,
   type ScriptStepEndInput,
 } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
+import { FlowSessionStartService } from "@repo/core/modules/flow/services/flow-session-start/flow-session-start.service";
 import {
   FlowStartCheckService,
   type McpSignInStart,
@@ -93,14 +97,26 @@ import {
   type SuggesterInput,
   type SuggesterTrustInput,
 } from "@repo/core/modules/flow/services/flow-suggest/flow-suggest.service";
+import {
+  FlowVariantStepService,
+  type VariantOutcomeInput,
+} from "@repo/core/modules/flow/services/flow-variant-step/flow-variant-step.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
   type NewSession,
   SessionService,
-  type SessionView,
 } from "@repo/core/modules/session/session.service";
 
+export type {
+  KeepRule,
+  VariantStep,
+  VariantKept,
+  VariantPlace,
+  VariantSetAside,
+  VariantsReady,
+} from "@repo/core/modules/flow/domain/flow/variant.types";
+export type { VariantOutcomeInput } from "@repo/core/modules/flow/services/flow-variant-step/flow-variant-step.service";
 export type {
   Flow,
   FlowChoices,
@@ -184,6 +200,8 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly flowChanges: FlowChangesService,
     private readonly stepTests: FlowStepTestService,
     private readonly handover: FlowStepHandoverService,
+    private readonly sessionStarts: FlowSessionStartService,
+    private readonly variantSteps: FlowVariantStepService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -197,6 +215,7 @@ export class FlowService implements OnApplicationBootstrap {
       for (const sessionId of changed) {
         this.notice.changed(sessionId);
       }
+      await this.variantSteps.resent(runId);
     }
   }
 
@@ -261,6 +280,7 @@ export class FlowService implements OnApplicationBootstrap {
         origin.servers.servers.map((server) => [server.name, server]),
       ),
       filled: inputs,
+      skills: origin.skills,
     });
     return launch === null
       ? this.refuseFilledInputs(inputs)
@@ -291,58 +311,11 @@ export class FlowService implements OnApplicationBootstrap {
     return launch === null ? 0 : this.startCheck.trust({ launch, questions });
   }
 
-  public async createSession(
+  public createSession(
     session: NewSession,
     launch: FlowLaunch,
   ): Promise<FlowStart> {
-    await this.startCheck.check(launch);
-    if ((await this.runs.bySessionId(session.id)) !== null) {
-      throw new ArgumentInvalidException(
-        "a flow run already has this session",
-        {
-          metadata: { sessionId: session.id },
-        },
-      );
-    }
-    const at = this.clock.now();
-    const run = FlowRunAggregate.start({
-      id: uuidV7(at),
-      taskId: session.taskId,
-      sessionId: session.id,
-      ref: launch.ref,
-      source: launch.source,
-      snapshot: launch.flow,
-      at,
-    });
-    await this.runs.save(run);
-    await this.newFlows.launched(this.catalog.idOf(launch.ref));
-    const head = run.currentStep();
-    if (head === null || head.sessionId !== session.id) {
-      return { session: null, flowStep: this.scriptSteps.startedHead(run, at) };
-    }
-    const first = this.scriptSteps.startAt(run, head.seq);
-    let created: SessionView;
-    try {
-      created = await this.sessions.create(
-        {
-          ...session,
-          prompt: launch.title,
-          permissionMode: launch.permissionMode,
-        },
-        first,
-      );
-    } catch (error) {
-      await this.runs.delete(run).catch((removal: unknown) => {
-        this.logger.error("the run of a session not created stays recorded", {
-          sessionId: session.id,
-          err: removal,
-        });
-      });
-      throw error;
-    }
-    this.notice.changed(session.id);
-    this.notice.stepStarted(run, { step: head.seq, at });
-    return { session: created, flowStep: null };
+    return this.sessionStarts.created(session, launch);
   }
 
   public async run(sessionId: string): Promise<FlowRunView | null> {
@@ -411,6 +384,22 @@ export class FlowService implements OnApplicationBootstrap {
 
   public scriptStepEnded(input: ScriptStepEndInput): Promise<void> {
     return this.queued(input.runId, () => this.scriptSteps.ended(input));
+  }
+
+  public variantsReady(
+    input: VariantOutcomeInput<VariantsReady>,
+  ): Promise<void> {
+    return this.queued(input.runId, () => this.variantSteps.ready(input));
+  }
+
+  public variantSetAside(
+    input: VariantOutcomeInput<VariantSetAside>,
+  ): Promise<void> {
+    return this.queued(input.runId, () => this.variantSteps.setAside(input));
+  }
+
+  public variantKept(input: VariantOutcomeInput<VariantKept>): Promise<void> {
+    return this.queued(input.runId, () => this.variantSteps.kept(input));
   }
 
   public async stepOf(

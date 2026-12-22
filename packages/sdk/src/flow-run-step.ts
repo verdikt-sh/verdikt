@@ -98,6 +98,33 @@ const variantSchema = z.strictObject({
   rank: z.number().int().positive().nullable(),
   score: z.number().nullable(),
   why: z.array(z.string()),
+  dir: z.string().nullable(),
+});
+
+export const runItemSchema = z.strictObject({
+  index: z.number().int().nonnegative(),
+  count: z.number().int().positive(),
+  label: z.string(),
+});
+
+export const budgetSchema = z.strictObject({
+  minutes: z.number().int().positive().nullable(),
+  tokens: z.number().int().positive().nullable(),
+});
+
+export const runVariantSchema = z.strictObject({
+  label: z.string(),
+  rank: z.number().int().positive(),
+  status: runStatusSchema.nullable(),
+  kept: z.enum(["kept", "not-kept"]).nullable(),
+  skill: z.string().nullable(),
+  model: z.string().nullable(),
+  dir: z.string().nullable(),
+  documents: z.string().nullable(),
+  seq: z.number().int().nonnegative().nullable(),
+  budget: budgetSchema.nullable(),
+  budgetReached: z.boolean(),
+  failure: z.string().nullable(),
 });
 
 export const choiceSuspensionSchema = z.strictObject({
@@ -106,6 +133,7 @@ export const choiceSuspensionSchema = z.strictObject({
   variants: z.array(variantSchema),
   suggested: z.string().nullable(),
   reasons: z.array(z.string()),
+  variantStep: z.boolean(),
   notify: notifySchema.nullable(),
 });
 

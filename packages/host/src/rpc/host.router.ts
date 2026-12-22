@@ -141,6 +141,7 @@ import { syncRouter } from "@repo/host/rpc/sync.router";
 import { taskPanelRouter } from "@repo/host/rpc/task-panel.router";
 import { taskRestoreRouter } from "@repo/host/rpc/task-restore.router";
 import { teamRouter } from "@repo/host/rpc/team.router";
+import { variantRouter } from "@repo/host/rpc/variant.router";
 import { hostContract } from "@repo/sdk";
 
 export type HostContext = {
@@ -471,6 +472,7 @@ export const hostRouter = os.router({
   organisationPlugin: organisationPluginRouter,
   team: teamRouter,
   taskPanel: taskPanelRouter,
+  variant: variantRouter,
   problemReport: problemReportRouter,
 });
 

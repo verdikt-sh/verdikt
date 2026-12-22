@@ -3,12 +3,18 @@ import { describe, expect, it } from "vitest";
 
 import {
   abSummaryOf,
+  addedRows,
   againNoteOf,
   againSummaryOf,
+  budgetSummaryOf,
+  budgetTextOf,
   cellOf,
   checkedVariantsOf,
   launchLabelOf,
+  listedRowsOf,
+  listValueOf,
   newVariantOf,
+  toggledRows,
   variantColumnsOf,
   variantRowsOf,
 } from "~/lib/run-again";
@@ -101,6 +107,90 @@ describe("run another A/B", () => {
       label: "bold",
       model: "",
     });
+  });
+
+  it("unchecks a variant and adds a new one checked, shaped as the items already listed", () => {
+    const rows = addedRows(toggledRows(variantRowsOf(AB), 1), {
+      columns: ["label", "model", "skill"],
+      cells: { label: "bold", model: "haiku" },
+      budget: null,
+    });
+
+    expect(rows.map(({ label, checked }) => ({ label, checked }))).toEqual([
+      { label: "careful", checked: false },
+      { label: "fast", checked: false },
+      { label: "bold haiku", checked: true },
+    ]);
+    expect(rows.at(-1)?.value).toEqual({
+      label: "bold",
+      model: "haiku",
+      skill: "",
+    });
+  });
+
+  it("checks every listed item of a launch and writes only the checked ones, as a JSON list", () => {
+    const rows = listedRowsOf([
+      { value: "careful", label: "careful", budget: null },
+      {
+        value: { label: "terse", model: "haiku" },
+        label: "terse",
+        budget: null,
+      },
+      { value: "deep", label: "deep", budget: null },
+    ]);
+
+    expect(rows.every(({ checked }) => checked)).toBe(true);
+    expect(listValueOf(toggledRows(rows, 2))).toBe(
+      '["careful",{"label":"terse","model":"haiku"}]',
+    );
+    expect(listValueOf(toggledRows(toggledRows(rows, 0), 1))).toBe('["deep"]');
+  });
+
+  it("writes a declared budget in minutes and tokens, and nothing without one", () => {
+    expect(budgetTextOf({ minutes: 30, tokens: 400_000 })).toBe(
+      "30 min, 400k tokens",
+    );
+    expect(budgetTextOf({ minutes: 5, tokens: null })).toBe("5 min");
+    expect(budgetTextOf({ minutes: null, tokens: 1_500_000 })).toBe(
+      "1.5m tokens",
+    );
+    expect(budgetTextOf(null)).toBeNull();
+  });
+
+  it("says the budget once in the header when every variant shares it, in a column otherwise", () => {
+    const step = { minutes: 30, tokens: 400_000 };
+    const shared = listedRowsOf([
+      { value: "careful", label: "careful", budget: step },
+      { value: "deep", label: "deep", budget: step },
+    ]);
+    const added = addedRows(shared, {
+      columns: ["value"],
+      cells: { value: "bold" },
+      budget: step,
+    });
+    const own = listedRowsOf([
+      { value: "careful", label: "careful", budget: step },
+      { value: "terse", label: "terse", budget: { minutes: 5, tokens: null } },
+      { value: "deep", label: "deep", budget: null },
+    ]);
+
+    expect(budgetSummaryOf(added)).toEqual({
+      each: "each: 30 min, 400k tokens",
+      cells: null,
+    });
+    expect(budgetSummaryOf(own)).toEqual({
+      each: null,
+      cells: ["30 min, 400k tokens", "5 min", "no budget"],
+    });
+    expect(budgetSummaryOf(listedRowsOf([]))).toEqual({
+      each: null,
+      cells: null,
+    });
+    expect(
+      budgetSummaryOf(
+        listedRowsOf([{ value: "deep", label: "deep", budget: null }]),
+      ),
+    ).toEqual({ each: null, cells: null });
   });
 
   it("counts the checked variants on its button", () => {

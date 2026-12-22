@@ -25,8 +25,11 @@ import {
   type WorktreeRepositoryPort,
 } from "@repo/core/modules/worktree/database/worktree/worktree.repository.port";
 import { WorktreePathDomainService } from "@repo/core/modules/worktree/domain/services/worktree-path/worktree-path.domain-service";
+import { isTaskFolderName } from "@repo/server-contract/document-path";
 
 const MAX_LISTED_FILES = 50_000;
+
+const TASK_FOLDER_DEPTH = 2;
 
 export type TaskFolderKeep = (name: string) => boolean;
 
@@ -163,7 +166,8 @@ export class WorktreeFileService {
     }
     return this.watcher.watch({
       folder,
-      keep: request.keep,
+      depth: TASK_FOLDER_DEPTH,
+      keep: (name) => isTaskFolderName(name) && request.keep(name),
       onSignal: request.onSignal,
     });
   }

@@ -29,6 +29,7 @@ import {
   type RemovalFacts,
   TASKS_FOLDER,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.types";
+import { isTaskFolderName } from "@repo/server-contract/document-path";
 
 export const IN_MEMORY_HOME = "/fake/home";
 
@@ -186,7 +187,7 @@ export class InMemoryWorktreeDiskAdapter implements WorktreeDiskPort {
     const files = [...this.files.entries()]
       .filter(
         ([path]) =>
-          dirname(path) === folder &&
+          this.isNamedIn(folder, path) &&
           keep(path.slice(folder.length + 1)) &&
           !this.madeFolders.has(path),
       )
@@ -213,7 +214,7 @@ export class InMemoryWorktreeDiskAdapter implements WorktreeDiskPort {
     return Promise.resolve(
       [...this.files.keys()]
         .filter(
-          (path) => dirname(path) === folder && !this.madeFolders.has(path),
+          (path) => this.isNamedIn(folder, path) && !this.madeFolders.has(path),
         )
         .map((path) => path.slice(folder.length + 1)),
     );
@@ -410,6 +411,13 @@ export class InMemoryWorktreeDiskAdapter implements WorktreeDiskPort {
     return (
       this.rawBytes.get(file) ??
       new TextEncoder().encode(this.files.get(file) ?? "")
+    );
+  }
+
+  private isNamedIn(folder: string, path: string): boolean {
+    return (
+      path.startsWith(`${folder}/`) &&
+      isTaskFolderName(path.slice(folder.length + 1))
     );
   }
 }

@@ -1,3 +1,4 @@
+import { bufferLinesFrom } from "@repo/core/libs/fs/file-lines";
 import type {
   SkillUseFileLine,
   SkillUseFilePort,
@@ -19,18 +20,7 @@ export class InMemorySkillUseFileAdapter implements SkillUseFilePort {
     offset: number,
     maxLines: number,
   ): Promise<readonly SkillUseFileLine[]> {
-    const lines: SkillUseFileLine[] = [];
-    let start = offset;
-    let breakAt = this.#bytes.indexOf(LINE_BREAK, start);
-    while (breakAt !== -1 && lines.length < maxLines) {
-      lines.push({
-        text: this.#bytes.subarray(start, breakAt).toString("utf8"),
-        end: breakAt + 1,
-      });
-      start = breakAt + 1;
-      breakAt = this.#bytes.indexOf(LINE_BREAK, start);
-    }
-    return Promise.resolve(lines);
+    return Promise.resolve(bufferLinesFrom(this.#bytes, { offset, maxLines }));
   }
 
   public write(text: string): void {

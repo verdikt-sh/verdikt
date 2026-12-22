@@ -59,6 +59,8 @@ export function toStepsOfRun(
             : toStepRunTarget(stepRun.target),
         item: stepRun.item,
         kept: stepRun.kept,
+        variants: stepRun.variants,
+        keepFailure: stepRun.keepFailure,
         outputs: stepRun.outputs.map(toStepOutput),
         answer: stepRun.answer,
         startedAt: stepRun.startedAt,

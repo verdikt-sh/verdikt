@@ -15,7 +15,6 @@ import {
 } from "@repo/core/modules/script/services/notify-script/notify-script.service";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
-import { WorktreeFailedEvent } from "@repo/core/modules/worktree/domain/worktree/worktree-failed.event";
 import {
   bootScripts,
   SCRIPT_TEST_WORKTREES,
@@ -363,14 +362,30 @@ describe("NotifyScriptService", () => {
     open([], scriptTaskId(2));
     await new Promise((resolve) => setTimeout(resolve, 20));
 
-    bed.events.publish(
-      new WorktreeFailedEvent(scriptTaskId(2), "repo-missing"),
-    );
+    bed.git.removeRepository(ROOT);
+    await bed.createTask({ index: 2, title: "Fix the signup" });
 
     await vi.waitFor(() => {
       expect(failed).toHaveBeenCalledWith({ runId: RUN_ID, seq: 3 });
     });
     expect(bed.processes.spawned).toEqual([]);
+  });
+
+  it("starts nothing for a task turned off while its notify waits for the worktree", async () => {
+    await trusted();
+    bed.scripts.write(
+      `${SCRIPT_TEST_WORKTREES}/fix-the-signup/scripts/notify.sh`,
+      NOTIFY,
+    );
+    open([], scriptTaskId(2));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    bed.events.publish(new TaskStateChangedEvent(scriptTaskId(2), "off"));
+    await bed.createTask({ index: 2, title: "Fix the signup" });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(bed.processes.spawned).toEqual([]);
+    expect(failed).not.toHaveBeenCalled();
   });
 
   it("stops the script whose answer lost to an answer given elsewhere", async () => {

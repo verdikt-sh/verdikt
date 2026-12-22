@@ -26,6 +26,7 @@ import { CoreScriptModule } from "@repo/core/modules/script/script.module";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
 import { CoreTaskPanelModule } from "@repo/core/modules/task-panel/task-panel.module";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
+import { CoreVariantModule } from "@repo/core/modules/variant/variant.module";
 import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module";
 
 @Module({
@@ -37,6 +38,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     CorePortModule,
     CoreSessionModule,
     CoreTaskPanelModule,
+    CoreVariantModule,
   ],
   providers: [
     CoreDatabaseModule.provideTables(ARCHIVE_DB),

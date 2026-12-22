@@ -2,6 +2,7 @@ import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
+import { FlowBudgetReachedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-budget-reached.event";
 import { FlowRunStoppedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-stopped.event";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
@@ -17,7 +18,6 @@ import {
   STEP_SCRIPT_RUN_REPOSITORY,
   type StepScriptRunRepositoryPort,
 } from "@repo/core/modules/script/database/step-script-run/step-script-run.repository.port";
-import { scriptRunIdOf } from "@repo/core/modules/script/domain/script-run/script-run.aggregate";
 import { CommandNotFoundDomainService } from "@repo/core/modules/script/domain/services/command-not-found/command-not-found.domain-service";
 import { ScriptInterpreterDomainService } from "@repo/core/modules/script/domain/services/script-interpreter/script-interpreter.domain-service";
 import { StepInputDomainService } from "@repo/core/modules/script/domain/services/step-input/step-input.domain-service";
@@ -34,7 +34,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
-import { WorktreeFailedEvent } from "@repo/core/modules/worktree/domain/worktree/worktree-failed.event";
+import { VariantService } from "@repo/core/modules/variant/variant.service";
 import {
   type WorktreePlace,
   WorktreeService,
@@ -43,8 +43,8 @@ import {
 type StepEvent =
   | FlowScriptStepStartedEvent
   | FlowRunStoppedEvent
-  | TaskStateChangedEvent
-  | WorktreeFailedEvent;
+  | FlowBudgetReachedEvent
+  | TaskStateChangedEvent;
 
 type StepPlace =
   | { kind: "ready"; place: WorktreePlace }
@@ -85,8 +85,8 @@ const NOT_RUN = {
 @EventsHandler(
   FlowScriptStepStartedEvent,
   FlowRunStoppedEvent,
+  FlowBudgetReachedEvent,
   TaskStateChangedEvent,
-  WorktreeFailedEvent,
 )
 @Injectable()
 export class StepScriptService
@@ -94,7 +94,7 @@ export class StepScriptService
 {
   private readonly live = new Map<string, string>();
   private readonly waits = new Map<string, AbortController>();
-  private readonly worktreeWaits = new Map<string, AbortController>();
+  private readonly budgeted = new Set<string>();
   private readonly logger: LoggerPort;
 
   public constructor(
@@ -117,6 +117,7 @@ export class StepScriptService
     private readonly launches: LaunchWaitService,
     private readonly clock: ClockService,
     private readonly secrets: FlowSecretService,
+    private readonly variants: VariantService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "script" });
@@ -139,16 +140,21 @@ export class StepScriptService
   }
 
   public async handle(event: StepEvent): Promise<void> {
-    if (event instanceof WorktreeFailedEvent) {
-      for (const key of this.keysOf(event.taskId)) {
-        this.worktreeWaits.get(key)?.abort();
-      }
-      return;
-    }
     if (event instanceof TaskStateChangedEvent) {
       if (event.state === "off") {
         await this.stop(this.keysOf(event.taskId));
       }
+      return;
+    }
+    if (event instanceof FlowBudgetReachedEvent) {
+      const { runId, taskId, seq } = event.props;
+      const keys = this.keysOf(taskId).filter((key) =>
+        key.startsWith(`${runId}/${String(seq)}/`),
+      );
+      for (const key of keys) {
+        this.budgeted.add(key);
+      }
+      await this.stop(keys);
       return;
     }
     if (event instanceof FlowRunStoppedEvent) {
@@ -241,22 +247,15 @@ export class StepScriptService
       return { kind: "ready", place };
     }
     const waiting = new AbortController();
-    const failing = new AbortController();
-    const round = new AbortController();
     this.waits.set(key, waiting);
-    this.worktreeWaits.set(key, failing);
     try {
-      const opened = this.watch.begun(
-        scriptRunIdOf(taskId, "launch"),
-        AbortSignal.any([waiting.signal, failing.signal, round.signal]),
-      );
-      if ((await this.worktrees.failureOf(taskId)) !== null) {
+      const settled = await this.worktrees.settled(taskId, waiting.signal);
+      if (settled === null) {
+        return { kind: "off" };
+      }
+      if (settled.kind === "failed") {
         return { kind: "worktree-failed" };
       }
-      if ((await this.worktrees.placeOf(taskId)) === null) {
-        await opened;
-      }
-      waiting.signal.throwIfAborted();
       const end = await this.launches.ended(taskId, {
         signal: waiting.signal,
         start: () => Promise.resolve(),
@@ -267,15 +266,30 @@ export class StepScriptService
       if (waiting.signal.aborted) {
         return { kind: "off" };
       }
-      if (failing.signal.aborted) {
-        return { kind: "worktree-failed" };
-      }
       throw error;
     } finally {
-      round.abort();
       this.waits.delete(key);
-      this.worktreeWaits.delete(key);
     }
+  }
+
+  private contractOf(
+    { runKey, stepId, variant, taskId }: StepStart,
+    place: WorktreePlace,
+  ): Record<string, string> {
+    return {
+      ...(runKey === null ? {} : { VERDIKT_RUN: runKey }),
+      VERDIKT_STEP: stepId,
+      VERDIKT_VARIANT: variant?.label ?? "",
+      ...(variant === null
+        ? {}
+        : {
+            VERDIKT_ARTIFACTS_DIR: this.variants.artifactsFolderOf({
+              worktree: place.path,
+              taskId,
+              place: variant,
+            }),
+          }),
+    };
   }
 
   private async refused(
@@ -344,6 +358,7 @@ export class StepScriptService
           VERDIKT_INPUT_ARGUMENTS: step.argument,
           VERDIKT_FLOW_DIR: this.gate.folderOf({ script, place: place.path }),
           VERDIKT_STEP_RUN_ID: run.id,
+          ...this.contractOf(step, place),
         },
         input: JSON.stringify({
           inputs: this.stepInputs.inputsOf(step),
@@ -432,6 +447,7 @@ export class StepScriptService
       if (run.status === "running") {
         run.end({
           ...end,
+          ending: this.budgeted.delete(run.id) ? "budget" : end.ending,
           log: this.watch.close(run.id),
           at: this.clock.now(),
         });
@@ -440,6 +456,7 @@ export class StepScriptService
     } finally {
       this.watch.end(run.id);
       this.live.delete(run.id);
+      this.budgeted.delete(run.id);
     }
     await this.flows.scriptStepEnded({
       runId: run.runId,

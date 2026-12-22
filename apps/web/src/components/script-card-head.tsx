@@ -2,7 +2,7 @@ import type { ScriptDiff } from "@repo/sdk";
 import { FileTerminal } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { formatChange } from "~/lib/format";
+import { ChangeCounts } from "~/components/change-counts";
 
 type ScriptCardHeadProps = {
   name: ReactNode;
@@ -30,14 +30,11 @@ export function ScriptCardHead({
       {diff === null ? (
         unchanged
       ) : (
-        <span className="ml-auto shrink-0 text-detail tabular-nums">
-          <span className="text-diff-added-foreground">
-            {formatChange(diff.added)}
-          </span>{" "}
-          <span className="text-diff-removed-foreground">
-            {formatChange(-diff.removed)}
-          </span>
-        </span>
+        <ChangeCounts
+          added={diff.added}
+          removed={diff.removed}
+          className="ml-auto"
+        />
       )}
     </div>
   );

@@ -24,6 +24,14 @@ const INKS = [
   ...SYNTAX_INKS,
 ] as const;
 const SURFACES = ["background", "card", "code"] as const;
+const VARIANT_COLOURS = [
+  "variant-1",
+  "variant-2",
+  "variant-3",
+  "variant-4",
+  "variant-5",
+  "variant-6",
+] as const;
 const CODE = "code";
 const DIFFS = ["diff-added", "diff-removed"] as const;
 const READER_SURFACES: readonly {
@@ -126,6 +134,14 @@ export const CROSS_PAIRS: readonly Pair[] = [
     target: TEXT,
   },
   { foreground: "ring", background: "background", on: null, target: NON_TEXT },
+  ...VARIANT_COLOURS.flatMap((foreground) =>
+    ["background", "card", "popover"].map((background) => ({
+      foreground,
+      background,
+      on: null,
+      target: NON_TEXT,
+    })),
+  ),
   ...DIFFS.flatMap((background) =>
     ["code-foreground", "muted-foreground", `${background}-foreground`].map(
       (foreground) => ({ foreground, background, on: CODE, target: TEXT }),

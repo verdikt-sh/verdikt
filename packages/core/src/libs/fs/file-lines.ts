@@ -1,0 +1,86 @@
+import { open } from "node:fs/promises";
+
+import { isMissing } from "@repo/core/libs/fs/fs-errors";
+
+export interface FileLine {
+  text: string;
+  end: number;
+}
+
+export interface LinesFrom {
+  offset: number;
+  maxLines: number;
+}
+
+const LINE_BREAK = 0x0a;
+const CHUNK_BYTES = 64 * 1024;
+
+export function bufferLinesFrom(
+  bytes: Buffer,
+  { offset, maxLines }: LinesFrom,
+): FileLine[] {
+  const lines: FileLine[] = [];
+  let start = offset;
+  let breakAt = bytes.indexOf(LINE_BREAK, start);
+  while (breakAt !== -1 && lines.length < maxLines) {
+    lines.push({
+      text: bytes.subarray(start, breakAt).toString("utf8"),
+      end: breakAt + 1,
+    });
+    start = breakAt + 1;
+    breakAt = bytes.indexOf(LINE_BREAK, start);
+  }
+  return lines;
+}
+
+async function opened(path: string) {
+  try {
+    return await open(path, "r");
+  } catch (error) {
+    if (isMissing(error)) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+export async function fileLinesFrom(
+  path: string,
+  { offset, maxLines }: LinesFrom,
+): Promise<FileLine[]> {
+  const handle = await opened(path);
+  if (handle === null) {
+    return [];
+  }
+  try {
+    const lines: FileLine[] = [];
+    let start = offset;
+    let pending = Buffer.alloc(0);
+    while (lines.length < maxLines) {
+      const chunk = Buffer.alloc(CHUNK_BYTES);
+      const { bytesRead } = await handle.read(
+        chunk,
+        0,
+        CHUNK_BYTES,
+        start + pending.length,
+      );
+      if (bytesRead === 0) {
+        return lines;
+      }
+      pending = Buffer.concat([pending, chunk.subarray(0, bytesRead)]);
+      const found = bufferLinesFrom(pending, {
+        offset: 0,
+        maxLines: maxLines - lines.length,
+      });
+      for (const line of found) {
+        lines.push({ text: line.text, end: start + line.end });
+      }
+      const used = found.at(-1)?.end ?? 0;
+      start += used;
+      pending = pending.subarray(used);
+    }
+    return lines;
+  } finally {
+    await handle.close();
+  }
+}

@@ -58,6 +58,16 @@ export interface StepSuspendedText {
   sound: boolean;
 }
 
+export interface BudgetReachedText {
+  taskId: string;
+  runId: string;
+  seq: number;
+  task: string;
+  flow: string;
+  label: string;
+  sound: boolean;
+}
+
 export interface CommentText {
   commentId: string;
   threadId: string;
@@ -230,6 +240,28 @@ export class NotificationTextDomainService {
           ? plainTextOf(text.text)
           : flatten(text.text),
       ),
+      target: {
+        kind: "step",
+        taskId: text.taskId,
+        runId: text.runId,
+        seq: text.seq,
+      },
+      sound: text.sound,
+    };
+  }
+
+  public budgetReached(text: BudgetReachedText): Notification {
+    const flow = `/${text.flow}`;
+    return {
+      id: `budget:${text.runId}:${text.seq}`,
+      kind: "needs-you",
+      title: flow,
+      subtitle: whatHappens({
+        happens: `Budget reached · ${flatten(text.label)}`,
+        task: text.task,
+        session: flow,
+      }),
+      body: "This variant stopped at its budget. The run went on.",
       target: {
         kind: "step",
         taskId: text.taskId,

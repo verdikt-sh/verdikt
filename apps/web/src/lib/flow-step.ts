@@ -1,4 +1,4 @@
-import type { FlowStep } from "@repo/sdk";
+import type { FlowRunStep, FlowStep } from "@repo/sdk";
 
 export const STEP_KINDS = {
   skill: "Session",
@@ -10,4 +10,8 @@ export const STEP_KINDS = {
 
 export function stepTitleOf(step: Pick<FlowStep, "kind" | "skill">): string {
   return step.kind === "skill" ? `/${step.skill}` : step.skill;
+}
+
+export function runStepTitleOf(step: FlowRunStep): string {
+  return step.kind === "skill" ? `/${step.skill}` : step.id;
 }

@@ -22,11 +22,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
+import { VariantTable } from "~/components/variant-table";
 import {
   AgainRunFrom,
   WORKTREE_STAYS,
 } from "~/features/task-work/components/run-again-dialog";
-import { VariantTable } from "~/features/task-work/components/variant-table";
 import { formatCount } from "~/lib/format";
 import { messageOf } from "~/lib/messages";
 import {
@@ -34,11 +34,12 @@ import {
   checkedVariantsOf,
   launchLabelOf,
   launchRefusalOf,
-  newVariantOf,
   runNumberLabel,
   type VariantRow,
   variantColumnsOf,
   variantRowsOf,
+  toggledRows,
+  addedRows,
 } from "~/lib/run-again";
 
 type RunAbAgainDialogProps = {
@@ -162,13 +163,6 @@ function AbForm({
   const columns = variantColumnsOf(ab.variants);
   const checked = rows.filter((row) => row.checked).length;
   const offered = checked > 0 && refused === null;
-  const toggle = (at: number): void => {
-    setRows((all) =>
-      all.map((row, index) =>
-        index === at ? { ...row, checked: !row.checked } : row,
-      ),
-    );
-  };
   return (
     <>
       <DialogBody>
@@ -207,19 +201,21 @@ function AbForm({
           <VariantTable
             columns={columns}
             rows={rows}
+            heading={null}
+            note={
+              <>
+                <span className="font-mono">{ab.input}</span> · one session
+                each, one after the other
+              </>
+            }
             earlier={earlier}
-            input={ab.input}
-            onToggle={toggle}
+            onToggle={(at) => {
+              setRows((all) => toggledRows(all, at));
+            }}
             onAdd={(cells) => {
-              setRows((all) => [
-                ...all,
-                {
-                  value: newVariantOf(columns, cells),
-                  label: Object.values(cells).join(" "),
-                  ran: false,
-                  checked: true,
-                },
-              ]);
+              setRows((all) =>
+                addedRows(all, { columns, cells, budget: null }),
+              );
             }}
           />
           <p role="status" className="text-muted-foreground">

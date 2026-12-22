@@ -1,7 +1,7 @@
 import type { FlowRun, FlowRunStep, StepTarget } from "@repo/sdk";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Ellipsis, FastForward, Lock, Workflow } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { usePauseRun } from "~/api/flow.mutations";
 import { useFlowRunAt, useStepsOfRun } from "~/api/flow.queries";
@@ -32,6 +32,7 @@ import {
 } from "~/features/task-work/components/run-again-menu";
 import { StopRunDialog } from "~/features/task-work/components/stop-run-dialog";
 import { SuspendedStepBanner } from "~/features/task-work/components/suspended-step-banner";
+import { useFollowsTheNextStep } from "~/features/task-work/hooks/use-follows-the-next-step";
 import { useAdvanceFlow } from "~/hooks/use-advance-flow";
 import { useRestartFrom } from "~/hooks/use-restart-from";
 import { useResumeFlow } from "~/hooks/use-resume-flow";
@@ -71,15 +72,6 @@ type FlowStripProps = {
 
 const RUNS_AS_YOU = "Runs as you, with the network. Trust is its permission.";
 
-function targetKey(target: StepTarget | null | undefined): string | null {
-  if (target === null || target === undefined) {
-    return null;
-  }
-  return target.kind === "session"
-    ? `session:${target.sessionId}`
-    : `step:${target.runId}/${String(target.seq)}`;
-}
-
 function WithPrompt({
   step,
   children,
@@ -108,7 +100,7 @@ export function FlowStrip({ taskId, target, offersNextStep }: FlowStripProps) {
   const { run, next } = useFlowRunAt(target);
   const { advancing, advance } = useAdvanceFlow();
   const navigate = useNavigate();
-  useFollowsTheNextStep({ taskId, here: targetKey(target) ?? "", next });
+  useFollowsTheNextStep({ taskId, target, next });
   const canAdvance = offersNextStep && target.kind === "session";
   const entries = flowEntriesOf({ taskId, flow: run, canAdvance });
   const onNext = (): void => {
@@ -334,35 +326,6 @@ function LogBadge() {
       <TooltipContent>{RUNS_AS_YOU}</TooltipContent>
     </Tooltip>
   );
-}
-
-function useFollowsTheNextStep({
-  taskId,
-  here,
-  next,
-}: {
-  taskId: string;
-  here: string;
-  next: StepTarget | null | undefined;
-}): void {
-  const navigate = useNavigate();
-  const seen = useRef({ here, next });
-  useEffect(() => {
-    const before = seen.current;
-    if (before.here === here && next === undefined) {
-      return;
-    }
-    seen.current = { here, next };
-    if (
-      before.here !== here ||
-      before.next !== null ||
-      next === null ||
-      next === undefined
-    ) {
-      return;
-    }
-    void navigate(stepLink(taskId, next));
-  }, [navigate, taskId, here, next]);
 }
 
 function GoesOnByItself() {

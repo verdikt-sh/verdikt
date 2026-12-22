@@ -22,6 +22,7 @@ function script(
     kind: "script",
     confirm: false,
     foreach: null,
+    variantStep: null,
     id,
     script: {
       level: "project",
@@ -53,6 +54,7 @@ function skill(
     effort: "high",
     session,
     foreach: null,
+    variantStep: null,
     outputs: null,
     route: null,
     confirm: false,
@@ -89,6 +91,7 @@ function snapshotOf(steps: SnapshotStep[], variants = "A"): FlowSnapshot {
     ],
     steps,
     launch: null,
+    skills: null,
   };
 }
 

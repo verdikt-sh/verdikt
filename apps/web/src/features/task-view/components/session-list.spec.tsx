@@ -110,6 +110,8 @@ function stepIn(seq: number, sessionId: string | null): TaskRunStep {
     round: 0,
     looped: false,
     kept: false,
+    variants: null,
+    keepFailure: null,
     status: "success",
     target:
       sessionId === null

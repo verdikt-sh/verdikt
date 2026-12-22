@@ -21,6 +21,7 @@ function snapshotOf(...transitions: Transition[]): FlowSnapshot {
       notify: null,
       confirm: false,
       foreach: null,
+      variantStep: null,
       id: `step-${String(index)}`,
       skill: "implement",
       args: null,
@@ -32,6 +33,7 @@ function snapshotOf(...transitions: Transition[]): FlowSnapshot {
       route: null,
     })),
     launch: null,
+    skills: null,
   };
 }
 
@@ -52,6 +54,7 @@ const SCRIPT: SnapshotStep = {
   notify: null,
   confirm: false,
   foreach: null,
+  variantStep: null,
   id: "check",
   script: {
     level: "project",

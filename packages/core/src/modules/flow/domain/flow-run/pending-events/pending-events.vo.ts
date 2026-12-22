@@ -67,6 +67,15 @@ export class PendingEventsVO extends ValueObject<PendingEventsProps> {
     return this.withStatus({ type: "resumed", status: "running", seq, at });
   }
 
+  public budgetReached(seq: number, at: Date): PendingEventsVO {
+    return this.withStatus({
+      type: "budget-reached",
+      status: "success",
+      seq,
+      at,
+    });
+  }
+
   public ended(input: EndedInput): PendingEventsVO {
     return this.withStatus({ type: "step-result", ...input });
   }

@@ -39,7 +39,7 @@ Where glossaries, the map and ADRs live, and the format the linters hold them to
 - **A port exposes capabilities, not a lifecycle.** The adapter handles its own loading and fallbacks, so a caller never knows they exist.
 - **A fake adapter passes the same contract spec as the real one.** What both can show is checked by one spec run against both, so a test on the fake says something about the real thing.
 - **Dependencies point inward.** Adapters depend on the application layer, which depends on the domain. When a dependency wants to point outward, pass the data in or move the code.
-- **The domain imports only the domain.** A file under `domain/` imports `libs/`, its own domain and the domain of a module an ADR or glossary links it to, never a port, an adapter, the server contract, a service, `database/` or `mappers/` (`verdikt-core/domain-imports-only-domain`). When the domain needs a shape a port or the contract declares, declare it in the domain and let the port import it; when it needs a limit or a value from outside, the service passes it in.
+- **The domain imports only the domain.** A file under `domain/` imports `libs/`, its own domain and the domain of a module an ADR or glossary links it to, never a port, an adapter, the server contract, a service, `database/` or `mappers/` (`verdikt-core/domain-imports-only-domain`); the one other package it reads is `@repo/sdk/variant-path`, the variant folder layout core, host and UI share. When the domain needs a shape a port or the contract declares, declare it in the domain and let the port import it; when it needs a limit or a value from outside, the service passes it in.
 
 ## Commands and queries
 

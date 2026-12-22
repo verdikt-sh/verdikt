@@ -47,6 +47,9 @@ export interface StepRunProps {
   startedAt: Date;
   endedAt: Date | null;
   keptFrom: string | null;
+  budgetReachedAt: Date | null;
+  failure: string | null;
+  startCommit: string | null;
 }
 
 export interface StartStepRunInput {
@@ -119,6 +122,9 @@ export class StepRunEntity extends Entity<StepRunProps> {
         startedAt: input.at,
         endedAt: null,
         keptFrom: null,
+        budgetReachedAt: null,
+        failure: null,
+        startCommit: null,
       },
       createdAt: input.at,
       updatedAt: input.at,
@@ -226,6 +232,33 @@ export class StepRunEntity extends Entity<StepRunProps> {
     return this.props.keptFrom;
   }
 
+  public get budgetReachedAt(): Date | null {
+    return this.props.budgetReachedAt;
+  }
+
+  public get failure(): string | null {
+    return this.props.failure;
+  }
+
+  public get startCommit(): string | null {
+    return this.props.startCommit;
+  }
+
+  public fails(reason: string, at: Date): void {
+    this.props.failure = reason;
+    this.touch(at);
+  }
+
+  public startsFrom(commit: string | null, at: Date): void {
+    this.props.startCommit = commit;
+    this.touch(at);
+  }
+
+  public reachesBudget(at: Date): void {
+    this.props.budgetReachedAt = at;
+    this.touch(at);
+  }
+
   public keptRunId(): string | null {
     const from = this.props.keptFrom;
     return from === null ? null : StepRunEntity.runIdOf(from);
@@ -291,7 +324,13 @@ export class StepRunEntity extends Entity<StepRunProps> {
 
   public reruns(sessionId: string | null, at: Date): void {
     this.props.sessionId = sessionId;
+    this.props.failure = null;
     this.becomes("running", at);
+  }
+
+  public startsNoSession(at: Date): void {
+    this.props.sessionId = null;
+    this.touch(at);
   }
 
   public suspendsAgain(at: Date): void {

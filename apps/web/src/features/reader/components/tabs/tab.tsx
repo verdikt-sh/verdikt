@@ -1,5 +1,7 @@
 import type { DocumentKind } from "@repo/sdk";
+import { variantPathOf } from "@repo/sdk/variant-path";
 
+import type { ChoiceVariant } from "~/api/variant.queries";
 import { TabLink } from "~/components/app-shell/tab-link";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { FileKindIcon } from "~/components/ui/document-thumbnail";
@@ -14,8 +16,10 @@ import {
   TooltipTrigger,
 } from "~/components/ui/tooltip";
 import { UnreadDot } from "~/components/unread-dot";
+import { VariantDot } from "~/components/variant-dot";
 import { TabMenu } from "~/features/reader/components/tabs/tab-menu";
 import { fileName, iconKindOf } from "~/features/reader/lib/file-path";
+import { stepVariantsOf } from "~/features/reader/lib/variant-path";
 
 export type TabGestures = {
   onClose: (path: string) => void;
@@ -25,6 +29,7 @@ export type TabGestures = {
 type TabProps = TabGestures & {
   path: string;
   kind: DocumentKind | null;
+  variants: readonly ChoiceVariant[];
   shown: boolean;
   lifted: boolean;
   unread: boolean;
@@ -34,6 +39,7 @@ type TabProps = TabGestures & {
 export function Tab({
   path,
   kind,
+  variants,
   shown,
   lifted,
   unread,
@@ -41,7 +47,14 @@ export function Tab({
   onClose,
   onOpenFullPage,
 }: TabProps) {
-  const name = fileName(path);
+  const place = variantPathOf(path);
+  const variant =
+    stepVariantsOf(path, variants).find((one) => one.slug === place?.slug) ??
+    null;
+  const name =
+    place === null
+      ? fileName(path)
+      : `${place.file === null ? "changes" : fileName(place.file)} · ${variant?.label ?? place.slug}`;
   return (
     <TabMenu
       onOpenFullPage={() => {
@@ -73,7 +86,14 @@ export function Tab({
                   }
                 }}
               >
-                <FileKindIcon kind={kind ?? iconKindOf(path)} tone="current" />
+                {variant === null ? (
+                  <FileKindIcon
+                    kind={kind ?? iconKindOf(path)}
+                    tone="current"
+                  />
+                ) : (
+                  <VariantDot colour={variant.colour} />
+                )}
                 <span className="truncate">{name}</span>
               </TabLink>
             </TabStripTrigger>

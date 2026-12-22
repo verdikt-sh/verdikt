@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { EventBus } from "@nestjs/cqrs";
 import type { CommentArrival } from "@repo/core/modules/comment/comment.service";
 import { CommentsPulledEvent } from "@repo/core/modules/comment/domain/comment-thread/comments-pulled.event";
+import { FlowBudgetReachedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-budget-reached.event";
 import { FlowStepSuspendedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-suspended.event";
 import type { FakeNotifierAdapter } from "@repo/core/modules/notification/adapters/notifier/fake-notifier.adapter";
 import { CommentNotificationService } from "@repo/core/modules/notification/services/comment-notification/comment-notification.service";
@@ -292,8 +293,45 @@ describe("the notifications", () => {
       await turnOff("notifyNeedsYou");
 
       await suspended(documentTaskId(1));
+      await budgetReached(documentTaskId(1));
 
       expect(notifier.notified).toEqual([]);
+    });
+
+    function budgetReached(taskId: string): Promise<void> {
+      return bed.module.get(StepNotificationService).handle(
+        new FlowBudgetReachedEvent({
+          runId: RUN,
+          taskId,
+          seq: 4,
+          flow: "ship",
+          label: "careful",
+          kind: "skill",
+        }),
+      );
+    }
+
+    it("says a variant reached its budget, in its task, and opens that variant", async () => {
+      await bed.createTask({ index: 1, title: "Ship the sync" });
+
+      await budgetReached(documentTaskId(1));
+
+      expect(notifier.notified).toEqual([
+        {
+          id: `budget:${RUN}:4`,
+          kind: "needs-you",
+          title: "/ship",
+          subtitle: "Budget reached · careful · in Ship the sync",
+          body: "This variant stopped at its budget. The run went on.",
+          target: {
+            kind: "step",
+            taskId: documentTaskId(1),
+            runId: RUN,
+            seq: 4,
+          },
+          sound: true,
+        },
+      ]);
     });
   });
 

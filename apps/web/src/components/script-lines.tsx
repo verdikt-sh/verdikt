@@ -2,26 +2,34 @@ import type { ScriptDiff, ScriptDiffLine } from "@repo/sdk";
 
 import { VirtualList } from "~/components/virtual-list";
 
+type LineChange = ScriptDiffLine["change"] | "hunk";
+
 type ScriptLine = {
   key: string;
   text: string;
-  change: ScriptDiffLine["change"] | null;
+  change: LineChange | null;
   gutter: string;
 };
 
+type Hunk = { lines: ScriptDiffLine[]; before: number; after: number };
+
 const LINE_HEIGHT = 20;
+
+const HUNK_CONTEXT = 3;
 
 const MARKERS = {
   same: " ",
   added: "+",
   removed: "-",
-} as const satisfies Record<ScriptDiffLine["change"], string>;
+  hunk: "",
+} as const satisfies Record<LineChange, string>;
 
 type DiffLook = {
   row: string;
   backdrop: string | null;
   gutter: string;
   marker: string;
+  text: string;
 };
 
 const DIFF_LOOKS = {
@@ -30,12 +38,14 @@ const DIFF_LOOKS = {
     backdrop: null,
     gutter: "relative px-3 text-detail-muted tabular-nums",
     marker: "flex size-3.5 shrink-0 items-center",
+    text: "flex items-center text-code-foreground",
   },
   added: {
     row: "flex h-full bg-diff-added font-mono text-command whitespace-pre",
     backdrop: "absolute inset-0 bg-diff-added",
     gutter: "relative px-3 text-detail text-diff-added-foreground tabular-nums",
     marker: "flex size-3.5 shrink-0 items-center text-diff-added-foreground",
+    text: "flex items-center text-code-foreground",
   },
   removed: {
     row: "flex h-full bg-diff-removed font-mono text-command whitespace-pre",
@@ -43,8 +53,16 @@ const DIFF_LOOKS = {
     gutter:
       "relative px-3 text-detail text-diff-removed-foreground tabular-nums",
     marker: "flex size-3.5 shrink-0 items-center text-diff-removed-foreground",
+    text: "flex items-center text-code-foreground",
   },
-} as const satisfies Record<ScriptDiffLine["change"], DiffLook>;
+  hunk: {
+    row: "flex h-full font-mono text-command whitespace-pre",
+    backdrop: null,
+    gutter: "relative px-3 text-detail-muted tabular-nums",
+    marker: "hidden",
+    text: "flex items-center text-muted-foreground",
+  },
+} as const satisfies Record<LineChange, DiffLook>;
 
 function linesOf(content: string): ScriptLine[] {
   const texts = content.split("\n");
@@ -59,7 +77,42 @@ function linesOf(content: string): ScriptLine[] {
   }));
 }
 
-function diffLinesOf(diff: ScriptDiff): ScriptLine[] {
+function rangeOf(start: number, count: number): string {
+  return `${String(count === 0 ? start : start + 1)},${String(count)}`;
+}
+
+function headerOf({ lines, before, after }: Hunk): string {
+  const old = lines.filter((line) => line.before !== null).length;
+  const next = lines.filter((line) => line.after !== null).length;
+  return `@@ -${rangeOf(before, old)} +${rangeOf(after, next)} @@`;
+}
+
+function hunksOf(lines: readonly ScriptDiffLine[]): Hunk[] {
+  const changed = lines.flatMap((line, index) =>
+    line.change === "same" ? [] : [index],
+  );
+  const kept = (index: number) =>
+    changed.some((at) => Math.abs(at - index) <= HUNK_CONTEXT);
+  const hunks: Hunk[] = [];
+  let before = 0;
+  let after = 0;
+  let open: Hunk | null = null;
+  lines.forEach((line, index) => {
+    if (!kept(index)) {
+      open = null;
+    } else if (open === null) {
+      open = { lines: [line], before, after };
+      hunks.push(open);
+    } else {
+      open.lines.push(line);
+    }
+    before = line.before ?? before;
+    after = line.after ?? after;
+  });
+  return hunks;
+}
+
+function diffLinesOf(diff: ScriptDiff, hunks: boolean): ScriptLine[] {
   const widest = diff.lines.reduce(
     (most, line) => Math.max(most, line.before ?? 0, line.after ?? 0),
     0,
@@ -67,12 +120,21 @@ function diffLinesOf(diff: ScriptDiff): ScriptLine[] {
   const width = Math.max(2, String(widest).length);
   const number = (value: number | null) =>
     (value === null ? "" : String(value)).padStart(width);
-  return diff.lines.map((line, index) => ({
-    key: String(index),
+  const rowOf = (line: ScriptDiffLine, key: string): ScriptLine => ({
+    key,
     text: line.text,
     change: line.change,
     gutter: `${number(line.before)} ${number(line.after)}`,
-  }));
+  });
+  if (!hunks) {
+    return diff.lines.map((line, index) => rowOf(line, String(index)));
+  }
+  return hunksOf(diff.lines).flatMap((hunk, at) => [
+    { key: String(at), text: headerOf(hunk), change: "hunk", gutter: "" },
+    ...hunk.lines.map((line, index) =>
+      rowOf(line, `${String(at)}-${String(index)}`),
+    ),
+  ]);
 }
 
 function rowKey(line: ScriptLine): string {
@@ -102,7 +164,7 @@ function renderDiffLine(line: ScriptLine) {
         )}
         <span className={look.gutter}>{line.gutter}</span>
       </span>
-      <span className="flex items-center text-code-foreground">
+      <span className={look.text}>
         <span className={look.marker}>{MARKERS[change]}</span>
         {line.text === "" ? " " : line.text}
       </span>
@@ -114,10 +176,12 @@ export function ScriptLines({
   label,
   content,
   diff = null,
+  hunks = false,
 }: {
   label: string;
   content: string;
   diff?: ScriptDiff | null;
+  hunks?: boolean;
 }) {
   return diff === null ? (
     <VirtualList
@@ -138,7 +202,7 @@ export function ScriptLines({
       aria-label={`Changes to ${label}`}
       tabIndex={0}
       className="min-h-0 overflow-auto py-1.5"
-      rows={diffLinesOf(diff)}
+      rows={diffLinesOf(diff, hunks)}
       rowKey={rowKey}
       rowHeight={rowHeight}
       keepMounted={[]}

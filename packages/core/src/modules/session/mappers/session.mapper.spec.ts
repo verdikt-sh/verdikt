@@ -24,6 +24,7 @@ const ROW: Selectable<SessionTable> = {
   pending_prompt: "/implement add a button",
   step_instruction: null,
   step_index: null,
+  step_env_json: null,
   last_active_at: AT,
   archived_at: AT,
   created_at: AT,

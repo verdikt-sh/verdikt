@@ -218,6 +218,8 @@ const SHIP: FlowDetail = {
       effort: null,
       problem: null,
       place: null,
+      variantStep: false,
+      listInput: null,
     },
     {
       id: "implement",
@@ -231,6 +233,8 @@ const SHIP: FlowDetail = {
       effort: "medium",
       problem: null,
       place: null,
+      variantStep: false,
+      listInput: null,
     },
   ],
 };
@@ -261,6 +265,8 @@ const ORGANISATION_SHIP: FlowDetail = {
       effort: null,
       problem: null,
       place: null,
+      variantStep: false,
+      listInput: null,
     },
   ],
 };
@@ -280,6 +286,8 @@ const INPUTS: FlowDetail["inputs"] = [
     suggests: false,
     strict: false,
     secret: false,
+    items: null,
+    budget: null,
   },
   {
     name: "issue",
@@ -295,6 +303,8 @@ const INPUTS: FlowDetail["inputs"] = [
     suggests: true,
     strict: false,
     secret: false,
+    items: null,
+    budget: null,
   },
   {
     name: "base",
@@ -310,6 +320,8 @@ const INPUTS: FlowDetail["inputs"] = [
     suggests: false,
     strict: false,
     secret: false,
+    items: null,
+    budget: null,
   },
 ];
 

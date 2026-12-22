@@ -1,6 +1,7 @@
 import { dirname, resolve } from "node:path";
 
 import { GitAddFailureClient } from "@repo/core/modules/git/adapters/git/git-add-failure.client";
+import { GitCommitClient } from "@repo/core/modules/git/adapters/git/git-commit.client";
 import {
   GitExecutableClient,
   MAX_BYTES,
@@ -18,20 +19,25 @@ import {
   remoteUrlsOf,
 } from "@repo/core/modules/git/adapters/git/git-remotes.mapper";
 import { GitTreeClient } from "@repo/core/modules/git/adapters/git/git-tree.client";
-import {
-  type GitReadInvocation,
-  GitUncommittedClient,
-} from "@repo/core/modules/git/adapters/git/git-uncommitted.client";
+import { GitUncommittedClient } from "@repo/core/modules/git/adapters/git/git-uncommitted.client";
 import {
   branchPlaceOf,
   entriesOf,
-  filterOverridesOf,
   removalOf,
 } from "@repo/core/modules/git/adapters/git/git-worktree.mapper";
 import type {
   AddDetachedWorktreeInput,
   AddWorktreeInput,
   FindRepositoryInput,
+  GitBetweenInput,
+  GitChange,
+  GitMerge,
+  GitMergeInput,
+  GitRefPrefixInput,
+  GitResetHeadInput,
+  GitRevisionInput,
+  GitSetRefInput,
+  GitSnapshotInput,
   GitBranchInput,
   GitBaseRef,
   GitBranchPlace,
@@ -63,12 +69,9 @@ export interface CliGitAdapterOptions {
   needsDeveloperTools: boolean;
 }
 
-type Filters = string[] | "timed-out" | null;
-
 const ADD_TIMEOUT_MS = 120_000;
 const FETCH_TIMEOUT_MS = 60_000;
 const REMOVE_TIMEOUT_MS = 300_000;
-const NO_MATCH_EXIT = 1;
 const LIST_MAX_BYTES = 16 * MAX_BYTES;
 
 const decoder = new TextDecoder();
@@ -82,6 +85,8 @@ export class CliGitAdapter implements GitPort {
 
   private readonly executable: GitExecutableClient;
 
+  private readonly commits: GitCommitClient;
+
   public constructor(private readonly options: CliGitAdapterOptions) {
     this.executable = new GitExecutableClient(options);
     this.failures = new GitAddFailureClient({
@@ -94,7 +99,8 @@ export class CliGitAdapter implements GitPort {
       logger: options.logger,
     });
     this.changes = new GitUncommittedClient({
-      filters: (invocation, timeoutMs) => this.filtersOf(invocation, timeoutMs),
+      filters: (invocation, timeoutMs) =>
+        this.executable.filters(invocation, timeoutMs),
       read: (invocation, read) => this.executable.internal(invocation, read),
     });
     this.trees = new GitTreeClient({
@@ -103,6 +109,10 @@ export class CliGitAdapter implements GitPort {
           ...read,
           maxBytes: LIST_MAX_BYTES,
         }),
+    });
+    this.commits = new GitCommitClient({
+      run: (invocation, run) => this.executable.internal(invocation, run),
+      filters: (invocation) => this.executable.filterOverrides(invocation),
     });
   }
 
@@ -325,7 +335,7 @@ export class CliGitAdapter implements GitPort {
     };
     const ran = await this.executable.internal(invocation, {
       timeoutMs: REMOVE_TIMEOUT_MS,
-      overrides: await this.filterOverrides(invocation),
+      overrides: await this.executable.filterOverrides(invocation),
     });
     if (succeeded(ran)) {
       return "removed";
@@ -388,21 +398,8 @@ export class CliGitAdapter implements GitPort {
     return succeeded(ran) ? text(ran.output) : null;
   }
 
-  public async restoreFiles({
-    git,
-    root,
-    commit,
-    paths,
-  }: GitRestoreInput): Promise<boolean> {
-    if (paths.length === 0) {
-      return true;
-    }
-    const ran = await this.executable.internal({
-      git,
-      args: ["restore", `--source=${commit}`, "--worktree", "--", ...paths],
-      cwd: root,
-    });
-    return succeeded(ran);
+  public restoreFiles(input: GitRestoreInput): Promise<boolean> {
+    return this.commits.restoreFiles(input);
   }
 
   public baseRef(input: GitRepositoryInput): Promise<GitBaseRef | null> {
@@ -439,6 +436,38 @@ export class CliGitAdapter implements GitPort {
     return true;
   }
 
+  public snapshot(input: GitSnapshotInput): Promise<string | null> {
+    return this.commits.snapshot(input);
+  }
+
+  public setRef(input: GitSetRefInput): Promise<boolean> {
+    return this.commits.setRef(input);
+  }
+
+  public deleteRefs(input: GitRefPrefixInput): Promise<boolean> {
+    return this.commits.deleteRefs(input);
+  }
+
+  public changesBetween(input: GitBetweenInput): Promise<GitChange[] | null> {
+    return this.commits.changesBetween(input);
+  }
+
+  public mergeTrees(input: GitMergeInput): Promise<GitMerge> {
+    return this.commits.mergeTrees(input);
+  }
+
+  public writeTree(input: GitBetweenInput): Promise<boolean> {
+    return this.commits.writeTree(input);
+  }
+
+  public resetHead(input: GitResetHeadInput): Promise<boolean> {
+    return this.commits.resetHead(input);
+  }
+
+  public commitOf(input: GitRevisionInput): Promise<string | null> {
+    return this.commits.commitOf(input);
+  }
+
   private async resolves(
     { git, root }: GitRepositoryInput,
     revision: string,
@@ -449,38 +478,5 @@ export class CliGitAdapter implements GitPort {
       cwd: root,
     });
     return succeeded(ran);
-  }
-
-  private async filterOverrides(
-    invocation: GitReadInvocation,
-  ): Promise<string[]> {
-    const overrides = await this.filtersOf(invocation, READ_TIMEOUT_MS);
-    if (Array.isArray(overrides)) {
-      return overrides;
-    }
-    throw new Error("git could not read the repository's filters", {
-      cause: { read: overrides ?? "failed" },
-    });
-  }
-
-  private async filtersOf(
-    { git, cwd }: GitReadInvocation,
-    timeoutMs: number,
-  ): Promise<Filters> {
-    const ran = await this.executable.internal(
-      {
-        git,
-        args: ["config", "-z", "--name-only", "--get-regexp", "^filter\\."],
-        cwd,
-      },
-      { timeoutMs },
-    );
-    if (succeeded(ran)) {
-      return filterOverridesOf(decoder.decode(ran.output));
-    }
-    if (ran.timedOut) {
-      return "timed-out";
-    }
-    return ran.exit.code === NO_MATCH_EXIT ? [] : null;
   }
 }
