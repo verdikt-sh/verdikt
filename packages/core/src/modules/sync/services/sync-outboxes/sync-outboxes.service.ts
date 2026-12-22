@@ -1,5 +1,10 @@
 import { Injectable } from "@nestjs/common";
-import type { SyncOutbox, SyncRow } from "@repo/core/libs/sync/sync-outbox";
+import type {
+  SyncOutbox,
+  SyncRow,
+  SyncUploadScope,
+  SyncWriter,
+} from "@repo/core/libs/sync/sync-outbox";
 import { CommentService } from "@repo/core/modules/comment/comment.service";
 import type { WriteIdentity } from "@repo/core/modules/preference/preference.service";
 import {
@@ -22,11 +27,6 @@ const WAITING_PHASES: readonly SyncUploadPhase[] = [
   "threads",
   "comments",
 ];
-
-export interface SyncTotalsInput {
-  orgId: string;
-  since: Date | null;
-}
 
 export interface SyncCarryInput {
   outbox: SyncOutbox;
@@ -83,21 +83,21 @@ export class SyncOutboxesService {
     }
   }
 
-  public async waiting(orgId: string): Promise<number> {
+  public async waiting(writer: SyncWriter): Promise<number> {
     const counts = await Promise.all(
-      WAITING_PHASES.map((phase) => this.of(phase).waiting(orgId)),
+      WAITING_PHASES.map((phase) => this.of(phase).waiting(writer)),
     );
     return counts.reduce((sum, count) => sum + count, 0);
   }
 
-  public async pending(orgId: string): Promise<boolean> {
+  public async pending(writer: SyncWriter): Promise<boolean> {
     const counts = await Promise.all(
-      this.outboxes.map((outbox) => outbox.waiting(orgId)),
+      this.outboxes.map((outbox) => outbox.waiting(writer)),
     );
     return counts.some((count) => count > 0);
   }
 
-  public async totals(input: SyncTotalsInput): Promise<SyncUploadTotals> {
+  public async totals(input: SyncUploadScope): Promise<SyncUploadTotals> {
     const documents = await this.documents.inventory(input);
     const tasks = await this.of("tasks").uploadCount(input);
     return { tasks, documents };

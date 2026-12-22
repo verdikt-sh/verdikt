@@ -30,6 +30,7 @@ export class SyncProgressService {
         lastSyncedAt: null,
       };
     }
+    const { writer } = attached;
     return {
       upload:
         attached.stage === "live"
@@ -38,8 +39,8 @@ export class SyncProgressService {
               tasks: attached.upload?.tasks ?? NOTHING_SENT,
               documents: attached.upload?.documents ?? NOTHING_SENT,
             },
-      waiting: await this.outboxes.waiting(attached.orgId),
-      pending: await this.outboxes.pending(attached.orgId),
+      waiting: await this.outboxes.waiting(writer),
+      pending: await this.outboxes.pending(writer),
       behind: this.pokes.behind(attached.orgId, attached.cursor),
       lastSyncedAt: attached.lastSyncedAt?.toISOString() ?? null,
     };

@@ -139,6 +139,7 @@ export class TaskRepository implements TaskRepositoryPort {
             archived_documents: row.archived_documents,
           })
           .where("id", "=", task.id)
+          .where("org_id", "=", task.orgId)
           .where("updated_at", "<>", task.updatedAt)
           .where((where) =>
             where.not(

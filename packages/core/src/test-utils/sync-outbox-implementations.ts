@@ -6,11 +6,18 @@ import {
 import { CoreCommentModule } from "@repo/core/modules/comment/comment.module";
 import { CommentService } from "@repo/core/modules/comment/comment.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
+import { ServerFeaturesService } from "@repo/core/modules/server/services/server-features/server-features.service";
 import {
   DOCUMENT_REPOSITORY,
   type DocumentRepositoryPort,
 } from "@repo/core/modules/shareable-document/database/document/document.repository.port";
 import { ShareableDocumentService } from "@repo/core/modules/shareable-document/shareable-document.service";
+import {
+  TASK_ACTIVITY_REPOSITORY,
+  type TaskActivityRepositoryPort,
+} from "@repo/core/modules/task-activity/database/task-activity/task-activity.repository.port";
+import { CoreTaskActivityModule } from "@repo/core/modules/task-activity/task-activity.module";
+import { TaskActivityService } from "@repo/core/modules/task-activity/task-activity.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import {
   resolveTheirThread,
@@ -22,7 +29,9 @@ import {
   documentTaskId,
 } from "@repo/core/test-utils/document-testing";
 import { soloServerModules } from "@repo/core/test-utils/server-testing";
+import { TASK_ACTIVITY_FEATURE } from "@repo/server-contract/protocol";
 import type { SyncMutationName } from "@repo/server-contract/sync.contract";
+import { vi } from "vitest";
 
 export interface SyncOutboxBed {
   outbox: SyncOutbox;
@@ -36,6 +45,7 @@ export interface SyncOutboxImplementation {
   queues: boolean;
   writableWhenClosed: boolean;
   uploads: boolean;
+  byMember: boolean;
   boot: () => Promise<SyncOutboxBed>;
 }
 
@@ -63,6 +73,7 @@ function outboxesOf(bed: DocumentBed): readonly SyncOutbox[] {
     ...bed.module.get(TaskService).syncOutboxes(),
     ...bed.module.get(CommentService).syncOutboxes(),
     ...bed.module.get(ShareableDocumentService).syncOutboxes(),
+    ...bed.module.get(TaskActivityService).syncOutboxes(),
   ];
 }
 
@@ -86,7 +97,11 @@ function documentAt(index: number): Choose {
 
 async function bootWith(choose: Choose, write: Writer): Promise<SyncOutboxBed> {
   const bed = await bootDocuments({
-    imports: [...soloServerModules(), CoreCommentModule],
+    imports: [
+      ...soloServerModules(),
+      CoreCommentModule,
+      CoreTaskActivityModule,
+    ],
   });
   const watching = new AbortController();
   let writer = SOLO_WRITER;
@@ -95,6 +110,10 @@ async function bootWith(choose: Choose, write: Writer): Promise<SyncOutboxBed> {
     outbox,
     attach: async (attached) => {
       writer = attached;
+      bed.module.get(ServerFeaturesService).saw(attached.orgId, {
+        features: [TASK_ACTIVITY_FEATURE],
+        release: "0.1.0",
+      });
       await bed.module.get(PreferenceService).attachOrganisation(attached);
     },
     write: (index) =>
@@ -131,6 +150,19 @@ async function writeTask({
     { index, title: `Task ${String(index)}` },
   );
   return documentTaskId(index);
+}
+
+async function writeActivity(context: WriteContext): Promise<string> {
+  const taskId = await writeTask(context);
+  const activities = context.bed.module.get<symbol, TaskActivityRepositoryPort>(
+    TASK_ACTIVITY_REPOSITORY,
+  );
+  await vi.waitFor(async () => {
+    if ((await activities.getById(taskId)) === null) {
+      throw new Error(`the activity of ${taskId} is not recorded yet`);
+    }
+  });
+  return taskId;
 }
 
 async function writeThread(context: WriteContext): Promise<string> {
@@ -198,7 +230,7 @@ function documentWriter(extra: string | null, watched: boolean): Writer {
     }
     const scanned = { taskId, name: extra ?? "task.md" };
     await bed.shareable.scan(taskId);
-    await bed.shareable.inventory({ orgId: writer.orgId, since: null });
+    await bed.shareable.inventory({ ...writer, since: null });
     const id = await scannedDocument(bed, scanned);
     if (id === null) {
       throw new Error(`no document was scanned for ${taskId}`);
@@ -221,6 +253,7 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: true,
     writableWhenClosed: true,
     uploads: true,
+    byMember: true,
     boot: () => bootWith(named("task.save"), writeTask),
   },
   {
@@ -228,6 +261,7 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: true,
     writableWhenClosed: true,
     uploads: true,
+    byMember: true,
     boot: () => bootWith(named("commentThread.save"), writeThread),
   },
   {
@@ -235,13 +269,23 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: true,
     writableWhenClosed: true,
     uploads: true,
+    byMember: true,
     boot: () => bootWith(named("comment.save"), writeComment),
+  },
+  {
+    name: "the task activity outbox",
+    queues: true,
+    writableWhenClosed: true,
+    uploads: true,
+    byMember: true,
+    boot: () => bootWith(named("taskActivity.save"), writeActivity),
   },
   {
     name: "the resolution outbox",
     queues: true,
     writableWhenClosed: false,
     uploads: false,
+    byMember: false,
     boot: () => bootWith(named("commentThread.resolve"), resolveTheirs),
   },
   {
@@ -249,6 +293,7 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: true,
     writableWhenClosed: true,
     uploads: true,
+    byMember: true,
     boot: () => bootWith(documentAt(0), documentWriter(null, true)),
   },
   {
@@ -256,6 +301,7 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: false,
     writableWhenClosed: true,
     uploads: true,
+    byMember: true,
     boot: () => bootWith(documentAt(1), documentWriter(null, false)),
   },
   {
@@ -263,6 +309,7 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     queues: false,
     writableWhenClosed: true,
     uploads: true,
+    byMember: true,
     boot: () => bootWith(documentAt(2), documentWriter("page.html", false)),
   },
 ];

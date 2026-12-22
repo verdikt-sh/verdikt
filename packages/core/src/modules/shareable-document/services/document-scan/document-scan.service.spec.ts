@@ -74,7 +74,7 @@ describe("DocumentScanService", () => {
   }
 
   function queued() {
-    return outbox(0).outboxPage(ORG_ID, 100);
+    return outbox(0).outboxPage({ orgId: ORG_ID, owner: OWNER }, 100);
   }
 
   function writeBytes({
@@ -189,7 +189,7 @@ describe("DocumentScanService", () => {
 
     await Promise.all([
       bed.shareable.scan(TASK_ID),
-      bed.shareable.inventory({ orgId: ORG_ID, since: null }),
+      bed.shareable.inventory({ orgId: ORG_ID, owner: OWNER, since: null }),
     ]);
 
     expect((await rows()).map(({ path }) => path.split("/").at(-1))).toEqual([
@@ -332,6 +332,7 @@ describe("DocumentScanService", () => {
 
     const total = await bed.shareable.inventory({
       orgId: ORG_ID,
+      owner: OWNER,
       since: null,
     });
 
@@ -340,6 +341,7 @@ describe("DocumentScanService", () => {
     expect(
       await outbox(1).uploadPage({
         orgId: ORG_ID,
+        owner: OWNER,
         since: null,
         after: null,
         limit: 20,
@@ -462,6 +464,7 @@ describe("DocumentScanService", () => {
       (
         await outbox(index).uploadPage({
           orgId: ORG_ID,
+          owner: OWNER,
           since: null,
           after: null,
           limit: 20,
@@ -475,7 +478,7 @@ describe("DocumentScanService", () => {
     await expect(names(4)).resolves.toEqual([]);
     await expect(names(5)).resolves.toEqual([]);
     await expect(
-      outbox(4).uploadCount({ orgId: ORG_ID, since: null }),
+      outbox(4).uploadCount({ orgId: ORG_ID, owner: OWNER, since: null }),
     ).resolves.toBe(0);
   });
 });

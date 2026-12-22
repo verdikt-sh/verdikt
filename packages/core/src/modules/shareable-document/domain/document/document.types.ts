@@ -14,7 +14,9 @@ export type DocumentSaveArgs = {
 
 export type DocumentUploadKind = "displayed" | DocumentKind;
 
-export type DocumentUploadScope = { orgId: string; since: Date | null };
+export type DocumentWriter = { orgId: string; owner: string };
+
+export type DocumentUploadScope = DocumentWriter & { since: Date | null };
 
 export type DocumentPageInput = DocumentUploadScope & {
   kind: DocumentUploadKind;

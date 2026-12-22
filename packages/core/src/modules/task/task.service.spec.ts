@@ -535,8 +535,9 @@ describe("TaskService", () => {
   });
 
   describe("applyRemote", () => {
-    it("writes a pulled task over the one here, and skips a row it cannot read", async () => {
+    it("writes a pulled task over the one of its organisation here, and skips a row it cannot read", async () => {
       const tasks = await created();
+      await db.updateTable("task").set({ org_id: "org" }).execute();
 
       await expect(
         tasks.applyRemote({

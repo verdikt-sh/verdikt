@@ -301,6 +301,48 @@ describe("SyncLeaveService", () => {
     ).resolves.toEqual({ org_id: CONTOSO.orgId, owner: CONTOSO.owner });
   });
 
+  it("never sends a write that waited at Disconnect, and keeps the task in Personal, shown once, when the same member signs in again (#334)", async () => {
+    await inNorthwindAndContoso();
+    await tasks
+      .updateTable("task")
+      .set({ title: "Fix the login, offline", updated_at: AT })
+      .where("id", "=", documentTaskId(1))
+      .execute();
+    await tasks
+      .insertInto("task_outbox")
+      .values({ org_id: NORTHWIND_ID, task_id: documentTaskId(1), revision: 2 })
+      .execute();
+
+    await disconnect();
+    const before = bed.pushed.length;
+    await bed.connect();
+
+    const again = bed.pushed.slice(before);
+    expect(
+      pushedRows(again, { orgId: NORTHWIND_ID, name: "task.save" }),
+    ).not.toContain(documentTaskId(1));
+    expect(
+      pushedRows(again, { orgId: NORTHWIND_ID, name: "comment.save" }),
+    ).not.toContain(COMMENT_ID);
+    const { orgId, owner } = await bed.personal();
+    await expect(
+      tasks
+        .selectFrom("task")
+        .select(["org_id", "owner", "title"])
+        .where("id", "=", documentTaskId(1))
+        .execute(),
+    ).resolves.toEqual([
+      { org_id: orgId, owner, title: "Fix the login, offline" },
+    ]);
+    await expect(
+      team
+        .selectFrom("member_task")
+        .select("id")
+        .where("id", "=", documentTaskId(1))
+        .execute(),
+    ).resolves.toEqual([]);
+  });
+
   it("shows Personal when the organisation left was the current one", async () => {
     await inNorthwindAndContoso();
 

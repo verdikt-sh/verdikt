@@ -94,7 +94,7 @@ describe("CommentOutboxService", () => {
   });
 
   describe("first upload and outbox", () => {
-    const SCOPE = { orgId: ORGANISATION.orgId, since: null };
+    const SCOPE = { ...ORGANISATION, since: null };
 
     it("pages the comments with their thread and their body", async () => {
       const thread = opened(ORGANISATION, later(1));
@@ -149,7 +149,7 @@ describe("CommentOutboxService", () => {
         outbox.uploadPage({ ...SCOPE, after: null, limit: 10 }),
       ).resolves.toMatchObject([{ id: firstComment(kept) }]);
 
-      const since = { orgId: ORGANISATION.orgId, since: later(4) };
+      const since = { ...ORGANISATION, since: later(4) };
       await expect(
         outbox.uploadPage({ ...since, after: null, limit: 10 }),
       ).resolves.toMatchObject([
@@ -164,23 +164,21 @@ describe("CommentOutboxService", () => {
       const thread = opened(ORGANISATION, later(1));
       await threads.save(thread);
 
-      await expect(
-        outbox.outboxPage(ORGANISATION.orgId, 10),
-      ).resolves.toMatchObject([
+      await expect(outbox.outboxPage(ORGANISATION, 10)).resolves.toMatchObject([
         {
           args: { id: firstComment(thread), threadId: thread.id },
           revision: 1,
         },
       ]);
-      await outbox.drop(ORGANISATION.orgId, [thread.id]);
-      await expect(threadOutbox.waiting(ORGANISATION.orgId)).resolves.toBe(1);
+      await outbox.drop(ORGANISATION, [thread.id]);
+      await expect(threadOutbox.waiting(ORGANISATION)).resolves.toBe(1);
 
-      await outbox.acknowledge(ORGANISATION.orgId, [
+      await outbox.acknowledge(ORGANISATION, [
         { id: firstComment(thread), revision: 1 },
       ]);
 
-      await expect(outbox.waiting(ORGANISATION.orgId)).resolves.toBe(0);
-      await expect(threadOutbox.waiting(ORGANISATION.orgId)).resolves.toBe(1);
+      await expect(outbox.waiting(ORGANISATION)).resolves.toBe(0);
+      await expect(threadOutbox.waiting(ORGANISATION)).resolves.toBe(1);
     });
   });
 });

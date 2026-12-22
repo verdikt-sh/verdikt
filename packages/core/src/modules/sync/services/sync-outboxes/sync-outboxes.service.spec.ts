@@ -11,7 +11,10 @@ import {
 } from "@repo/core/test-utils/server-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const ORG_ID = "0193f5a0-7c1e-7a00-8000-000000000001";
+const MEMBER = {
+  orgId: "0193f5a0-7c1e-7a00-8000-000000000001",
+  owner: "0193f5a0-7c1e-7a00-8000-000000000002",
+};
 
 describe("SyncOutboxesService", () => {
   let bed: DocumentBed;
@@ -65,7 +68,7 @@ describe("SyncOutboxesService", () => {
       vi.spyOn(outboxes.of(phase), "waiting").mockResolvedValue(10 ** index);
     });
 
-    await expect(outboxes.waiting(ORG_ID)).resolves.toBe(111);
+    await expect(outboxes.waiting(MEMBER)).resolves.toBe(111);
   });
 
   it.each(SYNC_UPLOAD_PHASES)(
@@ -77,7 +80,7 @@ describe("SyncOutboxesService", () => {
         );
       }
 
-      await expect(outboxes.pending(ORG_ID)).resolves.toBe(true);
+      await expect(outboxes.pending(MEMBER)).resolves.toBe(true);
     },
   );
 
@@ -86,6 +89,6 @@ describe("SyncOutboxesService", () => {
       vi.spyOn(outboxes.of(phase), "waiting").mockResolvedValue(0);
     }
 
-    await expect(outboxes.pending(ORG_ID)).resolves.toBe(false);
+    await expect(outboxes.pending(MEMBER)).resolves.toBe(false);
   });
 });

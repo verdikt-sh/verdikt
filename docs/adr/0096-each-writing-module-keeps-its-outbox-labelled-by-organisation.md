@@ -19,3 +19,5 @@ A Mac that connects to an organisation must send what it writes from then on, an
 Set aside: one shared outbox table in the sync module, which would have the task and comment repositories write a table they do not own, or have sync reach into their transactions; queuing from an event handler after the commit, which leaves a window where a write is neither in the first upload nor queued; copying the row into the entry, which sends a stale row when it changed again before the push; overwriting the local identity at attach, which would lose the solo identity a later Disconnect returns to.
 
 Each of these outboxes, and those of the shareable document module, answers the `SyncOutbox` contract of [ADR-0118](0118-every-upload-phase-sends-through-one-outbox-contract.md), and the sync module reaches them through one ordered registry.
+
+[ADR-0233](0233-an-outbox-sends-only-the-writes-of-the-member-signed-in.md) partly replaces "What waits stays labelled by the organisation": an outbox is read for the organisation and the member signed in, and another member's writes wait for that member.

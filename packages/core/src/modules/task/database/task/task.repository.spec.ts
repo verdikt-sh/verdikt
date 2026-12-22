@@ -51,6 +51,11 @@ const OWNERSHIP = {
   owner: "0190a3c2-7b1e-7c00-8000-0000000000bb",
 };
 
+const PERSONAL = {
+  orgId: "0190a3c2-7b1e-7c00-8000-0000000000cc",
+  owner: "0190a3c2-7b1e-7c00-8000-0000000000dd",
+};
+
 function remote(index: number, title: string): TaskAggregate {
   const changed = task(index, 0);
   changed.rename(title, LATER);
@@ -394,6 +399,23 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         expect(found?.owner).toBe(OWNERSHIP.owner);
         await expect(entries()).resolves.toEqual([]);
         expect(seen).toEqual([]);
+      });
+
+      it("leaves a Personal task alone when the server sends a task of the same id", async () => {
+        const personal = task(1, 0);
+        await tasks.save(personal);
+        await db
+          .updateTable("task")
+          .set({ org_id: PERSONAL.orgId, owner: PERSONAL.owner })
+          .where("id", "=", personal.id)
+          .execute();
+
+        await tasks.applyRemote([remote(1, "From the other Mac")]);
+
+        const found = await tasks.getById(personal.id);
+        expect(found?.title).toBe("Task 1");
+        expect(found?.updatedAt).toEqual(CREATED);
+        expect(found?.orgId).toBe(PERSONAL.orgId);
       });
 
       it("leaves out a task this device does not have", async () => {
