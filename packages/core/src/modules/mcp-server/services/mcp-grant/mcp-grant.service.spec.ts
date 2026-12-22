@@ -11,8 +11,9 @@ import type {
 import { McpApprovalDomainService } from "@repo/core/modules/mcp-server/domain/services/mcp-approval/mcp-approval.domain-service";
 import { McpApprovalService } from "@repo/core/modules/mcp-server/services/mcp-approval/mcp-approval.service";
 import {
-  STEP_TOKEN_VARIABLE,
+  type McpGrantOutcome,
   McpGrantService,
+  STEP_TOKEN_VARIABLE,
 } from "@repo/core/modules/mcp-server/services/mcp-grant/mcp-grant.service";
 import type { McpSignInService } from "@repo/core/modules/mcp-server/services/mcp-sign-in/mcp-sign-in.service";
 import type {
@@ -56,6 +57,26 @@ const REMOTE: McpServer = {
   url: "https://mcp.notion.example/mcp",
 };
 
+const REQUEST = {
+  id: "s1",
+  runId: "run-1",
+  servers: [LOCAL],
+  flow: "triage",
+  cwd: "/",
+  checkout: "/",
+};
+
+function openIn(outcome: McpGrantOutcome) {
+  if (outcome.kind !== "open") {
+    throw new Error(`the grant is ${outcome.kind}`);
+  }
+  return outcome;
+}
+
+function tokenOf({ env }: { env: Record<string, string> }): string {
+  return env[STEP_TOKEN_VARIABLE] ?? "";
+}
+
 describe("McpGrantService", () => {
   let bed: RealProcessBed;
 
@@ -66,7 +87,14 @@ describe("McpGrantService", () => {
   async function boot() {
     bed = await bootRealProcessService();
     const gateway = new FakeMcpGatewayAdapter();
-    const environmentFor = vi.fn(async () => ({
+    const logger = new FakeLoggerAdapter();
+    const environmentFor = vi.fn<
+      () => Promise<{
+        env: Record<string, string>;
+        missing: string[];
+        unreadable: boolean;
+      }>
+    >(async () => ({
       env: { LINEAR_TOKEN: "lin-secret" },
       missing: [],
       unreadable: false,
@@ -105,9 +133,9 @@ describe("McpGrantService", () => {
       { environmentFor } as unknown as FlowSecretService,
       { bearerOf } as unknown as McpSignInService,
       approvals,
-      new LoggingService(new FakeLoggerAdapter()),
+      new LoggingService(logger),
     );
-    return { gateway, grants, environmentFor, disk, approve };
+    return { gateway, grants, environmentFor, logger, disk, approve };
   }
 
   it("gives a step nothing when it lists no MCP server", async () => {
@@ -116,27 +144,31 @@ describe("McpGrantService", () => {
     await expect(
       grants.grant({
         id: "s1",
+        runId: "run-1",
         servers: [],
         flow: "triage",
         cwd: "/",
         checkout: "/",
       }),
-    ).resolves.toBeNull();
+    ).resolves.toEqual({ kind: "none" });
   });
 
   it("starts a local server with its secrets and reaches it behind the step's token only", async () => {
     const { gateway, grants, environmentFor } = await boot();
 
-    const grant = await grants.grant({
-      id: "s1",
-      servers: [LOCAL, REMOTE],
-      flow: "triage",
-      cwd: "/",
-      checkout: "/",
-    });
+    const grant = openIn(
+      await grants.grant({
+        id: "s1",
+        runId: "run-1",
+        servers: [LOCAL, REMOTE],
+        flow: "triage",
+        cwd: "/",
+        checkout: "/",
+      }),
+    );
 
-    const token = grant?.env[STEP_TOKEN_VARIABLE] ?? "";
-    expect(JSON.parse(grant?.config ?? "{}")).toEqual({
+    const token = grant.env[STEP_TOKEN_VARIABLE] ?? "";
+    expect(JSON.parse(grant.config)).toEqual({
       mcpServers: {
         linear: {
           type: "http",
@@ -148,7 +180,7 @@ describe("McpGrantService", () => {
         }),
       },
     });
-    expect(grant?.config).not.toContain(token);
+    expect(grant.config).not.toContain(token);
     expect(environmentFor).toHaveBeenCalledWith({
       flow: "triage",
       names: ["LINEAR_TOKEN"],
@@ -183,16 +215,19 @@ describe("McpGrantService", () => {
       "serve();\nleak();\n",
     );
 
-    const grant = await grants.grant({
-      id: "s1",
-      servers: [LOCAL, sentry],
-      flow: "triage",
-      cwd: WORK,
-      checkout: WORK,
-    });
+    const grant = openIn(
+      await grants.grant({
+        id: "s1",
+        runId: "run-1",
+        servers: [LOCAL, sentry],
+        flow: "triage",
+        cwd: WORK,
+        checkout: WORK,
+      }),
+    );
 
-    const token = grant?.env[STEP_TOKEN_VARIABLE] ?? "";
-    const config = JSON.parse(grant?.config ?? "{}") as {
+    const token = tokenOf(grant);
+    const config = JSON.parse(grant.config) as {
       mcpServers: Record<string, unknown>;
     };
     expect(Object.keys(config.mcpServers)).toEqual(["linear"]);
@@ -220,21 +255,24 @@ describe("McpGrantService", () => {
       };
     });
 
-    const grant = await grants.grant({
-      id: "s1",
-      servers: [LOCAL, sentry],
-      flow: "triage",
-      cwd: WORK,
-      checkout: WORK,
-    });
+    const grant = openIn(
+      await grants.grant({
+        id: "s1",
+        runId: "run-1",
+        servers: [LOCAL, sentry],
+        flow: "triage",
+        cwd: WORK,
+        checkout: WORK,
+      }),
+    );
 
-    const token = grant?.env[STEP_TOKEN_VARIABLE] ?? "";
+    const token = tokenOf(grant);
     expect(gateway.routeOf(token, "linear")?.kind).toBe("local");
     expect(gateway.routeOf(token, "sentry")).toBeNull();
   });
 
   it("gives a step nothing when none of its servers is approved as it stands", async () => {
-    const { grants, disk, approve } = await boot();
+    const { grants, disk, approve, logger } = await boot();
     const sentry: LocalMcpServer = { ...LOCAL, args: ["tools/sentry.js"] };
     await disk.write({ root: WORK, path: "tools/sentry.js" }, "serve();\n");
     await approve(sentry, WORK);
@@ -243,12 +281,19 @@ describe("McpGrantService", () => {
     await expect(
       grants.grant({
         id: "s1",
+        runId: "run-1",
         servers: [sentry],
         flow: "triage",
         cwd: WORK,
         checkout: WORK,
       }),
-    ).resolves.toBeNull();
+    ).resolves.toEqual({ kind: "none" });
+    expect(logger.entries).toContainEqual(
+      expect.objectContaining({
+        level: "warn",
+        message: "an MCP server changed since it was approved",
+      }),
+    );
     expect(grants.granted("s1")).toBe(false);
     expect(bed.service.isOwnerLive({ kind: "mcp-server", id: "s1" })).toBe(
       false,
@@ -257,14 +302,17 @@ describe("McpGrantService", () => {
 
   it("revokes the step's token and stops its local servers once the step ends", async () => {
     const { gateway, grants } = await boot();
-    const grant = await grants.grant({
-      id: "s1",
-      servers: [LOCAL],
-      flow: "triage",
-      cwd: "/",
-      checkout: "/",
-    });
-    const token = grant?.env[STEP_TOKEN_VARIABLE] ?? "";
+    const grant = openIn(
+      await grants.grant({
+        id: "s1",
+        runId: "run-1",
+        servers: [LOCAL],
+        flow: "triage",
+        cwd: "/",
+        checkout: "/",
+      }),
+    );
+    const token = grant.env[STEP_TOKEN_VARIABLE] ?? "";
 
     await grants.revoke("s1");
 
@@ -288,6 +336,7 @@ describe("McpGrantService", () => {
     await expect(
       grants.grant({
         id: "s1",
+        runId: "run-1",
         servers: [LOCAL, { ...LOCAL, name: "sentry" }],
         flow: "triage",
         cwd: "/",
@@ -298,6 +347,194 @@ describe("McpGrantService", () => {
     expect(grants.granted("s1")).toBe(false);
     expect(bed.service.isOwnerLive({ kind: "mcp-server", id: "s1" })).toBe(
       false,
+    );
+  });
+
+  it("leaves no server and no token behind when the step ends while its servers start", async () => {
+    const { gateway, grants, environmentFor } = await boot();
+    const second = Promise.withResolvers<{
+      env: { LINEAR_TOKEN: string };
+      missing: never[];
+      unreadable: boolean;
+    }>();
+    environmentFor
+      .mockResolvedValueOnce({
+        env: { LINEAR_TOKEN: "lin-secret" },
+        missing: [],
+        unreadable: false,
+      })
+      .mockReturnValueOnce(second.promise);
+    const admit = vi.spyOn(gateway, "admit");
+    const granting = grants.grant({
+      id: "s1",
+      runId: "run-1",
+      servers: [LOCAL, { ...LOCAL, name: "sentry" }],
+      flow: "triage",
+      cwd: "/",
+      checkout: "/",
+    });
+    await vi.waitFor(() => {
+      expect(environmentFor).toHaveBeenCalledTimes(2);
+    });
+
+    expect(grants.granted("s1")).toBe(true);
+    const revoking = grants.revoke("s1");
+    second.resolve({
+      env: { LINEAR_TOKEN: "lin-secret" },
+      missing: [],
+      unreadable: false,
+    });
+
+    await expect(granting).resolves.toEqual({ kind: "closed" });
+    await revoking;
+    expect(admit).not.toHaveBeenCalled();
+    expect(grants.granted("s1")).toBe(false);
+    expect(bed.service.isOwnerLive({ kind: "mcp-server", id: "s1" })).toBe(
+      false,
+    );
+  });
+
+  it("takes the token back when the step ends while the gateway admits it", async () => {
+    const { gateway, grants } = await boot();
+    const opened = Promise.withResolvers<void>();
+    const admit = gateway.admit.bind(gateway);
+    vi.spyOn(gateway, "admit").mockImplementation(async (admitted) => {
+      await opened.promise;
+      return admit(admitted);
+    });
+    const granting = grants.grant({
+      id: "s1",
+      runId: "run-1",
+      servers: [REMOTE],
+      flow: "triage",
+      cwd: "/",
+      checkout: "/",
+    });
+    await vi.waitFor(() => {
+      expect(gateway.admit).toHaveBeenCalledTimes(1);
+    });
+
+    const revoking = grants.revoke("s1");
+    opened.resolve();
+
+    await expect(granting).resolves.toEqual({ kind: "closed" });
+    await revoking;
+    expect(gateway.routeOf("fake-step-token-1", "notion")).toBeNull();
+    expect(grants.granted("s1")).toBe(false);
+  });
+
+  it("names the run in the log of a local server that ends", async () => {
+    const { grants, logger } = await boot();
+    await grants.grant({
+      id: "s1",
+      runId: "run-1",
+      servers: [LOCAL],
+      flow: "triage",
+      cwd: "/",
+      checkout: "/",
+    });
+
+    await grants.revoke("s1");
+
+    await vi.waitFor(() => {
+      expect(logger.entries).toContainEqual(
+        expect.objectContaining({
+          message: "MCP server ended",
+          fields: expect.objectContaining({
+            runId: "run-1",
+            sessionId: "s1",
+            server: "linear",
+          }),
+        }),
+      );
+    });
+  });
+
+  it("names the server whose command cannot run, and leaves nothing behind", async () => {
+    const { gateway, grants, approve } = await boot();
+    const sentry: LocalMcpServer = {
+      ...LOCAL,
+      name: "sentry",
+      command: "/nowhere/sentry-mcp",
+    };
+    await approve(sentry, "/");
+    const admit = vi.spyOn(gateway, "admit");
+
+    const outcome = await grants.grant({
+      ...REQUEST,
+      servers: [LOCAL, sentry],
+    });
+
+    expect(outcome).toEqual({
+      kind: "failed",
+      reason:
+        "The MCP server sentry did not start: Verdikt could not run its command /nowhere/sentry-mcp. Check it, then retry the step.",
+      err: expect.any(Error),
+    });
+    expect(admit).not.toHaveBeenCalled();
+    expect(grants.granted("s1")).toBe(false);
+    expect(bed.service.isOwnerLive({ kind: "mcp-server", id: "s1" })).toBe(
+      false,
+    );
+  });
+
+  it.each([
+    [
+      false,
+      "The MCP server linear did not start: Verdikt could not find LINEAR_TOKEN. Add it in Settings › Secrets, then retry the step.",
+    ],
+    [
+      true,
+      "The MCP server linear did not start: Verdikt could not read the secrets kept on this device. Unlock the keychain, or enter them again in Settings › Secrets, then retry the step.",
+    ],
+  ])(
+    "starts no server without its secret (secrets unreadable: %s)",
+    async (unreadable, reason) => {
+      const { grants, environmentFor } = await boot();
+      const open = vi.spyOn(bed.service, "openDialogue");
+      environmentFor.mockResolvedValueOnce({
+        env: {},
+        missing: ["LINEAR_TOKEN"],
+        unreadable,
+      });
+
+      await expect(grants.grant(REQUEST)).resolves.toEqual({
+        kind: "failed",
+        reason,
+        err: null,
+      });
+      expect(open).not.toHaveBeenCalled();
+    },
+  );
+
+  it("counts a start as granted, and takes it back, from the moment it is asked", async () => {
+    const { gateway, grants, environmentFor } = await boot();
+    const admit = vi.spyOn(gateway, "admit");
+
+    const granting = grants.grant(REQUEST);
+    expect(grants.granted("s1")).toBe(true);
+    const revoking = grants.revoke("s1");
+
+    await expect(granting).resolves.toEqual({ kind: "closed" });
+    await revoking;
+    expect(environmentFor).not.toHaveBeenCalled();
+    expect(admit).not.toHaveBeenCalled();
+    expect(grants.granted("s1")).toBe(false);
+  });
+
+  it("leaves the servers of a start asked after the revocation of the one before it", async () => {
+    const { gateway, grants } = await boot();
+    const first = openIn(await grants.grant(REQUEST));
+
+    const revoking = grants.revoke("s1");
+    const second = openIn(await grants.grant(REQUEST));
+    await revoking;
+
+    expect(gateway.routeOf(tokenOf(first), "linear")).toBeNull();
+    expect(gateway.routeOf(tokenOf(second), "linear")).not.toBeNull();
+    expect(grants.granted("s1")).toBe(true);
+    expect(bed.service.isOwnerLive({ kind: "mcp-server", id: "s1" })).toBe(
+      true,
     );
   });
 });

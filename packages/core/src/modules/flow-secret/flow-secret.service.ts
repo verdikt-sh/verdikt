@@ -1,14 +1,6 @@
-import {
-  Inject,
-  Injectable,
-  type OnApplicationBootstrap,
-} from "@nestjs/common";
+import { Injectable, type OnApplicationBootstrap } from "@nestjs/common";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
-import {
-  SECRET_FILE_PORT,
-  type SecretFilePort,
-} from "@repo/core/modules/flow-secret/adapters/secret-file/secret-file.port";
 import {
   EMPTY_SHELF,
   MIN_SECRET_LENGTH,
@@ -26,16 +18,16 @@ import {
   type RunSecrets,
 } from "@repo/core/modules/flow-secret/services/flow-run-inputs/flow-run-inputs.service";
 import { SecretMaskService } from "@repo/core/modules/flow-secret/services/secret-mask/secret-mask.service";
-import { SecretShelfTextService } from "@repo/core/modules/flow-secret/services/secret-shelf-text/secret-shelf-text.service";
-import type { SecretName } from "@repo/core/modules/secret-store/adapters/secret-store/secret-store.port";
-import { SecretStoreService } from "@repo/core/modules/secret-store/secret-store.service";
+import {
+  SecretShelfKeepService,
+  type Shelved,
+} from "@repo/core/modules/flow-secret/services/secret-shelf-keep/secret-shelf-keep.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
 export { SECRET_NAME_PATTERN } from "@repo/core/modules/flow-secret/domain/flow-secret/flow-secret.types";
+export { FLOW_SECRETS } from "@repo/core/modules/flow-secret/services/secret-shelf-keep/secret-shelf-keep.service";
 export type { SecretPlace } from "@repo/core/modules/flow-secret/domain/flow-secret/flow-secret.types";
 export type { RunSecrets } from "@repo/core/modules/flow-secret/services/flow-run-inputs/flow-run-inputs.service";
-
-export const FLOW_SECRETS: SecretName = "flow:secrets";
 
 const SHOWN_START = 4;
 const SHOWN_START_FROM = 16;
@@ -57,6 +49,7 @@ const FOUND_FOR_A_RUN: Record<SecretLookup, boolean> = {
 export interface ByteMask {
   reach: number;
   bytes: (bytes: Uint8Array) => Uint8Array;
+  since: Date | null;
 }
 
 export interface SecretSummary {
@@ -112,10 +105,14 @@ interface Resolved {
   value: string | null;
 }
 
-type Shelved =
-  | { state: "kept"; place: SecretPlace; shelf: SecretShelf }
-  | { state: "none" }
-  | { state: "unreadable" };
+type Decide = (
+  shelved: Shelved,
+) => Promise<{ result: SecretSetResult; next: SecretShelf | null }>;
+
+interface Settable {
+  shelved: Shelved;
+  afresh: boolean;
+}
 
 function previewOf(value: string): string {
   return value.length >= SHOWN_START_FROM
@@ -138,17 +135,15 @@ function shelfOf(shelved: Shelved): SecretShelf {
 @Injectable()
 export class FlowSecretService implements OnApplicationBootstrap {
   private shelved: Promise<Shelved> | null = null;
-  private keychain: Promise<boolean> | null = null;
+  private loads = 0;
   private writing: Promise<unknown> = Promise.resolve();
 
   public constructor(
-    private readonly store: SecretStoreService,
-    @Inject(SECRET_FILE_PORT) private readonly file: SecretFilePort,
+    private readonly keeper: SecretShelfKeepService,
     private readonly shell: ShellEnvironmentService,
     private readonly config: CoreConfigService,
     private readonly clock: ClockService,
     private readonly shelves: SecretShelfDomainService,
-    private readonly texts: SecretShelfTextService,
     private readonly masks: SecretMaskService,
     private readonly runInputs: FlowRunInputsService,
   ) {}
@@ -189,17 +184,21 @@ export class FlowSecretService implements OnApplicationBootstrap {
       return null;
     }
     const mask = this.masks.current();
-    return { reach: mask.longestForm, bytes: mask.bytes };
+    return {
+      reach: mask.longestForm,
+      bytes: mask.bytes,
+      since: shelfOf(shelved).startedAgainAt,
+    };
   }
 
   public async overview(): Promise<SecretOverview> {
     const shelved = await this.read();
     const kept = shelfOf(shelved).secrets;
+    const place = await this.keeper.placeFor(shelved);
     return {
-      place: shelved.state === "kept" ? shelved.place : null,
-      fileOffered:
-        shelved.state === "none" && FILE_OFFERED[this.config.getHostPlatform()],
-      file: this.file.location(),
+      place,
+      fileOffered: place === null && this.mayKeepInFile(),
+      file: this.keeper.fileLocation(),
       unreadable: shelved.state === "unreadable",
       shortest: MIN_SECRET_LENGTH,
       secrets: kept.map(
@@ -216,22 +215,25 @@ export class FlowSecretService implements OnApplicationBootstrap {
   }
 
   public set(input: SecretInput): Promise<SecretSetResult> {
-    return this.change(async (shelved) => {
-      if (shelved.state !== "kept") {
-        return { result: notKept(shelved), next: null };
-      }
-      const changed = this.shelves.set(shelved.shelf, {
-        ...input,
-        at: this.clock.now(),
-      });
-      if (changed.refused !== null) {
-        return {
-          result: { state: "refused", reason: changed.refused },
-          next: null,
-        };
-      }
-      return { result: { state: "set" }, next: changed.shelf };
-    });
+    return this.changeFrom(
+      () => this.settable(),
+      async (shelved) => {
+        if (shelved.state !== "kept") {
+          return { result: notKept(shelved), next: null };
+        }
+        const changed = this.shelves.set(shelved.shelf, {
+          ...input,
+          at: this.clock.now(),
+        });
+        if (changed.refused !== null) {
+          return {
+            result: { state: "refused", reason: changed.refused },
+            next: null,
+          };
+        }
+        return { result: { state: "set" }, next: changed.shelf };
+      },
+    );
   }
 
   public async forget(name: string): Promise<boolean> {
@@ -247,25 +249,42 @@ export class FlowSecretService implements OnApplicationBootstrap {
     return result.state === "set";
   }
 
-  public async keepInFile(): Promise<boolean> {
+  public keepInFile(): Promise<boolean> {
+    return this.queued(() => this.keepInFileNow());
+  }
+
+  private async keepInFileNow(): Promise<boolean> {
     const shelved = await this.read();
-    if (
-      shelved.state !== "none" ||
-      !FILE_OFFERED[this.config.getHostPlatform()]
-    ) {
-      return shelved.state === "kept" && shelved.place === "file";
+    if (shelved.state === "kept") {
+      return shelved.place === "file";
     }
-    try {
-      await this.file.write(this.texts.toFile(EMPTY_SHELF));
-    } catch {
+    if (
+      !this.mayKeepInFile() ||
+      (await this.keeper.placeFor(shelved)) !== null
+    ) {
       return false;
     }
-    this.shelved = Promise.resolve({
-      state: "kept",
-      place: "file",
-      shelf: EMPTY_SHELF,
-    });
+    const shelf: SecretShelf =
+      shelved.state === "unreadable" ? this.startedAgain() : EMPTY_SHELF;
+    if (!(await this.keeper.write("file", shelf))) {
+      return false;
+    }
+    this.keepNow({ state: "kept", place: "file", shelf });
     return true;
+  }
+
+  private mayKeepInFile(): boolean {
+    return FILE_OFFERED[this.config.getHostPlatform()];
+  }
+
+  private startedAgain(): SecretShelf {
+    return { ...EMPTY_SHELF, startedAgainAt: this.clock.now() };
+  }
+
+  private keepNow(shelved: Extract<Shelved, { state: "kept" }>): void {
+    this.loads += 1;
+    this.shelved = Promise.resolve(shelved);
+    this.masks.keep(shelved.shelf);
   }
 
   public async lookup({ flow, names }: SecretRequest): Promise<FoundSecret[]> {
@@ -377,100 +396,78 @@ export class FlowSecretService implements OnApplicationBootstrap {
     return value;
   }
 
-  private change(
-    decide: (
-      shelved: Shelved,
-    ) => Promise<{ result: SecretSetResult; next: SecretShelf | null }>,
+  private async settable(): Promise<Settable> {
+    const shelved = await this.read();
+    if (shelved.state !== "unreadable") {
+      return { shelved, afresh: false };
+    }
+    const place = await this.keeper.placeFor(shelved);
+    return place === null
+      ? { shelved, afresh: false }
+      : {
+          shelved: { state: "kept", place, shelf: this.startedAgain() },
+          afresh: true,
+        };
+  }
+
+  private change(decide: Decide): Promise<SecretSetResult> {
+    return this.changeFrom(
+      async () => ({ shelved: await this.read(), afresh: false }),
+      decide,
+    );
+  }
+
+  private changeFrom(
+    from: () => Promise<Settable>,
+    decide: Decide,
   ): Promise<SecretSetResult> {
-    const done = this.writing.then(() => this.changeNow(decide));
+    return this.queued(async () => this.changeNow(await from(), decide));
+  }
+
+  private queued<T>(change: () => Promise<T>): Promise<T> {
+    const done = this.writing.then(change);
     this.writing = done.catch(() => null);
     return done;
   }
 
   private async changeNow(
-    decide: (
-      shelved: Shelved,
-    ) => Promise<{ result: SecretSetResult; next: SecretShelf | null }>,
+    { shelved, afresh }: Settable,
+    decide: Decide,
   ): Promise<SecretSetResult> {
-    const shelved = await this.read();
     const { result, next } = await decide(shelved);
     if (next === null || shelved.state !== "kept") {
       return result;
     }
-    const written = await this.write(shelved.place, next);
+    const written = await (afresh
+      ? this.keeper.replace(shelved.place, next)
+      : this.keeper.write(shelved.place, next));
     if (!written) {
       return { state: "unwritable" };
     }
-    this.shelved = Promise.resolve({ ...shelved, shelf: next });
-    this.masks.keep(next);
+    this.keepNow({ ...shelved, shelf: next });
     return result;
   }
 
-  private async write(
-    place: SecretPlace,
-    shelf: SecretShelf,
-  ): Promise<boolean> {
-    if (place === "keychain") {
-      return this.store.set(FLOW_SECRETS, this.texts.toKeychain(shelf));
-    }
-    try {
-      await this.file.write(this.texts.toFile(shelf));
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
   private read(): Promise<Shelved> {
-    this.shelved ??= this.load()
-      .catch((): Shelved => ({ state: "unreadable" }))
-      .then((shelved) => {
-        if (shelved.state !== "unreadable") {
-          this.masks.keep(shelfOf(shelved));
-        }
-        if (shelved.state !== "kept") {
-          this.shelved = null;
-        }
-        return shelved;
-      });
+    this.shelved ??= this.loaded();
     return this.shelved;
   }
 
-  private async load(): Promise<Shelved> {
-    let text: string | null;
-    try {
-      text = await this.file.read();
-    } catch {
-      return { state: "unreadable" };
+  private async loaded(): Promise<Shelved> {
+    this.loads += 1;
+    const load = this.loads;
+    const shelved = await this.keeper
+      .load()
+      .catch((): Shelved => ({ state: "unreadable", from: "keychain" }));
+    if (load !== this.loads) {
+      return this.read();
     }
-    if (text !== null) {
-      const shelf = this.texts.fromFile(text, this.clock.now());
-      return shelf === null
-        ? { state: "unreadable" }
-        : { state: "kept", place: "file", shelf };
+    if (shelved.state !== "unreadable") {
+      this.masks.keep(shelfOf(shelved));
     }
-    const read = await this.store.get(FLOW_SECRETS);
-    if (read.state === "kept") {
-      const shelf = this.texts.fromKeychain(read.value);
-      return shelf === null
-        ? { state: "unreadable" }
-        : { state: "kept", place: "keychain", shelf };
+    if (shelved.state !== "kept") {
+      this.shelved = null;
     }
-    if (read.state === "unreadable") {
-      return { state: "unreadable" };
-    }
-    return (await this.canKeep())
-      ? { state: "kept", place: "keychain", shelf: EMPTY_SHELF }
-      : { state: "none" };
-  }
-
-  private canKeep(): Promise<boolean> {
-    this.keychain ??= this.store.canKeep().then((answer) => {
-      if (!answer) {
-        this.keychain = null;
-      }
-      return answer;
-    });
-    return this.keychain;
+    return shelved;
   }
 }

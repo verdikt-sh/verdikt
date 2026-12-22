@@ -46,7 +46,10 @@ import {
   type FlowBed,
   taskTitles,
 } from "@repo/core/test-utils/flow-testing";
-import { PLUGIN_CLONE } from "@repo/core/test-utils/organisation-plugin-testing";
+import {
+  PLUGIN_CLONE,
+  pluginServerOf,
+} from "@repo/core/test-utils/organisation-plugin-testing";
 import {
   FAKE_CLAUDE,
   firstSessionOf,
@@ -2546,5 +2549,72 @@ describe("FlowService with the organisation plugin", () => {
 
     expect(args.join(" ")).toContain(`--plugin-dir ${PLUGIN_CLONE}`);
     expect(args.slice(-2)).toEqual(["--", "/northwind:review the login"]);
+  });
+
+  async function launched(prompt: string): Promise<void> {
+    await createFlowTask(bed, {
+      inputs: null,
+      from: "base",
+      orgId: null,
+      id: TASK_ID,
+      prompt,
+      session: firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),
+    });
+  }
+
+  async function secondStep() {
+    await bed.commands.execute(
+      new NextStepCommand({ sessionId: SESSION_ID, fromStep: 0 }),
+    );
+    const run = await bed.module
+      .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+      .bySessionId(SESSION_ID);
+    return { runId: run?.id ?? "", step: run?.stepAt(1) ?? null };
+  }
+
+  it("goes on from the plugin kept on the device while the server is out of reach", async () => {
+    pluginServerOf(bed.module).link = "unreachable";
+
+    await launched("/pair the login");
+    const { step } = await secondStep();
+
+    expect(step?.status).toBe("running");
+    expect(step?.sessionId).not.toBeNull();
+  });
+
+  it("goes on with a flow that needs nothing of the organisation once disconnected from it", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      {
+        name: "local",
+        text: "steps:\n  - skill: research\n  - skill: research\n",
+      },
+    ]);
+    await launched("/local the login");
+    pluginServerOf(bed.module).signedIn = false;
+
+    const { step } = await secondStep();
+
+    expect(step?.status).toBe("running");
+  });
+
+  it("fails, saying why, a step whose skill left with the organisation, and starts it on Retry once connected again", async () => {
+    await launched("/pair the login");
+    const server = pluginServerOf(bed.module);
+    server.signedIn = false;
+    const steps = vi.spyOn(bed.module.get(SessionService), "startStep");
+
+    const { runId, step } = await secondStep();
+
+    expect(step?.status).toBe("failed");
+    expect(step?.failure).toBe(
+      "This step calls /northwind:review, a skill of the organisation plugin this device does not have now. Connect to the organisation, then retry the step.",
+    );
+    expect(steps).not.toHaveBeenCalled();
+
+    server.signedIn = true;
+    await expect(
+      bed.module.get(FlowService).rerunStep({ runId, seq: 1 }),
+    ).resolves.toMatchObject({ kind: "session" });
+    expect(steps).toHaveBeenCalledTimes(1);
   });
 });

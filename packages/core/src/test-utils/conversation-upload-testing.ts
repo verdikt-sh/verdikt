@@ -209,6 +209,14 @@ export const LOCKED_CIPHER: SecretCipher = {
   decrypt: () => Promise.resolve<string | null>(null),
 };
 
+export const REKEYED_CIPHER: SecretCipher = {
+  encrypt: (plain: string) => Promise.resolve<string | null>(`new:${plain}`),
+  decrypt: (cipher: string) =>
+    Promise.resolve<string | null>(
+      cipher.startsWith("new:") ? cipher.slice(4) : null,
+    ),
+};
+
 export async function bootUploads({
   directory,
   api,

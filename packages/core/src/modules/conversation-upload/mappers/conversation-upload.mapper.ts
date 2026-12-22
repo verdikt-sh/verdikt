@@ -20,6 +20,7 @@ const STATES: readonly ConversationUploadState[] = [
 const REFUSALS: readonly ConversationUploadRefusal[] = [
   "hash-mismatch",
   "conflict",
+  "secrets-lost",
 ];
 
 function stateOf(stored: string): ConversationUploadState {

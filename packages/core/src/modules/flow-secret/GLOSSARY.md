@@ -1,6 +1,6 @@
 # Flow secret
 
-The values the scripts of flows read as environment variables, kept on this device only, and masked wherever a script's text leaves it. `FlowSecretService` sets, lists and forgets them on the secret shelf, which `SecretShelfDomainService` checks and `SecretStoreService` keeps under one keychain entry, or, on a Linux without a keyring and once the user agreed, in `secrets.env` through `SecretFilePort`. It looks a step secret up on this device, then in the shell environment, and hands only the ones a script step names to that step's script. `SecretMaskService` builds, with `SecretMaskDomainService`, the masked forms of every secret it knows, and the script log, the step outputs and the conversation upload pass their text through it. `FlowRunInputsService` keeps the run secret inputs of each flow run under one keychain entry, or in `flow-run-inputs.json` on a Linux without a keyring, and adds them to the masks while their run exists.
+The values the scripts of flows read as environment variables, kept on this device only, and masked wherever a script's text leaves it. `FlowSecretService` sets, lists and forgets them on the secret shelf, which `SecretShelfDomainService` checks and `SecretShelfKeepService` keeps under one keychain entry through `SecretStoreService`, or, on a Linux without a keyring and once the user agreed, in `secrets.env` through `SecretFilePort`. It looks a step secret up on this device, then in the shell environment, and hands only the ones a script step names to that step's script. `SecretMaskService` builds, with `SecretMaskDomainService`, the masked forms of every secret it knows, and the script log, the step outputs and the conversation upload pass their text through it. `FlowRunInputsService` keeps the run secret inputs of each flow run under one keychain entry, or in `flow-run-inputs.json` on a Linux without a keyring, and adds them to the masks while their run exists.
 
 ## Language
 
@@ -13,7 +13,7 @@ A flow secret a script step names as one its script reads, the only kind its scr
 _Avoid_: required secret, secret dependency
 
 **Secret shelf**:
-Every flow secret this device keeps, with its retired values.
+Every flow secret this device keeps, with its retired values and, when it replaced one that could not be read, the instant it started (ADR-0245).
 _Avoid_: vault, secret list
 
 **Retired value**:
@@ -45,5 +45,9 @@ The value given at a flow's start for an input the flow declares `secret: true`,
 _Avoid_: secret argument, hidden input
 
 **Unreadable secrets**:
-The flow secrets of a device whose keychain did not decrypt them: no flow that names one starts, and no conversation upload leaves, until they are read again.
-_Avoid_: locked secrets, lost secrets
+The flow secrets of a device whose **Secret shelf** cannot be read now, or is a **Lost shelf**.
+_Avoid_: locked secrets
+
+**Lost shelf**:
+A secret shelf asking again would not read: the keychain works but does not decrypt it, its text does not parse, or its secrets file cannot be read (ADR-0245).
+_Avoid_: corrupted shelf, broken shelf

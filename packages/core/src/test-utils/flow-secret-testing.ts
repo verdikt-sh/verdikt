@@ -21,6 +21,7 @@ export function secretMaskOf(
       usedAt: null,
     })),
     retired: [],
+    startedAgainAt: null,
   });
   return {
     maskText: (text) => masks.text(text),

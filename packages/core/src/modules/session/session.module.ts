@@ -51,6 +51,7 @@ import { SESSION_DB } from "@repo/core/modules/session/database/session.tables";
 import { SessionRepository } from "@repo/core/modules/session/database/session/session.repository";
 import { SESSION_REPOSITORY } from "@repo/core/modules/session/database/session/session.repository.port";
 import { CodexStartDomainService } from "@repo/core/modules/session/domain/services/codex-start/codex-start.domain-service";
+import { ConversationChainDomainService } from "@repo/core/modules/session/domain/services/conversation-chain/conversation-chain.domain-service";
 import { ConversationFileDomainService } from "@repo/core/modules/session/domain/services/conversation-file/conversation-file.domain-service";
 import { FrictionSentenceDomainService } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
 import { SessionAskDomainService } from "@repo/core/modules/session/domain/services/session-ask/session-ask.domain-service";
@@ -170,6 +171,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
       inject: [CoreConfigService],
     },
     ConversationFileDomainService,
+    ConversationChainDomainService,
     SessionStartDomainService,
     CodexStartDomainService,
     SessionStatusDomainService,

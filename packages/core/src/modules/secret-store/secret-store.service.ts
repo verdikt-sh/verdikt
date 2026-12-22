@@ -55,12 +55,23 @@ export class SecretStoreService {
     }
   }
 
-  public async set(name: SecretName, value: string): Promise<boolean> {
+  public set(name: SecretName, value: string): Promise<boolean> {
     this.changed(name);
+    return this.written((signal) => this.store.write(name, { value, signal }));
+  }
+
+  public replace(name: SecretName, value: string): Promise<boolean> {
+    this.changed(name);
+    return this.written((signal) =>
+      this.store.replace(name, { value, signal }),
+    );
+  }
+
+  private async written(
+    write: (signal: AbortSignal) => Promise<boolean>,
+  ): Promise<boolean> {
     const abandon = new AbortController();
-    const writing = this.store
-      .write(name, { value, signal: abandon.signal })
-      .catch(() => false);
+    const writing = write(abandon.signal).catch(() => false);
     const deadline = after(SECRET_WRITE_DEADLINE_MS);
     try {
       const written = await Promise.race([writing, deadline.promise]);
@@ -85,9 +96,30 @@ export class SecretStoreService {
     }
   }
 
+  public async isLost(name: SecretName): Promise<boolean> {
+    const deadline = after(SECRET_READ_DEADLINE_MS);
+    try {
+      const answer = await Promise.race([
+        this.readOnceOpen(name),
+        deadline.promise,
+      ]);
+      return answer !== TIMED_OUT && answer?.state === "unreadable";
+    } finally {
+      deadline.clear();
+    }
+  }
+
   public async forget(name: SecretName): Promise<void> {
     this.changed(name);
     await this.store.forget(name);
+  }
+
+  private async readOnceOpen(name: SecretName): Promise<SecretRead | null> {
+    try {
+      return (await this.store.canKeep()) ? await this.store.read(name) : null;
+    } catch {
+      return null;
+    }
   }
 
   private async keepLateAnswer({

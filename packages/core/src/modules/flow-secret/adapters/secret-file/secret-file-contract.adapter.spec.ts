@@ -1,4 +1,12 @@
-import { chmod, mkdir, mkdtemp, readdir, rm, stat } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -40,6 +48,16 @@ describe.each([
     await expect(file.read()).resolves.toBe(TEXT);
   });
 
+  it("replaces the text, whether or not there is a file", async () => {
+    const file = await create();
+    await file.replace(TEXT);
+    await expect(file.read()).resolves.toBe(TEXT);
+
+    await file.replace("OTHER=1\n");
+
+    await expect(file.read()).resolves.toBe("OTHER=1\n");
+  });
+
   it("names where the file lives, ending in secrets.env", async () => {
     expect((await create()).location()).toMatch(/\/verdikt\/secrets\.env$/u);
   });
@@ -67,5 +85,33 @@ describe("NodeSecretFileAdapter on disk", () => {
 
     expect((await stat(folder)).mode & 0o777).toBe(0o700);
     expect(await readdir(folder)).toEqual(["secrets.env"]);
+  });
+
+  it("sets each file it replaces aside whole, over no earlier one", async () => {
+    const file = await nodeFile();
+    await file.write("first");
+
+    await file.replace("second");
+    await file.replace("third");
+
+    await expect(readFile(file.location(), "utf8")).resolves.toBe("third");
+    await expect(
+      readFile(`${file.location()}.unreadable`, "utf8"),
+    ).resolves.toBe("first");
+    await expect(
+      readFile(`${file.location()}.unreadable-2`, "utf8"),
+    ).resolves.toBe("second");
+  });
+
+  it("leaves the file as it was when the next one cannot be written", async () => {
+    const file = await nodeFile();
+    await file.write(TEXT);
+    const folder = join(file.location(), "..");
+    await mkdir(`${file.location()}.${String(process.pid)}.tmp`);
+
+    await expect(file.replace("OTHER=1\n")).rejects.toThrow(/EISDIR|EPERM/u);
+
+    await expect(file.read()).resolves.toBe(TEXT);
+    expect(await readdir(folder)).not.toContain("secrets.env.unreadable");
   });
 });

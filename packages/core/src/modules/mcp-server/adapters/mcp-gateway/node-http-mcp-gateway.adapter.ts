@@ -6,11 +6,14 @@ import {
   type ServerResponse,
 } from "node:http";
 import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 
 import type { OnModuleDestroy } from "@nestjs/common";
+import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import {
   MCP_GATEWAY_PATH,
   type McpAdmission,
+  type McpAdmissionInput,
   type McpGatewayPort,
   type McpRoute,
 } from "@repo/core/modules/mcp-server/adapters/mcp-gateway/mcp-gateway.port";
@@ -34,44 +37,91 @@ const RETURNED_HEADERS = ["content-type", "mcp-session-id"] as const;
 
 type Fetch = typeof fetch;
 
+interface Asked {
+  runId: string;
+  sessionId: string;
+  server: string;
+  route: McpRoute;
+}
+
 interface Forwarded {
   request: IncomingMessage;
   response: ServerResponse;
   route: Extract<McpRoute, { kind: "remote" }>;
 }
 
+interface Answered {
+  request: IncomingMessage;
+  response: ServerResponse;
+  asked: Asked | null;
+}
+
 export interface NodeHttpMcpGatewayOptions {
   fetch?: Fetch;
 }
 
+const SERVER_ERROR = -32000;
+
 function digestOf(token: string): string {
   return createHash("sha256").update(token).digest("hex");
+}
+
+function serverIn(url: string): string {
+  const name = url.slice(MCP_GATEWAY_PATH.length).split(/[/?]/u)[0] ?? "";
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    return name;
+  }
+}
+
+function hasLeft(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error.name === "AbortError" ||
+      ("code" in error && error.code === "ERR_STREAM_PREMATURE_CLOSE"))
+  );
 }
 
 function refuse(response: ServerResponse, status: number): void {
   response.writeHead(status).end();
 }
 
+function unreachable(server: string | null): string {
+  return JSON.stringify({
+    jsonrpc: "2.0",
+    id: null,
+    error: {
+      code: SERVER_ERROR,
+      message:
+        server === null
+          ? "Verdikt could not answer this request."
+          : `Verdikt could not reach the MCP server ${server}.`,
+    },
+  });
+}
+
 export class NodeHttpMcpGatewayAdapter
   implements McpGatewayPort, OnModuleDestroy
 {
-  private readonly admitted = new Map<string, ReadonlyMap<string, McpRoute>>();
+  private readonly admitted = new Map<string, McpAdmissionInput>();
   private readonly fetch: Fetch;
   private listening: Promise<string> | null = null;
   private server: Server | null = null;
   private closed = false;
 
-  public constructor(options: NodeHttpMcpGatewayOptions = {}) {
+  public constructor(
+    private readonly logger: Pick<LoggerPort, "warn">,
+    options: NodeHttpMcpGatewayOptions = {},
+  ) {
     this.fetch = options.fetch ?? fetch;
   }
 
-  public async admit(
-    routes: ReadonlyMap<string, McpRoute>,
-  ): Promise<McpAdmission> {
+  public async admit(input: McpAdmissionInput): Promise<McpAdmission> {
     const url = await this.listen();
     const token = randomBytes(TOKEN_BYTES).toString("base64url");
     const digest = digestOf(token);
-    this.admitted.set(digest, routes);
+    this.admitted.set(digest, input);
     return {
       url,
       token,
@@ -117,9 +167,13 @@ export class NodeHttpMcpGatewayAdapter
 
   private open(): Promise<string> {
     const server = createServer((request, response) => {
-      void this.answer(request, response).catch(() => {
+      const asked = this.askedBy(request);
+      void this.answer({ request, response, asked }).catch((error: unknown) => {
+        this.failed(asked, error);
         if (!response.headersSent) {
-          refuse(response, 502);
+          response
+            .writeHead(502, { "content-type": JSON_TYPE })
+            .end(unreachable(asked?.server ?? null));
           return;
         }
         response.destroy();
@@ -139,17 +193,27 @@ export class NodeHttpMcpGatewayAdapter
     });
   }
 
-  private async answer(
-    request: IncomingMessage,
-    response: ServerResponse,
-  ): Promise<void> {
-    const route = this.routeOf(request);
-    if (route === null) {
+  private failed(asked: Asked | null, error: unknown): void {
+    if (hasLeft(error)) {
+      return;
+    }
+    this.logger.warn("a request of a step to an MCP server failed", {
+      context: "mcp-gateway",
+      runId: asked?.runId ?? null,
+      sessionId: asked?.sessionId ?? null,
+      server: asked?.server ?? null,
+      error: error instanceof Error ? error.name : "unknown",
+    });
+  }
+
+  private async answer({ request, response, asked }: Answered): Promise<void> {
+    if (asked === null) {
       request.resume();
       const url = request.url ?? "";
       refuse(response, url.startsWith(MCP_GATEWAY_PATH) ? 403 : 404);
       return;
     }
+    const { route } = asked;
     if (route.kind === "remote") {
       await this.forward({ request, response, route });
       return;
@@ -172,16 +236,23 @@ export class NodeHttpMcpGatewayAdapter
     response.writeHead(200, { "content-type": JSON_TYPE }).end(reply);
   }
 
-  private routeOf(request: IncomingMessage): McpRoute | null {
+  private askedBy(request: IncomingMessage): Asked | null {
     const url = request.url ?? "";
     const token = BEARER.exec(request.headers.authorization ?? "")?.[1] ?? null;
     if (!url.startsWith(MCP_GATEWAY_PATH) || token === null) {
       return null;
     }
-    const name = decodeURIComponent(
-      url.slice(MCP_GATEWAY_PATH.length).split(/[/?]/u)[0] ?? "",
-    );
-    return this.admitted.get(digestOf(token))?.get(name) ?? null;
+    const admitted = this.admitted.get(digestOf(token)) ?? null;
+    const server = serverIn(url);
+    const route = admitted?.routes.get(server) ?? null;
+    return admitted === null || route === null
+      ? null
+      : {
+          runId: admitted.runId,
+          sessionId: admitted.sessionId,
+          server,
+          route,
+        };
   }
 
   private async forward({
@@ -232,7 +303,7 @@ export class NodeHttpMcpGatewayAdapter
       response.end();
       return;
     }
-    Readable.from(answer.body).pipe(response);
+    await pipeline(Readable.from(answer.body), response);
   }
 
   private bodyOf(request: IncomingMessage): Promise<string | null> {

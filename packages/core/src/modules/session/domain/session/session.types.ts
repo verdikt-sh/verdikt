@@ -189,6 +189,7 @@ export interface SessionConversation {
   sessionId: string;
   conversationId: string;
   file: string;
+  begunAt: Date | null;
 }
 
 export interface SessionRetitling {

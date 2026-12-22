@@ -1,6 +1,11 @@
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import { NextStepCommand } from "@repo/core/modules/flow/commands/next-step/next-step.command";
+import { StopRunCommand } from "@repo/core/modules/flow/commands/stop-run/stop-run.command";
 import { TrustStepCommand } from "@repo/core/modules/flow/commands/trust-step/trust-step.command";
+import {
+  FLOW_RUN_REPOSITORY,
+  type FlowRunRepositoryPort,
+} from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import {
   FLOW_DB,
   type FlowDb,
@@ -13,7 +18,11 @@ import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetFlowRunQuery } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query";
 import { ListFlowsQuery } from "@repo/core/modules/flow/queries/list-flows/list-flows.query";
 import { PrepareStepQuery } from "@repo/core/modules/flow/queries/prepare-step/prepare-step.query";
-import type { McpCode } from "@repo/core/modules/mcp-server/mcp-server.service";
+import {
+  type McpCode,
+  McpServerService,
+} from "@repo/core/modules/mcp-server/mcp-server.service";
+import { SessionOffException } from "@repo/core/modules/session/domain/session/session.exceptions";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
@@ -87,6 +96,16 @@ describe("FlowStepToolsService", () => {
 
   function runOf(sessionId = SESSION_ID) {
     return bed.queries.execute(new GetFlowRunQuery({ sessionId }));
+  }
+
+  function runRow() {
+    return bed.module
+      .get<symbol, FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+      .bySessionId(SESSION_ID);
+  }
+
+  async function stepOf() {
+    return (await runRow())?.stepAt(0) ?? null;
   }
 
   async function started(sessionId: string): Promise<Started> {
@@ -688,6 +707,155 @@ describe("FlowStepToolsService", () => {
             'command: "./bin/linked"\nargs: ["./tools/big.js","./tools"]\nsecrets: []\nnot shown: ["bin/linked, a symbolic link to /opt/linked, sha256 a1","tools/big.js, over 256 KiB, sha256 b2"]\n',
         },
       ]);
+    });
+  });
+
+  it("does not start the session of a run stopped while its servers started, and says the session is off", async () => {
+    await signedIn();
+    await created("/triage the login");
+    await vi.waitFor(async () => {
+      await expect(runOf()).resolves.not.toBeNull();
+    });
+    const admit = gateway.admit.bind(gateway);
+    const opened = Promise.withResolvers<void>();
+    vi.spyOn(gateway, "admit").mockImplementation(async (input) => {
+      await opened.promise;
+      return admit(input);
+    });
+
+    const starting = started(SESSION_ID).catch((error: unknown) => error);
+    await vi.waitFor(() => {
+      expect(gateway.admit).toHaveBeenCalledTimes(1);
+    });
+    const revoke = vi.spyOn(bed.module.get(McpServerService), "revoke");
+    const run = await bed.module
+      .get<symbol, FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+      .bySessionId(SESSION_ID);
+    await bed.commands.execute(new StopRunCommand({ runId: run?.id ?? "" }));
+    await vi.waitFor(() => {
+      expect(revoke).toHaveBeenCalledWith(SESSION_ID);
+    });
+    opened.resolve();
+
+    await expect(starting).resolves.toBeInstanceOf(SessionOffException);
+    await vi.waitFor(() => {
+      expect(gateway.routeOf("fake-step-token-1", "linear")).toBeNull();
+    });
+  });
+
+  it("fails the step of a server that cannot start, naming it, and its session does not start", async () => {
+    await signedIn();
+    await created("/triage the login");
+    await vi.waitFor(async () => {
+      await expect(runOf()).resolves.not.toBeNull();
+    });
+    const missing = new Error("spawn linear-mcp ENOENT");
+    vi.spyOn(bed.module.get(McpServerService), "grant").mockResolvedValue({
+      kind: "failed",
+      reason: "The MCP server linear did not start.",
+      err: missing,
+    });
+
+    await expect(started(SESSION_ID)).rejects.toBe(missing);
+
+    await vi.waitFor(async () => {
+      expect((await stepOf())?.status).toBe("failed");
+    });
+    expect((await stepOf())?.failure).toBe(
+      "The MCP server linear did not start.",
+    );
+  });
+
+  it("gives nothing to the step of a run stopped between the reading of the run and the grant", async () => {
+    await signedIn();
+    await created("/triage the login");
+    await vi.waitFor(async () => {
+      await expect(runOf()).resolves.not.toBeNull();
+    });
+    const worktrees = bed.module.get(WorktreeService);
+    const placeOf = worktrees.placeOf.bind(worktrees);
+    vi.spyOn(worktrees, "placeOf").mockImplementationOnce(async (taskId) => {
+      const run = await runRow();
+      await bed.commands.execute(new StopRunCommand({ runId: run?.id ?? "" }));
+      return placeOf(taskId);
+    });
+
+    await expect(started(SESSION_ID)).rejects.toBeInstanceOf(
+      SessionOffException,
+    );
+
+    expect(gateway.routeOf("fake-step-token-1", "linear")).toBeNull();
+    expect(bed.module.get(McpServerService).granted(SESSION_ID)).toBe(false);
+  });
+
+  it("opens the conversation of a step that ended even when its server cannot start", async () => {
+    await launched();
+    const run = await runRow();
+    await bed.commands.execute(new StopRunCommand({ runId: run?.id ?? "" }));
+    await vi.waitFor(() => {
+      expect(bed.module.get(McpServerService).granted(SESSION_ID)).toBe(false);
+    });
+    vi.spyOn(bed.module.get(McpServerService), "grant").mockResolvedValue({
+      kind: "failed",
+      reason: "The MCP server linear did not start.",
+      err: new Error("spawn linear-mcp ENOENT"),
+    });
+    await sessions.turn(SESSION_ID, "on");
+
+    const again = await started(SESSION_ID);
+
+    expect(again.args).not.toContain("--mcp-config");
+    expect((await stepOf())?.status).toBe("canceled");
+    expect((await stepOf())?.failure).toBeNull();
+    expect(bed.logger.entries).toContainEqual(
+      expect.objectContaining({
+        level: "warn",
+        message: "a step that ended opens without its MCP servers",
+      }),
+    );
+  });
+
+  it("starts no session without the tools of its step while its worktree is not ready", async () => {
+    await signedIn();
+    await created("/triage the login");
+    await vi.waitFor(async () => {
+      await expect(runOf()).resolves.not.toBeNull();
+    });
+    vi.spyOn(bed.module.get(WorktreeService), "placeOf").mockResolvedValueOnce(
+      null,
+    );
+
+    await expect(started(SESSION_ID)).rejects.toMatchObject({
+      code: "SCRIPT.WORKTREE_NOT_READY",
+    });
+
+    expect((await stepOf())?.status).toBe("running");
+  });
+
+  it("logs the run whose tools could not be taken back once its step ended", async () => {
+    await launched();
+    vi.spyOn(bed.module.get(McpServerService), "revoke").mockRejectedValue(
+      new Error("the gateway is gone"),
+    );
+
+    await bed.commands.execute(
+      new NextStepCommand({ sessionId: SESSION_ID, fromStep: 0 }),
+    );
+
+    const run = await bed.module
+      .get<symbol, FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+      .bySessionId(SESSION_ID);
+    await vi.waitFor(() => {
+      expect(bed.logger.entries).toContainEqual(
+        expect.objectContaining({
+          level: "error",
+          message: "the tools of a step that ended could not be taken back",
+          fields: expect.objectContaining({
+            runId: run?.id,
+            sessionId: SESSION_ID,
+          }),
+        }),
+      );
     });
   });
 });

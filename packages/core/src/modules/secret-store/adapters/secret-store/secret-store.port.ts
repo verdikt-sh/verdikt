@@ -30,5 +30,6 @@ export interface SecretStorePort {
   read(name: SecretName): Promise<SecretRead>;
   write(name: SecretName, write: SecretWrite): Promise<boolean>;
   forget(name: SecretName): Promise<void>;
+  replace(name: SecretName, write: SecretWrite): Promise<boolean>;
   canKeep(): Promise<boolean>;
 }

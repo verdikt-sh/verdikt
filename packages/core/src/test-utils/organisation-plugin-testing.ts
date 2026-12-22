@@ -1,4 +1,5 @@
 import type { InjectionToken } from "@nestjs/common";
+import type { TestingModule } from "@nestjs/testing";
 import { FakeOrganisationPluginAdapter } from "@repo/core/modules/organisation-plugin/adapters/organisation-plugin/fake-organisation-plugin.adapter";
 import { ORGANISATION_PLUGIN_PORT } from "@repo/core/modules/organisation-plugin/adapters/organisation-plugin/organisation-plugin.port";
 import { FAKE_ORGANISATION_ID } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
@@ -22,6 +23,7 @@ export interface PluginBedOptions {
 export class PluginServerStub {
   public pluginRepository: string | null = PLUGIN_REPOSITORY;
   public signedIn = true;
+  public link: ServerConnection["link"] = "reachable";
 
   public connections(): Promise<ServerConnection[]> {
     const connection = this.signedInConnection();
@@ -56,7 +58,7 @@ export class PluginServerStub {
             email: "alex@northwind.dev",
             role: "member",
           },
-          link: "reachable",
+          link: this.link,
           incompatibility: null,
         }
       : null;
@@ -68,6 +70,14 @@ export interface PluginOverrides {
   server: PluginServerStub;
   env: Record<string, string>;
   overrides: { provide: InjectionToken; useValue: unknown }[];
+}
+
+export function pluginServerOf(module: TestingModule): PluginServerStub {
+  const server: unknown = module.get(ServerService);
+  if (!(server instanceof PluginServerStub)) {
+    throw new TypeError("the bed runs no plugin server stub");
+  }
+  return server;
 }
 
 export function organisationPluginOverrides(

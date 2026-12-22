@@ -39,7 +39,7 @@ describe("StepInputDomainService", () => {
     expect(
       stepInputs.secretsLine({ missing: ["A"], unreadable: true }, "step"),
     ).toBe(
-      "Verdikt could not read the secrets kept on this device: unlock the keychain or check Settings › Secrets, then run the step again.\n",
+      "Verdikt could not read the secrets kept on this device: unlock the keychain, or enter them again in Settings › Secrets, then run the step again.\n",
     );
   });
 });

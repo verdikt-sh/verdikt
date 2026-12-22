@@ -16,6 +16,7 @@ const SHELF: SecretShelf = {
     },
   ],
   retired: ["xoxb-old-value"],
+  startedAgainAt: new Date("2026-09-30T08:00:00.000Z"),
 };
 
 describe("SecretShelfTextService", () => {
@@ -44,10 +45,20 @@ describe("SecretShelfTextService", () => {
         },
       ],
       retired: [],
+      startedAgainAt: null,
     });
   });
 
   it("reads nothing from a keychain entry it does not know, without saying what it held", () => {
     expect(mapper.fromKeychain("xoxb-not-json")).toBeNull();
+  });
+
+  it("reads a shelf kept before shelves could start again", () => {
+    const { value } = JSON.parse(mapper.toKeychain(SHELF));
+    const { startedAgainAt: _, ...before } = value;
+
+    expect(
+      mapper.fromKeychain(JSON.stringify({ v: 1, value: before })),
+    ).toEqual({ ...SHELF, startedAgainAt: null });
   });
 });

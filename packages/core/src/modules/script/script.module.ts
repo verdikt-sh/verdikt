@@ -4,6 +4,7 @@ import { CoreDatabaseModule } from "@repo/core/modules/database/database.module"
 import { CoreFlowSecretModule } from "@repo/core/modules/flow-secret/flow-secret.module";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import { CoreGitModule } from "@repo/core/modules/git/git.module";
+import { CoreOrganisationPluginModule } from "@repo/core/modules/organisation-plugin/organisation-plugin.module";
 import { CorePortModule } from "@repo/core/modules/port/port.module";
 import { InMemoryScriptDiskAdapter } from "@repo/core/modules/script/adapters/script-disk/in-memory-script-disk.adapter";
 import { NodeScriptDiskAdapter } from "@repo/core/modules/script/adapters/script-disk/node-script-disk.adapter";
@@ -50,6 +51,7 @@ import { ScriptViewService } from "@repo/core/modules/script/services/script-vie
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
 import { ShellPlaceService } from "@repo/core/modules/script/services/shell-place/shell-place.service";
 import { StartupTurnOffService } from "@repo/core/modules/script/services/startup-turn-off/startup-turn-off.service";
+import { StepContractService } from "@repo/core/modules/script/services/step-contract/step-contract.service";
 import { StepPlaceService } from "@repo/core/modules/script/services/step-place/step-place.service";
 import { StepScriptViewService } from "@repo/core/modules/script/services/step-script/step-script-view.service";
 import { StepScriptService } from "@repo/core/modules/script/services/step-script/step-script.service";
@@ -69,6 +71,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
 @Module({
   imports: [
     CoreWorktreeModule,
+    CoreOrganisationPluginModule,
     CorePortModule,
     CoreTrustModule,
     CoreTaskModule,
@@ -113,6 +116,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     GetScriptRunQueryHandler,
     ListTrustedReposQueryHandler,
     StepScriptViewService,
+    StepContractService,
     StepPlaceService,
     StepScriptService,
     LanePlaceService,

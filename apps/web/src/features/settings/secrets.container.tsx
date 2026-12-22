@@ -65,10 +65,14 @@ function NoPlace({
       />
     );
   }
-  const offered = messageOf("SECRET.FILE_OFFERED", {
-    device: THIS_DEVICE.device,
-    file: list.file,
-  });
+  const offered = messageOf(
+    list.unreadable ? "SECRET.FILE_INSTEAD" : "SECRET.FILE_OFFERED",
+    {
+      device: THIS_DEVICE.device,
+      keyring: THIS_DEVICE.keyring,
+      file: list.file,
+    },
+  );
   return (
     <Banner
       tone="warning"
@@ -83,6 +87,35 @@ function NoPlace({
           onClick: onKeepInFile,
           busy: keeping,
         },
+      ]}
+    />
+  );
+}
+
+function Unreadable({
+  enterable,
+  reading,
+  onReadAgain,
+  onEnterAgain,
+}: {
+  enterable: boolean;
+  reading: boolean;
+  onReadAgain: () => void;
+  onEnterAgain: () => void;
+}) {
+  const { text, detail, action } =
+    MESSAGES[enterable ? "SECRET.UNREADABLE_LOST" : "SECRET.UNREADABLE"];
+  return (
+    <Banner
+      tone="destructive"
+      role="alert"
+      edge="around"
+      icon={<CircleAlert aria-hidden="true" />}
+      title={text}
+      detail={detail}
+      actions={[
+        { label: action, busy: reading, onClick: onReadAgain },
+        ...(enterable ? [{ label: "Enter again", onClick: onEnterAgain }] : []),
       ]}
     />
   );
@@ -110,6 +143,8 @@ export function SecretsContainer() {
   const addButton = useRef<HTMLButtonElement>(null);
   const list = secrets.data;
   const place = list?.place ?? null;
+  const isPlaceless =
+    list?.place === null && (!list.unreadable || list.fileOffered);
 
   return (
     <Page>
@@ -121,25 +156,18 @@ export function SecretsContainer() {
           <p className="text-row-muted">{MESSAGES["SECRET.NOT_LOADED"].text}</p>
         )}
         {list?.unreadable === true && (
-          <Banner
-            tone="destructive"
-            role="alert"
-            edge="around"
-            icon={<CircleAlert aria-hidden="true" />}
-            title={MESSAGES["SECRET.UNREADABLE"].text}
-            detail={MESSAGES["SECRET.UNREADABLE"].detail}
-            actions={[
-              {
-                label: MESSAGES["SECRET.UNREADABLE"].action,
-                busy: secrets.isFetching,
-                onClick: () => {
-                  void secrets.refetch();
-                },
-              },
-            ]}
+          <Unreadable
+            enterable={place !== null}
+            reading={secrets.isFetching}
+            onReadAgain={() => {
+              void secrets.refetch();
+            }}
+            onEnterAgain={() => {
+              setEditing({ secret: null, opener: null });
+            }}
           />
         )}
-        {list !== undefined && place === null && (
+        {isPlaceless && (
           <NoPlace
             list={list}
             keeping={keepInFile.isPending}

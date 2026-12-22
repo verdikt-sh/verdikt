@@ -31,6 +31,10 @@ class SlowStore implements SecretStorePort {
     return Promise.resolve();
   }
 
+  public replace(name: SecretName, write: SecretWrite): Promise<boolean> {
+    return this.write(name, write);
+  }
+
   public canKeep(): Promise<boolean> {
     const probe = Promise.withResolvers<boolean>();
     this.probes.push(probe);
@@ -182,6 +186,36 @@ describe("SecretStoreService", () => {
 
     const silent = service.canKeep();
     await vi.advanceTimersByTimeAsync(10_000);
+
+    await expect(silent).resolves.toBe(false);
+  });
+
+  it("says a secret is lost when the keychain works and still does not decrypt it", async () => {
+    const asked = service.isLost("flow:secrets");
+    store.probes[0]?.resolve(true);
+    await vi.advanceTimersByTimeAsync(0);
+    store.reads[0]?.resolve(UNREADABLE);
+
+    await expect(asked).resolves.toBe(true);
+  });
+
+  it("does not say a secret is lost when the keychain decrypts it now", async () => {
+    const asked = service.isLost("flow:secrets");
+    store.probes[0]?.resolve(true);
+    await vi.advanceTimersByTimeAsync(0);
+    store.reads[0]?.resolve(KEPT);
+
+    await expect(asked).resolves.toBe(false);
+  });
+
+  it("does not say a secret is lost while the keychain refuses, or stays silent for 2 s", async () => {
+    const refused = service.isLost("flow:secrets");
+    store.probes[0]?.resolve(false);
+    await expect(refused).resolves.toBe(false);
+
+    const silent = service.isLost("flow:secrets");
+    store.probes[1]?.resolve(true);
+    await vi.advanceTimersByTimeAsync(2000);
 
     await expect(silent).resolves.toBe(false);
   });

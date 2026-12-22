@@ -31,7 +31,7 @@ const SECRET_CHIPS = {
   shell: { label: "shell", variant: "tag", add: false },
   limited: { label: "other flows only", variant: "caution", add: true },
   missing: { label: "missing", variant: "destructive", add: true },
-  unreadable: { label: "unreadable", variant: "destructive", add: false },
+  unreadable: { label: "unreadable", variant: "destructive", add: true },
 } as const satisfies Record<
   SecretFound,
   {

@@ -37,12 +37,20 @@ export { SKILL_LEVELS } from "@repo/core/modules/skill/domain/skill/skill.types"
 const CLAUDE_FOLDER = ".claude";
 const SKILLS_FOLDER = "skills";
 const SKILL_FILE = "SKILL.md";
+const NAMESPACE_SEPARATOR = ":";
 const PROJECT_SKILLS = `${CLAUDE_FOLDER}/${SKILLS_FOLDER}`;
 
 export interface ProjectSkillsInput {
   root: string;
   commit: string | null;
 }
+
+export interface SkillPlace {
+  path: string;
+  repoId: string;
+}
+
+export type SkillLeaving = "plugin" | "skill";
 
 function isSkillFile(path: string): boolean {
   const parts = path.split("/");
@@ -159,6 +167,39 @@ export class SkillService {
       personal: await this.disk.files(join(this.configFolder(), SKILLS_FOLDER)),
       organisation: null,
     });
+  }
+
+  public async leavingOf(
+    name: string,
+    place: SkillPlace,
+  ): Promise<SkillLeaving | null> {
+    const separator = name.indexOf(NAMESPACE_SEPARATOR);
+    if (separator < 1 || (await this.isHere(name, place))) {
+      return null;
+    }
+    const plugin = await this.plugins.currentFolder();
+    return plugin?.namespace === name.slice(0, separator) ? "skill" : "plugin";
+  }
+
+  private async isHere(
+    name: string,
+    { path, repoId }: SkillPlace,
+  ): Promise<boolean> {
+    if ((await this.fileOf(name, path)) !== null) {
+      return true;
+    }
+    const [plugin, ...skill] = name.split(NAMESPACE_SEPARATOR);
+    const [installed, { root }] = await Promise.all([
+      this.installedPlugins(),
+      this.repos.get(repoId),
+    ]);
+    return (
+      installed.some(
+        (candidate) =>
+          candidate.name === plugin &&
+          candidate.skills.includes(skill.join(NAMESPACE_SEPARATOR)),
+      ) || (await this.projectAtBase(root)).some((each) => each.name === name)
+    );
   }
 
   public async organisation(): Promise<Skill[]> {

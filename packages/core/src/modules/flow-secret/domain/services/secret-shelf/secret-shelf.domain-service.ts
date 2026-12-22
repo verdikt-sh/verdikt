@@ -49,6 +49,7 @@ export class SecretShelfDomainService {
     return {
       refused: null,
       shelf: {
+        ...shelf,
         secrets: [...others, secret].toSorted((left, right) =>
           left.name.localeCompare(right.name),
         ),
@@ -65,6 +66,7 @@ export class SecretShelfDomainService {
       return shelf;
     }
     return {
+      ...shelf,
       secrets: shelf.secrets.filter((kept) => kept.name !== name),
       retired: retiring(shelf.retired, before.value),
     };

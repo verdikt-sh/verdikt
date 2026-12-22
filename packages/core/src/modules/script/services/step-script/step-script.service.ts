@@ -29,12 +29,12 @@ import type { StepScriptEnding } from "@repo/core/modules/script/domain/step-scr
 import { FrozenScriptGateService } from "@repo/core/modules/script/services/frozen-script-gate/frozen-script-gate.service";
 import { LanePlaceService } from "@repo/core/modules/script/services/lane-place/lane-place.service";
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
+import { StepContractService } from "@repo/core/modules/script/services/step-contract/step-contract.service";
 import { StepPlaceService } from "@repo/core/modules/script/services/step-place/step-place.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
-import { VariantService } from "@repo/core/modules/variant/variant.service";
 import {
   type WorktreePlace,
   WorktreeService,
@@ -115,7 +115,7 @@ export class StepScriptService
     private readonly places: StepPlaceService,
     private readonly clock: ClockService,
     private readonly secrets: FlowSecretService,
-    private readonly variants: VariantService,
+    private readonly contracts: StepContractService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "script" });
@@ -238,26 +238,6 @@ export class StepScriptService
     return this.launched(run, { step, place });
   }
 
-  private contractOf(
-    { runKey, stepId, variant, taskId }: StepStart,
-    place: WorktreePlace,
-  ): Record<string, string> {
-    return {
-      ...(runKey === null ? {} : { VERDIKT_RUN: runKey }),
-      VERDIKT_STEP: stepId,
-      VERDIKT_VARIANT: variant?.label ?? "",
-      ...(variant === null
-        ? {}
-        : {
-            VERDIKT_ARTIFACTS_DIR: this.variants.artifactsFolderOf({
-              worktree: place.path,
-              taskId,
-              place: variant,
-            }),
-          }),
-    };
-  }
-
   private async refused(
     { script }: StepStart,
     place: WorktreePlace,
@@ -267,6 +247,7 @@ export class StepScriptService
       return {
         ending: "changed",
         ...NOT_RUN,
+        failure: verdict.failure,
         diff: this.trust.diffBetween(script.content, verdict.content ?? ""),
       };
     }
@@ -285,14 +266,13 @@ export class StepScriptService
       names: step.secrets,
     });
     if (secret.missing.length > 0) {
+      const line = this.stepInputs.secretsLine(secret, "step");
       this.watch.run(run.id);
       this.watch.take(run.id, {
         stream: "err",
-        bytes: new TextEncoder().encode(
-          this.stepInputs.secretsLine(secret, "step"),
-        ),
+        bytes: new TextEncoder().encode(line),
       });
-      return { ending: "code", ...NOT_RUN };
+      return { ending: "code", ...NOT_RUN, failure: line.trimEnd() };
     }
     return this.gate.fromCopy(script, async (path) => {
       const { command, args } = this.interpreters.interpreterOf({
@@ -352,7 +332,7 @@ export class StepScriptService
           VERDIKT_INPUT_ARGUMENTS: step.argument,
           VERDIKT_FLOW_DIR: this.gate.folderOf({ script, place: place.path }),
           VERDIKT_STEP_RUN_ID: run.id,
-          ...this.contractOf(step, place),
+          ...this.contracts.environmentOf(step, place),
         },
         input: JSON.stringify({
           inputs: this.stepInputs.inputsOf(step),

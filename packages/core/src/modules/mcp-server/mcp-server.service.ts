@@ -18,7 +18,7 @@ import {
   type McpCodePlace,
 } from "@repo/core/modules/mcp-server/services/mcp-approval/mcp-approval.service";
 import {
-  type McpGrant,
+  type McpGrantOutcome,
   type McpGrantRequest,
   McpGrantService,
 } from "@repo/core/modules/mcp-server/services/mcp-grant/mcp-grant.service";
@@ -39,7 +39,7 @@ export {
   type McpServer,
 } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
 export type { McpCodePlace } from "@repo/core/modules/mcp-server/services/mcp-approval/mcp-approval.service";
-export type { McpGrant } from "@repo/core/modules/mcp-server/services/mcp-grant/mcp-grant.service";
+export type { McpGrantOutcome } from "@repo/core/modules/mcp-server/services/mcp-grant/mcp-grant.service";
 export type { McpSignInStart } from "@repo/core/modules/mcp-server/services/mcp-sign-in/mcp-sign-in.service";
 export { NO_MCP_SERVERS } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.catalog";
 
@@ -70,7 +70,7 @@ export class McpServerService {
     return this.approvals.approvalOf(server, place);
   }
 
-  public grant(request: McpGrantRequest): Promise<McpGrant | null> {
+  public grant(request: McpGrantRequest): Promise<McpGrantOutcome> {
     return this.grants.grant(request);
   }
 

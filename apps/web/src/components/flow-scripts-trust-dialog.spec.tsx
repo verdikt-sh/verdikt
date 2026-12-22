@@ -231,7 +231,7 @@ it("names the secrets a flow needs, where each was found, and offers no way to s
     "SLACK_BOT_TOKENthis Mac",
     "NPM_TOKENmissingAdd",
     "SENTRY_TOKENother flows onlyAdd",
-    "SONAR_TOKENunreadable",
+    "SONAR_TOKENunreadableAdd",
   ]);
   expect(dialog).toHaveTextContent(
     "Looked up on this Mac, then in your shell.",
