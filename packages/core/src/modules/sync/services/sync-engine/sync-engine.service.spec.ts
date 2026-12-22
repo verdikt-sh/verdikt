@@ -14,6 +14,7 @@ import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-st
 import type {
   PushAnswer,
   PushBatch,
+  SyncMutation,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
   ServerSessionEndedException,
@@ -31,6 +32,7 @@ import type { SyncOrganisationAggregate } from "@repo/core/modules/sync/domain/s
 import { SyncEngineService } from "@repo/core/modules/sync/services/sync-engine/sync-engine.service";
 import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outboxes/sync-outboxes.service";
 import { SyncPokeService } from "@repo/core/modules/sync/services/sync-poke/sync-poke.service";
+import type { RefusalNotice } from "@repo/core/modules/sync/services/sync-refusal/sync-refusal.types";
 import { SyncStatusService } from "@repo/core/modules/sync/services/sync-status/sync-status.service";
 import { CoreSyncModule } from "@repo/core/modules/sync/sync.module";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
@@ -123,6 +125,22 @@ function answeredEach(
     });
 }
 
+function refusedAsNotOwner(
+  refuses: (mutation: SyncMutation) => boolean,
+): Pusher {
+  return ({ mutations }) =>
+    Promise.resolve({
+      kind: "pushed",
+      lastMutationId: mutations.at(-1)?.id ?? 0,
+      reached: 0,
+      results: mutations.map((mutation) => ({
+        id: mutation.id,
+        outcome: refuses(mutation) ? "refused" : "applied",
+        code: refuses(mutation) ? "SYNC.NOT_OWNER" : null,
+      })),
+    });
+}
+
 function commentId(index: number): string {
   return `0190a3c2-7b1e-7c00-8000-0000000c${String(index).padStart(4, "0")}`;
 }
@@ -141,6 +159,7 @@ describe("SyncEngineService", () => {
   let pusher: Pusher | null;
   let attempts: PushBatch[];
   let applied: PushBatch[];
+  let stopWatching: (() => void)[];
 
   beforeEach(async () => {
     directory = await mkdtemp(join(tmpdir(), "verdikt-sync-engine-"));
@@ -166,6 +185,7 @@ describe("SyncEngineService", () => {
     pusher = null;
     attempts = [];
     applied = [];
+    stopWatching = [];
     const toServer = server.pushMutations.bind(server);
     vi.spyOn(server, "pushMutations").mockImplementation(({ orgId, batch }) => {
       attempts.push(batch);
@@ -181,6 +201,9 @@ describe("SyncEngineService", () => {
   });
 
   afterEach(async () => {
+    for (const stop of stopWatching) {
+      stop();
+    }
     await bed.module.close();
     await rm(directory, { recursive: true, force: true });
   });
@@ -234,6 +257,22 @@ describe("SyncEngineService", () => {
     await statuses.refresh();
     const { status } = await statuses.current();
     return status.state;
+  }
+
+  function watchRefusalNotices(): RefusalNotice[] {
+    const seen: RefusalNotice[] = [];
+    const left = new AbortController();
+    void (async () => {
+      for await (const refusal of bed.module
+        .get(SyncService)
+        .watchRefusalNotices({ signal: left.signal })) {
+        seen.push(refusal);
+      }
+    })();
+    stopWatching.push(() => {
+      left.abort();
+    });
+    return seen;
   }
 
   async function disconnect(): Promise<void> {
@@ -697,6 +736,145 @@ describe("SyncEngineService", () => {
       );
     });
 
+    it("drops a write the server refuses as not its owner's, logs an error with its task and the code, and tells it once", async () => {
+      await bed.createTask({ index: 1, title: "Fix the login" });
+      await bed.createTask({ index: 2, title: "Ship the export" });
+      await connect();
+      const notices = watchRefusalNotices();
+      pusher = refusedAsNotOwner(({ args }) => args.id === documentTaskId(1));
+
+      await bed.turnTask({ index: 1, state: "off" });
+      await bed.turnTask({ index: 2, state: "off" });
+      await engine.wake(null);
+
+      await vi.waitFor(() => {
+        expect(notices).toEqual([
+          { orgId: member.orgId, title: "Fix the login", refusals: 1 },
+        ]);
+      });
+      await expect(outboxes.of("tasks").waiting(member.orgId)).resolves.toBe(0);
+      expect(
+        bed.logger.entries.filter(({ level }) => level === "error"),
+      ).toContainEqual(
+        expect.objectContaining({
+          message: "the server refused a mutation as not this member's",
+          fields: expect.objectContaining({
+            taskId: documentTaskId(1),
+            code: "SYNC.NOT_OWNER",
+          }),
+        }),
+      );
+      expect(bed.logger.messages("warn")).not.toContain(
+        "the server refused a change",
+      );
+    });
+
+    it("groups what the server refuses as not its owner's in one run, named by its task, a comment's through its thread", async () => {
+      await bed.createTask({ index: 1, title: "Fix the login" });
+      await bed.createTask({ index: 2, title: "Ship the export" });
+      await writeCommentThread(bed.commands, {
+        threadId: commentId(10),
+        taskId: documentTaskId(1),
+        path: ".verdikt/tasks/fix-the-login/plan.md",
+        commentIds: [commentId(11)],
+      });
+      const notices = watchRefusalNotices();
+      pusher = refusedAsNotOwner(
+        ({ name, args }) =>
+          (name === "task.save" && args.id === documentTaskId(1)) ||
+          name === "commentThread.save" ||
+          name === "comment.save",
+      );
+
+      await connect();
+
+      await vi.waitFor(() => {
+        expect(notices).toEqual([
+          { orgId: member.orgId, title: "Fix the login", refusals: 3 },
+        ]);
+      });
+      expect(
+        bed.logger.entries
+          .filter(({ level }) => level === "error")
+          .map(({ fields }) => fields.taskId),
+      ).toEqual([documentTaskId(1), documentTaskId(1), documentTaskId(1)]);
+    });
+
+    it("counts the changes refused as not their owner's when they belong to several tasks", async () => {
+      await bed.createTask({ index: 1, title: "Fix the login" });
+      await bed.createTask({ index: 2, title: "Ship the export" });
+      await connect();
+      const notices = watchRefusalNotices();
+      pusher = refusedAsNotOwner(() => true);
+
+      await bed.turnTask({ index: 1, state: "off" });
+      await bed.turnTask({ index: 2, state: "off" });
+      await engine.wake(null);
+
+      await vi.waitFor(() => {
+        expect(notices).toEqual([
+          { orgId: member.orgId, title: null, refusals: 2 },
+        ]);
+      });
+    });
+
+    it("joins the refusals of several runs in the notice a page has not read yet", async () => {
+      await bed.createTask({ index: 1, title: "Fix the login" });
+      await bed.createTask({ index: 2, title: "Ship the export" });
+      await connect();
+      pusher = refusedAsNotOwner(() => true);
+
+      await bed.turnTask({ index: 1, state: "off" });
+      await engine.wake(null);
+      await bed.turnTask({ index: 2, state: "off" });
+      await engine.wake(null);
+      const notices = watchRefusalNotices();
+
+      await vi.waitFor(() => {
+        expect(notices).toEqual([
+          { orgId: member.orgId, title: null, refusals: 2 },
+        ]);
+      });
+    });
+
+    it("keeps the title in the notice a page has not read yet when the runs refused the same task", async () => {
+      await bed.createTask({ index: 1, title: "Fix the login" });
+      await connect();
+      pusher = refusedAsNotOwner(() => true);
+
+      await bed.turnTask({ index: 1, state: "off" });
+      await engine.wake(null);
+      await bed.turnTask({ index: 1, state: "on" });
+      await engine.wake(null);
+      const notices = watchRefusalNotices();
+
+      await vi.waitFor(() => {
+        expect(notices).toEqual([
+          { orgId: member.orgId, title: "Fix the login", refusals: 2 },
+        ]);
+      });
+    });
+
+    it("tells nothing of a write refused with another code", async () => {
+      await bed.createTask({ index: 1, title: "Fix the login" });
+      await connect();
+      const notices = watchRefusalNotices();
+      pusher = answeredEach(() => "refused");
+
+      await bed.turnTask({ index: 1, state: "off" });
+      await engine.wake(null);
+      expect(bed.logger.messages("error")).toEqual([]);
+      pusher = refusedAsNotOwner(() => true);
+      await bed.turnTask({ index: 1, state: "on" });
+      await engine.wake(null);
+
+      await vi.waitFor(() => {
+        expect(notices).toEqual([
+          { orgId: member.orgId, title: "Fix the login", refusals: 1 },
+        ]);
+      });
+    });
+
     it.each([
       ["applied", false],
       ["refused", true],
@@ -725,6 +903,32 @@ describe("SyncEngineService", () => {
         ).toBe(warned);
       },
     );
+
+    it("keeps the rule of the resolutions for one refused as not this member's: a warning, and nothing told", async () => {
+      await bed.createTask({ index: 1, title: "Fix the login" });
+      await connect();
+      await resolveTheirThread(bed.module, {
+        ...member,
+        threadId: commentId(90),
+        taskId: documentTaskId(1),
+      });
+      const notices = watchRefusalNotices();
+      pusher = refusedAsNotOwner(() => true);
+
+      await engine.wake(null);
+      expect(bed.logger.messages("warn")).toContain(
+        "the server refused a change",
+      );
+      expect(bed.logger.messages("error")).toEqual([]);
+      await bed.turnTask({ index: 1, state: "off" });
+      await engine.wake(null);
+
+      await vi.waitFor(() => {
+        expect(notices).toEqual([
+          { orgId: member.orgId, title: "Fix the login", refusals: 1 },
+        ]);
+      });
+    });
 
     it("realigns on the number the server gives back after a gap, and tries once more", async () => {
       await bed.createTask({ index: 1, title: "Fix the login" });

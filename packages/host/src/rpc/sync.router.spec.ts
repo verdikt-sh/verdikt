@@ -250,6 +250,30 @@ describe("the sync status over the host router", () => {
     });
   });
 
+  it("ends the host's stream of refusals as soon as the page leaves it", async () => {
+    const watch = vi.spyOn(app.get(SyncService), "watchRefusalNotices");
+    const controller = new AbortController();
+    const stream = await client.sync.watchRefusalNotices(undefined, {
+      signal: controller.signal,
+    });
+    const next = stream.next().catch(() => null);
+    await vi.waitFor(() => {
+      expect(watch).toHaveBeenCalledOnce();
+    });
+    const hosted = watch.mock.results[0]?.value as AsyncGenerator;
+
+    controller.abort();
+
+    await vi.waitFor(() => {
+      expect(watch.mock.calls[0]?.[0]?.signal?.aborted).toBe(true);
+    });
+    await next;
+    await expect(hosted.next()).resolves.toEqual({
+      done: true,
+      value: undefined,
+    });
+  });
+
   it("announces the tasks, documents and comments that would go to the server", async () => {
     app.get(SystemService).markReady();
     const fakes = fakeTaskCreationOf(app);

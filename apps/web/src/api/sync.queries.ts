@@ -1,4 +1,9 @@
-import type { SyncStatus, SyncStatusSnapshot } from "@repo/sdk";
+import type {
+  ServerConnection,
+  RefusalNotice,
+  SyncStatus,
+  SyncStatusSnapshot,
+} from "@repo/sdk";
 import {
   type QueryClient,
   useQuery,
@@ -6,14 +11,17 @@ import {
 } from "@tanstack/react-query";
 import { useEffect, useEffectEvent } from "react";
 
+import { connectionOf } from "~/hooks/use-current-connection";
 import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
 import { followAgainOnce } from "~/lib/follow-again-once";
 import { orpc } from "~/lib/host";
 import {
   archivedQuery,
+  serverQuery,
   syncStatusQuery,
   taskListQuery,
 } from "~/lib/host-queries";
+import { loadQuery } from "~/lib/load-query";
 
 export type SyncUploaded = { tasks: number; documents: number };
 
@@ -26,6 +34,14 @@ type Follow = {
   see: SeeStatus;
   signal: AbortSignal;
 };
+
+type Refused = (notice: RefusalNotice, connection: ServerConnection) => void;
+
+interface FollowRefusalNotices {
+  queryClient: QueryClient;
+  refused: Refused;
+  signal: AbortSignal;
+}
 
 function watchUploads(onUploaded: (uploaded: SyncUploaded) => void): SeeStatus {
   let upload: Upload | null = null;
@@ -103,6 +119,70 @@ export function useSyncStatusFeed(
       signal: stop.signal,
       follow: (signal) => follow({ queryClient, see, signal }),
       rereads: syncStatusQuery().queryKey,
+    });
+    return () => {
+      stop.abort();
+    };
+  }, [connection, queryClient]);
+}
+
+async function connectionOfNotice(
+  queryClient: QueryClient,
+  { orgId }: RefusalNotice,
+): Promise<ServerConnection | null> {
+  const known = connectionOf(
+    queryClient.getQueryData(serverQuery().queryKey),
+    orgId,
+  );
+  if (known !== null) {
+    return known;
+  }
+  try {
+    const server = await loadQuery(queryClient, {
+      ...serverQuery(),
+      staleTime: 0,
+    });
+    return connectionOf(server, orgId);
+  } catch (error) {
+    console.error(
+      "Verdikt could not read the server of a refusal notice.",
+      error,
+    );
+    return null;
+  }
+}
+
+async function followRefusalNotices({
+  queryClient,
+  refused,
+  signal,
+}: FollowRefusalNotices): Promise<void> {
+  const notices = await orpc.sync.watchRefusalNotices.call(undefined, {
+    signal,
+  });
+  for await (const notice of notices) {
+    const connection = await connectionOfNotice(queryClient, notice);
+    if (connection !== null) {
+      refused(notice, connection);
+    }
+  }
+}
+
+export function useRefusalNotices(onRefused: Refused): void {
+  const queryClient = useQueryClient();
+  const connection = useHostConnectionStatus();
+  const refused = useEffectEvent(onRefused);
+  useEffect(() => {
+    if (connection !== "connected") {
+      return;
+    }
+    const stop = new AbortController();
+    void followAgainOnce(queryClient, {
+      name: "sync refusal notices",
+      signal: stop.signal,
+      follow: (signal) =>
+        followRefusalNotices({ queryClient, refused, signal }),
+      rereads: serverQuery().queryKey,
     });
     return () => {
       stop.abort();
