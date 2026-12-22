@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797971878233,
+  "lastUpdate": 1797973609386,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -58618,6 +58618,624 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 617.799505,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "7e083504eaaf1fb04929c5f7c0fbf64e62abbd79",
+          "message": "fix(server): an organisation keeps one member on a Mac (#360)\n\nCloses #354\nPart of #218\n\n## Summary\n\n**Before**: on a Mac connected to an organisation as member A, accepting\nan invitation link for it, or connecting as member B in Settings, signs\nthe app in as B without a word. This Mac's work then moves to B: rows\nare restamped, refused by the server as `NOT_OWNER`, dropped, and shown\ntwice.\n**After**: an organisation keeps one member on a Mac, its **Holder**. A\nsign-in as anyone else is refused, on Join and on Connect, with who\nholds it and what to do: disconnect first, or remove the organisation\nfrom this Mac. Join says \"You're already in {organisation}\" when this\nMac already holds the link's server.\n\n## Screenshots\n\n| | Before | After |\n| --- | --- | --- |\n| Join while connected |\n![](https://github.com/verdikt-sh/verdikt/blob/9523400eb27ca05b4bd95c3f121604ee23bf60fc/join-while-connected-before-light.png?raw=true)\n|\n![](https://github.com/verdikt-sh/verdikt/blob/9523400eb27ca05b4bd95c3f121604ee23bf60fc/join-while-connected-after-light.png?raw=true)\n|\n| Connect as another member |\n![](https://github.com/verdikt-sh/verdikt/blob/9523400eb27ca05b4bd95c3f121604ee23bf60fc/connect-other-member-before-light.png?raw=true)\n|\n![](https://github.com/verdikt-sh/verdikt/blob/9523400eb27ca05b4bd95c3f121604ee23bf60fc/connect-other-member-after-light.png?raw=true)\n|\n\n<details><summary>Dark theme</summary>\n\n| | Before | After |\n| --- | --- | --- |\n| Join while connected |\n![](https://github.com/verdikt-sh/verdikt/blob/9523400eb27ca05b4bd95c3f121604ee23bf60fc/join-while-connected-before-dark.png?raw=true)\n|\n![](https://github.com/verdikt-sh/verdikt/blob/9523400eb27ca05b4bd95c3f121604ee23bf60fc/join-while-connected-after-dark.png?raw=true)\n|\n| Connect as another member |\n![](https://github.com/verdikt-sh/verdikt/blob/9523400eb27ca05b4bd95c3f121604ee23bf60fc/connect-other-member-before-dark.png?raw=true)\n|\n![](https://github.com/verdikt-sh/verdikt/blob/9523400eb27ca05b4bd95c3f121604ee23bf60fc/connect-other-member-after-dark.png?raw=true)\n|\n\n</details>\n\nBefore, Connect switched silently to the other member (the org page\nshows Sam). The Join refusal after submit (no session left, \"Remove\n{organisation} from {device}\") is covered by specs, not captured.\n\n## File map\n\n> [!IMPORTANT]\n> **Review 19 files, ~1165 lines, top to bottom.** The tests and the\nplumbing are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n**[`packages/core/src/modules/server/domain/services/holder/holder.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-47bb5b13cd54ff4e43bfb32687f1b529290bb0b31b321c74564f442cb699dfa2)**\n| +54 −0 | The rule: who the Holder of an organisation is, refuse\nanother member, name the Holder for the refusal |\n| 🟢 |\n**[`packages/core/src/modules/server/services/session-adoption/session-adoption.service.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-25e9612ac8ecc41f1ea6df288fb2fe0008f65c8fb9e62ed06548233f6441c3a1)**\n| +160 −0 | Adopts each new session: reads the Holders (live session +\n`HolderSource`) and the directory, throws `ServerOtherMemberException`,\nsigns the refused session out |\n| 🟡 |\n**[`packages/core/src/modules/server/server.service.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-17d88bb15c749dcceb2563a1157fe1e4b4b4ba37f28ff5c147bfab9b8c1f4f80)**\n| +12 −78 | `adopt` moves to `SessionAdoptionService`;\n`answerHoldersWith` registers the Holder source |\n| 🟢 |\n**[`packages/core/src/modules/sync/services/sync-holder/sync-holder.service.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-2d096e5b337417403e250c49dd72cb04cfdd3a88456f01305ff99e5d69c263f4)**\n| +31 −0 | The sync module answers the Holders from `sync_organisation`\n|\n| 🟡 |\n**[`packages/core/src/modules/server/domain/server/server.exceptions.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-a1af56252bf2f2e4e0a63f015c883954904c2342699c2b3e6754285c545ed632)**\n| +11 −0 | `ServerOtherMemberException`, with public metadata `{orgId,\norganisation, name, email}` |\n| 🟡 |\n**[`packages/core/src/modules/server/domain/member-directory/member-directory.aggregate.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-72deabb9542449494f4d7a89f2fe52f94e629992d3dc635a661a34bf5a661a1d)**\n| +20 −1 | Keeps the email of a member who signed in here; `memberOf`\nreads it back |\n| 🟡 |\n**[`packages/core/src/modules/server/services/member-directory/member-directory.service.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-3d028fcf24ae1f0753e5412644b2856d24bf65cdb5af0ebf3f1723df53809e9d)**\n| +23 −3 | Writes the email at refresh, reads a member without a session\n|\n| 🟡 |\n**[`packages/host/src/rpc/rpc.server.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-2faa913c39c94f19aaacec32161cb65300da34930a679537c4f4161f8037450a)**\n| +8 −1 | Public exception metadata travels as the `data` of the\n`ORPCError` |\n| 🟡 |\n**[`packages/sdk/src/exception-codes.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-3e0eef520c8bb6881edda34eb56886447dc4f96c6beb7027368701e0de1f873b)**\n| +34 −0 | `exceptionDataOf(error, code)`, typed per code |\n| 🟢 |\n**[`apps/web/src/hooks/use-other-member-refusal.tsx`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-9e9d0c5c31a5da67270fed6ac8cb94e6db57608035c436b398dfaf4f4bb13cb0)**\n| +122 −0 | The one place that turns a refusal into a line: connected →\n\"Disconnect it first.\", no session → \"Remove {organisation} from\n{device}\", where `{device}` names this device as the app does elsewhere\n(`THIS_DEVICE`) |\n| 🟡 |\n**[`apps/web/src/features/server/join.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-23fee08bfd1b040ac8591c2ad9be258888764bd48edad09a69c2a6901a480c3c)**\n| +120 −35 | Join: \"already connected\" card when this Mac holds the\nlink's server, refusal after submit |\n| 🟢 |\n**[`apps/web/src/features/server/components/already-connected.tsx`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-699456a3b6ed60ff653cfef5b857c8ae3b99df70be9752bd9318544942aa64ce)**\n| +126 −0 | The \"You're already in {organisation}\" card, which names\nthis device through `THIS_DEVICE` |\n| 🟡 |\n**[`apps/web/src/features/server/components/join-form.tsx`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-92477cc91671c125090140f84084caec08733b7d194da9c7919b5789c49266b3)**\n| +73 −41 | Refused state of the form |\n| 🟡 |\n**[`apps/web/src/features/settings/connect.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-18acf543a63f51781668b28b28a6f14d97ceff9f79fa5f24b9b58ed8f75d6332)**\n| +60 −41 | Connect shows the refusal instead of switching member |\n| 🟡 |\n**[`apps/web/src/lib/messages.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-0cb1d268e5f0c940ed0caff6c03af5d566c9ebfb1342898ed5577e7fd53c1f3f)**\n| +19 −0 | One `failureCodeOf`; spreads the refusal copies |\n| 🟢 |\n**[`apps/web/src/lib/other-member-messages.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-36e4f0b7b3db0292792da7d472b42b5759663297827b58396476ec6836135f5c)**\n| +35 −0 | Copy of the refusals, with a `{device}` placeholder; in its\nown file because `messages.ts` would pass 500 lines |\n| 🟡 |\n**[`apps/web/src/api/server.queries.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-d384c9abe914b076499deeb6455e22cfc010ef0926694c34036f58d6f89152f8)**\n| +17 −5 | `useKnownConnections`: one reading of the connections, `null`\nwhile unknown |\n| 🟢 |\n**[`docs/adr/0230-one-member-per-organisation.md`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-cb41a15d641fe573961278b5dd87a97f3d72a15f9a5119a0440927cc285c248f)**\n| +15 −0 | Decision: one member per organisation on a device |\n| 🟢 |\n**[`docs/adr/0231-public-exception-metadata-reaches-the-page.md`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-e8d5172d6da6880a0ebd67f9cc9d6164ab578aa95f21694dd0177d5c2913b358)**\n| +13 −0 | Decision: public exception metadata reaches the page |\n\n<details><summary>Tests: 23 files, +1560 −47</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟢 |\n[`packages/core/src/modules/server/domain/services/holder/holder.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-ad1e0816a0783d2d3643062df96471a685f344094aa2fb8e3714e4e0c2e6559b)\n| +125 −0 | Refused only for another member; the leftover two-member\nstate is no dead end |\n| 🟢 |\n[`packages/core/src/modules/server/services/session-adoption/session-adoption.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-3761a8662fecdf0d52acfa724afc0d7e79e79561560c55ee5c484011d886a4af)\n| +226 −0 | Connect and Join refuse another member, keep the live\nsession, sign the new one out |\n| 🟢 |\n[`packages/core/src/modules/sync/services/sync-holder/sync-holder.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-7dd2e39aa6e9f115581eb36e3261ccbb2b5497da9cd9671b263e24eb60e6b4e9)\n| +84 −0 | Holders read from the sync organisation; `leaving` rows\nignored |\n| 🟢 |\n[`packages/core/src/modules/sync/services/sync-leave/sync-leave-offline.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-1c93b6c3ee6b7e7b1908504f63636e3b9544ed4e33d9925a227ccc4262e9098f)\n| +76 −0 | Remove works offline and without a session |\n| 🟡 |\n[`packages/core/src/modules/server/domain/member-directory/member-directory.aggregate.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-11f4e09cf3b3a810d821cfcdead80faa32e65a9e9b87f1fc44373477dbed4214)\n| +48 −0 | Emails kept across refreshes |\n| 🟡 |\n[`packages/core/src/modules/server/services/member-directory/member-directory.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-41f07c72bcb54b2c9e0f75826f5c34fbff81e08ca945c1c472e0cd9b1c0a5c1a)\n| +35 −1 | Email written for the session's member |\n| 🟡 |\n[`packages/core/src/modules/server/database/member-directory/member-directory.repository.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-4965f0cb6882e3960b9b6527871bd9aae8e5cf206f0e4bd7cdb9ca0cd09c2ca2)\n| +23 −0 | Email column round-trips |\n| 🟡 |\n[`packages/core/src/modules/server/services/access-link/access-link.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-db577318f949c3c6fe3681550eb9c202172edd22eea09d9a0a07fa3627a466a0)\n| +26 −6 | The link carries the server origin |\n| 🟡 |\n[`packages/core/src/modules/server/server.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-1a02b61309be3b7c3b2481c8c4e271e281bae57921ce65a5db360a1078d41b68)\n| +4 −17 | Adoption cases moved to their own spec |\n| 🟡 |\n[`packages/core/src/modules/friction/friction.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-6ac45a1848af8173994039365b389d868378f5640acf92e5e7135bfa0a077da5)\n| +4 −1 | Disconnects Alex before Sam connects |\n| 🟡 |\n[`packages/core/src/libs/exceptions/exception.codes.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-53b95dbadca25b788dee01370ec9a7fc417b180a04fea2628984475470655e93)\n| +1 −0 | New code listed |\n| 🟡 |\n[`packages/host/src/rpc/host.router.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-bad0fbc4c24c963b2c111ee9f0330662aacf1a129c2aaa0f4faa7a0b759d2693)\n| +39 −1 | Public metadata reaches the client as `data`; private stays\nhidden |\n| 🟡 |\n[`packages/host/src/rpc/server.router.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-056868cfe96726177ff0a8c29ba026016f16ff3c2acd03874c3ac916398c9ebe)\n| +5 −2 | Origin in the inspected link |\n| 🟡 |\n[`packages/host/src/rpc/mappers/server.mapper.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-5d892ebcf512ed205e9801b134070151bd0c2957288eceeb079564a6a0d29537)\n| +7 −2 | Origin mapped |\n| 🟡 |\n[`apps/web/src/features/server/components/join.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-aaf8803f5a5786e74b4929d3bc634882adb25eb480f0e23bea334a3bd7dc0d54)\n| +329 −2 | Card vs form, refusal copies, Remove, unknown connections |\n| 🟡 |\n[`apps/web/src/features/settings/components/connect.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-07c01875fe484bd23643a4441f22b3cc9259ef9b2160499b03bffc48a4ecc40d)\n| +211 −8 | Refusal lines on Connect, unknown connections |\n| 🟢 |\n[`apps/web/src/features/server/components/already-connected.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-176bf46cb5e95096a27a5c6cf0d810f68eac103cad07ef215db766607e62fab4)\n| +124 −0 | Card content and its actions |\n| 🟡 |\n[`apps/web/src/features/server/components/join-form.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-1ad8756b5fa5b14eabae2bb9968459e6ab8c7fb6dc054e7fb491eac37b44156c)\n| +34 −0 | Refused state |\n| 🟡 |\n[`apps/web/src/lib/messages.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-ab72e022dd7dad312836873a33d763bd63a2e397625b3fae49c7d6a7c7f81aa2)\n| +113 −1 | Copies, `{device}` and fallbacks |\n| 🟢 |\n[`apps/web/src/components/message-with-action.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-d50048dabc99aefe38e64400db5108aaf807a8aaf742ae428b24cc7d9660357b)\n| +51 −0 | Action inside the sentence |\n| 🟡 |\n[`apps/web/src/features/settings/components/connect-form.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-48ea3bf9f5f0721b1dc2df16d615e63fbf86637a0d6e8a737bbcafe884d22cba)\n| +2 −2 | Follows the error line change |\n| 🟢 |\n[`apps/web/src/components/disconnect-dialog.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-529484bfd45197b0aff1ae27a40550ea317297472faba19174182dd767212647)\n| +1 −1 | Moved with the dialog |\n| 🟡 |\n[`apps/desktop/e2e/join.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-80d6162ffe144444edd42e6ab8b6ea0d51b17a710d368817dd1b778d8cea16a9)\n| +11 −3 | Join while connected shows the card |\n\n</details>\n\n<details><summary>Plumbing: 32 files, +135 −27</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🔴 | `apps/web/src/features/settings/components/disconnect-dialog.tsx`\n| — | Moved to `components/` |\n| 🔴 |\n`apps/web/src/features/settings/components/disconnect-dialog.spec.tsx` |\n— | Moved to `components/` |\n| 🔴 | `apps/web/src/features/settings/lib/role-labels.ts` | — | Moved to\n`lib/` |\n| 🟢 |\n[`apps/web/src/components/disconnect-dialog.tsx`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-16710d2f8c8060642b2b5337405a556b06366be4f04a0fb46bae4fc54efecb6a)\n| +0 −0 | Moved from `features/settings/components/` (feature\nboundaries) |\n| 🟢 |\n[`apps/web/src/lib/role-labels.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-b96ae1b71aa906de92f26483e24e2eef0bd5192f855b5c48f10ddf35528f68c7)\n| +0 −0 | Moved from `features/settings/lib/` |\n| 🟢 |\n[`apps/web/src/components/other-member-line.tsx`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-5055e6d5d220fead3b9992d809975f6614a28bc001d2f86c29d39e3f1248e29e)\n| +25 −0 | The refusal sentence with its link |\n| 🟢 |\n[`apps/web/src/components/message-with-action.tsx`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-9d91e09972d725ec4c157f801a5b68cfbec942bd2e870fcbad30424ab9b79b2a)\n| +19 −0 | Places the action inside the sentence |\n| 🟡 |\n[`apps/web/src/components/error-line.tsx`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-58ee2dc3769a9850f06d1969bbb7f08576090e216de6b3cc6eca40f5ed524794)\n| +2 −1 | `text` takes a node |\n| 🟡 |\n[`apps/web/src/components/ui/button.tsx`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-7eedccc2b49d7116e34e431c4d35c952723c7d4101de809118aeb956cf37a822)\n| +1 −0 | `sentence-link` variant |\n| 🟡 |\n[`apps/web/src/hooks/use-current-organisation.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-6fd750f2751977c4e0bb74806e106c803f33cfeb2aa9654c7c0b7f544008fa0d)\n| +9 −0 | `useOpenOrganisation` |\n| 🟡 |\n[`apps/web/src/features/settings/components/connect-form.tsx`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-aee270c238265362b235b34df22161212516594449b0aaa4b76dbd8a3cb300a7)\n| +2 −2 | Error line as a node |\n| 🟡 |\n[`apps/web/src/features/settings/components/member-row.tsx`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-25c2382c6cbaec4f8886fa7437002911cfd7556284646051e32b3cf371ce49ca)\n| +1 −1 | Import path |\n| 🟡 |\n[`apps/web/src/features/settings/components/organization-card.tsx`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-c0d06279c0b0b4e0a8d4682d0202fa3965d15de7d8865015a73d33f5f1ef7d0f)\n| +1 −1 | Import path |\n| 🟡 |\n[`apps/web/src/features/settings/organization.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-b25c02ad411a84dc03e6b64a902f27e6b558b98b220b17897b92380abb53eeda)\n| +1 −1 | Import path |\n| 🟡 |\n[`packages/core/src/modules/server/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-1719e43f53d3fe3cbfd90755478c8fe2b6b9a1469d7bf6a63252436ec50d7b39)\n| +6 −2 | **Holder**, email in **Member directory** |\n| 🟡 |\n[`GLOSSARY-MAP.md`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-59bc155392c3d03ca630bd907ac84c9a07d842dbf9de33ead54f8087b0c87ec0)\n| +1 −1 | Server → Sync names `SyncHolderService` |\n| 🟡 |\n[`packages/core/src/modules/server/domain/server/server.types.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-bd0a0cef7fafb15ed92c485696fd8b0a0a50e1e8fd8a3b110cbc6ac4512aefb7)\n| +7 −0 | `OrganisationHolder` |\n| 🟡 |\n[`packages/core/src/modules/server/domain/member-directory/member-directory.types.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-f3720777f0235eec635ebce97f5cf75cfedd68403e70d4d03420b855d7a7df3b)\n| +11 −0 | `KnownMember`, `SessionMember`, email on an entry |\n| 🟡 |\n[`packages/core/src/modules/server/mappers/member-directory.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-df156ad61de0ce51e91420f439b0f0fef7516c4a9545abe4ea7617f4eb989789)\n| +2 −0 | Email column |\n| 🟡 |\n[`packages/core/src/modules/server/database/member-directory/member-directory.repository.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-e680c54f090109f79b52c5fc2992a8efc805d85a3da066568dc2038ab0cb0b4a)\n| +1 −0 | Email column |\n| 🟡 |\n[`packages/core/src/modules/server/server.module.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-f5603f25204522a02662bfc1f62e087ff9921e0406c436145921ea02c9cfc752)\n| +4 −0 | Registers the new services |\n| 🟡 |\n[`packages/core/src/modules/server/services/access-link/access-link.service.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-3b4d2989ee2f2caefa73f0a47f18096a0d9ed0628e40b0450685e66bd96b91ad)\n| +2 −1 | Origin in the link |\n| 🟡 |\n[`packages/core/src/modules/server/services/access-link/access-link.types.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-1bbb7cd4795762d8ba6ef881ea7c7979144df03c229e97621d41fa638aac3e1b)\n| +1 −0 | Origin in the link |\n| 🟡 |\n[`packages/core/src/modules/sync/sync.module.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-6eef248522440815ecdc792810ae490b03eeb5a412addedc421899cfd2e1523f)\n| +2 −0 | Registers `SyncHolderService` |\n| 🟡 |\n[`packages/core/src/libs/exceptions/exception.codes.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-2defa542453cf849bf40e3ee4777c98426bb0eb52a36f6e8869cec88023e5bf3)\n| +2 −0 | `SERVER_OTHER_MEMBER` |\n| 🟡 |\n[`packages/core/src/test-utils/organisation-plugin-testing.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-5df0172e4ff39516553b20bc0380fc9e5a0ba6593bc7e29d450f540dff48c9e8)\n| +2 −0 | Stub gains `answerHoldersWith` |\n| 🟡 |\n[`packages/core/src/test-utils/organisation-testing.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-0300c7936e4f8b867971b7c5387f8282907945cf215fc7bbd9f3a4f70dd11790)\n| +16 −12 | Test bench can go offline |\n| 🟢 |\n[`packages/db/src/sqlite/migrations/0091-add-member-directory-email.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-1f65269dde82f42486f6f2d6c9ca0cef37303531ed639658f7eaa615dfae89a5)\n| +8 −0 | Migration: nullable `member_directory.email` |\n| 🟡 |\n[`packages/db/src/sqlite/sqlite.migrations.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-4116f450940c286ba8fc85e3530c842e670eae5fe62f2668fa63460d3c9c5cf7)\n| +2 −0 | Lists migration 0091 |\n| 🟡 |\n[`packages/db/src/sqlite/tables/member-directory.table.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-034b098d47a3f46dc5e7cdc064a52fd17450fb5bcc65317c3390212c438b49ee)\n| +2 −0 | Email column |\n| 🟡 |\n[`packages/host/src/rpc/mappers/server.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-5b40165f7dca5c5c953ae18e0f71d25af8b413322577305df1cdc821bfa7ea6f)\n| +1 −1 | Origin in the link |\n| 🟡 |\n[`packages/sdk/src/server.contract.ts`](https://github.com/verdikt-sh/verdikt/pull/360/files#diff-6e007e3b3811f17ab2fb4d9e9470fc08ce3fe9c2a71f739fd819844925a30332)\n| +4 −4 | Origin in the access link schema |\n\n</details>\n\n<sub>🟢 added · 🟡 modified · 🔴 deleted (a move is 🔴 old path, 🟢 new\npath)</sub>\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| **Holder** (`server/domain/services/holder/holder.domain-service.ts`)\n| — | `otherHolder({memberId, openBy, recorded})`: the Holders are the\nmember of the live session and the members the sync module records for\nthe organisation; a session of a member not among them is refused. No\nHolder, or the new member among them: accepted (a two-member state left\nby the old bug is no dead end). |\n| Refusal (`server/domain/server/server.exceptions.ts`) | — |\n`ServerOtherMemberException` (`SERVER.OTHER_MEMBER`) with public\nmetadata `{orgId, organisation, name, email}` of the Holder |\n| **Member directory**\n(`server/domain/member-directory/member-directory.aggregate.ts`) | id\nand name of each member | also the email of each member who signed in on\nthis device, kept across refreshes (`rememberEmail`, `memberOf`) |\n\n## Glossary\n\n- **Holder** (`packages/core/src/modules/server/GLOSSARY.md`): A member\nwhose work this device holds in an organisation, until the organisation\nis removed from the device: the member of its live session and the\nmember each of its rows was written as. A device holds the work of one\nmember per organisation, but rows written before that rule may name more\nthan one Holder, and a member is refused only when none of them is that\nmember (ADR-0230). New: on `origin/main` the word only appears as\n\"account holder\" in the _Avoid_ line of\n`apps/server/src/accounts/GLOSSARY.md`, and as a variable of an e2e\nclipboard helper.\n- **Member directory** (`packages/core/src/modules/server/GLOSSARY.md`):\nnow also holds \"the email of each member who signed in on this device\".\n\n## Technical decisions\n\n- **The Holder comes from the sync module through a `HolderSource` the\nserver module declares**, registered by `SyncHolderService` at\n`onModuleInit` (precedent: `DocumentService.onTaskFolderSignal`). *Set\naside*: an orchestrator above both modules, more moving parts for one\nread; a `.port.ts` with an injection token, which knip refuses as\nunused.\n- **The live session's member counts as a Holder too**, on top of the\nsync rows. *Set aside*: sync rows only, which would let the refusal fall\naway without the sync module (access link, server module specs).\n- **On refusal, only the new session is signed out on the server**; the\nkept session does not change. *Set aside*: leaving the refused token\nopen on the server.\n- **The rule is a pure domain service (`HolderDomainService`)**, the\nreads stay in `SessionAdoptionService`. `adopt` left `server.service.ts`\nbecause it sat at 497/500 lines.\n- **Public exception metadata travels as the `data` of the `ORPCError`**\n(ADR-0231), only for an exception marked public; `exceptionDataOf(error,\ncode)` reads it typed per code. *Set aside*: a dedicated query for the\nHolder, a second call for what the refusal already knows.\n- **A nullable `email` column in `member_directory`**, written at the\ndirectory refresh, the only moment the session knows its member's email.\n*Set aside*: keeping the email in the session only, gone once the\nsession ends, which the \"no session\" refusal needs.\n- **The access link gains `server.origin`** so Join can compare it with\nthe connections and show the \"already connected\" card before submit. A\nreset link for the connected member still shows the form.\n- **While the connections are unknown (loading or failed), a\n`SERVER.OTHER_MEMBER` refusal shows \"Something went wrong\", with no\nRemove**, on Join and Connect. *Set aside*: offering Remove blind, which\ncould disconnect the live member. The line is computed at render, so the\nright copy replaces the fallback as soon as the connections read.\n- **One refusal chain, `useOtherMemberRefusal`**, shared by Connect and\nJoin, and one `failureCodeOf` in `messages.ts`.\n- **`DisconnectDialog` and `ROLE_LABELS` move out of\n`features/settings`**, because the `boundaries` rule refuses that\n`features/server` imports `features/settings`.\n- **The sentence link is a new `sentence-link` variant of `Button`** (a\nnew look is a cva variant, CODING_STANDARDS).\n- **The term Holder lives in the server glossary, not in sync's**, which\nthe open PRs #342 and #344 touch; the only file shared with them is two\nlines of `sync.module.ts`.\n- **One e2e (the \"already connected\" card)**; the refusals are covered\nby core and web specs.\n\n## Left for later\n\n- The card's avatar shows one initial (the shared `MemberAvatar`) where\nthe mockup shows two (\"AM\"): `already-connected.tsx`. *Why not now*:\nchanging `MemberAvatar` touches all its screens.\n- \"Back to Verdikt\" shows \"⌘ ↵\", the app's primary-button convention,\nwhere the mockup shows \"↵\": `already-connected.tsx`. *Why not now*:\nfollows the app convention.\n- With no sync module registered, the row check turns off silently\n(ADR-0230 accepts it); a log could flag it:\n`session-adoption.service.ts`. *Why not now*: no runtime path without\nthe sync module.\n- The Holder is read from `sync_organisation`, not from the task,\ncomment and document rows: `sync-holder.service.ts`. *Why not now*:\nequivalent as long as an organisation row exists whenever there is work.\n- `wording` copies the MessageCodes as a string union\n(`Extract<MessageCode, …>` would avoid drift); `onLeaving?` and\n`joining` only serve Join: `use-other-member-refusal.tsx`. *Why not\nnow*: a typing nicety.\n- Vague names `described`, `open`, `openBy`: `holder.domain-service.ts`.\n*Why not now*: naming, no behaviour.\n- While the connections load, Join shows only the tiles, with no loading\nstate: `join.container.tsx`. *Why not now*: a short wait, matches other\nscreens.\n- An unreadable `SERVER.OTHER_MEMBER` shows \"Something went wrong\"\nwithout saying the account was created: `join.container.tsx`. *Why not\nnow*: needs its own copy.\n- While the connections are unknown, a readable refusal becomes\n\"Something went wrong\"; the diagnosis could be kept without Remove:\n`use-other-member-refusal.tsx`. *Why not now*: needs a copy the mockups\ndo not have.\n- `\"refused\"` also covers unreachable (`\"failed\"` would fit better);\n`Attempt.failed` and `Attempt.failure` are close names:\n`connect.container.tsx`. *Why not now*: naming.\n- Connect does not wait for the first read of the connections, so a\nrefusal during loading shows \"Something went wrong\" first; no test\ncovers this state: `connect.container.tsx`. *Why not now*: the right\ncopy replaces it once the connections read.\n- `useAnyConnection` no longer uses `select`, so its callers re-render;\nput back `select: (s) => s.connections.length > 0`: `server.queries.ts`.\n*Why not now*: a re-render, no visible change.\n- `KnownConnections` allows `{connections: [...], pending: true}`; an\nexported alias would avoid writing `readonly ServerConnection[] | null`\nthree times: `server.queries.ts`. *Why not now*: a typing nicety.\n\n## Checklist\n\n- [x] `pnpm check` passes, and the pre-push `check:push` passed on this\ncommit. One timeout in `rendered-find.spec.tsx` (outside the diff) once,\nunder load; it passes alone.\n- [x] `pnpm test:integration` passes (core, host, server).\n- [x] The real-server e2e ran serially: all pass except\n`server-pick-up.spec.ts:708` and `:894`, which fail the same way on\n`origin/main` (ac8755ca).\n- [x] Every hard finding of the code review is fixed, and a review of\nthe fixes found none left.\n- [x] The docs this change makes wrong are updated: server glossary,\n`GLOSSARY-MAP.md`, ADR-0230 and ADR-0231.\n- [ ] Not checked: migration 0091 on an existing user database (covered\nby the repository spec only).\n\n---\nReview fixes: migration renumbered 0061 → 0091 and ADRs 0202/0203 →\n0230/0231 (numbers taken on `main` meanwhile); the refusal copy names\n`{device}` instead of \"this Mac\"; the copies moved to\n`other-member-messages.ts`; the **Holder** entry now says a device may\nname several Holders from rows written before the rule.\n\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-22T21:35:31+01:00",
+          "tree_id": "57d0d74780e81d81bbbd80b2ebe525e051c956ec",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/7e083504eaaf1fb04929c5f7c0fbf64e62abbd79"
+        },
+        "date": 1797973607792,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 24232,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 349536,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 877.3,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 767.3,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 11,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 178,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 369.19999999995343,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 9.502250000000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 2634.9134999999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 420.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 320,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 345.8,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 59.70783399999982,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 4.788,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.21949999999998226,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.7015409999999918,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 2.6669169999999838,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.37495799999999235,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 9.320459,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.4066660000000013,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.694833999999986,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.21604200000001583,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.8772089999999935,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 4.204332999999991,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 1.0229579999999885,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.9200419999999951,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 3.2999169999999935,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 2.9509999999999934,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 3.1624579999999867,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.4794589999999914,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.30450000000001864,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 53.36404199999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in generated (one run)",
+            "value": 3.8598329999999805,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in words (one run)",
+            "value": 2.627166999999986,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in generated (one run)",
+            "value": 7.413542000000007,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in words (one run)",
+            "value": 1.98112500000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in generated (one run)",
+            "value": 5.247333000000026,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in words (one run)",
+            "value": 4.812416999999982,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in generated (one run)",
+            "value": 1.7042079999999942,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in words (one run)",
+            "value": 3.9986249999999472,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in generated (one run)",
+            "value": 3.845625000000041,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in words (one run)",
+            "value": 3.0742910000000165,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in generated (one run)",
+            "value": 16.188625000000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in words (one run)",
+            "value": 6.236625000000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in generated (one run)",
+            "value": 10.928166999999917,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in words (one run)",
+            "value": 2.0512919999999895,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in generated (one run)",
+            "value": 7.222415999999953,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in words (one run)",
+            "value": 4.80016599999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in generated (one run)",
+            "value": 9.068207999999913,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in words (one run)",
+            "value": 7.644959000000085,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in generated (one run)",
+            "value": 5.391208000000006,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in words (one run)",
+            "value": 5.62762500000008,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of @ (one run)",
+            "value": 46.777333,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of letters (one run)",
+            "value": 69.59337499999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of log lines (one run)",
+            "value": 78.06099999999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of nested folders (one run)",
+            "value": 57.159917000000064,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of quoted nested folders (one run)",
+            "value": 59.14895799999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated addresses (one run)",
+            "value": 67.34141700000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated apostrophes (one run)",
+            "value": 50.56104200000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated labels (one run)",
+            "value": 44.702541999999994,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of words that start like the values (one run)",
+            "value": 97.60108300000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 114.79999999998836,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 68,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 72,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 194.70000000001164,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 188.89999999996508,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 40.200000000186265,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 37.0999999998603,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 44.39999999990687,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 193.09999999997672,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.4593700000000032,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 288.642578125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 6.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 1.8999999999068677,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 44.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 2,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 364,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 524,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 600.2997710000009,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
