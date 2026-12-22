@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797979220744,
+  "lastUpdate": 1797979349064,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -61066,6 +61066,612 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 485.07700899999963,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "57a55467de6b58afcd4f23c14118c14ac22852bc",
+          "message": "fix(sync): the outbox sends only the writes of the member signed in (#342)\n\nCloses #334\n\n## Summary\n\n**Before**: the outbox and the first upload of an organisation sent\nevery row of that organisation held on this Mac, whoever wrote it. After\nmember B signed in where member A had pending writes, B's session pushed\nA's writes, the server refused them as `NOT_OWNER`, and the engine\ndropped them: A's unsent work was lost. A pull could also overwrite a\nPersonal task that shared an id with a task of the organisation.\n**After**: a session sends, counts and drops only the writes of the\nmember it is signed in as, in the task, thread, comment, document and\ntask activity outboxes. Another member's writes stay queued until that\nmember signs in again. A pull changes only the tasks of the organisation\npulled and never touches a Personal task.\n\n## File map\n\n> [!IMPORTANT]\n> **Review 13 files, ~320 lines, top to bottom.** The contract first,\nthen each outbox, then the engine. Tests and plumbing (types, docs) are\nfolded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n**[`libs/sync/sync-outbox.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-1dc8149288c471b164a22354a7f903aa07df61f21950f1644d74a047123a339a)**\n| +5 −6 | The contract takes a `SyncWriter` (organisation + member) for\n`waiting`, `outboxPage`, `acknowledge`, `drop` |\n| 🟡 |\n**[`modules/task/services/task-outbox/task-outbox.service.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-5006285a7c3097d6983516d846212d6396ddcbe2627d466954c120e6c1ebd83b)**\n| +23 −9 | Every read and every delete keeps only the entries whose task\nthe member owns; the first upload sends only the member's tasks |\n| 🟡 |\n**[`modules/task/database/task/task.repository.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-33236a918b4d2f21924a72030c0fa67f92c4bbba1c793aa73b44a4e5d11f4f04)**\n| +1 −0 | `applyRemote` updates a task only if it belongs to the\norganisation pulled |\n| 🟡 |\n**[`modules/comment/services/comment-outbox-queue/comment-outbox-queue.service.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-cf82c06690eeefc9f1f05efcf143ecfdd78dd1ea49ec245e535014542f15e831)**\n| +23 −11 | The shared comment queue filters on the member who owns the\nthread or comment |\n| 🟡 |\n**[`modules/comment/services/comment-thread-outbox/comment-thread-outbox.service.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-0f947b5f2c791c76ad3a15dd24bfc8e0b540c461c7f42063be1606715aaaad61)**\n| +24 −8 | Passes the member to the queue; the first upload sends only\nthe member's threads |\n| 🟡 |\n**[`modules/comment/services/comment-outbox/comment-outbox.service.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-e5d6ca62c12cb7325ecb8d653fced7b96b3dde6e3f33d87a3c474d9620b44bf5)**\n| +24 −8 | Same, for comments |\n| 🟡 |\n**[`modules/comment/services/comment-resolution-outbox/comment-resolution-outbox.service.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-8eccf996917bc1f23b1330c70c037ee5fe51bddc75c77f43b94a18ec6c9cac41)**\n| +8 −4 | Takes the writer, still uses only the organisation: a\nresolution records no member |\n| 🟡 |\n**[`modules/shareable-document/services/document-outbox/document-outbox.service.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-672e16af7ed29ba72af32a050ba1970318786c08c84bbb7825b7a07756746e0d)**\n| +26 −8 | Filters entries and first upload on the document's owner |\n| 🟡 |\n**[`modules/task-activity/services/task-activity-outbox/task-activity-outbox.service.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-8ad6f8d36d48470b059ba2dca880d145c48a6ba07fc1d2eff705dedbc9adc649)**\n| +33 −12 | Implements the same contract: joins `task_activity` on its\n`owner`, and acknowledges, drops and uploads only the member's\nactivities |\n| 🟡 |\n**[`modules/sync/domain/sync-organisation/sync-organisation.aggregate.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-2e2ae496744e400a33d49812cb22c292077e03020fefaa669cee2ba2a1ee1f61)**\n| +5 −0 | `writer`: the attached organisation and member as one\n`SyncWriter` |\n| 🟡 |\n**[`modules/sync/services/sync-engine/sync-engine.service.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-7ed691d36e885912a9cf87242053a5cc512a51a48973c6b569dd940543bb3fd4)**\n| +8 −10 | Hands each outbox `organisation.writer` |\n| 🟡 |\n**[`modules/sync/services/sync-outboxes/sync-outboxes.service.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-dd6f43e5a2d20681825e31fe47b5157c4e857282c77e20882c72b68d364d9f21)**\n| +11 −11 | `waiting` and `pending` count only the attached member's\nentries |\n| 🟢 |\n**[`docs/adr/0233-an-outbox-sends-only-the-writes-of-the-member-signed-in.md`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-6e2777284f4a59cd369acbca7c2950a2497f6eb000b32d818e5df118859642ca)**\n| +19 −0 | Decision: an outbox sends only the writes of the member\nsigned in; replaces in part ADR-0096 and ADR-0183 |\n\n<sub>Paths under `packages/core/src/` (except the root docs) · 🟢 added ·\n🟡 modified · 🔴 deleted</sub>\n\n<details><summary>Tests: 14 files, +394 −138</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`libs/sync/sync-outbox.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-1be66179fce671c3fda017044945ab1437385eea082d555de44e639df6f1dacf)\n| +95 −32 | Contract suite: each member-scoped outbox hands out, counts,\nacknowledges, drops and uploads only the asked member's rows; the\nresolution outbox (`byMember: false`) hands out every member's |\n| 🟡 |\n[`modules/sync/services/sync-engine/sync-engine.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-27a9aeedf995bac22ab8185a64a9f46c2adc4029315e618e77b257d35dc1b4f3)\n| +71 −25 | Signed in as B after A: the engine sends B's writes only and\nA's stay queued; the first upload sends B's rows only |\n| 🟡 |\n[`modules/sync/services/sync-leave/sync-leave.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-3f65c1a3acce365e62a92bbd54e8b18d8c13efcc2ec17eadad333651c74fdd9f)\n| +42 −0 | A write that waited at Disconnect never reaches the server;\nthe task stays Personal and shows once when the same member signs in\nagain (#218 checks 1 and 3) |\n| 🟡 |\n[`modules/task/database/task/task.repository.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-862a4ce289fce16300002d1713dee75d71060307d03d15806afebdc824f6fde5)\n| +22 −0 | A pulled task never overwrites a Personal task of the same id\n|\n| 🟡 |\n[`modules/task/task.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-91e5b06620297652437fc89bde400c7f98746aeac5f1f48c9252e654bb32a389)\n| +2 −1 | The old test asserted the bug (a pull overwrote a Personal\ntask): its task now belongs to the organisation pulled |\n| 🟡 |\n[`modules/task/services/task-outbox/task-outbox.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-0a776d6c6aa9c78e78d81da0d9ea63fb51f61c8059d22d52298b2ebda5fe00c5)\n| +19 −17 | Calls with the writer |\n| 🟡 |\n[`modules/comment/comment.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-96952aded7f60c59b95da849bc59c8bd0f9fd0c0fde81f0d0c454b1abaf7cc2d)\n| +36 −14 | Calls with the writer |\n| 🟡 |\n[`modules/comment/services/comment-outbox/comment-outbox.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-32da2da8dab73c26bb1dd2748f7e281f398afde7e0583b7d5d24985e8ed89713)\n| +8 −10 | Calls with the writer |\n| 🟡 |\n[`modules/comment/services/comment-thread-outbox/comment-thread-outbox.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-87b3ff151b5dcbcca5a3a5902fd25060d012707c0d8c4aa1052f786e824b1e2b)\n| +11 −11 | Calls with the writer |\n| 🟡 |\n[`modules/shareable-document/services/document-scan/document-scan.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-8d665b1dd9d28960d29951d754243b739270b47847253ff4466a18dfb65484f6)\n| +6 −3 | Calls with the writer |\n| 🟡 |\n[`modules/sync/services/sync-outboxes/sync-outboxes.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-71132bda46e186187cc568c86e85aa805a581e12b6c75172968e45e4e0d49f38)\n| +7 −4 | Totals per member |\n| 🟡 |\n[`test-utils/sync-outbox-implementations.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-37e98eaa24a8418f9318bc19e013a823146a47904f13dba60cce1e7641a7f0b1)\n| +49 −2 | Declares `byMember` per outbox, false only for the resolution\noutbox; adds the task activity outbox to the suite |\n| 🟡 |\n[`modules/task-activity/task-activity.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-16fd1c36cb40c35a27c919154b360167ef48f005496af42336edaac9f5aad1df)\n| +18 −19 | Calls with the writer |\n| 🟡 |\n[`test-utils/sync-testing.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-6096651bc3a9a09c8e31044991fa9ed73f0eadd63ec4a92f65088787f1c43cbb)\n| +8 −0 | `handTaskTo` helper: gives a task to another member |\n\n</details>\n\n<details><summary>Plumbing: 10 files, +34 −20</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`modules/shareable-document/domain/document/document.types.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-ed8faf0c32232f88579b43b679f2cc8cd2a006ce665526dcd3feb0b450773366)\n| +3 −1 | `DocumentWriter` type |\n| 🟡 |\n[`modules/shareable-document/services/document-sync-outboxes/document-sync-outboxes.service.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-a04480327778f61f373a63bf066daa9e623f67e8aebca54bb3ddb940cd76175c)\n| +13 −9 | Passes the writer through |\n| 🟡 |\n[`modules/task/services/task-outbox/task-outbox.types.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-1b5a9302b40364881a61eb3d99b251d56adb5637fe62c7b07378d4b176622b72)\n| +5 −1 | `TaskUploadScope` gains `owner` |\n| 🟡 |\n[`modules/sync/services/sync-progress/sync-progress.service.ts`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-88970f91e629ab7976af899c38a428e6cabba0eb572b69acbcdb1ce19f8da886)\n| +3 −2 | Counts with the attached writer |\n| 🟡 |\n[`modules/sync/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-020c3abd4bad1f55b5d6173192f837e87cdc38b726a3c61e8632e061a93c07ae)\n| +3 −3 | **Outbox**: each entry is the write of the member who owns its\nrow, except a Resolution entry |\n| 🟡 |\n[`GLOSSARY-MAP.md`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-59bc155392c3d03ca630bd907ac84c9a07d842dbf9de33ead54f8087b0c87ec0)\n| +4 −4 | Task, Comment, Shareable document, Task activity → Sync: only\nthe attached member's writes; `applyRemote` stays in its organisation |\n| 🟡 |\n[`docs/adr/0118-every-upload-phase-sends-through-one-outbox-contract.md`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-19aca9b31ff5d18d841548b7ef521c8a2e6a4bdfc09d541ea8e7fbbb9c813a61)\n| +5 −3 | Corrected in place: the contract flags add \"scoped to one\nmember\", `restamp` is gone from the contract, \"seven outboxes\" names\neach kind; links to ADR-0183 and ADR-0233 |\n| 🟡 |\n[`docs/adr/0096-each-writing-module-keeps-its-outbox-labelled-by-organisation.md`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-a4805497773399c45175321afa568569cbbc9e17b05bf4bf7ff71ca5ae53e606)\n| +2 −0 | Back-link to ADR-0233 |\n| 🟡 |\n[`docs/adr/0183-each-task-belongs-to-one-organisation.md`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-c77c6e0b11cb21a47309416c991e0a03303ab232367469690e534e50f3dedff3)\n| +2 −0 | Back-link to ADR-0233 |\n| 🟡 |\n[`modules/task-activity/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/342/files#diff-1eb4e9c0064b8b5e84df54f6446791b1d132d2e36a9ce93a193b0f8f411db197)\n| +1 −1 | An activity goes up only to a session of the member who owns\nit |\n\n</details>\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| **Outbox** (`sync/GLOSSARY.md`, `libs/sync/sync-outbox.ts`) | Scoped\nto one organisation: `waiting(orgId)`, `outboxPage(orgId, …)`,\n`acknowledge(orgId, ids)`, `drop(orgId, ids)` | Scoped to one\norganisation and one member: each takes a `SyncWriter { orgId, owner }`\nand touches only the entries whose row that member owns. The task\nactivity outbox does the same through `task_activity.owner`. The\n**Resolution entry** records no member and stays organisation-wide |\n| **First upload** (`sync/GLOSSARY.md`) | Every row of the organisation\n| The rows of the member the device attaches as |\n| Document upload scope\n(`shareable-document/domain/document/document.types.ts`) | `{ orgId,\nsince }` | `DocumentWriter { orgId, owner }` + `since` |\n\n## Glossary\n\n- **Outbox** (`packages/core/src/modules/sync/GLOSSARY.md`): \"The writes\nthis device made while attached to an organisation that its server has\nnot received yet, each the write of the member who owns its row, except\na **Resolution entry**, which names no member (ADR-0096, ADR-0233).\" |\nThe term already existed; its meaning moves: an entry now belongs to a\nmember as well as an organisation. ADR-0233 records the rule and\nreplaces in part ADR-0096 (the label is now organisation and member) and\nADR-0183; ADR-0118 is corrected in place (flag list, no `restamp`, the\nkinds of outbox).\n\n## Technical decisions\n\n- **The member comes from the row's `owner`, read by a join (or a\nsubquery for deletes); no new column on the outbox tables.** *Set\naside*: an `owner` column on each outbox table. It needs a migration and\nwould repeat a fact the row already holds; a task, thread, comment or\ndocument changes owner only through a Leave, which empties its outbox\nentries anyway.\n- **The `SyncOutbox` contract takes a `SyncWriter { orgId, owner }`\ninstead of an `orgId`** for `waiting`, `outboxPage`, `acknowledge` and\n`drop`, and `SyncUploadScope` extends it. *Set aside*: a separate\n`owner` argument. One value can't be half-passed, and the engine already\nholds both on the attached organisation.\n- **`open` and `close` stay scoped to the organisation.** They gate\nwrites for the whole organisation on this Mac. Per-member gating has no\ncaller: a closed organisation queues nothing, whoever writes.\n- **The resolution outbox stays organisation-wide, declared `byMember:\nfalse` in the contract suite**, which proves it hands out every member's\nentries. `comment_resolution_outbox` (primary key `org_id` +\n`thread_id`) records no member, and the server attributes a resolution\nto the session member, so nothing is lost. *Set aside*: recording the\nwriter, which needs a migration and a decision on another member's\npending resolution (see Left for later).\n- **`TaskRepository.applyRemote` adds `org_id = <organisation pulled>`\nto its update.** A Personal task carries the Personal organisation's id,\nso it can never match. *Set aside*: checking in `TaskService`, which\nwould leave the repository able to write across organisations.\n- **The comment and thread `applyRemote` are unchanged.** The issue\nlimits this change to tasks; the same shape is noted in Left for later.\n- **`SyncOrganisationAggregate.writer` returns a plain `{ orgId, owner\n}`.** Spreading an organisation aggregate loses its getters, and the\nengine, progress and outboxes services all need the same two fields. It\nreplaces a `writerOf` helper, which pushed `sync-engine.service.ts` past\n500 lines once the task activity outbox joined.\n- **`waiting` and `pending` count only the attached member's entries,**\nso the sync status never shows another member's writes as pending, as\nthe issue asks.\n- **A new ADR, ADR-0233, replaces in part ADR-0096 and ADR-0183**, which\nboth link to it: an outbox entry now belongs to a member as well as an\norganisation. ADR-0118 keeps one contract for every outbox; its flag\nlist, its `restamp` mention and its count of outboxes, now false, are\ncorrected in place, as `docs/agents/domain.md` asks.\n- **The task activity outbox implements the same `SyncWriter`\ncontract**, scoped by `task_activity.owner`, and joins the contract\nsuite with `byMember: true`.\n- **An existing test of `task.service.spec.ts` was changed:** it\nexpected a pull of `org` to overwrite a task created in Personal, which\nis exactly the bug. Its task now belongs to `org`.\n- **Every place the change reaches, and how it is covered:**\n- Task module (outbox, first upload, `applyRemote`): contract suite and\n`task.repository.spec.ts`.\n- Comment module (threads and comments outboxes, shared queue): contract\nsuite. Resolution outbox: its own `byMember: false` contract case.\n  - Shareable document module (outbox, first upload): contract suite.\n  - Sync engine (drain, refused drops, first upload): two engine tests.\n  - Leave and sign-in again: the sync-leave test.\n  - Progress and outbox totals: `sync-outboxes.service.spec.ts`.\n- `packages/sdk` contract and server API: unchanged, since the mutations\nsent keep their shape.\n- Task activity module (outbox, first upload): contract suite and\n`task-activity.service.spec.ts`.\n- Glossaries and ADRs: the sync and task activity glossaries,\n`GLOSSARY-MAP.md`, ADR-0233, back-links in ADR-0096 and ADR-0183, and\nADR-0118.\n\n## Left for later\n\n- **The resolution outbox stays organisation-scoped**\n(`comment-resolution-outbox.service.ts`). `comment_resolution_outbox`\nrecords no member, so a resolution written by A and still waiting when B\nsigns in goes up under B. The server attributes it to the session\nmember, so it is not lost. *Why not now*: the issue names tasks,\nthreads, comments and documents, and recording the writer needs a\nmigration and a decision.\n- **A pulled comment thread or comment can overwrite a Personal one with\nthe same id** (`comment-thread.repository.ts`). The `applyRemote` upsert\nchecks no `org_id`: the same shape as the task bug fixed here. *Why not\nnow*: the issue limits the `applyRemote` change to tasks.\n- **Each outbox writes \"the entries of this member\" twice**\n(`task-outbox.service.ts`, `document-outbox.service.ts`,\n`comment-outbox-queue.service.ts`): a join on the row's `owner` in\n`waiting` and `outboxPage`, and a subquery (`tasksOf`, `documentsOf`,\n`rowsOf`) in `acknowledge` and `drop`. One private predicate per outbox\nwould keep the two from drifting.\n- **`DocumentWriter` and the inline `orgId`/`owner` of `TaskUploadScope`\nrepeat `SyncWriter`** (`document.types.ts`, `task-outbox.types.ts`). The\ncomment services also rebuild the writer field by field (`{ orgId:\nwriter.orgId, owner: writer.owner, kind }`), where `{ ...writer, kind }`\nwould pick up a new field.\n- **#218's second check has no test here** (no file): moving one of A's\nformer tasks into the organisation as B is refused as `NOT_OWNER`, and\nthe engine drops the write in silence. *Why not now*: #334 does not\nrepeat it; it is the server's refusal, which #218 and its S3 slice own.\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] Every hard finding of the code review is fixed, and a review of\nthe fixes found none left.\n- [x] The docs this change makes wrong are updated: the sync and task\nactivity glossaries, `GLOSSARY-MAP.md`, ADR-0233 (with back-links in\nADR-0096 and ADR-0183) and ADR-0118.\n\n---\nReview fixes: the task activity outbox is scoped by member and joins the\ncontract suite; `writerOf` gives way to\n`SyncOrganisationAggregate.writer`; new ADR-0233 with back-links;\nADR-0118 loses `restamp` and its \"seven outboxes\"; rebased on `main`\nafter #344 (the refusal test of #344 now asks `waiting(member)`).\n\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-22T22:38:52+01:00",
+          "tree_id": "1d983b19a6d2af4452d4a16895bd1dd8f12e9865",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/57a55467de6b58afcd4f23c14118c14ac22852bc"
+        },
+        "date": 1797979347707,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 24232,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 350011,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 791.7,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 407,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 11,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 228,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 359.6000000000349,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 11.086166999999989,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 3349.273417,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 551.7,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 406.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 414.6,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 63.79508299999907,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 8.752,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.3456670000000486,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 1.8025420000000167,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.4153750000000116,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 1.1482079999999826,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 14.104874999999993,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.28000000000000114,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 2.1012910000000034,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.28299999999998704,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.8839590000000044,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 4.992291999999992,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 0.9403329999999812,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 4.085041999999987,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 6.633707999999984,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 4.040542000000016,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 5.439540999999991,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 1.1265420000000006,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.4686250000000314,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 79.34841700000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in generated (one run)",
+            "value": 4.238375000000019,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in words (one run)",
+            "value": 2.5380420000000186,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in generated (one run)",
+            "value": 7.284874999999943,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in words (one run)",
+            "value": 1.8843749999999773,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in generated (one run)",
+            "value": 4.377959000000033,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in words (one run)",
+            "value": 6.724958000000015,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in generated (one run)",
+            "value": 2.971749999999929,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in words (one run)",
+            "value": 2.2794159999999692,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in generated (one run)",
+            "value": 3.8096249999999827,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in words (one run)",
+            "value": 3.4085830000000215,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in generated (one run)",
+            "value": 16.501250000000027,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in words (one run)",
+            "value": 6.263708999999949,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in generated (one run)",
+            "value": 14.672917000000098,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in words (one run)",
+            "value": 1.9706249999999272,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in generated (one run)",
+            "value": 7.394374999999968,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in words (one run)",
+            "value": 9.314707999999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in generated (one run)",
+            "value": 10.405208000000016,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in words (one run)",
+            "value": 8.397249999999985,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in generated (one run)",
+            "value": 5.719500000000039,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in words (one run)",
+            "value": 5.566625000000045,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of @ (one run)",
+            "value": 58.63375000000008,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of letters (one run)",
+            "value": 79.60345799999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of log lines (one run)",
+            "value": 105.24316600000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of nested folders (one run)",
+            "value": 67.42087499999991,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of quoted nested folders (one run)",
+            "value": 67.34970800000008,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated addresses (one run)",
+            "value": 71.58625000000006,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated apostrophes (one run)",
+            "value": 62.03662499999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated labels (one run)",
+            "value": 64.1552079999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of words that start like the values (one run)",
+            "value": 98.512,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 126.90000000002328,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 60,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 103,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 227.39999999996508,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 208.29999999998836,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 33.39999999990687,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 37.699999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 44.39999999990687,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 171.69999999995343,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.7171000000000054,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 318.439453125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 15.199999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 14,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 71.79999999981374,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 392,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 800,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 427.08835799999997,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
