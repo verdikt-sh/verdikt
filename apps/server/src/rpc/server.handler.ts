@@ -3,20 +3,23 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { CommandBus, QueryBus } from "@nestjs/cqrs";
 import type { AnyContractRouter } from "@orpc/contract";
 import { OpenAPIHandler } from "@orpc/openapi/node";
+import { StandardOpenAPIMatcher } from "@orpc/openapi/standard";
 import { ORPCError, type Router, onError } from "@orpc/server";
-import { BodyLimitPlugin } from "@orpc/server/node";
 import { ResponseHeadersPlugin } from "@orpc/server/plugins";
+import type { StandardHandlerInterceptorOptions } from "@orpc/server/standard";
 import type { LoggingService } from "@repo/core/modules/logging/logging.service";
-import { DOCUMENT_UPLOAD_CEILING_BYTES } from "@repo/server-contract/document-path";
 import { SERVER_API_PREFIX } from "@repo/server-contract/index";
 
 import { ClientAddress } from "~/access/client-address";
+import { ProcedureDeclaration } from "~/access/procedure-declaration";
 import type { ViewerResolver } from "~/access/viewer";
-import type {
-  AccessDecider,
-  MigrationGate,
-  ServerContext,
-} from "~/rpc/server.context";
+import {
+  type AccessDecider,
+  Admission,
+  type MigrationGate,
+} from "~/rpc/admission";
+import { RequestBodyLimit } from "~/rpc/request-body-limit";
+import type { ServerContext } from "~/rpc/server.context";
 
 export interface ServerRpcHandlerOptions {
   router: Router<AnyContractRouter, ServerContext>;
@@ -46,21 +49,27 @@ function headersOf(request: IncomingMessage): Headers {
   return headers;
 }
 
+type HandlerContext = ServerContext & { bodyLimit: RequestBodyLimit };
+
 export class ServerRpcHandler {
-  private readonly handler: OpenAPIHandler<ServerContext>;
+  private readonly handler: OpenAPIHandler<HandlerContext>;
+
+  private readonly procedures = new StandardOpenAPIMatcher();
 
   public constructor(private readonly options: ServerRpcHandlerOptions) {
-    this.handler = new OpenAPIHandler(options.router, {
-      plugins: [
-        new ResponseHeadersPlugin(),
-        new BodyLimitPlugin({ maxBodySize: DOCUMENT_UPLOAD_CEILING_BYTES }),
-      ],
+    this.procedures.init(options.router);
+    this.handler = new OpenAPIHandler<HandlerContext>(options.router, {
+      plugins: [new ResponseHeadersPlugin()],
       interceptors: [
         onError((error) => {
           if (!(error instanceof ORPCError) || error.status >= 500) {
             options.logger.error("server procedure failed", { err: error });
           }
         }),
+        async (call) => {
+          await this.admitBeforeReading(call);
+          return call.next();
+        },
       ],
     });
   }
@@ -71,19 +80,52 @@ export class ServerRpcHandler {
   ): Promise<boolean> {
     const { queryBus, commandBus, migrations, access, viewers, rateLimiter } =
       this.options;
-    const { matched } = await this.handler.handle(request, response, {
-      prefix: SERVER_API_PREFIX,
-      context: {
-        queryBus,
-        commandBus,
-        migrations,
-        access,
-        viewers,
-        rateLimiter,
-        headers: headersOf(request),
-        clientIp: ClientAddress.of(request),
-      },
-    });
-    return matched;
+    const bodyLimit = new RequestBodyLimit(request, response);
+    try {
+      const { matched } = await this.handler.handle(request, response, {
+        prefix: SERVER_API_PREFIX,
+        context: {
+          queryBus,
+          commandBus,
+          migrations,
+          access,
+          viewers,
+          rateLimiter,
+          headers: headersOf(request),
+          clientIp: ClientAddress.of(request),
+          admission: new Admission(),
+          bodyLimit,
+        },
+      });
+      return matched;
+    } finally {
+      bodyLimit.release();
+    }
+  }
+
+  private async admitBeforeReading({
+    request,
+    context,
+    prefix,
+  }: StandardHandlerInterceptorOptions<HandlerContext>): Promise<void> {
+    const pathname =
+      prefix === undefined
+        ? request.url.pathname
+        : request.url.pathname.replace(prefix, "");
+    const match = await this.procedures.match(
+      request.method,
+      `/${pathname.replace(/^\/|\/$/gu, "")}`,
+    );
+    if (match === undefined) {
+      return;
+    }
+    const declaration = new ProcedureDeclaration(match.procedure);
+    try {
+      await context.admission.admit(context, match.procedure);
+    } catch (refusal) {
+      context.bodyLimit.leaveUnread();
+      throw await declaration.asDeclared(refusal);
+    }
+    context.bodyLimit.limitTo(declaration.bodyLimitBytes);
   }
 }

@@ -55,8 +55,8 @@ interface Peer {
   sent: number;
 }
 
-function pathOf(request: IncomingMessage): string {
-  return new URL(request.url ?? "/", "http://poke.invalid").pathname;
+function pathOf(request: IncomingMessage): string | null {
+  return URL.parse(request.url ?? "/", "http://poke.invalid")?.pathname ?? null;
 }
 
 function refuse(
@@ -105,7 +105,10 @@ export class PokeGateway {
   public attach({ server, pingIntervalMs }: PokeAttachOptions): void {
     this.#pingIntervalMs = pingIntervalMs;
     server.on("upgrade", (...upgrade: Upgrade) => {
-      void this.upgrade(upgrade);
+      this.upgrade(upgrade).catch((error: unknown) => {
+        this.logger.error("a poke upgrade failed", { err: error });
+        upgrade[1].destroy();
+      });
     });
   }
 

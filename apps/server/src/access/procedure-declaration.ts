@@ -1,13 +1,19 @@
-import type {
-  AnySchema,
-  ContractProcedure,
-  ErrorMap,
-  Meta,
+import {
+  type AnySchema,
+  type ContractProcedure,
+  type ErrorMap,
+  type Meta,
+  validateORPCError,
 } from "@orpc/contract";
-import type { Access, AccessMeta } from "@repo/server-contract/access";
+import { ORPCError } from "@orpc/server";
+import {
+  type Access,
+  type ProcedureMeta,
+  REQUEST_BODY_LIMIT_BYTES,
+} from "@repo/server-contract/access";
 import { SERVER_ERROR_CODES } from "@repo/server-contract/errors";
 
-type DeclaredProcedure = ContractProcedure<
+export type DeclaredProcedure = ContractProcedure<
   AnySchema,
   AnySchema,
   ErrorMap,
@@ -19,7 +25,7 @@ export interface DeclaredError {
   message: string | null;
 }
 
-function isAccessMeta(meta: unknown): meta is Partial<AccessMeta> {
+function isProcedureMeta(meta: unknown): meta is Partial<ProcedureMeta> {
   return typeof meta === "object" && meta !== null;
 }
 
@@ -28,15 +34,26 @@ export class ProcedureDeclaration {
 
   public readonly answersWhileMigrating: boolean;
 
+  public readonly bodyLimitBytes: number;
+
   readonly #errorMap: ErrorMap;
 
   public constructor(procedure: DeclaredProcedure) {
     const { meta, errorMap } = procedure["~orpc"];
     const declared: unknown = meta;
-    this.access = isAccessMeta(declared) ? (declared.access ?? null) : null;
+    const { access = null, bodyLimitBytes = REQUEST_BODY_LIMIT_BYTES } =
+      isProcedureMeta(declared) ? declared : {};
+    this.access = access;
+    this.bodyLimitBytes = bodyLimitBytes;
     this.#errorMap = errorMap;
     this.answersWhileMigrating =
       this.declaredError(SERVER_ERROR_CODES.SERVER_MIGRATING) === null;
+  }
+
+  public async asDeclared(error: unknown): Promise<unknown> {
+    return error instanceof ORPCError
+      ? validateORPCError(this.#errorMap, error)
+      : error;
   }
 
   public declaredError(code: string): DeclaredError | null {

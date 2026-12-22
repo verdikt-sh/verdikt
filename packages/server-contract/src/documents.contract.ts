@@ -73,7 +73,7 @@ export const documentContentSchema = z.object({
 
 export const documentsContract = {
   upload: serverProcedure
-    .meta({ access: "member" })
+    .meta({ access: "member", bodyLimitBytes: DOCUMENT_UPLOAD_CEILING_BYTES })
     .route({
       method: "POST",
       path: "/documents/blobs",

@@ -3,10 +3,8 @@ import { connect } from "node:net";
 
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { startPostgres } from "@repo/core/test-utils/postgres.container";
-import {
-  DEFAULT_DOCUMENT_SETTINGS,
-  DOCUMENT_UPLOAD_CEILING_BYTES,
-} from "@repo/server-contract/document-path";
+import { REQUEST_BODY_LIMIT_BYTES } from "@repo/server-contract/access";
+import { DEFAULT_DOCUMENT_SETTINGS } from "@repo/server-contract/document-path";
 import { SERVER_API_PREFIX } from "@repo/server-contract/index";
 import { SYNC_ANCHOR_EXACT_MAX } from "@repo/server-contract/sync.contract";
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
@@ -49,7 +47,7 @@ async function startServer(): Promise<{
 
 const MIB = 1024 * 1024;
 
-const BODY_LIMIT = DOCUMENT_UPLOAD_CEILING_BYTES;
+const BODY_LIMIT = REQUEST_BODY_LIMIT_BYTES;
 
 function statusOfUpload(
   baseUrl: string,
@@ -914,7 +912,7 @@ describe("a pushed mutation, written once and numbered", () => {
     { declared: true, body: "says its length" },
     { declared: false, body: "comes in chunks" },
   ])(
-    "refuses a body over 100 MiB that $body, with a 413 or by closing the connection",
+    "refuses a body over 8 MiB that $body, with a 413 or by closing the connection",
     async ({ declared }) => {
       await expect(
         statusOfUpload(baseUrl, { token: ownerToken, declared }),

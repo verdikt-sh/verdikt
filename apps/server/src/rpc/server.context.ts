@@ -1,15 +1,9 @@
 import type { CommandBus, QueryBus } from "@nestjs/cqrs";
 import type { ResponseHeadersPluginContext } from "@orpc/server/plugins";
 
-import type { AccessPolicy } from "~/access/access.policy";
 import type { ViewerResolver } from "~/access/viewer";
+import type { AccessDecider, Admission, MigrationGate } from "~/rpc/admission";
 import type { RateLimiter } from "~/rpc/rate-limiter";
-
-export type AccessDecider = Pick<AccessPolicy, "decide">;
-
-export interface MigrationGate {
-  isMigrated(): boolean;
-}
 
 export type ServerContext = ResponseHeadersPluginContext & {
   queryBus: QueryBus;
@@ -20,4 +14,5 @@ export type ServerContext = ResponseHeadersPluginContext & {
   rateLimiter: Pick<RateLimiter, "take">;
   headers: Headers;
   clientIp: string;
+  admission: Admission;
 };

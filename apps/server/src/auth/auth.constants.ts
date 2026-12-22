@@ -11,3 +11,5 @@ export const CLIENT_IP_HEADER = "x-verdikt-client-ip";
 export const CREDENTIAL_VERSION_HEADER = "x-verdikt-credential-version";
 
 export const AUTH_BASE_PATH = "/api/auth";
+
+export const SIGN_IN_BODY_LIMIT_BYTES = 64 * 1024;
