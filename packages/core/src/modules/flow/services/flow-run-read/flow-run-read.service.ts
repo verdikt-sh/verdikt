@@ -13,6 +13,7 @@ import type {
   FlowStepOf,
   OutputRefresher,
   PlayedStep,
+  RunningStep,
   RunStepInput,
   StepsOfRunView,
   TaskRunView,
@@ -98,6 +99,14 @@ export class FlowRunReadService {
   public async movedOnFrom(sessionId: string): Promise<boolean> {
     const run = await this.runs.bySessionId(sessionId);
     return run?.movedOnFrom(sessionId) === true;
+  }
+
+  public async stepPlayedBy(sessionId: string): Promise<RunningStep | null> {
+    const run = await this.runs.bySessionId(sessionId);
+    const step = run?.playedBy(sessionId) ?? null;
+    return run === null || step === null
+      ? null
+      : { runId: run.id, taskId: run.taskId, seq: step.seq };
   }
 
   public async itemLabelOf(played: PlayedStep): Promise<string | null> {

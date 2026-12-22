@@ -66,7 +66,14 @@ export class FlowStepFailureService implements IEventHandler<SessionEndedEvent> 
     this.logger = logging.child({ context: "flow" });
   }
 
-  public async handle({ sessionId, exit }: SessionEndedEvent): Promise<void> {
+  public handle({ sessionId, exit }: SessionEndedEvent): Promise<void> {
+    return this.sessionEnded(sessionId, exit);
+  }
+
+  public async sessionEnded(
+    sessionId: string,
+    exit: SessionExit | null,
+  ): Promise<void> {
     let step: SessionStep | null = null;
     try {
       step = await this.stepIn(sessionId);

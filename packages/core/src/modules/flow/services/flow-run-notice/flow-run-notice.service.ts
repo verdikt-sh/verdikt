@@ -27,7 +27,6 @@ import { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/
 import { TaskRunChangedEvent } from "@repo/core/modules/flow/domain/flow-run/task-run-changed.event";
 import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
 import type { SuspensionView } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
-import { SessionService } from "@repo/core/modules/session/session.service";
 
 export const CONFIRM_CHOICES = ["approve", "reject"] as const;
 
@@ -35,7 +34,6 @@ const MINUTE_MS = 60_000;
 
 export interface FlowRunChange {
   sessionId: string | null;
-  stepStartWaiting: boolean;
 }
 
 export interface WatchRunsOptions {
@@ -63,7 +61,6 @@ export class FlowRunNoticeService {
   private readonly requested = new Map<string, string>();
 
   public constructor(
-    private readonly sessions: SessionService,
     private readonly events: EventBus,
     private readonly views: FlowRunViewService,
   ) {}
@@ -302,12 +299,7 @@ export class FlowRunNoticeService {
         .map(({ sessionId }) => sessionId);
       shown = this.changes;
       for (const sessionId of fresh) {
-        yield {
-          sessionId,
-          stepStartWaiting:
-            sessionId !== null &&
-            (await this.sessions.waitsForStepStart(sessionId)),
-        };
+        yield { sessionId };
       }
       await Promise.race([woken, left]);
     }

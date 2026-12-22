@@ -10,19 +10,28 @@ export interface TerminalProps {
   stoppedItsProgram: boolean;
 }
 
+interface OpenedTerminal {
+  id: string;
+  program: TerminalProgram;
+  at: Date;
+}
+
 export class TerminalAggregate extends Entity<TerminalProps> {
-  public static open({
-    id,
-    program,
-    at,
-  }: {
-    id: string;
-    program: TerminalProgram;
-    at: Date;
-  }): TerminalAggregate {
+  public static open(opened: OpenedTerminal): TerminalAggregate {
+    return TerminalAggregate.openAs("attached", opened);
+  }
+
+  public static openDetached(opened: OpenedTerminal): TerminalAggregate {
+    return TerminalAggregate.openAs("detached", opened);
+  }
+
+  private static openAs(
+    state: TerminalState,
+    { id, program, at }: OpenedTerminal,
+  ): TerminalAggregate {
     return new TerminalAggregate({
       id,
-      props: { program, state: "attached", stoppedItsProgram: false },
+      props: { program, state, stoppedItsProgram: false },
       createdAt: at,
       updatedAt: at,
     });

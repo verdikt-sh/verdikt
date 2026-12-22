@@ -57,6 +57,7 @@ import type {
   FlowStepOf,
   OutputRefresher,
   PlayedStep,
+  RunningStep,
   RunStepInput,
   StepsOfRunView,
   TaskRunView,
@@ -394,6 +395,10 @@ export class FlowService implements OnApplicationBootstrap {
     return this.failures.failed(input);
   }
 
+  public sessionTurnedOff(sessionId: string): Promise<void> {
+    return this.failures.sessionEnded(sessionId, null);
+  }
+
   public variantsReady(
     input: VariantOutcomeInput<VariantsReady>,
   ): Promise<void> {
@@ -420,6 +425,10 @@ export class FlowService implements OnApplicationBootstrap {
 
   public movedOnFrom(sessionId: string): Promise<boolean> {
     return this.reads.movedOnFrom(sessionId);
+  }
+
+  public stepPlayedBy(sessionId: string): Promise<RunningStep | null> {
+    return this.reads.stepPlayedBy(sessionId);
   }
 
   public async next({

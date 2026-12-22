@@ -22,7 +22,6 @@ import { ShortcutsContainer } from "~/features/shortcuts/shortcuts.container";
 import { StorageBannerContainer } from "~/features/storage-alert/storage-banner.container";
 import { StorageStatusContainer } from "~/features/storage-alert/storage-status.container";
 import { SyncStatusContainer } from "~/features/sync/sync-status.container";
-import { StepStartContainer } from "~/features/terminal/step-start.container";
 import { TerminalAttachContainer } from "~/features/terminal/terminal-attach.container";
 import { useAppLink } from "~/hooks/use-app-link";
 import { useUpdateCheckMenu } from "~/hooks/use-update-check-menu";
@@ -45,7 +44,6 @@ function OpenAppFeeds() {
     <>
       <SessionStatusContainer />
       <QuitConfirmContainer />
-      <StepStartContainer />
     </>
   );
 }

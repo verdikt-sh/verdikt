@@ -12,6 +12,7 @@ import {
 } from "@repo/core/modules/session/database/session/session.repository.port";
 import type { LockedFolders } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import type { StepOutput } from "@repo/core/modules/session/domain/services/step-output/step-output.domain-service";
+import { SessionEndedEvent } from "@repo/core/modules/session/domain/session/session-ended.event";
 import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/session/session-reply-ended.event";
 import {
   SessionAlreadyRunningException,
@@ -21,6 +22,7 @@ import {
   SessionOffException,
   SessionTaskPutDownException,
 } from "@repo/core/modules/session/domain/session/session.exceptions";
+import { CONVERSATION_QUEUE_TIMINGS } from "@repo/core/modules/session/services/conversation-queue/conversation-queue.config";
 import {
   type NewSession,
   SessionService,
@@ -492,6 +494,21 @@ describe("SessionService", () => {
       );
     });
 
+    it("tells the first step of a flow waiting for its start too", async () => {
+      await sessions.create(newSession(), {
+        seq: 0,
+        prompt: "/implement",
+        agent: "claude",
+        model: "opus",
+        effort: "high",
+        instruction: null,
+        conversation: { kind: "new" },
+        environment: {},
+      });
+
+      await expect(sessions.firstStartOf(FIRST)).resolves.toBe("awaited");
+    });
+
     it("tells a step session waiting for its first start, and not once it started", async () => {
       await sessions.create(newSession());
       await sessions.startStep(FIRST, {
@@ -508,9 +525,9 @@ describe("SessionService", () => {
         },
       });
 
-      await expect(sessions.waitsForStepStart(SECOND)).resolves.toBe(true);
+      await expect(sessions.firstStartOf(SECOND)).resolves.toBe("awaited");
       await sessions.start({ sessionId: SECOND }, () => Promise.resolve(null));
-      await expect(sessions.waitsForStepStart(SECOND)).resolves.toBe(false);
+      await expect(sessions.firstStartOf(SECOND)).resolves.toBe("none");
     });
 
     it("starts a step that reuses the conversation of the session before it by resuming that conversation", async () => {
@@ -583,6 +600,178 @@ describe("SessionService", () => {
       await expect(sessions.startOf(FIRST)).rejects.toBeInstanceOf(
         SessionAlreadyRunningException,
       );
+    });
+
+    describe("when two sessions share a conversation", () => {
+      const IDLE_MS = 150;
+      const start = vi.fn(() => Promise.resolve("started"));
+      const step = { sessionId: SECOND, runId: "run" };
+      let token = "";
+
+      beforeEach(async () => {
+        await bed.module.close();
+        await boot([
+          {
+            provide: CONVERSATION_QUEUE_TIMINGS,
+            useValue: { idleMs: IDLE_MS },
+          },
+        ]);
+        start.mockClear();
+        await sessions.create(newSession());
+        await sessions.start({ sessionId: FIRST }, () => Promise.resolve(null));
+        await sessions.startStep(FIRST, {
+          sessionId: SECOND,
+          step: {
+            seq: 1,
+            prompt: "/review",
+            agent: "claude",
+            model: "opus",
+            effort: "high",
+            instruction: null,
+            conversation: { kind: "reuse", sessionId: FIRST },
+            environment: {},
+          },
+        });
+        await sessions.turn(FIRST, "on");
+        await sessions.start({ sessionId: FIRST }, ({ env }) => {
+          token = env.VERDIKT_HOOK_TOKEN ?? "";
+          return runClaude(FIRST);
+        });
+      });
+
+      async function firstTurns(event: string, status: string): Promise<void> {
+        const receiver = bed.module.get<symbol, FakeHookReceiverAdapter>(
+          HOOK_RECEIVER_PORT,
+          { strict: false },
+        );
+        receiver.deliver({ token, event, body: {} });
+        await settled(status);
+      }
+
+      async function stillWaits(ms = 30): Promise<void> {
+        await new Promise((resolve) => {
+          setTimeout(resolve, ms);
+        });
+        expect(start).not.toHaveBeenCalled();
+      }
+
+      it("keeps a step waiting as long as the claude of the first works, and starts it once that claude is gone", async () => {
+        await firstTurns("UserPromptSubmit", "working");
+        const starting = sessions.start(step, start);
+        await stillWaits(IDLE_MS * 2);
+
+        await sessions.turn(FIRST, "off");
+
+        await expect(starting).resolves.toBe("started");
+      });
+
+      it("refuses a step once the claude of the first stayed idle too long", async () => {
+        await firstTurns("UserPromptSubmit", "working");
+        const refused = sessions
+          .start(step, start)
+          .catch((error: unknown) => error);
+        await stillWaits(IDLE_MS * 2);
+
+        await firstTurns("Stop", "unread");
+
+        await expect(refused).resolves.toBeInstanceOf(
+          SessionAlreadyRunningException,
+        );
+        expect(start).not.toHaveBeenCalled();
+      });
+
+      it("refuses at once a start that is no step's, even behind a step that waits", async () => {
+        await firstTurns("UserPromptSubmit", "working");
+        const starting = sessions.start(step, start);
+        await stillWaits();
+
+        await expect(
+          sessions.start({ sessionId: SECOND }, start),
+        ).rejects.toBeInstanceOf(SessionAlreadyRunningException);
+
+        await sessions.turn(FIRST, "off");
+        await expect(starting).resolves.toBe("started");
+      });
+
+      it("keeps a start that is no step's waiting while the claude of the first closes", async () => {
+        const gate = Promise.withResolvers<void>();
+        const reap = processes.reapOwner.bind(processes);
+        vi.spyOn(processes, "reapOwner").mockImplementationOnce(
+          async (owner) => {
+            await gate.promise;
+            return reap(owner);
+          },
+        );
+        const closing = sessions.turn(FIRST, "off");
+        await vi.waitFor(() => {
+          expect(processes.reapOwner).toHaveBeenCalled();
+        });
+        const starting = sessions.start({ sessionId: SECOND }, start);
+        await stillWaits();
+
+        gate.resolve();
+
+        await expect(starting).resolves.toBe("started");
+        await closing;
+      });
+
+      it("lets go of the wait of a session turned off", async () => {
+        await firstTurns("UserPromptSubmit", "working");
+        const starting = sessions.start(step, start);
+        const refused = starting.catch((error: unknown) => error);
+        await stillWaits();
+
+        await sessions.turn(SECOND, "off");
+
+        await expect(refused).resolves.toMatchObject({ code: "SESSION.OFF" });
+        expect(start).not.toHaveBeenCalled();
+      });
+
+      it("lets go of the wait of a start given up, and of one behind it", async () => {
+        await firstTurns("UserPromptSubmit", "working");
+        const [head, behind] = [new AbortController(), new AbortController()];
+        const givenUp = new Error("given up");
+        const starts = [head, behind].map(({ signal }) =>
+          expect(sessions.start({ ...step, signal }, start)).rejects.toBe(
+            givenUp,
+          ),
+        );
+        await stillWaits();
+
+        behind.abort(givenUp);
+        await starts[1];
+        head.abort(givenUp);
+        await starts[0];
+
+        await sessions.turn(FIRST, "off");
+        await stillWaits();
+      });
+    });
+
+    it("tells the end of a step session turned off before its first start, and of no other", async () => {
+      const ended: SessionEndedEvent[] = [];
+      bed.events.pipe(ofType(SessionEndedEvent)).subscribe((event) => {
+        ended.push(event);
+      });
+      await sessions.create(newSession());
+      await sessions.startStep(FIRST, {
+        sessionId: SECOND,
+        step: {
+          seq: 1,
+          prompt: "/implement",
+          agent: "claude",
+          model: "opus",
+          effort: "high",
+          instruction: null,
+          conversation: { kind: "new" },
+          environment: {},
+        },
+      });
+
+      await sessions.turn(SECOND, "off");
+      await sessions.turn(SECOND, "off");
+
+      expect(ended).toEqual([new SessionEndedEvent(TASK, SECOND, null)]);
     });
 
     it("starts a step that forks the conversation of the session before it under a conversation of its own", async () => {
@@ -885,11 +1074,13 @@ describe("SessionService", () => {
 
     it("keeps both a start and an end that land at once", async () => {
       await sessions.create(newSession());
+      let ending = Promise.resolve();
 
-      await Promise.all([
-        sessions.start({ sessionId: FIRST }, () => Promise.resolve(null)),
-        sessions.ended(FIRST, CLEAN),
-      ]);
+      await sessions.start({ sessionId: FIRST }, () => {
+        ending = sessions.ended(FIRST, CLEAN);
+        return Promise.resolve(null);
+      });
+      await ending;
 
       await expect(sessions.startOf(FIRST)).rejects.toBeInstanceOf(
         SessionOffException,

@@ -24,7 +24,7 @@ export interface PtyExitFrame {
 
 export interface PtyRuntimeSpawnInput extends PtySpawnInput {
   terminalId: string;
-  terminalPort: TerminalPort;
+  terminalPort: TerminalPort | null;
   onPortClosed: () => void;
   onStatusReport?: ((report: PtyStatusReport) => void) | undefined;
   onLastScreen?: ((screen: string) => void) | undefined;

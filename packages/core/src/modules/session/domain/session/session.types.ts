@@ -208,6 +208,8 @@ export type WorkflowEnd =
   | { kind: "stopped"; status: string }
   | { kind: "unreadable"; reason: string };
 
+export type FirstStart = "awaited" | "turned-off" | "none";
+
 export interface TurnedSession {
   taskId: string;
   gone: boolean;

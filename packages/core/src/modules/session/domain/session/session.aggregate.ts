@@ -286,13 +286,8 @@ export class SessionAggregate extends Entity<SessionProps> {
     this.touch(at);
   }
 
-  public waitsForStepStart(): boolean {
-    return (
-      this.isOn() &&
-      this.props.stepIndex !== null &&
-      this.props.pendingPrompt !== null &&
-      (this.props.started || this.props.stepIndex > 0)
-    );
+  public awaitsFirstStart(): boolean {
+    return this.props.stepIndex !== null && this.props.pendingPrompt !== null;
   }
 
   public consumePrompt(at: Date): boolean {

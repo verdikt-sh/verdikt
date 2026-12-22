@@ -344,6 +344,12 @@ export interface StepsOfRunView {
   steps: StepWithRunsView[];
 }
 
+export interface RunningStep {
+  runId: string;
+  taskId: string;
+  seq: number;
+}
+
 export interface FlowStepOf {
   flow: string;
   level: FlowLevel;

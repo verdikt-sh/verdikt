@@ -2175,7 +2175,7 @@ describe("FlowService", () => {
 
     await expect(changes.next()).resolves.toEqual({
       done: false,
-      value: { sessionId: SESSION_ID, stepStartWaiting: false },
+      value: { sessionId: SESSION_ID },
     });
     stop.abort();
     await changes.return(undefined);
@@ -2197,12 +2197,12 @@ describe("FlowService", () => {
     );
     await expect(changes.next()).resolves.toEqual({
       done: false,
-      value: { sessionId: SESSION_ID, stepStartWaiting: false },
+      value: { sessionId: SESSION_ID },
     });
     bus.publish(new LaneWorktreeRemovedEvent("lane-1", TASK_ID, runId));
     await expect(changes.next()).resolves.toEqual({
       done: false,
-      value: { sessionId: SESSION_ID, stepStartWaiting: false },
+      value: { sessionId: SESSION_ID },
     });
     stop.abort();
     await changes.return(undefined);
@@ -2241,41 +2241,34 @@ describe("FlowService", () => {
     await expect(sessionsOfTask()).resolves.toHaveLength(2);
   });
 
-  it("tells whoever starts watching of the step session still waiting for its claude, and of none once it started", async () => {
+  it("tells whoever starts watching the session of each step", async () => {
     await launch("/ship add a button");
     await next(0);
     const nextId = await nextSessionOf();
 
     await expect(firstChanges(2)).resolves.toEqual([
-      { sessionId: SESSION_ID, stepStartWaiting: false },
-      { sessionId: nextId, stepStartWaiting: true },
-    ]);
-    await started(nextId);
-    await expect(firstChanges(2)).resolves.toEqual([
-      { sessionId: SESSION_ID, stepStartWaiting: false },
-      { sessionId: nextId, stepStartWaiting: false },
+      { sessionId: SESSION_ID },
+      { sessionId: nextId },
     ]);
   });
 
-  it("leaves the first step of a new session to the session's own start", async () => {
-    await createTask("/ship add a button");
-
-    await expect(firstChanges(1)).resolves.toEqual([
-      { sessionId: SESSION_ID, stepStartWaiting: false },
-    ]);
-  });
-
-  it("tells no step start waiting for a step session turned off", async () => {
+  it("tells the step a session plays until that step ends or its run is stopped", async () => {
+    const flows = bed.module.get(FlowService);
+    await expect(flows.stepPlayedBy(SESSION_ID)).resolves.toBeNull();
     await launch("/ship add a button");
+    const runId = (await runOf())?.runId ?? "";
+
+    await expect(flows.stepPlayedBy(SESSION_ID)).resolves.toEqual({
+      runId,
+      taskId: TASK_ID,
+      seq: 0,
+    });
     await next(0);
     const nextId = await nextSessionOf();
-
-    await sessions.turn(nextId, "off");
-
-    await expect(firstChanges(2)).resolves.toEqual([
-      { sessionId: SESSION_ID, stepStartWaiting: false },
-      { sessionId: nextId, stepStartWaiting: false },
-    ]);
+    await expect(flows.stepPlayedBy(SESSION_ID)).resolves.toBeNull();
+    await expect(flows.stepPlayedBy(nextId)).resolves.toMatchObject({ seq: 1 });
+    await flows.stepFailed({ runId, seq: 1, reason: "It broke.", err: null });
+    await expect(flows.stepPlayedBy(nextId)).resolves.toBeNull();
   });
 
   it("fails the next step when the marker's next step cannot start", async () => {

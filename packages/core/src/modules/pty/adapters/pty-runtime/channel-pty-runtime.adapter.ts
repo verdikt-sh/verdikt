@@ -139,13 +139,18 @@ export class ChannelPtyRuntimeAdapter
       type: "spawn",
       requestId,
       terminalId,
+      withPort: terminalPort !== null,
       spawn: {
         ...spawn,
         statusReports: onStatusReport !== undefined,
         lastScreen: onLastScreen !== undefined,
       },
     };
-    postMessagePortMessage(link.channel, request, [terminalPort]);
+    postMessagePortMessage(
+      link.channel,
+      request,
+      terminalPort === null ? [] : [terminalPort],
+    );
     try {
       const pid = await answered;
       return {

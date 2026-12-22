@@ -1115,6 +1115,13 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     return step !== null && (this.isOver() || step.endedAt !== null);
   }
 
+  public playedBy(sessionId: string): StepRunEntity | null {
+    const step = this.props.steps.findLast(
+      (played) => played.sessionId === sessionId,
+    );
+    return step?.endedAt === null && !this.isOver() ? step : null;
+  }
+
   public endsToTell(): (FlowStepFailedEvent | FlowRunEndedEvent)[] {
     const { failed, finished } = this.#pending.ends();
     const said = {

@@ -529,7 +529,7 @@ describe("host process lifecycle", () => {
         )
         .toBe("GENERIC.ARGUMENT_INVALID");
       expect(logLines(host).map((line) => line.msg)).toContain(
-        "page gone, closing every terminal",
+        "page gone, closing every terminal but those of running flow steps",
       );
       expect(host.child.exitCode).toBeNull();
       host.child.kill("SIGTERM");
@@ -592,7 +592,7 @@ describe("host process lifecycle", () => {
         }),
       ).toBeNull();
       expect(logLines(host).map((line) => line.msg)).not.toContain(
-        "page gone, closing every terminal",
+        "page gone, closing every terminal but those of running flow steps",
       );
       expect(host.child.exitCode).toBeNull();
       host.child.kill("SIGTERM");

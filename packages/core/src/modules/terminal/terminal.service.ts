@@ -1,73 +1,51 @@
-import { homedir } from "node:os";
+import { randomUUID } from "node:crypto";
 
 import { Inject, Injectable } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
-import { ExceptionBase } from "@repo/core/libs/exceptions/exception.base";
-import { EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import type { TerminalPort } from "@repo/core/modules/pty/adapters/pty-runtime/pty-runtime.port";
 import {
   type ManagedPty,
   PtyService,
-  type StartPtyInput,
 } from "@repo/core/modules/pty/pty.service";
-import { ScriptService } from "@repo/core/modules/script/script.service";
 import {
   type SessionExit,
   SessionService,
 } from "@repo/core/modules/session/session.service";
-import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
-import { TaskService } from "@repo/core/modules/task/task.service";
 import type { AttachTerminalProps } from "@repo/core/modules/terminal/commands/attach-terminal/attach-terminal.command";
 import type { CloseTerminalProps } from "@repo/core/modules/terminal/commands/close-terminal/close-terminal.command";
 import type { OpenTerminalProps } from "@repo/core/modules/terminal/commands/open-terminal/open-terminal.command";
 import type { ResizeTerminalProps } from "@repo/core/modules/terminal/commands/resize-terminal/resize-terminal.command";
 import { TerminalAggregate } from "@repo/core/modules/terminal/domain/terminal/terminal.aggregate";
-import {
-  TerminalGoneException,
-  TerminalLimitReachedException,
-} from "@repo/core/modules/terminal/domain/terminal/terminal.exceptions";
+import { TerminalGoneException } from "@repo/core/modules/terminal/domain/terminal/terminal.exceptions";
 import { OfferedTerminalPortsService } from "@repo/core/modules/terminal/services/offered-terminal-ports/offered-terminal-ports.service";
-import type { TerminalProgram } from "@repo/core/modules/terminal/terminal.config";
+import {
+  type AttachableTerminal,
+  OpenTerminalsService,
+  type TerminalEntry,
+} from "@repo/core/modules/terminal/services/open-terminals/open-terminals.service";
+import { TerminalPlaceService } from "@repo/core/modules/terminal/services/terminal-place/terminal-place.service";
+import { UNWATCHED_SIZE } from "@repo/core/modules/terminal/terminal.config";
 
-interface TerminalEntry {
-  terminal: TerminalAggregate;
-  sessionId: string | null;
-  pty: ManagedPty | null;
-  grace: NodeJS.Timeout | null;
-  programEnded: boolean;
-  closeOnArrival: PromiseWithResolvers<void> | null;
-  closing: Promise<void> | null;
+interface StartingTerminal {
+  input: OpenTerminalProps;
+  port: TerminalPort | null;
+  runId: string | null;
 }
 
-interface AttachableTerminal {
-  entry: TerminalEntry;
-  pty: ManagedPty;
-}
-
-interface TerminalPlace extends Pick<
-  StartPtyInput,
-  | "owner"
-  | "command"
-  | "args"
-  | "cwd"
-  | "env"
-  | "onStatusReport"
-  | "onLastScreen"
-> {
-  taskId: string | null;
+export interface StepTerminalInput {
+  sessionId: string;
+  runId: string;
+  signal: AbortSignal;
 }
 
 interface StartedPty {
   pty: ManagedPty;
   taskId: string | null;
 }
-
-export const GONE_TERMINALS_REMEMBERED = 1024;
-
-const MAX_OPEN_TERMINALS = 64;
 
 export const DEFAULT_TERMINAL_TIMINGS = {
   graceMs: 10_000,
@@ -77,28 +55,16 @@ export type TerminalTimings = typeof DEFAULT_TERMINAL_TIMINGS;
 
 export const TERMINAL_TIMINGS = Symbol("TERMINAL_TIMINGS");
 
-const PLACE_REFUSALS: ReadonlySet<string> = new Set([
-  EXCEPTION_CODES.TASK_OFF,
-  EXCEPTION_CODES.SCRIPT_LAUNCH_NOT_PASSED,
-]);
-
-const PROGRAM_ARGS: Readonly<Record<TerminalProgram, readonly string[]>> = {
-  claude: [],
-  shell: ["-l"],
-};
-
 @Injectable()
 export class TerminalService {
-  private readonly terminals = new Map<string, TerminalEntry>();
-  private readonly gone = new Set<string>();
   private readonly logger: LoggerPort;
 
   public constructor(
+    private readonly terminals: OpenTerminalsService,
     private readonly ptys: PtyService,
-    private readonly scripts: ScriptService,
+    private readonly places: TerminalPlaceService,
     private readonly sessions: SessionService,
-    private readonly tasks: TaskService,
-    private readonly shellEnvironment: ShellEnvironmentService,
+    private readonly flows: FlowService,
     private readonly clock: ClockService,
     private readonly offeredPorts: OfferedTerminalPortsService,
     logging: LoggingService,
@@ -119,50 +85,114 @@ export class TerminalService {
         "no port was offered for the terminal",
       );
     }
-    if (this.terminals.has(terminalId)) {
+    if (this.terminals.get(terminalId) !== null) {
       port.close();
       throw new ArgumentInvalidException("the terminal is already open");
     }
-    if (this.terminals.size >= MAX_OPEN_TERMINALS) {
-      port.close();
-      throw new TerminalLimitReachedException(
-        `${String(MAX_OPEN_TERMINALS)} terminals are already open`,
-      );
+    const unwatched = this.terminals.unwatched(input.sessionId);
+    if (unwatched !== null) {
+      await this.takeOver(unwatched, { input, port });
+      return;
     }
-    const entry: TerminalEntry = {
-      terminal: TerminalAggregate.open({
-        id: terminalId,
-        program: input.program,
-        at: this.clock.now(),
-      }),
-      sessionId: input.sessionId,
-      pty: null,
-      grace: null,
-      programEnded: false,
-      closeOnArrival: null,
-      closing: null,
-    };
-    this.terminals.set(terminalId, entry);
-    let started: StartedPty;
     try {
-      started = await this.startIn(input, ({ taskId, ...place }) =>
-        this.ptys
-          .start({
-            ...place,
-            terminalId,
-            size: { cols: input.cols, rows: input.rows },
-            terminalPort: port,
-            onPortClosed: () => {
-              this.detach(entry);
-            },
-          })
-          .then((pty) => ({ pty, taskId })),
-      );
+      this.terminals.requireRoom();
     } catch (error) {
       port.close();
+      throw error;
+    }
+    const terminal = TerminalAggregate.open({
+      id: terminalId,
+      program: input.program,
+      at: this.clock.now(),
+    });
+    await this.startEntry(this.terminals.opened(terminal, input.sessionId), {
+      input,
+      port,
+      runId: null,
+    });
+  }
+
+  public async startStep({
+    sessionId,
+    runId,
+    signal,
+  }: StepTerminalInput): Promise<void> {
+    const held = this.terminals.ofSession(sessionId).at(-1) ?? null;
+    if (held?.closing === null && (await this.terminals.arrives(held))) {
+      return;
+    }
+    await held?.closing;
+    signal.throwIfAborted();
+    this.terminals.requireRoom();
+    const terminalId = randomUUID();
+    const terminal = TerminalAggregate.openDetached({
+      id: terminalId,
+      program: "claude",
+      at: this.clock.now(),
+    });
+    const entry = this.terminals.opened(terminal, sessionId);
+    const giveUp = (): void => {
+      entry.starting.abort(signal.reason);
+    };
+    signal.addEventListener("abort", giveUp, { once: true });
+    try {
+      await this.startEntry(entry, {
+        input: {
+          terminalId,
+          program: "claude",
+          sessionId,
+          taskId: null,
+          cwd: null,
+          ...UNWATCHED_SIZE,
+        },
+        port: null,
+        runId,
+      });
+    } finally {
+      signal.removeEventListener("abort", giveUp);
+    }
+  }
+
+  public async stepChanged(sessionId: string): Promise<void> {
+    await Promise.all(
+      this.terminals.ofSession(sessionId).map(async (entry) => {
+        if (this.isLeft(entry) && !(await this.isKeptByStep(entry))) {
+          this.startGrace(entry);
+        }
+      }),
+    );
+  }
+
+  private async startEntry(
+    entry: TerminalEntry,
+    { input, port, runId }: StartingTerminal,
+  ): Promise<void> {
+    const { cols, rows, ...placed } = input;
+    const handed = this.portKept(entry, port);
+    let started: StartedPty;
+    try {
+      started = await this.places.startIn(
+        { ...placed, signal: entry.starting.signal, runId },
+        ({ taskId, ...place }) =>
+          this.ptys
+            .start({
+              ...place,
+              terminalId: input.terminalId,
+              size: { cols, rows },
+              terminalPort: handed(),
+              onPortClosed: () => {
+                this.detach(entry);
+              },
+            })
+            .then((pty) => ({ pty, taskId })),
+      );
+    } catch (error) {
+      handed();
+      port?.close();
       this.stopGrace(entry);
-      this.terminals.delete(terminalId);
+      this.terminals.notStarted(entry);
       entry.closeOnArrival?.resolve();
+      entry.arrival.reject(error);
       throw error;
     }
     this.arrived(entry, started.pty);
@@ -171,94 +201,75 @@ export class TerminalService {
     }
   }
 
-  private async startIn(
-    input: OpenTerminalProps,
-    start: (place: TerminalPlace) => Promise<StartedPty>,
-  ): Promise<StartedPty> {
-    const { program, sessionId } = input;
-    if (sessionId === null) {
-      return start(await this.placeOf(input));
-    }
-    if (program !== "claude") {
-      throw new ArgumentInvalidException("a session runs only claude");
-    }
-    const request = { sessionId, folders: this.tasks };
-    return this.sessions.start(request, async (session) => {
-      const { cwd, env } = await this.scripts.shellPlace({
-        taskId: session.taskId,
-        laneId: session.laneId,
-      });
-      return start({
-        owner: { kind: "session", id: sessionId },
-        command: session.command,
-        args: session.args,
-        cwd,
-        env: { ...env, ...session.env },
-        onStatusReport: (report) => {
-          this.sessions.reported(sessionId, report);
-        },
-        onLastScreen: (screen) => {
-          void this.sessions.keepScreen(sessionId, screen);
-        },
-        taskId: session.taskId,
-      });
+  private async takeOver(
+    entry: TerminalEntry,
+    { input, port }: { input: OpenTerminalProps; port: TerminalPort },
+  ): Promise<void> {
+    const at = this.clock.now();
+    this.stopGrace(entry);
+    const left = entry.terminal;
+    const terminal = TerminalAggregate.open({
+      id: input.terminalId,
+      program: left.program,
+      at,
     });
+    this.terminals.renamed(entry, terminal);
+    left.close(at);
+    const handed = this.portKept(entry, port);
+    try {
+      const pty = await entry.arrival.promise;
+      const attached = handed();
+      if (
+        attached === null ||
+        entry.terminal !== terminal ||
+        !terminal.isAttached
+      ) {
+        throw new TerminalGoneException("the terminal is gone");
+      }
+      pty.resize({ cols: input.cols, rows: input.rows });
+      pty.attach(attached);
+    } catch (error) {
+      handed();
+      port.close();
+      throw error;
+    }
+  }
+
+  private portKept(
+    entry: TerminalEntry,
+    port: TerminalPort | null,
+  ): () => TerminalPort | null {
+    const { terminal } = entry;
+    return port === null
+      ? () => null
+      : this.offeredPorts.kept(port, () => {
+          if (entry.terminal === terminal) {
+            this.detach(entry);
+          }
+        });
   }
 
   private async placeStillGiven(
     entry: TerminalEntry,
     taskId: string,
   ): Promise<void> {
-    try {
-      await this.scripts.shellPlace({ taskId, laneId: null });
-    } catch (error) {
-      const terminalId = entry.terminal.id;
-      if (error instanceof ExceptionBase && PLACE_REFUSALS.has(error.code)) {
-        this.logger.info(
-          "terminal closed: its task no longer gives it a place",
-          { terminalId },
-        );
-      } else {
-        this.logger.error(
-          "terminal closed: the place of its task could not be asked again",
-          { terminalId, err: error },
-        );
-      }
-      await this.closeEntry(entry);
-      throw error;
+    const refusal = await this.places.refusalOf(taskId);
+    if (refusal === null) {
+      return;
     }
-  }
-
-  private async placeOf(input: OpenTerminalProps): Promise<TerminalPlace> {
-    const { program, taskId } = input;
-    const args = [...PROGRAM_ARGS[program]];
-    if (taskId === null) {
-      if (program === "shell") {
-        throw new ArgumentInvalidException(
-          "a shell opens only in the worktree of a task",
-        );
-      }
-      return {
-        owner: { kind: "terminal", id: input.terminalId },
-        command: program,
-        args,
-        cwd: input.cwd ?? homedir(),
-        taskId: null,
-      };
+    const terminalId = entry.terminal.id;
+    if (refusal.expected) {
+      this.logger.info("terminal closed: its task no longer gives it a place", {
+        terminalId,
+      });
+    } else {
+      this.logger.error(
+        "terminal closed: the place of its task could not be asked again",
+        { terminalId, err: refusal.error },
+      );
     }
-    const { cwd, env } = await this.scripts.shellPlace({
-      taskId,
-      laneId: null,
-    });
-    return {
-      owner: { kind: "worktree", id: taskId },
-      command:
-        program === "shell" ? this.shellEnvironment.loginShell() : program,
-      args,
-      cwd,
-      env,
-      taskId,
-    };
+    await this.closeEntry(entry);
+    throw refusal.error;
   }
 
   public attach({ terminalId }: AttachTerminalProps): void {
@@ -270,7 +281,8 @@ export class TerminalService {
     }
     let target: AttachableTerminal;
     try {
-      target = this.attachable(terminalId);
+      target = this.terminals.attachable(terminalId);
+      target.entry.terminal.attach(this.clock.now());
     } catch (error) {
       port.close();
       throw error;
@@ -292,19 +304,20 @@ export class TerminalService {
   }
 
   public close({ terminalId }: CloseTerminalProps): Promise<void> {
-    const entry = this.terminals.get(terminalId) ?? null;
+    const entry = this.terminals.get(terminalId);
     return entry === null ? Promise.resolve() : this.closeEntry(entry);
   }
 
   public async closeAll(): Promise<void> {
     this.offeredPorts.closeAll();
     await Promise.all(
-      [...this.terminals.values()].map((entry) => this.closeEntry(entry)),
+      this.terminals.all().map((entry) => this.closeEntry(entry)),
     );
   }
 
   private arrived(entry: TerminalEntry, pty: ManagedPty): void {
     entry.pty = pty;
+    entry.arrival.resolve(pty);
     void pty.exited.then((exit) => {
       this.programEnded(entry, exit);
     });
@@ -318,24 +331,26 @@ export class TerminalService {
   }
 
   public pageGone(): void {
-    this.logger.info("page gone, closing every terminal");
-    this.closeAll().catch((error: unknown) => {
+    this.logger.info(
+      "page gone, closing every terminal but those of running flow steps",
+    );
+    this.offeredPorts.closeAll();
+    Promise.all(
+      this.terminals.all().map((entry) => this.pageLeft(entry)),
+    ).catch((error: unknown) => {
       this.logger.error("terminals could not all be closed", { err: error });
     });
   }
 
-  private attachable(terminalId: string): AttachableTerminal {
-    const entry = this.terminals.get(terminalId) ?? null;
-    if (entry === null) {
-      throw this.gone.has(terminalId)
-        ? new TerminalGoneException("the terminal is gone")
-        : new ArgumentInvalidException("the terminal is not open");
+  private async pageLeft(entry: TerminalEntry): Promise<void> {
+    if (entry.sessionId !== null && entry.closing === null) {
+      this.stopGrace(entry);
+      entry.terminal.detach(this.clock.now());
+      if ((await this.isKeptByStep(entry)) || !this.isLeft(entry)) {
+        return;
+      }
     }
-    if (entry.pty === null) {
-      throw new ArgumentInvalidException("the terminal is still opening");
-    }
-    entry.terminal.attach(this.clock.now());
-    return { entry, pty: entry.pty };
+    await this.closeEntry(entry);
   }
 
   private closeEntry(entry: TerminalEntry): Promise<void> {
@@ -343,6 +358,9 @@ export class TerminalService {
       return entry.closing;
     }
     if (entry.pty === null) {
+      entry.starting.abort(
+        new TerminalGoneException("the terminal closed before it opened"),
+      );
       entry.closeOnArrival = Promise.withResolvers<void>();
       entry.closing = entry.closeOnArrival.promise;
       return entry.closing;
@@ -387,14 +405,56 @@ export class TerminalService {
       return;
     }
     entry.terminal.detach(this.clock.now());
+    this.startGrace(entry);
+  }
+
+  private startGrace(entry: TerminalEntry): void {
+    if (!this.isLeft(entry)) {
+      return;
+    }
     entry.grace = setTimeout(() => {
       entry.grace = null;
-      this.closeInBackground(
-        entry,
-        "detached terminal reaped after its grace period",
-      );
+      void this.graceEnded(entry);
     }, this.timings.graceMs);
     entry.grace.unref();
+  }
+
+  private async graceEnded(entry: TerminalEntry): Promise<void> {
+    if (
+      entry.sessionId !== null &&
+      ((await this.isKeptByStep(entry)) || !this.isLeft(entry))
+    ) {
+      return;
+    }
+    this.closeInBackground(
+      entry,
+      "detached terminal reaped after its grace period",
+    );
+  }
+
+  private isLeft(entry: TerminalEntry): boolean {
+    return (
+      entry.terminal.isDetached &&
+      entry.closing === null &&
+      entry.grace === null
+    );
+  }
+
+  private async isKeptByStep(entry: TerminalEntry): Promise<boolean> {
+    const { sessionId } = entry;
+    if (sessionId === null || entry.programEnded) {
+      return false;
+    }
+    try {
+      return (await this.flows.stepPlayedBy(sessionId)) !== null;
+    } catch (error) {
+      this.logger.error("the flow step of a session could not be read", {
+        sessionId,
+        err: error,
+      });
+      this.startGrace(entry);
+      return true;
+    }
   }
 
   private programEnded(entry: TerminalEntry, exit: SessionExit): void {
@@ -403,6 +463,7 @@ export class TerminalService {
     }
     if (entry.terminal.isDetached) {
       entry.programEnded = true;
+      this.startGrace(entry);
     } else if (!entry.terminal.isClosing) {
       this.forget(entry);
     }
@@ -432,16 +493,6 @@ export class TerminalService {
   private forget(entry: TerminalEntry): void {
     entry.terminal.close(this.clock.now());
     this.stopGrace(entry);
-    const terminalId = entry.terminal.id;
-    if (this.terminals.get(terminalId) === entry) {
-      this.terminals.delete(terminalId);
-      this.gone.add(terminalId);
-      for (const oldest of this.gone) {
-        if (this.gone.size <= GONE_TERMINALS_REMEMBERED) {
-          break;
-        }
-        this.gone.delete(oldest);
-      }
-    }
+    this.terminals.forgotten(entry);
   }
 }
