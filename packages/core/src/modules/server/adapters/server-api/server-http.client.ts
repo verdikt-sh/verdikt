@@ -24,7 +24,7 @@ import type {
 } from "@repo/server-contract/sync.contract";
 import { z } from "zod";
 
-export type HttpLoss = "network" | "timeout" | "unreadable";
+export type HttpLoss = "network" | "timeout" | "unreadable" | "not-the-server";
 
 export type HttpOutcome<Value> =
   | { kind: "answered"; value: Value }
@@ -86,6 +86,12 @@ export interface ServerHttpModules {
 
 const doneSchema = z.object({}).transform(() => null);
 
+const NOT_FOUND_STATUS = 404;
+
+const TUNNEL_ERROR_HEADER = "ngrok-error-code";
+
+const NOT_THE_SERVER: unique symbol = Symbol("an answer not from the server");
+
 export type Send = (
   client: ContractClient,
   options: CallOptions,
@@ -97,12 +103,35 @@ export interface Call<Value> {
   schemaOf: (loaded: ServerHttpModules) => z.ZodType<Value>;
 }
 
+export interface RouteOptions {
+  alwaysServed?: boolean;
+}
+
 function codeOf(body: unknown): string | null {
   if (typeof body !== "object" || body === null) {
     return null;
   }
   const code: unknown = Reflect.get(body, "code");
   return typeof code === "string" ? code : null;
+}
+
+interface ErrorAnswer {
+  status: number;
+  alwaysServed: boolean;
+  tunnelMarked: boolean;
+  serverShaped: boolean;
+}
+
+function notTheServer({
+  status,
+  alwaysServed,
+  tunnelMarked,
+  serverShaped,
+}: ErrorAnswer): boolean {
+  return (
+    status === NOT_FOUND_STATUS &&
+    (alwaysServed || tunnelMarked || !serverShaped)
+  );
 }
 
 function loadClient(): Promise<ServerHttpModules> {
@@ -154,11 +183,14 @@ export class ServerHttpClient {
   public constructor(private readonly options: ServerHttpClientOptions) {}
 
   public compatibility(origin: string): Promise<HttpOutcome<Compatibility>> {
-    return this.call({
-      key: { origin, token: null },
-      send: (client, options) => client.compatibility.get(undefined, options),
-      schemaOf: (loaded) => loaded.compatibility.compatibilitySchema,
-    });
+    return this.call(
+      {
+        key: { origin, token: null },
+        send: (client, options) => client.compatibility.get(undefined, options),
+        schemaOf: (loaded) => loaded.compatibility.compatibilitySchema,
+      },
+      { alwaysServed: true },
+    );
   }
 
   public account(key: HttpSessionKey): Promise<HttpOutcome<Account>> {
@@ -345,6 +377,16 @@ export class ServerHttpClient {
         signal,
       });
       const body: unknown = await response.json().catch(() => null);
+      if (
+        notTheServer({
+          status: response.status,
+          alwaysServed: true,
+          tunnelMarked: response.headers.get(TUNNEL_ERROR_HEADER) !== null,
+          serverShaped: codeOf(body) !== null,
+        })
+      ) {
+        return { kind: "lost", cause: "not-the-server" };
+      }
       if (!response.ok) {
         return {
           kind: "error",
@@ -362,11 +404,10 @@ export class ServerHttpClient {
     }
   }
 
-  public async call<Value>({
-    key,
-    send,
-    schemaOf,
-  }: Call<Value>): Promise<HttpOutcome<Value>> {
+  public async call<Value>(
+    { key, send, schemaOf }: Call<Value>,
+    { alwaysServed = false }: RouteOptions = {},
+  ): Promise<HttpOutcome<Value>> {
     const loaded = await this.load();
     const signal = AbortSignal.timeout(this.options.timeoutMs);
     try {
@@ -380,6 +421,17 @@ export class ServerHttpClient {
         : { kind: "lost", cause: "unreadable" };
     } catch (error) {
       if (error instanceof loaded.orpc.ORPCError) {
+        const lostOnTheWay =
+          error.data === NOT_THE_SERVER ||
+          notTheServer({
+            status: error.status,
+            alwaysServed,
+            tunnelMarked: false,
+            serverShaped: true,
+          });
+        if (lostOnTheWay) {
+          return { kind: "lost", cause: "not-the-server" };
+        }
         const code: unknown = error.code;
         return {
           kind: "error",
@@ -411,6 +463,21 @@ export class ServerHttpClient {
           context.token === null
             ? {}
             : { authorization: `Bearer ${context.token}` },
+        customErrorResponseBodyDecoder: (body, response) =>
+          notTheServer({
+            status: response.status,
+            alwaysServed: false,
+            tunnelMarked: response.headers[TUNNEL_ERROR_HEADER] !== undefined,
+            serverShaped:
+              typeof body === "object" &&
+              body !== null &&
+              loaded.orpc.isORPCErrorJson({ status: response.status, ...body }),
+          })
+            ? new loaded.orpc.ORPCError("NOT_FOUND", {
+                status: response.status,
+                data: NOT_THE_SERVER,
+              })
+            : null,
       }),
     );
     this.clients.set(origin, client);
