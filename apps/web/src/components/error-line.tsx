@@ -1,6 +1,7 @@
 import { CircleAlert, CloudOff } from "lucide-react";
+import type { ReactNode } from "react";
 
-type ErrorLineProps = { id: string; text: string; offline?: boolean };
+type ErrorLineProps = { id: string; text: ReactNode; offline?: boolean };
 
 export function ErrorLine({ id, text, offline = false }: ErrorLineProps) {
   const Icon = offline ? CloudOff : CircleAlert;

@@ -1,16 +1,24 @@
 import { accountEmailSchema } from "@repo/sdk";
-import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { useState } from "react";
 
 import { useConnect } from "~/api/server.mutations";
+import { useKnownConnections } from "~/api/server.queries";
 import {
   type ConnectError,
   ConnectForm,
   type ConnectValues,
 } from "~/features/settings/components/connect-form";
-import { type MessageCode, messageOf } from "~/lib/messages";
+import { useOtherMemberRefusal } from "~/hooks/use-other-member-refusal";
+import { failureCodeOf, type MessageCode, messageOf } from "~/lib/messages";
 
-type Attempt = { error: ConnectError | null; failed: boolean };
+type Failure =
+  | { kind: "unfit"; code: MessageCode; server: string }
+  | { kind: "refused"; error: unknown; server: string };
+
+type Attempt = {
+  failure: Failure | null;
+  failed: boolean;
+};
 
 type ConnectContainerProps = {
   onConnected?: () => void;
@@ -36,14 +44,6 @@ function hostOf(server: string): string {
   );
 }
 
-function codeOfFailure(error: unknown): MessageCode {
-  const code = exceptionCodeOf(error);
-  if (code === "SERVER.UNREACHABLE") {
-    return "CONNECT.UNREACHABLE";
-  }
-  return code ?? "UNEXPECTED";
-}
-
 function codeOfUnfit({
   server,
   email,
@@ -61,7 +61,13 @@ function codeOfUnfit({
   return password === "" ? "CONNECT.PASSWORD_REQUIRED" : null;
 }
 
-function errorOf(code: MessageCode, server: string): ConnectError {
+function errorOf(failure: Failure | null): ConnectError | null {
+  if (failure === null) {
+    return null;
+  }
+  const code =
+    failure.kind === "unfit" ? failure.code : failureCodeOf(failure.error);
+  const { server } = failure;
   return {
     field: FIELD_OF[code] ?? "form",
     text: messageOf(code, { server: hostOf(server) }).text,
@@ -71,38 +77,51 @@ function errorOf(code: MessageCode, server: string): ConnectError {
 
 export function ConnectContainer({ onConnected }: ConnectContainerProps) {
   const connect = useConnect();
+  const { connections } = useKnownConnections();
   const [attempt, setAttempt] = useState<Attempt>({
-    error: null,
+    failure: null,
     failed: false,
   });
+  const failure = attempt.failure;
+  const refusal = useOtherMemberRefusal({
+    error: failure?.kind === "refused" ? failure.error : null,
+    connections,
+    wording: "SERVER.OTHER_MEMBER",
+    onRemoved: () => {
+      setAttempt(({ failed }) => ({ failure: null, failed }));
+    },
+  });
   return (
-    <ConnectForm
-      pending={connect.isPending}
-      error={attempt.error}
-      failedBefore={attempt.failed}
-      onConnect={(typed) => {
-        const values = { ...typed, email: typed.email.trim() };
-        const unfit = codeOfUnfit(values);
-        if (unfit !== null) {
-          setAttempt(({ failed }) => ({
-            error: errorOf(unfit, values.server),
-            failed,
-          }));
-          return;
-        }
-        setAttempt(({ failed }) => ({ error: null, failed }));
-        connect.mutate(values, {
-          onSuccess: () => {
-            onConnected?.();
-          },
-          onError: (error) => {
-            setAttempt({
-              error: errorOf(codeOfFailure(error), values.server),
-              failed: true,
-            });
-          },
-        });
-      }}
-    />
+    <>
+      {refusal.dialog}
+      <ConnectForm
+        pending={connect.isPending}
+        error={refusal.line ?? errorOf(failure)}
+        failedBefore={attempt.failed}
+        onConnect={(typed) => {
+          const values = { ...typed, email: typed.email.trim() };
+          const unfit = codeOfUnfit(values);
+          if (unfit !== null) {
+            setAttempt(({ failed }) => ({
+              failure: { kind: "unfit", code: unfit, server: values.server },
+              failed,
+            }));
+            return;
+          }
+          setAttempt(({ failed }) => ({ failure: null, failed }));
+          connect.mutate(values, {
+            onSuccess: () => {
+              onConnected?.();
+            },
+            onError: (error) => {
+              setAttempt({
+                failure: { kind: "refused", error, server: values.server },
+                failed: true,
+              });
+            },
+          });
+        }}
+      />
+    </>
   );
 }

@@ -1,5 +1,6 @@
 import { DynamicLink, ORPCError } from "@orpc/client";
 import type { ClientLink } from "@orpc/client";
+import { z } from "zod";
 
 import { createUuidV7 } from "./uuid-v7.js";
 
@@ -27,6 +28,7 @@ export const EXCEPTION_CODES = [
   "SERVER.EMAIL_INVALID",
   "SERVER.SIGN_IN_FAILED",
   "SERVER.ORIGIN_TAKEN",
+  "SERVER.OTHER_MEMBER",
   "STORAGE.CONFIRMATION_NEEDED",
   "STORAGE.POLICY_CHANGED",
   "GIT.MISSING",
@@ -102,6 +104,38 @@ export function exceptionCodeOf(error: unknown): ExceptionCode | null {
   }
   const code: unknown = error.code;
   return isExceptionCode(code) ? code : null;
+}
+
+const otherMemberSchema = z.object({
+  orgId: z.string(),
+  organisation: z.string(),
+  name: z.string().nullable(),
+  email: z.string().nullable(),
+});
+
+export type OtherMemberData = z.infer<typeof otherMemberSchema>;
+
+const EXCEPTION_DATA_SCHEMAS = {
+  "SERVER.OTHER_MEMBER": otherMemberSchema,
+} as const satisfies Partial<Record<ExceptionCode, z.ZodType>>;
+
+export type ExceptionCodeWithData = keyof typeof EXCEPTION_DATA_SCHEMAS;
+
+export type ExceptionData<C extends ExceptionCodeWithData> = z.infer<
+  (typeof EXCEPTION_DATA_SCHEMAS)[C]
+>;
+
+export function exceptionDataOf<C extends ExceptionCodeWithData>(
+  error: unknown,
+  code: C,
+): ExceptionData<C> | null {
+  if (exceptionCodeOf(error) !== code) {
+    return null;
+  }
+  const parsed = EXCEPTION_DATA_SCHEMAS[code].safeParse(
+    error instanceof ORPCError ? error.data : null,
+  );
+  return parsed.success ? parsed.data : null;
 }
 
 export class HostUnavailableError extends Error {

@@ -1,6 +1,6 @@
 import { accessLinkPasswordSchema, memberNameSchema } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { PageHeader } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
@@ -18,7 +18,7 @@ export type JoinValues = {
 
 export type JoinError = {
   field: "email" | "form";
-  text: string;
+  text: ReactNode;
   offline: boolean;
 };
 
@@ -31,6 +31,7 @@ type JoinFormProps = {
   suggestedName: string | null;
   pending: boolean;
   error: JoinError | null;
+  refused: boolean;
   onSubmit: (values: JoinValues) => void;
   onNotNow: () => void;
 };
@@ -38,7 +39,7 @@ type JoinFormProps = {
 type JoinFieldProps = {
   id: string;
   label: string;
-  error: string | undefined;
+  error: ReactNode;
   inputRef?: React.Ref<HTMLInputElement> | undefined;
   type: "email" | "password" | "text";
   autoComplete: string;
@@ -160,6 +161,40 @@ function problemsOf({
   return problems;
 }
 
+function JoinActions({
+  kind,
+  pending,
+  refused,
+  onNotNow,
+}: Pick<JoinFormProps, "kind" | "pending" | "refused" | "onNotNow">) {
+  if (refused) {
+    return (
+      <div className="flex items-center gap-3 pt-2">
+        <Button size="sm" asChild>
+          <Link to="/" onClick={onNotNow}>
+            Back to Verdikt
+          </Link>
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <div className="flex items-center gap-3 pt-2">
+      <Button type="submit" size="sm" disabled={pending}>
+        {kind === "reset"
+          ? "Save password and sign in"
+          : "Create password and join"}
+        <ShortcutHint id="confirm" tone="on-primary" className="ml-1" />
+      </Button>
+      <Button variant="ghost" size="sm" asChild>
+        <Link to="/" onClick={onNotNow}>
+          Not now
+        </Link>
+      </Button>
+    </div>
+  );
+}
+
 export function JoinForm({
   kind,
   organisation,
@@ -169,6 +204,7 @@ export function JoinForm({
   suggestedName,
   pending,
   error,
+  refused,
   onSubmit,
   onNotNow,
 }: JoinFormProps) {
@@ -212,7 +248,7 @@ export function JoinForm({
     });
   };
 
-  useConfirm(submit, true);
+  useConfirm(submit, !refused);
   const header = headerOf({ kind, organisation, host, invitedBy, email });
 
   return (
@@ -242,7 +278,7 @@ export function JoinForm({
             type="email"
             autoComplete="email"
             placeholder={typesEmail ? "you@your-company.com" : undefined}
-            readOnly={!typesEmail}
+            readOnly={!typesEmail || refused}
             value={email ?? typedEmail}
             onChange={setTypedEmail}
           />
@@ -256,33 +292,36 @@ export function JoinForm({
             autoComplete="name"
             placeholder="How your team will see you"
             maxLength={memberNameSchema.maxLength ?? undefined}
+            readOnly={refused}
             value={name}
             onChange={setName}
           />
         )}
-        <div className="grid grid-cols-2 gap-3">
-          <JoinField
-            id="join-password"
-            label="Password"
-            error={problems.password}
-            inputRef={typesEmail ? undefined : firstField}
-            type="password"
-            autoComplete="new-password"
-            placeholder={`At least ${String(MIN_PASSWORD)} characters`}
-            value={password}
-            onChange={setPassword}
-          />
-          <JoinField
-            id="join-confirm"
-            label="Confirm password"
-            error={problems.confirm}
-            type="password"
-            autoComplete="new-password"
-            placeholder="Once more"
-            value={confirm}
-            onChange={setConfirm}
-          />
-        </div>
+        {!refused && (
+          <div className="grid grid-cols-2 gap-3">
+            <JoinField
+              id="join-password"
+              label="Password"
+              error={problems.password}
+              inputRef={typesEmail ? undefined : firstField}
+              type="password"
+              autoComplete="new-password"
+              placeholder={`At least ${String(MIN_PASSWORD)} characters`}
+              value={password}
+              onChange={setPassword}
+            />
+            <JoinField
+              id="join-confirm"
+              label="Confirm password"
+              error={problems.confirm}
+              type="password"
+              autoComplete="new-password"
+              placeholder="Once more"
+              value={confirm}
+              onChange={setConfirm}
+            />
+          </div>
+        )}
         {formError !== null && (
           <ErrorLine
             id={FORM_ERROR_ID}
@@ -290,19 +329,12 @@ export function JoinForm({
             offline={formError.offline}
           />
         )}
-        <div className="flex items-center gap-3 pt-2">
-          <Button type="submit" size="sm" disabled={pending}>
-            {kind === "reset"
-              ? "Save password and sign in"
-              : "Create password and join"}
-            <ShortcutHint id="confirm" tone="on-primary" className="ml-1" />
-          </Button>
-          <Button variant="ghost" size="sm" asChild>
-            <Link to="/" onClick={onNotNow}>
-              Not now
-            </Link>
-          </Button>
-        </div>
+        <JoinActions
+          kind={kind}
+          pending={pending}
+          refused={refused}
+          onNotNow={onNotNow}
+        />
       </form>
     </>
   );

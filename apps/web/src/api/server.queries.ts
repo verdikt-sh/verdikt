@@ -1,3 +1,4 @@
+import type { ServerConnection } from "@repo/sdk";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { orpc } from "~/lib/host";
@@ -7,6 +8,11 @@ import {
   membersQuery,
   serverQuery,
 } from "~/lib/host-queries";
+
+type KnownConnections = {
+  connections: readonly ServerConnection[] | null;
+  pending: boolean;
+};
 
 export function useServer() {
   return useQuery(serverQuery());
@@ -33,9 +39,15 @@ export function useRefreshMembers() {
   };
 }
 
-export function useAnyConnection(): boolean | undefined {
-  return useQuery({
-    ...serverQuery(),
-    select: (server) => server.connections.length > 0,
-  }).data;
+export function useKnownConnections(): KnownConnections {
+  const { data, isFetchedAfterMount } = useServer();
+  return {
+    connections: data?.connections ?? null,
+    pending: data === undefined && !isFetchedAfterMount,
+  };
+}
+
+export function useAnyConnection(): boolean | null {
+  const { connections } = useKnownConnections();
+  return connections === null ? null : connections.length > 0;
 }

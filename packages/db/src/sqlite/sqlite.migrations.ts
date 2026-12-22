@@ -89,6 +89,7 @@ import * as addFlowRunStepMerge from "@repo/db/sqlite/migrations/0087-add-flow-r
 import * as addSessionAgent from "@repo/db/sqlite/migrations/0088-add-session-agent";
 import * as addFlowRunParent from "@repo/db/sqlite/migrations/0089-add-flow-run-parent";
 import * as addFlowRunStepWorkflowRun from "@repo/db/sqlite/migrations/0090-add-flow-run-step-workflow-run";
+import * as addMemberDirectoryEmail from "@repo/db/sqlite/migrations/0091-add-member-directory-email";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -182,4 +183,5 @@ export const sqliteMigrations: Migrations = {
   "0088-add-session-agent": addSessionAgent,
   "0089-add-flow-run-parent": addFlowRunParent,
   "0090-add-flow-run-step-workflow-run": addFlowRunStepWorkflowRun,
+  "0091-add-member-directory-email": addMemberDirectoryEmail,
 };

@@ -27,6 +27,7 @@ export class MemberDirectoryMapper implements PersistenceMapper<
           id: row.member_id,
           name: row.name,
           listed: row.listed,
+          email: row.email,
         })),
       },
       createdAt: new Date(Math.min(...times(rows))),
@@ -44,6 +45,7 @@ export class MemberDirectoryMapper implements PersistenceMapper<
         member_id: entry.id,
         name: entry.name,
         listed: entry.listed,
+        email: entry.email,
         refreshed_at: directory.updatedAt,
       })),
     };

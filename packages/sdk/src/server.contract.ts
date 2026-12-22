@@ -85,14 +85,14 @@ export const accessLinkSchema = z.strictObject({
   kind: z.enum(["invitation", "first-admin", "reset"]),
   state: z.enum(["valid", "used", "expired", "unknown"]),
   organisation: z.strictObject({ name: z.string() }).nullable(),
-  server: z.strictObject({ host: z.string() }),
+  server: z.strictObject({ host: z.string(), origin: z.string().nullable() }),
   invitedBy: z.string().nullable(),
   email: z.string().nullable(),
 });
 
-export const openedAccessLinkSchema = accessLinkSchema.pick({
-  kind: true,
-  server: true,
+export const openedAccessLinkSchema = z.strictObject({
+  kind: accessLinkSchema.shape.kind,
+  server: z.strictObject({ host: z.string() }),
 });
 
 export const pendingAccessLinkSchema = z.strictObject({

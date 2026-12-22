@@ -119,6 +119,29 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       ]);
     });
 
+    it("reads back the email it kept of a member, and keeps none of the others", async () => {
+      const directory = MemberDirectoryAggregate.empty(NORTHWIND, OPENED);
+      directory.refreshed(
+        [
+          { id: "ada", name: "Ada" },
+          { id: "alan", name: "Alan" },
+        ],
+        OPENED,
+      );
+      directory.rememberEmail({ id: "ada", email: "ada@northwind.dev" });
+      await directories.save(directory);
+      directory.refreshed([{ id: "alan", name: "Alan" }], REFRESHED);
+      await directories.save(directory);
+
+      const found = await directories.getById(NORTHWIND);
+
+      expect(found?.memberOf("ada")).toEqual({
+        name: "Ada",
+        email: "ada@northwind.dev",
+      });
+      expect(found?.memberOf("alan")).toEqual({ name: "Alan", email: null });
+    });
+
     it("deletes the directory of one organisation only", async () => {
       const northwind = MemberDirectoryAggregate.empty(NORTHWIND, OPENED);
       northwind.refreshed([{ id: "ada", name: "Ada" }], OPENED);

@@ -320,12 +320,15 @@ describe("FrictionService sending frictions to the organisation's server", () =>
 
   it("stops a round when another member signs in between two batches, and never sends a friction under their session", async () => {
     await bed.connect();
-    await bed.keep(await bed.member(), 150);
+    const member = await bed.member();
+    const connected = (await bed.server.connections())[0]?.orgId ?? null;
+    await bed.keep(member, 150);
     const read = bed.log.readFrom.bind(bed.log);
     let reads = 0;
     vi.spyOn(bed.log, "readFrom").mockImplementation(async (offset, limit) => {
       reads += 1;
       if (reads === 2) {
+        await bed.server.disconnect(connected ?? "");
         await bed.server.connect({
           server: "https://verdikt.northwind.dev",
           email: "sam@northwind.dev",
