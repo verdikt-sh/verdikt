@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797973609386,
+  "lastUpdate": 1797975570847,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -59236,6 +59236,606 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 600.2997710000009,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9e2f4b3f3181d4b7edad250f05a201ac156aa9fe",
+          "message": "fix(sync): a change refused as another member's is told in one warning and logged as an error (#344)\n\nCloses #335\n\n## Summary\n\n**Before**: when the server refused a write as another member's\n(`SYNC.NOT_OWNER`), the app dropped it from its outbox with a warning in\nthe log only: the user believed the change was shared while it stayed on\nthis device.\n**After**: the change is still dropped, but each sync pass shows one\nwarning toast, \"Northwind refused “Fix login redirect”\" (or \"Northwind\nrefused 3 changes\" across several tasks), with **Report a problem**, and\neach such refusal is logged as an `error` with its task id and code.\nOnly tasks, task activities, comment threads, comments and documents are\ntold; `commentThread.resolve` keeps its own rule (ADR-0104), and the\nother codes keep their warning.\n\n## Screenshots\n\nRendered from the page's own `Toaster` and `notifyReportable`, at\n1440×900, cropped to the toast. Before this change nothing showed.\n\n| State | Before | After |\n| ----- | ------ | ----- |\n| One task refused, light | Nothing shown | ![One task refused,\nlight](https://github.com/verdikt-sh/verdikt/blob/55c5c2b1b7f83c579ce96b9925f3cd4bfd01d1af/refused-one-after-light.png?raw=true)\n|\n| Changes across several tasks refused, light | Nothing shown |\n![Several changes refused,\nlight](https://github.com/verdikt-sh/verdikt/blob/55c5c2b1b7f83c579ce96b9925f3cd4bfd01d1af/refused-many-after-light.png?raw=true)\n|\n\n<details><summary>Dark theme</summary>\n\n| State | Before | After |\n| ----- | ------ | ----- |\n| One task refused, dark | Nothing shown | ![One task refused,\ndark](https://github.com/verdikt-sh/verdikt/blob/55c5c2b1b7f83c579ce96b9925f3cd4bfd01d1af/refused-one-after-dark.png?raw=true)\n|\n| Changes across several tasks refused, dark | Nothing shown | ![Several\nchanges refused,\ndark](https://github.com/verdikt-sh/verdikt/blob/55c5c2b1b7f83c579ce96b9925f3cd4bfd01d1af/refused-many-after-dark.png?raw=true)\n|\n\n</details>\n\n## File map\n\n> [!IMPORTANT]\n> **Review 10 files, ~436 lines, top to bottom.** The tests and the\nplumbing are folded below.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟢 |\n**[`core/sync/services/sync-refusal/sync-refusal.service.ts`](https://github.com/verdikt-sh/verdikt/pull/344/files#diff-4f58532359a14572f6c0530094de4b8d667228730c009948f45046b4aea01df5)**\n| +161 −0 | The rule: which refusals are told (a task activity is named\nby its task, like the task), the error log, one notice per run and\norganisation, merged while unread |\n| 🟢 |\n**[`core/sync/services/sync-refusal/sync-refusal.types.ts`](https://github.com/verdikt-sh/verdikt/pull/344/files#diff-1a1426a896c2c0dc917d6dfae2f6944e70dfc3424dfa6329d411328fb1261cc0)**\n| +21 −0 | `RefusalNotice` `{orgId, title, refusals}` and the pending\nnotice |\n| 🟡 |\n**[`core/sync/services/sync-engine/sync-engine.service.ts`](https://github.com/verdikt-sh/verdikt/pull/344/files#diff-7ed691d36e885912a9cf87242053a5cc512a51a48973c6b569dd940543bb3fd4)**\n| +20 −26 | Hands each push answer to the refusal service, and ends each\nrun with it |\n| 🟡 |\n**[`sdk/sync.contract.ts`](https://github.com/verdikt-sh/verdikt/pull/344/files#diff-42dc125345cd97add96d8014b456d299f5e45f26c1a6d886072adf2edab8e989)**\n| +8 −0 | New procedure `sync.watchRefusalNotices` |\n| 🟡 |\n**[`web/api/sync.queries.ts`](https://github.com/verdikt-sh/verdikt/pull/344/files#diff-f86672993eef22f0ee5eb4a0a9a2355b5d168e81b1f9a6c4955b632435998df4)**\n| +81 −1 | `useRefusalNotices`: follows the notices, finds the\norganisation's server |\n| 🟡 |\n**[`web/features/sync/sync-status.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/344/files#diff-45d0f1e7f4b73cd553d0d837ae59c8e2e6f7a1b6f2fbec9b0529321a6dbfa7f5)**\n| +22 −3 | Turns a notice into the warning toast |\n| 🟢 |\n**[`web/lib/sync-messages.ts`](https://github.com/verdikt-sh/verdikt/pull/344/files#diff-1ab0c58f1bedd689fdd3d08f905bcf589aa8bc046eff905d626518ef9050bc6a)**\n| +19 −0 | The two messages |\n| 🟡 |\n**[`web/lib/notify.ts`](https://github.com/verdikt-sh/verdikt/pull/344/files#diff-c31e0ffe874a49c92e45e7174bff302453710ea6a84245c3f62c4fd9f114781c)**\n| +39 −11 | `notifyReportable`: a warning with a Report a problem button\n|\n| 🟡 |\n**[`web/components/ui/sonner.tsx`](https://github.com/verdikt-sh/verdikt/pull/344/files#diff-3be661f9dd3470f777b6cd8ff5c4f43bdc12c3a665b22775daed9329cde6ee69)**\n| +7 −3 | Warning tone and icon colour, a label for the report button |\n| 🟢 |\n**[`docs/adr/0232-a-change-refused-as-another-member-s-is-told-to-the-page.md`](https://github.com/verdikt-sh/verdikt/pull/344/files#diff-7b3a118efbb6c41a6d241d768760c19ec6f17099ab1ce1c0dcbd96455b0386a4)**\n| +15 −0 | Decision: a change refused as another member's is told to the\npage (nuances ADR-0097) |\n\n<sub>`web/` is `apps/web/src/`, `core/` is `packages/core/src/modules/`,\n`sdk/` is `packages/sdk/src/`, `host/` is `packages/host/src/` · 🟢 added\n· 🟡 modified · 🔴 deleted</sub>\n\n<details><summary>Tests: 6 files, +481 −25</summary>\n\n| | File | Lines | What it proves |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`core/sync/services/sync-engine/sync-engine.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/344/files#diff-27a9aeedf995bac22ab8185a64a9f46c2adc4029315e618e77b257d35dc1b4f3)\n| +204 −0 | NOT_OWNER on a task, thread, comment, document → one notice\nand an error log with task id and code; several tasks counted; unread\nnotices merged; `commentThread.resolve` and the other codes unchanged |\n| 🟡 |\n[`web/features/sync/components/sync-status.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/344/files#diff-dcd36d60a8124973f62e5bfc013cabe259ba7917c14ed745b20a4116c0e1936f)\n| +121 −25 | The toast names the task, or counts the changes; it waits\nfor the server when the page has not read it, or its copy lacks the\norganisation; an unknown organisation shows nothing |\n| 🟡 |\n[`web/lib/notify.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/344/files#diff-881509729903e1030f89c28c44892dce50e18918314c8be5d178865ce3f0e58f)\n| +34 −0 | The warning offers Report a problem, which opens the problem\nreport |\n| 🟡 |\n[`web/lib/page-messages.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/344/files#diff-65887926305fe3ce1e5db91c8ac1c1b496af98a249122efdf1c404ad19737841)\n| +18 −0 | The two messages read as the issue asks |\n| 🟢 |\n[`core/sync/services/sync-refusal/sync-refusal.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/344/files#diff-d576856ce8bc933a057f04d4a82ae6373f4e5a1abdbcd9e6f892c685f74ff126)\n| +80 −0 | A refused task and its refused task activity give one notice\nnaming the task, with `refusals: 2` |\n| 🟡 |\n[`host/rpc/sync.router.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/344/files#diff-4fb500e179929dcb899b7feefc46cfe59c254cdbfd4af3b8ed3f8a1cb3ebeff1)\n| +24 −0 | The router streams the notices and ends with the page |\n\n</details>\n\n<details><summary>Plumbing: 10 files, +72 −2</summary>\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| 🟡 |\n[`core/sync/services/sync-engine/sync-engine.types.ts`](https://github.com/verdikt-sh/verdikt/pull/344/files#diff-1b47ca68ab5e23d07a541c329edac60ca25390452ed6e6587f33ccd987397111)\n| +28 −0 | `PushAnswered`, and `pairedAnswers`, the pure pairing of each\npushed mutation with its answer, moved out of the engine to keep it\nunder 500 lines |\n| 🟡 |\n[`core/sync/sync.module.ts`](https://github.com/verdikt-sh/verdikt/pull/344/files#diff-6eef248522440815ecdc792810ae490b03eeb5a412addedc421899cfd2e1523f)\n| +2 −0 | Registers `SyncRefusalService` |\n| 🟡 |\n[`core/sync/sync.service.ts`](https://github.com/verdikt-sh/verdikt/pull/344/files#diff-a17f5b6e8d92e2ae7f87c130a5a52e75fb017c606bc85536b7ae52997e235428)\n| +18 −1 | `watchRefusalNotices` |\n| 🟡 |\n[`host/rpc/sync.router.ts`](https://github.com/verdikt-sh/verdikt/pull/344/files#diff-1bc49e56087c3b4fb551ec925599705c12dce94e245334f0af072fba49b9c5c9)\n| +3 −0 | Handler of the new procedure |\n| 🟡 |\n[`sdk/index.ts`](https://github.com/verdikt-sh/verdikt/pull/344/files#diff-7defdb66d87b1af98d5f3645f0da5fec53479a6f59a38af6fd2c9b619dd5f58c)\n| +2 −0 | Exports |\n| 🟡 |\n[`web/lib/page-messages.ts`](https://github.com/verdikt-sh/verdikt/pull/344/files#diff-1597f559adb75e507ef7f912d73bd840ce3afd14c68dcb434f1f3356efb459ba)\n| +3 −0 | Spreads the sync messages |\n| 🟡 |\n[`web/lib/sync-counts.ts`](https://github.com/verdikt-sh/verdikt/pull/344/files#diff-358f16ea69efa37791eb1016e121b6f1c66440a2b3c8a3eab7c1936a8db99e7f)\n| +6 −0 | `formatChanges` |\n| 🟡 |\n[`core/problem-report/domain/diagnostics/log-messages.catalog.ts`](https://github.com/verdikt-sh/verdikt/pull/344/files#diff-36e1b61927d636dce48a1321a6859f459a4525e0606ba8cda6e193cad52316af)\n| +3 −0 | Three new log lines |\n| 🟡 |\n[`core/sync/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/344/files#diff-020c3abd4bad1f55b5d6173192f837e87cdc38b726a3c61e8632e061a93c07ae)\n| +5 −1 | **Refusal**, and the engine paragraph |\n| 🟡 |\n[`docs/adr/0097-the-sync-engine-runs-only-on-triggers-and-numbers-only-on-an-answer.md`](https://github.com/verdikt-sh/verdikt/pull/344/files#diff-c5ed07692318e6837c52e34e199a63947911ae8a0f9382b7098f4d3247806256)\n| +2 −0 | Back-link to ADR-0232 |\n\n</details>\n\n## Domain\n\n| | Before | After |\n| --- | --- | --- |\n| **Refusal** (`core/sync/GLOSSARY.md`) | dropped from its **Outbox**,\none `warn` \"the server refused a change\" | still dropped; when it is\n`SYNC.NOT_OWNER` on a task, task activity, thread, comment or document:\nan `error` log with the task id and the code, and one notice per run and\norganisation to the page; other codes keep their `warn` |\n\n## Glossary\n\n- **Refusal** (`packages/core/src/modules/sync/GLOSSARY.md`): A\n**Mutation** of this device's **Outbox** that the organisation's server\nwould not apply, such as a write it holds to be another member's\n(ADR-0097, ADR-0232). _Avoid_: rejection, conflict. | Already the word\nof ADR-0094 (\"A refusal is acknowledged and kept, and the batch moves\non\") and ADR-0100/0128 for the same server answer; the glossary had no\nentry, and the new service and procedure are named after it.\n\n## Technical decisions\n\n- **A new sdk procedure, `sync.watchRefusalNotices`, with a consume-once\nhand-off.** A notice waits in the host until a page reads it, then is\ngone, so a page that opens late still sees it and a second page never\nrepeats it. *Set aside*: adding the refusals to `watchStatus`, which\nreplays its last value to every page and would show the toast again\nafter each reconnect.\n- **One notice per run and organisation, merged while unread.** The\nissue asks for one toast per sync pass; when the page has not read the\nnotice of an earlier pass, the next one adds to it (counts summed, the\ntitle kept only when both name the same task) instead of queuing several\ntoasts. *Set aside*: one toast per refused write, which floods after a\nlong offline stretch.\n- **The notice names a task only when every refusal of the pass belongs\nto one task**, and counts the changes otherwise (\"refused 3 changes\";\n\"refused 1 change\" when the one task's title cannot be read). *Set\naside*: naming the first task among several, which hides the others.\n- **A refused comment finds its task through\n`CommentService.taskOfThread`; a task through its id; a thread or a\ndocument through its `taskId`.** Lookups run after the run ends, each in\na try/catch that only warns, so a failed read can never fail or slow a\npush.\n- **The `error` log is for the refusals told to the user only**; every\nother non-null code keeps the existing `warn` \"the server refused a\nchange\". `commentThread.resolve` refused as NOT_OWNER stays silent, as\nADR-0104 rules.\n- **The page wording says \"this device\", not the issue's \"this Mac\".**\nThe app names the machine \"this device\" everywhere else (one notion, one\nlabel). The placeholder is `{server}` (the server's host name), since\nthe page's messages may not use the word \"host\".\n- **sonner gets a warning tone (amber icon, as the mockup) and a\n`reportLabel`**, and `notify.ts` gets `notifyReportable`, which shares\nthe report opener of `failureNotice`.\n- **When the page's copy of the server does not list the notice's\norganisation yet**, it reads the server again before showing the toast;\na notice of an organisation the server does not list is dropped, with a\n`console.error` if the read fails.\n- **Places this reaches, and how each is covered**: the sync engine and\nthe new `SyncRefusalService` (engine spec, 52 tests), the sdk contract\nand the host router (router spec), the page hook, container, messages,\nnotify and sonner (container, notify and page-messages specs), the log\ncatalog (catalog lint in `pnpm check`), the sync glossary (updated).\nADR-0094, ADR-0100 and ADR-0104 still hold unchanged: a refusal is still\nacknowledged and dropped, and the resolve rule is untouched. ADR-0232\nnuances ADR-0097 (a refusal was told in the log only; now a NOT_OWNER\none is told to the page), and ADR-0097 links to it. No database\nmigration, no server change.\n- **No run in the real app with two members.** Making the app itself\nsend a write the server refuses as NOT_OWNER needs the two-member real\nserver and Postgres of the desktop e2e; the engine and page specs cover\nboth ends of the flow instead.\n\n## Left for later\n\n-\n`packages/core/src/modules/sync/services/sync-refusal/sync-refusal.service.ts`:\n`taskOf` knows the argument shape of each mutation name (`task.save` →\n`id`, `comment.save` → its thread, the rest → `taskId`); the outbox\ncould carry the task id itself (ADR-0118 keeps the shapes in the outbox\ntoday).\n- `sync-refusal.service.ts`: its own consume-once hand-off loop instead\nof a shared stream helper (`VersionedStream` replays the last value, a\nnotice must be shown once).\n- `sync-refusal.service.ts`: Divergent Change smell, possible: it both\nclassifies a server answer (warn vs. refusal) and builds the notice; a\nsplit would add a module for two small rules.\n-\n`packages/core/src/modules/sync/services/sync-engine/sync-engine.types.ts`:\n`PushAnswered` bundles the pushed mutations with the server's answer; a\nData Clump that may become the engine's own push result type.\n- `apps/web/src/lib/sync-messages.ts`: \"change\" in the toast is the\nuser's word, the glossary's **Change** is broader; and \"notice\" is not a\nglossary term (the page-side name of what a run tells).\n- `apps/web/src/api/sync.queries.ts`: when the server query cannot be\nread, the notice is dropped with a `console.error`; a later notice\nre-reads it.\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] Every hard finding of the code review is fixed, and a review of\nthe fixes found none left.\n- [x] The docs this change makes wrong are updated: the sync glossary\n(**Refusal**, the engine paragraph), ADR-0232 and a back-link in\nADR-0097.\n- [ ] Not walked in the running app with a real two-member server (see\nTechnical decisions).\n\n---\nReview fixes: a refused `taskActivity.save` is named by its task;\n`pairedAnswers` moved to `sync-engine.types.ts` so\n`sync-engine.service.ts` stays under 500 lines (494); new ADR-0232\nnuancing ADR-0097, with a back-link; the **Refusal** entry cites\nADR-0097 and ADR-0232 and no longer lists \"failed push\" to avoid.\n\nOpened by the nightly fix bot. Not merged until a maintainer reviews it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-22T22:08:33+01:00",
+          "tree_id": "fdfa16d76eb6712a7e7abce7fd21afe2f6ad585d",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/9e2f4b3f3181d4b7edad250f05a201ac156aa9fe"
+        },
+        "date": 1797975569403,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 24232,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 349956,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 566.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 454.6,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 10,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 163,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 494.29999999998836,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 10.073624999999964,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 1978.7802920000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 399.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 282.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 300,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 47.62937500000044,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 4.674,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.21487500000000637,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.5810000000000173,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.2292919999999867,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.36504200000001674,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 10.128667000000007,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.2531659999999931,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.6882920000000183,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.15983300000002032,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 1.2215000000000202,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 3.407375000000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 0.7884579999999914,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.609833000000009,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.3684159999999963,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 3.2218330000000037,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 4.905332999999985,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.46920799999998053,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.28754200000000196,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 55.20487499999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in generated (one run)",
+            "value": 3.597833000000037,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in words (one run)",
+            "value": 2.3486669999999776,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in generated (one run)",
+            "value": 6.458541999999966,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in words (one run)",
+            "value": 1.6598339999999325,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in generated (one run)",
+            "value": 3.8770419999999604,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in words (one run)",
+            "value": 4.44395899999995,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in generated (one run)",
+            "value": 1.347167000000013,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in words (one run)",
+            "value": 2.286207999999988,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in generated (one run)",
+            "value": 3.5271249999999554,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in words (one run)",
+            "value": 2.1517499999999927,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in generated (one run)",
+            "value": 14.637541000000056,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in words (one run)",
+            "value": 7.216292000000067,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in generated (one run)",
+            "value": 10.391250000000014,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in words (one run)",
+            "value": 1.810542000000055,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in generated (one run)",
+            "value": 6.4990830000000415,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in words (one run)",
+            "value": 5.222250000000031,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in generated (one run)",
+            "value": 8.361375000000066,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in words (one run)",
+            "value": 4.887125000000083,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in generated (one run)",
+            "value": 5.1776669999999285,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in words (one run)",
+            "value": 5.5971250000000055,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of @ (one run)",
+            "value": 43.53612499999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of letters (one run)",
+            "value": 45.40229199999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of log lines (one run)",
+            "value": 68.52841699999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of nested folders (one run)",
+            "value": 49.317834000000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of quoted nested folders (one run)",
+            "value": 53.54533299999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated addresses (one run)",
+            "value": 46.96408299999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated apostrophes (one run)",
+            "value": 45.058000000000106,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated labels (one run)",
+            "value": 44.792416,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of words that start like the values (one run)",
+            "value": 73.91479200000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 117.70000000001164,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 89,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 449.1000000000349,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 276.30000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 41.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 37.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 40.39999999990687,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 222.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.0570400000000069,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 286.658203125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 4.400000000023283,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 11.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 6.199999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 45.200000000186265,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 272,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 528,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 443.9796000000001,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
