@@ -25,6 +25,12 @@ export interface StepOutputLine {
   declared: readonly string[] | null;
 }
 
+export interface StepOutputCheck {
+  output: StepOutput;
+  keys: ReadonlySet<string>;
+  declared: readonly string[] | null;
+}
+
 export type StepOutputRefusalReason =
   | "invalid"
   | "undeclared"
@@ -39,7 +45,22 @@ export type StepOutputReading =
 export class StepOutputDomainService {
   public read({ text, keys, declared }: StepOutputLine): StepOutputReading {
     const equals = text.indexOf("=");
-    const key = equals === -1 ? "" : text.slice(0, equals);
+    return this.readOutput({
+      output: {
+        key: equals === -1 ? "" : text.slice(0, equals),
+        value: text.slice(equals + 1),
+      },
+      keys,
+      declared,
+    });
+  }
+
+  public readOutput({
+    output,
+    keys,
+    declared,
+  }: StepOutputCheck): StepOutputReading {
+    const { key, value } = output;
     if (!this.validKey(key)) {
       return this.refused("invalid", INVALID_KEY);
     }
@@ -51,7 +72,6 @@ export class StepOutputDomainService {
           : `This step declares no output "${key}": it declares ${declared.join(", ")}.`,
       );
     }
-    const value = text.slice(equals + 1);
     if (!this.fits(value)) {
       return this.refused("too-large", STEP_OUTPUT_TOO_LARGE);
     }

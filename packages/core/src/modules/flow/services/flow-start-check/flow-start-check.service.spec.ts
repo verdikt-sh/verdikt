@@ -178,6 +178,28 @@ describe("FlowStartCheckService, through FlowService", () => {
     expect(missing).toEqual(["jq"]);
   });
 
+  it("requires the command of an agent a skill step names beside the flow's own, and not the task's agent", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "checked", text: CHECKED_FIRST },
+      {
+        name: "codexed",
+        text: `requires: [jq]
+steps:
+  - skill: implement
+    agent: codex
+  - skill: implement
+    agent: claude
+  - skill: implement
+    agent: codex
+`,
+      },
+    ]);
+
+    expect((await prepared("/codexed")).missing).toEqual(["jq", "codex"]);
+    shell.runnables.add("/fake/bin/codex");
+    expect((await prepared("/codexed")).missing).toEqual(["jq"]);
+  });
+
   it("asks nothing about a personal script, which runs as the user without approval", async () => {
     shell.runnables.add("/fake/bin/jq");
     bed.flowDisk.put(`${FAKE_HOME}/.verdikt/flows`, [

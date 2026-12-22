@@ -29,6 +29,7 @@ import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
 import { VariantDot } from "~/components/variant-dot";
 import { StopRunDialog } from "~/features/task-work/components/stop-run-dialog";
 import { useShowInReader } from "~/hooks/use-show-in-reader";
+import { agentLabel } from "~/lib/agent";
 import { formatDayTime } from "~/lib/date-format";
 import { runStepTitleOf, STEP_KINDS } from "~/lib/flow-step";
 import {
@@ -76,13 +77,17 @@ function playedOf(
   variant: ChoiceSuspension["variants"][number],
   budgetReached: boolean,
 ): string {
-  const kind = STEP_KINDS[variant.kind];
-  if (budgetReached) {
-    return `${kind} · ${messageOf("FLOW_STEP.BUDGET_REACHED").text}`;
-  }
-  return variant.minutes === null
-    ? kind
-    : `${kind} · ${formatDuration(variant.minutes * MINUTE_MS)}`;
+  const duration =
+    variant.minutes === null
+      ? null
+      : formatDuration(variant.minutes * MINUTE_MS);
+  return [
+    STEP_KINDS[variant.kind],
+    variant.agent === null ? null : agentLabel(variant.agent),
+    budgetReached ? messageOf("FLOW_STEP.BUDGET_REACHED").text : duration,
+  ]
+    .filter((part) => part !== null)
+    .join(" · ");
 }
 
 function filesLineOf(changes: VariantChanges): string | null {

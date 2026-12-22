@@ -9,6 +9,7 @@ import {
 
 function sessionStep(seq: number, sessionId: string): TaskRunStep {
   return {
+    agent: "claude",
     seq,
     stepId: `step-${String(seq)}`,
     round: 0,
@@ -23,7 +24,7 @@ function sessionStep(seq: number, sessionId: string): TaskRunStep {
     workspace: "shared",
     merge: null,
     join: null,
-    agent: null,
+    resolving: null,
   };
 }
 

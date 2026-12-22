@@ -137,8 +137,12 @@ it("names each tab by its file, and marks the one on display", async () => {
 
 it("titles a tab of a variant by its file and its variant, dotted with the variant's rank colour", async () => {
   const step = ".verdikt/runs/ship-1/pick";
-  const variant: Pick<ChoiceVariant, "kind" | "minutes" | "score" | "why"> = {
+  const variant: Pick<
+    ChoiceVariant,
+    "kind" | "agent" | "minutes" | "score" | "why"
+  > = {
     kind: "skill",
+    agent: "claude",
     minutes: null,
     score: null,
     why: [],

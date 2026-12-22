@@ -16,6 +16,7 @@ import {
 import {
   type OrganisationSkillFiles,
   SkillCatalogDomainService,
+  type SkillSource,
 } from "@repo/core/modules/skill/domain/services/skill-catalog/skill-catalog.domain-service";
 import { SkillLevelDomainService } from "@repo/core/modules/skill/domain/services/skill-level/skill-level.domain-service";
 import type {
@@ -106,6 +107,42 @@ export class SkillService {
       personal: [],
       organisation: null,
     });
+  }
+
+  public async fileOf(
+    name: string,
+    workTree: string | null,
+  ): Promise<string | null> {
+    await this.shellEnvironment.whenUsable();
+    const plugin = await this.plugins.currentFolder();
+    const roots: Record<SkillSource, string | null> = {
+      project:
+        workTree === null ? null : join(workTree, CLAUDE_FOLDER, SKILLS_FOLDER),
+      personal: join(this.configFolder(), SKILLS_FOLDER),
+      organisation: plugin === null ? null : join(plugin.path, SKILLS_FOLDER),
+    };
+    const filesAt = async (root: string | null): Promise<SkillFile[]> =>
+      root === null ? [] : this.disk.files(root);
+    const [project, personal, organisation] = await Promise.all([
+      filesAt(roots.project),
+      filesAt(roots.personal),
+      filesAt(roots.organisation),
+    ]);
+    const place = this.catalog.placeOf(
+      {
+        project,
+        personal,
+        organisation:
+          plugin === null
+            ? null
+            : { namespace: plugin.namespace, files: organisation },
+      },
+      name,
+    );
+    const root = place === null ? null : roots[place.source];
+    return place === null || root === null
+      ? null
+      : join(root, place.folder, SKILL_FILE);
   }
 
   public unique(skills: readonly Skill[]): Skill[] {

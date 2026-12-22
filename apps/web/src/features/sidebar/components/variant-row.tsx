@@ -2,7 +2,8 @@ import { Link } from "@tanstack/react-router";
 
 import { VariantDot } from "~/components/variant-dot";
 import { LaneEnd } from "~/features/sidebar/components/lane-end";
-import type { TreeRow } from "~/features/sidebar/lib/tree-rows";
+import { RowAgent } from "~/features/sidebar/components/row-agent";
+import { namedWithAgent, type TreeRow } from "~/features/sidebar/lib/tree-rows";
 import { cn } from "~/lib/cn";
 
 type VariantsRowProps = {
@@ -18,8 +19,7 @@ type VariantRowProps = {
 const ROW =
   "group/row relative flex h-full cursor-pointer items-center gap-1 rounded-md pr-1.5 select-none hover:bg-sidebar-accent/60 aria-selected:bg-sidebar-accent aria-selected:text-sidebar-accent-foreground";
 
-const LABEL =
-  "min-w-0 flex-1 truncate pl-0.5 text-row group-data-dim/row:opacity-65";
+const LABEL = "min-w-0 truncate pl-0.5 text-row group-data-dim/row:opacity-65";
 
 const ASIDE =
   "shrink-0 text-label text-muted-foreground group-data-dim/row:opacity-65";
@@ -39,7 +39,7 @@ export function VariantsRow({ row, selected }: VariantsRowProps) {
       className={cn(ROW, "pl-10")}
     >
       <span className="size-4 shrink-0" />
-      <span className={LABEL}>{row.label}</span>{" "}
+      <span className={cn(LABEL, "flex-1")}>{row.label}</span>{" "}
       {row.aside !== null && <span className={ASIDE}>{row.aside}</span>}
     </div>
   );
@@ -73,6 +73,7 @@ function VariantLabel({ row }: { row: VariantRowProps["row"] }) {
 }
 
 export function VariantRow({ row, selected }: VariantRowProps) {
+  const name = namedWithAgent(row);
   return (
     <div
       id={`row-${row.key}`}
@@ -84,8 +85,8 @@ export function VariantRow({ row, selected }: VariantRowProps) {
       aria-selected={selected}
       aria-label={
         row.worktree === null
-          ? `${row.label}, ${row.mark}`
-          : `${row.label}, ${row.worktree} worktree, ${row.mark}`
+          ? `${name}, ${row.mark}`
+          : `${name}, ${row.worktree} worktree, ${row.mark}`
       }
       data-dim={row.taskOff || undefined}
       className={cn(ROW, "pl-14")}
@@ -93,7 +94,10 @@ export function VariantRow({ row, selected }: VariantRowProps) {
       <span className="flex size-4 shrink-0 items-center justify-center group-data-dim/row:opacity-65">
         {row.colour !== null && <VariantDot colour={row.colour} />}
       </span>
-      <VariantLabel row={row} />{" "}
+      <span className="flex min-w-0 flex-1 items-center gap-1">
+        <VariantLabel row={row} />
+        <RowAgent agent={row.agent} />
+      </span>{" "}
       {row.worktree === null ? (
         <span className={ASIDE}>{row.mark}</span>
       ) : (

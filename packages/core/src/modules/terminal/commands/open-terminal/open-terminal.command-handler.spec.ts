@@ -378,6 +378,7 @@ describe("OpenTerminalCommandHandler", () => {
           instruction: null,
           conversation: { kind: "new" },
           environment: {},
+          agent: "claude",
         },
       });
       const { terminalId } = offer();

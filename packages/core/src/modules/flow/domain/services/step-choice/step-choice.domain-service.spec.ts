@@ -7,9 +7,27 @@ import { describe, expect, it } from "vitest";
 const choices = new StepChoiceDomainService();
 
 const VARIANTS: Variant[] = [
-  { label: "A", kind: "skill", minutes: null, outputs: { plan: "plan-a.md" } },
-  { label: "B", kind: "skill", minutes: null, outputs: { plan: "plan-b.md" } },
-  { label: "C", kind: "skill", minutes: null, outputs: { plan: "plan-c.md" } },
+  {
+    label: "A",
+    kind: "skill",
+    agent: "claude",
+    minutes: null,
+    outputs: { plan: "plan-a.md" },
+  },
+  {
+    label: "B",
+    kind: "skill",
+    agent: "claude",
+    minutes: null,
+    outputs: { plan: "plan-b.md" },
+  },
+  {
+    label: "C",
+    kind: "skill",
+    agent: "claude",
+    minutes: null,
+    outputs: { plan: "plan-c.md" },
+  },
 ];
 
 describe("StepChoiceDomainService", () => {

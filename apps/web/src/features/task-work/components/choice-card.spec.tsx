@@ -73,6 +73,7 @@ const RUN: FlowRun = {
 function variant(over: Partial<Variant> & { label: string }): Variant {
   return {
     kind: "skill",
+    agent: "claude",
     minutes: 3,
     rank: null,
     score: null,
@@ -115,6 +116,7 @@ function choiceOf(variants: Variant[]): ChoiceSuspension {
 
 function taskRunOf(variants: RunVariant[]): TaskRun {
   return {
+    agent: "claude",
     taskId: TASK_ID,
     runId: "run-1",
     flowName: "plan-ab",
@@ -138,7 +140,8 @@ function taskRunOf(variants: RunVariant[]): TaskRun {
         workspace: "shared",
         merge: null,
         join: null,
-        agent: null,
+        resolving: null,
+        agent: "claude",
         kept: false,
         keepFailure: null,
         variants,
@@ -214,12 +217,12 @@ it("counts, for each variant, the lines and files it changed since the start, wi
 
   await vi.waitFor(() => {
     expect(card).toHaveTextContent(
-      "#1 terseSession · 3mChanges+31 −4 · 2 filesplan.md, src/config.ts",
+      "#1 terseSession · Claude · 3mChanges+31 −4 · 2 filesplan.md, src/config.ts",
     );
   });
   await vi.waitFor(() => {
     expect(card).toHaveTextContent(
-      "#2 fullSession · 3mChanges+0 −0 · 0 filesCovers the docs too.",
+      "#2 fullSession · Claude · 3mChanges+0 −0 · 0 filesCovers the docs too.",
     );
   });
   expect(host.changes).toHaveBeenCalledWith({
@@ -239,8 +242,8 @@ it("says a variant stopped by its budget reached it, with no elapsed time", asyn
   });
   const card = await show(
     choiceOf([
-      variant({ label: "terse", kind: "script", minutes: 2 }),
-      variant({ label: "full", kind: "script", minutes: 5 }),
+      variant({ label: "terse", kind: "script", agent: null, minutes: 2 }),
+      variant({ label: "full", kind: "script", agent: null, minutes: 5 }),
     ]),
   );
 

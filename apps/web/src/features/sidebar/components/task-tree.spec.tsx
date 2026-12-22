@@ -202,6 +202,7 @@ async function renderTree(
 
 it("shows a task's flow run as a node of its steps, and opens a script step's log on Enter", async () => {
   const run: TaskRun = {
+    agent: "claude",
     taskId: FIRST,
     runId: RUN,
     flowName: "ship",
@@ -214,6 +215,7 @@ it("shows a task's flow run as a node of its steps, and opens a script step's lo
     outputs: [],
     steps: [
       {
+        agent: "claude",
         seq: 0,
         stepId: "plan",
         round: 0,
@@ -225,12 +227,13 @@ it("shows a task's flow run as a node of its steps, and opens a script step's lo
         workspace: "shared",
         merge: null,
         join: null,
-        agent: null,
+        resolving: null,
         status: "success",
         target: { kind: "session", sessionId: SESSION },
         item: null,
       },
       {
+        agent: null,
         seq: 1,
         stepId: "tests",
         round: 0,
@@ -242,7 +245,7 @@ it("shows a task's flow run as a node of its steps, and opens a script step's lo
         workspace: "shared",
         merge: null,
         join: null,
-        agent: null,
+        resolving: null,
         status: "running",
         target: { kind: "step", runId: RUN, seq: 1 },
         item: null,
@@ -297,6 +300,7 @@ it("nests the variants of a step under its line, and opens a variant that was no
     ...variant,
   }));
   const run: TaskRun = {
+    agent: "claude",
     taskId: FIRST,
     runId: RUN,
     flowName: "ship",
@@ -322,7 +326,8 @@ it("nests the variants of a step under its line, and opens a variant that was no
       workspace: "own",
       merge: null,
       join: null,
-      agent: null,
+      resolving: null,
+      agent: "claude",
       status: "success",
       target: { kind: "session", sessionId: seq === 0 ? SESSION : "gone" },
       item: { index: seq, count: 2, label },
@@ -362,6 +367,76 @@ it("nests the variants of a step under its line, and opens a variant that was no
     runId: RUN,
     seq: 1,
   });
+});
+
+it("keeps the agent of a step that differs from the task's in view, apart from the name it truncates", async () => {
+  const run: TaskRun = {
+    agent: "claude",
+    taskId: FIRST,
+    runId: RUN,
+    flowName: "ship",
+    number: 1,
+    keptFrom: null,
+    numbered: false,
+    status: "running",
+    stepIndex: 0,
+    stepCount: 2,
+    outputs: [],
+    steps: [
+      {
+        agent: "codex",
+        seq: 0,
+        stepId: "plan",
+        round: 0,
+        looped: false,
+        kept: false,
+        status: "running",
+        target: { kind: "session", sessionId: SESSION },
+        item: null,
+        variants: null,
+        keepFailure: null,
+        lane: null,
+        workspace: "shared",
+        merge: null,
+        join: null,
+        resolving: null,
+      },
+      {
+        agent: "codex",
+        seq: 1,
+        stepId: "review",
+        round: 0,
+        looped: false,
+        kept: false,
+        status: "waiting",
+        target: { kind: "step", runId: RUN, seq: 1 },
+        item: null,
+        variants: null,
+        keepFailure: null,
+        lane: null,
+        workspace: "shared",
+        merge: null,
+        join: null,
+        resolving: null,
+      },
+    ],
+  };
+  withRoomForRows();
+  const { tree } = await renderTree(null, [run]);
+
+  fireEvent.keyDown(tree, { key: "ArrowDown" });
+  fireEvent.keyDown(tree, { key: "ArrowRight" });
+
+  for (const [name, label] of [
+    ["Plan · Codex", "Plan"],
+    ["review · Codex", "review"],
+  ] as const) {
+    const row = screen.getByRole("treeitem", { name });
+    expect(within(row).getByRole("link")).toHaveTextContent(
+      new RegExp(`^${label}$`, "u"),
+    );
+    expect(within(row).getByText("· Codex")).not.toHaveClass("truncate");
+  }
 });
 
 it("moves the selection with the up and down arrows without opening the tasks it passes", async () => {

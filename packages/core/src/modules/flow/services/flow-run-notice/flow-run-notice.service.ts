@@ -363,7 +363,7 @@ export class FlowRunNoticeService {
       return {
         ask: "choose",
         question: suspension.question,
-        variants: suspension.variants.map((variant) => ({
+        variants: suspension.variants.map(({ agent: _agent, ...variant }) => ({
           ...plainVariant(variant.label),
           ...variant,
         })),

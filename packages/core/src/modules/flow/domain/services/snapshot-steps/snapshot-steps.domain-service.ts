@@ -13,9 +13,11 @@ import type {
   StepRoute,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowJoinDomainService } from "@repo/core/modules/flow/domain/services/flow-join/flow-join.domain-service";
+import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import type { McpServer } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
+import { AGENT_DEFAULT_MODEL } from "@repo/core/modules/session/domain/session/agent.catalog";
 
 export interface SnapshotStepsInput {
   choices: FlowChoices;
@@ -90,6 +92,7 @@ export class SnapshotStepsDomainService {
     private readonly ids: StepIdDomainService,
     private readonly variants: VariantStepDomainService,
     private readonly joins: FlowJoinDomainService,
+    private readonly agents: StepAgentDomainService,
   ) {}
 
   public stepsOf(
@@ -157,7 +160,10 @@ export class SnapshotStepsDomainService {
           skill: step.skill,
           args: step.args,
           transition: step.transition,
-          model: step.model ?? definition.model ?? choices.model,
+          agent: step.agent,
+          model: this.agents.isTaskAgent(step.agent)
+            ? (step.model ?? definition.model ?? choices.model)
+            : (step.model ?? AGENT_DEFAULT_MODEL),
           effort: step.effort ?? definition.effort ?? choices.effort,
           session: step.session,
           foreach: step.foreach,

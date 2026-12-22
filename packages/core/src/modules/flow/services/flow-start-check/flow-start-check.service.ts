@@ -17,6 +17,7 @@ import {
   type AskedScript,
   AskedScriptsDomainService,
 } from "@repo/core/modules/flow/domain/services/asked-scripts/asked-scripts.domain-service";
+import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import {
   type McpServer,
   McpServerService,
@@ -86,6 +87,7 @@ export class FlowStartCheckService {
     private readonly asked: AskedScriptsDomainService,
     private readonly flowSecrets: FlowSecretService,
     private readonly mcp: McpServerService,
+    private readonly agents: StepAgentDomainService,
   ) {}
 
   public async prepare(launch: FlowLaunch | null): Promise<StartCheck> {
@@ -100,10 +102,7 @@ export class FlowStartCheckService {
       };
     }
     const [missing, questions, secrets, signIns] = await Promise.all([
-      this.shell.missing({
-        commands: launch.requires,
-        path: this.shell.agentEnvironment({}).PATH ?? "",
-      }),
+      this.shell.missing([...launch.requires, ...this.agentsOf(launch)]),
       Promise.all(
         this.askedOf(launch).map((script) => this.questionOf(script)),
       ),
@@ -191,6 +190,14 @@ export class FlowStartCheckService {
         { metadata: { servers: unsigned.map(({ server }) => server) } },
       );
     }
+  }
+
+  private agentsOf(launch: FlowLaunch): string[] {
+    return launch.flow.steps.flatMap((step) =>
+      step.kind === "skill"
+        ? (this.agents.otherThanTask(step.agent) ?? [])
+        : [],
+    );
   }
 
   private askedOf(launch: FlowLaunch): AskedScript[] {

@@ -47,6 +47,7 @@ export function toStepsOfRun(
       status: step.status,
       session: step.session,
       max: step.max,
+      agent: step.agent,
       stepRuns: step.stepRuns.map((stepRun) => ({
         seq: stepRun.seq,
         stepId: stepRun.stepId,
@@ -65,6 +66,7 @@ export function toStepsOfRun(
         workspace: stepRun.workspace,
         merge: stepRun.merge,
         join: stepRun.join,
+        resolving: stepRun.resolving,
         agent: stepRun.agent,
         outputs: stepRun.outputs.map(toStepOutput),
         answer: stepRun.answer,

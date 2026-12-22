@@ -50,6 +50,7 @@ import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/
 import { RunAgainDomainService } from "@repo/core/modules/flow/domain/services/run-again/run-again.domain-service";
 import { SkillStepDomainService } from "@repo/core/modules/flow/domain/services/skill-step/skill-step.domain-service";
 import { SnapshotStepsDomainService } from "@repo/core/modules/flow/domain/services/snapshot-steps/snapshot-steps.domain-service";
+import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepChangeDomainService } from "@repo/core/modules/flow/domain/services/step-change/step-change.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
@@ -88,6 +89,7 @@ import { FlowRunMergeViewService } from "@repo/core/modules/flow/services/flow-r
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
+import { FlowRunRowService } from "@repo/core/modules/flow/services/flow-run-row/flow-run-row.service";
 import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
 import { FlowScriptReadService } from "@repo/core/modules/flow/services/flow-script-read/flow-script-read.service";
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
@@ -96,6 +98,7 @@ import { FlowStartCheckService } from "@repo/core/modules/flow/services/flow-sta
 import { FlowStepAnswerService } from "@repo/core/modules/flow/services/flow-step-answer/flow-step-answer.service";
 import { FlowStepHandoverService } from "@repo/core/modules/flow/services/flow-step-handover/flow-step-handover.service";
 import { FlowStepOutputService } from "@repo/core/modules/flow/services/flow-step-output/flow-step-output.service";
+import { FlowStepSkillService } from "@repo/core/modules/flow/services/flow-step-skill/flow-step-skill.service";
 import { FlowStepTestService } from "@repo/core/modules/flow/services/flow-step-test/flow-step-test.service";
 import { FlowStepToolsService } from "@repo/core/modules/flow/services/flow-step-tools/flow-step-tools.service";
 import { FlowSuggestService } from "@repo/core/modules/flow/services/flow-suggest/flow-suggest.service";
@@ -147,6 +150,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FlowRouteDomainService,
     FlowInputDomainService,
     FlowResolutionDomainService,
+    StepAgentDomainService,
     SkillStepDomainService,
     FlowJoinDomainService,
     ForkNestingDomainService,
@@ -171,8 +175,10 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FlowRunLaneViewService,
     FlowRunLaneNoticeService,
     FlowRunMergeViewService,
+    FlowRunRowService,
     FlowStepOutputService,
     FlowStepToolsService,
+    FlowStepSkillService,
     FlowStepAnswerService,
     FlowRunControlService,
     FlowRunAgainService,

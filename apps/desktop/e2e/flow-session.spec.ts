@@ -6,6 +6,8 @@ import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
 import { prepareTestHome } from "../../../scripts/test-env/isolated-env.mts";
 import { goBackTo } from "./created-task.js";
+import { fakeClaude } from "./fake-claude.js";
+import { codexRuns, fakeCodex } from "./fake-codex.js";
 import { withApp } from "./launch-app.js";
 import {
   addGitRepository,
@@ -1029,4 +1031,133 @@ test("a command a flow requires that this machine lacks blocks its Start with it
     await expect(prompt(page)).toHaveValue(`/needy ${ARGUMENT}`);
     await expect(page).not.toHaveURL(/\/tasks\//u);
   });
+});
+
+const REVIEWED = `description: Implement, review with Codex, then ship
+steps:
+  - skill: implement
+    then: goes-on
+  - skill: review
+    id: review
+    agent: codex
+    then: goes-on
+    outputs:
+      verdict: { type: text, required: true }
+  - skill: ship
+    args: \${{ steps.review.outputs.verdict }}
+`;
+
+function repoWithReviewedFlow(): ScriptRepo {
+  const platform = repoWithSkills();
+  const ship = join(platform.root, ".claude", "skills", "ship");
+  mkdirSync(ship, { recursive: true });
+  writeFileSync(join(ship, "SKILL.md"), "Do the ship.\n");
+  const flows = join(platform.root, ".verdikt", "flows");
+  mkdirSync(flows, { recursive: true });
+  writeFileSync(join(flows, "reviewed.yaml"), REVIEWED);
+  commitAll(platform.root, "add the skills and the flow");
+  return platform;
+}
+
+test("a Codex step runs codex exec once with the review skill, its answer's outputs feed the next Claude step, and the task names the step's agent", async () => {
+  const platform = repoWithReviewedFlow();
+  scratch.push(platform);
+  const codexBin = fakeCodex({
+    reply: "The change reads well.\n<verdikt-step-done/>",
+    outputs: { verdict: "approve" },
+  });
+  const claude = fakeClaude();
+  const env = { ...claude, PATH: `${codexBin}:${claude.PATH ?? ""}` };
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, platform.root);
+      const { taskId } = await submitSession(page, `/reviewed ${ARGUMENT}`);
+      await expectTerminalText(page, "fake claude");
+      await comeBackToTheApp(page);
+      const first = await nextClaudeStart(0);
+      expect(first.args.slice(-2)).toEqual(["--", `/implement ${ARGUMENT}`]);
+
+      await focusTerminal(page);
+      await endStepWithMarker(page, "The code is written.");
+      await expect.poll(() => codexRuns().length).toBe(1);
+      const [review] = codexRuns();
+      expect(review?.args[0]).toBe("exec");
+      expect(review?.args).toContain("--output-schema");
+      expect(review?.args).toContain("-o");
+      expect(review?.args.at(-1)).toContain(
+        join(".claude", "skills", "review", "SKILL.md"),
+      );
+
+      const third = await nextClaudeStart(1);
+      expect(third.args.at(-1)).toContain("approve");
+      expect(codexRuns()).toHaveLength(1);
+      await expect(flowStrip(page)).toContainText("Done");
+      const reviewRow = stepSessionRow(page, /\/review.* · Codex(, off)?$/u);
+      await expect(reviewRow).toBeVisible();
+      await reviewRow.click();
+      await expect(
+        page.getByText(
+          "A Codex step runs once. Retry the step to run it again.",
+        ),
+      ).toBeVisible();
+      await expect(
+        page.getByText("The terminal could not open."),
+      ).not.toBeAttached();
+      expect(codexRuns()).toHaveLength(1);
+
+      await openTaskView(page, taskId);
+      const line = flowRunLine(page);
+      await line.getByRole("button", { name: /\/reviewed/u }).click();
+      const steps = line.getByRole("list", { name: "Steps", exact: true });
+      const reviewed = steps
+        .getByRole("listitem")
+        .filter({ hasText: "review" })
+        .first();
+      await expect(reviewed).toContainText("Codex");
+      await expect(steps).toContainText("approve");
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        await expectNoAccessibilityViolations(page, { electron: true });
+      }
+    },
+    { env },
+  );
+});
+
+const CODEX_FIRST = `description: Review with Codex first
+steps:
+  - skill: review
+    agent: codex
+`;
+
+test("a flow whose first step is a Codex step runs codex exec in the task's new worktree", async () => {
+  const platform = repoWithSkills();
+  scratch.push(platform);
+  const flows = join(platform.root, ".verdikt", "flows");
+  mkdirSync(flows, { recursive: true });
+  writeFileSync(join(flows, "codex-first.yaml"), CODEX_FIRST);
+  commitAll(platform.root, "add the skills and the flow");
+  const codexBin = fakeCodex({ reply: "Reviewed.", outputs: {} });
+  const claude = fakeClaude();
+  const env = { ...claude, PATH: `${codexBin}:${claude.PATH ?? ""}` };
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, platform.root);
+      await submitSession(page, `/codex-first ${ARGUMENT}`);
+
+      await expect.poll(() => codexRuns().length).toBe(1);
+      const [review] = codexRuns();
+      expect(review?.cwd).not.toBe(platform.root);
+      expect(review?.args.at(-1)).toContain(
+        join(".claude", "skills", "review", "SKILL.md"),
+      );
+    },
+    { env },
+  );
 });

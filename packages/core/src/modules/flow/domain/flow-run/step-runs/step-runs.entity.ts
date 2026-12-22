@@ -22,6 +22,8 @@ import {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { VariantValues } from "@repo/core/modules/flow/domain/flow/variant.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
+import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
+import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import {
   type Choice,
   StepChoiceDomainService,
@@ -29,8 +31,8 @@ import {
   type JudgePick,
 } from "@repo/core/modules/flow/domain/services/step-choice/step-choice.domain-service";
 import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
-import type {
-  VariantPlaces,
+import {
+  type VariantPlaces,
   VariantStepDomainService,
 } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import { variantDirOf, variantStepDirOf } from "@repo/sdk/variant-path";
@@ -56,6 +58,12 @@ const references = new FlowReferenceDomainService();
 const suspension = new StepSuspensionDomainService();
 
 const choices = new StepChoiceDomainService();
+
+const overrides = new ItemOverrideDomainService(
+  references,
+  new VariantStepDomainService(),
+  new StepAgentDomainService(),
+);
 
 const MINUTE_MS = 60_000;
 
@@ -260,11 +268,10 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
       (one) =>
         one.parentSeq === null && one.stepId === step.variants && one.seq < seq,
     );
-    const kind: VariantKind =
-      this.props.snapshot.steps.find(({ id }) => id === play?.stepId)?.kind ===
-      "script"
-        ? "script"
-        : "skill";
+    const played = this.props.snapshot.steps.find(
+      ({ id }) => id === play?.stepId,
+    );
+    const kind: VariantKind = played?.kind === "script" ? "script" : "skill";
     const variants = this.props.steps
       .filter((one) => play !== undefined && one.parentSeq === play.seq)
       .flatMap((one) =>
@@ -274,6 +281,10 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
               {
                 label: references.labelOf(one.item.value),
                 kind,
+                agent:
+                  played?.kind === "skill"
+                    ? overrides.applied(played, one.item.value).agent
+                    : null,
                 minutes: minutesOf(one),
                 outputs: one.outputs,
               },

@@ -37,6 +37,7 @@ function stepRun(
   more: Partial<StepRun> & { stepId: string; sessionId: string | null },
 ): StepRun {
   return {
+    agent: more.sessionId === null ? null : "claude",
     seq,
     stepId: more.stepId,
     round: more.round ?? 0,
@@ -54,7 +55,7 @@ function stepRun(
     workspace: "shared",
     merge: null,
     join: null,
-    agent: null,
+    resolving: null,
     outputs: [],
     answer: more.answer ?? null,
     startedAt: "2026-12-18T10:00:00.000Z",
@@ -65,6 +66,7 @@ function stepRun(
 
 function row(step: Partial<StepWithRuns> & { id: string }): StepWithRuns {
   return {
+    agent: "claude",
     id: step.id,
     does: step.does ?? step.id,
     next: step.next ?? [],

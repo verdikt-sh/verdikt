@@ -369,6 +369,7 @@ describe("SessionService", () => {
       await sessions.create(newSession({ prompt: "add a button" }), {
         seq: 0,
         prompt: "/research add a button",
+        agent: "claude",
         model: "haiku",
         effort: "low",
         instruction: null,
@@ -398,6 +399,7 @@ describe("SessionService", () => {
         step: {
           seq: 1,
           prompt: "/implement add a button",
+          agent: "claude",
           model: "sonnet",
           effort: "max",
           instruction: "End with the marker.",
@@ -445,6 +447,7 @@ describe("SessionService", () => {
           instruction: null,
           conversation: { kind: "new" },
           environment: {},
+          agent: "claude",
         },
       });
 
@@ -467,6 +470,7 @@ describe("SessionService", () => {
         step: {
           seq: 1,
           prompt: "/implement",
+          agent: "claude",
           model: "opus",
           effort: "high",
           instruction: null,
@@ -495,6 +499,7 @@ describe("SessionService", () => {
         step: {
           seq: 1,
           prompt: "/implement",
+          agent: "claude",
           model: "opus",
           effort: "high",
           instruction: null,
@@ -518,6 +523,7 @@ describe("SessionService", () => {
         step: {
           seq: 1,
           prompt: "/review",
+          agent: "claude",
           model: "opus",
           effort: "high",
           instruction: null,
@@ -539,6 +545,7 @@ describe("SessionService", () => {
         step: {
           seq: 1,
           prompt: "/review",
+          agent: "claude",
           model: "opus",
           effort: "high",
           instruction: null,
@@ -562,6 +569,7 @@ describe("SessionService", () => {
         step: {
           seq: 1,
           prompt: "/review",
+          agent: "claude",
           model: "opus",
           effort: "high",
           instruction: null,
@@ -587,6 +595,7 @@ describe("SessionService", () => {
         step: {
           seq: 1,
           prompt: "/review",
+          agent: "claude",
           model: "opus",
           effort: "high",
           instruction: null,
@@ -616,6 +625,7 @@ describe("SessionService", () => {
           step: {
             seq: 1,
             prompt: "/review",
+            agent: "claude",
             model: "opus",
             effort: "high",
             instruction: null,
@@ -634,6 +644,7 @@ describe("SessionService", () => {
           step: {
             seq: 1,
             prompt: "/implement",
+            agent: "claude",
             model: "opus",
             effort: "high",
             instruction: null,
@@ -1173,6 +1184,7 @@ describe("SessionService", () => {
         step: {
           seq: 1,
           prompt: "/implement add a button",
+          agent: "claude",
           model: "sonnet",
           effort: "max",
           instruction: "End with the marker.",

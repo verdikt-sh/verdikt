@@ -100,20 +100,23 @@ export const approvalSuspensionSchema = z.strictObject({
   notify: notifySchema.nullable(),
 });
 
-const variantSchema = z.strictObject({
-  label: z.string(),
-  kind: z.enum(["skill", "script"]),
-  minutes: z.number().int().nonnegative().nullable(),
-  rank: z.number().int().positive().nullable(),
-  score: z.number().nullable(),
-  why: z.array(z.string()),
-  dir: z.string().nullable(),
-});
+export const agentNameSchema = z.enum(["claude", "codex"]);
 
 export const runItemSchema = z.strictObject({
   index: z.number().int().nonnegative(),
   count: z.number().int().positive(),
   label: z.string(),
+});
+
+const variantSchema = z.strictObject({
+  label: z.string(),
+  kind: z.enum(["skill", "script"]),
+  agent: agentNameSchema.nullable(),
+  minutes: z.number().int().nonnegative().nullable(),
+  rank: z.number().int().positive().nullable(),
+  score: z.number().nullable(),
+  why: z.array(z.string()),
+  dir: z.string().nullable(),
 });
 
 export const budgetSchema = z.strictObject({

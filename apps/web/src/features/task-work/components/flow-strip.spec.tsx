@@ -834,6 +834,7 @@ const RESEARCH_ROUNDS: StepsOfRun = {
   base: "main",
   steps: [
     {
+      agent: "claude",
       id: "research",
       does: "research",
       next: [{ answer: null, to: "research", taken: true }],
@@ -841,6 +842,7 @@ const RESEARCH_ROUNDS: StepsOfRun = {
       session: "new",
       max: 3,
       stepRuns: [0, 2, 4].map((seq, round) => ({
+        agent: "claude",
         seq,
         stepId: "research",
         round,
@@ -855,7 +857,7 @@ const RESEARCH_ROUNDS: StepsOfRun = {
         workspace: "shared",
         merge: null,
         join: null,
-        agent: null,
+        resolving: null,
         outputs: [],
         answer: null,
         startedAt: "2026-12-18T10:00:00.000Z",
@@ -1217,6 +1219,7 @@ const CHOICE = {
   question: "Which one ships?",
   variants: [
     {
+      agent: "claude",
       label: "careful",
       kind: "skill",
       minutes: 12,
@@ -1226,6 +1229,7 @@ const CHOICE = {
       dir: null,
     },
     {
+      agent: "claude",
       label: "fast",
       kind: "skill",
       minutes: null,
@@ -1279,7 +1283,7 @@ it("lists the variants of a choose: step in the judge's order, the suggested one
   ]);
   expect(rows[0]).toBeChecked();
   expect(card).toHaveTextContent("#1 careful");
-  expect(card).toHaveTextContent("Session · 12m");
+  expect(card).toHaveTextContent("Session · Claude · 12m");
   expect(card).toHaveTextContent("suggested");
   expect(card).toHaveTextContent("0.82");
   expect(card).toHaveTextContent("Smallest diff");
@@ -1343,6 +1347,26 @@ it("opens the changes of a variant played from the same start in a reader tab, w
   });
   expect(card).toBeInTheDocument();
   expect(within(card).getByRole("radio", { name: "careful" })).toBeChecked();
+});
+
+it("names the agent that played each skill variant of a choose: step, and none for a script variant", async () => {
+  const [careful, fast] = CHOICE.variants;
+  host.runStep.mockResolvedValue({
+    run: choiceRun({
+      ...CHOICE,
+      variants: [
+        { ...careful, agent: "codex" },
+        { ...fast, kind: "script", agent: null, minutes: 3 },
+      ],
+    }),
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  const card = await screen.findByRole("group", { name: "Choose a variant" });
+  expect(card).toHaveTextContent("Session · Codex · 12m");
+  expect(card).toHaveTextContent("Script · 3m");
 });
 
 it("preselects no variant of a choose: step without a suggest:, so Keep waits for a pick", async () => {
@@ -1728,6 +1752,7 @@ function listsOverRun(): void {
   host.taskRuns.mockResolvedValue({
     runs: [
       {
+        agent: "claude",
         taskId: TASK_ID,
         runId: "run-1",
         flowName: "ship",
@@ -1988,6 +2013,7 @@ function listsVariantsDoneAndAChoice(): void {
     workspace: "shared" as const,
     merge: null,
     join: null,
+    resolving: null,
     agent: null,
     keepFailure: null,
   };
@@ -1996,6 +2022,7 @@ function listsVariantsDoneAndAChoice(): void {
       {
         taskId: TASK_ID,
         runId: "run-1",
+        agent: "claude",
         flowName: "chosen",
         number: 1,
         keptFrom: null,

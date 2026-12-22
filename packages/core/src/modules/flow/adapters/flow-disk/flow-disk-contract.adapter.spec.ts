@@ -166,6 +166,7 @@ describe.each([
               notify: null,
               confirm: false,
               mcp: [],
+              agent: null,
               foreach: null,
               keep: null,
               state: [],
@@ -187,6 +188,7 @@ describe.each([
               notify: null,
               confirm: false,
               mcp: [],
+              agent: null,
               foreach: null,
               keep: null,
               state: [],
@@ -673,6 +675,82 @@ describe.each([
         [
           "twice",
           "The flow is not valid at steps.1.mcp: an MCP server is named once.",
+          4,
+        ],
+      ]),
+    );
+  });
+
+  it("reads the agent a skill step names, none by default, a judge and a foreach: step too", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "agents",
+        text: afterPlan([
+          "  - skill: review",
+          "    agent: codex",
+          "    foreach: '[a, b]'",
+          "  - skill: judge",
+          "    agent: claude",
+        ]),
+      },
+    ]);
+
+    const [file] = await disk.port.files(flows);
+
+    expect(file?.problem).toBeNull();
+    expect(
+      file?.definition?.steps.map((step) =>
+        step.kind === "skill" ? step.agent : null,
+      ),
+    ).toEqual([null, "codex", "claude"]);
+  });
+
+  it("refuses an unknown agent with the one it is closest to, agent: on a run: step, and an agent that is not text, at its line", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "typo",
+        text: afterPlan(["  - skill: review", "    agent: codx"]),
+      },
+      {
+        name: "far",
+        text: afterPlan(["  - skill: review", "    agent: gemini"]),
+      },
+      {
+        name: "script",
+        text: afterPlan(["  - run: ./check.sh", "    agent: codex"]),
+      },
+      {
+        name: "number",
+        text: afterPlan(["  - skill: review", "    agent: 3"]),
+      },
+    ]);
+
+    const files = await disk.port.files(flows);
+
+    expect(
+      files.map(({ name, problem }) => [
+        name,
+        problem?.reason,
+        problem?.place?.line,
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        [
+          "typo",
+          "Unknown agent `codx`. Did you mean `codex`? Agents: claude, codex.",
+          4,
+        ],
+        ["far", "Unknown agent `gemini`. Agents: claude, codex.", 4],
+        [
+          "script",
+          "The flow is not valid at steps.1.run: a run: step has no agent and takes no agent:.",
+          3,
+        ],
+        [
+          "number",
+          "The flow is not valid at steps.1.agent: Invalid input: expected string, received number.",
           4,
         ],
       ]),

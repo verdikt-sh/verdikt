@@ -15,6 +15,7 @@ it("starts a session standalone in a task that has a flow run, never in one with
   expect(
     startsStandalone([
       {
+        agent: "claude",
         taskId: "task-1",
         runId: "run-1",
         flowName: "ship",

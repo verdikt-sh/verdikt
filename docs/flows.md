@@ -55,6 +55,39 @@ A step starts with `/<skill>` followed by its text:
 
 `args` holds at least one character besides spaces; a flow whose `args` is empty or not text stays listed with its problem. The flow strip shows the next step's skill and the start of its `args`, and the whole prompt on hover; the flow's page in the Flows tab shows each step's `args` under its skill.
 
+## The agent of a step
+
+A task's agent is Claude: every step runs with it, unless the step names another one with `agent:`.
+
+```yaml
+steps:
+  - skill: plan
+  - skill: implement
+    agent: codex # runs this step with Codex
+  - skill: code-review # back to the task's agent, Claude
+```
+
+`agent:` takes `claude` or `codex`. A step that names another agent is checked when the flow is read: it stays listed with its problem, and cannot start, when
+
+- the agent is unknown, ``Unknown agent `codx`. Did you mean `codex`? Agents: claude, codex.``;
+- it is a script step, which has no agent;
+- it gives that agent an MCP server it cannot use yet, `Step 2 gives Codex the MCP server sentry, but Codex can't use MCP servers yet; only Claude does.`;
+- it says `session: reuse` or `fork` while that agent cannot go on from a conversation yet, or after a step that runs with another agent.
+
+Codex can do none of this yet: it takes no MCP server and goes on from no conversation. A step with another agent takes its own `model:`, or that agent's default model, never the flow's nor the New task bar's. Its agent's command is required like a command of `requires:`: the question at Start names it when it is missing.
+
+A variant names its own agent with an `agent` field on its item, beside `skill`, `model` and `effort`: the same skill can run with Claude and with Codex, and a `choose:` step picks between them. The variant then takes its item's `model`, or its agent's default model. An item's agent is read when the variant starts, not when the flow is: an unknown agent, one that cannot do what the step asks, or one whose command is missing fails that variant.
+
+```yaml
+- skill: implement
+  foreach: |
+    [{ "label": "claude" }, { "label": "codex", "agent": "codex" }]
+```
+
+The task view shows the agent of each session step, and the sidebar names it after a step whose agent is not the task's, as `implement · Codex`.
+
+A Codex step runs `codex exec` once, in the step's terminal, with nobody to answer it: it reads the `SKILL.md` of its skill, which Verdikt finds when the step starts (in the organisation plugin, your personal skills, then the task's worktree), does the step, and ends with its reply and a value for each output the step declares. Once it exits, the outputs are recorded as if the step had posted them, and the reply ends the step like Claude's: the step goes on when it carries the done marker, and waits otherwise. A Codex step that fails, or whose skill has no `SKILL.md`, waits; retry it to run it again, since it does not start twice.
+
 ## Inputs
 
 A flow can name the values it takes with `inputs:`, each with its type:
@@ -217,7 +250,7 @@ The list is read when the step starts, from a reference or from text written in 
 
 Each item is an item run of its own, under the step in the task's sidebar, labelled with its item, with its own session for a skill step and its own log for a script. Every item of a skill step starts from the session of the step before the `foreach:` step, as its `session:` says. Once the last item ends, the step's outputs are, for each key, a JSON list of what each item recorded, in their order (`null` for an item that recorded nothing), so the steps after it read `${{ steps.upgrade.outputs.<key> }}` as one list; an empty list plays no item and gives `[]`. An item that fails fails the step, and its `next:` answers `failed`, with the outputs of the items before it.
 
-An item object of a skill step may change how its own session starts: its `skill`, `model`, `effort`, `args` and `budget` fields replace the step's for that item alone, and a field it leaves out keeps the step's. An item that calls a skill the repository does not have, or an effort that is none of Verdikt's, fails without a session and fails the step; if it is the step's first item at launch, the run does not start. A `run:` step reads only `budget`.
+An item object of a skill step may change how its own session starts: its `skill`, `agent`, `model`, `effort`, `args` and `budget` fields replace the step's for that item alone, and a field it leaves out keeps the step's. An item that calls a skill the repository does not have, an agent that is unknown or cannot do what the step asks, or an effort that is none of Verdikt's, fails without a session and fails the step; if it is the step's first item at launch, the run does not start. A `run:` step reads only `budget`.
 
 ```yaml
 - skill: implement
@@ -453,7 +486,7 @@ steps:
 
 ### A budget for each variant
 
-`budget:` on a variant step gives each variant a limit, in `minutes` from its start, in `tokens` its session spends (input and output, read from its transcript), or both; an item's own `budget` replaces the step's. A `run:` step reads only `minutes`.
+`budget:` on a variant step gives each variant a limit, in `minutes` from its start, in `tokens` its session spends (input and output, read from its transcript), or both; an item's own `budget` replaces the step's. A `run:` step reads only `minutes`, and so does a variant that runs with Codex, whose tokens Verdikt does not count.
 
 ```yaml
 - id: try

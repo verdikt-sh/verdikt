@@ -53,6 +53,16 @@ import { inMemoryDiskOf } from "@repo/core/test-utils/variant-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
+const NOTIFY_VARIANT_KEYS = [
+  "artifacts",
+  "dir",
+  "kind",
+  "label",
+  "minutes",
+  "rank",
+  "score",
+  "why",
+];
 const SESSION_ID = firstSessionOf(TASK_ID).id;
 const ADDED_ID = "0190a3c2-7b1e-7c00-9000-0000000000a2";
 const DONE_REPLY = "The research is in research.md.\n\n<verdikt-step-done/>";
@@ -597,7 +607,8 @@ describe("FlowService", () => {
             workspace: "shared",
             merge: null,
             join: null,
-            agent: null,
+            resolving: null,
+            agent: "claude",
           },
           {
             seq: 1,
@@ -614,10 +625,12 @@ describe("FlowService", () => {
             workspace: "shared",
             merge: null,
             join: null,
-            agent: null,
+            resolving: null,
+            agent: "claude",
           },
         ],
         outputs: [],
+        agent: "claude",
       },
     ]);
   });
@@ -655,7 +668,8 @@ describe("FlowService", () => {
         workspace: "shared",
         merge: null,
         join: null,
-        agent: null,
+        resolving: null,
+        agent: "claude",
       },
       {
         seq: 2,
@@ -672,7 +686,8 @@ describe("FlowService", () => {
         workspace: "shared",
         merge: null,
         join: null,
-        agent: null,
+        resolving: null,
+        agent: "claude",
       },
     ]);
     expect(runs[0]).toMatchObject({ currentSeq: 2, stepIndex: 0 });
@@ -1778,6 +1793,11 @@ describe("FlowService", () => {
         ],
       },
     });
+    expect(
+      opened[0]?.input.variants.map((variant) =>
+        Object.keys(variant).toSorted(),
+      ),
+    ).toEqual([NOTIFY_VARIANT_KEYS, NOTIFY_VARIANT_KEYS]);
     await expect(
       flows.relayAnswer({ runId, seq: 4, choice: "gemini", answerer }),
     ).resolves.toBe("unknown-choice");

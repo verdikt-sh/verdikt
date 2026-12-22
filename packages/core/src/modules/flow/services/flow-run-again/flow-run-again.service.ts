@@ -14,10 +14,12 @@ import type {
   FlowLaunch,
   FlowSnapshot,
   FlowSource,
+  SnapshotSkillStep,
   StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { RunAgainDomainService } from "@repo/core/modules/flow/domain/services/run-again/run-again.domain-service";
 import type { AgainStart } from "@repo/core/modules/flow/domain/services/run-again/run-again.types";
+import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import type {
   AbAgain,
@@ -29,9 +31,8 @@ import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
 import { FlowStartCheckService } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
 import type { ExpandInput } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
+import { AGENT_DEFAULT_MODEL } from "@repo/core/modules/session/session.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
-
-const NO_SKILL_MODEL = "default";
 
 function commitOf(source: FlowSource | null): string | null {
   return source?.kind === "base" ? source.commit : null;
@@ -48,6 +49,7 @@ export class FlowRunAgainService {
     private readonly worktrees: WorktreeService,
     private readonly catalog: FlowCatalogService,
     private readonly startCheck: FlowStartCheckService,
+    private readonly agents: StepAgentDomainService,
   ) {}
 
   public async earlier(runId: string): Promise<FlowRunAggregate> {
@@ -74,12 +76,16 @@ export class FlowRunAgainService {
     }
     const argument = (goal ?? run.snapshot.argument).trim();
     const { inputs, launch, steps } = run.snapshot;
-    const skill = steps.find((step) => step.kind === "skill") ?? null;
+    const skill =
+      steps.find(
+        (step): step is SnapshotSkillStep =>
+          step.kind === "skill" && this.agents.isTaskAgent(step.agent),
+      ) ?? null;
     return {
       repoId: place.repoId,
       prompt: `/${run.ref.name} ${argument}`.trim(),
       choices: {
-        model: skill?.model ?? NO_SKILL_MODEL,
+        model: skill?.model ?? AGENT_DEFAULT_MODEL,
         effort: skill?.effort ?? "high",
         permissionMode: launch?.permissionMode ?? "ask",
         fastMode: launch?.fastMode ?? false,

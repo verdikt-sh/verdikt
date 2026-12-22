@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 
 import {
   Inject,
@@ -31,11 +31,6 @@ export interface ShellEnvironmentState {
   status: "skipped" | "reading" | "ready" | "failed";
   source: "launch" | "shell";
   attempts: ShellReadAttempt[];
-}
-
-export interface MissingInput {
-  commands: readonly string[];
-  path: string;
 }
 
 export const LAST_RESORT_SHELLS: Record<HostPlatform, string> = {
@@ -112,17 +107,23 @@ export class ShellEnvironmentService implements OnApplicationBootstrap {
     };
   }
 
-  public async missing({ commands, path }: MissingInput): Promise<string[]> {
-    const folders = path.split(":").filter((folder) => folder !== "");
+  public async missing(commands: readonly string[]): Promise<string[]> {
     const found = await Promise.all(
-      [...new Set(commands)].map(async (command) => {
-        const runnable = await Promise.all(
-          folders.map((folder) => this.port.runnable(join(folder, command))),
-        );
-        return runnable.includes(true) ? null : command;
-      }),
+      [...new Set(commands)].map(async (command) =>
+        (await this.locate(command)) === null ? command : null,
+      ),
     );
     return found.filter((command) => command !== null);
+  }
+
+  public async locate(command: string): Promise<string | null> {
+    const reading = this.state().status === "reading";
+    const found = await this.search(command);
+    if (found !== null || !reading) {
+      return found;
+    }
+    await this.whenUsable();
+    return this.search(command);
   }
 
   public loginShell(): string {
@@ -130,6 +131,17 @@ export class ShellEnvironmentService implements OnApplicationBootstrap {
       this.agentEnvironment({}).SHELL ??
       LAST_RESORT_SHELLS[this.config.getHostPlatform()]
     );
+  }
+
+  private async search(command: string): Promise<string | null> {
+    const candidates = (this.agentEnvironment({}).PATH ?? "")
+      .split(":")
+      .filter((folder) => isAbsolute(folder))
+      .map((folder) => join(folder, command));
+    const runnable = await Promise.all(
+      candidates.map((candidate) => this.port.runnable(candidate)),
+    );
+    return candidates[runnable.indexOf(true)] ?? null;
   }
 
   private begin(): void {

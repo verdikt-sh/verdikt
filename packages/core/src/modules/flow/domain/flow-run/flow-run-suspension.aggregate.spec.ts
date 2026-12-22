@@ -36,6 +36,7 @@ function skill(id: string, confirm = false): SnapshotStep {
   return {
     kind: "skill",
     mcp: [],
+    agent: null,
     notify: null,
     confirm,
     foreach: null,

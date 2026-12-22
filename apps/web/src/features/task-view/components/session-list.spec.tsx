@@ -105,6 +105,7 @@ async function showList({
 
 function stepIn(seq: number, sessionId: string | null): TaskRunStep {
   return {
+    agent: sessionId === null ? null : "claude",
     seq,
     stepId: `step-${String(seq)}`,
     round: 0,
@@ -122,12 +123,13 @@ function stepIn(seq: number, sessionId: string | null): TaskRunStep {
     workspace: "shared",
     merge: null,
     join: null,
-    agent: null,
+    resolving: null,
   };
 }
 
 function runOf(steps: TaskRunStep[], runId = "run-1"): TaskRun {
   return {
+    agent: "claude",
     taskId: TASK_ID,
     runId,
     flowName: "ship",

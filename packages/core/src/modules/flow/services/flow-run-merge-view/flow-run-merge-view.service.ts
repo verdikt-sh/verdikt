@@ -57,11 +57,11 @@ export class FlowRunMergeViewService {
   public viewsOf(
     run: FlowRunAggregate,
     input: MergeViewInput,
-  ): Pick<TaskRunStepView, "join" | "merge" | "agent"> {
+  ): Pick<TaskRunStepView, "join" | "merge" | "resolving"> {
     return {
       join: this.joinOf(run, input.step),
       merge: this.mergeViewOf(run, input),
-      agent: this.agentOf(run, input.step),
+      resolving: this.resolvingOf(run, input.step),
     };
   }
 
@@ -84,7 +84,7 @@ export class FlowRunMergeViewService {
     return step?.kind === "merge" ? step.resolve : null;
   }
 
-  private agentOf(
+  private resolvingOf(
     run: FlowRunAggregate,
     step: StepRunEntity,
   ): StepAgentView | null {

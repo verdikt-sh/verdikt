@@ -29,6 +29,7 @@ import type {
   RunLanes,
   RunLaneView,
 } from "@repo/core/modules/flow/services/flow-run-lane-view/flow-run-lane-view.service";
+import type { AgentName } from "@repo/core/modules/session/session.service";
 
 export interface FlowRunSkillStepView {
   kind: "skill";
@@ -106,6 +107,7 @@ export interface ApprovalSuspensionView {
 export interface VariantView {
   label: string;
   kind: VariantKind;
+  agent: AgentName | null;
   minutes: number | null;
   rank: number | null;
   score: number | null;
@@ -194,7 +196,8 @@ export interface TaskRunStepView {
   workspace: StepWorkspace;
   merge: RunMergeView | null;
   join: StepJoin | null;
-  agent: StepAgentView | null;
+  resolving: StepAgentView | null;
+  agent: AgentName | null;
 }
 
 export interface StepAgentView {
@@ -256,6 +259,7 @@ export interface TaskRunView {
   stepCount: number;
   steps: TaskRunStepView[];
   outputs: TaskOutputView[];
+  agent: AgentName;
 }
 
 export interface StepRunView extends TaskRunStepView {
@@ -279,6 +283,7 @@ export interface StepWithRunsView {
   session: StepSession | null;
   max: number | null;
   stepRuns: StepRunView[];
+  agent: AgentName | null;
 }
 
 export interface StepsOfRunView {

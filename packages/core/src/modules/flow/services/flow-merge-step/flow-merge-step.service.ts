@@ -7,6 +7,7 @@ import {
   reviewPromptOf,
 } from "@repo/core/modules/flow/domain/flow/flow-instructions.catalog";
 import type { StepStart } from "@repo/core/modules/session/session.service";
+import { TASK_AGENT } from "@repo/core/modules/session/session.service";
 
 @Injectable()
 export class FlowMergeStepService {
@@ -23,6 +24,7 @@ export class FlowMergeStepService {
       prompt: review
         ? reviewPromptOf(run.mergeStartOf(seq))
         : resolvePromptOf(target),
+      agent: TASK_AGENT,
       model,
       effort,
       instruction: review ? REVIEW_DONE_INSTRUCTION : RESOLVE_DONE_INSTRUCTION,

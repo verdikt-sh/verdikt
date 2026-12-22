@@ -12,7 +12,14 @@ import {
   budgetSchema,
 } from "@repo/core/modules/flow/domain/flow/variant.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
+import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
+import {
+  AGENT_DEFAULT_MODEL,
+  AGENT_NAMES,
+  type AgentName,
+  isAgentName,
+} from "@repo/core/modules/session/domain/session/agent.catalog";
 import {
   SESSION_EFFORTS,
   isSessionEffort,
@@ -20,11 +27,13 @@ import {
 
 export interface BudgetedStep {
   kind: Step["kind"] | SnapshotStep["kind"];
+  agent: AgentName | null;
   variantStep: VariantStep | null;
 }
 
 export interface ItemCheck {
   item: ItemValue | null;
+  step: Pick<SnapshotSkillStep, "agent" | "mcp" | "session">;
   skills: readonly string[] | null;
 }
 
@@ -33,11 +42,14 @@ export class ItemOverrideDomainService {
   public constructor(
     private readonly references: FlowReferenceDomainService,
     private readonly variantSteps: VariantStepDomainService,
+    private readonly agents: StepAgentDomainService,
   ) {}
 
   public overrideOf(item: ItemValue | null): ItemOverride {
+    const agent = this.textOf(item, "agent");
     const effort = this.textOf(item, "effort");
     return {
+      agent: isAgentName(agent) ? agent : null,
       skill: this.textOf(item, "skill"),
       model: this.textOf(item, "model"),
       effort: effort !== null && isSessionEffort(effort) ? effort : null,
@@ -48,23 +60,31 @@ export class ItemOverrideDomainService {
 
   public budgetOf(step: SnapshotStep, item: ItemValue | null): Budget | null {
     return this.declaredBudgetOf(
-      { kind: step.kind, variantStep: this.variantSteps.variantStepOf(step) },
+      {
+        kind: step.kind,
+        agent: step.kind === "skill" ? step.agent : null,
+        variantStep: this.variantSteps.variantStepOf(step),
+      },
       item,
     );
   }
 
   public declaredBudgetOf(
-    { kind, variantStep }: BudgetedStep,
+    { kind, agent, variantStep }: BudgetedStep,
     item: ItemValue | null,
   ): Budget | null {
     if (variantStep === null) {
       return null;
     }
-    const budget = this.overrideOf(item).budget ?? variantStep.budget;
+    const override = this.overrideOf(item);
+    const budget = override.budget ?? variantStep.budget;
     if (budget === null) {
       return null;
     }
-    const tokens = kind === "script" ? null : budget.tokens;
+    const counted =
+      kind !== "script" &&
+      this.agents.has(this.agents.agentOf(override.agent ?? agent), "usage");
+    const tokens = counted ? budget.tokens : null;
     return budget.minutes === null && tokens === null
       ? null
       : { minutes: budget.minutes, tokens };
@@ -75,16 +95,22 @@ export class ItemOverrideDomainService {
     item: ItemValue | null,
   ): SnapshotSkillStep {
     const override = this.overrideOf(item);
+    const agent = override.agent ?? step.agent;
+    const model =
+      this.agents.agentOf(agent) === this.agents.agentOf(step.agent)
+        ? step.model
+        : AGENT_DEFAULT_MODEL;
     return {
       ...step,
+      agent,
       skill: override.skill ?? step.skill,
-      model: override.model ?? step.model,
+      model: override.model ?? model,
       effort: override.effort ?? step.effort,
       args: override.args ?? step.args,
     };
   }
 
-  public problemOf({ item, skills }: ItemCheck): string | null {
+  public problemOf({ item, step, skills }: ItemCheck): string | null {
     if (item === null) {
       return null;
     }
@@ -92,6 +118,10 @@ export class ItemOverrideDomainService {
     const skill = this.textOf(item, "skill");
     if (skill !== null && skills !== null && !skills.includes(skill)) {
       return `The item ${label} calls /${skill}, a skill this repo does not have.`;
+    }
+    const agentProblem = this.agentProblem(item, step);
+    if (agentProblem !== null) {
+      return `The item ${label} ${agentProblem}`;
     }
     const effort = this.textOf(item, "effort");
     if (effort !== null && !isSessionEffort(effort)) {
@@ -101,6 +131,24 @@ export class ItemOverrideDomainService {
     return budget.error === null
       ? null
       : `The item ${label} has a wrong budget: ${budget.error}.`;
+  }
+
+  private agentProblem(
+    item: ItemValue,
+    { agent, mcp, session }: ItemCheck["step"],
+  ): string | null {
+    const named = this.textOf(item, "agent");
+    if (named !== null && !isAgentName(named)) {
+      return `asks for the agent ${named}, which is none of ${AGENT_NAMES.join(", ")}.`;
+    }
+    const played = this.agents.agentOf(named ?? agent);
+    const label = this.agents.labelOf(played);
+    if (mcp.length > 0 && !this.agents.has(played, "mcp")) {
+      return `runs with ${label}, which can't use the step's MCP servers yet; only ${this.agents.labelsWith("mcp")} does.`;
+    }
+    return session === "new" || this.agents.has(played, "resume")
+      ? null
+      : `runs with ${label}, which can't go on from a conversation yet; only ${this.agents.labelsWith("resume")} does.`;
   }
 
   private budgetFieldOf(item: ItemValue | null): {

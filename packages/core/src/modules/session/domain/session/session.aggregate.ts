@@ -1,4 +1,8 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
+import {
+  type AgentName,
+  TASK_AGENT,
+} from "@repo/core/modules/session/domain/session/agent.catalog";
 import type {
   SessionEffort,
   SessionPermissionMode,
@@ -59,6 +63,7 @@ export interface SessionProps extends SessionChoices {
   stepIndex: number | null;
   stepEnvironment: Record<string, string> | null;
   laneId: string | null;
+  agent: AgentName;
   lastActiveAt: Date;
   archivedAt: Date | null;
 }
@@ -97,6 +102,7 @@ export class SessionAggregate extends Entity<SessionProps> {
         stepIndex: null,
         stepEnvironment: null,
         laneId: input.laneId ?? null,
+        agent: TASK_AGENT,
         model: input.model,
         effort: input.effort,
         permissionMode: input.permissionMode,
@@ -171,6 +177,10 @@ export class SessionAggregate extends Entity<SessionProps> {
 
   public get stepIndex(): number | null {
     return this.props.stepIndex;
+  }
+
+  public get agent(): AgentName {
+    return this.props.agent;
   }
 
   public takesShortTitle(): boolean {
@@ -254,6 +264,7 @@ export class SessionAggregate extends Entity<SessionProps> {
     this.props.stepEnvironment = step.environment;
     this.props.model = step.model;
     this.props.effort = step.effort;
+    this.props.agent = step.agent;
     this.touch(at);
   }
 

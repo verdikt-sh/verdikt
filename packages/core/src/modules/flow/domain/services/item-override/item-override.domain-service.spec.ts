@@ -5,13 +5,23 @@ import type {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
+import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
+import type { McpServer } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
 import { describe, expect, it } from "vitest";
 
 const overrides = new ItemOverrideDomainService(
   new FlowReferenceDomainService(),
   new VariantStepDomainService(),
+  new StepAgentDomainService(),
 );
+
+const LINEAR: McpServer = {
+  kind: "remote",
+  name: "linear",
+  origin: "project",
+  url: "https://mcp.linear.app/mcp",
+};
 
 const SKILLS = ["implement", "terse-plan"];
 
@@ -40,6 +50,7 @@ const SKILL_STEP: SnapshotSkillStep = {
   confirm: false,
   notify: null,
   mcp: [],
+  agent: null,
 };
 
 const SCRIPT_STEP: SnapshotScriptStep = {
@@ -63,6 +74,13 @@ const SCRIPT_STEP: SnapshotScriptStep = {
   notify: null,
 };
 
+const problem = (agent: string, over: Partial<SnapshotSkillStep> = {}) =>
+  overrides.problemOf({
+    item: { label: "deep", agent },
+    step: { ...SKILL_STEP, ...over },
+    skills: SKILLS,
+  });
+
 describe("ItemOverrideDomainService", () => {
   it("reads the skill, model, effort and args an item object gives, and nothing from a text item or blank fields", () => {
     expect(
@@ -74,6 +92,7 @@ describe("ItemOverrideDomainService", () => {
         args: "briefly",
       }),
     ).toEqual({
+      agent: null,
       skill: "terse-plan",
       model: "haiku",
       effort: "low",
@@ -83,6 +102,7 @@ describe("ItemOverrideDomainService", () => {
     expect(
       overrides.overrideOf({ label: "deep", skill: "", model: 4, effort: "x" }),
     ).toEqual({
+      agent: null,
       skill: null,
       model: null,
       effort: null,
@@ -90,6 +110,7 @@ describe("ItemOverrideDomainService", () => {
       budget: null,
     });
     expect(overrides.overrideOf("careful")).toEqual({
+      agent: null,
       skill: null,
       model: null,
       effort: null,
@@ -102,12 +123,14 @@ describe("ItemOverrideDomainService", () => {
     expect(
       overrides.problemOf({
         item: { label: "deep", skill: "deploy" },
+        step: SKILL_STEP,
         skills: SKILLS,
       }),
     ).toBe("The item deep calls /deploy, a skill this repo does not have.");
     expect(
       overrides.problemOf({
         item: { label: "deep", effort: "extreme" },
+        step: SKILL_STEP,
         skills: SKILLS,
       }),
     ).toBe(
@@ -119,14 +142,24 @@ describe("ItemOverrideDomainService", () => {
     expect(
       overrides.problemOf({
         item: { label: "terse", skill: "terse-plan", effort: "low" },
+        step: SKILL_STEP,
         skills: SKILLS,
       }),
     ).toBeNull();
-    expect(overrides.problemOf({ item: "careful", skills: SKILLS })).toBeNull();
-    expect(overrides.problemOf({ item: null, skills: SKILLS })).toBeNull();
+    expect(
+      overrides.problemOf({
+        item: "careful",
+        step: SKILL_STEP,
+        skills: SKILLS,
+      }),
+    ).toBeNull();
+    expect(
+      overrides.problemOf({ item: null, step: SKILL_STEP, skills: SKILLS }),
+    ).toBeNull();
     expect(
       overrides.problemOf({
         item: { label: "deep", skill: "deploy" },
+        step: SKILL_STEP,
         skills: null,
       }),
     ).toBeNull();
@@ -177,12 +210,14 @@ describe("ItemOverrideDomainService", () => {
     expect(
       overrides.problemOf({
         item: { label: "deep", budget: { minutes: 0 } },
+        step: SKILL_STEP,
         skills: SKILLS,
       }),
     ).toBe("The item deep has a wrong budget: budget: minutes: is above 0.");
     expect(
       overrides.problemOf({
         item: { label: "deep", budget: { hours: 2 } },
+        step: SKILL_STEP,
         skills: SKILLS,
       }),
     ).toBe(
@@ -191,5 +226,51 @@ describe("ItemOverrideDomainService", () => {
     expect(
       overrides.overrideOf({ label: "deep", budget: "1h" }).budget,
     ).toBeNull();
+  });
+
+  it("gives a variant the agent of its item, with that agent's default model unless the item names one", () => {
+    expect(
+      overrides.applied(SKILL_STEP, { label: "other", agent: "codex" }),
+    ).toMatchObject({ agent: "codex", model: "default" });
+    expect(
+      overrides.applied(SKILL_STEP, {
+        label: "other",
+        agent: "codex",
+        model: "gpt-6",
+      }),
+    ).toMatchObject({ agent: "codex", model: "gpt-6" });
+    expect(
+      overrides.applied(SKILL_STEP, { label: "same", agent: "claude" }),
+    ).toMatchObject({ agent: "claude", model: "opus" });
+    expect(overrides.applied(SKILL_STEP, "careful")).toMatchObject({
+      agent: null,
+      model: "opus",
+    });
+  });
+
+  it("counts no tokens for a variant that Codex plays, by its item or by its step", () => {
+    const codex = { label: "other", agent: "codex" };
+
+    expect(overrides.budgetOf(SKILL_STEP, codex)).toEqual({
+      minutes: 30,
+      tokens: null,
+    });
+    expect(
+      overrides.budgetOf({ ...SKILL_STEP, agent: "codex" }, "careful"),
+    ).toEqual({ minutes: 30, tokens: null });
+  });
+
+  it("refuses an item whose agent is unknown, or cannot do what its step asks", () => {
+    expect(problem("codex")).toBeNull();
+    expect(problem("gemini")).toBe(
+      "The item deep asks for the agent gemini, which is none of claude, codex.",
+    );
+    expect(problem("codex", { mcp: [LINEAR] })).toBe(
+      "The item deep runs with Codex, which can't use the step's MCP servers yet; only Claude does.",
+    );
+    expect(problem("codex", { session: "fork" })).toBe(
+      "The item deep runs with Codex, which can't go on from a conversation yet; only Claude does.",
+    );
+    expect(problem("claude", { agent: "codex", session: "fork" })).toBeNull();
   });
 });

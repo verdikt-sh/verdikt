@@ -1,5 +1,6 @@
 import type { SessionState } from "@repo/sdk";
 import { useParams } from "@tanstack/react-router";
+import { CircleCheck } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
@@ -8,6 +9,7 @@ import { useSessionCreating, useSessionTurning } from "~/api/session.mutations";
 import { useTaskList, useTaskListRereadWhile } from "~/api/task.queries";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { SessionFailedBar } from "~/components/session-failed-bar";
+import { Banner } from "~/components/ui/banner";
 import { WakingBar } from "~/components/waking-bar";
 import { KeptScreen } from "~/features/terminal/components/kept-screen";
 import { LoadedTerminalView } from "~/features/terminal/components/loaded-terminal-view";
@@ -15,6 +17,7 @@ import { endingText } from "~/features/terminal/components/shell-ended";
 import { claudeOf } from "~/features/terminal/lib/claude-terminal";
 import { hasKeptXterm } from "~/features/terminal/lib/xterm-keep";
 import {
+  type TerminalEnding,
   useShownTerminalId,
   useTerminalActions,
   useTerminalEnding,
@@ -115,22 +118,49 @@ export function SessionTerminalContainer() {
   }
   if (ending?.kind === "refused" || ending?.kind === "lost") {
     return (
-      <>
-        <KeptScreen place={sessionId} />
-        <SessionFailedBar
-          cause={endingText(ending)}
-          taskId={taskId}
-          retry="Resume session"
-          disabledReason={agentLaunchBlock}
-          retrying={false}
-          onRetry={() => {
-            void actions.open(sessionId, claudeOf(sessionId));
-          }}
-        />
-      </>
+      <NotOpened
+        ending={ending}
+        sessionId={sessionId}
+        taskId={taskId}
+        disabledReason={agentLaunchBlock}
+        onRetry={() => {
+          void actions.open(sessionId, claudeOf(sessionId));
+        }}
+      />
     );
   }
   return <Opening place={sessionId} woken={waking} />;
+}
+
+function NotOpened({
+  ending,
+  sessionId,
+  taskId,
+  disabledReason,
+  onRetry,
+}: {
+  ending: TerminalEnding;
+  sessionId: string;
+  taskId: string;
+  disabledReason: string | null;
+  onRetry: () => void;
+}) {
+  if (ending.kind === "refused" && ending.code === "SESSION.RUNS_ONCE") {
+    return <RanOnceScreen sessionId={sessionId} cause={endingText(ending)} />;
+  }
+  return (
+    <>
+      <KeptScreen place={sessionId} />
+      <SessionFailedBar
+        cause={endingText(ending)}
+        taskId={taskId}
+        retry="Resume session"
+        disabledReason={disabledReason}
+        retrying={false}
+        onRetry={onRetry}
+      />
+    </>
+  );
 }
 
 function OffScreen({ sessionId }: { sessionId: string }) {
@@ -138,6 +168,28 @@ function OffScreen({ sessionId }: { sessionId: string }) {
     enabled: !hasKeptXterm(sessionId),
   });
   return <KeptScreen place={sessionId} lastScreen={lastScreen} />;
+}
+
+function RanOnceScreen({
+  sessionId,
+  cause,
+}: {
+  sessionId: string;
+  cause: string;
+}) {
+  return (
+    <>
+      <OffScreen sessionId={sessionId} />
+      <Banner
+        tone="muted"
+        role="status"
+        edge="bottom"
+        fit="wrap"
+        icon={<CircleCheck aria-hidden="true" className="size-3.5" />}
+        title={cause}
+      />
+    </>
+  );
 }
 
 function Opening({ place, woken }: { place: string; woken: boolean }) {

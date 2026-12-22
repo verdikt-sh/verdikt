@@ -24,6 +24,7 @@ function sessionStepRun(
   stepRun: Partial<StepRun> & { stepId: string; sessionId: string },
 ): StepRun {
   return {
+    agent: "claude",
     seq,
     stepId: stepRun.stepId,
     round: stepRun.round ?? 0,
@@ -38,7 +39,7 @@ function sessionStepRun(
     workspace: stepRun.workspace ?? "shared",
     merge: stepRun.merge ?? null,
     join: stepRun.join ?? null,
-    agent: stepRun.agent ?? null,
+    resolving: stepRun.resolving ?? null,
     outputs: [],
     answer: stepRun.answer ?? null,
     startedAt: stepRun.startedAt ?? `2026-12-18T10:0${seq}:00.000Z`,
@@ -61,6 +62,7 @@ function scriptStepRun(
 
 function row(step: Partial<StepWithRuns> & { id: string }): StepWithRuns {
   return {
+    agent: "claude",
     id: step.id,
     does: step.does ?? step.id,
     next: step.next ?? [],
@@ -540,6 +542,7 @@ describe("leftVariantAt", () => {
   }));
   const runs: TaskRun[] = [
     {
+      agent: "claude",
       taskId: "task-1",
       runId: "run-1",
       flowName: "ship",
@@ -565,7 +568,8 @@ describe("leftVariantAt", () => {
         workspace: "shared",
         merge: null,
         join: null,
-        agent: null,
+        resolving: null,
+        agent: "claude",
       })),
     },
   ];
@@ -600,6 +604,7 @@ describe("leftVariantAt", () => {
 
 describe("runSummary", () => {
   const run: TaskRun = {
+    agent: "claude",
     taskId: "task-1",
     runId: "run-1",
     flowName: "ship",

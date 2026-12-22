@@ -3,7 +3,8 @@ import { Link } from "@tanstack/react-router";
 
 import { StatusGlyph } from "~/components/status-glyph";
 import { Input } from "~/components/ui/input";
-import type { TreeRow } from "~/features/sidebar/lib/tree-rows";
+import { RowAgent } from "~/features/sidebar/components/row-agent";
+import { namedWithAgent, type TreeRow } from "~/features/sidebar/lib/tree-rows";
 import { useRenameField } from "~/hooks/use-rename-field";
 import { useSessionStatus } from "~/hooks/use-session-statuses";
 import { SESSION_STATUS_LOOK } from "~/lib/session-status";
@@ -43,6 +44,7 @@ export function SessionRow({
   const status = useSessionStatus(row.session);
   const emphasis = SESSION_STATUS_LOOK[status].title;
   const off = state === "off";
+  const name = namedWithAgent(row);
   return (
     <div
       id={`row-${row.key}`}
@@ -52,7 +54,7 @@ export function SessionRow({
       aria-setsize={row.setSize}
       aria-posinset={row.posInSet}
       aria-selected={selected}
-      aria-label={off ? `${row.label}, off` : row.label}
+      aria-label={off ? `${name}, off` : name}
       data-off={(off && !row.taskOff) || undefined}
       data-dim={row.taskOff || undefined}
       data-raised={emphasis !== "none" || undefined}
@@ -81,15 +83,18 @@ export function SessionRow({
           onDoubleClick={stopPropagation}
         />
       ) : (
-        <Link
-          to="/tasks/$taskId/sessions/$sessionId"
-          params={{ taskId: row.taskId, sessionId: id }}
-          tabIndex={-1}
-          draggable={false}
-          className="min-w-0 flex-1 cursor-pointer truncate pl-0.5 text-row outline-none group-data-bold/row:font-semibold group-data-dim/row:opacity-65 group-data-raised/row:text-foreground after:absolute after:inset-0"
-        >
-          {row.label}
-        </Link>
+        <span className="flex min-w-0 flex-1 items-center gap-1">
+          <Link
+            to="/tasks/$taskId/sessions/$sessionId"
+            params={{ taskId: row.taskId, sessionId: id }}
+            tabIndex={-1}
+            draggable={false}
+            className="min-w-0 cursor-pointer truncate pl-0.5 text-row outline-none group-data-bold/row:font-semibold group-data-dim/row:opacity-65 group-data-raised/row:text-foreground after:absolute after:inset-0"
+          >
+            {row.label}
+          </Link>
+          <RowAgent agent={row.agent} />
+        </span>
       )}
     </div>
   );

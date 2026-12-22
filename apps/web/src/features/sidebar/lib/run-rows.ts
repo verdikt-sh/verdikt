@@ -10,6 +10,7 @@ import {
   variantsRowKey,
 } from "~/features/sidebar/lib/row-keys";
 import type { TreeRow, VariantOpen } from "~/features/sidebar/lib/tree-rows";
+import { type AgentLabel, agentLabel } from "~/lib/agent";
 import { agentLabelOf } from "~/lib/agent-label";
 import { MERGE_ALL_PARTS } from "~/lib/flow-entries";
 import { STEP } from "~/lib/flow-node";
@@ -43,6 +44,12 @@ type Placed = {
   setSize: number;
   posInSet: number;
 };
+
+function agentShown(run: TaskRun, step: TaskRunStep): AgentLabel | null {
+  return step.agent === null || step.agent === run.agent
+    ? null
+    : agentLabel(step.agent);
+}
 
 export function runIsOn(run: TaskRun): boolean {
   return !statusLook(run.status).over;
@@ -109,6 +116,11 @@ function laneMarksOf(run: TaskRun, step: TaskRunStep): string[] | null {
   return merge?.lanes.map(({ outcome }) => LANE_OUTCOMES[outcome]) ?? null;
 }
 
+function variantAgentOf(run: TaskRun, { seq }: RunVariant): AgentLabel | null {
+  const played = run.steps.find((step) => step.seq === seq);
+  return played === undefined ? null : agentShown(run, played);
+}
+
 function variantRows(
   { run, step }: { run: TaskRun; step: TaskRunStep },
   position: Placed,
@@ -138,6 +150,7 @@ function variantRows(
               : stepRowKey({ ...run, seq: open.seq }),
         label: variant.label,
         mark: marks?.[index] ?? variantMarkOf(variant),
+        agent: variantAgentOf(run, variant),
         colour: variantDotOf(variant),
         open,
         worktree: variant.worktree,
@@ -152,16 +165,17 @@ function agentRow(
   { run, step }: { run: TaskRun; step: TaskRunStep },
   position: Placed,
 ): TreeRow[] {
-  const { agent, target } = step;
-  if (agent === null || target.kind !== "session") {
+  const { resolving, target } = step;
+  if (resolving === null || target.kind !== "session") {
     return [];
   }
   return [
     {
       kind: "variant",
       key: sessionRowKey(run.taskId, target.sessionId),
-      label: agent.does,
-      mark: agentLabelOf(agent),
+      label: resolving.does,
+      mark: agentLabelOf(resolving),
+      agent: null,
       colour: null,
       open: { kind: "session", sessionId: target.sessionId },
       worktree: null,
@@ -217,7 +231,7 @@ export function runRows(
       if (step.variants !== null && !kept) {
         return variantRows({ run, step }, position);
       }
-      if (step.agent !== null) {
+      if (step.resolving !== null) {
         return agentRow({ run, step }, position);
       }
       const { target } = step;
@@ -232,6 +246,7 @@ export function runRows(
                 step.merge === null ? step.stepId : MERGE_ALL_PARTS,
                 step,
               ),
+            agent: label === null ? agentShown(run, step) : null,
             runId: run.runId,
             step,
             kept,
@@ -248,6 +263,7 @@ export function runRows(
               key: sessionRowKey(task.id, session.id),
               level: 3,
               label: stepLabel(session.title, step),
+              agent: agentShown(run, step),
               session,
               ...position,
             },

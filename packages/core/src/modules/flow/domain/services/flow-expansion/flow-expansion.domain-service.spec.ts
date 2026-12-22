@@ -14,6 +14,7 @@ import { FlowJoinDomainService } from "@repo/core/modules/flow/domain/services/f
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { SnapshotStepsDomainService } from "@repo/core/modules/flow/domain/services/snapshot-steps/snapshot-steps.domain-service";
+import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import type { McpServer } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
@@ -41,6 +42,7 @@ const SHIP: FlowDefinition = {
       notify: null,
       confirm: false,
       mcp: [],
+      agent: null,
       foreach: null,
       keep: null,
       state: [],
@@ -62,6 +64,7 @@ const SHIP: FlowDefinition = {
       notify: null,
       confirm: false,
       mcp: [],
+      agent: null,
       foreach: null,
       keep: null,
       state: [],
@@ -119,11 +122,14 @@ const expansion = new FlowExpansionDomainService(
     new StepIdDomainService(),
     new VariantStepDomainService(),
     new FlowJoinDomainService(),
+    new StepAgentDomainService(),
   ),
   new ItemOverrideDomainService(
     new FlowReferenceDomainService(),
     new VariantStepDomainService(),
+    new StepAgentDomainService(),
   ),
+  new StepAgentDomainService(),
 );
 
 function variantStepOf(definition: FlowDefinition) {
@@ -162,6 +168,7 @@ function promptOf(args: string | null, argument: string): string {
         notify: null,
         confirm: false,
         mcp: [],
+        agent: null,
         foreach: null,
         variantStep: null,
         id: "rpi",
@@ -800,6 +807,7 @@ describe("FlowExpansionDomainService", () => {
             notify: null,
             confirm: false,
             mcp: [],
+            agent: null,
             foreach: null,
             variantStep: null,
             id: "research",
@@ -817,6 +825,7 @@ describe("FlowExpansionDomainService", () => {
             notify: null,
             confirm: false,
             mcp: [],
+            agent: null,
             foreach: null,
             variantStep: null,
             id: "build",
@@ -836,6 +845,7 @@ describe("FlowExpansionDomainService", () => {
     expect(startOf(launch)).toEqual({
       seq: 0,
       prompt: "/research add a button\nto the toolbar",
+      agent: "claude",
       model: "haiku",
       effort: "high",
       instruction: STEP_DONE_INSTRUCTION,
@@ -883,6 +893,40 @@ describe("FlowExpansionDomainService", () => {
     ]);
   });
 
+  it("gives a Codex step its own model or the agent's default, never the flow's nor the toolbar's, and starts it with Codex", () => {
+    const [first, second] = SHIP.steps;
+    const codex = (step: (typeof SHIP.steps)[number] | undefined) =>
+      step?.kind === "skill" ? { ...step, agent: "codex" as const } : step;
+    const launch = expansion.expanded({
+      prompt: "/ship",
+      flows: [
+        flow("ship", {
+          definition: {
+            ...SHIP,
+            steps: [codex(first), codex(second)].filter(
+              (step) => step !== undefined,
+            ),
+          },
+        }),
+      ],
+      choices: TOOLBAR,
+      scripts: NO_SCRIPTS,
+      servers: NO_SERVERS,
+      skills: ["plan", "implement"],
+      filled: null,
+    });
+
+    expect(
+      launch?.flow.steps.map((step) =>
+        step.kind === "skill" ? [step.agent, step.model, step.effort] : [],
+      ),
+    ).toEqual([
+      ["codex", "haiku", "high"],
+      ["codex", "default", "medium"],
+    ]);
+    expect(startOf(launch)).toMatchObject({ agent: "codex", model: "haiku" });
+  });
+
   it("gives no instruction to a step that waits for you", () => {
     expect(
       expansion.firstStart({
@@ -895,6 +939,7 @@ describe("FlowExpansionDomainService", () => {
             notify: null,
             confirm: false,
             mcp: [],
+            agent: null,
             foreach: null,
             variantStep: null,
             id: "implement",
@@ -914,6 +959,7 @@ describe("FlowExpansionDomainService", () => {
     ).toEqual({
       seq: 0,
       prompt: "/implement x",
+      agent: "claude",
       model: "opus",
       effort: "max",
       instruction: null,
@@ -933,6 +979,7 @@ describe("FlowExpansionDomainService", () => {
           notify: null,
           confirm: false,
           mcp: [],
+          agent: null,
           foreach: null,
           variantStep: null,
           id: "implement",

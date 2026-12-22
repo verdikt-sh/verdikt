@@ -1,5 +1,13 @@
 export const LOG_MESSAGES: ReadonlySet<string> = new Set([
+  "a Codex session ended without success",
+  "an output of a Codex session was refused",
   "Claude did not write a report",
+  "the closing message of a Codex session could not be read",
+  "the closing message of a Codex session was left out",
+  "the files Codex sessions left could not be removed",
+  "the files of a Codex session could not be removed",
+  "the outputs of a Codex session could not be recorded",
+  "the session that did not start could not be cleaned up",
   "Verdikt starting",
   "a batch of session events could not be written",
   "a change could not be shown on the board",

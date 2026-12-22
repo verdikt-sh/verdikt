@@ -149,7 +149,11 @@ export class FlowDetailService {
       return step === undefined || this.listInputOf(step) !== input
         ? null
         : this.overrides.declaredBudgetOf(
-            { kind: step.kind, variantStep: variantStepAt[at] ?? null },
+            {
+              kind: step.kind,
+              agent: step.kind === "skill" ? step.agent : null,
+              variantStep: variantStepAt[at] ?? null,
+            },
             item,
           );
     };

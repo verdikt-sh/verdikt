@@ -9,6 +9,7 @@ import type {
   Transition,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { FlowSourceResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
+import type { AgentName } from "@repo/core/modules/session/session.service";
 
 export type FlowRunStepResponseDto =
   | {
@@ -74,6 +75,7 @@ export type SuspensionResponseDto =
       variants: {
         label: string;
         kind: "skill" | "script";
+        agent: AgentName | null;
         minutes: number | null;
         rank: number | null;
         score: number | null;

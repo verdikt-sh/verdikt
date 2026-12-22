@@ -7,7 +7,8 @@ import { CreatorAvatar } from "~/components/creator-avatar";
 import { StatusDot } from "~/components/status-glyph";
 import { Input } from "~/components/ui/input";
 import { WaitingPill } from "~/components/waiting-pill";
-import type { DropLine, TreeRow } from "~/features/sidebar/lib/tree-rows";
+import type { DropLine } from "~/features/sidebar/lib/tree-drop";
+import type { TreeRow } from "~/features/sidebar/lib/tree-rows";
 import { useRenameField } from "~/hooks/use-rename-field";
 import {
   useSessionsFailed,

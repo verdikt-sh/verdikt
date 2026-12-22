@@ -29,6 +29,7 @@ function runOf({
   key: string;
 }): TaskRun {
   return {
+    agent: "claude",
     taskId,
     runId,
     flowName: "ship",
@@ -92,6 +93,7 @@ describe("outputLink", () => {
 describe("shownOutputsOf", () => {
   it("keeps the outputs a flow shows in the header, with the run they belong to", () => {
     const run: TaskRun = {
+      agent: "claude",
       taskId: "task",
       runId: "run",
       flowName: "ship",
@@ -146,6 +148,7 @@ describe("shownOutputsByTask", () => {
 describe("stepOutputsOf", () => {
   it("takes every output of the step's last round, hidden ones too", () => {
     const step: StepWithRuns = {
+      agent: null,
       id: "open-pr",
       does: "Opens the pull request",
       next: [],
@@ -153,6 +156,7 @@ describe("stepOutputsOf", () => {
       session: null,
       max: null,
       stepRuns: [1, 5].map((seq, round) => ({
+        agent: null,
         seq,
         stepId: "open-pr",
         round,
@@ -167,7 +171,7 @@ describe("stepOutputsOf", () => {
         workspace: "shared",
         merge: null,
         join: null,
-        agent: null,
+        resolving: null,
         outputs: [output({ key: `pr_${String(round)}`, show: false })],
         answer: null,
         startedAt: "2026-12-18T10:00:00.000Z",

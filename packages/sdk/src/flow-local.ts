@@ -186,3 +186,27 @@ export const runAgainViewSchema = z.strictObject({
   unchanged: z.boolean(),
   ab: abAgainViewSchema.nullable(),
 });
+
+export type CreateFlowFileInput = z.infer<typeof createFlowFileInputSchema>;
+export type FilledInputs = z.infer<typeof filledInputsSchema>;
+export type FlowFileCreated = z.infer<typeof flowFileCreatedSchema>;
+export type FlowOpened = z.infer<typeof flowOpenedSchema>;
+export type FlowProblemDetail = z.infer<typeof flowProblemDetailSchema>;
+export type FlowSource = z.infer<typeof flowSourceSchema>;
+export type LaunchFrom = z.infer<typeof launchFromSchema>;
+export type LocalChanges = z.infer<typeof localChangesSchema>;
+export type LocalCopy = z.infer<typeof localCopySchema>;
+export type LocalDiscarded = z.infer<typeof localDiscardedSchema>;
+export type LocalFile = z.infer<typeof localFileSchema>;
+export type NewFlowLevel = z.infer<typeof newFlowLevelSchema>;
+export type NewFlowRead = z.infer<typeof newFlowReadSchema>;
+export type NewFlow = z.infer<typeof newFlowSchema>;
+export type PrepareFlowInput = z.infer<typeof prepareFlowInputSchema>;
+export type AbAgain = z.infer<typeof abAgainSchema>;
+export type AbAgainView = z.infer<typeof abAgainViewSchema>;
+export type CheckedVariant = z.infer<typeof checkedVariantSchema>;
+export type RunAgainInput = z.infer<typeof runAgainInputSchema>;
+export type RunAgainTarget = z.infer<typeof runAgainTargetSchema>;
+export type RunAgainView = z.infer<typeof runAgainViewSchema>;
+export type ProblemPlace = z.infer<typeof problemPlaceSchema>;
+export type SourceLine = z.infer<typeof sourceLineSchema>;

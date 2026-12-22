@@ -93,6 +93,7 @@ it("says New standalone session in a task that has a flow run, and still links t
   renderRow({
     runs: [
       {
+        agent: "claude",
         taskId: TASK_ID,
         runId: "run-1",
         flowName: "ship",

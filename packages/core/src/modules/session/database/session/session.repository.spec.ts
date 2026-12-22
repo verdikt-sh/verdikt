@@ -263,6 +263,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         {
           seq: 1,
           prompt: "/implement add a button",
+          agent: "claude",
           model: "sonnet",
           effort: "low",
           instruction: "End with the marker.",

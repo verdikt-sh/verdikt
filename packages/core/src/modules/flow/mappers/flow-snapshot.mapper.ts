@@ -5,12 +5,6 @@ import {
 import {
   type FlowSnapshot,
   STEP_SESSIONS,
-  type SnapshotAskStep,
-  type SnapshotChooseStep,
-  type SnapshotOutput,
-  type SnapshotScriptStep,
-  type SnapshotSkillStep,
-  type SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import {
@@ -22,119 +16,63 @@ import {
   snapshotNotifySchema,
   snapshotOutputsSchema,
   snapshotScriptStepSchema,
+  snapshotScriptStepV2Schema,
   snapshotStepSchema,
   snapshotStepV1Schema,
   snapshotStepV2Schema,
   snapshotStepV3Schema,
   snapshotStepV4Schema,
   snapshotStepV5Schema,
+  snapshotStepV6Schema,
   stepRouteSchema,
 } from "@repo/core/modules/flow/mappers/flow-snapshot-step.mapper";
+import type {
+  SnapshotV5,
+  SnapshotV6,
+  SnapshotV7,
+  SnapshotV8,
+  SnapshotV9,
+  SnapshotV10,
+  SnapshotV11,
+  SnapshotV12,
+  SnapshotV13,
+  SnapshotV14,
+  SnapshotV15,
+  SnapshotV16,
+  SnapshotV17,
+} from "@repo/core/modules/flow/mappers/flow-snapshot-versions.mapper";
 import { z } from "zod";
 
-type SkillBeforeVariantStep = Omit<SnapshotSkillStep, "variantStep">;
-
-type ScriptBeforeVariantStep = Omit<SnapshotScriptStep, "variantStep">;
-
-type SkillBeforeNotify = Omit<SkillBeforeVariantStep, "notify" | "mcp">;
-
-type ScriptBeforeNotify = Omit<ScriptBeforeVariantStep, "notify">;
-
-type SkillBeforeConfirm = Omit<SkillBeforeNotify, "confirm">;
-
-type ScriptBeforeConfirm = Omit<ScriptBeforeNotify, "confirm">;
-
-type OutputBeforeRefresh = Omit<SnapshotOutput, "refresh" | "show">;
-
-type BeforeRefresh<Step extends { outputs: unknown }> = Omit<
-  Step,
-  "outputs"
-> & {
-  outputs: OutputBeforeRefresh[] | null;
+const snapshotHeadSchema = {
+  name: z.string(),
+  argument: z.string(),
+  inputs: z.array(inputValueSchema),
+  launch: snapshotLaunchSchema.nullable(),
 };
 
-type SkillStepBeforeSession = Omit<
-  BeforeRefresh<SkillBeforeConfirm>,
-  "session" | "foreach"
->;
+const skillStepV12Schema = snapshotStepV3Schema.extend({
+  outputs: snapshotOutputsSchema,
+  route: stepRouteSchema.nullable(),
+  session: z.enum(STEP_SESSIONS),
+  foreach: z.string().nullable(),
+  confirm: z.boolean(),
+});
 
-type ScriptStepBeforeForeach = Omit<
-  BeforeRefresh<ScriptBeforeConfirm>,
-  "foreach"
->;
+const skillStepV13Schema = skillStepV12Schema.extend({
+  notify: snapshotNotifySchema,
+});
 
-type LegacyStartStep<Step> = Step extends { variantStep: infer Rules }
-  ? Omit<Step, "variantStep"> & { sameStart: Rules }
-  : Step;
+const scriptStepV12Schema = snapshotScriptStepSchema.extend({
+  outputs: snapshotOutputsSchema,
+  route: stepRouteSchema.nullable(),
+  secrets: z.array(z.string()),
+  foreach: z.string().nullable(),
+  confirm: z.boolean(),
+});
 
-interface SnapshotV16 extends Omit<FlowSnapshot, "steps"> {
-  steps: LegacyStartStep<SnapshotStep>[];
-}
-
-type SnapshotV15 = Omit<SnapshotV16, "skills">;
-
-interface SnapshotV5 extends Omit<SnapshotV15, "inputs" | "steps"> {
-  steps: (
-    | Omit<SkillStepBeforeSession, "outputs" | "route">
-    | Omit<ScriptStepBeforeForeach, "outputs" | "route" | "secrets">
-  )[];
-}
-
-interface SnapshotV6 extends Omit<SnapshotV15, "steps"> {
-  steps: (
-    | Omit<SkillStepBeforeSession, "route">
-    | Omit<ScriptStepBeforeForeach, "route" | "secrets">
-  )[];
-}
-
-interface SnapshotV7 extends Omit<SnapshotV15, "steps"> {
-  steps: (SkillStepBeforeSession | Omit<ScriptStepBeforeForeach, "secrets">)[];
-}
-
-interface SnapshotV8 extends Omit<SnapshotV15, "steps"> {
-  steps: (SkillStepBeforeSession | ScriptStepBeforeForeach)[];
-}
-
-interface SnapshotV9 extends Omit<SnapshotV15, "steps"> {
-  steps: (
-    | Omit<BeforeRefresh<SkillBeforeConfirm>, "foreach">
-    | ScriptStepBeforeForeach
-  )[];
-}
-
-interface SnapshotV10 extends Omit<SnapshotV15, "steps"> {
-  steps: (
-    | BeforeRefresh<SkillBeforeConfirm>
-    | BeforeRefresh<ScriptBeforeConfirm>
-  )[];
-}
-
-interface SnapshotV11 extends Omit<SnapshotV15, "steps"> {
-  steps: (SkillBeforeConfirm | ScriptBeforeConfirm)[];
-}
-
-type SkillBeforeMcp = Omit<SkillBeforeVariantStep, "mcp">;
-
-type SettledStep =
-  | SnapshotAskStep
-  | SnapshotChooseStep
-  | ScriptBeforeVariantStep;
-
-interface SnapshotV13 extends Omit<SnapshotV15, "steps"> {
-  steps: (SettledStep | SkillBeforeMcp)[];
-}
-
-interface SnapshotV14 extends Omit<SnapshotV15, "steps"> {
-  steps: (SettledStep | SkillBeforeVariantStep)[];
-}
-
-interface SnapshotV12 extends Omit<SnapshotV15, "steps"> {
-  steps: (
-    | SkillBeforeNotify
-    | ScriptBeforeNotify
-    | Omit<SnapshotAskStep, "notify">
-  )[];
-}
+const askStepV13Schema = snapshotAskStepSchema.extend({
+  notify: snapshotNotifySchema,
+});
 
 export function flowSnapshotJson(
   stepIds: StepIdDomainService,
@@ -372,29 +310,14 @@ export function flowSnapshotJson(
     )
     .nextVersion<SnapshotV12>(
       z.object({
-        name: z.string(),
-        argument: z.string(),
-        inputs: z.array(inputValueSchema),
+        ...snapshotHeadSchema,
         steps: z.array(
           z.discriminatedUnion("kind", [
-            snapshotStepV3Schema.extend({
-              outputs: snapshotOutputsSchema,
-              route: stepRouteSchema.nullable(),
-              session: z.enum(STEP_SESSIONS),
-              foreach: z.string().nullable(),
-              confirm: z.boolean(),
-            }),
-            snapshotScriptStepSchema.extend({
-              outputs: snapshotOutputsSchema,
-              route: stepRouteSchema.nullable(),
-              secrets: z.array(z.string()),
-              foreach: z.string().nullable(),
-              confirm: z.boolean(),
-            }),
+            skillStepV12Schema,
+            scriptStepV12Schema,
             snapshotAskStepSchema,
           ]),
         ),
-        launch: snapshotLaunchSchema.nullable(),
       }),
       (snapshot) => ({
         ...snapshot,
@@ -403,32 +326,15 @@ export function flowSnapshotJson(
     )
     .nextVersion<SnapshotV13>(
       z.object({
-        name: z.string(),
-        argument: z.string(),
-        inputs: z.array(inputValueSchema),
+        ...snapshotHeadSchema,
         steps: z.array(
           z.discriminatedUnion("kind", [
-            snapshotStepV3Schema.extend({
-              outputs: snapshotOutputsSchema,
-              route: stepRouteSchema.nullable(),
-              session: z.enum(STEP_SESSIONS),
-              foreach: z.string().nullable(),
-              confirm: z.boolean(),
-              notify: snapshotNotifySchema,
-            }),
-            snapshotScriptStepSchema.extend({
-              outputs: snapshotOutputsSchema,
-              route: stepRouteSchema.nullable(),
-              secrets: z.array(z.string()),
-              foreach: z.string().nullable(),
-              confirm: z.boolean(),
-              notify: snapshotNotifySchema,
-            }),
-            snapshotAskStepSchema.extend({ notify: snapshotNotifySchema }),
+            skillStepV13Schema,
+            snapshotScriptStepV2Schema,
+            askStepV13Schema,
             snapshotChooseStepSchema,
           ]),
         ),
-        launch: snapshotLaunchSchema.nullable(),
       }),
       (snapshot) => ({
         ...snapshot,
@@ -437,11 +343,8 @@ export function flowSnapshotJson(
     )
     .nextVersion<SnapshotV14>(
       z.object({
-        name: z.string(),
-        argument: z.string(),
-        inputs: z.array(inputValueSchema),
+        ...snapshotHeadSchema,
         steps: z.array(snapshotStepV4Schema),
-        launch: snapshotLaunchSchema.nullable(),
       }),
       (snapshot) => ({
         ...snapshot,
@@ -452,11 +355,8 @@ export function flowSnapshotJson(
     )
     .nextVersion<SnapshotV15>(
       z.object({
-        name: z.string(),
-        argument: z.string(),
-        inputs: z.array(inputValueSchema),
+        ...snapshotHeadSchema,
         steps: z.array(snapshotStepV5Schema),
-        launch: snapshotLaunchSchema.nullable(),
       }),
       (snapshot) => ({
         ...snapshot,
@@ -469,22 +369,16 @@ export function flowSnapshotJson(
     )
     .nextVersion<SnapshotV16>(
       z.object({
-        name: z.string(),
-        argument: z.string(),
-        inputs: z.array(inputValueSchema),
+        ...snapshotHeadSchema,
         steps: z.array(snapshotStepV5Schema),
-        launch: snapshotLaunchSchema.nullable(),
         skills: z.array(z.string()).nullable(),
       }),
       (snapshot) => ({ ...snapshot, skills: null }),
     )
-    .nextVersion<FlowSnapshot>(
+    .nextVersion<SnapshotV17>(
       z.object({
-        name: z.string(),
-        argument: z.string(),
-        inputs: z.array(inputValueSchema),
-        steps: z.array(snapshotStepSchema),
-        launch: snapshotLaunchSchema.nullable(),
+        ...snapshotHeadSchema,
+        steps: z.array(snapshotStepV6Schema),
         skills: z.array(z.string()).nullable(),
       }),
       (snapshot) => ({
@@ -494,6 +388,19 @@ export function flowSnapshotJson(
           const { sameStart, ...rest } = step;
           return { ...rest, variantStep: sameStart };
         }),
+      }),
+    )
+    .nextVersion<FlowSnapshot>(
+      z.object({
+        ...snapshotHeadSchema,
+        steps: z.array(snapshotStepSchema),
+        skills: z.array(z.string()).nullable(),
+      }),
+      (snapshot) => ({
+        ...snapshot,
+        steps: snapshot.steps.map((step) =>
+          step.kind === "skill" ? { ...step, agent: null } : step,
+        ),
       }),
     );
 }

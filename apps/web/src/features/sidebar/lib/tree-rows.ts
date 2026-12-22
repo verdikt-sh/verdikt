@@ -1,10 +1,4 @@
-import type {
-  MoveTaskInput,
-  Session,
-  Task,
-  TaskRun,
-  TaskRunStep,
-} from "@repo/sdk";
+import type { Session, Task, TaskRun, TaskRunStep } from "@repo/sdk";
 
 import {
   type NewSessionRowKey,
@@ -23,9 +17,10 @@ import {
   runIsOn,
   runRows,
 } from "~/features/sidebar/lib/run-rows";
+import type { AgentLabel } from "~/lib/agent";
 import { showsOff } from "~/lib/missing-worktree";
 import { startsStandalone } from "~/lib/new-session-label";
-import { isPickedUp, takesNewSessions } from "~/lib/picked-up-task";
+import { takesNewSessions } from "~/lib/picked-up-task";
 import type { RowTarget } from "~/lib/row-actions";
 import { standaloneSessions } from "~/lib/run-sessions";
 import {
@@ -82,6 +77,7 @@ export type TreeRow =
       parent: TaskRowKey | RunRowKey;
       level: RowLevel;
       label: string;
+      agent: AgentLabel | null;
       taskId: string;
       taskOff: boolean;
       session: Session;
@@ -93,6 +89,7 @@ export type TreeRow =
       key: StepRowKey;
       parent: RunRowKey;
       label: string;
+      agent: AgentLabel | null;
       taskId: string;
       taskOff: boolean;
       runId: string;
@@ -110,6 +107,7 @@ export type TreeRow =
       kind: "variant";
       key: VariantRowKey | SessionRowKey | StepRowKey;
       mark: string;
+      agent: AgentLabel | null;
       colour: VariantColour | null;
       open: VariantOpen;
       worktree: string | null;
@@ -131,10 +129,6 @@ export type TreeMove = {
   collapse: string | null;
 };
 
-export type DropLine = { key: string; edge: "top" | "bottom" };
-
-type Placed = { row: TreeRow; top: number };
-
 type TreeShown = {
   expanded: ReadonlySet<string>;
   folded?: ReadonlySet<string>;
@@ -147,7 +141,7 @@ const NONE_MISSING: ReadonlySet<string> = new Set();
 const NONE_FOLDED: ReadonlySet<string> = new Set();
 const NO_RUNS: readonly TaskRun[] = [];
 const LABEL_HEIGHT = 30;
-const ITEM_HEIGHT = 28;
+export const ITEM_HEIGHT = 28;
 const ARROW_KEYS: ReadonlySet<string> = new Set([
   "ArrowUp",
   "ArrowDown",
@@ -167,6 +161,16 @@ export function targetOf(
     if (session !== undefined) return { kind: "session", task, session };
   }
   return null;
+}
+
+export function namedWithAgent({
+  label,
+  agent,
+}: {
+  label: string;
+  agent: AgentLabel | null;
+}): string {
+  return agent === null ? label : `${label} · ${agent}`;
 }
 
 export function rowHeight(row: TreeRow): number {
@@ -284,6 +288,7 @@ function taskRows(
       parent: row.key,
       level: 2,
       label: session.title,
+      agent: null,
       taskId: task.id,
       taskOff: off,
       session,
@@ -386,104 +391,4 @@ function collapseFrom(row: Exclude<TreeRow, { kind: "label" }>): TreeMove {
     expand: null,
     collapse: row.expanded ? row.key : null,
   };
-}
-
-function layOut(rows: readonly TreeRow[]): Placed[] {
-  let top = 0;
-  return rows.map((row) => {
-    const placed = { row, top };
-    top += rowHeight(row);
-    return placed;
-  });
-}
-
-function sectionOf(
-  placed: readonly Placed[],
-  label: SidebarSectionKey,
-): Placed[] {
-  const start = placed.findIndex(({ row }) => row.key === label);
-  if (start === -1) return [];
-  const end = placed.findIndex(
-    ({ row }, index) => index > start && row.kind === "label",
-  );
-  return placed.slice(start, end === -1 ? placed.length : end);
-}
-
-function draggedTask(rows: readonly TreeRow[], dragged: string): Task | null {
-  const row = rows.find((candidate) => candidate.key === dragged);
-  return row?.kind === "task" && !isPickedUp(row.task) ? row.task : null;
-}
-
-export function dropTarget(
-  rows: readonly TreeRow[],
-  drag: { dragged: string; offsetTop: number },
-): MoveTaskInput | null {
-  const task = draggedTask(rows, drag.dragged);
-  if (task === null) return null;
-  const placed = layOut(rows);
-  const section = sectionOf(placed, sidebarSectionOf(task));
-  const first = section[0];
-  const last = section.at(-1);
-  if (first === undefined || last === undefined) return null;
-  const isLastSection = last === placed.at(-1);
-  const end = last.top + rowHeight(last.row);
-  if (drag.offsetTop < first.top) return null;
-  if (drag.offsetTop >= end && !isLastSection) return null;
-  const tasks = section.flatMap(({ row, top }) =>
-    row.kind === "task" ? [{ task: row.task, top }] : [],
-  );
-  const before =
-    tasks.find(({ top }) => drag.offsetTop < top + ITEM_HEIGHT / 2)?.task ??
-    null;
-  const at = tasks.findIndex((candidate) => candidate.task.id === task.id);
-  const next = tasks[at + 1]?.task ?? null;
-  if (before?.id === task.id || before?.id === next?.id) return null;
-  return { taskId: task.id, beforeTaskId: before?.id ?? null };
-}
-
-export function dropLine(
-  rows: readonly TreeRow[],
-  target: MoveTaskInput,
-): DropLine | null {
-  if (target.beforeTaskId !== null) {
-    return { key: taskRowKey(target.beforeTaskId), edge: "top" };
-  }
-  const task = draggedTask(rows, taskRowKey(target.taskId));
-  if (task === null) return null;
-  const last = sectionOf(layOut(rows), sidebarSectionOf(task)).at(-1);
-  return last === undefined ? null : { key: last.row.key, edge: "bottom" };
-}
-
-export function reorderTasks(
-  tasks: readonly Task[],
-  move: MoveTaskInput,
-): Task[] {
-  const task = tasks.find((candidate) => candidate.id === move.taskId);
-  if (task === undefined || move.beforeTaskId === move.taskId) {
-    return [...tasks];
-  }
-  const rest = tasks.filter((candidate) => candidate !== task);
-  const at =
-    move.beforeTaskId === null
-      ? rest.findLastIndex(
-          (candidate) => sidebarSectionOf(candidate) === sidebarSectionOf(task),
-        ) + 1
-      : rest.findIndex((candidate) => candidate.id === move.beforeTaskId);
-  if (at === -1) return [...tasks];
-  return [...rest.slice(0, at), task, ...rest.slice(at)];
-}
-
-export function undoMove(
-  tasks: readonly Task[],
-  move: MoveTaskInput,
-): MoveTaskInput | null {
-  const at = tasks.findIndex((candidate) => candidate.id === move.taskId);
-  const task = tasks[at];
-  if (task === undefined) return null;
-  const next = tasks
-    .slice(at + 1)
-    .find(
-      (candidate) => sidebarSectionOf(candidate) === sidebarSectionOf(task),
-    );
-  return { taskId: task.id, beforeTaskId: next?.id ?? null };
 }

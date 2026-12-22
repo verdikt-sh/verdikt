@@ -8,6 +8,7 @@ import {
   stepSchema,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-step.schema";
 import {
+  FULL_REASON,
   INPUT_KEYS,
   inputsSchema,
   OUTPUT_KEYS,
@@ -221,6 +222,13 @@ function knownKeysAt(path: Path): readonly string[] {
   return path.includes("outputs") ? OUTPUT_KEYS : STEP_KEYS;
 }
 
+function fullReasonOf(issue: z.core.$ZodIssueCustom): string | null {
+  const reason: unknown = issue.params?.reason;
+  return issue.params?.problem === FULL_REASON && typeof reason === "string"
+    ? reason
+    : null;
+}
+
 function shapeProblem(
   error: z.ZodError,
   { document, source }: { document: Document; source: Source },
@@ -246,6 +254,16 @@ function shapeProblem(
   ) {
     return {
       reason: FlowProblemVO.noSkillReason(step),
+      cause: null,
+      place: spotOrNull(source, nodeSpot(document, path)),
+      step: null,
+      files: null,
+    };
+  }
+  const reason = issue?.code === "custom" ? fullReasonOf(issue) : null;
+  if (reason !== null) {
+    return {
+      reason,
       cause: null,
       place: spotOrNull(source, nodeSpot(document, path)),
       step: null,

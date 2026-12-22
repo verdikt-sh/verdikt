@@ -22,6 +22,7 @@ import {
   SnapshotStepsDomainService,
   type SnapshotStepsInput,
 } from "@repo/core/modules/flow/domain/services/snapshot-steps/snapshot-steps.domain-service";
+import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import type {
   SessionPermissionMode,
   StepConversation,
@@ -71,6 +72,7 @@ export class FlowExpansionDomainService {
     private readonly references: FlowReferenceDomainService,
     private readonly snapshotSteps: SnapshotStepsDomainService,
     private readonly overrides: ItemOverrideDomainService,
+    private readonly agents: StepAgentDomainService,
   ) {}
 
   public chosen({ prompt, flows }: FlowChoiceInput): Flow | null {
@@ -157,6 +159,7 @@ export class FlowExpansionDomainService {
     return {
       seq,
       prompt: this.promptOf(snapshot, at),
+      agent: this.agents.agentOf(step.agent),
       model: step.model,
       effort: step.effort,
       instruction: this.instructionOf(step),

@@ -16,7 +16,6 @@ import type {
   ScriptStep,
   SnapshotStep,
   Step,
-  StepSession,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { OUTCOME_OUTPUT } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type {
@@ -52,15 +51,6 @@ function argsOf(step: Step): string | null {
   }
   return step.kind === "ask" ? step.question : null;
 }
-
-const KIND_NAMES: Readonly<Record<Step["kind"], string>> = {
-  skill: "a skill:",
-  script: "a run:",
-  ask: "an ask:",
-  choose: "a choose:",
-  merge: "a merge:",
-  unknown: "a run:",
-};
 
 function answersOf(
   step: Step,
@@ -235,7 +225,12 @@ export class FlowResolutionDomainService {
         problem:
           file.problem ??
           this.nameProblem(file) ??
-          this.problemOf(file.definition, { known, scripts, level, servers }),
+          this.problemOf(file.definition, {
+            known,
+            scripts,
+            level,
+            servers,
+          }),
         draft: false,
       }))
       .toSorted((a, b) => a.ref.name.localeCompare(b.ref.name, "en"));
@@ -351,7 +346,13 @@ export class FlowResolutionDomainService {
       const problem =
         step.kind === "script"
           ? this.scriptProblem(step, { index, scripts })
-          : this.stepProblem({ step, index, skills: known, level, servers });
+          : this.stepProblem({
+              step,
+              index,
+              skills: known,
+              level,
+              servers,
+            });
       if (problem !== null) {
         return typeof problem === "string"
           ? FlowProblemVO.ofStep(problem, index)
@@ -402,49 +403,10 @@ export class FlowResolutionDomainService {
         place: unrouted.place,
       };
     }
-    return this.sessionProblem(definition.steps, this.routes.before(routed));
-  }
-
-  private sessionProblem(
-    steps: readonly Step[],
-    before: readonly ReadonlySet<number>[],
-  ): FlowProblem | null {
-    for (const [index, step] of steps.entries()) {
-      if (step.kind !== "skill" || step.session === "new") {
-        continue;
-      }
-      const reason = this.sessionReason(step.session, {
-        index,
-        steps,
-        before: before[index] ?? new Set(),
-      });
-      if (reason !== null) {
-        return { ...FlowProblemVO.ofStep(reason, index), place: step.place };
-      }
-    }
-    return null;
-  }
-
-  private sessionReason(
-    session: Exclude<StepSession, "new">,
-    {
-      index,
-      steps,
-      before,
-    }: { index: number; steps: readonly Step[]; before: ReadonlySet<number> },
-  ): string | null {
-    const at = `Step ${String(index + 1)} has session: ${session}`;
-    if (index === 0) {
-      return `${at}, but no step runs before it to go on from.`;
-    }
-    const runBefore = [...before].find(
-      (earlier) => steps[earlier]?.kind !== "skill",
-    );
-    if (runBefore === undefined) {
-      return null;
-    }
-    const kind = KIND_NAMES[steps[runBefore]?.kind ?? "script"];
-    return `${at}, but step ${String(runBefore + 1)}, ${kind} step, may run right before it and has no conversation.`;
+    return this.skillSteps.sessionProblem({
+      steps: definition.steps,
+      before: this.routes.before(routed),
+    });
   }
 
   private forkProblem(

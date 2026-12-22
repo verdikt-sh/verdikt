@@ -86,6 +86,7 @@ import * as addFlowRunStepFailure from "@repo/db/sqlite/migrations/0084-add-flow
 import * as createLaneWorktree from "@repo/db/sqlite/migrations/0085-create-lane-worktree";
 import * as addSessionLaneId from "@repo/db/sqlite/migrations/0086-add-session-lane-id";
 import * as addFlowRunStepMerge from "@repo/db/sqlite/migrations/0087-add-flow-run-step-merge";
+import * as addSessionAgent from "@repo/db/sqlite/migrations/0088-add-session-agent";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -176,4 +177,5 @@ export const sqliteMigrations: Migrations = {
   "0085-create-lane-worktree": createLaneWorktree,
   "0086-add-session-lane-id": addSessionLaneId,
   "0087-add-flow-run-step-merge": addFlowRunStepMerge,
+  "0088-add-session-agent": addSessionAgent,
 };

@@ -27,6 +27,7 @@ function skill(name: string, more: Partial<SkillStep> = {}): SkillStep {
     outputs: null,
     confirm: false,
     mcp: [],
+    agent: null,
     notify: null,
     place: null,
     route: null,

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync, readlinkSync, rmSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -85,6 +85,16 @@ test("moves the home and puts a claude that fails first in the PATH", () => {
   assert.equal(env.CLAUDE_CODE_EXECUTABLE, "/usr/bin/false");
   assert.equal(env.GIT_DIR, undefined);
   assert.equal(env.GIT_CONFIG_NOSYSTEM, "1");
+});
+
+test("the throwaway home puts a claude and a codex that fail first", () => {
+  const { home, bin } = prepareTestHome();
+  try {
+    assert.equal(readlinkSync(join(bin, "claude")), "/usr/bin/false");
+    assert.equal(readlinkSync(join(bin, "codex")), "/usr/bin/false");
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
 });
 
 test("the throwaway home has a claude past its first-run onboarding", () => {

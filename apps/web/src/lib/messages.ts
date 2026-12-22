@@ -13,6 +13,7 @@ import {
   PAGE_MESSAGES,
   type PageCode,
 } from "~/lib/page-messages";
+import { SESSION_EXCEPTION_MESSAGES } from "~/lib/session-messages";
 import {
   STEP_TEST_MESSAGES,
   type StepTestCode,
@@ -208,6 +209,7 @@ export type MessageValues = Readonly<Record<string, string>>;
 type Filled<M> = { -readonly [K in keyof M]: string };
 
 const EXCEPTION_MESSAGES = {
+  ...SESSION_EXCEPTION_MESSAGES,
   "GENERIC.ARGUMENT_INVALID": { text: "Verdikt could not use that value." },
   "GENERIC.ARGUMENT_NOT_PROVIDED": {
     text: "Verdikt was missing a value it needs.",
@@ -296,13 +298,6 @@ const EXCEPTION_MESSAGES = {
     text: "Verdikt no longer knows that repository.",
     detail: "Add it again from the Repository menu.",
   },
-  "CLAUDE_CODE.MISSING": {
-    text: "Needs Claude Code, which is not installed on this device.",
-  },
-  "CLAUDE_CODE.MODEL_NOT_LISTED": {
-    text: "Claude Code no longer offers this session's model.",
-    detail: "Start a new session with another model.",
-  },
   "SCRIPT.WORKTREE_NOT_READY": {
     text: "The worktree of this task is not ready yet.",
   },
@@ -320,26 +315,6 @@ const EXCEPTION_MESSAGES = {
   },
   "TASK.ORGANISATION_NOT_CONNECTED": {
     text: "This organisation is no longer connected.",
-  },
-  "SESSION.OFF": {
-    text: "This session is off. Its conversation is kept.",
-  },
-  "SESSION.ALREADY_RUNNING": {
-    text: "This session's Claude Code is still running.",
-  },
-  "SESSION.CONVERSATION_NOT_FOUND": {
-    text: "Conversation not found",
-    detail:
-      "“{title}” cannot resume: Claude Code no longer has this conversation, and Verdikt has no copy of it to put back. The worktree, the branch and the documents of the task are untouched.",
-  },
-  "SESSION.TASK_ARCHIVED": {
-    text: "This session's task is archived. Restore the task first.",
-  },
-  "SESSION.LOCK_NOT_READY": {
-    text: "The worktree of this task is not ready yet.",
-  },
-  "SESSION.TASK_PUT_DOWN": {
-    text: "This task is put down. Pick it up again from the Board first.",
   },
   "PROCESS.CWD_INVALID": {
     text: "This could not start: its folder is missing.",
@@ -391,10 +366,6 @@ const EXCEPTION_MESSAGES = {
     detail: "Choose the repository to pick the task up in.",
   },
   "TEAM.NOT_PICKED_UP": { text: "This task is not picked up anymore." },
-  "SESSION.MEMBER_TASK_GONE": {
-    text: "Its member archived or removed this task, so no session of it can start.",
-    detail: "Its sessions stay readable here.",
-  },
   "TASK.PICKED_UP_WORKTREE_NOT_READY": {
     text: "The worktree of this task is not ready.",
     detail: "Pick it up again once it is.",

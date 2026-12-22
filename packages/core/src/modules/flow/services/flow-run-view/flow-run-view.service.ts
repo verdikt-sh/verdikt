@@ -7,24 +7,19 @@ import {
   type SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
-import {
-  FlowReferenceDomainService,
-  MASK,
-} from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
-import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
+import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
 import { StepOrderVO } from "@repo/core/modules/flow/domain/step-order/step-order.vo";
 import { RunLanes } from "@repo/core/modules/flow/services/flow-run-lane-view/flow-run-lane-view.service";
 import { FlowRunMergeViewService } from "@repo/core/modules/flow/services/flow-run-merge-view/flow-run-merge-view.service";
+import { FlowRunRowService } from "@repo/core/modules/flow/services/flow-run-row/flow-run-row.service";
 import type {
   FlowRunStepView,
   NotifyView,
   SuspensionView,
   RecordedAnswerView,
   FlowRunView,
-  TaskRunStepView,
-  RunVariantView,
   StepOutputView,
   TaskOutputView,
   OutputRefresher,
@@ -34,21 +29,19 @@ import type {
   StepWithRunsView,
   StepsOfRunView,
   FlowStepOf,
-  LanedRun,
   NodeInput,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
-import { variantDirOf } from "@repo/sdk/variant-path";
-import { variantDocumentsOf } from "@repo/server-contract/document-path";
+import { TASK_AGENT } from "@repo/core/modules/session/session.service";
 
 @Injectable()
 export class FlowRunViewService {
   public constructor(
     private readonly expansion: FlowExpansionDomainService,
-    private readonly references: FlowReferenceDomainService,
     private readonly suspension: StepSuspensionDomainService,
     private readonly resolution: FlowResolutionDomainService,
-    private readonly overrides: ItemOverrideDomainService,
     private readonly merges: FlowRunMergeViewService,
+    private readonly agents: StepAgentDomainService,
+    private readonly rows: FlowRunRowService,
   ) {}
 
   public node(
@@ -69,8 +62,9 @@ export class FlowRunViewService {
       currentSeq: current?.seq ?? null,
       stepIndex: current === null ? 0 : run.path().placeOf(current.seq),
       stepCount: run.snapshot.steps.length,
-      steps: run.steps.flatMap((one) => this.stepRunOf(laned, one) ?? []),
+      steps: run.steps.flatMap((one) => this.rows.rowOf(laned, one) ?? []),
       outputs: this.lastOutputsOf(run),
+      agent: TASK_AGENT,
     };
   }
 
@@ -86,10 +80,11 @@ export class FlowRunViewService {
         status: statuses[index] ?? null,
         session: step.kind === "skill" ? step.session : null,
         max: step.route?.max ?? null,
+        agent: this.rows.agentOf(step),
         stepRuns: run.steps.flatMap((played): StepRunView[] => {
           const stepRun =
             played.stepId === step.id
-              ? this.stepRunOf({ run, lanes }, played)
+              ? this.rows.rowOf({ run, lanes }, played)
               : null;
           return stepRun === null
             ? []
@@ -240,9 +235,10 @@ export class FlowRunViewService {
         kind: "choice",
         question: step.question,
         variants: (choice?.variants ?? []).map(
-          ({ label, kind, minutes, rank, score, why }) => ({
+          ({ label, kind, agent, minutes, rank, score, why }) => ({
             label,
             kind,
+            agent: kind === "skill" ? this.agents.agentOf(agent) : null,
             minutes,
             rank,
             score,
@@ -409,87 +405,6 @@ export class FlowRunViewService {
               show: declared.show,
             },
           ];
-    });
-  }
-
-  private stepRunOf(
-    { run, lanes }: LanedRun,
-    step: StepRunEntity,
-  ): TaskRunStepView | null {
-    const target = run.runs().targetAt(step.seq);
-    if (
-      target === null ||
-      (step.items !== null && !run.variantsNeverStarted(step.seq))
-    ) {
-      return null;
-    }
-    const list =
-      step.parentSeq === null
-        ? null
-        : (run.stepAt(step.parentSeq)?.items ?? null);
-    return {
-      seq: step.seq,
-      stepId: step.stepId,
-      round: step.round,
-      looped: run.steps.some(
-        (other) => other.stepId === step.stepId && other.round !== step.round,
-      ),
-      status: step.status,
-      target,
-      kept: step.isKept(),
-      item:
-        step.item === null
-          ? null
-          : {
-              index: step.item.index,
-              count: list?.length ?? 0,
-              label: this.references.listsSecret(step.stepId, run.snapshot)
-                ? MASK
-                : this.references.labelOf(step.item.value),
-            },
-      variants: this.variantsOf({ run, lanes }, step.seq),
-      keepFailure: run.keepsVariantStep(step.seq) ? step.failure : null,
-      lane: lanes.laneOf(run, step),
-      workspace: run.workspaceAt(step.seq),
-      ...this.merges.viewsOf(run, {
-        step,
-        doesOf: (next) => this.resolution.doesOf(next),
-      }),
-    };
-  }
-
-  private variantsOf(
-    { run, lanes }: LanedRun,
-    seq: number,
-  ): RunVariantView[] | null {
-    const list = run.variantListAt(seq);
-    const step = run.path().snapshotStep(seq);
-    if (list === null || step === null) {
-      return null;
-    }
-    const unstarted = run.variantsNeverStarted(seq)
-      ? (run.stepAt(seq)?.failure ?? null)
-      : null;
-    return list.variants.map(({ value, place, played }, index) => {
-      const label = this.references.labelOf(value);
-      const started =
-        step.kind === "skill" ? this.overrides.applied(step, value) : null;
-      return {
-        label,
-        rank: index + 1,
-        status: played?.status ?? null,
-        kept:
-          list.kept === null ? null : list.kept === label ? "kept" : "not-kept",
-        skill: started?.skill ?? null,
-        model: started?.model ?? null,
-        dir: place === null ? null : variantDirOf(place),
-        documents: place === null ? null : variantDocumentsOf(place.slug),
-        seq: played?.seq ?? null,
-        budget: this.overrides.budgetOf(step, value),
-        budgetReached: (played?.budgetReachedAt ?? null) !== null,
-        failure: played?.failure ?? (index === 0 ? unstarted : null),
-        worktree: lanes.worktreeOf(run.id, played),
-      };
     });
   }
 }

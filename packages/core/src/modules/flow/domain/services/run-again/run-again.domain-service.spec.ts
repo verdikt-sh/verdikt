@@ -60,6 +60,7 @@ function skill(
     confirm: false,
     notify: null,
     mcp: [],
+    agent: null,
   };
 }
 

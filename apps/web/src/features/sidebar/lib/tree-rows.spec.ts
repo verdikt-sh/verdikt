@@ -10,15 +10,17 @@ import {
 import {
   dropLine,
   dropTarget,
+  reorderTasks,
+  undoMove,
+} from "~/features/sidebar/lib/tree-drop";
+import {
   isArrowKey,
   moveSelection,
-  reorderTasks,
   rowHeight,
   targetOf,
   toggleTask,
   toTreeRows,
   type TreeRow,
-  undoMove,
 } from "~/features/sidebar/lib/tree-rows";
 import { tasksInSidebarOrder } from "~/lib/sidebar-sections";
 
@@ -91,6 +93,7 @@ function keptStep(seq: number, stepId: string) {
     workspace: "shared" as const,
     merge: null,
     join: null,
+    resolving: null,
     agent: null,
     variants: null,
     keepFailure: null,
@@ -194,6 +197,7 @@ describe("toTreeRows", () => {
 
 function run(options: Partial<TaskRun> = {}): TaskRun {
   return {
+    agent: "claude",
     taskId: "f",
     runId: "r",
     flowName: "ship",
@@ -206,6 +210,7 @@ function run(options: Partial<TaskRun> = {}): TaskRun {
     outputs: [],
     steps: [
       {
+        agent: "claude",
         seq: 0,
         stepId: "plan",
         round: 0,
@@ -220,9 +225,10 @@ function run(options: Partial<TaskRun> = {}): TaskRun {
         workspace: "shared",
         merge: null,
         join: null,
-        agent: null,
+        resolving: null,
       },
       {
+        agent: null,
         seq: 1,
         stepId: "tests",
         round: 0,
@@ -237,9 +243,10 @@ function run(options: Partial<TaskRun> = {}): TaskRun {
         workspace: "shared",
         merge: null,
         join: null,
-        agent: null,
+        resolving: null,
       },
       {
+        agent: "claude",
         seq: 2,
         stepId: "review",
         round: 1,
@@ -254,7 +261,7 @@ function run(options: Partial<TaskRun> = {}): TaskRun {
         workspace: "shared",
         merge: null,
         join: null,
-        agent: null,
+        resolving: null,
       },
     ],
     ...options,
@@ -302,6 +309,7 @@ function itemOf(
     workspace: "shared",
     merge: null,
     join: null,
+    resolving: null,
     agent: null,
   };
 }
@@ -361,6 +369,7 @@ describe("a task that runs a flow", () => {
         keptStep(0, "plan"),
         keptStep(1, "tests"),
         {
+          agent: "claude",
           seq: 2,
           stepId: "review",
           round: 0,
@@ -375,7 +384,7 @@ describe("a task that runs a flow", () => {
           workspace: "shared",
           merge: null,
           join: null,
-          agent: null,
+          resolving: null,
         },
       ],
     });
@@ -405,6 +414,7 @@ describe("a task that runs a flow", () => {
         run({
           steps: [
             {
+              agent: "claude",
               seq: 1,
               stepId: "fix",
               round: 0,
@@ -419,9 +429,10 @@ describe("a task that runs a flow", () => {
               workspace: "shared",
               merge: null,
               join: null,
-              agent: null,
+              resolving: null,
             },
             {
+              agent: "claude",
               seq: 2,
               stepId: "fix",
               round: 1,
@@ -436,7 +447,7 @@ describe("a task that runs a flow", () => {
               workspace: "shared",
               merge: null,
               join: null,
-              agent: null,
+              resolving: null,
             },
           ],
         }),
@@ -502,6 +513,27 @@ describe("a task that runs a flow", () => {
     ]);
   });
 
+  it("names the agent of a variant whose item asks for another one than the task's, once it started", () => {
+    const playing = tried([]);
+    const rows = toTreeRows([flowTask], {
+      expanded,
+      runs: [
+        run({
+          steps: [
+            { ...itemOf(1, playing), agent: "claude" },
+            { ...itemOf(2, playing), agent: "codex" },
+          ],
+        }),
+      ],
+    });
+
+    expect(rows.slice(4, 7)).toMatchObject([
+      { label: "careful", agent: null },
+      { label: "deep", agent: "Codex" },
+      { label: "terse", agent: null },
+    ]);
+  });
+
   it("ends the row of a variant that plays in a lane worktree of its own with that worktree's name", () => {
     const own = tried([
       { worktree: "try-careful" },
@@ -547,6 +579,7 @@ describe("a task that runs a flow", () => {
       item: null,
       status: "success",
       target: { kind: "step", runId: "r", seq: 4 },
+      agent: null,
       merge: {
         phase: "done",
         lanes: [
@@ -596,7 +629,11 @@ describe("a task that runs a flow", () => {
       seq: 5,
       status: "running",
       target: { kind: "session", sessionId: "s-resolve" },
-      agent: { does: "resolve docs/api.md", model: "sonnet", effort: "medium" },
+      resolving: {
+        does: "resolve docs/api.md",
+        model: "sonnet",
+        effort: "medium",
+      },
     };
 
     const rows = toTreeRows([flowTask], {
@@ -617,6 +654,23 @@ describe("a task that runs a flow", () => {
         open: { kind: "session", sessionId: "s-resolve" },
       },
     ]);
+  });
+
+  it("names the agent of a step run only when it is not the agent of the task", () => {
+    const [plan, tests, review] = run().steps;
+    if (plan === undefined || tests === undefined || review === undefined)
+      throw new Error("the run has three steps");
+    const rows = toTreeRows([flowTask], {
+      expanded,
+      runs: [run({ steps: [plan, tests, { ...review, agent: "codex" }] })],
+    });
+
+    expect(rows[3]).toMatchObject({ label: "Session f1", agent: null });
+    expect(rows[4]).toMatchObject({ label: "tests", agent: null });
+    expect(rows[5]).toMatchObject({
+      label: "Session f2 · 2",
+      agent: "Codex",
+    });
   });
 
   it("keeps a run that is over folded, and one the user folded, until it is expanded or holds the open row", () => {

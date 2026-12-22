@@ -14,9 +14,8 @@ import {
   VariantsRow,
 } from "~/features/sidebar/components/variant-row";
 import { pressesRowShortcut } from "~/features/sidebar/lib/row-shortcut";
+import { dropLine, dropTarget } from "~/features/sidebar/lib/tree-drop";
 import {
-  dropLine,
-  dropTarget,
   isArrowKey,
   moveSelection,
   rowHeight,

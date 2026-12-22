@@ -169,9 +169,11 @@ export function toTaskRuns(read: ListTaskRunsResponseDto): TaskRuns {
         workspace: step.workspace,
         merge: step.merge,
         join: step.join,
+        resolving: step.resolving,
         agent: step.agent,
       })),
       outputs: run.outputs.map(toTaskOutput),
+      agent: run.agent,
     })),
   };
 }

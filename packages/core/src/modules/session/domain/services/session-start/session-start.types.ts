@@ -1,3 +1,5 @@
+import type { SessionChoices } from "@repo/core/modules/session/domain/session/session.aggregate";
+
 export type TaskLock =
   | { kind: "none" }
   | { kind: "folder"; folder: string | null }
@@ -15,3 +17,21 @@ export interface SessionStartInput {
 export const NO_LOCKED_FOLDER: LockedFolders = {
   lockOf: () => Promise.resolve({ kind: "none" }),
 };
+
+export interface SessionStart {
+  taskId: string;
+  laneId: string | null;
+  command: string;
+  args: string[];
+  env: Record<string, string>;
+}
+
+export interface NewSession extends SessionChoices {
+  id: string;
+  taskId: string;
+  prompt: string;
+}
+
+export interface NewSessionInput extends NewSession {
+  laneId?: string | null;
+}

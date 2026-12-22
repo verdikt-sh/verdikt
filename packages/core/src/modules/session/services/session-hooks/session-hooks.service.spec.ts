@@ -520,6 +520,7 @@ describe("SessionHooksService, with the real receiver", () => {
         step: {
           seq: 1,
           prompt: "/review",
+          agent: "claude",
           model: "sonnet",
           effort: "low",
           instruction: null,
@@ -712,6 +713,7 @@ describe("SessionHooksService, with the real receiver", () => {
         step: {
           seq: 1,
           prompt: "/review",
+          agent: "claude",
           model: "sonnet",
           effort: "low",
           instruction: null,

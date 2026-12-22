@@ -3,31 +3,22 @@ import { z } from "zod";
 
 import {
   createFlowFileInputSchema,
-  type filledInputsSchema,
   flowFileCreatedSchema,
   flowOpenedSchema,
   flowProblemDetailSchema,
   flowSourceSchema,
-  type launchFromSchema,
   localChangesSchema,
   listedItemSchema,
   localCopySchema,
   localDiscardedSchema,
-  type localFileSchema,
-  type newFlowLevelSchema,
   newFlowReadSchema,
-  type newFlowSchema,
   prepareFlowInputSchema,
-  type abAgainSchema,
-  type abAgainViewSchema,
-  type checkedVariantSchema,
   runAgainInputSchema,
   runAgainTargetSchema,
   runAgainViewSchema,
-  type problemPlaceSchema,
-  type sourceLineSchema,
 } from "./flow-local.js";
 import {
+  agentNameSchema,
   type answerStopSchema,
   type approvalSuspensionSchema,
   type askFieldSchema,
@@ -188,7 +179,8 @@ export const taskRunStepSchema = z.strictObject({
   workspace: z.enum(["shared", "own"]),
   merge: runMergeSchema.nullable(),
   join: z.enum(["winner", "all"]).nullable(),
-  agent: stepAgentSchema.nullable(),
+  resolving: stepAgentSchema.nullable(),
+  agent: agentNameSchema.nullable(),
 });
 
 export const taskRunSchema = z.strictObject({
@@ -203,6 +195,7 @@ export const taskRunSchema = z.strictObject({
   stepCount: z.number().int().nonnegative(),
   steps: z.array(taskRunStepSchema),
   outputs: z.array(taskOutputSchema),
+  agent: agentNameSchema,
 });
 
 export const taskRunsSchema = z.strictObject({
@@ -230,6 +223,7 @@ export const stepWithRunsSchema = z.strictObject({
   session: z.enum(["new", "reuse", "fork"]).nullable(),
   max: z.number().int().nonnegative().nullable(),
   stepRuns: z.array(stepRunSchema),
+  agent: agentNameSchema.nullable(),
 });
 
 export const stepsOfRunSchema = z.strictObject({
@@ -404,6 +398,7 @@ export const flowContract = {
 };
 
 export type RunStatus = z.infer<typeof runStatusSchema>;
+export type AgentName = z.infer<typeof agentNameSchema>;
 export type FlowRunStep = z.infer<typeof flowRunStepSchema>;
 export type StepStatus = z.infer<typeof stepStatusSchema>;
 export type AskField = z.infer<typeof askFieldSchema>;
@@ -445,12 +440,6 @@ export type StepRunTarget = z.infer<typeof stepRunTargetSchema>;
 export type RunStepInput = z.infer<typeof runStepInputSchema>;
 export type RunInput = z.infer<typeof runInputSchema>;
 export type RestartRunInput = z.infer<typeof restartRunInputSchema>;
-export type RunAgainTarget = z.infer<typeof runAgainTargetSchema>;
-export type RunAgainInput = z.infer<typeof runAgainInputSchema>;
-export type CheckedVariant = z.infer<typeof checkedVariantSchema>;
-export type AbAgain = z.infer<typeof abAgainSchema>;
-export type AbAgainView = z.infer<typeof abAgainViewSchema>;
-export type RunAgainView = z.infer<typeof runAgainViewSchema>;
 export type EnterOutputInput = z.infer<typeof enterOutputInputSchema>;
 export type FlowRunStepRead = z.infer<typeof flowRunStepReadSchema>;
 export type FlowRunChange = z.infer<typeof flowRunChangeSchema>;
@@ -466,31 +455,14 @@ export type FlowStep = z.infer<typeof flowStepSchema>;
 export type FlowStepEdge = z.infer<typeof flowStepEdgeSchema>;
 export type FlowInput = z.infer<typeof flowInputSchema>;
 export type InputType = z.infer<typeof inputTypeSchema>;
-export type FilledInputs = z.infer<typeof filledInputsSchema>;
 export type FlowFileExtension = z.infer<typeof flowFileExtensionSchema>;
-export type FlowOpened = z.infer<typeof flowOpenedSchema>;
 export type FlowCatalogChange = z.infer<typeof flowCatalogChangeSchema>;
-export type PrepareFlowInput = z.infer<typeof prepareFlowInputSchema>;
 export type StartQuestion = z.infer<typeof startQuestionSchema>;
 export type StartCheck = z.infer<typeof startCheckSchema>;
 export type TrustFlowInput = z.infer<typeof trustFlowInputSchema>;
 export type FlowTrusted = z.infer<typeof flowTrustedSchema>;
 export type StepHandled = z.infer<typeof stepHandledSchema>;
 export type StepRerun = z.infer<typeof stepRerunSchema>;
-export type FlowSource = z.infer<typeof flowSourceSchema>;
-export type LaunchFrom = z.infer<typeof launchFromSchema>;
-export type LocalCopy = z.infer<typeof localCopySchema>;
-export type LocalFile = z.infer<typeof localFileSchema>;
-export type LocalChanges = z.infer<typeof localChangesSchema>;
-export type LocalDiscarded = z.infer<typeof localDiscardedSchema>;
-export type SourceLine = z.infer<typeof sourceLineSchema>;
-export type ProblemPlace = z.infer<typeof problemPlaceSchema>;
-export type FlowProblemDetail = z.infer<typeof flowProblemDetailSchema>;
-export type NewFlowLevel = z.infer<typeof newFlowLevelSchema>;
-export type NewFlow = z.infer<typeof newFlowSchema>;
-export type NewFlowRead = z.infer<typeof newFlowReadSchema>;
-export type FlowFileCreated = z.infer<typeof flowFileCreatedSchema>;
-export type CreateFlowFileInput = z.infer<typeof createFlowFileInputSchema>;
 export type FlowChanges = z.infer<typeof flowChangesSchema>;
 export type FlowChangesRead = z.infer<typeof flowChangesReadSchema>;
 export type FlowComparison = z.infer<typeof flowComparisonSchema>;

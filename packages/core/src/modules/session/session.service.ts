@@ -6,7 +6,6 @@ import {
   type OnApplicationBootstrap,
 } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
-import { ClaudeCodeService } from "@repo/core/modules/claude-code/claude-code.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -18,15 +17,14 @@ import {
 import { SessionStartDomainService } from "@repo/core/modules/session/domain/services/session-start/session-start.domain-service";
 import {
   type LockedFolders,
+  type NewSessionInput,
   NO_LOCKED_FOLDER,
+  type SessionStart,
   type SessionStartInput,
   type TaskLock,
 } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import type { SessionEventMoment } from "@repo/core/modules/session/domain/session-event/session-event.types";
-import {
-  SessionAggregate,
-  type SessionChoices,
-} from "@repo/core/modules/session/domain/session/session.aggregate";
+import { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 import {
   SessionConversationNotFoundException,
   SessionOffException,
@@ -42,6 +40,10 @@ import type {
   StepStart,
 } from "@repo/core/modules/session/domain/session/session.types";
 import {
+  SessionAgentService,
+  type SessionSkillFiles,
+} from "@repo/core/modules/session/services/session-agent/session-agent.service";
+import {
   type CommandChannel,
   type CommandChannelInput,
   SessionCommandChannelService,
@@ -56,7 +58,6 @@ import {
   type HookAnswersInput,
   SessionHooksService,
 } from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
-import { SessionLaunchService } from "@repo/core/modules/session/services/session-launch/session-launch.service";
 import { SessionPromptService } from "@repo/core/modules/session/services/session-prompt/session-prompt.service";
 import { SessionScreenService } from "@repo/core/modules/session/services/session-screen/session-screen.service";
 import { SessionStatusReportService } from "@repo/core/modules/session/services/session-status-report/session-status-report.service";
@@ -111,28 +112,21 @@ export {
 } from "@repo/core/modules/session/domain/session/session.types";
 
 export type {
+  NewSession,
+  NewSessionInput,
+  SessionStart,
+} from "@repo/core/modules/session/domain/services/session-start/session-start.types";
+export type {
   SessionToolGrant,
   SessionTools,
 } from "@repo/core/modules/session/services/session-environment/session-environment.service";
+export {
+  AGENT_DEFAULT_MODEL,
+  AGENT_NAMES,
+  type AgentName,
+  TASK_AGENT,
+} from "@repo/core/modules/session/domain/session/agent.catalog";
 export { REPORT_ISSUE_SKILL } from "@repo/core/modules/session/domain/session/agent-skill.catalog";
-
-export interface SessionStart {
-  taskId: string;
-  laneId: string | null;
-  command: string;
-  args: string[];
-  env: Record<string, string>;
-}
-
-export interface NewSession extends SessionChoices {
-  id: string;
-  taskId: string;
-  prompt: string;
-}
-
-export interface NewSessionInput extends NewSession {
-  laneId?: string | null;
-}
 
 const QUIT_COPY_TIMEOUT_MS = 400;
 
@@ -147,7 +141,6 @@ export class SessionService implements OnApplicationBootstrap {
     @Inject(SESSION_REPOSITORY)
     private readonly sessions: SessionRepositoryPort,
     private readonly processes: ProcessService,
-    private readonly claudeCode: ClaudeCodeService,
     private readonly sessionStart: SessionStartDomainService,
     private readonly clock: ClockService,
     private readonly writer: SessionWriteService,
@@ -160,7 +153,7 @@ export class SessionService implements OnApplicationBootstrap {
     private readonly reports: SessionStatusReportService,
     private readonly screens: SessionScreenService,
     private readonly views: SessionViewService,
-    private readonly launches: SessionLaunchService,
+    private readonly agents: SessionAgentService,
     private readonly environments: SessionEnvironmentService,
     private readonly channels: SessionCommandChannelService,
     private readonly usage: SessionUsageService,
@@ -181,6 +174,9 @@ export class SessionService implements OnApplicationBootstrap {
 
   public answerHooksWith(answers: HookAnswersInput): void {
     this.hooks.answerHooksWith(answers);
+    if (answers.outputs !== undefined) {
+      this.agents.outputsWith(answers.outputs);
+    }
   }
 
   public outputRefusal(output: { key: string; value: string }): string | null {
@@ -193,6 +189,10 @@ export class SessionService implements OnApplicationBootstrap {
 
   public toolsWith(tools: SessionTools): void {
     this.environments.toolsWith(tools);
+  }
+
+  public skillFilesWith(skillFiles: SessionSkillFiles): void {
+    this.agents.skillFilesWith(skillFiles);
   }
 
   public lockWith(locks: LockedFolders): void {
@@ -361,9 +361,10 @@ export class SessionService implements OnApplicationBootstrap {
   ): Promise<T> {
     return this.writer.run(sessionId, async (queued) => {
       const start = await this.startedOrOff(queued, folders);
-      const started = await spawn(start).catch((error: unknown) => {
+      const started = await spawn(start).catch(async (error: unknown) => {
         this.hooks.close(sessionId);
         this.environments.forget(sessionId);
+        await this.agents.unstarted(sessionId);
         throw error;
       });
       this.endedByTurn.delete(sessionId);
@@ -385,16 +386,10 @@ export class SessionService implements OnApplicationBootstrap {
       });
     }
     await this.conversations.requireStartable(session);
-    const accepted = await this.claudeCode.accepted({
-      model: session.model,
-      effort: session.effort,
-      fastMode: session.fastMode,
-    });
     return {
       taskId: session.taskId,
       laneId: session.laneId,
-      command: accepted.command,
-      ...(await this.launches.launchOf(session, { accepted, lock })),
+      ...(await this.agents.startOf(session, lock)),
     };
   }
 
@@ -402,9 +397,9 @@ export class SessionService implements OnApplicationBootstrap {
     sessionId: string,
     exit: SessionExit | null,
   ): Promise<void> {
-    await this.writer.run(sessionId, async (queued) => {
+    const ending = await this.writer.run(sessionId, async (queued) => {
       if (this.isQuitting) {
-        return;
+        return { quit: true, exit: null };
       }
       this.hooks.close(sessionId);
       this.environments.forget(sessionId);
@@ -420,10 +415,14 @@ export class SessionService implements OnApplicationBootstrap {
         this.logger.info("the claude of a session turned off ended", {
           sessionId,
         });
-        return;
+        return { quit: false, exit: null };
       }
       await this.writer.write(queued, (session, at) => session.turn("off", at));
+      return { quit: false, exit };
     });
+    if (!ending.quit) {
+      await this.agents.ended(await this.writer.found(sessionId), ending.exit);
+    }
   }
 
   public async quitting(): Promise<void> {

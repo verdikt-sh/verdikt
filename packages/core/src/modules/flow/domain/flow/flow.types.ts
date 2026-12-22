@@ -11,6 +11,7 @@ import type {
   McpDeclarations,
   McpServer,
 } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
+import type { AgentName } from "@repo/core/modules/session/domain/session/agent.catalog";
 import type {
   SessionEffort,
   SessionPermissionMode,
@@ -225,6 +226,7 @@ export interface SkillStep extends VariantRules {
   outputs: OutputDeclaration[] | null;
   confirm: boolean;
   mcp: string[];
+  agent: AgentName | null;
   notify: NotifyScript | null;
   place: ProblemPlace | null;
   route: DefinedRoute | null;
@@ -371,6 +373,7 @@ export interface SnapshotSkillStep {
   confirm: boolean;
   notify: SnapshotNotify | null;
   mcp: McpServer[];
+  agent: AgentName | null;
 }
 
 export interface FrozenScript {
@@ -466,6 +469,7 @@ export interface StepStart {
   instruction: string | null;
   conversation: StepConversation;
   environment: Record<string, string>;
+  agent: AgentName;
 }
 
 export type FlowSource =

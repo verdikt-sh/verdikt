@@ -268,7 +268,8 @@ describe("the flow routes", () => {
               workspace: "shared",
               merge: null,
               join: null,
-              agent: null,
+              resolving: null,
+              agent: "claude",
             },
             {
               seq: 1,
@@ -285,10 +286,12 @@ describe("the flow routes", () => {
               workspace: "shared",
               merge: null,
               join: null,
-              agent: null,
+              resolving: null,
+              agent: "claude",
             },
           ],
           outputs: [],
+          agent: "claude",
         },
       ],
     });
@@ -305,6 +308,7 @@ describe("the flow routes", () => {
           status: "success",
           session: "new",
           max: null,
+          agent: "claude",
           stepRuns: [
             {
               seq: 0,
@@ -321,11 +325,12 @@ describe("the flow routes", () => {
               workspace: "shared",
               merge: null,
               join: null,
-              agent: null,
+              resolving: null,
               outputs: [],
               answer: null,
               startedAt: expect.any(String),
               endedAt: expect.any(String),
+              agent: "claude",
             },
           ],
         },
@@ -336,6 +341,7 @@ describe("the flow routes", () => {
           status: "running",
           session: "new",
           max: null,
+          agent: "claude",
           stepRuns: [
             expect.objectContaining({
               seq: 1,

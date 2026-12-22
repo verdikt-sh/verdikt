@@ -151,6 +151,7 @@ export function toChoiceSuspension(
     variants: suspension.variants.map((variant) => ({
       label: variant.label,
       kind: variant.kind,
+      agent: variant.agent,
       minutes: variant.minutes,
       rank: variant.rank,
       score: variant.score,

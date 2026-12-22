@@ -42,6 +42,7 @@ function step(id: string, skill: string) {
     kind: "skill" as const,
     notify: null,
     mcp: [],
+    agent: null,
     confirm: false,
     foreach: null,
     variantStep: null,

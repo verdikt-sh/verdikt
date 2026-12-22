@@ -13,6 +13,7 @@ import {
 } from "@repo/core/modules/flow/domain/flow/variant.types";
 import { MCP_SERVER_ORIGINS } from "@repo/core/modules/mcp-server/mcp-server.service";
 import {
+  AGENT_NAMES,
   SESSION_EFFORTS,
   SESSION_PERMISSION_MODES,
 } from "@repo/core/modules/session/session.service";
@@ -222,8 +223,19 @@ export const snapshotStepV5Schema = z.discriminatedUnion("kind", [
   snapshotChooseStepSchema,
 ]);
 
-export const snapshotStepSchema = z.discriminatedUnion("kind", [
+export const snapshotStepV6Schema = z.discriminatedUnion("kind", [
   snapshotSkillStepV4Schema.extend({ variantStep: variantStepSchema }),
+  snapshotScriptStepV2Schema.extend({ variantStep: variantStepSchema }),
+  snapshotAskStepSchema.extend({ notify: snapshotNotifySchema }),
+  snapshotChooseStepSchema,
+  snapshotMergeStepSchema,
+]);
+
+export const snapshotStepSchema = z.discriminatedUnion("kind", [
+  snapshotSkillStepV4Schema.extend({
+    variantStep: variantStepSchema,
+    agent: z.enum(AGENT_NAMES).nullable(),
+  }),
   snapshotScriptStepV2Schema.extend({ variantStep: variantStepSchema }),
   snapshotAskStepSchema.extend({ notify: snapshotNotifySchema }),
   snapshotChooseStepSchema,

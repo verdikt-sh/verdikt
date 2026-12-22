@@ -8,26 +8,10 @@ import type {
   StepSession,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { VariantsReady } from "@repo/core/modules/flow/domain/flow/variant.types";
-import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
-import { FlowInputDomainService } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
-import { FlowJoinDomainService } from "@repo/core/modules/flow/domain/services/flow-join/flow-join.domain-service";
-import {
-  FlowReferenceDomainService,
-  MASK,
-} from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
-import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
-import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
-import { ForkNestingDomainService } from "@repo/core/modules/flow/domain/services/fork-nesting/fork-nesting.domain-service";
-import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
-import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
-import { SkillStepDomainService } from "@repo/core/modules/flow/domain/services/skill-step/skill-step.domain-service";
-import { SnapshotStepsDomainService } from "@repo/core/modules/flow/domain/services/snapshot-steps/snapshot-steps.domain-service";
-import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
-import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
-import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
-import { FlowRunMergeViewService } from "@repo/core/modules/flow/services/flow-run-merge-view/flow-run-merge-view.service";
+import { MASK } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
-import { describe, expect, it } from "vitest";
+import { bootFlows, type FlowBed } from "@repo/core/test-utils/flow-testing";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const PERSON = {
   kind: "person" as const,
@@ -39,36 +23,22 @@ const PERSON = {
 
 const LAUNCHED = new Date("2026-12-01T10:00:00.000Z");
 
-const references = new FlowReferenceDomainService();
-const view = new FlowRunViewService(
-  new FlowExpansionDomainService(
-    new FlowInputDomainService(),
-    references,
-    new SnapshotStepsDomainService(
-      new StepIdDomainService(),
-      new VariantStepDomainService(),
-      new FlowJoinDomainService(),
-    ),
-    new ItemOverrideDomainService(references, new VariantStepDomainService()),
-  ),
-  references,
-  new StepSuspensionDomainService(),
-  new FlowResolutionDomainService(
-    new StepIdDomainService(),
-    references,
-    new FlowRouteDomainService(),
-    new LocalCopyDomainService(),
-    new SkillStepDomainService(),
-    new FlowJoinDomainService(),
-    new ForkNestingDomainService(),
-  ),
-  new ItemOverrideDomainService(references, new VariantStepDomainService()),
-  new FlowRunMergeViewService(),
-);
+let bed: FlowBed;
+let view: FlowRunViewService;
+
+beforeAll(async () => {
+  bed = await bootFlows();
+  view = bed.module.get(FlowRunViewService);
+});
+
+afterAll(async () => {
+  await bed.module.close();
+});
 
 const UPGRADE: SnapshotStep = {
   kind: "skill",
   mcp: [],
+  agent: null,
   notify: null,
   confirm: false,
   id: "upgrade",
@@ -102,6 +72,7 @@ function skill(id: string, session: StepSession): SnapshotSkillStep {
   return {
     kind: "skill",
     mcp: [],
+    agent: null,
     notify: null,
     confirm: false,
     id,
@@ -321,6 +292,52 @@ describe("FlowRunViewService", () => {
       target: { kind: "session", sessionId: "session-0" },
     });
     expect(steps.steps[3]?.stepRuns[0]?.endedAt).toBeNull();
+  });
+
+  it("gives the run the task's agent, and each step and step run its own: the task's for a skill step naming none, Codex for one naming it, none for a script", () => {
+    const run = FlowRunAggregate.start({
+      id: "run-1",
+      taskId: "task-1",
+      sessionId: "session-0",
+      ref: { level: "project", repoPath: "/code/platform", name: "ship" },
+      source: { kind: "working-tree" },
+      snapshot: {
+        name: "ship",
+        argument: "",
+        inputs: [],
+        skills: null,
+        steps: [
+          skill("build", "new"),
+          { ...skill("review", "new"), agent: "codex" },
+          { ...TEST, route: null },
+        ],
+        launch: null,
+      },
+      at: LAUNCHED,
+    });
+    run.advance({ fromSeq: 0, nextSessionId: "session-1", at: LATER });
+    run.advance({ fromSeq: 1, nextSessionId: null, at: LATER });
+
+    const node = view.node(run, { runs: [run] });
+    const { steps } = view.steps(run);
+
+    expect(node.agent).toBe("claude");
+    expect(node.steps.map(({ stepId, agent }) => [stepId, agent])).toEqual([
+      ["build", "claude"],
+      ["review", "codex"],
+      ["test", null],
+    ]);
+    expect(
+      steps.map(({ id, agent, stepRuns }) => [
+        id,
+        agent,
+        stepRuns.map((stepRun) => stepRun.agent),
+      ]),
+    ).toEqual([
+      ["build", "claude", ["claude"]],
+      ["review", "codex", ["codex"]],
+      ["test", null, [null]],
+    ]);
   });
 
   it("gives each step what it calls and every next: edge of the frozen flow, marking the edges the run took", () => {

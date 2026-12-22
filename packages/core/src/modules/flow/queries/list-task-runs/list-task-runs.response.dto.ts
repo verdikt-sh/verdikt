@@ -12,6 +12,7 @@ import type {
   StepWorkspace,
 } from "@repo/core/modules/flow/domain/flow/variant.types";
 import type { StepTargetResponseDto } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.response.dto";
+import type { AgentName } from "@repo/core/modules/session/session.service";
 
 export interface TaskRunItemResponseDto {
   index: number;
@@ -55,7 +56,8 @@ export interface TaskRunStepResponseDto {
   workspace: StepWorkspace;
   merge: RunMergeResponseDto | null;
   join: "winner" | "all" | null;
-  agent: StepAgentResponseDto | null;
+  resolving: StepAgentResponseDto | null;
+  agent: AgentName | null;
 }
 
 export interface StepAgentResponseDto {
@@ -107,6 +109,7 @@ export interface TaskRunResponseDto {
   stepCount: number;
   steps: TaskRunStepResponseDto[];
   outputs: TaskOutputResponseDto[];
+  agent: AgentName;
 }
 
 export interface ListTaskRunsResponseDto {

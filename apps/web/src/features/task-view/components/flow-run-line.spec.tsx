@@ -61,6 +61,7 @@ const STEPS: StepsOfRun = {
   base: "origin/main",
   steps: [
     {
+      agent: "claude",
       id: "build",
       does: "build",
       next: [{ answer: null, to: "test", taken: true }],
@@ -69,6 +70,7 @@ const STEPS: StepsOfRun = {
       max: null,
       stepRuns: [
         {
+          agent: "claude",
           seq: 0,
           stepId: "build",
           round: 0,
@@ -83,7 +85,7 @@ const STEPS: StepsOfRun = {
           workspace: "shared",
           merge: null,
           join: null,
-          agent: null,
+          resolving: null,
           outputs: [],
           answer: null,
           startedAt: "2026-12-18T10:15:00.000Z",
@@ -92,6 +94,7 @@ const STEPS: StepsOfRun = {
       ],
     },
     {
+      agent: null,
       id: "test",
       does: "scripts/test.sh",
       next: [
@@ -103,6 +106,7 @@ const STEPS: StepsOfRun = {
       max: 2,
       stepRuns: [
         {
+          agent: null,
           seq: 1,
           stepId: "test",
           round: 0,
@@ -117,13 +121,14 @@ const STEPS: StepsOfRun = {
           workspace: "shared",
           merge: null,
           join: null,
-          agent: null,
+          resolving: null,
           outputs: [],
           answer: "fail",
           startedAt: "2026-12-18T10:20:00.000Z",
           endedAt: "2026-12-18T10:21:00.000Z",
         },
         {
+          agent: null,
           seq: 2,
           stepId: "test",
           round: 1,
@@ -138,7 +143,7 @@ const STEPS: StepsOfRun = {
           workspace: "shared",
           merge: null,
           join: null,
-          agent: null,
+          resolving: null,
           outputs: [],
           answer: null,
           startedAt: "2026-12-18T10:59:00.000Z",
@@ -147,6 +152,7 @@ const STEPS: StepsOfRun = {
       ],
     },
     {
+      agent: "claude",
       id: "ship",
       does: "ship",
       next: [{ answer: null, to: null, taken: false }],
@@ -159,6 +165,7 @@ const STEPS: StepsOfRun = {
 };
 
 const RUN: TaskRun = {
+  agent: "claude",
   taskId: TASK_ID,
   runId: "run-1",
   flowName: "ship",
@@ -293,6 +300,25 @@ it("lists every step, who started the run and from which base", async () => {
   ]);
   expect(within(steps).getByText("Not reached")).toBeVisible();
   expect(within(steps).getByText("2 runs")).toBeVisible();
+});
+
+it("names the agent of each session step, and of no script step", async () => {
+  host.stepsOfRun.mockResolvedValue({
+    ...STEPS,
+    steps: STEPS.steps.map((step) =>
+      step.id === "ship" ? { ...step, agent: "codex" } : step,
+    ),
+  });
+  renderLine();
+  await userEvent.click(await line());
+
+  const steps = await screen.findByRole("list", { name: "Steps" });
+  const [build, test, ship] = within(steps).getAllByRole("listitem");
+  if (build === undefined || test === undefined || ship === undefined)
+    throw new Error("the run lists three steps");
+  expect(within(build).getByText("Claude")).toBeVisible();
+  expect(within(ship).getByText("Codex")).toBeVisible();
+  expect(within(test).queryByText(/Claude|Codex/)).not.toBeInTheDocument();
 });
 
 it("shows no token count for the run nor for any step, folded or unfolded", async () => {
@@ -763,7 +789,8 @@ const TRY_VARIANTS: StepsOfRun = {
               workspace: "shared",
               merge: null,
               join: null,
-              agent: null,
+              resolving: null,
+              agent: "claude",
               startedAt: "2026-12-18T10:15:00.000Z",
               endedAt: "2026-12-18T10:20:00.000Z",
             },

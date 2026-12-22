@@ -189,6 +189,7 @@ describe("SessionTitleService", () => {
     await create(NEW_SESSION, {
       seq: 0,
       prompt: "/research Fix the login page",
+      agent: "claude",
       model: "haiku",
       effort: "low",
       instruction: null,
@@ -221,6 +222,7 @@ describe("SessionTitleService", () => {
         {
           seq: 1,
           prompt: "/plan Fix the login page",
+          agent: "claude",
           model: "opus",
           effort: "high",
           instruction: null,

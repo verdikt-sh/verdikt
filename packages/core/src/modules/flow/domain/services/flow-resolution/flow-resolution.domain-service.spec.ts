@@ -23,12 +23,14 @@ import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/
 import { ForkNestingDomainService } from "@repo/core/modules/flow/domain/services/fork-nesting/fork-nesting.domain-service";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
 import { SkillStepDomainService } from "@repo/core/modules/flow/domain/services/skill-step/skill-step.domain-service";
+import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { NO_MCP_SERVERS } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.catalog";
 import type {
   McpDeclarations,
   McpServer,
 } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
+import type { AgentName } from "@repo/core/modules/session/session.service";
 import { describe, expect, it } from "vitest";
 
 const REPO = "/code/platform";
@@ -48,6 +50,7 @@ function definition(...skills: string[]): FlowDefinition {
       notify: null,
       confirm: false,
       mcp: [],
+      agent: null,
       foreach: null,
       keep: null,
       state: [],
@@ -84,7 +87,7 @@ const resolution = new FlowResolutionDomainService(
   new FlowReferenceDomainService(),
   new FlowRouteDomainService(),
   new LocalCopyDomainService(),
-  new SkillStepDomainService(),
+  new SkillStepDomainService(new StepAgentDomainService()),
   new FlowJoinDomainService(),
   new ForkNestingDomainService(),
 );
@@ -272,6 +275,7 @@ function routed(
         notify: null,
         confirm: false,
         mcp: [],
+        agent: null,
         foreach: null,
         keep: null,
         state: [],
@@ -337,6 +341,7 @@ function skillAt(
     notify: null,
     confirm: false,
     mcp: [],
+    agent: null,
     foreach: null,
     keep: null,
     state: [],
@@ -441,6 +446,36 @@ function flowOf(
       files: [file("ship", { ...definition(), steps })],
       skills: ["plan"],
       scripts: new Map([["scripts/check.sh", "file"]]),
+    })[0]?.problem ?? null
+  );
+}
+
+function withAgents(
+  mcp: string[][],
+  names: (AgentName | null)[],
+): FlowDefinition {
+  const flow = withServers(...mcp);
+  return {
+    ...flow,
+    steps: flow.steps.map((step, index) =>
+      step.kind === "skill" ? { ...step, agent: names[index] ?? null } : step,
+    ),
+  };
+}
+
+function problemWith(
+  flow: FlowDefinition,
+  servers: McpServer[],
+): FlowProblem | null {
+  return (
+    resolution.inFolder({
+      level: "project",
+      repoPath: REPO,
+      files: [file("ship", flow)],
+      skills: ["s0", "s1", "s2"],
+      scripts: NO_SCRIPTS,
+      namespace: null,
+      servers: { servers, problem: null },
     })[0]?.problem ?? null
   );
 }
@@ -856,6 +891,26 @@ describe("FlowResolutionDomainService", () => {
       );
     });
 
+    it("refuses an MCP server on a step whose agent cannot use one, before looking for its declaration, and lets Claude use it", () => {
+      expect(
+        problemWith(
+          withAgents([[], ["sentry"], []], [null, "codex", "codex"]),
+          [],
+        ),
+      ).toEqual(
+        stepReason(
+          "Step 2 gives Codex the MCP server sentry, but Codex can't use MCP servers yet; only Claude does.",
+          1,
+        ),
+      );
+      expect(
+        problemWith(
+          withAgents([["linear"], ["linear"], []], ["claude", null, "codex"]),
+          [linear],
+        ),
+      ).toBeNull();
+    });
+
     it("says why a declaration file could not be read when a server is missing", () => {
       expect(
         serverProblemAt({
@@ -1142,6 +1197,84 @@ describe("FlowResolutionDomainService", () => {
       ).toBe(
         "Step 3 has session: reuse, but step 1, a run: step, may run right before it and has no conversation.",
       );
+    });
+
+    it("refuses a step that reuses or forks with an agent that cannot go on from a conversation, at its line", () => {
+      expect(
+        withScript([
+          skillAt("plan", { line: 2, session: "new" }),
+          {
+            ...skillAt("review", { line: 3, session: "reuse" }),
+            agent: "codex",
+          },
+        ]),
+      ).toEqual({
+        ...stepReason(
+          "Step 2 has session: reuse, but Codex can't go on from a conversation yet; only Claude does.",
+          1,
+        ),
+        place: runLine(3),
+      });
+    });
+
+    it("refuses a step that forks the conversation of a step run by another agent, and lets two Claude steps share one", () => {
+      expect(
+        withScript([
+          { ...skillAt("plan", { line: 2, session: "new" }), agent: "codex" },
+          skillAt("review", { line: 3, session: "fork" }),
+        ]),
+      ).toEqual({
+        ...stepReason(
+          "Step 2 has session: fork, but step 1 runs with Codex and step 2 with Claude.",
+          1,
+        ),
+        place: runLine(3),
+      });
+      expect(
+        withScript([
+          { ...skillAt("plan", { line: 2, session: "new" }), agent: "claude" },
+          skillAt("review", { line: 3, session: "reuse" }),
+        ]),
+      ).toBeNull();
+    });
+
+    it("launches a flow whose Codex steps start new sessions, a foreach: one and the judge of a choose: step among them", () => {
+      expect(
+        withScript([
+          {
+            ...skillAt("plan", { line: 2, session: "new" }),
+            id: "build",
+            agent: "codex",
+            foreach: "[a, b]",
+          },
+          {
+            ...skillAt("review", { line: 3, session: "new" }),
+            id: "judge",
+            agent: "codex",
+            outputs: [
+              {
+                key: "choice",
+                type: "text",
+                required: true,
+                secret: false,
+                refresh: null,
+                show: true,
+              },
+            ],
+          },
+          {
+            kind: "choose",
+            id: null,
+            variants: "build",
+            question: null,
+            judge: { step: "judge", key: null },
+            decides: false,
+            notify: null,
+            place: runLine(4),
+            route: null,
+          },
+        ]),
+      ).toBeNull();
     });
 
     it("refuses a step that reuses right after an ask: step, which has no conversation", () => {

@@ -9,6 +9,7 @@ import { FlowJoinDomainService } from "@repo/core/modules/flow/domain/services/f
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { SnapshotStepsDomainService } from "@repo/core/modules/flow/domain/services/snapshot-steps/snapshot-steps.domain-service";
+import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import { FlowRunMapper } from "@repo/core/modules/flow/mappers/flow-run.mapper";
@@ -252,11 +253,14 @@ describe("FlowRunMapper", () => {
           new StepIdDomainService(),
           new VariantStepDomainService(),
           new FlowJoinDomainService(),
+          new StepAgentDomainService(),
         ),
         new ItemOverrideDomainService(
           new FlowReferenceDomainService(),
           new VariantStepDomainService(),
+          new StepAgentDomainService(),
         ),
+        new StepAgentDomainService(),
       ).promptOf(run.snapshot, {
         variants: {},
         index: 1,
@@ -479,6 +483,7 @@ describe("FlowRunMapper", () => {
         variantStep: null,
         id: "build",
         mcp: [],
+        agent: null,
         outputs: null,
         route: null,
         session: "new",
@@ -777,6 +782,56 @@ describe("FlowRunMapper", () => {
       ),
     ).toEqual([false]);
     expect(again.snapshot).toEqual(run.snapshot);
+  });
+
+  it("reads a skill step saved before steps named their agent with no agent, keeping its MCP servers, and keeps an agent through a save and a read", () => {
+    const { snapshot } = mapper.toDomain(storedWith(SAVED_BEFORE_SCRIPTS));
+    const linear = {
+      kind: "remote" as const,
+      name: "linear",
+      origin: "project" as const,
+      url: "https://mcp.linear.app/mcp",
+    };
+    const savedV17 = storedWith(
+      JSON.stringify({
+        v: 17,
+        value: {
+          ...snapshot,
+          steps: snapshot.steps.map((step) => {
+            if (step.kind !== "skill") {
+              return step;
+            }
+            const { agent: _agent, ...before } = step;
+            return { ...before, mcp: [linear] };
+          }),
+        },
+      }),
+    );
+
+    const run = mapper.toDomain(savedV17);
+    const codex = storedWith(
+      JSON.stringify({
+        v: 18,
+        value: {
+          ...run.snapshot,
+          steps: run.snapshot.steps.map((step) =>
+            step.kind === "skill" ? { ...step, agent: "codex" } : step,
+          ),
+        },
+      }),
+    );
+    const again = mapper.toDomain(mapper.toPersistence(mapper.toDomain(codex)));
+
+    expect(
+      run.snapshot.steps.map((step) =>
+        step.kind === "skill" ? [step.agent, step.mcp.length] : null,
+      ),
+    ).toEqual([[null, 1]]);
+    expect(
+      again.snapshot.steps.map((step) =>
+        step.kind === "skill" ? step.agent : null,
+      ),
+    ).toEqual(["codex"]);
   });
 
   it("reads steps saved before a question could be relayed with no notify: script, and keeps a choose: step, its notify: script and who answered through a save and a read", () => {

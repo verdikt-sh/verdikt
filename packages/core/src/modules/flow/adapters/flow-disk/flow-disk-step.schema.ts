@@ -22,6 +22,7 @@ import {
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-route.schema";
 import {
   AGENT_SECRETS_PROBLEM,
+  agentSchema,
   askFieldsSchema,
   MCP_KEY,
   mcpSchema,
@@ -64,6 +65,7 @@ const skillStepSchema = z.strictObject({
   outputs: outputsSchema,
   confirm: z.boolean().default(false),
   mcp: mcpSchema,
+  agent: agentSchema,
   ...notifySchema,
   ...foreachSchema,
   ...routeSchema,
@@ -317,6 +319,7 @@ const SCRIPT_STEP_REFUSED_KEYS = [
     problem: "a run: step has no conversation and takes no session:",
   },
   { key: MCP_KEY, problem: "a run: step has no agent and takes no mcp:" },
+  { key: "agent", problem: "a run: step has no agent and takes no agent:" },
 ] as const;
 
 const scriptPaths = new ScriptPathDomainService();
@@ -336,6 +339,7 @@ function addIssueOf(
     code: "custom",
     message: issue?.message ?? "invalid step",
     path,
+    params: issue?.code === "custom" ? issue.params : undefined,
   });
 }
 

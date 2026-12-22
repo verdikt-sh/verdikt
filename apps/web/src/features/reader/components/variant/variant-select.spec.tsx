@@ -10,8 +10,12 @@ import { VariantSelect } from "~/features/reader/components/variant/variant-sele
 
 const STEP = ".verdikt/runs/ship-1/pick";
 const PLAN = `${STEP}/careful/plan.md`;
-const VARIANT: Pick<ChoiceVariant, "kind" | "minutes" | "score" | "why"> = {
+const VARIANT: Pick<
+  ChoiceVariant,
+  "kind" | "agent" | "minutes" | "score" | "why"
+> = {
   kind: "skill",
+  agent: "claude",
   minutes: null,
   score: null,
   why: [],

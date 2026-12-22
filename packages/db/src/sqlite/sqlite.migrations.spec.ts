@@ -574,6 +574,7 @@ describe("the SQLite migrations, for a step that reuses the conversation before 
         step_env_json: null,
         lane_id: null,
         resumed_conversation_id: null,
+        agent: null,
       },
       {
         ...session("s1"),
@@ -586,6 +587,7 @@ describe("the SQLite migrations, for a step that reuses the conversation before 
         step_env_json: null,
         lane_id: null,
         resumed_conversation_id: "conversation-s0",
+        agent: null,
       },
     ]);
     await expect(
@@ -846,6 +848,38 @@ describe("the SQLite migrations, for a session in a lane's worktree (ADR-0226)",
     ).resolves.toEqual([
       { id: "s0", lane_id: null },
       { id: "s1", lane_id: "lane-1" },
+    ]);
+  });
+});
+
+describe("the SQLite migrations, for the agent a session runs", () => {
+  let db: Kysely<any>;
+
+  beforeEach(() => {
+    db = new Kysely({
+      dialect: new SqliteDialect({ database: new Database(":memory:") }),
+    });
+  });
+
+  afterEach(async () => {
+    await db.destroy();
+  });
+
+  it("leaves the agent of an earlier session unset, and keeps the agent of a new one", async () => {
+    await new DatabaseMigrator(db, migrationsBefore("0088")).migrateToLatest();
+    await db.insertInto("session").values(session("s0")).execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+    await db
+      .insertInto("session")
+      .values({ ...session("s1"), agent: "codex" })
+      .execute();
+
+    await expect(
+      db.selectFrom("session").select(["id", "agent"]).orderBy("id").execute(),
+    ).resolves.toEqual([
+      { id: "s0", agent: null },
+      { id: "s1", agent: "codex" },
     ]);
   });
 });

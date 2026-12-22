@@ -404,6 +404,7 @@ it("shows no flow line for a task no flow ran on", async () => {
 
 it("shows the last run of the task as a folded line", async () => {
   const run: TaskRun = {
+    agent: "claude",
     taskId: TASK_ID,
     runId: "run-2",
     flowName: "ship",
@@ -439,6 +440,7 @@ it("heads the view with the last run's shown outputs as chips", async () => {
   host.taskRuns.mockResolvedValue({
     runs: [
       {
+        agent: "claude",
         taskId: TASK_ID,
         runId: "run-1",
         flowName: "ship",
@@ -508,6 +510,7 @@ it("keeps the cards of a flow task plain, with no location label, no plan chip a
   host.taskRuns.mockResolvedValue({
     runs: [
       {
+        agent: "claude",
         taskId: TASK_ID,
         runId: "run-1",
         flowName: "ship",
@@ -520,6 +523,7 @@ it("keeps the cards of a flow task plain, with no location label, no plan chip a
         outputs: [],
         steps: [
           {
+            agent: "claude",
             seq: 0,
             stepId: "plan",
             round: 0,
@@ -534,7 +538,7 @@ it("keeps the cards of a flow task plain, with no location label, no plan chip a
             workspace: "shared",
             merge: null,
             join: null,
-            agent: null,
+            resolving: null,
           },
         ],
       },
@@ -1532,6 +1536,7 @@ it("stays on the view once the host turned the task off", async () => {
 const FLOW_SESSION = "0190a4c0-0000-7000-9000-0000000000f1";
 
 const FLOW_TASK_RUN: TaskRun = {
+  agent: "claude",
   taskId: TASK_ID,
   runId: "run-1",
   flowName: "ship",
@@ -1544,6 +1549,7 @@ const FLOW_TASK_RUN: TaskRun = {
   outputs: [],
   steps: [
     {
+      agent: "claude",
       seq: 0,
       stepId: "plan",
       round: 0,
@@ -1558,7 +1564,7 @@ const FLOW_TASK_RUN: TaskRun = {
       workspace: "shared",
       merge: null,
       join: null,
-      agent: null,
+      resolving: null,
     },
   ],
 };

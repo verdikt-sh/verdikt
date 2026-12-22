@@ -39,6 +39,7 @@ describe("AskedScriptsDomainService", () => {
       {
         kind: "skill",
         mcp: [],
+        agent: null,
         notify: null,
         confirm: false,
         foreach: null,

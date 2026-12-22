@@ -334,6 +334,7 @@ it("asks for a new standalone session in a task that has a flow run, and says it
   await openNewSession({
     runs: [
       {
+        agent: "claude",
         taskId: TASK_ID,
         runId: "run-1",
         flowName: "ship",

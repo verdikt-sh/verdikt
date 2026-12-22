@@ -1,3 +1,5 @@
+import type { AgentName } from "@repo/core/modules/session/domain/session/agent.catalog";
+
 export const SESSION_STATUSES = [
   "idle",
   "working",
@@ -53,6 +55,7 @@ export interface StepStart {
   instruction: string | null;
   conversation: StepConversation;
   environment: Record<string, string>;
+  agent: AgentName;
 }
 
 export interface StepSessionInput {

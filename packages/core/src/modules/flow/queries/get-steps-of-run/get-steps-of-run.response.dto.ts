@@ -4,6 +4,7 @@ import type {
   StepOutputResponseDto,
   TaskRunStepResponseDto,
 } from "@repo/core/modules/flow/queries/list-task-runs/list-task-runs.response.dto";
+import type { AgentName } from "@repo/core/modules/session/session.service";
 
 export interface StepRunResponseDto extends TaskRunStepResponseDto {
   outputs: StepOutputResponseDto[];
@@ -26,6 +27,7 @@ export interface StepWithRunsResponseDto {
   session: StepSession | null;
   max: number | null;
   stepRuns: StepRunResponseDto[];
+  agent: AgentName | null;
 }
 
 export interface StepsOfRunResponseDto {

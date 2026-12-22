@@ -8,6 +8,7 @@ import { StatusGlyph } from "~/components/status-glyph";
 import { Badge } from "~/components/ui/badge";
 import { VariantDot } from "~/components/variant-dot";
 import { formatAge } from "~/lib/age";
+import { agentLabel } from "~/lib/agent";
 import { cn } from "~/lib/cn";
 import { formatCount } from "~/lib/format";
 import { type OutputChipEntry, stepOutputsOf } from "~/lib/output-chips";
@@ -147,6 +148,9 @@ function StepRow({
               .join(" · ")}
           </span>
         </span>
+        {step !== undefined && step.agent !== null && (
+          <Badge variant="tag">{agentLabel(step.agent)}</Badge>
+        )}
         {line.pill !== null && <Badge variant="outline">{line.pill}</Badge>}
         <span className="w-12 shrink-0 text-right text-detail-muted tabular-nums">
           {ageText(line, now)}

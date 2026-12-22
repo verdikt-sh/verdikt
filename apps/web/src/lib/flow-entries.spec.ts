@@ -22,6 +22,7 @@ function stepOf({
   target,
 }: Pick<TaskRunStep, "seq" | "stepId" | "target">): TaskRunStep {
   return {
+    agent: target.kind === "session" ? "claude" : null,
     seq,
     stepId,
     round: 0,
@@ -36,12 +37,13 @@ function stepOf({
     workspace: "shared",
     merge: null,
     join: null,
-    agent: null,
+    resolving: null,
   };
 }
 
 function taskRun(overrides: Partial<TaskRun> = {}): TaskRun {
   return {
+    agent: "claude",
     taskId: TASK_ID,
     runId: "run-1",
     flowName: "ship",

@@ -134,6 +134,55 @@ describe("FlowRunAggregate, a choose step that asks a person", () => {
     expect(choice?.reasons).toEqual(["Shorter."]);
   });
 
+  it("names the agent of each variant a skill step played, and none for a script's", () => {
+    const draft: SnapshotStep = {
+      kind: "skill",
+      mcp: [],
+      agent: "codex",
+      notify: null,
+      confirm: false,
+      id: "plan",
+      skill: "plan",
+      args: null,
+      transition: "goes-on",
+      model: "default",
+      effort: "high",
+      session: "new",
+      foreach: "A\nB",
+      variantStep: null,
+      outputs: [output("plan")],
+      route: null,
+    };
+    const played = launched(draft, JUDGE, PICK, SHIP);
+    for (const seq of [1, 2]) {
+      played.recordOutput({
+        seq,
+        output: { key: "plan", value: `plan-${String(seq)}.md` },
+        at: PLANNED,
+      });
+      played.advance({ fromSeq: seq, nextSessionId: null, at: PLANNED });
+    }
+    played.scriptEnded({
+      seq: 3,
+      status: "success",
+      outputs: { choice: "A", reasons: "Shorter." },
+      nextSessionId: null,
+      at: PLANNED,
+    });
+
+    expect(
+      played.choiceAt(4)?.variants.map(({ label, agent }) => [label, agent]),
+    ).toEqual([
+      ["A", "codex"],
+      ["B", "codex"],
+    ]);
+    expect(
+      judged("B", PICK, SHIP)
+        .choiceAt(4)
+        ?.variants.map(({ agent }) => agent),
+    ).toEqual([null, null]);
+  });
+
   it("keeps the variant answered: its outputs and its label become the step's, and who answered is recorded", () => {
     const run = judged("B", PICK, SHIP);
 
@@ -221,6 +270,7 @@ describe("FlowRunAggregate, a choose step whose judge decides alone", () => {
     const review: SnapshotStep = {
       kind: "skill",
       mcp: [],
+      agent: null,
       confirm: false,
       foreach: null,
       variantStep: null,

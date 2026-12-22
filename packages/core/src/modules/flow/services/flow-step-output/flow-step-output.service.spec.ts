@@ -8,6 +8,12 @@ import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetFlowRunQuery } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
+import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
+import {
+  FAKE_CODEX,
+  fakeCodexOf,
+  fakeShellOf,
+} from "@repo/core/test-utils/codex-testing";
 import {
   bootFlows,
   createFlowTask,
@@ -42,6 +48,18 @@ const CHECKED = `steps:
   - skill: review
 `;
 
+const CODEXED = `steps:
+  - skill: implement
+    then: goes-on
+  - skill: review
+    agent: codex
+    then: goes-on
+    outputs:
+      verdict: { type: text, required: true }
+      pr_url: { type: url, required: true }
+  - skill: ship
+`;
+
 describe("FlowStepOutputService, through FlowService", () => {
   let bed: FlowBed;
   let flows: FlowService;
@@ -59,10 +77,12 @@ describe("FlowStepOutputService, through FlowService", () => {
     bed.skillDisk.put(`${FLOW_BED_ROOT}/.claude/skills`, [
       { folder: "implement", text: "" },
       { folder: "review", text: "" },
+      { folder: "ship", text: "" },
     ]);
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
       { name: "ship", text: SHIP },
       { name: "checked", text: CHECKED },
+      { name: "codexed", text: CODEXED },
     ]);
     bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/check.sh": CHECK });
     const trust = bed.module.get(TrustService);
@@ -284,5 +304,41 @@ describe("FlowStepOutputService, through FlowService", () => {
       "success",
       "running",
     ]);
+  });
+
+  it("holds a Codex step whose closing message misses a required output or gives one a value an Agent command could not post", async () => {
+    fakeShellOf(bed.module).runnables.add(FAKE_CODEX);
+    const sessions = bed.module.get(SessionService);
+    const steps = vi.spyOn(sessions, "startStep");
+    const runId = await launch("/codexed the login");
+    const place = await bed.module.get(WorktreeService).placeOf(TASK_ID);
+    bed.skillDisk.put(`${place?.path ?? ""}/.claude/skills`, [
+      { folder: "review", text: "" },
+    ]);
+    doneReply();
+    await vi.waitFor(() => {
+      expect(steps).toHaveBeenCalledTimes(1);
+    });
+    const review = steps.mock.calls[0]?.[1].sessionId ?? "";
+    await sessions.start({ sessionId: review }, () => Promise.resolve(null));
+
+    fakeCodexOf(bed.module).closesWith(
+      review,
+      JSON.stringify({
+        reply: DONE_REPLY,
+        outputs: { verdict: null, pr_url: "x".repeat(64 * 1024 + 1) },
+      }),
+    );
+    await sessions.ended(review, { code: 0, signal: null, error: null });
+
+    await vi.waitFor(async () => {
+      await expect(runOf(review)).resolves.toMatchObject({
+        status: "waiting",
+        missing: ["verdict", "pr_url"],
+      });
+    });
+    expect(steps).toHaveBeenCalledTimes(1);
+    const rows = await stepsOf(runId);
+    expect(rows.map(({ status }) => status)).toEqual(["success", "waiting"]);
   });
 });

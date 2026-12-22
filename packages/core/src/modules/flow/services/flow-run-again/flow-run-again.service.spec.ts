@@ -1,8 +1,12 @@
 import { CommandBus, EventBus, ofType, QueryBus } from "@nestjs/cqrs";
 import { RunFlowAgainCommand } from "@repo/core/modules/flow/commands/run-flow-again/run-flow-again.command";
+import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
+import type { SnapshotStep } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetRunAgainQuery } from "@repo/core/modules/flow/queries/get-run-again/get-run-again.query";
+import { FlowRunAgainService } from "@repo/core/modules/flow/services/flow-run-again/flow-run-again.service";
+import type { AgentName } from "@repo/core/modules/session/session.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import {
   bootFlows,
@@ -17,6 +21,30 @@ const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
 const CHECK = "#!/bin/sh\nexit 0\n";
 const SHIP = "#!/bin/sh\necho ship\n";
 const SHIP_FIXED = "#!/bin/sh\necho ship --fixed\n";
+
+function skillStep(
+  id: string,
+  { agent, model }: { agent: AgentName | null; model: string },
+): SnapshotStep {
+  return {
+    kind: "skill",
+    id,
+    skill: "implement",
+    args: null,
+    transition: "goes-on",
+    model,
+    effort: "low",
+    session: "new",
+    foreach: null,
+    variantStep: null,
+    outputs: null,
+    route: null,
+    confirm: false,
+    notify: null,
+    mcp: [],
+    agent,
+  };
+}
 
 const SHIPPED = `steps:
   - run: ./scripts/check.sh
@@ -132,5 +160,37 @@ describe("FlowRunAgainService", () => {
     expect(scriptSteps[2]?.props.runId).not.toBe(runId);
     expect(scriptSteps[2]?.props.seq).toBe(1);
     expect(started).not.toBeNull();
+  });
+
+  it("takes the toolbar's choices of a run again from its first step run by the task's agent", async () => {
+    await shipped();
+    const run = FlowRunAggregate.start({
+      id: "run-agents",
+      taskId: TASK_ID,
+      sessionId: null,
+      ref: { level: "project", repoPath: FLOW_BED_ROOT, name: "shipped" },
+      source: { kind: "working-tree" },
+      snapshot: {
+        name: "shipped",
+        argument: "",
+        inputs: [],
+        skills: null,
+        steps: [
+          skillStep("draft", { agent: "codex", model: "default" }),
+          skillStep("build", { agent: null, model: "sonnet" }),
+        ],
+        launch: null,
+      },
+      at: new Date("2026-12-01T10:00:00.000Z"),
+    });
+
+    const expand = await bed.module
+      .get(FlowRunAgainService)
+      .expandOf(run, { from: "base", goal: null });
+
+    expect([expand.choices.model, expand.choices.effort]).toEqual([
+      "sonnet",
+      "low",
+    ]);
   });
 });

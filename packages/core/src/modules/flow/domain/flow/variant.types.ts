@@ -1,3 +1,4 @@
+import type { AgentName } from "@repo/core/modules/session/domain/session/agent.catalog";
 import type { SessionEffort } from "@repo/core/modules/session/domain/session/session.types";
 import { z } from "zod";
 
@@ -48,6 +49,7 @@ export interface VariantStep {
 }
 
 export interface ItemOverride {
+  agent: AgentName | null;
   skill: string | null;
   model: string | null;
   effort: SessionEffort | null;

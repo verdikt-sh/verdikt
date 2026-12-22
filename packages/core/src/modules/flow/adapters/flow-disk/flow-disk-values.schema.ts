@@ -1,3 +1,4 @@
+import { closestWord } from "@repo/core/libs/spelling/closest-word";
 import { SECRET_NAME_PATTERN } from "@repo/core/modules/flow-secret/flow-secret.service";
 import type {
   AskField,
@@ -19,6 +20,10 @@ import {
   MCP_SERVER_NAME,
   MCP_SERVER_NAME_PROBLEM,
 } from "@repo/core/modules/mcp-server/mcp-server.service";
+import {
+  AGENT_NAMES,
+  type AgentName,
+} from "@repo/core/modules/session/session.service";
 import { z } from "zod";
 
 const scriptPaths = new ScriptPathDomainService();
@@ -178,6 +183,34 @@ export const mcpSchema = z
     "an MCP server is named once",
   )
   .default([]);
+
+export const FULL_REASON = "full-reason";
+
+function unknownAgentReason(name: string): string {
+  const closest = closestWord(name, AGENT_NAMES);
+  const hint = closest === null ? "" : ` Did you mean \`${closest}\`?`;
+  return `Unknown agent \`${name}\`.${hint} Agents: ${AGENT_NAMES.join(", ")}.`;
+}
+
+export const agentSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .transform((name, context): AgentName => {
+    const agent = AGENT_NAMES.find((known) => known === name);
+    if (agent === undefined) {
+      const reason = unknownAgentReason(name);
+      context.addIssue({
+        code: "custom",
+        message: reason,
+        params: { problem: FULL_REASON, reason },
+      });
+      return z.NEVER;
+    }
+    return agent;
+  })
+  .nullable()
+  .default(null);
 
 export const secretsSchema = z
   .array(

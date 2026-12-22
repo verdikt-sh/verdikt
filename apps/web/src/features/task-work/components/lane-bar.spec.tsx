@@ -30,6 +30,7 @@ function stepRun(seq: number, more: Partial<StepRun>): StepRun {
     workspace: more.workspace ?? "shared",
     merge: null,
     join: null,
+    resolving: null,
     agent: null,
     outputs: [],
     answer: null,
@@ -45,6 +46,7 @@ function stepsWith(...stepRuns: StepRun[]): StepsOfRun {
     steps: [
       {
         id: "parts",
+        agent: null,
         does: "scripts/dev.sh",
         next: [],
         status: "running",

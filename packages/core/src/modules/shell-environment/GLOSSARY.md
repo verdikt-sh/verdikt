@@ -2,7 +2,7 @@
 
 Capability: gives the environment of the user's login shell.
 
-`ShellEnvironmentService` reads it once in the background when the host starts, and the `process` module builds every agent's environment on top of it (ADR-0008).
+`ShellEnvironmentService` reads it once in the background when the host starts, and the `process` module builds every agent's environment on top of it (ADR-0008). `ShellEnvironmentService.locate`, which `missing` uses, looks a command up in that `PATH`, and looks again once the first read ends if it found nothing while that read was under way.
 
 ## Language
 
@@ -27,5 +27,5 @@ One read of the login shell's variables, kept with its reason when it fails.
 _Avoid_: probe, try, fetch
 
 **Missing command**:
-A command name for which no executable regular file sits in any folder of a `PATH`, the agent environment's by default.
+A command name for which no executable regular file sits in any absolute folder of the agent environment's `PATH`.
 _Avoid_: absent binary, unknown command

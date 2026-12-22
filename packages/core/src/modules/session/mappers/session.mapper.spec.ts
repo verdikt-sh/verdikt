@@ -26,6 +26,7 @@ const ROW: Selectable<SessionTable> = {
   step_instruction: null,
   step_index: null,
   step_env_json: null,
+  agent: "codex",
   last_active_at: AT,
   archived_at: AT,
   created_at: AT,
@@ -48,5 +49,10 @@ describe("SessionMapper", () => {
 
     expect(session.effort).toBe("high");
     expect(session.permissionMode).toBe("ask");
+  });
+
+  it("reads a session kept before agents were recorded, or with an agent it does not know, as a Claude session", () => {
+    expect(mapper.toDomain({ ...ROW, agent: null }).agent).toBe("claude");
+    expect(mapper.toDomain({ ...ROW, agent: "gemini" }).agent).toBe("claude");
   });
 });
