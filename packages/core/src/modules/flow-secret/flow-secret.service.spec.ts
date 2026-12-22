@@ -227,4 +227,28 @@ describe("FlowSecretService", () => {
       secrets.set({ name: "SLACK_BOT_TOKEN", value: TOKEN, flows: null }),
     ).resolves.toEqual({ state: "unreadable" });
   });
+
+  it("reads the secrets it keeps again once the keychain lets it", async () => {
+    let unlocked = true;
+    const keychain = new InMemorySecretStoreAdapter({
+      encrypt: (value) => Promise.resolve(value),
+      decrypt: (value) => Promise.resolve(unlocked ? value : null),
+    });
+    const secrets = await boot({ store: keychain });
+    await secrets.set({ name: "SLACK_BOT_TOKEN", value: TOKEN, flows: null });
+    await module.close();
+    unlocked = false;
+    const again = await boot({ store: keychain });
+
+    await expect(again.overview()).resolves.toMatchObject({
+      unreadable: true,
+      secrets: [],
+    });
+    unlocked = true;
+
+    await expect(again.overview()).resolves.toMatchObject({
+      unreadable: false,
+      secrets: [{ name: "SLACK_BOT_TOKEN" }],
+    });
+  });
 });

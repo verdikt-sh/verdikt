@@ -50,6 +50,21 @@ export class FrozenScriptGateService {
       : join(script.root, script.path);
   }
 
+  public async fromCopy<T>(
+    script: FrozenScript,
+    run: (path: string) => Promise<T>,
+  ): Promise<T> {
+    const copy = await this.disk.copyOf({
+      name: script.path,
+      content: script.content,
+    });
+    try {
+      return await run(copy.path);
+    } finally {
+      await this.disk.discard(copy.folder);
+    }
+  }
+
   public async verdict({ script, worktree }: GateInput): Promise<GateVerdict> {
     const file = await this.disk.read({ worktree, path: script.path });
     if (file.kind !== "found") {

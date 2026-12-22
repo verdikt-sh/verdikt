@@ -1,5 +1,8 @@
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
-import { IN_MEMORY_SCRATCH } from "@repo/core/modules/script/adapters/script-disk/in-memory-script-disk.adapter";
+import {
+  IN_MEMORY_COPIES,
+  IN_MEMORY_SCRATCH,
+} from "@repo/core/modules/script/adapters/script-disk/in-memory-script-disk.adapter";
 import { TestStepCommand } from "@repo/core/modules/script/commands/test-step/test-step.command";
 import { GetStepTestQuery } from "@repo/core/modules/script/queries/get-step-test/get-step-test.query";
 import { CoreScriptModule } from "@repo/core/modules/script/script.module";
@@ -39,6 +42,7 @@ const FLOW_ID = `project:${FLOW_BED_ROOT}:ship`;
 const TARGET = { flowId: FLOW_ID, stepId: "notify" };
 const SCRATCH = `${IN_MEMORY_SCRATCH}1`;
 const WORKTREE = `${SCRATCH}/worktree`;
+const COPY = `${IN_MEMORY_COPIES}1/notify.sh`;
 const TOKEN = "xoxb-planted-test-secret-5521";
 const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
 
@@ -125,7 +129,7 @@ describe("StepTestService", () => {
 
     expect(fakes.processes.spawned.at(-1)).toMatchObject({
       command: "/bin/sh",
-      args: ["scripts/notify.sh"],
+      args: [COPY],
       cwd: WORKTREE,
       env: {
         SLACK_BOT_TOKEN: TOKEN,
@@ -276,7 +280,7 @@ describe("StepTestService", () => {
     expect(seen.at(-1)).toBe("passed");
   });
 
-  it("takes the input of the flow's last run, and never its secret inputs", async () => {
+  it("takes the input of the flow's last run, its secret input included, and never shows that one", async () => {
     await trusted();
     await kept();
     await createFlowTask(bed, {
@@ -301,6 +305,21 @@ describe("StepTestService", () => {
         { name: "kind", value: "patch", secret: false },
         { name: "token", value: "", secret: true },
       ],
+    });
+    const pid = await spawned();
+    expect(JSON.parse(fakes.processes.written(pid).join(""))).toMatchObject({
+      inputs: { token: { value: "planted-input-secret" } },
+    });
+    fakes.processes.exit(pid, { code: 0, signal: null, error: null });
+    await ended();
+
+    await test({ text: "Shipped again", token: "" });
+    const again = await spawned(2);
+    expect(JSON.parse(fakes.processes.written(again).join(""))).toMatchObject({
+      inputs: {
+        text: { value: "Shipped again" },
+        token: { value: "planted-input-secret" },
+      },
     });
   });
 });

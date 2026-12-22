@@ -4,6 +4,7 @@ export type SecretName =
   | "server-session"
   | "server-sessions"
   | "flow:secrets"
+  | "flow:run-inputs"
   | "mcp:sign-ins";
 
 export type SecretCipher = {

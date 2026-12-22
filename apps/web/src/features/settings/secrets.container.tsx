@@ -37,7 +37,7 @@ const PLACES = {
   },
   file: {
     note: "secrets.env · 0600 · plain text",
-    kept: "Kept in secrets.env, in plain text, readable by you only.",
+    kept: "Kept in secrets.env, in plain text, readable by you only. A secret input typed when a flow starts is kept in flow-run-inputs.json, next to it, as long as its run exists.",
   },
 } as const satisfies Record<SecretPlace, { note: string; kept: string }>;
 
@@ -128,6 +128,15 @@ export function SecretsContainer() {
             icon={<CircleAlert aria-hidden="true" />}
             title={MESSAGES["SECRET.UNREADABLE"].text}
             detail={MESSAGES["SECRET.UNREADABLE"].detail}
+            actions={[
+              {
+                label: MESSAGES["SECRET.UNREADABLE"].action,
+                busy: secrets.isFetching,
+                onClick: () => {
+                  void secrets.refetch();
+                },
+              },
+            ]}
           />
         )}
         {list !== undefined && place === null && (

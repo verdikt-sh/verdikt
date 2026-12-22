@@ -234,6 +234,11 @@ it("keeps nothing on a computer without a keyring until the user agrees to the p
     ),
   ).toBeInTheDocument();
   expect(
+    screen.getByText(
+      /A secret input typed when a flow starts is kept the same way in flow-run-inputs.json, next to it, as long as its run exists\./u,
+    ),
+  ).toBeInTheDocument();
+  expect(
     screen.queryByRole("button", { name: "Add a secret" }),
   ).not.toBeInTheDocument();
 
@@ -251,11 +256,19 @@ it("keeps nothing on a computer without a keyring until the user agrees to the p
   ).toBeInTheDocument();
 });
 
-it("says when the secrets it keeps cannot be read", async () => {
+it("says when the secrets it keeps cannot be read, what to do, and reads them again on demand", async () => {
   host.list.mockResolvedValue({ ...KEPT, unreadable: true, kept: [] });
   openSecrets();
 
-  expect(await screen.findByRole("alert")).toHaveTextContent(
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(
     "Verdikt could not read the secrets it keeps",
   );
+  expect(alert).toHaveTextContent("Unlock your keychain");
+
+  host.list.mockResolvedValue(KEPT);
+  fireEvent.click(within(alert).getByRole("button", { name: "Read again" }));
+
+  expect(await screen.findByText("SLACK_BOT_TOKEN")).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });

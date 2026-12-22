@@ -1,8 +1,10 @@
-import { isAbsolute, join, normalize, sep } from "node:path";
+import { basename, isAbsolute, join, normalize, sep } from "node:path";
 
 import { SCRIPT_MAX_BYTES } from "@repo/core/libs/fs/script-file";
 import { shownPath } from "@repo/core/libs/paths/shown-path";
 import {
+  type ScriptCopyInput,
+  type ScriptCopy,
   type ScriptDiskPort,
   type ScriptFile,
   type ScriptFileInput,
@@ -13,6 +15,8 @@ export const IN_MEMORY_SCRIPT_HOME = "/fake/home";
 
 export const IN_MEMORY_SCRATCH = "/fake/tmp/verdikt-step-test-";
 
+export const IN_MEMORY_COPIES = "/fake/tmp/verdikt-script-";
+
 type Entry = { kind: "file"; bytes: Uint8Array } | { kind: "link" };
 
 const encoder = new TextEncoder();
@@ -20,6 +24,7 @@ const encoder = new TextEncoder();
 export class InMemoryScriptDiskAdapter implements ScriptDiskPort {
   private readonly entries = new Map<string, Entry>();
   private readonly folders = new Set<string>();
+  private readonly modes = new Map<string, number>();
   private scratches = 0;
 
   public scratchFolders(): string[] {
@@ -31,6 +36,10 @@ export class InMemoryScriptDiskAdapter implements ScriptDiskPort {
       kind: "file",
       bytes: typeof content === "string" ? encoder.encode(content) : content,
     });
+  }
+
+  public modeOf(path: string): number | null {
+    return this.modes.get(path) ?? null;
   }
 
   public link(path: string): void {
@@ -62,11 +71,25 @@ export class InMemoryScriptDiskAdapter implements ScriptDiskPort {
     return Promise.resolve(true);
   }
 
+  public copyOf({ name, content }: ScriptCopyInput): Promise<ScriptCopy> {
+    let index = 1;
+    while (this.folders.has(`${IN_MEMORY_COPIES}${index}`)) {
+      index += 1;
+    }
+    const folder = `${IN_MEMORY_COPIES}${index}`;
+    const path = join(folder, basename(name));
+    this.folders.add(folder);
+    this.write(path, content);
+    this.modes.set(path, 0o600);
+    return Promise.resolve({ folder, path });
+  }
+
   public discard(folder: string): Promise<void> {
     this.folders.delete(folder);
     for (const path of this.entries.keys()) {
       if (path.startsWith(`${folder}/`)) {
         this.entries.delete(path);
+        this.modes.delete(path);
       }
     }
     return Promise.resolve();

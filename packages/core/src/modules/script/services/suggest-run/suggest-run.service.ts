@@ -1,5 +1,3 @@
-import { join } from "node:path";
-
 import { Injectable } from "@nestjs/common";
 import {
   type FrozenScript,
@@ -132,20 +130,22 @@ export class SuggestRunService {
     input: string;
     signal: AbortSignal;
   }): Promise<RunOutput> {
-    const { command, args } = this.interpreters.interpreterOf({
-      content: script.content,
-      path: join(script.root, script.path),
-    });
-    return this.processes.run({
-      owner: { kind: "flow-suggest", id: script.path },
-      command,
-      args,
-      cwd,
-      env: {},
-      timeoutMs: SUGGEST_TIMEOUT_MS,
-      maxBytes: SUGGEST_MAX_BYTES,
-      input: new TextEncoder().encode(input),
-      signal,
+    return this.gate.fromCopy(script, (path) => {
+      const { command, args } = this.interpreters.interpreterOf({
+        content: script.content,
+        path,
+      });
+      return this.processes.run({
+        owner: { kind: "flow-suggest", id: script.path },
+        command,
+        args,
+        cwd,
+        env: {},
+        timeoutMs: SUGGEST_TIMEOUT_MS,
+        maxBytes: SUGGEST_MAX_BYTES,
+        input: new TextEncoder().encode(input),
+        signal,
+      });
     });
   }
 

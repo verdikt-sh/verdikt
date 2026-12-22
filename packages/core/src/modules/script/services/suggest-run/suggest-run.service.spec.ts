@@ -1,4 +1,5 @@
 import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { IN_MEMORY_COPIES } from "@repo/core/modules/script/adapters/script-disk/in-memory-script-disk.adapter";
 import { SuggestFlowInputCommand } from "@repo/core/modules/script/commands/suggest-flow-input/suggest-flow-input.command";
 import { CoreScriptModule } from "@repo/core/modules/script/script.module";
 import type { SuggestAnswer } from "@repo/core/modules/script/services/suggest-run/suggest-run.service";
@@ -25,7 +26,7 @@ const SHIP = [
 ].join("\n");
 const COMMAND = {
   command: "/bin/sh",
-  args: [`${FLOW_BED_ROOT}/scripts/issues.sh`],
+  args: [`${IN_MEMORY_COPIES}1/issues.sh`],
 };
 
 describe("SuggestRunService", () => {

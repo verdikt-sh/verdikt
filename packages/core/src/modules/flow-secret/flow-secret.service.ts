@@ -4,7 +4,6 @@ import {
   type OnApplicationBootstrap,
 } from "@nestjs/common";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
-import type { HostPlatform } from "@repo/core/modules/config/config.config";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import {
   SECRET_FILE_PORT,
@@ -21,6 +20,11 @@ import {
   type SecretRefusal,
   SecretShelfDomainService,
 } from "@repo/core/modules/flow-secret/domain/services/secret-shelf/secret-shelf.domain-service";
+import { FILE_OFFERED } from "@repo/core/modules/flow-secret/flow-secret.config";
+import {
+  FlowRunInputsService,
+  type RunSecrets,
+} from "@repo/core/modules/flow-secret/services/flow-run-inputs/flow-run-inputs.service";
 import { SecretMaskService } from "@repo/core/modules/flow-secret/services/secret-mask/secret-mask.service";
 import { SecretShelfTextService } from "@repo/core/modules/flow-secret/services/secret-shelf-text/secret-shelf-text.service";
 import type { SecretName } from "@repo/core/modules/secret-store/adapters/secret-store/secret-store.port";
@@ -29,13 +33,9 @@ import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/sh
 
 export { SECRET_NAME_PATTERN } from "@repo/core/modules/flow-secret/domain/flow-secret/flow-secret.types";
 export type { SecretPlace } from "@repo/core/modules/flow-secret/domain/flow-secret/flow-secret.types";
+export type { RunSecrets } from "@repo/core/modules/flow-secret/services/flow-run-inputs/flow-run-inputs.service";
 
 export const FLOW_SECRETS: SecretName = "flow:secrets";
-
-export const FILE_OFFERED: Record<HostPlatform, boolean> = {
-  darwin: false,
-  linux: true,
-};
 
 const SHOWN_START = 4;
 const SHOWN_START_FROM = 16;
@@ -150,10 +150,29 @@ export class FlowSecretService implements OnApplicationBootstrap {
     private readonly shelves: SecretShelfDomainService,
     private readonly texts: SecretShelfTextService,
     private readonly masks: SecretMaskService,
+    private readonly runInputs: FlowRunInputsService,
   ) {}
 
   public onApplicationBootstrap(): void {
     void this.read();
+  }
+
+  public runInputsMaskWith(
+    values: readonly RunSecrets["secrets"][number][],
+  ): (text: string) => string {
+    return this.runInputs.maskWith(values);
+  }
+
+  public keepRunInputs(runId: string, secrets: RunSecrets): Promise<boolean> {
+    return this.runInputs.keep(runId, secrets);
+  }
+
+  public runInputsOf(runId: string): Promise<RunSecrets | null> {
+    return this.runInputs.valuesOf(runId);
+  }
+
+  public forgetRunInputs(runId: string): Promise<void> {
+    return this.runInputs.forget(runId);
   }
 
   public maskText(text: string): string {

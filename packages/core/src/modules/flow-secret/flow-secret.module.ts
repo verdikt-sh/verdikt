@@ -14,10 +14,15 @@ import { SetSecretCommandHandler } from "@repo/core/modules/flow-secret/commands
 import { SecretMaskDomainService } from "@repo/core/modules/flow-secret/domain/services/secret-mask/secret-mask.domain-service";
 import { SecretShelfDomainService } from "@repo/core/modules/flow-secret/domain/services/secret-shelf/secret-shelf.domain-service";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
+import {
+  FlowRunInputsService,
+  RUN_INPUTS_FILE_PORT,
+} from "@repo/core/modules/flow-secret/services/flow-run-inputs/flow-run-inputs.service";
 import { SecretMaskService } from "@repo/core/modules/flow-secret/services/secret-mask/secret-mask.service";
 import { SecretShelfTextService } from "@repo/core/modules/flow-secret/services/secret-shelf-text/secret-shelf-text.service";
 
 const SECRETS_FILE = ["verdikt", "secrets.env"] as const;
+const RUN_INPUTS_FILE = ["verdikt", "flow-run-inputs.json"] as const;
 
 @Module({
   providers: [
@@ -31,11 +36,24 @@ const SECRETS_FILE = ["verdikt", "secrets.env"] as const;
             ),
       inject: [CoreConfigService],
     },
+    {
+      provide: RUN_INPUTS_FILE_PORT,
+      useFactory: (config: CoreConfigService): SecretFilePort =>
+        config.getAdapterMode() === "fake"
+          ? new InMemorySecretFileAdapter(
+              "/fake/home/.config/verdikt/flow-run-inputs.json",
+            )
+          : new NodeSecretFileAdapter(
+              join(config.getUserConfigDir(), ...RUN_INPUTS_FILE),
+            ),
+      inject: [CoreConfigService],
+    },
     SecretMaskDomainService,
     SecretShelfDomainService,
     SecretShelfTextService,
     SecretMaskService,
     FlowSecretService,
+    FlowRunInputsService,
     SetSecretCommandHandler,
     DeleteSecretCommandHandler,
     KeepSecretsInFileCommandHandler,

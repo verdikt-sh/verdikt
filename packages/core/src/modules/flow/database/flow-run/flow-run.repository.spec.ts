@@ -2,6 +2,8 @@ import { Module } from "@nestjs/common";
 import { CqrsModule } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreFlowSecretModule } from "@repo/core/modules/flow-secret/flow-secret.module";
+import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import { FlowRunRepository } from "@repo/core/modules/flow/database/flow-run/flow-run.repository";
 import {
   FLOW_RUN_REPOSITORY,
@@ -14,8 +16,10 @@ import {
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import type { RunParent } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
 import { FlowRunUnreadableException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
+import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { FlowRunMapper } from "@repo/core/modules/flow/mappers/flow-run.mapper";
+import { CoreShellEnvironmentModule } from "@repo/core/modules/shell-environment/shell-environment.module";
 import {
   type CoreTestingModule,
   createCoreTestingModule,
@@ -24,14 +28,26 @@ import {
   startDatabaseUnderTest,
   testDatabaseKind,
 } from "@repo/core/test-utils/database-under-test";
+import {
+  InMemorySecretStoreAdapter,
+  SECRET_STORE_PORT,
+} from "@repo/core/test-utils/fake-adapters";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+} from "vitest";
 
 @Module({
-  imports: [CqrsModule],
+  imports: [CqrsModule, CoreShellEnvironmentModule, CoreFlowSecretModule],
   providers: [
     CoreDatabaseModule.provideTables(FLOW_DB),
     StepIdDomainService,
+    FlowReferenceDomainService,
     { provide: FLOW_RUN_REPOSITORY, useClass: FlowRunRepository },
   ],
 })
@@ -91,6 +107,36 @@ function run(
       skills: null,
     },
     at,
+  });
+}
+
+const TYPED = "alpha-private-repo\nbeta-private-repo";
+
+function secretRun(index: number): FlowRunAggregate {
+  return FlowRunAggregate.start({
+    id: idOf(index),
+    taskId: "task-1",
+    key: null,
+    parent: null,
+    sessionId: idOf(100 + index),
+    ref: { level: "project", repoPath: "/code/platform", name: "audit" },
+    source: { kind: "working-tree" },
+    snapshot: {
+      name: "audit",
+      argument: TYPED,
+      argumentSecret: true,
+      inputs: [
+        { name: "repos", value: TYPED, type: "list", secret: true },
+        { name: "note", value: "read only", type: "text", secret: false },
+      ],
+      steps: [
+        { ...step("each", "review"), foreach: "${{ inputs.repos }}" },
+        step("report", "report"),
+      ],
+      launch: null,
+      skills: null,
+    },
+    at: AT,
   });
 }
 
@@ -419,6 +465,124 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       );
     });
 
+    async function storedOf(runId: string): Promise<string> {
+      const rows = await db
+        .selectFrom("flow_run")
+        .selectAll()
+        .where("id", "=", runId)
+        .execute();
+      const steps = await db
+        .selectFrom("flow_run_step")
+        .selectAll()
+        .where("run_id", "=", runId)
+        .execute();
+      return JSON.stringify({ rows, steps });
+    }
+
+    it("stores the secret inputs of a run and the items listed from them as ••••, and gives the run back whole", async () => {
+      const saved = secretRun(7);
+      await runs.save(saved);
+
+      const stored = await storedOf(idOf(7));
+      expect(stored).not.toContain("private-repo");
+      expect(stored).toContain("••••");
+      expect(stored).toContain("read only");
+      const found = await runs.getById(idOf(7));
+      expect(found?.snapshot).toEqual(saved.snapshot);
+      expect(found?.steps.map(({ items, item }) => ({ items, item }))).toEqual(
+        saved.steps.map(({ items, item }) => ({ items, item })),
+      );
+      expect(found?.steps[0]?.items).toEqual([
+        "alpha-private-repo",
+        "beta-private-repo",
+      ]);
+    });
+
+    it("masks a secret input a step writes in its outputs before storing them", async () => {
+      const saved = secretRun(8);
+      await runs.save(saved);
+      const child = saved.steps.at(-1);
+      saved.recordOutput({
+        seq: child?.seq ?? 1,
+        output: { key: "summary", value: `checked ${TYPED}` },
+        at: LATER,
+      });
+      await runs.save(saved);
+
+      expect(await storedOf(idOf(8))).not.toContain("private-repo");
+    });
+
+    it("moves the secret values an older version stored in plain text out of the database", async () => {
+      const old = secretRun(10);
+      const { run: row, steps } = new FlowRunMapper(
+        new StepIdDomainService(),
+        new FlowReferenceDomainService(),
+      ).toPersistence(old);
+      await db.insertInto("flow_run").values(row).execute();
+      await db
+        .insertInto("flow_run_step")
+        .values([...steps])
+        .execute();
+
+      await runs.hideStoredSecrets();
+
+      expect(await storedOf(idOf(10))).not.toContain("private-repo");
+      expect((await runs.getById(idOf(10)))?.snapshot).toEqual(old.snapshot);
+    });
+
+    it("leaves an older run's stored values where they are while the keychain cannot be read", async () => {
+      const locked = new InMemorySecretStoreAdapter({
+        encrypt: (value) => Promise.resolve(value),
+        decrypt: () => Promise.resolve(null),
+      });
+      await locked.write("flow:run-inputs", {
+        value: "{}",
+        signal: new AbortController().signal,
+      });
+      const database = await startDatabaseUnderTest("sqlite");
+      const { module: lockedModule } = await createCoreTestingModule({
+        dialect: database.dialect(),
+        migrations: sqliteMigrations,
+        imports: [FlowRunFixtureModule],
+        overrides: [{ provide: SECRET_STORE_PORT, useValue: locked }],
+      });
+      onTestFinished(() => lockedModule.close());
+      const lockedRuns = lockedModule.get<symbol, FlowRunRepositoryPort>(
+        FLOW_RUN_REPOSITORY,
+      );
+      const lockedDb = lockedModule.get<symbol, FlowDb>(FLOW_DB);
+      const old = secretRun(11);
+      const { run: row, steps } = new FlowRunMapper(
+        new StepIdDomainService(),
+        new FlowReferenceDomainService(),
+      ).toPersistence(old);
+      await lockedDb.insertInto("flow_run").values(row).execute();
+      await lockedDb
+        .insertInto("flow_run_step")
+        .values([...steps])
+        .execute();
+
+      await lockedRuns.hideStoredSecrets();
+
+      const stored = await lockedDb
+        .selectFrom("flow_run")
+        .select("flow_snapshot")
+        .where("id", "=", idOf(11))
+        .executeTakeFirst();
+      expect(stored?.flow_snapshot).toContain("private-repo");
+    });
+
+    it("forgets the secret inputs of a run once the run is deleted", async () => {
+      const saved = secretRun(9);
+      await runs.save(saved);
+      const secrets = module.get(FlowSecretService);
+      await expect(secrets.runInputsOf(idOf(9))).resolves.not.toBeNull();
+
+      await runs.delete(saved);
+
+      await expect(secrets.runInputsOf(idOf(9))).resolves.toBeNull();
+    });
+
     it("reads back the rows the mapper writes", async () => {
       const saved = run(3);
       await runs.save(saved);
@@ -427,9 +591,15 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       expect(
         found === null
           ? null
-          : new FlowRunMapper(new StepIdDomainService()).toPersistence(found),
+          : new FlowRunMapper(
+              new StepIdDomainService(),
+              new FlowReferenceDomainService(),
+            ).toPersistence(found),
       ).toEqual(
-        new FlowRunMapper(new StepIdDomainService()).toPersistence(saved),
+        new FlowRunMapper(
+          new StepIdDomainService(),
+          new FlowReferenceDomainService(),
+        ).toPersistence(saved),
       );
     });
   },

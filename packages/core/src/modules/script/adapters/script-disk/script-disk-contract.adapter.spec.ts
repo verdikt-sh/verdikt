@@ -3,11 +3,12 @@ import {
   mkdtemp,
   realpath,
   rm,
+  stat,
   symlink,
   writeFile,
 } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import {
   IN_MEMORY_SCRIPT_HOME,
@@ -25,6 +26,7 @@ interface Disk {
   home: string;
   write: (path: string, content: string | Uint8Array) => Promise<void>;
   link: (path: string) => Promise<void>;
+  modeOf: (path: string) => Promise<number | null>;
   close: () => Promise<void>;
 }
 
@@ -50,6 +52,13 @@ async function realDisk(): Promise<Disk> {
       await write(target, "echo elsewhere\n");
       await symlink(target, path);
     },
+    modeOf: async (path) => {
+      try {
+        return (await stat(path)).mode & 0o777;
+      } catch {
+        return null;
+      }
+    },
     close: () => rm(worktree, { recursive: true, force: true }),
   };
 }
@@ -68,6 +77,7 @@ function memoryDisk(): Promise<Disk> {
       port.link(path);
       return Promise.resolve();
     },
+    modeOf: (path) => Promise.resolve(port.modeOf(path)),
     close: () => Promise.resolve(),
   });
 }
@@ -160,6 +170,31 @@ describe.each([
     await expect(
       disk.port.read({ worktree: first, path: LAUNCH }),
     ).resolves.toEqual({ kind: "absent" });
+  });
+
+  it("copies a script's exact text in a folder of its own that only its owner reads, until discarded", async () => {
+    const content = "#!/bin/sh\r\necho é\n";
+
+    const first = await disk.port.copyOf({ name: "scripts/check.sh", content });
+    const second = await disk.port.copyOf({
+      name: "scripts/check.sh",
+      content,
+    });
+
+    expect(first.folder).not.toBe(second.folder);
+    expect(first.path).toBe(join(first.folder, "check.sh"));
+    await expect(
+      disk.port.read({ worktree: first.folder, path: basename(first.path) }),
+    ).resolves.toEqual({ kind: "found", content });
+    await expect(disk.modeOf(first.path)).resolves.toBe(0o600);
+
+    await disk.port.discard(first.folder);
+    await disk.port.discard(second.folder);
+
+    await expect(
+      disk.port.read({ worktree: first.folder, path: basename(first.path) }),
+    ).resolves.toEqual({ kind: "absent" });
+    await expect(disk.modeOf(second.path)).resolves.toBeNull();
   });
 
   it("shows a path under the home folder from ~, and any other path as it is", () => {

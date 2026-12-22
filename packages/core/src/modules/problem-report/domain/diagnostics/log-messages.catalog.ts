@@ -49,6 +49,8 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "a member document did not match its content hash",
   "a member task could not be read again",
   "a missing flow folder could not be checked",
+  "an MCP server changed since it was approved",
+  "the secret values of older flow runs stay stored",
   "a new subfolder of a watched folder could not be handled",
   "a notification could not be delivered",
   "a pulled comment row could not be read, it is skipped",

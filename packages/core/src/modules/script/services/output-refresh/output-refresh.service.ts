@@ -98,19 +98,21 @@ export class OutputRefreshService {
         verdict.kind === "changed" ? "changed" : "untrusted",
       );
     }
-    const { command, args } = this.interpreters.interpreterOf({
-      content: script.content,
-      path: this.gate.pathOf(script),
-    });
-    const ran = await this.processes.run({
-      owner: { kind: "flow-refresh", id: input.runId },
-      command,
-      args,
-      cwd: place.path,
-      env: {},
-      timeoutMs: REFRESH_TIMEOUT_MS,
-      maxBytes: REFRESH_MAX_BYTES,
-      input: new TextEncoder().encode(JSON.stringify({ value })),
+    const ran = await this.gate.fromCopy(script, (path) => {
+      const { command, args } = this.interpreters.interpreterOf({
+        content: script.content,
+        path,
+      });
+      return this.processes.run({
+        owner: { kind: "flow-refresh", id: input.runId },
+        command,
+        args,
+        cwd: place.path,
+        env: {},
+        timeoutMs: REFRESH_TIMEOUT_MS,
+        maxBytes: REFRESH_MAX_BYTES,
+        input: new TextEncoder().encode(JSON.stringify({ value })),
+      });
     });
     return this.answerOf(key, ran);
   }

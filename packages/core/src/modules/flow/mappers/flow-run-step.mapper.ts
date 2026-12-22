@@ -29,6 +29,12 @@ const itemValueSchema = z.union([
   z.record(z.string(), z.unknown()),
 ]);
 
+export const ITEM_JSON = versionedJson<ItemValue>(itemValueSchema);
+
+export const ITEMS_JSON = versionedJson<readonly ItemValue[]>(
+  z.array(itemValueSchema),
+);
+
 const stepItemsSchema = {
   items: z.array(itemValueSchema).nullable(),
   item: z

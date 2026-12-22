@@ -214,6 +214,11 @@ export class FlowService implements OnApplicationBootstrap {
   }
 
   public async onApplicationBootstrap(): Promise<void> {
+    await this.runs.hideStoredSecrets().catch((error: unknown) => {
+      this.logger.warn("the secret values of older flow runs stay stored", {
+        error,
+      });
+    });
     for (const runId of await this.recovery.unfinished()) {
       const changed = await this.queued(runId, () =>
         this.recovery.recovered(runId),

@@ -12,6 +12,7 @@ import {
   type VariantPlace,
 } from "@repo/core/modules/flow/flow.service";
 import { PortService } from "@repo/core/modules/port/port.service";
+import { IN_MEMORY_COPIES } from "@repo/core/modules/script/adapters/script-disk/in-memory-script-disk.adapter";
 import {
   STEP_SCRIPT_RUN_REPOSITORY,
   type StepScriptRunRepositoryPort,
@@ -19,6 +20,7 @@ import {
 import { StepScriptRunAggregate } from "@repo/core/modules/script/domain/step-script-run/step-script-run.aggregate";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import type { StepScriptRunResponseDto } from "@repo/core/modules/script/script.service";
+import { FrozenScriptGateService } from "@repo/core/modules/script/services/frozen-script-gate/frozen-script-gate.service";
 import { StepScriptViewService } from "@repo/core/modules/script/services/step-script/step-script-view.service";
 import { StepScriptService } from "@repo/core/modules/script/services/step-script/step-script.service";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
@@ -44,6 +46,7 @@ const RUN_ID = "0190a3c2-7b1e-7c00-8000-00000000f10e";
 const FIRST_PID = 5000;
 const MINUTE = 60_000;
 const TOKEN = "xoxb-planted-step-secret-4417";
+const COPY = `${IN_MEMORY_COPIES}1/check.sh`;
 
 describe("StepScriptService", () => {
   let bed: ScriptBed;
@@ -183,7 +186,7 @@ describe("StepScriptService", () => {
     });
     expect(bed.processes.spawned[0]).toMatchObject({
       command: "/usr/bin/env",
-      args: ["bash", "scripts/check.sh"],
+      args: ["bash", COPY],
       cwd: WORKTREE,
       env: expect.objectContaining({
         VERDIKT_PORT: "4300",
@@ -322,7 +325,7 @@ describe("StepScriptService", () => {
       expect(bed.processes.spawned).toHaveLength(2);
     });
     expect(bed.processes.spawned[1]).toMatchObject({
-      args: ["bash", "scripts/check.sh"],
+      args: ["bash", COPY],
       cwd: path,
     });
   });
@@ -708,6 +711,34 @@ describe("StepScriptService", () => {
     expect(bed.processes.spawned).toEqual([]);
   });
 
+  it("runs the trusted bytes from a private copy, removed once the script ends, even when the worktree file changes after the check", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+    const gate = bed.module.get(FrozenScriptGateService);
+    const checked = gate.verdictIn.bind(gate);
+    vi.spyOn(gate, "verdictIn").mockImplementation(async (input) => {
+      const verdict = await checked(input);
+      bed.scripts.write(`${WORKTREE}/scripts/check.sh`, `${CHECK}touch x\n`);
+      return verdict;
+    });
+
+    start(script);
+    await spawned();
+    const copy = await bed.scripts.read({
+      worktree: `${IN_MEMORY_COPIES}1`,
+      path: "check.sh",
+    });
+    bed.processes.exit(FIRST_PID, { code: 0, signal: null, error: null });
+    await settled();
+
+    expect(bed.processes.spawned[0]?.args).toEqual(["bash", COPY]);
+    expect(copy).toEqual({ kind: "found", content: CHECK });
+    expect(bed.scripts.modeOf(COPY)).toBeNull();
+    expect(bed.scripts.scratchFolders()).toEqual([]);
+  });
+
   it("runs nothing from a project whose script is not trusted", async () => {
     await boot();
     bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
@@ -721,7 +752,7 @@ describe("StepScriptService", () => {
     expect(bed.processes.spawned).toEqual([]);
   });
 
-  it("runs a personal script without asking, from the folder it was read in", async () => {
+  it("runs a personal script without asking, with the folder it was read in", async () => {
     await boot();
     bed.scripts.write(`${PERSONAL}/scripts/check.sh`, CHECK);
 
@@ -731,7 +762,7 @@ describe("StepScriptService", () => {
 
     expect(await settled()).toMatchObject({ status: "success" });
     expect(bed.processes.spawned[0]).toMatchObject({
-      args: ["bash", `${PERSONAL}/scripts/check.sh`],
+      args: ["bash", COPY],
       cwd: WORKTREE,
       env: expect.objectContaining({ VERDIKT_FLOW_DIR: PERSONAL }),
     });
@@ -810,7 +841,7 @@ describe("StepScriptService", () => {
       ending: "stopped",
     });
     expect(bed.processes.spawned.map((spawn) => spawn.args)).not.toContainEqual(
-      ["bash", "scripts/check.sh"],
+      ["bash", COPY],
     );
   });
 

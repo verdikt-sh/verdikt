@@ -20,6 +20,10 @@ _Avoid_: stdio server, command server
 An MCP server reached at an `https` URL, which the user signs in to with OAuth.
 _Avoid_: HTTP server, hosted server
 
+**Server approval**:
+What the user approves of a local MCP server: its command, args and secret names, and the text of each file they name in the folder it runs in.
+_Avoid_: server trust, command approval
+
 **Server secret**:
 A flow secret the declaration of a local MCP server names, handed to its environment and never to the agent.
 _Avoid_: server env, server credential

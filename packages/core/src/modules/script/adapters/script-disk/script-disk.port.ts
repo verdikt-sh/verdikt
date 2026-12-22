@@ -20,10 +20,21 @@ export interface ScriptWriteInput extends ScriptFileInput {
   content: string;
 }
 
+export interface ScriptCopyInput {
+  name: string;
+  content: string;
+}
+
+export interface ScriptCopy {
+  folder: string;
+  path: string;
+}
+
 export interface ScriptDiskPort {
   read(input: ScriptFileInput): Promise<ScriptFile>;
   shown(path: string): string;
   scratch(): Promise<string>;
   writeScript(input: ScriptWriteInput): Promise<boolean>;
+  copyOf(input: ScriptCopyInput): Promise<ScriptCopy>;
   discard(folder: string): Promise<void>;
 }

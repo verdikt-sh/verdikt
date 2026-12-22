@@ -328,15 +328,43 @@ export class StepScriptService
       });
       return { ending: "code", ...NOT_RUN };
     }
+    return this.gate.fromCopy(script, async (path) => {
+      const { command, args } = this.interpreters.interpreterOf({
+        content: script.content,
+        path,
+      });
+      return this.spawnedWith(run, {
+        step,
+        place,
+        command,
+        args,
+        secret: secret.env,
+      });
+    });
+  }
+
+  private async spawnedWith(
+    run: StepScriptRunAggregate,
+    {
+      step,
+      place,
+      command,
+      args,
+      secret,
+    }: {
+      step: StepStart;
+      place: WorktreePlace;
+      command: string;
+      args: string[];
+      secret: Record<string, string>;
+    },
+  ): Promise<StepEnd> {
+    const { script } = step;
     const [range, repo, views] = await Promise.all([
       this.lanes.rangeFor(step),
       this.repos.get(place.repoId),
       this.worktrees.forTasks([step.taskId]),
     ]);
-    const { command, args } = this.interpreters.interpreterOf({
-      content: script.content,
-      path: this.gate.pathOf(script),
-    });
     const outputs: Record<string, string> = {};
     const channel = await this.sessions.commandChannel({
       declared: step.declared,
@@ -353,7 +381,7 @@ export class StepScriptService
         args,
         env: {
           ...this.environments.environmentOf(range),
-          ...secret.env,
+          ...secret,
           ...channel.env,
           VERDIKT_INPUT_ARGUMENTS: step.argument,
           VERDIKT_FLOW_DIR: this.gate.folderOf({ script, place: place.path }),
