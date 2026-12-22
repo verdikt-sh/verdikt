@@ -233,7 +233,7 @@ export class SyncEngineService
     while (!this.runners.isClosed) {
       const outbox = this.outboxes.of(position.phase);
       const page = await outbox.uploadPage({
-        orgId: organisation.orgId,
+        ...organisation.writer,
         since: upload?.since ?? null,
         after: position.after,
         limit: PUSH_MUTATIONS_MAX,
@@ -294,7 +294,7 @@ export class SyncEngineService
         return null;
       }
       this.pushed(organisation, pushed);
-      await outbox.drop(organisation.orgId, refusedIds(carried.rows, pushed));
+      await outbox.drop(organisation.writer, refusedIds(carried.rows, pushed));
     }
     return { passed: kept, counted: carried.rows.length + carried.refused };
   }
@@ -303,11 +303,9 @@ export class SyncEngineService
     organisation: SyncOrganisationAggregate,
     outbox: SyncOutbox,
   ): Promise<boolean> {
+    const { writer } = organisation;
     while (!this.runners.isClosed) {
-      const entries = await outbox.outboxPage(
-        organisation.orgId,
-        PUSH_MUTATIONS_MAX,
-      );
+      const entries = await outbox.outboxPage(writer, PUSH_MUTATIONS_MAX);
       if (entries.length === 0) {
         return true;
       }
@@ -317,7 +315,7 @@ export class SyncEngineService
       });
       if (tooLarge !== null) {
         this.tooLarge(outbox.name, tooLarge.id);
-        await outbox.drop(organisation.orgId, [tooLarge.id]);
+        await outbox.drop(writer, [tooLarge.id]);
         continue;
       }
       const sent = entries.slice(0, kept.length);
@@ -338,12 +336,12 @@ export class SyncEngineService
       }
       const refused = new Set(refusedIds(rows, pushed));
       await outbox.acknowledge(
-        organisation.orgId,
+        writer,
         sent
           .filter(({ args }) => !refused.has(args.id))
           .map(({ args, revision }) => ({ id: args.id, revision })),
       );
-      await outbox.drop(organisation.orgId, [...refused]);
+      await outbox.drop(writer, [...refused]);
       if (pushed !== null) {
         this.pushed(organisation, pushed);
       }
@@ -483,7 +481,7 @@ export class SyncEngineService
     await this.outboxes.open(identity.orgId);
     await this.preferences.attachOrganisation(identity);
     const total = await this.outboxes.totals({
-      orgId: identity.orgId,
+      ...organisation.writer,
       since: organisation.upload?.since ?? null,
     });
     organisation.restamped(this.clock.now(), total);

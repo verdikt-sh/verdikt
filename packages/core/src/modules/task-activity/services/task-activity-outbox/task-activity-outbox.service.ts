@@ -5,6 +5,7 @@ import type {
   SyncSent,
   SyncUploadPageInput,
   SyncUploadScope,
+  SyncWriter,
 } from "@repo/core/libs/sync/sync-outbox";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -60,11 +61,17 @@ export class TaskActivityOutboxService implements SyncOutbox<TaskActivitySaveArg
       .execute();
   }
 
-  public async waiting(orgId: string): Promise<number> {
+  public async waiting({ orgId, owner }: SyncWriter): Promise<number> {
     const row = await this.db
       .selectFrom("task_activity_outbox")
+      .innerJoin(
+        "task_activity",
+        "task_activity.id",
+        "task_activity_outbox.task_id",
+      )
       .select((eb) => eb.fn.countAll<number | string>().as("waiting"))
-      .where("org_id", "=", orgId)
+      .where("task_activity_outbox.org_id", "=", orgId)
+      .where("task_activity.owner", "=", owner)
       .executeTakeFirstOrThrow();
     return Number(row.waiting);
   }
@@ -120,12 +127,12 @@ export class TaskActivityOutboxService implements SyncOutbox<TaskActivitySaveArg
   }
 
   public async outboxPage(
-    orgId: string,
+    writer: SyncWriter,
     limit: number,
   ): Promise<SyncOutboxEntry<TaskActivitySaveArgs>[]> {
-    const gate = this.gateOf(orgId);
+    const gate = this.gateOf(writer.orgId);
     if (gate === "refused") {
-      await this.dropAll(orgId);
+      await this.dropAll(writer);
     }
     if (gate !== "sent") {
       return [];
@@ -138,7 +145,8 @@ export class TaskActivityOutboxService implements SyncOutbox<TaskActivitySaveArg
         "task_activity_outbox.task_id",
       )
       .select([...ACTIVITY_FIELDS, "task_activity_outbox.revision"])
-      .where("task_activity_outbox.org_id", "=", orgId)
+      .where("task_activity_outbox.org_id", "=", writer.orgId)
+      .where("task_activity.owner", "=", writer.owner)
       .orderBy("task_activity.updated_at")
       .orderBy("task_activity.id")
       .limit(limit)
@@ -150,7 +158,7 @@ export class TaskActivityOutboxService implements SyncOutbox<TaskActivitySaveArg
   }
 
   public async acknowledge(
-    orgId: string,
+    writer: SyncWriter,
     sent: readonly SyncSent[],
   ): Promise<void> {
     if (sent.length === 0) {
@@ -158,7 +166,8 @@ export class TaskActivityOutboxService implements SyncOutbox<TaskActivitySaveArg
     }
     await this.db
       .deleteFrom("task_activity_outbox")
-      .where("org_id", "=", orgId)
+      .where("org_id", "=", writer.orgId)
+      .where("task_id", "in", this.activitiesOf(writer))
       .where((where) =>
         where.or(
           sent.map(({ id, revision }) =>
@@ -172,14 +181,15 @@ export class TaskActivityOutboxService implements SyncOutbox<TaskActivitySaveArg
       .execute();
   }
 
-  public async drop(orgId: string, ids: readonly string[]): Promise<void> {
+  public async drop(writer: SyncWriter, ids: readonly string[]): Promise<void> {
     if (ids.length === 0) {
       return;
     }
     await this.db
       .deleteFrom("task_activity_outbox")
-      .where("org_id", "=", orgId)
+      .where("org_id", "=", writer.orgId)
       .where("task_id", "in", ids)
+      .where("task_id", "in", this.activitiesOf(writer))
       .execute();
   }
 
@@ -209,10 +219,12 @@ export class TaskActivityOutboxService implements SyncOutbox<TaskActivitySaveArg
       .execute();
   }
 
-  private async dropAll(orgId: string): Promise<void> {
+  private async dropAll(writer: SyncWriter): Promise<void> {
+    const { orgId } = writer;
     const dropped = await this.db
       .deleteFrom("task_activity_outbox")
       .where("org_id", "=", orgId)
+      .where("task_id", "in", this.activitiesOf(writer))
       .executeTakeFirst();
     if (dropped.numDeletedRows > 0n) {
       this.logger.info(
@@ -222,10 +234,19 @@ export class TaskActivityOutboxService implements SyncOutbox<TaskActivitySaveArg
     }
   }
 
-  private inScope({ orgId, since }: SyncUploadScope) {
+  private activitiesOf({ orgId, owner }: SyncWriter) {
+    return this.db
+      .selectFrom("task_activity")
+      .select("task_activity.id")
+      .where("task_activity.org_id", "=", orgId)
+      .where("task_activity.owner", "=", owner);
+  }
+
+  private inScope({ orgId, owner, since }: SyncUploadScope) {
     return this.db
       .selectFrom("task_activity")
       .where("task_activity.org_id", "=", orgId)
+      .where("task_activity.owner", "=", owner)
       .$if(since === null, (query) =>
         query.where("task_activity.deleted_at", "is", null),
       )

@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { SyncOutbox } from "@repo/core/libs/sync/sync-outbox";
+import type { SyncOutbox, SyncWriter } from "@repo/core/libs/sync/sync-outbox";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import {
   TASK_ACTIVITY_REPOSITORY,
@@ -29,6 +29,7 @@ import { TASK_ACTIVITY_FEATURE } from "@repo/server-contract/protocol";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const PULLED = "2026-11-02T09:00:00.000Z";
+const ME: SyncWriter = { orgId: TEAM_ORG, owner: TEAM_ME };
 
 function memberActivity(
   index: number,
@@ -197,9 +198,9 @@ describe("TaskActivityService, on SQLite", () => {
     await createMyTask(bed);
 
     await vi.waitFor(async () => {
-      expect(await outbox.waiting(TEAM_ORG)).toBe(1);
+      expect(await outbox.waiting(ME)).toBe(1);
     });
-    const [entry] = await outbox.outboxPage(TEAM_ORG, 10);
+    const [entry] = await outbox.outboxPage(ME, 10);
     expect(entry?.args).toMatchObject({
       id: documentTaskId(1),
       flowName: null,
@@ -239,9 +240,9 @@ describe("TaskActivityService, on SQLite", () => {
     await vi.advanceTimersByTimeAsync(ACTIVITY_THROTTLE_MS);
 
     await vi.waitFor(async () => {
-      expect(await outbox.waiting(TEAM_ORG)).toBe(1);
+      expect(await outbox.waiting(ME)).toBe(1);
     });
-    const [entry] = await outbox.outboxPage(TEAM_ORG, 10);
+    const [entry] = await outbox.outboxPage(ME, 10);
     expect(entry?.args).toMatchObject({ id: documentTaskId(1), sessions: 1 });
   });
 
@@ -256,7 +257,7 @@ describe("TaskActivityService, on SQLite", () => {
     });
     await createMyTask(bed);
     await vi.waitFor(async () => {
-      expect(await outbox.waiting(TEAM_ORG)).toBe(1);
+      expect(await outbox.waiting(ME)).toBe(1);
     });
 
     await deleteTask(bed.module, {
@@ -266,7 +267,7 @@ describe("TaskActivityService, on SQLite", () => {
     await vi.advanceTimersByTimeAsync(ACTIVITY_THROTTLE_MS);
 
     await vi.waitFor(async () => {
-      const [entry] = await outbox.outboxPage(TEAM_ORG, 10);
+      const [entry] = await outbox.outboxPage(ME, 10);
       expect(entry?.args).toMatchObject({
         id: documentTaskId(1),
         deletedAt: expect.any(String),
@@ -303,7 +304,7 @@ describe("TaskActivityService, on SQLite", () => {
 
     await expect(activities.delete(activity)).resolves.toBe(true);
     await expect(activities.delete(activity)).resolves.toBe(false);
-    await expect(outbox.waiting(TEAM_ORG)).resolves.toBe(1);
+    await expect(outbox.waiting(ME)).resolves.toBe(1);
     const removed = await activities.getById(documentTaskId(1));
     expect(removed?.deletedAt).toEqual(new Date(PULLED));
   });
@@ -314,11 +315,11 @@ describe("TaskActivityService, on SQLite", () => {
     await outbox.open(TEAM_ORG);
     await createMyTask(bed);
     await vi.waitFor(async () => {
-      expect(await outbox.waiting(TEAM_ORG)).toBe(1);
+      expect(await outbox.waiting(ME)).toBe(1);
     });
 
-    await expect(outbox.outboxPage(TEAM_ORG, 10)).resolves.toEqual([]);
-    await expect(outbox.waiting(TEAM_ORG)).resolves.toBe(1);
+    await expect(outbox.outboxPage(ME, 10)).resolves.toEqual([]);
+    await expect(outbox.waiting(ME)).resolves.toBe(1);
   });
 
   it("queues the uploaded activity while the server's features are not known", async () => {
@@ -336,14 +337,14 @@ describe("TaskActivityService, on SQLite", () => {
 
     await expect(
       outbox.uploadPage({
-        orgId: TEAM_ORG,
+        ...ME,
         since: null,
         after: null,
         limit: 10,
       }),
     ).resolves.toEqual([]);
 
-    await expect(outbox.waiting(TEAM_ORG)).resolves.toBe(1);
+    await expect(outbox.waiting(ME)).resolves.toBe(1);
   });
 
   it("sends nothing to a server that does not take the activity of tasks", async () => {
@@ -353,13 +354,11 @@ describe("TaskActivityService, on SQLite", () => {
     await outbox.open(TEAM_ORG);
     await createMyTask(bed);
     await vi.waitFor(async () => {
-      expect(await outbox.waiting(TEAM_ORG)).toBe(1);
+      expect(await outbox.waiting(ME)).toBe(1);
     });
 
-    await expect(outbox.outboxPage(TEAM_ORG, 10)).resolves.toEqual([]);
-    await expect(outbox.waiting(TEAM_ORG)).resolves.toBe(0);
-    await expect(
-      outbox.uploadCount({ orgId: TEAM_ORG, since: null }),
-    ).resolves.toBe(0);
+    await expect(outbox.outboxPage(ME, 10)).resolves.toEqual([]);
+    await expect(outbox.waiting(ME)).resolves.toBe(0);
+    await expect(outbox.uploadCount({ ...ME, since: null })).resolves.toBe(0);
   });
 });

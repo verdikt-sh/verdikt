@@ -10,8 +10,7 @@ export interface SyncWriter {
   owner: string;
 }
 
-export interface SyncUploadScope {
-  orgId: string;
+export interface SyncUploadScope extends SyncWriter {
   since: Date | null;
 }
 
@@ -34,15 +33,15 @@ export interface SyncOutbox<Args extends SyncRow = SyncRow> {
   readonly name: SyncMutationName;
   open(orgId: string): Promise<void>;
   close(orgId: string): Promise<void>;
-  waiting(orgId: string): Promise<number>;
+  waiting(writer: SyncWriter): Promise<number>;
   uploadPage(input: SyncUploadPageInput): Promise<readonly Args[]>;
   uploadCount(scope: SyncUploadScope): Promise<number>;
   outboxPage(
-    orgId: string,
+    writer: SyncWriter,
     limit: number,
   ): Promise<readonly SyncOutboxEntry<Args>[]>;
-  acknowledge(orgId: string, sent: readonly SyncSent[]): Promise<void>;
-  drop(orgId: string, ids: readonly string[]): Promise<void>;
+  acknowledge(writer: SyncWriter, sent: readonly SyncSent[]): Promise<void>;
+  drop(writer: SyncWriter, ids: readonly string[]): Promise<void>;
 }
 
 export function syncOutboxNamed(

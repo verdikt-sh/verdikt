@@ -55,6 +55,14 @@ export async function retitleTask(
   await db.updateTable("task").set({ title }).where("id", "=", id).execute();
 }
 
+export async function handTaskTo(
+  module: INestApplicationContext,
+  { id, owner }: { id: string; owner: string },
+): Promise<void> {
+  const db = module.get<symbol, TaskDb>(TASK_DB);
+  await db.updateTable("task").set({ owner }).where("id", "=", id).execute();
+}
+
 export interface WrittenBy {
   orgId: string;
   owner: string;

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { SyncOutbox } from "@repo/core/libs/sync/sync-outbox";
+import type { SyncOutbox, SyncWriter } from "@repo/core/libs/sync/sync-outbox";
 import {
   TASK_DB,
   type TaskDb,
@@ -73,11 +73,13 @@ export class TaskOutboxService implements SyncOutbox<TaskSaveArgs> {
       .execute();
   }
 
-  public async waiting(orgId: string): Promise<number> {
+  public async waiting({ orgId, owner }: SyncWriter): Promise<number> {
     const row = await this.db
       .selectFrom("task_outbox")
+      .innerJoin("task", "task.id", "task_outbox.task_id")
       .select((eb) => eb.fn.countAll<number | string>().as("waiting"))
-      .where("org_id", "=", orgId)
+      .where("task_outbox.org_id", "=", orgId)
+      .where("task.owner", "=", owner)
       .executeTakeFirstOrThrow();
     return Number(row.waiting);
   }
@@ -115,7 +117,7 @@ export class TaskOutboxService implements SyncOutbox<TaskSaveArgs> {
   }
 
   public async outboxPage(
-    orgId: string,
+    { orgId, owner }: SyncWriter,
     limit: number,
   ): Promise<TaskOutboxEntry[]> {
     const rows = await this.db
@@ -123,6 +125,7 @@ export class TaskOutboxService implements SyncOutbox<TaskSaveArgs> {
       .innerJoin("task", "task.id", "task_outbox.task_id")
       .select([...TASK_FIELDS, "task_outbox.revision"])
       .where("task_outbox.org_id", "=", orgId)
+      .where("task.owner", "=", owner)
       .orderBy("task.updated_at")
       .orderBy("task.id")
       .limit(limit)
@@ -134,7 +137,7 @@ export class TaskOutboxService implements SyncOutbox<TaskSaveArgs> {
   }
 
   public async acknowledge(
-    orgId: string,
+    writer: SyncWriter,
     sent: readonly TaskSent[],
   ): Promise<void> {
     if (sent.length === 0) {
@@ -142,7 +145,8 @@ export class TaskOutboxService implements SyncOutbox<TaskSaveArgs> {
     }
     await this.db
       .deleteFrom("task_outbox")
-      .where("org_id", "=", orgId)
+      .where("org_id", "=", writer.orgId)
+      .where("task_id", "in", this.tasksOf(writer))
       .where((where) =>
         where.or(
           sent.map(({ id, revision }) =>
@@ -156,21 +160,31 @@ export class TaskOutboxService implements SyncOutbox<TaskSaveArgs> {
       .execute();
   }
 
-  public async drop(orgId: string, ids: readonly string[]): Promise<void> {
+  public async drop(writer: SyncWriter, ids: readonly string[]): Promise<void> {
     if (ids.length === 0) {
       return;
     }
     await this.db
       .deleteFrom("task_outbox")
-      .where("org_id", "=", orgId)
+      .where("org_id", "=", writer.orgId)
       .where("task_id", "in", ids)
+      .where("task_id", "in", this.tasksOf(writer))
       .execute();
   }
 
-  private inScope({ orgId, since }: TaskUploadScope) {
+  private tasksOf({ orgId, owner }: SyncWriter) {
+    return this.db
+      .selectFrom("task")
+      .select("task.id")
+      .where("task.org_id", "=", orgId)
+      .where("task.owner", "=", owner);
+  }
+
+  private inScope({ orgId, owner, since }: TaskUploadScope) {
     return this.db
       .selectFrom("task")
       .where("task.org_id", "=", orgId)
+      .where("task.owner", "=", owner)
       .$if(since === null, (query) =>
         query.where("task.deleted_at", "is", null),
       )

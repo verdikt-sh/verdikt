@@ -1,4 +1,5 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
+import type { SyncWriter } from "@repo/core/libs/sync/sync-outbox";
 import type {
   SyncPageUploaded,
   SyncStage,
@@ -75,6 +76,10 @@ export class SyncOrganisationAggregate extends Entity<SyncOrganisationProps> {
 
   public get owner(): string {
     return this.props.owner;
+  }
+
+  public get writer(): SyncWriter {
+    return { orgId: this.props.orgId, owner: this.props.owner };
   }
 
   public get clientId(): string {

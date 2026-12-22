@@ -51,6 +51,7 @@ import {
   withoutComputerName,
 } from "@repo/core/test-utils/server-testing";
 import {
+  handTaskTo,
   retitleTask,
   seedArchivedTasks,
   writtenIn,
@@ -65,6 +66,7 @@ const OPEN = {
 const EMAIL = "alex@northwind.dev";
 const NORTHWIND_ID = "0193f5a0-7c1e-7a00-8000-000000000001";
 const CONTOSO_ID = "0193f5a0-7c1e-7a00-8000-000000000002";
+const OTHER_MEMBER_ID = "0193f5a0-7c1e-7a00-8000-0000000000e9";
 
 function scriptOf(organisationId: string | null): string {
   return JSON.stringify({
@@ -369,11 +371,59 @@ describe("SyncEngineService", () => {
     expect(rowsOf(applied, "task.save")).toContain(documentTaskId(1));
     expect(rowsOf(applied, "commentThread.save")).toEqual([commentId(20)]);
     expect(rowsOf(applied, "comment.save")).toEqual([commentId(21)]);
-    await expect(outboxes.of("tasks").waiting(member.orgId)).resolves.toBe(0);
-    await expect(outboxes.of("threads").waiting(member.orgId)).resolves.toBe(0);
-    await expect(outboxes.of("comments").waiting(member.orgId)).resolves.toBe(
-      0,
-    );
+    await expect(outboxes.of("tasks").waiting(member)).resolves.toBe(0);
+    await expect(outboxes.of("threads").waiting(member)).resolves.toBe(0);
+    await expect(outboxes.of("comments").waiting(member)).resolves.toBe(0);
+  });
+
+  it("sends only the writes of the member signed in, and leaves another member's in the outbox (#334)", async () => {
+    await bed.createTask({ index: 1, title: "Fix the login" });
+    await bed.createTask({ index: 2, title: "Ship the export" });
+    await connect();
+    const theirs = { orgId: member.orgId, owner: OTHER_MEMBER_ID };
+    await handTaskTo(bed.module, {
+      id: documentTaskId(2),
+      owner: theirs.owner,
+    });
+    applied = [];
+    attempts = [];
+
+    await bed.turnTask({ index: 1, state: "off" });
+    await bed.turnTask({ index: 2, state: "off" });
+    await engine.wake(null);
+
+    expect(rowsOf(attempts, "task.save")).not.toContain(documentTaskId(2));
+    expect(rowsOf(applied, "task.save")).toEqual([documentTaskId(1)]);
+    await expect(outboxes.of("tasks").waiting(member)).resolves.toBe(0);
+    await expect(outboxes.of("tasks").waiting(theirs)).resolves.toBe(1);
+  });
+
+  it("uploads only the rows of the member signed in when it first attaches (#334)", async () => {
+    await bed.createTask({ index: 1, title: "Fix the login" });
+    await bed.createTask({ index: 2, title: "Ship the export" });
+    await server.connect({
+      server: "https://verdikt.northwind.dev",
+      email: EMAIL,
+      password: "pw",
+    });
+    const membership = await server.membership(NORTHWIND_ID);
+    member = {
+      orgId: membership?.organisationId ?? "",
+      owner: membership?.memberId ?? "",
+    };
+    await writtenIn(bed.module, member);
+    await handTaskTo(bed.module, {
+      id: documentTaskId(2),
+      owner: OTHER_MEMBER_ID,
+    });
+
+    await engine.wake(null);
+
+    expect((await attachedRow())?.stage).toBe("live");
+    expect(rowsOf(attempts, "task.save")).toEqual([documentTaskId(1)]);
+    await expect(
+      bed.module.get(TaskService).ownerOf(documentTaskId(2)),
+    ).resolves.toEqual({ orgId: member.orgId, owner: OTHER_MEMBER_ID });
   });
 
   it("closes the outboxes on Disconnect, and keeps what waits and the organisation's row", async () => {
@@ -391,7 +441,7 @@ describe("SyncEngineService", () => {
     const kept = await organisations.find(member);
     expect(kept?.attached).toBe(false);
     expect(kept?.detachedAt).toEqual(bed.clock.now());
-    await expect(outboxes.of("tasks").waiting(member.orgId)).resolves.toBe(1);
+    await expect(outboxes.of("tasks").waiting(member)).resolves.toBe(1);
     await expect(
       preferences.writeIdentity(bed.clock.now(), member.orgId),
     ).resolves.not.toEqual(member);
@@ -513,7 +563,7 @@ describe("SyncEngineService", () => {
     await expect(shownState()).resolves.toBe("offline");
     expect(failed).toHaveBeenCalled();
     expect(applied).toEqual([]);
-    await expect(outboxes.of("tasks").waiting(member.orgId)).resolves.toBe(1);
+    await expect(outboxes.of("tasks").waiting(member)).resolves.toBe(1);
 
     for (const spy of unreadable) spy.mockRestore();
     failed.mockRestore();
@@ -680,16 +730,12 @@ describe("SyncEngineService", () => {
         await engine.wake(null);
 
         expect(attempts).toHaveLength(2);
-        await expect(outboxes.of("tasks").waiting(member.orgId)).resolves.toBe(
-          1,
-        );
+        await expect(outboxes.of("tasks").waiting(member)).resolves.toBe(1);
 
         pusher = null;
         await engine.wake(null);
 
-        await expect(outboxes.of("tasks").waiting(member.orgId)).resolves.toBe(
-          0,
-        );
+        await expect(outboxes.of("tasks").waiting(member)).resolves.toBe(0);
       },
     );
 
@@ -730,7 +776,7 @@ describe("SyncEngineService", () => {
       await bed.turnTask({ index: 2, state: "off" });
       await engine.wake(null);
 
-      await expect(outboxes.of("tasks").waiting(member.orgId)).resolves.toBe(0);
+      await expect(outboxes.of("tasks").waiting(member)).resolves.toBe(0);
       expect(bed.logger.messages("warn")).toContain(
         "the server refused a change",
       );
@@ -752,7 +798,7 @@ describe("SyncEngineService", () => {
           { orgId: member.orgId, title: "Fix the login", refusals: 1 },
         ]);
       });
-      await expect(outboxes.of("tasks").waiting(member.orgId)).resolves.toBe(0);
+      await expect(outboxes.of("tasks").waiting(member)).resolves.toBe(0);
       expect(
         bed.logger.entries.filter(({ level }) => level === "error"),
       ).toContainEqual(
@@ -896,7 +942,7 @@ describe("SyncEngineService", () => {
 
         expect(rowsOf(attempts, "commentThread.resolve")).toEqual([threadId]);
         await expect(
-          outboxes.of("resolutions").outboxPage(member.orgId, 9),
+          outboxes.of("resolutions").outboxPage(member, 9),
         ).resolves.toEqual([]);
         expect(
           bed.logger.messages("warn").includes("the server refused a change"),
@@ -944,7 +990,7 @@ describe("SyncEngineService", () => {
       await engine.wake(null);
 
       expect(idsOf(attempts)).toEqual([[11], [3]]);
-      await expect(outboxes.of("tasks").waiting(member.orgId)).resolves.toBe(0);
+      await expect(outboxes.of("tasks").waiting(member)).resolves.toBe(0);
     });
 
     it("stops after one realignment when the server still finds a gap", async () => {
@@ -958,7 +1004,7 @@ describe("SyncEngineService", () => {
       await engine.wake(null);
 
       expect(attempts).toHaveLength(4);
-      await expect(outboxes.of("tasks").waiting(member.orgId)).resolves.toBe(1);
+      await expect(outboxes.of("tasks").waiting(member)).resolves.toBe(1);
     });
 
     it("sends again with the same numbers after a lost answer, and acknowledges what the server had already applied", async () => {
@@ -976,7 +1022,7 @@ describe("SyncEngineService", () => {
       await engine.wake(null);
 
       expect(idsOf(attempts)).toEqual([[3], [3], [3]]);
-      await expect(outboxes.of("tasks").waiting(member.orgId)).resolves.toBe(0);
+      await expect(outboxes.of("tasks").waiting(member)).resolves.toBe(0);
     });
 
     it("sends again a write made while its push was in flight, with one push in flight at a time", async () => {
@@ -1007,7 +1053,7 @@ describe("SyncEngineService", () => {
           mutations.map(({ args }) => args.state),
         ),
       ).toEqual(["off", "on"]);
-      await expect(outboxes.of("tasks").waiting(member.orgId)).resolves.toBe(0);
+      await expect(outboxes.of("tasks").waiting(member)).resolves.toBe(0);
     });
 
     it("acknowledges each write on its own answer in a batch where some were already applied", async () => {
@@ -1024,7 +1070,7 @@ describe("SyncEngineService", () => {
       await engine.wake(null);
 
       expect(rowsOf(attempts, "task.save")).toHaveLength(2);
-      await expect(outboxes.of("tasks").waiting(member.orgId)).resolves.toBe(0);
+      await expect(outboxes.of("tasks").waiting(member)).resolves.toBe(0);
     });
 
     it("marks no sync when the server had already applied everything it was sent", async () => {
@@ -1060,7 +1106,7 @@ describe("SyncEngineService", () => {
       await bed.turnTask({ index: 2, state: "off" });
       await engine.wake(null);
 
-      await expect(outboxes.of("tasks").waiting(member.orgId)).resolves.toBe(2);
+      await expect(outboxes.of("tasks").waiting(member)).resolves.toBe(2);
       await expect(attachedRow()).resolves.toMatchObject({
         lastMutationId: 4,
       });
@@ -1137,7 +1183,7 @@ describe("SyncEngineService", () => {
         createHash("sha256").update("# Plan, rewritten").digest("hex"),
       ]);
       await expect(
-        outboxes.of("displayed").outboxPage(member.orgId, 10),
+        outboxes.of("displayed").outboxPage(member, 10),
       ).resolves.toEqual([]);
     });
 
@@ -1195,7 +1241,7 @@ describe("SyncEngineService", () => {
       expect(refused).toHaveLength(2);
       expect(rowsOf(applied, "document.save")).toEqual([refused[0]]);
       await expect(
-        outboxes.of("displayed").outboxPage(member.orgId, 10),
+        outboxes.of("displayed").outboxPage(member, 10),
       ).resolves.toEqual([]);
     });
 
@@ -1233,7 +1279,7 @@ describe("SyncEngineService", () => {
       await engine.wake(null);
 
       expect(rowsOf(applied, "task.save")).toEqual([documentTaskId(2)]);
-      await expect(outboxes.of("tasks").waiting(member.orgId)).resolves.toBe(0);
+      await expect(outboxes.of("tasks").waiting(member)).resolves.toBe(0);
       expect(bed.logger.messages("warn")).toContain(
         "a change is too large for the server and is dropped",
       );
