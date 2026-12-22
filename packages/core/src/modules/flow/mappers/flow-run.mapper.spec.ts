@@ -147,7 +147,10 @@ const SAVED = JSON.stringify({
 });
 
 describe("FlowRunMapper", () => {
-  const mapper = new FlowRunMapper(new StepIdDomainService());
+  const mapper = new FlowRunMapper(
+    new StepIdDomainService(),
+    new FlowReferenceDomainService(),
+  );
 
   it("names the same run statuses and event types as the columns the database checks", () => {
     expect(RUN_STATUSES).toEqual(STORED_RUN_STATUSES);
@@ -836,7 +839,10 @@ describe("FlowRunMapper, on a run the migration copied from a chain of steps", (
       "implement-2",
       "implement",
     ]);
-    const run = new FlowRunMapper(new StepIdDomainService()).toDomain(stored);
+    const run = new FlowRunMapper(
+      new StepIdDomainService(),
+      new FlowReferenceDomainService(),
+    ).toDomain(stored);
 
     expect(
       stored.steps

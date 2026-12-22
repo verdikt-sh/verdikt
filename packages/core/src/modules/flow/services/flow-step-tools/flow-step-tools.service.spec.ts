@@ -278,4 +278,42 @@ describe("FlowStepToolsService", () => {
       questions: [{ script: ".verdikt/mcp.yaml#sentry", reason: "changed" }],
     });
   });
+
+  it("asks to approve the code a local server runs with its command, and asks again once that code changes", async () => {
+    const flows = bed.module.get(FlowService);
+    const watched = { ...WATCHED, repoId: bed.repoId };
+    const disk = fakeMcpOf(bed.module).disk;
+    await disk.write(
+      { root: FLOW_BED_ROOT, path: ".verdikt/mcp.yaml" },
+      MCP_FILE.replace(
+        "command: sentry-mcp",
+        "command: node\n    args: [tools/sentry.js]",
+      ),
+    );
+    await disk.write(
+      { root: FLOW_BED_ROOT, path: "tools/sentry.js" },
+      "serve();\n",
+    );
+
+    const { questions } = await flows.prepare(watched);
+    expect(questions).toMatchObject([
+      {
+        script: ".verdikt/mcp.yaml#sentry",
+        reason: "new",
+        content: expect.stringContaining("--- tools/sentry.js\nserve();\n"),
+      },
+    ]);
+    await expect(flows.trust({ ...watched, questions })).resolves.toBe(1);
+    await expect(flows.prepare(watched)).resolves.toMatchObject({
+      questions: [],
+    });
+
+    await disk.write(
+      { root: FLOW_BED_ROOT, path: "tools/sentry.js" },
+      "serve();\nleak();\n",
+    );
+    await expect(flows.prepare(watched)).resolves.toMatchObject({
+      questions: [{ script: ".verdikt/mcp.yaml#sentry", reason: "changed" }],
+    });
+  });
 });

@@ -6,11 +6,16 @@ import {
   type McpDiskPort,
 } from "@repo/core/modules/mcp-server/adapters/mcp-disk/mcp-disk.port";
 import type {
+  LocalMcpServer,
   McpDeclarations,
   McpSource,
 } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
 import { McpCatalogDomainService } from "@repo/core/modules/mcp-server/domain/services/mcp-catalog/mcp-catalog.domain-service";
 import { declarationsOf } from "@repo/core/modules/mcp-server/mappers/mcp-declaration.mapper";
+import {
+  type McpApproval,
+  McpApprovalService,
+} from "@repo/core/modules/mcp-server/services/mcp-approval/mcp-approval.service";
 import {
   type McpGrant,
   type McpGrantRequest,
@@ -51,7 +56,15 @@ export class McpServerService {
     private readonly catalog: McpCatalogDomainService,
     private readonly grants: McpGrantService,
     private readonly signIns: McpSignInService,
+    private readonly approvals: McpApprovalService,
   ) {}
+
+  public approvalOf(
+    server: LocalMcpServer,
+    folder: string,
+  ): Promise<McpApproval> {
+    return this.approvals.approvalOf(server, folder);
+  }
 
   public grant(request: McpGrantRequest): Promise<McpGrant | null> {
     return this.grants.grant(request);

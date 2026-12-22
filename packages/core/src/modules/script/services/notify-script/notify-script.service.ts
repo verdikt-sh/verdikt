@@ -216,29 +216,31 @@ export class NotifyScriptService
     if (!this.isLive(askId, live)) {
       return;
     }
-    const started = await this.started(ask, { cwd, env }).catch(
-      async (error: unknown) => {
+    await this.gate.fromCopy(ask.script, async (path) => {
+      const started = await this.started(ask, { cwd, env, path }).catch(
+        async (error: unknown) => {
+          await this.failed(ask, live);
+          throw error;
+        },
+      );
+      this.processIds.set(askId, started.id);
+      if (!this.isLive(askId, live)) {
+        await this.reaped(askId);
+      }
+      const exit = await started.exited;
+      if (exit.code !== 0 && !live.answered) {
         await this.failed(ask, live);
-        throw error;
-      },
-    );
-    this.processIds.set(askId, started.id);
-    if (!this.isLive(askId, live)) {
-      await this.reaped(askId);
-    }
-    const exit = await started.exited;
-    if (exit.code !== 0 && !live.answered) {
-      await this.failed(ask, live);
-    }
+      }
+    });
   }
 
   private async started(
     { askId, script, input }: Ask,
-    { cwd, env }: Omit<PlayedNotify, "live">,
+    { cwd, env, path }: Omit<PlayedNotify, "live"> & { path: string },
   ): Promise<StartedProcess> {
     const { command, args } = this.interpreters.interpreterOf({
       content: script.content,
-      path: this.gate.pathOf(script),
+      path,
     });
     return this.processes.start({
       owner: { kind: "flow-notify", id: askId },

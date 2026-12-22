@@ -60,15 +60,6 @@ export interface StartSignInInput {
 type RemoteServer = Extract<McpServer, { kind: "remote" }>;
 type LocalServer = Extract<McpServer, { kind: "local" }>;
 
-function commandOf({ command, args, secrets }: LocalServer): string {
-  return [
-    `command: ${JSON.stringify(command)}`,
-    `args: ${JSON.stringify(args)}`,
-    `secrets: ${JSON.stringify(secrets)}`,
-    "",
-  ].join("\n");
-}
-
 export interface StartCheck {
   flow: string | null;
   refused: string | null;
@@ -113,8 +104,8 @@ export class FlowStartCheckService {
         ),
         ...this.agentsOf(launch),
       ]),
-      Promise.all(
-        this.askedOf(launch).map((script) => this.questionOf(script)),
+      this.askedOf(launch).then((asked) =>
+        Promise.all(asked.map((script) => this.questionOf(script))),
       ),
       this.flowSecrets.lookup({
         flow: launch.flow.name,
@@ -148,7 +139,7 @@ export class FlowStartCheckService {
 
   public async trust({ launch, questions }: StartTrustInput): Promise<number> {
     const approved = await Promise.all(
-      this.askedOf(launch)
+      (await this.askedOf(launch))
         .filter((script) =>
           questions.some(
             (question) =>
@@ -214,23 +205,31 @@ export class FlowStartCheckService {
     );
   }
 
-  private askedOf(launch: FlowLaunch): AskedScript[] {
-    const commands = new Map<string, AskedScript>();
+  private async askedOf(launch: FlowLaunch): Promise<AskedScript[]> {
+    const servers = new Map<string, LocalServer>();
     for (const step of this.playedOf(launch)) {
       for (const server of step.kind === "skill" ? step.mcp : []) {
         if (server.kind === "local") {
-          const content = commandOf(server);
-          commands.set(`${server.root}\n${server.file}\n${server.name}`, {
-            level: server.origin,
-            root: server.root,
-            path: `${server.file}#${server.name}`,
-            content,
-            fingerprint: this.trusts.fingerprintOf(content),
-          });
+          servers.set(`${server.root}\n${server.file}\n${server.name}`, server);
         }
       }
     }
-    return [...this.asked.scriptsOf(launch.flow.steps), ...commands.values()];
+    const commands = await Promise.all(
+      [...servers.values()].map(async (server): Promise<AskedScript> => {
+        const { script, content } = await this.mcp.approvalOf(
+          server,
+          server.root,
+        );
+        return {
+          level: server.origin,
+          root: server.root,
+          path: script,
+          content,
+          fingerprint: this.trusts.fingerprintOf(content),
+        };
+      }),
+    );
+    return [...this.asked.scriptsOf(launch.flow.steps), ...commands];
   }
 
   private secretsOf(launch: FlowLaunch): string[] {

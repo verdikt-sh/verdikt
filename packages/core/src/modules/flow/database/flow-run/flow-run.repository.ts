@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import type { AggregateID } from "@repo/core/libs/ddd/entity.base";
+import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import type { FlowRunRepositoryPort } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import {
   FLOW_DB,
@@ -12,6 +13,7 @@ import {
   type FlowRef,
   OVER_RUN_STATUSES,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import {
   FlowRunMapper,
@@ -28,10 +30,12 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
   public constructor(
     @Inject(FLOW_DB) private readonly db: FlowDb,
     stepIds: StepIdDomainService,
+    references: FlowReferenceDomainService,
     private readonly events: EventBus,
     private readonly logger: LoggingService,
+    private readonly secrets: FlowSecretService,
   ) {
-    this.#mapper = new FlowRunMapper(stepIds);
+    this.#mapper = new FlowRunMapper(stepIds, references);
   }
 
   public async findAll(): Promise<FlowRunAggregate[]> {
@@ -143,11 +147,13 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
       return;
     }
     const ends = all.flatMap((run) => run.endsToTell());
-    const written = all.map((run) => ({
-      ...this.#mapper.toPersistence(run),
-      takenBack: run.takenBack,
-      events: this.#mapper.eventRowsOf(run),
-    }));
+    const written = await Promise.all(
+      all.map(async (run) => ({
+        ...(await this.hidden(run)).stored,
+        takenBack: run.takenBack,
+        events: this.#mapper.eventRowsOf(run),
+      })),
+    );
     await this.db.transaction().execute(async (trx) => {
       for (const { run, steps, takenBack, events } of written) {
         for (const step of takenBack) {
@@ -217,6 +223,20 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
     this.events.publishAll(ends);
   }
 
+  public async hideStoredSecrets(): Promise<void> {
+    const rows = await this.db
+      .selectFrom("flow_run")
+      .selectAll()
+      .where("flow_snapshot", "like", '%"secret":true%')
+      .execute();
+    for (const run of await this.withSteps(rows)) {
+      const { stored, durable } = await this.hidden(run);
+      if (durable) {
+        await this.rewrite(stored, rows);
+      }
+    }
+  }
+
   public async delete(run: FlowRunAggregate): Promise<boolean> {
     const result = await this.db.transaction().execute(async (trx) => {
       await trx.deleteFrom("flow_event").where("run_id", "=", run.id).execute();
@@ -229,7 +249,66 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
         .where("id", "=", run.id)
         .executeTakeFirst();
     });
+    await this.secrets.forgetRunInputs(run.id);
     return result.numDeletedRows > 0n;
+  }
+
+  private async hidden(
+    run: FlowRunAggregate,
+  ): Promise<{ stored: StoredFlowRun; durable: boolean }> {
+    const { stored, secrets, originals } = this.#mapper.hidden(run, (values) =>
+      this.secrets.runInputsMaskWith(values),
+    );
+    const durable = await this.secrets.keepRunInputs(run.id, {
+      secrets,
+      originals,
+    });
+    return { stored, durable };
+  }
+
+  private async rewrite(
+    hidden: StoredFlowRun,
+    rows: readonly StoredFlowRun["run"][],
+  ): Promise<void> {
+    const row = rows.find(({ id }) => id === hidden.run.id) ?? null;
+    const steps = await this.db
+      .selectFrom("flow_run_step")
+      .select(["seq", "input_json", "output_json"])
+      .where("run_id", "=", hidden.run.id)
+      .execute();
+    const changed = hidden.steps.filter((step) => {
+      const known = steps.find(({ seq }) => seq === step.seq) ?? null;
+      return (
+        known === null ||
+        known.input_json !== step.input_json ||
+        known.output_json !== step.output_json
+      );
+    });
+    const runChanged =
+      row === null ||
+      row.flow_snapshot !== hidden.run.flow_snapshot ||
+      row.kept_results !== hidden.run.kept_results;
+    if (!runChanged && changed.length === 0) {
+      return;
+    }
+    await this.db.transaction().execute(async (trx) => {
+      await trx
+        .updateTable("flow_run")
+        .set({
+          flow_snapshot: hidden.run.flow_snapshot,
+          kept_results: hidden.run.kept_results,
+        })
+        .where("id", "=", hidden.run.id)
+        .execute();
+      for (const step of changed) {
+        await trx
+          .updateTable("flow_run_step")
+          .set({ input_json: step.input_json, output_json: step.output_json })
+          .where("run_id", "=", hidden.run.id)
+          .where("seq", "=", step.seq)
+          .execute();
+      }
+    });
   }
 
   private async withSteps(
@@ -274,18 +353,20 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
       )
       .orderBy("seq")
       .execute();
-    return runs.map((run) => {
-      try {
-        return this.#mapper.toDomain({
-          run,
-          steps: steps.filter(({ run_id }) => run_id === run.id),
-        });
-      } catch (error) {
-        if (error instanceof FlowRunUnreadableException) {
-          return error;
+    return Promise.all(
+      runs.map(async (run) => {
+        try {
+          return this.#mapper.toDomain(
+            { run, steps: steps.filter(({ run_id }) => run_id === run.id) },
+            (await this.secrets.runInputsOf(run.id))?.originals ?? {},
+          );
+        } catch (error) {
+          if (error instanceof FlowRunUnreadableException) {
+            return error;
+          }
+          throw error;
         }
-        throw error;
-      }
-    });
+      }),
+    );
   }
 }

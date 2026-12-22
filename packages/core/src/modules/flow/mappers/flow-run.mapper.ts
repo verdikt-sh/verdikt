@@ -17,8 +17,19 @@ import {
   type FlowSource,
   RUN_STATUSES,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import {
+  type FlowReferenceDomainService,
+  MASK,
+} from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
+import {
+  type MaskWith,
+  RunSecretDomainService,
+  type RunSecretValue,
+} from "@repo/core/modules/flow/domain/services/run-secret/run-secret.domain-service";
 import type { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import {
+  ITEM_JSON,
+  ITEMS_JSON,
   KEPT_RESULTS_JSON,
   MERGE_JSON,
   RECORDED_ANSWER_JSON,
@@ -35,6 +46,12 @@ import { z } from "zod";
 export interface StoredFlowRun {
   run: Selectable<FlowRunTable>;
   steps: readonly Selectable<FlowRunStepTable>[];
+}
+
+export interface HiddenFlowRun {
+  stored: StoredFlowRun;
+  secrets: RunSecretValue[];
+  originals: Record<string, string>;
 }
 
 function columnOf<T>({
@@ -94,14 +111,154 @@ export class FlowRunMapper implements PersistenceMapper<
   StoredFlowRun
 > {
   readonly #snapshotJson: VersionedJson<FlowSnapshot>;
+  readonly #secrets = new RunSecretDomainService();
 
-  public constructor(private readonly stepIds: StepIdDomainService) {
+  public constructor(
+    private readonly stepIds: StepIdDomainService,
+    private readonly references: FlowReferenceDomainService,
+  ) {
     this.#snapshotJson = flowSnapshotJson(this.stepIds);
   }
 
-  public toDomain(stored: StoredFlowRun): FlowRunAggregate {
+  public hidden(run: FlowRunAggregate, maskWith: MaskWith): HiddenFlowRun {
+    const { snapshot } = run;
+    const originals: Record<string, string> = {};
+    const secrets: RunSecretValue[] = [];
+    const inputs = snapshot.inputs.map((input) => {
+      if (!input.secret || input.value === "" || input.value === MASK) {
+        return input;
+      }
+      originals[`input:${input.name}`] = input.value;
+      secrets.push({ name: input.name, value: input.value });
+      return { ...input, value: MASK };
+    });
+    let { argument } = snapshot;
+    if (snapshot.argumentSecret && argument !== "" && argument !== MASK) {
+      originals.argument = argument;
+      secrets.push({
+        name: snapshot.inputs.at(0)?.name ?? null,
+        value: argument,
+      });
+      argument = MASK;
+    }
+    const mask = maskWith(secrets);
+    const listsSecret = (stepId: string): boolean =>
+      this.references.listsSecret(stepId, snapshot);
+    const real = this.toPersistence(run);
+    const steps = real.steps.map((row, index) => {
+      const step = run.steps[index] ?? null;
+      if (step === null) {
+        return row;
+      }
+      const listed = listsSecret(step.stepId);
+      const items =
+        step.items === null
+          ? null
+          : step.items.map((one) =>
+              this.#secrets.hiddenItem(one, listed ? null : mask),
+            );
+      const item =
+        step.item === null
+          ? null
+          : {
+              index: step.item.index,
+              value: this.#secrets.hiddenItem(
+                step.item.value,
+                listed ? null : mask,
+              ),
+            };
+      if (listed && step.items !== null) {
+        originals[`items:${String(step.seq)}`] = ITEMS_JSON.stringify(
+          step.items,
+        );
+      }
+      if (listed && step.item !== null) {
+        originals[`item:${String(step.seq)}`] = ITEM_JSON.stringify(
+          step.item.value,
+        );
+      }
+      return {
+        ...row,
+        input_json:
+          row.input_json === null
+            ? null
+            : STEP_INPUT_JSON.stringify({
+                items,
+                item,
+                args: step.args === null ? null : mask(step.args),
+                keptFrom: step.keptFrom,
+              }),
+        output_json:
+          row.output_json === null
+            ? null
+            : STEP_OUTPUTS_JSON.stringify(
+                this.#secrets.maskedOutputs(step.outputs, mask),
+              ),
+      };
+    });
+    const { kept } = run;
+    const keptHidden =
+      kept === null
+        ? null
+        : {
+            ...kept,
+            items: kept.items.map((one) => {
+              const listed = listsSecret(kept.stepId);
+              if (listed) {
+                originals[`kept:${String(one.index)}`] = ITEM_JSON.stringify(
+                  one.value,
+                );
+              }
+              return {
+                ...one,
+                value: this.#secrets.hiddenItem(
+                  one.value,
+                  listed ? null : mask,
+                ),
+                outputs: this.#secrets.maskedOutputs(one.outputs, mask),
+              };
+            }),
+          };
+    return {
+      stored: {
+        run: {
+          ...real.run,
+          flow_snapshot: this.#snapshotJson.stringify({
+            ...snapshot,
+            argument,
+            inputs,
+          }),
+          kept_results:
+            keptHidden === null
+              ? null
+              : KEPT_RESULTS_JSON.stringify(keptHidden),
+        },
+        steps,
+      },
+      secrets,
+      originals,
+    };
+  }
+
+  public toDomain(
+    stored: StoredFlowRun,
+    originals: Readonly<Record<string, string>> = {},
+  ): FlowRunAggregate {
     const { run, steps } = stored;
     const { flow_source: flowSource, kept_results: keptResults } = run;
+    const snapshot = columnOf({
+      runId: run.id,
+      column: "flow_run.flow_snapshot",
+      read: () => this.#snapshotJson.parse(run.flow_snapshot),
+    });
+    const kept =
+      keptResults === null
+        ? null
+        : columnOf({
+            runId: run.id,
+            column: "flow_run.kept_results",
+            read: () => KEPT_RESULTS_JSON.parse(keptResults),
+          });
     return new FlowRunAggregate({
       id: run.id,
       props: {
@@ -124,23 +281,41 @@ export class FlowRunMapper implements PersistenceMapper<
                 column: "flow_run.flow_source",
                 read: () => FLOW_SOURCE_JSON.parse(flowSource),
               }),
-        snapshot: columnOf({
-          runId: run.id,
-          column: "flow_run.flow_snapshot",
-          read: () => this.#snapshotJson.parse(run.flow_snapshot),
-        }),
+        snapshot: {
+          ...snapshot,
+          argument:
+            snapshot.argumentSecret && snapshot.argument === MASK
+              ? (originals.argument ?? MASK)
+              : snapshot.argument,
+          inputs: snapshot.inputs.map((input) =>
+            input.secret && input.value === MASK
+              ? { ...input, value: originals[`input:${input.name}`] ?? MASK }
+              : input,
+          ),
+        },
         status: run.status,
         steps: steps
           .toSorted((a, b) => a.seq - b.seq)
-          .map((step) => this.stepOf(step)),
+          .map((step) => this.stepOf(step, originals)),
         kept:
-          keptResults === null
+          kept === null
             ? null
-            : columnOf({
-                runId: run.id,
-                column: "flow_run.kept_results",
-                read: () => KEPT_RESULTS_JSON.parse(keptResults),
-              }),
+            : {
+                ...kept,
+                items: kept.items.map((one) => {
+                  const original =
+                    originals[`kept:${String(one.index)}`] ?? null;
+                  return original === null
+                    ? one
+                    : {
+                        ...one,
+                        value: this.#secrets.originalOf(ITEM_JSON, {
+                          original,
+                          stored: one.value,
+                        }),
+                      };
+                }),
+              },
         startedAt: run.started_at,
         endedAt: run.ended_at,
         pausedAt: run.paused_at,
@@ -233,13 +408,26 @@ export class FlowRunMapper implements PersistenceMapper<
     };
   }
 
-  private stepOf(row: Selectable<FlowRunStepTable>): StepRunEntity {
+  private stepOf(
+    row: Selectable<FlowRunStepTable>,
+    originals: Readonly<Record<string, string>>,
+  ): StepRunEntity {
     const {
       output_json: outputJson,
       input_json: inputJson,
       answer_json: answerJson,
       merge_json: mergeJson,
     } = row;
+    const input =
+      inputJson === null
+        ? { items: null, item: null, args: null, keptFrom: null }
+        : columnOf({
+            runId: row.run_id,
+            column: "flow_run_step.input_json",
+            read: () => STEP_INPUT_JSON.parse(inputJson),
+          });
+    const items = originals[`items:${String(row.seq)}`] ?? null;
+    const item = originals[`item:${String(row.seq)}`] ?? null;
     return new StepRunEntity({
       id: StepRunEntity.idOf(row.run_id, row.seq),
       props: {
@@ -257,13 +445,24 @@ export class FlowRunMapper implements PersistenceMapper<
                 column: "flow_run_step.output_json",
                 read: () => STEP_OUTPUTS_JSON.parse(outputJson),
               }),
-        ...(inputJson === null
-          ? { items: null, item: null, args: null, keptFrom: null }
-          : columnOf({
-              runId: row.run_id,
-              column: "flow_run_step.input_json",
-              read: () => STEP_INPUT_JSON.parse(inputJson),
-            })),
+        ...input,
+        items:
+          items === null || input.items === null
+            ? input.items
+            : this.#secrets.originalOf(ITEMS_JSON, {
+                original: items,
+                stored: input.items,
+              }),
+        item:
+          item === null || input.item === null
+            ? input.item
+            : {
+                ...input.item,
+                value: this.#secrets.originalOf(ITEM_JSON, {
+                  original: item,
+                  stored: input.item.value,
+                }),
+              },
         answer:
           answerJson === null
             ? null

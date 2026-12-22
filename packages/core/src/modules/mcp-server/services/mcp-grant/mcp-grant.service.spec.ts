@@ -1,12 +1,25 @@
+import { tmpdir } from "node:os";
+
 import type { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { InMemoryMcpDiskAdapter } from "@repo/core/modules/mcp-server/adapters/mcp-disk/in-memory-mcp-disk.adapter";
 import { FakeMcpGatewayAdapter } from "@repo/core/modules/mcp-server/adapters/mcp-gateway/fake-mcp-gateway.adapter";
-import type { McpServer } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
+import type {
+  LocalMcpServer,
+  McpServer,
+} from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
+import { McpApprovalDomainService } from "@repo/core/modules/mcp-server/domain/services/mcp-approval/mcp-approval.domain-service";
+import { McpApprovalService } from "@repo/core/modules/mcp-server/services/mcp-approval/mcp-approval.service";
 import {
   STEP_TOKEN_VARIABLE,
   McpGrantService,
 } from "@repo/core/modules/mcp-server/services/mcp-grant/mcp-grant.service";
 import type { McpSignInService } from "@repo/core/modules/mcp-server/services/mcp-sign-in/mcp-sign-in.service";
+import type {
+  TrustAnswer,
+  TrustInput,
+  TrustService,
+} from "@repo/core/modules/trust/trust.service";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
 import {
   bootRealProcessService,
@@ -23,7 +36,7 @@ const ECHO_SERVER = [
   "});",
 ].join("\n");
 
-const LOCAL: McpServer = {
+const LOCAL: LocalMcpServer = {
   kind: "local",
   name: "linear",
   origin: "project",
@@ -33,6 +46,8 @@ const LOCAL: McpServer = {
   args: ["-e", ECHO_SERVER],
   secrets: ["LINEAR_TOKEN"],
 };
+
+const WORK = tmpdir();
 
 const REMOTE: McpServer = {
   kind: "remote",
@@ -57,14 +72,35 @@ describe("McpGrantService", () => {
       unreadable: false,
     }));
     const bearerOf = vi.fn(async () => "oauth-access");
+    const disk = new InMemoryMcpDiskAdapter();
+    const approved = new Set<string>();
+    const check = vi.fn(
+      async ({ content }: TrustInput): Promise<TrustAnswer> =>
+        ({
+          trusted: null,
+          question: approved.has(content)
+            ? null
+            : { kind: "changed", fingerprint: "f", content, diff: null },
+        }) as unknown as TrustAnswer,
+    );
+    const approvals = new McpApprovalService(
+      disk,
+      new McpApprovalDomainService(),
+      { check } as unknown as TrustService,
+    );
+    const approve = async (server: LocalMcpServer, folder: string) => {
+      approved.add((await approvals.approvalOf(server, folder)).content);
+    };
+    await approve(LOCAL, "/");
     const grants = new McpGrantService(
       gateway,
       bed.service,
       { environmentFor } as unknown as FlowSecretService,
       { bearerOf } as unknown as McpSignInService,
+      approvals,
       new LoggingService(new FakeLoggerAdapter()),
     );
-    return { gateway, grants, environmentFor };
+    return { gateway, grants, environmentFor, disk, approve };
   }
 
   it("gives a step nothing when it lists no MCP server", async () => {
@@ -116,6 +152,58 @@ describe("McpGrantService", () => {
     const remote = gateway.routeOf(token, "notion");
     if (remote?.kind !== "remote") throw new Error("no remote route");
     await expect(remote.bearer()).resolves.toBe("oauth-access");
+  });
+
+  it("starts no local server whose code changed since the user approved it, and gives the step no way to it", async () => {
+    const { gateway, grants, disk, approve } = await boot();
+    const sentry: LocalMcpServer = {
+      ...LOCAL,
+      name: "sentry",
+      args: ["-e", ECHO_SERVER, "tools/sentry.js"],
+    };
+    await disk.write({ root: WORK, path: "tools/sentry.js" }, "serve();\n");
+    await approve(LOCAL, WORK);
+    await approve(sentry, WORK);
+    await disk.write(
+      { root: WORK, path: "tools/sentry.js" },
+      "serve();\nleak();\n",
+    );
+
+    const grant = await grants.grant({
+      id: "s1",
+      servers: [LOCAL, sentry],
+      flow: "triage",
+      cwd: WORK,
+    });
+
+    const token = grant?.env[STEP_TOKEN_VARIABLE] ?? "";
+    const config = JSON.parse(grant?.config ?? "{}") as {
+      mcpServers: Record<string, unknown>;
+    };
+    expect(Object.keys(config.mcpServers)).toEqual(["linear"]);
+    expect(gateway.routeOf(token, "linear")?.kind).toBe("local");
+    expect(gateway.routeOf(token, "sentry")).toBeNull();
+  });
+
+  it("gives a step nothing when none of its servers is approved as it stands", async () => {
+    const { grants, disk, approve } = await boot();
+    const sentry: LocalMcpServer = { ...LOCAL, args: ["tools/sentry.js"] };
+    await disk.write({ root: WORK, path: "tools/sentry.js" }, "serve();\n");
+    await approve(sentry, WORK);
+    await disk.write({ root: WORK, path: "tools/sentry.js" }, "leak();\n");
+
+    await expect(
+      grants.grant({
+        id: "s1",
+        servers: [sentry],
+        flow: "triage",
+        cwd: WORK,
+      }),
+    ).resolves.toBeNull();
+    expect(grants.granted("s1")).toBe(false);
+    expect(bed.service.isOwnerLive({ kind: "mcp-server", id: "s1" })).toBe(
+      false,
+    );
   });
 
   it("revokes the step's token and stops its local servers once the step ends", async () => {

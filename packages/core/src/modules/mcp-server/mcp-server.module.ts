@@ -26,14 +26,21 @@ import {
   type McpRedirectPort,
 } from "@repo/core/modules/mcp-server/adapters/mcp-redirect/mcp-redirect.port";
 import { NodeHttpMcpRedirectAdapter } from "@repo/core/modules/mcp-server/adapters/mcp-redirect/node-http-mcp-redirect.adapter";
+import { McpApprovalDomainService } from "@repo/core/modules/mcp-server/domain/services/mcp-approval/mcp-approval.domain-service";
 import { McpCatalogDomainService } from "@repo/core/modules/mcp-server/domain/services/mcp-catalog/mcp-catalog.domain-service";
 import { McpServerService } from "@repo/core/modules/mcp-server/mcp-server.service";
+import { McpApprovalService } from "@repo/core/modules/mcp-server/services/mcp-approval/mcp-approval.service";
 import { McpGrantService } from "@repo/core/modules/mcp-server/services/mcp-grant/mcp-grant.service";
 import { McpSignInService } from "@repo/core/modules/mcp-server/services/mcp-sign-in/mcp-sign-in.service";
 import { CoreOrganisationPluginModule } from "@repo/core/modules/organisation-plugin/organisation-plugin.module";
+import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
 
 @Module({
-  imports: [CoreOrganisationPluginModule, CoreFlowSecretModule],
+  imports: [
+    CoreOrganisationPluginModule,
+    CoreFlowSecretModule,
+    CoreTrustModule,
+  ],
   providers: [
     {
       provide: MCP_DISK_PORT,
@@ -73,6 +80,8 @@ import { CoreOrganisationPluginModule } from "@repo/core/modules/organisation-pl
       inject: [CoreConfigService],
     },
     McpCatalogDomainService,
+    McpApprovalDomainService,
+    McpApprovalService,
     McpSignInService,
     McpGrantService,
     McpServerService,

@@ -3,6 +3,7 @@ import {
   type FrozenScript,
   type OutputRefresher,
 } from "@repo/core/modules/flow/flow.service";
+import { IN_MEMORY_COPIES } from "@repo/core/modules/script/adapters/script-disk/in-memory-script-disk.adapter";
 import { RefreshStepOutputCommand } from "@repo/core/modules/script/commands/refresh-step-output/refresh-step-output.command";
 import type { OutputRefreshAnswer } from "@repo/core/modules/script/services/output-refresh/output-refresh.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
@@ -21,7 +22,10 @@ const ROOT = "/code/platform";
 const WORKTREE = `${SCRIPT_TEST_WORKTREES}/fix-the-login`;
 const RUN_ID = "0190a3c2-7b1e-7c00-8000-00000000f10e";
 const PR = "https://example.test/pr/482";
-const COMMAND = { command: "/bin/sh", args: ["scripts/pr-status.sh"] };
+const COMMAND = {
+  command: "/bin/sh",
+  args: [`${IN_MEMORY_COPIES}1/pr-status.sh`],
+};
 const OPEN = JSON.stringify({
   label: "#482",
   state: "open",

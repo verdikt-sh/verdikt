@@ -8,6 +8,7 @@ import {
   FlowService,
   type FrozenScript,
 } from "@repo/core/modules/flow/flow.service";
+import { IN_MEMORY_COPIES } from "@repo/core/modules/script/adapters/script-disk/in-memory-script-disk.adapter";
 import {
   ANSWERED_ASK,
   INVALID_ANSWER,
@@ -130,7 +131,10 @@ describe("NotifyScriptService", () => {
     open();
     const env = await spawned();
 
-    expect(bed.processes.spawned[0]).toMatchObject({ cwd: WORKTREE });
+    expect(bed.processes.spawned[0]).toMatchObject({
+      args: [`${IN_MEMORY_COPIES}1/notify.sh`],
+      cwd: WORKTREE,
+    });
     expect(env).toMatchObject({
       VERDIKT_ASK_ID: ASK_ID,
       VERDIKT_HOOK_TOKEN: expect.any(String),
@@ -198,6 +202,9 @@ describe("NotifyScriptService", () => {
       expect(failed).toHaveBeenCalledWith({ runId: RUN_ID, seq: 3 });
     });
     expect(relayed).not.toHaveBeenCalled();
+    await vi.waitFor(() => {
+      expect(bed.scripts.scratchFolders()).toEqual([]);
+    });
   });
 
   it("never runs a notify: script nobody trusted, and marks the notify failed", async () => {

@@ -1,10 +1,12 @@
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { dirname, isAbsolute, join, normalize, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, normalize, sep } from "node:path";
 
 import { readScriptFile, strictUtf8 } from "@repo/core/libs/fs/script-file";
 import { shownPath } from "@repo/core/libs/paths/shown-path";
 import type {
+  ScriptCopyInput,
+  ScriptCopy,
   ScriptDiskPort,
   ScriptFile,
   ScriptFileInput,
@@ -12,6 +14,10 @@ import type {
 } from "@repo/core/modules/script/adapters/script-disk/script-disk.port";
 
 const SCRATCH_PREFIX = "verdikt-step-test-";
+
+const COPY_PREFIX = "verdikt-script-";
+
+const OWNER_ONLY = 0o600;
 
 export class NodeScriptDiskAdapter implements ScriptDiskPort {
   public async read({ worktree, path }: ScriptFileInput): Promise<ScriptFile> {
@@ -57,6 +63,18 @@ export class NodeScriptDiskAdapter implements ScriptDiskPort {
     } catch {
       return false;
     }
+  }
+
+  public async copyOf({ name, content }: ScriptCopyInput): Promise<ScriptCopy> {
+    const folder = await realpath(await mkdtemp(join(tmpdir(), COPY_PREFIX)));
+    const path = join(folder, basename(name));
+    try {
+      await writeFile(path, content, { mode: OWNER_ONLY, flag: "wx" });
+    } catch (error) {
+      await this.discard(folder);
+      throw error;
+    }
+    return { folder, path };
   }
 
   public async discard(folder: string): Promise<void> {

@@ -13,6 +13,7 @@ import type {
   LocalMcpServer,
   McpServer,
 } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
+import { McpApprovalService } from "@repo/core/modules/mcp-server/services/mcp-approval/mcp-approval.service";
 import { McpSignInService } from "@repo/core/modules/mcp-server/services/mcp-sign-in/mcp-sign-in.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 
@@ -41,6 +42,7 @@ export class McpGrantService {
     private readonly processes: ProcessService,
     private readonly secrets: FlowSecretService,
     private readonly signIns: McpSignInService,
+    private readonly approvals: McpApprovalService,
     private readonly logging: LoggingService,
   ) {}
 
@@ -49,14 +51,18 @@ export class McpGrantService {
       return null;
     }
     await this.revoke(request.id);
-    const { url, token } = await this.admitted(request).catch(
+    const servers = await this.approvedOf(request);
+    if (servers.length === 0) {
+      return null;
+    }
+    const { url, token } = await this.admitted({ ...request, servers }).catch(
       async (error: unknown) => {
         await this.revoke(request.id);
         throw error;
       },
     );
     const mcpServers = Object.fromEntries(
-      request.servers.map(({ name }) => [
+      servers.map(({ name }) => [
         name,
         {
           type: "http",
@@ -80,6 +86,27 @@ export class McpGrantService {
 
   public granted(id: string): boolean {
     return this.revocations.has(id);
+  }
+
+  private async approvedOf({
+    servers,
+    cwd,
+  }: McpGrantRequest): Promise<McpServer[]> {
+    const approved: McpServer[] = [];
+    for (const server of servers) {
+      if (
+        server.kind === "remote" ||
+        (await this.approvals.approved(server, cwd))
+      ) {
+        approved.push(server);
+        continue;
+      }
+      this.logging.warn("an MCP server changed since it was approved", {
+        context: "mcp-grant",
+        server: server.name,
+      });
+    }
+    return approved;
   }
 
   private async admitted(request: McpGrantRequest): Promise<McpAdmission> {

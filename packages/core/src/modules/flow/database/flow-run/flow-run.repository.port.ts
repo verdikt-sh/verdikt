@@ -10,4 +10,5 @@ export interface FlowRunRepositoryPort extends RepositoryPort<FlowRunAggregate> 
   ofTasks(taskIds: readonly string[]): Promise<FlowRunAggregate[]>;
   latestOf(ref: FlowRef): Promise<FlowRunAggregate | null>;
   childrenOf(runIds: readonly string[]): Promise<FlowRunAggregate[]>;
+  hideStoredSecrets(): Promise<void>;
 }

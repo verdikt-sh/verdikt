@@ -86,9 +86,9 @@ export class FlowStepTestService {
       argument: last?.argument ?? "",
       inputs: local.definition.inputs.map((input) => ({
         name: input.name,
-        value: input.secret
-          ? ""
-          : (last?.inputs.get(input.name)?.value ?? exampleOf(input)),
+        value:
+          last?.inputs.get(input.name)?.value ??
+          (input.secret ? "" : exampleOf(input)),
         type: last?.inputs.get(input.name)?.type ?? input.types[0] ?? "text",
         secret: input.secret,
       })),

@@ -167,7 +167,7 @@ export class StepTestService implements OnModuleDestroy {
       ...planned,
       inputs: planned.inputs.map((input) => ({
         ...input,
-        value: inputs?.[input.name] ?? input.value,
+        value: this.givenOf(input, inputs?.[input.name] ?? null),
       })),
     };
     const key = keyOf(target);
@@ -367,46 +367,70 @@ export class StepTestService implements OnModuleDestroy {
       },
     });
     try {
-      const { command, args } = this.interpreters.interpreterOf({
-        content: script.content,
-        path: this.gate.pathOf(script),
-      });
-      const started = await this.processes.start({
-        owner: { kind: "flow-step-test", id: test.key },
-        command,
-        args,
-        cwd,
-        env: {
-          ...secret.env,
-          ...channel.env,
-          VERDIKT_INPUT_ARGUMENTS: plan.argument,
-          VERDIKT_FLOW_DIR: this.gate.folderOf({ script, place: cwd }),
-        },
-        afterExit: "reap",
-        timeoutMs: plan.timeoutMs,
-        input: JSON.stringify({
-          inputs: this.stepInputs.inputsOf(plan),
-          steps: {},
-          task: { id: null, branch: null, worktree: cwd, repo: null },
+      return await this.gate.fromCopy(script, (path) =>
+        this.spawned(test, {
+          plan,
+          cwd,
+          path,
+          env: { ...secret.env, ...channel.env },
         }),
-        onOutput: (piece: OutputPiece) => {
-          this.logs.take(test.buffer, piece);
-          this.published(test);
-        },
-      });
-      this.processIds.set(test, started.id);
-      if (!this.isLive(test)) {
-        await this.processes.reap(started.id);
-      }
-      const exit = await started.exited;
-      return {
-        failure: started.timedOut() ? { kind: "timeout" } : null,
-        exitCode: exit.code,
-        signal: exit.signal,
-      };
+      );
     } finally {
       channel.close();
     }
+  }
+
+  private async spawned(
+    test: LiveTest,
+    {
+      plan,
+      cwd,
+      path,
+      env,
+    }: {
+      plan: StepTestPlan;
+      cwd: string;
+      path: string;
+      env: Record<string, string>;
+    },
+  ): Promise<TestEnd> {
+    const { script } = plan;
+    const { command, args } = this.interpreters.interpreterOf({
+      content: script.content,
+      path,
+    });
+    const started = await this.processes.start({
+      owner: { kind: "flow-step-test", id: test.key },
+      command,
+      args,
+      cwd,
+      env: {
+        ...env,
+        VERDIKT_INPUT_ARGUMENTS: plan.argument,
+        VERDIKT_FLOW_DIR: this.gate.folderOf({ script, place: cwd }),
+      },
+      afterExit: "reap",
+      timeoutMs: plan.timeoutMs,
+      input: JSON.stringify({
+        inputs: this.stepInputs.inputsOf(plan),
+        steps: {},
+        task: { id: null, branch: null, worktree: cwd, repo: null },
+      }),
+      onOutput: (piece: OutputPiece) => {
+        this.logs.take(test.buffer, piece);
+        this.published(test);
+      },
+    });
+    this.processIds.set(test, started.id);
+    if (!this.isLive(test)) {
+      await this.processes.reap(started.id);
+    }
+    const exit = await started.exited;
+    return {
+      failure: started.timedOut() ? { kind: "timeout" } : null,
+      exitCode: exit.code,
+      signal: exit.signal,
+    };
   }
 
   private said(test: LiveTest, text: string): void {
@@ -429,5 +453,12 @@ export class StepTestService implements OnModuleDestroy {
       durationMs: this.clock.now().getTime() - Date.parse(test.view.startedAt),
     };
     this.published(test);
+  }
+
+  private givenOf(input: InputValue, given: string | null): string {
+    if (given === null || (input.secret && given === "")) {
+      return input.value;
+    }
+    return given;
   }
 }

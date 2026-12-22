@@ -183,11 +183,13 @@ const SECRET_MESSAGES = {
   "SECRET.FILE_OFFERED": {
     text: "No keyring on {device}",
     detail:
-      "Secrets go to {file}, in plain text, readable by you only (0600). Anyone who can log in as you, or reads a backup of that folder, can read them.",
+      "Secrets go to {file}, in plain text, readable by you only (0600). Anyone who can log in as you, or reads a backup of that folder, can read them. A secret input typed when a flow starts is kept the same way in flow-run-inputs.json, next to it, as long as its run exists.",
   },
   "SECRET.UNREADABLE": {
     text: "Verdikt could not read the secrets it keeps",
-    detail: "A flow that needs one says so before launch and does not start.",
+    detail:
+      "A flow that needs one says so before launch and does not start. Unlock your keychain, or allow Verdikt when it asks, then read them again. Verdikt never writes over secrets it could not read.",
+    action: "Read again",
   },
   "SECRET.UNREADABLE_NOT_SAVED": {
     text: "Verdikt could not read the secrets it keeps, so it saved nothing.",
