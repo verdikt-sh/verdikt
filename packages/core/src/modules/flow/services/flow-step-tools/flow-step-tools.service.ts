@@ -87,10 +87,10 @@ export class FlowStepToolsService
     }
     const snapshot = run.path().snapshotStep(step.seq);
     if (snapshot?.kind === "workflow") {
-      const copy = await this.workflowSteps.copyOf({ run, seq: step.seq });
-      return copy === null
+      const script = await this.workflowSteps.scriptOf({ run, seq: step.seq });
+      return script === null
         ? null
-        : { config: null, env: {}, workflowScript: copy };
+        : { config: null, env: {}, workflowScript: script };
     }
     if (snapshot?.kind !== "skill" || snapshot.mcp.length === 0) {
       return null;

@@ -2617,4 +2617,62 @@ describe("FlowService with the organisation plugin", () => {
     ).resolves.toMatchObject({ kind: "session" });
     expect(steps).toHaveBeenCalledTimes(1);
   });
+
+  it("turns off the session of a step that reuses a conversation when its Retry can't open, so the next Retry goes on with that conversation", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      {
+        name: "together",
+        text: "steps:\n  - skill: research\n  - skill: northwind:review\n    session: reuse\n",
+      },
+    ]);
+    const sessions = bed.module.get(SessionService);
+    const flows = bed.module.get(FlowService);
+    const server = pluginServerOf(bed.module);
+    const started = async (sessionId: string) => {
+      let args: string[] = [];
+      await sessions.start({ sessionId }, (start) => {
+        args = start.args;
+        return Promise.resolve(null);
+      });
+      return args;
+    };
+    await launched("/together the login");
+    await vi.waitFor(async () => {
+      await expect(
+        bed.queries.execute(new GetFlowRunQuery({ sessionId: SESSION_ID })),
+      ).resolves.not.toBeNull();
+    });
+    const [, conversation] = await started(SESSION_ID);
+    const { runId, step } = await secondStep();
+    const reusing = step?.sessionId ?? "";
+    await started(reusing);
+    await sessions.ended(reusing, null);
+    await vi.waitFor(async () => {
+      const run = await bed.module
+        .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+        .getById(runId);
+      expect(run?.stepAt(1)?.status).toBe("failed");
+    });
+    const live = new Set([reusing]);
+    const processes = bed.module.get(ProcessService);
+    vi.spyOn(processes, "isOwnerLive").mockImplementation(({ id }) =>
+      live.has(id),
+    );
+    vi.spyOn(processes, "reapOwner").mockImplementation(({ id }) => {
+      live.delete(id);
+      return Promise.resolve([]);
+    });
+
+    server.signedIn = false;
+    await flows.rerunStep({ runId, seq: 1 });
+    expect(sessions.isLive(reusing)).toBe(false);
+    server.signedIn = true;
+    const target = await flows.rerunStep({ runId, seq: 1 });
+
+    const next = target?.kind === "session" ? target.sessionId : "";
+    expect((await started(next)).slice(0, 2)).toEqual([
+      "--resume",
+      conversation,
+    ]);
+  });
 });

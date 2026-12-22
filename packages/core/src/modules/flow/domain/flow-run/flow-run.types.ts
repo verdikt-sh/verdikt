@@ -21,6 +21,7 @@ import type {
   VariantStep,
   VariantPlace,
 } from "@repo/core/modules/flow/domain/flow/variant.types";
+import type { WorkflowResume } from "@repo/core/modules/flow/domain/flow/workflow-step.types";
 
 export interface RunParent {
   runId: string;
@@ -238,6 +239,7 @@ export interface SkipInput {
 export interface RestartInput {
   index: number;
   args: string | null;
+  workflowRun?: WorkflowResume | null;
   nextSessionId: string | null;
   at: Date;
 }

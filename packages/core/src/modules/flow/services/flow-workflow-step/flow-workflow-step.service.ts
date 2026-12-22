@@ -15,7 +15,10 @@ import { FlowStepFailureService } from "@repo/core/modules/flow/services/flow-st
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { WorkflowRunStartedEvent } from "@repo/core/modules/session/domain/session/workflow-run-started.event";
-import { SessionService } from "@repo/core/modules/session/session.service";
+import {
+  SessionService,
+  type SessionToolGrant,
+} from "@repo/core/modules/session/session.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 
 export interface WorkflowStepAt {
@@ -26,7 +29,13 @@ export interface WorkflowStepAt {
 export interface WorkflowReplyEnd extends WorkflowStepAt {
   sessionId: string;
   marker: boolean;
+  waited: boolean;
 }
+
+export type WorkflowReplyOutcome =
+  | { kind: "running" }
+  | { kind: "late" }
+  | { kind: "over"; end: ScriptStepEndInput };
 
 @Injectable()
 @EventsHandler(WorkflowRunStartedEvent)
@@ -80,7 +89,10 @@ export class FlowWorkflowStepService implements IEventHandler<WorkflowRunStarted
     }
   }
 
-  public async copyOf({ run, seq }: WorkflowStepAt): Promise<string | null> {
+  public async scriptOf({
+    run,
+    seq,
+  }: WorkflowStepAt): Promise<SessionToolGrant["workflowScript"]> {
     const step = run.path().snapshotStep(seq);
     if (step?.kind !== "workflow") {
       return null;
@@ -99,10 +111,10 @@ export class FlowWorkflowStepService implements IEventHandler<WorkflowRunStarted
       });
       return null;
     }
-    return this.sessions.placeWorkflowScript({
+    return {
       stepRunId: StepRunEntity.idOf(run.id, seq),
       bytes: script.content,
-    });
+    };
   }
 
   public async ended({
@@ -110,10 +122,11 @@ export class FlowWorkflowStepService implements IEventHandler<WorkflowRunStarted
     seq,
     sessionId,
     marker,
-  }: WorkflowReplyEnd): Promise<ScriptStepEndInput | null> {
+    waited,
+  }: WorkflowReplyEnd): Promise<WorkflowReplyOutcome> {
     const step = run.path().snapshotStep(seq);
     if (step?.kind !== "workflow") {
-      return null;
+      return { kind: "running" };
     }
     const end = await this.sessions.workflowEndOf({
       sessionId,
@@ -131,7 +144,14 @@ export class FlowWorkflowStepService implements IEventHandler<WorkflowRunStarted
         seq,
         end: end.kind,
       });
-      return null;
+      return { kind: "running" };
+    }
+    if (outcome.kind === "late" && !waited) {
+      this.logger.info(
+        "a workflow step waits for the summary of its workflow",
+        { runId: run.id, seq, reason: outcome.reason },
+      );
+      return { kind: "late" };
     }
     const refusal =
       outcome.kind === "result"
@@ -140,25 +160,31 @@ export class FlowWorkflowStepService implements IEventHandler<WorkflowRunStarted
             value: outcome.value,
           })
         : outcome.reason;
-    if (outcome.kind === "failed" || refusal !== null) {
+    if (outcome.kind !== "result" || refusal !== null) {
       this.logger.warn("a workflow step failed", {
         runId: run.id,
         seq,
         reason: refusal,
       });
       return {
-        runId: run.id,
-        seq,
-        status: "failed",
-        outputs: {},
-        failure: refusal,
+        kind: "over",
+        end: {
+          runId: run.id,
+          seq,
+          status: "failed",
+          outputs: {},
+          failure: refusal,
+        },
       };
     }
     return {
-      runId: run.id,
-      seq,
-      status: "success",
-      outputs: { [WORKFLOW_OUTPUT]: outcome.value },
+      kind: "over",
+      end: {
+        runId: run.id,
+        seq,
+        status: "success",
+        outputs: { [WORKFLOW_OUTPUT]: outcome.value },
+      },
     };
   }
 }

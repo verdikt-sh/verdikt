@@ -6,11 +6,15 @@ import type {
   StepOutputs,
 } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import { ANSWERER_KINDS } from "@repo/core/modules/flow/domain/flow/answerer.types";
+import { FlowRunUnreadableException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type { ItemValue } from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
   MERGE_FAILURES,
   type MergeReport,
 } from "@repo/core/modules/flow/domain/flow/merge.types";
+import type { WorkflowResume } from "@repo/core/modules/flow/domain/flow/workflow-step.types";
+import type { FlowRunStepTable } from "@repo/db/sqlite/tables/flow-run-step.table";
+import type { Selectable } from "kysely";
 import { z } from "zod";
 
 export const STEP_OUTPUTS_JSON = versionedJson<StepOutputs>(
@@ -112,3 +116,36 @@ export const MERGE_JSON = versionedJson<MergeReport>(
     failure: z.enum(MERGE_FAILURES).nullable(),
   }),
 );
+
+export function workflowRunOf(
+  row: Pick<
+    Selectable<FlowRunStepTable>,
+    "workflow_run_id" | "workflow_session_id" | "session_id"
+  >,
+): WorkflowResume | null {
+  const runId = row.workflow_run_id;
+  const sessionId = row.workflow_session_id ?? row.session_id;
+  return runId === null || sessionId === null ? null : { sessionId, runId };
+}
+
+export function columnOf<T>({
+  runId,
+  column,
+  read,
+}: {
+  runId: string;
+  column: string;
+  read: () => T;
+}): T {
+  try {
+    return read();
+  } catch (error) {
+    throw new FlowRunUnreadableException(
+      `the flow run ${runId} cannot be read: its ${column} does not parse`,
+      {
+        ...(error instanceof Error ? { cause: error } : {}),
+        metadata: { runId, column },
+      },
+    );
+  }
+}

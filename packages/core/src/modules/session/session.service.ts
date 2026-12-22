@@ -43,7 +43,6 @@ import type {
   WorkflowEnd,
   WorkflowEndInput,
   WorkflowPhasesOf,
-  WorkflowScriptCopy,
 } from "@repo/core/modules/session/domain/session/session.types";
 import {
   SessionAgentService,
@@ -197,8 +196,8 @@ export class SessionService implements OnApplicationBootstrap {
     this.locks = locks;
   }
 
-  public placeWorkflowScript(copy: WorkflowScriptCopy): Promise<string> {
-    return this.workflowRuns.placeScript(copy);
+  public workflowScriptPathOf(stepRunId: string): string {
+    return this.workflowRuns.scriptPathOf(stepRunId);
   }
 
   public workflowEndOf(input: WorkflowEndInput): Promise<WorkflowEnd> {

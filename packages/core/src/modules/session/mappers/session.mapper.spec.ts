@@ -29,6 +29,7 @@ const ROW: Selectable<SessionTable> = {
   agent: "codex",
   last_active_at: AT,
   archived_at: AT,
+  first_started_at: new Date("2026-01-01T00:00:00Z"),
   created_at: AT,
   updated_at: AT,
 };
@@ -49,6 +50,14 @@ describe("SessionMapper", () => {
 
     expect(session.effort).toBe("high");
     expect(session.permissionMode).toBe("ask");
+  });
+
+  it("takes the creation of a session for its first start when it started before that was kept", () => {
+    const session = mapper.toDomain({ ...ROW, first_started_at: null });
+
+    session.start(new Date("2026-11-17T10:00:00.000Z"));
+
+    expect(session.firstStartedAt).toEqual(AT);
   });
 
   it("reads a session kept before agents were recorded, or with an agent it does not know, as a Claude session", () => {

@@ -1539,6 +1539,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
   public restart({
     index,
     args,
+    workflowRun = null,
     nextSessionId,
     at,
   }: RestartInput): GoneOn | null {
@@ -1553,12 +1554,16 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     this.endsUnfinished(at);
     this.reopens(at);
     const skill = runsInSession(this.props.snapshot.steps[index]);
-    return this.entersStep({
+    const gone = this.entersStep({
       index,
       sessionId: this.sessionFor(index, nextSessionId),
       args: skill ? args : null,
       at,
     });
+    if (gone.kind === "next" && workflowRun !== null) {
+      gone.step.resumesWorkflow(workflowRun, at);
+    }
+    return gone;
   }
 
   public pause(at: Date): boolean {

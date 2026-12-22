@@ -45,6 +45,15 @@ describe("SessionAggregate", () => {
     });
   });
 
+  it("keeps when it first started", () => {
+    const fresh = session();
+
+    fresh.start(LATER);
+    fresh.start(new Date("2026-11-16T11:00:00.000Z"));
+
+    expect(fresh.firstStartedAt).toEqual(LATER);
+  });
+
   it("cuts its title at 120 characters", () => {
     expect(session("x".repeat(130)).title).toBe("x".repeat(120));
   });

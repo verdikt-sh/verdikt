@@ -8,6 +8,7 @@ import {
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
+import { FlowSummaryWaitService } from "@repo/core/modules/flow/services/flow-summary-wait/flow-summary-wait.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { SessionEndedEvent } from "@repo/core/modules/session/domain/session/session-ended.event";
@@ -59,6 +60,7 @@ export class FlowStepFailureService implements IEventHandler<SessionEndedEvent> 
     private readonly notice: FlowRunNoticeService,
     private readonly queue: FlowRunQueueService,
     private readonly clock: ClockService,
+    private readonly waits: FlowSummaryWaitService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -72,6 +74,8 @@ export class FlowStepFailureService implements IEventHandler<SessionEndedEvent> 
         return;
       }
       const { runId, seq } = step;
+      await this.queue.queued(runId, () => Promise.resolve());
+      await this.waits.checksLast(sessionId);
       const reason = endingOf(exit);
       const failed = await this.applied(
         runId,
