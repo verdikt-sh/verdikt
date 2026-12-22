@@ -19,6 +19,7 @@ export const flowStepSchema = z.strictObject({
     "choose",
     "merge",
     "flow",
+    "workflow",
     "unknown",
   ]),
   next: z.array(flowStepEdgeSchema),

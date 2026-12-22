@@ -610,6 +610,7 @@ describe("FlowService", () => {
             join: null,
             resolving: null,
             agent: "claude",
+            workflow: null,
             sub: null,
           },
           {
@@ -629,6 +630,7 @@ describe("FlowService", () => {
             join: null,
             resolving: null,
             agent: "claude",
+            workflow: null,
             sub: null,
           },
         ],
@@ -673,6 +675,7 @@ describe("FlowService", () => {
         join: null,
         resolving: null,
         agent: "claude",
+        workflow: null,
         sub: null,
       },
       {
@@ -692,6 +695,7 @@ describe("FlowService", () => {
         join: null,
         resolving: null,
         agent: "claude",
+        workflow: null,
         sub: null,
       },
     ]);

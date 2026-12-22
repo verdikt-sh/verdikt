@@ -31,6 +31,12 @@ import {
   TRANSCRIPT_PORT,
   type TranscriptPort,
 } from "@repo/core/modules/session/adapters/transcript/transcript.port";
+import { ClaudeWorkflowRunAdapter } from "@repo/core/modules/session/adapters/workflow-run/claude-workflow-run.adapter";
+import { FakeWorkflowRunAdapter } from "@repo/core/modules/session/adapters/workflow-run/fake-workflow-run.adapter";
+import {
+  WORKFLOW_RUN_PORT,
+  type WorkflowRunPort,
+} from "@repo/core/modules/session/adapters/workflow-run/workflow-run.port";
 import { ArchiveSessionCommandHandler } from "@repo/core/modules/session/commands/archive-session/archive-session.command-handler";
 import { CreateSessionCommandHandler } from "@repo/core/modules/session/commands/create-session/create-session.command-handler";
 import { MarkSessionUnreadCommandHandler } from "@repo/core/modules/session/commands/mark-session-unread/mark-session-unread.command-handler";
@@ -53,6 +59,7 @@ import { SessionStartDomainService } from "@repo/core/modules/session/domain/ser
 import { SessionStatusDomainService } from "@repo/core/modules/session/domain/services/session-status/session-status.domain-service";
 import { SkillCallDomainService } from "@repo/core/modules/session/domain/services/skill-call/skill-call.domain-service";
 import { StepOutputDomainService } from "@repo/core/modules/session/domain/services/step-output/step-output.domain-service";
+import { WorkflowJournalDomainService } from "@repo/core/modules/session/domain/services/workflow-journal/workflow-journal.domain-service";
 import { GetAgentInstructionQueryHandler } from "@repo/core/modules/session/queries/get-agent-instruction/get-agent-instruction.query-handler";
 import { GetSessionScreenQueryHandler } from "@repo/core/modules/session/queries/get-session-screen/get-session-screen.query-handler";
 import { SessionAgentService } from "@repo/core/modules/session/services/session-agent/session-agent.service";
@@ -83,6 +90,7 @@ import { SessionStatusService } from "@repo/core/modules/session/services/sessio
 import { SessionTitleService } from "@repo/core/modules/session/services/session-title/session-title.service";
 import { SessionUsageService } from "@repo/core/modules/session/services/session-usage/session-usage.service";
 import { SessionViewService } from "@repo/core/modules/session/services/session-view/session-view.service";
+import { SessionWorkflowRunService } from "@repo/core/modules/session/services/session-workflow-run/session-workflow-run.service";
 import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 
@@ -134,6 +142,16 @@ import { SessionService } from "@repo/core/modules/session/session.service";
       inject: [CoreConfigService],
     },
     {
+      provide: WORKFLOW_RUN_PORT,
+      useFactory: (config: CoreConfigService): WorkflowRunPort =>
+        config.getAdapterMode() === "fake"
+          ? new FakeWorkflowRunAdapter()
+          : new ClaudeWorkflowRunAdapter({
+              root: join(dirname(config.getSqlitePath()), "workflows"),
+            }),
+      inject: [CoreConfigService],
+    },
+    {
       provide: CONVERSATION_STORE_PORT,
       useFactory: (config: CoreConfigService): ConversationStorePort =>
         config.getAdapterMode() === "fake"
@@ -160,6 +178,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SkillCallDomainService,
     FrictionSentenceDomainService,
     StepOutputDomainService,
+    WorkflowJournalDomainService,
     SessionPluginsService,
     SessionLaunchService,
     SessionAgentService,
@@ -175,6 +194,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionReplyFinishService,
     SessionUsageService,
     SessionHooksService,
+    SessionWorkflowRunService,
     SessionCommandChannelService,
     SessionScreenService,
     SessionService,

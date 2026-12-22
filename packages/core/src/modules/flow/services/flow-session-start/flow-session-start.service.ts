@@ -78,9 +78,15 @@ export class FlowSessionStartService {
     if (head === null || head.sessionId !== session.id) {
       return { session: null, flowStep: this.scriptSteps.startedHead(run, at) };
     }
-    const first = this.scriptSteps.startAt(run, head.seq);
     let created: SessionView;
     try {
+      const first = await this.scriptSteps.startAt(run, head.seq);
+      if (first === null) {
+        throw new ArgumentInvalidException(
+          "the workflow of the first step is not approved",
+          { metadata: { sessionId: session.id } },
+        );
+      }
       created = await this.sessions.create(
         {
           ...session,

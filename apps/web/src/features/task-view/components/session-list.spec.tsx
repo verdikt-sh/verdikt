@@ -106,6 +106,7 @@ async function showList({
 function stepIn(seq: number, sessionId: string | null): TaskRunStep {
   return {
     agent: sessionId === null ? null : "claude",
+    workflow: null,
     seq,
     stepId: `step-${String(seq)}`,
     round: 0,

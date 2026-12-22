@@ -14,6 +14,7 @@ import type {
   SubFlowRun,
   SuggestInput,
   TaskRun,
+  WorkflowPhase,
 } from "@repo/sdk";
 import {
   keepPreviousData,
@@ -40,9 +41,11 @@ import {
   stepsOfRunQuery,
   taskListQuery,
   taskRunsQuery,
+  workflowPhasesQuery,
 } from "~/lib/host-queries";
 import { subFlowAt } from "~/lib/step-runs";
 import { tellStepStartWaiting } from "~/lib/step-starts";
+import type { WorkflowStepShown } from "~/lib/workflow-status";
 
 type FlowRunAt = {
   run: FlowRun | null;
@@ -50,6 +53,8 @@ type FlowRunAt = {
 };
 
 const NO_RUNS: readonly TaskRun[] = [];
+const NO_PHASES: readonly WorkflowPhase[] = [];
+const NO_STEP: WorkflowStepShown = { runId: "", seq: 0, running: false };
 
 export function useFlows(repoId: string | null): {
   flows: FlowSummary[];
@@ -197,6 +202,31 @@ export function useStepsOfRuns(
   return useQueries({
     queries: runIds.map((runId) => stepsOfRunQuery(runId)),
   }).map((result) => result.data ?? null);
+}
+
+export function useWorkflowPhases(
+  step: WorkflowStepShown | null,
+): readonly WorkflowPhase[] {
+  return (
+    useQuery({
+      ...workflowPhasesQuery(step ?? NO_STEP),
+      enabled: step !== null,
+    }).data?.phases ?? NO_PHASES
+  );
+}
+
+export function useWorkflowPhasesOf(
+  steps: readonly WorkflowStepShown[],
+): (step: { runId: string; seq: number }) => readonly WorkflowPhase[] {
+  const read = useQueries({
+    queries: steps.map((step) => workflowPhasesQuery(step)),
+  });
+  return ({ runId, seq }) => {
+    const at = steps.findIndex(
+      (step) => step.runId === runId && step.seq === seq,
+    );
+    return read[at]?.data?.phases ?? NO_PHASES;
+  };
 }
 
 function flowRunAt(

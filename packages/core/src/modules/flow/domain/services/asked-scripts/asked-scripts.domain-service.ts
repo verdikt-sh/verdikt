@@ -21,7 +21,9 @@ export class AskedScriptsDomainService {
       played.kind === "flow" ? [played, ...played.flow.steps] : [played],
     )) {
       const frozen = [
-        ...(step.kind === "script" ? [step.script] : []),
+        ...(step.kind === "script" || step.kind === "workflow"
+          ? [step.script]
+          : []),
         ...(step.notify === null ? [] : [step.notify.script]),
         ...(step.outputs ?? []).flatMap(({ refresh }) =>
           refresh === null ? [] : [refresh],

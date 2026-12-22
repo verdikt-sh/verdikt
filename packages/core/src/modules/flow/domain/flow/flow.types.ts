@@ -12,6 +12,10 @@ import type {
   VariantRules,
 } from "@repo/core/modules/flow/domain/flow/variant.types";
 import type {
+  FlowWorkflowStep,
+  SnapshotWorkflowStep,
+} from "@repo/core/modules/flow/domain/flow/workflow-step.types";
+import type {
   McpDeclarations,
   McpServer,
 } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
@@ -264,6 +268,7 @@ export type Step =
   | ChooseStep
   | MergeStep
   | FlowStep
+  | FlowWorkflowStep
   | UnknownStep;
 
 export type ScriptPresence = "file" | "link" | "missing" | "other";
@@ -424,7 +429,8 @@ export type SnapshotStep =
   | SnapshotAskStep
   | SnapshotChooseStep
   | SnapshotMergeStep
-  | SnapshotFlowStep;
+  | SnapshotFlowStep
+  | SnapshotWorkflowStep;
 
 export interface FlowSnapshotLaunch {
   permissionMode: SessionPermissionMode;

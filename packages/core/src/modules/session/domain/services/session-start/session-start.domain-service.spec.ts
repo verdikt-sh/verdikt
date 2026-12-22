@@ -56,6 +56,7 @@ describe("SessionStartDomainService", () => {
         lockedFolder: null,
         pluginDirs: [],
         mcpConfig: null,
+        workflowScript: null,
       }),
     ).toEqual([
       "--session-id",
@@ -83,6 +84,7 @@ describe("SessionStartDomainService", () => {
       lockedFolder: null,
       pluginDirs: [],
       mcpConfig: config,
+      workflowScript: null,
     });
 
     expect(args).toContain("--mcp-config");
@@ -103,6 +105,7 @@ describe("SessionStartDomainService", () => {
         "/data/agent-plugin",
       ],
       mcpConfig: null,
+      workflowScript: null,
     };
     const started = session();
     started.start(AT);
@@ -149,6 +152,7 @@ describe("SessionStartDomainService", () => {
         lockedFolder: null,
         pluginDirs: [],
         mcpConfig: null,
+        workflowScript: null,
       }),
     ).toEqual([
       "--resume",
@@ -184,6 +188,7 @@ describe("SessionStartDomainService", () => {
         lockedFolder: null,
         pluginDirs: [],
         mcpConfig: null,
+        workflowScript: null,
       });
 
       expect(args.slice(2, -6)).toEqual(flags);
@@ -200,6 +205,7 @@ describe("SessionStartDomainService", () => {
       lockedFolder: null,
       pluginDirs: [],
       mcpConfig: null,
+      workflowScript: null,
     });
 
     expect(args).not.toContain("--effort");
@@ -225,6 +231,7 @@ describe("SessionStartDomainService", () => {
       lockedFolder: null,
       pluginDirs: [],
       mcpConfig: null,
+      workflowScript: null,
     });
     const refused = builder.argumentsOf(session({ fastMode: true }), {
       effort: "high",
@@ -235,6 +242,7 @@ describe("SessionStartDomainService", () => {
       lockedFolder: null,
       pluginDirs: [],
       mcpConfig: null,
+      workflowScript: null,
     });
 
     expect(fast.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -252,6 +260,7 @@ describe("SessionStartDomainService", () => {
       lockedFolder: null,
       pluginDirs: [],
       mcpConfig: null,
+      workflowScript: null,
     });
     const plain = builder.argumentsOf(session(), {
       effort: "high",
@@ -262,6 +271,7 @@ describe("SessionStartDomainService", () => {
       lockedFolder: null,
       pluginDirs: [],
       mcpConfig: null,
+      workflowScript: null,
     });
 
     expect(themed.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -283,6 +293,7 @@ describe("SessionStartDomainService", () => {
       lockedFolder: folder,
       pluginDirs: [],
       mcpConfig: null,
+      workflowScript: null,
     });
 
     expect(args.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -304,6 +315,62 @@ describe("SessionStartDomainService", () => {
     });
   });
 
+  it("lets a workflow session call the Workflow tool and read its copy, beside the lock's Edit rule, in the one --settings", () => {
+    const folder =
+      "/worktrees/platform/ship-the-sync/.verdikt/tasks/ship-the-sync";
+    const copy = "/data/verdikt/workflows/run-1/0/ship-deep.js";
+    const args = builder.argumentsOf(session(), {
+      effort: "high",
+      fastMode: false,
+      hooksUrl: null,
+      hookEvents: [],
+      theme: null,
+      lockedFolder: folder,
+      pluginDirs: [],
+      mcpConfig: null,
+      workflowScript: copy,
+    });
+
+    const settings: unknown = JSON.parse(
+      args[args.indexOf("--settings") + 1] ?? "",
+    );
+    expect(settings).toEqual({
+      permissions: {
+        deny: [`Edit(/${folder}/**)`],
+        allow: ["Workflow", `Read(/${copy})`],
+      },
+      sandbox: {
+        enabled: true,
+        allowUnsandboxedCommands: false,
+        failIfUnavailable: true,
+        filesystem: { denyWrite: [folder] },
+        network: { allowedDomains: ["*"] },
+      },
+    });
+  });
+
+  it("gives a workflow session without a locked folder only the Workflow rule", () => {
+    const copy = "/data/verdikt/workflows/run-1/0/ship-deep.js";
+    const args = builder.argumentsOf(session(), {
+      effort: "high",
+      fastMode: false,
+      hooksUrl: null,
+      hookEvents: [],
+      theme: null,
+      lockedFolder: null,
+      pluginDirs: [],
+      mcpConfig: null,
+      workflowScript: copy,
+    });
+
+    const settings: unknown = JSON.parse(
+      args[args.indexOf("--settings") + 1] ?? "",
+    );
+    expect(settings).toEqual({
+      permissions: { allow: ["Workflow", `Read(/${copy})`] },
+    });
+  });
+
   it("declares the eleven hooks in the one --settings, each posting to its own path with the token read from the environment", () => {
     const args = builder.argumentsOf(session(), {
       effort: "high",
@@ -314,6 +381,7 @@ describe("SessionStartDomainService", () => {
       lockedFolder: null,
       pluginDirs: [],
       mcpConfig: null,
+      workflowScript: null,
     });
 
     expect(args.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -353,6 +421,7 @@ describe("SessionStartDomainService", () => {
       lockedFolder: null,
       pluginDirs: [],
       mcpConfig: null,
+      workflowScript: null,
     });
 
     const settings = z
@@ -387,6 +456,7 @@ describe("SessionStartDomainService", () => {
       lockedFolder: null,
       pluginDirs: [],
       mcpConfig: null,
+      workflowScript: null,
     });
 
     const settings: unknown = JSON.parse(
@@ -406,6 +476,7 @@ describe("SessionStartDomainService", () => {
       lockedFolder: null,
       pluginDirs: [],
       mcpConfig: null,
+      workflowScript: null,
     } as const;
     const first = builder.argumentsOf(session(), options);
     const started = session();
@@ -442,6 +513,7 @@ describe("SessionStartDomainService", () => {
       lockedFolder: null,
       pluginDirs: [],
       mcpConfig: null,
+      workflowScript: null,
     });
 
     expect(args.slice(-2)).toEqual(["--", prompt]);
@@ -457,6 +529,7 @@ describe("SessionStartDomainService", () => {
       lockedFolder: null,
       pluginDirs: [],
       mcpConfig: null,
+      workflowScript: null,
     } as const;
     const step = {
       seq: 1,

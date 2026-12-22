@@ -20,6 +20,7 @@ export interface FlowRunStepTable {
   failure: string | null;
   start_commit: string | null;
   merge_json: string | null;
+  workflow_run_id: string | null;
 }
 
 export const FLOW_RUN_STEP_COLUMNS = {
@@ -41,4 +42,5 @@ export const FLOW_RUN_STEP_COLUMNS = {
   failure: { kind: "text", nullable: true, optional: true },
   start_commit: { kind: "text", nullable: true, optional: true },
   merge_json: { kind: "text", nullable: true, optional: true },
+  workflow_run_id: { kind: "text", nullable: true, optional: true },
 } as const satisfies TableColumns<FlowRunStepTable>;

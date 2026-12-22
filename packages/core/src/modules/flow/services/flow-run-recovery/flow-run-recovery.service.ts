@@ -5,6 +5,7 @@ import {
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
 import { SubFlowService } from "@repo/core/modules/flow/services/sub-flow/sub-flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -84,7 +85,7 @@ export class FlowRunRecoveryService {
     if (
       current !== null &&
       current.seq > 0 &&
-      run.path().snapshotStep(current.seq)?.kind === "skill" &&
+      runsInSession(run.path().snapshotStep(current.seq)) &&
       (current.sessionId === null ||
         (await this.sessions.titleOf(current.sessionId)) === null)
     ) {

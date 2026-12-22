@@ -1184,6 +1184,8 @@ describe("FlowRunViewService, a flow: step", () => {
               join: null,
               resolving: null,
               agent: "claude",
+
+              workflow: null,
             },
           ],
         },

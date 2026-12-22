@@ -172,6 +172,27 @@ describe("FlowStartCheckService, through FlowService", () => {
     ]);
   });
 
+  it("asks about the .js a workflow: step runs, from the flows folder", async () => {
+    const WORKFLOW = 'export const meta = { name: "ship-deep" };\n';
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "shipped", text: "steps:\n  - workflow: ship-deep\n" },
+    ]);
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, {
+      ".verdikt/flows/ship-deep.js": WORKFLOW,
+    });
+
+    const check = await prepared("/shipped add a button");
+
+    expect(check.questions).toEqual([
+      expect.objectContaining({
+        level: "project",
+        script: ".verdikt/flows/ship-deep.js",
+        reason: "new",
+        content: WORKFLOW,
+      }),
+    ]);
+  });
+
   it("names each command a script requires that is on no folder of the agent's PATH", async () => {
     const { missing } = await prepared("/checked");
 

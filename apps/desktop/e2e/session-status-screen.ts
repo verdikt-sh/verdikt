@@ -107,6 +107,28 @@ export async function typeBigHook(
   });
 }
 
+export async function typeWorkflowStart(
+  page: Page,
+  workflow: { runId: string; phases: string },
+): Promise<void> {
+  await page.keyboard.type(
+    `workflow-start ${workflow.runId} ${workflow.phases}`,
+  );
+  await page.keyboard.press("Enter");
+  await expect(terminalScreen(page)).toContainText(
+    `workflow-started:${workflow.runId}`,
+  );
+}
+
+export async function typeWorkflowEnd(
+  page: Page,
+  workflow: { runId: string; result: string | null },
+): Promise<void> {
+  const result = workflow.result === null ? "" : ` ${workflow.result}`;
+  await page.keyboard.type(`workflow-end ${workflow.runId}${result}`);
+  await page.keyboard.press("Enter");
+}
+
 export async function typeCrash(page: Page): Promise<void> {
   await page.keyboard.type("crash");
   await page.keyboard.press("Enter");

@@ -15,6 +15,7 @@ import type {
   FlowLaunch,
   SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
 import {
   type AskedLevel,
   type AskedScript,
@@ -209,9 +210,7 @@ export class FlowStartCheckService {
 
   private agentsOf(launch: FlowLaunch): string[] {
     return this.playedOf(launch).flatMap((step) =>
-      step.kind === "skill"
-        ? (this.agents.otherThanTask(step.agent) ?? [])
-        : [],
+      runsInSession(step) ? (this.agents.otherThanTask(step.agent) ?? []) : [],
     );
   }
 

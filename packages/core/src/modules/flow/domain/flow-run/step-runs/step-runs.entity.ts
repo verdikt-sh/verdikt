@@ -20,6 +20,7 @@ import {
   type SnapshotChooseStep,
   type StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
 import type { VariantValues } from "@repo/core/modules/flow/domain/flow/variant.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
@@ -288,7 +289,9 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
       ({ id }) => id === play?.stepId,
     );
     const kind: VariantKind =
-      played?.kind === "script" || played?.kind === "flow"
+      played?.kind === "script" ||
+      played?.kind === "flow" ||
+      played?.kind === "workflow"
         ? played.kind
         : "skill";
     const flow = played?.kind === "flow" ? played.flow : null;
@@ -304,7 +307,9 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
                 agent:
                   played?.kind === "skill"
                     ? overrides.applied(played, one.item.value).agent
-                    : null,
+                    : runsInSession(played)
+                      ? played.agent
+                      : null,
                 flow: flow?.ref.name ?? null,
                 stepCount: flow?.steps.length ?? null,
                 minutes: minutesOf(one),
@@ -330,9 +335,9 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
         { metadata: { runId, index } },
       );
     }
-    const { id: stepId, foreach, kind } = snapshotStep;
+    const { id: stepId, foreach } = snapshotStep;
     const suspended = suspension.suspends(snapshotStep);
-    const opened = kind === "skill" && !suspended ? sessionId : null;
+    const opened = runsInSession(snapshotStep) && !suspended ? sessionId : null;
     const seq = (steps.at(-1)?.seq ?? -1) + 1;
     const round = this.roundOf(stepId);
     const items =
@@ -410,7 +415,7 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
       ({ id }) => id === parent.stepId,
     );
     const opens =
-      step?.kind === "skill" && !suspension.suspends(step) ? sessionId : null;
+      runsInSession(step) && !suspension.suspends(step) ? sessionId : null;
     return parent.itemRun({
       runId: this.id,
       index,

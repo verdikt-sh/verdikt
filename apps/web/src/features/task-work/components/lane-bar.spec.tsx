@@ -18,6 +18,7 @@ function stepRun(seq: number, more: Partial<StepRun>): StepRun {
   return {
     seq,
     stepId: "parts",
+    workflow: null,
     round: 0,
     looped: false,
     kept: false,

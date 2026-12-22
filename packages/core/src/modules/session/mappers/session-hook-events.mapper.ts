@@ -29,6 +29,9 @@ export function hookEventsOf(
     return [new SessionPromptSubmittedEvent(taskId, sessionId, stepIndex)];
   }
   if (event === "Stop") {
+    if (facts.workflowRunning) {
+      return [];
+    }
     return [
       new SessionReplyEndedEvent(
         taskId,

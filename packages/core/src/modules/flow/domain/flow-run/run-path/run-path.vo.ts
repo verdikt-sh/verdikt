@@ -9,6 +9,7 @@ import {
   type SnapshotStep,
   type StepRoute,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { StepOrderVO } from "@repo/core/modules/flow/domain/step-order/step-order.vo";
 
@@ -153,7 +154,7 @@ export class RunPathVO extends ValueObject<RunPathProps> {
       return [];
     }
     const texts = [
-      step.kind === "skill" ? step.args : null,
+      runsInSession(step) ? step.args : null,
       step.kind === "ask" || step.kind === "choose" ? step.question : null,
       step.foreach,
     ];

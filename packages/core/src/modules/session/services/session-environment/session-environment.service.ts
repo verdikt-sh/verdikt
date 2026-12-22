@@ -3,8 +3,9 @@ import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
 export interface SessionToolGrant {
-  config: string;
+  config: string | null;
   env: Record<string, string>;
+  workflowScript: string | null;
 }
 
 export interface SessionTools {

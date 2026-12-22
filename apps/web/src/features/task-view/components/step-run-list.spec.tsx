@@ -17,6 +17,7 @@ const NOW = new Date("2026-12-18T11:00:00.000Z");
 function itemRun(seq: number, item: string): StepRun {
   return {
     agent: null,
+    workflow: null,
     seq,
     stepId: "try",
     round: 0,
@@ -49,6 +50,7 @@ function childOf(runId: string, flowName: string): SubFlowRun {
     steps: [
       {
         agent: null,
+        workflow: null,
         seq: 0,
         stepId: "check",
         round: 0,

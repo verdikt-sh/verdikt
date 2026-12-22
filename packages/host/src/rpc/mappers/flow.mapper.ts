@@ -464,6 +464,11 @@ export {
 export { toLeaveLaneOutCommand } from "@repo/host/rpc/mappers/leave-lane-out.mapper";
 
 export {
+  toGetWorkflowPhasesQuery,
+  toWorkflowPhases,
+} from "@repo/host/rpc/mappers/flow-run-step.mapper";
+
+export {
   toEnterStepOutputCommand,
   toStepHandled,
 } from "@repo/host/rpc/mappers/flow-output.mapper";

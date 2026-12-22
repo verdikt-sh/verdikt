@@ -74,6 +74,11 @@ export function stepLabel(step: FlowRunStep): string {
   if (step.kind === "flow") {
     return flowStepLabel(step.id, step.flow);
   }
+  if (step.kind === "workflow") {
+    return step.args === null
+      ? `workflow ${step.workflow}`
+      : `workflow ${step.workflow} ${argsShown(step.args)}`;
+  }
   return step.args === null
     ? `/${step.skill}`
     : `/${step.skill} ${argsShown(step.args)}`;

@@ -13,6 +13,7 @@ import {
   type VariantsRowKey,
 } from "~/features/sidebar/lib/row-keys";
 import {
+  type PhaseRow,
   type RunsShown,
   runIsOn,
   runRows,
@@ -29,6 +30,7 @@ import {
   sidebarSectionOf,
 } from "~/lib/sidebar-sections";
 import type { VariantColour } from "~/lib/variant-colour";
+import type { WorkflowStepShown } from "~/lib/workflow-status";
 
 type RowLevel = 2 | 3 | 4;
 
@@ -82,9 +84,12 @@ export type TreeRow =
       taskId: string;
       taskOff: boolean;
       session: Session;
+      workflow: WorkflowStepShown | null;
+      expanded: boolean | null;
       setSize: number;
       posInSet: number;
     }
+  | PhaseRow
   | {
       kind: "step";
       key: StepRowKey;
@@ -132,7 +137,10 @@ export type TreeMove = {
   collapse: string | null;
 };
 
-type FoldableRow = Extract<TreeRow, { kind: "task" | "run" | "step" }>;
+type FoldableRow = Extract<
+  TreeRow,
+  { kind: "task" | "run" | "step" | "session" }
+>;
 
 type TreeShown = {
   expanded: ReadonlySet<string>;
@@ -297,6 +305,8 @@ function taskRows(
       taskId: task.id,
       taskOff: off,
       session,
+      workflow: null,
+      expanded: null,
       setSize,
       posInSet: runs.runs.length + index + 1,
     })),
@@ -344,7 +354,7 @@ function foldable(row: TreeRow): row is FoldableRow {
   return (
     row.kind === "task" ||
     row.kind === "run" ||
-    (row.kind === "step" && row.expanded !== null)
+    ((row.kind === "step" || row.kind === "session") && row.expanded !== null)
   );
 }
 
@@ -387,6 +397,7 @@ function parentOf(row: Exclude<TreeRow, { kind: "label" | "task" }>): string {
     case "step":
     case "variants":
     case "variant":
+    case "phase":
       return row.parent;
     case "run":
     case "new-session":
@@ -395,7 +406,7 @@ function parentOf(row: Exclude<TreeRow, { kind: "label" | "task" }>): string {
 }
 
 function collapseFrom(row: Exclude<TreeRow, { kind: "label" }>): TreeMove {
-  if ((row.kind === "run" || row.kind === "step") && row.expanded === true) {
+  if ("expanded" in row && row.kind !== "task" && row.expanded === true) {
     return { selected: row.key, expand: null, collapse: row.key };
   }
   if (row.kind !== "task") {

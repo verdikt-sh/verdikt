@@ -52,13 +52,22 @@ function stepOf({
     : {
         ...placed,
         skill: stepLabelOf(step),
-        args: step.kind === "flow" ? step.argument : null,
+        args: argsOf(step),
         description: step.kind === "ask" ? step.question : null,
         transition:
-          step.kind === "script" || step.kind === "flow" ? "goes-on" : "waits",
+          step.kind === "script" ||
+          step.kind === "flow" ||
+          step.kind === "workflow"
+            ? "goes-on"
+            : "waits",
         model: null,
         effort: null,
       };
+}
+
+function argsOf(step: Step): string | null {
+  if (step.kind === "flow") return step.argument;
+  return step.kind === "workflow" ? step.args : null;
 }
 
 @Injectable()

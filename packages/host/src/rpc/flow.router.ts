@@ -38,6 +38,7 @@ import {
   toGetFlowRunQuery,
   toGetFlowRunStepQuery,
   toGetStepsOfRunQuery,
+  toGetWorkflowPhasesQuery,
   toStepsOfRun,
   toListFlowGroupsQuery,
   toListFlowsQuery,
@@ -53,6 +54,7 @@ import {
   toStepHandled,
   toStepRerun,
   toTrustFlowScriptsCommand,
+  toWorkflowPhases,
 } from "@repo/host/rpc/mappers/flow.mapper";
 import { hostContract } from "@repo/sdk";
 
@@ -78,6 +80,11 @@ export const flowRouter = {
   ),
   stepsOfRun: os.flow.stepsOfRun.handler(async ({ context, input }) =>
     toStepsOfRun(await context.queryBus.execute(toGetStepsOfRunQuery(input))),
+  ),
+  workflowPhases: os.flow.workflowPhases.handler(async ({ context, input }) =>
+    toWorkflowPhases(
+      await context.queryBus.execute(toGetWorkflowPhasesQuery(input)),
+    ),
   ),
   enterOutput: os.flow.enterOutput.handler(async ({ context, input }) =>
     toStepHandled(

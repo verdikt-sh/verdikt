@@ -1,9 +1,21 @@
-import type { FlowList, FlowRun, FlowRunStepRead } from "@repo/sdk";
+import type {
+  FlowList,
+  FlowRun,
+  FlowRunStepRead,
+  WorkflowPhase,
+  WorkflowPhases,
+} from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { useFlowRun, useFlowRunAt, useFlows } from "~/api/flow.queries";
+import {
+  useFlowRun,
+  useFlowRunAt,
+  useFlows,
+  useWorkflowPhases,
+  useWorkflowPhasesOf,
+} from "~/api/flow.queries";
 import { flowListQuery, flowRunQuery } from "~/lib/host-queries";
 
 const SESSION_ID = "0190a4c0-0000-7000-9000-000000000001";
@@ -16,12 +28,19 @@ const host = vi.hoisted(() => ({
     vi.fn<
       (input: { runId: string; seq: number }) => Promise<FlowRunStepRead>
     >(),
+  workflowPhases:
+    vi.fn<(input: { runId: string; seq: number }) => Promise<WorkflowPhases>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   return fakeHost({
-    flow: { run: host.run, list: host.list, runStep: host.runStep },
+    flow: {
+      run: host.run,
+      list: host.list,
+      runStep: host.runStep,
+      workflowPhases: host.workflowPhases,
+    },
   });
 });
 
@@ -59,6 +78,11 @@ beforeEach(() => {
   host.run.mockReset();
   host.list.mockReset();
   host.runStep.mockReset();
+  host.workflowPhases.mockReset();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 function newClient() {
@@ -180,4 +204,90 @@ it("keeps the flow list read going when the composer closes before the host answ
     ).toBe("success");
   });
   expect(host.list).toHaveBeenCalledWith({ repoId: REPO_ID });
+});
+
+const VERIFY: WorkflowPhase = {
+  index: 0,
+  title: "Verify",
+  status: "running",
+  agents: [{ label: "check", status: "running" }],
+};
+
+it("reads the phases of a running workflow step again every 3 seconds", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  host.workflowPhases.mockResolvedValue({ phases: [VERIFY] });
+  const { result } = renderHook(
+    () => useWorkflowPhases({ runId: "run-1", seq: 2, running: true }),
+    { wrapper: wrapperOf(newClient()) },
+  );
+
+  await vi.waitFor(() => {
+    expect(result.current).toEqual([VERIFY]);
+  });
+  expect(host.workflowPhases).toHaveBeenCalledWith({ runId: "run-1", seq: 2 });
+  await act(() => vi.advanceTimersByTimeAsync(3000));
+
+  expect(host.workflowPhases).toHaveBeenCalledTimes(2);
+});
+
+it("reads the phases of a workflow step that no longer runs once, with no timer", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  host.workflowPhases.mockResolvedValue({ phases: [VERIFY] });
+  const { result } = renderHook(
+    () => useWorkflowPhases({ runId: "run-1", seq: 2, running: false }),
+    { wrapper: wrapperOf(newClient()) },
+  );
+
+  await vi.waitFor(() => {
+    expect(result.current).toEqual([VERIFY]);
+  });
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+
+  expect(host.workflowPhases).toHaveBeenCalledTimes(1);
+});
+
+it("reads the phases again once the workflow step stops running", async () => {
+  host.workflowPhases.mockResolvedValue({ phases: [VERIFY] });
+  const { rerender } = renderHook(
+    ({ running }) => useWorkflowPhases({ runId: "run-1", seq: 2, running }),
+    { wrapper: wrapperOf(newClient()), initialProps: { running: true } },
+  );
+  await waitFor(() => {
+    expect(host.workflowPhases).toHaveBeenCalledTimes(1);
+  });
+
+  rerender({ running: false });
+
+  await waitFor(() => {
+    expect(host.workflowPhases).toHaveBeenCalledTimes(2);
+  });
+});
+
+it("asks nothing and gives no phases without a workflow step", () => {
+  const { result } = renderHook(() => useWorkflowPhases(null), {
+    wrapper: wrapperOf(newClient()),
+  });
+
+  expect(result.current).toEqual([]);
+  expect(host.workflowPhases).not.toHaveBeenCalled();
+});
+
+it("gives the phases of each workflow step, and none for a step not read yet", async () => {
+  host.workflowPhases.mockImplementation(({ seq }) =>
+    Promise.resolve({ phases: seq === 2 ? [VERIFY] : [] }),
+  );
+  const { result } = renderHook(
+    () =>
+      useWorkflowPhasesOf([
+        { runId: "run-1", seq: 2, running: false },
+        { runId: "run-1", seq: 3, running: false },
+      ]),
+    { wrapper: wrapperOf(newClient()) },
+  );
+
+  await waitFor(() => {
+    expect(result.current({ runId: "run-1", seq: 2 })).toEqual([VERIFY]);
+  });
+  expect(result.current({ runId: "run-1", seq: 3 })).toEqual([]);
+  expect(result.current({ runId: "run-9", seq: 2 })).toEqual([]);
 });

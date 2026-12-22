@@ -271,6 +271,7 @@ describe("the flow routes", () => {
               join: null,
               resolving: null,
               agent: "claude",
+              workflow: null,
               sub: null,
             },
             {
@@ -290,6 +291,7 @@ describe("the flow routes", () => {
               join: null,
               resolving: null,
               agent: "claude",
+              workflow: null,
               sub: null,
             },
           ],
@@ -334,6 +336,7 @@ describe("the flow routes", () => {
               startedAt: expect.any(String),
               endedAt: expect.any(String),
               agent: "claude",
+              workflow: null,
             },
           ],
         },
@@ -358,6 +361,9 @@ describe("the flow routes", () => {
     await expect(
       client.flow.stepsOfRun({ runId: "no-such-run" }),
     ).resolves.toBeNull();
+    await expect(
+      client.flow.workflowPhases({ runId: ended.runId, seq: 0 }),
+    ).resolves.toEqual({ phases: [] });
     await expect(
       client.flow.enterOutput({
         runId: ended.runId,
@@ -560,6 +566,7 @@ describe("the flow routes", () => {
           join: null,
           resolving: null,
           agent: "claude",
+          workflow: null,
         },
       ],
     });

@@ -846,6 +846,7 @@ const RESEARCH_ROUNDS: StepsOfRun = {
       max: 3,
       stepRuns: [0, 2, 4].map((seq, round) => ({
         agent: "claude",
+        workflow: null,
         seq,
         stepId: "research",
         round,
@@ -2072,6 +2073,7 @@ function listsVariantsDoneAndAChoice(): void {
             ...played,
             seq,
             stepId: "build",
+            workflow: null,
             status: "success" as const,
             target: { kind: "step" as const, runId: "run-1", seq },
             variants,
@@ -2080,6 +2082,7 @@ function listsVariantsDoneAndAChoice(): void {
             ...played,
             seq: 3,
             stepId: "pick",
+            workflow: null,
             status: "suspended" as const,
             target: { kind: "step" as const, runId: "run-1", seq: 3 },
             variants: null,
@@ -2143,7 +2146,7 @@ it("heads a sub-step with its parent flow and flow: step, and counts both", asyn
   renderStrip();
 
   const strip = await screen.findByRole("region", { name: "Flow" });
-  expect(strip).toHaveTextContent("/ship-compare › final › /implement");
+  expect(strip).toHaveTextContent("/ship-compare › final › implement");
   expect(strip).toHaveTextContent("Step 4 of 4 · sub-step 2 of 3");
 });
 

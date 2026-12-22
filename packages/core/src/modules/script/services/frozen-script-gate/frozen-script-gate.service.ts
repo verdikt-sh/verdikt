@@ -52,23 +52,15 @@ export class FrozenScriptGateService {
 
   public async verdict({ script, worktree }: GateInput): Promise<GateVerdict> {
     const file = await this.disk.read({ worktree, path: script.path });
-    const content = file.kind === "found" ? file.content : null;
-    if (
-      content === null ||
-      this.trust.fingerprintOf(content) !== script.fingerprint
-    ) {
-      return { kind: "changed", content };
+    if (file.kind !== "found") {
+      return { kind: "changed", content: null };
     }
-    const input = { root: script.root, script: script.path, content };
-    const answer =
-      script.level === "personal"
-        ? await this.trust.approve({
-            ...input,
-            fingerprint: script.fingerprint,
-          })
-        : await this.trust.check(input);
-    return answer.question === null
-      ? { kind: "open" }
-      : { kind: "untrusted", question: answer.question };
+    const verdict = await this.trust.frozenVerdict({
+      script,
+      content: file.content,
+    });
+    return verdict.kind === "changed"
+      ? { kind: "changed", content: file.content }
+      : verdict;
   }
 }

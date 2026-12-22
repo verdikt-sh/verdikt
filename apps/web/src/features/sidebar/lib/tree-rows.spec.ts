@@ -97,6 +97,7 @@ function keptStep(seq: number, stepId: string) {
     agent: null,
     variants: null,
     keepFailure: null,
+    workflow: null,
     sub: null,
   };
 }
@@ -212,6 +213,7 @@ function run(options: Partial<TaskRun> = {}): TaskRun {
     steps: [
       {
         agent: "claude",
+        workflow: null,
         seq: 0,
         stepId: "plan",
         round: 0,
@@ -231,6 +233,7 @@ function run(options: Partial<TaskRun> = {}): TaskRun {
       },
       {
         agent: null,
+        workflow: null,
         seq: 1,
         stepId: "tests",
         round: 0,
@@ -250,6 +253,7 @@ function run(options: Partial<TaskRun> = {}): TaskRun {
       },
       {
         agent: "claude",
+        workflow: null,
         seq: 2,
         stepId: "review",
         round: 1,
@@ -301,6 +305,7 @@ function itemOf(
   return {
     seq,
     stepId: "try",
+    workflow: null,
     round: 0,
     looped: false,
     kept: false,
@@ -375,6 +380,7 @@ describe("a task that runs a flow", () => {
         keptStep(1, "tests"),
         {
           agent: "claude",
+          workflow: null,
           seq: 2,
           stepId: "review",
           round: 0,
@@ -421,6 +427,7 @@ describe("a task that runs a flow", () => {
           steps: [
             {
               agent: "claude",
+              workflow: null,
               seq: 1,
               stepId: "fix",
               round: 0,
@@ -440,6 +447,7 @@ describe("a task that runs a flow", () => {
             },
             {
               agent: "claude",
+              workflow: null,
               seq: 2,
               stepId: "fix",
               round: 1,
@@ -662,6 +670,22 @@ describe("a task that runs a flow", () => {
         open: { kind: "session", sessionId: "s-resolve" },
       },
     ]);
+  });
+
+  it("labels the step run of a workflow: step after its step and its workflow", () => {
+    const [plan] = run().steps;
+    if (plan === undefined) throw new Error("the run has a first step");
+    const rows = toTreeRows([flowTask], {
+      expanded,
+      runs: [
+        run({ steps: [{ ...plan, stepId: "deep", workflow: "ship-deep" }] }),
+      ],
+    });
+
+    expect(rows[3]).toMatchObject({
+      kind: "session",
+      label: "deep · workflow ship-deep",
+    });
   });
 
   it("names the agent of a step run only when it is not the agent of the task", () => {

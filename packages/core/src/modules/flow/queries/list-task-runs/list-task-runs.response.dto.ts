@@ -58,6 +58,7 @@ export interface SubStepResponseDto {
   join: "winner" | "all" | null;
   resolving: StepAgentResponseDto | null;
   agent: AgentName | null;
+  workflow: string | null;
 }
 
 export interface StepAgentResponseDto {

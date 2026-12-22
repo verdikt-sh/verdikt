@@ -1,5 +1,6 @@
 import { TASK_TITLE_LENGTH } from "@repo/sdk/task-title";
 import { Link } from "@tanstack/react-router";
+import { ChevronRight } from "lucide-react";
 
 import { StatusGlyph } from "~/components/status-glyph";
 import { Input } from "~/components/ui/input";
@@ -53,6 +54,7 @@ export function SessionRow({
       aria-level={row.level}
       aria-setsize={row.setSize}
       aria-posinset={row.posInSet}
+      aria-expanded={row.expanded ?? undefined}
       aria-selected={selected}
       aria-label={off ? `${name}, off` : name}
       data-off={(off && !row.taskOff) || undefined}
@@ -61,10 +63,21 @@ export function SessionRow({
       data-bold={emphasis === "bold" || undefined}
       data-drop-after={drop === "bottom" || undefined}
       data-menu={menu || undefined}
-      data-nested={row.level === 3 || undefined}
+      data-nested={(row.level === 3 && row.expanded === null) || undefined}
+      data-folds={row.expanded !== null || undefined}
       data-sub={row.level === 4 || undefined}
-      className="group/row relative flex h-full cursor-pointer items-center gap-1 rounded-md pr-1.5 pl-6 select-none data-nested:pl-10 data-sub:pl-14 hover:bg-sidebar-accent/60 data-menu:bg-sidebar-accent/60 aria-selected:bg-sidebar-accent aria-selected:text-sidebar-accent-foreground data-off:not-aria-selected:text-muted-foreground data-drop-after:after:absolute data-drop-after:after:inset-x-1 data-drop-after:after:-bottom-px data-drop-after:after:h-0.5 data-drop-after:after:rounded-full data-drop-after:after:bg-ring"
+      className="group/row relative flex h-full cursor-pointer items-center gap-1 rounded-md pr-1.5 pl-6 select-none data-folds:pl-5 data-nested:pl-10 data-sub:pl-14 hover:bg-sidebar-accent/60 data-menu:bg-sidebar-accent/60 aria-selected:bg-sidebar-accent aria-selected:text-sidebar-accent-foreground data-off:not-aria-selected:text-muted-foreground data-drop-after:after:absolute data-drop-after:after:inset-x-1 data-drop-after:after:-bottom-px data-drop-after:after:h-0.5 data-drop-after:after:rounded-full data-drop-after:after:bg-ring"
     >
+      {row.expanded === null ? null : (
+        <span
+          data-chevron
+          data-testid="chevron"
+          aria-hidden="true"
+          className="relative z-10 flex size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground"
+        >
+          <ChevronRight className="size-3.5 transition-transform duration-100 group-aria-expanded/row:rotate-90" />
+        </span>
+      )}
       <span className="flex size-4 shrink-0 items-center justify-center group-data-dim/row:opacity-65">
         <StatusGlyph status={status} />
       </span>

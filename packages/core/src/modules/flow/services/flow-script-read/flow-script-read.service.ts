@@ -36,7 +36,7 @@ export class FlowScriptReadService {
     flow,
     origin,
   }: FrozenScriptsInput): Promise<Map<string, FrozenScript>> {
-    const paths = this.copies.scriptsRunBy(flow.definition);
+    const paths = this.copies.scriptsRunBy(flow.definition, flow.ref.level);
     return new Map(
       await Promise.all(
         paths.map(async (path): Promise<[string, FrozenScript]> => [

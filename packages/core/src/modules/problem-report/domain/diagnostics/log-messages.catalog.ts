@@ -447,4 +447,10 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "renewed MCP sign-in could not be kept",
   "MCP sign-ins on this device could not be read",
   "the tools of a session could not be closed",
+  "a workflow step failed",
+  "a workflow step waits for its workflow to end",
+  "a workflow step starts afresh: its conversation is gone",
+  "a workflow step runs a workflow not approved",
+  "the run a workflow step started was not kept",
+  "the run a workflow call started was not found",
 ]);

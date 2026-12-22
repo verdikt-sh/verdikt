@@ -4,12 +4,17 @@ import type {
   Task,
   TaskRun,
   TaskRunStep,
+  WorkflowPhase,
 } from "@repo/sdk";
 
 import {
+  heldRowKey,
+  type PhaseRowKey,
+  phaseRowKey,
   rowKeysOf,
   type RunRowKey,
   runRowKey,
+  type SessionRowKey,
   sessionRowKey,
   type StepRowKey,
   stepRowKey,
@@ -33,6 +38,7 @@ import {
   variantMarkOf,
   variantPlaceOf,
 } from "~/lib/step-runs";
+import type { WorkflowStepShown } from "~/lib/workflow-status";
 
 export type RunsShown = {
   expanded: ReadonlySet<string>;
@@ -40,6 +46,24 @@ export type RunsShown = {
   runs: readonly TaskRun[];
   open: string | null;
 };
+
+export type PhaseRow = {
+  kind: "phase";
+  key: PhaseRowKey;
+  parent: SessionRowKey;
+  level: 4;
+  taskId: string;
+  sessionId: string;
+  taskOff: boolean;
+  phase: WorkflowPhase;
+  setSize: number;
+  posInSet: number;
+};
+
+type PhasesOf = (step: {
+  runId: string;
+  seq: number;
+}) => readonly WorkflowPhase[];
 
 type RunLine = { step: TaskRunStep; label: string | null; kept: boolean };
 
@@ -213,7 +237,8 @@ export function runRows(
 ): TreeRow[] {
   const key = runRowKey(task.id, run.runId);
   const holdsOpen =
-    place.shown.open !== null && rowKeysOf(run).includes(place.shown.open);
+    place.shown.open !== null &&
+    rowKeysOf(run).includes(heldRowKey(place.shown.open));
   const expanded =
     place.shown.expanded.has(key) ||
     (!place.shown.folded.has(key) && (runIsOn(run) || holdsOpen));
@@ -273,18 +298,34 @@ function stepRowsOf(
   const { target, sub } = step;
   if (target.kind === "session") {
     const session = task.sessions.find(({ id }) => id === target.sessionId);
-    return session === undefined
-      ? []
-      : [
-          {
-            kind: "session",
-            key: sessionRowKey(task.id, session.id),
-            label: stepLabel(session.title, step),
-            agent: agentShown(run, step),
-            session,
-            ...position,
-          },
-        ];
+    if (session === undefined) return [];
+    const key = sessionRowKey(task.id, session.id);
+    const workflow =
+      step.workflow === null || position.level === 4
+        ? null
+        : {
+            runId: run.runId,
+            seq: step.seq,
+            running: step.status === "running",
+          };
+    return [
+      {
+        kind: "session",
+        key,
+        label: stepLabel(
+          step.workflow === null
+            ? session.title
+            : `${step.stepId} · workflow ${step.workflow}`,
+          step,
+        ),
+        agent: agentShown(run, step),
+        session,
+        workflow,
+        expanded:
+          workflow === null ? null : workflowOpen({ key, workflow }, shown),
+        ...position,
+      },
+    ];
   }
   const stepKey = stepRowKey({
     taskId: task.id,
@@ -378,4 +419,56 @@ function subFlowOpen(
     !statusLook(sub.status).over ||
     (shown.open !== null && subRowKeysOf(taskId, sub).includes(shown.open))
   );
+}
+
+function workflowOpen(
+  { key, workflow }: { key: SessionRowKey; workflow: WorkflowStepShown },
+  shown: SubShown,
+): boolean {
+  if (shown.expanded.has(key)) return true;
+  if (shown.folded.has(key)) return false;
+  return (
+    workflow.running ||
+    (shown.open !== null &&
+      shown.open !== key &&
+      heldRowKey(shown.open) === key)
+  );
+}
+
+export function phasesShown(rows: readonly TreeRow[]): WorkflowStepShown[] {
+  return rows.flatMap((row) =>
+    row.kind === "session" && row.expanded === true && row.workflow !== null
+      ? [row.workflow]
+      : [],
+  );
+}
+
+export function withPhaseRows(
+  rows: readonly TreeRow[],
+  phasesOf: PhasesOf,
+): TreeRow[] {
+  return rows.flatMap((row): TreeRow[] => {
+    if (row.kind !== "session" || row.expanded !== true) return [row];
+    if (row.workflow === null) return [row];
+    const phases = phasesOf(row.workflow);
+    return [
+      row,
+      ...phases.map((phase, index): PhaseRow => ({
+        kind: "phase",
+        key: phaseRowKey({
+          taskId: row.taskId,
+          sessionId: row.session.id,
+          index: phase.index,
+        }),
+        parent: row.key,
+        level: 4,
+        taskId: row.taskId,
+        sessionId: row.session.id,
+        taskOff: row.taskOff,
+        phase,
+        setSize: phases.length,
+        posInSet: index + 1,
+      })),
+    ];
+  });
 }

@@ -1,5 +1,6 @@
 import type { FlowRun, FlowRunStep, RunStatus } from "@repo/sdk";
 
+import { runsInSession } from "~/lib/flow-step";
 import { formatCount } from "~/lib/format";
 import { statusLook } from "~/lib/run-status";
 
@@ -58,13 +59,16 @@ export function playedSteps(
 }
 
 export function stepName(step: FlowRunStep): string {
+  if (step.kind === "workflow") {
+    return step.workflow;
+  }
   return step.kind === "skill" ? step.skill : step.id;
 }
 
 function noteOf(step: FlowRunStep, first: boolean): string {
   if (first) {
     const round = formatCount(step.round + 2);
-    return step.kind === "skill"
+    return runsInSession(step)
       ? `new session, round ${round}`
       : `runs again, round ${round}`;
   }
@@ -99,7 +103,7 @@ export function restartPlan(flow: FlowRun, index: number): RestartPlan | null {
       step: each,
       note: noteOf(each, at === 0),
     })),
-    input: step.kind === "skill" ? (step.args ?? "") : null,
+    input: runsInSession(step) ? (step.args ?? "") : null,
     confirm: `Restart from ${name}`,
   };
 }

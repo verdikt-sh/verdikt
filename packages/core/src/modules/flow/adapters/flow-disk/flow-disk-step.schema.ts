@@ -38,6 +38,11 @@ import {
   outputsSchema,
   SECRETS_KEY,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-values.schema";
+import {
+  WORKFLOW_KEY,
+  workflowStepOf,
+  workflowStepSchema,
+} from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-workflow.schema";
 import { FLOW_TOKEN } from "@repo/core/modules/flow/domain/flow/flow.catalog";
 import type { Step } from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
@@ -100,6 +105,7 @@ export const STEP_KEYS: readonly string[] = [
     ...chooseStepSchema.keyof().options,
     ...mergeStepSchema.keyof().options,
     ...flowStepSchema.keyof().options,
+    ...workflowStepSchema.keyof().options,
   ]),
 ];
 
@@ -118,6 +124,7 @@ export const STEP_KIND_KEYS: Readonly<
   choose: CHOOSE_KEY,
   merge: MERGE_KEY,
   flow: FLOW_KEY,
+  workflow: WORKFLOW_KEY,
 };
 
 const ASK_STEP_KEYS: readonly string[] = askStepSchema.keyof().options;
@@ -133,7 +140,7 @@ const CHOOSE_KEYS_PROBLEM =
 const MERGE_STEP_KEYS: readonly string[] = mergeStepSchema.keyof().options;
 
 const ONE_KIND_PROBLEM =
-  "a step is one of skill:, run:, ask:, choose:, merge: or flow:";
+  "a step is one of skill:, run:, ask:, choose:, merge:, flow: or workflow:";
 
 const FLOW_STEP_KEYS: readonly string[] = flowStepSchema.keyof().options;
 
@@ -278,6 +285,15 @@ function mergeStepOf(
   };
 }
 
+function oneKindProblem(context: z.RefinementCtx): Step {
+  context.addIssue({
+    code: "custom",
+    message: ONE_KIND_PROBLEM,
+    path: [WORKFLOW_KEY],
+  });
+  return z.NEVER;
+}
+
 function flowKeyProblem(raw: Record<string, unknown>): {
   key: string;
   problem: string;
@@ -343,6 +359,13 @@ export const stepSchema = z
   .transform((raw, context): Step => {
     if (FLOW_KEY in raw) {
       return flowStepOf(raw, context);
+    }
+    if (WORKFLOW_KEY in raw) {
+      return Object.values(STEP_KIND_KEYS).some(
+        (key) => key !== WORKFLOW_KEY && key in raw,
+      )
+        ? oneKindProblem(context)
+        : workflowStepOf(raw, context);
     }
     if (CHOOSE_KEY in raw) {
       return chooseStepOf(raw, context);

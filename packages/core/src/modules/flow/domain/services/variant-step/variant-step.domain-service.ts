@@ -26,7 +26,7 @@ type RuledStep =
       Extract<Step, { kind: "skill" | "script" }>,
       "kind" | "keep" | "state" | "budget" | "foreach" | "workspace"
     >
-  | Pick<Extract<Step, { kind: "flow" }>, "kind" | "foreach">
+  | Pick<Extract<Step, { kind: "flow" | "workflow" }>, "kind" | "foreach">
   | Pick<Extract<Step, { kind: "choose" }>, "kind" | "variants">
   | { kind: "ask" | "merge" | "unknown" };
 
@@ -47,7 +47,7 @@ export class VariantStepDomainService {
     );
     return steps.map((step, index) => {
       const id = ids[index] ?? "";
-      if (step.kind === "flow") {
+      if (step.kind === "flow" || step.kind === "workflow") {
         return step.foreach !== null && chosen.has(id)
           ? {
               keep: definition.keep ?? "artifacts",
@@ -73,7 +73,8 @@ export class VariantStepDomainService {
   public variantStepOf(step: SnapshotStep | null): VariantStep | null {
     return step?.kind === "skill" ||
       step?.kind === "script" ||
-      step?.kind === "flow"
+      step?.kind === "flow" ||
+      step?.kind === "workflow"
       ? step.variantStep
       : null;
   }

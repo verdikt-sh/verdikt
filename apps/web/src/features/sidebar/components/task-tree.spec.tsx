@@ -1,4 +1,4 @@
-import type { RenameTaskInput, Task, TaskRun } from "@repo/sdk";
+import type { RenameTaskInput, Task, TaskRun, WorkflowPhase } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -14,6 +14,7 @@ import type { SessionRename } from "~/api/session-title.mutations";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { TaskTree } from "~/features/sidebar/components/task-tree";
 import { sessionRowKey, taskRowKey } from "~/features/sidebar/lib/row-keys";
+import { withPhaseRows } from "~/features/sidebar/lib/run-rows";
 import { toTreeRows } from "~/features/sidebar/lib/tree-rows";
 import type { RowMenuPoint } from "~/features/sidebar/stores/sidebar";
 
@@ -34,6 +35,7 @@ type TreeProps = {
   onMenu: (point: RowMenuPoint) => void;
   onMarkUnread: (key: string) => void;
   onStepOpen: (place: StepPlace) => void;
+  onPhaseOpen: (place: PhasePlace) => void;
   renamingAtStart: string | null;
   runs: readonly TaskRun[];
 };
@@ -41,6 +43,26 @@ type TreeProps = {
 type SessionPlace = { taskId: string; sessionId: string };
 
 type StepPlace = { taskId: string; runId: string; seq: number };
+
+type PhasePlace = SessionPlace & { phase: number };
+
+const PHASES: readonly WorkflowPhase[] = [
+  {
+    index: 0,
+    title: "Explore",
+    status: "done",
+    agents: [
+      { label: "map the code", status: "done" },
+      { label: "read the docs", status: "done" },
+    ],
+  },
+  {
+    index: 1,
+    title: "Verify",
+    status: "running",
+    agents: [{ label: "check the tests", status: "running" }],
+  },
+];
 
 const FIRST = "0190a4c0-0000-7000-8000-000000000001";
 const SECOND = "0190a4c0-0000-7000-8000-000000000002";
@@ -92,6 +114,7 @@ function Tree({
   onMenu,
   onMarkUnread,
   onStepOpen,
+  onPhaseOpen,
   renamingAtStart,
   runs,
 }: TreeProps) {
@@ -102,7 +125,10 @@ function Tree({
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   return (
     <TaskTree
-      rows={toTreeRows(TASKS, { expanded: expanded, folded, runs })}
+      rows={withPhaseRows(
+        toTreeRows(TASKS, { expanded: expanded, folded, runs }),
+        () => PHASES,
+      )}
       selected={selected}
       newSessionDisabledReason={newSessionDisabledReason}
       renaming={renaming}
@@ -123,6 +149,7 @@ function Tree({
       onSessionOpen={onSessionOpen}
       onSessionOpenAgain={onSessionOpenAgain}
       onStepOpen={onStepOpen}
+      onPhaseOpen={onPhaseOpen}
       onNavigate={(move) => {
         setSelected(move.selected);
         setExpanded((current) => {
@@ -158,6 +185,7 @@ async function renderTree(
   const onMenu = vi.fn<(point: RowMenuPoint) => void>();
   const onMarkUnread = vi.fn<(key: string) => void>();
   const onStepOpen = vi.fn<(place: StepPlace) => void>();
+  const onPhaseOpen = vi.fn<(place: PhasePlace) => void>();
   const rootRoute = createRootRoute({
     component: () => (
       <TooltipProvider>
@@ -173,6 +201,7 @@ async function renderTree(
           onMenu={onMenu}
           onMarkUnread={onMarkUnread}
           onStepOpen={onStepOpen}
+          onPhaseOpen={onPhaseOpen}
           renamingAtStart={renamingAtStart}
           runs={runs}
         />
@@ -203,6 +232,7 @@ async function renderTree(
     onMenu,
     onMarkUnread,
     onStepOpen,
+    onPhaseOpen,
     tree,
   };
 }
@@ -223,6 +253,7 @@ it("shows a task's flow run as a node of its steps, and opens a script step's lo
     steps: [
       {
         agent: "claude",
+        workflow: null,
         seq: 0,
         stepId: "plan",
         round: 0,
@@ -242,6 +273,7 @@ it("shows a task's flow run as a node of its steps, and opens a script step's lo
       },
       {
         agent: null,
+        workflow: null,
         seq: 1,
         stepId: "tests",
         round: 0,
@@ -323,6 +355,7 @@ it("nests the variants of a step under its line, and opens a variant that was no
     steps: variants.map(({ seq, label }) => ({
       seq,
       stepId: "try",
+      workflow: null,
       round: seq,
       looped: false,
       kept: false,
@@ -396,6 +429,7 @@ function subFlowRun(): TaskRun {
     steps: [
       {
         agent: null,
+        workflow: null,
         seq: 0,
         stepId: "final",
         round: 0,
@@ -420,6 +454,7 @@ function subFlowRun(): TaskRun {
           steps: [
             {
               agent: "claude",
+              workflow: null,
               seq: 0,
               stepId: "plan",
               round: 0,
@@ -491,6 +526,93 @@ it("folds a flow: step on a click on its chevron, and unfolds it on the next", a
   );
 });
 
+function workflowRun(): TaskRun {
+  return {
+    ...subFlowRun(),
+    steps: [
+      {
+        agent: "claude",
+        workflow: "ship-deep",
+        seq: 0,
+        stepId: "deep",
+        round: 0,
+        looped: false,
+        kept: false,
+        status: "running",
+        target: { kind: "session", sessionId: SESSION },
+        item: null,
+        sub: null,
+        variants: null,
+        keepFailure: null,
+        lane: null,
+        workspace: "shared",
+        merge: null,
+        join: null,
+        resolving: null,
+      },
+    ],
+  };
+}
+
+function wordsOf(text: string): string {
+  return (text.match(/[\p{L}\p{N}]+/gu) ?? []).join(" ");
+}
+
+it("lists the phases of a running workflow step under its session, folds them on its chevron, and opens a phase on Enter", async () => {
+  withRoomForRows();
+  const { onPhaseOpen, onSessionWake, tree } = await renderTree(null, [
+    workflowRun(),
+  ]);
+  fireEvent.keyDown(tree, { key: "ArrowDown" });
+  fireEvent.keyDown(tree, { key: "ArrowRight" });
+  const deep = screen.getByRole("treeitem", {
+    name: "deep · workflow ship-deep",
+  });
+  expect(deep).toHaveAttribute("aria-expanded", "true");
+  const verify = screen.getByRole("treeitem", {
+    name: "Verify · 1 agent, 2 of 2, running",
+  });
+  expect(verify).toHaveAttribute("aria-level", "4");
+  expect(verify).toHaveTextContent("Verify · 1 agent 2 of 2");
+  const explore = screen.getByRole("treeitem", {
+    name: "Explore · 2 agents, 1 of 2, done",
+  });
+  expect(explore).toHaveAttribute("aria-posinset", "1");
+  for (const [phase, title, place] of [
+    [verify, "Verify · 1 agent", "2 of 2"],
+    [explore, "Explore · 2 agents", "1 of 2"],
+  ] as const) {
+    expect(within(phase).getByRole("link")).toHaveTextContent(title);
+    expect(within(phase).getByText(place)).toBeInTheDocument();
+    expect(wordsOf(phase.getAttribute("aria-label") ?? "")).toContain(
+      wordsOf(`${title} ${place}`),
+    );
+  }
+
+  fireEvent.click(within(deep).getByTestId("chevron"));
+
+  expect(deep).toHaveAttribute("aria-expanded", "false");
+  expect(
+    screen.queryByRole("treeitem", { name: /^Verify/ }),
+  ).not.toBeInTheDocument();
+  expect(onSessionWake).not.toHaveBeenCalled();
+
+  for (const key of ["ArrowDown", "ArrowDown", "ArrowRight"]) {
+    fireEvent.keyDown(tree, { key });
+  }
+  expect(deep).toHaveAttribute("aria-expanded", "true");
+  for (let press = 0; press < 2; press += 1) {
+    fireEvent.keyDown(tree, { key: "ArrowDown" });
+  }
+  fireEvent.keyDown(tree, { key: "Enter" });
+
+  expect(onPhaseOpen).toHaveBeenCalledExactlyOnceWith({
+    taskId: FIRST,
+    sessionId: SESSION,
+    phase: 1,
+  });
+});
+
 it("keeps the agent of a step that differs from the task's in view, apart from the name it truncates", async () => {
   const run: TaskRun = {
     agent: "claude",
@@ -507,6 +629,7 @@ it("keeps the agent of a step that differs from the task's in view, apart from t
     steps: [
       {
         agent: "codex",
+        workflow: null,
         seq: 0,
         stepId: "plan",
         round: 0,
@@ -526,6 +649,7 @@ it("keeps the agent of a step that differs from the task's in view, apart from t
       },
       {
         agent: "codex",
+        workflow: null,
         seq: 1,
         stepId: "review",
         round: 0,

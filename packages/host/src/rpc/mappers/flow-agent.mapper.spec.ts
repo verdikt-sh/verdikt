@@ -27,6 +27,7 @@ function stepRun(seq: number, agent: "claude" | "codex" | null) {
     join: null,
     resolving: null,
     agent,
+    workflow: null,
     sub: null,
   };
 }

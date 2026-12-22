@@ -46,6 +46,9 @@ export class StepIdDomainService {
         skill: step.flow.slice(step.flow.indexOf(":") + 1),
       };
     }
+    if (step.kind === "workflow") {
+      return { id: step.id, skill: step.workflow };
+    }
     const name = posix.basename(step.path);
     const dot = name.lastIndexOf(".");
     return { id: step.id, skill: dot > 0 ? name.slice(0, dot) : name };

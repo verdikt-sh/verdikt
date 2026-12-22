@@ -93,6 +93,7 @@ export interface TaskCreationBed {
   watcher: FakeFileWatcherAdapter;
   files: FakeWorktreeFilesAdapter;
   picker: FakeFolderPickerAdapter;
+  shell: FakeShellEnvironmentAdapter;
   commands: CommandBus;
   queries: QueryBus;
   events: EventBus;
@@ -229,6 +230,7 @@ export async function bootTaskCreation(
     watcher,
     files,
     picker,
+    shell,
     commands,
     queries: module.get(QueryBus),
     events: module.get(EventBus),

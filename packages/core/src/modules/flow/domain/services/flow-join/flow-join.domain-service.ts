@@ -3,12 +3,34 @@ import { FlowProblemVO } from "@repo/core/modules/flow/domain/flow-problem/flow-
 import type {
   ChooseStep,
   FlowProblem,
+  OutputDeclaration,
   ScriptStep,
   SkillStep,
   Step,
   ProblemPlace,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { JUDGE_CHOICE_OUTPUT } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { WORKFLOW_OUTPUT } from "@repo/core/modules/flow/domain/flow/workflow-step.types";
+
+export function declaredOf(
+  step: Step | null | undefined,
+): readonly Pick<OutputDeclaration, "key" | "secret">[] | null {
+  if (step?.kind === "workflow") {
+    return [{ key: WORKFLOW_OUTPUT, secret: false }];
+  }
+  return step?.kind === "skill" || step?.kind === "script"
+    ? step.outputs
+    : null;
+}
+
+export function foreachOf(step: Step): string | null {
+  return step.kind === "skill" ||
+    step.kind === "script" ||
+    step.kind === "flow" ||
+    step.kind === "workflow"
+    ? step.foreach
+    : null;
+}
 
 interface JoinWalk {
   joined: ReadonlyMap<string, number>;
@@ -134,13 +156,7 @@ export class FlowJoinDomainService {
     if (variants < 0 || variants >= index) {
       return `${at} among the variants of ${step.variants}, but no step before it has that id.`;
     }
-    if (
-      target === null ||
-      (target.kind !== "skill" &&
-        target.kind !== "script" &&
-        target.kind !== "flow") ||
-      target.foreach === null
-    ) {
+    if (target === null || foreachOf(target) === null) {
       return `${at} among the variants of ${step.variants}, but that step has no foreach:, so it makes no variants.`;
     }
     if (step.judge === null) {
@@ -152,10 +168,7 @@ export class FlowJoinDomainService {
       return `${at} with the pick of ${step.judge.step}, but no step before it has that id.`;
     }
     const key = step.judge.key ?? JUDGE_CHOICE_OUTPUT;
-    const declared =
-      judging.kind === "skill" || judging.kind === "script"
-        ? judging.outputs
-        : null;
+    const declared = declaredOf(judging);
     if (declared?.some((output) => output.key === key) !== true) {
       return `${at} with the pick of ${step.judge.step}, but that step declares no ${key} output.`;
     }

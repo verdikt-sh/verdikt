@@ -12,12 +12,14 @@ import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/servi
 import { FlowInputDomainService } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
 import { FlowJoinDomainService } from "@repo/core/modules/flow/domain/services/flow-join/flow-join.domain-service";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
+import { FrozenStepDomainService } from "@repo/core/modules/flow/domain/services/frozen-step/frozen-step.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { SnapshotStepsDomainService } from "@repo/core/modules/flow/domain/services/snapshot-steps/snapshot-steps.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { SubFlowDomainService } from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
+import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import type { McpServer } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
 import { describe, expect, it } from "vitest";
 
@@ -125,6 +127,11 @@ const expansion = new FlowExpansionDomainService(
     new FlowJoinDomainService(),
     new StepAgentDomainService(),
     new SubFlowDomainService(new FlowReferenceDomainService()),
+    new FrozenStepDomainService(),
+    new WorkflowStepDomainService(
+      new StepAgentDomainService(),
+      new FrozenStepDomainService(),
+    ),
   ),
   new ItemOverrideDomainService(
     new FlowReferenceDomainService(),
@@ -132,6 +139,10 @@ const expansion = new FlowExpansionDomainService(
     new StepAgentDomainService(),
   ),
   new StepAgentDomainService(),
+  new WorkflowStepDomainService(
+    new StepAgentDomainService(),
+    new FrozenStepDomainService(),
+  ),
 );
 
 function variantStepOf(definition: FlowDefinition) {
@@ -768,6 +779,86 @@ describe("FlowExpansionDomainService", () => {
         },
       ),
     ).toThrow("flow ship has no skill step 2");
+  });
+
+  it("freezes a workflow step with its .js read at the launch, its result output and the flow's settings", () => {
+    const WORKFLOW: FrozenScript = {
+      level: "project",
+      root: "/code/platform",
+      path: ".verdikt/flows/ship-deep.js",
+      fingerprint: "w1",
+      content: 'export const meta = { name: "ship-deep" };\n',
+    };
+    const definition: FlowDefinition = {
+      ...SHIP,
+      steps: [
+        ...SHIP.steps,
+        {
+          kind: "workflow",
+          id: "deep",
+          workflow: "ship-deep",
+          args: "deep",
+          agent: null,
+          model: null,
+          effort: null,
+          foreach: null,
+          place: null,
+          route: null,
+        },
+      ],
+    };
+    const flows = [flow("ship", { definition })];
+
+    const launch = expansion.expanded({
+      prompt: "/ship",
+      flows,
+      choices: TOOLBAR,
+      scripts: new Map([[WORKFLOW.path, WORKFLOW]]),
+      subFlows: new Map(),
+      servers: NO_SERVERS,
+      filled: null,
+      skills: ["implement"],
+    });
+
+    expect(launch?.flow.steps.at(-1)).toEqual({
+      kind: "workflow",
+      id: "deep",
+      workflow: "ship-deep",
+      script: WORKFLOW,
+      args: "deep",
+      agent: null,
+      model: "opus",
+      effort: TOOLBAR.effort,
+      transition: "goes-on",
+      foreach: null,
+      variantStep: null,
+      outputs: [
+        {
+          key: "result",
+          type: "text",
+          required: true,
+          secret: false,
+          refresh: null,
+          show: true,
+        },
+      ],
+      route: null,
+      notify: null,
+    });
+    expect(() =>
+      expansion.expanded({
+        prompt: "/ship",
+        flows,
+        choices: TOOLBAR,
+        scripts: NO_SCRIPTS,
+        subFlows: new Map(),
+        servers: NO_SERVERS,
+        filled: null,
+        skills: ["implement"],
+      }),
+    ).toThrow(
+      "the script ./.verdikt/flows/ship-deep.js of a flow was not read at its launch",
+    );
   });
 
   it("starts a flow whose first step is a script with no session step to open, carrying the commands the flow requires to its start", () => {

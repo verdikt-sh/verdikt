@@ -49,6 +49,7 @@ export interface StepRunProps {
   outputs: StepOutputs;
   answer: RecordedAnswer | null;
   notifyFailedAt: Date | null;
+  workflowRunId: string | null;
   startedAt: Date;
   rerunAt: Date | null;
   endedAt: Date | null;
@@ -110,6 +111,7 @@ export class StepRunEntity extends Entity<StepRunProps> {
         ...this.props,
         sessionId: null,
         notifyFailedAt: null,
+        workflowRunId: null,
         keptFrom: this.id,
       },
       createdAt: this.createdAt,
@@ -134,6 +136,7 @@ export class StepRunEntity extends Entity<StepRunProps> {
         outputs: {},
         answer: null,
         notifyFailedAt: null,
+        workflowRunId: null,
         startedAt: input.at,
         rerunAt: null,
         endedAt: null,
@@ -290,6 +293,10 @@ export class StepRunEntity extends Entity<StepRunProps> {
     return this.props.notifyFailedAt;
   }
 
+  public get workflowRunId(): string | null {
+    return this.props.workflowRunId;
+  }
+
   public get startedAt(): Date {
     return this.props.startedAt;
   }
@@ -409,8 +416,19 @@ export class StepRunEntity extends Entity<StepRunProps> {
     this.touch(at);
   }
 
+  public losesSession(at: Date): void {
+    this.props.sessionId = null;
+    this.touch(at);
+  }
+
+  public runsWorkflow(runId: string, at: Date): void {
+    this.props.workflowRunId = runId;
+    this.touch(at);
+  }
+
   public reruns(sessionId: string | null, at: Date): void {
     this.props.rerunAt = at;
+    this.props.workflowRunId = null;
     this.resumes(sessionId, at);
   }
 

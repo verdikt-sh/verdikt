@@ -38,6 +38,7 @@ function stepRun(
 ): StepRun {
   return {
     agent: more.sessionId === null ? null : "claude",
+    workflow: null,
     seq,
     stepId: more.stepId,
     round: more.round ?? 0,

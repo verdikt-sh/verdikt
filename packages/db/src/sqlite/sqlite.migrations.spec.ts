@@ -336,6 +336,7 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         failure: null,
         start_commit: null,
         merge_json: null,
+        workflow_run_id: null,
         rerun_at: null,
       },
       {
@@ -356,6 +357,7 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         failure: null,
         start_commit: null,
         merge_json: null,
+        workflow_run_id: null,
         rerun_at: null,
       },
       {
@@ -376,6 +378,7 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         failure: null,
         start_commit: null,
         merge_json: null,
+        workflow_run_id: null,
         rerun_at: null,
       },
     ]);
@@ -937,6 +940,54 @@ describe("the SQLite migrations, for the run a flow step starts", () => {
     ).resolves.toEqual([
       { id: "run-0", parent_run_id: null, parent_seq: null },
       { id: "run-1", parent_run_id: "run-0", parent_seq: 3 },
+    ]);
+  });
+});
+
+function stepRow(seq: number) {
+  return {
+    run_id: "run-0",
+    seq,
+    step_id: `step-${String(seq)}`,
+    round: 0,
+    status: "running",
+    started_at: AT,
+  };
+}
+
+describe("the SQLite migrations, for the workflow a step runs", () => {
+  let db: Kysely<any>;
+
+  beforeEach(() => {
+    db = new Kysely({
+      dialect: new SqliteDialect({ database: new Database(":memory:") }),
+    });
+  });
+
+  afterEach(async () => {
+    await db.destroy();
+  });
+
+  it("leaves an earlier step run without a workflow run, and keeps the workflow run of a new one", async () => {
+    await new DatabaseMigrator(db, migrationsBefore("0090")).migrateToLatest();
+    await db.insertInto("flow_run").values(flowRunRow("run-0")).execute();
+    await db.insertInto("flow_run_step").values(stepRow(0)).execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+    await db
+      .insertInto("flow_run_step")
+      .values({ ...stepRow(1), workflow_run_id: "wf_501f17c4-c4d" })
+      .execute();
+
+    await expect(
+      db
+        .selectFrom("flow_run_step")
+        .select(["seq", "workflow_run_id"])
+        .orderBy("seq")
+        .execute(),
+    ).resolves.toEqual([
+      { seq: 0, workflow_run_id: null },
+      { seq: 1, workflow_run_id: "wf_501f17c4-c4d" },
     ]);
   });
 });

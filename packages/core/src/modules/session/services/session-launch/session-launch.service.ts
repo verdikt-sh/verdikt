@@ -75,6 +75,7 @@ export class SessionLaunchService {
         lockedFolder,
         pluginDirs: plugins.folders,
         mcpConfig: tools?.config ?? null,
+        workflowScript: tools?.workflowScript ?? null,
       }),
       env: this.environments.give(sessionId, {
         ...plugins.env,

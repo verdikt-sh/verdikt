@@ -134,6 +134,7 @@ function taskRunOf(variants: RunVariant[]): TaskRun {
       {
         seq: 1,
         stepId: "try",
+        workflow: null,
         round: 0,
         looped: false,
         status: "success",

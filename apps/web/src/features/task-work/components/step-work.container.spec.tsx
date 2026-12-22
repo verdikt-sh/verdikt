@@ -647,6 +647,7 @@ function taskRunWithChild(sub: TaskRun["steps"][number]["sub"]): TaskRun {
         keepFailure: null,
         kept: false,
         agent: null,
+        workflow: null,
         sub,
       },
     ],
@@ -687,6 +688,7 @@ it("takes a flow step to the sub-step its sub-flow is on, rather than a page tha
             keepFailure: null,
             kept: false,
             agent: null,
+            workflow: null,
           },
           {
             seq: 1,
@@ -705,6 +707,7 @@ it("takes a flow step to the sub-step its sub-flow is on, rather than a page tha
             keepFailure: null,
             kept: false,
             agent: null,
+            workflow: null,
           },
         ],
       }),

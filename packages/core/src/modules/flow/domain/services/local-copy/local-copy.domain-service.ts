@@ -4,17 +4,24 @@ import type {
   Flow,
   FlowDefinition,
   FlowFile,
+  FlowLevel,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { LocalFileChange } from "@repo/core/modules/flow/domain/flow/local-flow.types";
+import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 
 export interface LocalSources {
   base: readonly FlowFile[];
   workingTree: readonly FlowFile[];
   changedScripts: ReadonlyMap<string, LocalFileChange["change"]>;
+  level: FlowLevel;
 }
 
 @Injectable()
 export class LocalCopyDomainService {
+  public constructor(
+    private readonly workflowSteps: WorkflowStepDomainService,
+  ) {}
+
   private contentOf({ definition, problem }: FlowFile): string {
     return JSON.stringify({ definition, problem });
   }
@@ -24,13 +31,21 @@ export class LocalCopyDomainService {
     return colon === -1 ? ref.name : ref.name.slice(colon + 1);
   }
 
-  public scriptsRunBy(definition: FlowDefinition | null): string[] {
+  public scriptsRunBy(
+    definition: FlowDefinition | null,
+    level: FlowLevel,
+  ): string[] {
     return [
       ...new Set(
-        (definition?.steps ?? []).flatMap((step) =>
-          step.kind === "unknown" ||
-          step.kind === "merge" ||
-          step.kind === "flow"
+        (definition?.steps ?? []).flatMap((step) => {
+          if (step.kind === "workflow") {
+            return [
+              this.workflowSteps.pathOf({ workflow: step.workflow, level }),
+            ];
+          }
+          return step.kind === "unknown" ||
+            step.kind === "merge" ||
+            step.kind === "flow"
             ? []
             : [
                 ...(step.kind === "script" ? [step.path] : []),
@@ -40,8 +55,8 @@ export class LocalCopyDomainService {
                   : (step.outputs ?? []).flatMap(({ refresh }) =>
                       refresh === null ? [] : [refresh],
                     )),
-              ],
-        ),
+              ];
+        }),
       ),
     ];
   }
@@ -50,6 +65,7 @@ export class LocalCopyDomainService {
     base,
     workingTree,
     changedScripts,
+    level,
   }: LocalSources): Set<string> {
     const merged = new Map(
       base.map((file) => [file.file, this.contentOf(file)]),
@@ -61,8 +77,11 @@ export class LocalCopyDomainService {
           (file) =>
             merged.get(file.file) !== this.contentOf(file) ||
             [
-              ...this.scriptsRunBy(file.definition),
-              ...this.scriptsRunBy(atBase.get(file.name)?.definition ?? null),
+              ...this.scriptsRunBy(file.definition, level),
+              ...this.scriptsRunBy(
+                atBase.get(file.name)?.definition ?? null,
+                level,
+              ),
             ].some((path) => changedScripts.has(path)),
         )
         .map((file) => file.name),
@@ -73,6 +92,7 @@ export class LocalCopyDomainService {
     base,
     workingTree,
     changedScripts,
+    level,
   }: LocalSources): LocalFileChange[] {
     const before = new Map(
       base.map((file) => [file.file, this.contentOf(file)]),
@@ -97,7 +117,7 @@ export class LocalCopyDomainService {
     const scripts = [
       ...new Set(
         [...base, ...workingTree].flatMap((file) =>
-          this.scriptsRunBy(file.definition),
+          this.scriptsRunBy(file.definition, level),
         ),
       ),
     ]

@@ -22,6 +22,15 @@ export type FlowRunStepResponseDto =
       round: number;
     }
   | {
+      kind: "workflow";
+      workflow: string;
+      args: string | null;
+      prompt: string;
+      transition: "goes-on";
+      status: StepStatus;
+      round: number;
+    }
+  | {
       kind: "script";
       id: string;
       path: string;
@@ -84,7 +93,7 @@ export type SuspensionResponseDto =
       question: string | null;
       variants: {
         label: string;
-        kind: "skill" | "script" | "flow";
+        kind: "skill" | "script" | "flow" | "workflow";
         agent: AgentName | null;
         flow: string | null;
         stepCount: number | null;

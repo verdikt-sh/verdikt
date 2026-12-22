@@ -10,11 +10,13 @@ import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/servi
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
 import { ForkNestingDomainService } from "@repo/core/modules/flow/domain/services/fork-nesting/fork-nesting.domain-service";
+import { FrozenStepDomainService } from "@repo/core/modules/flow/domain/services/frozen-step/frozen-step.domain-service";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
 import { SkillStepDomainService } from "@repo/core/modules/flow/domain/services/skill-step/skill-step.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { SubFlowDomainService } from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
+import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import { describe, expect, it } from "vitest";
 
 const subFlows = new SubFlowDomainService(new FlowReferenceDomainService());
@@ -23,10 +25,19 @@ const resolution = new FlowResolutionDomainService(
   new StepIdDomainService(),
   new FlowReferenceDomainService(),
   new FlowRouteDomainService(),
-  new LocalCopyDomainService(),
+  new LocalCopyDomainService(
+    new WorkflowStepDomainService(
+      new StepAgentDomainService(),
+      new FrozenStepDomainService(),
+    ),
+  ),
   new SkillStepDomainService(new StepAgentDomainService()),
   new FlowJoinDomainService(),
   new ForkNestingDomainService(),
+  new WorkflowStepDomainService(
+    new StepAgentDomainService(),
+    new FrozenStepDomainService(),
+  ),
 );
 
 function runStep(path: string): Step {

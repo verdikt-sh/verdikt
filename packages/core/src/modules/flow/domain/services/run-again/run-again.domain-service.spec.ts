@@ -7,7 +7,10 @@ import type {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { FrozenStep } from "@repo/core/modules/flow/domain/flow/sub-flow.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
+import { FrozenStepDomainService } from "@repo/core/modules/flow/domain/services/frozen-step/frozen-step.domain-service";
 import { RunAgainDomainService } from "@repo/core/modules/flow/domain/services/run-again/run-again.domain-service";
+import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
+import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import { describe, expect, it } from "vitest";
 
 const LAUNCHED = new Date("2026-12-01T10:00:00.000Z");
@@ -304,6 +307,80 @@ describe("RunAgainDomainService, a run again with a modified flow", () => {
       { stepId: "polish", kept: false, reason: "changed" },
     ]);
     expect(plan.start?.index).toBe(1);
+  });
+});
+
+describe("RunAgainDomainService, a workflow step", () => {
+  const DEEP: SnapshotStep = {
+    kind: "workflow",
+    id: "deep",
+    workflow: "ship-deep",
+    script: {
+      level: "project",
+      root: "/code/platform",
+      path: ".verdikt/flows/ship-deep.js",
+      fingerprint: "f1",
+      content: "export const meta = {};\n",
+    },
+    args: null,
+    agent: null,
+    model: "opus",
+    effort: "high",
+    transition: "goes-on",
+    foreach: null,
+    variantStep: null,
+    outputs: [],
+    route: null,
+    notify: null,
+  };
+
+  it("never carries the earlier workflow run into a run again, so a Restart there starts the workflow afresh", () => {
+    const first = snapshotOf([DEEP, script("ship")]);
+    const previous = FlowRunAggregate.start({
+      id: "run-1",
+      taskId: "task-1",
+      parent: null,
+      sessionId: "s1",
+      ref: { level: "project", repoPath: "/code/platform", name: "ship" },
+      source: { kind: "working-tree" },
+      snapshot: first,
+      at: LAUNCHED,
+    });
+    previous.workflowRunStarted({ seq: 0, runId: "wf_r1", at: LAUNCHED });
+    previous.scriptEnded({
+      seq: 0,
+      status: "success",
+      outputs: { result: "done" },
+      nextSessionId: null,
+      at: ENDED,
+    });
+    const next = snapshotOf([DEEP, script("ship", { content: "exit 1\n" })]);
+    const plan = service.modified(previous, next);
+
+    const again = FlowRunAggregate.startAgain({
+      id: "run-2",
+      taskId: "task-1",
+      sessionId: null,
+      ref: { level: "project", repoPath: "/code/platform", name: "ship" },
+      source: { kind: "working-tree" },
+      snapshot: next,
+      kept: plan.start?.kept ?? [],
+      keptResults: null,
+      index: plan.start?.index ?? 0,
+      at: ENDED,
+    });
+
+    expect(plan.start?.kept.map(({ seq }) => seq)).toEqual([0]);
+    expect(again.stepAt(0)).toMatchObject({
+      workflowRunId: null,
+      sessionId: null,
+    });
+    expect(
+      new WorkflowStepDomainService(
+        new StepAgentDomainService(),
+        new FrozenStepDomainService(),
+      ).resumeOf(again.steps, { kind: "restart", stepId: "deep" }),
+    ).toBeNull();
   });
 });
 

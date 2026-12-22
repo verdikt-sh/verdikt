@@ -1,23 +1,19 @@
 import { Injectable } from "@nestjs/common";
-import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import type {
-  DefinedRoute,
   FlowChoices,
   FlowDefinition,
+  FlowLevel,
   FrozenScript,
-  NotifyScript,
-  OutputDeclaration,
-  SnapshotNotify,
-  SnapshotOutput,
   SnapshotStep,
-  StepRoute,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { FrozenFlow } from "@repo/core/modules/flow/domain/flow/sub-flow.types";
 import { FlowJoinDomainService } from "@repo/core/modules/flow/domain/services/flow-join/flow-join.domain-service";
+import { FrozenStepDomainService } from "@repo/core/modules/flow/domain/services/frozen-step/frozen-step.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { SubFlowDomainService } from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
+import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import type { McpServer } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
 import { AGENT_DEFAULT_MODEL } from "@repo/core/modules/session/domain/session/agent.catalog";
 
@@ -28,67 +24,6 @@ export interface SnapshotStepsInput {
   subFlows: ReadonlyMap<string, FrozenFlow>;
 }
 
-function routeOf(route: DefinedRoute | null): StepRoute | null {
-  if (route === null) {
-    return null;
-  }
-  const { answer, next, max } = route;
-  return { answer, next, max };
-}
-
-function frozenAt(
-  path: string,
-  scripts: ReadonlyMap<string, FrozenScript>,
-): FrozenScript {
-  const script = scripts.get(path) ?? null;
-  if (script === null) {
-    throw new ArgumentInvalidException(
-      `the script ./${path} of a flow was not read at its launch`,
-    );
-  }
-  return script;
-}
-
-function notifyOf(
-  notify: NotifyScript | null,
-  scripts: ReadonlyMap<string, FrozenScript>,
-): SnapshotNotify | null {
-  if (notify === null) {
-    return null;
-  }
-  return {
-    script: frozenAt(notify.path, scripts),
-    with: notify.with,
-    secrets: notify.secrets,
-  };
-}
-
-function outputsOf(
-  outputs: readonly OutputDeclaration[] | null,
-  scripts: ReadonlyMap<string, FrozenScript>,
-): SnapshotOutput[] | null {
-  return (
-    outputs?.map((output) => ({
-      ...output,
-      refresh:
-        output.refresh === null ? null : frozenAt(output.refresh, scripts),
-    })) ?? null
-  );
-}
-
-function frozenServerOf(
-  name: string,
-  servers: ReadonlyMap<string, McpServer>,
-): McpServer {
-  const server = servers.get(name) ?? null;
-  if (server === null) {
-    throw new ArgumentInvalidException(
-      `the MCP server ${name} of a flow was not declared at its launch`,
-    );
-  }
-  return server;
-}
-
 @Injectable()
 export class SnapshotStepsDomainService {
   public constructor(
@@ -97,11 +32,19 @@ export class SnapshotStepsDomainService {
     private readonly joins: FlowJoinDomainService,
     private readonly agents: StepAgentDomainService,
     private readonly subFlows: SubFlowDomainService,
+    private readonly frozen: FrozenStepDomainService,
+    private readonly workflowSteps: WorkflowStepDomainService,
   ) {}
 
   public stepsOf(
     definition: FlowDefinition,
-    { choices, scripts, servers, subFlows }: SnapshotStepsInput,
+    {
+      choices,
+      scripts,
+      servers,
+      subFlows,
+      level,
+    }: SnapshotStepsInput & { level: FlowLevel },
   ): SnapshotStep[] {
     const steps = definition.steps.flatMap((step) =>
       step.kind === "unknown" ? [] : [step],
@@ -121,6 +64,16 @@ export class SnapshotStepsDomainService {
           variantStep,
         };
       }
+      if (step.kind === "workflow") {
+        return this.workflowSteps.snapshotOf(step, {
+          id,
+          definition,
+          choices,
+          scripts,
+          level,
+          variantStep,
+        });
+      }
       if (step.kind === "ask") {
         return {
           kind: "ask",
@@ -130,8 +83,8 @@ export class SnapshotStepsDomainService {
           transition: "goes-on",
           foreach: null,
           outputs: null,
-          route: routeOf(step.route),
-          notify: notifyOf(step.notify, scripts),
+          route: this.frozen.routeOf(step.route),
+          notify: this.frozen.notifyOf(step.notify, scripts),
         };
       }
       if (step.kind === "choose") {
@@ -145,8 +98,8 @@ export class SnapshotStepsDomainService {
           transition: "goes-on",
           foreach: null,
           outputs: null,
-          route: routeOf(step.route),
-          notify: notifyOf(step.notify, scripts),
+          route: this.frozen.routeOf(step.route),
+          notify: this.frozen.notifyOf(step.notify, scripts),
         };
       }
       if (step.kind === "merge") {
@@ -158,14 +111,14 @@ export class SnapshotStepsDomainService {
           transition: "goes-on",
           foreach: null,
           outputs: null,
-          route: routeOf(step.route),
+          route: this.frozen.routeOf(step.route),
           notify: null,
         };
       }
       if (step.kind === "skill") {
         return {
           kind: "skill",
-          mcp: step.mcp.map((name) => frozenServerOf(name, servers)),
+          mcp: step.mcp.map((name) => this.frozen.serverOf(name, servers)),
           id,
           skill: step.skill,
           args: step.args,
@@ -178,25 +131,25 @@ export class SnapshotStepsDomainService {
           session: step.session,
           foreach: step.foreach,
           variantStep,
-          outputs: outputsOf(step.outputs, scripts),
-          route: routeOf(step.route),
+          outputs: this.frozen.outputsOf(step.outputs, scripts),
+          route: this.frozen.routeOf(step.route),
           confirm: step.confirm,
-          notify: notifyOf(step.notify, scripts),
+          notify: this.frozen.notifyOf(step.notify, scripts),
         };
       }
       return {
         kind: "script",
         id,
-        script: frozenAt(step.path, scripts),
+        script: this.frozen.scriptAt(step.path, scripts),
         timeoutMs: step.timeoutMs,
         transition: "goes-on",
-        outputs: outputsOf(step.outputs, scripts),
-        route: routeOf(step.route),
+        outputs: this.frozen.outputsOf(step.outputs, scripts),
+        route: this.frozen.routeOf(step.route),
         secrets: step.secrets,
         foreach: step.foreach,
         variantStep,
         confirm: step.confirm,
-        notify: notifyOf(step.notify, scripts),
+        notify: this.frozen.notifyOf(step.notify, scripts),
       };
     });
   }

@@ -60,6 +60,7 @@ import type {
   MergeReport,
   ResolveTarget,
 } from "@repo/core/modules/flow/domain/flow/merge.types";
+import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
 import type {
   StepWorkspace,
   VariantKept,
@@ -1106,10 +1107,14 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     at,
   }: ScriptEndInput): ScriptEnd {
     const current = this.liveAt(seq);
+    const kind = this.path().snapshotStep(seq)?.kind;
     if (
       current === null ||
-      this.path().snapshotStep(seq)?.kind !== "script" ||
-      !current.isIn("running") ||
+      (kind !== "script" && kind !== "workflow") ||
+      !(
+        current.isIn("running") ||
+        (kind === "workflow" && current.isIn("waiting"))
+      ) ||
       this.isOver()
     ) {
       return { kind: "ignored" };
@@ -1158,6 +1163,44 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       return false;
     }
     current.startsNoSession(at);
+    this.stops(current, at);
+    return true;
+  }
+
+  public workflowRunStarted({
+    seq,
+    runId,
+    at,
+  }: {
+    seq: number;
+    runId: string;
+    at: Date;
+  }): boolean {
+    const current = this.liveAt(seq);
+    if (
+      current === null ||
+      this.path().snapshotStep(seq)?.kind !== "workflow" ||
+      !current.isIn("running") ||
+      current.workflowRunId === runId
+    ) {
+      return false;
+    }
+    current.runsWorkflow(runId, at);
+    this.touch(at);
+    return true;
+  }
+
+  public workflowRefused(seq: number, at: Date): boolean {
+    const current = this.liveAt(seq);
+    if (
+      current === null ||
+      this.path().snapshotStep(seq)?.kind !== "workflow" ||
+      !current.isIn("running") ||
+      this.isOver()
+    ) {
+      return false;
+    }
+    current.losesSession(at);
     this.stops(current, at);
     return true;
   }
@@ -1391,7 +1434,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     this.props.endedAt = null;
     this.props.pausedAt = null;
     this.props.status = "running";
-    const skill = this.props.snapshot.steps[index]?.kind === "skill";
+    const skill = runsInSession(this.props.snapshot.steps[index]);
     return this.entersStep({
       index,
       sessionId: this.sessionFor(index, nextSessionId),
@@ -1681,7 +1724,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
 
   private sessionFor(index: number, sessionId: string | null): string | null {
     const step = this.props.snapshot.steps[index];
-    return step?.kind === "skill" || (step?.kind === "choose" && step.decides)
+    return runsInSession(step) || (step?.kind === "choose" && step.decides)
       ? sessionId
       : null;
   }

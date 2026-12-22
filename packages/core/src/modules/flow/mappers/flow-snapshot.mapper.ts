@@ -44,6 +44,7 @@ import type {
   SnapshotV17,
   SnapshotV18,
   SnapshotV19,
+  SnapshotV20,
 } from "@repo/core/modules/flow/mappers/flow-snapshot-versions.mapper";
 import { z } from "zod";
 
@@ -403,9 +404,10 @@ export function flowSnapshotJson(
       }),
     )
     .nextVersion<SnapshotV19>(snapshotSchemas.v19, (snapshot) => snapshot)
-    .nextVersion<FlowSnapshot>(snapshotSchemas.v20, (snapshot) => ({
+    .nextVersion<SnapshotV20>(snapshotSchemas.v20, (snapshot) => ({
       ...snapshot,
       argumentSecret:
         snapshot.argument !== "" && snapshot.inputs.at(0)?.secret === true,
-    }));
+    }))
+    .nextVersion<FlowSnapshot>(snapshotSchemas.v21, (snapshot) => snapshot);
 }

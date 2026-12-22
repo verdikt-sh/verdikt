@@ -34,6 +34,7 @@ function played(
     item: null,
     kept: false,
     agent: null,
+    workflow: null,
     sub: null,
     lane: null,
     workspace: "shared",

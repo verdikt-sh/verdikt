@@ -6,7 +6,14 @@ import {
   type SnapshotNotify,
   type SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
-import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
+import {
+  isSessionStepKind,
+  type SessionStepKind,
+} from "@repo/core/modules/flow/domain/flow/session-step.types";
+import {
+  FlowExpansionDomainService,
+  type StepAt,
+} from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
@@ -173,23 +180,12 @@ export class FlowRunViewService {
             round,
           };
         }
-        return {
-          kind: "skill",
-          skill: step.skill,
-          args: played?.args ?? step.args,
-          prompt: this.expansion.promptOf(run.snapshot, {
-            index,
-            round,
-            outputs,
-            variants,
-            masked: true,
-            item: played?.item?.value ?? null,
-            args: played?.args ?? null,
-          }),
-          transition: step.transition,
+        return this.sessionStepOf(run, {
+          step,
+          at: { index, round, outputs, variants },
+          played,
           status,
-          round,
-        };
+        });
       }),
       seq,
       stepIndex: run.path().placeOf(seq),
@@ -218,6 +214,50 @@ export class FlowRunViewService {
         (play) => play.stepId === stepId && play.items === null,
       ) ?? null
     );
+  }
+
+  private sessionStepOf(
+    run: FlowRunAggregate,
+    {
+      step,
+      at,
+      played,
+      status,
+    }: {
+      step: Extract<SnapshotStep, { kind: SessionStepKind }>;
+      at: Pick<StepAt, "index" | "round" | "outputs" | "variants">;
+      played: StepRunEntity | null;
+      status: FlowRunStepView["status"];
+    },
+  ): FlowRunStepView {
+    const start = {
+      ...at,
+      masked: true,
+      item: played?.item?.value ?? null,
+      args: played?.args ?? null,
+    };
+    const shown = { args: played?.args ?? step.args, status, round: at.round };
+    if (step.kind === "skill") {
+      return {
+        kind: "skill",
+        skill: step.skill,
+        prompt: this.expansion.promptOf(run.snapshot, start),
+        transition: step.transition,
+        ...shown,
+      };
+    }
+    return {
+      kind: "workflow",
+      workflow: step.workflow,
+      prompt: this.expansion.workflowStartOf(run.snapshot, {
+        ...start,
+        seq: played?.seq ?? 0,
+        copy: step.script.path,
+        resume: null,
+      }).prompt,
+      transition: step.transition,
+      ...shown,
+    };
   }
 
   private goesOnStepOf(
@@ -284,7 +324,7 @@ export class FlowRunViewService {
           }) => ({
             label,
             kind,
-            agent: kind === "skill" ? this.agents.agentOf(agent) : null,
+            agent: isSessionStepKind(kind) ? this.agents.agentOf(agent) : null,
             flow,
             stepCount,
             minutes,

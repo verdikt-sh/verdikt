@@ -524,6 +524,7 @@ it("keeps the cards of a flow task plain, with no location label, no plan chip a
         steps: [
           {
             agent: "claude",
+            workflow: null,
             seq: 0,
             stepId: "plan",
             round: 0,
@@ -1551,6 +1552,7 @@ const FLOW_TASK_RUN: TaskRun = {
   steps: [
     {
       agent: "claude",
+      workflow: null,
       seq: 0,
       stepId: "plan",
       round: 0,

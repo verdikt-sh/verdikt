@@ -637,6 +637,27 @@ describe("SessionService", () => {
       await expect(sessions.titleOf(SECOND)).resolves.toBeNull();
     });
 
+    it("refuses a step that reuses the conversation of a session that is gone, as a conversation not found", async () => {
+      await sessions.create(newSession());
+
+      await expect(
+        sessions.startStep(FIRST, {
+          sessionId: SECOND,
+          step: {
+            seq: 1,
+            prompt: "/review",
+            agent: "claude",
+            model: "opus",
+            effort: "high",
+            instruction: null,
+            conversation: { kind: "reuse", sessionId: THIRD },
+            environment: {},
+          },
+        }),
+      ).rejects.toBeInstanceOf(SessionConversationNotFoundException);
+      await expect(sessions.titleOf(SECOND)).resolves.toBeNull();
+    });
+
     it("creates no step session for a session that does not exist", async () => {
       await expect(
         sessions.startStep(FIRST, {

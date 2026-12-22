@@ -22,6 +22,7 @@ const PRESENCE_OF = "worktreePresenceOf";
 
 const NEWER_RELEASE_STALE_MS = 24 * 60 * 60 * 1000;
 const PRESENCE_REREAD_MS = 2000;
+const WORKFLOW_PHASES_REREAD_MS = 3000;
 const OUTPUT_REFRESH_MS = 60_000;
 
 type PresenceRead = Query & {
@@ -332,6 +333,24 @@ export function flowRunStepQuery(runId: string, seq: number) {
     queryKey: orpc.flow.runStep.queryKey({ input }),
     queryFn: () => orpc.flow.runStep.call(input),
     staleTime: Infinity,
+  });
+}
+
+export function workflowPhasesQuery({
+  runId,
+  seq,
+  running,
+}: {
+  runId: string;
+  seq: number;
+  running: boolean;
+}) {
+  const input = { runId, seq };
+  return queryOptions({
+    queryKey: [...orpc.flow.workflowPhases.queryKey({ input }), { running }],
+    queryFn: () => orpc.flow.workflowPhases.call(input),
+    staleTime: running ? 0 : Infinity,
+    refetchInterval: running ? WORKFLOW_PHASES_REREAD_MS : false,
   });
 }
 

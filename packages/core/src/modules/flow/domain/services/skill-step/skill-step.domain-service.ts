@@ -7,6 +7,7 @@ import type {
   Step,
   StepSession,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import type { McpDeclarations } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
 
@@ -38,6 +39,7 @@ const KIND_NAMES: Readonly<Record<Step["kind"], string>> = {
   choose: "a choose:",
   merge: "a merge:",
   flow: "a flow:",
+  workflow: "a workflow:",
   unknown: "a run:",
 };
 
@@ -102,8 +104,9 @@ export class SkillStepDomainService {
     const agent = this.agents.agentOf(played.agent);
     for (const earlier of before) {
       const step = steps[earlier];
-      const other =
-        step?.kind === "skill" ? this.agents.agentOf(step.agent) : agent;
+      const other = runsInSession(step)
+        ? this.agents.agentOf(step.agent)
+        : agent;
       if (other !== agent) {
         return `${at}, but step ${String(earlier + 1)} runs with ${this.agents.labelOf(other)} and step ${String(index + 1)} with ${this.agents.labelOf(agent)}.`;
       }

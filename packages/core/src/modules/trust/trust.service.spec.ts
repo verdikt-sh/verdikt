@@ -40,6 +40,32 @@ describe("TrustService", () => {
     });
   }
 
+  it("lets frozen bytes run when they are approved, or approved at launch, and not when they changed or nobody approved them", async () => {
+    await approve(LAUNCH);
+    const frozen = (content: string, personal: boolean) =>
+      trust.frozenVerdict({
+        script: {
+          level: personal ? "personal" : "project",
+          root: ROOT,
+          path: "launch",
+          fingerprint: trust.fingerprintOf(LAUNCH),
+        },
+        content,
+      });
+
+    expect(
+      (
+        await Promise.all([
+          frozen(LAUNCH, false),
+          frozen(`${LAUNCH}pnpm test\n`, false),
+        ])
+      ).map(({ kind }) => kind),
+    ).toEqual(["open", "changed"]);
+    await trust.revoke(ROOT);
+    expect((await frozen(LAUNCH, false)).kind).toBe("untrusted");
+    expect((await frozen(LAUNCH, true)).kind).toBe("open");
+  });
+
   it("gives the fingerprint the trust keeps, and the diff between two contents", () => {
     const fingerprint = trust.fingerprintOf(LAUNCH);
 

@@ -158,4 +158,32 @@ describe("VariantStepDomainService", () => {
       null,
     ]);
   });
+
+  it("plays from one start a flow: or workflow: foreach step a choose: step names, under the flow's keep, with no state, budget or lane", () => {
+    expect(
+      variants.variantStepsOf(
+        { keep: "none" },
+        {
+          steps: [
+            { kind: "flow", foreach: "x\ny" },
+            { kind: "workflow", foreach: "x\ny" },
+            { kind: "workflow", foreach: "x" },
+            { kind: "workflow", foreach: null },
+            choose("a"),
+            choose("b"),
+            choose("d"),
+          ],
+          ids: ["a", "b", "c", "d", "choose", "choose-2", "choose-3"],
+        },
+      ),
+    ).toEqual([
+      { keep: "none", state: [], budget: null, workspace: "shared" },
+      { keep: "none", state: [], budget: null, workspace: "shared" },
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
+  });
 });

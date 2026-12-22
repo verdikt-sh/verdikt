@@ -57,18 +57,16 @@ export const outputDeclarationsSchema = z
   )
   .nullable();
 
-export const snapshotOutputsSchema = z
-  .array(
-    z.object({
-      key: z.string(),
-      type: z.enum(OUTPUT_TYPES),
-      required: z.boolean(),
-      secret: z.boolean(),
-      refresh: frozenScriptSchema.nullable(),
-      show: z.boolean(),
-    }),
-  )
-  .nullable();
+const snapshotOutputSchema = z.object({
+  key: z.string(),
+  type: z.enum(OUTPUT_TYPES),
+  required: z.boolean(),
+  secret: z.boolean(),
+  refresh: frozenScriptSchema.nullable(),
+  show: z.boolean(),
+});
+
+export const snapshotOutputsSchema = z.array(snapshotOutputSchema).nullable();
 
 export const inputValueSchema = z.object({
   name: z.string(),
@@ -248,3 +246,20 @@ export const snapshotHeadSchema = {
   inputs: z.array(inputValueSchema),
   launch: snapshotLaunchSchema.nullable(),
 };
+
+export const snapshotWorkflowStepSchema = z.object({
+  kind: z.literal("workflow"),
+  id: z.string(),
+  workflow: z.string(),
+  script: frozenScriptSchema,
+  args: z.string().nullable(),
+  agent: z.enum(AGENT_NAMES).nullable(),
+  model: z.string(),
+  effort: z.enum(SESSION_EFFORTS),
+  transition: z.literal("goes-on"),
+  foreach: z.string().nullable(),
+  variantStep: variantStepSchema,
+  outputs: z.array(snapshotOutputSchema),
+  route: stepRouteSchema.nullable(),
+  notify: z.null(),
+});

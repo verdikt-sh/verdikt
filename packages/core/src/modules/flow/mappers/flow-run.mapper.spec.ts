@@ -8,12 +8,14 @@ import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/servi
 import { FlowInputDomainService } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
 import { FlowJoinDomainService } from "@repo/core/modules/flow/domain/services/flow-join/flow-join.domain-service";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
+import { FrozenStepDomainService } from "@repo/core/modules/flow/domain/services/frozen-step/frozen-step.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { SnapshotStepsDomainService } from "@repo/core/modules/flow/domain/services/snapshot-steps/snapshot-steps.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { SubFlowDomainService } from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
+import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import { FlowRunMapper } from "@repo/core/modules/flow/mappers/flow-run.mapper";
 import { flowRunCopiedFromChain } from "@repo/core/test-utils/flow-run-migration-testing";
 import { FLOW_EVENT_TYPES as STORED_EVENT_TYPES } from "@repo/db/sqlite/tables/flow-event.table";
@@ -65,6 +67,7 @@ function storedWith(flowSnapshot: string) {
         failure: null,
         start_commit: null,
         merge_json: null,
+        workflow_run_id: null,
       },
     ],
   };
@@ -267,6 +270,11 @@ describe("FlowRunMapper", () => {
           new FlowJoinDomainService(),
           new StepAgentDomainService(),
           new SubFlowDomainService(new FlowReferenceDomainService()),
+          new FrozenStepDomainService(),
+          new WorkflowStepDomainService(
+            new StepAgentDomainService(),
+            new FrozenStepDomainService(),
+          ),
         ),
         new ItemOverrideDomainService(
           new FlowReferenceDomainService(),
@@ -274,6 +282,10 @@ describe("FlowRunMapper", () => {
           new StepAgentDomainService(),
         ),
         new StepAgentDomainService(),
+        new WorkflowStepDomainService(
+          new StepAgentDomainService(),
+          new FrozenStepDomainService(),
+        ),
       ).promptOf(run.snapshot, {
         variants: {},
         index: 1,

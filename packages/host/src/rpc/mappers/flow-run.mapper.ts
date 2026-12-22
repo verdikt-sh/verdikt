@@ -9,6 +9,7 @@ import {
   toFlowRunFlowStep,
   toFlowRunScriptStep,
   toFlowRunSkillStep,
+  toFlowRunWorkflowStep,
   toRecordedAnswer,
 } from "@repo/host/rpc/mappers/flow-run-step.mapper";
 import {
@@ -45,7 +46,9 @@ export function toFlowRun(run: FlowRunResponseDto): FlowRun {
               ? toFlowRunMergeStep(step)
               : step.kind === "flow"
                 ? toFlowRunFlowStep(step)
-                : toFlowRunSkillStep(step),
+                : step.kind === "workflow"
+                  ? toFlowRunWorkflowStep(step)
+                  : toFlowRunSkillStep(step),
     ),
     seq: run.seq,
     stepIndex: run.stepIndex,

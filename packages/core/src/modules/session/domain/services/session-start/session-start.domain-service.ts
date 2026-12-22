@@ -23,6 +23,7 @@ export interface StartOptions {
   lockedFolder: string | null;
   pluginDirs: readonly string[];
   mcpConfig: string | null;
+  workflowScript: string | null;
 }
 
 const PERMISSION_MODE_FLAGS: Readonly<
@@ -134,27 +135,41 @@ export class SessionStartDomainService {
     hookEvents,
     theme,
     lockedFolder,
+    workflowScript,
   }: StartOptions): string[] {
     if (
       !fastMode &&
       hooksUrl === null &&
       theme === null &&
-      lockedFolder === null
+      lockedFolder === null &&
+      workflowScript === null
     ) {
       return [];
     }
+    const lock = lockedFolder === null ? null : this.lockOf(lockedFolder);
     const settings = {
       ...(fastMode ? { fastMode: true } : {}),
       ...(theme === null ? {} : { theme }),
       ...(hooksUrl === null
         ? {}
         : { hooks: this.hooksOf(hooksUrl, hookEvents) }),
-      ...(lockedFolder === null ? {} : this.lockOf(lockedFolder)),
+      ...lock,
+      ...(workflowScript === null
+        ? {}
+        : {
+            permissions: {
+              ...lock?.permissions,
+              allow: ["Workflow", `Read(/${workflowScript})`],
+            },
+          }),
     };
     return ["--settings", JSON.stringify(settings)];
   }
 
-  private lockOf(folder: string): Record<string, unknown> {
+  private lockOf(folder: string): {
+    permissions: { deny: string[] };
+    sandbox: Record<string, unknown>;
+  } {
     return {
       permissions: {
         deny: [`Edit(/${folder}/**)`],

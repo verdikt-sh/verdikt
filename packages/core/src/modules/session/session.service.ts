@@ -23,6 +23,7 @@ import {
   type SessionStartInput,
   type TaskLock,
 } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
+import type { WorkflowPhase } from "@repo/core/modules/session/domain/services/workflow-journal/workflow-journal.types";
 import type { SessionEventMoment } from "@repo/core/modules/session/domain/session-event/session-event.types";
 import { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 import {
@@ -38,6 +39,10 @@ import type {
   StatusReportState,
   StepSessionInput,
   StepStart,
+  WorkflowEnd,
+  WorkflowEndInput,
+  WorkflowPhasesOf,
+  WorkflowScriptCopy,
 } from "@repo/core/modules/session/domain/session/session.types";
 import {
   SessionAgentService,
@@ -62,7 +67,6 @@ import { SessionPromptService } from "@repo/core/modules/session/services/sessio
 import { SessionScreenService } from "@repo/core/modules/session/services/session-screen/session-screen.service";
 import { SessionStatusReportService } from "@repo/core/modules/session/services/session-status-report/session-status-report.service";
 import {
-  type SessionStatusChange,
   type SessionStatusChanges,
   SessionStatusService,
   type WatchStatusesOptions,
@@ -78,6 +82,7 @@ import {
   type SessionView,
   SessionViewService,
 } from "@repo/core/modules/session/services/session-view/session-view.service";
+import { SessionWorkflowRunService } from "@repo/core/modules/session/services/session-workflow-run/session-workflow-run.service";
 import {
   type QueuedSession,
   type SessionPlace,
@@ -85,21 +90,15 @@ import {
 } from "@repo/core/modules/session/services/session-write/session-write.service";
 
 export type {
-  ArchivedSessionView,
-  CommandChannel,
-  CommandChannelInput,
   SessionExit,
   SessionPlace,
   SessionState,
   SessionStatus,
-  SessionStatusChange,
   SessionStatusChanges,
-  SessionTitleChange,
+  SessionTools,
   SessionView,
   StepStart,
   TaskLock,
-  WatchStatusesOptions,
-  WatchTitlesOptions,
 };
 
 export {
@@ -116,10 +115,7 @@ export type {
   NewSessionInput,
   SessionStart,
 } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
-export type {
-  SessionToolGrant,
-  SessionTools,
-} from "@repo/core/modules/session/services/session-environment/session-environment.service";
+export type { SessionToolGrant } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 export {
   AGENT_DEFAULT_MODEL,
   AGENT_NAMES,
@@ -157,6 +153,7 @@ export class SessionService implements OnApplicationBootstrap {
     private readonly environments: SessionEnvironmentService,
     private readonly channels: SessionCommandChannelService,
     private readonly usage: SessionUsageService,
+    private readonly workflowRuns: SessionWorkflowRunService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session" });
@@ -197,6 +194,18 @@ export class SessionService implements OnApplicationBootstrap {
 
   public lockWith(locks: LockedFolders): void {
     this.locks = locks;
+  }
+
+  public placeWorkflowScript(copy: WorkflowScriptCopy): Promise<string> {
+    return this.workflowRuns.placeScript(copy);
+  }
+
+  public workflowEndOf(input: WorkflowEndInput): Promise<WorkflowEnd> {
+    return this.workflowRuns.endOf(input);
+  }
+
+  public workflowPhasesOf(of: WorkflowPhasesOf): Promise<WorkflowPhase[]> {
+    return this.workflowRuns.phasesOf(of);
   }
 
   public async create(
@@ -410,7 +419,13 @@ export class SessionService implements OnApplicationBootstrap {
         exit,
         asked: turnedOff || exit === null,
       });
-      await this.recordExit(queued, { exit, status });
+      this.log.recordExit({
+        sessionId,
+        conversationId: (await this.writer.found(sessionId)).conversationId,
+        exit,
+        status,
+        at: this.clock.now(),
+      });
       if (turnedOff) {
         this.logger.info("the claude of a session turned off ended", {
           sessionId,
@@ -480,19 +495,5 @@ export class SessionService implements OnApplicationBootstrap {
     });
     await this.processes.reapOwner({ kind: "session", id: sessionId });
     return session;
-  }
-
-  private async recordExit(
-    queued: QueuedSession,
-    { exit, status }: { exit: SessionExit | null; status: SessionStatus },
-  ): Promise<void> {
-    const session = await this.writer.found(queued.sessionId);
-    this.log.recordExit({
-      sessionId: queued.sessionId,
-      conversationId: session.conversationId,
-      exit,
-      status,
-      at: this.clock.now(),
-    });
   }
 }

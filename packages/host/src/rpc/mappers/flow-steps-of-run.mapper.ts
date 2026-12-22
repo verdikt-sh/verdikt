@@ -68,6 +68,7 @@ export function toStepsOfRun(
         join: stepRun.join,
         resolving: stepRun.resolving,
         agent: stepRun.agent,
+        workflow: stepRun.workflow,
         outputs: stepRun.outputs.map(toStepOutput),
         answer: stepRun.answer,
         startedAt: stepRun.startedAt,

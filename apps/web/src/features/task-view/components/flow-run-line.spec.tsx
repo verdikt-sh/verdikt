@@ -71,6 +71,7 @@ const STEPS: StepsOfRun = {
       stepRuns: [
         {
           agent: "claude",
+          workflow: null,
           seq: 0,
           stepId: "build",
           round: 0,
@@ -107,6 +108,7 @@ const STEPS: StepsOfRun = {
       stepRuns: [
         {
           agent: null,
+          workflow: null,
           seq: 1,
           stepId: "test",
           round: 0,
@@ -129,6 +131,7 @@ const STEPS: StepsOfRun = {
         },
         {
           agent: null,
+          workflow: null,
           seq: 2,
           stepId: "test",
           round: 1,
@@ -747,6 +750,7 @@ const TRY_VARIANTS: StepsOfRun = {
             {
               seq: 0,
               stepId: "try",
+              workflow: null,
               round: 0,
               looped: false,
               kept: false,
@@ -971,6 +975,7 @@ it("draws the join of a part in conflict in the destructive tone", async () => {
 
 const FINAL_RUN = {
   agent: null,
+  workflow: null,
   seq: 3,
   stepId: "ship",
   round: 0,

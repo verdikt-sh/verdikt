@@ -28,6 +28,16 @@ export const flowRunSkillStepSchema = z.strictObject({
   round: z.number().int().nonnegative(),
 });
 
+export const flowRunWorkflowStepSchema = z.strictObject({
+  kind: z.literal("workflow"),
+  workflow: z.string(),
+  args: z.string().nullable(),
+  prompt: z.string(),
+  transition: z.literal("goes-on"),
+  status: stepStatusSchema,
+  round: z.number().int().nonnegative(),
+});
+
 export const flowRunScriptStepSchema = z.strictObject({
   kind: z.literal("script"),
   id: z.string(),
@@ -77,6 +87,7 @@ export const flowRunFlowStepSchema = z.strictObject({
 
 export const flowRunStepSchema = z.discriminatedUnion("kind", [
   flowRunSkillStepSchema,
+  flowRunWorkflowStepSchema,
   flowRunScriptStepSchema,
   flowRunAskStepSchema,
   flowRunChooseStepSchema,
@@ -122,7 +133,7 @@ export const runItemSchema = z.strictObject({
 
 const variantSchema = z.strictObject({
   label: z.string(),
-  kind: z.enum(["skill", "script", "flow"]),
+  kind: z.enum(["skill", "script", "flow", "workflow"]),
   agent: agentNameSchema.nullable(),
   flow: z.string().nullable(),
   stepCount: z.number().int().nonnegative().nullable(),
@@ -262,6 +273,7 @@ export const routeStopSchema = z.discriminatedUnion("kind", [
 ]);
 
 export type FlowRunSkillStep = z.infer<typeof flowRunSkillStepSchema>;
+export type FlowRunWorkflowStep = z.infer<typeof flowRunWorkflowStepSchema>;
 export type FlowRunScriptStep = z.infer<typeof flowRunScriptStepSchema>;
 export type FlowRunAskStep = z.infer<typeof flowRunAskStepSchema>;
 export type FlowRunChooseStep = z.infer<typeof flowRunChooseStepSchema>;
@@ -313,6 +325,7 @@ export const subStepSchema = z.strictObject({
   join: z.enum(["winner", "all"]).nullable(),
   resolving: stepAgentSchema.nullable(),
   agent: agentNameSchema.nullable(),
+  workflow: z.string().nullable(),
 });
 
 export const subFlowRunSchema = z.strictObject({
@@ -331,3 +344,22 @@ export const runParentSchema = z.strictObject({
   stepIndex: z.number().int().nonnegative(),
   stepCount: z.number().int().nonnegative(),
 });
+
+export const workflowStatusSchema = z.enum(["running", "done", "stopped"]);
+
+export const workflowPhaseSchema = z.strictObject({
+  index: z.number().int().nonnegative(),
+  title: z.string(),
+  status: workflowStatusSchema,
+  agents: z.array(
+    z.strictObject({ label: z.string(), status: workflowStatusSchema }),
+  ),
+});
+
+export const workflowPhasesSchema = z.strictObject({
+  phases: z.array(workflowPhaseSchema),
+});
+
+export type WorkflowStatus = z.infer<typeof workflowStatusSchema>;
+export type WorkflowPhase = z.infer<typeof workflowPhaseSchema>;
+export type WorkflowPhases = z.infer<typeof workflowPhasesSchema>;

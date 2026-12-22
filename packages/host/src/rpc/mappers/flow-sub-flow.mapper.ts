@@ -31,6 +31,7 @@ export function toSubStep(step: SubStepResponseDto): SubStep {
     join: step.join,
     resolving: step.resolving,
     agent: step.agent,
+    workflow: step.workflow,
   };
 }
 
@@ -66,6 +67,7 @@ export function toTaskRunStep(step: TaskRunStepResponseDto): TaskRunStep {
     join: step.join,
     resolving: step.resolving,
     agent: step.agent,
+    workflow: step.workflow,
     sub: step.sub === null ? null : toSubFlowRun(step.sub),
   };
 }

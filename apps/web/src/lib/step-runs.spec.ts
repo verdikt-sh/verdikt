@@ -25,6 +25,7 @@ function sessionStepRun(
 ): StepRun {
   return {
     agent: "claude",
+    workflow: null,
     seq,
     stepId: stepRun.stepId,
     round: stepRun.round ?? 0,
@@ -556,6 +557,7 @@ describe("leftVariantAt", () => {
       steps: variants.map(({ seq, label }) => ({
         seq,
         stepId: "try",
+        workflow: null,
         round: 0,
         looped: false,
         sub: null,

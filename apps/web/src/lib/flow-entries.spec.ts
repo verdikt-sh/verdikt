@@ -23,6 +23,7 @@ function stepOf({
 }: Pick<TaskRunStep, "seq" | "stepId" | "target">): TaskRunStep {
   return {
     agent: target.kind === "session" ? "claude" : null,
+    workflow: null,
     seq,
     stepId,
     round: 0,

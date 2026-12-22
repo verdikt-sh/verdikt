@@ -157,6 +157,7 @@ describe("stepOutputsOf", () => {
       max: null,
       stepRuns: [1, 5].map((seq, round) => ({
         agent: null,
+        workflow: null,
         seq,
         stepId: "open-pr",
         round,

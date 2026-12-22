@@ -4,6 +4,7 @@ import type {
   ItemValue,
   SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
 import {
   FlowReferenceDomainService,
   MASK,
@@ -35,9 +36,10 @@ export class FlowRunRowService {
     step: SnapshotStep | null | undefined,
     item: ItemValue | null = null,
   ): AgentName | null {
-    return step?.kind === "skill"
-      ? this.agents.agentOf(this.overrides.applied(step, item).agent)
-      : null;
+    if (step?.kind === "skill") {
+      return this.agents.agentOf(this.overrides.applied(step, item).agent);
+    }
+    return runsInSession(step) ? this.agents.agentOf(step.agent) : null;
   }
 
   public rowOf(
@@ -55,6 +57,7 @@ export class FlowRunRowService {
       step.parentSeq === null
         ? null
         : (run.stepAt(step.parentSeq)?.items ?? null);
+    const played = run.path().snapshotStep(step.seq);
     return {
       seq: step.seq,
       stepId: step.stepId,
@@ -65,10 +68,8 @@ export class FlowRunRowService {
       status: step.status,
       target,
       kept: step.isKept(),
-      agent: this.agentOf(
-        run.path().snapshotStep(step.seq),
-        step.item?.value ?? null,
-      ),
+      agent: this.agentOf(played, step.item?.value ?? null),
+      workflow: played?.kind === "workflow" ? played.workflow : null,
       item:
         step.item === null
           ? null

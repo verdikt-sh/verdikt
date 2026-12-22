@@ -2006,7 +2006,7 @@ describe.each([
     expect(reasons).toEqual({
       empty: expect.stringContaining("an ask: question is not empty"),
       beside: expect.stringContaining(
-        "a step is one of skill:, run:, ask:, choose:, merge: or flow:",
+        "a step is one of skill:, run:, ask:, choose:, merge:, flow: or workflow:",
       ),
       choice: expect.stringContaining("a choice field lists its options:"),
       outcome: expect.stringContaining(
@@ -2097,15 +2097,118 @@ describe.each([
         "a flow: step takes only id:, foreach:, max_parallel:, next:, max:, on_fail: and answer:",
       ),
       beside: expect.stringContaining(
-        "a step is one of skill:, run:, ask:, choose:, merge: or flow:",
+        "a step is one of skill:, run:, ask:, choose:, merge:, flow: or workflow:",
       ),
       run: expect.stringContaining(
-        "a step is one of skill:, run:, ask:, choose:, merge: or flow:",
+        "a step is one of skill:, run:, ask:, choose:, merge:, flow: or workflow:",
       ),
       parallel: expect.stringContaining(
         "max_parallel: is 1: the items of a foreach: step run one after the other",
       ),
       unknown: expect.stringContaining("Unknown key `foreahc`."),
+    });
+  });
+
+  it("reads a workflow: step, its args, agent, model, effort, foreach and route", () => {
+    const text = [
+      "version: 2",
+      "steps:",
+      "  - skill: plan",
+      "  - workflow: ship-deep",
+      "    id: deep",
+      "    args: ${{ steps.plan.outputs.goal }}",
+      "    agent: claude",
+      "    model: opus",
+      "    effort: high",
+      "    next: end",
+      "  - workflow: review",
+      "    foreach: ${{ inputs.models }}",
+      "    max_parallel: 1",
+      "",
+    ].join("\n");
+
+    const file = disk.port.parsed({ file: "ship.yaml", text });
+    const steps = file?.definition?.steps ?? [];
+
+    expect(file?.problem).toBeNull();
+    expect(steps.slice(1)).toEqual([
+      {
+        kind: "workflow",
+        id: "deep",
+        workflow: "ship-deep",
+        args: "${{ steps.plan.outputs.goal }}",
+        agent: "claude",
+        model: "opus",
+        effort: "high",
+        foreach: null,
+        place: expect.objectContaining({ line: 4 }),
+        route: {
+          answer: null,
+          next: { kind: "jump", to: { kind: "end" } },
+          max: null,
+          place: expect.objectContaining({ line: 10 }),
+        },
+      },
+      {
+        kind: "workflow",
+        id: null,
+        workflow: "review",
+        args: null,
+        agent: null,
+        model: null,
+        effort: null,
+        foreach: "${{ inputs.models }}",
+        place: expect.objectContaining({ line: 11 }),
+        route: null,
+      },
+    ]);
+  });
+
+  it("reports a workflow: step out of shape: an empty name, a refused key, beside another kind, an unknown key", () => {
+    const reasons = Object.fromEntries(
+      Object.entries({
+        empty: ["  - workflow: ' '"],
+        session: ["  - workflow: ship-deep", "    session: continue"],
+        mcp: ["  - workflow: ship-deep", "    mcp: [github]"],
+        outputs: ["  - workflow: ship-deep", "    outputs: [url]"],
+        secrets: ["  - workflow: ship-deep", "    secrets: [TOKEN]"],
+        goesOn: ["  - workflow: ship-deep", "    then: goes-on"],
+        beside: ["  - workflow: ship-deep", "    skill: build"],
+        flow: ["  - flow: /final", "    workflow: ship-deep"],
+        budget: ["  - workflow: ship-deep", "    budget: 10"],
+      }).map(([name, lines]) => [
+        name,
+        disk.port.parsed({ file: `${name}.yaml`, text: afterPlan(lines) })
+          ?.problem?.reason,
+      ]),
+    );
+
+    expect(reasons).toEqual({
+      empty: expect.stringContaining(
+        "a workflow: step names a workflow of the flows folder",
+      ),
+      session: expect.stringContaining(
+        "a workflow: step starts a new conversation and takes no session:",
+      ),
+      mcp: expect.stringContaining(
+        "a workflow: step gives its agents no MCP server and takes no mcp:",
+      ),
+      outputs: expect.stringContaining(
+        "a workflow: step returns its result as the output result and takes no outputs:",
+      ),
+      secrets: expect.stringContaining(
+        "a workflow: step runs an agent and takes no secrets:",
+      ),
+      goesOn: expect.stringContaining(
+        "a workflow: step goes on by itself and has no then:",
+      ),
+      beside: expect.stringContaining(
+        "a step is one of skill:, run:, ask:, choose:, merge:, flow: or workflow:",
+      ),
+      flow: expect.stringContaining(
+        "a step is one of skill:, run:, ask:, choose:, merge:, flow: or workflow:",
+      ),
+      budget: expect.stringContaining("Unknown key `budget`."),
     });
   });
 

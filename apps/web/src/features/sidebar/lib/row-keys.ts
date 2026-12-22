@@ -14,6 +14,10 @@ export type VariantsRowKey = `variants:${string}/${string}/${number}`;
 
 export type VariantRowKey = `variant:${string}/${string}/${number}/${number}`;
 
+export type PhaseRowKey = `phase:${string}/${string}/${number}`;
+
+const PHASE_PREFIX = "phase:";
+
 export function taskRowKey(taskId: string): TaskRowKey {
   return `task:${taskId}`;
 }
@@ -64,6 +68,23 @@ export function variantRowKey(
   return `variant:${taskId}/${runId}/${seq}/${rank}`;
 }
 
+export function phaseRowKey({
+  taskId,
+  sessionId,
+  index,
+}: {
+  taskId: string;
+  sessionId: string;
+  index: number;
+}): PhaseRowKey {
+  return `phase:${taskId}/${sessionId}/${index}`;
+}
+
+export function heldRowKey(key: string): string {
+  if (!key.startsWith(PHASE_PREFIX)) return key;
+  return `session:${key.slice(PHASE_PREFIX.length, key.lastIndexOf("/"))}`;
+}
+
 function targetRowKey(
   { taskId, runId }: { taskId: string; runId: string },
   step: { seq: number; target: StepTarget },
@@ -89,7 +110,8 @@ export function runRowHolding(
   key: string | null,
 ): RunRowKey | null {
   if (key === null) return null;
-  const run = runs.find((candidate) => rowKeysOf(candidate).includes(key));
+  const held = heldRowKey(key);
+  const run = runs.find((candidate) => rowKeysOf(candidate).includes(held));
   return run === undefined ? null : runRowKey(run.taskId, run.runId);
 }
 

@@ -9,12 +9,13 @@ import {
   OVER_RUN_STATUSES,
   type RunStatus,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { FlowWorkflowStepService } from "@repo/core/modules/flow/services/flow-workflow-step/flow-workflow-step.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { McpServerService } from "@repo/core/modules/mcp-server/mcp-server.service";
 import {
-  type McpGrant,
-  McpServerService,
-} from "@repo/core/modules/mcp-server/mcp-server.service";
-import { SessionService } from "@repo/core/modules/session/session.service";
+  SessionService,
+  type SessionToolGrant,
+} from "@repo/core/modules/session/session.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 const ENDED: ReadonlySet<RunStatus> = new Set([
@@ -32,6 +33,7 @@ export class FlowStepToolsService
     private readonly sessions: SessionService,
     private readonly mcp: McpServerService,
     private readonly worktrees: WorktreeService,
+    private readonly workflowSteps: FlowWorkflowStepService,
     private readonly logging: LoggingService,
   ) {}
 
@@ -53,13 +55,19 @@ export class FlowStepToolsService
     }
   }
 
-  private async opened(sessionId: string): Promise<McpGrant | null> {
+  private async opened(sessionId: string): Promise<SessionToolGrant | null> {
     const run = await this.runs.bySessionId(sessionId);
     const step = run?.runs().stepOf(sessionId) ?? null;
     if (run === null || step === null) {
       return null;
     }
     const snapshot = run.path().snapshotStep(step.seq);
+    if (snapshot?.kind === "workflow") {
+      const copy = await this.workflowSteps.copyOf({ run, seq: step.seq });
+      return copy === null
+        ? null
+        : { config: null, env: {}, workflowScript: copy };
+    }
     if (snapshot?.kind !== "skill" || snapshot.mcp.length === 0) {
       return null;
     }
@@ -71,11 +79,12 @@ export class FlowStepToolsService
       });
       return null;
     }
-    return this.mcp.grant({
+    const grant = await this.mcp.grant({
       id: sessionId,
       servers: snapshot.mcp,
       flow: run.snapshot.name,
       cwd: place.path,
     });
+    return grant === null ? null : { ...grant, workflowScript: null };
   }
 }

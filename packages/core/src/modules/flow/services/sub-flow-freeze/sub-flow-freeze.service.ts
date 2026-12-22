@@ -90,6 +90,7 @@ export class SubFlowFreezeService {
               scripts,
               servers: this.serversOf(origin),
               subFlows: new Map(),
+              level: callee.ref.level,
             })
             .flatMap((step): FrozenStep[] =>
               step.kind === "flow" ? [] : [step],

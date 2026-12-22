@@ -22,7 +22,11 @@ import type {
   LocalFileChange,
   LocalFlow,
 } from "@repo/core/modules/flow/domain/flow/local-flow.types";
-import { FlowJoinDomainService } from "@repo/core/modules/flow/domain/services/flow-join/flow-join.domain-service";
+import {
+  declaredOf,
+  foreachOf,
+  FlowJoinDomainService,
+} from "@repo/core/modules/flow/domain/services/flow-join/flow-join.domain-service";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
 import { ForkNestingDomainService } from "@repo/core/modules/flow/domain/services/fork-nesting/fork-nesting.domain-service";
@@ -32,6 +36,7 @@ import {
   SkillStepDomainService,
 } from "@repo/core/modules/flow/domain/services/skill-step/skill-step.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import type { McpDeclarations } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
 
 const SPACES = /\s+/gu;
@@ -63,10 +68,7 @@ function answersOf(
     return null;
   }
   const variants = steps[ids.indexOf(step.variants)];
-  const declared =
-    variants?.kind === "skill" || variants?.kind === "script"
-      ? (variants.outputs ?? [])
-      : [];
+  const declared = declaredOf(variants) ?? [];
   return [...declared.map(({ key }) => key), OUTCOME_OUTPUT];
 }
 
@@ -99,18 +101,6 @@ interface KnownSources {
   servers: McpDeclarations;
 }
 
-export function scriptPathsOf(files: readonly FlowFile[]): string[] {
-  return [
-    ...new Set(
-      files.flatMap(({ definition }) =>
-        (definition?.steps ?? []).flatMap((step) =>
-          step.kind === "script" ? [step.path] : [],
-        ),
-      ),
-    ),
-  ];
-}
-
 export function stepLabelOf(step: Step): string {
   if (step.kind === "skill") {
     return step.skill;
@@ -126,6 +116,9 @@ export function stepLabelOf(step: Step): string {
   }
   if (step.kind === "flow") {
     return `/${step.flow}`;
+  }
+  if (step.kind === "workflow") {
+    return step.workflow;
   }
   return step.kind === "script" ? `./${step.path}` : step.type;
 }
@@ -175,12 +168,30 @@ export class FlowResolutionDomainService {
     private readonly skillSteps: SkillStepDomainService,
     private readonly joins: FlowJoinDomainService,
     private readonly forks: ForkNestingDomainService,
+    private readonly workflowSteps: WorkflowStepDomainService,
   ) {}
 
   public doesOf(step: SnapshotStep): string {
     return step.kind === "script"
       ? step.script.path
       : this.snapshotLabelOf(step);
+  }
+
+  public scriptPathsOf(files: readonly FlowFile[], level: FlowLevel): string[] {
+    return [
+      ...new Set(
+        files.flatMap(({ definition }) =>
+          (definition?.steps ?? []).flatMap((step) => {
+            if (step.kind === "workflow") {
+              return [
+                this.workflowSteps.pathOf({ workflow: step.workflow, level }),
+              ];
+            }
+            return step.kind === "script" ? [step.path] : [];
+          }),
+        ),
+      ),
+    ];
   }
 
   public snapshotLabelOf(step: SnapshotStep): string {
@@ -195,6 +206,9 @@ export class FlowResolutionDomainService {
     }
     if (step.kind === "flow") {
       return `/${step.flow.ref.name}`;
+    }
+    if (step.kind === "workflow") {
+      return step.workflow;
     }
     return step.kind === "script" ? `./${step.script.path}` : ASK_LABEL;
   }
@@ -252,6 +266,7 @@ export class FlowResolutionDomainService {
       base: base.files,
       workingTree: workingTree.files,
       changedScripts,
+      level: place.level,
     });
     const shared = new Set(base.files.map((file) => file.name));
     const merged = this.inFolder({
@@ -284,6 +299,7 @@ export class FlowResolutionDomainService {
                 (file) => file.name === name,
               ),
               changedScripts,
+              level: place.level,
             }),
           },
         ];
@@ -301,6 +317,9 @@ export class FlowResolutionDomainService {
     const { step, index } = check;
     if (step.kind === "unknown") {
       return `Step ${index + 1} has an unknown type, "${step.type}".`;
+    }
+    if (step.kind === "workflow") {
+      return this.workflowSteps.problemOf({ index, step });
     }
     return step.kind === "skill"
       ? this.skillSteps.problemOf({ ...check, step })
@@ -352,13 +371,18 @@ export class FlowResolutionDomainService {
       const problem =
         step.kind === "script"
           ? this.scriptProblem(step, { index, scripts })
-          : this.stepProblem({
+          : (this.workflowSteps.loadProblemOf(step, {
+              index,
+              level,
+              scripts,
+            }) ??
+            this.stepProblem({
               step,
               index,
               skills: known,
               level,
               servers,
-            });
+            }));
       if (problem !== null) {
         return typeof problem === "string"
           ? FlowProblemVO.ofStep(problem, index)
@@ -376,14 +400,8 @@ export class FlowResolutionDomainService {
       steps: definition.steps.map((step, index) => ({
         id: ids[index] ?? "",
         args: argsOf(step),
-        foreach:
-          step.kind === "skill" ||
-          step.kind === "script" ||
-          step.kind === "flow"
-            ? step.foreach
-            : null,
-        outputs:
-          step.kind === "skill" || step.kind === "script" ? step.outputs : null,
+        foreach: foreachOf(step),
+        outputs: declaredOf(step),
         answers: answersOf(step, { steps: definition.steps, ids }),
         chooses: step.kind === "choose" ? step.variants : null,
         anyOutput: step.kind === "flow",
@@ -402,10 +420,7 @@ export class FlowResolutionDomainService {
       id: ids[index] ?? "",
       place: step.kind === "unknown" ? null : step.place,
       route: step.kind === "unknown" ? null : step.route,
-      outputs:
-        step.kind === "skill" || step.kind === "script"
-          ? (step.outputs ?? []).map(({ key }) => key)
-          : [],
+      outputs: (declaredOf(step) ?? []).map(({ key }) => key),
     }));
     const unrouted = this.routes.problem(routed);
     if (unrouted !== null) {

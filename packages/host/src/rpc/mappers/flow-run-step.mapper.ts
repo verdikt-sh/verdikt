@@ -2,6 +2,8 @@ import { AnswerStepCommand } from "@repo/core/modules/flow/commands/answer-step/
 import { ApproveStepCommand } from "@repo/core/modules/flow/commands/approve-step/approve-step.command";
 import { RejectStepCommand } from "@repo/core/modules/flow/commands/reject-step/reject-step.command";
 import type { FlowRunResponseDto } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.response.dto";
+import { GetWorkflowPhasesQuery } from "@repo/core/modules/flow/queries/get-workflow-phases/get-workflow-phases.query";
+import type { WorkflowPhaseResponseDto } from "@repo/core/modules/flow/queries/get-workflow-phases/get-workflow-phases.response.dto";
 import type {
   AnswerStepInput,
   ApprovalSuspension,
@@ -13,11 +15,49 @@ import type {
   FlowRunChooseStep,
   FlowRunMergeStep,
   FlowRunFlowStep,
+  FlowRunWorkflowStep,
   RunStepInput,
   RecordedAnswer,
+  WorkflowPhases,
 } from "@repo/sdk";
 
 type SuspensionDto = NonNullable<FlowRunResponseDto["suspension"]>;
+
+export function toFlowRunWorkflowStep(
+  step: Extract<FlowRunResponseDto["steps"][number], { kind: "workflow" }>,
+): FlowRunWorkflowStep {
+  return {
+    kind: "workflow",
+    workflow: step.workflow,
+    args: step.args,
+    prompt: step.prompt,
+    transition: step.transition,
+    status: step.status,
+    round: step.round,
+  };
+}
+
+export function toGetWorkflowPhasesQuery(
+  input: RunStepInput,
+): GetWorkflowPhasesQuery {
+  return new GetWorkflowPhasesQuery({ runId: input.runId, seq: input.seq });
+}
+
+export function toWorkflowPhases(
+  phases: readonly WorkflowPhaseResponseDto[],
+): WorkflowPhases {
+  return {
+    phases: phases.map((phase) => ({
+      index: phase.index,
+      title: phase.title,
+      status: phase.status,
+      agents: phase.agents.map((agent) => ({
+        label: agent.label,
+        status: agent.status,
+      })),
+    })),
+  };
+}
 
 export function toAnswerStepCommand(input: AnswerStepInput): AnswerStepCommand {
   return new AnswerStepCommand({

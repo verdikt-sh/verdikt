@@ -45,6 +45,11 @@ const PLAIN_COMMAND = /^plain (\S+)$/;
 const WRITE_COMMAND = /^write (\S+)$/;
 const TOOL_WRITE_COMMAND = /^tool-write (\S+)$/;
 const COPY_COMMAND = /^copy (.+)$/;
+const WORKFLOW_START_COMMAND = /^workflow-start (\S+) (\S+)$/;
+const WORKFLOW_AGENT_DONE_COMMAND = /^workflow-agent-done (\S+) (\S+)$/;
+const WORKFLOW_END_COMMAND = /^workflow-end (\S+)(?: (.+))?$/;
+const WORKFLOW_SCRIPT_PATH = /scriptPath "([^"]+)"/;
+const STEP_DONE_MARKER = "<verdikt-step-done/>";
 const SHELL_COMMAND = /^shell (.+)$/;
 const CLIPBOARD_READ_MS = 500;
 const BACKGROUND_READ_MS = 2000;
@@ -580,6 +585,101 @@ function writeCommand(typed: string): boolean {
   return true;
 }
 
+function workflowFolder(): string {
+  const file = conversationFile();
+  const id = conversationId() ?? "";
+  return file === null ? join(process.cwd(), id) : join(dirname(file), id);
+}
+
+function journalOf(runId: string): string {
+  const folder = join(workflowFolder(), "subagents", "workflows", runId);
+  mkdirSync(folder, { recursive: true });
+  return join(folder, "journal.jsonl");
+}
+
+function workflowScriptPath(): string {
+  return (
+    kinds
+      .map((kind) => WORKFLOW_SCRIPT_PATH.exec(kind)?.[1])
+      .find((path) => path !== undefined) ?? ""
+  );
+}
+
+async function workflowStarted(runId: string, phases: string): Promise<void> {
+  const journal = journalOf(runId);
+  let agent = 0;
+  for (const phase of phases.split(",")) {
+    const [name = "", count = "1"] = phase.split(":");
+    for (let index = 1; index <= Number(count); index += 1) {
+      agent += 1;
+      appendFileSync(
+        journal,
+        `${JSON.stringify({ type: "started", agentId: `${runId}-${String(agent)}`, label: `${name} ${String(index)}`, phase: name })}\n`,
+      );
+    }
+  }
+  await postHook("PostToolUse", {
+    tool_name: "Workflow",
+    tool_use_id: `workflow-${runId}`,
+    tool_input: { scriptPath: workflowScriptPath() },
+    tool_response: { status: "async_launched", runId },
+  });
+  await postHook("Stop", {
+    last_assistant_message: "The workflow runs in the background.",
+    background_tasks: [{ type: "local_workflow", status: "running" }],
+  });
+  process.stdout.write(`workflow-started:${runId}\r\n`);
+}
+
+async function workflowEnded(
+  runId: string,
+  result: string | null,
+): Promise<void> {
+  const folder = join(workflowFolder(), "workflows");
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(
+    join(folder, `${runId}.json`),
+    JSON.stringify({
+      runId,
+      status: "completed",
+      ...(result === null ? {} : { result }),
+      scriptPath: workflowScriptPath(),
+    }),
+  );
+  await postHook("Stop", {
+    last_assistant_message: `The workflow finished.\n\n${STEP_DONE_MARKER}`,
+  });
+  process.stdout.write(`workflow-ended:${runId}\r\n`);
+}
+
+const workflowQueue: { last: Promise<void> } = { last: Promise.resolve() };
+
+function queued(work: () => Promise<void>): void {
+  workflowQueue.last = workflowQueue.last.then(work);
+}
+
+function workflowCommand(typed: string): boolean {
+  const started = WORKFLOW_START_COMMAND.exec(typed);
+  const done = WORKFLOW_AGENT_DONE_COMMAND.exec(typed);
+  const ended = WORKFLOW_END_COMMAND.exec(typed);
+  if (started !== null) {
+    queued(() => workflowStarted(started[1] ?? "", started[2] ?? ""));
+  } else if (done !== null) {
+    queued(() => {
+      const agentId = done[2] ?? "";
+      appendFileSync(
+        journalOf(done[1] ?? ""),
+        `${JSON.stringify({ type: "result", agentId })}\n`,
+      );
+      process.stdout.write(`workflow-agent-done:${agentId}\r\n`);
+      return Promise.resolve();
+    });
+  } else if (ended !== null) {
+    queued(() => workflowEnded(ended[1] ?? "", ended[2] ?? null));
+  }
+  return started !== null || done !== null || ended !== null;
+}
+
 function pluginDirs(): string[] {
   return kinds.flatMap((kind, index) =>
     kind === "--plugin-dir" && kinds[index + 1] !== undefined
@@ -627,6 +727,17 @@ function printCommand(typed: string): boolean {
   return true;
 }
 
+const TYPED_COMMANDS: readonly ((typed: string) => boolean)[] = [
+  typedHook,
+  printCommand,
+  statusCommand,
+  writeCommand,
+  workflowCommand,
+  shellCommand,
+  bracketedCommand,
+  mouseCommand,
+];
+
 function typedLine(line: string): void {
   if (statusProbeInput(line) || clipboardCommand(line)) {
     return;
@@ -637,15 +748,7 @@ function typedLine(line: string): void {
   const floodingWhen = FLOOD_WHEN_COMMAND.exec(typed);
   const later = LATER_COMMAND.exec(typed);
   const failing = FAIL_LATER_COMMAND.exec(typed);
-  if (
-    typedHook(typed) ||
-    printCommand(typed) ||
-    statusCommand(typed) ||
-    writeCommand(typed) ||
-    shellCommand(typed) ||
-    bracketedCommand(typed) ||
-    mouseCommand(typed)
-  ) {
+  if (TYPED_COMMANDS.some((command) => command(typed))) {
     return;
   }
   if (typed === "yes") {

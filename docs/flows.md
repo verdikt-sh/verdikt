@@ -536,6 +536,33 @@ A sub-flow runs one level deep. The flow is listed with its problem, and cannot 
 
 The task shows the sub-flow under its step: in the sidebar, the step unfolds into its sub-steps, open while the sub-flow runs; in the task view, the sub-steps sit under the step, each opening its session or its log; in the graph, the sub-flow's steps are drawn in a frame named `final · /final`, while a `flow:` step with `foreach:` stays one node.
 
+## Run a Claude Code workflow: `workflow:`
+
+A `workflow:` step runs one of Claude Code's workflows, an orchestration script of its own agents, as one step of the flow:
+
+```yaml
+# .verdikt/flows/ship-deep.yaml
+steps:
+  - workflow: ship-deep
+    id: deep
+    args: ${{ inputs.goal }}
+
+  - skill: review
+    args: ${{ steps.deep.outputs.result }}
+```
+
+The workflow is the file `<name>.js` beside the flow's file: `.verdikt/flows/ship-deep.js` for a project or personal flow, `flows/ship-deep.js` for a flow of the organisation plugin. The name is a file name, with no space and no `/`, and it does not start with `.` or `__`.
+
+The step opens a new Claude session, which runs the workflow with the Workflow tool, and that workflow alone, without asking for the permission, with the step's `args` as the workflow's arguments. The run stays running while the workflow runs in the background. When the workflow has ended, its result becomes the step's `result` output, as it is when it is text and as JSON otherwise, and the run goes on. A workflow that ended otherwise than completed, or returned nothing, fails the step.
+
+A `workflow:` step takes `id:`, `args:`, `agent:`, `model:`, `effort:`, `foreach:`, `max_parallel:`, `next:`, `max:`, `on_fail:` and `answer:`. It takes no `session:` (it starts a new conversation), no `mcp:`, no `outputs:` (its output is `result`), no `secrets:` and no `then:` (it goes on by itself).
+
+The `.js` is frozen with the run, like the script of a `run:` step, and asked about in the start question like one: a project or organisation workflow runs only once you approved that version. A workflow whose frozen version is no longer approved when its step opens fails the step before any session opens.
+
+Retry and Restart of a `workflow:` step resume its workflow instead of running it from the start: the new session goes on in the conversation of the step's earlier session, and Claude resumes the workflow run that conversation started, so the agents that already finished keep their results. When that conversation is gone, or the workflow has nothing to resume, the workflow starts afresh. A run again starts it afresh too.
+
+Only Claude runs a workflow. A `workflow:` step on Codex, by its `agent:` or by the task's agent, keeps the flow listed with its problem: `Step 2 runs the workflow ship-deep, but Codex can't run a workflow; only Claude does. Use a sub-flow (flow:), whose steps each pick their agent.` A missing `.js` does too.
+
 ## Answer from elsewhere: `notify:`
 
 An `ask:` step, a `choose:` step that asks, or a step with `confirm: true` can also send its question through a script of the repo, which answers for you: the first answer, from the app or the script, wins. A notify reaches the person a step asks; it is not another way to answer, so a `choose:` step takes it with `ask:` or `suggest:`, and an `ask:` step with a `required: true` field takes none, since a relayed answer carries no fields.

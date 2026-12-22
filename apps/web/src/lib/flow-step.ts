@@ -9,6 +9,7 @@ export const STEP_KINDS = {
   choose: "Choice",
   merge: "Merge",
   flow: "Sub-flow",
+  workflow: "Workflow",
   unknown: "Unknown",
 } as const satisfies Record<FlowStep["kind"], string>;
 
@@ -18,5 +19,12 @@ export function stepTitleOf(step: Pick<FlowStep, "kind" | "skill">): string {
 
 export function runStepTitleOf(step: FlowRunStep): string {
   if (step.kind === "skill") return `/${step.skill}`;
+  if (step.kind === "workflow") return `workflow ${step.workflow}`;
   return step.kind === "flow" ? flowStepLabel(step.id, step.flow) : step.id;
+}
+
+export function runsInSession<Step extends { kind: string }>(
+  step: Step,
+): step is Extract<Step, { kind: "skill" | "workflow" }> {
+  return step.kind === "skill" || step.kind === "workflow";
 }

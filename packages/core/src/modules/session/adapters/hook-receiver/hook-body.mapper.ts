@@ -11,6 +11,12 @@ const WRITING_TOOLS: readonly string[] = ["Write", "Edit", "MultiEdit"];
 
 const SKILL_TOOL = "Skill";
 
+const WORKFLOW_TOOL = "Workflow";
+
+const WORKFLOW_TASK = /workflow/iu;
+
+const RUNNING_TASK = "running";
+
 const text = z.string().nullable().catch(null);
 
 const hookBodySchema = z.object({
@@ -19,6 +25,8 @@ const hookBodySchema = z.object({
   tool_use_id: text,
   tool_name: text,
   tool_input: z.unknown().optional(),
+  tool_response: z.unknown().optional(),
+  background_tasks: z.unknown().optional(),
   agent_id: text,
   notification_type: text,
   is_interrupt: z.boolean().catch(false),
@@ -36,6 +44,22 @@ const writtenFileSchema = z.object({ file_path: z.string() });
 
 const skillInputSchema = z.object({ skill: z.string() });
 
+const workflowResponseSchema = z.object({ runId: z.string().min(1) });
+
+const workflowInputSchema = z.object({ scriptPath: z.string().min(1) });
+
+const backgroundTasksSchema = z
+  .array(
+    z
+      .object({
+        type: z.string().catch(""),
+        status: z.string().catch(""),
+      })
+      .nullable()
+      .catch(null),
+  )
+  .catch([]);
+
 const NO_FACTS: HookFacts = {
   conversationId: null,
   conversationFile: null,
@@ -51,6 +75,9 @@ const NO_FACTS: HookFacts = {
   skillCall: null,
   switchedModel: null,
   effortLevel: null,
+  workflowRunId: null,
+  workflowScriptPath: null,
+  workflowRunning: false,
 };
 
 export function hookFactsOf(body: unknown): HookFacts {
@@ -79,6 +106,27 @@ export function hookFactsOf(body: unknown): HookFacts {
     skillCall: skillCallOf(data),
     switchedModel: data.requested_model ?? data.to_model,
     effortLevel: data.effort?.level ?? null,
+    ...workflowFactsOf(data),
+  };
+}
+
+function workflowFactsOf(
+  data: z.infer<typeof hookBodySchema>,
+): Pick<HookFacts, "workflowRunId" | "workflowScriptPath" | "workflowRunning"> {
+  const called = data.tool_name === WORKFLOW_TOOL;
+  const response = workflowResponseSchema.safeParse(data.tool_response);
+  const input = workflowInputSchema.safeParse(data.tool_input);
+  return {
+    workflowRunId: called && response.success ? response.data.runId : null,
+    workflowScriptPath: called && input.success ? input.data.scriptPath : null,
+    workflowRunning: backgroundTasksSchema
+      .parse(data.background_tasks ?? [])
+      .some(
+        (task) =>
+          task !== null &&
+          WORKFLOW_TASK.test(task.type) &&
+          task.status === RUNNING_TASK,
+      ),
   };
 }
 

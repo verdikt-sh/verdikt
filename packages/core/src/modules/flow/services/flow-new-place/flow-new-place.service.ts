@@ -88,7 +88,7 @@ export class FlowNewPlaceService {
       file: join(place.folder, flow.file),
       shown: `${place.shown}${flow.file}`,
       dir: flowDirOf(place),
-      scripts: this.copies.scriptsRunBy(flow.definition),
+      scripts: this.copies.scriptsRunBy(flow.definition, place.level),
     };
   }
 
@@ -112,7 +112,9 @@ export class FlowNewPlaceService {
     const runByOthers = new Set(
       flows
         .filter((other) => other.ref.name !== flow.ref.name)
-        .flatMap((other) => this.copies.scriptsRunBy(other.definition)),
+        .flatMap((other) =>
+          this.copies.scriptsRunBy(other.definition, place.level),
+        ),
     );
     return {
       root: flowDirOf(place),
@@ -120,7 +122,7 @@ export class FlowNewPlaceService {
       files: [
         own,
         ...this.copies
-          .scriptsRunBy(flow.definition)
+          .scriptsRunBy(flow.definition, place.level)
           .filter((script) => !runByOthers.has(script))
           .map((path): LocalFileChange => ({ path, change: "new" })),
       ],

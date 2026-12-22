@@ -17,12 +17,16 @@ import type {
   StepStart,
   StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
+import type { WorkflowResume } from "@repo/core/modules/flow/domain/flow/workflow-step.types";
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { FlowMergeStepService } from "@repo/core/modules/flow/services/flow-merge-step/flow-merge-step.service";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
+import { FlowWorkflowStepService } from "@repo/core/modules/flow/services/flow-workflow-step/flow-workflow-step.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { SessionConversationNotFoundException } from "@repo/core/modules/session/domain/session/session.exceptions";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import {
   type LanePlace,
@@ -47,12 +51,19 @@ interface SessionOpenInput {
   from: string | null;
   sessionId: string;
   seq: number;
+  resume: WorkflowResume | null;
+}
+
+interface StepStartInput {
+  seq: number;
+  resume: WorkflowResume | null;
 }
 
 export interface OpenInput {
   from: string | null;
   next: StepRunEntity;
   at: Date;
+  resume?: WorkflowResume | null;
 }
 
 interface SessionOfInput extends Omit<OpenInput, "at"> {
@@ -72,6 +83,7 @@ export class FlowScriptStepService {
     private readonly notice: FlowRunNoticeService,
     private readonly mergeSteps: FlowMergeStepService,
     private readonly clock: ClockService,
+    private readonly workflowSteps: FlowWorkflowStepService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -145,12 +157,22 @@ export class FlowScriptStepService {
     return { kind: "step", runId: run.id, seq };
   }
 
-  public startAt(run: FlowRunAggregate, seq: number): StepStart {
+  public startAt(
+    run: FlowRunAggregate,
+    seq: number,
+  ): Promise<StepStart | null> {
+    return this.stepStartOf(run, { seq, resume: null });
+  }
+
+  private async stepStartOf(
+    run: FlowRunAggregate,
+    { seq, resume }: StepStartInput,
+  ): Promise<StepStart | null> {
     const merge = this.mergeSteps.startOf(run, seq);
     if (merge !== null) {
       return merge;
     }
-    return this.expansion.startOf(run.snapshot, {
+    const at = {
       index: run.path().placeOf(seq),
       seq,
       round: run.path().playAt(seq).round,
@@ -160,7 +182,14 @@ export class FlowScriptStepService {
       item: run.stepAt(seq)?.item?.value ?? null,
       args: run.stepAt(seq)?.args ?? null,
       sessionBefore: run.runs().sessionBefore(seq),
-    });
+    };
+    if (run.path().snapshotStep(seq)?.kind !== "workflow") {
+      return this.expansion.startOf(run.snapshot, at);
+    }
+    const copy = await this.workflowSteps.copyOf({ run, seq });
+    return copy === null
+      ? null
+      : this.expansion.workflowStartOf(run.snapshot, { ...at, copy, resume });
   }
 
   public refusalAt(run: FlowRunAggregate, seq: number): string | null {
@@ -182,12 +211,12 @@ export class FlowScriptStepService {
   }
 
   public sessionFor(run: FlowRunAggregate, seq: number): string | null {
-    return run.path().snapshotStep(seq)?.kind === "skill" ? randomUUID() : null;
+    return runsInSession(run.path().snapshotStep(seq)) ? randomUUID() : null;
   }
 
   public async opened(
     run: FlowRunAggregate,
-    { from, next, at }: OpenInput,
+    { from, next, at, resume }: OpenInput,
   ): Promise<void> {
     if (await this.refused(run, { seq: next.seq, at })) {
       return;
@@ -195,6 +224,7 @@ export class FlowScriptStepService {
     await this.sessionOf(run, {
       from,
       next,
+      resume: resume ?? null,
       undo: (seq) => this.takenBack(run, seq),
     });
     this.changedIn(next);
@@ -216,14 +246,19 @@ export class FlowScriptStepService {
 
   private async sessionOf(
     run: FlowRunAggregate,
-    { from, next, undo }: SessionOfInput,
+    { from, next, undo, resume }: SessionOfInput,
   ): Promise<void> {
     const sessionId = next.sessionId;
     if (sessionId === null) {
       return;
     }
     try {
-      await this.sessionOpened(run, { from, sessionId, seq: next.seq });
+      await this.sessionOpened(run, {
+        from,
+        sessionId,
+        seq: next.seq,
+        resume: resume ?? null,
+      });
     } catch (error) {
       await undo(next.seq).catch((removal: unknown) => {
         this.logger.error("the step of a session not created stays recorded", {
@@ -277,11 +312,45 @@ export class FlowScriptStepService {
 
   private async sessionOpened(
     run: FlowRunAggregate,
-    { from, sessionId, seq }: SessionOpenInput,
+    open: SessionOpenInput,
   ): Promise<void> {
+    try {
+      await this.sessionStarted(run, open);
+    } catch (error) {
+      if (
+        open.resume === null ||
+        !(error instanceof SessionConversationNotFoundException)
+      ) {
+        throw error;
+      }
+      this.logger.warn(
+        "a workflow step starts afresh: its conversation is gone",
+        {
+          runId: run.id,
+          seq: open.seq,
+          err: error,
+        },
+      );
+      await this.sessionStarted(run, { ...open, resume: null });
+    }
+  }
+
+  private async sessionStarted(
+    run: FlowRunAggregate,
+    open: SessionOpenInput,
+  ): Promise<void> {
+    const { from, sessionId, seq } = open;
     const lane = await this.laneAt(run, seq);
+    const start = await this.stepStartOf(run, { seq, resume: open.resume });
+    if (start === null) {
+      if (run.workflowRefused(seq, this.clock.now())) {
+        await this.runs.save(run);
+        this.notice.runChanged(run);
+      }
+      return;
+    }
     const step = {
-      ...this.startAt(run, seq),
+      ...start,
       environment: await this.contractOf(run, { seq, lane }),
     };
     const laneId = lane?.laneId ?? null;
@@ -355,10 +424,10 @@ export class FlowScriptStepService {
 
   private async takenBack(run: FlowRunAggregate, seq: number): Promise<void> {
     const before = run.runs().stepBefore(seq);
-    const kind =
-      before === null ? null : run.path().snapshotStep(before.seq)?.kind;
+    const taken =
+      before !== null && runsInSession(run.path().snapshotStep(before.seq));
     const at = this.clock.now();
-    if (kind === "skill" ? run.takeBack(seq, at) : run.interrupt(at)) {
+    if (taken ? run.takeBack(seq, at) : run.interrupt(at)) {
       await this.runs.save(run);
     }
   }

@@ -9,6 +9,7 @@ import {
 import type { StepOutput } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import { FlowValueRefusedException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type { StepTarget } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
@@ -38,6 +39,7 @@ export class FlowStepOutputService implements OnModuleInit {
     private readonly notice: FlowRunNoticeService,
     private readonly queue: FlowRunQueueService,
     private readonly clock: ClockService,
+    private readonly workflowSteps: WorkflowStepDomainService,
   ) {}
 
   public onModuleInit(): void {
@@ -68,6 +70,10 @@ export class FlowStepOutputService implements OnModuleInit {
     return this.queue.queued(runId, async () => {
       const run = await this.runs.getById(runId);
       const from = run?.stepAt(seq)?.sessionId ?? run?.sessionFrom() ?? null;
+      const resume =
+        run === null
+          ? null
+          : this.workflowSteps.resumeOf(run.steps, { kind: "retry", seq });
       const at = this.clock.now();
       const step =
         run?.rerun({
@@ -85,7 +91,12 @@ export class FlowStepOutputService implements OnModuleInit {
       }
       const lanes = run.runningLanes();
       for (const next of lanes.length > 0 ? lanes : [step]) {
-        await this.scriptSteps.opened(run, { from, next, at });
+        await this.scriptSteps.opened(run, {
+          from,
+          next,
+          at,
+          resume: next === step ? resume : null,
+        });
       }
       this.notice.runChanged(run);
       return run.runs().targetAt(seq);

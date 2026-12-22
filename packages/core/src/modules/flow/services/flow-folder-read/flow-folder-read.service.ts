@@ -21,7 +21,6 @@ import type {
 import {
   FlowResolutionDomainService,
   type ScriptPresences,
-  scriptPathsOf,
 } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
 import {
@@ -124,7 +123,7 @@ export class FlowFolderReadService {
     const [local, localServers, inBase, changedScripts] = await Promise.all([
       this.skills.projectAt({ root: input.repoPath, commit: null }),
       this.mcp.projectAt({ root: input.repoPath, commit: null }),
-      this.scriptsAtBase(at, atBase.files),
+      this.scriptsAtBase({ at, files: atBase.files, level: input.level }),
       this.changedScripts({
         input,
         at,
@@ -185,12 +184,12 @@ export class FlowFolderReadService {
     const place = flowDirOf(input);
     return new Map(
       await Promise.all(
-        scriptPathsOf(files).map(
-          async (path): Promise<[string, ScriptPresence]> => [
+        this.resolution
+          .scriptPathsOf(files, input.level)
+          .map(async (path): Promise<[string, ScriptPresence]> => [
             path,
             (await this.disk.scriptAt({ place, path })).kind,
-          ],
-        ),
+          ]),
       ),
     );
   }
@@ -207,7 +206,9 @@ export class FlowFolderReadService {
     const place = flowDirOf(input);
     const paths = [
       ...new Set(
-        files.flatMap((file) => this.copies.scriptsRunBy(file.definition)),
+        files.flatMap((file) =>
+          this.copies.scriptsRunBy(file.definition, input.level),
+        ),
       ),
     ];
     const changes = await Promise.all(
@@ -236,22 +237,27 @@ export class FlowFolderReadService {
     return new Map(changes.flat());
   }
 
-  private async scriptsAtBase(
-    at: { root: string; commit: string },
-    files: readonly FlowFile[],
-  ): Promise<ScriptPresences> {
+  private async scriptsAtBase({
+    at,
+    files,
+    level,
+  }: {
+    at: { root: string; commit: string };
+    files: readonly FlowFile[];
+    level: FlowLevel;
+  }): Promise<ScriptPresences> {
     return new Map(
       await Promise.all(
-        scriptPathsOf(files).map(
-          async (path): Promise<[string, ScriptPresence]> => {
+        this.resolution
+          .scriptPathsOf(files, level)
+          .map(async (path): Promise<[string, ScriptPresence]> => {
             const blob = await this.repos.baseFile({
               ...at,
               path,
               maxBytes: SCRIPT_MAX_BYTES,
             });
             return [path, blob === null ? "missing" : blob.mode];
-          },
-        ),
+          }),
       ),
     );
   }

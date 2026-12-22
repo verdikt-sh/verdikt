@@ -68,11 +68,13 @@ import {
 import { stepLink } from "~/lib/step-link";
 import { stepState } from "~/lib/step-runs";
 import { graphLink } from "~/lib/task-view-search";
+import type { PhaseShown } from "~/lib/workflow-status";
 
 type FlowStripProps = {
   taskId: string;
   target: StepTarget;
   offersNextStep: boolean;
+  phase?: PhaseShown | undefined;
 };
 
 const RUNS_AS_YOU = "Runs as you, with the network. Trust is its permission.";
@@ -101,7 +103,12 @@ function WithPrompt({
   );
 }
 
-export function FlowStrip({ taskId, target, offersNextStep }: FlowStripProps) {
+export function FlowStrip({
+  taskId,
+  target,
+  offersNextStep,
+  phase,
+}: FlowStripProps) {
   const { run, next } = useFlowRunAt(target);
   const { advancing, advance } = useAdvanceFlow();
   const navigate = useNavigate();
@@ -131,8 +138,8 @@ export function FlowStrip({ taskId, target, offersNextStep }: FlowStripProps) {
         className="flex h-header-row shrink-0 items-center gap-3 border-b px-4 text-row"
       >
         <Workflow aria-hidden="true" className="size-4 text-muted-foreground" />
-        <span className="flex min-w-0 flex-1 items-baseline gap-2">
-          <SubStepHeading run={run} />
+        <span className="flex min-w-48 flex-1 items-baseline gap-2">
+          <SubStepHeading run={run} phase={phase} />
           {run.source !== null && (
             <span className="shrink-0 font-mono text-note-muted">
               {runSourceOf(run.source)}
@@ -391,10 +398,11 @@ function FlowProgress({
     <Button
       size="sm"
       variant="outline"
+      className="min-w-0 shrink"
       aria-disabled={advancing ? true : undefined}
       onClick={onNext}
     >
-      {nextStepLabel(run)}
+      <span className="truncate">{nextStepLabel(run)}</span>
     </Button>
   );
   return (

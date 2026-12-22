@@ -100,7 +100,10 @@ export class FlowChangesService {
       repoId: repo.id,
       name: file.flow.ref.name,
       file: file.path,
-      scripts: this.copies.scriptsRunBy(file.flow.definition),
+      scripts: this.copies.scriptsRunBy(
+        file.flow.definition,
+        file.flow.ref.level,
+      ),
     };
   }
 

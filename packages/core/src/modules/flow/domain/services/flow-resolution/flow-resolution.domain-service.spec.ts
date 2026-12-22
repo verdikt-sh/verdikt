@@ -21,10 +21,12 @@ import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/servi
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
 import { ForkNestingDomainService } from "@repo/core/modules/flow/domain/services/fork-nesting/fork-nesting.domain-service";
+import { FrozenStepDomainService } from "@repo/core/modules/flow/domain/services/frozen-step/frozen-step.domain-service";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
 import { SkillStepDomainService } from "@repo/core/modules/flow/domain/services/skill-step/skill-step.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import { NO_MCP_SERVERS } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.catalog";
 import type {
   McpDeclarations,
@@ -111,10 +113,19 @@ const resolution = new FlowResolutionDomainService(
   new StepIdDomainService(),
   new FlowReferenceDomainService(),
   new FlowRouteDomainService(),
-  new LocalCopyDomainService(),
+  new LocalCopyDomainService(
+    new WorkflowStepDomainService(
+      new StepAgentDomainService(),
+      new FrozenStepDomainService(),
+    ),
+  ),
   new SkillStepDomainService(new StepAgentDomainService()),
   new FlowJoinDomainService(),
   new ForkNestingDomainService(),
+  new WorkflowStepDomainService(
+    new StepAgentDomainService(),
+    new FrozenStepDomainService(),
+  ),
 );
 
 const NO_SCRIPTS: ReadonlyMap<string, ScriptPresence> = new Map();
@@ -148,6 +159,21 @@ function runLine(line: number): ProblemPlace {
     line,
     column: null,
     excerpt: [{ number: line, text: "  - run: ./x", mark: null }],
+  };
+}
+
+function workflowStep(agent: "codex" | null): Step {
+  return {
+    kind: "workflow",
+    id: "deep",
+    workflow: "ship-deep",
+    args: null,
+    agent,
+    model: null,
+    effort: null,
+    foreach: null,
+    place: runLine(3),
+    route: null,
   };
 }
 
@@ -645,6 +671,40 @@ describe("FlowResolutionDomainService", () => {
     expect(flowOf([lanes(2)])?.reason).toBe(
       "Step 1 has workspace: own, but no later step joins its lanes: add a merge: all step after it, or a choose: step that names it.",
     );
+  });
+
+  it("refuses a workflow: step on Codex or with its .js missing, and lets a later step read its result", () => {
+    const reads = definition("review").steps.map((step) =>
+      step.kind === "skill"
+        ? { ...step, args: "${{ steps.deep.outputs.result }}" }
+        : step,
+    );
+    const cases: [Step, ScriptPresence | null, string | null][] = [
+      [workflowStep(null), "file", null],
+      [
+        workflowStep("codex"),
+        "file",
+        "Step 2 runs the workflow ship-deep, but Codex can't run a workflow; only Claude does. Use a sub-flow (flow:), whose steps each pick their agent.",
+      ],
+      [
+        workflowStep(null),
+        null,
+        "Step 2 runs the workflow ship-deep, but .verdikt/flows/ship-deep.js is missing.",
+      ],
+    ];
+
+    for (const [step, presence, expected] of cases) {
+      const steps = [...definition("plan").steps, step, ...reads];
+      const [flow] = projectWith({
+        files: [file("ship", { ...definition(), steps })],
+        skills: ["plan", "review"],
+        scripts: new Map(
+          presence === null ? [] : [[".verdikt/flows/ship-deep.js", presence]],
+        ),
+      });
+
+      expect(flow?.problem?.reason ?? null).toBe(expected);
+    }
   });
 
   it("lets a flow start with a run: step", () => {

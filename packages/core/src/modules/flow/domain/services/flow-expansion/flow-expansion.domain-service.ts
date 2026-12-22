@@ -15,6 +15,7 @@ import type {
   StepStart,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { VariantValues } from "@repo/core/modules/flow/domain/flow/variant.types";
+import type { WorkflowStartAt } from "@repo/core/modules/flow/domain/flow/workflow-step.types";
 import { FlowInputDomainService } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import type { OutputValues } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.types";
@@ -24,6 +25,7 @@ import {
   type SnapshotStepsInput,
 } from "@repo/core/modules/flow/domain/services/snapshot-steps/snapshot-steps.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
+import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import type {
   SessionPermissionMode,
   StepConversation,
@@ -72,6 +74,7 @@ export class FlowExpansionDomainService {
     private readonly snapshotSteps: SnapshotStepsDomainService,
     private readonly overrides: ItemOverrideDomainService,
     private readonly agents: StepAgentDomainService,
+    private readonly workflowSteps: WorkflowStepDomainService,
   ) {}
 
   public chosen({ prompt, flows }: FlowChoiceInput): Flow | null {
@@ -115,6 +118,7 @@ export class FlowExpansionDomainService {
         scripts,
         servers,
         subFlows,
+        level: flow.ref.level,
       }),
       launch: {
         permissionMode,
@@ -167,6 +171,51 @@ export class FlowExpansionDomainService {
       effort: step.effort,
       instruction: this.instructionOf(step),
       conversation: this.conversationOf(step, sessionBefore),
+      environment: {},
+    };
+  }
+
+  public workflowStartOf(
+    snapshot: FlowSnapshot,
+    { seq, copy, resume, ...at }: StepAt & WorkflowStartAt,
+  ): StepStart {
+    const step = snapshot.steps[at.index];
+    if (step?.kind !== "workflow") {
+      throw new ArgumentInvalidException(
+        `flow ${snapshot.name} has no workflow step ${at.index}`,
+      );
+    }
+    const args =
+      at.args === null && step.args === null
+        ? null
+        : this.references.inlined(
+            this.textOf(at.args ?? step.args, snapshot.argument),
+            {
+              values: {
+                inputs: snapshot.inputs,
+                outputs: at.outputs,
+                round: at.round,
+                item:
+                  at.item === null ? null : { step: step.id, value: at.item },
+                variants: at.variants,
+              },
+              secret: (one) =>
+                this.references.isSecretOutput(one, snapshot.steps),
+            },
+          );
+    return {
+      seq,
+      prompt: this.workflowSteps.instructionOf({
+        workflow: step.workflow,
+        copy,
+        args,
+        resumeFromRunId: resume?.runId ?? null,
+      }),
+      agent: this.agents.agentOf(step.agent),
+      model: step.model,
+      effort: step.effort,
+      instruction: null,
+      conversation: this.workflowSteps.conversationOf(resume),
       environment: {},
     };
   }

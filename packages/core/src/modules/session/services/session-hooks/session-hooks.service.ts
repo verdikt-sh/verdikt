@@ -45,6 +45,7 @@ import { SessionReplyFinishService } from "@repo/core/modules/session/services/s
 import { SessionStatusReportService } from "@repo/core/modules/session/services/session-status-report/session-status-report.service";
 import { SessionStatusService } from "@repo/core/modules/session/services/session-status/session-status.service";
 import { SessionUsageService } from "@repo/core/modules/session/services/session-usage/session-usage.service";
+import { SessionWorkflowRunService } from "@repo/core/modules/session/services/session-workflow-run/session-workflow-run.service";
 import {
   type QueuedSession,
   SessionWriteService,
@@ -126,6 +127,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     private readonly sentences: FrictionSentenceDomainService,
     private readonly outputs: StepOutputDomainService,
     private readonly usage: SessionUsageService,
+    private readonly workflowRuns: SessionWorkflowRunService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session-hooks" });
@@ -372,6 +374,12 @@ export class SessionHooksService implements BeforeApplicationShutdown {
       file: facts.conversationFile,
       taskId: start.taskId,
     });
+    if (
+      report.event === "PostToolUse" &&
+      (facts.workflowRunId ?? facts.workflowScriptPath) !== null
+    ) {
+      await this.workflowRuns.heard({ sessionId: queued.sessionId, facts });
+    }
     if (report.event === "Stop") {
       this.conversations.replied(queued.sessionId);
     }

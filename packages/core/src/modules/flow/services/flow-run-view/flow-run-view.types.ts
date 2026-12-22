@@ -41,6 +41,16 @@ export interface FlowRunSkillStepView {
   round: number;
 }
 
+export interface FlowRunWorkflowStepView {
+  kind: "workflow";
+  workflow: string;
+  args: string | null;
+  prompt: string;
+  transition: "goes-on";
+  status: StepStatus;
+  round: number;
+}
+
 export interface FlowRunScriptStepView {
   kind: "script";
   id: string;
@@ -90,6 +100,7 @@ export interface FlowRunFlowStepView {
 
 export type FlowRunStepView =
   | FlowRunSkillStepView
+  | FlowRunWorkflowStepView
   | FlowRunScriptStepView
   | FlowRunAskStepView
   | FlowRunChooseStepView
@@ -221,6 +232,7 @@ export interface SubStepView {
   join: StepJoin | null;
   resolving: StepAgentView | null;
   agent: AgentName | null;
+  workflow: string | null;
 }
 
 export interface StepAgentView {

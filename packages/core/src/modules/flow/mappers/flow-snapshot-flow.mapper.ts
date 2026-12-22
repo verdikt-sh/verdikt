@@ -5,11 +5,13 @@ import {
   type FlowSnapshot,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type {
+  FrozenFlow,
   FrozenStep,
   SnapshotFlowStep,
 } from "@repo/core/modules/flow/domain/flow/sub-flow.types";
 import {
   snapshotHeadSchema,
+  snapshotWorkflowStepSchema,
   stepRouteSchema,
   variantStepSchema,
 } from "@repo/core/modules/flow/mappers/flow-snapshot-step.mapper";
@@ -31,9 +33,19 @@ const flowInputSchema: z.ZodType<FlowInput> = z.object({
   secret: z.boolean(),
 });
 
-function snapshotFlowStepSchemaOf(
-  frozenStepSchema: z.ZodType<FrozenStep>,
-): z.ZodType<SnapshotFlowStep> {
+export type StepBeforeWorkflow = Exclude<FrozenStep, { kind: "workflow" }>;
+
+type FlowStepOf<Step> = Omit<SnapshotFlowStep, "flow"> & {
+  flow: Omit<FrozenFlow, "steps"> & { steps: Step[] };
+};
+
+export type SnapshotBeforeWorkflow = Omit<FlowSnapshot, "steps"> & {
+  steps: (StepBeforeWorkflow | FlowStepOf<StepBeforeWorkflow>)[];
+};
+
+function snapshotFlowStepSchemaOf<Step>(
+  frozenStepSchema: z.ZodType<Step>,
+): z.ZodType<FlowStepOf<Step>> {
   return z.object({
     kind: z.literal("flow"),
     id: z.string(),
@@ -68,19 +80,31 @@ function snapshotFlowStepSchemaOf(
 }
 
 export interface SnapshotSchemas {
-  v19: z.ZodType<Omit<FlowSnapshot, "argumentSecret">>;
-  v20: z.ZodType<FlowSnapshot>;
+  v19: z.ZodType<Omit<SnapshotBeforeWorkflow, "argumentSecret">>;
+  v20: z.ZodType<SnapshotBeforeWorkflow>;
+  v21: z.ZodType<FlowSnapshot>;
 }
 
 export function snapshotSchemasOf(
-  frozenStepSchema: z.ZodType<FrozenStep>,
+  beforeWorkflow: z.ZodType<StepBeforeWorkflow>,
 ): SnapshotSchemas {
+  const frozen: z.ZodType<FrozenStep> = z.union([
+    beforeWorkflow,
+    snapshotWorkflowStepSchema,
+  ]);
   const v19 = z.object({
     ...snapshotHeadSchema,
     steps: z.array(
-      z.union([frozenStepSchema, snapshotFlowStepSchemaOf(frozenStepSchema)]),
+      z.union([beforeWorkflow, snapshotFlowStepSchemaOf(beforeWorkflow)]),
     ),
     skills: z.array(z.string()).nullable(),
   });
-  return { v19, v20: v19.extend({ argumentSecret: z.boolean() }) };
+  const v20 = v19.extend({ argumentSecret: z.boolean() });
+  return {
+    v19,
+    v20,
+    v21: v20.extend({
+      steps: z.array(z.union([frozen, snapshotFlowStepSchemaOf(frozen)])),
+    }),
+  };
 }

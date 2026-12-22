@@ -10,6 +10,7 @@ import {
 function sessionStep(seq: number, sessionId: string): TaskRunStep {
   return {
     agent: "claude",
+    workflow: null,
     seq,
     stepId: `step-${String(seq)}`,
     round: 0,

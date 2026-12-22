@@ -83,3 +83,31 @@ it("names only the flow and counts only its step for a top-level step", () => {
   expect(screen.queryByText(/›/)).not.toBeInTheDocument();
   expect(stepCountOf(finalRun(null))).toBe("Step 3 of 3");
 });
+
+it("names the open phase of a workflow step after its step, with its place", () => {
+  render(
+    <SubStepHeading
+      run={finalRun(null)}
+      phase={{ title: "Verify", index: 2, count: 3 }}
+    />,
+  );
+
+  expect(screen.getByText(/^\/final/)).toHaveTextContent(
+    "/final › tell › Verify",
+  );
+  expect(screen.getByText("phase 3 of 3")).toBeInTheDocument();
+});
+
+it("names the open phase after the sub-step of a sub-step", () => {
+  render(
+    <SubStepHeading
+      run={finalRun(PARENT)}
+      phase={{ title: "Verify", index: 0, count: 2 }}
+    />,
+  );
+
+  expect(screen.getByText(/^\/ship-compare/)).toHaveTextContent(
+    "/ship-compare › final › tell › Verify",
+  );
+  expect(screen.getByText("phase 1 of 2")).toBeInTheDocument();
+});

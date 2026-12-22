@@ -169,6 +169,7 @@ export class FlowRunMapper implements PersistenceMapper<
         start_commit: step.startCommit,
         merge_json:
           step.merge === null ? null : MERGE_JSON.stringify(step.merge),
+        workflow_run_id: step.workflowRunId,
       })),
     };
   }
@@ -219,6 +220,7 @@ export class FlowRunMapper implements PersistenceMapper<
         startCommit: row.start_commit,
         merge:
           row.merge_json === null ? null : MERGE_JSON.parse(row.merge_json),
+        workflowRunId: row.workflow_run_id ?? null,
         startedAt: row.started_at,
         rerunAt: row.rerun_at ?? null,
         endedAt: row.ended_at,

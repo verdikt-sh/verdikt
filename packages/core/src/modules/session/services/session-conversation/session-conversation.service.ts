@@ -167,7 +167,13 @@ export class SessionConversationService {
       return;
     }
     const earlier = await this.sessions.getById(conversation.sessionId);
-    if (earlier === null || earlier.taskId !== created.taskId) {
+    if (earlier === null) {
+      throw new SessionConversationNotFoundException(
+        "the session a step goes on from is gone",
+        { metadata: { sessionId: conversation.sessionId } },
+      );
+    }
+    if (earlier.taskId !== created.taskId) {
       throw new ArgumentInvalidException(
         "the conversation a step goes on from is not one of a session of its task",
       );

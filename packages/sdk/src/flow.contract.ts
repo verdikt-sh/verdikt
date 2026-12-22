@@ -46,6 +46,7 @@ import {
   subFlowRunSchema,
   subStepSchema,
   suspensionSchema,
+  workflowPhasesSchema,
 } from "./flow-run-step.js";
 import { startSecretSchema } from "./flow-secret.contract.js";
 import {
@@ -340,6 +341,7 @@ export const flowContract = {
   next: oc.input(nextStepInputSchema).output(flowRunSchema),
   runStep: oc.input(runStepInputSchema).output(flowRunStepReadSchema),
   stepsOfRun: oc.input(stepsOfRunInputSchema).output(stepsOfRunReadSchema),
+  workflowPhases: oc.input(runStepInputSchema).output(workflowPhasesSchema),
   enterOutput: oc.input(enterOutputInputSchema).output(stepHandledSchema),
   rerunStep: oc.input(runStepInputSchema).output(stepRerunSchema),
   oneMoreRound: oc.input(runStepInputSchema).output(stepRerunSchema),

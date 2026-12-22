@@ -4,10 +4,12 @@ import type {
   Task,
   TaskRun,
   TaskRunStep,
+  WorkflowPhase,
 } from "@repo/sdk";
 import { describe, expect, it } from "vitest";
 
 import {
+  phaseRowKey,
   runRowHolding,
   runRowKey,
   sessionRowKey,
@@ -15,6 +17,7 @@ import {
   stepRowKey,
   taskRowKey,
 } from "~/features/sidebar/lib/row-keys";
+import { phasesShown, withPhaseRows } from "~/features/sidebar/lib/run-rows";
 import {
   moveSelection,
   toggleTask,
@@ -63,6 +66,7 @@ function sub(options: Partial<SubFlowRun> = {}): SubFlowRun {
     steps: [
       {
         agent: "claude",
+        workflow: null,
         seq: 0,
         stepId: "open-pr",
         round: 0,
@@ -81,6 +85,7 @@ function sub(options: Partial<SubFlowRun> = {}): SubFlowRun {
       },
       {
         agent: null,
+        workflow: null,
         seq: 1,
         stepId: "check",
         round: 0,
@@ -105,6 +110,7 @@ function sub(options: Partial<SubFlowRun> = {}): SubFlowRun {
 function finalStep(child: SubFlowRun | null): TaskRunStep {
   return {
     agent: null,
+    workflow: null,
     seq: 1,
     stepId: "final",
     round: 0,
@@ -140,6 +146,7 @@ function run(child: SubFlowRun | null, options: Partial<TaskRun> = {}) {
     steps: [
       {
         agent: "claude",
+        workflow: null,
         seq: 0,
         stepId: "plan",
         round: 0,
@@ -318,6 +325,189 @@ describe("a flow: step in the sidebar", () => {
       selected: RUN,
       expand: null,
       collapse: FINAL,
+    });
+  });
+});
+
+const PLAN = sessionRowKey("f", "plan");
+const VERIFY = phaseRowKey({ taskId: "f", sessionId: "plan", index: 1 });
+
+function phase(index: number, title: string): WorkflowPhase {
+  return {
+    index,
+    title,
+    status: "done",
+    agents: [{ label: `${title} agent`, status: "done" }],
+  };
+}
+
+const PHASES = [phase(0, "Explore"), phase(1, "Verify")];
+
+function workflowRun(
+  status: TaskRunStep["status"],
+  options: Partial<TaskRun> = {},
+): TaskRun {
+  const base = run(null, options);
+  const [plan, final] = base.steps;
+  if (plan === undefined || final === undefined) throw new Error("no steps");
+  return {
+    ...base,
+    steps: [{ ...plan, stepId: "deep", workflow: "ship-deep", status }, final],
+  };
+}
+
+function phasesOf(place: { runId: string; seq: number }) {
+  return place.runId === "r" && place.seq === 0 ? PHASES : [];
+}
+
+describe("a workflow: step in the sidebar", () => {
+  it("folds the phases of its session while the step runs, and has nothing to fold on another session", () => {
+    const running = toTreeRows([flowTask], {
+      expanded,
+      runs: [workflowRun("running")],
+    });
+    const over = toTreeRows([flowTask], {
+      expanded,
+      runs: [workflowRun("success")],
+    });
+
+    expect(rowOf(running, PLAN)).toMatchObject({
+      level: 3,
+      expanded: true,
+      workflow: { runId: "r", seq: 0, running: true },
+    });
+    expect(rowOf(over, PLAN)).toMatchObject({
+      expanded: false,
+      workflow: { runId: "r", seq: 0, running: false },
+    });
+    expect(
+      rowOf(toTreeRows([flowTask], { expanded, runs: [run(null)] }), PLAN),
+    ).toMatchObject({ expanded: null, workflow: null });
+  });
+
+  it("follows the user who folds or unfolds it", () => {
+    const folded = toTreeRows([flowTask], {
+      expanded,
+      folded: new Set([PLAN]),
+      runs: [workflowRun("running")],
+    });
+    const unfolded = toTreeRows([flowTask], {
+      expanded: new Set([...expanded, PLAN]),
+      runs: [workflowRun("success")],
+    });
+
+    expect(rowOf(folded, PLAN)).toMatchObject({ expanded: false });
+    expect(rowOf(unfolded, PLAN)).toMatchObject({ expanded: true });
+  });
+
+  it("opens, with its run, when one of its phases is the open row", () => {
+    const rows = toTreeRows([flowTask], {
+      expanded,
+      runs: [workflowRun("success", { status: "success" })],
+      open: VERIFY,
+    });
+
+    expect(rowOf(rows, RUN)).toMatchObject({ expanded: true });
+    expect(rowOf(rows, PLAN)).toMatchObject({ expanded: true });
+    expect(runRowHolding([workflowRun("success")], VERIFY)).toBe(RUN);
+  });
+
+  it("has no phases to fold in a sub-flow", () => {
+    const child = sub();
+    const [openPr, check] = child.steps;
+    if (openPr === undefined || check === undefined) throw new Error("none");
+    const rows = toTreeRows([flowTask], {
+      expanded,
+      runs: [
+        run({
+          ...child,
+          steps: [
+            { ...openPr, workflow: "ship-deep", status: "running" },
+            check,
+          ],
+        }),
+      ],
+    });
+
+    expect(rowOf(rows, OPEN_PR)).toMatchObject({
+      level: 4,
+      expanded: null,
+      workflow: null,
+    });
+  });
+
+  it("lists the phases of an open workflow session at level 4, each with its place", () => {
+    const rows = toTreeRows([flowTask], {
+      expanded,
+      runs: [workflowRun("running")],
+    });
+
+    const withPhases = withPhaseRows(rows, phasesOf);
+
+    expect(phasesShown(rows)).toEqual([{ runId: "r", seq: 0, running: true }]);
+    expect(keys(withPhases).slice(3, 6)).toEqual([
+      PLAN,
+      phaseRowKey({ taskId: "f", sessionId: "plan", index: 0 }),
+      VERIFY,
+    ]);
+    expect(rowOf(withPhases, VERIFY)).toMatchObject({
+      kind: "phase",
+      parent: PLAN,
+      level: 4,
+      taskId: "f",
+      sessionId: "plan",
+      phase: PHASES[1],
+      setSize: 2,
+      posInSet: 2,
+    });
+  });
+
+  it("lists no phases under a folded workflow session", () => {
+    const rows = toTreeRows([flowTask], {
+      expanded,
+      runs: [workflowRun("success")],
+    });
+
+    expect(phasesShown(rows)).toEqual([]);
+    expect(withPhaseRows(rows, phasesOf)).toEqual(rows);
+  });
+
+  it("folds from a phase on the left arrow and selects its session, and opens on the right arrow", () => {
+    const rows = withPhaseRows(
+      toTreeRows([flowTask], { expanded, runs: [workflowRun("running")] }),
+      phasesOf,
+    );
+    const folded = toTreeRows([flowTask], {
+      expanded,
+      folded: new Set([PLAN]),
+      runs: [workflowRun("running")],
+    });
+
+    expect(moveSelection(rows, { selected: VERIFY, key: "ArrowLeft" })).toEqual(
+      { selected: PLAN, expand: null, collapse: PLAN },
+    );
+    expect(moveSelection(rows, { selected: PLAN, key: "ArrowLeft" })).toEqual({
+      selected: PLAN,
+      expand: null,
+      collapse: PLAN,
+    });
+    expect(
+      moveSelection(folded, { selected: PLAN, key: "ArrowRight" }),
+    ).toEqual({ selected: PLAN, expand: PLAN, collapse: null });
+  });
+
+  it("moves the selection to the session when its chevron folds a selected phase", () => {
+    const rows = withPhaseRows(
+      toTreeRows([flowTask], { expanded, runs: [workflowRun("running")] }),
+      phasesOf,
+    );
+    const plan = rowOf(rows, PLAN);
+    if (plan?.kind !== "session") throw new Error("no workflow session row");
+
+    expect(toggleTask(plan, { selected: VERIFY, rows })).toEqual({
+      selected: PLAN,
+      expand: null,
+      collapse: PLAN,
     });
   });
 });
