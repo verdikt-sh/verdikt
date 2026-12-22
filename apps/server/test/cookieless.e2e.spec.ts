@@ -4,11 +4,14 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { startPostgres } from "@repo/core/test-utils/postgres.container";
 import { SERVER_API_PREFIX } from "@repo/server-contract/index";
 import {
+  SIGN_IN_PATH,
   SIGN_IN_REFUSED_CODE,
   signInResponseSchema,
 } from "@repo/server-contract/sign-in";
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { rawStatus } from "~/libs/http/raw-status";
 
 import {
   AccountsFixtures,
@@ -26,6 +29,8 @@ import {
 const PUBLIC_ORIGIN = "http://localhost:3000";
 
 const MEMBER_EMAIL = "paul.martin@example.com";
+
+const WAIT_MS = 5000;
 
 const SESSION_COOKIE_NAMES = [
   "better-auth.session_token",
@@ -89,6 +94,29 @@ describe("a server that takes no cookie and no sign-in from another site", () =>
     await app?.close();
     await container?.stop();
   });
+
+  it.each([
+    [{ "content-length": String(1024 * 1024) }, 413],
+    [{ "transfer-encoding": "chunked" }, 411],
+  ])(
+    "answers a sign-in whose body is sent with %o by %i, before the body arrives",
+    async (headers, expected) => {
+      await expect(
+        rawStatus({
+          port: Number(new URL(baseUrl).port),
+          head: [
+            `POST ${SIGN_IN_PATH} HTTP/1.1`,
+            "host: 127.0.0.1",
+            "content-type: application/json",
+            ...Object.entries(headers).map(
+              ([name, value]) => `${name}: ${value}`,
+            ),
+          ],
+          waitMs: WAIT_MS,
+        }),
+      ).resolves.toBe(expected);
+    },
+  );
 
   it("signs a caller in with no cookie and no session header, and takes the cookie Better Auth would have set for no session", async () => {
     const response = await signIn({

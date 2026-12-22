@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
 
 import type { Viewer, ViewerResolver } from "~/access/viewer";
+import { rawStatus } from "~/libs/http/raw-status";
 import { InMemoryChangeFeedAdapter } from "~/sync/adapters/change-feed/in-memory-change-feed.adapter";
 import {
   POKE_ROUTE,
@@ -179,6 +180,21 @@ describe("PokeGateway", () => {
     });
   }
 
+  function upgradeStatus(target: string): Promise<number> {
+    return rawStatus({
+      port: (server.address() as AddressInfo).port,
+      head: [
+        `GET ${target} HTTP/1.1`,
+        "host: 127.0.0.1",
+        "connection: Upgrade",
+        "upgrade: websocket",
+        "sec-websocket-version: 13",
+        "sec-websocket-key: dGhlIHNhbXBsZSBub25jZQ==",
+      ],
+      waitMs: WAIT_MS,
+    });
+  }
+
   async function connect(
     deviceId: string,
     options: { autoPong?: boolean } = {},
@@ -209,6 +225,16 @@ describe("PokeGateway", () => {
         retryAfter: null,
       });
     });
+
+    it.each(["//", "http://["])(
+      "answers 400 to the request target %s, and keeps serving",
+      async (target) => {
+        await expect(upgradeStatus(target)).resolves.toBe(400);
+        await expect(
+          status(POKE_ROUTE, { authorization: "Bearer device-1" }),
+        ).resolves.toMatchObject({ status: 503 });
+      },
+    );
   });
 
   describe("once open", () => {

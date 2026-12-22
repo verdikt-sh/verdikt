@@ -1,5 +1,7 @@
 import type { ReleaseChannel } from "@repo/host/host-protocol";
 
+import { isShippedChannel } from "./channel.js";
+
 export type RestartPolicy = {
   baseDelayMs: number;
   maxDelayMs: number;
@@ -20,8 +22,6 @@ export const DEFAULT_RESTART_POLICY: RestartPolicy = {
 
 const BOOT_DEADLINE_VARIABLE = "VERDIKT_HOST_BOOT_DEADLINE_MS";
 
-const OVERRIDABLE_IN: readonly ReleaseChannel[] = ["dev", "test"];
-
 export type RestartPolicyOverride =
   | { problem: string }
   | { problem: null; policy: RestartPolicy };
@@ -33,9 +33,9 @@ export function hostRestartPolicy({
   env: NodeJS.ProcessEnv;
   channel: ReleaseChannel;
 }): RestartPolicyOverride {
-  const value = OVERRIDABLE_IN.includes(channel)
-    ? (env[BOOT_DEADLINE_VARIABLE] ?? "")
-    : "";
+  const value = isShippedChannel(channel)
+    ? ""
+    : (env[BOOT_DEADLINE_VARIABLE] ?? "");
   if (value === "") {
     return { problem: null, policy: DEFAULT_RESTART_POLICY };
   }

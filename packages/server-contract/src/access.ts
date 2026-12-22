@@ -19,10 +19,18 @@ export type Permission = (typeof PERMISSIONS)[number];
 
 export type Access = "public" | "member" | { permission: Permission };
 
+export const REQUEST_BODY_LIMIT_BYTES = 8 * 1024 * 1024;
+
 export interface AccessMeta {
   access: Access | null;
 }
 
-export const accessProcedure = oc.$meta<AccessMeta>({ access: null });
+export interface BodyLimitOptions {
+  bodyLimitBytes?: number;
+}
+
+export type ProcedureMeta = AccessMeta & BodyLimitOptions;
+
+export const accessProcedure = oc.$meta<ProcedureMeta>({ access: null });
 
 export const serverProcedure = accessProcedure.errors(commonErrors);

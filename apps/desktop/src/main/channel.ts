@@ -43,6 +43,10 @@ export function allChannels(): Channel[] {
   return [DEV_CHANNEL, ...SHIPPED_CHANNELS, TEST_CHANNEL];
 }
 
+export function isShippedChannel(name: ReleaseChannel): boolean {
+  return SHIPPED_CHANNELS.some((channel) => channel.name === name);
+}
+
 export function shippedProductNames(): string[] {
   return SHIPPED_CHANNELS.map((channel) => channel.productName);
 }

@@ -12,9 +12,16 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { AccessPolicy } from "~/access/access.policy";
+import { rawStatus } from "~/libs/http/raw-status";
 import { accessMiddleware, signedInMiddleware } from "~/rpc/access.middleware";
 import type { ServerContext } from "~/rpc/server.context";
 import { ServerRpcHandler } from "~/rpc/server.handler";
+
+const MIB = 1024 * 1024;
+
+const MEMBER_TOKEN = "a-member-token";
+
+const WAIT_MS = 5000;
 
 const localContract = {
   compatibility: serverContract.compatibility,
@@ -39,6 +46,16 @@ const localContract = {
       .meta({ access: "public" })
       .route({ method: "GET", path: "/notes/misdeclared" })
       .output(z.object({ notes: z.number() })),
+    write: serverProcedure
+      .meta({ access: "member" })
+      .route({ method: "POST", path: "/notes" })
+      .input(z.object({ text: z.string() }))
+      .output(z.object({ length: z.number() })),
+    attach: serverProcedure
+      .meta({ access: "member", bodyLimitBytes: 16 * MIB })
+      .route({ method: "POST", path: "/notes/attachments" })
+      .input(z.object({ text: z.string() }))
+      .output(z.object({ length: z.number() })),
   },
 };
 
@@ -62,8 +79,19 @@ const localRouter = os.router({
     misdeclared: os.notes.misdeclared
       .use(signedInMiddleware)
       .handler(() => ({ notes: 0 })),
+    write: os.notes.write.handler(({ input }) => ({
+      length: input.text.length,
+    })),
+    attach: os.notes.attach.handler(({ input }) => ({
+      length: input.text.length,
+    })),
   },
 });
+
+function jsonOfLength(bytes: number): string {
+  const frame = JSON.stringify({ text: "" });
+  return JSON.stringify({ text: "x".repeat(bytes - frame.length) });
+}
 
 describe("ServerRpcHandler", () => {
   const gate = { migrated: false, isMigrated: () => gate.migrated };
@@ -81,7 +109,16 @@ describe("ServerRpcHandler", () => {
       viewers: {
         resolveViewer: (headers) => {
           seenByViewers.push(headers);
-          return Promise.resolve(null);
+          return Promise.resolve(
+            headers.get("authorization") === `Bearer ${MEMBER_TOKEN}`
+              ? {
+                  memberId: "member-1",
+                  role: "member",
+                  sessionId: "session-1",
+                  permissions: [],
+                }
+              : null,
+          );
         },
       },
       rateLimiter: { take: () => null },
@@ -100,6 +137,22 @@ describe("ServerRpcHandler", () => {
     });
     baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;
   });
+
+  function statusOfHead(
+    path: string,
+    headers: Record<string, string>,
+  ): Promise<number> {
+    return rawStatus({
+      port: (server.address() as AddressInfo).port,
+      head: [
+        `POST /api/v1${path} HTTP/1.1`,
+        "host: 127.0.0.1",
+        "content-type: application/json",
+        ...Object.entries(headers).map(([name, value]) => `${name}: ${value}`),
+      ],
+      waitMs: WAIT_MS,
+    });
+  }
 
   afterAll(async () => {
     await new Promise((resolve) => {
@@ -188,6 +241,94 @@ describe("ServerRpcHandler", () => {
     const response = await fetch(`${baseUrl}/notes/misdeclared`);
 
     expect(response.status).toBe(500);
+  });
+
+  describe("a request body", () => {
+    it("is refused with 401, before it arrives, to a caller who is not signed in", async () => {
+      gate.migrated = true;
+
+      await expect(
+        statusOfHead("/notes", { "content-length": String(12 * MIB) }),
+      ).resolves.toBe(401);
+    });
+
+    it("is refused with 503, before it arrives, while the database migrates", async () => {
+      gate.migrated = false;
+
+      await expect(
+        statusOfHead("/notes", {
+          authorization: `Bearer ${MEMBER_TOKEN}`,
+          "content-length": String(12 * MIB),
+        }),
+      ).resolves.toBe(503);
+    });
+
+    it("is refused with 413, before it arrives, when its length passes 8 MiB", async () => {
+      gate.migrated = true;
+
+      await expect(
+        statusOfHead("/notes", {
+          authorization: `Bearer ${MEMBER_TOKEN}`,
+          "content-length": String(8 * MIB + 1),
+        }),
+      ).resolves.toBe(413);
+    });
+
+    it("is cut off once it passes 8 MiB without a declared length", async () => {
+      gate.migrated = true;
+      const body = new TextEncoder().encode(jsonOfLength(9 * MIB));
+
+      const answered = await fetch(`${baseUrl}/notes`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${MEMBER_TOKEN}`,
+          "content-type": "application/json",
+        },
+        body: new ReadableStream({
+          start(controller) {
+            controller.enqueue(body);
+            controller.close();
+          },
+        }),
+        duplex: "half",
+      }).then(
+        (response) => response.status,
+        () => "cut off",
+      );
+
+      expect([413, "cut off"]).toContain(answered);
+    });
+
+    it("is served up to 8 MiB", async () => {
+      gate.migrated = true;
+      const body = jsonOfLength(8 * MIB);
+
+      const response = await fetch(`${baseUrl}/notes`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${MEMBER_TOKEN}`,
+          "content-type": "application/json",
+        },
+        body,
+      });
+
+      expect(response.status).toBe(200);
+    });
+
+    it("is served past 8 MiB when its procedure declares a larger limit", async () => {
+      gate.migrated = true;
+
+      const response = await fetch(`${baseUrl}/notes/attachments`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${MEMBER_TOKEN}`,
+          "content-type": "application/json",
+        },
+        body: jsonOfLength(9 * MIB),
+      });
+
+      expect(response.status).toBe(200);
+    });
   });
 
   it("leaves a path outside the contract to the next handler", async () => {

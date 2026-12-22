@@ -38,6 +38,7 @@ import {
   HostSupervisor,
   PtyProcessSupervisor,
 } from "./host-supervisor.js";
+import { keepShippedVariables } from "./launch-environment.js";
 import { applyLaunchOverrides } from "./launch-overrides.js";
 import { startLogging } from "./logger.js";
 import { createMainWindow, showWindow } from "./main-window.js";
@@ -67,6 +68,7 @@ const channel = resolveChannel({
   packaged: app.isPackaged,
   productName: app.getName(),
 });
+keepShippedVariables(process.env, channel.name);
 const launch = applyLaunchOverrides({
   app,
   env: process.env,

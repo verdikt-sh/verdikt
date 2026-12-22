@@ -1,34 +1,14 @@
-import { ORPCError, os } from "@orpc/server";
-import type { AccessMeta } from "@repo/server-contract/access";
+import { os } from "@orpc/server";
+import type { ProcedureMeta } from "@repo/server-contract/access";
 
-import { ACCESS_DENIALS } from "~/access/access.policy";
-import { ProcedureDeclaration } from "~/access/procedure-declaration";
-import { RetryLater } from "~/access/retry-later";
 import type { Viewer } from "~/access/viewer";
 import type { ServerContext } from "~/rpc/server.context";
 
 export const accessMiddleware = os
   .$context<ServerContext>()
-  .$meta<AccessMeta>({ access: null })
+  .$meta<ProcedureMeta>({ access: null })
   .middleware(async ({ context, next, procedure }) => {
-    const declaration = new ProcedureDeclaration(procedure);
-    if (
-      !declaration.answersWhileMigrating &&
-      !context.migrations.isMigrated()
-    ) {
-      const refusal = RetryLater.migrating();
-      context.resHeaders?.set("Retry-After", RetryLater.headerOf(refusal));
-      throw refusal;
-    }
-    const viewer: Viewer | null =
-      declaration.access === "public"
-        ? null
-        : await context.viewers.resolveViewer(context.headers);
-    const verdict = context.access.decide(declaration.access, viewer);
-    if (verdict !== "allowed") {
-      const { code, status, message } = ACCESS_DENIALS[verdict];
-      throw new ORPCError(code, { status, message });
-    }
+    const viewer = await context.admission.admit(context, procedure);
     return next({ context: { viewer } });
   });
 
