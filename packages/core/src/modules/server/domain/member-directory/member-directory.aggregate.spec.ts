@@ -76,6 +76,54 @@ describe("MemberDirectoryAggregate", () => {
       id: "ada",
       name: "Ada",
       listed: false,
+      email: null,
     });
+  });
+
+  it("keeps the email of the member of the session, and of every member it already knew", () => {
+    const directory = MemberDirectoryAggregate.empty(ORG, OPENED);
+    directory.refreshed([{ id: "ada", name: "Ada" }], OPENED);
+    directory.rememberEmail({ id: "ada", email: "ada@northwind.dev" });
+
+    directory.refreshed(
+      [
+        { id: "ada", name: "Ada Lovelace" },
+        { id: "alan", name: "Alan" },
+      ],
+      REFRESHED,
+    );
+    directory.rememberEmail({ id: "alan", email: "alan@northwind.dev" });
+
+    expect(directory.memberOf("ada")).toEqual({
+      name: "Ada Lovelace",
+      email: "ada@northwind.dev",
+    });
+    expect(directory.memberOf("alan")).toEqual({
+      name: "Alan",
+      email: "alan@northwind.dev",
+    });
+  });
+
+  it("keeps the email of a member the last refresh no longer returned", () => {
+    const directory = MemberDirectoryAggregate.empty(ORG, OPENED);
+    directory.refreshed([{ id: "ada", name: "Ada" }], OPENED);
+    directory.rememberEmail({ id: "ada", email: "ada@northwind.dev" });
+
+    directory.refreshed([], REFRESHED);
+
+    expect(directory.memberOf("ada")).toEqual({
+      name: "Ada",
+      email: "ada@northwind.dev",
+    });
+  });
+
+  it("knows no email of a member it has not heard from, and nothing of a member it does not know", () => {
+    const directory = MemberDirectoryAggregate.empty(ORG, OPENED);
+    directory.refreshed([{ id: "ada", name: "Ada" }], OPENED);
+
+    directory.rememberEmail({ id: "alan", email: "alan@northwind.dev" });
+
+    expect(directory.memberOf("ada")).toEqual({ name: "Ada", email: null });
+    expect(directory.memberOf("alan")).toBeNull();
   });
 });

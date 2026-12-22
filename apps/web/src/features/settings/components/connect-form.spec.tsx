@@ -8,11 +8,11 @@ import {
 
 vi.mock("~/lib/host", () => ({ hostPlatform: "darwin" }));
 
-const UNREACHABLE: ConnectError = {
+const UNREACHABLE = {
   field: "server",
   text: "Can't reach verdikt.northwind.dev. Check the address and your network, then try again.",
   offline: true,
-};
+} satisfies ConnectError;
 
 type Props = Partial<React.ComponentProps<typeof ConnectForm>>;
 

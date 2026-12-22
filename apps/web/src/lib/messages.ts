@@ -1,3 +1,4 @@
+import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import type { ExceptionCode } from "@repo/sdk/exception-codes";
 
 import {
@@ -8,6 +9,10 @@ import {
   FLOW_STEP_MESSAGES,
   type FlowStepCode,
 } from "~/lib/flow-step-messages";
+import {
+  OTHER_MEMBER_MESSAGES,
+  type OtherMemberCode,
+} from "~/lib/other-member-messages";
 import {
   type Message,
   PAGE_MESSAGES,
@@ -192,6 +197,7 @@ const SECRET_MESSAGES = {
 
 export type MessageCode =
   | ExceptionCode
+  | OtherMemberCode
   | PageCode
   | PickedUpCode
   | FlowCode
@@ -267,6 +273,10 @@ const EXCEPTION_MESSAGES = {
   "SERVER.EMAIL_INVALID": { text: "This is not a valid email address." },
   "SERVER.SIGN_IN_FAILED": {
     text: "Something went wrong while signing in to {server}. Try again, or ask an admin to check the server.",
+  },
+  "SERVER.OTHER_MEMBER": {
+    text: "{Device} holds {name}'s work in {organisation}. Sign in as {email}, or {action} first.",
+    action: "remove {organisation} from {device}",
   },
   "SERVER.ORIGIN_TAKEN": {
     text: "{server} now answers for another organization. Disconnect it in Settings › Organization first.",
@@ -438,6 +448,7 @@ export const MESSAGES = {
   ...INSIGHTS_MESSAGES,
   ...DIAGNOSTICS_MESSAGES,
   ...SECRET_MESSAGES,
+  ...OTHER_MEMBER_MESSAGES,
   ...EXCEPTION_MESSAGES,
 } as const satisfies Record<MessageCode, Message>;
 
@@ -467,4 +478,12 @@ export function messageOf(
       ? {}
       : { action: fill(message.action, values) }),
   };
+}
+
+export function failureCodeOf(error: unknown): MessageCode {
+  const code = exceptionCodeOf(error);
+  if (code === "SERVER.UNREACHABLE") {
+    return "CONNECT.UNREACHABLE";
+  }
+  return code === null || code === "SERVER.OTHER_MEMBER" ? "UNEXPECTED" : code;
 }

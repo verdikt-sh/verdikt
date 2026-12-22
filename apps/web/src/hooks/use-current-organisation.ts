@@ -32,6 +32,15 @@ export function useShowSpace(): (space: Space) => void {
   };
 }
 
+export function useOpenOrganisation(): (orgId: string) => void {
+  const showSpace = useShowSpace();
+  const navigate = useNavigate();
+  return (orgId) => {
+    showSpace(orgId);
+    void navigate({ to: "/settings/organization" });
+  };
+}
+
 export function useCurrentOrganisation(): CurrentOrganisation {
   const shown = useShownSpace();
   const showSpace = useShowSpace();

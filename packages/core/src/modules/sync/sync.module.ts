@@ -25,6 +25,7 @@ import { GetSyncStatusQueryHandler } from "@repo/core/modules/sync/queries/get-s
 import { SyncAnnouncementService } from "@repo/core/modules/sync/services/sync-announcement/sync-announcement.service";
 import { SyncDocumentCarryService } from "@repo/core/modules/sync/services/sync-document-carry/sync-document-carry.service";
 import { SyncEngineService } from "@repo/core/modules/sync/services/sync-engine/sync-engine.service";
+import { SyncHolderService } from "@repo/core/modules/sync/services/sync-holder/sync-holder.service";
 import { SyncLeaveService } from "@repo/core/modules/sync/services/sync-leave/sync-leave.service";
 import { SyncMoveService } from "@repo/core/modules/sync/services/sync-move/sync-move.service";
 import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outboxes/sync-outboxes.service";
@@ -97,6 +98,7 @@ export class CoreSyncModule {
         SyncPokeService,
         SyncRunnersService,
         SyncLeaveService,
+        SyncHolderService,
         SyncMoveService,
         SyncPullService,
         SyncRestoreService,

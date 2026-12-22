@@ -182,7 +182,7 @@ function toAccessLink(link: CoreAccessLink): AccessLink {
     state: link.state,
     organisation:
       link.organisation === null ? null : { name: link.organisation },
-    server: { host: link.host },
+    server: { host: link.host, origin: link.origin },
     invitedBy: link.invitedBy,
     email: link.email,
   };

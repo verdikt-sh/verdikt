@@ -33,6 +33,7 @@ async function renderForm(props: Partial<Props> = {}) {
         suggestedName="Sam Rivera"
         pending={false}
         error={null}
+        refused={false}
         onSubmit={onSubmit}
         onNotNow={onNotNow}
         {...props}
@@ -245,6 +246,39 @@ it("leaves for the app on Not now", async () => {
   const { onNotNow } = await renderForm();
 
   fireEvent.click(screen.getByRole("link", { name: "Not now" }));
+
+  expect(onNotNow).toHaveBeenCalledOnce();
+  expect(await screen.findByText("The app")).toBeInTheDocument();
+});
+
+it("keeps the email and the name once refused, hides the passwords, and only goes back to Verdikt", async () => {
+  const { onSubmit, onNotNow } = await renderForm({
+    email: "sam@northwind.dev",
+    refused: true,
+    error: {
+      field: "form",
+      text: "Your account is ready, but this Mac still holds Alex Martin's work in Northwind.",
+      offline: false,
+    },
+  });
+
+  expect(screen.getByLabelText("Email")).toHaveValue("sam@northwind.dev");
+  expect(screen.getByLabelText("Your name")).toHaveValue("Sam Rivera");
+  expect(screen.getByLabelText("Your name")).toHaveAttribute("readonly");
+  expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Confirm password")).not.toBeInTheDocument();
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "Your account is ready, but this Mac still holds Alex Martin's work in Northwind.",
+  );
+  expect(
+    screen.queryByRole("button", { name: /Create password and join/u }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByText("Not now")).not.toBeInTheDocument();
+
+  fireEvent.keyDown(window, { key: "Enter", code: "Enter", metaKey: true });
+  expect(onSubmit).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("link", { name: "Back to Verdikt" }));
 
   expect(onNotNow).toHaveBeenCalledOnce();
   expect(await screen.findByText("The app")).toBeInTheDocument();

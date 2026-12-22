@@ -8,7 +8,13 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { fireEvent, render, screen } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import {
@@ -22,7 +28,10 @@ const INVITATION = {
   kind: "invitation",
   state: "valid",
   organisation: { name: "Northwind" },
-  server: { host: "verdikt.northwind.dev" },
+  server: {
+    host: "verdikt.northwind.dev",
+    origin: "https://verdikt.northwind.dev",
+  },
   invitedBy: "Léa Moreau",
   email: null,
 };
@@ -35,6 +44,8 @@ const host = vi.hoisted(() => ({
   acceptAccessLink: vi.fn<(input: unknown) => Promise<unknown>>(),
   setPreference: vi.fn<(input: unknown) => Promise<null>>(),
   dismissAccessLink: vi.fn<() => Promise<null>>(),
+  disconnect: vi.fn<(input: unknown) => Promise<unknown>>(),
+  notify: vi.fn(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -52,12 +63,19 @@ vi.mock("~/lib/host", async () => {
     },
     sync: {
       mode: () => Promise.resolve({ mode: "solo" }),
+      disconnect: (input: unknown) => host.disconnect(input),
     },
+    task: { list: () => Promise.resolve([]) },
   };
   return {
     hostPlatform: "darwin",
     orpc: createTanstackQueryUtils(client as never),
   };
+});
+
+vi.mock("~/lib/notify", async () => {
+  const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
+  return { notify: host.notify, notifyFailure: failureNoticeOn(host.notify) };
 });
 
 beforeEach(() => {
@@ -74,6 +92,8 @@ beforeEach(() => {
   host.setPreference.mockResolvedValue(null);
   host.dismissAccessLink.mockReset();
   host.dismissAccessLink.mockResolvedValue(null);
+  host.disconnect.mockReset();
+  host.notify.mockReset();
 });
 
 function openJoin(opened?: {
@@ -355,4 +375,311 @@ it("says your organization on a spent link it knows no organization of", async (
       "It expired or was cancelled. Ask an admin of your organization for a new one.",
     ),
   ).toBeInTheDocument();
+});
+
+const CONNECTED_AS_ALEX = {
+  organisation: { name: "Northwind" },
+  server: {
+    origin: "https://verdikt.northwind.dev",
+    host: "verdikt.northwind.dev",
+  },
+  account: {
+    email: "alex@northwind.dev",
+    role: "member",
+    name: "Alex Martin",
+  },
+  link: "reachable",
+  incompatibility: null,
+};
+
+const HELD_BY_ALEX = {
+  orgId: NORTHWIND_ID,
+  organisation: "Northwind",
+  name: "Alex Martin",
+  email: "alex@northwind.dev",
+};
+
+function forgetsTheLink(): void {
+  host.dismissAccessLink.mockImplementation(() => {
+    host.getAccessLink.mockResolvedValue({ link: null });
+    return Promise.resolve(null);
+  });
+}
+
+it("says this Mac is already in the organisation of an invitation, as whom, and offers no form", async () => {
+  host.get.mockResolvedValue(serverWith(CONNECTED_AS_ALEX));
+  openJoin();
+
+  expect(
+    await screen.findByRole("heading", { name: "You're already in Northwind" }),
+  ).toBeInTheDocument();
+  expect(screen.getByText("Alex Martin")).toBeInTheDocument();
+  expect(screen.getByText("alex@northwind.dev")).toBeInTheDocument();
+  expect(screen.queryByRole("form")).not.toBeInTheDocument();
+  expect(host.acceptAccessLink).not.toHaveBeenCalled();
+});
+
+it("forgets the link and goes back to the app from the already connected screen", async () => {
+  host.get.mockResolvedValue(serverWith(CONNECTED_AS_ALEX));
+  forgetsTheLink();
+  openJoin();
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: /Back to Verdikt/u }),
+  );
+
+  expect(await screen.findByText("The app")).toBeInTheDocument();
+  expect(host.dismissAccessLink).toHaveBeenCalledOnce();
+});
+
+it("forgets the link and opens the organisation in Settings from the already connected screen", async () => {
+  host.get.mockResolvedValue(serverWith(CONNECTED_AS_ALEX, null));
+  forgetsTheLink();
+  openJoin();
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Open Settings › Organization" }),
+  );
+
+  expect(await screen.findByText("Organization settings")).toBeInTheDocument();
+  expect(host.dismissAccessLink).toHaveBeenCalledOnce();
+  expect(host.setPreference).toHaveBeenCalledWith({
+    name: "currentOrganisation",
+    value: NORTHWIND_ID,
+  });
+});
+
+it("shows the form for a link to another server than the one this Mac is connected to", async () => {
+  host.get.mockResolvedValue(
+    serverWith({
+      ...CONNECTED_AS_ALEX,
+      server: { origin: "https://verdikt.acme.dev", host: "verdikt.acme.dev" },
+    }),
+  );
+  openJoin();
+
+  expect(
+    await screen.findByRole("heading", { name: "Join Northwind" }),
+  ).toBeInTheDocument();
+});
+
+it("shows the form for a link whose origin it could not read", async () => {
+  host.get.mockResolvedValue(serverWith(CONNECTED_AS_ALEX));
+  host.getAccessLink.mockResolvedValue({
+    link: { ...INVITATION, server: { ...INVITATION.server, origin: null } },
+  });
+  openJoin();
+
+  expect(
+    await screen.findByRole("heading", { name: "Join Northwind" }),
+  ).toBeInTheDocument();
+});
+
+it.each([
+  {
+    whose: "the connected member, whatever the case",
+    email: "Alex@Northwind.dev",
+  },
+  { whose: "no one it knows", email: null },
+])("lets a reset link for $whose choose a new password", async ({ email }) => {
+  host.get.mockResolvedValue(serverWith(CONNECTED_AS_ALEX));
+  host.getAccessLink.mockResolvedValue({
+    link: { ...INVITATION, kind: "reset", invitedBy: null, email },
+  });
+  openJoin();
+
+  expect(
+    await screen.findByRole("heading", { name: "Choose a new password" }),
+  ).toBeInTheDocument();
+});
+
+it("says a reset link for another member is for another account", async () => {
+  host.get.mockResolvedValue(serverWith(CONNECTED_AS_ALEX));
+  host.getAccessLink.mockResolvedValue({
+    link: {
+      ...INVITATION,
+      kind: "reset",
+      invitedBy: null,
+      email: "sam@northwind.dev",
+    },
+  });
+  openJoin();
+
+  expect(
+    await screen.findByRole("heading", {
+      name: "This reset link is for another account",
+    }),
+  ).toBeInTheDocument();
+  expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+});
+
+it("keeps what was typed and says whose work this Mac holds once the core refuses the new member", async () => {
+  host.acceptAccessLink.mockRejectedValue(
+    new ORPCError("SERVER.OTHER_MEMBER", { data: HELD_BY_ALEX }),
+  );
+  openJoin();
+
+  await createPassword();
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Your account is ready, but this Mac still holds Alex Martin's work in Northwind. Remove Northwind from this Mac, then connect as sam@northwind.dev in Settings › Organization.",
+  );
+  expect(screen.getByLabelText("Email")).toHaveValue("sam@northwind.dev");
+  expect(screen.getByLabelText("Your name")).toHaveValue("Sam Rivera");
+  expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Back to Verdikt" })).toBeVisible();
+});
+
+it("says the new password is set when the core refuses another member's reset link", async () => {
+  host.getAccessLink.mockResolvedValue({
+    link: {
+      ...INVITATION,
+      kind: "reset",
+      invitedBy: null,
+      email: "sam@northwind.dev",
+    },
+  });
+  host.acceptAccessLink.mockRejectedValue(
+    new ORPCError("SERVER.OTHER_MEMBER", { data: HELD_BY_ALEX }),
+  );
+  openJoin();
+
+  fireEvent.change(await screen.findByLabelText("Password"), {
+    target: { value: PASSWORD },
+  });
+  fireEvent.change(screen.getByLabelText("Confirm password"), {
+    target: { value: PASSWORD },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: /Save password and sign in/u }),
+  );
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Your new password is set, but this Mac still holds Alex Martin's work in Northwind. Remove Northwind from this Mac, then connect as sam@northwind.dev in Settings › Organization.",
+  );
+});
+
+it("removes the organisation, then forgets the link and opens Settings › Organization", async () => {
+  host.acceptAccessLink.mockRejectedValue(
+    new ORPCError("SERVER.OTHER_MEMBER", { data: HELD_BY_ALEX }),
+  );
+  host.disconnect.mockResolvedValue(null);
+  forgetsTheLink();
+  openJoin();
+
+  await createPassword();
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Remove Northwind from this Mac",
+    }),
+  );
+  fireEvent.click(
+    within(
+      await screen.findByRole("dialog", { name: "Disconnect from Northwind?" }),
+    ).getByRole("button", { name: /^Disconnect/u }),
+  );
+
+  expect(await screen.findByText("Organization settings")).toBeInTheDocument();
+  expect(host.disconnect).toHaveBeenCalledExactlyOnceWith({
+    orgId: NORTHWIND_ID,
+  });
+  expect(host.notify).toHaveBeenCalledExactlyOnceWith("SYNC.DISCONNECTED");
+  expect(host.dismissAccessLink).toHaveBeenCalledOnce();
+});
+
+it("keeps the refused form when the removal is cancelled", async () => {
+  host.acceptAccessLink.mockRejectedValue(
+    new ORPCError("SERVER.OTHER_MEMBER", { data: HELD_BY_ALEX }),
+  );
+  openJoin();
+
+  await createPassword();
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Remove Northwind from this Mac",
+    }),
+  );
+  fireEvent.click(
+    within(await screen.findByRole("dialog")).getByRole("button", {
+      name: "Cancel",
+    }),
+  );
+
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+  expect(host.disconnect).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert")).toHaveTextContent("Your account is ready");
+});
+
+it("says the organisation is still connected as its member when the core refuses for it", async () => {
+  host.get.mockResolvedValue(
+    serverWith(
+      {
+        ...CONNECTED_AS_ALEX,
+        server: {
+          origin: "https://northwind.example",
+          host: "northwind.example",
+        },
+      },
+      null,
+    ),
+  );
+  host.acceptAccessLink.mockRejectedValue(
+    new ORPCError("SERVER.OTHER_MEMBER", { data: HELD_BY_ALEX }),
+  );
+  forgetsTheLink();
+  openJoin();
+
+  await createPassword();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Disconnect it first." }),
+  );
+
+  expect(await screen.findByText("Organization settings")).toBeInTheDocument();
+  expect(host.setPreference).toHaveBeenCalledWith({
+    name: "currentOrganisation",
+    value: NORTHWIND_ID,
+  });
+});
+
+it("shows neither the form nor the already connected screen until it knows this Mac's connections", async () => {
+  const server = Promise.withResolvers<unknown>();
+  host.get.mockReturnValue(server.promise);
+  openJoin();
+
+  expect(await screen.findByText("N")).toBeInTheDocument();
+  expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+  server.resolve(serverWith(CONNECTED_AS_ALEX));
+
+  expect(
+    await screen.findByRole("heading", { name: "You're already in Northwind" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+});
+
+it("still shows the form when it cannot read this Mac's connections", async () => {
+  host.get.mockRejectedValue(new Error("host stuck"));
+  openJoin();
+
+  expect(
+    await screen.findByRole("heading", { name: "Join Northwind" }),
+  ).toBeInTheDocument();
+});
+
+it("offers no removal when the core refuses and this Mac's connections could not be read", async () => {
+  host.get.mockRejectedValue(new Error("host stuck"));
+  host.acceptAccessLink.mockRejectedValue(
+    new ORPCError("SERVER.OTHER_MEMBER", { data: HELD_BY_ALEX }),
+  );
+  openJoin();
+
+  await createPassword();
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Something went wrong",
+  );
+  expect(
+    screen.queryByRole("button", { name: "Remove Northwind from this Mac" }),
+  ).not.toBeInTheDocument();
 });

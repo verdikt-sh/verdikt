@@ -1,6 +1,7 @@
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { ExceptionBase } from "@repo/core/libs/exceptions/exception.base";
 import { EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
+import type { OrganisationHolder } from "@repo/core/modules/server/domain/server/server.types";
 
 export class ServerUnreachableException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.SERVER_UNREACHABLE;
@@ -73,4 +74,14 @@ export class ServerSkillUsesRefusedException extends ArgumentInvalidException {}
 
 export class ServerOriginTakenException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.SERVER_ORIGIN_TAKEN;
+}
+
+export class ServerOtherMemberException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.SERVER_OTHER_MEMBER;
+
+  public override readonly isMetadataPublic = true;
+
+  public constructor(message: string, holder: OrganisationHolder) {
+    super(message, { metadata: { ...holder } });
+  }
 }

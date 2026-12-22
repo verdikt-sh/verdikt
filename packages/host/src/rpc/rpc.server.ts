@@ -136,9 +136,16 @@ function levelOf(error: unknown): RpcFailureLevel {
   return isRefusal(error) && !isServerFault(error.code) ? "warn" : "error";
 }
 
+function publicDataOf(error: ExceptionBase): Record<string, unknown> | null {
+  return error.isMetadataPublic ? error.metadata : null;
+}
+
 function rethrowWithCode(error: unknown): never {
   if (isRefusal(error)) {
-    throw new ORPCError(error.code, { cause: error });
+    const data = publicDataOf(error);
+    throw data === null
+      ? new ORPCError(error.code, { cause: error })
+      : new ORPCError(error.code, { cause: error, data });
   }
   throw error;
 }
