@@ -261,8 +261,11 @@ async function main({
     flows: app.get(FlowService),
     problemReports: app.get(ProblemReportService),
   };
-  const rpc = new HostRpcServer(hostRouter, ({ error, procedure, requestId }) =>
-    logger.error("rpc call failed", { procedure, requestId, err: error }),
+  const rpc = new HostRpcServer(
+    hostRouter,
+    ({ error, procedure, requestId, level }) => {
+      logger[level]("rpc call failed", { procedure, requestId, err: error });
+    },
   );
   rpc.acceptTerminalPorts((terminalId, port) => {
     terminals.offerTerminalPort(terminalId, port);

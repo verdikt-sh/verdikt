@@ -324,6 +324,7 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the keychain stores secrets in plain text, so none is kept",
   "the last screen of a session could not be kept",
   "the last screen of a session is too long to keep",
+  "the link to the server changed",
   "the load could not be sampled",
   "the load could not be sent to the server",
   "the load history could not be written",

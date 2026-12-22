@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { CqrsModule, EventBus } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
+import type { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
 import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
 import { ACCOUNT_NAME_PORT } from "@repo/core/modules/server/adapters/account-name/account-name.port";
 import { FakeAccountNameAdapter } from "@repo/core/modules/server/adapters/account-name/fake-account-name.adapter";
@@ -98,6 +99,7 @@ export interface BootedServer {
   server: RecordingServer;
   events: EventBus;
   module: TestingModule;
+  logger: FakeLoggerAdapter;
 }
 
 export function announced(events: EventBus): string[] {
@@ -120,7 +122,7 @@ export async function bootServerService({
   cipher: StubCipher;
 }): Promise<BootedServer> {
   const server = new RecordingServer(scriptFile);
-  const { module } = await createCoreTestingModule({
+  const { module, logger } = await createCoreTestingModule({
     dialect: new InMemoryDatabaseDialectAdapter(),
     migrations: sqliteMigrations,
     env: {
@@ -148,5 +150,6 @@ export async function bootServerService({
     server,
     events: module.get(EventBus),
     module,
+    logger,
   };
 }
