@@ -6,7 +6,7 @@ status: accepted
 
 A skill step of a flow may run with another agent than Claude, named with `agent:`. Claude talks back to Verdikt through hooks while a person can reply to it in the terminal; Codex has no hooks Verdikt can use, and a flow must still learn when its step is done, what it replied and which outputs it gave.
 
-**A session keeps its agent.** The session table gets an `agent` column (migration 0088); a session made for a step takes the step's agent, any other session takes the task's agent, Claude. A row written before this column, or holding an agent Verdikt does not know, reads as Claude.
+**A session keeps its agent.** The session table gets an `agent` column (migration 0061); a session made for a step takes the step's agent, any other session takes the task's agent, Claude. A row written before this column, or holding an agent Verdikt does not know, reads as Claude.
 
 **A variant may name its own agent.** An item of the list a variant step runs over may hold `agent:`, which replaces the step's for that variant; when it changes the agent and names no `model`, the variant runs with that agent's default model, since a model belongs to one agent. A list may come from an earlier step, so the variant is checked when it starts: it fails, and the others go on, when the agent is unknown or cannot do what the step asks (MCP servers, going on from a conversation). A Codex variant has no `tokens` budget: Verdikt reads no usage from Codex, so only `minutes` stops it, as for a script. The agent that resolves a merge step's conflicts is the task's.
 

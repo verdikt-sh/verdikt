@@ -1,5 +1,29 @@
 import { type Kysely, sql } from "kysely";
 
+const SESSION_COLUMNS = [
+  "id",
+  "task_id",
+  "conversation_id",
+  "title",
+  "prompt",
+  "state",
+  "started",
+  "model",
+  "effort",
+  "permission_mode",
+  "fast_mode",
+  "last_active_at",
+  "created_at",
+  "updated_at",
+  "status",
+  "conversation_file",
+  "marked_unread",
+  "archived_at",
+  "pending_prompt",
+  "step_instruction",
+  "step_index",
+] as const;
+
 export const acknowledged = {
   rawSql:
     "kysely builds no recursive query, and the recursive CTE, json_each, json_extract, json_insert and json_array_length are SQLite's own, read the same way since 3.38; the step ids follow the rule of the app's step ids: the skill, then -2, -3… until the id is free.",
@@ -90,4 +114,9 @@ export async function up(db: Kysely<any>): Promise<void> {
       join ids on ids.run_id = link.run_id and ids.pos = link.step_index`.execute(
     db,
   );
+  await db
+    .insertInto("session_with_flow")
+    .columns([...SESSION_COLUMNS])
+    .expression(db.selectFrom("session").select([...SESSION_COLUMNS]))
+    .execute();
 }

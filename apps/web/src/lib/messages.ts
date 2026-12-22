@@ -422,6 +422,11 @@ const EXCEPTION_MESSAGES = {
     text: "A flow already has this name here",
     detail: "Pick another name, or save it in the other place.",
   },
+  "FLOW_RUN.UNREADABLE": {
+    text: "This flow run cannot be read",
+    detail:
+      "Its record on this Mac is damaged. The other runs of the task still open.",
+  },
   "PROBLEM_REPORT.NOT_SENT": {
     text: "GitHub did not confirm the issue",
     detail:

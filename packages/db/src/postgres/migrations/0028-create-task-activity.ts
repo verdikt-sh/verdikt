@@ -1,10 +1,5 @@
 import { SyncedTableColumns } from "@repo/db/synced-table/synced-table";
-import { type Kysely, sql } from "kysely";
-
-export const acknowledged = {
-  rawSql:
-    "the table is new and empty, and the builder has no check expression, so the SQL only states which run statuses exist",
-};
+import type { Kysely } from "kysely";
 
 export async function up(db: Kysely<any>): Promise<void> {
   const synced = new SyncedTableColumns("postgres");
@@ -22,10 +17,7 @@ export async function up(db: Kysely<any>): Promise<void> {
     .addColumn("needs_input", "integer", (column) => column.notNull())
     .addColumn("failed", "integer", (column) => column.notNull())
     .addColumn("sync_seq", "bigint", (column) => column.notNull().defaultTo(0))
-    .addCheckConstraint(
-      "task_activity_run_status_check",
-      sql`run_status in ('running', 'suspended', 'waiting', 'failed', 'success', 'canceled', 'interrupted')`,
-    )
+    .addForeignKeyConstraint("task_activity_task_fk", ["id"], "task", ["id"])
     .execute();
   await synced.createSyncIndex(db.schema, "task_activity").execute();
   await db.schema

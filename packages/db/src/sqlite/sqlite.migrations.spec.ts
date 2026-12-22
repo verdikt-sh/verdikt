@@ -179,6 +179,17 @@ function session(id: string) {
   };
 }
 
+function taskRow(id: string) {
+  return {
+    id,
+    org_id: NORTHWIND,
+    owner: `${NORTHWIND.slice(0, -2)}a1`,
+    title: "Add a button",
+    repo_name: "platform",
+    position: 1,
+  };
+}
+
 function snapshotOf(skills: readonly string[]): string {
   return JSON.stringify({
     v: 2,
@@ -460,7 +471,7 @@ function stepScriptRun(ending: string | null) {
     run_id: "run-1",
     seq: 1,
     round: 0,
-    task_id: "task-1",
+    task_id: TASK,
     script: "scripts/check.sh",
     status: ending === null ? "running" : "failed",
     ending,
@@ -475,7 +486,60 @@ function stepScriptRun(ending: string | null) {
   };
 }
 
-describe("the SQLite migrations, for the script a flow step runs", () => {
+function flowRunRow(id: string) {
+  return {
+    id,
+    task_id: TASK,
+    flow_name: "ship",
+    flow_ref: "{}",
+    flow_source: null,
+    flow_snapshot: "{}",
+    status: "running",
+    started_at: AT,
+    ended_at: null,
+    created_at: AT,
+    updated_at: AT,
+  };
+}
+
+function stepRow(runId: string, seq: number) {
+  return {
+    run_id: runId,
+    seq,
+    step_id: `step-${String(seq)}`,
+    round: 0,
+    status: "running",
+    started_at: AT,
+  };
+}
+
+function event(id: string, type: string) {
+  return {
+    id,
+    run_id: "run-1",
+    seq: 1,
+    type,
+    payload_json: "{}",
+    created_at: AT,
+  };
+}
+
+function laneRow(id: string, seq: number, status = "creating") {
+  return {
+    id,
+    task_id: TASK,
+    run_id: "run-1",
+    seq,
+    name: "parts-api",
+    path: "/work/task.lanes/run-1/parts-api",
+    status,
+    failure: null,
+    created_at: "2026-12-21T09:00:00.000Z",
+    updated_at: "2026-12-21T09:00:00.000Z",
+  };
+}
+
+describe("the flow tables, as the app writes them", () => {
   let db: Kysely<any>;
 
   beforeEach(async () => {
@@ -484,52 +548,169 @@ describe("the SQLite migrations, for the script a flow step runs", () => {
     });
     await sql`pragma foreign_keys = on`.execute(db);
     await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
-    await db
-      .insertInto("flow_run")
-      .values({
-        id: "run-1",
-        task_id: "task-1",
-        flow_name: "ship",
-        flow_ref: "{}",
-        flow_source: null,
-        flow_snapshot: "{}",
-        status: "running",
-        started_at: AT,
-        ended_at: null,
-        created_at: AT,
-        updated_at: AT,
-      })
-      .execute();
+    await db.insertInto("task").values(taskRow(TASK)).execute();
+    await db.insertInto("flow_run").values(flowRunRow("run-1")).execute();
   });
 
   afterEach(async () => {
     await db.destroy();
   });
 
-  it("keeps the run of a step's script with the run, and only the endings it knows", async () => {
+  it("keeps one run per key of a task, and takes a run before its task is saved, as a task made from a flow writes its run first", async () => {
+    await db
+      .updateTable("flow_run")
+      .set({ run_key: "r1" })
+      .where("id", "=", "run-1")
+      .execute();
+    await db
+      .insertInto("flow_run")
+      .values({ ...flowRunRow("run-2"), run_key: "r2" })
+      .execute();
+    await db.insertInto("flow_run").values(flowRunRow("run-3")).execute();
+    await db.insertInto("flow_run").values(flowRunRow("run-4")).execute();
+
+    await expect(
+      db
+        .insertInto("flow_run")
+        .values({ ...flowRunRow("run-5"), run_key: "r2" })
+        .execute(),
+    ).rejects.toThrow(/UNIQUE/u);
+    await expect(
+      db
+        .insertInto("flow_run")
+        .values({ ...flowRunRow("run-6"), task_id: "not-saved-yet" })
+        .execute(),
+    ).resolves.toBeDefined();
+  });
+
+  it("removes the child runs of a run with it, and keeps a child run only under a run that exists", async () => {
+    await db
+      .insertInto("flow_run")
+      .values({ ...flowRunRow("child"), parent_run_id: "run-1", parent_seq: 3 })
+      .execute();
+    await db.insertInto("flow_run_step").values(stepRow("child", 0)).execute();
+
+    await expect(
+      db
+        .insertInto("flow_run")
+        .values({ ...flowRunRow("orphan"), parent_run_id: "gone" })
+        .execute(),
+    ).rejects.toThrow(/FOREIGN KEY/u);
+    await db.deleteFrom("flow_run").where("id", "=", "run-1").execute();
+    await expect(
+      db.selectFrom("flow_run").select("id").execute(),
+    ).resolves.toEqual([]);
+    await expect(
+      db.selectFrom("flow_run_step").selectAll().execute(),
+    ).resolves.toEqual([]);
+  });
+
+  it("keeps the events and script runs of a run with it, and only the event types and endings it knows", async () => {
+    await db.insertInto("flow_run_step").values(stepRow("run-1", 1)).execute();
+    await db
+      .insertInto("flow_event")
+      .values(event("e1", "budget-reached"))
+      .execute();
     await db
       .insertInto("step_script_run")
       .values(stepScriptRun(null))
       .execute();
     await db
       .insertInto("step_script_run")
-      .values({ ...stepScriptRun("worktree-failed"), id: "run-1/1/2" })
+      .values({ ...stepScriptRun("budget"), id: "run-1/1/1" })
+      .execute();
+
+    await expect(
+      db.insertInto("flow_event").values(event("e2", "spent")).execute(),
+    ).rejects.toThrow("CHECK constraint failed");
+    await expect(
+      db
+        .insertInto("step_script_run")
+        .values({ ...stepScriptRun("vanished"), id: "run-1/1/2" })
+        .execute(),
+    ).rejects.toThrow("CHECK constraint failed");
+    await db.deleteFrom("flow_run").execute();
+    for (const table of ["flow_run_step", "flow_event", "step_script_run"]) {
+      await expect(db.selectFrom(table).selectAll().execute()).resolves.toEqual(
+        [],
+      );
+    }
+  });
+
+  it("keeps one lane worktree per step run of a run that exists, in a known status, and keeps the run while it has a lane", async () => {
+    await db.insertInto("lane_worktree").values(laneRow("l1", 2)).execute();
+
+    await expect(
+      db.insertInto("lane_worktree").values(laneRow("l2", 2)).execute(),
+    ).rejects.toThrow(/UNIQUE/u);
+    await expect(
+      db
+        .insertInto("lane_worktree")
+        .values(laneRow("l3", 3, "gone"))
+        .execute(),
+    ).rejects.toThrow(/CHECK/u);
+    await expect(
+      db
+        .insertInto("lane_worktree")
+        .values({ ...laneRow("l4", 4), run_id: "gone" })
+        .execute(),
+    ).rejects.toThrow(/FOREIGN KEY/u);
+    await expect(db.deleteFrom("flow_run").execute()).rejects.toThrow(
+      /FOREIGN KEY/u,
+    );
+  });
+
+  it("keeps a flow draft or a flow change only on a task that exists", async () => {
+    await db
+      .insertInto("new_flow")
+      .values([
+        { flow_id: "f1", name: "ship", path: "/f1", created_at: AT },
+        {
+          flow_id: "f2",
+          name: "ship",
+          path: "/f2",
+          task_id: TASK,
+          created_at: AT,
+        },
+      ])
+      .execute();
+    await db
+      .insertInto("flow_change")
+      .values({
+        flow_id: "f1",
+        task_id: TASK,
+        session_id: "s0",
+        created_at: AT,
+      })
       .execute();
 
     await expect(
       db
-        .insertInto("step_script_run")
-        .values({ ...stepScriptRun("vanished"), id: "run-1/1/1" })
+        .insertInto("new_flow")
+        .values({
+          flow_id: "f3",
+          name: "ship",
+          path: "/f3",
+          task_id: "gone",
+          created_at: AT,
+        })
         .execute(),
-    ).rejects.toThrow("CHECK constraint failed");
-    await db.deleteFrom("flow_run").execute();
+    ).rejects.toThrow(/FOREIGN KEY/u);
     await expect(
-      db.selectFrom("step_script_run").selectAll().execute(),
-    ).resolves.toEqual([]);
+      db
+        .insertInto("flow_change")
+        .values({
+          flow_id: "f2",
+          task_id: "gone",
+          session_id: "s0",
+          created_at: AT,
+        })
+        .execute(),
+    ).rejects.toThrow(/FOREIGN KEY/u);
   });
 });
 
-describe("the SQLite migrations, for a step that reuses the conversation before it", () => {
+describe("the SQLite migrations, for the sessions and worktrees of a flow", () => {
   let db: Kysely<any>;
 
   beforeEach(() => {
@@ -542,8 +723,8 @@ describe("the SQLite migrations, for a step that reuses the conversation before 
     await db.destroy();
   });
 
-  it("keeps every session as it was, with no resumed conversation, and lets two sessions hold one conversation", async () => {
-    await new DatabaseMigrator(db, migrationsBefore("0066")).migrateToLatest();
+  it("keeps every session as it was, with none of a flow step's columns, and lets two sessions hold one conversation", async () => {
+    await new DatabaseMigrator(db, migrationsBefore("0061")).migrateToLatest();
     await db
       .insertInto("session")
       .values({
@@ -564,6 +745,9 @@ describe("the SQLite migrations, for a step that reuses the conversation before 
         ...session("s1"),
         conversation_id: "conversation-s0",
         resumed_conversation_id: "conversation-s0",
+        step_env_json: '{"v":1}',
+        lane_id: "lane-1",
+        agent: "codex",
       })
       .execute();
 
@@ -592,10 +776,10 @@ describe("the SQLite migrations, for a step that reuses the conversation before 
         pending_prompt: null,
         step_instruction: null,
         step_index: null,
-        step_env_json: null,
-        lane_id: null,
+        step_env_json: '{"v":1}',
+        lane_id: "lane-1",
         resumed_conversation_id: "conversation-s0",
-        agent: null,
+        agent: "codex",
       },
     ]);
     await expect(
@@ -605,389 +789,36 @@ describe("the SQLite migrations, for a step that reuses the conversation before 
         .execute(),
     ).rejects.toThrow("CHECK constraint failed");
   });
-});
 
-describe("the SQLite migrations, for a variant that reaches its budget", () => {
-  let db: Kysely<any>;
-
-  const RUN = {
-    id: "run-1",
-    task_id: "task-1",
-    flow_name: "try-ab",
-    flow_ref: "{}",
-    flow_source: null,
-    flow_snapshot: "{}",
-    status: "running",
-    started_at: AT,
-    ended_at: null,
-    created_at: AT,
-    updated_at: AT,
-  };
-
-  const STEP = {
-    run_id: "run-1",
-    seq: 1,
-    step_id: "try",
-    round: 0,
-    parent_seq: 0,
-    session_id: null,
-    input_json: null,
-    output_json: null,
-    status: "running",
-    started_at: AT,
-    ended_at: null,
-  };
-
-  function event(id: string, type: string) {
-    return {
-      id,
-      run_id: "run-1",
-      seq: 1,
-      type,
-      payload_json: "{}",
-      created_at: AT,
-    };
-  }
-
-  beforeEach(() => {
-    db = new Kysely({
-      dialect: new SqliteDialect({ database: new Database(":memory:") }),
-    });
-  });
-
-  afterEach(async () => {
-    await db.destroy();
-  });
-
-  it("keeps every step, with no failure and no start snapshot, and records why a variant failed and the commit its variants start from", async () => {
-    await new DatabaseMigrator(db, migrationsBefore("0084")).migrateToLatest();
-    await db.insertInto("flow_run").values(RUN).execute();
-    await db.insertInto("flow_run_step").values(STEP).execute();
-
-    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+  it("gives every worktree made before the update the kind of a task's worktree", async () => {
+    await new DatabaseMigrator(db, migrationsBefore("0061")).migrateToLatest();
     await db
-      .insertInto("flow_run_step")
+      .insertInto("repo")
       .values({
-        ...STEP,
-        seq: 2,
-        failure: "Git could not snapshot the worktree.",
-        start_commit: "abc123",
+        id: "repo-1",
+        root: "/code/platform",
+        name: "platform",
+        created_at: AT,
+        updated_at: AT,
+      })
+      .execute();
+    await db
+      .insertInto("worktree")
+      .values({
+        task_id: TASK,
+        repo_id: "repo-1",
+        path: "/work/task",
+        branch: "task",
+        status: "ready",
+        created_at: AT,
+        updated_at: AT,
       })
       .execute();
 
-    await expect(
-      db
-        .selectFrom("flow_run_step")
-        .select(["seq", "failure", "start_commit"])
-        .orderBy("seq")
-        .execute(),
-    ).resolves.toEqual([
-      { seq: 1, failure: null, start_commit: null },
-      {
-        seq: 2,
-        failure: "Git could not snapshot the worktree.",
-        start_commit: "abc123",
-      },
-    ]);
-  });
-
-  it("keeps every step with no merge report, and records the report of a merge step", async () => {
-    await new DatabaseMigrator(db, migrationsBefore("0087")).migrateToLatest();
-    await db.insertInto("flow_run").values(RUN).execute();
-    await db.insertInto("flow_run_step").values(STEP).execute();
-
     await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
-    await db
-      .insertInto("flow_run_step")
-      .values({ ...STEP, seq: 2, merge_json: '{"v":1}' })
-      .execute();
 
     await expect(
-      db
-        .selectFrom("flow_run_step")
-        .select(["seq", "merge_json"])
-        .orderBy("seq")
-        .execute(),
-    ).resolves.toEqual([
-      { seq: 1, merge_json: null },
-      { seq: 2, merge_json: '{"v":1}' },
-    ]);
-  });
-
-  it("keeps every step, event and script run, and records when a step reached its budget", async () => {
-    await sql`pragma foreign_keys = on`.execute(db);
-    await new DatabaseMigrator(db, migrationsBefore("0077")).migrateToLatest();
-    await db.insertInto("flow_run").values(RUN).execute();
-    await db.insertInto("flow_run_step").values(STEP).execute();
-    await db
-      .insertInto("flow_event")
-      .values(event("e1", "step-start"))
-      .execute();
-    await db
-      .insertInto("step_script_run")
-      .values(stepScriptRun("timeout"))
-      .execute();
-
-    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
-    await db
-      .insertInto("flow_event")
-      .values(event("e2", "budget-reached"))
-      .execute();
-    await db
-      .insertInto("step_script_run")
-      .values({ ...stepScriptRun("budget"), id: "run-1/1/1" })
-      .execute();
-
-    await expect(
-      db
-        .selectFrom("flow_run_step")
-        .select(["seq", "budget_reached_at"])
-        .execute(),
-    ).resolves.toEqual([{ seq: 1, budget_reached_at: null }]);
-    await expect(
-      db
-        .selectFrom("flow_event")
-        .select(["id", "type"])
-        .orderBy("id")
-        .execute(),
-    ).resolves.toEqual([
-      { id: "e1", type: "step-start" },
-      { id: "e2", type: "budget-reached" },
-    ]);
-    await expect(
-      db
-        .selectFrom("step_script_run")
-        .select(["id", "ending"])
-        .orderBy("id")
-        .execute(),
-    ).resolves.toEqual([
-      { id: "run-1/1/0", ending: "timeout" },
-      { id: "run-1/1/1", ending: "budget" },
-    ]);
-    await expect(
-      db.insertInto("flow_event").values(event("e3", "spent")).execute(),
-    ).rejects.toThrow("CHECK constraint failed");
-    await db.deleteFrom("flow_run").execute();
-    await expect(
-      db.selectFrom("flow_event").selectAll().execute(),
-    ).resolves.toEqual([]);
-    await expect(
-      db.selectFrom("step_script_run").selectAll().execute(),
-    ).resolves.toEqual([]);
-  });
-});
-
-function laneRow(id: string, seq: number, status = "creating") {
-  return {
-    id,
-    task_id: "task-1",
-    run_id: "run-1",
-    seq,
-    name: "parts-api",
-    path: "/work/task.lanes/run-1/parts-api",
-    status,
-    failure: null,
-    created_at: "2026-12-21T09:00:00.000Z",
-    updated_at: "2026-12-21T09:00:00.000Z",
-  };
-}
-
-describe("the lane worktrees table (ADR-0226)", () => {
-  let db: Kysely<any>;
-
-  beforeEach(async () => {
-    db = new Kysely({
-      dialect: new SqliteDialect({ database: new Database(":memory:") }),
-    });
-    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
-  });
-
-  afterEach(async () => {
-    await db.destroy();
-  });
-
-  it("keeps one lane worktree per step run of a run, in a known status", async () => {
-    await db.insertInto("lane_worktree").values(laneRow("l1", 2)).execute();
-
-    await expect(
-      db.insertInto("lane_worktree").values(laneRow("l2", 2)).execute(),
-    ).rejects.toThrow(/UNIQUE/u);
-    await expect(
-      db
-        .insertInto("lane_worktree")
-        .values(laneRow("l3", 3, "gone"))
-        .execute(),
-    ).rejects.toThrow(/CHECK/u);
-    await expect(
-      db.selectFrom("lane_worktree").select(["id", "seq", "status"]).execute(),
-    ).resolves.toEqual([{ id: "l1", seq: 2, status: "creating" }]);
-  });
-});
-
-describe("the SQLite migrations, for a session in a lane's worktree (ADR-0226)", () => {
-  let db: Kysely<any>;
-
-  beforeEach(() => {
-    db = new Kysely({
-      dialect: new SqliteDialect({ database: new Database(":memory:") }),
-    });
-  });
-
-  afterEach(async () => {
-    await db.destroy();
-  });
-
-  it("keeps every session in the task's worktree, and lets a session name its lane", async () => {
-    await new DatabaseMigrator(db, migrationsBefore("0086")).migrateToLatest();
-    await db.insertInto("session").values(session("s0")).execute();
-
-    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
-    await db
-      .insertInto("session")
-      .values({ ...session("s1"), lane_id: "lane-1" })
-      .execute();
-
-    await expect(
-      db
-        .selectFrom("session")
-        .select(["id", "lane_id"])
-        .orderBy("id")
-        .execute(),
-    ).resolves.toEqual([
-      { id: "s0", lane_id: null },
-      { id: "s1", lane_id: "lane-1" },
-    ]);
-  });
-});
-
-describe("the SQLite migrations, for the agent a session runs", () => {
-  let db: Kysely<any>;
-
-  beforeEach(() => {
-    db = new Kysely({
-      dialect: new SqliteDialect({ database: new Database(":memory:") }),
-    });
-  });
-
-  afterEach(async () => {
-    await db.destroy();
-  });
-
-  it("leaves the agent of an earlier session unset, and keeps the agent of a new one", async () => {
-    await new DatabaseMigrator(db, migrationsBefore("0088")).migrateToLatest();
-    await db.insertInto("session").values(session("s0")).execute();
-
-    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
-    await db
-      .insertInto("session")
-      .values({ ...session("s1"), agent: "codex" })
-      .execute();
-
-    await expect(
-      db.selectFrom("session").select(["id", "agent"]).orderBy("id").execute(),
-    ).resolves.toEqual([
-      { id: "s0", agent: null },
-      { id: "s1", agent: "codex" },
-    ]);
-  });
-});
-
-function flowRunRow(id: string) {
-  return {
-    id,
-    task_id: TASK,
-    flow_name: "ship",
-    flow_ref: "{}",
-    flow_source: null,
-    flow_snapshot: "{}",
-    status: "running",
-    started_at: AT,
-    ended_at: null,
-    created_at: AT,
-    updated_at: AT,
-  };
-}
-
-describe("the SQLite migrations, for the run a flow step starts", () => {
-  let db: Kysely<any>;
-
-  beforeEach(() => {
-    db = new Kysely({
-      dialect: new SqliteDialect({ database: new Database(":memory:") }),
-    });
-  });
-
-  afterEach(async () => {
-    await db.destroy();
-  });
-
-  it("leaves an earlier run without a parent, and keeps the run and step of a child run", async () => {
-    await new DatabaseMigrator(db, migrationsBefore("0089")).migrateToLatest();
-    await db.insertInto("flow_run").values(flowRunRow("run-0")).execute();
-
-    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
-    await db
-      .insertInto("flow_run")
-      .values({ ...flowRunRow("run-1"), parent_run_id: "run-0", parent_seq: 3 })
-      .execute();
-
-    await expect(
-      db
-        .selectFrom("flow_run")
-        .select(["id", "parent_run_id", "parent_seq"])
-        .orderBy("id")
-        .execute(),
-    ).resolves.toEqual([
-      { id: "run-0", parent_run_id: null, parent_seq: null },
-      { id: "run-1", parent_run_id: "run-0", parent_seq: 3 },
-    ]);
-  });
-});
-
-function stepRow(seq: number) {
-  return {
-    run_id: "run-0",
-    seq,
-    step_id: `step-${String(seq)}`,
-    round: 0,
-    status: "running",
-    started_at: AT,
-  };
-}
-
-describe("the SQLite migrations, for the workflow a step runs", () => {
-  let db: Kysely<any>;
-
-  beforeEach(() => {
-    db = new Kysely({
-      dialect: new SqliteDialect({ database: new Database(":memory:") }),
-    });
-  });
-
-  afterEach(async () => {
-    await db.destroy();
-  });
-
-  it("leaves an earlier step run without a workflow run, and keeps the workflow run of a new one", async () => {
-    await new DatabaseMigrator(db, migrationsBefore("0090")).migrateToLatest();
-    await db.insertInto("flow_run").values(flowRunRow("run-0")).execute();
-    await db.insertInto("flow_run_step").values(stepRow(0)).execute();
-
-    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
-    await db
-      .insertInto("flow_run_step")
-      .values({ ...stepRow(1), workflow_run_id: "wf_501f17c4-c4d" })
-      .execute();
-
-    await expect(
-      db
-        .selectFrom("flow_run_step")
-        .select(["seq", "workflow_run_id"])
-        .orderBy("seq")
-        .execute(),
-    ).resolves.toEqual([
-      { seq: 0, workflow_run_id: null },
-      { seq: 1, workflow_run_id: "wf_501f17c4-c4d" },
-    ]);
+      db.selectFrom("worktree").select(["task_id", "kind"]).execute(),
+    ).resolves.toEqual([{ task_id: TASK, kind: "worktree" }]);
   });
 });

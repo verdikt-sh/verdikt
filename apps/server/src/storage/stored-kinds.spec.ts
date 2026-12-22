@@ -40,6 +40,7 @@ import { MemberLoadHourRepository } from "~/load/database/member-load-hour.repos
 import { StoredLoadService } from "~/load/stored-load.service";
 import { SkillUseFiguresRepository } from "~/skill-uses/database/skill-use-figures.repository";
 import { StoredSkillUsesService } from "~/skill-uses/stored-skill-uses.service";
+import { deleteLeavingRows } from "~/storage/database/leaving-rows.repository";
 import type { StorageLimits } from "~/storage/domain/storage-policy";
 import {
   type StoredKind,
@@ -659,6 +660,44 @@ describe("a stored kind that can be pruned", () => {
     await prunable("frictions").prune(limits({ keep: false }));
 
     await expect(measure("frictions")).resolves.toEqual({ bytes: 0, count: 0 });
+  });
+
+  it("works out once which rows leave, however many deletes it takes, and keeps the rest", async () => {
+    await addFriction(OURS, { at: daysAgo(40) });
+    await sql`
+      insert into friction
+      select (substr(md5(n::text), 1, 8) || '-0000-7000-8000-000000000000')::uuid,
+        member_id, org_id, task_id, session_id, repo_name, repo_remote,
+        sentence, model, claude_code_version, reported_at, received_at
+      from friction, generate_series(1, 12000) n
+      on conflict do nothing`.execute(db);
+    await addFriction(OURS, { at: daysAgo(1) });
+    const statements: string[] = [];
+    const logged = new Kysely<Database>({
+      dialect: new PostgresDialect({
+        pool: new Pool({ connectionString: container.getConnectionUri() }),
+      }),
+      log: (event) => {
+        statements.push(event.query.sql);
+      },
+    });
+
+    try {
+      await deleteLeavingRows(logged, {
+        rows: { table: "friction", date: "reported_at", organizationId: OURS },
+        limits: limits({ maxAgeDays: 30 }),
+        now: NOW,
+      });
+    } finally {
+      await logged.destroy();
+    }
+
+    expect(
+      statements.filter((statement) => statement.includes("row_number()")),
+    ).toHaveLength(1);
+    await expect(
+      db.selectFrom("friction").select("reported_at").execute(),
+    ).resolves.toEqual([{ reported_at: daysAgo(1) }]);
   });
 
   it("trims the oldest conversation from its start, keeping its counters, and leaves the newer ones", async () => {

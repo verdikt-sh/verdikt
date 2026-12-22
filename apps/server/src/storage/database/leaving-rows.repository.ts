@@ -54,13 +54,17 @@ function tablesOf<Tables, Table extends keyof Tables & string>(
   return typeof rows.table === "string" ? [rows.table] : rows.table;
 }
 
+function scopeOf<Tables, Table extends keyof Tables & string>(
+  rows: StoredRows<Tables, Table>,
+): RawBuilder<SqlBool> {
+  return rows.organizationId === null
+    ? sql<SqlBool>`true`
+    : sql<SqlBool>`org_id = ${rows.organizationId}`;
+}
+
 function storedRows<Tables, Table extends keyof Tables & string>(
   rows: StoredRows<Tables, Table>,
 ): RawBuilder<{ source: string; place: string; dated: Date; bytes: string }> {
-  const scope =
-    rows.organizationId === null
-      ? sql`true`
-      : sql`org_id = ${rows.organizationId}`;
   return sql.join(
     tablesOf(rows).map(
       (table) => sql`
@@ -70,10 +74,32 @@ function storedRows<Tables, Table extends keyof Tables & string>(
           ${sql.ref(rows.date)} as dated,
           pg_column_size(${sql.ref(table)}.*) as bytes
         from ${sql.table(table)}
-        where ${scope}`,
+        where ${scopeOf(rows)}`,
     ),
     sql` union all `,
   );
+}
+
+function oldestRows<Tables, Table extends keyof Tables & string>(
+  rows: StoredRows<Tables, Table>,
+  limit: number,
+): RawBuilder<{ source: string; place: string }> {
+  const dated = sql.join(
+    tablesOf(rows).map(
+      (table) => sql`
+        select
+          ${table}::text as source,
+          ctid as place,
+          ${sql.ref(rows.date)} as dated
+        from ${sql.table(table)}
+        where ${scopeOf(rows)}`,
+    ),
+    sql` union all `,
+  );
+  return sql`
+    select source, place from (${dated}) stored
+    order by dated, source, place
+    limit ${limit}`;
 }
 
 function leavingRows<Tables, Table extends keyof Tables & string>({
@@ -147,16 +173,18 @@ export async function deleteLeavingRows<
   const counts = tables.map(
     (_, index) => sql`(select count(*) from ${sql.raw(`deleted_${index}`)})`,
   );
-  let deleted = ROWS_PER_DELETE;
-  while (deleted >= ROWS_PER_DELETE) {
+  let left = (await sizeOfLeavingRows(db, prune)).count;
+  while (left > 0) {
     const { rows } = await sql<{ deleted: string }>`
       with batch as (
-        select source, place from (${leavingRows(prune)}) leaving
-        order by newer_rows desc
-        limit ${ROWS_PER_DELETE}
+        ${oldestRows(prune.rows, Math.min(left, ROWS_PER_DELETE))}
       ),
       ${sql.join(deletes)}
       select ${sql.join(counts, sql` + `)} as deleted`.execute(db);
-    deleted = Number(rows[0]?.deleted ?? 0);
+    const deleted = Number(rows[0]?.deleted ?? 0);
+    if (deleted === 0) {
+      return;
+    }
+    left -= deleted;
   }
 }

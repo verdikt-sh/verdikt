@@ -869,7 +869,7 @@ describe("a pushed mutation, written once and numbered", () => {
     ).resolves.toHaveLength(0);
   });
 
-  it("writes the activity of a task its member owns as one row it overwrites, and refuses the activity of a task another member owns or one it does not see", async () => {
+  it("writes the activity of a task its member owns as one row it overwrites, with a run status it does not know kept as it came, and refuses the activity of a task another member owns or one it does not see", async () => {
     const [mine, alexShared, alexPrivate] = [
       randomUUIDv7(),
       randomUUIDv7(),
@@ -889,7 +889,7 @@ describe("a pushed mutation, written once and numbered", () => {
         mutations: numbered([
           taskSave(mine),
           taskActivitySave(mine),
-          taskActivitySave(mine, { runStatus: "failed" }),
+          taskActivitySave(mine, { runStatus: "paused" }),
           taskActivitySave(alexShared),
           taskActivitySave(alexPrivate),
         ]),
@@ -906,6 +906,7 @@ describe("a pushed mutation, written once and numbered", () => {
     await expect(
       sync.rows("task_activity", [mine, alexShared, alexPrivate]),
     ).resolves.toMatchObject([{ id: mine, owner: ownerId }]);
+    await expect(sync.runStatusOf(mine)).resolves.toBe("paused");
   });
 
   it.each([

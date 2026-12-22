@@ -32,6 +32,7 @@ import {
   type TaskCreationBed,
   type TaskCreationBedOptions,
 } from "@repo/core/test-utils/task-creation-testing";
+import { sql } from "kysely";
 import { expect, vi } from "vitest";
 
 export const SCRIPT_TEST_ROOT = "/code/platform";
@@ -198,4 +199,16 @@ export async function seedFlowRun(
       updated_at: at,
     })
     .execute();
+}
+
+export async function seedTasks(
+  app: INestApplicationContext,
+  ids: readonly string[],
+): Promise<void> {
+  const db = app.get<symbol, FlowDb>(FLOW_DB, { strict: false });
+  for (const [index, id] of ids.entries()) {
+    await sql`insert into task (id, org_id, owner, title, repo_name, position) values (${id}, 'org', 'owner', 'Checked', 'platform', ${index})`.execute(
+      db,
+    );
+  }
 }

@@ -36,21 +36,13 @@ const stepItemsSchema = {
     .nullable(),
 };
 
-export const STEP_INPUT_JSON = versionedJson<
-  Omit<StepInput, "args" | "keptFrom">
->(z.object(stepItemsSchema))
-  .nextVersion<Omit<StepInput, "keptFrom">>(
-    z.object({ ...stepItemsSchema, args: z.string().nullable() }),
-    (previous) => ({ ...previous, args: null }),
-  )
-  .nextVersion<StepInput>(
-    z.object({
-      ...stepItemsSchema,
-      args: z.string().nullable(),
-      keptFrom: z.string().nullable(),
-    }),
-    (previous) => ({ ...previous, keptFrom: null }),
-  );
+export const STEP_INPUT_JSON = versionedJson<StepInput>(
+  z.object({
+    ...stepItemsSchema,
+    args: z.string().nullable(),
+    keptFrom: z.string().nullable(),
+  }),
+);
 
 export const KEPT_RESULTS_JSON = versionedJson<KeptResults>(
   z.object({

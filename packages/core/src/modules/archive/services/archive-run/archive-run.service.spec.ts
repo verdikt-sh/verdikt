@@ -19,7 +19,10 @@ import {
   bootRealProcessService,
   type RealProcessBed,
 } from "@repo/core/test-utils/process-testing";
-import { scriptTaskId } from "@repo/core/test-utils/script-testing";
+import {
+  scriptTaskId,
+  seedFlowRun,
+} from "@repo/core/test-utils/script-testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const TASK = scriptTaskId(1);
@@ -106,6 +109,10 @@ describe("ArchiveRunService on this device's git and disk", () => {
     await mkdir(join(archived, "docs"));
     await writeFile(join(archived, OUTSIDE), "# Rate limits\n");
     await writeFile(join(archived, "notes.txt"), "uncommitted\n");
+    await seedFlowRun(bed.module, {
+      runId: "0190a3c2-7b1e-7c00-8000-0000000000a1",
+      taskId: TASK,
+    });
     const [lane] = await bed.module.get(WorktreeService).addLanes([
       {
         taskId: TASK,

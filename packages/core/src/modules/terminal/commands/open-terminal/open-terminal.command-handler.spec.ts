@@ -19,6 +19,7 @@ import { hostPlatform } from "@repo/core/test-utils/platform-testing";
 import {
   SCRIPT_TEST_WORKTREES,
   scriptTaskId,
+  seedFlowRun,
 } from "@repo/core/test-utils/script-testing";
 import {
   FAKE_CLAUDE,
@@ -361,6 +362,7 @@ describe("OpenTerminalCommandHandler", () => {
 
     it("starts the claude of a lane's session in the lane's worktree, on the lane's ports", async () => {
       const taskId = await readyTask();
+      await seedFlowRun(bed.module, { runId: "run-1", taskId });
       const [lane] = await bed.module
         .get(WorktreeService)
         .addLanes([

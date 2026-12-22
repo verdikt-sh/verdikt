@@ -23,6 +23,7 @@ import {
   bootRealProcessService,
   type RealProcessBed,
 } from "@repo/core/test-utils/process-testing";
+import { seedFlowRun } from "@repo/core/test-utils/script-testing";
 import {
   bootTaskCreation,
   realGitAndDisk,
@@ -92,6 +93,7 @@ describe("WorktreeService lanes, on this device's git and disk", () => {
     await sql`insert into task (id, org_id, owner, title, repo_name, position) values (${TASK}, 'org', 'owner', 'Split', 'platform', 1)`.execute(
       bed.module.get<symbol, Kysely<unknown>>(WORKTREE_DB),
     );
+    await seedFlowRun(bed.module, { runId: RUN, taskId: TASK });
     const view = await bed.module.get(WorktreeService).create(
       {
         taskId: TASK,

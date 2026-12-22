@@ -16,6 +16,10 @@ import {
   startDatabaseUnderTest,
   testDatabaseKind,
 } from "@repo/core/test-utils/database-under-test";
+import {
+  FlowRunSeedModule,
+  seedFlowRun,
+} from "@repo/core/test-utils/script-testing";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 import { sql } from "kysely";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -57,7 +61,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       ({ module } = await createCoreTestingModule({
         dialect: database.dialect(),
         migrations: sqliteMigrations,
-        imports: [LaneWorktreeFixtureModule],
+        imports: [LaneWorktreeFixtureModule, FlowRunSeedModule],
       }));
       lanes = module.get<symbol, LaneWorktreeRepositoryPort>(
         LANE_WORKTREE_REPOSITORY,
@@ -67,6 +71,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         await sql`insert into task (id, org_id, owner, title, repo_name, position) values (${id}, 'org', 'owner', 'Split', 'shop', 1)`.execute(
           db,
         );
+        await seedFlowRun(module, { runId: `run-${id.slice(-1)}`, taskId: id });
       }
     });
 

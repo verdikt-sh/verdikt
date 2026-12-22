@@ -15,6 +15,7 @@ import {
   createFlowTask,
   type FlowBed,
 } from "@repo/core/test-utils/flow-testing";
+import { seedFlowRun } from "@repo/core/test-utils/script-testing";
 import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
 import { expect, type MockInstance, vi } from "vitest";
 
@@ -97,6 +98,10 @@ export async function bootVariants(): Promise<VariantBed> {
     orgId: null,
     prompt: "Fix the login",
     session: firstSessionOf(VARIANT_TASK_ID),
+  });
+  await seedFlowRun(bed.module, {
+    runId: VARIANT_RUN_ID,
+    taskId: VARIANT_TASK_ID,
   });
   const worktrees = bed.module.get(WorktreeService);
   const worktree = (

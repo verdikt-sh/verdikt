@@ -1,4 +1,7 @@
-import { SYNC_NAME_MAX } from "@repo/server-contract/sync.contract";
+import {
+  SYNC_NAME_MAX,
+  SYNC_RUN_STATUS_MAX,
+} from "@repo/server-contract/sync.contract";
 import { describe, expect, it } from "vitest";
 
 import { TaskActivitySaveReader } from "~/sync/domain/mutation/task-activity-save.mutation";
@@ -41,15 +44,22 @@ describe("a taskActivity.save mutation", () => {
     });
   });
 
-  it("reads a task with no flow, and a run status it does not know as running", () => {
+  it("reads a task with no flow, and keeps a run status it does not know as it came, for the apps that know it", () => {
     expect(
       reader.read(
         activity({ flowName: null, runStatus: null, stepName: null }),
       ),
     ).not.toBeNull();
     expect(reader.read(activity({ runStatus: "paused" }))?.args.runStatus).toBe(
-      "running",
+      "paused",
     );
+  });
+
+  it("refuses a run status empty or longer than the server keeps", () => {
+    expect(reader.read(activity({ runStatus: "" }))).toBeNull();
+    expect(
+      reader.read(activity({ runStatus: "s".repeat(SYNC_RUN_STATUS_MAX + 1) })),
+    ).toBeNull();
   });
 
   it("refuses the names of a personal flow, which never leave the device", () => {
