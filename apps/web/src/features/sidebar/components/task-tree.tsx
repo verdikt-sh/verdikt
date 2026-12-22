@@ -5,12 +5,18 @@ import { useEffect, useRef, useState } from "react";
 import type { SessionRename } from "~/api/session-title.mutations";
 import { VirtualList } from "~/components/virtual-list";
 import { NewSessionRow } from "~/features/sidebar/components/new-session-row";
+import { PhaseRow } from "~/features/sidebar/components/phase-row";
+import { RunRow } from "~/features/sidebar/components/run-row";
 import { SessionRow } from "~/features/sidebar/components/session-row";
+import { StepRow } from "~/features/sidebar/components/step-row";
 import { TaskRow } from "~/features/sidebar/components/task-row";
-import { pressesRowShortcut } from "~/features/sidebar/lib/row-shortcut";
 import {
-  dropLine,
-  dropTarget,
+  VariantRow,
+  VariantsRow,
+} from "~/features/sidebar/components/variant-row";
+import { pressesRowShortcut } from "~/features/sidebar/lib/row-shortcut";
+import { dropLine, dropTarget } from "~/features/sidebar/lib/tree-drop";
+import {
   isArrowKey,
   moveSelection,
   rowHeight,
@@ -37,11 +43,17 @@ type TaskTreeProps = {
   onSessionWake: (place: SessionPlace) => void;
   onSessionOpen: (place: SessionPlace) => void;
   onSessionOpenAgain: (sessionId: string) => void;
+  onStepOpen: (place: StepPlace) => void;
+  onPhaseOpen: (place: PhasePlace) => void;
   onOpen: (taskId: string) => void;
   onMove: (move: MoveTaskInput) => void;
 };
 
 type SessionPlace = { taskId: string; sessionId: string };
+
+type StepPlace = { taskId: string; runId: string; seq: number };
+
+type PhasePlace = SessionPlace & { phase: number };
 
 type PendingWake = { key: string; timer: ReturnType<typeof setTimeout> };
 
@@ -71,6 +83,14 @@ function keepFocusOnMenuPress(event: React.MouseEvent<HTMLDivElement>): void {
   if (opensMenu(event) && !inField(event.target)) event.preventDefault();
 }
 
+function folds(
+  row: TreeRow,
+): row is Extract<TreeRow, { kind: "step" | "session" }> {
+  return (
+    (row.kind === "step" || row.kind === "session") && row.expanded !== null
+  );
+}
+
 function onChevron(target: EventTarget): boolean {
   return target instanceof Element && target.closest("[data-chevron]") !== null;
 }
@@ -92,6 +112,8 @@ export function TaskTree({
   onSessionWake,
   onSessionOpen,
   onSessionOpenAgain,
+  onStepOpen,
+  onPhaseOpen,
   onOpen,
   onMove,
 }: TaskTreeProps) {
@@ -129,6 +151,12 @@ export function TaskTree({
   const onClick = (event: React.MouseEvent<HTMLDivElement>): void => {
     const row = rowAt(event.target);
     if (row === null || row.kind === "label") return;
+    if (folds(row) && onChevron(event.target)) {
+      event.currentTarget.focus({ preventScroll: true });
+      cancelWake();
+      onNavigate(toggleTask(row, { selected: active, rows }));
+      return;
+    }
     if (row.kind !== "session" || !onSessionFocus(row.session.id)) {
       event.currentTarget.focus({ preventScroll: true });
     }
@@ -142,10 +170,19 @@ export function TaskTree({
       waking.current = { key: row.key, timer };
     }
     if (row.kind === "session") onSessionOpenAgain(row.session.id);
-    if (row.kind === "session" || row.kind === "new-session") {
+    if (
+      row.kind === "session" ||
+      row.kind === "step" ||
+      row.kind === "variants" ||
+      row.kind === "variant" ||
+      row.kind === "phase" ||
+      row.kind === "new-session"
+    ) {
       onNavigate({ selected: row.key, expand: null, collapse: null });
+    } else if (row.kind === "run" && row.expanded) {
+      onNavigate(toggleTask(row, { selected: active, rows }));
     } else if (onChevron(event.target)) {
-      onNavigate(toggleTask(row, active));
+      onNavigate(toggleTask(row, { selected: active, rows }));
     } else {
       onNavigate({ selected: row.key, expand: row.key, collapse: null });
     }
@@ -165,6 +202,18 @@ export function TaskTree({
     onMenu({ key: row.key, x: event.clientX, y: event.clientY });
   };
 
+  const openVariant = ({
+    taskId,
+    runId,
+    open,
+  }: Extract<TreeRow, { kind: "variant" }>): void => {
+    if (open?.kind === "session") {
+      onSessionOpen({ taskId, sessionId: open.sessionId });
+    } else if (open?.kind === "step") {
+      onStepOpen({ taskId, runId, seq: open.seq });
+    }
+  };
+
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
     const { key } = event;
     if (pressesRowShortcut(event, "mark-unread")) {
@@ -178,6 +227,26 @@ export function TaskTree({
       const row = rows.find((candidate) => candidate.key === active);
       if (row?.kind === "task") {
         onOpen(row.task.id);
+        return;
+      }
+      if (row?.kind === "run") {
+        onNavigate(toggleTask(row, { selected: active, rows }));
+        return;
+      }
+      if (row?.kind === "step") {
+        onStepOpen({ taskId: row.taskId, runId: row.runId, seq: row.step.seq });
+        return;
+      }
+      if (row?.kind === "variant") {
+        openVariant(row);
+        return;
+      }
+      if (row?.kind === "phase") {
+        onPhaseOpen({
+          taskId: row.taskId,
+          sessionId: row.sessionId,
+          phase: row.phase.index,
+        });
         return;
       }
       if (row?.kind !== "session") return;
@@ -285,6 +354,34 @@ export function TaskTree({
               onRenameEnd(row.key);
             }}
             onRenamed={() => onSessionFocus(row.session.id)}
+          />
+        );
+      case "run":
+        return (
+          <RunRow
+            row={row}
+            selected={row.key === active}
+            drop={edge === "bottom" ? edge : null}
+          />
+        );
+      case "step":
+        return (
+          <StepRow
+            row={row}
+            selected={row.key === active}
+            drop={edge === "bottom" ? edge : null}
+          />
+        );
+      case "variants":
+        return <VariantsRow row={row} selected={row.key === active} />;
+      case "variant":
+        return <VariantRow row={row} selected={row.key === active} />;
+      case "phase":
+        return (
+          <PhaseRow
+            row={row}
+            selected={row.key === active}
+            drop={edge === "bottom" ? edge : null}
           />
         );
       case "new-session":

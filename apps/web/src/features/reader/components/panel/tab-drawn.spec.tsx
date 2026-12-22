@@ -195,7 +195,7 @@ function tabOf(
           shown
           live
           focusOnShow={false}
-          place={{ view: "rendered", lines: null, at: null }}
+          place={{ view: "rendered", lines: null, at: null, compare: null }}
           links={LINKS}
           actions={{
             leaveOut: () => undefined,
@@ -203,6 +203,8 @@ function tabOf(
             setView: () => undefined,
             clearLines: () => undefined,
             followAnchor: () => undefined,
+            swap: () => undefined,
+            compare: () => undefined,
           }}
         />
       </TooltipProvider>

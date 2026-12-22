@@ -2,10 +2,18 @@ import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
 import {
+  filledInputsSchema,
+  flowNameSchema,
+  launchFromSchema,
+  newFlowLevelSchema,
+} from "./flow-local.js";
+import { stepTargetSchema } from "./flow-run-step.js";
+import {
   sessionChoicesSchema,
   sessionPromptSchema,
   sessionSchema,
 } from "./session.contract.js";
+import { PROMPT_MAX_LENGTH } from "./task-title.js";
 
 export const worktreeStatusSchema = z.enum(["creating", "ready", "failed"]);
 
@@ -87,12 +95,41 @@ export const moveTaskInputSchema = z.object({
   beforeTaskId: z.uuid().nullable(),
 });
 
+export const createdTaskSchema = taskSchema.extend({
+  flowStep: stepTargetSchema.nullable(),
+});
+
 export const createTaskInputSchema = z.object({
   orgId: z.uuid().nullable(),
   id: z.uuidv7(),
   prompt: sessionPromptSchema,
+  inputs: filledInputsSchema,
+  from: launchFromSchema,
   repoId: z.uuid(),
   session: sessionChoicesSchema.extend({ id: z.uuidv7() }),
+});
+
+export const changeFlowInputSchema = z.object({
+  orgId: z.uuid().nullable(),
+  id: z.uuidv7(),
+  flowId: z.string().min(1),
+  request: z.string().trim().min(1).max(PROMPT_MAX_LENGTH),
+  session: sessionChoicesSchema.extend({ id: z.uuidv7() }),
+});
+
+export const newFlowInputSchema = z.object({
+  orgId: z.uuid().nullable(),
+  id: z.uuidv7(),
+  repoId: z.uuid(),
+  level: newFlowLevelSchema,
+  name: flowNameSchema,
+  from: z.string().min(1).nullable(),
+  request: z.string().trim().min(1).max(PROMPT_MAX_LENGTH),
+  session: sessionChoicesSchema.extend({ id: z.uuidv7() }),
+});
+
+export const newFlowTaskSchema = createdTaskSchema.extend({
+  flowId: z.string(),
 });
 
 export const renameTaskInputSchema = z.object({
@@ -241,7 +278,9 @@ export const taskContract = {
   list: oc.output(taskListSchema),
   archived: oc.output(archivedListSchema),
   move: oc.input(moveTaskInputSchema).output(taskDoneSchema),
-  create: oc.input(createTaskInputSchema).output(taskSchema),
+  create: oc.input(createTaskInputSchema).output(createdTaskSchema),
+  changeFlow: oc.input(changeFlowInputSchema).output(createdTaskSchema),
+  newFlow: oc.input(newFlowInputSchema).output(newFlowTaskSchema),
   rename: oc.input(renameTaskInputSchema).output(taskDoneSchema),
   turn: oc.input(turnTaskInputSchema).output(taskDoneSchema),
   pin: oc.input(pinTaskInputSchema).output(taskDoneSchema),
@@ -277,6 +316,10 @@ export type WorktreeFailure = z.infer<typeof worktreeFailureSchema>;
 export type Worktree = z.infer<typeof worktreeSchema>;
 export type MoveTaskInput = z.infer<typeof moveTaskInputSchema>;
 export type CreateTaskInput = z.infer<typeof createTaskInputSchema>;
+export type ChangeFlowInput = z.infer<typeof changeFlowInputSchema>;
+export type NewFlowInput = z.infer<typeof newFlowInputSchema>;
+export type NewFlowTask = z.infer<typeof newFlowTaskSchema>;
+export type CreatedTask = z.infer<typeof createdTaskSchema>;
 export type TaskDone = z.infer<typeof taskDoneSchema>;
 export type RenameTaskInput = z.infer<typeof renameTaskInputSchema>;
 export type TaskState = z.infer<typeof taskStateSchema>;

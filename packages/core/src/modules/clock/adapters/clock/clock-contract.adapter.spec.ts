@@ -1,7 +1,7 @@
 import type { ClockPort } from "@repo/core/modules/clock/adapters/clock/clock.port";
 import { FakeClockAdapter } from "@repo/core/modules/clock/adapters/clock/fake-clock.adapter";
 import { SystemClockAdapter } from "@repo/core/modules/clock/adapters/clock/system-clock.adapter";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 describe.each([
   {
@@ -28,6 +28,28 @@ describe.each([
 
     expect(clock.now().getTime()).not.toBe(0);
   });
+
+  it("fires a timer whose instant has passed, once", async () => {
+    const clock = create();
+    const fire = vi.fn();
+
+    clock.timer(new Date(clock.now().getTime() - 1000), fire);
+
+    await vi.waitFor(() => {
+      expect(fire).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("never fires a timer canceled before its instant", async () => {
+    const clock = create();
+    const fire = vi.fn();
+
+    clock.timer(new Date(clock.now().getTime() + 20), fire).cancel();
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    clock.timer(new Date(clock.now().getTime() + 60_000), () => undefined);
+
+    expect(fire).not.toHaveBeenCalled();
+  });
 });
 
 describe("FakeClockAdapter", () => {
@@ -39,5 +61,23 @@ describe("FakeClockAdapter", () => {
     expect(clock.now()).toEqual(new Date("2026-03-01T08:00:05Z"));
     clock.set(new Date("2027-01-01T00:00:00Z"));
     expect(clock.now()).toEqual(new Date("2027-01-01T00:00:00Z"));
+  });
+
+  it("fires a timer when it is set or advanced to the timer's instant, and not before", () => {
+    const clock = new FakeClockAdapter(new Date("2026-03-01T08:00:00Z"));
+    const fire = vi.fn();
+    const later = vi.fn();
+    clock.timer(new Date("2026-03-01T08:30:00Z"), fire);
+    clock.timer(new Date("2026-03-01T09:00:00Z"), later);
+
+    clock.advance(29 * 60_000);
+    expect(fire).not.toHaveBeenCalled();
+    clock.advance(60_000);
+    expect(fire).toHaveBeenCalledTimes(1);
+    clock.set(new Date("2026-03-01T10:00:00Z"));
+    clock.advance(1000);
+
+    expect(fire).toHaveBeenCalledTimes(1);
+    expect(later).toHaveBeenCalledTimes(1);
   });
 });

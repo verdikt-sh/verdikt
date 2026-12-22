@@ -60,6 +60,7 @@ vi.mock("~/lib/host", async () => {
     },
     sync: { mode: () => Promise.resolve({ mode: host.mode }) },
     task: { list: () => new Promise(() => undefined) },
+    flow: { taskRuns: () => new Promise(() => undefined) },
     team: {
       board: () => Promise.resolve({ members: [], cards: [], next: 0 }),
       watchBoard: (
@@ -119,6 +120,7 @@ function card(taskId: string, memberId: string): Card {
     title: `Task ${taskId}`,
     documents: 1,
     openComments: 0,
+    activity: null,
     changedAt: "2026-11-24T10:00:00.000Z",
   };
 }

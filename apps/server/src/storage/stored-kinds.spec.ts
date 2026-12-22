@@ -139,6 +139,7 @@ afterEach(async () => {
   await db.deleteFrom("comment_thread").execute();
   await db.deleteFrom("friction").execute();
   await db.deleteFrom("skill_use").execute();
+  await db.deleteFrom("flow_step_start").execute();
   await db.deleteFrom("member_load_hour").execute();
 });
 
@@ -300,6 +301,26 @@ async function addUse(orgId: string, at = NOW): Promise<void> {
       conversation_id: null,
       model: null,
       effort: null,
+      created_at: NOW,
+    })
+    .execute();
+}
+
+async function addStepStart(orgId: string, at = NOW): Promise<void> {
+  await db
+    .insertInto("flow_step_start")
+    .values({
+      org_id: orgId,
+      id: randomUUIDv7(),
+      member_id: "member-alex",
+      at,
+      flow: "ship",
+      flow_level: "organisation",
+      run: "run-1",
+      task_id: "task-1",
+      step: 0,
+      steps: 2,
+      repo: null,
       created_at: NOW,
     })
     .execute();
@@ -531,6 +552,98 @@ describe("a stored kind that can be pruned", () => {
       ).resolves.toHaveLength(1);
     }
     expect(blobs.keys()).toEqual([blobOf(copy, { seq: 0, orgId: OTHERS })]);
+  });
+
+  it("takes the flow step starts away with the skill uses, by age and by Keep off", async () => {
+    for (const days of [0, 31]) {
+      await addStepStart(OURS, daysAgo(days));
+    }
+    await addStepStart(OTHERS, daysAgo(31));
+
+    const aged = await prunable("skill-uses").preview(
+      limits({ maxAgeDays: 30 }),
+    );
+    await prunable("skill-uses").prune(limits({ maxAgeDays: 30 }));
+    const left = await measure("skill-uses");
+    await prunable("skill-uses").prune(limits({ keep: false }));
+
+    expect(aged.count).toBe(1);
+    expect(left?.count).toBe(1);
+    await expect(measure("skill-uses")).resolves.toEqual({
+      bytes: 0,
+      count: 0,
+    });
+    await expect(
+      db.selectFrom("flow_step_start").select("org_id").execute(),
+    ).resolves.toEqual([{ org_id: OTHERS }]);
+  });
+
+  it("keeps the skill uses and the flow step starts under one size together, the oldest of both leaving first", async () => {
+    await addUse(OURS, daysAgo(1));
+    await addStepStart(OURS, daysAgo(0));
+    const newest = await measure("skill-uses");
+    await addUse(OURS, daysAgo(3));
+    await addStepStart(OURS, daysAgo(2));
+    const set = limits({ maxBytes: newest?.bytes ?? 0 });
+
+    const preview = await prunable("skill-uses").preview(set);
+    await prunable("skill-uses").prune(set);
+
+    expect(preview.count).toBe(2);
+    await expect(measure("skill-uses")).resolves.toEqual(newest);
+    await expect(
+      db.selectFrom("skill_use").select("at").execute(),
+    ).resolves.toEqual([{ at: daysAgo(1) }]);
+  });
+
+  it("deletes from both tables what one count over both said would leave, a skill use leaving before an older flow step start", async () => {
+    await addStepStart(OURS, daysAgo(0));
+    const newest = await measure("skill-uses");
+    await addUse(OURS, daysAgo(1));
+    const withUse = await measure("skill-uses");
+    await addStepStart(OURS, daysAgo(2));
+    const all = await measure("skill-uses");
+    const newestBytes = newest?.bytes ?? 0;
+    const useBytes = (withUse?.bytes ?? 0) - newestBytes;
+    const oldestBytes = (all?.bytes ?? 0) - (withUse?.bytes ?? 0);
+    expect(oldestBytes).toBeLessThan(useBytes);
+    const set = limits({ maxBytes: newestBytes + oldestBytes });
+
+    const preview = await prunable("skill-uses").preview(set);
+    await prunable("skill-uses").prune(set);
+
+    expect(preview).toEqual({ bytes: useBytes + oldestBytes, count: 2 });
+    await expect(measure("skill-uses")).resolves.toEqual(newest);
+    await expect(
+      db.selectFrom("flow_step_start").select("at").execute(),
+    ).resolves.toEqual([{ at: daysAgo(0) }]);
+  });
+
+  it("deletes what the count said would leave when a skill use and a flow step start share their date", async () => {
+    await addStepStart(OURS, daysAgo(0));
+    const newest = await measure("skill-uses");
+    await addUse(OURS, daysAgo(1));
+    const withUse = await measure("skill-uses");
+    await addStepStart(OURS, daysAgo(1));
+    const all = await measure("skill-uses");
+    const useBytes = (withUse?.bytes ?? 0) - (newest?.bytes ?? 0);
+    const set = limits({ maxBytes: (newest?.bytes ?? 0) + useBytes });
+
+    const preview = await prunable("skill-uses").preview(set);
+    await prunable("skill-uses").prune(set);
+    const left = await measure("skill-uses");
+
+    expect(preview).toEqual({
+      bytes: (all?.bytes ?? 0) - (left?.bytes ?? 0),
+      count: (all?.count ?? 0) - (left?.count ?? 0),
+    });
+    expect(preview.count).toBe(1);
+    await expect(
+      db.selectFrom("flow_step_start").select("at").execute(),
+    ).resolves.toEqual([{ at: daysAgo(0) }]);
+    await expect(
+      db.selectFrom("skill_use").select("at").execute(),
+    ).resolves.toEqual([{ at: daysAgo(1) }]);
   });
 
   it("removes more rows than one delete takes", async () => {

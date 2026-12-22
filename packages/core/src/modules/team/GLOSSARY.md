@@ -35,7 +35,7 @@ The view of the tasks of every member of the organisation, mine included, one **
 _Avoid_: team view, kanban, dashboard
 
 **Card**:
-One task on the **Board**: its member, its title, how many documents and open comment threads it has, and when it last changed.
+One task on the **Board**: its member, its title, how many documents and open comment threads it has, when it last changed, and the **Task activity** of its task.
 _Avoid_: tile, board item, task card
 
 **Member document copy**:

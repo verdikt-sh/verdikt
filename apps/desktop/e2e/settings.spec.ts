@@ -13,6 +13,7 @@ import { fakeShellEnv, installFakeClaude } from "./fake-claude.js";
 import { fakeGhOf } from "./fake-gh.js";
 import { type KeyEvent, sendKeys, shortcut } from "./key-events.js";
 import { MACOS_TAG, withApp } from "./launch-app.js";
+import { NEW_TASK_URL } from "./new-task-screen.js";
 import { expectTerminalText, terminalScreen } from "./terminal-screen.js";
 
 const APP_URL = "verdikt-app://app/";
@@ -122,13 +123,13 @@ test("each section has its link and its address, and ⌘, reopens the last one v
     await expect(page).toHaveURL(`${APP_URL}settings/about`);
 
     await page.getByRole("link", { name: "Back to app" }).click();
-    await expect(page).toHaveURL(`${APP_URL}new-task`);
+    await expect(page).toHaveURL(NEW_TASK_URL);
     await expect(heading(page)).toHaveText(NEW_TASK);
 
     await openSettings(app, page, "about");
     await nav.getByRole("link", { name: "Shortcuts" }).click();
     await page.keyboard.press("Escape");
-    await expect(page).toHaveURL(`${APP_URL}new-task`);
+    await expect(page).toHaveURL(NEW_TASK_URL);
     await openSettings(app, page, "shortcuts");
   });
 });
@@ -271,7 +272,7 @@ test(
       await nav.getByRole("link", { name: "Shortcuts" }).click();
       const shortcuts = page.getByRole("list", { name: "Shortcuts" });
       await expect(shortcuts.getByRole("listitem")).toHaveCount(
-        process.platform === "darwin" ? 24 : 26,
+        process.platform === "darwin" ? 26 : 28,
       );
       await expect(
         page.getByText(

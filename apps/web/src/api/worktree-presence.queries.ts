@@ -16,11 +16,11 @@ export function useWorktreePresence(taskId: string, enabled: boolean) {
 }
 
 export function useMissingWorktree(
-  task: Pick<Task, "id" | "worktree">,
+  task: Pick<Task, "id" | "worktree"> | null,
 ): MissingPresence | null {
   const presence = useWorktreePresence(
-    task.id,
-    task.worktree.status === "ready",
+    task?.id ?? "",
+    task?.worktree.status === "ready",
   ).data;
   return isMissing(presence) ? presence : null;
 }

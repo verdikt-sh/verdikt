@@ -185,6 +185,7 @@ export function prepareTestHome(): TestHome {
   const bin = join(home, ".verdikt-test-bin");
   mkdirSync(bin);
   symlinkSync(FALSE_BINARY, join(bin, "claude"));
+  symlinkSync(FALSE_BINARY, join(bin, "codex"));
   writeFileSync(join(home, ".gitconfig"), GIT_IDENTITY);
   writeFileSync(join(home, ".zshrc"), "");
   writeFileSync(

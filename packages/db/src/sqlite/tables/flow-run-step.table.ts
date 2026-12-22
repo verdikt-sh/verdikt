@@ -1,0 +1,46 @@
+import type { FlowRunStatus } from "@repo/db/sqlite/tables/flow-run.table";
+import type { TableColumns } from "@repo/db/table-columns/table-columns";
+
+export interface FlowRunStepTable {
+  run_id: string;
+  seq: number;
+  step_id: string;
+  round: number;
+  parent_seq: number | null;
+  session_id: string | null;
+  input_json: string | null;
+  output_json: string | null;
+  answer_json: string | null;
+  status: FlowRunStatus;
+  started_at: Date;
+  rerun_at: Date | null;
+  ended_at: Date | null;
+  notify_failed_at: Date | null;
+  budget_reached_at: Date | null;
+  failure: string | null;
+  start_commit: string | null;
+  merge_json: string | null;
+  workflow_run_id: string | null;
+}
+
+export const FLOW_RUN_STEP_COLUMNS = {
+  run_id: { kind: "text", nullable: false, optional: false },
+  seq: { kind: "number", nullable: false, optional: false },
+  step_id: { kind: "text", nullable: false, optional: false },
+  round: { kind: "number", nullable: false, optional: false },
+  parent_seq: { kind: "number", nullable: true, optional: true },
+  session_id: { kind: "text", nullable: true, optional: true },
+  input_json: { kind: "text", nullable: true, optional: true },
+  output_json: { kind: "text", nullable: true, optional: true },
+  answer_json: { kind: "text", nullable: true, optional: true },
+  status: { kind: "text", nullable: false, optional: false },
+  started_at: { kind: "timestamp", nullable: false, optional: false },
+  rerun_at: { kind: "timestamp", nullable: true, optional: true },
+  ended_at: { kind: "timestamp", nullable: true, optional: true },
+  notify_failed_at: { kind: "timestamp", nullable: true, optional: true },
+  budget_reached_at: { kind: "timestamp", nullable: true, optional: true },
+  failure: { kind: "text", nullable: true, optional: true },
+  start_commit: { kind: "text", nullable: true, optional: true },
+  merge_json: { kind: "text", nullable: true, optional: true },
+  workflow_run_id: { kind: "text", nullable: true, optional: true },
+} as const satisfies TableColumns<FlowRunStepTable>;

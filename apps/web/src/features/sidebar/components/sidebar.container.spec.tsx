@@ -1,4 +1,4 @@
-import type { MoveTaskInput, RenameTaskInput } from "@repo/sdk";
+import type { MoveTaskInput, RenameTaskInput, TaskRun } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -54,6 +54,8 @@ const host = vi.hoisted(() => ({
   worktreePresence: vi.fn<(input: unknown) => Promise<unknown>>(),
   listUnread: vi.fn<() => Promise<unknown>>(),
   markAllRead: vi.fn<(input: unknown) => Promise<null>>(),
+  taskRuns: vi.fn<() => Promise<unknown>>(),
+  workflowPhases: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
 function answer<Input>(
@@ -89,6 +91,10 @@ vi.mock("~/lib/host", async () => {
     server: { get: answer(() => host.server()) },
     claudeCode: { find: answer(() => host.find()) },
     release: { newer: answer(() => host.newer()) },
+    flow: {
+      taskRuns: answer(() => host.taskRuns()),
+      workflowPhases: answer(host.workflowPhases),
+    },
   });
 });
 
@@ -108,6 +114,7 @@ vi.mock("~/features/sidebar/components/task-tree", () => ({
     onRename,
     onSessionWake,
     onSessionOpen,
+    onPhaseOpen,
     menu,
     onMenu,
     onTaskRename,
@@ -123,6 +130,11 @@ vi.mock("~/features/sidebar/components/task-tree", () => ({
     onRename: (rename: SessionRename) => void;
     onSessionWake: (place: { taskId: string; sessionId: string }) => void;
     onSessionOpen: (place: { taskId: string; sessionId: string }) => void;
+    onPhaseOpen: (place: {
+      taskId: string;
+      sessionId: string;
+      phase: number;
+    }) => void;
     menu: string | null;
     onMenu: (point: RowMenuPoint) => void;
     onTaskRename: (rename: RenameTaskInput) => void;
@@ -193,6 +205,14 @@ vi.mock("~/features/sidebar/components/task-tree", () => ({
         }}
       >
         Open the session
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          onPhaseOpen({ taskId: FIRST, sessionId: SESSION, phase: 1 });
+        }}
+      >
+        Open the second phase
       </button>
       <output aria-label="Renamed row">{renaming ?? "none"}</output>
       <button
@@ -274,6 +294,10 @@ function firstTaskWith(...sessions: ReturnType<typeof session>[]) {
 
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
+  host.taskRuns.mockReset();
+  host.taskRuns.mockResolvedValue({ runs: [] });
+  host.workflowPhases.mockReset();
+  host.workflowPhases.mockResolvedValue({ phases: [] });
   host.listUnread.mockReset();
   host.listUnread.mockResolvedValue({ threads: [] });
   host.markAllRead.mockReset();
@@ -705,6 +729,118 @@ it.each([
     ).toHaveTextContent(`task:${FIRST}`);
   },
 );
+
+const RUN = "0190a4c0-0000-7000-a000-000000000001";
+const FLOW_STEP = `step:${FIRST}/${RUN}/0`;
+
+function runOverWithSubStep(): TaskRun {
+  const step = {
+    agent: null,
+    workflow: null,
+    seq: 0,
+    stepId: "final",
+    round: 0,
+    looped: false,
+    kept: false,
+    status: "success" as const,
+    target: { kind: "step" as const, runId: RUN, seq: 0 },
+    item: null,
+    lane: null,
+    workspace: "shared" as const,
+    merge: null,
+    join: null,
+    resolving: null,
+    variants: null,
+    keepFailure: null,
+    sub: null,
+  };
+  return {
+    agent: "claude",
+    taskId: FIRST,
+    runId: RUN,
+    flowName: "ship",
+    number: 1,
+    keptFrom: null,
+    numbered: false,
+    status: "success",
+    stepIndex: 0,
+    stepCount: 1,
+    outputs: [],
+    steps: [
+      {
+        ...step,
+        sub: {
+          runId: "child",
+          flowName: "final",
+          status: "success",
+          stepIndex: 0,
+          stepCount: 1,
+          steps: [
+            {
+              ...step,
+              agent: "claude",
+              stepId: "tell",
+              target: { kind: "session", sessionId: OTHER_SESSION },
+            },
+          ],
+        },
+      },
+    ],
+  };
+}
+
+function FoldTheFlowStep() {
+  const actions = useSidebarActions();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        actions.navigate({
+          selected: null,
+          expand: null,
+          collapse: FLOW_STEP,
+        });
+      }}
+    >
+      Fold the flow: step
+    </button>
+  );
+}
+
+it("unfolds the flow: step the user folded when the route opens one of its sub-steps", async () => {
+  host.list.mockResolvedValue({
+    tasks: [
+      {
+        ...task(FIRST, "First"),
+        sessions: [session(SESSION), session(OTHER_SESSION)],
+      },
+    ],
+  });
+  host.taskRuns.mockResolvedValue({ runs: [runOverWithSubStep()] });
+  const view = renderSidebar(<FoldTheFlowStep />, `/tasks/${FIRST}/work`);
+  await vi.waitFor(() => {
+    expect(screen.getByRole("status", { name: "Rows" })).toHaveTextContent(
+      `task:${FIRST}`,
+    );
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Fold the flow: step" }));
+
+  await act(async () => {
+    await view.navigate({
+      to: "/tasks/$taskId/sessions/$sessionId",
+      params: { taskId: FIRST, sessionId: OTHER_SESSION },
+    });
+  });
+
+  await vi.waitFor(() => {
+    expect(screen.getByRole("status", { name: "Rows" })).toHaveTextContent(
+      `session:${FIRST}/${OTHER_SESSION}`,
+    );
+  });
+  expect(
+    screen.getByRole("status", { name: "Selected row" }),
+  ).toHaveTextContent(`session:${FIRST}/${OTHER_SESSION}`);
+});
 
 it("unfolds the task of an open New session and highlights no row, as the mockup does", async () => {
   host.list.mockResolvedValue({
@@ -1291,4 +1427,137 @@ it("reads no worktree's presence to show the tasks", async () => {
   await act(() => Promise.resolve());
 
   expect(host.worktreePresence).not.toHaveBeenCalled();
+});
+
+function runAtItsWorkflow(): TaskRun {
+  return {
+    agent: "claude",
+    taskId: FIRST,
+    runId: RUN,
+    flowName: "ship",
+    number: 1,
+    keptFrom: null,
+    numbered: false,
+    status: "running",
+    stepIndex: 0,
+    stepCount: 1,
+    outputs: [],
+    steps: [
+      {
+        agent: "claude",
+        workflow: "ship-deep",
+        seq: 0,
+        stepId: "deep",
+        round: 0,
+        looped: false,
+        kept: false,
+        status: "running",
+        target: { kind: "session", sessionId: SESSION },
+        item: null,
+        sub: null,
+        variants: null,
+        keepFailure: null,
+        lane: null,
+        workspace: "shared",
+        merge: null,
+        join: null,
+        resolving: null,
+      },
+    ],
+  };
+}
+
+it("lists the phases of a running workflow step under its session, and opens a phase with ?phase=", async () => {
+  host.list.mockResolvedValue({ tasks: [firstTaskWith(session(SESSION))] });
+  host.taskRuns.mockResolvedValue({ runs: [runAtItsWorkflow()] });
+  host.workflowPhases.mockResolvedValue({
+    phases: [
+      { index: 0, title: "Explore", status: "done", agents: [] },
+      { index: 1, title: "Verify", status: "running", agents: [] },
+    ],
+  });
+  const view = renderSidebar(undefined, `/tasks/${FIRST}/work`);
+  const verify = `phase:${FIRST}/${SESSION}/1`;
+
+  await vi.waitFor(() => {
+    expect(screen.getByRole("status", { name: "Rows" })).toHaveTextContent(
+      verify,
+    );
+  });
+  expect(host.workflowPhases).toHaveBeenCalledWith({ runId: RUN, seq: 0 });
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Open the second phase" }),
+  );
+
+  await vi.waitFor(() => {
+    expect(view.state.location.pathname).toBe(
+      `/tasks/${FIRST}/sessions/${SESSION}`,
+    );
+  });
+  expect(view.state.location.search).toEqual({ phase: 1 });
+  await vi.waitFor(() => {
+    expect(
+      screen.getByRole("status", { name: "Selected row" }),
+    ).toHaveTextContent(verify);
+  });
+});
+
+function FoldTheWorkflowSession() {
+  const actions = useSidebarActions();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        actions.navigate({
+          selected: null,
+          expand: null,
+          collapse: `session:${FIRST}/${SESSION}`,
+        });
+      }}
+    >
+      Fold the workflow session
+    </button>
+  );
+}
+
+it("unfolds the workflow session the user folded when the route opens one of its phases", async () => {
+  host.list.mockResolvedValue({ tasks: [firstTaskWith(session(SESSION))] });
+  host.taskRuns.mockResolvedValue({ runs: [runAtItsWorkflow()] });
+  host.workflowPhases.mockResolvedValue({
+    phases: [{ index: 0, title: "Explore", status: "running", agents: [] }],
+  });
+  const view = renderSidebar(
+    <FoldTheWorkflowSession />,
+    `/tasks/${FIRST}/work`,
+  );
+  const explore = `phase:${FIRST}/${SESSION}/0`;
+  await vi.waitFor(() => {
+    expect(screen.getByRole("status", { name: "Rows" })).toHaveTextContent(
+      explore,
+    );
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Fold the workflow session" }),
+  );
+  expect(screen.getByRole("status", { name: "Rows" })).not.toHaveTextContent(
+    explore,
+  );
+
+  await act(async () => {
+    await view.navigate({
+      to: "/tasks/$taskId/sessions/$sessionId",
+      params: { taskId: FIRST, sessionId: SESSION },
+      search: { phase: 0 },
+    });
+  });
+
+  await vi.waitFor(() => {
+    expect(
+      screen.getByRole("status", { name: "Selected row" }),
+    ).toHaveTextContent(explore);
+  });
+  expect(screen.getByRole("status", { name: "Rows" })).toHaveTextContent(
+    explore,
+  );
 });

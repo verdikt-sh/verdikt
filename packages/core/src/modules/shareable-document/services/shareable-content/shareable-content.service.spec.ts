@@ -31,6 +31,24 @@ describe("ShareableContentService", () => {
     expect(shareable.isTaskDocument(FOLDER, `${FOLDER}/.env`)).toBe(false);
   });
 
+  it("takes a file one level down under variants/<label>/, and no file deeper or in another subfolder", () => {
+    expect(
+      shareable.isTaskDocument(FOLDER, `${FOLDER}/variants/terse/plan.md`),
+    ).toBe(true);
+    expect(
+      shareable.isTaskDocument(FOLDER, `${FOLDER}/variants/terse/a/plan.md`),
+    ).toBe(false);
+    expect(shareable.isTaskDocument(FOLDER, `${FOLDER}/variants/plan.md`)).toBe(
+      false,
+    );
+    expect(
+      shareable.isTaskDocument(FOLDER, `${FOLDER}/variants/.terse/plan.md`),
+    ).toBe(false);
+    expect(
+      shareable.isTaskDocument(FOLDER, `${FOLDER}/drafts/terse/plan.md`),
+    ).toBe(false);
+  });
+
   it("refuses a path the shared refusal list refuses", () => {
     expect(shareable.isTaskDocument(FOLDER, `${FOLDER}/%2e%2e.md`)).toBe(false);
   });

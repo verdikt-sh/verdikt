@@ -94,6 +94,9 @@ export class SessionRepository implements SessionRepositoryPort {
         .onConflict((conflict) =>
           conflict.column("id").doUpdateSet((update) => ({
             conversation_id: update.ref("excluded.conversation_id"),
+            resumed_conversation_id: update.ref(
+              "excluded.resumed_conversation_id",
+            ),
             title: update.ref("excluded.title"),
             state: update.ref("excluded.state"),
             status: update.ref("excluded.status"),
@@ -105,6 +108,7 @@ export class SessionRepository implements SessionRepositoryPort {
             pending_prompt: update.ref("excluded.pending_prompt"),
             step_instruction: update.ref("excluded.step_instruction"),
             step_index: update.ref("excluded.step_index"),
+            step_env_json: update.ref("excluded.step_env_json"),
             archived_at: update.ref("excluded.archived_at"),
             last_active_at: update.ref("excluded.last_active_at"),
             updated_at: update.ref("excluded.updated_at"),

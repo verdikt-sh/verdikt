@@ -1,13 +1,23 @@
-import { open, readdir } from "node:fs/promises";
+import { mkdir, open, readdir, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
+import {
+  readScriptFile,
+  scriptPresenceAt,
+} from "@repo/core/libs/fs/script-file";
 import {
   FLOW_FILE_MAX_BYTES,
   type FlowDiskPort,
   type FlowText,
+  type ScriptAtInput,
+  type ScriptBytes,
+  type ScriptFound,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
-import { flowFileOf } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.schema";
+import {
+  flowFileOf,
+  stepTextsOf,
+} from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.schema";
 import { FlowFileNameVO } from "@repo/core/modules/flow/domain/flow-file-name/flow-file-name.vo";
 import type { FlowFile } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -28,6 +38,10 @@ interface Named {
 function namedOf(entry: string): Named | null {
   const name = new FlowFileNameVO({ file: entry }).flowName();
   return name === null ? null : { name, file: entry };
+}
+
+function readableKindOf<K extends string>(kind: K | "unreadable"): K | "other" {
+  return kind === "unreadable" ? "other" : kind;
 }
 
 function isNotThere(error: unknown): boolean {
@@ -64,6 +78,54 @@ export class FsFlowDiskAdapter implements FlowDiskPort {
   public parsed({ file, text }: FlowText): FlowFile | null {
     const named = namedOf(file);
     return named === null ? null : flowFileOf(named, text);
+  }
+
+  public stepTexts({ text }: FlowText): string[] {
+    return stepTextsOf(text);
+  }
+
+  public async scriptAt({ place, path }: ScriptAtInput): Promise<ScriptFound> {
+    return {
+      kind: readableKindOf(await scriptPresenceAt({ root: place, path })),
+    };
+  }
+
+  public async readScript({
+    place,
+    path,
+  }: ScriptAtInput): Promise<ScriptBytes> {
+    const read = await readScriptFile({ root: place, path });
+    if (read.kind === "file") {
+      return read;
+    }
+    return { kind: readableKindOf(read.kind) };
+  }
+
+  public async removeFile({ place, path }: ScriptAtInput): Promise<boolean> {
+    if ((await scriptPresenceAt({ root: place, path })) !== "file") {
+      return false;
+    }
+    try {
+      await unlink(join(place, path));
+      return true;
+    } catch (error) {
+      this.warn("a flow file could not be removed", { path, error });
+      return false;
+    }
+  }
+
+  public async createFile({ place, path }: ScriptAtInput): Promise<boolean> {
+    const at = join(place, path);
+    try {
+      await mkdir(dirname(at), { recursive: true });
+      await writeFile(at, "", { flag: "wx" });
+      return true;
+    } catch (error) {
+      if (codeOf(error) !== "EEXIST") {
+        this.warn("a flow file could not be created", { path, error });
+      }
+      return false;
+    }
   }
 
   private async namedIn(flowsFolder: string): Promise<Named[]> {

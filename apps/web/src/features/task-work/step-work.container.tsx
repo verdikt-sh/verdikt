@@ -1,0 +1,385 @@
+import type { FlowRunStep, StepScriptRun, Suspension } from "@repo/sdk";
+import { Navigate, useParams } from "@tanstack/react-router";
+
+import { useFlowRunStep, useSubFlowOf, useTaskRuns } from "~/api/flow.queries";
+import { useTaskList } from "~/api/task.queries";
+import { HeaderPortal } from "~/components/app-shell/header-slot";
+import { NotFound } from "~/components/app-shell/not-found";
+import { HeaderTitle } from "~/components/app-shell/page";
+import { TaskOpenIn } from "~/components/app-shell/task-open-in";
+import { LoadingIndicator } from "~/components/loading-indicator";
+import { StatusGlyph } from "~/components/status-glyph";
+import { WorkTitle } from "~/components/work-title";
+import { useStepScriptRun } from "~/features/task-work/api/script.queries";
+import { FlowStrip } from "~/features/task-work/components/flow-strip";
+import { JoinBlock } from "~/features/task-work/components/join-block";
+import { MergeHeldBanner } from "~/features/task-work/components/merge-held-banner";
+import { ScriptLog } from "~/features/task-work/components/script-log";
+import { StepLogBar } from "~/features/task-work/components/step-log-bar";
+import { StepScriptDiff } from "~/features/task-work/components/step-script-diff";
+import { VariantLeft } from "~/features/task-work/components/variant-left";
+import { WorkLine } from "~/features/task-work/components/work-switch";
+import { stepScriptEnding } from "~/features/task-work/lib/script-end";
+import { runStepTitleOf } from "~/lib/flow-step";
+import { formatCount } from "~/lib/format";
+import { MESSAGES } from "~/lib/messages";
+import { statusLook } from "~/lib/run-status";
+import { stepLink } from "~/lib/step-link";
+import { leftVariantAt, mergeAt, variantPartAt } from "~/lib/step-runs";
+
+type ScriptStep = Extract<FlowRunStep, { kind: "script" }>;
+type SubFlowStep = Extract<FlowRunStep, { kind: "flow" }>;
+
+function headOf(step: StepScriptRun): string | null {
+  if (step.worktree === null) {
+    return null;
+  }
+  const port = step.port === null ? "" : ` · VERDIKT_PORT=${String(step.port)}`;
+  return `${step.worktree}${port}`;
+}
+
+function runOf(script: StepScriptRun): string {
+  return ` · run ${formatCount(script.round + 1)}`;
+}
+
+function glyphOf(step: StepScriptRun | null): "working" | "failed" | "idle" {
+  if (step?.status === "running") {
+    return "working";
+  }
+  return step?.status === "failed" ? "failed" : "idle";
+}
+
+function StepHeader({
+  taskId,
+  taskTitle,
+  children,
+}: {
+  taskId: string;
+  taskTitle: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <>
+      <HeaderPortal slot="title">
+        <span className="flex min-w-0 items-center gap-2">
+          <WorkTitle taskId={taskId} title={taskTitle} />
+          <span
+            aria-hidden="true"
+            className="shrink-0 text-intro-muted text-muted-foreground/50"
+          >
+            /
+          </span>
+          {children}
+        </span>
+      </HeaderPortal>
+      <HeaderPortal slot="actions">
+        <TaskOpenIn taskId={taskId} />
+      </HeaderPortal>
+    </>
+  );
+}
+
+export function StepWorkContainer() {
+  const params = useParams({
+    from: "/_app/tasks/$taskId/runs/$runId/steps/$seq",
+  });
+  const seq = Number(params.seq);
+  const taskList = useTaskList();
+  const read = useFlowRunStep({ runId: params.runId, seq });
+  const runs = useTaskRuns([params.taskId]);
+  const left = leftVariantAt(runs, { runId: params.runId, seq });
+  const landing =
+    variantPartAt(runs, { kind: "step", runId: params.runId, seq }) ===
+    "parent";
+  if (read.failed) {
+    return <WorkLine>{MESSAGES["FLOW_STEP.NOT_LOADED"].text}</WorkLine>;
+  }
+  if (taskList.data === undefined || read.loading) {
+    return taskList.isError ? (
+      <WorkLine>{MESSAGES["TASKS.NOT_LOADED"].text}</WorkLine>
+    ) : (
+      <LoadingIndicator />
+    );
+  }
+  const task = taskList.data.tasks.find(
+    (candidate) => candidate.id === params.taskId,
+  );
+  if (task !== undefined && left !== null) {
+    return <VariantLeft task={task} left={left} />;
+  }
+  if (task !== undefined && landing) {
+    return (
+      <>
+        <FlowStrip
+          taskId={task.id}
+          target={{ kind: "step", runId: params.runId, seq }}
+          offersNextStep={false}
+        />
+        <LoadingIndicator />
+      </>
+    );
+  }
+  const run = read.step?.run;
+  const step = run?.steps[run.stepIndex];
+  if (task === undefined || run === undefined || step === undefined) {
+    return <NotFound />;
+  }
+  if (
+    run.suspension !== null ||
+    step.kind === "ask" ||
+    step.kind === "choose"
+  ) {
+    return (
+      <StepNotice
+        taskId={task.id}
+        taskTitle={task.title}
+        runId={params.runId}
+        seq={seq}
+        step={step}
+        message={suspendedMessageOf(run.suspension)}
+      />
+    );
+  }
+  return (
+    <RunStepWork
+      task={task}
+      runId={params.runId}
+      seq={seq}
+      step={step}
+      merge={mergeAt(runs, { runId: params.runId, seq })}
+    />
+  );
+}
+
+function RunStepWork({
+  task,
+  runId,
+  seq,
+  step,
+  merge,
+}: {
+  task: { id: string; title: string };
+  runId: string;
+  seq: number;
+  step: FlowRunStep;
+  merge: ReturnType<typeof mergeAt>;
+}) {
+  if (step.kind === "flow") {
+    return (
+      <FlowStepWork
+        taskId={task.id}
+        taskTitle={task.title}
+        runId={runId}
+        seq={seq}
+        step={step}
+      />
+    );
+  }
+  if (step.kind === "merge" && merge !== null) {
+    return (
+      <>
+        <StepHeader taskId={task.id} taskTitle={task.title}>
+          <HeaderTitle>{step.id}</HeaderTitle>
+          <StatusGlyph status={statusLook(step.status).glyph} />
+        </StepHeader>
+        <FlowStrip
+          taskId={task.id}
+          target={{ kind: "step", runId: runId, seq }}
+          offersNextStep={false}
+        />
+        <MergeHeldBanner
+          taskId={task.id}
+          runId={runId}
+          seq={seq}
+          merge={merge}
+        />
+        <JoinBlock merge={merge} />
+      </>
+    );
+  }
+  if (step.kind !== "script") {
+    return <NotFound />;
+  }
+  return (
+    <StepWork
+      taskId={task.id}
+      taskTitle={task.title}
+      runId={runId}
+      seq={seq}
+      step={step}
+    />
+  );
+}
+
+function StepWork({
+  taskId,
+  taskTitle,
+  runId,
+  seq,
+  step,
+}: {
+  taskId: string;
+  taskTitle: string;
+  runId: string;
+  seq: number;
+  step: ScriptStep;
+}) {
+  const { script, loading, failed } = useStepScriptRun(runId, seq);
+  return (
+    <>
+      <StepHeader taskId={taskId} taskTitle={taskTitle}>
+        <HeaderTitle>
+          {step.id}
+          {script === null ? null : runOf(script)}
+        </HeaderTitle>
+        <StatusGlyph status={glyphOf(script)} />
+      </StepHeader>
+      <FlowStrip
+        taskId={taskId}
+        target={{ kind: "step", runId, seq }}
+        offersNextStep={false}
+      />
+      <section aria-label="Step" className="flex min-h-0 flex-1 flex-col">
+        <StepScriptBody
+          script={script}
+          loading={loading}
+          failed={failed}
+          neverRan={step.status !== null && step.status !== "running"}
+        />
+      </section>
+    </>
+  );
+}
+
+function suspendedMessageOf(suspension: Suspension | null): string {
+  if (suspension === null) {
+    return MESSAGES["FLOW_STEP.ASKED"].text;
+  }
+  return suspension.kind === "ask"
+    ? MESSAGES["FLOW_STEP.ASKS"].text
+    : MESSAGES["FLOW_STEP.AWAITS_APPROVAL"].text;
+}
+
+function subFlowMessageOf(step: SubFlowStep): string {
+  if (step.foreach) {
+    return MESSAGES["FLOW_STEP.SUB_FLOW_ITEMS"].text;
+  }
+  if (step.status === null || step.status === "running") {
+    return MESSAGES["FLOW_STEP.SUB_FLOW_WAITING"].text;
+  }
+  return step.status === "failed"
+    ? MESSAGES["FLOW_STEP.SUB_FLOW_NOT_STARTED"].text
+    : MESSAGES["FLOW_STEP.SUB_FLOW_NOT_HERE"].text;
+}
+
+function FlowStepWork({
+  taskId,
+  taskTitle,
+  runId,
+  seq,
+  step,
+}: {
+  taskId: string;
+  taskTitle: string;
+  runId: string;
+  seq: number;
+  step: SubFlowStep;
+}) {
+  const { sub, loading } = useSubFlowOf({ taskId, runId, seq });
+  const onNow = sub?.steps.at(-1);
+  if (onNow !== undefined) {
+    return <Navigate {...stepLink(taskId, onNow.target)} replace />;
+  }
+  if (loading) {
+    return <LoadingIndicator />;
+  }
+  return (
+    <StepNotice
+      taskId={taskId}
+      taskTitle={taskTitle}
+      runId={runId}
+      seq={seq}
+      step={step}
+      message={subFlowMessageOf(step)}
+    />
+  );
+}
+
+function StepNotice({
+  taskId,
+  taskTitle,
+  runId,
+  seq,
+  step,
+  message,
+}: {
+  taskId: string;
+  taskTitle: string;
+  runId: string;
+  seq: number;
+  step: FlowRunStep;
+  message: string;
+}) {
+  return (
+    <>
+      <StepHeader taskId={taskId} taskTitle={taskTitle}>
+        <HeaderTitle>{runStepTitleOf(step)}</HeaderTitle>
+        <StatusGlyph status={statusLook(step.status).glyph} />
+      </StepHeader>
+      <FlowStrip
+        taskId={taskId}
+        target={{ kind: "step", runId, seq }}
+        offersNextStep={false}
+      />
+      <section aria-label="Step" className="flex min-h-0 flex-1 flex-col">
+        <WorkLine>{message}</WorkLine>
+      </section>
+    </>
+  );
+}
+
+function StepScriptBody({
+  script,
+  loading,
+  failed,
+  neverRan,
+}: {
+  script: StepScriptRun | null;
+  loading: boolean;
+  failed: boolean;
+  neverRan: boolean;
+}) {
+  if (script !== null) {
+    return <StepScriptArea script={script} />;
+  }
+  if (failed) {
+    return <WorkLine>{MESSAGES["FLOW_STEP.NOT_LOADED"].text}</WorkLine>;
+  }
+  return !loading && neverRan ? (
+    <WorkLine>{MESSAGES["FLOW_STEP.NEVER_RAN"].text}</WorkLine>
+  ) : (
+    <LoadingIndicator />
+  );
+}
+
+function StepScriptArea({ script }: { script: StepScriptRun }) {
+  return (
+    <>
+      {script.ending === "changed" && script.diff !== null ? (
+        <StepScriptDiff path={script.script} diff={script.diff} />
+      ) : (
+        <ScriptLog
+          source={{
+            name: `./${script.script}`,
+            command: `./${script.script}`,
+            log: script.log,
+            head: headOf(script),
+            ending: stepScriptEnding(script),
+            running: script.status === "running",
+          }}
+        />
+      )}
+      <StepLogBar step={script} />
+    </>
+  );
+}

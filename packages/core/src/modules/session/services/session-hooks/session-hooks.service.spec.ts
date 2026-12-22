@@ -6,6 +6,8 @@ import { CONVERSATION_STORE_PORT } from "@repo/core/modules/session/adapters/con
 import { InMemoryConversationStoreAdapter } from "@repo/core/modules/session/adapters/conversation-store/in-memory-conversation-store.adapter";
 import { HOOK_RECEIVER_PORT } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import { NodeHttpHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/node-http-hook-receiver.adapter";
+import { FakeWorkflowRunAdapter } from "@repo/core/modules/session/adapters/workflow-run/fake-workflow-run.adapter";
+import { WORKFLOW_RUN_PORT } from "@repo/core/modules/session/adapters/workflow-run/workflow-run.port";
 import {
   SESSION_EVENT_REPOSITORY,
   type SessionEventRepositoryPort,
@@ -17,8 +19,12 @@ import {
 import { FrictionReportedEvent } from "@repo/core/modules/session/domain/session/friction-reported.event";
 import { SessionFileWrittenEvent } from "@repo/core/modules/session/domain/session/session-file-written.event";
 import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
+import { SessionPromptSubmittedEvent } from "@repo/core/modules/session/domain/session/session-prompt-submitted.event";
+import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/session/session-reply-ended.event";
+import { SessionReplyFailedEvent } from "@repo/core/modules/session/domain/session/session-reply-failed.event";
 import { SessionReplyFinishedEvent } from "@repo/core/modules/session/domain/session/session-reply-finished.event";
 import { SessionSkillCalledEvent } from "@repo/core/modules/session/domain/session/session-skill-called.event";
+import { WorkflowRunStartedEvent } from "@repo/core/modules/session/domain/session/workflow-run-started.event";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
 import { REPLY_FINISH_TIMINGS } from "@repo/core/modules/session/services/session-reply-finish/session-reply-finish.config";
 import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
@@ -508,6 +514,165 @@ describe("SessionHooksService, with the real receiver", () => {
     });
   });
 
+  describe("a workflow a session runs", () => {
+    const RUN = "wf_9c1d2e3f";
+    const CONVERSATION = "4b1f6c1e-2c4d-4e5f-8a9b-0c1d2e3f4a5b";
+    const TRANSCRIPT = `/home/fake/.claude/projects/-work-repo/${CONVERSATION}.jsonl`;
+    let runs: FakeWorkflowRunAdapter;
+    let started: WorkflowRunStartedEvent[];
+    let ended: SessionReplyEndedEvent[];
+
+    beforeEach(async () => {
+      runs = new FakeWorkflowRunAdapter();
+      await boot(new NodeHttpHookReceiverAdapter(), [
+        { provide: WORKFLOW_RUN_PORT, useValue: runs },
+      ]);
+      started = [];
+      ended = [];
+      bed.events.pipe(ofType(WorkflowRunStartedEvent)).subscribe((event) => {
+        started.push(event);
+      });
+      bed.events.pipe(ofType(SessionReplyEndedEvent)).subscribe((event) => {
+        ended.push(event);
+      });
+      await sessions.start({ sessionId: SESSION }, (given) => {
+        start = given;
+        return Promise.resolve(null);
+      });
+    });
+
+    it("says which run a Workflow call started", async () => {
+      await settled("PostToolUse", {
+        tool_name: "Workflow",
+        tool_input: { scriptPath: "/data/workflows/1/workflow.js" },
+        tool_response: { status: "async_launched", runId: RUN },
+      });
+
+      await vi.waitFor(() => {
+        expect(started).toEqual([new WorkflowRunStartedEvent(SESSION, RUN)]);
+      });
+    });
+
+    it("finds the run of a Workflow call whose answer names none, by the copy it ran", async () => {
+      const copy = await runs.placeScript({ stepRunId: "1", bytes: "x" });
+      runs.write(
+        `/home/fake/.claude/projects/-work-repo/${CONVERSATION}/workflows/${RUN}.json`,
+        JSON.stringify({ status: "running", scriptPath: copy }),
+      );
+
+      await settled("PostToolUse", {
+        session_id: CONVERSATION,
+        transcript_path: TRANSCRIPT,
+        tool_name: "Workflow",
+        tool_input: { scriptPath: copy },
+        tool_response: { status: "async_launched" },
+      });
+
+      await vi.waitFor(() => {
+        expect(started).toEqual([new WorkflowRunStartedEvent(SESSION, RUN)]);
+      });
+    });
+
+    it("does not end the reply on a Stop while the workflow still runs, and ends it on the Stop after", async () => {
+      await settled("Stop", {
+        last_assistant_message: "The workflow runs.",
+        background_tasks: [{ type: "local_workflow", status: "running" }],
+      });
+      expect(ended).toEqual([]);
+
+      await settled("Stop", { last_assistant_message: "Done." });
+
+      await vi.waitFor(() => {
+        expect(ended.map((event) => event.lastAssistantMessage)).toEqual([
+          "Done.",
+        ]);
+      });
+    });
+  });
+
+  describe("the prompts a session is given", () => {
+    let submitted: SessionPromptSubmittedEvent[];
+
+    beforeEach(async () => {
+      await boot(new NodeHttpHookReceiverAdapter());
+      await sessions.startStep(SESSION, {
+        sessionId: STEP_SESSION,
+        step: {
+          seq: 1,
+          prompt: "/review",
+          agent: "claude",
+          model: "sonnet",
+          effort: "low",
+          instruction: null,
+          conversation: { kind: "new" },
+          environment: {},
+        },
+      });
+      submitted = [];
+      bed.events
+        .pipe(ofType(SessionPromptSubmittedEvent))
+        .subscribe((event) => {
+          submitted.push(event);
+        });
+      await sessions.start({ sessionId: STEP_SESSION }, (given) => {
+        start = given;
+        return Promise.resolve(null);
+      });
+    });
+
+    it("says a prompt was submitted in a step's session, with the step", async () => {
+      await post("UserPromptSubmit", { prompt: "/review" });
+
+      await vi.waitFor(() => {
+        expect(submitted).toEqual([
+          new SessionPromptSubmittedEvent(TASK, STEP_SESSION, 1),
+        ]);
+      });
+    });
+
+    it("says a step's reply failed when the session stops on an error", async () => {
+      const failed: SessionReplyFailedEvent[] = [];
+      bed.events.pipe(ofType(SessionReplyFailedEvent)).subscribe((event) => {
+        failed.push(event);
+      });
+
+      await post("StopFailure");
+
+      await vi.waitFor(() => {
+        expect(failed).toEqual([
+          new SessionReplyFailedEvent(TASK, STEP_SESSION, 1),
+        ]);
+      });
+    });
+
+    it("says nothing for a prompt reported after a later hook", async () => {
+      const slow = request(urlOf("UserPromptSubmit"), {
+        method: "POST",
+        headers: headers(),
+      });
+      const answered = new Promise<void>((resolve) => {
+        slow.on("response", (response) => {
+          response.resume();
+          response.on("end", resolve);
+        });
+      });
+      slow.write('{"prompt":');
+      await sleep(ARRIVAL_SETTLES_MS);
+      await post("Stop");
+      await bed.module
+        .get(SessionWriteService)
+        .run(STEP_SESSION, () => Promise.resolve());
+
+      slow.end('"/review"}');
+      await answered;
+      await bed.module
+        .get(SessionWriteService)
+        .run(STEP_SESSION, () => Promise.resolve());
+
+      expect(submitted).toEqual([]);
+    });
+  });
+
   describe("the skills a session calls", () => {
     const CONVERSATION = "401cbf4b-03df-48ae-84af-625937e0eec1";
     const STEP_PROMPT = "a14ae62f-be25-4519-bf91-505f279f60ca";
@@ -626,11 +791,14 @@ describe("SessionHooksService, with the real receiver", () => {
       await sessions.startStep(SESSION, {
         sessionId: STEP_SESSION,
         step: {
-          index: 1,
+          seq: 1,
           prompt: "/review",
+          agent: "claude",
           model: "sonnet",
           effort: "low",
           instruction: null,
+          conversation: { kind: "new" },
+          environment: {},
         },
       });
       await started(STEP_SESSION);
@@ -832,9 +1000,10 @@ describe("SessionHooksService, with the real receiver", () => {
     });
 
     it("answers those of its own session, to its token only", async () => {
-      sessions.answerDiagnosticsWith((sessionId) =>
-        Promise.resolve(`diagnostics of ${sessionId}`),
-      );
+      sessions.answerHooksWith({
+        diagnostics: (sessionId) =>
+          Promise.resolve(`diagnostics of ${sessionId}`),
+      });
 
       await expect(
         askDiagnostics(start.env.VERDIKT_HOOK_TOKEN ?? ""),
@@ -849,7 +1018,7 @@ describe("SessionHooksService, with the real receiver", () => {
 
     it("says in the log why it could not gather them", async () => {
       const error = new Error("no table");
-      sessions.answerDiagnosticsWith(() => Promise.reject(error));
+      sessions.answerHooksWith({ diagnostics: () => Promise.reject(error) });
 
       await expect(
         askDiagnostics(start.env.VERDIKT_HOOK_TOKEN ?? ""),

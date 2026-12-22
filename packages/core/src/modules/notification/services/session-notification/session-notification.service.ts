@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { NotificationTextDomainService } from "@repo/core/modules/notification/domain/services/notification-text/notification-text.domain-service";
@@ -35,6 +36,7 @@ export class SessionNotificationService implements IEventHandler<
     private readonly texts: NotificationTextDomainService,
     private readonly delivery: NotificationDeliveryService,
     private readonly clock: ClockService,
+    private readonly flows: FlowService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "notification" });
@@ -60,7 +62,10 @@ export class SessionNotificationService implements IEventHandler<
     const wanted = await this.preferences.get(
       finished ? "notifyReplyFinished" : "notifyNeedsYou",
     );
-    if (!wanted) {
+    if (
+      !wanted ||
+      (finished && (await this.flows.movedOnFrom(event.sessionId)))
+    ) {
       return;
     }
     const [session, task, sound] = await Promise.all([

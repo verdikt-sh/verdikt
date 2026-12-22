@@ -3,10 +3,8 @@ import { createUuidV7 } from "@repo/sdk/uuid-v7";
 import { type ReactNode, useState } from "react";
 
 import { useClaudeModels } from "~/api/claude-code.queries";
-import { useFlows } from "~/api/flow.queries";
+import type { useFlows } from "~/api/flow.queries";
 import { useSavePreference } from "~/api/preference.mutations";
-import { usePreferences } from "~/api/preference.queries";
-import { useRepos } from "~/api/repo.queries";
 import { useSkills } from "~/api/skill.queries";
 import { NewTaskNote } from "~/features/new-task/components/new-task-note";
 import { PreferenceMenus } from "~/features/new-task/components/preference-menus";
@@ -20,10 +18,10 @@ import {
   typedIn,
 } from "~/features/new-task/lib/composer";
 import { localDraftOf } from "~/features/new-task/lib/skill-tokens";
+import { useChosenRepo } from "~/hooks/use-chosen-repo";
 import { useClose } from "~/hooks/use-close";
 import { useConfirm } from "~/hooks/use-confirm";
 import { startChoiceOf, withEffort } from "~/lib/choices";
-import { chosenRepoOf } from "~/lib/chosen-repo";
 import { notifySaveRefused } from "~/lib/notify";
 import type { NewTask } from "~/lib/task-cache";
 
@@ -45,15 +43,11 @@ export function useComposer({
   onLaunch: (start: NewTask) => void;
   onClose: () => void;
 }): Composer {
-  const repos = useRepos();
-  const preferences = usePreferences();
+  const { repos, preferences, lastRepo, repo, flows } = useChosenRepo();
   const models = useClaudeModels();
   const addRepository = useAddRepository();
   const choose = useSavePreference(notifySaveRefused);
-  const lastRepo = preferences.data?.lastRepo ?? null;
-  const repo = chosenRepoOf(repos.data?.repos ?? [], lastRepo);
   const skills = useSkills(repo?.id ?? null);
-  const flows = useFlows(repo?.id ?? null);
   const tooLong = isTooLong(prompt);
   const [effort, setEffort] = useState<Effort | null>(null);
   const choice = startChoiceOf(
@@ -73,6 +67,8 @@ export function useComposer({
     onLaunch({
       id: createUuidV7(),
       prompt,
+      inputs: null,
+      from: "base",
       repoId: repo.id,
       repoName: repo.name,
       orgId: preferences.data?.currentOrganisation ?? null,

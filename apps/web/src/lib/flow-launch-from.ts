@@ -1,0 +1,76 @@
+import type {
+  FlowDetail,
+  FlowSource,
+  FlowSummary,
+  LaunchFrom,
+} from "@repo/sdk";
+
+import { formatCounted, pluralOf } from "~/lib/format";
+
+const FILE = { one: "file", other: "files" };
+const DIFFER = { one: "differs", other: "differ" };
+
+const SHORT_COMMIT = 7;
+
+export function shortSourceOf(source: FlowSource): string {
+  return source.kind === "base"
+    ? `${source.ref} · ${source.commit.slice(0, SHORT_COMMIT)}`
+    : "working tree";
+}
+
+export function runSourceOf(source: FlowSource): string {
+  return source.kind === "base" ? shortSourceOf(source) : "local";
+}
+
+export function filesCountOf(count: number): string {
+  return formatCounted(count, FILE);
+}
+
+export function filesDiffer(count: number): string {
+  return `${formatCounted(count, FILE)} ${pluralOf(count, DIFFER)}`;
+}
+
+export function hasLocalCopy<T extends Pick<FlowSummary, "local">>(
+  flow: T,
+): flow is T & { local: NonNullable<FlowSummary["local"]> } {
+  return flow.local !== null && !flow.local.only;
+}
+
+export function isLocalDraft(flow: Pick<FlowSummary, "local">): boolean {
+  return flow.local?.only === true;
+}
+
+export function offersLocal(
+  flow: Pick<FlowDetail, "local" | "source">,
+): boolean {
+  return hasLocalCopy(flow) && flow.source?.kind === "base";
+}
+
+export function launchFromOf(
+  flow: Pick<FlowDetail, "local">,
+  chosen: LaunchFrom,
+): LaunchFrom {
+  return isLocalDraft(flow) ? "local" : chosen;
+}
+
+export function continueLabelOf(
+  flow: Pick<FlowDetail, "token">,
+  from: LaunchFrom,
+): string {
+  return from === "local"
+    ? `Continue with local ${flow.token}`
+    : `Continue with ${flow.token}`;
+}
+
+export function localNoteOf(
+  flow: Pick<FlowDetail, "token" | "local" | "localChanges">,
+  from: LaunchFrom,
+): string | null {
+  if (from !== "local" || !hasLocalCopy(flow)) {
+    return null;
+  }
+  const paths = (flow.localChanges?.files ?? []).map((file) => file.path);
+  return paths.length === 0
+    ? `${flow.token} runs from your working tree, not pushed yet.`
+    : `${flow.token} runs from your working tree, not pushed yet: ${paths.join(", ")}.`;
+}

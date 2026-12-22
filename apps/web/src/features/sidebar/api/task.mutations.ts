@@ -1,7 +1,7 @@
 import type { MoveTaskInput, TaskList } from "@repo/sdk";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { reorderTasks, undoMove } from "~/features/sidebar/lib/tree-rows";
+import { reorderTasks, undoMove } from "~/features/sidebar/lib/tree-drop";
 import { orpc } from "~/lib/host";
 import { taskListQuery } from "~/lib/host-queries";
 import { optimisticMutation } from "~/lib/optimistic-mutation";

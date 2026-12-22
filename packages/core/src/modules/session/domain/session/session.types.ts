@@ -1,3 +1,5 @@
+import type { AgentName } from "@repo/core/modules/session/domain/session/agent.catalog";
+
 export const SESSION_STATUSES = [
   "idle",
   "working",
@@ -41,12 +43,25 @@ export interface SessionWording {
   title: string;
 }
 
+export type StepConversation =
+  | { kind: "new" }
+  | { kind: "reuse" | "fork"; sessionId: string };
+
 export interface StepStart {
-  index: number;
+  seq: number;
   prompt: string;
   model: string;
   effort: SessionEffort;
   instruction: string | null;
+  conversation: StepConversation;
+  environment: Record<string, string>;
+  agent: AgentName;
+}
+
+export interface StepSessionInput {
+  sessionId: string;
+  step: StepStart;
+  laneId?: string | null;
 }
 
 export const HOOK_EVENTS = [
@@ -84,6 +99,9 @@ export interface HookFacts {
   skillCall: SkillCallFacts | null;
   switchedModel: string | null;
   effortLevel: string | null;
+  workflowRunId: string | null;
+  workflowScriptPath: string | null;
+  workflowRunning: boolean;
 }
 
 export interface SkillCallFacts {
@@ -176,4 +194,27 @@ export interface SessionConversation {
 export interface SessionRetitling {
   from: string;
   to: string;
+}
+
+export interface WorkflowScriptCopy {
+  stepRunId: string;
+  bytes: string;
+}
+
+export type WorkflowEnd =
+  | { kind: "running" }
+  | { kind: "completed"; result: unknown }
+  | { kind: "stopped"; status: string }
+  | { kind: "unreadable"; reason: string };
+
+export interface WorkflowEndInput {
+  sessionId: string;
+  runId: string | null;
+  stepRunId: string;
+}
+
+export interface WorkflowPhasesOf {
+  sessionId: string;
+  runId: string;
+  stepRunning: boolean;
 }

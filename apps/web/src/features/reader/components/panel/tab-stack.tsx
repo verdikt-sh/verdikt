@@ -1,9 +1,11 @@
+import { isVariantDir } from "@repo/sdk/variant-path";
 import { Activity, useEffect, useSyncExternalStore } from "react";
 
 import type {
   TabReader,
   TabReaderActions,
 } from "~/features/reader/components/panel/tab-reader";
+import { VariantChangesReader } from "~/features/reader/components/variant/variant-changes-reader";
 import type { DocumentDeletion } from "~/features/reader/hooks/use-document-deletion";
 import { useLiveFrames } from "~/features/reader/hooks/use-live-frames";
 import {
@@ -63,26 +65,34 @@ export function TabStack({
         const shown = path === doc;
         return (
           <Activity key={path} mode={shown ? "visible" : "hidden"}>
-            <Reader
-              taskId={taskId}
-              path={path}
-              source={source}
-              onDelete={
-                deletion?.deletable(path) === true
-                  ? (opener: HTMLElement | null) => {
-                      deletion.ask(path, opener);
-                    }
-                  : undefined
-              }
-              shown={shown}
-              live={live.includes(path)}
-              focusOnShow={path === focusOnShow}
-              place={shownPlace(
-                shown ? state.place : recalledTab({ taskId, path }),
-              )}
-              links={links}
-              actions={actions}
-            />
+            {isVariantDir(path) ? (
+              <VariantChangesReader
+                taskId={taskId}
+                path={path}
+                onSwap={actions.swap}
+              />
+            ) : (
+              <Reader
+                taskId={taskId}
+                path={path}
+                source={source}
+                onDelete={
+                  deletion?.deletable(path) === true
+                    ? (opener: HTMLElement | null) => {
+                        deletion.ask(path, opener);
+                      }
+                    : undefined
+                }
+                shown={shown}
+                live={live.includes(path)}
+                focusOnShow={path === focusOnShow}
+                place={shownPlace(
+                  shown ? state.place : recalledTab({ taskId, path }),
+                )}
+                links={links}
+                actions={actions}
+              />
+            )}
           </Activity>
         );
       })}

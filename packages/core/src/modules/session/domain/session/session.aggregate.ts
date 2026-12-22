@@ -1,4 +1,8 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
+import {
+  type AgentName,
+  TASK_AGENT,
+} from "@repo/core/modules/session/domain/session/agent.catalog";
 import type {
   SessionEffort,
   SessionPermissionMode,
@@ -46,6 +50,7 @@ export interface SessionChoices {
 export interface SessionProps extends SessionChoices {
   taskId: string;
   conversationId: string;
+  resumedConversationId: string | null;
   title: string;
   prompt: string;
   state: SessionState;
@@ -56,8 +61,16 @@ export interface SessionProps extends SessionChoices {
   pendingPrompt: string | null;
   stepInstruction: string | null;
   stepIndex: number | null;
+  stepEnvironment: Record<string, string> | null;
+  laneId: string | null;
+  agent: AgentName;
   lastActiveAt: Date;
   archivedAt: Date | null;
+}
+
+export interface ResumedConversation {
+  kind: "reuse" | "fork";
+  conversationId: string;
 }
 
 export interface CreateSessionInput extends SessionChoices {
@@ -65,6 +78,7 @@ export interface CreateSessionInput extends SessionChoices {
   taskId: string;
   conversationId: string;
   prompt: string;
+  laneId?: string | null;
   at: Date;
 }
 
@@ -75,6 +89,7 @@ export class SessionAggregate extends Entity<SessionProps> {
       props: {
         taskId: input.taskId,
         conversationId: input.conversationId,
+        resumedConversationId: null,
         title: titleOf(input.prompt),
         prompt: input.prompt,
         state: "on",
@@ -85,6 +100,9 @@ export class SessionAggregate extends Entity<SessionProps> {
         pendingPrompt: null,
         stepInstruction: null,
         stepIndex: null,
+        stepEnvironment: null,
+        laneId: input.laneId ?? null,
+        agent: TASK_AGENT,
         model: input.model,
         effort: input.effort,
         permissionMode: input.permissionMode,
@@ -103,6 +121,10 @@ export class SessionAggregate extends Entity<SessionProps> {
 
   public get conversationId(): string {
     return this.props.conversationId;
+  }
+
+  public get resumedConversationId(): string | null {
+    return this.props.resumedConversationId;
   }
 
   public get title(): string {
@@ -145,8 +167,20 @@ export class SessionAggregate extends Entity<SessionProps> {
     return this.props.stepInstruction;
   }
 
+  public get stepEnvironment(): Record<string, string> | null {
+    return this.props.stepEnvironment;
+  }
+
+  public get laneId(): string | null {
+    return this.props.laneId;
+  }
+
   public get stepIndex(): number | null {
     return this.props.stepIndex;
+  }
+
+  public get agent(): AgentName {
+    return this.props.agent;
   }
 
   public takesShortTitle(): boolean {
@@ -223,12 +257,25 @@ export class SessionAggregate extends Entity<SessionProps> {
   }
 
   public prepareStep(step: StepStart, at: Date): void {
-    this.props.stepIndex = step.index;
+    this.props.stepIndex = step.seq;
     this.props.pendingPrompt = step.prompt;
     this.props.title = titleOf(step.prompt);
     this.props.stepInstruction = step.instruction;
+    this.props.stepEnvironment = step.environment;
     this.props.model = step.model;
     this.props.effort = step.effort;
+    this.props.agent = step.agent;
+    this.touch(at);
+  }
+
+  public resumeConversation(
+    { kind, conversationId }: ResumedConversation,
+    at: Date,
+  ): void {
+    this.props.resumedConversationId = conversationId;
+    if (kind === "reuse") {
+      this.props.conversationId = conversationId;
+    }
     this.touch(at);
   }
 

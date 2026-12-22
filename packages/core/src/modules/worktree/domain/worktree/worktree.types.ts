@@ -1,3 +1,5 @@
+import type { WorktreeFailure } from "@repo/core/modules/worktree/domain/worktree/worktree.aggregate";
+
 export const TASKS_FOLDER = ".verdikt/tasks";
 
 export interface RemovalFacts {
@@ -13,3 +15,12 @@ export type NotRemovable =
   | "repo-root"
   | "other-device"
   | "not-a-folder";
+
+export interface WorktreePlace {
+  path: string;
+  repoId: string;
+}
+
+export type WorktreeSettled =
+  | { kind: "ready"; place: WorktreePlace }
+  | { kind: "failed"; failure: WorktreeFailure };

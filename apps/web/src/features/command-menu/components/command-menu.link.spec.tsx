@@ -57,6 +57,8 @@ vi.mock("~/lib/host", async () => {
       set: () => new Promise(() => undefined),
     },
     task: {
+      create: () => new Promise(() => undefined),
+      worktreePresence: () => new Promise(() => undefined),
       list: () => host.list(),
       archive: never,
       archiveSettled: never,
@@ -80,6 +82,14 @@ vi.mock("~/lib/host", async () => {
     },
     openIn: { list: never, openTask: never },
     claudeCode: { find: never },
+    repo: { list: never },
+    flow: {
+      list: never,
+      taskRuns: never,
+      run: never,
+      next: never,
+      rerunStep: never,
+    },
   };
   return {
     orpc: createTanstackQueryUtils(client as never),

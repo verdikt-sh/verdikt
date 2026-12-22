@@ -18,6 +18,8 @@ export interface SessionTable {
   id: string;
   task_id: string;
   conversation_id: string;
+  resumed_conversation_id: string | null;
+  lane_id: string | null;
   title: string;
   prompt: string;
   state: SessionState;
@@ -32,6 +34,8 @@ export interface SessionTable {
   pending_prompt: string | null;
   step_instruction: string | null;
   step_index: number | null;
+  step_env_json: string | null;
+  agent: string | null;
   archived_at: Date | null;
   last_active_at: Date;
   created_at: Date;
@@ -42,6 +46,7 @@ export const SESSION_COLUMNS = {
   id: { kind: "text", nullable: false, optional: false },
   task_id: { kind: "text", nullable: false, optional: false },
   conversation_id: { kind: "text", nullable: false, optional: false },
+  resumed_conversation_id: { kind: "text", nullable: true, optional: true },
   title: { kind: "text", nullable: false, optional: false },
   prompt: { kind: "text", nullable: false, optional: false },
   state: { kind: "text", nullable: false, optional: false },
@@ -56,6 +61,9 @@ export const SESSION_COLUMNS = {
   pending_prompt: { kind: "text", nullable: true, optional: true },
   step_instruction: { kind: "text", nullable: true, optional: true },
   step_index: { kind: "number", nullable: true, optional: true },
+  step_env_json: { kind: "text", nullable: true, optional: true },
+  lane_id: { kind: "text", nullable: true, optional: true },
+  agent: { kind: "text", nullable: true, optional: true },
   archived_at: { kind: "timestamp", nullable: true, optional: true },
   last_active_at: { kind: "timestamp", nullable: false, optional: false },
   created_at: { kind: "timestamp", nullable: false, optional: false },

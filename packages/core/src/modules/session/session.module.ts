@@ -2,6 +2,7 @@ import { dirname, join } from "node:path";
 
 import { Module } from "@nestjs/common";
 import { CoreClaudeCodeModule } from "@repo/core/modules/claude-code/claude-code.module";
+import { CoreCodexModule } from "@repo/core/modules/codex/codex.module";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { CoreOrganisationPluginModule } from "@repo/core/modules/organisation-plugin/organisation-plugin.module";
@@ -24,6 +25,18 @@ import {
   type HookReceiverPort,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import { NodeHttpHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/node-http-hook-receiver.adapter";
+import { InMemoryTranscriptAdapter } from "@repo/core/modules/session/adapters/transcript/in-memory-transcript.adapter";
+import { NodeTranscriptAdapter } from "@repo/core/modules/session/adapters/transcript/node-transcript.adapter";
+import {
+  TRANSCRIPT_PORT,
+  type TranscriptPort,
+} from "@repo/core/modules/session/adapters/transcript/transcript.port";
+import { ClaudeWorkflowRunAdapter } from "@repo/core/modules/session/adapters/workflow-run/claude-workflow-run.adapter";
+import { FakeWorkflowRunAdapter } from "@repo/core/modules/session/adapters/workflow-run/fake-workflow-run.adapter";
+import {
+  WORKFLOW_RUN_PORT,
+  type WorkflowRunPort,
+} from "@repo/core/modules/session/adapters/workflow-run/workflow-run.port";
 import { ArchiveSessionCommandHandler } from "@repo/core/modules/session/commands/archive-session/archive-session.command-handler";
 import { CreateSessionCommandHandler } from "@repo/core/modules/session/commands/create-session/create-session.command-handler";
 import { MarkSessionUnreadCommandHandler } from "@repo/core/modules/session/commands/mark-session-unread/mark-session-unread.command-handler";
@@ -37,6 +50,7 @@ import { SESSION_SCREEN_REPOSITORY } from "@repo/core/modules/session/database/s
 import { SESSION_DB } from "@repo/core/modules/session/database/session.tables";
 import { SessionRepository } from "@repo/core/modules/session/database/session/session.repository";
 import { SESSION_REPOSITORY } from "@repo/core/modules/session/database/session/session.repository.port";
+import { CodexStartDomainService } from "@repo/core/modules/session/domain/services/codex-start/codex-start.domain-service";
 import { ConversationFileDomainService } from "@repo/core/modules/session/domain/services/conversation-file/conversation-file.domain-service";
 import { FrictionSentenceDomainService } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
 import { SessionAskDomainService } from "@repo/core/modules/session/domain/services/session-ask/session-ask.domain-service";
@@ -44,8 +58,12 @@ import { SessionEventPayloadDomainService } from "@repo/core/modules/session/dom
 import { SessionStartDomainService } from "@repo/core/modules/session/domain/services/session-start/session-start.domain-service";
 import { SessionStatusDomainService } from "@repo/core/modules/session/domain/services/session-status/session-status.domain-service";
 import { SkillCallDomainService } from "@repo/core/modules/session/domain/services/skill-call/skill-call.domain-service";
+import { StepOutputDomainService } from "@repo/core/modules/session/domain/services/step-output/step-output.domain-service";
+import { WorkflowJournalDomainService } from "@repo/core/modules/session/domain/services/workflow-journal/workflow-journal.domain-service";
 import { GetAgentInstructionQueryHandler } from "@repo/core/modules/session/queries/get-agent-instruction/get-agent-instruction.query-handler";
 import { GetSessionScreenQueryHandler } from "@repo/core/modules/session/queries/get-session-screen/get-session-screen.query-handler";
+import { SessionAgentService } from "@repo/core/modules/session/services/session-agent/session-agent.service";
+import { SessionCommandChannelService } from "@repo/core/modules/session/services/session-command-channel/session-command-channel.service";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import {
@@ -54,6 +72,7 @@ import {
 } from "@repo/core/modules/session/services/session-event-log/session-event-log.config";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
 import { SessionHooksService } from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
+import { SessionLaunchService } from "@repo/core/modules/session/services/session-launch/session-launch.service";
 import { SessionPluginsService } from "@repo/core/modules/session/services/session-plugins/session-plugins.service";
 import { SessionPromptService } from "@repo/core/modules/session/services/session-prompt/session-prompt.service";
 import {
@@ -69,12 +88,18 @@ import {
 import { SessionStatusReportService } from "@repo/core/modules/session/services/session-status-report/session-status-report.service";
 import { SessionStatusService } from "@repo/core/modules/session/services/session-status/session-status.service";
 import { SessionTitleService } from "@repo/core/modules/session/services/session-title/session-title.service";
+import { SessionUsageService } from "@repo/core/modules/session/services/session-usage/session-usage.service";
 import { SessionViewService } from "@repo/core/modules/session/services/session-view/session-view.service";
+import { SessionWorkflowRunService } from "@repo/core/modules/session/services/session-workflow-run/session-workflow-run.service";
 import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 
 @Module({
-  imports: [CoreClaudeCodeModule, CoreOrganisationPluginModule],
+  imports: [
+    CoreClaudeCodeModule,
+    CoreCodexModule,
+    CoreOrganisationPluginModule,
+  ],
   providers: [
     CoreDatabaseModule.provideTables(SESSION_DB),
     { provide: SESSION_REPOSITORY, useClass: SessionRepository },
@@ -117,6 +142,16 @@ import { SessionService } from "@repo/core/modules/session/session.service";
       inject: [CoreConfigService],
     },
     {
+      provide: WORKFLOW_RUN_PORT,
+      useFactory: (config: CoreConfigService): WorkflowRunPort =>
+        config.getAdapterMode() === "fake"
+          ? new FakeWorkflowRunAdapter()
+          : new ClaudeWorkflowRunAdapter({
+              root: join(dirname(config.getSqlitePath()), "workflows"),
+            }),
+      inject: [CoreConfigService],
+    },
+    {
       provide: CONVERSATION_STORE_PORT,
       useFactory: (config: CoreConfigService): ConversationStorePort =>
         config.getAdapterMode() === "fake"
@@ -126,14 +161,27 @@ import { SessionService } from "@repo/core/modules/session/session.service";
             }),
       inject: [CoreConfigService],
     },
+    {
+      provide: TRANSCRIPT_PORT,
+      useFactory: (config: CoreConfigService): TranscriptPort =>
+        config.getAdapterMode() === "fake"
+          ? new InMemoryTranscriptAdapter()
+          : new NodeTranscriptAdapter(),
+      inject: [CoreConfigService],
+    },
     ConversationFileDomainService,
     SessionStartDomainService,
+    CodexStartDomainService,
     SessionStatusDomainService,
     SessionEventPayloadDomainService,
     SessionAskDomainService,
     SkillCallDomainService,
     FrictionSentenceDomainService,
+    StepOutputDomainService,
+    WorkflowJournalDomainService,
     SessionPluginsService,
+    SessionLaunchService,
+    SessionAgentService,
     SessionEnvironmentService,
     SessionWriteService,
     SessionEventLogService,
@@ -144,7 +192,10 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionViewService,
     SessionStatusReportService,
     SessionReplyFinishService,
+    SessionUsageService,
     SessionHooksService,
+    SessionWorkflowRunService,
+    SessionCommandChannelService,
     SessionScreenService,
     SessionService,
     CreateSessionCommandHandler,

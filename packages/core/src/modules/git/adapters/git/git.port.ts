@@ -31,6 +31,11 @@ export interface AddWorktreeInput extends GitRepositoryInput {
   force: boolean;
 }
 
+export interface AddDetachedWorktreeInput extends GitRepositoryInput {
+  path: string;
+  commit: string;
+}
+
 export interface UncommittedFile {
   path: string;
   status: "modified" | "untracked" | "added" | "deleted";
@@ -79,8 +84,10 @@ export interface GitLockInput extends GitWorktreePathInput {
   reason: string;
 }
 
+export type GitRemoveForce = boolean | "even-locked";
+
 export interface GitRemoveInput extends GitWorktreePathInput {
-  force: boolean;
+  force: GitRemoveForce;
 }
 
 export interface GitBaseRef {
@@ -101,6 +108,75 @@ export interface GitTreeFile {
   text: string;
 }
 
+export interface GitTreeFileInput extends GitRepositoryInput {
+  commit: string;
+  path: string;
+  maxBytes: number;
+}
+
+export interface GitTreeBlob {
+  mode: "file" | "link" | "other";
+  bytes: Uint8Array | null;
+}
+
+export interface GitRestoreInput extends GitRepositoryInput {
+  commit: string;
+  paths: string[];
+}
+
+export interface GitSnapshotInput extends GitRepositoryInput {
+  parent: string;
+  message: string;
+}
+
+export interface GitSetRefInput extends GitRepositoryInput {
+  ref: string;
+  commit: string;
+}
+
+export interface GitRefPrefixInput extends GitRepositoryInput {
+  prefix: string;
+}
+
+export interface GitBetweenInput extends GitRepositoryInput {
+  from: string;
+  to: string;
+}
+
+export interface GitMergeInput extends GitRepositoryInput {
+  base: string;
+  ours: string;
+  theirs: string;
+}
+
+export interface GitCommitTreeInput extends GitRepositoryInput {
+  tree: string;
+  parent: string;
+  message: string;
+}
+
+export interface GitResetHeadInput extends GitRepositoryInput {
+  commit: string;
+}
+
+export interface GitRevisionInput extends GitRepositoryInput {
+  revision: string;
+}
+
+export type GitChangeKind = "added" | "modified" | "deleted";
+
+export interface GitChange {
+  path: string;
+  change: GitChangeKind;
+  added: number | null;
+  removed: number | null;
+}
+
+export type GitMerge =
+  | { kind: "merged"; tree: string }
+  | { kind: "conflict"; paths: string[]; tree: string }
+  | { kind: "failed" };
+
 export interface GitPort {
   locate(searchPath: string): Promise<string | null>;
   developerToolsInstalled(): Promise<boolean>;
@@ -112,6 +188,7 @@ export interface GitPort {
   defaultBase(input: GitRepositoryInput): Promise<string | null>;
   branches(input: GitRepositoryInput): Promise<string[]>;
   addWorktree(input: AddWorktreeInput): Promise<GitFailure | null>;
+  addDetachedWorktree(input: AddDetachedWorktreeInput): Promise<boolean>;
   worktrees(input: GitRepositoryInput): Promise<GitWorktreeEntry[] | null>;
   lockWorktree(input: GitLockInput): Promise<boolean>;
   unlockWorktree(input: GitWorktreePathInput): Promise<boolean>;
@@ -119,7 +196,19 @@ export interface GitPort {
   uncommitted(input: GitUncommittedInput): Promise<GitUncommitted>;
   branchPlace(input: GitBranchInput): Promise<GitBranchPlace | null>;
   head(input: GitRepositoryInput): Promise<string | null>;
+  currentBranch(input: GitRepositoryInput): Promise<string | null>;
+  restoreFiles(input: GitRestoreInput): Promise<boolean>;
   baseRef(input: GitRepositoryInput): Promise<GitBaseRef | null>;
   treeFiles(input: GitTreeFilesInput): Promise<GitTreeFile[] | null>;
+  treeFile(input: GitTreeFileInput): Promise<GitTreeBlob | null>;
   fetch(input: GitRepositoryInput): Promise<boolean>;
+  snapshot(input: GitSnapshotInput): Promise<string | null>;
+  setRef(input: GitSetRefInput): Promise<boolean>;
+  deleteRefs(input: GitRefPrefixInput): Promise<boolean>;
+  changesBetween(input: GitBetweenInput): Promise<GitChange[] | null>;
+  mergeTrees(input: GitMergeInput): Promise<GitMerge>;
+  writeTree(input: GitBetweenInput): Promise<boolean>;
+  commitTree(input: GitCommitTreeInput): Promise<string | null>;
+  resetHead(input: GitResetHeadInput): Promise<boolean>;
+  commitOf(input: GitRevisionInput): Promise<string | null>;
 }

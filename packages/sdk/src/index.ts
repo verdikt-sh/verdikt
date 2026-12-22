@@ -2,8 +2,10 @@ import { claudeCodeContract } from "./claude-code.contract.js";
 import { commentContract } from "./comment.contract.js";
 import { documentContract } from "./document.contract.js";
 import { exportContract } from "./export.contract.js";
+import { flowSecretContract } from "./flow-secret.contract.js";
 import { flowContract } from "./flow.contract.js";
 import { insightsContract } from "./insights.contract.js";
+import { mcpServerContract } from "./mcp-server.contract.js";
 import { notificationContract } from "./notification.contract.js";
 import { openInContract } from "./open-in.contract.js";
 import { organisationPluginContract } from "./organisation-plugin.contract.js";
@@ -20,7 +22,9 @@ import { systemContract } from "./system.contract.js";
 import { taskPanelContract } from "./task-panel.contract.js";
 import { taskContract } from "./task.contract.js";
 import { teamContract } from "./team.contract.js";
+export type { ActivityFlow, TaskActivity } from "./team.contract.js";
 import { terminalContract } from "./terminal.contract.js";
+import { variantContract } from "./variant.contract.js";
 
 export const hostContract = {
   system: systemContract,
@@ -38,6 +42,8 @@ export const hostContract = {
   document: documentContract,
   skill: skillContract,
   flow: flowContract,
+  flowSecret: flowSecretContract,
+  mcpServer: mcpServerContract,
   organisationPlugin: organisationPluginContract,
   comment: commentContract,
   export: exportContract,
@@ -46,6 +52,7 @@ export const hostContract = {
   notification: notificationContract,
   taskPanel: taskPanelContract,
   problemReport: problemReportContract,
+  variant: variantContract,
 };
 
 export type HostContract = typeof hostContract;
@@ -93,6 +100,7 @@ export {
   archivedSessionSchema,
   archivedTaskSchema,
   createTaskInputSchema,
+  createdTaskSchema,
   moveTaskInputSchema,
   moveTaskToOrganisationInputSchema,
   pinTaskInputSchema,
@@ -128,6 +136,7 @@ export {
   type ArchivedSession,
   type ArchivedTask,
   type CreateTaskInput,
+  type CreatedTask,
   type MoveTaskInput,
   type MoveTaskToOrganisationInput,
   type PinTaskInput,
@@ -166,6 +175,7 @@ export {
   renameSessionInputSchema,
   sessionChoicesSchema,
   sessionContract,
+  sessionCreatedSchema,
   sessionDoneSchema,
   sessionPromptSchema,
   sessionSchema,
@@ -186,6 +196,7 @@ export {
   type RestoreSessionInput,
   type Session,
   type SessionChoices,
+  type SessionCreated,
   type SessionDone,
   type SessionScreen,
   type SessionScreenInput,
@@ -388,76 +399,27 @@ export {
   type TrustedRepos,
 } from "./script.contract.js";
 
-export {
-  checkedPathSchema,
-  checkedPathsSchema,
-  checkPathsInputSchema,
-  documentBytesSchema,
-  documentContract,
-  documentDoneSchema,
-  documentKindSchema,
-  documentListChangeSchema,
-  documentListSchema,
-  documentPathInputSchema,
-  documentSchema,
-  documentSharingInputSchema,
-  documentSharingSchema,
-  fileContentSchema,
-  fileKindSchema,
-  fileReadSchema,
-  listDocumentsInputSchema,
-  listWorktreeFilesInputSchema,
-  notSharedDocumentSchema,
-  readDocumentInputSchema,
-  readWorktreeFileInputSchema,
-  watchDocumentListInputSchema,
-  watchWorktreeFilesInputSchema,
-  worktreeFileListSchema,
-  type CheckedPath,
-  type CheckedPaths,
-  type CheckPathsInput,
-  type Document,
-  type DocumentBytes,
-  type DocumentDone,
-  type DocumentKind,
-  type DocumentList,
-  type DocumentListChange,
-  type DocumentPathInput,
-  type DocumentSharing,
-  type DocumentSharingInput,
-  type NotSharedDocument,
-  type FileContent,
-  type FileKind,
-  type FileRead,
-  type ListDocumentsInput,
-  type ListWorktreeFilesInput,
-  type ReadDocumentInput,
-  type ReadWorktreeFileInput,
-  type WatchDocumentListInput,
-  type WatchWorktreeFilesInput,
-  type WorktreeFileList,
-} from "./document.contract.js";
+export * from "./document.contract.js";
 
-export {
-  exportContract,
-  type ExportDone,
-  exportDoneSchema,
-  type Exported,
-  exportedSchema,
-  type RevealExportInput,
-  revealExportInputSchema,
-} from "./export.contract.js";
+export * from "./export.contract.js";
 
 export * from "./comment.contract.js";
 
 export * from "./problem-report.contract.js";
 
+export type * from "./flow-secret.contract.js";
 export type * from "./flow.contract.js";
+
+export type * from "./flow-local.js";
+export type * from "./flow-run-step.js";
 export type * from "./insights.contract.js";
+export type * from "./mcp-server.contract.js";
 export type * from "./organisation-plugin.contract.js";
+export type * from "./script.contract.js";
 export type * from "./skill.contract.js";
 
 export {
+  activityFlowSchema,
   boardChangeSchema,
   boardMemberSchema,
   boardSchema,
@@ -473,6 +435,7 @@ export {
   pickUpRepoInputSchema,
   pickUpRepoSchema,
   readMemberDocumentInputSchema,
+  taskActivitySchema,
   teamContract,
   watchBoardInputSchema,
   watchMemberTaskInputSchema,

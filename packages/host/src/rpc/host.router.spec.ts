@@ -544,13 +544,16 @@ describe("host router over a message port", () => {
 
     it("creates a session on, idle, titled by the first line of its prompt", async () => {
       await expect(client.session.create(SESSION)).resolves.toEqual({
-        id: SESSION.id,
-        title: "Write the tests",
-        status: "idle",
-        markedUnread: false,
-        state: "on",
-        lastActiveAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/u),
-        conversationMissing: false,
+        session: {
+          id: SESSION.id,
+          title: "Write the tests",
+          status: "idle",
+          markedUnread: false,
+          state: "on",
+          lastActiveAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/u),
+          conversationMissing: false,
+        },
+        flowStep: null,
       });
     });
 

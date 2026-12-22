@@ -141,7 +141,7 @@ describe("the repos and the real tasks over the host router", () => {
     fakes.picker.answer(ROOT);
     const repo = await client.repo.add();
 
-    const task = await client.task.create({
+    const { flowStep, ...task } = await client.task.create({
       orgId: null,
       id: TASK_ID,
       prompt: "  Fix the login\nIt fails on Safari.",
@@ -149,6 +149,7 @@ describe("the repos and the real tasks over the host router", () => {
       session: SESSION,
     });
 
+    expect(flowStep).toBeNull();
     expect(task).toEqual({
       id: TASK_ID,
       title: "Fix the login",
@@ -181,7 +182,7 @@ describe("the repos and the real tasks over the host router", () => {
   it("renames a task in a repo, by the rule of a task's title, and keeps its branch", async () => {
     fakes.picker.answer(ROOT);
     const repo = await client.repo.add();
-    const task = await client.task.create({
+    const { flowStep: _flowStep, ...task } = await client.task.create({
       orgId: null,
       id: TASK_ID,
       prompt: "Fix the login",
@@ -204,7 +205,7 @@ describe("the repos and the real tasks over the host router", () => {
   it("pins a task in a repo, lists it pinned, then unpins it, and refuses a task it does not have", async () => {
     fakes.picker.answer(ROOT);
     const repo = await client.repo.add();
-    const task = await client.task.create({
+    const { flowStep: _flowStep, ...task } = await client.task.create({
       orgId: null,
       id: TASK_ID,
       prompt: "Fix the login",
@@ -229,7 +230,7 @@ describe("the repos and the real tasks over the host router", () => {
   it("turns a task in a repo off with its sessions, lists them off, then turns the task on again and leaves its sessions off", async () => {
     fakes.picker.answer(ROOT);
     const repo = await client.repo.add();
-    const task = await client.task.create({
+    const { flowStep: _flowStep, ...task } = await client.task.create({
       orgId: null,
       id: TASK_ID,
       prompt: "Fix the login",
@@ -261,7 +262,7 @@ describe("the repos and the real tasks over the host router", () => {
     const repo = await client.repo.add();
     fakes.git.removeRepository(ROOT);
 
-    const task = await client.task.create({
+    const { flowStep: _flowStep, ...task } = await client.task.create({
       orgId: null,
       id: TASK_ID,
       prompt: "Fix the login",

@@ -68,6 +68,8 @@ export async function createTaskOwnedBy(
   });
   await bed.commands.execute(
     new CreateTaskCommand({
+      inputs: null,
+      from: "base",
       orgId,
       id: taskId,
       prompt: "Rate limit the public API",

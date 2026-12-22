@@ -4,6 +4,7 @@ import { expect, it, vi } from "vitest";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { TaskMenu } from "~/features/task-view/components/task-menu";
 import type { MoveTarget } from "~/hooks/use-move-to-organisation";
+import type { FlowEntry, FlowEntryId } from "~/lib/flow-entries";
 
 const NORTHWIND = {
   orgId: "0193f5a0-7c1e-7a00-8000-000000000001",
@@ -14,11 +15,32 @@ const CONTOSO = {
   name: "Contoso",
 };
 
-function openMenu(
-  canArchive: boolean,
-  moveTargets: readonly MoveTarget[] = [],
-) {
+const FLOW_ENTRIES: readonly FlowEntry[] = [
+  {
+    id: "next-step",
+    label: "Next step: /open-pr",
+    shortcut: "next-flow-step",
+    link: null,
+  },
+  {
+    id: "open-graph",
+    label: "Open flow graph",
+    shortcut: "toggle-flow-graph",
+    link: null,
+  },
+];
+
+function openMenu({
+  canArchive,
+  moveTargets = [],
+  flowEntries = [],
+}: {
+  canArchive: boolean;
+  moveTargets?: readonly MoveTarget[];
+  flowEntries?: readonly FlowEntry[];
+}) {
   const handlers = {
+    onFlowEntry: vi.fn<(id: FlowEntryId) => void>(),
     onRename: vi.fn<() => void>(),
     onCopyBranch: vi.fn<(branch: string) => void>(),
     onArchive: vi.fn<() => void>(),
@@ -30,6 +52,7 @@ function openMenu(
         branch="fix-login"
         canArchive={canArchive}
         moveTargets={moveTargets}
+        flowEntries={flowEntries}
         {...handlers}
       />
     </TooltipProvider>,
@@ -42,7 +65,7 @@ function openMenu(
 }
 
 it("ends with Archive, after a separator, as the mockup does", () => {
-  const { menu } = openMenu(true);
+  const { menu } = openMenu({ canArchive: true });
 
   expect(
     within(menu)
@@ -53,7 +76,7 @@ it("ends with Archive, after a separator, as the mockup does", () => {
 });
 
 it("hands Archive to its caller", () => {
-  const { menu, onArchive } = openMenu(true);
+  const { menu, onArchive } = openMenu({ canArchive: true });
 
   fireEvent.click(within(menu).getByRole("menuitem", { name: "Archive" }));
 
@@ -61,7 +84,7 @@ it("hands Archive to its caller", () => {
 });
 
 it("offers no Archive, and no separator, while the task cannot be archived", () => {
-  const { menu } = openMenu(false);
+  const { menu } = openMenu({ canArchive: false });
 
   expect(
     within(menu).queryByRole("menuitem", { name: "Archive" }),
@@ -70,7 +93,10 @@ it("offers no Archive, and no separator, while the task cannot be archived", () 
 });
 
 it("offers Move to the one organisation connected, before Archive", () => {
-  const { menu, onMoveToOrganisation } = openMenu(true, [NORTHWIND]);
+  const { menu, onMoveToOrganisation } = openMenu({
+    canArchive: true,
+    moveTargets: [NORTHWIND],
+  });
 
   expect(
     within(menu)
@@ -86,7 +112,10 @@ it("offers Move to the one organisation connected, before Archive", () => {
 });
 
 it("offers each organisation in a submenu when there are several", async () => {
-  const { menu, onMoveToOrganisation } = openMenu(true, [NORTHWIND, CONTOSO]);
+  const { menu, onMoveToOrganisation } = openMenu({
+    canArchive: true,
+    moveTargets: [NORTHWIND, CONTOSO],
+  });
 
   const submenu = within(menu).getByRole("menuitem", {
     name: "Move to organization",
@@ -95,4 +124,30 @@ it("offers each organisation in a submenu when there are several", async () => {
   fireEvent.click(await screen.findByRole("menuitem", { name: "Contoso" }));
 
   expect(onMoveToOrganisation).toHaveBeenCalledWith(CONTOSO);
+});
+
+it("puts the flow's entries after a separator, before Archive, without icons", () => {
+  const { menu, onFlowEntry } = openMenu({
+    canArchive: true,
+    flowEntries: FLOW_ENTRIES,
+  });
+
+  expect(
+    within(menu)
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent),
+  ).toEqual([
+    "Rename",
+    "Copy branch name",
+    "Next step: /open-pr",
+    "Open flow graph",
+    "Archive",
+  ]);
+  expect(within(menu).getAllByRole("separator")).toHaveLength(2);
+
+  fireEvent.click(
+    within(menu).getByRole("menuitem", { name: "Open flow graph" }),
+  );
+
+  expect(onFlowEntry).toHaveBeenCalledExactlyOnceWith("open-graph");
 });

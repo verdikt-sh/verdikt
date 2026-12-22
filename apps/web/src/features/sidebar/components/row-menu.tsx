@@ -2,6 +2,7 @@ import type { Task } from "@repo/sdk";
 import { FolderInput } from "lucide-react";
 import { Fragment, useLayoutEffect, useRef } from "react";
 
+import { FlowEntryItems } from "~/components/flow-entry-items";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -17,6 +18,7 @@ import { pressesRowShortcut } from "~/features/sidebar/lib/row-shortcut";
 import type { RowMenuPoint } from "~/features/sidebar/stores/sidebar";
 import type { MoveTarget } from "~/hooks/use-move-to-organisation";
 import type { RunRowAction } from "~/hooks/use-row-actions";
+import type { FlowEntry, FlowEntryId } from "~/lib/flow-entries";
 import { hostPlatform } from "~/lib/host";
 import { rowActionIcon } from "~/lib/row-action-icons";
 import type { RowAction, RowTarget } from "~/lib/row-actions";
@@ -30,6 +32,8 @@ type RowMenuProps = {
   onClose: () => void;
   moveTargets: readonly MoveTarget[];
   onMoveToOrganisation: (task: Task, target: MoveTarget) => void;
+  flowEntries: readonly FlowEntry[];
+  onFlowEntry: (id: FlowEntryId) => void;
 };
 
 function endsTheMenu(action: RowAction): boolean {
@@ -89,6 +93,8 @@ export function RowMenu({
   onClose,
   moveTargets,
   onMoveToOrganisation,
+  flowEntries,
+  onFlowEntry,
 }: RowMenuProps) {
   const trigger = useRef<HTMLSpanElement>(null);
   const renaming = useRef(false);
@@ -102,6 +108,17 @@ export function RowMenu({
         }}
       />
     ) : null;
+  const flowItems =
+    target === null || flowEntries.length === 0 ? null : (
+      <>
+        <ContextMenuSeparator />
+        <FlowEntryItems
+          menu="context"
+          entries={flowEntries}
+          onRun={onFlowEntry}
+        />
+      </>
+    );
   const movesBefore = actions.findIndex(endsTheMenu);
 
   const run = (action: RowAction): boolean => {
@@ -149,7 +166,7 @@ export function RowMenu({
         align="start"
         sideOffset={4}
         size="compact"
-        className="w-52"
+        className="w-auto min-w-52"
         onKeyDown={onKeyDown}
         onCloseAutoFocus={(event) => {
           if (!renaming.current) return;
@@ -163,6 +180,7 @@ export function RowMenu({
             return (
               <Fragment key={action.id}>
                 {index === movesBefore && moves}
+                {index === movesBefore && flowItems}
                 {endsTheMenu(action) && <ContextMenuSeparator />}
                 <ContextMenuItem
                   disabled={action.disabled}
@@ -182,6 +200,7 @@ export function RowMenu({
             );
           })}
         {movesBefore === -1 && moves}
+        {movesBefore === -1 && flowItems}
       </ContextMenuContent>
     </ContextMenu>
   );

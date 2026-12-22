@@ -1,1 +1,6 @@
-export type { TaskResponseDto as CreateTaskResponseDto } from "@repo/core/modules/task/mappers/task.response.dto";
+import type { StepTarget } from "@repo/core/modules/flow/flow.service";
+import type { TaskResponseDto } from "@repo/core/modules/task/mappers/task.response.dto";
+
+export interface CreateTaskResponseDto extends TaskResponseDto {
+  flowStep: StepTarget | null;
+}

@@ -16,11 +16,13 @@ import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewTaskContainer } from "~/features/new-task/new-task.container";
 import {
   claudeModelsQuery,
+  flowListQuery,
   preferencesQuery,
   repoListQuery,
   skillListQuery,
   taskListQuery,
 } from "~/lib/host-queries";
+import { validateNewTaskSearch } from "~/lib/new-task-search";
 
 const host = vi.hoisted(() => ({
   create: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -95,6 +97,7 @@ async function openNewTask(models: ClaudeModels): Promise<void> {
   queryClient.setQueryData(preferencesQuery().queryKey, PREFERENCES);
   queryClient.setQueryData(skillListQuery(REPO.id).queryKey, { skills: [] });
   queryClient.setQueryData(claudeModelsQuery().queryKey, models);
+  queryClient.setQueryData(flowListQuery(REPO.id).queryKey, { flows: [] });
   queryClient.setQueryData(taskListQuery().queryKey, { tasks: [] });
   const rootRoute = createRootRoute({
     component: () => (
@@ -103,13 +106,21 @@ async function openNewTask(models: ClaudeModels): Promise<void> {
       </TooltipProvider>
     ),
   });
+  const appRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    id: "_app",
+    component: Outlet,
+  });
   const router = createRouter({
     routeTree: rootRoute.addChildren([
-      createRoute({
-        getParentRoute: () => rootRoute,
-        path: "/new-task",
-        component: NewTaskContainer,
-      }),
+      appRoute.addChildren([
+        createRoute({
+          getParentRoute: () => appRoute,
+          path: "/new-task",
+          validateSearch: validateNewTaskSearch,
+          component: NewTaskContainer,
+        }),
+      ]),
       createRoute({
         getParentRoute: () => rootRoute,
         path: "/tasks/$taskId/sessions/$sessionId",

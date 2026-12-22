@@ -199,8 +199,10 @@ it("passes the first session's choices into the command, and its sessions out wi
   const input: CreateTaskInput = {
     orgId: "0193f5a0-7c1e-7a00-8000-000000000001",
     id: "0190a3c2-7b1e-7c00-8000-000000000001",
-    prompt: "Fix the login",
+    prompt: "/ship",
+    inputs: { goal: "Fix the login" },
     repoId: "0190a3c2-7b1e-7c00-8000-0000000000aa",
+    from: "base",
     session: {
       id: "0190a3c2-7b1e-7c00-9000-000000000001",
       model: "sonnet",
@@ -212,6 +214,9 @@ it("passes the first session's choices into the command, and its sessions out wi
   Reflect.set(input.session, "smuggled", true);
 
   expect(toCreateTaskCommand(input).props.orgId).toBe(input.orgId);
+  expect(toCreateTaskCommand(input).props.inputs).toStrictEqual({
+    goal: "Fix the login",
+  });
   expect(toCreateTaskCommand(input).props.session).toStrictEqual({
     id: "0190a3c2-7b1e-7c00-9000-000000000001",
     model: "sonnet",

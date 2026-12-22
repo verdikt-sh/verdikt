@@ -55,6 +55,9 @@ export async function writeSynced(
   if (upsert.table === "task") {
     return writtenIf(await saveTask(trx, upsert));
   }
+  if (upsert.table === "task_activity") {
+    return writtenIf(await saveTaskActivity(trx, upsert));
+  }
   const { staysDeleted, prunedThrough } = await standingOf(trx, upsert);
   if (!toApply.keep || staysDeleted) {
     const pruned = upsertPruned(upsert, { now: toApply.at, prunedThrough });
@@ -207,6 +210,25 @@ async function saveTask(
         .doUpdateSet(fields)
         .whereRef("task.owner", "=", "excluded.owner")
         .whereRef("task.org_id", "=", "excluded.org_id"),
+    )
+    .returning("id")
+    .execute();
+  return saved.length > 0;
+}
+
+async function saveTaskActivity(
+  trx: SyncTransaction,
+  { key, fields }: Extract<SyncedUpsert, { table: "task_activity" }>,
+): Promise<boolean> {
+  const saved = await trx
+    .insertInto("task_activity")
+    .values({ ...key, ...fields, sync_seq: UNNUMBERED })
+    .onConflict((conflict) =>
+      conflict
+        .column("id")
+        .doUpdateSet(fields)
+        .whereRef("task_activity.owner", "=", "excluded.owner")
+        .whereRef("task_activity.org_id", "=", "excluded.org_id"),
     )
     .returning("id")
     .execute();

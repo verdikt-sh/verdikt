@@ -13,6 +13,10 @@ function lastStepOf({ steps, highestStep }: FlowUse): number {
   return steps === null ? highestStep : steps - 1;
 }
 
+function startedLastStep(use: FlowUse): boolean {
+  return use.kind === "flow step start" && use.step === lastStepOf(use);
+}
+
 @Injectable()
 export class FlowStartDomainService {
   public startsOf(uses: readonly FlowUse[]): FlowStart[] {
@@ -28,19 +32,23 @@ export class FlowStartDomainService {
     const starts = this.firstUsesIn(uses);
     return starts.map((start, index) => {
       const next = starts[index + 1];
+      const ofRun = uses.filter(({ run }) => run === start.run);
       return {
         run: start.run,
         flow: start.flow,
         memberId: start.memberId,
-        repo: start.repo,
+        repo: ofRun.find(({ repo }) => repo !== null)?.repo ?? null,
         steps: start.steps,
         startedAt: start.at,
-        reachedLast: uses.some(
-          ({ step, at }) =>
-            step >= lastStepOf(start) &&
-            at >= start.at &&
-            (next === undefined || at < next.at),
-        ),
+        reachedLast:
+          ofRun.some(startedLastStep) ||
+          uses.some(
+            ({ kind, step, at }) =>
+              kind === "skill use" &&
+              step >= lastStepOf(start) &&
+              at >= start.at &&
+              (next === undefined || at < next.at),
+          ),
       };
     });
   }

@@ -9,15 +9,19 @@ import type {
   SessionStatus as CoreSessionStatus,
   SessionStatusChanges as CoreSessionStatusChanges,
 } from "@repo/core/modules/session/session.service";
+import { GetSessionAdditionsQuery } from "@repo/core/modules/task/queries/get-session-additions/get-session-additions.query";
+import type { GetSessionAdditionsResponseDto } from "@repo/core/modules/task/queries/get-session-additions/get-session-additions.response.dto";
 import {
   toAddSessionCommand,
   toAgentInstruction,
   toArchiveSessionCommand,
   toGetAgentInstructionQuery,
+  toGetSessionAdditionsQuery,
   toGetSessionScreenQuery,
   toRenameSessionCommand,
   toRestoreSessionCommand,
   toSession,
+  toSessionAdditions,
   toSessionDone,
   toSessionScreen,
   toTurnSessionCommand,
@@ -38,6 +42,7 @@ import type {
   TurnSessionInput,
   ViewSessionInput,
 } from "@repo/sdk";
+import type { SessionAdditions } from "@repo/sdk/session";
 import { expect, expectTypeOf, it } from "vitest";
 
 it("names the same efforts, permission modes and session states in the contract and in core", () => {
@@ -143,12 +148,29 @@ it("answers a session with when it was last active, as an ISO date", () => {
   expect(toSessionDone()).toBeNull();
 });
 
-it("asks for the agent instruction with no input, and answers its text whole", () => {
+it("asks for the agent instruction with no input, and answers its text whole with its line count", () => {
   expectTypeOf<AgentInstruction>().toEqualTypeOf<GetAgentInstructionResponseDto>();
   expect(toGetAgentInstructionQuery()).toBeInstanceOf(GetAgentInstructionQuery);
-  expect(toAgentInstruction({ text: "First line.\n\n- A rule." })).toEqual({
-    text: "First line.\n\n- A rule.",
-  });
+  expect(
+    toAgentInstruction({ text: "First line.\n\n- A rule.", lines: 3 }),
+  ).toEqual({ text: "First line.\n\n- A rule.", lines: 3 });
+});
+
+it("asks for the session additions with no input, and answers each kind with its parts in order", () => {
+  expectTypeOf<SessionAdditions>().toEqualTypeOf<GetSessionAdditionsResponseDto>();
+  expect(toGetSessionAdditionsQuery()).toBeInstanceOf(GetSessionAdditionsQuery);
+  const additions: GetSessionAdditionsResponseDto = {
+    additions: [
+      {
+        kind: "flow-step",
+        parts: [
+          { place: "system-prompt", text: "{only when}\nEnd the step." },
+          { place: "first-message", text: "/{skill} {arguments}" },
+        ],
+      },
+    ],
+  };
+  expect(toSessionAdditions(additions)).toEqual(additions);
 });
 
 it("asks for the last screen of a session by its id, and answers it whole or nothing", () => {

@@ -9,8 +9,8 @@ import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
 import { withApp } from "./launch-app.js";
 import { lastPid } from "./log-files.js";
+import { NEW_TASK_URL } from "./new-task-screen.js";
 import {
-  APP_URL,
   appLink,
   comeToTheFront,
   connect,
@@ -190,7 +190,7 @@ async function pausedApp(
   const page = await connectedApp(app, theme);
   await sizeWindow(app, { width: 1440, height: 900 });
   await page.keyboard.press("Escape");
-  await expect(page).toHaveURL(`${APP_URL}new-task`);
+  await expect(page).toHaveURL(NEW_TASK_URL);
   server.write(script);
   await comeToTheFront(page);
   await expect(compatibilityBanner(page)).toBeVisible();

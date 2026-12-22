@@ -82,7 +82,7 @@ describe("ArchiveRunService on this device's git and disk", () => {
     return path;
   }
 
-  it("deletes the worktree with its uncommitted file, keeps the documents and the branch, and leaves the other task's worktree", async () => {
+  it("deletes the worktree with its uncommitted file and its lane worktrees, keeps the documents and the branch, and leaves the other task's worktree", async () => {
     top = await realpath(await mkdtemp(join(tmpdir(), "verdikt-archive-")));
     const root = join(top, "platform");
     git(top, "init", "--quiet", "--initial-branch=main", root);
@@ -106,12 +106,25 @@ describe("ArchiveRunService on this device's git and disk", () => {
     await mkdir(join(archived, "docs"));
     await writeFile(join(archived, OUTSIDE), "# Rate limits\n");
     await writeFile(join(archived, "notes.txt"), "uncommitted\n");
+    const [lane] = await bed.module.get(WorktreeService).addLanes([
+      {
+        taskId: TASK,
+        runId: "0190a3c2-7b1e-7c00-8000-0000000000a1",
+        seq: 2,
+        name: "try-careful",
+        commit: "HEAD",
+      },
+    ]);
+    const lanePath = lane?.place.path ?? "";
+    expect(lane?.failure).toBeNull();
 
     await bed.archive(1);
 
     await expect(bed.settled(1)).resolves.toEqual({ outcome: "done" });
     const worktrees = git(root, "worktree", "list", "--porcelain");
     expect(worktrees).not.toContain(archived);
+    expect(worktrees).not.toContain(lanePath);
+    expect(await exists(lanePath)).toBe(false);
     expect(worktrees).toContain(other);
     expect(git(root, "branch", "--list")).toContain("ada/fix-the-login");
     expect(await exists(join(archived, "notes.txt"))).toBe(false);

@@ -8,7 +8,7 @@ import {
   useAgentLaunchBlock,
   useClaudeModels,
 } from "~/api/claude-code.queries";
-import { useFlows } from "~/api/flow.queries";
+import { useFlows, useTaskRuns } from "~/api/flow.queries";
 import { useSavePreference } from "~/api/preference.mutations";
 import { usePreferences } from "~/api/preference.queries";
 import { useRepos } from "~/api/repo.queries";
@@ -34,6 +34,7 @@ import {
   TOO_LONG,
   typedIn,
 } from "~/features/new-task/lib/composer";
+import { startsAFlow } from "~/features/new-task/lib/skill-tokens";
 import {
   useSessionDraft,
   useSessionDraftActions,
@@ -43,6 +44,7 @@ import { useConfirm } from "~/hooks/use-confirm";
 import { startChoiceOf, withEffort } from "~/lib/choices";
 import { pathOfFile } from "~/lib/dropped-file";
 import { MESSAGES } from "~/lib/messages";
+import { newSessionLabel, startsStandalone } from "~/lib/new-session-label";
 import { notify, notifySaveRefused } from "~/lib/notify";
 
 const PROMPT_PLACEHOLDER = "What should this session do?";
@@ -70,10 +72,11 @@ function NewSessionForm() {
     select: (params) => params.taskId,
   });
   const navigate = useNavigate();
-  const arrive = useSessionArrival();
+  const { arrive, dialog } = useSessionArrival();
   const taskList = useTaskList();
   const task =
     taskList.data?.tasks.find((candidate) => candidate.id === taskId) ?? null;
+  const standalone = startsStandalone(useTaskRuns([taskId]));
   const repos = useRepos();
   const repo = repoOf(task, repos.data?.repos ?? []);
   const preferences = usePreferences();
@@ -103,17 +106,30 @@ function NewSessionForm() {
     }
     const sessionId = createUuidV7();
     draft.clear(taskId);
+    const started = {
+      model: choice.model,
+      effort: choice.effort,
+      permissionMode: choice.permissionMode,
+      fastMode: choice.fastMode,
+    };
     arrive({
       at: { taskId, sessionId },
+      flow:
+        repo !== null && startsAFlow(prompt, flows.flows)
+          ? {
+              repoId: repo.id,
+              prompt,
+              inputs: null,
+              from: "base",
+              ...started,
+            }
+          : null,
       send: async () =>
         createSession.mutateAsync({
           id: sessionId,
           taskId,
           prompt,
-          model: choice.model,
-          effort: choice.effort,
-          permissionMode: choice.permissionMode,
-          fastMode: choice.fastMode,
+          ...started,
         }),
       refused: {
         code: "SESSION.NOT_CREATED",
@@ -162,14 +178,16 @@ function NewSessionForm() {
           >
             /
           </span>
-          <HeaderTitle tone="current">New session</HeaderTitle>
+          <HeaderTitle tone="current">
+            {newSessionLabel(standalone)}
+          </HeaderTitle>
         </span>
       </HeaderPortal>
       <PromptStage
         header={
           <PageHeader
             scale="prompt"
-            title="New session"
+            title={newSessionLabel(standalone)}
             description={
               <>
                 in <span className="text-foreground">{task.title}</span>
@@ -212,14 +230,23 @@ function NewSessionForm() {
         {choice?.offered === false ? (
           <ModelNotOffered />
         ) : (
-          <SessionNote task={task} tooLong={tooLong} />
+          <SessionNote task={task} tooLong={tooLong} standalone={standalone} />
         )}
+        {dialog}
       </PromptStage>
     </>
   );
 }
 
-function SessionNote({ task, tooLong }: { task: Task; tooLong: boolean }) {
+function SessionNote({
+  task,
+  tooLong,
+  standalone,
+}: {
+  task: Task;
+  tooLong: boolean;
+  standalone: boolean;
+}) {
   if (tooLong) {
     return (
       <p role="alert" className="mt-3 text-center text-note-muted">
@@ -241,7 +268,9 @@ function SessionNote({ task, tooLong }: { task: Task; tooLong: boolean }) {
   }
   return (
     <p className="mt-3 text-center text-note-muted">
-      Runs in the task&apos;s worktree, next to its other sessions.
+      {standalone
+        ? "Runs in the worktree of the task, outside the flow."
+        : "Runs in the task's worktree, next to its other sessions."}
     </p>
   );
 }

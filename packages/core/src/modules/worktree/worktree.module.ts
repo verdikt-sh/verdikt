@@ -26,12 +26,16 @@ import {
   WORKTREE_FILES_PORT,
   type WorktreeFilesPort,
 } from "@repo/core/modules/worktree/adapters/worktree-files/worktree-files.port";
+import { LaneWorktreeRepository } from "@repo/core/modules/worktree/database/lane-worktree/lane-worktree.repository";
+import { LANE_WORKTREE_REPOSITORY } from "@repo/core/modules/worktree/database/lane-worktree/lane-worktree.repository.port";
 import { WORKTREE_DB } from "@repo/core/modules/worktree/database/worktree.tables";
 import { WorktreeRepository } from "@repo/core/modules/worktree/database/worktree/worktree.repository";
 import { WORKTREE_REPOSITORY } from "@repo/core/modules/worktree/database/worktree/worktree.repository.port";
 import { BranchNameDomainService } from "@repo/core/modules/worktree/domain/services/branch-name/branch-name.domain-service";
+import { LaneFolderDomainService } from "@repo/core/modules/worktree/domain/services/lane-folder/lane-folder.domain-service";
 import { WorktreePathDomainService } from "@repo/core/modules/worktree/domain/services/worktree-path/worktree-path.domain-service";
 import { WorktreeRemovalDomainService } from "@repo/core/modules/worktree/domain/services/worktree-removal/worktree-removal.domain-service";
+import { LaneWorktreeService } from "@repo/core/modules/worktree/services/lane-worktree/lane-worktree.service";
 import { LockedCopiesPathService } from "@repo/core/modules/worktree/services/locked-copies-path/locked-copies-path.service";
 import { WorktreeCreationService } from "@repo/core/modules/worktree/services/worktree-creation/worktree-creation.service";
 import { WorktreeDocumentsService } from "@repo/core/modules/worktree/services/worktree-documents/worktree-documents.service";
@@ -40,6 +44,8 @@ import { WorktreeLineService } from "@repo/core/modules/worktree/services/worktr
 import { WorktreeLockedCopiesService } from "@repo/core/modules/worktree/services/worktree-locked-copies/worktree-locked-copies.service";
 import { WorktreeRecreationService } from "@repo/core/modules/worktree/services/worktree-recreation/worktree-recreation.service";
 import { WorktreeRemovalService } from "@repo/core/modules/worktree/services/worktree-removal/worktree-removal.service";
+import { WorktreeViewService } from "@repo/core/modules/worktree/services/worktree-view/worktree-view.service";
+import { WorktreeWaitService } from "@repo/core/modules/worktree/services/worktree-wait/worktree-wait.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 @Module({
@@ -47,6 +53,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
   providers: [
     CoreDatabaseModule.provideTables(WORKTREE_DB),
     { provide: WORKTREE_REPOSITORY, useClass: WorktreeRepository },
+    { provide: LANE_WORKTREE_REPOSITORY, useClass: LaneWorktreeRepository },
     {
       provide: WORKTREE_DISK_PORT,
       useFactory: (config: CoreConfigService): WorktreeDiskPort =>
@@ -83,6 +90,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
       ],
     },
     BranchNameDomainService,
+    LaneFolderDomainService,
     WorktreePathDomainService,
     WorktreeRemovalDomainService,
     WorktreeFileService,
@@ -105,6 +113,9 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
     },
     LockedCopiesPathService,
     WorktreeLockedCopiesService,
+    WorktreeViewService,
+    WorktreeWaitService,
+    LaneWorktreeService,
   ],
   exports: [WorktreeService],
 })

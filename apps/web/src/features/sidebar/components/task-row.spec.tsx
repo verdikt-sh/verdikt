@@ -78,8 +78,10 @@ function renderRow(
     sessions = [],
     renaming = NOT_RENAMING,
     pickedUp = null,
+    stepsWaiting = 0,
   }: Pick<Partial<Task>, "state" | "sessions" | "pickedUp"> & {
     renaming?: Renaming;
+    stepsWaiting?: number;
   } = {},
 ): void {
   const [, row] = toTreeRows(
@@ -100,6 +102,7 @@ function renderRow(
     { expanded: new Set() },
   );
   if (row?.kind !== "task") throw new Error("no task row");
+  row.steps = { ...row.steps, steps: stepsWaiting };
   const rootRoute = createRootRoute({
     component: () => (
       <div role="tree">
@@ -426,4 +429,21 @@ it("keeps the old title on Escape", async () => {
 
   expect(renaming.onRename).not.toHaveBeenCalled();
   expect(renaming.onRenameEnd).toHaveBeenCalledOnce();
+});
+
+it("counts a suspended step of its flow in the task's pill, next to a session that needs you", async () => {
+  renderRow(
+    { status: "ready", path: "/w", failure: null },
+    { sessions: [session("unread")], stepsWaiting: 1 },
+  );
+
+  const row = await screen.findByRole("treeitem", {
+    name: "Fix the login, 2 waiting: 1 session needs you · 1 step needs you",
+  });
+  expect(row).toHaveAttribute("data-needs-you", "true");
+  expect(
+    screen.getByRole("img", {
+      name: "1 session needs you · 1 step needs you",
+    }),
+  ).toHaveTextContent("2");
 });

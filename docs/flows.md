@@ -12,7 +12,13 @@ A flow is one YAML file, ending in `.yaml` or `.yml`; its file name is its name,
 | Personal     | `~/.verdikt/flows/<name>.yaml`         | only you, in every repo                |
 | Organisation | `flows/<name>.yaml` of the plugin repo | every member, as `/<namespace>:<name>` |
 
-Keep one file per name: when both `<name>.yaml` and `<name>.yml` exist, the flow cannot start until you remove one. A personal flow wins over a project flow of the same name. Verdikt only reads flows: change one in its file, through a pull request for a shared one. The organisation's plugin repository is set by `VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY` (see [self-hosting](self-hosting.md)).
+Keep one file per name: when both `<name>.yaml` and `<name>.yml` exist, the flow cannot start until you remove one. A personal flow wins over a project flow of the same name. Apart from a new flow, Verdikt only reads flows: change one in its file, through a pull request for a shared one. The organisation's plugin repository is set by `VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY` (see [self-hosting](self-hosting.md)).
+
+### Write a new flow
+
+**New flow**, on the Flows page, starts a flow from nothing. Give it a name, choose where it is saved (this repository's `.verdikt/flows/`, or your `~/.verdikt/flows/`), start it empty or from a copy of a flow, and say what it should do: **Ask Claude** opens a task in your checkout of the repository, on the branch it is on, where Claude writes the file and its scripts. Nothing is pushed. The New-flow screen draws the graph as the file fills, then shows Verdikt's check of the file: passed, or failed at its line. **Or write it yourself**: **Open an empty file** creates the empty file and opens it in your editor.
+
+The flow is marked **New** in the list until its first launch. **Discard** deletes what was written and keeps the task.
 
 ## Example
 
@@ -30,6 +36,7 @@ steps:
     model: opus # a step's own model or effort wins over the flow's
 
   - skill: implement
+    id: build # names the step; without it, the step is named after its skill
     then: goes-on # goes on by itself once the step is done
     effort: high # low, medium, high, xhigh or max
 
@@ -48,7 +55,267 @@ A step starts with `/<skill>` followed by its text:
 
 `args` holds at least one character besides spaces; a flow whose `args` is empty or not text stays listed with its problem. The flow strip shows the next step's skill and the start of its `args`, and the whole prompt on hover; the flow's page in the Flows tab shows each step's `args` under its skill.
 
+## The agent of a step
+
+A task's agent is Claude: every step runs with it, unless the step names another one with `agent:`.
+
+```yaml
+steps:
+  - skill: plan
+  - skill: implement
+    agent: codex # runs this step with Codex
+  - skill: code-review # back to the task's agent, Claude
+```
+
+`agent:` takes `claude` or `codex`. A step that names another agent is checked when the flow is read: it stays listed with its problem, and cannot start, when
+
+- the agent is unknown, ``Unknown agent `codx`. Did you mean `codex`? Agents: claude, codex.``;
+- it is a script step, which has no agent;
+- it gives that agent an MCP server it cannot use yet, `Step 2 gives Codex the MCP server sentry, but Codex can't use MCP servers yet; only Claude does.`;
+- it says `session: reuse` or `fork` while that agent cannot go on from a conversation yet, or after a step that runs with another agent.
+
+Codex can do none of this yet: it takes no MCP server and goes on from no conversation. A step with another agent takes its own `model:`, or that agent's default model, never the flow's nor the New task bar's. Its agent's command is required like a command of `requires:`: the question at Start names it when it is missing.
+
+A variant names its own agent with an `agent` field on its item, beside `skill`, `model` and `effort`: the same skill can run with Claude and with Codex, and a `choose:` step picks between them. The variant then takes its item's `model`, or its agent's default model. An item's agent is read when the variant starts, not when the flow is: an unknown agent, one that cannot do what the step asks, or one whose command is missing fails that variant.
+
+```yaml
+- skill: implement
+  foreach: |
+    [{ "label": "claude" }, { "label": "codex", "agent": "codex" }]
+```
+
+The task view shows the agent of each session step, and the sidebar names it after a step whose agent is not the task's, as `implement · Codex`.
+
+A Codex step runs `codex exec` once, in the step's terminal, with nobody to answer it: it reads the `SKILL.md` of its skill, which Verdikt finds when the step starts (in the organisation plugin, your personal skills, then the task's worktree), does the step, and ends with its reply and a value for each output the step declares. Once it exits, the outputs are recorded as if the step had posted them, and the reply ends the step like Claude's: the step goes on when it carries the done marker, and waits otherwise. A Codex step that fails, or whose skill has no `SKILL.md`, waits; retry it to run it again, since it does not start twice.
+
+## Inputs
+
+A flow can name the values it takes with `inputs:`, each with its type:
+
+```yaml
+# started with: /ship https://github.com/acme/api/issues/482
+inputs:
+  issue:
+    type: [url, text] # the first type the value is, here a URL, else one line of text
+    required: true
+    suggest: ./scripts/issues.sh # offers values while you type, see below
+  base:
+    type: branch
+    default: main
+
+steps:
+  - skill: implement
+    args: fix ${{ inputs.issue }} on top of ${{ inputs.base }}
+```
+
+The types are `prompt`, `text`, `number` (with `min:` and `max:`), `switch`, `date`, `choice` (with its `options:`, and `many: true` to take several, comma-separated), `list`, `path`, `member`, `model`, `file`, `branch` and `url`. An input also takes `label:`, `description:`, `default:` and `secret: true`, which hides its value in the flow run and the task title; the steps still receive it, and a skill step's session shows the prompt it was given. `arguments` is not an input name: it is the text after `/<name>`.
+
+The text after `/<name>` fills the first input; the others take their default. A required input with no value, or a value of none of its types, refuses the start with its reason, `/ship needs its issue: type it after /ship.`, and keeps your prompt. The task is titled `/<name>` and the first input's value, `/ship https://github.com/acme/api/issues/482`, or `/<name>` alone when that input is secret.
+
+### References
+
+In a step's `args`, `${{ inputs.<name> }}` stands for an input's value, `${{ inputs.<name>.type }}` for the type it was read as, and `${{ steps.<id>.outputs.<key> }}` for an output of an earlier step (see [Step outputs](#step-outputs)). An output is not pasted into the prompt: the reference becomes `[steps.<id>.outputs.<key>]`, and the value follows the prompt in a labelled `<output step="<id>" key="<key>">` block, as data a script wrote, not instructions. A reference to an input the flow lacks, to a step that is not before this one, or to an output that step does not declare keeps the flow listed with its problem, such as `Step 2 reads ${{ inputs.isue }}, but the flow has no input "isue".` A `run:` path takes no reference: a script reads its inputs on stdin.
+
+### Suggest
+
+An input with `suggest: ./<path>` names a script that offers values while you type it. The script gets one JSON object on stdin, `{"query": "<what you typed>", "flow": "<name>", "input": "<name>"}`, and prints a JSON list on stdout, `[{"value": "NW-482", "label": "NW-482 Rate limits", "url": "https://…"}]`; `label` defaults to the value, and a `url` other than `https:` is dropped. Verdikt keeps 50 values, gives the script 5 seconds and 1 MB of output, and runs one at a time per input: a newer query stops the one before. It runs in the repo's main checkout, only when the file there is the version at the base commit and you trusted that version, as for a step script; a personal script is yours and runs at once. The values only help: you may type any other one, unless the input sets `strict: true`.
+
+## Step ids
+
+Each step has an id, which names it within its flow and in the record of each run. Write it with `id:`, for instance `id: build`; an id holds at least one character, no space, and does not start with `__`. A step without `id:` takes its skill as its id, or, when another step already has that id, the skill followed by `-2`, `-3` and on until the id is free, the ids written in the file being taken first: two `implement` steps without `id:` are `implement` and `implement-2`. Two steps with the same `id:` keep the flow listed with the problem `Step 3 has the id "build" of step 1.`, and it cannot start. The ids are fixed when the flow starts, with the rest of its settings.
+
 A file that is not valid YAML, or holds a key the format does not have (a misspelt `stpes`, say), stays listed with its problem and cannot start. Its page in the Flows tab shows the file, the line and the lines around it, with the faulty part underlined; fix the file and the flow comes back on its own.
+
+## A script step
+
+A step can run a script of the repo instead of a skill, with no session:
+
+```yaml
+requires: [jq, gh] # commands the flow's scripts call, looked for before the flow starts
+
+steps:
+  - skill: implement
+    then: goes-on
+
+  - run: ./scripts/check.sh # relative to the folder the flow comes from
+    id: check # without it, the step is named after the file: check
+    timeout: 5m # 90s, 10m or 2h, from 1s to 24h; 10m when unset
+```
+
+`requires:` is one list, at the top level of the flow, of the commands its scripts call: the start checks the flow as a whole, so a step has no `requires:` of its own, and a flow that gives one to a step stays listed with its problem.
+
+The path starts with `./`, is relative and holds no `..`: it is read from the repo's root for a project flow, from the plugin repo for an organisation flow, and from `~/.verdikt` for a personal one. It names a regular file that exists; a missing file, a symbolic link or a folder keeps the flow listed with its problem, such as `Step 2 runs ./scripts/check.sh, which does not exist.` A script step has no `then:`: it always goes on by itself. A flow may start with a script step: the task and its worktree are created with no session, the step waits for the worktree's `launch` to end, and the page opens the step's log.
+
+The script is frozen when the flow starts: Verdikt keeps its bytes, read at the base commit for a project flow. When the run reaches the step, it reads the file again in the task's worktree; if it changed or is gone, the step does not run and shows the diff. A project or organisation script runs only once you trusted that version, as `launch` does: the question at Start asks for it, and a version still untrusted when the step comes fails the step without asking. A personal script is yours and runs at once. The script runs as you, with the network, in the task's worktree, through the interpreter its shebang names. It receives:
+
+- on stdin, one JSON object: `{"inputs": {"arguments": "<text of the flow>", "<input>": {"value", "type"}}, "steps": {"<step id>": {"outputs": {…}}}, "task": {"id", "branch", "worktree", "repo"}}`, where `inputs` holds each input that has a value and `steps` every step of the run before it, plus `"item"` when the script plays an item of a [`foreach:` step](#one-step-for-each-item);
+- in its environment, `VERDIKT_INPUT_ARGUMENTS` (the text of the flow), `VERDIKT_FLOW_DIR` (the folder its path is read from), `VERDIKT_PORT` (the base port of the task) and `VERDIKT_STEP_RUN_ID`.
+
+### Secrets
+
+A script step lists the secrets its script reads, by name, under `secrets:`; it receives those, and only those, as environment variables when it starts:
+
+```yaml
+- run: ./scripts/notify.sh
+  secrets: [SLACK_BOT_TOKEN]
+```
+
+A name is made of capital letters, digits and `_`, and does not start with a digit. A skill step has no `secrets:`: an agent never receives a secret, and a flow that gives one to a skill step stays listed with its problem. A secret cannot replace a `VERDIKT_*` variable.
+
+Settings › Secrets sets, replaces and deletes them; it lists their names, never their values. They are kept on this device only, encrypted by the keychain, and are never sent to the organisation's server. A secret may be kept for some flows only. On a Linux without a keyring, Verdikt keeps none until you agree to keep them in `~/.config/verdikt/secrets.env`, in plain text, readable by you only (`0600`). A value shorter than 8 characters is refused: it could not be masked.
+
+Verdikt looks a secret up on this device, then in the environment of your login shell, which agents see too. A missing secret is named before the flow starts, and the flow does not start; a step that reaches a secret deleted since, ends without running and its log says where to add it. A replaced secret reaches the next script that starts.
+
+What a script prints, the step outputs it records and the conversations Verdikt sends to the server show a secret as `•••• NAME`, with its JSON, URL and base64 forms and the values it had before it was replaced, the longest first. Masking is a best effort: a script that prints a secret cut in pieces, or transformed otherwise, still shows it.
+
+### Step outputs
+
+Any step can hand values to the steps after it. A script records each one with `"$VERDIKT_COMMAND" output key=value`, and the later scripts read it on stdin in `steps.<id>.outputs`:
+
+```sh
+# scripts/open-pr.sh, the step with id: open-pr
+url=$(gh pr create --fill)
+"$VERDIKT_COMMAND" output pr_url="$url"
+```
+
+```sh
+# a later script step
+pr_url=$(jq -r '.steps["open-pr"].outputs.pr_url')
+echo "Review $pr_url"
+```
+
+A skill step records its outputs the same way, from its session: Claude is told the command and the outputs its step declares. A later skill step reads them through [references](#references) in its `args`.
+
+A step may declare its outputs with `outputs:`, each with its type, `url`, `text`, `file` or `summary`, `required: true` when the step must record it, and `secret: true` to hide it on screen:
+
+```yaml
+- skill: open-pr
+  outputs:
+    pr_url: { type: url, required: true }
+```
+
+A step that declares outputs refuses any other key; one that declares none takes any key. A key is made of letters, digits and `_`, does not start with a digit and holds 64 characters at most; a value holds 64 KiB at most; a step records 100 keys at most, and writing a key again keeps its last value. The command prints why it refused a value and exits 1. From a session that plays no step of a flow, it answers `Only a step of a flow records outputs: this session runs none.`
+
+A step whose session or script ends without a required output does not finish: its flow waits, and the task shows `pr_url missing` above the conversation or the log, instead of Next step. **Rerun the step** plays it again, a new session for a skill step or its script again, as the same step and round; **Enter the value** records the output by hand, and the next step starts once nothing is missing.
+
+Exit code 0 starts the next step, unless a required output is missing. Any other ending fails the step and stops the flow, which waits for you (see [When a step fails](#when-a-step-fails)): an exit code, a signal, its time limit, a script changed or not trusted, a task whose worktree could not be created, or the task turning off. A script Verdikt quit while it ran reads Interrupted once Verdikt starts again. The flow strip opens the step's page while it runs: a read-only log, streamed line by line, and how the step ended; a script that exits 127 also shows the command it could not find, when its shell named it, and the `PATH` it ran with.
+
+#### Outputs on the task
+
+Each output a step declares and records shows as a chip on the task, unless it is `secret: true`: the outputs of the run's last play of each step, in the flow's order, under the task's title (four at most, the rest behind `+N`), under the step in the flow's list of steps, in the panel of its node in the graph, and, for your own tasks, on the Board card (two at most). A chip shows the output's value, cut to 32 characters: the host and path of a `url`, the file name of a `file`, the first line of a `text`. A chip whose value is an `http:` or `https:` link opens it on a click; pointing at a chip, or ↵ on it, opens its details, with **Copy** and, for a link, **Open link**. A chip with no link opens its details on a click too. `show: false` keeps an output off the task's header and the Board, still under its step and in the graph.
+
+An output with `refresh: ./<path>` names a script that tells what the value stands for now, such as the state of a pull request:
+
+```yaml
+- skill: open-pr
+  outputs:
+    pr_url: { type: url, required: true, refresh: ./scripts/pr-status.sh }
+```
+
+The script gets one JSON object on stdin, `{"value": "<the output's value>"}`, runs in the task's worktree with no environment of Verdikt's, and prints one JSON object on stdout:
+
+```json
+{
+  "label": "#482",
+  "state": "Open",
+  "tone": "ok",
+  "checks": { "passed": 12, "running": 1, "failed": 0 },
+  "rows": [{ "label": "Review", "value": "Approved", "tone": "ok" }]
+}
+```
+
+`label` is required and replaces the value on the chip; `state` and `checks` are optional; `tone` is `ok`, `warn`, `bad` or `neutral` (the default) and colours the state, always with its word next to it; `rows` (20 at most, each with a `label`, an optional `value` and `tone`) fill the chip's details. Verdikt plays it when the task opens, every minute while the task is on screen, and again when you point at a chip or open it after 30 seconds; the Board shows the last state the task read. It gives the script 10 seconds and 16 KB of output, and runs one at a time per output. The script is frozen at Start with the step scripts and asked about with them: it runs only while the version in the worktree is the one the run started with and you trusted it, as for a step script. A script that fails, runs too long, prints too much or prints what Verdikt cannot read keeps the chip on its last state, greyed, with why. A `secret: true` output takes no `refresh:`.
+
+### The question at Start
+
+Before a flow starts, Verdikt asks once, in one dialog, about everything it would refuse later: each project or organisation script you have not trusted yet, with its content, or with its diff when a version you trusted changed, and each command of the flow's `requires:` it cannot find on the `PATH` of your login shell, and each secret its script steps name that it cannot find. **Trust and start** trusts the listed versions and starts the flow; **Cancel** keeps your prompt and starts nothing. While a command or a secret is missing, the dialog offers only Cancel: install the command, or add the secret in Settings › Secrets, then start the flow again. A personal script is never asked about.
+
+## One step for each item
+
+A skill step or a `run:` step with `foreach:` plays once for each item of a list, one item after the other:
+
+```yaml
+steps:
+  - run: scripts/list-packages.sh # records "$VERDIKT_COMMAND" output packages='["auth","billing"]'
+    id: list
+    outputs:
+      - key: packages
+
+  - skill: upgrade
+    foreach: ${{ steps.list.outputs.packages }}
+    args: "Upgrade ${{ item }}"
+```
+
+The list is read when the step starts, from a reference or from text written in the file: a JSON array, or one item per line, blank lines left out. An item may be a JSON object: `${{ item.<field> }}` reads one of its fields, and the task names the item by its `label` field, else by the item itself. In a skill step's `args`, `${{ item }}` is replaced as an output is, by `[item]` with the value in an `<output step="<id>" key="item">` block after the prompt; a script reads it on stdin, in `item`. `${{ item }}` outside a `foreach:` step, or a `foreach:` that reads `${{ item }}` or a later step, keeps the flow listed with its problem. `max_parallel:` may only say `1`: items run side by side only in their own worktrees, with `workspace: own` (see below).
+
+Each item is an item run of its own, under the step in the task's sidebar, labelled with its item, with its own session for a skill step and its own log for a script. Every item of a skill step starts from the session of the step before the `foreach:` step, as its `session:` says. Once the last item ends, the step's outputs are, for each key, a JSON list of what each item recorded, in their order (`null` for an item that recorded nothing), so the steps after it read `${{ steps.upgrade.outputs.<key> }}` as one list; an empty list plays no item and gives `[]`. An item that fails fails the step, and its `next:` answers `failed`, with the outputs of the items before it.
+
+An item object of a skill step may change how its own session starts: its `skill`, `agent`, `model`, `effort`, `args` and `budget` fields replace the step's for that item alone, and a field it leaves out keeps the step's. An item that calls a skill the repository does not have, an agent that is unknown or cannot do what the step asks, or an effort that is none of Verdikt's, fails without a session and fails the step; if it is the step's first item at launch, the run does not start. A `run:` step reads only `budget`.
+
+```yaml
+- skill: implement
+  id: try
+  foreach: |
+    [{ "label": "careful", "model": "opus" },
+     { "label": "terse", "skill": "implement-terse", "effort": "low" }]
+```
+
+### Lanes in their own worktree
+
+`workspace:` says where the items of a `foreach:` step play. `shared`, the default, plays them in the task's worktree, one after the other. `own` plays them all at once, each in a lane worktree of its own: a detached worktree beside the task's, at `<task worktree>.lanes/<run>/<step>-<item>`, made from the commit the step starts on, with the task folder and the step's `state:` paths cloned in. A script step of a lane runs in its lane worktree, on a port range of its own in `VERDIKT_PORT`.
+
+|                 | `workspace: shared` (default)                                | `workspace: own`                                                        |
+| --------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| Where           | the task's worktree, one lane after the other, reset between | a worktree per lane, from the task's state, uncommitted edits included  |
+| Lanes run       | one at a time                                                | at the same time                                                        |
+| Nesting         | one level                                                    | two levels of worktrees under the task                                  |
+| Cost per lane   | none                                                         | a checkout, a setup script, its own port range                          |
+| The lane's code | reset after its turn; a losing lane's code goes              | its worktree, deleted when the lane loses                               |
+| Joined by       | a later `choose:` step, if any                               | exactly one later step: `choose:` with `merge: winner`, or `merge: all` |
+| Use it for      | a skill or short flow per lane                               | long flows, a dev server, parallel lanes                                |
+
+An A/B keeps one lane: a later `choose:` step picks it, and `merge: winner` merges it into the task's worktree.
+
+```yaml
+- run: ./scripts/try.sh
+  id: try
+  workspace: own
+  foreach: |
+    careful
+    terse
+- choose: ${{ steps.try.outputs }}
+  ask: Which one goes on?
+  merge: winner # the kept lane is merged into the task's worktree
+```
+
+Parts keep every lane: each did a different piece of the work, and a later `merge: all` step merges them all into the task's worktree: it joins the nearest `own` step before it that no other step joins.
+
+```yaml
+- skill: implement
+  id: parts
+  workspace: own
+  foreach: |
+    api
+    ui
+- merge: all # git merges every part into the task, no agent
+- run: pnpm test
+```
+
+The merge step checks each lane with `git merge-tree` against the task and the lanes merged before it, then merges them in the order of the file, with no agent: nothing is rewritten and it costs nothing. The task's branch, `HEAD` and index do not move: the merge lands in the task's worktree as uncommitted changes. The documents each lane wrote come back to the task folder in the same order; when two lanes wrote the same document, the first keeps its name and the next one's goes under `variants/<lane>/`. A lane that failed or was skipped is left out.
+
+When a lane changed the same lines as the task or a lane merged before it, git writes that lane with its conflict markers into the task's worktree, and an agent resolves them in a session of its own, with the model and effort `resolve:` gives, `sonnet` and `medium` unless the step says otherwise. Each time the agent's reply ends, the step checks the files again: once no marker is left, it goes on with the next lane. When markers are left, or the agent's session stops on an error, the step waits for you: **Resolve in a session** opens that session for you to finish the work and press `Next step`, and **Leave <lane> out** puts the task's files back as they were before that lane and goes on without it. `resolve: always` also has an agent review the whole merge, from the commit the lanes started from to now, even when no lane conflicted.
+
+```yaml
+- merge: all
+  resolve:
+    model: opus # the agent that resolves a conflict; sonnet when not set
+    effort: high # medium when not set
+    always: true # review every merge, clean or not
+```
+
+`resolve: always` alone is short for `always: true` with the default model and effort.
+
+An `own` step must be joined by exactly one later `choose:` or `merge: all` step, cannot say `max_parallel:` nor a `session:` of `reuse` or `fork`, and a flow keeps at most 6 lane worktrees at once, nested forks counted together; a flow that breaks one of these rules stays listed with its problem. Once the winner is kept, the parts are merged, or the run is over, the lane worktrees are removed; archiving the task removes them too.
 
 ## How a step ends
 
@@ -56,3 +323,292 @@ A file that is not valid YAML, or holds a key the format does not have (a misspe
 - `then: goes-on`: Claude is told to end its last reply of the step with a line holding exactly `<verdikt-step-done/>`, once the skill is done and nothing is left to ask you. The next step starts as soon as a reply ends with that line. If Claude asks you a question instead, the flow waits for your answer, and goes on after the reply that ends the step.
 
 Each next step starts a new session of the task, with a fresh conversation and its own model and effort: what a step must know of the earlier ones comes from the task's documents. The page opens the new session, and the session of an ended step links to it. Settings are frozen when the flow starts, so editing the file never changes a run under way.
+
+## When a step fails
+
+A step that fails stops the flow: the step shows in red with its log, and the task shows `Step 2 failed` with **Retry** and **Skip**. Nothing goes on by itself: no step is retried, and there is no way to carry on past a failure without saying so.
+
+- **Retry** plays the step again, as the same step run and round. A script gets the same `VERDIKT_STEP_RUN_ID`, so it can tell it already ran and avoid acting twice.
+- **Skip** ends the step as skipped, with no outputs, and goes on to the step below it in the file; skipping the last step ends the run. A later step that reads an output of a skipped step does not start: the task shows `Step 4 needs the outputs of open-pr, which did not run`, with **Skip**.
+
+A step found running when Verdikt starts, with no process left behind it, reads `Step 2 was interrupted`, with **Retry** and **Skip**. Verdikt never starts a script again by itself; for a script step the banner adds `This step may already have acted.`
+
+## Taking a run in hand
+
+The **…** menu of the flow strip holds:
+
+- **Pause flow**: the step under way ends as it would, and the flow holds before the next one, until **Resume** (on the banner, or **Resume flow** in the menu).
+- **Restart from step…**: picks a step the run played, and opens the same dialog as **Restart the run from here…** on a node of the graph. That step and every step after it play again, with the flow as it was when the run started, and the steps before it keep their results. The dialog lists what replays and lets you change the input of a skill step. The steps played before stay in their old round. Scripts get a new `VERDIKT_STEP_RUN_ID` and may act again. A restart is not offered while a step runs.
+- **Run again with the modified flow…**, once the run is over: a new run of the flow as it reads today (from the base, or your local copy with **Run from**), frozen for it, in the same task. The dialog lists each step: the leading steps that succeeded and did not change are **kept**, with their results, and the rest **runs again** from the first changed step. Kept steps do not run, notify or call their scripts again, and the worktree stays as it is. The earlier run stays as it was; the sidebar numbers the runs (`run 2`) and folds the kept steps into one line (`3 steps from run 1 · kept`).
+- **Run another A/B…**, once the run is over, for a flow whose foreach step goes over a flow input: a new run on the same goal that starts from a step you pick, up to the foreach step, keeping the results of the steps before it. Check the variants to run; an unchecked variant that already ran keeps its result, one that never ran does not run, and **Add a variant** adds one. The dialog warns when the commit or the goal differ from the earlier run.
+- **Stop flow…**: after you confirm, ends the run as canceled: no later step starts and a running script is stopped. A step's session stays open.
+
+**Run this step again**, in the right-click menu of a step's session, plays only that step again, with the same input, once the run waits on it; nothing else moves.
+
+## Where a step goes
+
+By default a step leads to the step below it, and the last step ends the run. A flow that starts with `version: 2` lets a step say where it goes instead; under `version: 1`, the default, a step with `next:` keeps the flow listed with its problem. `next:` names one step id, or `end` to end the run there, or a table that sends each answer of the step to a step:
+
+```yaml
+version: 2
+steps:
+  - skill: implement
+    id: build
+
+  - run: scripts/test.sh
+    id: test
+    next:
+      ok: review # exit code 0 answers "ok"
+      failed: build # any other exit code answers "failed"
+    max: 3 # goes back to build 3 times at most
+
+  - run: scripts/triage.sh # records "$VERDIKT_COMMAND" output outcome=minor
+    id: triage
+    next:
+      minor: end
+      major: review
+
+  - skill: code-review
+    id: review
+```
+
+A step's answer is, in this order: the output named by `answer: ${{ steps.<id>.outputs.<key> }}` (this step's or an earlier one's), the step's own `outcome` output, then `ok` when it succeeded and `failed` when it failed. A script whose step has a `next:` table answers `failed` for a non-zero exit code instead of failing the run; a script that crashed, ran out of time or was stopped still fails it. A step whose answer the table does not list stops the run: the task shows `Step 2 answered "flaky", which its next: does not list` (or `Step 2 gave no answer`) with **Rerun the step**.
+
+A step whose `next:` goes back to an earlier step must say with `max:` how many times in a row it may: from 1 to 99. The count starts again when the run comes into the loop from outside it. Once the limit is reached the run stops, the task shows `Went back to build 3 times, as many as its max: allows`, and **One more round** goes back once more. In a step's `args`, `${{ loop.round }}` stands for how many times the run played that step before (0 the first time); the flow strip shows `round 2` and on, and a step played again replaces the outputs of its earlier round.
+
+`on_fail: { goto: build, max: 3 }` is short for `next: { ok: <the step below>, failed: build }` with `max: 3`. A step has `next:` or `on_fail:`, not both. A step the run did not take shows `skipped` in the flow strip. A `next:` to a step the flow does not have, a way back with no `max:`, a step no other step leads to, or an `answer:` that reads a later step or an output the step does not declare keeps the flow listed with its problem, at its line in the file.
+
+## Ask, or wait for your approval
+
+A step can stop the run until you answer it. An `ask:` step asks a question and runs nothing:
+
+```yaml
+version: 2
+steps:
+  - skill: implement
+    id: build
+    outputs: { pr_url: { type: url } }
+
+  - ask: Open ${{ steps.build.outputs.pr_url }} for review now?
+    id: review
+    fields: # optional values asked with the answer
+      reviewer: { label: Reviewer, required: true }
+      scope: { type: choice, options: [api, web] }
+      note: {} # free text, optional
+    next: # its keys are the buttons
+      open: open-pr
+      later: end
+
+  - run: ./scripts/open-pr.sh
+    id: open-pr
+    confirm: true # shows what it will run, and runs only once approved
+```
+
+When the run reaches the step, it is suspended: the task shows the question and its fields in a banner above the flow strip, the sidebar counts the step among those that need you, and a notification says `Has a question` (behind **A session needs you** in the notification settings). A field is text unless it says `type: choice` with its `options:`; `required: true` keeps the buttons off until it is filled. The keys of `next:` are the buttons, and the one you pick is the step's answer, which chooses where the run goes; without `next:`, the step has one button, **Continue**, and the run goes on below. An `ask:` step takes only `id:`, `fields:`, `notify:`, `next:` and `max:`, and no field is named `outcome`.
+
+The answer is recorded with the step run: a later step reads a field as `${{ steps.review.answer.reviewer }}` and the button picked as `${{ steps.review.answer.outcome }}`; a field left empty is not recorded. A step right after an `ask:` step has no conversation to go on from, so it cannot say `session: reuse` or `fork`.
+
+`confirm: true` on a skill or `run:` step suspends the run before the step starts: the banner shows the prompt the session will get, or the script it will run with the values it reads, and **Approve** starts it while **Reject** ends the run. A step with `confirm: true` has no `foreach:`.
+
+A suspended run stays suspended when you quit Verdikt and open it again, with no time limit; you answer from the task on this device.
+
+## Choose a variant
+
+A `choose:` step keeps one of the variants a `foreach:` step played, and the run goes on with it:
+
+```yaml
+version: 2
+steps:
+  - skill: implement
+    id: build
+    foreach: |
+      claude
+      codex
+
+  - skill: compare
+    id: judge
+    outputs: { choice: { type: text }, reasons: { type: text } }
+
+  - choose: ${{ steps.build.outputs }}
+    id: pick
+    ask: Which one goes on? # a person picks…
+    suggest: ${{ steps.judge.outputs }} # …the judge's pick preselected
+    notify: ./scripts/ask-slack.sh # also asked through a script, see below
+    next:
+      claude: review
+      codex: review
+```
+
+Who answers depends on the keys:
+
+- `ask:` alone: you pick, from a card that lists the variants.
+- `ask:` and `suggest:`: the judge's ranking orders the card, its first variant is preselected, and you confirm or pick another.
+- `answer:` alone: the judge picks and the run goes on without asking anyone. `answer:` takes no `ask:`, `suggest:` or `notify:`.
+
+A judge is any earlier skill or `run:` step that declares, in its `outputs:`, the output it is read from. `${{ steps.judge.outputs }}` reads its `choice` output, and its `reasons` output as the lines under **Why**; `${{ steps.judge.outputs.winner }}` reads the `winner` output as the choice instead. The choice is either one label, or a JSON list in rank order whose entries are `{ "label": "codex", "score": 0.82, "why": "smaller diff" }`; the card shows the rank, the score as a bar and each reason. A judge that alone picks a label no variant has fails the step.
+
+The variant kept gives its outputs to the step run, with its label as `outcome`: a later step reads `${{ steps.pick.outputs.pr_url }}` from the variant kept, and `next:` routes on the label. **End the run** on the card stops the run, as the flow strip's stop does.
+
+### Each variant from the same start
+
+A `foreach:` step that a `choose:` step reads plays every variant from the same start, and only the kept one reaches the steps after the choice:
+
+- Before the first variant, Verdikt snapshots the worktree, tracked files and new ones alike, minus what git ignores, into a ref of its own, `refs/verdikt/runs/<task>/<run>/<step>/start`. Your branch, `HEAD` and the index do not move.
+- After each variant, however it ended, its changes are set aside on a ref beside the start, and the worktree, the task folder and the `state:` paths go back to the start, so the next variant sees none of them.
+- **Keep** merges the kept variant into the worktree as it is, against the start, and brings back its task documents and `state:` paths. If the merge conflicts, the choose step fails and nothing is written; **Retry** tries the Keep again.
+
+Each step a flow plays gets `VERDIKT_RUN` (the run, `r1` for the task's first flow run, `r2` for the next, whatever the flow), `VERDIKT_STEP` (the step id) and `VERDIKT_VARIANT` (the variant's label, empty outside a variant). A variant also gets `VERDIKT_ARTIFACTS_DIR`, the absolute path of its own folder, `.verdikt/runs/<run>/<step>/<slug>` in the worktree, where it writes what a judge should read: a summary, a benchmark, a screenshot. Git ignores `.verdikt/runs/`. The `<slug>` is the label folded to lowercase letters, digits, `.`, `_` and `-`, so `Très rapide` writes to `tres-rapide`; two labels with the same slug, or a label with no letter or digit, fail the step before its first variant. A skill session keeps these values for every later launch, a resume included.
+
+```yaml
+steps:
+  - run: ./scripts/try.sh # writes $VERDIKT_ARTIFACTS_DIR/summary.md
+    id: try
+    foreach: |
+      careful
+      terse
+    keep: artifacts # the default; `none` keeps nothing of the others
+    state:
+      - .cache/bench # goes back to the start after each variant
+
+  - skill: compare
+    id: judge
+    args: "Compare the variants in ${{ steps.try.dir }}: ${{ steps.try.variants }}"
+
+  - choose: ${{ steps.try.outputs }}
+    id: pick
+    ask: Which one goes on?
+    suggest: ${{ steps.judge.outputs }}
+```
+
+- `${{ steps.<id>.dir }}` is the folder of the step's variants, relative to the worktree, `.verdikt/runs/r1/try`.
+- `${{ steps.<id>.variants }}` is a JSON list of the variants, each with its `label`, `status`, `dir` and `outputs`, handed to a skill step as a data block after the prompt. Both refuse a step that is not a variant step.
+- `keep:` on the flow or on the step says what stays of the variants not kept: with `artifacts`, the files of each one's folder become task documents under `variants/<slug>/` of the task folder; with `none`, nothing stays. Their refs go either way. The start ref and the kept variant's ref stay until you archive the task: once the archive has removed its worktree, Verdikt drops every ref under `refs/verdikt/runs/<task>/`.
+- `state:` lists paths of the worktree, relative and inside it, that go back to the start with the rest though git ignores them, such as a cache or a local database.
+
+### A budget for each variant
+
+`budget:` on a variant step gives each variant a limit, in `minutes` from its start, in `tokens` its session spends (input and output, read from its transcript), or both; an item's own `budget` replaces the step's. A `run:` step reads only `minutes`, and so does a variant that runs with Codex, whose tokens Verdikt does not count.
+
+```yaml
+- id: try
+  foreach: ${{ inputs.variants }}
+  skill: implement
+  budget:
+    minutes: 30
+    tokens: 400000
+```
+
+When a variant reaches its budget, it is stopped: its session is turned off, or its script ended. It ends without its required outputs, is set aside like the others, and the run goes on with the next variant. The run records a `budget-reached` event, and a notification, **Budget reached · careful**, opens the variant. The budget is a limit, never a measure: Verdikt shows what you set, `30 min, 400k tokens`, and never what a variant spent.
+
+### Launch and follow the variants
+
+When a flow's `foreach:` list reads one of its inputs, the New task form shows that input as a table of variants, all checked, with **Add a variant**; only the checked ones are played, sent as a JSON list, and with every one unchecked **Launch** stays disabled. The budget each variant gets shows once in the header, `each: 30 min, 400k tokens`, or in a `budget` column when they differ. A **Steps** card, from the file, says which step plays the variants below one after another, each from the same start.
+
+While the step runs, the run's step list shows `try · 3 variants` and `variant 2 of 3`, then one line for each variant with its skill, its model, its state and its time; a variant that ran opens its session. In the sidebar the step is one line, `try · 3 variants`, with each variant under it marked `done`, `working`, `queued`, `failed` or `budget reached`, then `kept` or `not kept` once the choice is made, when each gets the colour of its rank.
+
+A variant that was not kept opens a page of what is left of it: its worktree and its code are gone, but its artifacts stay as task documents under `variants/<slug>/` and its session stays, read only.
+
+## Run another flow: `flow:`
+
+A `flow:` step runs another flow, the sub-flow, as one step of this one:
+
+```yaml
+# .verdikt/flows/ship.yaml
+steps:
+  - skill: implement
+    id: build
+
+  - flow: /final ${{ steps.build.outputs.summary }}
+    id: final
+
+  - skill: tell
+```
+
+The name resolves as the token `/<name>` does in the New task bar: a personal flow wins over a project flow of the same name, `/<namespace>:<name>` names the organisation's flow, and with **Launch from: Local** the copy in your checkout is the one that runs. The text after the name is the sub-flow's text, as if you had typed `/final <text>`, with its references replaced; without text, the sub-flow receives the text of this flow. That text fills the sub-flow's inputs the way it fills them at launch, and a required input it leaves empty fails the step.
+
+The steps of the sub-flow run in its file's order, each with its own agent and session, as they would in a run of their own: the first starts a new session, so the step after a `flow:` step cannot take `session: reuse`. The `flow:` step ends when the sub-flow's last step ends, and its outputs are that last step's: a later step reads `${{ steps.final.outputs.<key> }}`. A sub-flow step that fails fails the `flow:` step, and stopping the run stops its sub-flow too. A secret stays secret: text after the name that reads a secret input or output reaches the sub-flow's first input as a secret one, and an output a sub-flow step declares `secret: true` is secret as an output of the `flow:` step too.
+
+A `flow:` step takes only `id:`, `foreach:`, `max_parallel:`, `next:`, `max:`, `on_fail:` and `answer:`; the agent, model, session and arguments of each step are the sub-flow's own. With `foreach:`, the sub-flow plays once for each item, one after the other, and `${{ item }}` in the text after the name gives each play its item: each play is a variant a `choose:` step ranks like a skill variant, shown as `flow /<name> · <n> steps` on the card. Like any variant, each play starts from the same start and is set aside once it ends, and what stays of the plays not kept follows the flow's `keep:`; a `flow:` step takes no `budget:`, `state:` or `workspace:` of its own.
+
+The sub-flow is frozen with the run, like the flow itself: its file, the bytes of its scripts and its inputs, so editing it during the run changes nothing. A run started again with a changed flow keeps a `flow:` step only when the called file is unchanged too.
+
+A sub-flow runs one level deep. The flow is listed with its problem, and cannot start, when a `flow:` step names a flow that does not exist, names the flow it is in, or names a flow that has a problem of its own or holds a `flow:` step.
+
+The task shows the sub-flow under its step: in the sidebar, the step unfolds into its sub-steps, open while the sub-flow runs; in the task view, the sub-steps sit under the step, each opening its session or its log; in the graph, the sub-flow's steps are drawn in a frame named `final · /final`, while a `flow:` step with `foreach:` stays one node.
+
+## Run a Claude Code workflow: `workflow:`
+
+A `workflow:` step runs one of Claude Code's workflows, an orchestration script of its own agents, as one step of the flow:
+
+```yaml
+# .verdikt/flows/ship-deep.yaml
+steps:
+  - workflow: ship-deep
+    id: deep
+    args: ${{ inputs.goal }}
+
+  - skill: review
+    args: ${{ steps.deep.outputs.result }}
+```
+
+The workflow is the file `<name>.js` beside the flow's file: `.verdikt/flows/ship-deep.js` for a project or personal flow, `flows/ship-deep.js` for a flow of the organisation plugin. The name is a file name, with no space and no `/`, and it does not start with `.` or `__`.
+
+The step opens a new Claude session, which runs the workflow with the Workflow tool, and that workflow alone, without asking for the permission, with the step's `args` as the workflow's arguments. The run stays running while the workflow runs in the background. When the workflow has ended, its result becomes the step's `result` output, as it is when it is text and as JSON otherwise, and the run goes on. A workflow that ended otherwise than completed, or returned nothing, fails the step.
+
+A `workflow:` step takes `id:`, `args:`, `agent:`, `model:`, `effort:`, `foreach:`, `max_parallel:`, `next:`, `max:`, `on_fail:` and `answer:`. It takes no `session:` (it starts a new conversation), no `mcp:`, no `outputs:` (its output is `result`), no `secrets:` and no `then:` (it goes on by itself).
+
+The `.js` is frozen with the run, like the script of a `run:` step, and asked about in the start question like one: a project or organisation workflow runs only once you approved that version. A workflow whose frozen version is no longer approved when its step opens fails the step before any session opens.
+
+Retry and Restart of a `workflow:` step resume its workflow instead of running it from the start: the new session goes on in the conversation of the step's earlier session, and Claude resumes the workflow run that conversation started, so the agents that already finished keep their results. When that conversation is gone, or the workflow has nothing to resume, the workflow starts afresh. A run again starts it afresh too.
+
+Only Claude runs a workflow. A `workflow:` step on Codex, by its `agent:` or by the task's agent, keeps the flow listed with its problem: `Step 2 runs the workflow ship-deep, but Codex can't run a workflow; only Claude does. Use a sub-flow (flow:), whose steps each pick their agent.` A missing `.js` does too.
+
+## Answer from elsewhere: `notify:`
+
+An `ask:` step, a `choose:` step that asks, or a step with `confirm: true` can also send its question through a script of the repo, which answers for you: the first answer, from the app or the script, wins. A notify reaches the person a step asks; it is not another way to answer, so a `choose:` step takes it with `ask:` or `suggest:`, and an `ask:` step with a `required: true` field takes none, since a relayed answer carries no fields.
+
+```yaml
+notify: ./scripts/ask-slack.sh
+# or
+notify:
+  run: ./scripts/ask-slack.sh
+  with: { channel: "#ship" } # handed to the script on stdin
+  secrets: [SLACK_BOT_TOKEN]
+```
+
+The script is frozen at launch and trusted like a `run:` script. When the run is suspended on the step, Verdikt starts it in the task's worktree, with the secrets it names and these variables:
+
+- `VERDIKT_ASK_ID`: the ask the answer is for.
+- `VERDIKT_COMMAND`: the `verdikt` command, which only works in a script or session Verdikt started.
+
+It reads the question on stdin, as JSON:
+
+```json
+{
+  "ask": "choose",
+  "question": "Which one goes on?",
+  "flow": "ship-compare",
+  "run": "0190…",
+  "step": "pick",
+  "with": { "channel": "#ship" },
+  "variants": [
+    {
+      "label": "codex",
+      "rank": 1,
+      "score": 0.82,
+      "why": ["smaller diff"],
+      "kind": "skill",
+      "minutes": 12,
+      "artifacts": []
+    }
+  ]
+}
+```
+
+`ask` is `ask`, `choose` or `confirm`. A variant of a `choose:` step says whether it ran a `skill`, a `script` or a `flow`, and its `minutes` once it ended, rounded up; its `artifacts` stay empty for now. For an `ask:` step the variants are its buttons; for `confirm: true` they are `approve` and `reject`, and `question` is what the step will run, secrets masked. The script answers once it knows:
+
+```sh
+"$VERDIKT_COMMAND" flow answer --ask "$VERDIKT_ASK_ID" --choice codex --by "@ana" --via "Slack #ship" --note "smaller diff"
+```
+
+`--by`, `--via` and `--note` are optional; the task then reads `Kept codex, by @ana, through Slack #ship`. An answer to an ask already answered is refused, and so is a choice the step does not offer. Once the ask is answered, from the app or by the script, Verdikt stops the scripts still waiting (SIGTERM, then SIGKILL after 10 seconds); the script that answered has 10 seconds to exit before it is stopped the same way. Turning the task off stops them all. A script that exits with a non-zero code shows **Notify failed** on the card, and the question stays open in the app.

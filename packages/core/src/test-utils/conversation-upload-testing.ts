@@ -18,6 +18,7 @@ import { ConversationUploadService } from "@repo/core/modules/conversation-uploa
 import { SqliteDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/sqlite-database-dialect.adapter";
 import type { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
+import type { SecretCipher } from "@repo/core/modules/secret-store/adapters/secret-store/secret-store.port";
 import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
 import {
   FAKE_ORGANISATION_ID,
@@ -198,14 +199,26 @@ export async function writeUploadScript(
   );
 }
 
+const PLAIN_CIPHER: SecretCipher = {
+  encrypt: (plain: string) => Promise.resolve<string | null>(plain),
+  decrypt: (cipher: string) => Promise.resolve<string | null>(cipher),
+};
+
+export const LOCKED_CIPHER: SecretCipher = {
+  encrypt: (plain: string) => Promise.resolve<string | null>(plain),
+  decrypt: () => Promise.resolve<string | null>(null),
+};
+
 export async function bootUploads({
   directory,
   api,
   files,
+  cipher = PLAIN_CIPHER,
 }: {
   directory: string;
   api?: ChunkServer;
   files?: SizedConversationFile;
+  cipher?: typeof PLAIN_CIPHER;
 }): Promise<UploadBed> {
   const scriptFile = join(directory, "test-server.json");
   const server = api ?? new ChunkServer(scriptFile);
@@ -220,12 +233,7 @@ export async function bootUploads({
       VERDIKT_DB_PATH: join(directory, "app.db"),
     },
     imports: [
-      CoreSecretStoreModule.forRoot({
-        cipher: {
-          encrypt: (plain: string) => Promise.resolve(plain),
-          decrypt: (cipher: string) => Promise.resolve(cipher),
-        },
-      }),
+      CoreSecretStoreModule.forRoot({ cipher }),
       CoreServerModule.forRoot({ scriptFile }),
       CoreConversationUploadModule,
     ],
@@ -261,6 +269,8 @@ export async function bootUploads({
     const repoId = await repo;
     await commands.execute(
       new CreateTaskCommand({
+        inputs: null,
+        from: "base",
         orgId,
         id: taskId,
         prompt: "Fix the login",

@@ -1,0 +1,111 @@
+import { Inject, Injectable } from "@nestjs/common";
+import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
+import { ClockService } from "@repo/core/modules/clock/clock.service";
+import {
+  FLOW_RUN_REPOSITORY,
+  type FlowRunRepositoryPort,
+} from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
+import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import type { FlowLaunch } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
+import { FlowNewService } from "@repo/core/modules/flow/services/flow-new/flow-new.service";
+import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
+import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
+import { FlowStartCheckService } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
+import type { FlowStart } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
+import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
+import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import {
+  type NewSession,
+  SessionService,
+  type SessionView,
+} from "@repo/core/modules/session/session.service";
+
+@Injectable()
+export class FlowSessionStartService {
+  private readonly logger: LoggerPort;
+
+  public constructor(
+    @Inject(FLOW_RUN_REPOSITORY) private readonly runs: FlowRunRepositoryPort,
+    private readonly sessions: SessionService,
+    private readonly clock: ClockService,
+    private readonly notice: FlowRunNoticeService,
+    private readonly catalog: FlowCatalogService,
+    private readonly scriptSteps: FlowScriptStepService,
+    private readonly startCheck: FlowStartCheckService,
+    private readonly newFlows: FlowNewService,
+    logging: LoggingService,
+  ) {
+    this.logger = logging.child({ context: "flow" });
+  }
+
+  public async created(
+    session: NewSession,
+    launch: FlowLaunch,
+  ): Promise<FlowStart> {
+    await this.startCheck.check(launch);
+    if ((await this.runs.bySessionId(session.id)) !== null) {
+      throw new ArgumentInvalidException(
+        "a flow run already has this session",
+        {
+          metadata: { sessionId: session.id },
+        },
+      );
+    }
+    const at = this.clock.now();
+    const run = FlowRunAggregate.start({
+      id: uuidV7(at),
+      taskId: session.taskId,
+      key: `r${String((await this.runs.ofTasks([session.taskId])).length + 1)}`,
+      sessionId: session.id,
+      ref: launch.ref,
+      source: launch.source,
+      snapshot: launch.flow,
+      parent: null,
+      at,
+    });
+    const refusal = this.scriptSteps.refusalAt(
+      run,
+      run.currentStep()?.seq ?? 0,
+    );
+    if (refusal !== null) {
+      throw new ArgumentInvalidException(refusal);
+    }
+    await this.runs.save(run);
+    await this.newFlows.launched(this.catalog.idOf(launch.ref));
+    const head = run.currentStep();
+    if (head === null || head.sessionId !== session.id) {
+      return { session: null, flowStep: this.scriptSteps.startedHead(run, at) };
+    }
+    let created: SessionView;
+    try {
+      const first = await this.scriptSteps.startAt(run, head.seq);
+      if (first === null) {
+        throw new ArgumentInvalidException(
+          "the workflow of the first step is not approved",
+          { metadata: { sessionId: session.id } },
+        );
+      }
+      created = await this.sessions.create(
+        {
+          ...session,
+          prompt: launch.title,
+          permissionMode: launch.permissionMode,
+        },
+        first,
+      );
+    } catch (error) {
+      await this.runs.delete(run).catch((removal: unknown) => {
+        this.logger.error("the run of a session not created stays recorded", {
+          sessionId: session.id,
+          err: removal,
+        });
+      });
+      throw error;
+    }
+    this.notice.changed(session.id);
+    this.notice.stepStarted(run, { step: head.seq, at });
+    return { session: created, flowStep: null };
+  }
+}

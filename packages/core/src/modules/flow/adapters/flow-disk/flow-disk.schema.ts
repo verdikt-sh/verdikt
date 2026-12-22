@@ -1,3 +1,18 @@
+import { closestWord } from "@repo/core/libs/spelling/closest-word";
+import { keepSchema } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-foreach.schema";
+import { versionProblem } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-route.schema";
+import {
+  NO_SKILL_PROBLEM,
+  STEP_KEYS,
+  STEP_KIND_KEYS,
+  stepSchema,
+} from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-step.schema";
+import {
+  FULL_REASON,
+  INPUT_KEYS,
+  inputsSchema,
+  OUTPUT_KEYS,
+} from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-values.schema";
 import { FlowProblemVO } from "@repo/core/modules/flow/domain/flow-problem/flow-problem.vo";
 import {
   EXCERPT_LINES_AROUND,
@@ -13,7 +28,7 @@ import type {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
   FLOW_PERMISSIONS,
-  TRANSITIONS,
+  FLOW_VERSIONS,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { SESSION_EFFORTS } from "@repo/core/modules/session/session.service";
 import {
@@ -21,70 +36,29 @@ import {
   isMap,
   isNode,
   isScalar,
+  isSeq,
   LineCounter,
   parseDocument,
   type YAMLError,
 } from "yaml";
 import { z } from "zod";
 
-const MAX_KEY_DISTANCE = 2;
-
-const skillStepSchema = z.strictObject({
-  skill: z.string().trim().min(1),
-  args: z.string().trim().min(1).nullable().default(null),
-  transition: z.enum(TRANSITIONS).default("waits"),
-  model: z.string().trim().min(1).nullable().default(null),
-  effort: z.enum(SESSION_EFFORTS).nullable().default(null),
-});
-
-const SKILL_STEP_KEYS: readonly string[] = skillStepSchema
-  .keyof()
-  .options.map((key) => (key === "transition" ? "then" : key));
-
-const NO_SKILL_PROBLEM = "no-skill";
-
-const stepSchema = z
-  .record(z.string(), z.unknown())
-  .transform((raw, context): Step => {
-    if (!("skill" in raw)) {
-      const type = Object.keys(raw).find(
-        (key) => !SKILL_STEP_KEYS.includes(key),
-      );
-      if (type !== undefined) {
-        return { kind: "unknown", type };
-      }
-      context.addIssue({
-        code: "custom",
-        params: { problem: NO_SKILL_PROBLEM },
-      });
-      return z.NEVER;
-    }
-    const { then: transition, ...rest } = raw;
-    const parsed = skillStepSchema.safeParse({ ...rest, transition });
-    if (!parsed.success) {
-      const [issue] = parsed.error.issues;
-      const path = (issue?.path ?? []).map((key) =>
-        key === "transition" ? "then" : key,
-      );
-      if (issue?.code === "unrecognized_keys") {
-        context.addIssue({ code: "unrecognized_keys", keys: issue.keys, path });
-      } else {
-        context.addIssue({
-          code: "custom",
-          message: issue?.message ?? "invalid step",
-          path,
-        });
-      }
-      return z.NEVER;
-    }
-    return { kind: "skill", ...parsed.data };
-  });
-
 const flowSchema = z.strictObject({
+  version: z
+    .union(
+      FLOW_VERSIONS.map((version) => z.literal(version)),
+      "version: is 1 or 2",
+    )
+    .default(1),
   description: z.string().nullable().default(null),
+  inputs: inputsSchema,
   model: z.string().trim().min(1).nullable().default(null),
   effort: z.enum(SESSION_EFFORTS).nullable().default(null),
   permissions: z.enum(FLOW_PERMISSIONS).nullable().default(null),
+  keep: keepSchema,
+  requires: z
+    .array(z.string().trim().min(1, "a command of requires: is not empty"))
+    .default([]),
   steps: z.array(stepSchema).nullable().default(null),
 });
 
@@ -102,37 +76,53 @@ interface Source {
   lines: LineCounter;
 }
 
-function definitionOf(parsed: z.infer<typeof flowSchema>): FlowDefinition {
-  return { ...parsed, steps: parsed.steps ?? [] };
-}
+const ROUTE_KEYS = ["next", "on_fail"] as const;
 
-function distance(from: string, to: string): number {
-  let previous = Array.from({ length: to.length + 1 }, (_, index) => index);
-  for (const [row, letter] of [...from].entries()) {
-    const current = [row + 1];
-    for (const [column, other] of [...to].entries()) {
-      current.push(
-        Math.min(
-          (previous[column + 1] ?? 0) + 1,
-          (current[column] ?? 0) + 1,
-          (previous[column] ?? 0) + (letter === other ? 0 : 1),
-        ),
-      );
-    }
-    previous = current;
-  }
-  return previous[to.length] ?? 0;
-}
-
-function closestKey(key: string, known: readonly string[]): string | null {
-  let best: { key: string; distance: number } | null = null;
-  for (const candidate of known) {
-    const apart = distance(key, candidate);
-    if (apart <= MAX_KEY_DISTANCE && (best === null || apart < best.distance)) {
-      best = { key: candidate, distance: apart };
+function routeSpot(document: Document, index: number): Spot | null {
+  for (const key of ROUTE_KEYS) {
+    const spot = keySpot(document, { path: ["steps", index], key });
+    if (spot !== null) {
+      return spot;
     }
   }
-  return best?.key ?? null;
+  return null;
+}
+
+function placedStep(
+  step: Step,
+  { index, document, source }: { index: number } & Placing,
+): Step {
+  if (step.kind === "unknown") {
+    return step;
+  }
+  const route =
+    step.route === null
+      ? null
+      : {
+          ...step.route,
+          place: spotOrNull(source, routeSpot(document, index)),
+        };
+  const key = STEP_KIND_KEYS[step.kind];
+  return {
+    ...step,
+    place: spotOrNull(source, nodeSpot(document, ["steps", index, key])),
+    route,
+  };
+}
+
+interface Placing {
+  document: Document;
+  source: Source;
+}
+
+function definitionOf(
+  parsed: z.infer<typeof flowSchema>,
+  { document, source }: Placing,
+): FlowDefinition {
+  const steps = (parsed.steps ?? []).map((step, index) =>
+    placedStep(step, { index, document, source }),
+  );
+  return { ...parsed, steps };
 }
 
 function sourceLines(text: string): string[] {
@@ -222,6 +212,23 @@ function spotOrNull(source: Source, spot: Spot | null): ProblemPlace | null {
   return spot === null ? null : placeOf(source, { at: spot, column: false });
 }
 
+function knownKeysAt(path: Path): readonly string[] {
+  if (path.length === 0) {
+    return FLOW_KEYS;
+  }
+  if (path[0] === "inputs") {
+    return INPUT_KEYS;
+  }
+  return path.includes("outputs") ? OUTPUT_KEYS : STEP_KEYS;
+}
+
+function fullReasonOf(issue: z.core.$ZodIssueCustom): string | null {
+  const reason: unknown = issue.params?.reason;
+  return issue.params?.problem === FULL_REASON && typeof reason === "string"
+    ? reason
+    : null;
+}
+
 function shapeProblem(
   error: z.ZodError,
   { document, source }: { document: Document; source: Source },
@@ -230,9 +237,9 @@ function shapeProblem(
   const path = issue?.path ?? [];
   if (issue?.code === "unrecognized_keys") {
     const [key = ""] = issue.keys;
-    const known = path.length === 0 ? FLOW_KEYS : SKILL_STEP_KEYS;
+    const known = knownKeysAt(path);
     return {
-      reason: FlowProblemVO.unknownKeyReason(key, closestKey(key, known)),
+      reason: FlowProblemVO.unknownKeyReason(key, closestWord(key, known)),
       cause: null,
       place: spotOrNull(source, keySpot(document, { path, key })),
       step: null,
@@ -247,6 +254,16 @@ function shapeProblem(
   ) {
     return {
       reason: FlowProblemVO.noSkillReason(step),
+      cause: null,
+      place: spotOrNull(source, nodeSpot(document, path)),
+      step: null,
+      files: null,
+    };
+  }
+  const reason = issue?.code === "custom" ? fullReasonOf(issue) : null;
+  if (reason !== null) {
+    return {
+      reason,
       cause: null,
       place: spotOrNull(source, nodeSpot(document, path)),
       step: null,
@@ -284,12 +301,36 @@ export function flowFileOf(
     };
   }
   const parsed = flowSchema.safeParse(document.toJS() ?? {});
-  return parsed.success
-    ? { name, file, definition: definitionOf(parsed.data), problem: null }
-    : {
-        name,
-        file,
-        definition: null,
-        problem: shapeProblem(parsed.error, { document, source }),
-      };
+  if (!parsed.success) {
+    return {
+      name,
+      file,
+      definition: null,
+      problem: shapeProblem(parsed.error, { document, source }),
+    };
+  }
+  const definition = definitionOf(parsed.data, { document, source });
+  const problem = versionProblem(definition, (index) =>
+    spotOrNull(source, routeSpot(document, index)),
+  );
+  return problem === null
+    ? { name, file, definition, problem: null }
+    : { name, file, definition: null, problem };
+}
+
+export function stepTextsOf(text: string): string[] {
+  const document = parseDocument(text);
+  const steps: unknown =
+    document.errors.length > 0 ? null : document.get("steps", true);
+  if (!isSeq(steps)) {
+    return [];
+  }
+  return steps.items.flatMap((item) => {
+    if (!isNode(item) || !item.range) {
+      return [];
+    }
+    const [start, end] = item.range;
+    const lineStart = text.lastIndexOf("\n", start - 1) + 1;
+    return [text.slice(lineStart, end).trimEnd()];
+  });
 }

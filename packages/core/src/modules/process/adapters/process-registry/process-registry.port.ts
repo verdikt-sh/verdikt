@@ -17,7 +17,15 @@ export interface ProcessOwner {
     | "worktree-files"
     | "account-name"
     | "problem-report"
-    | "load";
+    | "load"
+    | "flow-step"
+    | "flow-suggest"
+    | "flow-refresh"
+    | "flow-notify"
+    | "flow-step-test"
+    | "mcp-server"
+    | "variant-clone"
+    | "lane-worktree";
   id: string;
 }
 

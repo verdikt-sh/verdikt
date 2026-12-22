@@ -10,10 +10,12 @@ import type { PickUpRepoResponseDto } from "@repo/core/modules/team/queries/pick
 import { ReadMemberDocumentBytesQuery } from "@repo/core/modules/team/queries/read-member-document-bytes/read-member-document-bytes.query";
 import { ReadMemberDocumentQuery } from "@repo/core/modules/team/queries/read-member-document/read-member-document.query";
 import type {
+  CardActivity as CoreActivity,
   Card as CoreCard,
   MemberTaskRead,
 } from "@repo/core/modules/team/team.service";
 import type {
+  ActivityFlow,
   Board,
   Card,
   MemberDocumentPath,
@@ -25,6 +27,7 @@ import type {
   PickUpRepo,
   PickUpRepoInput,
   ReadMemberDocumentInput,
+  TaskActivity,
 } from "@repo/sdk";
 
 export { toFileRead as toMemberDocumentRead } from "@repo/host/rpc/mappers/document.mapper";
@@ -42,6 +45,30 @@ function toCard(card: CoreCard): Card {
     documents: card.documents,
     openComments: card.openComments,
     changedAt: card.changedAt.toISOString(),
+    activity: card.activity === null ? null : toTaskActivity(card.activity),
+  };
+}
+
+function toActivityFlow(flow: NonNullable<CoreActivity["flow"]>): ActivityFlow {
+  return {
+    name: flow.name,
+    personal: flow.personal,
+    status: flow.status,
+    step: flow.step,
+    round: flow.round,
+    index: flow.index,
+    count: flow.count,
+  };
+}
+
+function toTaskActivity(activity: CoreActivity): TaskActivity {
+  return {
+    flow: activity.flow === null ? null : toActivityFlow(activity.flow),
+    sessions: activity.sessions,
+    working: activity.working,
+    needsInput: activity.needsInput,
+    failed: activity.failed,
+    unread: activity.unread,
   };
 }
 

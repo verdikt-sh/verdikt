@@ -19,9 +19,12 @@ import type {
   ListUncommittedResponseDto,
 } from "@repo/core/modules/archive/queries/list-uncommitted/list-uncommitted.response.dto";
 import { MoveTaskToOrganisationCommand } from "@repo/core/modules/sync/commands/move-task-to-organisation/move-task-to-organisation.command";
+import { ChangeFlowCommand } from "@repo/core/modules/task/commands/change-flow/change-flow.command";
 import { CreateTaskCommand } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import type { CreateTaskResponseDto } from "@repo/core/modules/task/commands/create-task/create-task.response.dto";
 import { MoveTaskCommand } from "@repo/core/modules/task/commands/move-task/move-task.command";
+import { NewFlowCommand } from "@repo/core/modules/task/commands/new-flow/new-flow.command";
+import type { NewFlowTaskResponseDto } from "@repo/core/modules/task/commands/new-flow/new-flow.response.dto";
 import { PinTaskCommand } from "@repo/core/modules/task/commands/pin-task/pin-task.command";
 import { RenameTaskCommand } from "@repo/core/modules/task/commands/rename-task/rename-task.command";
 import { TurnTaskCommand } from "@repo/core/modules/task/commands/turn-task/turn-task.command";
@@ -33,13 +36,21 @@ import type {
   ListArchivedResponseDto,
 } from "@repo/core/modules/task/queries/list-archived/list-archived.response.dto";
 import { ListTasksQuery } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query";
-import type { ListTasksResponseDto } from "@repo/core/modules/task/queries/list-tasks/list-tasks.response.dto";
+import type {
+  ListTasksResponseDto,
+  ListTasksTaskDto,
+} from "@repo/core/modules/task/queries/list-tasks/list-tasks.response.dto";
+import {
+  toSessionTarget,
+  toStepRunTarget,
+} from "@repo/host/rpc/mappers/flow.mapper";
 import type {
   ArchiveOutcome,
   ArchiveTaskInput,
   ArchivedList,
   ArchivedSession,
   ArchivedTask,
+  CreatedTask,
   CreateTaskInput,
   MoveTaskInput,
   MoveTaskToOrganisationInput,
@@ -62,10 +73,15 @@ import type {
   Worktree,
   WorktreePresence,
 } from "@repo/sdk";
+import type {
+  ChangeFlowInput,
+  NewFlowInput,
+  NewFlowTask,
+} from "@repo/sdk/task";
 
-type CoreWorktree = CreateTaskResponseDto["worktree"];
+type CoreWorktree = ListTasksTaskDto["worktree"];
 
-type CoreSession = CreateTaskResponseDto["sessions"][number];
+type CoreSession = ListTasksTaskDto["sessions"][number];
 
 function toTaskSession(session: CoreSession): Session {
   return {
@@ -91,7 +107,7 @@ export function toListTasksQuery(): ListTasksQuery {
   return new ListTasksQuery();
 }
 
-export function toTask(task: CreateTaskResponseDto): Task {
+export function toTask(task: ListTasksTaskDto): Task {
   return {
     id: task.id,
     title: task.title,
@@ -103,6 +119,27 @@ export function toTask(task: CreateTaskResponseDto): Task {
     branch: task.branch,
     worktree: toWorktree(task.worktree),
     state: task.state,
+  };
+}
+
+export function toCreatedTask(task: CreateTaskResponseDto): CreatedTask {
+  return {
+    id: task.id,
+    title: task.title,
+    orgId: task.orgId,
+    pinned: task.pinned,
+    pickedUp: task.pickedUp,
+    sessions: task.sessions.map((session) => toTaskSession(session)),
+    repoName: task.repoName,
+    branch: task.branch,
+    worktree: toWorktree(task.worktree),
+    state: task.state,
+    flowStep:
+      task.flowStep === null
+        ? null
+        : task.flowStep.kind === "session"
+          ? toSessionTarget(task.flowStep)
+          : toStepRunTarget(task.flowStep),
   };
 }
 
@@ -155,6 +192,8 @@ export function toCreateTaskCommand(input: CreateTaskInput): CreateTaskCommand {
     orgId: input.orgId,
     id: input.id,
     prompt: input.prompt,
+    inputs: input.inputs === null ? null : { ...input.inputs },
+    from: input.from,
     repoId: input.repoId,
     session: {
       id: input.session.id,
@@ -164,6 +203,63 @@ export function toCreateTaskCommand(input: CreateTaskInput): CreateTaskCommand {
       fastMode: input.session.fastMode,
     },
   });
+}
+
+export function toChangeFlowCommand(input: ChangeFlowInput): ChangeFlowCommand {
+  return new ChangeFlowCommand({
+    orgId: input.orgId,
+    id: input.id,
+    flowId: input.flowId,
+    request: input.request,
+    session: {
+      id: input.session.id,
+      model: input.session.model,
+      effort: input.session.effort,
+      permissionMode: input.session.permissionMode,
+      fastMode: input.session.fastMode,
+    },
+  });
+}
+
+export function toNewFlowCommand(input: NewFlowInput): NewFlowCommand {
+  return new NewFlowCommand({
+    orgId: input.orgId,
+    id: input.id,
+    repoId: input.repoId,
+    level: input.level,
+    name: input.name,
+    from: input.from,
+    request: input.request,
+    session: {
+      id: input.session.id,
+      model: input.session.model,
+      effort: input.session.effort,
+      permissionMode: input.session.permissionMode,
+      fastMode: input.session.fastMode,
+    },
+  });
+}
+
+export function toNewFlowTask(task: NewFlowTaskResponseDto): NewFlowTask {
+  return {
+    id: task.id,
+    title: task.title,
+    orgId: task.orgId,
+    pinned: task.pinned,
+    pickedUp: task.pickedUp,
+    sessions: task.sessions.map((session) => toTaskSession(session)),
+    repoName: task.repoName,
+    branch: task.branch,
+    worktree: toWorktree(task.worktree),
+    state: task.state,
+    flowStep:
+      task.flowStep === null
+        ? null
+        : task.flowStep.kind === "session"
+          ? toSessionTarget(task.flowStep)
+          : toStepRunTarget(task.flowStep),
+    flowId: task.flowId,
+  };
 }
 
 export function toRenameTaskCommand(input: RenameTaskInput): RenameTaskCommand {

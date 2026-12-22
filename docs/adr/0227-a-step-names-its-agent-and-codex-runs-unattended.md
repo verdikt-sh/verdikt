@@ -1,0 +1,19 @@
+---
+status: accepted
+---
+
+# 0227 — A step names its agent, and Codex runs unattended
+
+A skill step of a flow may run with another agent than Claude, named with `agent:`. Claude talks back to Verdikt through hooks while a person can reply to it in the terminal; Codex has no hooks Verdikt can use, and a flow must still learn when its step is done, what it replied and which outputs it gave.
+
+**A session keeps its agent.** The session table gets an `agent` column (migration 0088); a session made for a step takes the step's agent, any other session takes the task's agent, Claude. A row written before this column, or holding an agent Verdikt does not know, reads as Claude.
+
+**A variant may name its own agent.** An item of the list a variant step runs over may hold `agent:`, which replaces the step's for that variant; when it changes the agent and names no `model`, the variant runs with that agent's default model, since a model belongs to one agent. A list may come from an earlier step, so the variant is checked when it starts: it fails, and the others go on, when the agent is unknown or cannot do what the step asks (MCP servers, going on from a conversation). A Codex variant has no `tokens` budget: Verdikt reads no usage from Codex, so only `minutes` stops it, as for a script. The agent that resolves a merge step's conflicts is the task's.
+
+**A Codex session runs `codex exec` once, with nobody at its terminal.** It starts in the step's terminal like Claude, so its output stays readable there, but it asks no question and waits for no approval: `--sandbox` follows the session's permission mode (`workspace-write`, `danger-full-access` for full access, `read-only` while the task folder is locked), `-m` names the step's model unless it is `default`, and `-c` passes the effort and the agent instruction, the step's instruction and a note that nobody is at its terminal to take a question or an approval. A Codex session that already started does not start again: retrying the step makes a new session.
+
+**Its closing message follows a schema, written to a file Verdikt reads once it exits.** Before the start, the session writes the JSON Schema of `{ reply, outputs }`, with one nullable string per output the step declares, and passes it with `--output-schema`; `-o` names the file of its closing message. Both files sit in `codex-sessions/` beside `app.db`, are written for the user only, are removed once the process ends, and whatever a quit or a crash left there is removed when the host starts. When the process exits cleanly, each non-null output is read with the rules of the `verdikt output` command a Claude step runs, so a key the step does not declare or a value too large is left out, and a required output left out or null holds the step as it holds a Claude step that never posted it; the reply ends the step's reply like Claude's last message: the step goes on when it carries the done marker, and waits otherwise. A failed exit or a closing message that cannot be read ends the reply with no message, so the step waits. Each of these is logged with its cause, since nobody saw it at the terminal.
+
+**The skill's file is named in the prompt, found when the step starts.** Codex does not know Claude's skills, so the prompt tells it to read the step's `SKILL.md` first, then gives the step's prompt as is. The file is looked for when the session starts, not when it is made, since a task's first session is made before its worktree exists: the organisation plugin's skills for a namespaced name, then the personal skills, then the project's skills in the worktree the step runs in, the task's or its lane's. A step whose skill has no file there does not start.
+
+Set aside: MCP servers, resuming a conversation and hooks for Codex; agents beyond Claude and Codex; checking the flags against a real `codex` before it is installed here.

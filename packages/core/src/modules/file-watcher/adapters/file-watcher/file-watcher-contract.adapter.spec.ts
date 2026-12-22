@@ -134,6 +134,34 @@ describe.each([
     expect(signals).toEqual([]);
   });
 
+  it("with a depth, asks about a file that deep in a subfolder by its path from the folder, and about nothing deeper", async () => {
+    const asked: string[] = [];
+    const watch = await watcher.port.watch({
+      folder: watcher.folder,
+      depth: 2,
+      keep: (path) => {
+        asked.push(path);
+        return path.startsWith("variants/") && keepsDocuments(path);
+      },
+      onSignal: (signal) => {
+        signals.push(signal);
+      },
+    });
+    if (watch === null) throw new Error("the folder could not be watched");
+    watches.push(watch);
+
+    await watcher.write("variants/terse/a/deep.md");
+    await watcher.quiet();
+    expect(signals).toEqual([]);
+    await watcher.write("variants/terse/plan.md");
+
+    await vi.waitFor(() => {
+      expect(signals).toContain("changed");
+    }, SIGNAL_TIMEOUT);
+    expect(asked).toContain("variants/terse/plan.md");
+    expect(asked).not.toContain("variants/terse/a/deep.md");
+  });
+
   it("signals nothing once stopped", async () => {
     const watch = await watchFolder();
 

@@ -32,6 +32,7 @@ import {
   skillListQuery,
   taskListQuery,
 } from "~/lib/host-queries";
+import { validateNewTaskSearch } from "~/lib/new-task-search";
 
 const host = vi.hoisted(() => ({
   listTasks: vi.fn<() => Promise<unknown>>(),
@@ -44,6 +45,11 @@ const host = vi.hoisted(() => ({
   findClaudeCode: vi.fn<() => Promise<unknown>>(),
   listModels: vi.fn<() => Promise<unknown>>(),
   refreshPlugin: vi.fn<() => Promise<unknown>>(),
+  prepare: vi.fn<(input: unknown) => Promise<unknown>>(),
+  trust: vi.fn<(input: unknown) => Promise<unknown>>(),
+  signIn: vi.fn<(input: unknown) => Promise<unknown>>(),
+  signInSettled: vi.fn<(input: unknown) => Promise<unknown>>(),
+  listFlows: vi.fn<() => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -65,6 +71,15 @@ vi.mock("~/lib/host", async () => {
       models: () => host.listModels(),
     },
     organisationPlugin: { refresh: () => host.refreshPlugin() },
+    flow: {
+      list: () => host.listFlows(),
+      prepare: (input: unknown) => host.prepare(input),
+      trust: (input: unknown) => host.trust(input),
+    },
+    mcpServer: {
+      signIn: (input: unknown) => host.signIn(input),
+      signInSettled: (input: unknown) => host.signInSettled(input),
+    },
   };
   return fakeHost(client as never);
 });
@@ -149,7 +164,15 @@ beforeEach(() => {
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
   for (const call of Object.values(host)) call.mockReset();
   host.listTasks.mockReturnValue(new Promise(() => undefined));
+  host.prepare.mockResolvedValue({
+    refused: null,
+    missing: [],
+    secrets: [],
+    signIns: [],
+    questions: [],
+  });
   host.listRepos.mockReturnValue(new Promise(() => undefined));
+  host.listFlows.mockResolvedValue({ flows: [] });
   host.getPreferences.mockReturnValue(new Promise(() => undefined));
   host.setPreference.mockResolvedValue(null);
   host.refreshPlugin.mockResolvedValue(null);
@@ -179,6 +202,7 @@ type Opening = {
   models?: ClaudeModels | null;
   flows?: FlowList | null;
   draft?: "kept" | "emptied";
+  search?: string;
 };
 
 async function openNewTask({
@@ -188,6 +212,7 @@ async function openNewTask({
   models = MODELS,
   flows = null,
   draft = "emptied",
+  search = "",
 }: Opening = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -216,13 +241,21 @@ async function openNewTask({
       </TooltipProvider>
     ),
   });
+  const appRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    id: "_app",
+    component: Outlet,
+  });
   const router = createRouter({
     routeTree: rootRoute.addChildren([
-      createRoute({
-        getParentRoute: () => rootRoute,
-        path: "/new-task",
-        component: NewTaskContainer,
-      }),
+      appRoute.addChildren([
+        createRoute({
+          getParentRoute: () => appRoute,
+          path: "/new-task",
+          validateSearch: validateNewTaskSearch,
+          component: NewTaskContainer,
+        }),
+      ]),
       createRoute({
         getParentRoute: () => rootRoute,
         path: "/tasks/$taskId/sessions/$sessionId",
@@ -230,11 +263,16 @@ async function openNewTask({
       }),
       createRoute({
         getParentRoute: () => rootRoute,
+        path: "/tasks/$taskId/runs/$runId/steps/$seq",
+        component: () => <p>Step</p>,
+      }),
+      createRoute({
+        getParentRoute: () => rootRoute,
         path: "/",
         component: () => <p>Home</p>,
       }),
     ]),
-    history: createMemoryHistory({ initialEntries: ["/new-task"] }),
+    history: createMemoryHistory({ initialEntries: [`/new-task${search}`] }),
   });
   const view = render(
     <QueryClientProvider client={queryClient}>
@@ -320,10 +358,13 @@ it("warns that a local draft may be missing from the task's worktree, and still 
     stepCount: 1,
     launchable: true,
     problem: null,
-    draft: true,
+    local: { files: 1, only: true },
   } as const;
   host.create.mockReturnValue(new Promise(() => undefined));
-  const { prompt } = await openNewTask({ flows: { flows: [spike] } });
+  const { prompt } = await openNewTask({
+    flows: { flows: [spike] },
+    search: "?flow=none",
+  });
   fireEvent.change(prompt, { target: { value: "/spike the cache" } });
 
   expect(screen.getByRole("status")).toHaveTextContent(
@@ -335,6 +376,174 @@ it("warns that a local draft may be missing from the task's worktree, and still 
       expect.objectContaining({ prompt: "/spike the cache" }),
     );
   });
+});
+
+const CHECKED = {
+  id: "project:/code/platform:checked",
+  token: "/checked",
+  name: "checked",
+  description: null,
+  level: "project",
+  repoPath: "/code/platform",
+  stepCount: 2,
+  launchable: true,
+  problem: null,
+  local: null,
+} as const;
+
+const CHECK_QUESTION = {
+  level: "project",
+  root: "/code/platform",
+  script: "scripts/check.sh",
+  reason: "new",
+  fingerprint: "abc",
+  content: "#!/bin/sh\nexit 0\n",
+  diff: null,
+} as const;
+
+it("asks once about the scripts of a flow, then approves them, creates the task and opens its first step", async () => {
+  host.prepare.mockResolvedValue({
+    refused: null,
+    missing: [],
+    secrets: [],
+    signIns: [],
+    questions: [CHECK_QUESTION],
+  });
+  host.trust.mockResolvedValue({ trusted: 1 });
+  host.create.mockImplementation((input) =>
+    Promise.resolve({
+      ...(input as object),
+      flowStep: { kind: "step", runId: "run-1", seq: 0 },
+    }),
+  );
+  const { prompt, pathname } = await openNewTask({
+    flows: { flows: [CHECKED] },
+    search: "?flow=none",
+  });
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+  fireEvent.click(launchButton());
+
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog).toHaveTextContent("Run the script of this flow?");
+  expect(host.create).not.toHaveBeenCalled();
+  expect(host.prepare).toHaveBeenCalledWith(
+    expect.objectContaining({
+      repoId: PLATFORM.id,
+      prompt: "/checked the logout",
+    }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Trust and start/u }));
+
+  await vi.waitFor(() => {
+    expect(pathname()).toMatch(/\/runs\/run-1\/steps\/0$/u);
+  });
+  expect(host.trust).toHaveBeenCalledWith(
+    expect.objectContaining({ questions: [CHECK_QUESTION] }),
+  );
+});
+
+it("opens the first step of a flow the host started though the flow list had not loaded it yet", async () => {
+  host.create.mockImplementation((input) =>
+    Promise.resolve({
+      ...(input as object),
+      flowStep: { kind: "step", runId: "run-1", seq: 0 },
+    }),
+  );
+  const { prompt, pathname } = await openNewTask({ flows: { flows: [] } });
+  fireEvent.change(prompt, { target: { value: "/piped the logout" } });
+  fireEvent.click(launchButton());
+
+  await vi.waitFor(() => {
+    expect(pathname()).toMatch(/\/runs\/run-1\/steps\/0$/u);
+  });
+  expect(host.prepare).not.toHaveBeenCalled();
+});
+
+it("creates nothing and gives the prompt back when the question of a flow is cancelled", async () => {
+  host.prepare.mockResolvedValue({
+    refused: null,
+    missing: ["jq"],
+    secrets: [],
+    signIns: [],
+    questions: [],
+  });
+  const { prompt } = await openNewTask({
+    flows: { flows: [CHECKED] },
+    search: "?flow=none",
+  });
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+  fireEvent.click(launchButton());
+
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog).toHaveTextContent(
+    "This flow requires a command Verdikt cannot find",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+  await vi.waitFor(() => {
+    expect(screen.getByRole("textbox", { name: "Prompt" })).toHaveTextContent(
+      "/checked the logout",
+    );
+  });
+  expect(host.create).not.toHaveBeenCalled();
+  expect(host.trust).not.toHaveBeenCalled();
+});
+
+it("opens the sign-in page of an MCP server a flow uses, then creates the task once the server is signed in", async () => {
+  const linear = { server: "linear", url: "https://mcp.linear.app/mcp" };
+  host.prepare
+    .mockResolvedValueOnce({
+      refused: null,
+      missing: [],
+      secrets: [],
+      signIns: [{ ...linear, signedIn: false }],
+      questions: [],
+    })
+    .mockResolvedValueOnce({
+      refused: null,
+      missing: [],
+      secrets: [],
+      signIns: [{ ...linear, signedIn: true }],
+      questions: [],
+    });
+  host.signIn.mockResolvedValue({
+    state: "opened",
+    url: "https://linear.app/oauth/authorize?state=s",
+  });
+  host.signInSettled.mockResolvedValue({ signedIn: true });
+  host.create.mockImplementation((input) =>
+    Promise.resolve({
+      ...(input as object),
+      flowStep: { kind: "step", runId: "run-1", seq: 0 },
+    }),
+  );
+  const opened = vi.spyOn(window, "open").mockReturnValue(null);
+  const { prompt, pathname } = await openNewTask({
+    flows: { flows: [CHECKED] },
+    search: "?flow=none",
+  });
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+  fireEvent.click(launchButton());
+
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog).toHaveTextContent("needs you to sign in to a server");
+  expect(host.create).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Sign in to linear" }));
+
+  await vi.waitFor(() => {
+    expect(pathname()).toMatch(/\/runs\/run-1\/steps\/0$/u);
+  });
+  expect(host.signIn).toHaveBeenCalledWith(
+    expect.objectContaining({
+      server: "linear",
+      prompt: "/checked the logout",
+    }),
+  );
+  expect(opened).toHaveBeenCalledWith(
+    "https://linear.app/oauth/authorize?state=s",
+    "_blank",
+    "noopener",
+  );
 });
 
 it("says it needs Claude Code in place of its form when Claude Code is missing, and launches nothing", async () => {
@@ -404,8 +613,10 @@ it("launches with ⌘↵: the task is at the top of the list at once with its fi
   expect(input).toEqual({
     id: expect.stringMatching(UUID_V7),
     prompt: "\nFix the login\nIt fails on Safari.",
+    inputs: null,
     repoId: PLATFORM.id,
     orgId: null,
+    from: "base",
     session: {
       id: expect.stringMatching(UUID_V7),
       model: "opus",
@@ -542,7 +753,7 @@ it("takes the task out of the list, says why, comes back to New task and gives t
 });
 
 it("says the repositories are loading, without offering a repo yet", async () => {
-  await openNewTask({ repos: null });
+  await openNewTask({ repos: null, search: "?flow=none" });
 
   expect(
     screen.getByRole("button", { name: "Repository: Loading repositories…" }),
@@ -754,7 +965,7 @@ it("goes back to the mode the host kept, and says so, when it refuses the one pi
 });
 
 it("says the choices are loading while the host has not answered, and offers to load them again when it failed", async () => {
-  host.getPreferences.mockRejectedValueOnce(new Error("lost"));
+  host.getPreferences.mockRejectedValue(new Error("lost"));
   await openNewTask({ preferences: null });
   const menu = await screen.findByRole("button", {
     name: "Model: Could not be loaded",

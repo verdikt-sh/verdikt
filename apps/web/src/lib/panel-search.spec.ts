@@ -87,6 +87,15 @@ describe("validatePanelSearch", () => {
     });
   });
 
+  it("reads the variant a file is compared with as a single name", () => {
+    expect(panel.validatePanelSearch({ cmp: "terse" })).toEqual({
+      cmp: "terse",
+    });
+    expect(panel.validatePanelSearch({ cmp: "../terse" })).toEqual({});
+    expect(panel.validatePanelSearch({ cmp: ".." })).toEqual({});
+    expect(panel.validatePanelSearch({ cmp: "" })).toEqual({});
+  });
+
   it("ignores the comment column a link from an older version asks for", () => {
     expect(panel.validatePanelSearch({ doc: "a.md", cc: 1 })).toEqual({
       tabs: ["a.md"],
@@ -125,6 +134,7 @@ it("writes each key it is given out of a search, and picks the ones set", () => 
     at: undefined,
     dv: undefined,
     lines: undefined,
+    cmp: undefined,
   });
   expect(
     panel.picked(
@@ -137,6 +147,7 @@ it("writes each key it is given out of a search, and picks the ones set", () => 
 it("keeps every key of the panel but the full page", () => {
   expect(panel.PANEL_KEYS.toSorted()).toEqual([
     "at",
+    "cmp",
     "doc",
     "dv",
     "dw",

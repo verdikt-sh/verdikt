@@ -37,8 +37,6 @@ import { FakeSkillUseShelf } from "@repo/core/modules/server/adapters/server-api
 import type {
   AcceptAccessLinkInput,
   AcceptAccessLinkRefusal,
-  AppendedSkillUses,
-  AppendSkillUsesRefusal,
   Device,
   DevicesSignedOut,
   ConversationChunkUpload,
@@ -71,7 +69,6 @@ import type {
   SignInInput,
   SignInRefusal,
   SignOutDeviceRefusal,
-  SharedSkillUse,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import type {
   ServerCompatibility,
@@ -90,9 +87,9 @@ export class FakeServerApiAdapter implements ServerApiPort {
     this.ledger.rowsOf(orgId, "document"),
   );
   private readonly conversations = new FakeConversationShelf();
-  private readonly skillUses = new FakeSkillUseShelf();
   private readonly frictions = new FakeFrictionShelf();
   public readonly load = new FakeLoadShelf((key) => this.member(key));
+  public readonly skillUses = new FakeSkillUseShelf((key) => this.member(key));
   public readonly insights = new FakeInsightsShelf({
     actor: (key) => this.actor(key),
     member: (key) => this.member(key),
@@ -381,15 +378,6 @@ export class FakeServerApiAdapter implements ServerApiPort {
   ): Promise<ServerAnswer<null, PutConversationChunkRefusal>> {
     return this.asMember(session, (granted) =>
       this.conversations.put(granted, chunk),
-    );
-  }
-
-  public async appendSkillUses(
-    session: SessionKey,
-    uses: readonly SharedSkillUse[],
-  ): Promise<ServerAnswer<AppendedSkillUses, AppendSkillUsesRefusal>> {
-    return this.asMember(session, (granted) =>
-      this.skillUses.answer(granted, uses),
     );
   }
 

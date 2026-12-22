@@ -65,6 +65,7 @@ export class BoardViewDomainService {
       documents: card.documents,
       openComments: card.openComments,
       changedAt: card.changedAt.toISOString(),
+      activity: card.activity,
     };
   }
 }

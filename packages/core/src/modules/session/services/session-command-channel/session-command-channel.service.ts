@@ -1,0 +1,83 @@
+import { randomBytes } from "node:crypto";
+
+import { Inject, Injectable } from "@nestjs/common";
+import {
+  HOOK_RECEIVER_PORT,
+  type HookReceiverPort,
+  type OnAnswerArrival,
+  type OnOutputArrival,
+} from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
+import {
+  type StepOutput,
+  StepOutputDomainService,
+} from "@repo/core/modules/session/domain/services/step-output/step-output.domain-service";
+import {
+  HOOK_TOKEN_VARIABLE,
+  HOOK_URL_VARIABLE,
+} from "@repo/core/modules/session/domain/session/session.types";
+import { SessionHooksService } from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
+import { SessionPluginsService } from "@repo/core/modules/session/services/session-plugins/session-plugins.service";
+
+const TOKEN_BYTES = 32;
+
+export interface CommandChannelInput {
+  declared: readonly string[] | null;
+  onOutput: (output: StepOutput) => void;
+  onAnswer: OnAnswerArrival | null;
+}
+
+export interface CommandChannel {
+  env: Record<string, string>;
+  close: () => void;
+}
+
+@Injectable()
+export class SessionCommandChannelService {
+  public constructor(
+    @Inject(HOOK_RECEIVER_PORT) private readonly receiver: HookReceiverPort,
+    private readonly hooks: SessionHooksService,
+    private readonly plugins: SessionPluginsService,
+    private readonly outputs: StepOutputDomainService,
+  ) {}
+
+  public async open(input: CommandChannelInput): Promise<CommandChannel> {
+    const [url, command] = await Promise.all([
+      this.hooks.listen(),
+      this.plugins.commandEnv(),
+    ]);
+    if (url === null) {
+      return { env: command, close: () => undefined };
+    }
+    const token = randomBytes(TOKEN_BYTES).toString("base64url");
+    this.receiver.admitChannel(token, {
+      onOutput: this.arrivals(input),
+      onAnswer: input.onAnswer,
+    });
+    return {
+      env: {
+        ...command,
+        [HOOK_URL_VARIABLE]: url,
+        [HOOK_TOKEN_VARIABLE]: token,
+      },
+      close: () => {
+        this.receiver.revoke(token);
+      },
+    };
+  }
+
+  private arrivals({
+    declared,
+    onOutput,
+  }: CommandChannelInput): OnOutputArrival {
+    const keys = new Set<string>();
+    return (text) => {
+      const read = this.outputs.read({ text, keys, declared });
+      if (read.output === null) {
+        return { accepted: false, refusal: read.refusal, reason: read.reason };
+      }
+      keys.add(read.output.key);
+      onOutput(read.output);
+      return { accepted: true, refusal: null };
+    };
+  }
+}

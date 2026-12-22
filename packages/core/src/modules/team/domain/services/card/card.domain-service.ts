@@ -1,5 +1,8 @@
 import { Injectable } from "@nestjs/common";
-import type { Card } from "@repo/core/modules/team/domain/board/board.types";
+import type {
+  Card,
+  CardActivity,
+} from "@repo/core/modules/team/domain/board/board.types";
 
 export interface CardSource {
   taskId: string;
@@ -8,6 +11,7 @@ export interface CardSource {
   createdAt: Date;
   documentsUpdatedAt: readonly Date[];
   openThreads: Iterable<number>;
+  activity: CardActivity | null;
 }
 
 @Injectable()
@@ -19,6 +23,7 @@ export class CardDomainService {
     createdAt,
     documentsUpdatedAt,
     openThreads,
+    activity,
   }: CardSource): Card {
     let changedAt: Date | null = null;
     for (const updatedAt of documentsUpdatedAt) {
@@ -37,6 +42,7 @@ export class CardDomainService {
       documents: documentsUpdatedAt.length,
       openComments,
       changedAt: changedAt ?? createdAt,
+      activity,
     };
   }
 }

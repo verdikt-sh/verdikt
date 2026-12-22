@@ -1,6 +1,7 @@
 import { dirname, resolve } from "node:path";
 
 import { GitAddFailureClient } from "@repo/core/modules/git/adapters/git/git-add-failure.client";
+import { GitCommitClient } from "@repo/core/modules/git/adapters/git/git-commit.client";
 import {
   GitExecutableClient,
   MAX_BYTES,
@@ -18,19 +19,26 @@ import {
   remoteUrlsOf,
 } from "@repo/core/modules/git/adapters/git/git-remotes.mapper";
 import { GitTreeClient } from "@repo/core/modules/git/adapters/git/git-tree.client";
-import {
-  type GitReadInvocation,
-  GitUncommittedClient,
-} from "@repo/core/modules/git/adapters/git/git-uncommitted.client";
+import { GitUncommittedClient } from "@repo/core/modules/git/adapters/git/git-uncommitted.client";
 import {
   branchPlaceOf,
   entriesOf,
-  filterOverridesOf,
   removalOf,
 } from "@repo/core/modules/git/adapters/git/git-worktree.mapper";
 import type {
+  AddDetachedWorktreeInput,
   AddWorktreeInput,
   FindRepositoryInput,
+  GitBetweenInput,
+  GitCommitTreeInput,
+  GitChange,
+  GitMerge,
+  GitMergeInput,
+  GitRefPrefixInput,
+  GitResetHeadInput,
+  GitRevisionInput,
+  GitSetRefInput,
+  GitSnapshotInput,
   GitBranchInput,
   GitBaseRef,
   GitBranchPlace,
@@ -41,7 +49,10 @@ import type {
   GitRemoveInput,
   GitRepository,
   GitRepositoryInput,
+  GitTreeBlob,
   GitTreeFile,
+  GitTreeFileInput,
+  GitRestoreInput,
   GitTreeFilesInput,
   GitUncommitted,
   GitUncommittedInput,
@@ -59,15 +70,19 @@ export interface CliGitAdapterOptions {
   needsDeveloperTools: boolean;
 }
 
-type Filters = string[] | "timed-out" | null;
-
 const ADD_TIMEOUT_MS = 120_000;
 const FETCH_TIMEOUT_MS = 60_000;
 const REMOVE_TIMEOUT_MS = 300_000;
-const NO_MATCH_EXIT = 1;
 const LIST_MAX_BYTES = 16 * MAX_BYTES;
 
 const decoder = new TextDecoder();
+
+function forceArgsOf(force: GitRemoveInput["force"]): string[] {
+  if (force === "even-locked") {
+    return ["--force", "--force"];
+  }
+  return force ? ["--force"] : [];
+}
 
 export class CliGitAdapter implements GitPort {
   private readonly failures: GitAddFailureClient;
@@ -77,6 +92,8 @@ export class CliGitAdapter implements GitPort {
   private readonly trees: GitTreeClient;
 
   private readonly executable: GitExecutableClient;
+
+  private readonly commits: GitCommitClient;
 
   public constructor(private readonly options: CliGitAdapterOptions) {
     this.executable = new GitExecutableClient(options);
@@ -90,7 +107,8 @@ export class CliGitAdapter implements GitPort {
       logger: options.logger,
     });
     this.changes = new GitUncommittedClient({
-      filters: (invocation, timeoutMs) => this.filtersOf(invocation, timeoutMs),
+      filters: (invocation, timeoutMs) =>
+        this.executable.filters(invocation, timeoutMs),
       read: (invocation, read) => this.executable.internal(invocation, read),
     });
     this.trees = new GitTreeClient({
@@ -99,6 +117,10 @@ export class CliGitAdapter implements GitPort {
           ...read,
           maxBytes: LIST_MAX_BYTES,
         }),
+    });
+    this.commits = new GitCommitClient({
+      run: (invocation, run) => this.executable.internal(invocation, run),
+      filters: (invocation) => this.executable.filterOverrides(invocation),
     });
   }
 
@@ -245,6 +267,31 @@ export class CliGitAdapter implements GitPort {
     }
   }
 
+  public async addDetachedWorktree({
+    git,
+    root,
+    path,
+    commit,
+  }: AddDetachedWorktreeInput): Promise<boolean> {
+    const ran = await this.executable.launched(
+      this.executable.user({
+        invocation: {
+          git,
+          args: ["worktree", "add", "--detach", path, commit],
+          cwd: root,
+        },
+        timeoutMs: ADD_TIMEOUT_MS,
+      }),
+    );
+    if (ran !== null && !succeeded(ran)) {
+      this.options.logger.warn("git worktree add --detach failed", {
+        code: ran.exit.code,
+        stderr: text(ran.stderr),
+      });
+    }
+    return ran !== null && succeeded(ran);
+  }
+
   public async worktrees({
     git,
     root,
@@ -291,12 +338,12 @@ export class CliGitAdapter implements GitPort {
   }: GitRemoveInput): Promise<GitRemoval> {
     const invocation = {
       git,
-      args: ["worktree", "remove", ...(force ? ["--force"] : []), path],
+      args: ["worktree", "remove", ...forceArgsOf(force), path],
       cwd: root,
     };
     const ran = await this.executable.internal(invocation, {
       timeoutMs: REMOVE_TIMEOUT_MS,
-      overrides: await this.filterOverrides(invocation),
+      overrides: await this.executable.filterOverrides(invocation),
     });
     if (succeeded(ran)) {
       return "removed";
@@ -347,12 +394,32 @@ export class CliGitAdapter implements GitPort {
     return succeeded(ran) ? text(ran.output) : null;
   }
 
+  public async currentBranch({
+    git,
+    root,
+  }: GitRepositoryInput): Promise<string | null> {
+    const ran = await this.executable.internal({
+      git,
+      args: ["symbolic-ref", "--short", "--quiet", "HEAD"],
+      cwd: root,
+    });
+    return succeeded(ran) ? text(ran.output) : null;
+  }
+
+  public restoreFiles(input: GitRestoreInput): Promise<boolean> {
+    return this.commits.restoreFiles(input);
+  }
+
   public baseRef(input: GitRepositoryInput): Promise<GitBaseRef | null> {
     return this.trees.baseRef(input);
   }
 
   public treeFiles(input: GitTreeFilesInput): Promise<GitTreeFile[] | null> {
     return this.trees.files(input);
+  }
+
+  public treeFile(input: GitTreeFileInput): Promise<GitTreeBlob | null> {
+    return this.trees.file(input);
   }
 
   public async fetch({ git, root }: GitRepositoryInput): Promise<boolean> {
@@ -377,6 +444,42 @@ export class CliGitAdapter implements GitPort {
     return true;
   }
 
+  public snapshot(input: GitSnapshotInput): Promise<string | null> {
+    return this.commits.snapshot(input);
+  }
+
+  public setRef(input: GitSetRefInput): Promise<boolean> {
+    return this.commits.setRef(input);
+  }
+
+  public deleteRefs(input: GitRefPrefixInput): Promise<boolean> {
+    return this.commits.deleteRefs(input);
+  }
+
+  public changesBetween(input: GitBetweenInput): Promise<GitChange[] | null> {
+    return this.commits.changesBetween(input);
+  }
+
+  public mergeTrees(input: GitMergeInput): Promise<GitMerge> {
+    return this.commits.mergeTrees(input);
+  }
+
+  public writeTree(input: GitBetweenInput): Promise<boolean> {
+    return this.commits.writeTree(input);
+  }
+
+  public commitTree(input: GitCommitTreeInput): Promise<string | null> {
+    return this.commits.commitTree(input);
+  }
+
+  public resetHead(input: GitResetHeadInput): Promise<boolean> {
+    return this.commits.resetHead(input);
+  }
+
+  public commitOf(input: GitRevisionInput): Promise<string | null> {
+    return this.commits.commitOf(input);
+  }
+
   private async resolves(
     { git, root }: GitRepositoryInput,
     revision: string,
@@ -387,38 +490,5 @@ export class CliGitAdapter implements GitPort {
       cwd: root,
     });
     return succeeded(ran);
-  }
-
-  private async filterOverrides(
-    invocation: GitReadInvocation,
-  ): Promise<string[]> {
-    const overrides = await this.filtersOf(invocation, READ_TIMEOUT_MS);
-    if (Array.isArray(overrides)) {
-      return overrides;
-    }
-    throw new Error("git could not read the repository's filters", {
-      cause: { read: overrides ?? "failed" },
-    });
-  }
-
-  private async filtersOf(
-    { git, cwd }: GitReadInvocation,
-    timeoutMs: number,
-  ): Promise<Filters> {
-    const ran = await this.executable.internal(
-      {
-        git,
-        args: ["config", "-z", "--name-only", "--get-regexp", "^filter\\."],
-        cwd,
-      },
-      { timeoutMs },
-    );
-    if (succeeded(ran)) {
-      return filterOverridesOf(decoder.decode(ran.output));
-    }
-    if (ran.timedOut) {
-      return "timed-out";
-    }
-    return ran.exit.code === NO_MATCH_EXIT ? [] : null;
   }
 }

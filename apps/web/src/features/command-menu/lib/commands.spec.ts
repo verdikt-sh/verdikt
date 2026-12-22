@@ -1,4 +1,4 @@
-import type { ArchivedList, Session, Task } from "@repo/sdk";
+import type { ArchivedList, FlowSummary, Session, Task } from "@repo/sdk";
 import { Copy, Link2 } from "lucide-react";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -101,6 +101,8 @@ const TASKS_ONLY: MenuContext = {
   rowContext: ROW_CONTEXT,
   shownDocument: null,
   spaces: { organisations: [], current: null, insightsOf: null },
+  flow: null,
+  flows: [],
 };
 
 const WITH_ARCHIVED: MenuContext = { ...TASKS_ONLY, archived: ARCHIVED };
@@ -162,9 +164,12 @@ function rowsFor(query: string, context = TASKS_ONLY): [string, string[]][] {
   ]);
 }
 
-it("offers Archived and Settings under Go to and New task under Create while nothing is typed and nothing was visited", () => {
+it("offers Archived, Settings and Flows under Go to and New task under Create while nothing is typed and nothing was visited", () => {
   expect(rowsFor(" ")).toEqual([
-    ["Go to", ["Archived → /archived", "Settings → /settings"]],
+    [
+      "Go to",
+      ["Archived → /archived", "Settings → /settings", "Flows → /flows"],
+    ],
     ["Create", ["New task → /new-task"]],
   ]);
 });
@@ -222,7 +227,10 @@ it("lists the places visited last under Recent, without the one on screen nor th
         "Rate limiting on the public API → /tasks/$taskId",
       ],
     ],
-    ["Go to", ["Archived → /archived", "Settings → /settings"]],
+    [
+      "Go to",
+      ["Archived → /archived", "Settings → /settings", "Flows → /flows"],
+    ],
     [
       "Create",
       [
@@ -305,6 +313,7 @@ it("ends a row with its shortcut, its repository, its status or Off", () => {
   expect(ends("")).toEqual([
     null,
     { kind: "shortcut", shortcut: "settings" },
+    null,
     { kind: "shortcut", shortcut: "new-task" },
   ]);
   expect(ends("rate")).toEqual([
@@ -710,4 +719,165 @@ it("keeps Settings > Reports right after the ways to report", () => {
 it("keeps the lists in their order for anything else than report", () => {
   expect(rowsFor("rep").map(([heading]) => heading)).toEqual(["Go to", "Help"]);
   expect(rowsFor("problem").map(([heading]) => heading)).toEqual(["Help"]);
+});
+
+it("offers the flow of the task on screen in its own group, after Recent and before Go to, each entry with its shortcut", () => {
+  const ran: string[] = [];
+  const context: MenuContext = {
+    ...TASKS_ONLY,
+    onScreen: { taskId: "t1", sessionId: null },
+    flow: {
+      flowName: "ship",
+      entries: [
+        {
+          id: "next-step",
+          label: "Next step: /open-pr",
+          shortcut: "next-flow-step",
+          link: null,
+        },
+        {
+          id: "open-graph",
+          label: "Open flow graph",
+          shortcut: "toggle-flow-graph",
+          link: null,
+        },
+      ],
+      run: (id) => {
+        ran.push(id);
+      },
+    },
+  };
+
+  const groups = menuGroups("", context);
+  const flow = groups.find(({ heading }) => heading === "Flow · /ship");
+  expect(groups.map(({ heading }) => heading).slice(0, 2)).toEqual([
+    "Flow · /ship",
+    "Go to",
+  ]);
+  expect(flow?.items.map(({ name, end }) => [name.text, end])).toEqual([
+    ["Next step: /open-pr", { kind: "shortcut", shortcut: "next-flow-step" }],
+    ["Open flow graph", { kind: "shortcut", shortcut: "toggle-flow-graph" }],
+  ]);
+
+  void flow?.items[1]?.run({
+    go: () => Promise.resolve("navigated"),
+    runRowAction: () => ({ kind: "refused" }),
+    switchTo: () => Promise.resolve("stayed"),
+    opener: null,
+  });
+  expect(ran).toEqual(["open-graph"]);
+});
+
+it("finds a flow entry by its name and leaves the group out when the task has no flow", () => {
+  const context: MenuContext = {
+    ...TASKS_ONLY,
+    onScreen: { taskId: "t1", sessionId: null },
+    flow: {
+      flowName: "ship",
+      entries: [
+        {
+          id: "open-graph",
+          label: "Open flow graph",
+          shortcut: "toggle-flow-graph",
+          link: null,
+        },
+      ],
+      run: () => undefined,
+    },
+  };
+
+  expect(namesFound("graph", context)).toEqual([
+    ["Flow · /ship", ["Open flow graph"]],
+  ]);
+  expect(
+    menuGroups("", { ...context, flow: null }).map(({ heading }) => heading),
+  ).not.toContain("Flow · /ship");
+});
+
+function flowSummary(name: string, launchable = true): FlowSummary {
+  return {
+    id: `project:/repo:${name}`,
+    token: `/${name}`,
+    name,
+    description: "Plan, build, test and review, then open the PR",
+    level: "project",
+    repoPath: "/repo",
+    stepCount: 3,
+    launchable,
+    problem: launchable ? null : "Its step 2 is missing",
+    local: null,
+  };
+}
+
+it("lists the repository's flows only once something is typed, first, and opens the chosen one's form", async () => {
+  const went: unknown[] = [];
+  const context: MenuContext = {
+    ...TASKS_ONLY,
+    flows: [flowSummary("ship"), flowSummary("ship-docs", false)],
+  };
+
+  expect(menuGroups("", context).map(({ heading }) => heading)).not.toContain(
+    "Flows",
+  );
+  const groups = menuGroups("ship", context);
+  expect(groups[0]?.heading).toBe("Flows");
+  expect(
+    groups[0]?.items.map(({ name, disabled }) => [name.text, disabled]),
+  ).toEqual([
+    ["/ship", false],
+    ["/ship-docs", true],
+  ]);
+
+  await groups[0]?.items[0]?.run({
+    go: (destination) => {
+      went.push(destination);
+      return Promise.resolve("navigated");
+    },
+    runRowAction: () => ({ kind: "refused" }),
+    switchTo: () => Promise.resolve("stayed"),
+    opener: null,
+  });
+  expect(went).toEqual([
+    { to: "/new-task", search: { flow: "project:/repo:ship" } },
+  ]);
+});
+
+it("offers a flow whose working tree differs from its base twice, the base first, and runs the local one from the working tree", async () => {
+  const went: unknown[] = [];
+  const context: MenuContext = {
+    ...TASKS_ONLY,
+    flows: [
+      { ...flowSummary("ship"), local: { files: 2, only: false } },
+      { ...flowSummary("spike"), local: { files: 1, only: true } },
+    ],
+  };
+
+  const [flows] = menuGroups("s", context);
+  expect(flows?.heading).toBe("Flows");
+  expect(
+    flows?.items.map(({ name, end }) => [
+      name.text,
+      end?.kind === "note" ? end.text : null,
+    ]),
+  ).toEqual([
+    ["/ship", null],
+    ["/ship · local", "Local · 2 files differ"],
+    ["/spike", null],
+  ]);
+
+  await flows?.items[1]?.run({
+    go: (destination) => {
+      went.push(destination);
+      return Promise.resolve("navigated");
+    },
+    runRowAction: () => ({ kind: "refused" }),
+    switchTo: () => Promise.resolve("stayed"),
+    opener: null,
+  });
+  expect(went).toEqual([
+    {
+      to: "/new-task",
+      search: { flow: "project:/repo:ship", from: "local" },
+    },
+  ]);
 });

@@ -40,6 +40,8 @@ const buttonVariants = cva(
           "text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
         "toggle-muted":
           "text-muted-foreground hover:bg-muted hover:text-foreground aria-pressed:bg-accent aria-pressed:text-brand dark:hover:bg-muted/50",
+        "choice-card":
+          "border-border font-normal text-foreground hover:border-foreground/20 aria-pressed:border-ring aria-pressed:ring-1 aria-pressed:ring-ring",
         "ghost-toggle":
           "text-muted-foreground hover:bg-muted hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground dark:hover:bg-muted/50",
         "sidebar-nav": `text-foreground aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium ${SIDEBAR_ROW}`,
@@ -47,6 +49,8 @@ const buttonVariants = cva(
         "sidebar-entry": `text-sidebar-foreground/85 aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-foreground aria-disabled:hover:bg-transparent aria-disabled:hover:text-sidebar-foreground/85 ${SIDEBAR_NAV}`,
         "file-row":
           "text-foreground hover:bg-accent focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-ring/60 active:not-aria-[haspopup]:translate-y-0 data-open:bg-accent",
+        "file-band":
+          "text-foreground hover:bg-accent/50 focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset active:not-aria-[haspopup]:translate-y-0 aria-pressed:bg-accent",
         "file-option":
           "text-foreground focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-ring/60 active:not-aria-[haspopup]:translate-y-0 data-selected:bg-accent",
         grip: "cursor-grab touch-none text-muted-foreground/60 hover:text-foreground data-[dragging=true]:text-foreground focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-ring/60 active:not-aria-[haspopup]:translate-y-0",
@@ -54,6 +58,10 @@ const buttonVariants = cva(
           "rounded-none before:h-10 before:w-1 before:rounded-full before:bg-border before:transition-transform before:duration-150 before:content-[''] hover:before:scale-y-140 hover:before:bg-ring active:before:scale-y-160 focus-visible:border-transparent focus-visible:ring-0 focus-visible:before:bg-ring active:not-aria-[haspopup]:translate-y-0",
         "edge-zone":
           "text-transparent focus-visible:border-transparent active:not-aria-[haspopup]:translate-y-0",
+        "graph-node":
+          "border-border bg-card text-left font-normal hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60 active:not-aria-[haspopup]:translate-y-0 aria-pressed:ring-2 aria-pressed:ring-ring/60 aria-[current=step]:border-2 aria-[current=step]:border-foreground data-[reached=false]:border-dashed data-[reached=false]:text-muted-foreground data-[tone=success]:border-success/60 data-[tone=warning]:border-warning/60 data-[tone=destructive]:border-destructive/60 data-[change=removed]:border-dashed data-[dimmed=true]:not-aria-pressed:opacity-50",
+        "output-chip":
+          "border-border bg-card font-normal text-foreground hover:bg-muted aria-expanded:bg-muted active:not-aria-[haspopup]:translate-y-0",
         cover:
           "absolute inset-0 cursor-zoom-in rounded-[inherit] border-0 active:not-aria-[haspopup]:translate-y-0",
       },
@@ -75,12 +83,17 @@ const buttonVariants = cva(
         "prompt-choice": `${SMALL} gap-1.5 font-normal`,
         "file-row":
           "h-8 w-full justify-start gap-2 rounded-md px-2 text-left font-normal transition-colors duration-75",
+        "file-band":
+          "h-7 w-full justify-start gap-2 rounded-none px-4 text-left font-normal transition-colors duration-75",
         "edge-handle": "h-16 w-3 text-sm",
         grip: "h-7 w-5 rounded-sm [&_svg:not([class*='size-'])]:size-3.5",
         inline: "h-auto rounded-sm p-0 font-normal",
         dot: "size-5 [&_svg:not([class*='size-'])]:size-3",
         "edge-zone": "h-auto w-4 rounded-none p-0",
         cover: "h-auto p-0",
+        chip: "h-auto max-w-72 gap-1.5 rounded-md px-1.5 py-0.5 [&_svg:not([class*='size-'])]:size-3",
+        "graph-node":
+          "size-full flex-col items-stretch justify-center gap-0.5 rounded-md px-2.5",
       },
     },
     defaultVariants: {
@@ -97,6 +110,8 @@ const TEXT_ROLES: Partial<Record<ButtonSize, string>> = {
   "list-action": "text-row",
   "prompt-choice": "text-row",
   "file-row": "text-item",
+  "file-band": "text-item",
+  chip: "text-tag",
 };
 
 function Button({

@@ -7,17 +7,23 @@ import { Dialog, DialogContent, DialogTitle } from "~/components/ui/dialog";
 import { InputGroup, InputGroupAddon } from "~/components/ui/input-group";
 import { cn } from "~/lib/cn";
 
+const COMMAND_SURFACES = {
+  popover: "size-full overflow-hidden bg-popover p-1 text-popover-foreground",
+  page: "gap-1",
+} as const;
+
 function Command({
   className,
+  surface = "popover",
   ...props
-}: React.ComponentProps<typeof CommandPrimitive>) {
+}: React.ComponentProps<typeof CommandPrimitive> & {
+  surface?: keyof typeof COMMAND_SURFACES;
+}) {
   return (
     <CommandPrimitive
       data-slot="command"
-      className={cn(
-        "flex size-full flex-col overflow-hidden bg-popover p-1 text-popover-foreground",
-        className,
-      )}
+      data-surface={surface}
+      className={cn("flex flex-col", COMMAND_SURFACES[surface], className)}
       {...props}
     />
   );
@@ -146,9 +152,14 @@ const commandItemVariants = cva(
         true: "text-muted-foreground data-selected:text-muted-foreground [&_svg]:opacity-60",
         false: "",
       },
+      shape: {
+        row: "",
+        card: "h-auto flex-col items-stretch gap-0.5 border bg-card px-3 py-2 data-selected:border-ring data-selected:bg-accent/50",
+      },
     },
     defaultVariants: {
       faded: false,
+      shape: "row",
     },
   },
 );
@@ -156,6 +167,7 @@ const commandItemVariants = cva(
 function CommandItem({
   className,
   faded,
+  shape,
   ...props
 }: React.ComponentProps<typeof CommandPrimitive.Item> &
   VariantProps<typeof commandItemVariants>) {
@@ -163,7 +175,7 @@ function CommandItem({
     <CommandPrimitive.Item
       data-slot="command-item"
       data-faded={faded === true ? "true" : undefined}
-      className={cn(commandItemVariants({ faded }), className)}
+      className={cn(commandItemVariants({ faded, shape }), className)}
       {...props}
     />
   );

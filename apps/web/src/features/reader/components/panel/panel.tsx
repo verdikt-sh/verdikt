@@ -1,8 +1,10 @@
 import type { Document, FileRead } from "@repo/sdk";
+import { isVariantDir } from "@repo/sdk/variant-path";
 
 import { useUnreadCommentsByPath } from "~/api/comment.queries";
 import { useDocumentList, useDocumentListReadAt } from "~/api/document.queries";
 import { useTaskList } from "~/api/task.queries";
+import { useStepVariants } from "~/api/variant.queries";
 import { PanelPortal } from "~/components/app-shell/panel-slot";
 import {
   usePrefetchTabs,
@@ -74,7 +76,10 @@ function useTaskFiles(state: PanelState) {
   const readAt = useDocumentListReadAt(taskId, listed);
   const contents = usePrefetchTabs({
     taskId,
-    paths: worktreePath === null ? NO_PATHS : state.tabs,
+    paths:
+      worktreePath === null
+        ? NO_PATHS
+        : state.tabs.filter((path) => !isVariantDir(path)),
   });
   useParseAhead(hiddenRenderedTabs(state, contents));
   useRereadChangedDocuments({
@@ -107,6 +112,7 @@ export function Panel() {
   const { taskId, doc, full } = state;
   const focusOnShow = useTabPanel(state, actions);
   const unreadComments = useUnreadCommentsByPath(taskId ?? "");
+  const variants = useStepVariants(taskId ?? "");
   const links = useReaderLinks({
     taskId: taskId ?? "",
     documents: files.documents ?? NO_DOCUMENTS,
@@ -135,6 +141,7 @@ export function Panel() {
                 doc={doc}
                 kinds={kindsByPath(files.documents ?? NO_DOCUMENTS)}
                 unreadComments={unreadComments}
+                variants={variants}
                 onClose={actions.close}
                 onMove={actions.move}
                 onOpenFullPage={actions.showFullPage}

@@ -114,38 +114,71 @@ describe("LoadAnnotationService", () => {
     onTask("ada/login");
     bed.sources.heads.set("/work/a", SHA);
     bed.sources.flows.set("session-a", {
+      runId: "run-1",
+      status: "running",
       flowName: "rpi",
+      source: null,
       steps: [
         {
+          kind: "skill",
           skill: "research",
           args: null,
           prompt: "/research",
           transition: "waits",
+          status: null,
+          round: 0,
         },
         {
+          kind: "skill",
           skill: "outline",
           args: null,
           prompt: "/outline",
           transition: "waits",
+          status: null,
+          round: 0,
         },
       ],
+      seq: 1,
       stepIndex: 1,
+      round: 0,
+      missing: [],
+      stop: null,
+      paused: false,
+      suspension: null,
+      answer: null,
       done: false,
-      nextSessionId: null,
+      upcoming: null,
+      next: null,
+      parent: null,
     });
     bed.sources.flows.set("session-b", {
+      runId: "run-1",
+      status: "running",
       flowName: "review",
+      source: null,
       steps: [
         {
+          kind: "skill",
           skill: "code-review",
           args: null,
           prompt: "/code-review",
           transition: "waits",
+          status: null,
+          round: 0,
         },
       ],
+      seq: 0,
       stepIndex: 0,
+      round: 0,
+      missing: [],
+      stop: null,
+      paused: false,
+      suspension: null,
+      answer: null,
       done: false,
-      nextSessionId: null,
+      upcoming: null,
+      next: null,
+      parent: null,
     });
 
     await bed.history.flush();
@@ -161,18 +194,33 @@ describe("LoadAnnotationService", () => {
   it("strips the list separator from a skill or flow name, so one name never reads as two", async () => {
     onTask(null);
     bed.sources.flows.set("session-a", {
+      runId: "run-1",
+      status: "running",
       flowName: "fix, then ship",
+      source: null,
       steps: [
         {
+          kind: "skill",
           skill: "plan,review",
           args: null,
           prompt: "/plan,review",
           transition: "waits",
+          status: null,
+          round: 0,
         },
       ],
+      seq: 0,
       stepIndex: 0,
+      round: 0,
+      missing: [],
+      stop: null,
+      paused: false,
+      suspension: null,
+      answer: null,
       done: false,
-      nextSessionId: null,
+      upcoming: null,
+      next: null,
+      parent: null,
     });
 
     await bed.history.flush();
@@ -186,44 +234,80 @@ describe("LoadAnnotationService", () => {
   it("leaves out a flow run handed over to the session of its next step", async () => {
     onTask(null);
     bed.sources.flows.set("session-a", {
+      runId: "run-1",
+      status: "running",
       flowName: "rpi",
+      source: null,
       steps: [
         {
+          kind: "skill",
           skill: "research",
           args: null,
           prompt: "/research",
           transition: "waits",
+          status: null,
+          round: 0,
         },
         {
+          kind: "skill",
           skill: "outline",
           args: null,
           prompt: "/outline",
           transition: "waits",
+          status: null,
+          round: 0,
         },
       ],
+      seq: 0,
       stepIndex: 0,
+      round: 0,
+      missing: [],
+      stop: null,
+      paused: false,
+      suspension: null,
+      answer: null,
       done: false,
-      nextSessionId: "session-b",
+      upcoming: null,
+      next: { kind: "session", sessionId: "session-b" },
+      parent: null,
     });
     bed.sources.flows.set("session-b", {
+      runId: "run-1",
+      status: "running",
       flowName: "rpi",
+      source: null,
       steps: [
         {
+          kind: "skill",
           skill: "research",
           args: null,
           prompt: "/research",
           transition: "waits",
+          status: null,
+          round: 0,
         },
         {
+          kind: "skill",
           skill: "outline",
           args: null,
           prompt: "/outline",
           transition: "waits",
+          status: null,
+          round: 0,
         },
       ],
+      seq: 1,
       stepIndex: 1,
+      round: 0,
+      missing: [],
+      stop: null,
+      paused: false,
+      suspension: null,
+      answer: null,
       done: false,
-      nextSessionId: null,
+      upcoming: null,
+      next: null,
+      parent: null,
     });
 
     await bed.history.flush();
@@ -249,18 +333,33 @@ describe("LoadAnnotationService", () => {
   it("records the end of a task's skills and flows once its sessions run none", async () => {
     onTask(null);
     bed.sources.flows.set("session-a", {
+      runId: "run-1",
+      status: "running",
       flowName: "rpi",
+      source: null,
       steps: [
         {
+          kind: "skill",
           skill: "research",
           args: null,
           prompt: "/research",
           transition: "waits",
+          status: null,
+          round: 0,
         },
       ],
+      seq: 0,
       stepIndex: 0,
+      round: 0,
+      missing: [],
+      stop: null,
+      paused: false,
+      suspension: null,
+      answer: null,
       done: false,
-      nextSessionId: null,
+      upcoming: null,
+      next: null,
+      parent: null,
     });
     await bed.history.flush();
     bed.clock.advance(1000);

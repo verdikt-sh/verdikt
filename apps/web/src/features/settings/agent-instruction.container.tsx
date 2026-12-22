@@ -2,41 +2,66 @@ import { useQuery } from "@tanstack/react-query";
 
 import { Page, PageHeader } from "~/components/app-shell/page";
 import { LoadingIndicator } from "~/components/loading-indicator";
-import { Card } from "~/components/ui/card";
-import { agentInstructionQuery } from "~/lib/host-queries";
+import { AgentFiles } from "~/features/settings/components/agent-files";
+import { CommonText } from "~/features/settings/components/common-text";
+import { SessionAdditions } from "~/features/settings/components/session-additions";
+import { useDefaultEditorName } from "~/hooks/use-open-path";
+import {
+  agentInstructionQuery,
+  sessionAdditionsQuery,
+} from "~/lib/host-queries";
 import { MESSAGES } from "~/lib/messages";
-
-const TITLE = "Text given to agents";
+import { notifyFailure } from "~/lib/notify";
 
 export function AgentInstructionContainer() {
   const instruction = useQuery(agentInstructionQuery());
+  const additions = useQuery(sessionAdditionsQuery());
+  const editor = useDefaultEditorName() ?? "your editor";
   return (
-    <Page height="fill">
+    <Page>
       <PageHeader
-        title={TITLE}
-        description="Verdikt adds this text to every session. It survives compaction, and your skills and settings stay untouched."
+        title="Text given to agents"
+        description="Verdikt adds text to the sessions it starts. It survives compaction, and your skills and settings stay untouched."
       />
-      {instruction.isPending && <LoadingIndicator />}
-      {instruction.isError && (
-        <p className="text-row-muted">
-          {MESSAGES["AGENT_INSTRUCTION.NOT_LOADED"].text}
-        </p>
-      )}
-      {instruction.isSuccess && (
-        <>
-          <Card tone="code" size="snippet" className="min-h-32">
-            <pre
-              role="region"
-              aria-label={TITLE}
-              tabIndex={0}
-              className="min-h-0 overflow-auto px-3 py-2.5 font-mono text-command text-code-foreground"
-            >
-              {instruction.data.text}
-            </pre>
-          </Card>
-          <p className="mt-2 text-note-muted">Read only.</p>
-        </>
-      )}
+      <div className="flex flex-col gap-8">
+        <div className="flex flex-col gap-3">
+          <p className="text-intro-muted">
+            A session reads, in this order: the common text, then the addition
+            for its type, then the project's files.
+          </p>
+          {instruction.isPending && <LoadingIndicator />}
+          {instruction.isError && (
+            <p className="text-row-muted">
+              {MESSAGES["AGENT_INSTRUCTION.NOT_LOADED"].text}
+            </p>
+          )}
+          {instruction.isSuccess && (
+            <CommonText
+              text={instruction.data.text}
+              lines={instruction.data.lines}
+            />
+          )}
+        </div>
+        {additions.isPending && <LoadingIndicator />}
+        {additions.isError && (
+          <p className="text-row-muted">
+            {MESSAGES["SESSION_ADDITIONS.NOT_LOADED"].text}
+          </p>
+        )}
+        {additions.isSuccess && (
+          <SessionAdditions additions={additions.data.additions} />
+        )}
+        <div className="border-t pt-6">
+          <AgentFiles
+            onOpenFailed={(error) => {
+              notifyFailure(error, {
+                code: "UNEXPECTED",
+                values: { name: editor },
+              });
+            }}
+          />
+        </div>
+      </div>
     </Page>
   );
 }

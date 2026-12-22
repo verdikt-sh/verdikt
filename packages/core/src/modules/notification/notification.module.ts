@@ -1,6 +1,7 @@
 import { type DynamicModule, Module } from "@nestjs/common";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import {
   DelegatedNotifierAdapter,
   type NotifierDelegates,
@@ -23,6 +24,7 @@ import { GetNotificationPermissionQueryHandler } from "@repo/core/modules/notifi
 import { CommentNotificationService } from "@repo/core/modules/notification/services/comment-notification/comment-notification.service";
 import { NotificationDeliveryService } from "@repo/core/modules/notification/services/notification-delivery/notification-delivery.service";
 import { SessionNotificationService } from "@repo/core/modules/notification/services/session-notification/session-notification.service";
+import { StepNotificationService } from "@repo/core/modules/notification/services/step-notification/step-notification.service";
 import {
   SAY_STORAGE_ALERT,
   type SayStorageAlert,
@@ -47,6 +49,7 @@ export class CoreNotificationModule {
     return {
       module: CoreNotificationModule,
       imports: [
+        CoreFlowModule,
         CorePreferenceModule,
         CoreSessionModule,
         CoreTaskModule,
@@ -74,6 +77,7 @@ export class CoreNotificationModule {
         NotificationTextDomainService,
         NotificationDeliveryService,
         SessionNotificationService,
+        StepNotificationService,
         CommentNotificationService,
         StorageNotificationService,
         NotificationService,

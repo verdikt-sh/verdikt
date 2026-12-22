@@ -1,4 +1,5 @@
 import type { FrictionRefusalReason } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
+import type { StepOutputRefusalReason } from "@repo/core/modules/session/domain/services/step-output/step-output.domain-service";
 
 export const HOOK_RECEIVER_PORT = Symbol("HOOK_RECEIVER_PORT");
 
@@ -19,6 +20,34 @@ export type FrictionVerdict =
   | { accepted: true; refusal: null }
   | { accepted: false; refusal: string; reason: FrictionRefusalReason };
 
+export type OutputVerdict =
+  | { accepted: true; refusal: null }
+  | { accepted: false; refusal: string; reason: StepOutputRefusalReason };
+
+export type OnOutputArrival = (text: string) => OutputVerdict;
+
+export type AnswerRefusalReason = "invalid" | "closed";
+
+export type AnswerAcceptance =
+  | { accepted: true; refusal: null }
+  | { accepted: false; refusal: string; reason: AnswerRefusalReason };
+
+export type OnAnswerArrival = (text: string) => Promise<AnswerAcceptance>;
+
+export interface ChannelArrivals {
+  onOutput: OnOutputArrival;
+  onAnswer: OnAnswerArrival | null;
+}
+
+export interface OutputArrival {
+  token: string;
+  text: string;
+}
+
+export type OnOutput = (
+  arrival: OutputArrival,
+) => Promise<OutputVerdict | null>;
+
 export type OnHookReport = (report: HookReport) => void;
 
 export type OnFriction = (arrival: FrictionArrival) => FrictionVerdict;
@@ -29,11 +58,13 @@ export interface HookHandlers {
   onReport: OnHookReport;
   onFriction: OnFriction;
   onDiagnostics: OnDiagnostics;
+  onOutput: OnOutput;
 }
 
 export interface HookReceiverPort {
   listen(handlers: HookHandlers): Promise<string>;
   admit(token: string): void;
+  admitChannel(token: string, arrivals: ChannelArrivals): void;
   revoke(token: string): void;
   close(): Promise<void>;
 }

@@ -19,6 +19,7 @@ type ReaderHeaderProps = {
   copy?: React.ReactNode;
   link?: React.ReactNode;
   comments?: React.ReactNode;
+  variant?: React.ReactNode;
   more?: React.ReactNode;
 };
 
@@ -39,6 +40,7 @@ export function ReaderHeader({
   copy,
   link,
   comments,
+  variant,
   more,
 }: ReaderHeaderProps) {
   return (
@@ -55,6 +57,7 @@ export function ReaderHeader({
         </span>
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
+        {variant}
         {hasTwoViews(kind) && (
           <>
             <div className="mr-1 hidden @min-[560px]:flex">

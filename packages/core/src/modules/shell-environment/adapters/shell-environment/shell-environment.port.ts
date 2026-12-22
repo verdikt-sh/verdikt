@@ -33,4 +33,5 @@ export interface ShellReadInput {
 export interface ShellEnvironmentPort {
   context(): ShellContext;
   read(input: ShellReadInput): Promise<ShellReadResult>;
+  runnable(path: string): Promise<boolean>;
 }

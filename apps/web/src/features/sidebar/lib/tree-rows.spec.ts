@@ -1,20 +1,26 @@
-import type { Session, Task } from "@repo/sdk";
+import type { Session, Task, TaskRun } from "@repo/sdk";
 import { describe, expect, it } from "vitest";
 
 import {
+  runRowKey,
+  sessionRowKey,
+  stepRowKey,
+  taskRowKey,
+} from "~/features/sidebar/lib/row-keys";
+import {
   dropLine,
   dropTarget,
+  reorderTasks,
+  undoMove,
+} from "~/features/sidebar/lib/tree-drop";
+import {
   isArrowKey,
   moveSelection,
-  reorderTasks,
   rowHeight,
-  sessionRowKey,
   targetOf,
-  taskRowKey,
   toggleTask,
   toTreeRows,
   type TreeRow,
-  undoMove,
 } from "~/features/sidebar/lib/tree-rows";
 import { tasksInSidebarOrder } from "~/lib/sidebar-sections";
 
@@ -73,6 +79,29 @@ function ids(tasks: readonly Task[]): string[] {
   return tasks.map((kept) => kept.id);
 }
 
+function keptStep(seq: number, stepId: string) {
+  return {
+    seq,
+    stepId,
+    round: 0,
+    looped: false,
+    kept: true,
+    status: "success" as const,
+    target: { kind: "step" as const, runId: "r2", seq },
+    item: null,
+    lane: null,
+    workspace: "shared" as const,
+    merge: null,
+    join: null,
+    resolving: null,
+    agent: null,
+    variants: null,
+    keepFailure: null,
+    workflow: null,
+    sub: null,
+  };
+}
+
 describe("toTreeRows", () => {
   it("lists Pinned then Tasks, each task folded until it is expanded", () => {
     expect(keys(toTreeRows(TASKS, { expanded: new Set() }))).toEqual([
@@ -98,7 +127,11 @@ describe("toTreeRows", () => {
     ]);
     expect(rows[4]).toMatchObject({ kind: "task", expanded: true });
     expect(rows[5]).toMatchObject({ kind: "session", taskId: "a" });
-    expect(rows[7]).toMatchObject({ kind: "new-session", taskId: "a" });
+    expect(rows[7]).toMatchObject({
+      kind: "new-session",
+      taskId: "a",
+      standalone: false,
+    });
   });
 
   it("says which sessions sit under a task that is off", () => {
@@ -161,6 +194,613 @@ describe("toTreeRows", () => {
     const rows = toTreeRows(TASKS, { expanded: new Set(["task:p"]) });
 
     expect(rows.slice(0, 3).map(rowHeight)).toEqual([30, 28, 28]);
+  });
+});
+
+function run(options: Partial<TaskRun> = {}): TaskRun {
+  return {
+    agent: "claude",
+    taskId: "f",
+    runId: "r",
+    flowName: "ship",
+    number: 1,
+    keptFrom: null,
+    numbered: false,
+    status: "running",
+    stepIndex: 2,
+    stepCount: 4,
+    outputs: [],
+    steps: [
+      {
+        agent: "claude",
+        workflow: null,
+        seq: 0,
+        stepId: "plan",
+        round: 0,
+        looped: false,
+        kept: false,
+        variants: null,
+        keepFailure: null,
+        status: "success",
+        target: { kind: "session", sessionId: "f1" },
+        item: null,
+        lane: null,
+        workspace: "shared",
+        merge: null,
+        join: null,
+        resolving: null,
+        sub: null,
+      },
+      {
+        agent: null,
+        workflow: null,
+        seq: 1,
+        stepId: "tests",
+        round: 0,
+        looped: false,
+        kept: false,
+        variants: null,
+        keepFailure: null,
+        status: "success",
+        target: { kind: "step", runId: "r", seq: 1 },
+        item: null,
+        lane: null,
+        workspace: "shared",
+        merge: null,
+        join: null,
+        resolving: null,
+        sub: null,
+      },
+      {
+        agent: "claude",
+        workflow: null,
+        seq: 2,
+        stepId: "review",
+        round: 1,
+        looped: true,
+        kept: false,
+        variants: null,
+        keepFailure: null,
+        status: "running",
+        target: { kind: "session", sessionId: "f2" },
+        item: null,
+        lane: null,
+        workspace: "shared",
+        merge: null,
+        join: null,
+        resolving: null,
+        sub: null,
+      },
+    ],
+    ...options,
+  };
+}
+
+function tried(
+  over: Partial<NonNullable<TaskRun["steps"][number]["variants"]>[number]>[],
+) {
+  return [
+    { label: "careful", rank: 1, status: "success" as const, seq: 1 },
+    { label: "deep", rank: 2, status: "running" as const, seq: 2 },
+    { label: "terse", rank: 3, status: null, seq: null },
+  ].map((variant, index) => ({
+    kept: null,
+    skill: "implement",
+    model: null,
+    dir: `.verdikt/runs/r/try/${variant.label}`,
+    documents: `variants/${variant.label}`,
+    budget: null,
+    budgetReached: false,
+    failure: null,
+    worktree: null,
+    ...variant,
+    ...over[index],
+  }));
+}
+
+function itemOf(
+  seq: number,
+  variants: ReturnType<typeof tried>,
+): TaskRun["steps"][number] {
+  return {
+    seq,
+    stepId: "try",
+    workflow: null,
+    round: 0,
+    looped: false,
+    kept: false,
+    variants,
+    keepFailure: null,
+    status: seq === 1 ? "success" : "running",
+    target: { kind: "session", sessionId: `f${String(seq)}` },
+    item: { index: seq - 1, count: 3, label: seq === 1 ? "careful" : "deep" },
+    sub: null,
+    lane: null,
+    workspace: "shared",
+    merge: null,
+    join: null,
+    resolving: null,
+    agent: null,
+  };
+}
+
+describe("a task that runs a flow", () => {
+  const flowTask = task("f", {
+    sessions: [session("f1"), session("f2", "working"), session("f3")],
+  });
+
+  const expanded = new Set([taskRowKey("f")]);
+
+  it("shows its run under the task, open while it runs or waits, with each step run, then the other sessions and New session", () => {
+    const rows = toTreeRows([flowTask], { expanded, runs: [run()] });
+
+    expect(keys(rows)).toEqual([
+      "label:tasks",
+      "task:f",
+      runRowKey("f", "r"),
+      sessionRowKey("f", "f1"),
+      stepRowKey({ taskId: "f", runId: "r", seq: 1 }),
+      sessionRowKey("f", "f2"),
+      sessionRowKey("f", "f3"),
+      "new-session:f",
+    ]);
+    expect(rows[2]).toMatchObject({
+      kind: "run",
+      expanded: true,
+      setSize: 3,
+      posInSet: 1,
+    });
+    expect(rows[3]).toMatchObject({
+      kind: "session",
+      level: 3,
+      label: "Session f1",
+      setSize: 3,
+      posInSet: 1,
+    });
+    expect(rows[4]).toMatchObject({ kind: "step", label: "tests" });
+    expect(rows[5]).toMatchObject({ level: 3, label: "Session f2 · 2" });
+    expect(rows[6]).toMatchObject({
+      kind: "session",
+      level: 2,
+      label: "Session f3",
+      setSize: 3,
+      posInSet: 2,
+    });
+    expect(rows[7]).toMatchObject({ kind: "new-session", standalone: true });
+  });
+
+  it("folds the steps a run kept from an earlier run into one line, and numbers the runs of one flow", () => {
+    const again = run({
+      runId: "r2",
+      number: 2,
+      keptFrom: 1,
+      numbered: true,
+      steps: [
+        keptStep(0, "plan"),
+        keptStep(1, "tests"),
+        {
+          agent: "claude",
+          workflow: null,
+          seq: 2,
+          stepId: "review",
+          round: 0,
+          looped: false,
+          kept: false,
+          variants: null,
+          keepFailure: null,
+          status: "running",
+          target: { kind: "session", sessionId: "f2" },
+          item: null,
+          lane: null,
+          workspace: "shared",
+          merge: null,
+          join: null,
+          resolving: null,
+          sub: null,
+        },
+      ],
+    });
+    const rows = toTreeRows([flowTask], {
+      expanded,
+      runs: [again, run({ status: "success" })],
+    });
+
+    expect(rows[2]).toMatchObject({ kind: "run", numbered: true });
+    expect(rows[3]).toMatchObject({
+      kind: "step",
+      label: "2 steps from run 1",
+      kept: true,
+      setSize: 2,
+      posInSet: 1,
+    });
+    expect(rows[4]).toMatchObject({ label: "Session f2", posInSet: 2 });
+    expect(
+      toTreeRows([flowTask], { expanded, runs: [run()] })[2],
+    ).toMatchObject({ kind: "run", numbered: false });
+  });
+
+  it("labels each item run of a foreach: step after the item it plays", () => {
+    const rows = toTreeRows([flowTask], {
+      expanded,
+      runs: [
+        run({
+          steps: [
+            {
+              agent: "claude",
+              workflow: null,
+              seq: 1,
+              stepId: "fix",
+              round: 0,
+              looped: false,
+              kept: false,
+              variants: null,
+              keepFailure: null,
+              status: "success",
+              target: { kind: "session", sessionId: "f1" },
+              item: { index: 0, count: 2, label: "auth" },
+              lane: null,
+              workspace: "shared",
+              merge: null,
+              join: null,
+              resolving: null,
+              sub: null,
+            },
+            {
+              agent: "claude",
+              workflow: null,
+              seq: 2,
+              stepId: "fix",
+              round: 1,
+              looped: true,
+              kept: false,
+              variants: null,
+              keepFailure: null,
+              status: "running",
+              target: { kind: "session", sessionId: "f2" },
+              item: { index: 1, count: 2, label: "billing" },
+              lane: null,
+              workspace: "shared",
+              merge: null,
+              join: null,
+              resolving: null,
+              sub: null,
+            },
+          ],
+        }),
+      ],
+    });
+
+    expect(rows[3]).toMatchObject({ label: "Session f1 · auth" });
+    expect(rows[4]).toMatchObject({ label: "Session f2 · 2 · billing" });
+  });
+
+  it("nests the variants of a step under one line, each with its state, and links the played ones", () => {
+    const playing = tried([]);
+    const rows = toTreeRows([flowTask], {
+      expanded,
+      runs: [run({ steps: [itemOf(1, playing), itemOf(2, playing)] })],
+    });
+
+    expect(rows.slice(3, 7)).toMatchObject([
+      { kind: "variants", label: "try · 3 variants", aside: "2 of 3" },
+      {
+        kind: "variant",
+        key: sessionRowKey("f", "f1"),
+        label: "careful",
+        mark: "done",
+        colour: null,
+        open: { kind: "session", sessionId: "f1" },
+      },
+      { kind: "variant", label: "deep", mark: "working" },
+      { kind: "variant", label: "terse", mark: "queued", open: null },
+    ]);
+
+    const broken = tried([{ status: "failed" }]);
+    expect(
+      toTreeRows([flowTask], {
+        expanded,
+        runs: [run({ steps: [itemOf(1, broken), itemOf(2, broken)] })],
+      })[4],
+    ).toMatchObject({ kind: "variant", label: "careful", mark: "failed" });
+
+    const chosen = tried([
+      { kept: "not-kept" },
+      { status: "success", kept: "kept" },
+      { status: "failed", seq: 3, kept: "not-kept" },
+    ]);
+    const after = toTreeRows([flowTask], {
+      expanded,
+      runs: [run({ steps: [itemOf(1, chosen), itemOf(2, chosen)] })],
+    });
+    expect(after.slice(3, 7)).toMatchObject([
+      { kind: "variants", aside: "deep kept" },
+      {
+        key: stepRowKey({ taskId: "f", runId: "r", seq: 1 }),
+        mark: "not kept",
+        colour: "bg-variant-1",
+        open: { kind: "step", seq: 1 },
+      },
+      {
+        mark: "kept",
+        colour: "bg-variant-2",
+        open: { kind: "session", sessionId: "f2" },
+      },
+      { mark: "not kept", open: { kind: "step", seq: 3 } },
+    ]);
+  });
+
+  it("names the agent of a variant whose item asks for another one than the task's, once it started", () => {
+    const playing = tried([]);
+    const rows = toTreeRows([flowTask], {
+      expanded,
+      runs: [
+        run({
+          steps: [
+            { ...itemOf(1, playing), agent: "claude" },
+            { ...itemOf(2, playing), agent: "codex" },
+          ],
+        }),
+      ],
+    });
+
+    expect(rows.slice(4, 7)).toMatchObject([
+      { label: "careful", agent: null },
+      { label: "deep", agent: "Codex" },
+      { label: "terse", agent: null },
+    ]);
+  });
+
+  it("ends the row of a variant that plays in a lane worktree of its own with that worktree's name", () => {
+    const own = tried([
+      { worktree: "try-careful" },
+      { worktree: "try-deep" },
+      {},
+    ]);
+    const rows = toTreeRows([flowTask], {
+      expanded,
+      runs: [run({ steps: [itemOf(1, own), itemOf(2, own)] })],
+    });
+
+    expect(rows.slice(4, 7)).toMatchObject([
+      { label: "careful", mark: "done", worktree: "try-careful" },
+      { label: "deep", mark: "working", worktree: "try-deep" },
+      { label: "terse", mark: "queued", worktree: null },
+    ]);
+  });
+
+  it("names the lanes of a step joined by merge: all its parts, says which were merged or left out, then the merge step", () => {
+    const parts = tried([
+      { worktree: "try-careful" },
+      { worktree: "try-deep" },
+      {},
+    ]);
+    const part = (seq: number) => ({
+      ...itemOf(seq, parts),
+      workspace: "own" as const,
+      join: "all" as const,
+    });
+    const playing = toTreeRows([flowTask], {
+      expanded,
+      runs: [run({ steps: [part(1), part(2)] })],
+    });
+    expect(playing.slice(3, 5)).toMatchObject([
+      { kind: "variants", label: "try · 3 parts" },
+      { label: "careful", mark: "done", worktree: "try-careful" },
+    ]);
+
+    const merge: TaskRun["steps"][number] = {
+      ...itemOf(4, tried([])),
+      stepId: "merge",
+      variants: null,
+      item: null,
+      status: "success",
+      target: { kind: "step", runId: "r", seq: 4 },
+      agent: null,
+      merge: {
+        phase: "done",
+        lanes: [
+          { lane: "careful", outcome: "merged", paths: [], hunks: 0 },
+          { lane: "deep", outcome: "merged", paths: [], hunks: 0 },
+          { lane: "terse", outcome: "left-out", paths: [], hunks: 0 },
+        ],
+        next: null,
+        failure: null,
+        resolve: { model: "sonnet", effort: "medium", always: false },
+        agent: null,
+      },
+    };
+    const merged = tried([{}, { status: "success" }, { status: "failed" }]);
+    const after = toTreeRows([flowTask], {
+      expanded,
+      runs: [
+        run({
+          steps: [
+            { ...part(1), variants: merged },
+            { ...part(2), variants: merged },
+            merge,
+          ],
+        }),
+      ],
+    });
+    expect(after.slice(3, 8)).toMatchObject([
+      { kind: "variants", label: "try · 3 parts" },
+      { label: "careful", mark: "merged", worktree: null },
+      { label: "deep", mark: "merged" },
+      { label: "terse", mark: "left out" },
+      { kind: "step", label: "merge · all parts" },
+    ]);
+  });
+
+  it("shows the agent that resolves a conflict of a merge: all step under it, with its model and effort, opening its session", () => {
+    const merge: TaskRun["steps"][number] = {
+      ...itemOf(4, tried([])),
+      stepId: "merge",
+      variants: null,
+      item: null,
+      status: "waiting",
+      target: { kind: "step", runId: "r", seq: 4 },
+    };
+    const resolving: TaskRun["steps"][number] = {
+      ...merge,
+      seq: 5,
+      status: "running",
+      target: { kind: "session", sessionId: "s-resolve" },
+      resolving: {
+        does: "resolve docs/api.md",
+        model: "sonnet",
+        effort: "medium",
+      },
+    };
+
+    const rows = toTreeRows([flowTask], {
+      expanded,
+      runs: [run({ steps: [merge, resolving] })],
+    });
+
+    const at = rows.findIndex(
+      ({ key }) => key === stepRowKey({ taskId: "f", runId: "r", seq: 4 }),
+    );
+    expect(rows.slice(at, at + 2)).toMatchObject([
+      { kind: "step" },
+      {
+        kind: "variant",
+        key: sessionRowKey("f", "s-resolve"),
+        label: "resolve docs/api.md",
+        mark: "Sonnet · medium",
+        open: { kind: "session", sessionId: "s-resolve" },
+      },
+    ]);
+  });
+
+  it("labels the step run of a workflow: step after its step and its workflow", () => {
+    const [plan] = run().steps;
+    if (plan === undefined) throw new Error("the run has a first step");
+    const rows = toTreeRows([flowTask], {
+      expanded,
+      runs: [
+        run({ steps: [{ ...plan, stepId: "deep", workflow: "ship-deep" }] }),
+      ],
+    });
+
+    expect(rows[3]).toMatchObject({
+      kind: "session",
+      label: "deep · workflow ship-deep",
+    });
+  });
+
+  it("names the agent of a step run only when it is not the agent of the task", () => {
+    const [plan, tests, review] = run().steps;
+    if (plan === undefined || tests === undefined || review === undefined)
+      throw new Error("the run has three steps");
+    const rows = toTreeRows([flowTask], {
+      expanded,
+      runs: [run({ steps: [plan, tests, { ...review, agent: "codex" }] })],
+    });
+
+    expect(rows[3]).toMatchObject({ label: "Session f1", agent: null });
+    expect(rows[4]).toMatchObject({ label: "tests", agent: null });
+    expect(rows[5]).toMatchObject({
+      label: "Session f2 · 2",
+      agent: "Codex",
+    });
+  });
+
+  it("keeps a run that is over folded, and one the user folded, until it is expanded or holds the open row", () => {
+    const over = run({ status: "success" });
+    const folded = new Set([runRowKey("f", "r")]);
+
+    expect(
+      keys(toTreeRows([flowTask], { expanded, runs: [over] })),
+    ).not.toContain(sessionRowKey("f", "f1"));
+    expect(
+      keys(toTreeRows([flowTask], { expanded, folded, runs: [run()] })),
+    ).not.toContain(sessionRowKey("f", "f1"));
+    expect(
+      keys(
+        toTreeRows([flowTask], {
+          expanded: new Set([...expanded, runRowKey("f", "r")]),
+          runs: [over],
+        }),
+      ),
+    ).toContain(sessionRowKey("f", "f1"));
+    expect(
+      keys(
+        toTreeRows([flowTask], {
+          expanded,
+          runs: [over],
+          open: stepRowKey({ taskId: "f", runId: "r", seq: 1 }),
+        }),
+      ),
+    ).toContain(stepRowKey({ taskId: "f", runId: "r", seq: 1 }));
+  });
+
+  it("opens a task while its run runs or waits, until the user folds it, and keeps it folded once the run is over", () => {
+    const none = new Set<string>();
+
+    expect(
+      keys(toTreeRows([flowTask], { expanded: none, runs: [run()] })),
+    ).toContain(runRowKey("f", "r"));
+    expect(
+      keys(
+        toTreeRows([flowTask], {
+          expanded: none,
+          runs: [run({ status: "waiting" })],
+        }),
+      ),
+    ).toContain(runRowKey("f", "r"));
+    expect(
+      keys(
+        toTreeRows([flowTask], {
+          expanded: none,
+          folded: new Set([taskRowKey("f")]),
+          runs: [run()],
+        }),
+      ),
+    ).toEqual(["label:tasks", "task:f"]);
+    expect(
+      keys(
+        toTreeRows([flowTask], {
+          expanded: none,
+          runs: [run({ status: "success" })],
+        }),
+      ),
+    ).toEqual(["label:tasks", "task:f"]);
+  });
+
+  it("folds a run on the left arrow, from a step folds its run and selects it, and opens it on the right arrow", () => {
+    const rows = toTreeRows([flowTask], { expanded, runs: [run()] });
+    const runKey = runRowKey("f", "r");
+
+    expect(
+      moveSelection(rows, {
+        selected: stepRowKey({ taskId: "f", runId: "r", seq: 1 }),
+        key: "ArrowLeft",
+      }),
+    ).toEqual({ selected: runKey, expand: null, collapse: runKey });
+    expect(
+      moveSelection(rows, {
+        selected: sessionRowKey("f", "f2"),
+        key: "ArrowLeft",
+      }),
+    ).toEqual({ selected: runKey, expand: null, collapse: runKey });
+    expect(moveSelection(rows, { selected: runKey, key: "ArrowLeft" })).toEqual(
+      { selected: runKey, expand: null, collapse: runKey },
+    );
+    const folded = toTreeRows([flowTask], {
+      expanded,
+      folded: new Set([runKey]),
+      runs: [run()],
+    });
+    expect(
+      moveSelection(folded, { selected: runKey, key: "ArrowRight" }),
+    ).toEqual({ selected: runKey, expand: runKey, collapse: null });
+  });
+
+  it("finds the session of a step run for its menu", () => {
+    expect(targetOf([flowTask], sessionRowKey("f", "f2"))).toMatchObject({
+      kind: "session",
+      session: { id: "f2" },
+    });
   });
 });
 
@@ -345,7 +985,7 @@ describe("toggleTask", () => {
   it("expands a folded task and keeps the selection", () => {
     const row = taskRow(toTreeRows(TASKS, { expanded: new Set() }), "task:a");
 
-    expect(toggleTask(row, "task:b")).toEqual({
+    expect(toggleTask(row, { selected: "task:b" })).toEqual({
       selected: "task:b",
       expand: "task:a",
       collapse: null,
@@ -358,12 +998,14 @@ describe("toggleTask", () => {
       "task:a",
     );
 
-    expect(toggleTask(row, "session:p/p1")).toEqual({
+    expect(toggleTask(row, { selected: "session:p/p1" })).toEqual({
       selected: "session:p/p1",
       expand: null,
       collapse: "task:a",
     });
-    expect(toggleTask(row, null)).toMatchObject({ selected: null });
+    expect(toggleTask(row, { selected: null })).toMatchObject({
+      selected: null,
+    });
   });
 
   it("moves the selection to the task when it folds the selected session or New session", () => {
@@ -372,12 +1014,12 @@ describe("toggleTask", () => {
       "task:a",
     );
 
-    expect(toggleTask(row, "session:a/a2")).toEqual({
+    expect(toggleTask(row, { selected: "session:a/a2" })).toEqual({
       selected: "task:a",
       expand: null,
       collapse: "task:a",
     });
-    expect(toggleTask(row, "new-session:a")).toEqual({
+    expect(toggleTask(row, { selected: "new-session:a" })).toEqual({
       selected: "task:a",
       expand: null,
       collapse: "task:a",
@@ -646,5 +1288,27 @@ describe("targetOf", () => {
     expect(targetOf(TASKS, sessionRowKey("p", "gone"))).toBeNull();
     expect(targetOf(TASKS, "label:pinned")).toBeNull();
     expect(targetOf(TASKS, "new-session:p")).toBeNull();
+  });
+});
+
+describe("a task whose flow waits on a suspended step", () => {
+  it("counts its suspended steps on its row, and nothing for a task with none", () => {
+    const suspended = run({
+      status: "suspended",
+      steps: run().steps.map((step, index) =>
+        index === 1 ? { ...step, status: "suspended" } : step,
+      ),
+    });
+    const [, waiting] = toTreeRows([task("f", { sessions: [] })], {
+      expanded: new Set(),
+      runs: [suspended],
+    });
+    const [, quiet] = toTreeRows([task("f", { sessions: [] })], {
+      expanded: new Set(),
+      runs: [run()],
+    });
+
+    expect(waiting).toMatchObject({ steps: { steps: 1 } });
+    expect(quiet).toMatchObject({ steps: { steps: 0 } });
   });
 });

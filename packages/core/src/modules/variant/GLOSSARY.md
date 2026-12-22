@@ -1,0 +1,35 @@
+# Variant
+
+Capability: keeps the variants of a variant step apart, and applies the one a choose step keeps.
+
+A variant step plays its variants from the same start, one after another in the task's worktree under `workspace: shared` (ADR-0224), or at once, each in a lane worktree of its own, under `workspace: own` (ADR-0226), and the variant context keeps them apart. A flow run asks it to start a variant step, to set a variant aside once it ends and to keep the variant a choose step picked; a start waits until the task's worktree is ready and fails when it failed, and the kept variant is applied by a three-way merge on the start, a conflict writing nothing. Each variant's changes sit on a run ref and its artifacts in its variant folder; once the choice is made, the keep mode says whether the artifacts of the others stay in the task folder. While the choice waits, the reader panel shows of each variant its **Changed files**, the diff of one of them, its artifacts and the **Compare** of an artifact between two variants. `VariantWorkspaceService` carries the requests of a flow run, `VariantViewService` what the reader panel shows, `VariantArtifactsService` which files of a variant folder are artifacts, `VariantPlaceDomainService` where a variant sits on disk and in git, and `VariantDiskPort` the files the context copies, compares and removes. For a `workspace: own` step, `LaneWorkspaceService` makes the lane worktrees with the task folder and the state paths cloned in, sets each lane aside as a commit from its own lane worktree, and removes them at the join that ends their step or once the run is over, and `LaneMergeService` merges the lanes of a merge step into the task's worktree and checks the files of its resolve session for conflict markers (ADR-0226).
+
+## Language
+
+**Variant workspace**:
+The worktree where a variant step plays from the same start: the task's own worktree, one variant at a time, or under `workspace: own` one lane worktree per variant, all at once (ADR-0226).
+_Avoid_: sandbox
+
+**Start folder**:
+The copy of the task folder and of the state paths as they were when a variant step started, which the start snapshot leaves out.
+_Avoid_: backup folder, baseline
+
+**Variant folder**:
+The folder that belongs to one variant of a variant step, which holds its artifacts and what of it is set aside outside git (ADR-0224).
+_Avoid_: variant directory, output folder
+
+**Artifact**:
+A file a variant writes to its variant folder for a judge or a person to read (ADR-0224).
+_Avoid_: output, attachment
+
+**Changed files**:
+The files a variant added, modified or deleted against the start snapshot of its step.
+_Avoid_: diff list, modified files
+
+**Compare**:
+The lines one artifact adds and removes between two variants of the same step, read from their variant folders.
+_Avoid_: diff view, side by side
+
+**Set aside**:
+Said of a variant that ended, whatever its end, whose changes are held apart from the worktree, on a run ref and in its variant folder.
+_Avoid_: stash, park, reset

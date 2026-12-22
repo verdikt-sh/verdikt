@@ -1,9 +1,17 @@
 import type { Task } from "@repo/sdk";
 import type { ShortcutId } from "@repo/sdk/electron-bridge";
 import { type QueryClient, QueryObserver } from "@tanstack/react-query";
-import { type LucideIcon, Plus, SquarePen } from "lucide-react";
+import {
+  FastForward,
+  type LucideIcon,
+  Plus,
+  SquarePen,
+  Workflow,
+} from "lucide-react";
 
+import { flowsSource } from "~/features/command-menu/lib/flows-source";
 import { insightsSource } from "~/features/command-menu/lib/insights-source";
+import { pagesSource } from "~/features/command-menu/lib/pages-source";
 import {
   namesTheReport,
   reportSource,
@@ -14,7 +22,6 @@ import {
   type MenuContext,
   type MenuEffects,
   type MenuItem,
-  pagesSource,
   recentSource,
   type RunOutcome,
   type Source,
@@ -28,6 +35,7 @@ import {
   switchSource,
 } from "~/features/command-menu/lib/switch-source";
 import type { CopyChoice } from "~/hooks/use-document-copy";
+import type { FlowEntry } from "~/lib/flow-entries";
 import { taskListQuery } from "~/lib/host-queries";
 import { type Candidate, type Hit, prepare, search } from "~/lib/match";
 import type { OpenInMenu } from "~/lib/open-in-menu";
@@ -98,6 +106,8 @@ const ONLY_NEW_TASK: readonly CreateRow[] = [NEW_TASK];
 
 const NO_CHOICES: readonly CopyChoice[] = [];
 
+const NO_FLOW_ENTRIES: readonly FlowEntry[] = [];
+
 const NO_SPACES: SpaceChoices = {
   organisations: [],
   current: null,
@@ -107,7 +117,9 @@ const NO_SPACES: SpaceChoices = {
 const createRowsByTask = new WeakMap<Task, readonly CreateRow[]>();
 
 const LISTINGS: readonly Listing[] = [
+  listingOf(flowsSource),
   listingOf(recentSource),
+  listingOf(flowSource),
   listingOf(tasksSource),
   listingOf(sessionsSource),
   listingOf(archivedSource),
@@ -198,6 +210,8 @@ function restingContextOf({ tasks, archived }: MenuLists): MenuContext {
     rowContext: RESTING_ROW_CONTEXT,
     shownDocument: null,
     spaces: NO_SPACES,
+    flow: null,
+    flows: [],
   };
 }
 
@@ -364,5 +378,31 @@ function documentSource({ shownDocument }: MenuContext): Source<CopyChoice> {
     rows: shownDocument?.choices ?? NO_CHOICES,
     candidate: documentCandidate,
     present: presentCopyChoice,
+  });
+}
+
+function flowEntryCandidate(entry: FlowEntry): Candidate {
+  return { name: entry.label, context: null };
+}
+
+function flowSource({ flow }: MenuContext): Source<FlowEntry> {
+  const flowName = flow?.flowName ?? null;
+  return fixedSource({
+    heading: flowName === null ? "" : `Flow · /${flowName}`,
+    rows: flow?.entries ?? NO_FLOW_ENTRIES,
+    candidate: flowEntryCandidate,
+    present: ({ row, nameMarks }) => ({
+      id: `flow:${row.id}`,
+      icon: row.id === "next-step" ? FastForward : Workflow,
+      name: { text: row.label, marks: nameMarks },
+      context: null,
+      end: shortcutEnd(row.shortcut),
+      disabled: false,
+      faded: false,
+      run: () => {
+        flow?.run(row.id);
+        return Promise.resolve(row.id === "next-step" ? "stayed" : "navigated");
+      },
+    }),
   });
 }

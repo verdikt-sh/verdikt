@@ -1,0 +1,55 @@
+import type {
+  FlowLaunch,
+  FlowLaunchFrom,
+  ItemValue,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
+import type {
+  AbTarget,
+  AgainRow,
+  CheckedVariant,
+} from "@repo/core/modules/flow/domain/services/run-again/run-again.types";
+
+export interface RunAgainTarget {
+  runId: string;
+  from: FlowLaunchFrom;
+}
+
+export interface AbAgain {
+  from: string;
+  goal: string;
+  variants: readonly CheckedVariant[];
+}
+
+export interface RunAgainInput extends RunAgainTarget {
+  ab: AbAgain | null;
+}
+
+export interface AbAgainView extends AbTarget {
+  goal: string;
+}
+
+export interface RunAgainView {
+  runId: string;
+  flowId: string;
+  flowName: string;
+  number: number;
+  commitBefore: string | null;
+  commitAfter: string | null;
+  refused: string | null;
+  rows: AgainRow[];
+  flowGone: boolean;
+  unchanged: boolean;
+  ab: AbAgainView | null;
+}
+
+export interface AgainExpand {
+  from: FlowLaunchFrom;
+  goal: string | null;
+}
+
+export interface AgainLaunch {
+  launch: FlowLaunch | null;
+  ab: AbAgain | null;
+}
+
+export type { CheckedVariant, ItemValue };

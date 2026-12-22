@@ -608,6 +608,36 @@ it("bars a session the host refused to open with the cause, above its last scree
   expect(await screen.findByText("terminal")).toBeInTheDocument();
 });
 
+it("shows the last screen the host kept of a Codex step that already ran, says it runs once, and offers nothing that would start it again", async () => {
+  host.open.mockRejectedValueOnce(
+    new ORPCError("SESSION.RUNS_ONCE", { message: "SESSION.RUNS_ONCE" }),
+  );
+  host.lastScreen.mockResolvedValue({ screen: "Reviewed." });
+  await openSessionRoute("on");
+
+  expect(
+    await screen.findByText(
+      "A Codex step runs once. Retry the step to run it again.",
+    ),
+  ).toBeInTheDocument();
+  await vi.waitFor(() => {
+    expect(kept.keepLast).toHaveBeenCalledWith(
+      expect.objectContaining({ place: SESSION_ID, screen: "Reviewed." }),
+    );
+  });
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(
+    screen.queryByText("The terminal could not open."),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Retry" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("link", { name: "Start new conversation" }),
+  ).not.toBeInTheDocument();
+  expect(host.open).toHaveBeenCalledOnce();
+});
+
 it("reads the task list again, instead of offering to try again, when the host has no conversation left to resume", async () => {
   host.open.mockRejectedValueOnce(
     new ORPCError("SESSION.CONVERSATION_NOT_FOUND", {

@@ -41,6 +41,8 @@ describe("ListTasksQueryHandler", () => {
       ] as const) {
         await bed.commands.execute(
           new CreateTaskCommand({
+            inputs: null,
+            from: "base",
             orgId: null,
             id,
             prompt,
@@ -90,6 +92,8 @@ describe("ListTasksQueryHandler", () => {
       const laterId = "0190a3c2-7b1e-7c00-a000-000000000001";
       await bed.commands.execute(
         new CreateTaskCommand({
+          inputs: null,
+          from: "base",
           orgId: null,
           id: taskId,
           prompt: "Fix the login",
@@ -126,6 +130,8 @@ describe("ListTasksQueryHandler", () => {
       for (const id of ids) {
         await bed.commands.execute(
           new CreateTaskCommand({
+            inputs: null,
+            from: "base",
             orgId: null,
             id,
             prompt: `Task ${id}`,
@@ -157,6 +163,8 @@ describe("ListTasksQueryHandler", () => {
       for (const id of ids) {
         await bed.commands.execute(
           new CreateTaskCommand({
+            inputs: null,
+            from: "base",
             orgId: null,
             id,
             prompt: `Task ${id}`,

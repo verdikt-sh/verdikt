@@ -25,10 +25,14 @@ import { Route as AppBoardIndexRouteImport } from './routes/_app/board/index'
 import { Route as AppFlowsIndexRouteImport } from './routes/_app/flows/index'
 import { Route as AppFlowsFlowIdRouteImport } from './routes/_app/flows/$flowId'
 import { Route as AppBoardTasksTaskIdRouteImport } from './routes/_app/board/tasks/$taskId'
+import { Route as AppFlowsFlowIdEditRouteImport } from './routes/_app/flows/$flowId_.edit'
+import { Route as AppFlowsNewIndexRouteImport } from './routes/_app/flows/new/index'
+import { Route as AppFlowsNewFlowIdRouteImport } from './routes/_app/flows/new/$flowId'
 import { Route as AppTasksTaskIdIndexRouteImport } from './routes/_app/tasks/$taskId/index'
 import { Route as AppTasksTaskIdNewSessionRouteImport } from './routes/_app/tasks/$taskId/new-session'
 import { Route as AppTasksTaskIdWorkRouteImport } from './routes/_app/tasks/$taskId/work'
 import { Route as AppTasksTaskIdSessionsSessionIdRouteImport } from './routes/_app/tasks/$taskId/sessions/$sessionId'
+import { Route as AppTasksTaskIdRunsRunIdStepsSeqRouteImport } from './routes/_app/tasks/$taskId/runs/$runId/steps/$seq'
 
 const FirstLaunchLazyRouteImport = createFileRoute('/first-launch')()
 const JoinLazyRouteImport = createFileRoute('/join')()
@@ -47,6 +51,7 @@ const SettingsOrganizationLazyRouteImport = createFileRoute(
 )()
 const SettingsReportsLazyRouteImport = createFileRoute('/settings/reports')()
 const SettingsScriptsLazyRouteImport = createFileRoute('/settings/scripts')()
+const SettingsSecretsLazyRouteImport = createFileRoute('/settings/secrets')()
 const SettingsShortcutsLazyRouteImport = createFileRoute(
   '/settings/shortcuts',
 )()
@@ -168,6 +173,13 @@ const SettingsScriptsLazyRoute = SettingsScriptsLazyRouteImport.update({
 } as any).lazy(() =>
   import('./routes/settings/scripts.lazy').then((d) => d.Route),
 )
+const SettingsSecretsLazyRoute = SettingsSecretsLazyRouteImport.update({
+  id: '/secrets',
+  path: '/secrets',
+  getParentRoute: () => SettingsRoute,
+} as any).lazy(() =>
+  import('./routes/settings/secrets.lazy').then((d) => d.Route),
+)
 const SettingsShortcutsLazyRoute = SettingsShortcutsLazyRouteImport.update({
   id: '/shortcuts',
   path: '/shortcuts',
@@ -211,6 +223,27 @@ const AppBoardTasksTaskIdRoute = AppBoardTasksTaskIdRouteImport.update({
 } as any).lazy(() =>
   import('./routes/_app/board/tasks/$taskId.lazy').then((d) => d.Route),
 )
+const AppFlowsFlowIdEditRoute = AppFlowsFlowIdEditRouteImport.update({
+  id: '/flows/$flowId_/edit',
+  path: '/flows/$flowId/edit',
+  getParentRoute: () => AppRoute,
+} as any).lazy(() =>
+  import('./routes/_app/flows/$flowId_.edit.lazy').then((d) => d.Route),
+)
+const AppFlowsNewIndexRoute = AppFlowsNewIndexRouteImport.update({
+  id: '/flows/new/',
+  path: '/flows/new/',
+  getParentRoute: () => AppRoute,
+} as any).lazy(() =>
+  import('./routes/_app/flows/new/index.lazy').then((d) => d.Route),
+)
+const AppFlowsNewFlowIdRoute = AppFlowsNewFlowIdRouteImport.update({
+  id: '/flows/new/$flowId',
+  path: '/flows/new/$flowId',
+  getParentRoute: () => AppRoute,
+} as any).lazy(() =>
+  import('./routes/_app/flows/new/$flowId.lazy').then((d) => d.Route),
+)
 const AppTasksTaskIdIndexRoute = AppTasksTaskIdIndexRouteImport.update({
   id: '/tasks/$taskId/',
   path: '/tasks/$taskId/',
@@ -243,6 +276,16 @@ const AppTasksTaskIdSessionsSessionIdRoute =
       (d) => d.Route,
     ),
   )
+const AppTasksTaskIdRunsRunIdStepsSeqRoute =
+  AppTasksTaskIdRunsRunIdStepsSeqRouteImport.update({
+    id: '/tasks/$taskId/runs/$runId/steps/$seq',
+    path: '/tasks/$taskId/runs/$runId/steps/$seq',
+    getParentRoute: () => AppRoute,
+  } as any).lazy(() =>
+    import('./routes/_app/tasks/$taskId/runs/$runId/steps/$seq.lazy').then(
+      (d) => d.Route,
+    ),
+  )
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -262,6 +305,7 @@ export interface FileRoutesByFullPath {
   '/settings/organization': typeof SettingsOrganizationLazyRoute
   '/settings/reports': typeof SettingsReportsLazyRoute
   '/settings/scripts': typeof SettingsScriptsLazyRoute
+  '/settings/secrets': typeof SettingsSecretsLazyRoute
   '/settings/shortcuts': typeof SettingsShortcutsLazyRoute
   '/settings/': typeof SettingsIndexRoute
   '/flows/$flowId': typeof AppFlowsFlowIdRoute
@@ -269,10 +313,14 @@ export interface FileRoutesByFullPath {
   '/board/': typeof AppBoardIndexRoute
   '/flows/': typeof AppFlowsIndexRoute
   '/board/tasks/$taskId': typeof AppBoardTasksTaskIdRoute
+  '/flows/$flowId/edit': typeof AppFlowsFlowIdEditRoute
+  '/flows/new/$flowId': typeof AppFlowsNewFlowIdRoute
   '/tasks/$taskId/new-session': typeof AppTasksTaskIdNewSessionRoute
   '/tasks/$taskId/work': typeof AppTasksTaskIdWorkRoute
+  '/flows/new/': typeof AppFlowsNewIndexRoute
   '/tasks/$taskId/': typeof AppTasksTaskIdIndexRoute
   '/tasks/$taskId/sessions/$sessionId': typeof AppTasksTaskIdSessionsSessionIdRoute
+  '/tasks/$taskId/runs/$runId/steps/$seq': typeof AppTasksTaskIdRunsRunIdStepsSeqRoute
 }
 export interface FileRoutesByTo {
   '/first-launch': typeof FirstLaunchLazyRoute
@@ -290,6 +338,7 @@ export interface FileRoutesByTo {
   '/settings/organization': typeof SettingsOrganizationLazyRoute
   '/settings/reports': typeof SettingsReportsLazyRoute
   '/settings/scripts': typeof SettingsScriptsLazyRoute
+  '/settings/secrets': typeof SettingsSecretsLazyRoute
   '/settings/shortcuts': typeof SettingsShortcutsLazyRoute
   '/': typeof AppIndexRoute
   '/settings': typeof SettingsIndexRoute
@@ -298,10 +347,14 @@ export interface FileRoutesByTo {
   '/board': typeof AppBoardIndexRoute
   '/flows': typeof AppFlowsIndexRoute
   '/board/tasks/$taskId': typeof AppBoardTasksTaskIdRoute
+  '/flows/$flowId/edit': typeof AppFlowsFlowIdEditRoute
+  '/flows/new/$flowId': typeof AppFlowsNewFlowIdRoute
   '/tasks/$taskId/new-session': typeof AppTasksTaskIdNewSessionRoute
   '/tasks/$taskId/work': typeof AppTasksTaskIdWorkRoute
+  '/flows/new': typeof AppFlowsNewIndexRoute
   '/tasks/$taskId': typeof AppTasksTaskIdIndexRoute
   '/tasks/$taskId/sessions/$sessionId': typeof AppTasksTaskIdSessionsSessionIdRoute
+  '/tasks/$taskId/runs/$runId/steps/$seq': typeof AppTasksTaskIdRunsRunIdStepsSeqRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -322,6 +375,7 @@ export interface FileRoutesById {
   '/settings/organization': typeof SettingsOrganizationLazyRoute
   '/settings/reports': typeof SettingsReportsLazyRoute
   '/settings/scripts': typeof SettingsScriptsLazyRoute
+  '/settings/secrets': typeof SettingsSecretsLazyRoute
   '/settings/shortcuts': typeof SettingsShortcutsLazyRoute
   '/_app/': typeof AppIndexRoute
   '/settings/': typeof SettingsIndexRoute
@@ -330,10 +384,14 @@ export interface FileRoutesById {
   '/_app/board/': typeof AppBoardIndexRoute
   '/_app/flows/': typeof AppFlowsIndexRoute
   '/_app/board/tasks/$taskId': typeof AppBoardTasksTaskIdRoute
+  '/_app/flows/$flowId_/edit': typeof AppFlowsFlowIdEditRoute
+  '/_app/flows/new/$flowId': typeof AppFlowsNewFlowIdRoute
   '/_app/tasks/$taskId/new-session': typeof AppTasksTaskIdNewSessionRoute
   '/_app/tasks/$taskId/work': typeof AppTasksTaskIdWorkRoute
+  '/_app/flows/new/': typeof AppFlowsNewIndexRoute
   '/_app/tasks/$taskId/': typeof AppTasksTaskIdIndexRoute
   '/_app/tasks/$taskId/sessions/$sessionId': typeof AppTasksTaskIdSessionsSessionIdRoute
+  '/_app/tasks/$taskId/runs/$runId/steps/$seq': typeof AppTasksTaskIdRunsRunIdStepsSeqRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -355,6 +413,7 @@ export interface FileRouteTypes {
     | '/settings/organization'
     | '/settings/reports'
     | '/settings/scripts'
+    | '/settings/secrets'
     | '/settings/shortcuts'
     | '/settings/'
     | '/flows/$flowId'
@@ -362,10 +421,14 @@ export interface FileRouteTypes {
     | '/board/'
     | '/flows/'
     | '/board/tasks/$taskId'
+    | '/flows/$flowId/edit'
+    | '/flows/new/$flowId'
     | '/tasks/$taskId/new-session'
     | '/tasks/$taskId/work'
+    | '/flows/new/'
     | '/tasks/$taskId/'
     | '/tasks/$taskId/sessions/$sessionId'
+    | '/tasks/$taskId/runs/$runId/steps/$seq'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/first-launch'
@@ -383,6 +446,7 @@ export interface FileRouteTypes {
     | '/settings/organization'
     | '/settings/reports'
     | '/settings/scripts'
+    | '/settings/secrets'
     | '/settings/shortcuts'
     | '/'
     | '/settings'
@@ -391,10 +455,14 @@ export interface FileRouteTypes {
     | '/board'
     | '/flows'
     | '/board/tasks/$taskId'
+    | '/flows/$flowId/edit'
+    | '/flows/new/$flowId'
     | '/tasks/$taskId/new-session'
     | '/tasks/$taskId/work'
+    | '/flows/new'
     | '/tasks/$taskId'
     | '/tasks/$taskId/sessions/$sessionId'
+    | '/tasks/$taskId/runs/$runId/steps/$seq'
   id:
     | '__root__'
     | '/_app'
@@ -414,6 +482,7 @@ export interface FileRouteTypes {
     | '/settings/organization'
     | '/settings/reports'
     | '/settings/scripts'
+    | '/settings/secrets'
     | '/settings/shortcuts'
     | '/_app/'
     | '/settings/'
@@ -422,10 +491,14 @@ export interface FileRouteTypes {
     | '/_app/board/'
     | '/_app/flows/'
     | '/_app/board/tasks/$taskId'
+    | '/_app/flows/$flowId_/edit'
+    | '/_app/flows/new/$flowId'
     | '/_app/tasks/$taskId/new-session'
     | '/_app/tasks/$taskId/work'
+    | '/_app/flows/new/'
     | '/_app/tasks/$taskId/'
     | '/_app/tasks/$taskId/sessions/$sessionId'
+    | '/_app/tasks/$taskId/runs/$runId/steps/$seq'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -570,6 +643,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsScriptsLazyRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/secrets': {
+      id: '/settings/secrets'
+      path: '/secrets'
+      fullPath: '/settings/secrets'
+      preLoaderRoute: typeof SettingsSecretsLazyRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/shortcuts': {
       id: '/settings/shortcuts'
       path: '/shortcuts'
@@ -612,6 +692,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppBoardTasksTaskIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/flows/$flowId_/edit': {
+      id: '/_app/flows/$flowId_/edit'
+      path: '/flows/$flowId/edit'
+      fullPath: '/flows/$flowId/edit'
+      preLoaderRoute: typeof AppFlowsFlowIdEditRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/flows/new/': {
+      id: '/_app/flows/new/'
+      path: '/flows/new'
+      fullPath: '/flows/new/'
+      preLoaderRoute: typeof AppFlowsNewIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/flows/new/$flowId': {
+      id: '/_app/flows/new/$flowId'
+      path: '/flows/new/$flowId'
+      fullPath: '/flows/new/$flowId'
+      preLoaderRoute: typeof AppFlowsNewFlowIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/tasks/$taskId/': {
       id: '/_app/tasks/$taskId/'
       path: '/tasks/$taskId'
@@ -640,6 +741,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTasksTaskIdSessionsSessionIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/tasks/$taskId/runs/$runId/steps/$seq': {
+      id: '/_app/tasks/$taskId/runs/$runId/steps/$seq'
+      path: '/tasks/$taskId/runs/$runId/steps/$seq'
+      fullPath: '/tasks/$taskId/runs/$runId/steps/$seq'
+      preLoaderRoute: typeof AppTasksTaskIdRunsRunIdStepsSeqRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -653,10 +761,14 @@ interface AppRouteChildren {
   AppBoardIndexRoute: typeof AppBoardIndexRoute
   AppFlowsIndexRoute: typeof AppFlowsIndexRoute
   AppBoardTasksTaskIdRoute: typeof AppBoardTasksTaskIdRoute
+  AppFlowsFlowIdEditRoute: typeof AppFlowsFlowIdEditRoute
+  AppFlowsNewFlowIdRoute: typeof AppFlowsNewFlowIdRoute
   AppTasksTaskIdNewSessionRoute: typeof AppTasksTaskIdNewSessionRoute
   AppTasksTaskIdWorkRoute: typeof AppTasksTaskIdWorkRoute
+  AppFlowsNewIndexRoute: typeof AppFlowsNewIndexRoute
   AppTasksTaskIdIndexRoute: typeof AppTasksTaskIdIndexRoute
   AppTasksTaskIdSessionsSessionIdRoute: typeof AppTasksTaskIdSessionsSessionIdRoute
+  AppTasksTaskIdRunsRunIdStepsSeqRoute: typeof AppTasksTaskIdRunsRunIdStepsSeqRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -669,10 +781,14 @@ const AppRouteChildren: AppRouteChildren = {
   AppBoardIndexRoute: AppBoardIndexRoute,
   AppFlowsIndexRoute: AppFlowsIndexRoute,
   AppBoardTasksTaskIdRoute: AppBoardTasksTaskIdRoute,
+  AppFlowsFlowIdEditRoute: AppFlowsFlowIdEditRoute,
+  AppFlowsNewFlowIdRoute: AppFlowsNewFlowIdRoute,
   AppTasksTaskIdNewSessionRoute: AppTasksTaskIdNewSessionRoute,
   AppTasksTaskIdWorkRoute: AppTasksTaskIdWorkRoute,
+  AppFlowsNewIndexRoute: AppFlowsNewIndexRoute,
   AppTasksTaskIdIndexRoute: AppTasksTaskIdIndexRoute,
   AppTasksTaskIdSessionsSessionIdRoute: AppTasksTaskIdSessionsSessionIdRoute,
+  AppTasksTaskIdRunsRunIdStepsSeqRoute: AppTasksTaskIdRunsRunIdStepsSeqRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
@@ -687,6 +803,7 @@ interface SettingsRouteChildren {
   SettingsOrganizationLazyRoute: typeof SettingsOrganizationLazyRoute
   SettingsReportsLazyRoute: typeof SettingsReportsLazyRoute
   SettingsScriptsLazyRoute: typeof SettingsScriptsLazyRoute
+  SettingsSecretsLazyRoute: typeof SettingsSecretsLazyRoute
   SettingsShortcutsLazyRoute: typeof SettingsShortcutsLazyRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
   SettingsOrganizationConnectLazyRoute: typeof SettingsOrganizationConnectLazyRoute
@@ -702,6 +819,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsOrganizationLazyRoute: SettingsOrganizationLazyRoute,
   SettingsReportsLazyRoute: SettingsReportsLazyRoute,
   SettingsScriptsLazyRoute: SettingsScriptsLazyRoute,
+  SettingsSecretsLazyRoute: SettingsSecretsLazyRoute,
   SettingsShortcutsLazyRoute: SettingsShortcutsLazyRoute,
   SettingsIndexRoute: SettingsIndexRoute,
   SettingsOrganizationConnectLazyRoute: SettingsOrganizationConnectLazyRoute,

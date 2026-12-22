@@ -23,6 +23,7 @@ import { sendKeys, shortcut } from "./key-events.js";
 import { withApp } from "./launch-app.js";
 import {
   addGitRepository,
+  NEW_TASK_URL,
   openNewTask,
   submitTask,
 } from "./new-task-screen.js";
@@ -35,7 +36,6 @@ import {
   taskShell,
   trustDialog,
 } from "./script-tasks.js";
-import { APP_URL } from "./server-screen.js";
 import { openSessionView, sessionRow } from "./session-screen.js";
 import { showTaskView } from "./session-status-screen.js";
 
@@ -266,7 +266,7 @@ test("a task archives from its “…” menu and from ⌘K, says nothing is los
     await last.getByRole("button", { name: /^Archive/u }).click();
 
     await expect(last).toHaveCount(0);
-    await expect(page).toHaveURL(`${APP_URL}new-task`);
+    await expect(page).toHaveURL(NEW_TASK_URL);
     await expect(taskRow(page, "Clean the cache")).toHaveCount(0);
     await expect.poll(() => existsSync(first.worktree)).toBe(false);
     expect(git(first.repo, "branch", "--list", "*clean-the-cache")).toContain(

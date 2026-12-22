@@ -6,11 +6,21 @@ import {
   type ServerResponse,
 } from "node:http";
 
-import type {
-  HookHandlers,
-  HookReceiverPort,
+import {
+  type AnswerRefusalReason,
+  type ChannelArrivals,
+  type HookHandlers,
+  type HookReceiverPort,
+  type OnOutputArrival,
+  type OutputVerdict,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import { FRICTION_SENTENCE_LONGEST } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
+import {
+  STEP_OUTPUT_KEY_LONGEST,
+  STEP_OUTPUT_TOO_LARGE,
+  STEP_OUTPUT_VALUE_BYTES,
+  type StepOutputRefusalReason,
+} from "@repo/core/modules/session/domain/services/step-output/step-output.domain-service";
 
 const HOST = "127.0.0.1";
 const HOOK_PATH = /^\/hook\/([A-Za-z]+)$/u;
@@ -19,6 +29,17 @@ const JSON_TYPE = /^application\/json\s*(?:;.*)?$/iu;
 const TEXT_TYPE = /^text\/plain\s*(?:;.*)?$/iu;
 const FRICTION_PATH = "/friction";
 const DIAGNOSTICS_PATH = "/diagnostics";
+const OUTPUT_PATH = "/output";
+const ANSWER_PATH = "/answer";
+
+export const ANSWER_BODY_LIMIT_BYTES = 16 * 1024;
+
+const ANSWER_TOO_LARGE = "The answer is too large.";
+
+const ANSWER_REFUSAL_STATUS: Record<AnswerRefusalReason, number> = {
+  invalid: 400,
+  closed: 409,
+};
 
 const UTF8_BYTES_PER_CHARACTER_AT_MOST = 3;
 
@@ -27,6 +48,16 @@ export const FRICTION_BODY_LIMIT_BYTES =
 
 export const HOOK_BODY_LIMIT_BYTES = 32 * 1024 * 1024;
 
+export const OUTPUT_BODY_LIMIT_BYTES =
+  STEP_OUTPUT_KEY_LONGEST + 1 + STEP_OUTPUT_VALUE_BYTES;
+
+const OUTPUT_REFUSAL_STATUS: Record<StepOutputRefusalReason, number> = {
+  invalid: 400,
+  undeclared: 422,
+  "too-large": 413,
+  "too-many": 429,
+};
+
 export interface NodeHttpHookReceiverOptions {
   maxBodyBytes?: number;
 }
@@ -34,6 +65,7 @@ export interface NodeHttpHookReceiverOptions {
 interface AdmittedToken {
   digest: Buffer;
   n: number;
+  channel: ChannelArrivals | null;
 }
 
 interface Arrival {
@@ -79,7 +111,15 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
   }
 
   public admit(token: string): void {
-    this.tokens.set(token, { digest: digestOf(token), n: 0 });
+    this.tokens.set(token, { digest: digestOf(token), n: 0, channel: null });
+  }
+
+  public admitChannel(token: string, arrivals: ChannelArrivals): void {
+    this.tokens.set(token, {
+      digest: digestOf(token),
+      n: 0,
+      channel: arrivals,
+    });
   }
 
   public revoke(token: string): void {
@@ -133,6 +173,14 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
       void this.receiveDiagnostics(request, response);
       return;
     }
+    if (request.url === OUTPUT_PATH) {
+      this.receiveOutput(request, response);
+      return;
+    }
+    if (request.url === ANSWER_PATH) {
+      this.receiveAnswer(request, response);
+      return;
+    }
     const arrival = this.arrivalOf(request);
     if (typeof arrival === "number") {
       response.writeHead(arrival, { "content-length": "0" }).end();
@@ -165,7 +213,7 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
     request: IncomingMessage,
     response: ServerResponse,
   ): void {
-    const token = this.admittedOf(request, TEXT_TYPE);
+    const token = this.sessionTokenOf(request, TEXT_TYPE);
     if (typeof token === "number") {
       response.writeHead(token, { "content-length": "0" }).end();
       request.resume();
@@ -207,7 +255,7 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
     request: IncomingMessage,
     response: ServerResponse,
   ): Promise<void> {
-    const token = this.admittedOf(request, TEXT_TYPE);
+    const token = this.sessionTokenOf(request, TEXT_TYPE);
     request.resume();
     if (typeof token === "number") {
       response.writeHead(token, { "content-length": "0" }).end();
@@ -229,6 +277,131 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
       .end(text);
   }
 
+  private receiveOutput(
+    request: IncomingMessage,
+    response: ServerResponse,
+  ): void {
+    const token = this.admittedOf(request, TEXT_TYPE);
+    if (typeof token === "number") {
+      request.resume();
+      response.writeHead(token, { "content-length": "0" }).end();
+      return;
+    }
+    const channel = this.tokens.get(token)?.channel?.onOutput ?? null;
+    const chunks: Buffer[] = [];
+    let bytes = 0;
+    request.on("data", (chunk: Buffer) => {
+      bytes += chunk.length;
+      if (bytes <= OUTPUT_BODY_LIMIT_BYTES) {
+        chunks.push(chunk);
+      }
+    });
+    request.on("end", () => {
+      if (bytes > OUTPUT_BODY_LIMIT_BYTES) {
+        this.answer(response, {
+          status: OUTPUT_REFUSAL_STATUS["too-large"],
+          message: STEP_OUTPUT_TOO_LARGE,
+        });
+        return;
+      }
+      const text = Buffer.concat(chunks).toString("utf8");
+      void this.verdictOf({ token, text }, channel).then(
+        (verdict) => {
+          this.answerOutput(response, verdict);
+        },
+        () => {
+          response.writeHead(500, { "content-length": "0" }).end();
+        },
+      );
+    });
+  }
+
+  private receiveAnswer(
+    request: IncomingMessage,
+    response: ServerResponse,
+  ): void {
+    const token = this.admittedOf(request, JSON_TYPE);
+    const onAnswer =
+      typeof token === "number"
+        ? null
+        : (this.tokens.get(token)?.channel?.onAnswer ?? null);
+    if (typeof token === "number" || onAnswer === null) {
+      request.resume();
+      response
+        .writeHead(typeof token === "number" ? token : 403, {
+          "content-length": "0",
+        })
+        .end();
+      return;
+    }
+    const chunks: Buffer[] = [];
+    let bytes = 0;
+    request.on("data", (chunk: Buffer) => {
+      bytes += chunk.length;
+      if (bytes <= ANSWER_BODY_LIMIT_BYTES) {
+        chunks.push(chunk);
+      }
+    });
+    request.on("end", () => {
+      if (bytes > ANSWER_BODY_LIMIT_BYTES) {
+        this.answer(response, { status: 413, message: ANSWER_TOO_LARGE });
+        return;
+      }
+      void onAnswer(Buffer.concat(chunks).toString("utf8")).then(
+        (verdict) => {
+          if (verdict.accepted) {
+            response.writeHead(204).end();
+            return;
+          }
+          this.answer(response, {
+            status: ANSWER_REFUSAL_STATUS[verdict.reason],
+            message: verdict.refusal,
+          });
+        },
+        () => {
+          response.writeHead(500, { "content-length": "0" }).end();
+        },
+      );
+    });
+  }
+
+  private async verdictOf(
+    arrival: { token: string; text: string },
+    channel: OnOutputArrival | null,
+  ): Promise<OutputVerdict | null> {
+    if (channel !== null) {
+      return channel(arrival.text);
+    }
+    return (await this.handlers?.onOutput(arrival)) ?? null;
+  }
+
+  private answerOutput(
+    response: ServerResponse,
+    verdict: OutputVerdict | null,
+  ): void {
+    if (verdict === null) {
+      response.writeHead(403, { "content-length": "0" }).end();
+      return;
+    }
+    if (!verdict.accepted) {
+      this.answer(response, {
+        status: OUTPUT_REFUSAL_STATUS[verdict.reason],
+        message: verdict.refusal,
+      });
+      return;
+    }
+    response.writeHead(204).end();
+  }
+
+  private answer(
+    response: ServerResponse,
+    { status, message }: { status: number; message: string },
+  ): void {
+    response
+      .writeHead(status, { "content-type": "text/plain; charset=utf-8" })
+      .end(message);
+  }
+
   private arrivalOf(request: IncomingMessage): Arrival | number {
     const event = HOOK_PATH.exec(request.url ?? "")?.[1] ?? null;
     if (event === null) {
@@ -237,11 +410,22 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
     const token = this.admittedOf(request, JSON_TYPE);
     const admitted =
       typeof token === "number" ? null : (this.tokens.get(token) ?? null);
-    if (typeof token === "number" || admitted === null) {
+    if (typeof token === "number" || admitted?.channel !== null) {
       return typeof token === "number" ? token : 403;
     }
     admitted.n += 1;
     return { token, n: admitted.n, event };
+  }
+
+  private sessionTokenOf(
+    request: IncomingMessage,
+    type: RegExp,
+  ): string | Refusal {
+    const token = this.admittedOf(request, type);
+    if (typeof token === "number") {
+      return token;
+    }
+    return this.tokens.get(token)?.channel === null ? token : 403;
   }
 
   private admittedOf(request: IncomingMessage, type: RegExp): string | Refusal {

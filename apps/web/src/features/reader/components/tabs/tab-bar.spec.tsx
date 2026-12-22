@@ -9,6 +9,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import type { ChoiceVariant } from "~/api/variant.queries";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { TabBar } from "~/features/reader/components/tabs/tab-bar";
 
@@ -56,10 +57,12 @@ async function bar(
     unreadComments = NONE_UNREAD,
     tabs = ["docs/plan.md", "src/router.ts"],
     kinds = KINDS,
+    variants = [],
   }: {
     unreadComments?: ReadonlyMap<string, number>;
     tabs?: string[];
     kinds?: ReadonlyMap<string, DocumentKind>;
+    variants?: readonly ChoiceVariant[];
   } = {},
 ) {
   const onClose = vi.fn<(path: string) => void>();
@@ -74,6 +77,7 @@ async function bar(
             doc={doc}
             kinds={kinds}
             unreadComments={unreadComments}
+            variants={variants}
             onClose={onClose}
             onMove={onMove}
             onOpenFullPage={onOpenFullPage}
@@ -128,6 +132,41 @@ it("names each tab by its file, and marks the one on display", async () => {
   expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual([
     "false",
     "true",
+  ]);
+});
+
+it("titles a tab of a variant by its file and its variant, dotted with the variant's rank colour", async () => {
+  const step = ".verdikt/runs/ship-1/pick";
+  const variant: Pick<
+    ChoiceVariant,
+    "kind" | "agent" | "minutes" | "score" | "why" | "flow" | "stepCount"
+  > = {
+    kind: "skill",
+    agent: "claude",
+    flow: null,
+    stepCount: null,
+    minutes: null,
+    score: null,
+    why: [],
+  };
+  await bar(null, {
+    tabs: [`${step}/careful/`, `${step}/terse/plan.md`, `${step}/gone/plan.md`],
+    variants: [
+      { ...variant, label: "careful", rank: 2, dir: `${step}/careful` },
+      { ...variant, label: "terse", rank: 1, dir: `${step}/terse` },
+    ],
+  });
+
+  const tabs = screen.getAllByRole("tab");
+  expect(tabs.map((tab) => tab.textContent)).toEqual([
+    "changes · careful",
+    "plan.md · terse",
+    "plan.md · gone",
+  ]);
+  expect(tabs.map((tab) => tab.innerHTML)).toEqual([
+    expect.stringContaining("bg-variant-2"),
+    expect.stringContaining("bg-variant-1"),
+    expect.not.stringContaining("variant-dot"),
   ]);
 });
 

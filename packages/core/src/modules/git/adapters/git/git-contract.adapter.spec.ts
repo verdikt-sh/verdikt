@@ -37,7 +37,7 @@ interface RepositoryOptions {
 }
 
 interface Worktree {
-  branch: string;
+  branch: string | null;
   lockReason: string;
 }
 
@@ -93,6 +93,12 @@ const SETUP_ENV = {
   GIT_COMMITTER_NAME: "Test",
   GIT_COMMITTER_EMAIL: "test@example.invalid",
 };
+
+function decoded(bytes: Uint8Array | null | undefined): string | null {
+  return bytes === null || bytes === undefined
+    ? null
+    : new TextDecoder().decode(bytes);
+}
 
 function git(cwd: string, ...args: string[]): string {
   const result = spawnSync("git", args, { cwd, env: SETUP_ENV });
@@ -555,6 +561,36 @@ describe.each([
     ).resolves.toBeNull();
   });
 
+  it("names the branch the checkout is on, and null in a plain folder", async () => {
+    const root = await repository();
+    const plain = await world.plainFolder();
+
+    await expect(
+      world.port.currentBranch({ git: world.git, root }),
+    ).resolves.toBe("main");
+    await expect(
+      world.port.currentBranch({ git: world.git, root: plain }),
+    ).resolves.toBeNull();
+  });
+
+  it("restores nothing when given no paths, and refuses a plain folder", async () => {
+    const root = await repository();
+    const plain = await world.plainFolder();
+    const commit = world.commitOf(root);
+
+    await expect(
+      world.port.restoreFiles({ git: world.git, root, commit, paths: [] }),
+    ).resolves.toBe(true);
+    await expect(
+      world.port.restoreFiles({
+        git: world.git,
+        root: plain,
+        commit,
+        paths: ["a.sh"],
+      }),
+    ).resolves.toBe(false);
+  });
+
   it("takes origin/HEAD as the base, else the current branch", async () => {
     const withOrigin = await repository({ origin: true });
     const local = await world.repository({ userName: null, origin: false });
@@ -612,6 +648,43 @@ describe.each([
         commit: "f".repeat(40),
         folder: ".verdikt/flows",
         keep: () => true,
+      }),
+    ).resolves.toBeNull();
+  });
+
+  it("reads one file at a commit with its mode, and refuses a link or a folder in its place", async () => {
+    const root = await repository({ origin: true });
+    const commit = await world.commitBase(root, BASE_TREE);
+    const read = { git: world.git, root, commit, maxBytes: 1024 };
+
+    const file = await world.port.treeFile({
+      ...read,
+      path: ".agents/skills/review/run.sh",
+    });
+
+    expect(file?.mode).toBe("file");
+    expect(decoded(file?.bytes)).toBe("echo");
+    await expect(
+      world.port.treeFile({ ...read, path: ".claude/skills/review" }),
+    ).resolves.toEqual({ mode: "link", bytes: null });
+    await expect(
+      world.port.treeFile({ ...read, path: ".claude/skills" }),
+    ).resolves.toEqual({ mode: "other", bytes: null });
+    await expect(
+      world.port.treeFile({
+        ...read,
+        path: ".agents/skills/review/run.sh",
+        maxBytes: 3,
+      }),
+    ).resolves.toEqual({ mode: "file", bytes: null });
+    await expect(
+      world.port.treeFile({ ...read, path: ".agents/missing.sh" }),
+    ).resolves.toBeNull();
+    await expect(
+      world.port.treeFile({
+        ...read,
+        commit: "f".repeat(40),
+        path: ".agents/skills/review/run.sh",
       }),
     ).resolves.toBeNull();
   });

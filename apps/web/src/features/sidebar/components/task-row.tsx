@@ -4,19 +4,19 @@ import { ChevronRight, GripVertical } from "lucide-react";
 
 import { useTaskUnreadComments } from "~/api/comment.queries";
 import { CreatorAvatar } from "~/components/creator-avatar";
-import { StatusDot } from "~/components/status-glyph";
 import { Input } from "~/components/ui/input";
-import { WaitingPill } from "~/components/waiting-pill";
-import type { DropLine, TreeRow } from "~/features/sidebar/lib/tree-rows";
-import { useRenameField } from "~/hooks/use-rename-field";
 import {
-  useSessionsFailed,
-  useSessionsWaitingOnYou,
-} from "~/hooks/use-session-statuses";
+  AttentionMarks,
+  needsYou,
+  type RowAttention,
+  useRowAttention,
+} from "~/features/sidebar/components/attention-marks";
+import type { DropLine } from "~/features/sidebar/lib/tree-drop";
+import type { TreeRow } from "~/features/sidebar/lib/tree-rows";
+import { useRenameField } from "~/hooks/use-rename-field";
 import { MESSAGES } from "~/lib/messages";
 import { isPickedUp, pickedUpEndOf } from "~/lib/picked-up-task";
-import { SESSION_STATUS_LOOK } from "~/lib/session-status";
-import { type Waiting, waitingLabel, waitingName } from "~/lib/unread-label";
+import { type Waiting, waitingCount, waitingName } from "~/lib/unread-label";
 
 type TaskRowProps = {
   row: Extract<TreeRow, { kind: "task" }>;
@@ -41,12 +41,6 @@ function stopPropagation(event: React.SyntheticEvent): void {
   event.stopPropagation();
 }
 
-function markTitleOf(row: TaskRowProps["row"]): string {
-  return row.worktreeFailed
-    ? MESSAGES["TASK.WORKTREE_FAILED"].text
-    : MESSAGES["TASK.SESSION_FAILED"].text;
-}
-
 function titleNameOf(row: TaskRowProps["row"]): string {
   if (row.worktreeFailed) {
     return MESSAGES["TASK.WORKTREE_FAILED_NAME"].text.replace(
@@ -65,7 +59,7 @@ function titleNameOf(row: TaskRowProps["row"]): string {
 
 function nameOf(row: TaskRowProps["row"], waiting: Waiting): string {
   const title = titleNameOf(row);
-  return waiting.comments + waiting.sessions > 0
+  return waitingCount(waiting) > 0
     ? `${title}, ${waitingName(waiting)}`
     : title;
 }
@@ -76,51 +70,13 @@ function markOf(row: TaskRowProps["row"]): Mark | null {
   return row.off ? "off" : null;
 }
 
-function useAttention(row: TaskRowProps["row"]) {
-  const waiting = {
-    comments: useTaskUnreadComments(row.task.id),
-    sessions: useSessionsWaitingOnYou(row.task.sessions),
-  };
-  const sessionFailed = useSessionsFailed(row.task.sessions);
-  return {
-    waiting,
-    waitingCount: waiting.comments + waiting.sessions,
-    sessionFailed,
-    failed: row.worktreeFailed || sessionFailed,
-  };
-}
-
-function AttentionMarks({
-  row,
-  attention: { waiting, waitingCount, sessionFailed, failed },
-}: {
-  row: TaskRowProps["row"];
-  attention: ReturnType<typeof useAttention>;
-}) {
-  return (
-    <>
-      {waitingCount > 0 && (
-        <WaitingPill
-          count={waitingCount}
-          label={waitingLabel(waiting)}
-          className="relative z-10"
-        />
-      )}
-      {failed && (
-        <StatusDot
-          role="img"
-          aria-label={
-            sessionFailed
-              ? MESSAGES["TASK.SESSION_FAILED_NAME"].text
-              : "Needs you"
-          }
-          title={markTitleOf(row)}
-          data-failed={sessionFailed || undefined}
-          tone={sessionFailed ? SESSION_STATUS_LOOK.failed.role : "strong"}
-          className="relative z-10 mr-1"
-        />
-      )}
-    </>
+function useAttention(row: TaskRowProps["row"]): RowAttention {
+  return useRowAttention(
+    { ...row.steps, sessions: row.task.sessions },
+    {
+      comments: useTaskUnreadComments(row.task.id),
+      worktreeFailed: row.worktreeFailed,
+    },
   );
 }
 
@@ -140,7 +96,7 @@ export function TaskRow({
     onClose: onRenameEnd,
   });
   const attention = useAttention(row);
-  const needsYou = attention.failed || attention.waitingCount > 0;
+  const needed = needsYou(attention);
   const mark = markOf(row);
   const movable = !isPickedUp(row.task);
   return (
@@ -158,7 +114,7 @@ export function TaskRow({
       data-dragging={dragging || undefined}
       data-drop-before={drop === "top" || undefined}
       data-drop-after={drop === "bottom" || undefined}
-      data-needs-you={needsYou || undefined}
+      data-needs-you={needed || undefined}
       data-off={row.off || undefined}
       data-dim={mark !== null || undefined}
       data-menu={menu || undefined}
@@ -220,7 +176,7 @@ export function TaskRow({
           {` ${mark}`}
         </span>
       )}
-      <AttentionMarks row={row} attention={attention} />
+      <AttentionMarks attention={attention} />
     </div>
   );
 }

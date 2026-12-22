@@ -413,6 +413,34 @@ describe.each(TABLES)("ProcessService on real processes, with %s", (table) => {
     expect(await isRunning(child)).toBe(false);
   });
 
+  it("hands a started command its input, and kills it with the child it left once its time is out", async () => {
+    await boot();
+    const file = join(directory, "step-child");
+    const pieces: string[] = [];
+
+    const started = await service.start({
+      owner: { kind: "flow-step", id: "run-1/1/0" },
+      command: "/bin/sh",
+      args: [
+        "-c",
+        `${LEAVES_A_CHILD}; read line; echo "got $line"; wait`,
+        file,
+      ],
+      cwd: directory,
+      input: "hello\n",
+      timeoutMs: 300,
+      onOutput: (piece) => pieces.push(new TextDecoder().decode(piece.bytes)),
+    });
+    const exit = await started.exited;
+    const child = Number(readFileSync(file, "utf8").trim());
+    captured.push(child);
+
+    expect(pieces.join("")).toBe("got hello\n");
+    expect(exit.code).toBeNull();
+    expect(started.timedOut()).toBe(true);
+    expect(await isRunning(child)).toBe(false);
+  });
+
   it("keeps saying unconfirmed while a real process cannot be stopped", async () => {
     await boot();
     vi.spyOn(port, "signal").mockReturnValue("sent");

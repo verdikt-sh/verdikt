@@ -9,6 +9,7 @@ export interface FlowUse {
   steps: number | null;
   highestStep: number;
   at: Date;
+  kind: "skill use" | "flow step start";
 }
 
 export interface FlowStart {

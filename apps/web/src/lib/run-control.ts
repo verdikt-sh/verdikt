@@ -1,0 +1,109 @@
+import type { FlowRun, FlowRunStep, RunStatus } from "@repo/sdk";
+
+import { runsInSession } from "~/lib/flow-step";
+import { formatCount } from "~/lib/format";
+import { statusLook } from "~/lib/run-status";
+
+type ReplayedStep = {
+  index: number;
+  step: FlowRunStep;
+  note: string;
+};
+
+export type RestartPlan = {
+  title: string;
+  summary: string;
+  replayed: readonly ReplayedStep[];
+  input: string | null;
+  confirm: string;
+};
+
+function isOver(status: RunStatus): boolean {
+  return statusLook(status).over;
+}
+
+export function retryOffered(flow: FlowRun): boolean {
+  return flow.stop?.kind === "failed" || flow.status === "interrupted";
+}
+
+export function skipOffered(flow: FlowRun): boolean {
+  return retryOffered(flow) || flow.stop?.kind === "needs";
+}
+
+export function pauseOffered(flow: FlowRun): boolean {
+  return !isOver(flow.status) && !flow.paused && !skipOffered(flow);
+}
+
+export function resumeOffered(flow: FlowRun): boolean {
+  return flow.paused;
+}
+
+export function stopOffered(flow: FlowRun): boolean {
+  return !isOver(flow.status);
+}
+
+export function againOffered(flow: FlowRun): boolean {
+  return isOver(flow.status) && flow.parent === null;
+}
+
+export function restartOffered(status: RunStatus): boolean {
+  return status !== "running";
+}
+
+export function playedSteps(
+  flow: FlowRun,
+): readonly { index: number; step: FlowRunStep }[] {
+  return flow.steps
+    .map((step, index) => ({ index, step }))
+    .filter(({ step }) => step.status !== null);
+}
+
+export function stepName(step: FlowRunStep): string {
+  if (step.kind === "workflow") {
+    return step.workflow;
+  }
+  return step.kind === "skill" ? step.skill : step.id;
+}
+
+function noteOf(step: FlowRunStep, first: boolean): string {
+  if (first) {
+    const round = formatCount(step.round + 2);
+    return runsInSession(step)
+      ? `new session, round ${round}`
+      : `runs again, round ${round}`;
+  }
+  return step.status === null
+    ? "not run yet"
+    : "ran before · its results stay as an old round";
+}
+
+function stepsText(from: number, to: number): string {
+  return from === to
+    ? `Step ${formatCount(from)}`
+    : `Steps ${formatCount(from)} to ${formatCount(to)}`;
+}
+
+export function restartPlan(flow: FlowRun, index: number): RestartPlan | null {
+  const step = flow.steps[index];
+  if (step === undefined) {
+    return null;
+  }
+  const count = flow.steps.length;
+  const name = stepName(step);
+  const replays = `${stepsText(index + 1, count)} ${index + 1 === count ? "runs" : "run"} again, with the flow as it was when the run started.`;
+  const kept =
+    index === 0
+      ? ""
+      : ` ${stepsText(1, index)} ${index === 1 ? "keeps its" : "keep their"} results.`;
+  return {
+    title: `Restart /${flow.flowName} from ${name}?`,
+    summary: `${replays}${kept}`,
+    replayed: flow.steps.slice(index).map((each, at) => ({
+      index: index + at,
+      step: each,
+      note: noteOf(each, at === 0),
+    })),
+    input: runsInSession(step) ? (step.args ?? "") : null,
+    confirm: `Restart from ${name}`,
+  };
+}

@@ -7,6 +7,7 @@ import { useDeferredValue, useEffect, useRef, useState } from "react";
 
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
 import { useDocLinkTarget } from "~/api/doc-link.queries";
+import { useTaskRuns } from "~/api/flow.queries";
 import { useCachedOpenIn } from "~/api/open-in.queries";
 import { useServer } from "~/api/server.queries";
 import { useCachedTasksIn } from "~/api/task-list.queries";
@@ -35,9 +36,11 @@ import type {
   ShownDocument,
 } from "~/features/command-menu/lib/sources";
 import type { SpaceChoices } from "~/features/command-menu/lib/switch-source";
+import { useChosenRepo } from "~/hooks/use-chosen-repo";
 import { useCurrentConnection } from "~/hooks/use-current-connection";
 import { useShownSpace, useShowSpace } from "~/hooks/use-current-organisation";
 import { useDocumentCopy } from "~/hooks/use-document-copy";
+import { type FlowEntries, useFlowEntries } from "~/hooks/use-flow-entries";
 import { useRunRowAction } from "~/hooks/use-row-actions";
 import { trackCommand } from "~/lib/activity";
 import { type DocLink, type DocLinkTarget, parseDocUrl } from "~/lib/doc-link";
@@ -71,6 +74,7 @@ type CommandMenuProps = {
 
 type CommandMenuBodyProps = {
   onScreen: Place | null;
+  flow: FlowEntries;
   shownDocument: ShownDocument | null;
   rowContext: RowContext;
   archived: ArchivedList | null;
@@ -174,6 +178,11 @@ export function CommandMenu({
     showSpace(space);
     return go({ to: "/" });
   };
+  const runs = useTaskRuns(onScreen === null ? [] : [onScreen.taskId]);
+  const flow = useFlowEntries(
+    onScreen === null ? null : { taskId: onScreen.taskId, sessionId: null },
+    runs,
+  );
   const runRowAction = useRunRowAction({
     context: rowContext,
     onRename: (target) =>
@@ -186,6 +195,7 @@ export function CommandMenu({
 
   const body = {
     onScreen,
+    flow,
     rowContext,
     archived,
     onSearch,
@@ -277,6 +287,7 @@ function LinkResults({
 
 function CommandMenuBody({
   onScreen,
+  flow,
   shownDocument,
   rowContext,
   archived,
@@ -293,6 +304,7 @@ function CommandMenuBody({
   const searchable = prepared?.archived ?? null;
   const spaces = useSpaceChoices();
   const tasks = useCachedTasksIn(spaces.current);
+  const { flows } = useChosenRepo();
   const listed = useDeferredValue(true, false);
   const pasted = parseDocUrl(query);
   const target = useDocLinkTarget(pasted);
@@ -308,6 +320,8 @@ function CommandMenuBody({
     rowContext,
     shownDocument,
     spaces,
+    flow,
+    flows: flows.flows,
   };
   const shown = listed && link === null && indexed;
   const groups = shown

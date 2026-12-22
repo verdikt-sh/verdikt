@@ -1,10 +1,9 @@
-import { basename, dirname } from "node:path";
-
-import type {
-  FileWatch,
-  FileWatcherPort,
-  FileWatchInput,
-  FileWatchSignal,
+import {
+  type FileWatch,
+  type FileWatcherPort,
+  type FileWatchInput,
+  type FileWatchSignal,
+  watchedNameOf,
 } from "@repo/core/modules/file-watcher/adapters/file-watcher/file-watcher.port";
 
 export type FakeFileWatchStep = "watch" | "stop";
@@ -111,8 +110,9 @@ export class FakeFileWatcherAdapter implements FileWatcherPort {
   }
 
   public write(path: string): void {
-    for (const watch of this.watchesOf(dirname(path))) {
-      if (watch.input.keep(basename(path))) {
+    for (const watch of this.live) {
+      const name = watchedNameOf(watch.input, path);
+      if (name !== null && watch.input.keep(name)) {
         watch.signal("changed");
       }
     }

@@ -187,11 +187,14 @@ describe("SessionTitleService", () => {
 
   it("keeps the title of a session made for a flow's first step, and still announces the short title of its prompt to the task module", async () => {
     await create(NEW_SESSION, {
-      index: 0,
+      seq: 0,
       prompt: "/research Fix the login page",
+      agent: "claude",
       model: "haiku",
       effort: "low",
       instruction: null,
+      conversation: { kind: "new" },
+      environment: {},
     });
 
     printed.resolve({ kind: "answered", text: "Login crash on Safari" });
@@ -217,11 +220,14 @@ describe("SessionTitleService", () => {
       create(
         { ...NEW_SESSION, prompt: "/plan Fix the login page" },
         {
-          index: 1,
+          seq: 1,
           prompt: "/plan Fix the login page",
+          agent: "claude",
           model: "opus",
           effort: "high",
           instruction: null,
+          conversation: { kind: "new" },
+          environment: {},
         },
       ),
     ).resolves.toMatchObject({ title: "/plan Fix the login page" });

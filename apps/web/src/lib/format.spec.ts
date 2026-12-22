@@ -5,10 +5,14 @@ import {
   formatBytes,
   formatChange,
   formatCount,
+  formatCounted,
+  formatDuration,
   formatPercent,
   formatPercentChange,
+  formatScore,
   formatSeconds,
   formatStoredBytes,
+  pluralOf,
 } from "~/lib/format";
 
 it("writes a count with its thousands separators", () => {
@@ -72,8 +76,41 @@ it("writes an average with one decimal at most", () => {
   expect(formatAverage(3)).toBe("3");
 });
 
+it("writes a score with two decimals", () => {
+  expect(formatScore(0.8)).toBe("0.80");
+  expect(formatScore(0.8251)).toBe("0.83");
+});
+
 it("signs a change of a figure as a whole percentage", () => {
   expect(formatPercentChange(-0.316)).toBe("−32%");
   expect(formatPercentChange(1.5)).toBe("+150%");
   expect(formatPercentChange(0)).toBe("0%");
+});
+
+it("names a count with the noun its number takes", () => {
+  const item = { one: "item", other: "items" };
+  expect(formatCounted(1, item)).toBe("1 item");
+  expect(formatCounted(0, item)).toBe("0 items");
+  expect(formatCounted(1284, item)).toBe("1,284 items");
+});
+
+it.each([
+  [0, "0s"],
+  [48_000, "48s"],
+  [48_600, "49s"],
+  [59_400, "59s"],
+  [59_600, "1m"],
+  [89_000, "1m"],
+  [90_000, "2m"],
+  [3 * 60_000, "3m"],
+  [59 * 60_000 + 40_000, "1h"],
+  [2 * 3_600_000, "2h"],
+])("writes a duration of %s ms as %s, to the nearest unit", (ms, written) => {
+  expect(formatDuration(ms)).toBe(written);
+});
+
+it("picks the word a count takes", () => {
+  const verb = { one: "is", other: "are" };
+  expect(pluralOf(1, verb)).toBe("is");
+  expect(pluralOf(2, verb)).toBe("are");
 });

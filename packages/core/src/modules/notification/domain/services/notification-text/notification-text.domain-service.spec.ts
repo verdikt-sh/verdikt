@@ -6,6 +6,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 const TASK = "0190a3c2-7b1e-7c00-8000-000000000001";
+const RUN = "0190a3c2-7b1e-7c00-d000-000000000001";
 const SESSION = "0190a3c2-7b1e-7c00-9000-000000000001";
 const THREAD = "0190a3c2-7b1e-7c00-a000-000000000001";
 const COMMENT = "0190a3c2-7b1e-7c00-b000-000000000001";
@@ -222,6 +223,77 @@ describe("NotificationTextDomainService", () => {
         sound: true,
       }).subtitle,
     ).toBe("Needs your permission · in Auth rework");
+  });
+
+  it("names the flow of a suspended step, says what it waits for, in which task, and opens that step", () => {
+    const suspended = (waitsFor: "answer" | "approval", text: string) =>
+      texts.stepSuspended({
+        taskId: TASK,
+        runId: RUN,
+        seq: 2,
+        task: "Fix the login",
+        flow: "ship",
+        trail: [],
+        waitsFor,
+        text,
+        sound: true,
+      });
+
+    expect(suspended("answer", "Merge **now**?")).toEqual({
+      id: `needs-you:${RUN}:2`,
+      kind: "needs-you",
+      title: "/ship",
+      subtitle: "Has a question · in Fix the login",
+      body: "Merge now?",
+      target: { kind: "step", taskId: TASK, runId: RUN, seq: 2 },
+      sound: true,
+    });
+    expect(suspended("approval", "./scripts/deploy.sh **x**")).toMatchObject({
+      subtitle: "Needs your approval · in Fix the login",
+      body: "./scripts/deploy.sh **x**",
+    });
+  });
+
+  it("names a step of a child run by its trail, from the variant or the flow step that started it", () => {
+    expect(
+      texts.stepSuspended({
+        taskId: TASK,
+        runId: RUN,
+        seq: 1,
+        task: "Fix the login",
+        flow: "ship-careful",
+        trail: ["careful", "review"],
+        waitsFor: "answer",
+        text: "Apply the migration to dev.db?",
+        sound: true,
+      }),
+    ).toMatchObject({
+      title: "careful › review",
+      subtitle: "Has a question · in Fix the login",
+    });
+  });
+
+  it("says which variant of a flow reached its budget, in which task, and opens that variant", () => {
+    expect(
+      texts.budgetReached({
+        taskId: TASK,
+        runId: RUN,
+        seq: 4,
+        task: "Fix the login",
+        flow: "ship",
+        trail: [],
+        label: "careful",
+        sound: false,
+      }),
+    ).toEqual({
+      id: `budget:${RUN}:4`,
+      kind: "needs-you",
+      title: "/ship",
+      subtitle: "Budget reached · careful · in Fix the login",
+      body: "This variant stopped at its budget. The run went on.",
+      target: { kind: "step", taskId: TASK, runId: RUN, seq: 4 },
+      sound: false,
+    });
   });
 
   it("says who commented or replied on which document, in which task, and opens the thread", () => {

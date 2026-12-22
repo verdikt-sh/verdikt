@@ -1,13 +1,16 @@
+import type { TaskRun } from "@repo/sdk";
 import {
   useMatchRoute,
   useNavigate,
   useParams,
   useRouter,
+  useSearch,
 } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
 import { useUnreadCommentsByTask } from "~/api/comment.queries";
+import { useTaskRuns, useWorkflowPhasesOf } from "~/api/flow.queries";
 import { useNewerRelease } from "~/api/release.queries";
 import { useRenameSession } from "~/api/session-title.mutations";
 import { useRenameTask } from "~/api/task.mutations";
@@ -19,21 +22,33 @@ import { NewerReleaseNotice } from "~/features/sidebar/components/newer-release-
 import { SidebarNav } from "~/features/sidebar/components/sidebar-nav";
 import { TaskTree } from "~/features/sidebar/components/task-tree";
 import {
+  heldRowKey,
+  phaseRowKey,
+  runRowHolding,
+  stepRowHolding,
   sessionRowKey,
-  targetOf,
+  stepRowKey,
   taskRowKey,
+} from "~/features/sidebar/lib/row-keys";
+import { phasesShown, withPhaseRows } from "~/features/sidebar/lib/run-rows";
+import {
+  targetOf,
+  taskIsOpen,
   toTreeRows,
   type TreeMove,
 } from "~/features/sidebar/lib/tree-rows";
 import {
   expandedRowsNow,
+  foldedRowsNow,
   useExpandedRows,
+  useFoldedRows,
   useRenamingRow,
   useRowMenu,
   useSelectedRow,
   useSidebarActions,
 } from "~/features/sidebar/stores/sidebar";
 import { useShownSpace } from "~/hooks/use-current-organisation";
+import { type FlowSubject, useFlowEntries } from "~/hooks/use-flow-entries";
 import { useMoveToOrganisation } from "~/hooks/use-move-to-organisation";
 import { useRunRowAction } from "~/hooks/use-row-actions";
 import { openSessionAgain } from "~/hooks/use-session-statuses";
@@ -42,13 +57,15 @@ import { inSpace } from "~/lib/in-space";
 import { loadedCode, loadedComponent } from "~/lib/loaded-code";
 import { MESSAGES } from "~/lib/messages";
 import { notifySaveRefused } from "~/lib/notify";
-import { rowActions, rowContextOf } from "~/lib/row-actions";
+import { type RowTarget, rowActions, rowContextOf } from "~/lib/row-actions";
 import { askWake, keepWakeOf } from "~/lib/session-wake";
 import { focusTerminalOf } from "~/lib/terminal-focus";
 
 type OpenPlace = {
   taskId: string | null;
   sessionId: string | null;
+  phase: number | null;
+  step: { runId: string; seq: number } | null;
   newSession: boolean;
 };
 
@@ -64,14 +81,28 @@ const RowMenu = loadedComponent(
   ),
 );
 
-function openRowOf({ taskId, sessionId, newSession }: OpenPlace) {
+function flowSubjectOf(target: RowTarget | null): FlowSubject | null {
+  if (target === null) {
+    return null;
+  }
+  return {
+    taskId: target.task.id,
+    sessionId: target.kind === "session" ? target.session.id : null,
+  };
+}
+
+function openRowOf({ taskId, sessionId, phase, step, newSession }: OpenPlace) {
   if (taskId === null) return null;
+  if (sessionId !== null && phase !== null) {
+    return phaseRowKey({ taskId, sessionId, index: phase });
+  }
   if (sessionId !== null) return sessionRowKey(taskId, sessionId);
+  if (step !== null) return stepRowKey({ taskId, ...step });
   return newSession ? null : taskRowKey(taskId);
 }
 
-function taskToUnfoldOf({ taskId, sessionId, newSession }: OpenPlace) {
-  return taskId !== null && (sessionId !== null || newSession)
+function taskToUnfoldOf({ taskId, sessionId, step, newSession }: OpenPlace) {
+  return taskId !== null && (sessionId !== null || step !== null || newSession)
     ? taskRowKey(taskId)
     : null;
 }
@@ -86,12 +117,31 @@ function selectionOf(place: OpenPlace): TreeMove {
 
 function reselectionOf(
   place: OpenPlace,
-  expanded: ReadonlySet<string>,
+  shown: {
+    expanded: ReadonlySet<string>;
+    folded: ReadonlySet<string>;
+    runs: readonly TaskRun[];
+  },
 ): TreeMove {
   const openRow = openRowOf(place);
   const task = taskToUnfoldOf(place);
-  const hidden = openRow !== null && task !== null && !expanded.has(task);
-  return { selected: hidden ? task : openRow, expand: null, collapse: null };
+  const run = runRowHolding(shown.runs, openRow);
+  const step = stepRowHolding(shown.runs, openRow);
+  const holder = openRow === null ? null : heldRowKey(openRow);
+  const selected =
+    openRow !== null &&
+    task !== null &&
+    place.taskId !== null &&
+    !taskIsOpen(place.taskId, shown)
+      ? task
+      : run !== null && shown.folded.has(run)
+        ? run
+        : step !== null && shown.folded.has(step)
+          ? step
+          : holder !== null && shown.folded.has(holder)
+            ? holder
+            : openRow;
+  return { selected, expand: null, collapse: null };
 }
 
 export function SidebarContainer({ footer }: SidebarContainerProps) {
@@ -104,6 +154,7 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
   const renameTask = useRenameTask();
   const renaming = useRenamingRow();
   const expanded = useExpandedRows();
+  const folded = useFoldedRows();
   const selected = useSelectedRow();
   const menu = useRowMenu();
   const actions = useSidebarActions();
@@ -120,6 +171,30 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
     strict: false,
     select: (params) => params.sessionId ?? null,
   });
+  const openRunId = useParams({
+    strict: false,
+    select: (params) => params.runId ?? null,
+  });
+  const openSeq = useParams({
+    strict: false,
+    select: (params) => params.seq ?? null,
+  });
+  const openPhase = useSearch({
+    strict: false,
+    select: (search) => search.phase ?? null,
+  });
+  const openStep =
+    openRunId === null || openSeq === null
+      ? null
+      : { runId: openRunId, seq: Number(openSeq) };
+  const openPlace: OpenPlace = {
+    taskId: openTaskId,
+    sessionId: openSessionId,
+    phase: openPhase,
+    step: openStep,
+    newSession: onNewSession,
+  };
+  const runs = useTaskRuns(tasks?.map(({ id }) => id) ?? []);
   const router = useRouter();
   const unreadByTask = useUnreadCommentsByTask();
   const rowContext = rowContextOf(
@@ -141,36 +216,61 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
       );
     },
   });
-  const rows =
+  const stepRows =
     tasks === undefined
       ? []
       : toTreeRows(tasks, {
           expanded,
+          folded,
           missing,
+          runs,
+          open: openRowOf(openPlace),
         });
+  const phasesOf = useWorkflowPhasesOf(phasesShown(stepRows));
+  const rows = withPhaseRows(stepRows, phasesOf);
 
   const reselectOpenRow = useEffectEvent(() => {
     actions.navigate(
-      reselectionOf(
-        {
-          taskId: openTaskId,
-          sessionId: openSessionId,
-          newSession: onNewSession,
-        },
-        expandedRowsNow(),
-      ),
+      reselectionOf(openPlace, {
+        expanded: expandedRowsNow(),
+        folded: foldedRowsNow(),
+        runs,
+      }),
     );
   });
 
+  const unfoldRunOf = useEffectEvent((openRow: string | null) => {
+    for (const row of [
+      runRowHolding(runs, openRow),
+      stepRowHolding(runs, openRow),
+      openRow === null ? null : heldRowKey(openRow),
+    ]) {
+      if (row !== null && foldedRowsNow().has(row)) {
+        actions.navigate({ selected: openRow, expand: row, collapse: null });
+      }
+    }
+  });
+
   useEffect(() => {
-    actions.navigate(
-      selectionOf({
-        taskId: openTaskId,
-        sessionId: openSessionId,
-        newSession: onNewSession,
-      }),
-    );
-  }, [openTaskId, openSessionId, onNewSession, actions]);
+    const place = {
+      taskId: openTaskId,
+      sessionId: openSessionId,
+      phase: openPhase,
+      step:
+        openRunId === null ? null : { runId: openRunId, seq: Number(openSeq) },
+      newSession: onNewSession,
+    };
+    actions.navigate(selectionOf(place));
+    unfoldRunOf(openRowOf(place));
+  }, [
+    openTaskId,
+    openSessionId,
+    openPhase,
+    openRunId,
+    openSeq,
+    onNewSession,
+    actions,
+  ]);
 
   useEffect(
     () =>
@@ -184,6 +284,7 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
     tasks === undefined ? null : targetOf(tasks, key);
   const menuTarget = menu === null ? null : targetAt(menu.key);
   const moves = useMoveToOrganisation();
+  const flowEntries = useFlowEntries(flowSubjectOf(menuTarget), runs);
 
   const markUnread = (key: string): void => {
     const target = targetAt(key);
@@ -225,6 +326,19 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
               params: place,
             });
             askWake(place.sessionId);
+          }}
+          onPhaseOpen={({ phase, ...params }) => {
+            void navigate({
+              to: "/tasks/$taskId/sessions/$sessionId",
+              params,
+              search: { phase },
+            });
+          }}
+          onStepOpen={({ taskId, runId, seq }) => {
+            void navigate({
+              to: "/tasks/$taskId/runs/$runId/steps/$seq",
+              params: { taskId, runId, seq: String(seq) },
+            });
           }}
           onRename={(rename) => {
             renameSession.mutate(rename, {
@@ -285,6 +399,8 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
           onMoveToOrganisation={(task, target) => {
             moves.move(task.id, target);
           }}
+          flowEntries={flowEntries.entries}
+          onFlowEntry={flowEntries.run}
         />
       )}
       <div className="mt-auto flex shrink-0 flex-col">

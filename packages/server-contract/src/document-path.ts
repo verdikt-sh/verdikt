@@ -142,6 +142,27 @@ export function isTaskDocument(path: string): boolean {
   return documentKindOf(path) !== null;
 }
 
+export const VARIANTS_FOLDER = "variants";
+
+export function variantDocumentsOf(slug: string): string {
+  return `${VARIANTS_FOLDER}/${slug}`;
+}
+
+export function isTaskFolderName(name: string): boolean {
+  const segments = name.split("/");
+  if (segments.length === 1) {
+    return name !== "";
+  }
+  const [folder, label = "", file = ""] = segments;
+  return (
+    segments.length === 3 &&
+    folder === VARIANTS_FOLDER &&
+    label !== "" &&
+    !label.startsWith(".") &&
+    file !== ""
+  );
+}
+
 export function readsDocument(
   kinds: readonly DocumentKind[],
   path: string,

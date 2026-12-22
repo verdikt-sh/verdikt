@@ -197,6 +197,7 @@ describe("the team over the host router", () => {
       documents: 1,
       openComments: 0,
       changedAt: EDITED,
+      activity: null,
     });
     expect(task).toEqual({
       task: {
@@ -257,6 +258,7 @@ describe("the team over the host router", () => {
           documents: 0,
           openComments: 0,
           changedAt: CREATED,
+          activity: null,
         },
       ],
       removed: [],

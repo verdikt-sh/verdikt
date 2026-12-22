@@ -2,6 +2,7 @@ import "~/features/reader/components/tabs/tab-bar.css";
 import type { DocumentKind } from "@repo/sdk";
 import { useLayoutEffect, useRef, useState } from "react";
 
+import type { ChoiceVariant } from "~/api/variant.queries";
 import {
   TabStrip,
   TabStripDragChip,
@@ -17,10 +18,13 @@ type TabBarProps = TabGestures & {
   doc: string | null;
   kinds: ReadonlyMap<string, DocumentKind>;
   unreadComments: ReadonlyMap<string, number>;
+  variants?: readonly ChoiceVariant[] | undefined;
   onMove: (path: string, index: number) => void;
 };
 
 const FADE_WIDTH = 16;
+
+const NO_VARIANTS: readonly ChoiceVariant[] = [];
 
 function bringShownTabIntoView(strip: HTMLElement | null): void {
   const tab = strip?.querySelector("[data-shown]") ?? null;
@@ -68,6 +72,7 @@ export function TabBar({
   doc,
   kinds,
   unreadComments,
+  variants = NO_VARIANTS,
   onClose,
   onMove,
   onOpenFullPage,
@@ -98,6 +103,7 @@ export function TabBar({
             key={path}
             path={path}
             kind={kinds.get(path) ?? null}
+            variants={variants}
             shown={path === doc}
             lifted={path === drag.dragging}
             unread={(unreadComments.get(path) ?? 0) > 0}

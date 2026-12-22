@@ -179,6 +179,55 @@ describe.each([
     ).resolves.toEqual([]);
   });
 
+  it("removes a lane's folder and all it holds, and finds nothing to remove where nothing is", async () => {
+    const taskWorktree = join(disk.root, "platform");
+    const lane = join(disk.root, "platform.lanes", "0190a3c2", "parts-api");
+    await disk.makeFolder(join(lane, "src"));
+    await disk.makeFile(join(lane, "src", "app.ts"));
+    await disk.makeFile(join(disk.root, "platform.lanes", "kept.txt"));
+
+    await expect(
+      disk.port.removeLaneFolder({ taskWorktree, path: lane }),
+    ).resolves.toBe("removed");
+    await expect(
+      disk.port.removeLaneFolder({ taskWorktree, path: lane }),
+    ).resolves.toBe("removed");
+
+    await expect(disk.port.presence(lane)).resolves.toBe("missing");
+    await expect(
+      disk.port.presence(join(disk.root, "platform.lanes", "kept.txt")),
+    ).resolves.toBe("present");
+  });
+
+  it("refuses to remove a folder that is not strictly under its task's lanes folder, through `..` or a symlink", async () => {
+    const taskWorktree = join(disk.root, "platform");
+    const lanes = join(disk.root, "platform.lanes");
+    await disk.makeFolder(join(taskWorktree, "src"));
+    await disk.makeFile(join(taskWorktree, "src", "app.ts"));
+    await disk.makeFolder(join(lanes, "0190a3c2"));
+    await disk.link(join(lanes, "0190a3c2", "parts-api"), taskWorktree);
+    const refused = [
+      taskWorktree,
+      lanes,
+      join(disk.root, "platform.lanes-other", "0190a3c2", "parts-api"),
+      `${lanes}/0190a3c2/../../platform/src`,
+      `${lanes}/0190a3c2/parts-ui/..`,
+      join(lanes, "0190a3c2", "parts-api"),
+      join(lanes, "0190a3c2", "parts-api", "src"),
+      "platform.lanes/0190a3c2/parts-ui",
+    ];
+
+    for (const path of refused) {
+      await expect(
+        disk.port.removeLaneFolder({ taskWorktree, path }),
+      ).resolves.toBe("refused");
+    }
+
+    await expect(
+      disk.port.presence(join(taskWorktree, "src", "app.ts")),
+    ).resolves.toBe("present");
+  });
+
   it("writes task.md with the prompt as it is, and a .gitignore that hides the tasks folder", async () => {
     const worktree = join(disk.root, "fix");
     await disk.makeFolder(worktree);
@@ -276,6 +325,29 @@ describe.each([
         "plan.MD",
         "task.md",
       ]);
+    });
+
+    it("lists the files of each variants/<label>/ folder too, and nothing deeper or in another subfolder", async () => {
+      const worktree = join(disk.root, "fix");
+      const folder = folderOf(worktree);
+      for (const path of [
+        "plan.md",
+        "variants/terse/plan.md",
+        "variants/terse/deep/inside.md",
+        "variants/plan.md",
+        "drafts/terse/plan.md",
+      ]) {
+        await disk.write({ path: join(folder, path), content: path, at: AT });
+      }
+
+      const files = await filesOf(worktree);
+      const names = await disk.port.taskFolderNames({ worktree, slug: "fix" });
+
+      expect(files.map((file) => file.name)).toEqual([
+        "plan.md",
+        "variants/terse/plan.md",
+      ]);
+      expect(names.toSorted()).toEqual(["plan.md", "variants/terse/plan.md"]);
     });
 
     it("reads the head of each file only, without cutting a character in two", async () => {

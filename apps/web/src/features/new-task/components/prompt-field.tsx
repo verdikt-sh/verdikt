@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 
-import { LocalDraftBadge } from "~/components/local-draft-badge";
+import { LocalCopyBadge } from "~/components/local-copy-badge";
 import { Kbd } from "~/components/ui/kbd";
 import {
   PromptFieldDropHint,
@@ -36,6 +36,7 @@ import {
   withSkill,
 } from "~/features/new-task/lib/skill-tokens";
 import type { PathOfFile } from "~/lib/dropped-file";
+import { stepCountOf } from "~/lib/flow-node";
 
 type PromptFieldProps = {
   ref?: React.Ref<HTMLTextAreaElement | null>;
@@ -72,7 +73,7 @@ function descriptionOf(row: MenuRow): string | null {
   if (row.kind === "skill") {
     return row.description;
   }
-  const steps = `${row.stepCount} ${row.stepCount === 1 ? "step" : "steps"}`;
+  const steps = stepCountOf(row.stepCount);
   return row.description === null ? steps : `${row.description} · ${steps}`;
 }
 
@@ -313,7 +314,9 @@ export function PromptField({
                 label={`${SKILL_PREFIX}${row.name}`}
                 description={descriptionOf(row)}
                 badge={
-                  row.kind === "flow" && row.draft ? <LocalDraftBadge /> : null
+                  row.kind === "flow" ? (
+                    <LocalCopyBadge local={row.local} />
+                  ) : null
                 }
                 selected={index === active}
                 onMouseMove={(event) => {

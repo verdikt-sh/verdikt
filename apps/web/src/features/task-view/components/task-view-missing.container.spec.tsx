@@ -61,6 +61,12 @@ vi.mock("~/lib/host", async () => {
       listUnread: () => new Promise(() => undefined),
     },
     script: { get: never },
+    flow: {
+      taskRuns: () => Promise.resolve({ runs: [] }),
+      run: never,
+      next: never,
+      rerunStep: never,
+    },
     server: { get: never },
     preference: { get: never, set: never },
     document: {
@@ -74,6 +80,7 @@ vi.mock("~/lib/host", async () => {
     hostPlatform: "darwin",
     hostConnectionStatus: () => "connected",
     onHostConnectionChange: () => () => undefined,
+    onShortcut: () => () => undefined,
     orpc: createTanstackQueryUtils(client as never),
   };
 });

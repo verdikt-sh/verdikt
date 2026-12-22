@@ -25,6 +25,8 @@ async function createTask(bed: TaskCreationBed): Promise<void> {
   const repo = await bed.addRepo({ root: "/code/platform" });
   await bed.commands.execute(
     new CreateTaskCommand({
+      inputs: null,
+      from: "base",
       orgId: null,
       id: ID,
       prompt: PROMPT,

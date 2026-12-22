@@ -1,14 +1,19 @@
 import type {
   Document,
   DocumentList,
+  FlowRun,
   MemberDocument,
   MemberTaskView,
   OpenCommentCounts,
   ScriptRun,
   Task,
   TaskList,
+  TaskRun,
+  TaskRuns,
   UnreadComments,
+  WorktreePresence,
 } from "@repo/sdk";
+import type { ShortcutFired } from "@repo/sdk/electron-bridge";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -62,6 +67,11 @@ const host = vi.hoisted(() => ({
   countOpen: vi.fn<(input: unknown) => Promise<OpenCommentCounts>>(),
   listUnread: vi.fn<() => Promise<UnreadComments>>(),
   memberTask: vi.fn<(input: unknown) => Promise<MemberTaskView>>(),
+  taskRuns: vi.fn<(input: unknown) => Promise<TaskRuns>>(),
+  flowRun: vi.fn<(input: unknown) => Promise<FlowRun>>(),
+  nextStep: vi.fn<(input: unknown) => Promise<FlowRun>>(),
+  presence: vi.fn<(input: unknown) => Promise<WorktreePresence>>(),
+  shortcuts: new Set<(fired: ShortcutFired) => void>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -79,9 +89,13 @@ vi.mock("~/lib/host", async () => {
       create: () => host.list(),
       rename: (input: unknown) => host.rename(input),
       turn: (input: unknown) => host.turn(input),
-      worktreePresence: () => new Promise(() => undefined),
+      worktreePresence: (input: unknown) => host.presence(input),
+      restore: () => new Promise(() => undefined),
+      restoreSettled: () => new Promise(() => undefined),
       restoreRun: () => new Promise(() => undefined),
+      restoreWorktree: () => new Promise(() => undefined),
     },
+    session: { restore: () => new Promise(() => undefined) },
     claudeCode: { find: () => host.find() },
     server: {
       get: () =>
@@ -101,7 +115,18 @@ vi.mock("~/lib/host", async () => {
       countOpen: (input: unknown) => host.countOpen(input),
       listUnread: () => host.listUnread(),
     },
-    script: { get: () => new Promise(() => undefined) },
+    script: {
+      get: () => new Promise(() => undefined),
+      runs: () => new Promise(() => undefined),
+      refreshOutput: () => new Promise(() => undefined),
+    },
+    flow: {
+      taskRuns: (input: unknown) => host.taskRuns(input),
+      stepsOfRun: () => new Promise(() => undefined),
+      run: (input: unknown) => host.flowRun(input),
+      next: (input: unknown) => host.nextStep(input),
+      rerunStep: () => new Promise(() => undefined),
+    },
     document: {
       sharing: () => Promise.resolve({ items: [] }),
       list: (input: unknown) => host.documents(input),
@@ -123,6 +148,12 @@ vi.mock("~/lib/host", async () => {
     hostPlatform: "darwin",
     hostConnectionStatus: () => "connected",
     onHostConnectionChange: () => () => undefined,
+    onShortcut: (listener: (fired: ShortcutFired) => void) => {
+      host.shortcuts.add(listener);
+      return () => {
+        host.shortcuts.delete(listener);
+      };
+    },
     orpc: createTanstackQueryUtils(client as never),
   };
 });
@@ -227,6 +258,15 @@ beforeEach(() => {
   host.listUnread.mockResolvedValue({ threads: [] });
   host.memberTask.mockReset();
   host.memberTask.mockReturnValue(new Promise(() => undefined));
+  host.taskRuns.mockReset();
+  host.taskRuns.mockResolvedValue({ runs: [] });
+  host.flowRun.mockReset();
+  host.flowRun.mockReturnValue(new Promise(() => undefined));
+  host.nextStep.mockReset();
+  host.nextStep.mockReturnValue(new Promise(() => undefined));
+  host.presence.mockReset();
+  host.presence.mockReturnValue(new Promise(() => undefined));
+  host.shortcuts.clear();
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(900);
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(712);
   clipboard.writeText.mockReset();
@@ -350,6 +390,186 @@ it("heads the view with the repo and the title, and shows the repo and the branc
   expect(view).toHaveTextContent("Repository platform");
   expect(view).toHaveTextContent(`Branch ${BRANCH}`);
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+it("shows no flow line for a task no flow ran on", async () => {
+  openView({ tasks: [task(READY)] });
+
+  await titleHeading();
+  expect(host.taskRuns).toHaveBeenCalledWith({ taskIds: [TASK_ID] });
+  expect(
+    screen.queryByRole("region", { name: "Flow run" }),
+  ).not.toBeInTheDocument();
+});
+
+it("shows the last run of the task as a folded line", async () => {
+  const run: TaskRun = {
+    agent: "claude",
+    taskId: TASK_ID,
+    runId: "run-2",
+    flowName: "ship",
+    number: 1,
+    keptFrom: null,
+    numbered: false,
+    status: "running",
+    stepIndex: 0,
+    stepCount: 2,
+    outputs: [],
+    steps: [],
+  };
+  host.taskRuns.mockResolvedValue({
+    runs: [{ ...run, runId: "run-1", flowName: "old" }, run],
+  });
+  openView({ tasks: [task(READY)] });
+
+  const line = await screen.findByRole("region", { name: "Flow run" });
+  expect(within(line).getByRole("button", { name: /\/ship/u })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  expect(within(line).queryByText("/old")).not.toBeInTheDocument();
+});
+
+it("heads the view with the last run's shown outputs as chips", async () => {
+  const output = {
+    seq: 3,
+    stepId: "open-pr",
+    stepIndex: 1,
+    refresh: null,
+  } as const;
+  host.taskRuns.mockResolvedValue({
+    runs: [
+      {
+        agent: "claude",
+        taskId: TASK_ID,
+        runId: "run-1",
+        flowName: "ship",
+        number: 1,
+        keptFrom: null,
+        numbered: false,
+        status: "running",
+        stepIndex: 1,
+        stepCount: 2,
+        outputs: [
+          {
+            ...output,
+            key: "pr_url",
+            value: "https://github.com/acme/app/pull/482",
+            type: "url",
+            show: true,
+          },
+          {
+            ...output,
+            key: "notes",
+            value: "Ready for review\nsecond line",
+            type: "text",
+            show: true,
+          },
+          {
+            ...output,
+            key: "log",
+            value: "out/run.log",
+            type: "file",
+            show: false,
+          },
+        ],
+        steps: [],
+      },
+    ],
+  });
+  openView({ tasks: [task(READY)] });
+
+  const outputs = await screen.findByRole("list", { name: "Outputs" });
+  expect(
+    within(outputs)
+      .getAllByRole("listitem")
+      .map((chip) => chip.textContent),
+  ).toEqual([
+    expect.stringContaining("github.com/acme/app/pull/482"),
+    expect.stringContaining("Ready for review"),
+  ]);
+  expect(within(outputs).queryByText(/run\.log/u)).not.toBeInTheDocument();
+});
+
+it("keeps the cards of a flow task plain, with no location label, no plan chip and no token count, and lists only its standalone sessions", async () => {
+  const flowSession = {
+    id: "0190a4c0-0000-7000-9000-000000000001",
+    title: "Plan the fix",
+    status: "idle",
+    markedUnread: false,
+    state: "on",
+    lastActiveAt: "2026-11-16T09:00:00.000Z",
+    conversationMissing: false,
+  } as const;
+  const standalone = {
+    ...flowSession,
+    id: "0190a4c0-0000-7000-9000-000000000002",
+    title: "Explore Redis options",
+  };
+  host.documents.mockResolvedValue({ documents: [PLAN, PROMPT] });
+  host.taskRuns.mockResolvedValue({
+    runs: [
+      {
+        agent: "claude",
+        taskId: TASK_ID,
+        runId: "run-1",
+        flowName: "ship",
+        number: 1,
+        keptFrom: null,
+        numbered: false,
+        status: "running",
+        stepIndex: 0,
+        stepCount: 2,
+        outputs: [],
+        steps: [
+          {
+            agent: "claude",
+            workflow: null,
+            seq: 0,
+            stepId: "plan",
+            round: 0,
+            looped: false,
+            kept: false,
+            variants: null,
+            keepFailure: null,
+            status: "running",
+            target: { kind: "session", sessionId: flowSession.id },
+            item: null,
+            lane: null,
+            workspace: "shared",
+            merge: null,
+            join: null,
+            resolving: null,
+            sub: null,
+          },
+        ],
+      },
+    ],
+  });
+  openView({
+    tasks: [task(READY, { sessions: [flowSession, standalone] })],
+  });
+
+  const list = await screen.findByRole("list", { name: "Documents" });
+  const cards = await within(list).findAllByRole("listitem");
+  expect(cards[0]).toHaveTextContent(/^The planReproduce it first\.plan\.md/u);
+  expect(within(cards[0] ?? list).queryByText("plan")).not.toBeInTheDocument();
+  expect(cards[0]).not.toHaveTextContent(".verdikt/tasks");
+  expect(screen.getByRole("main", { name: "Task" })).not.toHaveTextContent(
+    /token/iu,
+  );
+  const sessions = await screen.findByRole("region", { name: "Sessions" });
+  await vi.waitFor(() => {
+    expect(sessions).toHaveTextContent("1 session of /ship is in the flow");
+  });
+  expect(
+    within(within(sessions).getByRole("list"))
+      .getAllByRole("link")
+      .map((link) => link.textContent),
+  ).toEqual([expect.stringContaining("Explore Redis options")]);
+  expect(
+    within(sessions).getByRole("link", { name: "New standalone session" }),
+  ).toHaveAttribute("href", `/tasks/${TASK_ID}/new-session`);
 });
 
 it("says the worktree is being created, with no branch yet", async () => {
@@ -1313,4 +1533,166 @@ it("stays on the view once the host turned the task off", async () => {
 
   expect(router.state.location.pathname).toBe(VIEW_PATH);
   expect(screen.queryByText("Work route")).not.toBeInTheDocument();
+});
+
+const FLOW_SESSION = "0190a4c0-0000-7000-9000-0000000000f1";
+
+const FLOW_TASK_RUN: TaskRun = {
+  agent: "claude",
+  taskId: TASK_ID,
+  runId: "run-1",
+  flowName: "ship",
+  number: 1,
+  keptFrom: null,
+  numbered: false,
+  status: "running",
+  stepIndex: 0,
+  stepCount: 2,
+  outputs: [],
+  steps: [
+    {
+      agent: "claude",
+      workflow: null,
+      seq: 0,
+      stepId: "plan",
+      round: 0,
+      looped: false,
+      kept: false,
+      variants: null,
+      keepFailure: null,
+      status: "success",
+      target: { kind: "session", sessionId: FLOW_SESSION },
+      item: null,
+      lane: null,
+      workspace: "shared",
+      merge: null,
+      join: null,
+      resolving: null,
+      sub: null,
+    },
+  ],
+};
+
+const FLOW_RUN: FlowRun = {
+  runId: "run-1",
+  status: "running",
+  flowName: "ship",
+  source: null,
+  steps: [
+    {
+      kind: "skill",
+      skill: "plan",
+      args: null,
+      prompt: "/plan",
+      transition: "waits",
+      status: "success",
+      round: 0,
+    },
+    {
+      kind: "skill",
+      skill: "open-pr",
+      args: null,
+      prompt: "/open-pr",
+      transition: "waits",
+      status: null,
+      round: 0,
+    },
+  ],
+  seq: 0,
+  stepIndex: 0,
+  round: 0,
+  missing: [],
+  stop: null,
+  suspension: null,
+  answer: null,
+  paused: false,
+  done: false,
+  upcoming: 1,
+  next: null,
+  parent: null,
+};
+
+it("adds the flow's next step and its graph to More actions, before Archive, and opens the graph from it", async () => {
+  host.taskRuns.mockResolvedValue({ runs: [FLOW_TASK_RUN] });
+  host.flowRun.mockResolvedValue(FLOW_RUN);
+  openView({ tasks: [task(READY)] });
+  await screen.findByRole("region", { name: "Flow run" });
+
+  const menu = await openMenu();
+  await within(menu).findByRole("menuitem", { name: /Next step: \/open-pr/u });
+  const names = within(menu)
+    .getAllByRole("menuitem")
+    .map((item) => item.textContent);
+  expect(names.slice(-3)).toEqual([
+    "Next step: /open-pr⌥⌘↵",
+    "Open flow graph⌥⌘G",
+    "Archive",
+  ]);
+
+  fireEvent.click(
+    within(menu).getByRole("menuitem", { name: /Open flow graph/u }),
+  );
+
+  const line = await screen.findByRole("region", { name: "Flow run" });
+  await vi.waitFor(() => {
+    expect(
+      within(line).getByRole("button", { name: /\/ship/u }),
+    ).toHaveAttribute("aria-expanded", "true");
+  });
+});
+
+function pressShortcut(id: ShortcutFired["id"]): void {
+  act(() => {
+    for (const listener of host.shortcuts) {
+      listener({ id, index: 0 });
+    }
+  });
+}
+
+it("moves the task's flow to its next step on the shortcut, once for two quick presses", async () => {
+  host.taskRuns.mockResolvedValue({ runs: [FLOW_TASK_RUN] });
+  host.flowRun.mockResolvedValue(FLOW_RUN);
+  openView({ tasks: [task(READY)] });
+  await vi.waitFor(() => {
+    expect(host.flowRun).toHaveBeenCalledWith({ sessionId: FLOW_SESSION });
+  });
+  const menu = await openMenu();
+  await within(menu).findByRole("menuitem", { name: /Next step: \/open-pr/u });
+
+  pressShortcut("next-flow-step");
+  pressShortcut("next-flow-step");
+
+  await vi.waitFor(() => {
+    expect(host.nextStep).toHaveBeenCalledWith({
+      sessionId: FLOW_SESSION,
+      fromStep: 0,
+    });
+  });
+  expect(host.nextStep).toHaveBeenCalledOnce();
+});
+
+it("offers no next step while the task's worktree is missing, from the menu or the shortcut", async () => {
+  host.taskRuns.mockResolvedValue({ runs: [FLOW_TASK_RUN] });
+  host.flowRun.mockResolvedValue(FLOW_RUN);
+  host.presence.mockResolvedValue({
+    kind: "missing",
+    shown: "~/Verdikt/worktrees/platform/fix-the-login",
+    branch: { name: "verdikt/fix-the-login", state: "kept", base: "main" },
+  });
+  openView({ tasks: [task(READY)] });
+  await vi.waitFor(() => {
+    expect(host.flowRun).toHaveBeenCalledWith({ sessionId: FLOW_SESSION });
+  });
+  await vi.waitFor(() => {
+    expect(host.presence).toHaveBeenCalled();
+  });
+
+  const menu = await openMenu();
+  await within(menu).findByRole("menuitem", { name: /Open flow graph/u });
+  pressShortcut("next-flow-step");
+
+  expect(
+    within(menu).queryByRole("menuitem", { name: /Next step/u }),
+  ).not.toBeInTheDocument();
+  expect(host.nextStep).not.toHaveBeenCalled();
 });

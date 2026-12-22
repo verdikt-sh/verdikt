@@ -17,6 +17,7 @@ function use(changes: Partial<FlowUse> = {}): FlowUse {
     steps: 3,
     highestStep: 2,
     at: new Date("2026-12-10T09:00:00.000Z"),
+    kind: "skill use",
     ...changes,
   };
 }
@@ -108,5 +109,37 @@ describe("FlowStartDomainService", () => {
 
   it("says a run of a flow of one step reached its end as it started", () => {
     expect(reached([use({ steps: 1 })])).toEqual({ "run-1": true });
+  });
+
+  it("says a run reached its last step when the app shared the start of that step, even with no skill used there", () => {
+    const started = { kind: "flow step start", repo: null } as const;
+    expect(
+      reached([
+        use({ run: "first", at: at("09:00") }),
+        use({ run: "second", at: at("10:00") }),
+        use({ ...started, run: "first", step: 2, at: at("11:00") }),
+      ]),
+    ).toEqual({ first: true, second: false });
+  });
+
+  it("counts a run from the start of its first step, with the first repo its run names", () => {
+    const started = { kind: "flow step start" } as const;
+    expect(
+      flowStarts.startsOf([
+        use({ ...started, repo: null, at: at("09:00") }),
+        use({ ...started, step: 1, at: at("10:00") }),
+        use({ at: at("09:30") }),
+      ]),
+    ).toEqual([
+      {
+        run: "run-1",
+        flow: "ship",
+        memberId: "member-alex",
+        repo: "shop",
+        steps: 3,
+        startedAt: at("09:00"),
+        reachedLast: false,
+      },
+    ]);
   });
 });

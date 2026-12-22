@@ -1,4 +1,5 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
+import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import type {
   ScriptLog,
   ScriptLogLine,
@@ -6,6 +7,7 @@ import type {
 } from "@repo/core/modules/script/domain/script-run/script-run.aggregate";
 import {
   type LogPiece,
+  SCRIPT_LOG_LIMITS,
   type ScriptLogBuffer,
   ScriptLogDomainService,
 } from "@repo/core/modules/script/domain/services/script-log/script-log.domain-service";
@@ -36,7 +38,11 @@ export class ScriptWatchService {
   private readonly opened = new Map<string, number>();
   private ends = Promise.withResolvers<void>();
 
-  public constructor(private readonly logs: ScriptLogDomainService) {}
+  public constructor(
+    private readonly logs: ScriptLogDomainService,
+    @Inject(FlowSecretService)
+    private readonly secrets: Pick<FlowSecretService, "maskText" | "logCutAt">,
+  ) {}
 
   public begin(key: string): boolean {
     return this.open(key, false);
@@ -88,7 +94,7 @@ export class ScriptWatchService {
       return;
     }
     run.status = "running";
-    run.buffer = this.logs.buffer();
+    run.buffer = this.buffer();
     this.wake(run);
   }
 
@@ -184,7 +190,7 @@ export class ScriptWatchService {
       status: "starting",
       stopped: false,
       held,
-      buffer: this.logs.buffer(),
+      buffer: this.buffer(),
       wake: Promise.withResolvers<void>(),
       done: Promise.withResolvers<void>(),
     });
@@ -195,6 +201,13 @@ export class ScriptWatchService {
       settle();
     }
     return true;
+  }
+
+  private buffer(): ScriptLogBuffer {
+    return this.logs.buffer(SCRIPT_LOG_LIMITS, {
+      text: (text) => this.secrets.maskText(text),
+      cutAt: (text) => this.secrets.logCutAt(text),
+    });
   }
 
   private wake(run: LiveRun): void {

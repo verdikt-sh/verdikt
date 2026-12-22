@@ -31,7 +31,7 @@ import {
 } from "./key-events.js";
 import { LINUX_TAG, withApp } from "./launch-app.js";
 import { mockupTaskId, mockupTasks } from "./mockup-tasks.js";
-import { heading } from "./new-task-screen.js";
+import { heading, NEW_TASK_URL } from "./new-task-screen.js";
 import type { ScriptRepo } from "./script-tasks.js";
 import { sessionRow } from "./session-screen.js";
 import {
@@ -364,10 +364,16 @@ const ACTED_ON_IN_THE_TERMINAL = [
   "paste-in-terminal",
 ] as const satisfies readonly ShortcutId[];
 
+const ACTED_ON_IN_A_FLOW_RUN = [
+  "next-flow-step",
+  "toggle-flow-graph",
+] as const satisfies readonly ShortcutId[];
+
 type WithTarget = Exclude<
   ShortcutId,
   | (typeof ACTED_ON_IN_THE_READER)[number]
   | (typeof ACTED_ON_IN_THE_TERMINAL)[number]
+  | (typeof ACTED_ON_IN_A_FLOW_RUN)[number]
 >;
 
 type Scene = {
@@ -383,9 +389,11 @@ const ESCAPE: KeyEvent[] = chord("Escape", []);
 const CONFIRM: KeyEvent[] = shortcut("confirm");
 
 function hasTarget(id: ShortcutId): id is WithTarget {
-  return ![...ACTED_ON_IN_THE_READER, ...ACTED_ON_IN_THE_TERMINAL].some(
-    (without) => without === id,
-  );
+  return [
+    ...ACTED_ON_IN_THE_READER,
+    ...ACTED_ON_IN_THE_TERMINAL,
+    ...ACTED_ON_IN_A_FLOW_RUN,
+  ].every((without) => without !== id);
 }
 
 function taskViewOf({ taskId }: Scene): string {
@@ -472,7 +480,7 @@ const ACTIONS: Record<WithTarget, (scene: Scene) => Promise<void>> = {
     await page.goto(`${APP_URL}new-task`);
     await expect(heading(page)).toBeVisible();
     await sendKeys(app, ESCAPE);
-    await expect(page).not.toHaveURL(/\/new-task$/u);
+    await expect(page).not.toHaveURL(NEW_TASK_URL);
   },
   confirm: async ({ app, page }) => {
     await page.goto(`${APP_URL}settings/editor`);
@@ -516,6 +524,8 @@ test("every fixed shortcut outside the reader does its action", async () => {
     "previous-tab",
     "go-to-tab",
     "switch-view",
+    "next-flow-step",
+    "toggle-flow-graph",
     "copy-in-terminal",
     "paste-in-terminal",
   ]);

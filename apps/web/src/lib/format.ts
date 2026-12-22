@@ -1,4 +1,36 @@
+export type Noun = { one: string; other: string };
+
 const COUNT = new Intl.NumberFormat("en");
+
+const PLURAL = new Intl.PluralRules("en");
+
+const COMPACT = new Intl.NumberFormat("en", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+const SECOND_MS = 1000;
+const MINUTE_MS = 60 * SECOND_MS;
+const HOUR_MS = 60 * MINUTE_MS;
+
+const DURATION = {
+  style: "unit",
+  unitDisplay: "narrow",
+  maximumFractionDigits: 0,
+} as const;
+
+const DURATION_SECONDS = new Intl.NumberFormat("en", {
+  ...DURATION,
+  unit: "second",
+});
+const DURATION_MINUTES = new Intl.NumberFormat("en", {
+  ...DURATION,
+  unit: "minute",
+});
+const DURATION_HOURS = new Intl.NumberFormat("en", {
+  ...DURATION,
+  unit: "hour",
+});
 
 const SECONDS = new Intl.NumberFormat("en", {
   minimumFractionDigits: 1,
@@ -21,6 +53,11 @@ const BYTES = new Intl.NumberFormat("en", {
 });
 
 const AVERAGE = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
+
+const SCORE = new Intl.NumberFormat("en", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 
 const PERCENT_CHANGE = new Intl.NumberFormat("en", {
   style: "percent",
@@ -82,6 +119,10 @@ export function formatAverage(value: number): string {
   return AVERAGE.format(value);
 }
 
+export function formatScore(value: number): string {
+  return SCORE.format(value);
+}
+
 export function formatStoredBytes(bytes: number): string {
   if (bytes >= SMALLEST_GIGABYTES) {
     return GIGABYTES.format(bytes / GIGABYTE);
@@ -113,6 +154,31 @@ export function formatChange(value: number): string {
 
 export function formatCount(value: number): string {
   return COUNT.format(value);
+}
+
+export function formatCompactCount(value: number): string {
+  return COMPACT.format(value).toLowerCase();
+}
+
+export function pluralOf(count: number, noun: Noun): string {
+  return PLURAL.select(count) === "one" ? noun.one : noun.other;
+}
+
+export function formatCounted(count: number, noun: Noun): string {
+  return `${COUNT.format(count)} ${pluralOf(count, noun)}`;
+}
+
+export function formatDuration(ms: number): string {
+  const elapsed = Math.max(0, ms);
+  const seconds = Math.round(elapsed / SECOND_MS);
+  if (seconds < 60) {
+    return DURATION_SECONDS.format(seconds);
+  }
+  const minutes = Math.round(elapsed / MINUTE_MS);
+  if (minutes < 60) {
+    return DURATION_MINUTES.format(minutes);
+  }
+  return DURATION_HOURS.format(Math.round(elapsed / HOUR_MS));
 }
 
 export function formatPercentChange(ratio: number): string {

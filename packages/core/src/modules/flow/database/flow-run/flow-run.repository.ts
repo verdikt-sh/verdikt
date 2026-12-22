@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { EventBus } from "@nestjs/cqrs";
 import type { AggregateID } from "@repo/core/libs/ddd/entity.base";
 import type { FlowRunRepositoryPort } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import {
@@ -6,66 +7,251 @@ import {
   type FlowDb,
 } from "@repo/core/modules/flow/database/flow.tables";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
-import { FlowRunMapper } from "@repo/core/modules/flow/mappers/flow-run.mapper";
+import {
+  type FlowRef,
+  OVER_RUN_STATUSES,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
+import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import {
+  FlowRunMapper,
+  type StoredFlowRun,
+} from "@repo/core/modules/flow/mappers/flow-run.mapper";
+
+const LATEST_SCAN = 50;
 
 @Injectable()
 export class FlowRunRepository implements FlowRunRepositoryPort {
-  readonly #mapper = new FlowRunMapper();
+  readonly #mapper: FlowRunMapper;
 
-  public constructor(@Inject(FLOW_DB) private readonly db: FlowDb) {}
+  public constructor(
+    @Inject(FLOW_DB) private readonly db: FlowDb,
+    stepIds: StepIdDomainService,
+    private readonly events: EventBus,
+  ) {
+    this.#mapper = new FlowRunMapper(stepIds);
+  }
 
   public async findAll(): Promise<FlowRunAggregate[]> {
-    const rows = await this.db
+    const runs = await this.db
       .selectFrom("flow_run")
       .selectAll()
-      .orderBy("created_at")
-      .orderBy("session_id")
+      .orderBy("started_at")
+      .orderBy("id")
       .execute();
-    return rows.map((row) => this.#mapper.toDomain(row));
+    return this.withSteps(runs);
+  }
+
+  public async unfinished(): Promise<FlowRunAggregate[]> {
+    const runs = await this.db
+      .selectFrom("flow_run")
+      .selectAll()
+      .where("status", "not in", OVER_RUN_STATUSES)
+      .orderBy("started_at")
+      .orderBy("id")
+      .execute();
+    return this.withSteps(runs);
+  }
+
+  public async ofTasks(
+    taskIds: readonly string[],
+  ): Promise<FlowRunAggregate[]> {
+    if (taskIds.length === 0) {
+      return [];
+    }
+    const runs = await this.db
+      .selectFrom("flow_run")
+      .selectAll()
+      .where("task_id", "in", taskIds)
+      .where("parent_run_id", "is", null)
+      .orderBy("started_at")
+      .orderBy("id")
+      .execute();
+    return this.withSteps(runs);
+  }
+
+  public async latestOf(ref: FlowRef): Promise<FlowRunAggregate | null> {
+    const runs = await this.db
+      .selectFrom("flow_run")
+      .selectAll()
+      .where("flow_name", "=", ref.name)
+      .orderBy("started_at", "desc")
+      .orderBy("id", "desc")
+      .limit(LATEST_SCAN)
+      .execute();
+    const found = (await this.withSteps(runs)).find(
+      (run) =>
+        run.ref.level === ref.level &&
+        run.ref.repoPath === ref.repoPath &&
+        run.ref.name === ref.name,
+    );
+    return found ?? null;
+  }
+
+  public async childrenOf(
+    runIds: readonly string[],
+  ): Promise<FlowRunAggregate[]> {
+    if (runIds.length === 0) {
+      return [];
+    }
+    const runs = await this.db
+      .selectFrom("flow_run")
+      .selectAll()
+      .where("parent_run_id", "in", runIds)
+      .orderBy("started_at")
+      .orderBy("id")
+      .execute();
+    return this.withSteps(runs);
   }
 
   public async getById(id: AggregateID): Promise<FlowRunAggregate | null> {
-    const row = await this.db
+    const runs = await this.db
       .selectFrom("flow_run")
       .selectAll()
-      .where("session_id", "=", id)
-      .executeTakeFirst();
-    return row === undefined ? null : this.#mapper.toDomain(row);
+      .where("id", "=", id)
+      .execute();
+    const [found] = await this.withSteps(runs);
+    return found ?? null;
+  }
+
+  public async bySessionId(
+    sessionId: string,
+  ): Promise<FlowRunAggregate | null> {
+    const runs = await this.db
+      .selectFrom("flow_run")
+      .selectAll("flow_run")
+      .where((eb) =>
+        eb(
+          "flow_run.id",
+          "in",
+          eb
+            .selectFrom("flow_run_step")
+            .select("flow_run_step.run_id")
+            .where("flow_run_step.session_id", "=", sessionId),
+        ),
+      )
+      .execute();
+    const [found] = await this.withSteps(runs);
+    return found ?? null;
   }
 
   public async save(
     runs: FlowRunAggregate | readonly FlowRunAggregate[],
   ): Promise<void> {
-    const rows = (runs instanceof FlowRunAggregate ? [runs] : runs).map((run) =>
-      this.#mapper.toPersistence(run),
-    );
-    if (rows.length === 0) {
+    const all = runs instanceof FlowRunAggregate ? [runs] : runs;
+    if (all.length === 0) {
       return;
     }
+    const ends = all.flatMap((run) => run.endsToTell());
+    const written = all.map((run) => ({
+      ...this.#mapper.toPersistence(run),
+      takenBack: run.takenBack,
+      events: this.#mapper.eventRowsOf(run),
+    }));
     await this.db.transaction().execute(async (trx) => {
-      await trx
-        .insertInto("flow_run")
-        .values(rows)
-        .onConflict((conflict) =>
-          conflict.column("session_id").doUpdateSet((update) => ({
-            step_index: update.ref("excluded.step_index"),
-            next_session_id: update.ref("excluded.next_session_id"),
-            updated_at: update.ref("excluded.updated_at"),
-          })),
-        )
-        .execute();
+      for (const { run, steps, takenBack, events } of written) {
+        for (const step of takenBack) {
+          await trx
+            .deleteFrom("flow_event")
+            .where("run_id", "=", run.id)
+            .where((eb) =>
+              eb.or(
+                step.events.map(({ type, seq }) =>
+                  eb.and([eb("seq", "=", seq), eb("type", "=", type)]),
+                ),
+              ),
+            )
+            .execute();
+          await trx
+            .deleteFrom("flow_run_step")
+            .where("run_id", "=", run.id)
+            .where("seq", "=", step.seq)
+            .execute();
+        }
+        await trx
+          .insertInto("flow_run")
+          .values(run)
+          .onConflict((conflict) =>
+            conflict.column("id").doUpdateSet((update) => ({
+              status: update.ref("excluded.status"),
+              ended_at: update.ref("excluded.ended_at"),
+              paused_at: update.ref("excluded.paused_at"),
+              updated_at: update.ref("excluded.updated_at"),
+            })),
+          )
+          .execute();
+        if (steps.length > 0) {
+          await trx
+            .insertInto("flow_run_step")
+            .values([...steps])
+            .onConflict((conflict) =>
+              conflict.columns(["run_id", "seq"]).doUpdateSet((update) => ({
+                session_id: update.ref("excluded.session_id"),
+                output_json: update.ref("excluded.output_json"),
+                answer_json: update.ref("excluded.answer_json"),
+                notify_failed_at: update.ref("excluded.notify_failed_at"),
+                budget_reached_at: update.ref("excluded.budget_reached_at"),
+                failure: update.ref("excluded.failure"),
+                start_commit: update.ref("excluded.start_commit"),
+                merge_json: update.ref("excluded.merge_json"),
+                workflow_run_id: update.ref("excluded.workflow_run_id"),
+                status: update.ref("excluded.status"),
+                rerun_at: update.ref("excluded.rerun_at"),
+                ended_at: update.ref("excluded.ended_at"),
+              })),
+            )
+            .execute();
+        }
+        if (events.length > 0) {
+          await trx
+            .insertInto("flow_event")
+            .values(events)
+            .onConflict((conflict) => conflict.column("id").doNothing())
+            .execute();
+        }
+      }
     });
+    for (const run of all) {
+      run.saved();
+    }
+    this.events.publishAll(ends);
   }
 
   public async delete(run: FlowRunAggregate): Promise<boolean> {
-    const result = await this.db
-      .transaction()
-      .execute(async (trx) =>
-        trx
-          .deleteFrom("flow_run")
-          .where("session_id", "=", run.sessionId)
-          .executeTakeFirst(),
-      );
+    const result = await this.db.transaction().execute(async (trx) => {
+      await trx.deleteFrom("flow_event").where("run_id", "=", run.id).execute();
+      await trx
+        .deleteFrom("flow_run_step")
+        .where("run_id", "=", run.id)
+        .execute();
+      return trx
+        .deleteFrom("flow_run")
+        .where("id", "=", run.id)
+        .executeTakeFirst();
+    });
     return result.numDeletedRows > 0n;
+  }
+
+  private async withSteps(
+    runs: readonly StoredFlowRun["run"][],
+  ): Promise<FlowRunAggregate[]> {
+    if (runs.length === 0) {
+      return [];
+    }
+    const steps = await this.db
+      .selectFrom("flow_run_step")
+      .selectAll()
+      .where(
+        "run_id",
+        "in",
+        runs.map(({ id }) => id),
+      )
+      .orderBy("seq")
+      .execute();
+    return runs.map((run) =>
+      this.#mapper.toDomain({
+        run,
+        steps: steps.filter(({ run_id }) => run_id === run.id),
+      }),
+    );
   }
 }

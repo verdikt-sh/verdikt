@@ -26,5 +26,6 @@ export default defineConfig({
       perf: ["src/**/*.perf.spec.ts"],
     }),
     environment: "node",
+    server: { deps: { inline: [/@modelcontextprotocol/, /eventsource/] } },
   },
 });

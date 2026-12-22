@@ -275,17 +275,18 @@ export class ProcessService
     command,
     args,
     onOutput,
+    input,
     ...launch
   }: StartProcessInput): Promise<StartedProcess> {
     let environment: Record<string, string> = {};
-    const { id, pid, exited } = await this.launch(launch, (env) => {
+    const { id, pid, exited, timedOut } = await this.launch(launch, (env) => {
       environment = env;
-      const spawn = { command, args, cwd: launch.cwd, env };
+      const spawn = { command, args, cwd: launch.cwd, env, input };
       return onOutput === undefined
         ? this.port.spawn(spawn)
         : this.port.spawnFollowing({ ...spawn, onOutput });
     });
-    return { id, pid, exited, environment };
+    return { id, pid, exited, environment, timedOut };
   }
 
   private async launch<T extends SpawnedProcess>(
@@ -318,11 +319,10 @@ export class ProcessService
     this.sync();
     this.startScanning();
     if (input.timeoutMs !== undefined) {
-      record.timeout = setTimeout(() => {
-        record.timedOut = true;
-        void this.reap(id);
-      }, input.timeoutMs);
-      record.timeout.unref();
+      this.launcher.startTimeout(record, {
+        timeoutMs: input.timeoutMs,
+        onTimeout: () => void this.reap(id),
+      });
     }
     const afterExit = input.afterExit ?? "reap";
     const exited = spawned.exited.then(async (exit) => {

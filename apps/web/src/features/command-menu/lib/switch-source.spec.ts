@@ -42,6 +42,8 @@ function contextIn(current: string | null): MenuContext {
     },
     shownDocument: null,
     spaces,
+    flow: null,
+    flows: [],
   };
 }
 

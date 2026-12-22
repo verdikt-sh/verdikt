@@ -13,6 +13,7 @@ beforeEach(async () => {
 function sidebar() {
   return renderHook(() => ({
     expanded: store.useExpandedRows(),
+    folded: store.useFoldedRows(),
     selected: store.useSelectedRow(),
     renaming: store.useRenamingRow(),
     actions: store.useSidebarActions(),
@@ -100,6 +101,30 @@ it("collapses a task and keeps the other expanded ones", () => {
 
   expect([...result.current.expanded]).toEqual(["task:b"]);
   expect(result.current.selected).toBe("task:b");
+});
+
+it("remembers a row the user folded, so a run open by default stays folded until it is expanded again", () => {
+  const { result } = sidebar();
+  const run = "run:a/r";
+
+  act(() => {
+    result.current.actions.navigate({
+      selected: run,
+      expand: null,
+      collapse: run,
+    });
+  });
+  expect([...result.current.folded]).toEqual([run]);
+
+  act(() => {
+    result.current.actions.navigate({
+      selected: run,
+      expand: run,
+      collapse: null,
+    });
+  });
+  expect([...result.current.folded]).toEqual([]);
+  expect([...result.current.expanded]).toEqual([run]);
 });
 
 it("aims the row menu at a point without moving the selection", () => {

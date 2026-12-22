@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { hostContract } from "./index.js";
 import {
+  cardSchema,
   boardChangeSchema,
   boardSchema,
   memberDocumentPathInputSchema,
@@ -20,6 +21,7 @@ const CARD = {
   documents: 2,
   openComments: 1,
   changedAt: "2026-11-03T09:00:00.000Z",
+  activity: null,
 };
 
 const TASK = {
@@ -131,6 +133,41 @@ describe("teamContract", () => {
         next: 4,
       }),
     ).toMatchObject({ members: null, removed: [CARD.taskId] });
+  });
+
+  it("takes a card's activity, its flow named or not, and refuses a negative count", () => {
+    const activity = {
+      flow: {
+        name: "ship",
+        personal: false,
+        status: "running",
+        step: "review",
+        round: 1,
+        index: 4,
+        count: 8,
+      },
+      sessions: 3,
+      working: 1,
+      needsInput: 0,
+      failed: 0,
+      unread: 1,
+    };
+    const card = { ...CARD, activity };
+
+    expect(cardSchema.parse(card)).toEqual(card);
+    expect(
+      cardSchema.parse({
+        ...CARD,
+        activity: {
+          ...activity,
+          flow: { ...activity.flow, name: null, step: null, personal: true },
+        },
+      }).activity?.flow?.name,
+    ).toBeNull();
+    expect(
+      cardSchema.safeParse({ ...CARD, activity: { ...activity, working: -1 } })
+        .success,
+    ).toBe(false);
   });
 
   it("refuses a card with a field it does not name or a date that is not one", () => {

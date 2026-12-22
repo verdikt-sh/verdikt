@@ -1,11 +1,11 @@
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import type { Point } from "~/features/reader/lib/html/page-zoom";
-import { wheelFactor } from "~/features/reader/lib/mermaid/zoom";
 import {
   documentZoom,
   useDocumentZoom,
 } from "~/features/reader/stores/document-zoom";
+import { wheelFactor } from "~/lib/zoom";
 
 type ImageReaderProps = {
   tabKey: string;

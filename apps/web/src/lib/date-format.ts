@@ -14,6 +14,13 @@ const UTC_DAY = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
+const DAY_TIME = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
 const AGO = new Intl.RelativeTimeFormat("en", {
   style: "narrow",
   numeric: "auto",
@@ -21,6 +28,10 @@ const AGO = new Intl.RelativeTimeFormat("en", {
 
 export function formatDay(time: number): string {
   return DAY.format(time);
+}
+
+export function formatDayTime(time: number): string {
+  return DAY_TIME.format(time);
 }
 
 export function formatUtcDay(time: number): string {

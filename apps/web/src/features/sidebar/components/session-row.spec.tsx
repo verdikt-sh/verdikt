@@ -16,7 +16,8 @@ import {
 import { beforeEach, expect, it, vi } from "vitest";
 
 import type * as Component from "~/features/sidebar/components/session-row";
-import { taskRowKey, toTreeRows } from "~/features/sidebar/lib/tree-rows";
+import { taskRowKey } from "~/features/sidebar/lib/row-keys";
+import { toTreeRows } from "~/features/sidebar/lib/tree-rows";
 import type * as SessionStatuses from "~/hooks/use-session-statuses";
 
 let SessionRow: typeof Component.SessionRow;

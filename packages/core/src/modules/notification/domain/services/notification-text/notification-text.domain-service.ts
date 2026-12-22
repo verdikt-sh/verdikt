@@ -47,6 +47,38 @@ export interface InputNeededText {
   sound: boolean;
 }
 
+export interface StepText {
+  taskId: string;
+  runId: string;
+  seq: number;
+  task: string;
+  flow: string;
+  trail: readonly string[];
+  sound: boolean;
+}
+
+export interface StepSuspendedText extends StepText {
+  waitsFor: "answer" | "approval";
+  text: string;
+}
+
+export interface BudgetReachedText extends StepText {
+  label: string;
+}
+
+export interface StepFailedText extends StepText {
+  step: string;
+  failure: string | null;
+}
+
+export interface RunEndedText extends StepText {
+  status: "success" | "failed";
+  at: Date;
+}
+
+export const STEP_FAILED_WITHOUT_REASON =
+  "The run waits for you to rerun, skip or stop it.";
+
 export interface CommentText {
   commentId: string;
   threadId: string;
@@ -202,6 +234,101 @@ export class NotificationTextDomainService {
     };
   }
 
+  public stepSuspended(text: StepSuspendedText): Notification {
+    const flow = titleOf(text);
+    return {
+      id: `needs-you:${text.runId}:${text.seq}`,
+      kind: "needs-you",
+      title: flow,
+      subtitle: whatHappens({
+        happens:
+          text.waitsFor === "answer" ? "Has a question" : "Needs your approval",
+        task: text.task,
+        session: flow,
+      }),
+      body: startOf(
+        text.waitsFor === "answer"
+          ? plainTextOf(text.text)
+          : flatten(text.text),
+      ),
+      target: {
+        kind: "step",
+        taskId: text.taskId,
+        runId: text.runId,
+        seq: text.seq,
+      },
+      sound: text.sound,
+    };
+  }
+
+  public budgetReached(text: BudgetReachedText): Notification {
+    const flow = titleOf(text);
+    return {
+      id: `budget:${text.runId}:${text.seq}`,
+      kind: "needs-you",
+      title: flow,
+      subtitle: whatHappens({
+        happens: `Budget reached · ${flatten(text.label)}`,
+        task: text.task,
+        session: flow,
+      }),
+      body: "This variant stopped at its budget. The run went on.",
+      target: {
+        kind: "step",
+        taskId: text.taskId,
+        runId: text.runId,
+        seq: text.seq,
+      },
+      sound: text.sound,
+    };
+  }
+
+  public stepFailed(text: StepFailedText): Notification {
+    const flow = titleOf(text);
+    const failure = flatten(text.failure ?? "");
+    return {
+      id: `step-failed:${text.runId}:${text.seq}`,
+      kind: "needs-you",
+      title: flow,
+      subtitle: whatHappens({
+        happens: `Failed · ${flatten(text.step)}`,
+        task: text.task,
+        session: flow,
+      }),
+      body: failure === "" ? STEP_FAILED_WITHOUT_REASON : startOf(failure),
+      target: {
+        kind: "step",
+        taskId: text.taskId,
+        runId: text.runId,
+        seq: text.seq,
+      },
+      sound: text.sound,
+    };
+  }
+
+  public runEnded(text: RunEndedText): Notification {
+    const flow = titleOf(text);
+    const finished = text.status === "success";
+    return {
+      id: `run-ended:${text.runId}:${String(text.at.getTime())}`,
+      kind: finished ? "reply-finished" : "needs-you",
+      title: flow,
+      subtitle: whatHappens({
+        happens: finished ? "Finished" : "Failed",
+        task: text.task,
+        session: flow,
+      }),
+      body: finished ? "The run finished." : "The run ended failed.",
+      target: {
+        kind: "step",
+        taskId: text.taskId,
+        runId: text.runId,
+        seq: text.seq,
+      },
+      sound: text.sound,
+    };
+  }
+
   public storage(text: StorageText): Notification {
     return {
       id: `storage:${text.orgId}:${text.subject}:${text.since}`,
@@ -236,4 +363,10 @@ export class NotificationTextDomainService {
       sound: text.sound,
     };
   }
+}
+
+function titleOf({ flow, trail }: StepText): string {
+  return trail.length > 0
+    ? trail.map((label) => flatten(label)).join(" › ")
+    : `/${flow}`;
 }

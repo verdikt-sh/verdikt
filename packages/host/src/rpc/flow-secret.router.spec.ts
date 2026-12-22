@@ -1,0 +1,156 @@
+import { MessageChannel } from "node:worker_threads";
+
+import type { INestApplicationContext } from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
+import { CommandBus, QueryBus } from "@nestjs/cqrs";
+import { createORPCClient } from "@orpc/client";
+import { RPCLink } from "@orpc/client/message-port";
+import type { ContractRouterClient } from "@orpc/contract";
+import { ArchiveService } from "@repo/core/modules/archive/archive.service";
+import { DocumentService } from "@repo/core/modules/document/document.service";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { InsightsService } from "@repo/core/modules/insights/insights.service";
+import { ProblemReportService } from "@repo/core/modules/problem-report/problem-report.service";
+import { ScriptService } from "@repo/core/modules/script/script.service";
+import { SessionService } from "@repo/core/modules/session/session.service";
+import { SyncService } from "@repo/core/modules/sync/sync.service";
+import { SystemService } from "@repo/core/modules/system/system.service";
+import { TeamService } from "@repo/core/modules/team/team.service";
+import { fakeFlowDiskOf } from "@repo/core/test-utils/flow-testing";
+import { fakeTaskCreationOf } from "@repo/core/test-utils/task-creation-testing";
+import { HostModule } from "@repo/host/host.module";
+import { hostRouter } from "@repo/host/rpc/host.router";
+import { HostRpcServer } from "@repo/host/rpc/rpc.server";
+import type { HostContract } from "@repo/sdk";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+const ROOT = "/code/platform";
+const TOKEN = "xoxb-planted-router-secret-6604";
+const OPEN_KEYCHAIN = {
+  encrypt: (plain: string) => Promise.resolve(plain),
+  decrypt: (cipher: string) => Promise.resolve(cipher),
+};
+const NOTIFY_TEXT =
+  "steps:\n  - run: ./scripts/notify.sh\n    secrets: [SLACK_BOT_TOKEN]\n";
+const CHOICES = {
+  model: "opus",
+  effort: "high",
+  permissionMode: "own",
+  fastMode: false,
+} as const;
+
+describe("the secret routes", () => {
+  let app: INestApplicationContext;
+  let channel: MessageChannel;
+  let client: ContractRouterClient<HostContract>;
+  let repoId: string;
+
+  beforeEach(async () => {
+    app = await NestFactory.createApplicationContext(
+      HostModule.forRoot({
+        env: { VERDIKT_APP_VERSION: "9.9.9", VERDIKT_HOST_ADAPTERS: "fake" },
+        run: null,
+        cipher: OPEN_KEYCHAIN,
+        testServerFile: null,
+      }),
+      { logger: false },
+    );
+    app.get(SystemService).markReady();
+    channel = new MessageChannel();
+    const server = new HostRpcServer(hostRouter, () => undefined);
+    server.connect(channel.port2, {
+      queryBus: app.get(QueryBus),
+      commandBus: app.get(CommandBus),
+      scripts: app.get(ScriptService),
+      sessions: app.get(SessionService),
+      documents: app.get(DocumentService),
+      archives: app.get(ArchiveService),
+      sync: app.get(SyncService),
+      insights: app.get(InsightsService),
+      team: app.get(TeamService),
+      flows: app.get(FlowService),
+      problemReports: app.get(ProblemReportService),
+    });
+    channel.port1.start();
+    client = createORPCClient(new RPCLink({ port: channel.port1 }));
+    const tasks = fakeTaskCreationOf(app);
+    tasks.git.addRepository({ root: ROOT, userName: "Ada Lovelace" });
+    tasks.picker.answer(ROOT);
+    repoId = (await client.repo.add())?.id ?? "";
+    fakeFlowDiskOf(app).put(`${ROOT}/.verdikt/flows`, [
+      { name: "notify", text: NOTIFY_TEXT },
+    ]);
+  });
+
+  afterEach(async () => {
+    channel.port1.close();
+    await app.close();
+  });
+
+  it("refuses a value too short to mask, keeps a secret, and lists it by name with the flows that use it", async () => {
+    await expect(
+      client.flowSecret.set({
+        name: "SLACK_BOT_TOKEN",
+        value: "short",
+        flows: null,
+      }),
+    ).resolves.toEqual({ state: "refused", refusal: "short" });
+
+    await expect(
+      client.flowSecret.set({
+        name: "SLACK_BOT_TOKEN",
+        value: TOKEN,
+        flows: null,
+      }),
+    ).resolves.toEqual({ state: "set", refusal: null });
+
+    const list = await client.flowSecret.list();
+    expect(list).toMatchObject({
+      place: "keychain",
+      fileOffered: false,
+      unreadable: false,
+      kept: [
+        {
+          name: "SLACK_BOT_TOKEN",
+          preview: "xoxb••••",
+          flows: null,
+          replacedAt: null,
+          usedAt: null,
+          usedBy: ["notify"],
+        },
+      ],
+      shell: [],
+      flows: ["notify"],
+    });
+    expect(JSON.stringify(list)).not.toContain(TOKEN);
+  });
+
+  it("says before launch that a step's secret is on this device, then missing once deleted", async () => {
+    fakeFlowDiskOf(app).putScripts(ROOT, {
+      "scripts/notify.sh": "#!/bin/sh\n",
+    });
+    const launch = { repoId, prompt: "/notify the team", ...CHOICES };
+    await client.flowSecret.set({
+      name: "SLACK_BOT_TOKEN",
+      value: TOKEN,
+      flows: ["notify"],
+    });
+
+    await expect(client.flow.prepare(launch)).resolves.toMatchObject({
+      secrets: [{ name: "SLACK_BOT_TOKEN", found: "device", ready: true }],
+    });
+    await expect(
+      client.flowSecret.delete({ name: "SLACK_BOT_TOKEN" }),
+    ).resolves.toEqual({ deleted: true });
+    await expect(client.flow.prepare(launch)).resolves.toMatchObject({
+      secrets: [{ name: "SLACK_BOT_TOKEN", found: "missing", ready: false }],
+    });
+    await expect(client.flowSecret.list()).resolves.toMatchObject({ kept: [] });
+  });
+
+  it("keeps no file of secrets on a device that has a keychain", async () => {
+    await expect(client.flowSecret.keepInFile()).resolves.toEqual({
+      kept: false,
+    });
+  });
+});

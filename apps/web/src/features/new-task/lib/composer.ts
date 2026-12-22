@@ -41,7 +41,9 @@ export function isTooLong(prompt: string): boolean {
 
 export function typedIn(event: KeyboardEvent): boolean {
   return (
-    event.target instanceof HTMLTextAreaElement && event.target.value !== ""
+    (event.target instanceof HTMLTextAreaElement ||
+      event.target instanceof HTMLInputElement) &&
+    event.target.value !== ""
   );
 }
 

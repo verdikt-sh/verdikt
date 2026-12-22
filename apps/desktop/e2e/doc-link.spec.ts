@@ -18,7 +18,12 @@ import {
 import { cleanCreatedTasks, createTask } from "./created-task.js";
 import { withApp } from "./launch-app.js";
 import { readLog, waitForLine } from "./log-files.js";
-import { fakeClaude, openNewTask } from "./new-task-screen.js";
+import {
+  fakeClaude,
+  NEW_TASK_URL,
+  NO_FLOW_URL,
+  openNewTask,
+} from "./new-task-screen.js";
 import {
   copiedFromHeader,
   copyControl,
@@ -281,7 +286,7 @@ test.describe("a document link", () => {
   test("in solo says so in a toast naming no server, whose action leads to the organization setting", async () => {
     await withApp(test.info().outputPath("user-data"), async (app) => {
       const page = await app.firstWindow();
-      await expect(page).toHaveURL(/\/new-task$/u);
+      await expect(page).toHaveURL(NEW_TASK_URL);
 
       await follow(app, { taskId: NOBODYS_TASK, path: "plan.md" });
 
@@ -564,7 +569,7 @@ test.describe("a document link", () => {
   test("pasted in ⌘K in solo says so, naming no server", async () => {
     await withApp(test.info().outputPath("user-data"), async (app) => {
       const page = await app.firstWindow();
-      await expect(page).toHaveURL(/\/new-task$/u);
+      await expect(page).toHaveURL(NO_FLOW_URL);
 
       await refusedInCommandMenu(app, page, {
         link: `${ADDRESS}/d/${NOBODYS_TASK}/plan.md`,

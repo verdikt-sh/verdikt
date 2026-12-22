@@ -1,84 +1,22 @@
 import { GetFlowQuery } from "@repo/core/modules/flow/queries/get-flow/get-flow.query";
 import {
   bootFlows,
-  FAKE_HOME,
   FLOW_BED_ROOT,
   type FlowBed,
 } from "@repo/core/test-utils/flow-testing";
-import {
-  PLUGIN_CLONE,
-  PLUGIN_REPOSITORY,
-} from "@repo/core/test-utils/organisation-plugin-testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const SHIP = "steps:\n  - skill: research\n";
-const HOSTED_ROOT = "/code/hosted";
 
 describe("GetFlowQuery", () => {
   let bed: FlowBed;
 
   beforeEach(async () => {
-    bed = await bootFlows({ plugin: { namespace: "northwind" } });
+    bed = await bootFlows();
   });
 
   afterEach(async () => {
     await bed.module.close();
-  });
-
-  async function editUrlOf(id: string): Promise<string | null | undefined> {
-    return (await bed.queries.execute(new GetFlowQuery({ id })))?.editUrl;
-  }
-
-  const HOSTED_COMMIT = "0123456789abcdef0123456789abcdef01234567";
-
-  async function hostedRepo(
-    originUrl: string | null,
-    originHead: string | null = null,
-  ): Promise<string> {
-    await bed.addRepo({
-      root: HOSTED_ROOT,
-      userName: "Ada",
-      originUrl,
-      originHead,
-    });
-    bed.flowDisk.put(`${HOSTED_ROOT}/.verdikt/flows`, [
-      { name: "ship", text: SHIP },
-    ]);
-    if (originHead !== null) {
-      bed.git.commitBase({
-        root: HOSTED_ROOT,
-        commit: HOSTED_COMMIT,
-        tree: {
-          ".verdikt/flows/ship.yaml": SHIP,
-        },
-      });
-    }
-    return `project:${HOSTED_ROOT}:ship`;
-  }
-
-  it("edits a project flow of a repo cloned over ssh from GitHub on its default branch", async () => {
-    const id = await hostedRepo(
-      "git@github.com:northwind/platform.git",
-      "origin/trunk",
-    );
-
-    await expect(editUrlOf(id)).resolves.toBe(
-      "https://github.com/northwind/platform/blob/trunk/.verdikt/flows/ship.yaml",
-    );
-  });
-
-  it("gives no edit address to a project flow of a repo with no origin, nor to a personal flow", async () => {
-    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
-      { name: "ship", text: SHIP },
-    ]);
-    bed.flowDisk.put(`${FAKE_HOME}/.verdikt/flows`, [
-      { name: "solo", text: SHIP },
-    ]);
-
-    await expect(
-      editUrlOf(`project:${FLOW_BED_ROOT}:ship`),
-    ).resolves.toBeNull();
-    await expect(editUrlOf("personal::solo")).resolves.toBeNull();
   });
 
   async function detailOf(id: string) {
@@ -189,6 +127,30 @@ describe("GetFlowQuery", () => {
     ]);
   });
 
+  it("shows an ask step whose description is its question", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      {
+        name: "asks",
+        text: [
+          "steps:",
+          "  - skill: research",
+          "  - ask: Open the PR as a draft?",
+          "    id: decide",
+          "",
+        ].join("\n"),
+      },
+    ]);
+
+    const flow = await detailOf(`project:${FLOW_BED_ROOT}:asks`);
+
+    expect(
+      flow?.steps.map(({ kind, description }) => ({ kind, description })),
+    ).toEqual([
+      { kind: "skill", description: null },
+      { kind: "ask", description: "Open the PR as a draft?" },
+    ]);
+  });
+
   it("reads a flow from its .yml file and shows that file", async () => {
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
       { name: "ship", text: SHIP, extension: ".yml" },
@@ -199,11 +161,149 @@ describe("GetFlowQuery", () => {
     expect(flow?.path).toBe(".verdikt/flows/ship.yml");
   });
 
-  it("edits an organisation flow in the repository of the organisation plugin", async () => {
-    bed.flowDisk.put(`${PLUGIN_CLONE}/flows`, [{ name: "review", text: SHIP }]);
+  it("gives the inputs a flow declares, and each step's id, kind and the steps it goes to", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      {
+        name: "loop",
+        text: [
+          "version: 2",
+          "inputs:",
+          "  goal: { type: prompt, required: true, label: Goal }",
+          "  issue: { type: [url, text], suggest: ./issues.sh }",
+          "  base: { type: branch, default: origin/main }",
+          "steps:",
+          "  - skill: implement",
+          "  - run: ./check.sh",
+          "    id: check",
+          "    on_fail: { goto: implement, max: 2 }",
+          "",
+        ].join("\n"),
+      },
+    ]);
 
-    await expect(editUrlOf("organisation::northwind:review")).resolves.toBe(
-      `https://github.com/${PLUGIN_REPOSITORY}/blob/HEAD/flows/review.yaml`,
-    );
+    const flow = await detailOf(`project:${FLOW_BED_ROOT}:loop`);
+
+    expect(
+      flow?.inputs.map(
+        ({ name, types, required, default: given, label, suggests }) => ({
+          name,
+          types,
+          required,
+          given,
+          label,
+          suggests,
+        }),
+      ),
+    ).toEqual([
+      {
+        name: "goal",
+        types: ["prompt"],
+        required: true,
+        given: null,
+        label: "Goal",
+        suggests: false,
+      },
+      {
+        name: "issue",
+        types: ["url", "text"],
+        required: false,
+        given: null,
+        label: null,
+        suggests: true,
+      },
+      {
+        name: "base",
+        types: ["branch"],
+        required: false,
+        given: "origin/main",
+        label: null,
+        suggests: false,
+      },
+    ]);
+    expect(
+      flow?.steps.map(({ id, kind, next }) => ({ id, kind, next })),
+    ).toEqual([
+      { id: "implement", kind: "skill", next: [{ answer: null, to: "check" }] },
+      {
+        id: "check",
+        kind: "script",
+        next: [
+          { answer: "ok", to: null },
+          { answer: "failed", to: "implement" },
+        ],
+      },
+    ]);
+  });
+
+  it("gives the variants a list input starts with, and marks the step that runs each of them from the same start", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      {
+        name: "ab",
+        text: [
+          "version: 2",
+          "inputs:",
+          "  variants:",
+          "    type: list",
+          '    default: \'[{"label":"careful"},{"label":"terse","skill":"terse-plan","budget":{"minutes":5}}]\'',
+          '  notes: { type: list, default: "a\\nb" }',
+          "  goal: { type: prompt }",
+          "steps:",
+          "  - skill: implement",
+          "    id: try",
+          "    foreach: ${{ inputs.variants }}",
+          "    budget: { minutes: 30, tokens: 400000 }",
+          "  - choose: ${{ steps.try.outputs }}",
+          "    id: pick",
+          "    ask: Which one goes on?",
+          "  - skill: review",
+          "    foreach: ${{ inputs.notes }}",
+          "",
+        ].join("\n"),
+      },
+    ]);
+
+    const flow = await detailOf(`project:${FLOW_BED_ROOT}:ab`);
+
+    const each = { minutes: 30, tokens: 400_000 };
+    expect(
+      flow?.inputs.map(({ name, items, budget }) => ({ name, items, budget })),
+    ).toEqual([
+      {
+        name: "variants",
+        items: [
+          { value: { label: "careful" }, label: "careful", budget: each },
+          {
+            value: {
+              label: "terse",
+              skill: "terse-plan",
+              budget: { minutes: 5 },
+            },
+            label: "terse",
+            budget: { minutes: 5, tokens: null },
+          },
+        ],
+        budget: each,
+      },
+      {
+        name: "notes",
+        items: [
+          { value: "a", label: "a", budget: null },
+          { value: "b", label: "b", budget: null },
+        ],
+        budget: null,
+      },
+      { name: "goal", items: null, budget: null },
+    ]);
+    expect(
+      flow?.steps.map(({ id, variantStep, listInput }) => ({
+        id,
+        variantStep,
+        listInput,
+      })),
+    ).toEqual([
+      { id: "try", variantStep: true, listInput: "variants" },
+      { id: "pick", variantStep: false, listInput: null },
+      { id: "review", variantStep: false, listInput: "notes" },
+    ]);
   });
 });

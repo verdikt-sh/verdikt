@@ -29,6 +29,9 @@ const NO_FACTS: HookFacts = {
   skillCall: null,
   switchedModel: null,
   effortLevel: null,
+  workflowRunId: null,
+  workflowScriptPath: null,
+  workflowRunning: false,
 };
 
 describe("SessionStatusService", () => {

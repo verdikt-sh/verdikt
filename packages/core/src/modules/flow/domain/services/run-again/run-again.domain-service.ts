@@ -1,0 +1,298 @@
+import { Injectable } from "@nestjs/common";
+import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { RunPathVO } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
+import type {
+  KeptItem,
+  StepRunEntity,
+} from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
+import type {
+  FlowSnapshot,
+  ItemValue,
+  SnapshotStep,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
+import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
+import type {
+  AbInput,
+  AbPlan,
+  AbTarget,
+  AgainReason,
+  AgainRow,
+  AgainStart,
+  ModifiedPlan,
+} from "@repo/core/modules/flow/domain/services/run-again/run-again.types";
+
+function definitionOf(step: SnapshotStep): string {
+  return JSON.stringify(step, (key, value: unknown) => {
+    if (key === "root" || key === "source") {
+      return undefined;
+    }
+    if (value === null || typeof value !== "object" || Array.isArray(value)) {
+      return value;
+    }
+    return Object.fromEntries(
+      Object.entries(value).toSorted(([one], [other]) =>
+        one.localeCompare(other),
+      ),
+    );
+  });
+}
+
+interface Compared {
+  run: FlowRunAggregate;
+  next: FlowSnapshot;
+}
+
+@Injectable()
+export class RunAgainDomainService {
+  public constructor(private readonly references: FlowReferenceDomainService) {}
+
+  public modified(run: FlowRunAggregate, next: FlowSnapshot): ModifiedPlan {
+    const plays = this.playsOf(run);
+    let count = plays.findIndex(
+      (play) => this.reasonOf({ run, next }, play) !== "unchanged",
+    );
+    count = count === -1 ? plays.length : count;
+    let start = this.startAfter({ run, next }, count);
+    let conversation: string | null = null;
+    if (
+      start !== null &&
+      count > 0 &&
+      this.goesOnFromBefore(next, start.index)
+    ) {
+      count -= 1;
+      conversation = plays[count]?.stepId ?? null;
+      start = this.startAfter({ run, next }, count);
+    }
+    const kept = new Set(plays.slice(0, count).map(({ stepId }) => stepId));
+    return {
+      rows: next.steps.map((step): AgainRow => {
+        if (kept.has(step.id)) {
+          return { stepId: step.id, kept: true, reason: "unchanged" };
+        }
+        return {
+          stepId: step.id,
+          kept: false,
+          reason:
+            step.id === conversation
+              ? "conversation"
+              : this.rowReason(run, step),
+        };
+      }),
+      start,
+    };
+  }
+
+  public abOf(run: FlowRunAggregate): AbTarget | null {
+    const steps = run.snapshot.steps;
+    const index = steps.findIndex(
+      (step) => this.listInputOf(step.foreach) !== null,
+    );
+    const step = steps[index];
+    const input = this.listInputOf(step?.foreach ?? null);
+    if (step === undefined || input === null) {
+      return null;
+    }
+    const plays = this.playsOf(run);
+    const last = plays.findLast(({ stepId }) => stepId === step.id) ?? null;
+    if (last === null) {
+      return null;
+    }
+    const starts = steps
+      .slice(0, index + 1)
+      .filter(
+        (one, at) =>
+          plays.some(({ stepId }) => stepId === one.id) &&
+          (at === 0 || !this.goesOnFromBefore(run.snapshot, at)),
+      )
+      .map(({ id }) => id);
+    return {
+      stepId: step.id,
+      input,
+      starts,
+      variants: this.itemsOf(run, last).map((item) => ({
+        value: item.item?.value ?? "",
+        label: this.references.labelOf(item.item?.value ?? ""),
+        ran: item.isIn("success"),
+      })),
+    };
+  }
+
+  public ab(run: FlowRunAggregate, input: AbInput): AbPlan {
+    const { next } = input;
+    const target = this.abOf(run);
+    if (target === null || !target.starts.includes(input.from)) {
+      throw new ArgumentInvalidException(
+        `the earlier run cannot start again from ${input.from}`,
+      );
+    }
+    if (!input.variants.some(({ checked }) => checked)) {
+      throw new ArgumentInvalidException("no variant is checked");
+    }
+    const plays = this.playsOf(run);
+    const count = plays.findIndex(({ stepId }) => stepId === input.from);
+    const changed = plays
+      .slice(0, count)
+      .find((play) => this.reasonOf({ run, next }, play) !== "unchanged");
+    if (changed !== undefined) {
+      throw new ArgumentInvalidException(
+        `${changed.stepId} changed since the earlier run`,
+      );
+    }
+    const index = next.steps.findIndex(({ id }) => id === input.from);
+    if (index === -1 || (count > 0 && this.goesOnFromBefore(next, index))) {
+      throw new ArgumentInvalidException(
+        `the flow cannot start again from ${input.from}`,
+      );
+    }
+    const ran = this.ranItemsOf({ run, next }, target.stepId);
+    const list: ItemValue[] = [];
+    const items: KeptItem[] = [];
+    for (const { value, checked } of input.variants) {
+      const found = checked ? null : this.takeRan(ran, value);
+      if (!checked && found === null) {
+        continue;
+      }
+      list.push(value);
+      if (found !== null) {
+        items.push({
+          index: list.length - 1,
+          value,
+          from: found.id,
+          outputs: found.outputs,
+          startedAt: found.startedAt,
+          endedAt: found.endedAt ?? found.startedAt,
+        });
+      }
+    }
+    return {
+      snapshot: this.listedIn(next, { input: target.input, list }),
+      start: {
+        kept: this.keptBefore(run, plays[count]?.seq ?? null),
+        index,
+        keptResults:
+          items.length === 0 ? null : { stepId: target.stepId, items },
+      },
+    };
+  }
+
+  private takeRan(
+    ran: StepRunEntity[],
+    value: ItemValue,
+  ): StepRunEntity | null {
+    const at = ran.findIndex(
+      ({ item }) =>
+        item !== null && JSON.stringify(item.value) === JSON.stringify(value),
+    );
+    return at === -1 ? null : (ran.splice(at, 1)[0] ?? null);
+  }
+
+  private listedIn(
+    next: FlowSnapshot,
+    { input, list }: { input: string; list: ItemValue[] },
+  ): FlowSnapshot {
+    const value = JSON.stringify(list);
+    const named = next.inputs.some(({ name }) => name === input);
+    return {
+      ...next,
+      inputs: named
+        ? next.inputs.map((one) =>
+            one.name === input ? { ...one, value } : one,
+          )
+        : [...next.inputs, { name: input, value, type: "list", secret: false }],
+    };
+  }
+
+  private listInputOf(foreach: string | null): string | null {
+    const references = this.references.referencesOf(foreach ?? "");
+    const ref = references[0]?.ref ?? null;
+    return references.length === 1 &&
+      references[0]?.written === foreach?.trim() &&
+      ref?.kind === "input" &&
+      ref.part === "value"
+      ? ref.name
+      : null;
+  }
+
+  private playsOf(run: FlowRunAggregate): StepRunEntity[] {
+    return run.steps.filter(({ parentSeq }) => parentSeq === null);
+  }
+
+  private itemsOf(run: FlowRunAggregate, play: StepRunEntity): StepRunEntity[] {
+    return run.steps.filter(({ parentSeq }) => parentSeq === play.seq);
+  }
+
+  private ranItemsOf({ run, next }: Compared, stepId: string): StepRunEntity[] {
+    const before = run.snapshot.steps.find(({ id }) => id === stepId);
+    const after = next.steps.find(({ id }) => id === stepId);
+    const last = this.playsOf(run).findLast((play) => play.stepId === stepId);
+    if (
+      before === undefined ||
+      after === undefined ||
+      last === undefined ||
+      definitionOf(before) !== definitionOf(after)
+    ) {
+      return [];
+    }
+    return this.itemsOf(run, last).filter((item) => item.isIn("success"));
+  }
+
+  private reasonOf({ run, next }: Compared, play: StepRunEntity): AgainReason {
+    const index = run.snapshot.steps.findIndex(({ id }) => id === play.stepId);
+    const before = run.snapshot.steps[index];
+    const after = next.steps[index];
+    if (
+      before === undefined ||
+      after === undefined ||
+      definitionOf(before) !== definitionOf(after)
+    ) {
+      return "changed";
+    }
+    return play.isIn("success") ? "unchanged" : "unfinished";
+  }
+
+  private rowReason(run: FlowRunAggregate, step: SnapshotStep): AgainReason {
+    const before = run.snapshot.steps.find(({ id }) => id === step.id);
+    if (before === undefined) {
+      return "new";
+    }
+    if (definitionOf(before) !== definitionOf(step)) {
+      return "changed";
+    }
+    const last = this.playsOf(run).findLast(({ stepId }) => stepId === step.id);
+    return last === undefined || last.isIn("success") ? "after" : "unfinished";
+  }
+
+  private keptBefore(
+    run: FlowRunAggregate,
+    seq: number | null,
+  ): StepRunEntity[] {
+    return run.steps.filter((step) => seq === null || step.seq < seq);
+  }
+
+  private startAfter(
+    { run, next }: Compared,
+    count: number,
+  ): AgainStart | null {
+    const plays = this.playsOf(run);
+    const kept = this.keptBefore(run, plays[count]?.seq ?? null);
+    const last = plays[count - 1];
+    if (last === undefined) {
+      return { kept, index: 0, keptResults: null };
+    }
+    const routed = new RunPathVO({
+      steps: next.steps,
+      played: kept.map((step) => step.played()),
+      runStatus: "running",
+      paused: false,
+    }).routeOf(last.seq, { status: "success" });
+    return routed.kind === "step"
+      ? { kept, index: routed.index, keptResults: null }
+      : null;
+  }
+
+  private goesOnFromBefore(snapshot: FlowSnapshot, index: number): boolean {
+    const step = snapshot.steps[index];
+    return step?.kind === "skill" && step.session !== "new";
+  }
+}

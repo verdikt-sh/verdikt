@@ -2,7 +2,7 @@
 
 import { cva, type VariantProps } from "class-variance-authority";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
-import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
+import { DropdownMenu as DropdownMenuPrimitive, Slot } from "radix-ui";
 import * as React from "react";
 
 import { cn } from "~/lib/cn";
@@ -220,29 +220,25 @@ function DropdownMenuRadioItem({
       className={cn(dropdownMenuRadioItemVariants({ variant }), className)}
       {...props}
     >
-      {variant === "choice" ? (
-        <>
-          {children}
-          <DropdownMenuPrimitive.ItemIndicator
-            className="mt-0.5 flex"
-            data-slot="dropdown-menu-radio-item-indicator"
-          >
-            <CheckIcon className="size-3.5 text-foreground" />
+      {variant === "choice" ? null : (
+        <span
+          className="pointer-events-none absolute right-2 flex items-center justify-center"
+          data-slot="dropdown-menu-radio-item-indicator"
+        >
+          <DropdownMenuPrimitive.ItemIndicator>
+            <CheckIcon />
           </DropdownMenuPrimitive.ItemIndicator>
-        </>
-      ) : (
-        <>
-          <span
-            className="pointer-events-none absolute right-2 flex items-center justify-center"
-            data-slot="dropdown-menu-radio-item-indicator"
-          >
-            <DropdownMenuPrimitive.ItemIndicator>
-              <CheckIcon />
-            </DropdownMenuPrimitive.ItemIndicator>
-          </span>
-          {children}
-        </>
+        </span>
       )}
+      <Slot.Slottable>{children}</Slot.Slottable>
+      {variant === "choice" ? (
+        <DropdownMenuPrimitive.ItemIndicator
+          className="mt-0.5 flex"
+          data-slot="dropdown-menu-radio-item-indicator"
+        >
+          <CheckIcon className="size-3.5 text-foreground" />
+        </DropdownMenuPrimitive.ItemIndicator>
+      ) : null}
     </DropdownMenuPrimitive.RadioItem>
   );
 }

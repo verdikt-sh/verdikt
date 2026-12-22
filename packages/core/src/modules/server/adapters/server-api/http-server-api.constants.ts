@@ -37,6 +37,7 @@ export const SYNC_TABLES: readonly SyncTable[] = [
   "comment_thread",
   "comment",
   "document",
+  "task_activity",
 ];
 
 export const BUSY: RefusalRule<CommonRefusal> = { when: 429, reason: "busy" };

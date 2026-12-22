@@ -3,6 +3,7 @@ import type {
   CreateSessionInput,
   RestoreSessionInput,
   Session,
+  SessionCreated,
   SessionState,
   TaskList,
 } from "@repo/sdk";
@@ -195,7 +196,7 @@ export function useCreateSession() {
   });
   return useMutation({
     ...write,
-    mutationFn: async (input: CreateSessionInput): Promise<Session> =>
+    mutationFn: async (input: CreateSessionInput): Promise<SessionCreated> =>
       relightingTask(queryClient, {
         taskId: input.taskId,
         write: async () => write.mutationFn(input),

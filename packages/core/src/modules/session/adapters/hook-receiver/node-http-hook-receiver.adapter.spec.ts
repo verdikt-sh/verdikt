@@ -4,11 +4,13 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type {
   FrictionArrival,
   HookReport,
+  OutputVerdict,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import {
   FRICTION_BODY_LIMIT_BYTES,
   HOOK_BODY_LIMIT_BYTES,
   NodeHttpHookReceiverAdapter,
+  OUTPUT_BODY_LIMIT_BYTES,
 } from "@repo/core/modules/session/adapters/hook-receiver/node-http-hook-receiver.adapter";
 import { FRICTION_SENTENCE_LONGEST } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -46,6 +48,17 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
           reports.push(report);
         },
         onDiagnostics: () => Promise.resolve("all is well"),
+        onOutput: ({ text }) =>
+          Promise.resolve(
+            text.startsWith("branch=")
+              ? {
+                  accepted: false,
+                  refusal:
+                    'This step declares no output "branch": it declares pr_url.',
+                  reason: "undeclared",
+                }
+              : { accepted: true, refusal: null },
+          ),
         onFriction: (arrival) => {
           frictions.push(arrival);
           if (arrival.text === "flood") {
@@ -66,6 +79,17 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
       }),
     );
     receiver.admit(TOKEN);
+  }
+
+  function postAnswer(token: string, body: string): Promise<Answer> {
+    return post({
+      path: "/answer",
+      body,
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${token}`,
+      },
+    });
   }
 
   function post(input: Post = {}): Promise<Answer> {
@@ -283,6 +307,7 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
       onReport: () => undefined,
       onFriction: () => ({ accepted: true, refusal: null }),
       onDiagnostics: () => Promise.resolve(null),
+      onOutput: () => Promise.resolve(null),
     });
     expect(again).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/u);
   });
@@ -387,6 +412,193 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
         });
 
         expect(frictions).toEqual([]);
+      },
+    );
+  });
+
+  describe("an answer", () => {
+    const RELAY = "a-token-of-a-notify-script";
+    const QUIET = "a-token-of-a-script-step-with-no-ask";
+    let answers: string[];
+
+    beforeEach(() => {
+      answers = [];
+      receiver.admitChannel(RELAY, {
+        onOutput: () => ({ accepted: true, refusal: null }),
+        onAnswer: (text) => {
+          answers.push(text);
+          return Promise.resolve(
+            text.includes("late")
+              ? {
+                  accepted: false,
+                  refusal: "This ask is already answered.",
+                  reason: "closed",
+                }
+              : { accepted: true, refusal: null },
+          );
+        },
+      });
+      receiver.admitChannel(QUIET, {
+        onOutput: () => ({ accepted: true, refusal: null }),
+        onAnswer: null,
+      });
+    });
+
+    it("answers 204 once the ask takes it, and 409 with the refusal once it is closed", async () => {
+      await expect(postAnswer(RELAY, '{"choice":"careful"}')).resolves.toEqual({
+        status: 204,
+        body: "",
+      });
+      await expect(postAnswer(RELAY, '{"choice":"late"}')).resolves.toEqual({
+        status: 409,
+        body: "This ask is already answered.",
+      });
+      expect(answers).toEqual(['{"choice":"careful"}', '{"choice":"late"}']);
+    });
+
+    it("refuses an answer from a channel that relays no ask", async () => {
+      await expect(postAnswer(QUIET, '{"choice":"careful"}')).resolves.toEqual({
+        status: 403,
+        body: "",
+      });
+    });
+  });
+
+  describe("an output", () => {
+    const CHANNEL = "a-token-of-a-script-step";
+    let outputs: string[];
+    let verdict: OutputVerdict;
+
+    function postOutput(input: Post = {}): Promise<Answer> {
+      return post({
+        path: "/output",
+        body: "pr_url=https://example.test/pr/1",
+        ...input,
+        headers: {
+          "content-type": "text/plain; charset=utf-8",
+          authorization: `Bearer ${CHANNEL}`,
+          ...input.headers,
+        },
+      });
+    }
+
+    beforeEach(() => {
+      outputs = [];
+      verdict = { accepted: true, refusal: null };
+      receiver.admitChannel(CHANNEL, {
+        onOutput: (text) => {
+          outputs.push(text);
+          return verdict;
+        },
+        onAnswer: null,
+      });
+    });
+
+    it("answers 204 and hands over the output, numbering no hook report", async () => {
+      await expect(postOutput()).resolves.toEqual({ status: 204, body: "" });
+
+      expect(outputs).toEqual(["pr_url=https://example.test/pr/1"]);
+      expect(reports).toEqual([]);
+    });
+
+    it.each([
+      { reason: "invalid", status: 400 },
+      { reason: "too-large", status: 413 },
+      { reason: "too-many", status: 429 },
+    ] as const)(
+      "answers $status, saying why, an output the channel refuses as $reason",
+      async ({ reason, status }) => {
+        verdict = { accepted: false, refusal: "Refused.", reason };
+
+        await expect(postOutput()).resolves.toEqual({
+          status,
+          body: "Refused.",
+        });
+      },
+    );
+
+    it("answers the output of a session token as its handler decided, 422 for an undeclared key", async () => {
+      receiver.admit("a-session-token");
+      const session = { authorization: "Bearer a-session-token" };
+
+      await expect(
+        postOutput({ headers: session, body: "pr_url=x" }),
+      ).resolves.toEqual({ status: 204, body: "" });
+      await expect(
+        postOutput({ headers: session, body: "branch=main" }),
+      ).resolves.toEqual({
+        status: 422,
+        body: 'This step declares no output "branch": it declares pr_url.',
+      });
+      expect(outputs).toEqual([]);
+    });
+
+    it("refuses a body past the longest key and value with 413, saying the limit", async () => {
+      await expect(
+        postOutput({ body: `k=${"x".repeat(OUTPUT_BODY_LIMIT_BYTES)}` }),
+      ).resolves.toEqual({
+        status: 413,
+        body: "An output value holds 64 KiB at most.",
+      });
+      expect(outputs).toEqual([]);
+    });
+
+    it("refuses a channel token on the hook reports, the friction and the diagnostics", async () => {
+      const channel = { authorization: `Bearer ${CHANNEL}` };
+
+      await expect(post({ headers: channel })).resolves.toMatchObject({
+        status: 403,
+      });
+      await expect(postFriction({ headers: channel })).resolves.toMatchObject({
+        status: 403,
+      });
+      await expect(
+        post({
+          path: "/diagnostics",
+          headers: { ...channel, "content-type": "text/plain" },
+        }),
+      ).resolves.toEqual({ status: 403, body: "" });
+      expect(reports).toEqual([]);
+      expect(frictions).toEqual([]);
+    });
+
+    it.each([
+      {
+        refused: "a method other than POST",
+        input: { method: "PUT" },
+        status: 405,
+      },
+      {
+        refused: "a body that is not plain text",
+        input: { headers: { "content-type": "application/json" } },
+        status: 415,
+      },
+      {
+        refused: "another Host",
+        input: { headers: { host: "localhost:1" } },
+        status: 403,
+      },
+      {
+        refused: "an Origin, as a browser sends",
+        input: { headers: { origin: "https://evil.example" } },
+        status: 403,
+      },
+      {
+        refused: "no token",
+        input: { headers: { authorization: "" } },
+        status: 403,
+      },
+      {
+        refused: "a token it does not know",
+        input: { headers: { authorization: "Bearer guessed" } },
+        status: 403,
+      },
+    ])(
+      "refuses $refused without a word, and hands over nothing",
+      async ({ input, status }) => {
+        await expect(postOutput(input)).resolves.toEqual({ status, body: "" });
+
+        expect(outputs).toEqual([]);
       },
     );
   });

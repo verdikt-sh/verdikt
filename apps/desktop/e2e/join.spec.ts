@@ -7,7 +7,7 @@ import {
 import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
 import { withApp } from "./launch-app.js";
-import { heading as newTaskHeading } from "./new-task-screen.js";
+import { NEW_TASK_URL, heading as newTaskHeading } from "./new-task-screen.js";
 import {
   APP_URL,
   appLink,
@@ -239,7 +239,7 @@ test("Continue solo leaves a used link for the app", async () => {
     await page.getByRole("link", { name: "Continue solo" }).click();
 
     await expect(newTaskHeading(page)).toBeVisible();
-    await expect(page).toHaveURL(`${APP_URL}new-task`);
+    await expect(page).toHaveURL(NEW_TASK_URL);
   });
 });
 
@@ -400,7 +400,7 @@ test("Not now leaves the link and goes back to the app", async () => {
     await page.getByRole("link", { name: "Not now" }).click();
 
     await expect(newTaskHeading(page)).toBeVisible();
-    await expect(page).toHaveURL(`${APP_URL}new-task`);
+    await expect(page).toHaveURL(NEW_TASK_URL);
   });
 });
 

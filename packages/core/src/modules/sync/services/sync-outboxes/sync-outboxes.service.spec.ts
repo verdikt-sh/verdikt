@@ -32,7 +32,7 @@ describe("SyncOutboxesService", () => {
     await bed.module.close();
   });
 
-  it("uploads the document kinds after the comments, the displayed ones first, then markdown, html, images, PDFs and other files", () => {
+  it("uploads the document kinds after the comments, the displayed ones first, then markdown, html, images, PDFs and other files, and the activity of tasks last", () => {
     expect(SYNC_UPLOAD_PHASES.slice(4)).toEqual([
       "displayed",
       "markdown",
@@ -40,6 +40,7 @@ describe("SyncOutboxesService", () => {
       "image",
       "pdf",
       "other-file",
+      "activities",
     ]);
   });
 
@@ -55,6 +56,7 @@ describe("SyncOutboxesService", () => {
       "document.save",
       "document.save",
       "document.save",
+      "taskActivity.save",
     ]);
   });
 

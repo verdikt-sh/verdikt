@@ -12,6 +12,7 @@ import {
   fakeClaude,
   heading,
   menuButton,
+  NEW_TASK_URL,
   openNewTask,
   outsideAnyRepo,
   pressNewTask,
@@ -290,7 +291,7 @@ test("a half-typed draft comes back after Settings, after a reload and after a r
         page.getByRole("navigation", { name: "Settings" }),
       ).toBeVisible();
       await page.keyboard.press("Escape");
-      await expect(page).toHaveURL(/\/new-task$/u);
+      await expect(page).toHaveURL(NEW_TASK_URL);
       await expect(
         page.getByRole("navigation", { name: "Settings" }),
       ).toHaveCount(0);

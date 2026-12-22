@@ -39,11 +39,13 @@ import { CoreSkillUseModule } from "@repo/core/modules/skill-use/skill-use.modul
 import { CoreSkillModule } from "@repo/core/modules/skill/skill.module";
 import { CoreSyncModule } from "@repo/core/modules/sync/sync.module";
 import { CoreSystemModule } from "@repo/core/modules/system/system.module";
+import { CoreTaskActivityModule } from "@repo/core/modules/task-activity/task-activity.module";
 import { CoreTaskPanelModule } from "@repo/core/modules/task-panel/task-panel.module";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
 import { CoreTeamModule } from "@repo/core/modules/team/team.module";
 import { CoreTerminalModule } from "@repo/core/modules/terminal/terminal.module";
 import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
+import { CoreVariantModule } from "@repo/core/modules/variant/variant.module";
 import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 import { HOST_SERVICE } from "@repo/host/host-protocol";
@@ -153,10 +155,12 @@ export class HostModule {
         CorePortModule,
         CoreTrustModule,
         CoreScriptModule,
+        CoreVariantModule,
         CoreDocumentModule,
         CoreShareableDocumentModule,
         CoreSkillModule,
         CoreFlowModule,
+        CoreTaskActivityModule,
         CoreSkillUseModule,
         CoreCommentModule,
         CoreArchiveModule,

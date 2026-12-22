@@ -57,6 +57,8 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform", userName: "Ada" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        inputs: null,
+        from: "base",
         orgId: null,
         id: TASK_ID,
         prompt: "Fix the login",
@@ -76,6 +78,8 @@ describe("TaskService", () => {
     bed.git.removeRepository("/code/platform");
     await bed.commands.execute(
       new CreateTaskCommand({
+        inputs: null,
+        from: "base",
         orgId: null,
         id: TASK_ID,
         prompt: "Fix the login",
@@ -93,6 +97,8 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform", userName: "Ada" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        inputs: null,
+        from: "base",
         orgId: null,
         id: TASK_ID,
         prompt: "Fix the login",
@@ -141,6 +147,8 @@ describe("TaskService", () => {
     for (const index of [1, 2, 3]) {
       await bed.commands.execute(
         new CreateTaskCommand({
+          inputs: null,
+          from: "base",
           id: id(index),
           orgId: null,
           prompt: `My task ${String(index)}`,
@@ -166,6 +174,8 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform", userName: "Ada" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        inputs: null,
+        from: "base",
         orgId: null,
         id: TASK_ID,
         prompt: "Fix the login",
@@ -189,6 +199,8 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        inputs: null,
+        from: "base",
         orgId: null,
         id: TASK_ID,
         prompt: "Fix the login",
@@ -237,11 +249,34 @@ describe("TaskService", () => {
     ).resolves.toBeNull();
   });
 
+  it("gives the organisation, the owner and the stored visibility a task is shared with, and none for a task it does not have", async () => {
+    const tasks = await created();
+    const identity = await bed.module
+      .get(PreferenceService)
+      .writeIdentity(new Date(), null);
+    const { visibility } = await db
+      .selectFrom("task")
+      .select("visibility")
+      .where("id", "=", TASK_ID)
+      .executeTakeFirstOrThrow();
+
+    await expect(tasks.sharingOf(TASK_ID)).resolves.toEqual({
+      orgId: identity.orgId,
+      owner: identity.owner,
+      visibility,
+    });
+    await expect(
+      tasks.sharingOf("0190a3c2-7b1e-7c00-8000-0000000000ff"),
+    ).resolves.toBeNull();
+  });
+
   it("sums up every live task, then every archived one", async () => {
     const OTHER_ID = "0190a3c2-7b1e-7c00-8000-000000000003";
     const tasks = await created();
     await bed.commands.execute(
       new CreateTaskCommand({
+        inputs: null,
+        from: "base",
         orgId: null,
         id: OTHER_ID,
         prompt: "Add dark mode",
@@ -370,6 +405,8 @@ describe("TaskService", () => {
       await tasks.archive(TASK_ID, { documents: 2 });
       await bed.commands.execute(
         new CreateTaskCommand({
+          inputs: null,
+          from: "base",
           orgId: null,
           id: OTHER_ID,
           prompt: "Add dark mode",

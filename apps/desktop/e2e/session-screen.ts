@@ -33,10 +33,14 @@ export function retryButton(page: Page): Locator {
   return page.getByRole("button", { name: "Retry", exact: true });
 }
 
-export function sessionRow(page: Page, title: string | RegExp): Locator {
+export function sessionRow(
+  page: Page,
+  title: string | RegExp,
+  level = 2,
+): Locator {
   return page
     .getByRole("tree", { name: "Tasks" })
-    .getByRole("treeitem", { level: 2, name: title });
+    .getByRole("treeitem", { level, name: title });
 }
 
 export async function openSessionView(

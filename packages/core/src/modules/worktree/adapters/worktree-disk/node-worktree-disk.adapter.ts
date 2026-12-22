@@ -6,6 +6,7 @@ import {
   open,
   readdir,
   realpath,
+  rm,
   stat,
   unlink,
   writeFile,
@@ -27,6 +28,7 @@ import {
 } from "@repo/core/libs/fs/fs-errors";
 import { KeptDocumentsClient } from "@repo/core/modules/worktree/adapters/worktree-disk/kept-documents.client";
 import { IGNORE_EVERYTHING } from "@repo/core/modules/worktree/adapters/worktree-disk/kept-documents.schema";
+import { TaskFolderNamesClient } from "@repo/core/modules/worktree/adapters/worktree-disk/task-folder-names.client";
 import {
   type FolderPresence,
   INITIAL_PROMPT_FILE,
@@ -36,6 +38,8 @@ import {
   type PutBackDocuments,
   type PutBackDocumentsInput,
   type PutBackFilesInput,
+  type LaneFolderInput,
+  type LaneFolderRemoval,
   type RemovalFactsInput,
   type TaskFileInput,
   type TaskFileDeletion,
@@ -49,10 +53,13 @@ import {
   type WorktreeProbeInput,
   type WorktreeResolveInput,
 } from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
+import { LaneFolderDomainService } from "@repo/core/modules/worktree/domain/services/lane-folder/lane-folder.domain-service";
 import {
   type RemovalFacts,
   TASKS_FOLDER,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.types";
+
+const LANE_FOLDERS = new LaneFolderDomainService();
 
 const OPEN_INSIDE =
   constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
@@ -99,6 +106,8 @@ export interface NodeWorktreeDiskOptions {
 
 export class NodeWorktreeDiskAdapter implements WorktreeDiskPort {
   private readonly kept: KeptDocumentsClient;
+
+  private readonly names = new TaskFolderNamesClient();
 
   public constructor({ keptDocuments }: NodeWorktreeDiskOptions) {
     this.kept = new KeptDocumentsClient(keptDocuments);
@@ -172,7 +181,7 @@ export class NodeWorktreeDiskAdapter implements WorktreeDiskPort {
     headBytes,
   }: TaskFolderInput): Promise<TaskFolderHead[]> {
     const folder = join(worktree, TASKS_FOLDER, slug);
-    const names = (await this.fileNames(folder)).filter(keep).toSorted();
+    const names = (await this.names.namesOf(folder)).filter(keep).toSorted();
     const files = await inBatches(names, {
       size: FILE_READS_AT_ONCE,
       map: (name) => this.readHead({ folder, name, headBytes }),
@@ -184,7 +193,7 @@ export class NodeWorktreeDiskAdapter implements WorktreeDiskPort {
     worktree,
     slug,
   }: TaskFolderNamesInput): Promise<string[]> {
-    return this.fileNames(join(worktree, TASKS_FOLDER, slug));
+    return this.names.namesOf(join(worktree, TASKS_FOLDER, slug));
   }
 
   public async deleteTaskFile({
@@ -206,20 +215,6 @@ export class NodeWorktreeDiskAdapter implements WorktreeDiskPort {
       }
       if (isReadOnly(error)) {
         return "read-only";
-      }
-      throw error;
-    }
-  }
-
-  private async fileNames(folder: string): Promise<string[]> {
-    try {
-      const entries = await readdir(folder, { withFileTypes: true });
-      return entries
-        .filter((entry) => entry.isFile())
-        .map((entry) => entry.name);
-    } catch (error) {
-      if (isMissing(error)) {
-        return [];
       }
       throw error;
     }
@@ -318,6 +313,25 @@ export class NodeWorktreeDiskAdapter implements WorktreeDiskPort {
       return "unknown";
     }
     return entry === "missing" ? "missing" : "present";
+  }
+
+  public async removeLaneFolder({
+    taskWorktree,
+    path,
+  }: LaneFolderInput): Promise<LaneFolderRemoval> {
+    const [realPath, realLanesFolder] = await Promise.all([
+      realOf(path),
+      realOf(LANE_FOLDERS.lanesFolderOf(taskWorktree)),
+    ]);
+    if (!LANE_FOLDERS.mayRemove({ path, realPath, realLanesFolder })) {
+      return "refused";
+    }
+    try {
+      await rm(path, { recursive: true, force: true });
+      return "removed";
+    } catch {
+      return "failed";
+    }
   }
 
   public realPath(path: string): Promise<string | null> {

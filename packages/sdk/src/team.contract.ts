@@ -6,12 +6,32 @@ import {
   documentKindSchema,
   fileReadSchema,
 } from "./document.contract.js";
+import { runStatusSchema } from "./flow-run-step.js";
 import { taskDoneSchema, taskSchema } from "./task.contract.js";
 
 export const boardMemberSchema = z.strictObject({
   id: z.string().min(1),
   name: z.string(),
   you: z.boolean(),
+});
+
+export const activityFlowSchema = z.strictObject({
+  name: z.string().nullable(),
+  personal: z.boolean(),
+  status: runStatusSchema,
+  step: z.string().nullable(),
+  round: z.number().int().nonnegative(),
+  index: z.number().int().nonnegative(),
+  count: z.number().int().nonnegative(),
+});
+
+export const taskActivitySchema = z.strictObject({
+  flow: activityFlowSchema.nullable(),
+  sessions: z.number().int().nonnegative(),
+  working: z.number().int().nonnegative(),
+  needsInput: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+  unread: z.number().int().nonnegative(),
 });
 
 export const cardSchema = z.strictObject({
@@ -21,6 +41,7 @@ export const cardSchema = z.strictObject({
   documents: z.number().int().nonnegative(),
   openComments: z.number().int().nonnegative(),
   changedAt: z.iso.datetime(),
+  activity: taskActivitySchema.nullable(),
 });
 
 export const boardSchema = z.strictObject({
@@ -133,6 +154,7 @@ export const teamContract = {
 export type Board = z.infer<typeof boardSchema>;
 export type BoardChange = z.infer<typeof boardChangeSchema>;
 export type BoardMember = z.infer<typeof boardMemberSchema>;
+export type ActivityFlow = z.infer<typeof activityFlowSchema>;
 export type Card = z.infer<typeof cardSchema>;
 export type MemberDocument = z.infer<typeof memberDocumentSchema>;
 export type MemberDocumentPath = z.infer<typeof memberDocumentPathSchema>;
@@ -142,6 +164,7 @@ export type MemberDocumentPathInput = z.infer<
 export type MemberTask = z.infer<typeof memberTaskSchema>;
 export type MemberTaskInput = z.infer<typeof memberTaskInputSchema>;
 export type MemberTaskView = z.infer<typeof memberTaskViewSchema>;
+export type TaskActivity = z.infer<typeof taskActivitySchema>;
 export type PickUpInput = z.infer<typeof pickUpInputSchema>;
 export type PutDownInput = z.infer<typeof putDownInputSchema>;
 export type PickUpRepo = z.infer<typeof pickUpRepoSchema>;

@@ -1,0 +1,351 @@
+import { ofType } from "@nestjs/cqrs";
+import { CodexMissingException } from "@repo/core/modules/codex/codex.service";
+import type { StepOutput } from "@repo/core/modules/session/domain/services/step-output/step-output.domain-service";
+import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/session/session-reply-ended.event";
+import {
+  SessionRunsOnceException,
+  SessionSkillFileMissingException,
+} from "@repo/core/modules/session/domain/session/session.exceptions";
+import type { StepStart } from "@repo/core/modules/session/domain/session/session.types";
+import {
+  type NewSession,
+  type SessionStart,
+  SessionService,
+} from "@repo/core/modules/session/session.service";
+import {
+  FAKE_CODEX,
+  fakeCodexOf,
+  fakeShellOf,
+} from "@repo/core/test-utils/codex-testing";
+import {
+  bootTaskCreation,
+  FAKE_CLAUDE,
+  type TaskCreationBed,
+} from "@repo/core/test-utils/task-creation-testing";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+const TASK = "0190a3c2-7b1e-7c00-8000-000000000001";
+const SESSION = "0190a3c2-7b1e-7c00-9000-000000000001";
+const CLEAN = { code: 0, signal: null, error: null };
+const CRASH = { code: 1, signal: null, error: null };
+const SKILL_FILE = "/code/platform/.claude/skills/review/SKILL.md";
+const MESSAGE_FILE = `/fake/codex/${SESSION}.message.json`;
+const SCHEMA_FILE = `/fake/codex/${SESSION}.schema.json`;
+
+const NEW_SESSION: NewSession = {
+  id: SESSION,
+  taskId: TASK,
+  prompt: "/review the login",
+  model: "gpt-5.5",
+  effort: "high",
+  permissionMode: "own",
+  fastMode: false,
+};
+
+function stepOf(agent: StepStart["agent"]): StepStart {
+  return {
+    seq: 1,
+    prompt: "/review the login",
+    agent,
+    model: "gpt-5.5",
+    effort: "high",
+    instruction: null,
+    conversation: { kind: "new" },
+    environment: {},
+  };
+}
+
+describe("SessionAgentService", () => {
+  let bed: TaskCreationBed;
+  let sessions: SessionService;
+  let codex: ReturnType<typeof fakeCodexOf>;
+  let recorded: StepOutput[];
+  let ended: SessionReplyEndedEvent[];
+  let skillFile: string | null;
+
+  beforeEach(async () => {
+    bed = await bootTaskCreation();
+    codex = fakeCodexOf(bed.module);
+    fakeShellOf(bed.module).runnables.add(FAKE_CODEX);
+    sessions = bed.module.get(SessionService);
+    recorded = [];
+    ended = [];
+    skillFile = SKILL_FILE;
+    sessions.answerHooksWith({
+      outputs: {
+        keysOf: () =>
+          Promise.resolve({
+            declared: ["verdict", "pr_url"],
+            recorded: recorded.map(({ key }) => key),
+          }),
+        record: (_sessionId, output) => {
+          recorded.push(output);
+          return Promise.resolve();
+        },
+      },
+    });
+    sessions.skillFilesWith({ fileOf: () => Promise.resolve(skillFile) });
+    bed.events.pipe(ofType(SessionReplyEndedEvent)).subscribe((event) => {
+      ended.push(event);
+    });
+  });
+
+  afterEach(async () => {
+    await bed.module.close();
+  });
+
+  async function started(agent: StepStart["agent"]): Promise<SessionStart> {
+    await sessions.create(NEW_SESSION, stepOf(agent));
+    let start: SessionStart | null = null;
+    await sessions.start({ sessionId: SESSION }, (given) => {
+      start = given;
+      return Promise.resolve(null);
+    });
+    if (start === null) {
+      throw new Error("the session did not start");
+    }
+    return start;
+  }
+
+  it("starts a Claude step with claude, as before", async () => {
+    const start = await started("claude");
+
+    expect(start.command).toBe(FAKE_CLAUDE.path);
+    expect(start.args.slice(-2)).toEqual(["--", "/review the login"]);
+  });
+
+  it("starts a Codex step unattended, with the schema of its outputs and the file of its skill", async () => {
+    const start = await started("codex");
+
+    expect(start.command).toBe(FAKE_CODEX);
+    expect(start.args.slice(0, 5)).toEqual([
+      "exec",
+      "--skip-git-repo-check",
+      "--sandbox",
+      "workspace-write",
+      "-m",
+    ]);
+    expect(start.args.slice(-6)).toEqual([
+      "--output-schema",
+      SCHEMA_FILE,
+      "-o",
+      MESSAGE_FILE,
+      "--",
+      `Follow the skill /review: its instructions are in ${SKILL_FILE}. Read that file first, then do what it says with what follows.\n\n/review the login`,
+    ]);
+    expect(JSON.parse(codex.schemaOf(SESSION) ?? "null")).toMatchObject({
+      properties: {
+        outputs: { required: ["verdict", "pr_url"] },
+      },
+    });
+  });
+
+  it("says Codex is missing when no codex is on the PATH", async () => {
+    fakeShellOf(bed.module).runnables.delete(FAKE_CODEX);
+
+    await expect(started("codex")).rejects.toBeInstanceOf(
+      CodexMissingException,
+    );
+  });
+
+  it("refuses to start a Codex step whose skill file it cannot find", async () => {
+    skillFile = null;
+
+    await expect(started("codex")).rejects.toBeInstanceOf(
+      SessionSkillFileMissingException,
+    );
+  });
+
+  it("runs a Codex step once, refusing to start it again", async () => {
+    await started("codex");
+    await sessions.ended(SESSION, CLEAN);
+    await sessions.turn(SESSION, "on");
+
+    await expect(sessions.startOf(SESSION)).rejects.toBeInstanceOf(
+      SessionRunsOnceException,
+    );
+  });
+
+  it("records the outputs of a Codex closing message and ends the reply with it", async () => {
+    await started("codex");
+    codex.closesWith(
+      SESSION,
+      JSON.stringify({
+        reply: "Looks good.",
+        outputs: { verdict: "approve", pr_url: null },
+      }),
+    );
+
+    await sessions.ended(SESSION, CLEAN);
+
+    expect(recorded).toEqual([{ key: "verdict", value: "approve" }]);
+    expect(ended).toEqual([
+      expect.objectContaining({
+        taskId: TASK,
+        sessionId: SESSION,
+        lastAssistantMessage: "Looks good.",
+        stepIndex: 1,
+      }),
+    ]);
+    expect(codex.keeps(SESSION)).toBe(false);
+  });
+
+  it("leaves out an output the step does not declare, and a value an Agent command could not post either", async () => {
+    await started("codex");
+    codex.closesWith(
+      SESSION,
+      JSON.stringify({
+        reply: "Done.",
+        outputs: {
+          verdict: "approve",
+          branch: "main",
+          pr_url: "x".repeat(64 * 1024 + 1),
+        },
+      }),
+    );
+
+    await sessions.ended(SESSION, CLEAN);
+
+    expect(recorded).toEqual([{ key: "verdict", value: "approve" }]);
+  });
+
+  it("ends the reply with no message when Codex exits with an error", async () => {
+    await started("codex");
+    codex.closesWith(
+      SESSION,
+      JSON.stringify({ reply: "Half done.", outputs: { verdict: "x" } }),
+    );
+
+    await sessions.ended(SESSION, CRASH);
+
+    expect(recorded).toEqual([]);
+    expect(ended).toEqual([
+      expect.objectContaining({ lastAssistantMessage: null }),
+    ]);
+    expect(codex.keeps(SESSION)).toBe(false);
+  });
+
+  it("ends the reply with no message when the closing message cannot be read", async () => {
+    await started("codex");
+    codex.closesWith(SESSION, "not json");
+
+    await sessions.ended(SESSION, CLEAN);
+
+    expect(ended).toEqual([
+      expect.objectContaining({ lastAssistantMessage: null }),
+    ]);
+  });
+
+  it("removes the files of a Codex step turned off, publishing nothing", async () => {
+    await started("codex");
+    codex.closesWith(
+      SESSION,
+      JSON.stringify({ reply: "Done.", outputs: { verdict: "approve" } }),
+    );
+
+    await sessions.turn(SESSION, "off");
+    await sessions.ended(SESSION, CLEAN);
+
+    expect(ended).toEqual([]);
+    expect(recorded).toEqual([]);
+    expect(codex.keeps(SESSION)).toBe(false);
+  });
+
+  it("removes the schema of a Codex step whose terminal could not open", async () => {
+    await sessions.create(NEW_SESSION, stepOf("codex"));
+
+    await expect(
+      sessions.start({ sessionId: SESSION }, () =>
+        Promise.reject(new Error("no pty")),
+      ),
+    ).rejects.toThrow("no pty");
+
+    expect(codex.keeps(SESSION)).toBe(false);
+  });
+
+  it("still ends the reply of a Codex step whose files cannot be removed, logging it", async () => {
+    await started("codex");
+    codex.closesWith(SESSION, JSON.stringify({ reply: "Done.", outputs: {} }));
+    codex.failsToDiscard();
+
+    await sessions.ended(SESSION, CLEAN);
+
+    expect(ended).toEqual([
+      expect.objectContaining({ lastAssistantMessage: "Done." }),
+    ]);
+    expect(bed.logger.messages("warn")).toContain(
+      "the files of a Codex session could not be removed",
+    );
+  });
+
+  it("still ends the reply of a Codex step that exited with an error and whose files cannot be removed, logging it", async () => {
+    await started("codex");
+    codex.failsToDiscard();
+
+    await sessions.ended(SESSION, CRASH);
+
+    expect(ended).toEqual([
+      expect.objectContaining({ lastAssistantMessage: null }),
+    ]);
+    expect(bed.logger.messages("warn")).toContain(
+      "the files of a Codex session could not be removed",
+    );
+  });
+
+  it("logs a Codex step turned off whose files cannot be removed", async () => {
+    await started("codex");
+    codex.failsToDiscard();
+    await sessions.turn(SESSION, "off");
+
+    await sessions.ended(SESSION, CLEAN);
+
+    expect(ended).toEqual([]);
+    expect(bed.logger.messages("warn")).toContain(
+      "the files of a Codex session could not be removed",
+    );
+  });
+
+  it("keeps the terminal error of a Codex step whose schema cannot be removed, logging it", async () => {
+    await sessions.create(NEW_SESSION, stepOf("codex"));
+    codex.failsToDiscard();
+
+    await expect(
+      sessions.start({ sessionId: SESSION }, () =>
+        Promise.reject(new Error("no pty")),
+      ),
+    ).rejects.toThrow("no pty");
+
+    expect(bed.logger.messages("warn")).toContain(
+      "the files of a Codex session could not be removed",
+    );
+  });
+
+  it("logs the outputs of a Codex closing message it has nowhere to record", async () => {
+    sessions.answerHooksWith({
+      outputs: {
+        keysOf: () => Promise.resolve(null),
+        record: () => Promise.resolve(),
+      },
+    });
+    await started("codex");
+    codex.closesWith(
+      SESSION,
+      JSON.stringify({ reply: "Done.", outputs: { verdict: "approve" } }),
+    );
+
+    await sessions.ended(SESSION, CLEAN);
+
+    expect(bed.logger.messages("warn")).toContain(
+      "the outputs of a Codex session could not be recorded",
+    );
+  });
+
+  it("publishes nothing of its own when a Claude step ends", async () => {
+    await started("claude");
+
+    await sessions.ended(SESSION, CLEAN);
+
+    expect(ended).toEqual([]);
+    expect(recorded).toEqual([]);
+  });
+});

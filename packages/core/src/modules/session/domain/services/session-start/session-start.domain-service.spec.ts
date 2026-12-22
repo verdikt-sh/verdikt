@@ -55,6 +55,8 @@ describe("SessionStartDomainService", () => {
         theme: null,
         lockedFolder: null,
         pluginDirs: [],
+        mcpConfig: null,
+        workflowScript: null,
       }),
     ).toEqual([
       "--session-id",
@@ -70,6 +72,26 @@ describe("SessionStartDomainService", () => {
     ]);
   });
 
+  it("hands Claude Code the MCP servers its step was granted, and none otherwise", () => {
+    const config = '{"mcpServers":{"linear":{"type":"http"}}}';
+
+    const args = builder.argumentsOf(session(), {
+      effort: null,
+      fastMode: false,
+      hooksUrl: null,
+      hookEvents: [],
+      theme: null,
+      lockedFolder: null,
+      pluginDirs: [],
+      mcpConfig: config,
+      workflowScript: null,
+    });
+
+    expect(args).toContain("--mcp-config");
+    expect(args[args.indexOf("--mcp-config") + 1]).toBe(config);
+    expect(args).not.toContain("--strict-mcp-config");
+  });
+
   it("hands Claude Code each plugin folder in order, on a first start and on a resume", () => {
     const options = {
       effort: null,
@@ -82,6 +104,8 @@ describe("SessionStartDomainService", () => {
         "/data/organisation-plugins/northwind/agent-skills",
         "/data/agent-plugin",
       ],
+      mcpConfig: null,
+      workflowScript: null,
     };
     const started = session();
     started.start(AT);
@@ -127,6 +151,8 @@ describe("SessionStartDomainService", () => {
         theme: null,
         lockedFolder: null,
         pluginDirs: [],
+        mcpConfig: null,
+        workflowScript: null,
       }),
     ).toEqual([
       "--resume",
@@ -161,6 +187,8 @@ describe("SessionStartDomainService", () => {
         theme: null,
         lockedFolder: null,
         pluginDirs: [],
+        mcpConfig: null,
+        workflowScript: null,
       });
 
       expect(args.slice(2, -6)).toEqual(flags);
@@ -176,6 +204,8 @@ describe("SessionStartDomainService", () => {
       theme: null,
       lockedFolder: null,
       pluginDirs: [],
+      mcpConfig: null,
+      workflowScript: null,
     });
 
     expect(args).not.toContain("--effort");
@@ -200,6 +230,8 @@ describe("SessionStartDomainService", () => {
       theme: null,
       lockedFolder: null,
       pluginDirs: [],
+      mcpConfig: null,
+      workflowScript: null,
     });
     const refused = builder.argumentsOf(session({ fastMode: true }), {
       effort: "high",
@@ -209,6 +241,8 @@ describe("SessionStartDomainService", () => {
       theme: null,
       lockedFolder: null,
       pluginDirs: [],
+      mcpConfig: null,
+      workflowScript: null,
     });
 
     expect(fast.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -225,6 +259,8 @@ describe("SessionStartDomainService", () => {
       theme: "auto",
       lockedFolder: null,
       pluginDirs: [],
+      mcpConfig: null,
+      workflowScript: null,
     });
     const plain = builder.argumentsOf(session(), {
       effort: "high",
@@ -234,6 +270,8 @@ describe("SessionStartDomainService", () => {
       theme: null,
       lockedFolder: null,
       pluginDirs: [],
+      mcpConfig: null,
+      workflowScript: null,
     });
 
     expect(themed.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -254,6 +292,8 @@ describe("SessionStartDomainService", () => {
       theme: null,
       lockedFolder: folder,
       pluginDirs: [],
+      mcpConfig: null,
+      workflowScript: null,
     });
 
     expect(args.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -275,6 +315,62 @@ describe("SessionStartDomainService", () => {
     });
   });
 
+  it("lets a workflow session call the Workflow tool and read its copy, beside the lock's Edit rule, in the one --settings", () => {
+    const folder =
+      "/worktrees/platform/ship-the-sync/.verdikt/tasks/ship-the-sync";
+    const copy = "/data/verdikt/workflows/run-1/0/ship-deep.js";
+    const args = builder.argumentsOf(session(), {
+      effort: "high",
+      fastMode: false,
+      hooksUrl: null,
+      hookEvents: [],
+      theme: null,
+      lockedFolder: folder,
+      pluginDirs: [],
+      mcpConfig: null,
+      workflowScript: copy,
+    });
+
+    const settings: unknown = JSON.parse(
+      args[args.indexOf("--settings") + 1] ?? "",
+    );
+    expect(settings).toEqual({
+      permissions: {
+        deny: [`Edit(/${folder}/**)`],
+        allow: ["Workflow", `Read(/${copy})`],
+      },
+      sandbox: {
+        enabled: true,
+        allowUnsandboxedCommands: false,
+        failIfUnavailable: true,
+        filesystem: { denyWrite: [folder] },
+        network: { allowedDomains: ["*"] },
+      },
+    });
+  });
+
+  it("gives a workflow session without a locked folder only the Workflow rule", () => {
+    const copy = "/data/verdikt/workflows/run-1/0/ship-deep.js";
+    const args = builder.argumentsOf(session(), {
+      effort: "high",
+      fastMode: false,
+      hooksUrl: null,
+      hookEvents: [],
+      theme: null,
+      lockedFolder: null,
+      pluginDirs: [],
+      mcpConfig: null,
+      workflowScript: copy,
+    });
+
+    const settings: unknown = JSON.parse(
+      args[args.indexOf("--settings") + 1] ?? "",
+    );
+    expect(settings).toEqual({
+      permissions: { allow: ["Workflow", `Read(/${copy})`] },
+    });
+  });
+
   it("declares the eleven hooks in the one --settings, each posting to its own path with the token read from the environment", () => {
     const args = builder.argumentsOf(session(), {
       effort: "high",
@@ -284,6 +380,8 @@ describe("SessionStartDomainService", () => {
       theme: null,
       lockedFolder: null,
       pluginDirs: [],
+      mcpConfig: null,
+      workflowScript: null,
     });
 
     expect(args.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -322,6 +420,8 @@ describe("SessionStartDomainService", () => {
       theme: null,
       lockedFolder: null,
       pluginDirs: [],
+      mcpConfig: null,
+      workflowScript: null,
     });
 
     const settings = z
@@ -355,6 +455,8 @@ describe("SessionStartDomainService", () => {
       theme: null,
       lockedFolder: null,
       pluginDirs: [],
+      mcpConfig: null,
+      workflowScript: null,
     });
 
     const settings: unknown = JSON.parse(
@@ -373,6 +475,8 @@ describe("SessionStartDomainService", () => {
       theme: null,
       lockedFolder: null,
       pluginDirs: [],
+      mcpConfig: null,
+      workflowScript: null,
     } as const;
     const first = builder.argumentsOf(session(), options);
     const started = session();
@@ -408,6 +512,8 @@ describe("SessionStartDomainService", () => {
       theme: null,
       lockedFolder: null,
       pluginDirs: [],
+      mcpConfig: null,
+      workflowScript: null,
     });
 
     expect(args.slice(-2)).toEqual(["--", prompt]);
@@ -422,14 +528,20 @@ describe("SessionStartDomainService", () => {
       theme: null,
       lockedFolder: null,
       pluginDirs: [],
+      mcpConfig: null,
+      workflowScript: null,
     } as const;
     const step = {
-      index: 1,
+      seq: 1,
       prompt: "/implement add a button",
+      agent: "claude",
       model: "sonnet",
       effort: "low",
       instruction: "End with the marker.",
+      conversation: { kind: "new" },
+      environment: {},
     } as const;
+    const EARLIER = "9c2e4d1a-5b6f-4a7c-8d9e-0f1a2b3c4d5e";
 
     it("starts a new conversation on the step's prompt, not the session's, without a frozen system prompt", () => {
       const first = session({}, "add a button");
@@ -483,6 +595,54 @@ describe("SessionStartDomainService", () => {
         `${AGENT_INSTRUCTION}\n\nEnd with the marker.`,
         "--system-prompt-snapshot",
         "off",
+      ]);
+    });
+
+    it("first starts a step that reuses the earlier conversation by resuming it", () => {
+      const reusing = session({}, "add a button");
+      reusing.prepareStep(step, AT);
+      reusing.resumeConversation(
+        { kind: "reuse", conversationId: EARLIER },
+        AT,
+      );
+
+      expect(reusing.conversationId).toBe(EARLIER);
+      expect(builder.argumentsOf(reusing, options).slice(0, 2)).toEqual([
+        "--resume",
+        EARLIER,
+      ]);
+      expect(builder.argumentsOf(reusing, options).slice(-2)).toEqual([
+        "--",
+        "/implement add a button",
+      ]);
+    });
+
+    it("first starts a step that forks the earlier conversation under its own id", () => {
+      const forking = session({}, "add a button");
+      forking.prepareStep(step, AT);
+      forking.resumeConversation({ kind: "fork", conversationId: EARLIER }, AT);
+
+      expect(forking.conversationId).toBe(CONVERSATION);
+      expect(builder.argumentsOf(forking, options).slice(0, 5)).toEqual([
+        "--resume",
+        EARLIER,
+        "--fork-session",
+        "--session-id",
+        CONVERSATION,
+      ]);
+    });
+
+    it("resumes its own conversation once a forked step has started", () => {
+      const forked = session({}, "add a button");
+      forked.prepareStep(step, AT);
+      forked.resumeConversation({ kind: "fork", conversationId: EARLIER }, AT);
+      forked.start(AT);
+      forked.consumePrompt(AT);
+
+      expect(builder.argumentsOf(forked, options).slice(0, 3)).toEqual([
+        "--resume",
+        CONVERSATION,
+        "--model",
       ]);
     });
   });

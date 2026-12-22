@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   withAnchor,
+  withCompared,
   withLines,
   withOtherView,
   withoutTab,
@@ -9,6 +10,7 @@ import {
   withTabBeside,
   withTabMoved,
   withTabNumbered,
+  withTabSwapped,
   withView,
 } from "~/features/reader/lib/tab-moves";
 import type { TabPlace } from "~/lib/panel-search";
@@ -228,4 +230,30 @@ describe("withOtherView", () => {
     expect(withOtherView(SHOWN).dv).toBeUndefined();
     expect(withOtherView({ ...SHOWN, dv: undefined }).dv).toBe("source");
   });
+});
+
+describe("withTabSwapped", () => {
+  it("puts another file in the place of a tab and shows it, from its first line", () => {
+    expect(withTabSwapped(SHOWN, { from: "b.md", to: "d.md" })).toEqual({
+      ...SHOWN,
+      tabs: ["a.md", "d.md", "c.md"],
+      doc: "d.md",
+      at: undefined,
+      dv: undefined,
+      lines: undefined,
+      cmp: undefined,
+    });
+  });
+
+  it("keeps a single tab when the file it swaps to is already open", () => {
+    expect(withTabSwapped(SHOWN, { from: "b.md", to: "c.md" }).tabs).toEqual([
+      "a.md",
+      "c.md",
+    ]);
+  });
+});
+
+it("compares the file on display with another variant, and stops comparing", () => {
+  expect(withCompared(SHOWN, "terse").cmp).toBe("terse");
+  expect(withCompared({ ...SHOWN, cmp: "terse" }, null).cmp).toBeUndefined();
 });

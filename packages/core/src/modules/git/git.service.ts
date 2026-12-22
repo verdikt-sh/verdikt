@@ -4,18 +4,32 @@ import {
   GitTooOldException,
 } from "@repo/core/libs/exceptions/exception";
 import {
+  type AddDetachedWorktreeInput,
   type AddWorktreeInput,
   GIT_PORT,
   type GitBaseRef,
+  type GitBetweenInput,
   type GitBranchInput,
   type GitBranchPlace,
+  type GitChange,
+  type GitCommitTreeInput,
   type GitFailure,
   type GitPort,
   type GitLockInput,
+  type GitMerge,
+  type GitMergeInput,
+  type GitRefPrefixInput,
   type GitRemoval,
   type GitRemoveInput,
   type GitRepository,
+  type GitResetHeadInput,
+  type GitRevisionInput,
+  type GitSetRefInput,
+  type GitSnapshotInput,
+  type GitTreeBlob,
   type GitTreeFile,
+  type GitTreeFileInput,
+  type GitRestoreInput,
   type GitTreeFilesInput,
   type GitUncommitted,
   type GitUncommittedInput,
@@ -28,17 +42,31 @@ import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/sh
 export type {
   GitBaseRef,
   GitBranchPlace,
+  GitChange,
   GitFailure,
+  GitMerge,
   GitRemoval,
   GitRepository,
+  GitTreeBlob,
   GitTreeFile,
   GitUncommitted,
   GitWorktreeEntry,
   UncommittedFile,
 };
 export type GitCommitFilesInput = Omit<GitTreeFilesInput, "git">;
+export type GitCommitFileInput = Omit<GitTreeFileInput, "git">;
+export type GitFilesRestoreInput = Omit<GitRestoreInput, "git">;
+export type GitWorktreeSnapshotInput = Omit<GitSnapshotInput, "git">;
+export type GitRefInput = Omit<GitSetRefInput, "git">;
+export type GitRefsInput = Omit<GitRefPrefixInput, "git">;
+export type GitCommitsInput = Omit<GitBetweenInput, "git">;
+export type GitThreeWayInput = Omit<GitMergeInput, "git">;
+export type GitTreeCommitInput = Omit<GitCommitTreeInput, "git">;
+export type GitHeadResetInput = Omit<GitResetHeadInput, "git">;
+export type GitCommitOfInput = Omit<GitRevisionInput, "git">;
 
 export type GitWorktreeInput = Omit<AddWorktreeInput, "git">;
+export type GitDetachedWorktreeInput = Omit<AddDetachedWorktreeInput, "git">;
 export type GitWorktreeLockInput = Omit<GitLockInput, "git">;
 export type GitWorktreeUnlockInput = Omit<GitWorktreePathInput, "git">;
 export type GitWorktreeRemoveInput = Omit<GitRemoveInput, "git">;
@@ -95,6 +123,54 @@ export class GitService {
     return this.port.head({ git: await this.probe(), root: path });
   }
 
+  public async currentBranch(root: string): Promise<string | null> {
+    return this.port.currentBranch({ git: await this.probe(), root });
+  }
+
+  public async restoreFiles(input: GitFilesRestoreInput): Promise<boolean> {
+    return this.port.restoreFiles({ ...input, git: await this.probe() });
+  }
+
+  public async snapshot(
+    input: GitWorktreeSnapshotInput,
+  ): Promise<string | null> {
+    return this.port.snapshot({ ...input, git: await this.probe() });
+  }
+
+  public async setRef(input: GitRefInput): Promise<boolean> {
+    return this.port.setRef({ ...input, git: await this.probe() });
+  }
+
+  public async deleteRefs(input: GitRefsInput): Promise<boolean> {
+    return this.port.deleteRefs({ ...input, git: await this.probe() });
+  }
+
+  public async changesBetween(
+    input: GitCommitsInput,
+  ): Promise<GitChange[] | null> {
+    return this.port.changesBetween({ ...input, git: await this.probe() });
+  }
+
+  public async mergeTrees(input: GitThreeWayInput): Promise<GitMerge> {
+    return this.port.mergeTrees({ ...input, git: await this.probe() });
+  }
+
+  public async commitTree(input: GitTreeCommitInput): Promise<string | null> {
+    return this.port.commitTree({ ...input, git: await this.probe() });
+  }
+
+  public async writeTree(input: GitCommitsInput): Promise<boolean> {
+    return this.port.writeTree({ ...input, git: await this.probe() });
+  }
+
+  public async resetHead(input: GitHeadResetInput): Promise<boolean> {
+    return this.port.resetHead({ ...input, git: await this.probe() });
+  }
+
+  public async commitOf(input: GitCommitOfInput): Promise<string | null> {
+    return this.port.commitOf({ ...input, git: await this.probe() });
+  }
+
   public async baseRef(root: string): Promise<GitBaseRef | null> {
     return this.port.baseRef({ git: await this.probe(), root });
   }
@@ -103,6 +179,12 @@ export class GitService {
     input: GitCommitFilesInput,
   ): Promise<GitTreeFile[] | null> {
     return this.port.treeFiles({ ...input, git: await this.probe() });
+  }
+
+  public async treeFile(
+    input: GitCommitFileInput,
+  ): Promise<GitTreeBlob | null> {
+    return this.port.treeFile({ ...input, git: await this.probe() });
   }
 
   public async fetch(root: string): Promise<boolean> {
@@ -121,6 +203,12 @@ export class GitService {
     input: GitWorktreeInput,
   ): Promise<GitFailure | null> {
     return this.port.addWorktree({ ...input, git: await this.probe() });
+  }
+
+  public async addDetachedWorktree(
+    input: GitDetachedWorktreeInput,
+  ): Promise<boolean> {
+    return this.port.addDetachedWorktree({ ...input, git: await this.probe() });
   }
 
   public async worktrees(root: string): Promise<GitWorktreeEntry[] | null> {

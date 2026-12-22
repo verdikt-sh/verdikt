@@ -1,0 +1,164 @@
+import type { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
+import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { FakeMcpGatewayAdapter } from "@repo/core/modules/mcp-server/adapters/mcp-gateway/fake-mcp-gateway.adapter";
+import type { McpServer } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
+import {
+  STEP_TOKEN_VARIABLE,
+  McpGrantService,
+} from "@repo/core/modules/mcp-server/services/mcp-grant/mcp-grant.service";
+import type { McpSignInService } from "@repo/core/modules/mcp-server/services/mcp-sign-in/mcp-sign-in.service";
+import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
+import {
+  bootRealProcessService,
+  type RealProcessBed,
+} from "@repo/core/test-utils/process-testing";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const ECHO_SERVER = [
+  "const lines = require('node:readline').createInterface({ input: process.stdin });",
+  "lines.on('line', (line) => {",
+  "  const { id, method } = JSON.parse(line);",
+  "  if (id === undefined) return;",
+  "  process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result: { method, token: process.env.LINEAR_TOKEN } }) + '\\n');",
+  "});",
+].join("\n");
+
+const LOCAL: McpServer = {
+  kind: "local",
+  name: "linear",
+  origin: "project",
+  root: "/repo",
+  file: ".verdikt/mcp.yaml",
+  command: process.execPath,
+  args: ["-e", ECHO_SERVER],
+  secrets: ["LINEAR_TOKEN"],
+};
+
+const REMOTE: McpServer = {
+  kind: "remote",
+  name: "notion",
+  origin: "organisation",
+  url: "https://mcp.notion.example/mcp",
+};
+
+describe("McpGrantService", () => {
+  let bed: RealProcessBed;
+
+  afterEach(async () => {
+    await bed.close();
+  });
+
+  async function boot() {
+    bed = await bootRealProcessService();
+    const gateway = new FakeMcpGatewayAdapter();
+    const environmentFor = vi.fn(async () => ({
+      env: { LINEAR_TOKEN: "lin-secret" },
+      missing: [],
+      unreadable: false,
+    }));
+    const bearerOf = vi.fn(async () => "oauth-access");
+    const grants = new McpGrantService(
+      gateway,
+      bed.service,
+      { environmentFor } as unknown as FlowSecretService,
+      { bearerOf } as unknown as McpSignInService,
+      new LoggingService(new FakeLoggerAdapter()),
+    );
+    return { gateway, grants, environmentFor };
+  }
+
+  it("gives a step nothing when it lists no MCP server", async () => {
+    const { grants } = await boot();
+
+    await expect(
+      grants.grant({ id: "s1", servers: [], flow: "triage", cwd: "/" }),
+    ).resolves.toBeNull();
+  });
+
+  it("starts a local server with its secrets and reaches it behind the step's token only", async () => {
+    const { gateway, grants, environmentFor } = await boot();
+
+    const grant = await grants.grant({
+      id: "s1",
+      servers: [LOCAL, REMOTE],
+      flow: "triage",
+      cwd: "/",
+    });
+
+    const token = grant?.env[STEP_TOKEN_VARIABLE] ?? "";
+    expect(JSON.parse(grant?.config ?? "{}")).toEqual({
+      mcpServers: {
+        linear: {
+          type: "http",
+          url: "http://127.0.0.1:1/mcp/linear",
+          headers: { Authorization: `Bearer \${${STEP_TOKEN_VARIABLE}}` },
+        },
+        notion: expect.objectContaining({
+          url: "http://127.0.0.1:1/mcp/notion",
+        }),
+      },
+    });
+    expect(grant?.config).not.toContain(token);
+    expect(environmentFor).toHaveBeenCalledWith({
+      flow: "triage",
+      names: ["LINEAR_TOKEN"],
+    });
+    const local = gateway.routeOf(token, "linear");
+    if (local?.kind !== "local") throw new Error("no local route");
+    const answer = await local.exchange(
+      JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    );
+    expect(JSON.parse(answer ?? "{}")).toEqual({
+      jsonrpc: "2.0",
+      id: 1,
+      result: { method: "tools/list", token: "lin-secret" },
+    });
+    const remote = gateway.routeOf(token, "notion");
+    if (remote?.kind !== "remote") throw new Error("no remote route");
+    await expect(remote.bearer()).resolves.toBe("oauth-access");
+  });
+
+  it("revokes the step's token and stops its local servers once the step ends", async () => {
+    const { gateway, grants } = await boot();
+    const grant = await grants.grant({
+      id: "s1",
+      servers: [LOCAL],
+      flow: "triage",
+      cwd: "/",
+    });
+    const token = grant?.env[STEP_TOKEN_VARIABLE] ?? "";
+
+    await grants.revoke("s1");
+
+    expect(gateway.routeOf(token, "linear")).toBeNull();
+    expect(grants.granted("s1")).toBe(false);
+    expect(bed.service.isOwnerLive({ kind: "mcp-server", id: "s1" })).toBe(
+      false,
+    );
+  });
+
+  it("stops the local servers it started when a later one cannot start", async () => {
+    const { grants, environmentFor } = await boot();
+    environmentFor
+      .mockResolvedValueOnce({
+        env: { LINEAR_TOKEN: "lin-secret" },
+        missing: [],
+        unreadable: false,
+      })
+      .mockRejectedValueOnce(new Error("the keychain is locked"));
+
+    await expect(
+      grants.grant({
+        id: "s1",
+        servers: [LOCAL, { ...LOCAL, name: "sentry" }],
+        flow: "triage",
+        cwd: "/",
+      }),
+    ).rejects.toThrow("the keychain is locked");
+
+    expect(grants.granted("s1")).toBe(false);
+    expect(bed.service.isOwnerLive({ kind: "mcp-server", id: "s1" })).toBe(
+      false,
+    );
+  });
+});

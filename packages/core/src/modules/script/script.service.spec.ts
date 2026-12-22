@@ -1,4 +1,5 @@
 import { ofType } from "@nestjs/cqrs";
+import { PortService } from "@repo/core/modules/port/port.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import {
@@ -13,12 +14,14 @@ import { ScriptTrustService } from "@repo/core/modules/script/services/script-tr
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import { WorktreeReadyEvent } from "@repo/core/modules/worktree/domain/worktree/worktree-ready.event";
+import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
   FakeShellEnvironmentAdapter,
   SHELL_ENVIRONMENT_PORT,
 } from "@repo/core/test-utils/fake-adapters";
 import {
   bootScripts,
+  SCRIPT_TEST_ROOT,
   SCRIPT_TEST_WORKTREES,
   type ScriptBed,
   scriptTaskId,
@@ -76,7 +79,10 @@ describe("ScriptService", () => {
   }
 
   function shellPlaceOf(index: number) {
-    return bed.service.shellPlace(scriptTaskId(index));
+    return bed.service.shellPlace({
+      taskId: scriptTaskId(index),
+      laneId: null,
+    });
   }
 
   it("marks launch starting as soon as the worktree is ready, before it reads anything", async () => {
@@ -91,6 +97,77 @@ describe("ScriptService", () => {
     await bed.createTask({ index: 1, title: "Fix the login" });
 
     expect(seen).toEqual(["starting"]);
+  });
+
+  it("reads no script in the repo's own checkout, so a checkout task never runs launch there", async () => {
+    bed = await bootScripts();
+    bed.scripts.write(bed.launchOf(SCRIPT_TEST_ROOT), LAUNCH);
+    const [repo] = await bed.module.get(RepoService).all();
+    await bed.module.get(WorktreeService).onCheckout({
+      taskId: scriptTaskId(1),
+      repoId: repo?.id ?? "",
+      repoRoot: SCRIPT_TEST_ROOT,
+      branch: "main",
+    });
+    await settled(1, ["absent"]);
+
+    const view = await bed.service.run(scriptTaskId(1), "launch");
+
+    expect(view.state.status).toBe("absent");
+    expect(bed.processes.spawned).toEqual([]);
+  });
+
+  it("keeps launch absent as soon as a checkout task opens, so its agent and shell start in the checkout", async () => {
+    bed = await bootScripts();
+    bed.scripts.write(bed.launchOf(SCRIPT_TEST_ROOT), LAUNCH);
+    const [repo] = await bed.module.get(RepoService).all();
+    await bed.module.get(WorktreeService).onCheckout({
+      taskId: scriptTaskId(1),
+      repoId: repo?.id ?? "",
+      repoRoot: SCRIPT_TEST_ROOT,
+      branch: "main",
+    });
+
+    await settled(1, ["absent"]);
+
+    expect(await shellPlaceOf(1)).toMatchObject({ cwd: SCRIPT_TEST_ROOT });
+    expect(bed.processes.spawned).toEqual([]);
+  });
+
+  it("gives a session of a lane the lane's worktree and a port range of its own, and the task's to a session without a lane", async () => {
+    bed = await bootScripts();
+    await startTask();
+    await settled(1, ["absent"]);
+    const worktrees = bed.module.get(WorktreeService);
+    const [lane] = await worktrees.addLanes([
+      {
+        taskId: scriptTaskId(1),
+        runId: "run-1",
+        seq: 1,
+        name: "parts-api",
+        commit: "HEAD",
+      },
+    ]);
+    const laneId = lane?.place.laneId ?? "";
+
+    const inLane = await bed.service.shellPlace({
+      taskId: scriptTaskId(1),
+      laneId,
+    });
+
+    const range = await bed.module.get(PortService).findLane(laneId);
+    expect(inLane).toEqual({
+      cwd: lane?.place.path,
+      env: { VERDIKT_PORT: String(range?.base) },
+    });
+    expect(inLane.cwd).not.toBe(WORKTREE);
+    const inTask = await shellPlaceOf(1);
+    expect(inTask).toEqual({ cwd: WORKTREE, env: { VERDIKT_PORT: "4310" } });
+    expect(inLane.env.VERDIKT_PORT).not.toBe(inTask.env.VERDIKT_PORT);
+    await worktrees.removeLanes([laneId]);
+    await expect(
+      bed.service.shellPlace({ taskId: scriptTaskId(1), laneId }),
+    ).rejects.toMatchObject({ code: "SCRIPT.WORKTREE_NOT_READY" });
   });
 
   it("has nothing to run in a worktree without launch.sh, and claims no ports for it", async () => {

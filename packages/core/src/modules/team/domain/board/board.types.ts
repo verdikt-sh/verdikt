@@ -1,4 +1,5 @@
 import type { DocumentKind } from "@repo/core/libs/document-kind/document-kind";
+import type { RunStatus } from "@repo/core/modules/task-activity/domain/task-activity/task-activity.types";
 
 export interface BoardViewer {
   orgId: string;
@@ -11,6 +12,25 @@ export interface BoardMember {
   you: boolean;
 }
 
+export interface CardFlow {
+  name: string | null;
+  personal: boolean;
+  status: RunStatus;
+  step: string | null;
+  round: number;
+  index: number;
+  count: number;
+}
+
+export interface CardActivity {
+  flow: CardFlow | null;
+  sessions: number;
+  working: number;
+  needsInput: number;
+  failed: number;
+  unread: number;
+}
+
 export interface Card {
   taskId: string;
   memberId: string;
@@ -18,6 +38,7 @@ export interface Card {
   documents: number;
   openComments: number;
   changedAt: Date;
+  activity: CardActivity | null;
 }
 
 export interface Board {

@@ -1,36 +1,83 @@
-import type { FlowRun, FlowRunStep } from "@repo/sdk";
+import type { FlowRun, FlowRunStep, StepTarget } from "@repo/sdk";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { FastForward, Workflow } from "lucide-react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { Ellipsis, FastForward, Lock, Workflow } from "lucide-react";
+import { type ReactNode, useState } from "react";
 
-import { useNextStep } from "~/api/flow.mutations";
-import { useFlowRun } from "~/api/flow.queries";
+import { usePauseRun } from "~/api/flow.mutations";
+import { useFlowRunAt, useStepsOfRun } from "~/api/flow.queries";
+import { FlowEntryItems } from "~/components/flow-entry-items";
+import { RestartRunDialog } from "~/components/restart-run-dialog";
+import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "~/components/ui/dropdown-menu";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
+import { HeldStepBanner } from "~/features/task-work/components/held-step-banner";
+import { LaneBar } from "~/features/task-work/components/lane-bar";
+import { RoundsMenu } from "~/features/task-work/components/rounds-menu";
+import {
+  RunAgainDialogs,
+  RunAgainItems,
+} from "~/features/task-work/components/run-again-menu";
+import { StopRunDialog } from "~/features/task-work/components/stop-run-dialog";
+import {
+  stepCountOf,
+  SubStepHeading,
+} from "~/features/task-work/components/sub-step-heading";
+import { SuspendedStepBanner } from "~/features/task-work/components/suspended-step-banner";
+import { useFollowsTheNextStep } from "~/features/task-work/hooks/use-follows-the-next-step";
+import { useAdvanceFlow } from "~/hooks/use-advance-flow";
+import { useRestartFrom } from "~/hooks/use-restart-from";
+import { useResumeFlow } from "~/hooks/use-resume-flow";
+import { useRunAgainFrom } from "~/hooks/use-run-again-from";
+import { useShortcut } from "~/hooks/use-shortcut";
+import {
+  type FlowEntry,
+  type FlowEntryId,
+  flowEntriesOf,
+  nextStepLabel,
+  nextStepOffered,
+  stepLabel,
+  upcomingStepOf,
+} from "~/lib/flow-entries";
+import { runSourceOf } from "~/lib/flow-launch-from";
+import { formatCount } from "~/lib/format";
 import { notifyFailure } from "~/lib/notify";
-
-const ARGS_SHOWN = 40;
+import {
+  againOffered,
+  pauseOffered,
+  playedSteps,
+  restartOffered,
+  resumeOffered,
+  retryOffered,
+  stepName,
+  stopOffered,
+} from "~/lib/run-control";
+import { stepLink } from "~/lib/step-link";
+import { stepState } from "~/lib/step-runs";
+import { graphLink } from "~/lib/task-view-search";
+import type { PhaseShown } from "~/lib/workflow-status";
 
 type FlowStripProps = {
   taskId: string;
-  sessionId: string;
+  target: StepTarget;
   offersNextStep: boolean;
+  phase?: PhaseShown | undefined;
 };
 
-function argsShown(args: string): string {
-  const shown = args.replaceAll("$ARGUMENTS", "…");
-  return shown.length > ARGS_SHOWN
-    ? `${shown.slice(0, ARGS_SHOWN - 1).trimEnd()}…`
-    : shown;
-}
-
-function stepLabel({ skill, args }: FlowRunStep): string {
-  return args === null ? `/${skill}` : `/${skill} ${argsShown(args)}`;
-}
+const RUNS_AS_YOU = "Runs as you, with the network. Trust is its permission.";
 
 function WithPrompt({
   step,
@@ -39,81 +86,268 @@ function WithPrompt({
   step: FlowRunStep;
   children: ReactNode;
 }) {
+  if (step.kind === "script" || step.kind === "merge" || step.kind === "flow") {
+    return children;
+  }
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent>{step.prompt}</TooltipContent>
+      <TooltipContent>
+        {step.kind === "ask"
+          ? step.question
+          : step.kind === "choose"
+            ? (step.question ?? step.id)
+            : step.prompt}
+      </TooltipContent>
     </Tooltip>
   );
 }
 
 export function FlowStrip({
   taskId,
-  sessionId,
+  target,
   offersNextStep,
+  phase,
 }: FlowStripProps) {
-  const run = useFlowRun(sessionId);
-  const nextStep = useNextStep();
-  useFollowsTheNextStep({
-    taskId,
-    sessionId,
-    nextSessionId: run === null ? undefined : run.nextSessionId,
+  const { run, next } = useFlowRunAt(target);
+  const { advancing, advance } = useAdvanceFlow();
+  const navigate = useNavigate();
+  useFollowsTheNextStep({ taskId, target, next });
+  const canAdvance = offersNextStep && target.kind === "session";
+  const entries = flowEntriesOf({ taskId, flow: run, canAdvance });
+  const onNext = (): void => {
+    if (run !== null && canAdvance && target.kind === "session") {
+      advance(target.sessionId, run);
+    }
+  };
+  useShortcut("next-flow-step", onNext);
+  useShortcut("toggle-flow-graph", () => {
+    if (run !== null) {
+      void navigate(graphLink(taskId, null));
+    }
   });
   if (run === null) {
     return null;
   }
+  const current = run.steps[run.stepIndex];
   return (
-    <section
-      aria-label="Flow"
-      className="flex h-header-row shrink-0 items-center gap-3 border-b px-4 text-row"
-    >
-      <Workflow aria-hidden="true" className="size-4 text-muted-foreground" />
-      <span className="min-w-0 flex-1 truncate font-mono">/{run.flowName}</span>
-      <FlowProgress
-        taskId={taskId}
-        run={run}
-        offersNextStep={offersNextStep}
-        advancing={nextStep.isPending}
-        onNext={() => {
-          nextStep.mutate(
-            { sessionId, fromStep: run.stepIndex },
-            {
-              onError: () => {
-                notifyFailure(null, "FLOW.STEP_NOT_STARTED");
-              },
-            },
-          );
-        }}
-      />
-    </section>
+    <>
+      <SuspendedStepBanner taskId={taskId} run={run} />
+      <section
+        aria-label="Flow"
+        className="flex h-header-row shrink-0 items-center gap-3 border-b px-4 text-row"
+      >
+        <Workflow aria-hidden="true" className="size-4 text-muted-foreground" />
+        <span className="flex min-w-48 flex-1 items-baseline gap-2">
+          <SubStepHeading run={run} phase={phase} />
+          {run.source !== null && (
+            <span className="shrink-0 font-mono text-note-muted">
+              {runSourceOf(run.source)}
+            </span>
+          )}
+        </span>
+        {current?.kind === "script" ? <LogBadge /> : null}
+        <RoundsMenu
+          taskId={taskId}
+          runId={run.runId}
+          seq={run.seq}
+          round={run.round}
+        />
+        <FlowProgress
+          taskId={taskId}
+          run={run}
+          offersNextStep={canAdvance}
+          advancing={advancing}
+          onNext={onNext}
+        />
+        <FlowRunMenu
+          taskId={taskId}
+          run={run}
+          entries={entries}
+          onEntry={(id) => {
+            if (id === "next-step") onNext();
+          }}
+        />
+      </section>
+      <HeldStepBanner taskId={taskId} run={run} />
+      <LaneBar runId={run.runId} seq={run.seq} />
+    </>
   );
 }
 
-function useFollowsTheNextStep({
+function FlowRunMenu({
   taskId,
-  sessionId,
-  nextSessionId,
+  run,
+  entries,
+  onEntry,
 }: {
   taskId: string;
-  sessionId: string;
-  nextSessionId: string | null | undefined;
-}): void {
-  const navigate = useNavigate();
-  const seen = useRef({ sessionId, nextSessionId });
-  useEffect(() => {
-    const before = seen.current;
-    seen.current = { sessionId, nextSessionId };
-    if (
-      before.sessionId === sessionId &&
-      before.nextSessionId === null &&
-      typeof nextSessionId === "string"
-    ) {
-      void navigate({
-        to: "/tasks/$taskId/sessions/$sessionId",
-        params: { taskId, sessionId: nextSessionId },
-      });
-    }
-  }, [navigate, taskId, sessionId, nextSessionId]);
+  run: FlowRun;
+  entries: readonly FlowEntry[];
+  onEntry: (id: FlowEntryId) => void;
+}) {
+  const [restartAt, setRestartAt] = useState<number | null>(null);
+  const restartFrom = useRestartFrom(taskId);
+  const [stopping, setStopping] = useState(false);
+  const pause = usePauseRun();
+  const resumeFlow = useResumeFlow(taskId);
+  const played = restartOffered(run.status) ? playedSteps(run) : [];
+  const [again, setAgain] = useState<"ab" | "modified" | null>(null);
+  const runAgain = useRunAgainFrom(taskId);
+  const over = againOffered(run);
+  return (
+    <>
+      <DropdownMenu modal={false}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost-muted"
+                size="icon-sm"
+                aria-label="Flow actions"
+              >
+                <Ellipsis aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent>Flow actions</TooltipContent>
+        </Tooltip>
+        <DropdownMenuContent align="end" className="w-56">
+          <FlowEntryItems menu="dropdown" entries={entries} onRun={onEntry} />
+          <DropdownMenuSeparator />
+          {pauseOffered(run) ? (
+            <DropdownMenuItem
+              onSelect={() => {
+                void pause.mutateAsync({ runId: run.runId }).then(
+                  ({ handled }) => {
+                    if (!handled) {
+                      notifyFailure(null, "FLOW.RUN_NOT_PAUSED");
+                    }
+                  },
+                  (error: unknown) => {
+                    notifyFailure(error, "FLOW.RUN_NOT_PAUSED");
+                  },
+                );
+              }}
+            >
+              Pause flow
+            </DropdownMenuItem>
+          ) : null}
+          {resumeOffered(run) ? (
+            <DropdownMenuItem
+              onSelect={() => {
+                resumeFlow.resume(run.runId);
+              }}
+            >
+              Resume flow
+            </DropdownMenuItem>
+          ) : null}
+          {played.length > 0 ? (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>
+                Restart from step…
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
+                {played.map(({ index, step }) => (
+                  <DropdownMenuItem
+                    key={index}
+                    onSelect={() => {
+                      setRestartAt(index);
+                    }}
+                  >
+                    {formatCount(index + 1)}. {stepName(step)}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          ) : null}
+          {over ? (
+            <RunAgainItems
+              runId={run.runId}
+              onPick={(kind) => {
+                setAgain(kind);
+              }}
+            />
+          ) : null}
+          {stopOffered(run) ? (
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={() => {
+                setStopping(true);
+              }}
+            >
+              Stop flow…
+            </DropdownMenuItem>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {restartAt === null ? null : (
+        <RestartRunDialog
+          flow={run}
+          index={restartAt}
+          restarting={restartFrom.restarting}
+          onRestart={(args) => {
+            restartFrom.restart(
+              { runId: run.runId, index: restartAt, args },
+              () => {
+                setRestartAt(null);
+              },
+            );
+          }}
+          onClose={() => {
+            setRestartAt(null);
+          }}
+        />
+      )}
+      {again === null ? null : (
+        <RunAgainDialogs
+          taskId={taskId}
+          run={run}
+          kind={again}
+          starting={runAgain.starting}
+          onStart={(input) => {
+            runAgain.start(input, () => {
+              setAgain(null);
+            });
+          }}
+          onClose={() => {
+            setAgain(null);
+          }}
+        />
+      )}
+      {stopping ? (
+        <StopRunDialog
+          flow={run}
+          onClose={() => {
+            setStopping(false);
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function LogBadge() {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Badge variant="hint" tabIndex={0}>
+          <Lock aria-hidden="true" />
+          Log
+        </Badge>
+      </TooltipTrigger>
+      <TooltipContent>{RUNS_AS_YOU}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+function GoesOnByItself() {
+  return (
+    <span className="flex shrink-0 items-center gap-1 text-muted-foreground">
+      <FastForward aria-hidden="true" className="size-3.5" />
+      Goes on by itself
+    </span>
+  );
 }
 
 function FlowProgress({
@@ -129,58 +363,102 @@ function FlowProgress({
   advancing: boolean;
   onNext: () => void;
 }) {
-  const next = run.steps[run.stepIndex + 1];
-  if (run.done || next === undefined) {
+  const next = upcomingStepOf(run);
+  const position = <StepPosition run={run} />;
+  const goesOn = run.steps[run.stepIndex]?.transition === "goes-on";
+  if (run.status === "failed" || retryOffered(run)) {
+    return (
+      <>
+        {position}
+        {goesOn ? <GoesOnByItself /> : null}
+      </>
+    );
+  }
+  if (run.done && run.suspension === null) {
     return <span className="shrink-0 text-muted-foreground">Done</span>;
   }
-  const position = (
-    <span className="shrink-0 text-muted-foreground">
-      Step {run.stepIndex + 1} of {run.steps.length}
-    </span>
-  );
-  if (run.nextSessionId !== null) {
+  if (run.stop !== null || run.suspension !== null) {
+    return position;
+  }
+  if (run.next !== null && next !== undefined && run.upcoming !== null) {
     return (
       <>
         {position}
         <WithPrompt step={next}>
           <Button asChild size="sm" variant="outline">
-            <Link
-              to="/tasks/$taskId/sessions/$sessionId"
-              params={{ taskId, sessionId: run.nextSessionId }}
-            >
-              Open step {run.stepIndex + 2}: {stepLabel(next)}
-            </Link>
+            <NextLink taskId={taskId} target={run.next}>
+              Open step {formatCount(run.upcoming + 1)}: {stepLabel(next)}
+            </NextLink>
           </Button>
         </WithPrompt>
       </>
     );
   }
-  const goesOn = run.steps[run.stepIndex]?.transition === "goes-on";
+  const nextButton = (
+    <Button
+      size="sm"
+      variant="outline"
+      className="min-w-0 shrink"
+      aria-disabled={advancing ? true : undefined}
+      onClick={onNext}
+    >
+      <span className="truncate">{nextStepLabel(run)}</span>
+    </Button>
+  );
   return (
     <>
       {position}
-      {goesOn ? (
-        <span className="flex shrink-0 items-center gap-1 text-muted-foreground">
-          <FastForward aria-hidden="true" className="size-3.5" />
-          Goes on by itself
-        </span>
-      ) : null}
-      {offersNextStep ? (
-        <WithPrompt step={next}>
-          <Button
-            size="sm"
-            variant="outline"
-            aria-disabled={advancing ? true : undefined}
-            onClick={() => {
-              if (!advancing) {
-                onNext();
-              }
-            }}
-          >
-            Next step: {stepLabel(next)}
-          </Button>
-        </WithPrompt>
+      {goesOn ? <GoesOnByItself /> : null}
+      {offersNextStep && nextStepOffered(run) ? (
+        next === undefined ? (
+          nextButton
+        ) : (
+          <WithPrompt step={next}>{nextButton}</WithPrompt>
+        )
       ) : null}
     </>
+  );
+}
+
+function StepPosition({ run }: { run: FlowRun }) {
+  const { steps } = useStepsOfRun(run.runId);
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button variant="ghost-muted" size="xs" className="shrink-0">
+          {stepCountOf(run)}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>
+        <ol aria-label="Steps of the run">
+          {run.steps.map((step, index) => (
+            <li key={`${String(index)}-${stepLabel(step)}`}>
+              {formatCount(index + 1)}. {stepLabel(step)}:{" "}
+              {stepState(
+                { status: step.status, max: steps?.steps[index]?.max ?? null },
+                step,
+              )}
+            </li>
+          ))}
+        </ol>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+function NextLink({
+  taskId,
+  target,
+  children,
+  ...props
+}: {
+  taskId: string;
+  target: StepTarget;
+  children: ReactNode;
+}) {
+  return (
+    <Link {...props} {...stepLink(taskId, target)}>
+      {children}
+    </Link>
   );
 }

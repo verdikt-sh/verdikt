@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { VirtualList } from "~/components/virtual-list";
 import {
+  type LogEnding,
   scriptEndLine,
   scriptPathLines,
 } from "~/features/task-work/lib/script-end";
@@ -12,6 +13,15 @@ import { MESSAGES } from "~/lib/messages";
 type LogTone = "plain" | "muted" | "error";
 
 type LogRow = { key: string; text: string; tone: LogTone; cursor: boolean };
+
+export type LogSource = {
+  name: string;
+  command: string;
+  log: { lines: ScriptLogLine[]; dropped: number; next: number };
+  head: string | null;
+  ending: LogEnding | null;
+  running: boolean;
+};
 
 const ROW_HEIGHT = 17;
 const TRACE = "+ ";
@@ -30,25 +40,41 @@ function row(key: string, line: { text: string; tone: LogTone }): LogRow {
   return { key, ...line, cursor: false };
 }
 
-function logRowsOf(run: ScriptRun, inset: boolean): LogRow[] {
-  const failed = run.state.status === "failed";
-  const errors = failed ? lastErrorBlock(run.lines) : new Set<number>();
+export function scriptRunLogSource(run: ScriptRun): LogSource {
   const port = run.port === null ? "" : ` · VERDIKT_PORT=${String(run.port)}`;
+  const end = scriptEndLine(run);
+  return {
+    name: run.script,
+    command: run.file,
+    log: { lines: run.lines, dropped: run.dropped, next: run.next },
+    head: `${run.worktree}${port}`,
+    ending:
+      end === null
+        ? null
+        : { text: end, tone: "error", details: scriptPathLines(run) },
+    running: run.state.status === "running",
+  };
+}
+
+function logRowsOf(source: LogSource, inset: boolean): LogRow[] {
+  const { log, head, ending } = source;
+  const errors =
+    ending?.tone === "error" ? lastErrorBlock(log.lines) : new Set<number>();
   const rows: LogRow[] = [
-    ...(inset
+    ...(inset || head === null
       ? []
       : [
-          row("head", { text: `${run.worktree}${port}`, tone: "muted" }),
+          row("head", { text: head, tone: "muted" }),
           row("gap", { text: "", tone: "plain" }),
         ]),
-    row("command", { text: `$ ${run.file}`, tone: "muted" }),
+    row("command", { text: `$ ${source.command}`, tone: "muted" }),
   ];
-  if (run.dropped > 0) {
+  if (log.dropped > 0) {
     rows.push(
       row("dropped", { text: MESSAGES["SCRIPT.DROPPED"].text, tone: "muted" }),
     );
   }
-  for (const line of run.lines) {
+  for (const line of log.lines) {
     let tone: LogTone = "plain";
     if (line.text.startsWith(TRACE)) {
       tone = "muted";
@@ -57,19 +83,18 @@ function logRowsOf(run: ScriptRun, inset: boolean): LogRow[] {
     }
     rows.push(row(String(line.n), { text: line.text, tone }));
   }
-  const end = scriptEndLine(run);
-  if (end !== null) {
+  if (ending !== null) {
     rows.push(
       row("end-gap", { text: "", tone: "plain" }),
-      row("end", { text: end, tone: "error" }),
-      ...scriptPathLines(run).map((text, index) =>
-        row(`path-${String(index)}`, { text, tone: "muted" }),
+      row("end", { text: ending.text, tone: ending.tone }),
+      ...ending.details.map((text, index) =>
+        row(`detail-${String(index)}`, { text, tone: "muted" }),
       ),
     );
   }
-  if (run.state.status === "running") {
+  if (source.running) {
     rows.push({
-      key: `cursor-${String(run.next)}`,
+      key: `cursor-${String(log.next)}`,
       text: "",
       tone: "plain",
       cursor: true,
@@ -105,18 +130,18 @@ function renderRow(line: LogRow) {
 }
 
 export function ScriptLog({
-  run,
+  source,
   inset = false,
 }: {
-  run: ScriptRun;
+  source: LogSource;
   inset?: boolean;
 }) {
   const [following, setFollowing] = useState(true);
-  const rows = logRowsOf(run, inset);
+  const rows = logRowsOf(source, inset);
   return (
     <VirtualList
       role="log"
-      aria-label={`${run.script} log`}
+      aria-label={`${source.name} log`}
       tabIndex={0}
       className={cn(
         "min-h-0 flex-1 overflow-auto font-mono",

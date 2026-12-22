@@ -16,6 +16,8 @@ import {
   HOOK_RECEIVER_PORT,
   type HookReceiverPort,
   type HookReport,
+  type OutputArrival,
+  type OutputVerdict,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import { FrictionSentenceDomainService } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
 import { SessionAskDomainService } from "@repo/core/modules/session/domain/services/session-ask/session-ask.domain-service";
@@ -23,10 +25,12 @@ import {
   SkillCallDomainService,
   type StepPrompt,
 } from "@repo/core/modules/session/domain/services/skill-call/skill-call.domain-service";
+import {
+  type StepOutput,
+  StepOutputDomainService,
+} from "@repo/core/modules/session/domain/services/step-output/step-output.domain-service";
 import { FrictionReportedEvent } from "@repo/core/modules/session/domain/session/friction-reported.event";
-import { SessionFileWrittenEvent } from "@repo/core/modules/session/domain/session/session-file-written.event";
 import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
-import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/session/session-reply-ended.event";
 import { SessionSkillCalledEvent } from "@repo/core/modules/session/domain/session/session-skill-called.event";
 import {
   HOOK_TOKEN_VARIABLE,
@@ -34,11 +38,14 @@ import {
   type HookFacts,
   type SessionStatus,
 } from "@repo/core/modules/session/domain/session/session.types";
+import { hookEventsOf } from "@repo/core/modules/session/mappers/session-hook-events.mapper";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
 import { SessionReplyFinishService } from "@repo/core/modules/session/services/session-reply-finish/session-reply-finish.service";
 import { SessionStatusReportService } from "@repo/core/modules/session/services/session-status-report/session-status-report.service";
 import { SessionStatusService } from "@repo/core/modules/session/services/session-status/session-status.service";
+import { SessionUsageService } from "@repo/core/modules/session/services/session-usage/session-usage.service";
+import { SessionWorkflowRunService } from "@repo/core/modules/session/services/session-workflow-run/session-workflow-run.service";
 import {
   type QueuedSession,
   SessionWriteService,
@@ -49,6 +56,24 @@ const TOKEN_BYTES = 32;
 const SUBAGENT_STOP = "SubagentStop";
 
 export type AnswerDiagnostics = (sessionId: string) => Promise<string>;
+
+export interface StepOutputKeys {
+  declared: readonly string[] | null;
+  recorded: readonly string[];
+}
+
+export interface StepOutputSink {
+  keysOf(sessionId: string): Promise<StepOutputKeys | null>;
+  record(sessionId: string, output: StepOutput): Promise<void>;
+}
+
+export interface HookAnswersInput {
+  diagnostics?: AnswerDiagnostics;
+  outputs?: StepOutputSink;
+}
+
+export const NO_STEP_OUTPUT_REFUSAL =
+  "Only a step of a flow records outputs: this session runs none.";
 
 export interface SessionHooks {
   url: string;
@@ -85,6 +110,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
   private readonly starts = new Map<string, StartHooks>();
   private readonly sessionOfToken = new Map<string, string>();
   private answerDiagnostics: AnswerDiagnostics | null = null;
+  private outputSink: StepOutputSink | null = null;
 
   public constructor(
     @Inject(HOOK_RECEIVER_PORT) private readonly receiver: HookReceiverPort,
@@ -99,26 +125,36 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     private readonly asks: SessionAskDomainService,
     private readonly skillCalls: SkillCallDomainService,
     private readonly sentences: FrictionSentenceDomainService,
+    private readonly outputs: StepOutputDomainService,
+    private readonly usage: SessionUsageService,
+    private readonly workflowRuns: SessionWorkflowRunService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session-hooks" });
+  }
+
+  public async listen(): Promise<string | null> {
+    try {
+      return await this.receiver.listen({
+        onReport: (report) => {
+          this.received(report);
+        },
+        onFriction: (arrival) => this.reported(arrival),
+        onDiagnostics: (token) => this.diagnosticsOf(token),
+        onOutput: (arrival) => this.outputOf(arrival),
+      });
+    } catch (error) {
+      this.logger.warn("the hook receiver could not listen", { err: error });
+      return null;
+    }
   }
 
   public async open(
     sessionId: string,
     owner: HooksOwner,
   ): Promise<SessionHooks | null> {
-    let url: string;
-    try {
-      url = await this.receiver.listen({
-        onReport: (report) => {
-          this.received(report);
-        },
-        onFriction: (arrival) => this.reported(arrival),
-        onDiagnostics: (token) => this.diagnosticsOf(token),
-      });
-    } catch (error) {
-      this.logger.warn("the hook receiver could not listen", { err: error });
+    const url = await this.listen();
+    if (url === null) {
       return null;
     }
     this.close(sessionId);
@@ -140,8 +176,13 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     };
   }
 
-  public answerDiagnosticsWith(answer: AnswerDiagnostics): void {
-    this.answerDiagnostics = answer;
+  public answerHooksWith({ diagnostics, outputs }: HookAnswersInput): void {
+    this.answerDiagnostics = diagnostics ?? this.answerDiagnostics;
+    this.outputSink = outputs ?? this.outputSink;
+  }
+
+  public stepOutputRefusal(output: StepOutput): string | null {
+    return this.outputs.refusalOf(output);
   }
 
   public close(sessionId: string): void {
@@ -153,6 +194,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     this.sessionOfToken.delete(start.token);
     this.starts.delete(sessionId);
     this.finishes.forget(sessionId);
+    this.usage.forget(sessionId);
   }
 
   public async beforeApplicationShutdown(): Promise<void> {
@@ -173,6 +215,40 @@ export class SessionHooksService implements BeforeApplicationShutdown {
       );
       throw error;
     }
+  }
+
+  private async outputOf({
+    token,
+    text,
+  }: OutputArrival): Promise<OutputVerdict | null> {
+    const sessionId = this.sessionOfToken.get(token) ?? null;
+    const start =
+      sessionId === null ? null : (this.starts.get(sessionId) ?? null);
+    if (sessionId === null || start === null) {
+      return null;
+    }
+    const sink = this.outputSink;
+    const keys =
+      start.stepIndex === null || sink === null
+        ? null
+        : await sink.keysOf(sessionId);
+    if (sink === null || keys === null) {
+      return {
+        accepted: false,
+        refusal: NO_STEP_OUTPUT_REFUSAL,
+        reason: "undeclared",
+      };
+    }
+    const read = this.outputs.read({
+      text,
+      keys: new Set(keys.recorded),
+      declared: keys.declared,
+    });
+    if (read.output === null) {
+      return { accepted: false, refusal: read.refusal, reason: read.reason };
+    }
+    await sink.record(sessionId, read.output);
+    return { accepted: true, refusal: null };
   }
 
   private reported(arrival: FrictionArrival): FrictionVerdict {
@@ -293,27 +369,25 @@ export class SessionHooksService implements BeforeApplicationShutdown {
       });
     }
     this.calledSkill({ queued, start, report, facts, at });
-    if (report.event === "PostToolUse" && facts.writtenFile !== null) {
-      this.events.publish(
-        new SessionFileWrittenEvent(
-          start.taskId,
-          queued.sessionId,
-          facts.writtenFile,
-        ),
-      );
+    void this.usage.heard(queued.sessionId, {
+      event: report.event,
+      file: facts.conversationFile,
+      taskId: start.taskId,
+    });
+    if (
+      report.event === "PostToolUse" &&
+      (facts.workflowRunId ?? facts.workflowScriptPath) !== null
+    ) {
+      await this.workflowRuns.heard({ sessionId: queued.sessionId, facts });
     }
     if (report.event === "Stop") {
       this.conversations.replied(queued.sessionId);
-      this.events.publish(
-        new SessionReplyEndedEvent(
-          start.taskId,
-          queued.sessionId,
-          start.conversationId,
-          facts.conversationFile,
-          facts.lastAssistantMessage,
-          start.stepIndex,
-        ),
-      );
+    }
+    const source = { ...start, sessionId: queued.sessionId };
+    for (const event of hookEventsOf(report.event, { source, facts })) {
+      this.events.publish(event);
+    }
+    if (report.event === "Stop") {
       this.finishes.stopped({
         taskId: start.taskId,
         sessionId: queued.sessionId,

@@ -1,9 +1,17 @@
 import type { INestApplicationContext } from "@nestjs/common";
 import { FakeFlowDiskAdapter } from "@repo/core/modules/flow/adapters/flow-disk/fake-flow-disk.adapter";
 import { FLOW_DISK_PORT } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
+import type { FlowStart } from "@repo/core/modules/flow/flow.service";
+import { GetFlowChangesQuery } from "@repo/core/modules/flow/queries/get-flow-changes/get-flow-changes.query";
+import type { FlowChangesResponseDto } from "@repo/core/modules/flow/queries/get-flow-changes/get-flow-changes.response.dto";
+import { GetNewFlowQuery } from "@repo/core/modules/flow/queries/get-new-flow/get-new-flow.query";
+import type { NewFlowResponseDto } from "@repo/core/modules/flow/queries/get-new-flow/get-new-flow.response.dto";
+import { CONVERSATION_STORE_PORT } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
+import { InMemoryConversationStoreAdapter } from "@repo/core/modules/session/adapters/conversation-store/in-memory-conversation-store.adapter";
 import { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
 import { HOOK_RECEIVER_PORT } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
-import type { SessionView } from "@repo/core/modules/session/session.service";
+import { FakeWorkflowRunAdapter } from "@repo/core/modules/session/adapters/workflow-run/fake-workflow-run.adapter";
+import { WORKFLOW_RUN_PORT } from "@repo/core/modules/session/adapters/workflow-run/workflow-run.port";
 import { CLAUDE_PLUGINS_PORT } from "@repo/core/modules/skill/adapters/claude-plugins/claude-plugins.port";
 import { InMemoryClaudePluginsAdapter } from "@repo/core/modules/skill/adapters/claude-plugins/in-memory-claude-plugins.adapter";
 import { InMemorySkillDiskAdapter } from "@repo/core/modules/skill/adapters/skill-disk/in-memory-skill-disk.adapter";
@@ -13,10 +21,16 @@ import {
   type AddSessionProps,
 } from "@repo/core/modules/task/commands/add-session/add-session.command";
 import {
+  ChangeFlowCommand,
+  type ChangeFlowProps,
+} from "@repo/core/modules/task/commands/change-flow/change-flow.command";
+import {
   CreateTaskCommand,
   type CreateTaskProps,
 } from "@repo/core/modules/task/commands/create-task/create-task.command";
+import type { CreateTaskResponseDto } from "@repo/core/modules/task/commands/create-task/create-task.response.dto";
 import { ListTasksQuery } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query";
+import { CoreVariantModule } from "@repo/core/modules/variant/variant.module";
 import type { PluginBedOptions } from "@repo/core/test-utils/organisation-plugin-testing";
 import {
   bootTaskCreation,
@@ -34,6 +48,7 @@ export interface FlowBed extends TaskCreationBed {
   skillDisk: InMemorySkillDiskAdapter;
   claudePlugins: InMemoryClaudePluginsAdapter;
   receiver: FakeHookReceiverAdapter;
+  workflowRuns: FakeWorkflowRunAdapter;
   repoId: string;
 }
 
@@ -49,13 +64,16 @@ export async function bootFlows(
   const skillDisk = new InMemorySkillDiskAdapter();
   const claudePlugins = new InMemoryClaudePluginsAdapter();
   const receiver = new FakeHookReceiverAdapter();
+  const workflowRuns = new FakeWorkflowRunAdapter();
   const bed = await bootTaskCreation({
     ...options,
+    imports: [CoreVariantModule, ...(options.imports ?? [])],
     overrides: [
       { provide: FLOW_DISK_PORT, useValue: flowDisk },
       { provide: SKILL_DISK_PORT, useValue: skillDisk },
       { provide: CLAUDE_PLUGINS_PORT, useValue: claudePlugins },
       { provide: HOOK_RECEIVER_PORT, useValue: receiver },
+      { provide: WORKFLOW_RUN_PORT, useValue: workflowRuns },
     ],
   });
   const repo = await bed.addRepo({ root: FLOW_BED_ROOT, userName: "Ada" });
@@ -65,6 +83,7 @@ export async function bootFlows(
     skillDisk,
     claudePlugins,
     receiver,
+    workflowRuns,
     repoId: repo.id,
   };
 }
@@ -79,11 +98,11 @@ export function fakeFlowDiskOf(
   return disk;
 }
 
-export async function createFlowTask(
+export function createFlowTask(
   bed: FlowBed,
   props: Omit<CreateTaskProps, "repoId">,
-): Promise<void> {
-  await bed.commands.execute(
+): Promise<CreateTaskResponseDto> {
+  return bed.commands.execute(
     new CreateTaskCommand({ ...props, repoId: bed.repoId }),
   );
 }
@@ -93,9 +112,41 @@ export async function taskTitles(bed: FlowBed): Promise<string[]> {
   return tasks.map((task) => task.title);
 }
 
+export function newFlowOf(
+  bed: FlowBed,
+  id: string,
+): Promise<NewFlowResponseDto | null> {
+  return bed.queries.execute(new GetNewFlowQuery({ id }));
+}
+
+export function flowChangesOf(
+  bed: FlowBed,
+  id: string,
+): Promise<FlowChangesResponseDto | null> {
+  return bed.queries.execute(new GetFlowChangesQuery({ id }));
+}
+
+export function changeFlow(
+  bed: FlowBed,
+  props: ChangeFlowProps,
+): Promise<CreateTaskResponseDto> {
+  return bed.commands.execute(new ChangeFlowCommand(props));
+}
+
 export function addFlowSession(
   bed: FlowBed,
   props: AddSessionProps,
-): Promise<SessionView> {
+): Promise<FlowStart> {
   return bed.commands.execute(new AddSessionCommand(props));
+}
+
+export function keepConversationFile(
+  bed: FlowBed,
+  file: { path: string; content: string },
+): void {
+  const store: unknown = bed.module.get(CONVERSATION_STORE_PORT);
+  if (!(store instanceof InMemoryConversationStoreAdapter)) {
+    throw new TypeError("the flow bed keeps no conversation in memory");
+  }
+  store.write(file.path, file.content);
 }

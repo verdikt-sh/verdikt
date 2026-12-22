@@ -9,6 +9,7 @@ import {
   type BoardPort,
 } from "@repo/core/modules/team/services/board/board.port";
 import { CatalogBoardService } from "@repo/core/modules/team/services/board/catalog-board.service";
+import { FakeClockAdapter } from "@repo/core/test-utils/fake-adapters";
 import {
   bootTeam,
   connectTeam,
@@ -53,7 +54,7 @@ async function stored(): Promise<Created> {
 function catalog(): Promise<Created> {
   return Promise.resolve({
     board: new CatalogBoardService(
-      new InMemoryBoardCatalogAdapter(12, { now: () => NOW }),
+      new InMemoryBoardCatalogAdapter(12, new FakeClockAdapter(NOW)),
     ),
     close: () => Promise.resolve(),
   });

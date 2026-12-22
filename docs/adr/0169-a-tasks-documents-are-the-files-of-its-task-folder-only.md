@@ -19,3 +19,5 @@ status: accepted
 Set aside: keeping the added documents and adding a way to take one out of the list, which keeps two kinds of documents that behave differently in one list; keeping the rows to bring the feature back later, which keeps a table nothing reads; dropping the comment threads on added documents, which would delete what members wrote about a file that is still there.
 
 [ADR-0191](0191-a-document-is-any-file-of-its-task-folder-and-the-server-keeps-the-kinds-its-settings-allow.md) makes a task's documents every file of its task folder, of any kind, not only its Markdown and HTML files.
+
+[ADR-0225](0225-a-task-document-may-sit-one-level-down-under-variants-slug.md) makes a file of one `variants/<slug>/` folder of the task folder, where a variant not kept leaves its artifacts, a document too.

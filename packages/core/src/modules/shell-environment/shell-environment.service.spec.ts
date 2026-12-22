@@ -1,5 +1,6 @@
 import {
   chmodSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -422,6 +423,97 @@ export CLAUDECODE=rc`,
           VERDIKT_PROCESS_ID: "id",
         });
       });
+    });
+  });
+
+  describe("missing", () => {
+    let directory: string;
+
+    beforeEach(() => {
+      directory = mkdtempSync(join(tmpdir(), "verdikt-missing-"));
+    });
+
+    afterEach(() => {
+      rmSync(directory, { recursive: true, force: true });
+    });
+
+    function real(path: string): NodeShellEnvironmentAdapter {
+      return new NodeShellEnvironmentAdapter({
+        launchEnv: { HOME: directory, PATH: path },
+        fallbackShells: [],
+        lastResortShell: "/bin/sh",
+      });
+    }
+
+    it("names the commands no folder of the PATH runs", async () => {
+      const bin = join(directory, "bin");
+      mkdirSync(bin);
+      writeFileSync(join(bin, "gh"), "#!/bin/sh\n");
+      chmodSync(join(bin, "gh"), 0o755);
+      writeFileSync(join(bin, "jq"), "not runnable\n");
+      const target = real(`${join(directory, "empty")}:${bin}`);
+
+      const missing = await service({ mode: "skip", target }).missing([
+        "gh",
+        "jq",
+        "nope",
+      ]);
+
+      expect(missing).toStrictEqual(["jq", "nope"]);
+    });
+
+    it("finds nothing on an empty PATH", async () => {
+      const missing = await service({ mode: "skip", target: real("") }).missing(
+        ["sh"],
+      );
+
+      expect(missing).toStrictEqual(["sh"]);
+    });
+
+    it("names each missing command once", async () => {
+      port.runnables.add("/usr/bin/gh");
+
+      const missing = await service({ mode: "skip" }).missing([
+        "gh",
+        "jq",
+        "jq",
+      ]);
+
+      expect(missing).toStrictEqual(["jq"]);
+    });
+
+    it("locates a command in the first folder of the PATH that runs it", async () => {
+      port.launchEnv = { PATH: "/bin:/opt/bin:/usr/bin" };
+      port.runnables.add("/opt/bin/codex");
+      port.runnables.add("/usr/bin/codex");
+
+      await expect(service({ mode: "skip" }).locate("codex")).resolves.toBe(
+        "/opt/bin/codex",
+      );
+      await expect(service({ mode: "skip" }).locate("gh")).resolves.toBeNull();
+    });
+
+    it("looks only in the folders of the PATH that are absolute", async () => {
+      port.launchEnv = { PATH: "bin:/usr/bin" };
+      port.runnables.add("bin/codex");
+
+      await expect(
+        service({ mode: "skip" }).locate("codex"),
+      ).resolves.toBeNull();
+    });
+
+    it("waits for the login shell's PATH before it names a command missing", async () => {
+      const answer = deferred();
+      port.results.push(answer.promise);
+      port.runnables.add("/shell/bin/codex");
+      const target = service();
+
+      const missing = target.missing(["codex"]);
+      const located = target.locate("codex");
+      answer.resolve({ ok: true, env: { PATH: "/shell/bin" } });
+
+      await expect(missing).resolves.toStrictEqual([]);
+      await expect(located).resolves.toBe("/shell/bin/codex");
     });
   });
 });

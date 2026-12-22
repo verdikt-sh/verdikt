@@ -18,7 +18,9 @@ import type { GitReadInvocation } from "@repo/core/modules/git/adapters/git/git-
 import type {
   GitBaseRef,
   GitRepositoryInput,
+  GitTreeBlob,
   GitTreeFile,
+  GitTreeFileInput,
   GitTreeFilesInput,
 } from "@repo/core/modules/git/adapters/git/git.port";
 import type { RunOutput } from "@repo/core/modules/process/process.service";
@@ -114,6 +116,32 @@ export class GitTreeClient {
       path: file.path,
       text: textOf(blobs.get(file.object) ?? new Uint8Array(), input.maxBytes),
     }));
+  }
+
+  public async file(input: GitTreeFileInput): Promise<GitTreeBlob | null> {
+    const ran = await this.reads.read({
+      git: input.git,
+      args: ["ls-tree", "-z", "--full-tree", input.commit, "--", input.path],
+      cwd: input.root,
+    });
+    const entry = succeeded(ran)
+      ? treeEntriesOf(ran.output).find((found) => found.path === input.path)
+      : undefined;
+    if (entry === undefined) {
+      return null;
+    }
+    if (!isFileEntry(entry)) {
+      return { mode: isLinkEntry(entry) ? "link" : "other", bytes: null };
+    }
+    const blobs = await this.objects(input, [entry.object]);
+    const bytes = blobs?.get(entry.object);
+    if (bytes === undefined) {
+      return null;
+    }
+    return {
+      mode: "file",
+      bytes: bytes.length > input.maxBytes ? null : bytes,
+    };
   }
 
   private async visited(

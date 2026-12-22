@@ -1,18 +1,60 @@
 import { implement } from "@orpc/server";
 import type { HostContext } from "@repo/host/rpc/host.router";
 import {
+  toPauseRunCommand,
+  toRestartRunCommand,
+  toGetRunAgainQuery,
+  toRunAgainView,
+  toRunFlowAgainCommand,
+  toResumeRunCommand,
+  toSkipStepCommand,
+  toStopRunCommand,
+  toLeaveLaneOutCommand,
+  toAnswerStepCommand,
+  toApproveStepCommand,
+  toRejectStepCommand,
+  toCreateFlowFileCommand,
+  toDiscardLocalCommand,
+  toDiscardNewFlowCommand,
+  toFlowFileCreated,
+  toGetNewFlowQuery,
+  toFlowChangesRead,
+  toGetFlowChangesQuery,
+  toNewFlowRead,
   toFlowDetailRead,
+  toLocalDiscarded,
   toFlowGroups,
   toFlowList,
   toFlowOpened,
   toFlowRun,
   toFlowRunRead,
+  toFlowRunStepRead,
+  toFlowSuggested,
+  toSuggestFlowInputCommand,
+  toSuggestTrusted,
+  toTrustSuggestScriptCommand,
+  toFlowTrusted,
   toGetFlowQuery,
   toGetFlowRunQuery,
+  toGetFlowRunStepQuery,
+  toGetStepsOfRunQuery,
+  toGetWorkflowPhasesQuery,
+  toStepsOfRun,
   toListFlowGroupsQuery,
   toListFlowsQuery,
+  toListTaskRunsQuery,
+  toTaskRuns,
   toNextStepCommand,
+  toEnterStepOutputCommand,
+  toOneMoreRoundCommand,
+  toRerunStepCommand,
   toOpenFlowCommand,
+  toPrepareFlowQuery,
+  toStartCheck,
+  toStepHandled,
+  toStepRerun,
+  toTrustFlowScriptsCommand,
+  toWorkflowPhases,
 } from "@repo/host/rpc/mappers/flow.mapper";
 import { hostContract } from "@repo/sdk";
 
@@ -25,8 +67,70 @@ export const flowRouter = {
   run: os.flow.run.handler(async ({ context, input }) =>
     toFlowRunRead(await context.queryBus.execute(toGetFlowRunQuery(input))),
   ),
+  taskRuns: os.flow.taskRuns.handler(async ({ context, input }) =>
+    toTaskRuns(await context.queryBus.execute(toListTaskRunsQuery(input))),
+  ),
   next: os.flow.next.handler(async ({ context, input }) =>
     toFlowRun(await context.commandBus.execute(toNextStepCommand(input))),
+  ),
+  runStep: os.flow.runStep.handler(async ({ context, input }) =>
+    toFlowRunStepRead(
+      await context.queryBus.execute(toGetFlowRunStepQuery(input)),
+    ),
+  ),
+  stepsOfRun: os.flow.stepsOfRun.handler(async ({ context, input }) =>
+    toStepsOfRun(await context.queryBus.execute(toGetStepsOfRunQuery(input))),
+  ),
+  workflowPhases: os.flow.workflowPhases.handler(async ({ context, input }) =>
+    toWorkflowPhases(
+      await context.queryBus.execute(toGetWorkflowPhasesQuery(input)),
+    ),
+  ),
+  enterOutput: os.flow.enterOutput.handler(async ({ context, input }) =>
+    toStepHandled(
+      await context.commandBus.execute(toEnterStepOutputCommand(input)),
+    ),
+  ),
+  rerunStep: os.flow.rerunStep.handler(async ({ context, input }) =>
+    toStepRerun(await context.commandBus.execute(toRerunStepCommand(input))),
+  ),
+  oneMoreRound: os.flow.oneMoreRound.handler(async ({ context, input }) =>
+    toStepRerun(await context.commandBus.execute(toOneMoreRoundCommand(input))),
+  ),
+  answerStep: os.flow.answerStep.handler(async ({ context, input }) =>
+    toStepHandled(await context.commandBus.execute(toAnswerStepCommand(input))),
+  ),
+  approveStep: os.flow.approveStep.handler(async ({ context, input }) =>
+    toStepRerun(await context.commandBus.execute(toApproveStepCommand(input))),
+  ),
+  rejectStep: os.flow.rejectStep.handler(async ({ context, input }) =>
+    toStepHandled(await context.commandBus.execute(toRejectStepCommand(input))),
+  ),
+  skipStep: os.flow.skipStep.handler(async ({ context, input }) =>
+    toStepRerun(await context.commandBus.execute(toSkipStepCommand(input))),
+  ),
+  restartRun: os.flow.restartRun.handler(async ({ context, input }) =>
+    toStepRerun(await context.commandBus.execute(toRestartRunCommand(input))),
+  ),
+  pauseRun: os.flow.pauseRun.handler(async ({ context, input }) =>
+    toStepHandled(await context.commandBus.execute(toPauseRunCommand(input))),
+  ),
+  resumeRun: os.flow.resumeRun.handler(async ({ context, input }) =>
+    toStepRerun(await context.commandBus.execute(toResumeRunCommand(input))),
+  ),
+  runAgainView: os.flow.runAgainView.handler(async ({ context, input }) =>
+    toRunAgainView(await context.queryBus.execute(toGetRunAgainQuery(input))),
+  ),
+  runAgain: os.flow.runAgain.handler(async ({ context, input }) =>
+    toStepRerun(await context.commandBus.execute(toRunFlowAgainCommand(input))),
+  ),
+  stopRun: os.flow.stopRun.handler(async ({ context, input }) =>
+    toStepHandled(await context.commandBus.execute(toStopRunCommand(input))),
+  ),
+  leaveLaneOut: os.flow.leaveLaneOut.handler(async ({ context, input }) =>
+    toStepHandled(
+      await context.commandBus.execute(toLeaveLaneOutCommand(input)),
+    ),
   ),
   watchRuns: os.flow.watchRuns.handler(({ context, signal }) =>
     context.flows.watchRuns({ signal }),
@@ -42,5 +146,46 @@ export const flowRouter = {
   ),
   watchCatalog: os.flow.watchCatalog.handler(({ context, signal }) =>
     context.flows.watchCatalog({ signal }),
+  ),
+  prepare: os.flow.prepare.handler(async ({ context, input }) =>
+    toStartCheck(await context.queryBus.execute(toPrepareFlowQuery(input))),
+  ),
+  discardLocal: os.flow.discardLocal.handler(async ({ context, input }) =>
+    toLocalDiscarded(
+      await context.commandBus.execute(toDiscardLocalCommand(input)),
+    ),
+  ),
+  createFile: os.flow.createFile.handler(async ({ context, input }) =>
+    toFlowFileCreated(
+      await context.commandBus.execute(toCreateFlowFileCommand(input)),
+    ),
+  ),
+  newFlow: os.flow.newFlow.handler(async ({ context, input }) =>
+    toNewFlowRead(await context.queryBus.execute(toGetNewFlowQuery(input))),
+  ),
+  changes: os.flow.changes.handler(async ({ context, input }) =>
+    toFlowChangesRead(
+      await context.queryBus.execute(toGetFlowChangesQuery(input)),
+    ),
+  ),
+  discardNew: os.flow.discardNew.handler(async ({ context, input }) =>
+    toLocalDiscarded(
+      await context.commandBus.execute(toDiscardNewFlowCommand(input)),
+    ),
+  ),
+  trust: os.flow.trust.handler(async ({ context, input }) =>
+    toFlowTrusted(
+      await context.commandBus.execute(toTrustFlowScriptsCommand(input)),
+    ),
+  ),
+  suggest: os.flow.suggest.handler(async ({ context, input }) =>
+    toFlowSuggested(
+      await context.commandBus.execute(toSuggestFlowInputCommand(input)),
+    ),
+  ),
+  trustSuggest: os.flow.trustSuggest.handler(async ({ context, input }) =>
+    toSuggestTrusted(
+      await context.commandBus.execute(toTrustSuggestScriptCommand(input)),
+    ),
   ),
 };

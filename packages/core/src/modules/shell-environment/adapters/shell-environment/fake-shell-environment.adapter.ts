@@ -16,6 +16,7 @@ export class FakeShellEnvironmentAdapter implements ShellEnvironmentPort {
   public readonly reads: ShellReadInput[] = [];
   public readonly results: (ShellReadResult | Promise<ShellReadResult>)[] = [];
   public launchEnv: Record<string, string> = { PATH: "/usr/bin" };
+  public readonly runnables = new Set<string>();
 
   public context(): ShellContext {
     return { launchEnv: this.launchEnv, home: "/home/fake" };
@@ -34,5 +35,9 @@ export class FakeShellEnvironmentAdapter implements ShellEnvironmentPort {
       input.signal.addEventListener("abort", () => resolve(STOPPED));
     });
     return Promise.race([Promise.resolve(next), stopped]);
+  }
+
+  public runnable(path: string): Promise<boolean> {
+    return Promise.resolve(this.runnables.has(path));
   }
 }

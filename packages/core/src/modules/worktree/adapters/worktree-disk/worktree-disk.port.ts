@@ -63,6 +63,13 @@ export interface WorktreeResolveInput {
 
 export type FolderPresence = "present" | "missing" | "unknown";
 
+export interface LaneFolderInput {
+  taskWorktree: string;
+  path: string;
+}
+
+export type LaneFolderRemoval = "removed" | "refused" | "failed";
+
 export interface RemovalFactsInput {
   path: string;
   repoRoot: string;
@@ -127,6 +134,7 @@ export interface WorktreeDiskPort {
   probeFiles(input: WorktreeProbeInput): Promise<(Uint8Array | null)[]>;
   resolveFolder(input: WorktreeResolveInput): Promise<string | null>;
   presence(path: string): Promise<FolderPresence>;
+  removeLaneFolder(input: LaneFolderInput): Promise<LaneFolderRemoval>;
   realPath(path: string): Promise<string | null>;
   removalFacts(input: RemovalFactsInput): Promise<RemovalFacts>;
   keepDocuments(input: KeepDocumentsInput): Promise<KeptDocuments>;

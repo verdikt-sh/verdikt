@@ -94,20 +94,12 @@ export class NodeProcessAdapter implements ProcessPort, OnModuleInit {
   public async spawnCapturing(
     input: SpawnCapturingInput,
   ): Promise<CapturingProcess> {
-    const written = input.input;
     const child = this.launch(input, [
-      written === undefined ? "ignore" : "pipe",
+      input.input === undefined ? "ignore" : "pipe",
       "pipe",
       "pipe",
     ]);
-    if (written !== undefined) {
-      child.stdin?.on("error", (error: NodeJS.ErrnoException) => {
-        if (!isClosedInput(error)) {
-          this.logger.warn("process input failed", { err: error });
-        }
-      });
-      child.stdin?.end(written);
-    }
+    this.written(child, input.input);
     const stdout = this.capture(child.stdout, input.maxBytes);
     const stderr = this.capture(child.stderr, input.maxBytes);
     const started = await this.started(child);
@@ -120,7 +112,12 @@ export class NodeProcessAdapter implements ProcessPort, OnModuleInit {
   }
 
   public spawnFollowing(input: SpawnFollowingInput): Promise<SpawnedProcess> {
-    const child = this.launch(input, ["ignore", "pipe", "pipe"]);
+    const child = this.launch(input, [
+      input.input === undefined ? "ignore" : "pipe",
+      "pipe",
+      "pipe",
+    ]);
+    this.written(child, input.input);
     return this.started(child, this.followed(child, input.onOutput));
   }
 
@@ -185,6 +182,21 @@ export class NodeProcessAdapter implements ProcessPort, OnModuleInit {
 
   public bootTimeSeconds(): number {
     return Math.round(Date.now() / 1000 - uptime());
+  }
+
+  private written(
+    child: ChildProcess,
+    input: string | Uint8Array | undefined,
+  ): void {
+    if (input === undefined) {
+      return;
+    }
+    child.stdin?.on("error", (error: NodeJS.ErrnoException) => {
+      if (!isClosedInput(error)) {
+        this.logger.warn("process input failed", { err: error });
+      }
+    });
+    child.stdin?.end(input);
   }
 
   private followed(

@@ -93,6 +93,55 @@ describe("SkillService", () => {
     ).resolves.toEqual([]);
   });
 
+  describe("the file of a skill called by name", () => {
+    const WORK_TREE = "/worktrees/fix-login";
+
+    it("finds a project skill in the task's worktree, by the name its frontmatter gives", async () => {
+      bed = await bootSkills();
+      bed.disk.put(`${WORK_TREE}/.claude/skills`, [
+        { folder: "code-review", text: "---\nname: review\n---\nReview.\n" },
+      ]);
+
+      await expect(
+        bed.module.get(SkillService).fileOf("review", WORK_TREE),
+      ).resolves.toBe(`${WORK_TREE}/.claude/skills/code-review/SKILL.md`);
+    });
+
+    it("finds a personal skill, which wins over a project skill of the same name", async () => {
+      bed = await bootSkills();
+      bed.disk.put(`${WORK_TREE}/.claude/skills`, [
+        { folder: "tdd", text: "Project TDD.\n" },
+      ]);
+      bed.disk.put(`${IN_MEMORY_HOME}/.claude/skills`, [
+        { folder: "tdd", text: "Personal TDD.\n" },
+      ]);
+
+      await expect(
+        bed.module.get(SkillService).fileOf("tdd", WORK_TREE),
+      ).resolves.toBe(`${IN_MEMORY_HOME}/.claude/skills/tdd/SKILL.md`);
+    });
+
+    it("finds an organisation skill under the plugin's namespace", async () => {
+      bed = await bootSkills({ plugin: { namespace: "northwind" } });
+      bed.disk.put(`${PLUGIN_CLONE}/skills`, [{ folder: "review", text: "" }]);
+
+      await expect(
+        bed.module.get(SkillService).fileOf("northwind:review", null),
+      ).resolves.toBe(`${PLUGIN_CLONE}/skills/review/SKILL.md`);
+    });
+
+    it("finds no file for a skill it does not know, nor for a project skill without a worktree", async () => {
+      bed = await bootSkills();
+      bed.disk.put(`${WORK_TREE}/.claude/skills`, [
+        { folder: "deploy", text: "" },
+      ]);
+      const skills = bed.module.get(SkillService);
+
+      await expect(skills.fileOf("research", WORK_TREE)).resolves.toBeNull();
+      await expect(skills.fileOf("deploy", null)).resolves.toBeNull();
+    });
+  });
+
   describe("the level of a skill called by name", () => {
     it("tells a project skill, a personal one, which wins a shared name, and one it does not know", async () => {
       bed = await bootSkills({ plugin: { namespace: "northwind" } });

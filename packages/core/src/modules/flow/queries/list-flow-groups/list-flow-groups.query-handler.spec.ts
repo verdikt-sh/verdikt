@@ -1,6 +1,8 @@
+import { CreateFlowFileCommand } from "@repo/core/modules/flow/commands/create-flow-file/create-flow-file.command";
 import { ListFlowGroupsQuery } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.query";
 import {
   bootFlows,
+  createFlowTask,
   FAKE_HOME,
   FLOW_BED_ROOT,
   type FlowBed,
@@ -9,9 +11,11 @@ import {
   PLUGIN_CLONE,
   PLUGIN_ORGANISATION,
 } from "@repo/core/test-utils/organisation-plugin-testing";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const OTHER_ROOT = "/code/billing";
+const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
 
 describe("ListFlowGroupsQuery", () => {
   let bed: FlowBed;
@@ -85,11 +89,13 @@ describe("ListFlowGroupsQuery", () => {
         level: "project",
         repoPath: FLOW_BED_ROOT,
         stepCount: 2,
+        inputCount: 0,
         chain: ["research", "open-pr"],
         extension: ".yaml",
         launchable: false,
         problem: "Step 2 calls /open-pr, a skill this repo does not have.",
-        draft: false,
+        local: null,
+        isNew: false,
       },
     ]);
     expect(groups[0]?.flows[0]).toMatchObject({
@@ -150,6 +156,66 @@ describe("ListFlowGroupsQuery", () => {
         chain: [],
         problem: "Line 2: unknown key stpes. Did you mean steps?",
       },
+    ]);
+  });
+
+  it("lists a flow whose flow: step calls a flow nobody wrote with that problem, and a personal flow calling a project flow of its repo without one", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "final", text: "steps:\n  - skill: research\n" },
+      { name: "ship", text: "steps:\n  - flow: /final\n" },
+    ]);
+    bed.flowDisk.put(`${FAKE_HOME}/.verdikt/flows`, [
+      { name: "broken", text: "steps:\n  - flow: /missing\n" },
+      { name: "deploy", text: "steps:\n  - flow: /final\n" },
+    ]);
+
+    const { groups } = await bed.queries.execute(new ListFlowGroupsQuery());
+
+    expect(
+      groups.flatMap(({ flows }) =>
+        flows.map(({ name, problem }) => ({ name, problem })),
+      ),
+    ).toEqual([
+      { name: "final", problem: null },
+      { name: "ship", problem: null },
+      {
+        name: "broken",
+        problem:
+          "Line 2: step 1 runs /missing, a flow this repo does not have.",
+      },
+      { name: "deploy", problem: null },
+    ]);
+  });
+
+  it("counts the inputs a flow asks at launch, and none for a flow whose file has a problem", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      {
+        name: "ship",
+        text: [
+          "version: 2",
+          "inputs:",
+          "  goal: { type: prompt, required: true }",
+          "  issue: { type: [url, text] }",
+          "  base: { type: branch, default: main }",
+          "steps:",
+          "  - skill: research",
+          "",
+        ].join("\n"),
+      },
+      { name: "plain", text: "steps:\n  - skill: research\n" },
+      { name: "typo", text: "stpes:\n  - skill: research\n" },
+    ]);
+
+    const { groups } = await bed.queries.execute(new ListFlowGroupsQuery());
+
+    expect(
+      groups
+        .find((group) => group.repoPath === FLOW_BED_ROOT)
+        ?.flows.map(({ name, inputCount }) => ({ name, inputCount })),
+    ).toEqual([
+      { name: "plain", inputCount: 0 },
+      { name: "ship", inputCount: 3 },
+      { name: "typo", inputCount: 0 },
     ]);
   });
 
@@ -215,11 +281,13 @@ describe("ListFlowGroupsQuery with the organisation plugin", () => {
         level: "organisation",
         repoPath: null,
         stepCount: 1,
+        inputCount: 0,
         chain: ["northwind:review"],
         extension: ".yaml",
         launchable: true,
         problem: null,
-        draft: false,
+        local: null,
+        isNew: false,
       },
     ]);
     expect(groups[1]?.flows[0]).toMatchObject({
@@ -235,5 +303,53 @@ describe("ListFlowGroupsQuery with the organisation plugin", () => {
     const { groups } = await bed.queries.execute(new ListFlowGroupsQuery());
 
     expect(groups.map(({ kind }) => kind)).toEqual(["personal"]);
+  });
+});
+
+describe("a flow made in Verdikt", () => {
+  let bed: FlowBed;
+
+  beforeEach(async () => {
+    bed = await bootFlows();
+  });
+
+  afterEach(async () => {
+    await bed.module.close();
+  });
+
+  async function isNew(): Promise<boolean | undefined> {
+    const { groups } = await bed.queries.execute(new ListFlowGroupsQuery());
+    return groups[0]?.flows[0]?.isNew;
+  }
+
+  it("is new from its creation until its first launch", async () => {
+    await bed.commands.execute(
+      new CreateFlowFileCommand({
+        repoId: bed.repoId,
+        level: "personal",
+        name: "triage",
+      }),
+    );
+    bed.flowDisk.put(`${FAKE_HOME}/.verdikt/flows`, [
+      { name: "triage", text: "steps:\n  - skill: open-pr\n" },
+    ]);
+    bed.skillDisk.put(`${FAKE_HOME}/.claude/skills`, [
+      { folder: "open-pr", text: "" },
+    ]);
+
+    await expect(isNew()).resolves.toBe(true);
+
+    await createFlowTask(bed, {
+      inputs: null,
+      from: "base",
+      orgId: null,
+      id: TASK_ID,
+      prompt: "/triage",
+      session: firstSessionOf(TASK_ID),
+    });
+
+    await vi.waitFor(async () => {
+      await expect(isNew()).resolves.toBe(false);
+    });
   });
 });

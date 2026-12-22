@@ -1,7 +1,7 @@
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 import { Inject, Injectable } from "@nestjs/common";
-import { EventBus } from "@nestjs/cqrs";
 import {
   GitMissingException,
   GitTooOldException,
@@ -24,7 +24,6 @@ import {
 import { BranchNameDomainService } from "@repo/core/modules/worktree/domain/services/branch-name/branch-name.domain-service";
 import { WorktreePathDomainService } from "@repo/core/modules/worktree/domain/services/worktree-path/worktree-path.domain-service";
 import { WorktreeRemovalDomainService } from "@repo/core/modules/worktree/domain/services/worktree-removal/worktree-removal.domain-service";
-import { WorktreeReadyEvent } from "@repo/core/modules/worktree/domain/worktree/worktree-ready.event";
 import {
   WorktreeAggregate,
   type WorktreeFailure,
@@ -43,6 +42,13 @@ export interface CreateWorktreeInput {
   prompt: string;
   lockedCopies?: LockedCopiesProvider;
   lockedFolder?: string | null;
+}
+
+export interface CheckoutTaskInput extends Pick<
+  CreateWorktreeInput,
+  "taskId" | "repoId" | "repoRoot"
+> {
+  branch: string | null;
 }
 
 interface RepositoryFacts {
@@ -64,6 +70,10 @@ const NO_FACTS: RepositoryFacts = {
   entries: [],
 };
 
+const DETACHED = "HEAD";
+
+const FIRST_NAME_WAIT_MS = 1000;
+
 @Injectable()
 export class WorktreeCreationService {
   private readonly logger: LoggerPort;
@@ -76,12 +86,38 @@ export class WorktreeCreationService {
     private readonly branchName: BranchNameDomainService,
     private readonly paths: WorktreePathDomainService,
     private readonly clock: ClockService,
-    private readonly events: EventBus,
     private readonly guard: WorktreeRemovalDomainService,
     private readonly lockedCopies: WorktreeLockedCopiesService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "worktree" });
+  }
+
+  public async firstName(root: string): Promise<string> {
+    const stop = new AbortController();
+    const userName = await Promise.race([
+      this.git.userName(root).catch(() => null),
+      delay(FIRST_NAME_WAIT_MS, null, { signal: stop.signal }).catch(
+        () => null,
+      ),
+    ]);
+    stop.abort();
+    return this.branchName.firstName({
+      userName,
+      osUserName: this.disk.osUserName(),
+    });
+  }
+
+  public async failInterrupted(): Promise<void> {
+    const left = await this.worktrees.findCreating();
+    if (left.length === 0) {
+      return;
+    }
+    const at = this.clock.now();
+    for (const worktree of left) {
+      worktree.fail("interrupted", at);
+    }
+    await this.worktrees.save(left);
   }
 
   public async build(
@@ -130,11 +166,20 @@ export class WorktreeCreationService {
       worktree.fail(failure, this.clock.now());
     }
     await this.worktrees.save(worktree);
-    if (worktree.isReady()) {
-      this.events.publish(
-        new WorktreeReadyEvent(input.taskId, input.repoRoot, path),
-      );
-    }
+    return worktree;
+  }
+
+  public async onCheckout(
+    input: CheckoutTaskInput,
+  ): Promise<WorktreeAggregate> {
+    const worktree = WorktreeAggregate.onCheckout({
+      taskId: input.taskId,
+      repoId: input.repoId,
+      path: input.repoRoot,
+      branch: input.branch ?? DETACHED,
+      at: this.clock.now(),
+    });
+    await this.worktrees.save(worktree);
     return worktree;
   }
 

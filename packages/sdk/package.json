@@ -16,11 +16,16 @@
     "./electron-client": "./src/electron-client.ts",
     "./exception-codes": "./src/exception-codes.ts",
     "./notification": "./src/notification.contract.ts",
+    "./repo": "./src/repo.contract.ts",
+    "./session": "./src/session.contract.ts",
     "./storage-alert-words": "./src/storage-alert-words.ts",
     "./terminal-channel": "./src/terminal-channel.ts",
+    "./task": "./src/task.contract.ts",
     "./task-panel": "./src/task-panel.contract.ts",
     "./task-title": "./src/task-title.ts",
-    "./uuid-v7": "./src/uuid-v7.ts"
+    "./uuid-v7": "./src/uuid-v7.ts",
+    "./variant": "./src/variant.contract.ts",
+    "./variant-path": "./src/variant-path.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

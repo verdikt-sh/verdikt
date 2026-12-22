@@ -45,6 +45,8 @@ vi.mock("~/lib/host", async (importOriginal) => {
         set: () => new Promise(() => undefined),
       },
       task: {
+        create: () => new Promise(() => undefined),
+        worktreePresence: () => new Promise(() => undefined),
         archive: () => new Promise(() => undefined),
         archiveSettled: () => new Promise(() => undefined),
         restore: () => new Promise(() => undefined),
@@ -66,8 +68,16 @@ vi.mock("~/lib/host", async (importOriginal) => {
         list: () => new Promise(() => undefined),
         openTask: () => new Promise(() => undefined),
       },
+      repo: { list: () => new Promise(() => undefined) },
       claudeCode: { find: () => new Promise(() => undefined) },
       team: { putDown: () => new Promise(() => undefined) },
+      flow: {
+        list: () => new Promise(() => undefined),
+        taskRuns: () => new Promise(() => undefined),
+        run: () => new Promise(() => undefined),
+        next: () => new Promise(() => undefined),
+        rerunStep: () => new Promise(() => undefined),
+      },
     } as never),
   };
 });

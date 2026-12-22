@@ -1,3 +1,4 @@
+import type { OpenAgentFileInput } from "@repo/sdk/repo";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { orpc } from "~/lib/host";
@@ -19,5 +20,13 @@ export function useAddRepo() {
               queryKey: orpc.team.pickUpRepo.key(),
             }),
           ]),
+  });
+}
+
+export function useOpenAgentFile() {
+  return useMutation({
+    mutationKey: orpc.repo.openAgentFile.mutationKey(),
+    mutationFn: (input: OpenAgentFileInput) =>
+      orpc.repo.openAgentFile.call(input),
   });
 }

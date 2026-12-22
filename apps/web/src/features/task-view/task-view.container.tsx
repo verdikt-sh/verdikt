@@ -1,4 +1,4 @@
-import type { Task, TaskState, WorktreePresence } from "@repo/sdk";
+import type { Task, TaskRun, TaskState, WorktreePresence } from "@repo/sdk";
 import { TASK_TITLE_LENGTH } from "@repo/sdk/task-title";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
@@ -11,6 +11,7 @@ import {
 } from "~/api/comment.queries";
 import { useNotShared } from "~/api/document-sharing.queries";
 import { useDocumentList } from "~/api/document.queries";
+import { useTaskRuns } from "~/api/flow.queries";
 import { useMemberTask } from "~/api/member-task.queries";
 import { useAnyConnection } from "~/api/server.queries";
 import { useRenameTask } from "~/api/task.mutations";
@@ -22,6 +23,11 @@ import { Page, PageHeader, PageTitle } from "~/components/app-shell/page";
 import { TaskOpenIn } from "~/components/app-shell/task-open-in";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { DocumentList } from "~/features/task-view/components/document-list";
+import {
+  FlowRunLine,
+  type GraphAskProps,
+} from "~/features/task-view/components/flow-run-line";
+import { HeaderOutputs } from "~/features/task-view/components/header-outputs";
 import { MemberDocumentList } from "~/features/task-view/components/member-document-list";
 import { MemberOwner } from "~/features/task-view/components/member-owner";
 import { SessionList } from "~/features/task-view/components/session-list";
@@ -36,10 +42,12 @@ import { TaskViewColumns } from "~/features/task-view/components/task-view-colum
 import { WorktreeMissing } from "~/features/task-view/components/worktree-missing";
 import { useViewPosition } from "~/features/task-view/hooks/use-view-position";
 import { useArchiveRequestActions } from "~/hooks/use-archive-request";
+import { useFlowEntries } from "~/hooks/use-flow-entries";
 import { useMoveToOrganisation } from "~/hooks/use-move-to-organisation";
 import { useNow } from "~/hooks/use-now";
 import { useRestore } from "~/hooks/use-restore";
 import { useSharingPause } from "~/hooks/use-sharing-pause";
+import { useShortcut } from "~/hooks/use-shortcut";
 import { useTaskRunning } from "~/hooks/use-task-running";
 import { useTurnTaskWithNotice } from "~/hooks/use-turn-task";
 import { copyBranch } from "~/lib/copy-branch";
@@ -59,7 +67,7 @@ import {
   pickedUpTurns,
 } from "~/lib/picked-up-task";
 import { canArchive } from "~/lib/row-actions";
-import { documentViewOf } from "~/lib/task-view-search";
+import { documentViewOf, type GraphAsk } from "~/lib/task-view-search";
 import { worktreeFailureMessage } from "~/lib/worktree-failure";
 
 export function TaskViewContainer({ question }: { question: React.ReactNode }) {
@@ -75,6 +83,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
     from: "/_app/tasks/$taskId/",
     select: (search) => search.rename,
   });
+  const graphAsk = useGraphAsk();
   const navigate = useNavigate();
   const taskList = useTaskList();
   const task =
@@ -92,6 +101,12 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
   const notShared = useNotShared(taskId);
   const openComments = useOpenCommentCounts(taskId, {
     enabled: task !== null && !pickedUp,
+  });
+  const runs = useTaskRuns([taskId]);
+  const shownRun = shownRunOf(runs);
+  const flowEntries = useFlowEntries({ taskId, sessionId: null }, runs);
+  useShortcut("next-flow-step", () => {
+    flowEntries.run("next-step");
   });
   const turnTask = useTurnTaskWithNotice();
   const agentLaunchBlock = useAgentLaunchBlock();
@@ -159,6 +174,8 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
           onMoveToOrganisation={(target) => {
             moves.move(task.id, target);
           }}
+          flowEntries={flowEntries.entries}
+          onFlowEntry={flowEntries.run}
         />
       </HeaderPortal>
       <main
@@ -190,6 +207,20 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
                 />
               ))}
           </TaskMeta>
+          <HeaderOutputs run={shownRun} />
+          <LastRunLine
+            run={shownRun}
+            graphAsk={graphAsk}
+            onGraphAsked={() => {
+              void navigate({
+                to: "/tasks/$taskId",
+                params: { taskId },
+                search: ({ graph: _graph, graphStep: _step, ...search }) =>
+                  search,
+                replace: true,
+              });
+            }}
+          />
           {task.worktree.status === "ready" ? (
             <TaskViewColumns
               main={
@@ -222,6 +253,8 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
                   taskOff={showsOff(task, isMissing(presence))}
                   newSessionDisabledReason={agentLaunchBlock}
                   ended={pickedUpEndingOf(task)}
+                  runs={runs}
+                  shown={shownRun}
                   now={new Date(taskList.dataUpdatedAt)}
                 />
               }
@@ -233,6 +266,39 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
         {question}
       </main>
     </>
+  );
+}
+
+function useGraphAsk(): GraphAsk | null {
+  const graphAsked = useSearch({
+    from: "/_app/tasks/$taskId/",
+    select: (search) => search.graph === true,
+  });
+  const graphStep = useSearch({
+    from: "/_app/tasks/$taskId/",
+    select: (search) => search.graphStep ?? null,
+  });
+  return graphAsked ? { step: graphStep } : null;
+}
+
+function shownRunOf(runs: readonly TaskRun[]): TaskRun | null {
+  return runs.at(-1) ?? null;
+}
+
+function LastRunLine({
+  run,
+  graphAsk,
+  onGraphAsked,
+}: GraphAskProps & { run: TaskRun | null }) {
+  const now = useNow();
+  return run === null ? null : (
+    <FlowRunLine
+      taskId={run.taskId}
+      run={run}
+      now={now}
+      graphAsk={graphAsk}
+      onGraphAsked={onGraphAsked}
+    />
   );
 }
 

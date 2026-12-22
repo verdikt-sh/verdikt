@@ -32,6 +32,23 @@ const ADDED = "0190a3c2-7b1e-7c00-9000-000000000002";
 const ROOT = "/code/platform";
 const SHIP_TEXT =
   "description: Research then implement\nsteps:\n  - skill: research\n  - skill: implement\n";
+const CHECK = "#!/bin/sh\nexit 0\n";
+const CHECKED_TEXT =
+  "steps:\n  - run: ./scripts/check.sh\n  - skill: implement\n";
+const ASKED_TEXT = [
+  "version: 2",
+  "steps:",
+  "  - id: scope",
+  "    ask: Which scope?",
+  "    fields:",
+  "      note: { type: text }",
+  "    next:",
+  "      go: implement",
+  "      stop: end",
+  "  - skill: implement",
+  "    confirm: true",
+  "",
+].join("\n");
 const SILENT_KEYCHAIN = {
   encrypt: () => Promise.resolve(null),
   decrypt: () => Promise.resolve(null),
@@ -114,7 +131,7 @@ describe("the flow routes", () => {
           stepCount: 2,
           launchable: true,
           problem: null,
-          draft: false,
+          local: null,
         },
         {
           id: "personal::solo",
@@ -126,7 +143,7 @@ describe("the flow routes", () => {
           stepCount: 1,
           launchable: false,
           problem: "Step 1 calls /deploy, a skill this repo does not have.",
-          draft: false,
+          local: null,
         },
       ],
     });
@@ -152,33 +169,52 @@ describe("the flow routes", () => {
       value: { sessionId: SESSION, stepStartWaiting: false },
     });
     await expect(client.flow.run({ sessionId: SESSION })).resolves.toEqual({
+      runId: expect.any(String),
+      status: "running",
       flowName: "ship",
+      source: { kind: "working-tree" },
       steps: [
         {
+          kind: "skill",
           skill: "research",
           args: null,
           prompt: "/research add a button",
           transition: "waits",
+          status: "running",
+          round: 0,
         },
         {
+          kind: "skill",
           skill: "implement",
           args: null,
           prompt: "/implement add a button",
           transition: "waits",
+          status: null,
+          round: 0,
         },
       ],
+      seq: 0,
       stepIndex: 0,
+      round: 0,
+      stop: null,
+      paused: false,
+      suspension: null,
       done: false,
-      nextSessionId: null,
+      upcoming: 1,
+      next: null,
+      missing: [],
+      answer: null,
+      parent: null,
     });
     const ended = await client.flow.next({ sessionId: SESSION, fromStep: 0 });
     expect(ended).toEqual(
       expect.objectContaining({
+        status: "running",
         stepIndex: 0,
-        nextSessionId: expect.any(String),
+        next: { kind: "session", sessionId: expect.any(String) },
       }),
     );
-    const nextId = ended.nextSessionId ?? "";
+    const nextId = ended.next?.kind === "session" ? ended.next.sessionId : "";
     await expect(changes.next()).resolves.toEqual({
       done: false,
       value: { sessionId: SESSION, stepStartWaiting: false },
@@ -189,11 +225,181 @@ describe("the flow routes", () => {
     });
     await expect(client.flow.run({ sessionId: nextId })).resolves.toEqual(
       expect.objectContaining({
+        runId: ended.runId,
         stepIndex: 1,
         done: true,
-        nextSessionId: null,
+        next: null,
       }),
     );
+    await expect(
+      client.flow.runStep({ runId: ended.runId, seq: 1 }),
+    ).resolves.toEqual({
+      run: expect.objectContaining({ runId: ended.runId, stepIndex: 1 }),
+      seq: 1,
+      taskId: TASK,
+    });
+    await expect(
+      client.flow.runStep({ runId: "no-such-run", seq: 0 }),
+    ).resolves.toBeNull();
+    await expect(client.flow.taskRuns({ taskIds: [TASK] })).resolves.toEqual({
+      runs: [
+        {
+          taskId: TASK,
+          runId: ended.runId,
+          flowName: "ship",
+          number: 1,
+          keptFrom: null,
+          numbered: false,
+          status: "running",
+          stepIndex: 1,
+          stepCount: 2,
+          steps: [
+            {
+              seq: 0,
+              stepId: "research",
+              round: 0,
+              looped: false,
+              kept: false,
+              status: "success",
+              target: { kind: "session", sessionId: SESSION },
+              item: null,
+              variants: null,
+              keepFailure: null,
+              lane: null,
+              workspace: "shared",
+              merge: null,
+              join: null,
+              resolving: null,
+              agent: "claude",
+              workflow: null,
+              sub: null,
+            },
+            {
+              seq: 1,
+              stepId: "implement",
+              round: 0,
+              looped: false,
+              kept: false,
+              status: "running",
+              target: { kind: "session", sessionId: nextId },
+              item: null,
+              variants: null,
+              keepFailure: null,
+              lane: null,
+              workspace: "shared",
+              merge: null,
+              join: null,
+              resolving: null,
+              agent: "claude",
+              workflow: null,
+              sub: null,
+            },
+          ],
+          outputs: [],
+          agent: "claude",
+        },
+      ],
+    });
+    await expect(
+      client.flow.stepsOfRun({ runId: ended.runId }),
+    ).resolves.toEqual({
+      startedAt: expect.any(String),
+      base: null,
+      steps: [
+        {
+          id: "research",
+          does: "research",
+          next: [{ answer: null, to: "implement", taken: true }],
+          status: "success",
+          session: "new",
+          max: null,
+          agent: "claude",
+          stepRuns: [
+            {
+              seq: 0,
+              stepId: "research",
+              round: 0,
+              looped: false,
+              kept: false,
+              status: "success",
+              target: { kind: "session", sessionId: SESSION },
+              item: null,
+              variants: null,
+              keepFailure: null,
+              lane: null,
+              workspace: "shared",
+              merge: null,
+              join: null,
+              resolving: null,
+              outputs: [],
+              answer: null,
+              startedAt: expect.any(String),
+              endedAt: expect.any(String),
+              agent: "claude",
+              workflow: null,
+            },
+          ],
+        },
+        {
+          id: "implement",
+          does: "implement",
+          next: [{ answer: null, to: null, taken: false }],
+          status: "running",
+          session: "new",
+          max: null,
+          agent: "claude",
+          stepRuns: [
+            expect.objectContaining({
+              seq: 1,
+              target: { kind: "session", sessionId: nextId },
+              endedAt: null,
+            }),
+          ],
+        },
+      ],
+    });
+    await expect(
+      client.flow.stepsOfRun({ runId: "no-such-run" }),
+    ).resolves.toBeNull();
+    await expect(
+      client.flow.workflowPhases({ runId: ended.runId, seq: 0 }),
+    ).resolves.toEqual({ phases: [] });
+    await expect(
+      client.flow.enterOutput({
+        runId: ended.runId,
+        seq: 1,
+        key: "pr_url",
+        value: "https://github.com/acme/platform/pull/7",
+      }),
+    ).resolves.toEqual({ handled: false });
+    await expect(
+      client.script.refreshOutput({
+        runId: ended.runId,
+        seq: 0,
+        key: "pr_url",
+      }),
+    ).resolves.toEqual({ answer: null });
+    await expect(
+      client.flow.rerunStep({ runId: ended.runId, seq: 1 }),
+    ).resolves.toEqual({ target: null });
+    await expect(
+      client.flow.oneMoreRound({ runId: ended.runId, seq: 1 }),
+    ).resolves.toEqual({ target: null });
+    await expect(
+      client.flow.enterOutput({
+        runId: ended.runId,
+        seq: 1,
+        key: "notes",
+        value: "x".repeat(64 * 1024 + 1),
+      }),
+    ).rejects.toThrow("FLOW.VALUE_REFUSED");
+    const field = { repoId, flow: "ship", input: "issue" };
+    await expect(
+      client.flow.suggest({ ...field, query: "login" }),
+    ).resolves.toEqual({ answer: null });
+    await expect(
+      client.flow.trustSuggest({ ...field, fingerprint: "sha256:none" }),
+    ).resolves.toEqual({ trusted: false });
     const [task] = (await client.task.list()).tasks;
     expect(task?.sessions.map(({ id }) => id).toSorted()).toEqual(
       [SESSION, nextId].toSorted(),
@@ -221,13 +427,349 @@ describe("the flow routes", () => {
       ...CHOICES,
     });
 
-    expect(added.title).toBe("/research the logout");
+    expect(added.session?.title).toBe("/research the logout");
+    expect(added.flowStep).toBeNull();
     await vi.waitFor(async () => {
       await expect(client.flow.run({ sessionId: ADDED })).resolves.toEqual(
         expect.objectContaining({ flowName: "ship", stepIndex: 0 }),
       );
     });
     await expect(client.flow.run({ sessionId: SESSION })).resolves.toBeNull();
+  });
+
+  it("asks once about the script a flow starts with, approves it, and creates the task on that step", async () => {
+    fakeFlowDiskOf(app).put(`${ROOT}/.verdikt/flows`, [
+      { name: "checked", text: CHECKED_TEXT },
+    ]);
+    fakeFlowDiskOf(app).putScripts(ROOT, { "scripts/check.sh": CHECK });
+    const launch = { repoId, prompt: "/checked the logout", ...CHOICES };
+
+    const { missing, questions } = await client.flow.prepare(launch);
+
+    expect(missing).toEqual([]);
+    expect(questions).toEqual([
+      expect.objectContaining({
+        level: "project",
+        root: ROOT,
+        script: "scripts/check.sh",
+        reason: "new",
+        content: CHECK,
+        diff: null,
+      }),
+    ]);
+    await expect(client.flow.trust({ ...launch, questions })).resolves.toEqual({
+      trusted: 1,
+    });
+    await expect(client.flow.prepare(launch)).resolves.toEqual({
+      flow: "checked",
+      refused: null,
+      missing: [],
+      secrets: [],
+      signIns: [],
+      questions: [],
+    });
+    const created = await client.task.create({
+      orgId: null,
+      id: TASK,
+      prompt: "/checked the logout",
+      repoId,
+      session: { id: SESSION, ...CHOICES },
+    });
+    expect(created.sessions).toEqual([]);
+    expect(created.flowStep).toEqual({
+      kind: "step",
+      runId: expect.any(String),
+      seq: 0,
+    });
+  });
+
+  it("writes a flow step of a run whole, with the flow it runs", async () => {
+    fakeFlowDiskOf(app).put(`${ROOT}/.verdikt/flows`, [
+      {
+        name: "release",
+        text: "steps:\n  - skill: research\n  - flow: /final\n",
+      },
+      { name: "final", text: "steps:\n  - skill: implement\n" },
+    ]);
+    await client.task.create({
+      orgId: null,
+      id: TASK,
+      prompt: "/release the logout",
+      repoId,
+      session: { id: SESSION, ...CHOICES },
+    });
+
+    const run = await client.flow.run({ sessionId: SESSION });
+
+    expect(run?.steps[1]).toEqual({
+      kind: "flow",
+      id: "final",
+      flow: "final",
+      foreach: false,
+      transition: "goes-on",
+      outputs: {},
+      status: null,
+      round: 0,
+    });
+  });
+
+  it("writes the child run a flow: step plays, and the flow: step a sub-step plays in", async () => {
+    fakeFlowDiskOf(app).put(`${ROOT}/.verdikt/flows`, [
+      {
+        name: "release",
+        text: "steps:\n  - skill: research\n  - flow: /final\n",
+      },
+      { name: "final", text: "steps:\n  - skill: implement\n" },
+    ]);
+    await client.task.create({
+      orgId: null,
+      id: TASK,
+      prompt: "/release the logout",
+      repoId,
+      session: { id: SESSION, ...CHOICES },
+    });
+    const { runId } = await client.flow.next({
+      sessionId: SESSION,
+      fromStep: 0,
+    });
+
+    const final = await vi.waitFor(async () => {
+      const { runs } = await client.flow.taskRuns({ taskIds: [TASK] });
+      const sub = runs[0]?.steps[1]?.sub ?? null;
+      expect(sub?.steps).toHaveLength(1);
+      return { runs, sub };
+    });
+
+    expect(final.runs.map((run) => run.runId)).toEqual([runId]);
+    expect(final.runs[0]?.steps[0]?.sub).toBeNull();
+    expect(final.sub).toEqual({
+      runId: expect.any(String),
+      flowName: "final",
+      status: "running",
+      stepIndex: 0,
+      stepCount: 1,
+      steps: [
+        {
+          seq: 0,
+          stepId: "implement",
+          round: 0,
+          looped: false,
+          status: "running",
+          target: { kind: "session", sessionId: expect.any(String) },
+          item: null,
+          kept: false,
+          variants: null,
+          keepFailure: null,
+          lane: null,
+          workspace: "shared",
+          merge: null,
+          join: null,
+          resolving: null,
+          agent: "claude",
+          workflow: null,
+        },
+      ],
+    });
+    const read = await client.flow.runStep({
+      runId: final.sub?.runId ?? "",
+      seq: 0,
+    });
+    expect(read?.run.parent).toEqual({
+      runId,
+      flowName: "release",
+      stepId: "final",
+      stepIndex: 1,
+      stepCount: 2,
+    });
+  });
+
+  it("suspends a run on an ask step until its answer, then on a confirm step until its approval", async () => {
+    fakeFlowDiskOf(app).put(`${ROOT}/.verdikt/flows`, [
+      { name: "asked", text: ASKED_TEXT },
+    ]);
+    const created = await client.task.create({
+      orgId: null,
+      id: TASK,
+      prompt: "/asked the logout",
+      repoId,
+      session: { id: SESSION, ...CHOICES },
+    });
+    const runId =
+      created.flowStep?.kind === "step" ? created.flowStep.runId : "";
+
+    const asked = await client.flow.runStep({ runId, seq: 0 });
+
+    expect(asked?.run).toEqual(
+      expect.objectContaining({
+        status: "suspended",
+        suspension: {
+          kind: "ask",
+          question: "Which scope?",
+          fields: [
+            {
+              name: "note",
+              type: "text",
+              label: null,
+              required: false,
+              options: [],
+            },
+          ],
+          buttons: ["go", "stop"],
+          continues: false,
+          notify: null,
+        },
+      }),
+    );
+    await expect(
+      client.flow.answerStep({ runId, seq: 0, answer: "maybe", fields: {} }),
+    ).resolves.toEqual({ handled: false });
+    await expect(
+      client.flow.answerStep({
+        runId,
+        seq: 0,
+        answer: "go",
+        fields: { note: "only the logout" },
+      }),
+    ).resolves.toEqual({ handled: true });
+    await expect(client.flow.runStep({ runId, seq: 1 })).resolves.toEqual(
+      expect.objectContaining({
+        run: expect.objectContaining({
+          status: "suspended",
+          suspension: {
+            kind: "approval",
+            payload: "/implement the logout",
+            notify: null,
+          },
+        }),
+      }),
+    );
+    const approved = await client.flow.approveStep({ runId, seq: 1 });
+    expect(approved.target).toEqual({
+      kind: "session",
+      sessionId: expect.any(String),
+    });
+    await expect(client.flow.rejectStep({ runId, seq: 1 })).resolves.toEqual({
+      handled: false,
+    });
+  });
+
+  it("pauses, resumes, stops and restarts a run, and skips none of its steps while one runs", async () => {
+    await client.task.create({
+      orgId: null,
+      id: TASK,
+      prompt: "/ship add a button",
+      repoId,
+      session: { id: SESSION, ...CHOICES },
+    });
+    const runId = (await client.flow.run({ sessionId: SESSION }))?.runId ?? "";
+
+    await expect(client.flow.pauseRun({ runId })).resolves.toEqual({
+      handled: true,
+    });
+    await expect(client.flow.run({ sessionId: SESSION })).resolves.toEqual(
+      expect.objectContaining({ paused: true, stop: null }),
+    );
+    await expect(client.flow.resumeRun({ runId })).resolves.toEqual({
+      target: { kind: "session", sessionId: SESSION },
+    });
+    await expect(client.flow.skipStep({ runId, seq: 0 })).resolves.toEqual({
+      target: null,
+    });
+    await expect(
+      client.flow.restartRun({ runId, index: 0, args: null }),
+    ).resolves.toEqual({ target: null });
+
+    await expect(client.flow.stopRun({ runId })).resolves.toEqual({
+      handled: true,
+    });
+    await expect(client.flow.run({ sessionId: SESSION })).resolves.toEqual(
+      expect.objectContaining({ status: "canceled", paused: false }),
+    );
+
+    const restarted = await client.flow.restartRun({
+      runId,
+      index: 0,
+      args: "the logout button",
+    });
+    const again =
+      restarted.target?.kind === "session" ? restarted.target.sessionId : "";
+    await expect(client.flow.run({ sessionId: again })).resolves.toEqual(
+      expect.objectContaining({
+        status: "running",
+        seq: 1,
+        round: 1,
+        steps: [
+          expect.objectContaining({
+            args: "the logout button",
+            prompt: "/research the logout button",
+          }),
+          expect.objectContaining({ status: null }),
+        ],
+      }),
+    );
+  });
+
+  it("leaves no lane out of a run whose merge holds no conflict", async () => {
+    await client.task.create({
+      orgId: null,
+      id: TASK,
+      prompt: "/ship add a button",
+      repoId,
+      session: { id: SESSION, ...CHOICES },
+    });
+    const runId = (await client.flow.run({ sessionId: SESSION }))?.runId ?? "";
+
+    await expect(
+      client.flow.leaveLaneOut({ runId, seq: 1, lane: "docs" }),
+    ).resolves.toEqual({ handled: false });
+    await expect(client.flow.run({ sessionId: SESSION })).resolves.toEqual(
+      expect.objectContaining({ status: "running" }),
+    );
+  });
+
+  it("shows what a run started again keeps, starts it, and numbers it among the task's runs", async () => {
+    await client.task.create({
+      orgId: null,
+      id: TASK,
+      prompt: "/ship add a button",
+      repoId,
+      session: { id: SESSION, ...CHOICES },
+    });
+    const runId = (await client.flow.run({ sessionId: SESSION }))?.runId ?? "";
+    await client.flow.stopRun({ runId });
+
+    const view = await client.flow.runAgainView({ runId, from: "base" });
+    const started = await client.flow.runAgain({
+      runId,
+      from: "base",
+      ab: null,
+    });
+
+    expect(view).toEqual(
+      expect.objectContaining({
+        runId,
+        flowName: "ship",
+        number: 2,
+        refused: null,
+        flowGone: false,
+        unchanged: false,
+        ab: null,
+      }),
+    );
+    expect(view.rows.map(({ kept, reason }) => [kept, reason])).toEqual([
+      [false, "unfinished"],
+      [false, "after"],
+    ]);
+    expect(started.target?.kind).toBe("session");
+    const { runs } = await client.flow.taskRuns({ taskIds: [TASK] });
+    expect(
+      runs.map(({ number, status, numbered }) => [number, status, numbered]),
+    ).toEqual(
+      expect.arrayContaining([
+        [1, "canceled", true],
+        [2, "running", true],
+      ]),
+    );
   });
 
   it("groups the flows by place, with the chain of skills of each", async () => {
@@ -241,6 +783,7 @@ describe("the flow routes", () => {
           flows: [
             expect.objectContaining({
               id: `project:${ROOT}:ship`,
+              inputCount: 0,
               chain: ["research", "implement"],
             }),
           ],
@@ -261,22 +804,39 @@ describe("the flow routes", () => {
     });
   });
 
-  it("reads a flow, its edit address on GitHub when its repo is cloned from there, and opens its file in the default editor", async () => {
+  it("reads a flow, a project flow at its base, and opens its file in the default editor", async () => {
     await expect(client.flow.get({ id: "personal::solo" })).resolves.toEqual(
       expect.objectContaining({
         id: "personal::solo",
-        editUrl: null,
         path: "~/.verdikt/flows/solo.yaml",
         defaults: { model: null, effort: null, permissions: null },
+        inputs: [],
         steps: [
           {
+            id: "deploy",
+            kind: "skill",
+            next: [{ to: null, answer: null }],
             skill: "deploy",
             args: null,
             description: null,
             transition: "waits",
             model: null,
             effort: null,
+            variantStep: false,
+            listInput: null,
             problem: "Step 1 calls /deploy, a skill this repo does not have.",
+            place: {
+              line: 2,
+              column: null,
+              excerpt: [
+                { number: 1, text: "steps:", mark: null },
+                {
+                  number: 2,
+                  text: "  - skill: deploy",
+                  mark: { start: 11, end: 17 },
+                },
+              ],
+            },
           },
         ],
       }),
@@ -300,15 +860,13 @@ describe("the flow routes", () => {
       client.flow.get({ id: `project:${ROOT}:ship` }),
     ).resolves.toEqual(
       expect.objectContaining({
-        draft: false,
+        local: null,
         launchable: true,
         source: {
           kind: "base",
           ref: "origin/main",
           commit: "a1b2c3d4e5f60718",
         },
-        editUrl:
-          "https://github.com/northwind/platform/blob/main/.verdikt/flows/ship.yaml",
       }),
     );
 
@@ -321,6 +879,72 @@ describe("the flow routes", () => {
         args: [`${FAKE_HOME}/.verdikt/flows/solo.yaml`],
       }),
     ]);
+  });
+
+  it("reads a flow whose parts run in their own worktree and join at a merge: all step", async () => {
+    fakeFlowDiskOf(app).put(`${ROOT}/.verdikt/flows`, [
+      {
+        name: "parts",
+        text: [
+          "steps:",
+          "  - skill: research",
+          "    id: parts",
+          "    workspace: own",
+          "    foreach: |",
+          "      api",
+          "      web",
+          "  - merge: all",
+          "  - skill: implement",
+          "",
+        ].join("\n"),
+      },
+    ]);
+
+    const flow = await client.flow.get({ id: `project:${ROOT}:parts` });
+
+    expect(
+      flow?.steps.map(({ id, kind, problem }) => ({ id, kind, problem })),
+    ).toEqual([
+      { id: "parts", kind: "skill", problem: null },
+      { id: "merge", kind: "merge", problem: null },
+      { id: "implement", kind: "skill", problem: null },
+    ]);
+  });
+
+  it("compares a project flow's file with its base, step by step", async () => {
+    fakeTaskCreationOf(app).git.addRepository({
+      root: ROOT,
+      userName: "Ada Lovelace",
+      originUrl: "git@github.com:northwind/platform.git",
+      originHead: "origin/main",
+    });
+    fakeTaskCreationOf(app).git.commitBase({
+      root: ROOT,
+      commit: "a1b2c3d4e5f60718",
+      tree: {
+        ".verdikt/flows/ship.yaml":
+          "description: Research then implement\nsteps:\n  - skill: research\n",
+        ".claude/skills/research/SKILL.md": "",
+        ".claude/skills/implement/SKILL.md": "",
+      },
+    });
+
+    const changes = await client.flow.changes({ id: `project:${ROOT}:ship` });
+
+    expect(changes).toEqual({
+      baseRef: "origin/main",
+      base: expect.objectContaining({
+        steps: [
+          expect.objectContaining({ id: "research", change: "same" }),
+          expect.objectContaining({ id: "implement", change: "added" }),
+        ],
+        count: { added: 1, changed: 0, removed: 0, linksChanged: 0 },
+      }),
+      lastChange: null,
+    });
+    await expect(
+      client.flow.changes({ id: "personal::solo" }),
+    ).resolves.toBeNull();
   });
 
   it("asks for a fetch of the organisation plugin and answers at once", async () => {

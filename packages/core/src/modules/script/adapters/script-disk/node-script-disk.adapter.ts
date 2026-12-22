@@ -1,82 +1,69 @@
-import { constants } from "node:fs";
-import { type FileHandle, open } from "node:fs/promises";
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
+import { dirname, isAbsolute, join, normalize, sep } from "node:path";
 
+import { readScriptFile, strictUtf8 } from "@repo/core/libs/fs/script-file";
 import { shownPath } from "@repo/core/libs/paths/shown-path";
-import {
-  SCRIPT_MAX_BYTES,
-  type ScriptDiskPort,
-  type ScriptFile,
-  type ScriptFileInput,
+import type {
+  ScriptDiskPort,
+  ScriptFile,
+  ScriptFileInput,
+  ScriptWriteInput,
 } from "@repo/core/modules/script/adapters/script-disk/script-disk.port";
 
-const READ_TIMEOUT_MS = 5000;
-const ABSENT_CODES = new Set(["ENOENT", "ENOTDIR"]);
-const LINK_CODES = new Set(["ELOOP", "EMLINK"]);
-
-function codeOf(error: unknown): unknown {
-  return error instanceof Error ? Reflect.get(error, "code") : null;
-}
+const SCRATCH_PREFIX = "verdikt-step-test-";
 
 export class NodeScriptDiskAdapter implements ScriptDiskPort {
   public async read({ worktree, path }: ScriptFileInput): Promise<ScriptFile> {
-    let handle: FileHandle;
-    try {
-      handle = await open(
-        join(worktree, path),
-        constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
-      );
-    } catch (error) {
-      const code = codeOf(error);
-      if (typeof code === "string" && ABSENT_CODES.has(code)) {
-        return { kind: "absent" };
+    const read = await readScriptFile({ root: worktree, path });
+    switch (read.kind) {
+      case "file": {
+        const content = strictUtf8(read.bytes);
+        return content === null
+          ? { kind: "unreadable", reason: "not-utf8" }
+          : { kind: "found", content };
       }
-      return {
-        kind: "unreadable",
-        reason:
-          typeof code === "string" && LINK_CODES.has(code)
-            ? "not-a-file"
-            : "unreadable",
-      };
+      case "missing":
+        return { kind: "absent" };
+      case "too-big":
+        return { kind: "unreadable", reason: "too-big" };
+      case "link":
+      case "other":
+        return { kind: "unreadable", reason: "not-a-file" };
+      case "unreadable":
+        break;
     }
+    return { kind: "unreadable", reason: "unreadable" };
+  }
+
+  public async scratch(): Promise<string> {
+    return realpath(await mkdtemp(join(tmpdir(), SCRATCH_PREFIX)));
+  }
+
+  public async writeScript({
+    worktree,
+    path,
+    content,
+  }: ScriptWriteInput): Promise<boolean> {
+    const below = normalize(path);
+    if (isAbsolute(below) || below === ".." || below.startsWith(`..${sep}`)) {
+      return false;
+    }
+    const full = join(worktree, below);
     try {
-      return await this.readOpen(handle);
+      await mkdir(dirname(full), { recursive: true });
+      await writeFile(full, content);
+      return true;
     } catch {
-      return { kind: "unreadable", reason: "unreadable" };
-    } finally {
-      await handle.close();
+      return false;
     }
+  }
+
+  public async discard(folder: string): Promise<void> {
+    await rm(folder, { recursive: true, force: true });
   }
 
   public shown(path: string): string {
     return shownPath({ path, home: homedir() });
-  }
-
-  private async readOpen(handle: FileHandle): Promise<ScriptFile> {
-    const info = await handle.stat();
-    if (!info.isFile()) {
-      return { kind: "unreadable", reason: "not-a-file" };
-    }
-    if (info.size > SCRIPT_MAX_BYTES) {
-      return { kind: "unreadable", reason: "too-big" };
-    }
-    const bytes = await handle.readFile({
-      signal: AbortSignal.timeout(READ_TIMEOUT_MS),
-    });
-    if (bytes.length > SCRIPT_MAX_BYTES) {
-      return { kind: "unreadable", reason: "too-big" };
-    }
-    try {
-      return {
-        kind: "found",
-        content: new TextDecoder("utf-8", {
-          fatal: true,
-          ignoreBOM: true,
-        }).decode(bytes),
-      };
-    } catch {
-      return { kind: "unreadable", reason: "not-utf8" };
-    }
   }
 }

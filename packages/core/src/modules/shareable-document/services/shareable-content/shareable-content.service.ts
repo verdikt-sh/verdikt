@@ -5,6 +5,7 @@ import {
 } from "@repo/server-contract/document-content";
 import {
   documentKindOf,
+  isTaskFolderName,
   isTextDocumentKind,
 } from "@repo/server-contract/document-path";
 
@@ -37,7 +38,6 @@ export class ShareableContentService {
     if (!path.startsWith(`${folder}/`)) {
       return false;
     }
-    const name = path.slice(folder.length + 1);
-    return name !== "" && !name.includes("/");
+    return isTaskFolderName(path.slice(folder.length + 1));
   }
 }

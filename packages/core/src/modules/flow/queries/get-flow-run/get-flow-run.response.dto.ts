@@ -1,14 +1,152 @@
-import type { Transition } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type {
+  RouteStop,
+  StepStatus,
+} from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
+import type { AnswererKind } from "@repo/core/modules/flow/domain/flow/answerer.types";
+import type {
+  AskField,
+  RunStatus,
+  Transition,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { FlowSourceResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
+import type { AgentName } from "@repo/core/modules/session/session.service";
+
+export type FlowRunStepResponseDto =
+  | {
+      kind: "skill";
+      skill: string;
+      args: string | null;
+      prompt: string;
+      transition: Transition;
+      status: StepStatus;
+      round: number;
+    }
+  | {
+      kind: "workflow";
+      workflow: string;
+      args: string | null;
+      prompt: string;
+      transition: "goes-on";
+      status: StepStatus;
+      round: number;
+    }
+  | {
+      kind: "script";
+      id: string;
+      path: string;
+      transition: "goes-on";
+      outputs: Record<string, string>;
+      status: StepStatus;
+      round: number;
+    }
+  | {
+      kind: "ask";
+      id: string;
+      question: string;
+      transition: "goes-on";
+      status: StepStatus;
+      round: number;
+    }
+  | {
+      kind: "choose";
+      id: string;
+      question: string | null;
+      transition: "goes-on";
+      status: StepStatus;
+      round: number;
+    }
+  | {
+      kind: "merge";
+      id: string;
+      transition: "goes-on";
+      status: StepStatus;
+      round: number;
+    }
+  | {
+      kind: "flow";
+      id: string;
+      flow: string;
+      foreach: boolean;
+      transition: "goes-on";
+      outputs: Record<string, string>;
+      status: StepStatus;
+      round: number;
+    };
+
+export interface NotifyResponseDto {
+  script: string;
+  failed: boolean;
+}
+
+export type SuspensionResponseDto =
+  | {
+      kind: "ask";
+      question: string;
+      fields: AskField[];
+      buttons: string[];
+      continues: boolean;
+      notify: NotifyResponseDto | null;
+    }
+  | { kind: "approval"; payload: string; notify: NotifyResponseDto | null }
+  | {
+      kind: "choice";
+      question: string | null;
+      variants: {
+        label: string;
+        kind: "skill" | "script" | "flow" | "workflow";
+        agent: AgentName | null;
+        flow: string | null;
+        stepCount: number | null;
+        minutes: number | null;
+        rank: number | null;
+        score: number | null;
+        why: string[];
+        dir: string | null;
+      }[];
+      suggested: string | null;
+      reasons: string[];
+      variantStep: boolean;
+      notify: NotifyResponseDto | null;
+    };
+
+export interface RecordedAnswerResponseDto {
+  kind: AnswererKind;
+  by: string | null;
+  via: string | null;
+  note: string | null;
+  script: string | null;
+  choice: string | null;
+  at: Date;
+}
+
+export type StepTargetResponseDto =
+  | { kind: "session"; sessionId: string }
+  | { kind: "step"; runId: string; seq: number };
 
 export interface FlowRunResponseDto {
+  runId: string;
+  status: RunStatus;
   flowName: string;
-  steps: {
-    skill: string;
-    args: string | null;
-    prompt: string;
-    transition: Transition;
-  }[];
+  source: FlowSourceResponseDto | null;
+  steps: FlowRunStepResponseDto[];
+  seq: number;
   stepIndex: number;
+  round: number;
+  missing: string[];
+  stop: RouteStop | null;
+  paused: boolean;
+  suspension: SuspensionResponseDto | null;
+  answer: RecordedAnswerResponseDto | null;
   done: boolean;
-  nextSessionId: string | null;
+  upcoming: number | null;
+  next: StepTargetResponseDto | null;
+  parent: RunParentResponseDto | null;
+}
+
+export interface RunParentResponseDto {
+  runId: string;
+  flowName: string;
+  stepId: string;
+  stepIndex: number;
+  stepCount: number;
 }

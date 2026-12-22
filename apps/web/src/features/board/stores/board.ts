@@ -1,4 +1,4 @@
-import type { BoardMember, Card } from "@repo/sdk";
+import type { ActivityFlow, BoardMember, Card, TaskActivity } from "@repo/sdk";
 import { create } from "zustand";
 
 type Whole = { members: readonly BoardMember[]; cards: readonly Card[] };
@@ -73,7 +73,40 @@ function sameCard(one: Card, other: Card): boolean {
     one.title === other.title &&
     one.documents === other.documents &&
     one.openComments === other.openComments &&
-    one.changedAt === other.changedAt
+    one.changedAt === other.changedAt &&
+    sameActivity(one.activity, other.activity)
+  );
+}
+
+function sameFlow(one: ActivityFlow | null, other: ActivityFlow | null) {
+  if (one === null || other === null) {
+    return one === other;
+  }
+  return (
+    one.name === other.name &&
+    one.personal === other.personal &&
+    one.status === other.status &&
+    one.step === other.step &&
+    one.round === other.round &&
+    one.index === other.index &&
+    one.count === other.count
+  );
+}
+
+function sameActivity(
+  one: TaskActivity | null,
+  other: TaskActivity | null,
+): boolean {
+  if (one === null || other === null) {
+    return one === other;
+  }
+  return (
+    sameFlow(one.flow, other.flow) &&
+    one.sessions === other.sessions &&
+    one.working === other.working &&
+    one.needsInput === other.needsInput &&
+    one.failed === other.failed &&
+    one.unread === other.unread
   );
 }
 

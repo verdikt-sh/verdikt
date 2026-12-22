@@ -1,0 +1,454 @@
+import type {
+  ClaudeModels,
+  FlowDetail,
+  FlowFileCreated,
+  LocalDiscarded,
+  NewFlow,
+  NewFlowRead,
+  OpenInList,
+  Preferences,
+  TaskList,
+} from "@repo/sdk";
+import type { NewFlowInput, NewFlowTask } from "@repo/sdk/task";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from "@tanstack/react-router";
+import { render, screen, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import {
+  HeaderSlot,
+  HeaderSlotProvider,
+} from "~/components/app-shell/header-slot";
+import { TooltipProvider } from "~/components/ui/tooltip";
+import { NewFlowWritingContainer } from "~/features/flows/new-flow-writing.container";
+import { NewFlowContainer } from "~/features/flows/new-flow.container";
+
+const host = vi.hoisted(() => ({
+  newFlowTask: vi.fn<(input: NewFlowInput) => Promise<NewFlowTask>>(),
+  createFile:
+    vi.fn<
+      (input: {
+        repoId: string;
+        level: string;
+        name: string;
+      }) => Promise<FlowFileCreated>
+    >(),
+  newFlow: vi.fn<(input: { id: string }) => Promise<NewFlowRead>>(),
+  get: vi.fn<(input: { id: string }) => Promise<FlowDetail | null>>(),
+  discardNew: vi.fn<(input: { id: string }) => Promise<LocalDiscarded>>(),
+  tasks: vi.fn<() => Promise<TaskList>>(),
+}));
+
+vi.mock("~/lib/host", async () => {
+  const { fakeHost } = await import("~/__tests__/fake-host");
+  return fakeHost({
+    flow: {
+      list: () => Promise.resolve({ flows: [] }),
+      createFile: (input) => host.createFile(input),
+      newFlow: (input) => host.newFlow(input),
+      get: (input) => host.get(input),
+      discardNew: (input) => host.discardNew(input),
+    },
+    task: {
+      newFlow: (input) => host.newFlowTask(input),
+      list: () => host.tasks(),
+    },
+    repo: { list: () => Promise.resolve({ repos: [PLATFORM] }) },
+    preference: { get: () => Promise.resolve(PREFERENCES) },
+    claudeCode: { models: () => Promise.resolve(MODELS) },
+    openIn: { list: () => Promise.resolve(OPEN_IN) },
+  });
+});
+
+const PLATFORM = {
+  id: "0190a4c0-0000-7000-8000-0000000000aa",
+  name: "platform",
+  firstName: "ada",
+};
+
+const OPEN_IN: OpenInList = {
+  items: [{ id: "zed", kind: "editor", name: "Zed", hidden: false }],
+  detected: true,
+};
+
+const PREFERENCES: Preferences = {
+  theme: "system",
+  firstLaunch: "done",
+  lastRepo: null,
+  model: "opus",
+  effort: "high",
+  permissionMode: "own",
+  fastMode: false,
+  notifyReplyFinished: true,
+  notifyNeedsYou: true,
+  notifyComments: true,
+  notifyStorage: true,
+  notificationSound: true,
+  reportWriter: "claude",
+  reportPostsWithGh: true,
+  reportAttachesActions: true,
+  currentOrganisation: null,
+};
+
+const MODELS: ClaudeModels = {
+  source: "aliases",
+  hooksOff: false,
+  models: [
+    {
+      value: "opus",
+      displayName: "Opus",
+      description: null,
+      effortLevels: ["high"],
+      supportsFastMode: false,
+      isDefault: true,
+      disabled: false,
+      version: null,
+      older: false,
+      resolvedModel: null,
+    },
+  ],
+};
+
+const FLOW_ID = "project:/code/platform:release-notes";
+const TASK_ID = "0190a4c0-0000-7000-8000-0000000000c1";
+const SESSION_ID = "0190a4c0-0000-7000-8000-0000000000c2";
+
+const NEW_FLOW: NewFlow = {
+  id: FLOW_ID,
+  name: "release-notes",
+  path: ".verdikt/flows/release-notes.yaml",
+  request: "Draft release notes from the merged PRs.",
+  taskId: TASK_ID,
+  sessionId: SESSION_ID,
+};
+
+const RELEASE_NOTES: FlowDetail = {
+  id: FLOW_ID,
+  token: "/release-notes",
+  name: "release-notes",
+  description: null,
+  level: "project",
+  repoPath: "/code/platform",
+  stepCount: 2,
+  launchable: true,
+  problem: null,
+  local: { only: true, files: 1 },
+  source: null,
+  label: "platform",
+  path: ".verdikt/flows/release-notes.yaml",
+  defaults: { model: null, effort: null, permissions: "default" },
+  problemDetail: null,
+  localChanges: null,
+  inputs: [],
+  steps: [
+    {
+      id: "collect",
+      kind: "skill",
+      next: [{ answer: null, to: "draft" }],
+      skill: "collect",
+      args: null,
+      description: null,
+      transition: "goes-on",
+      model: null,
+      effort: null,
+      problem: null,
+      place: {
+        line: 2,
+        column: null,
+        excerpt: [
+          { number: 1, text: "steps:", mark: null },
+          { number: 2, text: "  - skill: collect", mark: null },
+        ],
+      },
+      variantStep: false,
+      listInput: null,
+    },
+    {
+      id: "draft",
+      kind: "skill",
+      next: [{ answer: null, to: null }],
+      skill: "draft",
+      args: null,
+      description: null,
+      transition: "waits",
+      model: null,
+      effort: null,
+      problem: null,
+      place: null,
+      variantStep: false,
+      listInput: null,
+    },
+  ],
+};
+
+function tasksWith(status: "working" | "idle"): TaskList {
+  return {
+    tasks: [
+      {
+        id: TASK_ID,
+        title: "New flow /release-notes",
+        orgId: null,
+        pinned: false,
+        pickedUp: null,
+        sessions: [
+          {
+            id: SESSION_ID,
+            title: "New flow",
+            status,
+            markedUnread: false,
+            state: "on",
+            lastActiveAt: "2026-12-19T09:00:00.000Z",
+            conversationMissing: false,
+          },
+        ],
+        repoName: "platform",
+        branch: "main",
+        worktree: { status: "ready", path: "/code/platform", failure: null },
+        state: "on",
+      },
+    ],
+  };
+}
+
+beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", NoResizeObserver);
+  for (const call of Object.values(host)) call.mockReset();
+  host.newFlow.mockResolvedValue(NEW_FLOW);
+  host.get.mockResolvedValue(RELEASE_NOTES);
+  host.tasks.mockResolvedValue(tasksWith("idle"));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const WRITING_AT = `/flows/new/${encodeURIComponent(FLOW_ID)}`;
+
+function renderAt(path: string) {
+  const rootRoute = createRootRoute({
+    component: () => (
+      <TooltipProvider>
+        <HeaderSlotProvider>
+          <header>
+            <HeaderSlot name="title" />
+          </header>
+          <Outlet />
+        </HeaderSlotProvider>
+      </TooltipProvider>
+    ),
+  });
+  const appRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    id: "_app",
+    component: Outlet,
+  });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([
+      appRoute.addChildren([
+        createRoute({
+          getParentRoute: () => appRoute,
+          path: "/flows/",
+          component: () => <p>Flows list</p>,
+        }),
+        createRoute({
+          getParentRoute: () => appRoute,
+          path: "/flows/new/",
+          component: NewFlowContainer,
+        }),
+        createRoute({
+          getParentRoute: () => appRoute,
+          path: "/flows/new/$flowId",
+          component: NewFlowWritingContainer,
+        }),
+        createRoute({
+          getParentRoute: () => appRoute,
+          path: "/flows/$flowId",
+          component: () => null,
+        }),
+        createRoute({
+          getParentRoute: () => appRoute,
+          path: "/new-task",
+          component: () => null,
+        }),
+        createRoute({
+          getParentRoute: () => appRoute,
+          path: "/tasks/$taskId/sessions/$sessionId",
+          component: () => null,
+        }),
+      ]),
+    ]),
+    history: createMemoryHistory({ initialEntries: [path] }),
+  });
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return { pathname: () => router.state.location.pathname };
+}
+
+it("asks Claude for the flow with its name, place and request, then opens its New-flow screen", async () => {
+  const user = userEvent.setup();
+  host.newFlowTask.mockImplementation((input) => {
+    const [task] = tasksWith("working").tasks;
+    if (task === undefined) throw new Error("no task");
+    return Promise.resolve({
+      ...task,
+      id: input.id,
+      flowStep: {
+        kind: "session",
+        taskId: input.id,
+        sessionId: input.session.id,
+      },
+      flowId: FLOW_ID,
+    });
+  });
+  const view = renderAt("/flows/new");
+
+  const ask = await screen.findByRole("button", { name: "Ask Claude" });
+  expect(ask).toBeDisabled();
+  await user.type(
+    screen.getByRole("textbox", { name: "Name" }),
+    "release-notes",
+  );
+  await user.click(screen.getByRole("button", { name: /^Personal/u }));
+  await user.type(
+    screen.getByRole("textbox", { name: "What the flow should do" }),
+    "Draft release notes.",
+  );
+  await user.click(ask);
+
+  await vi.waitFor(() => {
+    expect(view.pathname()).toBe(WRITING_AT);
+  });
+  expect(host.newFlowTask).toHaveBeenCalledWith(
+    expect.objectContaining({
+      repoId: PLATFORM.id,
+      level: "personal",
+      name: "release-notes",
+      from: null,
+      request: "Draft release notes.",
+    }),
+  );
+});
+
+it("opens an empty file in the editor without asking Claude", async () => {
+  const user = userEvent.setup();
+  host.createFile.mockResolvedValue({
+    id: FLOW_ID,
+    opened: { name: "Zed", shown: ".verdikt/flows/release-notes.yaml" },
+  });
+  const view = renderAt("/flows/new");
+
+  const open = await screen.findByRole("button", {
+    name: "Open an empty file in Zed",
+  });
+  expect(open).toBeDisabled();
+  await user.type(
+    screen.getByRole("textbox", { name: "Name" }),
+    "release-notes",
+  );
+  await user.click(open);
+
+  await vi.waitFor(() => {
+    expect(view.pathname()).toBe(WRITING_AT);
+  });
+  expect(host.createFile).toHaveBeenCalledWith({
+    repoId: PLATFORM.id,
+    level: "project",
+    name: "release-notes",
+  });
+  expect(host.newFlowTask).not.toHaveBeenCalled();
+});
+
+it("shows Claude writing, with the step it is on marked in the graph", async () => {
+  host.tasks.mockResolvedValue(tasksWith("working"));
+  renderAt(WRITING_AT);
+
+  expect(
+    await screen.findByText("Claude is writing the flow"),
+  ).toBeInTheDocument();
+  expect(
+    await screen.findByRole("button", { name: /draft/u, current: "step" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Discard" }),
+  ).not.toBeInTheDocument();
+});
+
+it("shows the check once written, and a step's lines in the file when it is picked", async () => {
+  const user = userEvent.setup();
+  renderAt(WRITING_AT);
+
+  expect(await screen.findByText("Flow check passed")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "/release-notes" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Open the flow" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: /collect/u }));
+
+  const panel = screen.getByRole("region", { name: "Step /collect" });
+  expect(
+    within(panel).getByRole("list", { name: "Lines of the step" }),
+  ).toHaveTextContent(/steps:\s*2\s*- skill: collect/u);
+});
+
+it("says the check failed at its line", async () => {
+  host.get.mockResolvedValue({
+    ...RELEASE_NOTES,
+    problemDetail: {
+      reason: "A step needs a skill.",
+      files: [".verdikt/flows/release-notes.yaml"],
+      place: { line: 4, column: null, excerpt: [] },
+    },
+  });
+  renderAt(WRITING_AT);
+
+  expect(await screen.findByText("Flow check failed")).toBeInTheDocument();
+  expect(
+    screen.getAllByText(".verdikt/flows/release-notes.yaml · line 4")[0],
+  ).toBeVisible();
+});
+
+it("discards the new flow once confirmed, then goes back to the flows", async () => {
+  const user = userEvent.setup();
+  host.discardNew.mockResolvedValue({ restored: 0, deleted: 1 });
+  const view = renderAt(WRITING_AT);
+
+  await user.click(await screen.findByRole("button", { name: "Discard" }));
+  expect(
+    await screen.findByText("Discard /release-notes?"),
+  ).toBeInTheDocument();
+  expect(host.discardNew).not.toHaveBeenCalled();
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", {
+      name: /^Discard/u,
+    }),
+  );
+
+  await vi.waitFor(() => {
+    expect(view.pathname()).toBe("/flows");
+  });
+  expect(host.discardNew).toHaveBeenCalledWith({ id: FLOW_ID });
+});
+
+it("says a flow is no longer new once launched", async () => {
+  host.newFlow.mockResolvedValue(null);
+  renderAt(WRITING_AT);
+
+  expect(
+    await screen.findByText(
+      "This flow is no longer new: it was launched or discarded.",
+    ),
+  ).toBeInTheDocument();
+});

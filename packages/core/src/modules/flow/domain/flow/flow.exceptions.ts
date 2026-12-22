@@ -4,3 +4,39 @@ import { EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
 export class FlowNotFoundException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.FLOW_NOT_FOUND;
 }
+
+export class FlowScriptsNotTrustedException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_START_NOT_TRUSTED;
+}
+
+export class FlowCommandsMissingException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_START_MISSING;
+}
+
+export class FlowSecretsUnavailableException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_START_SECRETS;
+}
+
+export class FlowSignInMissingException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_START_SIGN_IN;
+}
+
+export class FlowInputsRefusedException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_START_REFUSED;
+}
+
+export class FlowLocalNotDiscardedException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_LOCAL_NOT_DISCARDED;
+}
+
+export class FlowValueRefusedException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_VALUE_REFUSED;
+}
+
+export class FlowNameRefusedException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_NAME_REFUSED;
+}
+
+export class FlowNameTakenException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_NAME_TAKEN;
+}

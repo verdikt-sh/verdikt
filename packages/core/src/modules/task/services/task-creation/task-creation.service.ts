@@ -1,28 +1,71 @@
+import { join } from "node:path";
+
 import { Inject, Injectable } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
-import { FlowService } from "@repo/core/modules/flow/flow.service";
+import {
+  FlowService,
+  type StepTarget,
+} from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
-import { RepoService } from "@repo/core/modules/repo/repo.service";
-import { SessionService } from "@repo/core/modules/session/session.service";
+import {
+  RepoService,
+  type RepoView,
+} from "@repo/core/modules/repo/repo.service";
+import {
+  SessionService,
+  type SessionView,
+} from "@repo/core/modules/session/session.service";
+import type { ChangeFlowProps } from "@repo/core/modules/task/commands/change-flow/change-flow.command";
 import type { CreateTaskProps } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import type { CreateTaskResponseDto } from "@repo/core/modules/task/commands/create-task/create-task.response.dto";
+import type { NewFlowProps } from "@repo/core/modules/task/commands/new-flow/new-flow.command";
+import type { NewFlowTaskResponseDto } from "@repo/core/modules/task/commands/new-flow/new-flow.response.dto";
 import {
   TASK_REPOSITORY,
   type TaskRepositoryPort,
 } from "@repo/core/modules/task/database/task/task.repository.port";
 import { TaskOrderDomainService } from "@repo/core/modules/task/domain/services/task-order/task-order.domain-service";
+import {
+  flowChangePrompt,
+  flowChangeTitle,
+} from "@repo/core/modules/task/domain/task/flow-change.catalog";
+import {
+  flowNewPrompt,
+  flowNewTitle,
+} from "@repo/core/modules/task/domain/task/flow-new.catalog";
 import { TaskAggregate } from "@repo/core/modules/task/domain/task/task.aggregate";
 import { TaskMapper } from "@repo/core/modules/task/mappers/task.mapper";
 import {
   type LockedCopiesProvider,
   WorktreeService,
+  type WorktreeView,
 } from "@repo/core/modules/worktree/worktree.service";
 
 export interface CreateTaskOptions {
   lockedCopies?: LockedCopiesProvider;
+}
+
+interface TaskStart {
+  id: string;
+  orgId: string | null;
+  repo: RepoView;
+  title: string;
+}
+
+interface StartedTask {
+  task: TaskAggregate;
+  attached: ReadonlySet<string>;
+  at: Date;
+}
+
+interface TaskFinish {
+  repo: RepoView;
+  worktree: WorktreeView;
+  session: SessionView | null;
+  flowStep: StepTarget | null;
 }
 
 @Injectable()
@@ -48,42 +91,21 @@ export class TaskCreationService {
     props: CreateTaskProps,
     options: CreateTaskOptions,
   ): Promise<CreateTaskResponseDto> {
-    const at = this.clock.now();
     const repo = await this.repos.get(props.repoId);
-    const [ownership, attached, repoRemote, launch] = await Promise.all([
-      this.preferences.writeIdentity(at, props.orgId),
-      this.preferences.attachedOrganisations(),
-      this.repos.remoteOf(repo),
-      this.flows.expand({
-        repoId: repo.id,
-        prompt: props.prompt,
-        choices: props.session,
-      }),
-    ]);
-    const prompt = launch?.title ?? props.prompt;
-    if ((await this.tasks.getById(props.id)) !== null) {
-      throw new ArgumentInvalidException("a task already has this id");
-    }
-    const existing = await this.tasks.findAll();
-    const task = TaskAggregate.create({
-      id: props.id,
-      prompt,
-      repoName: repo.name,
-      repoRemote,
-      position: this.taskOrder.top(
-        existing.map((known) => ({
-          id: known.id,
-          pinned: known.pinned,
-          position: known.position,
-        })),
-      ),
-      ownership,
-      at,
+    const launch = await this.flows.expand({
+      repoId: repo.id,
+      prompt: props.prompt,
+      choices: props.session,
+      inputs: props.inputs,
+      from: props.from,
     });
+    const prompt = launch?.title ?? props.prompt;
+    const started = await this.started({ ...props, repo, title: prompt });
+    const { task } = started;
     const newSession = { ...props.session, taskId: task.id, prompt };
-    const session =
+    const { session, flowStep } =
       launch === null
-        ? await this.sessions.create(newSession)
+        ? { session: await this.sessions.create(newSession), flowStep: null }
         : await this.flows.createSession(newSession, launch);
     const worktree = await this.worktrees.create(
       {
@@ -97,16 +119,156 @@ export class TaskCreationService {
       },
       () => this.tasks.save(task),
     );
+    return this.finished(started, { repo, worktree, session, flowStep });
+  }
+
+  public async changeFlow(
+    props: ChangeFlowProps,
+  ): Promise<CreateTaskResponseDto> {
+    const target = await this.flows.changeTargetOf(props.flowId);
+    const repo = await this.repos.get(target.repoId);
+    const branch = await this.repos.currentBranch(repo);
+    const started = await this.started({
+      ...props,
+      repo,
+      title: flowChangeTitle({ flow: target.name, request: props.request }),
+    });
+    const { task } = started;
+    const session = await this.sessions.create({
+      ...props.session,
+      taskId: task.id,
+      prompt: flowChangePrompt({
+        flow: target.name,
+        request: props.request,
+        flowPath: target.file,
+        scripts: target.scripts,
+        checkout: repo.root,
+        branch,
+      }),
+    });
+    await this.tasks.save(task);
+    await this.flows.flowChangeAsked({
+      flowId: props.flowId,
+      taskId: task.id,
+      sessionId: session.id,
+    });
+    const worktree = await this.worktrees.onCheckout({
+      taskId: task.id,
+      repoId: repo.id,
+      repoRoot: repo.root,
+      branch,
+    });
+    return this.finished(started, {
+      repo,
+      worktree,
+      session,
+      flowStep: null,
+    });
+  }
+
+  public async newFlow({
+    repoId,
+    level,
+    name,
+    from,
+    ...props
+  }: NewFlowProps): Promise<NewFlowTaskResponseDto> {
+    const target = await this.flows.newTargetOf({ repoId, level, name, from });
+    const repo = await this.repos.get(repoId);
+    const branch = await this.repos.currentBranch(repo);
+    const started = await this.started({
+      ...props,
+      repo,
+      title: flowNewTitle({ flow: name, request: props.request }),
+    });
+    const { task } = started;
+    const session = await this.sessions.create({
+      ...props.session,
+      taskId: task.id,
+      prompt: flowNewPrompt({
+        flow: name,
+        request: props.request,
+        file: join(target.dir, target.path),
+        shown: target.shown,
+        dir: target.dir,
+        copy: target.copy,
+        checkout: repo.root,
+        branch,
+      }),
+    });
+    await this.tasks.save(task);
+    const worktree = await this.worktrees.onCheckout({
+      taskId: task.id,
+      repoId: repo.id,
+      repoRoot: repo.root,
+      branch,
+    });
+    await this.flows.newFlowAsked({
+      target,
+      request: props.request,
+      taskId: task.id,
+      sessionId: session.id,
+    });
+    const created = await this.finished(started, {
+      repo,
+      worktree,
+      session,
+      flowStep: null,
+    });
+    return { ...created, flowId: target.id };
+  }
+
+  private async started({
+    id,
+    orgId,
+    repo,
+    title,
+  }: TaskStart): Promise<StartedTask> {
+    const at = this.clock.now();
+    const [ownership, attached, repoRemote] = await Promise.all([
+      this.preferences.writeIdentity(at, orgId),
+      this.preferences.attachedOrganisations(),
+      this.repos.remoteOf(repo),
+    ]);
+    if ((await this.tasks.getById(id)) !== null) {
+      throw new ArgumentInvalidException("a task already has this id");
+    }
+    const existing = await this.tasks.findAll();
+    const task = TaskAggregate.create({
+      id,
+      prompt: title,
+      repoName: repo.name,
+      repoRemote,
+      position: this.taskOrder.top(
+        existing.map((known) => ({
+          id: known.id,
+          pinned: known.pinned,
+          position: known.position,
+        })),
+      ),
+      ownership,
+      at,
+    });
+    return { task, attached, at };
+  }
+
+  private async finished(
+    { task, attached, at }: StartedTask,
+    { repo, worktree, session, flowStep }: TaskFinish,
+  ): Promise<CreateTaskResponseDto> {
     this.repos.fetchBase(repo);
     const kept =
       worktree.branch === null
         ? task
         : await this.keptOnBranch(task, { branch: worktree.branch, at });
-    return this.#mapper.toResponse(kept, {
-      orgId: TaskAggregate.spaceOf(kept.orgId, attached),
-      worktree,
-      sessions: [session],
-    });
+    return {
+      ...this.#mapper.toResponse(kept, {
+        orgId: TaskAggregate.spaceOf(kept.orgId, attached),
+        worktree,
+        sessions: session === null ? [] : [session],
+      }),
+      flowStep,
+    };
   }
 
   private async keptOnBranch(

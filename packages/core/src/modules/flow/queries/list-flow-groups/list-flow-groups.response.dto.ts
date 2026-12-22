@@ -3,8 +3,10 @@ import type { FlowLevel } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { FlowSummaryResponseDto } from "@repo/core/modules/flow/queries/list-flows/list-flows.response.dto";
 
 export interface FlowEntryResponseDto extends FlowSummaryResponseDto {
+  inputCount: number;
   chain: string[];
   extension: FlowFileExtension;
+  isNew: boolean;
 }
 
 export interface FlowGroupResponseDto {

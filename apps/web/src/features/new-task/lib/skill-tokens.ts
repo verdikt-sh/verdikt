@@ -1,4 +1,6 @@
-import type { FlowSummary, Skill } from "@repo/sdk";
+import type { FlowSummary, LocalCopy, Skill } from "@repo/sdk";
+
+import { isLocalDraft } from "~/lib/flow-launch-from";
 
 export type SkillToken = { start: number; end: number; typed: string };
 
@@ -6,7 +8,7 @@ export type PromptEdit = { text: string; caret: number };
 
 export type MenuFlow = Pick<
   FlowSummary,
-  "name" | "description" | "stepCount" | "launchable" | "draft"
+  "name" | "description" | "stepCount" | "launchable" | "local"
 >;
 
 export type MenuRow =
@@ -15,7 +17,7 @@ export type MenuRow =
       name: string;
       description: string | null;
       stepCount: number;
-      draft: boolean;
+      local: LocalCopy | null;
     }
   | { kind: "skill"; name: string; description: string | null };
 
@@ -74,12 +76,12 @@ export function menuOf({
   const flowNames = new Set(launchable.map((flow) => flow.name));
   return [
     ...matching(launchable, token.typed).map(
-      ({ name, description, stepCount, draft }): MenuRow => ({
+      ({ name, description, stepCount, local }): MenuRow => ({
         kind: "flow",
         name,
         description,
         stepCount,
-        draft,
+        local,
       }),
     ),
     ...matching(
@@ -95,11 +97,19 @@ export function menuOf({
 
 export function localDraftOf(
   prompt: string,
-  flows: readonly Pick<FlowSummary, "name" | "draft">[],
+  flows: readonly Pick<FlowSummary, "name" | "local">[],
 ): string | null {
   const name = LEADING_TOKEN.exec(prompt)?.[1];
   const flow = flows.find((candidate) => candidate.name === name);
-  return flow?.draft === true ? flow.name : null;
+  return flow !== undefined && isLocalDraft(flow) ? flow.name : null;
+}
+
+export function startsAFlow(
+  prompt: string,
+  flows: readonly Pick<FlowSummary, "name">[],
+): boolean {
+  const name = LEADING_TOKEN.exec(prompt.trimStart())?.[1];
+  return flows.some((flow) => flow.name === name);
 }
 
 function skillOf(word: string, names: ReadonlySet<string>): string | null {

@@ -1,13 +1,42 @@
+import { EventBus, ofType } from "@nestjs/cqrs";
+import { LeaveLaneOutCommand } from "@repo/core/modules/flow/commands/leave-lane-out/leave-lane-out.command";
 import { NextStepCommand } from "@repo/core/modules/flow/commands/next-step/next-step.command";
 import {
   FLOW_RUN_REPOSITORY,
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
+import {
+  FLOW_DB,
+  type FlowDb,
+} from "@repo/core/modules/flow/database/flow.tables";
+import { FlowAskClosedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-ask-closed.event";
+import { FlowAskOpenedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-ask-opened.event";
+import { FlowBudgetReachedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-budget-reached.event";
+import { FlowRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-ended.event";
+import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
+import { FlowStepFailedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-failed.event";
+import { FlowStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-started.event";
+import { FlowStepSuspendedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-suspended.event";
+import { IN_APP_ANSWERER } from "@repo/core/modules/flow/domain/flow/answerer.types";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetFlowRunQuery } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query";
 import { ListFlowGroupsQuery } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.query";
 import { ListFlowsQuery } from "@repo/core/modules/flow/queries/list-flows/list-flows.query";
+import { ListTaskRunsQuery } from "@repo/core/modules/flow/queries/list-task-runs/list-task-runs.query";
+import { FlowBudgetService } from "@repo/core/modules/flow/services/flow-budget/flow-budget.service";
+import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
+import { FlowStepAnswerService } from "@repo/core/modules/flow/services/flow-step-answer/flow-step-answer.service";
+import { PortService } from "@repo/core/modules/port/port.service";
+import { ProcessService } from "@repo/core/modules/process/process.service";
+import { CoreScriptModule } from "@repo/core/modules/script/script.module";
+import { ScriptService } from "@repo/core/modules/script/script.service";
+import { SessionTokensReachedEvent } from "@repo/core/modules/session/domain/session/session-tokens-reached.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { TrustService } from "@repo/core/modules/trust/trust.service";
+import { LaneWorktreeReadyEvent } from "@repo/core/modules/worktree/domain/lane-worktree/lane-worktree-ready.event";
+import { LaneWorktreeRemovedEvent } from "@repo/core/modules/worktree/domain/lane-worktree/lane-worktree-removed.event";
+import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
+import { FAKE_CLOCK_START } from "@repo/core/test-utils/fake-adapters";
 import {
   addFlowSession,
   bootFlows,
@@ -18,10 +47,24 @@ import {
   taskTitles,
 } from "@repo/core/test-utils/flow-testing";
 import { PLUGIN_CLONE } from "@repo/core/test-utils/organisation-plugin-testing";
-import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
+import {
+  FAKE_CLAUDE,
+  firstSessionOf,
+} from "@repo/core/test-utils/task-creation-testing";
+import { inMemoryDiskOf } from "@repo/core/test-utils/variant-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
+const NOTIFY_VARIANT_KEYS = [
+  "artifacts",
+  "dir",
+  "kind",
+  "label",
+  "minutes",
+  "rank",
+  "score",
+  "why",
+];
 const SESSION_ID = firstSessionOf(TASK_ID).id;
 const ADDED_ID = "0190a3c2-7b1e-7c00-9000-0000000000a2";
 const DONE_REPLY = "The research is in research.md.\n\n<verdikt-step-done/>";
@@ -47,9 +90,182 @@ const STEPS_WITH_ARGS = `steps:
   - skill: review
 `;
 
+const GOES_ON_TOGETHER = `steps:
+  - skill: research
+    then: goes-on
+  - skill: implement
+    session: reuse
+    then: goes-on
+  - skill: review
+    session: fork
+`;
+
+const EACH = `steps:
+  - skill: implement
+    foreach: |
+      alpha
+      beta
+    args: "\${{ item }}"
+    then: goes-on
+  - skill: review
+`;
+
+const OVERRIDDEN = `steps:
+  - skill: implement
+    foreach: |
+      [{"label": "careful"}, {"label": "terse", "skill": "review", "model": "haiku"}, {"label": "deep", "skill": "deploy"}]
+    then: goes-on
+  - skill: review
+`;
+
+const PICKED = `steps:
+  - skill: research
+    then: goes-on
+  - skill: implement
+    id: build
+    foreach: |
+      claude
+      codex
+    args: "\${{ item }}"
+    then: goes-on
+  - choose: \${{ steps.build.outputs }}
+    id: pick
+    ask: Which one goes on?
+    notify: ./scripts/notify.sh
+  - skill: review
+`;
+
+const TRIED = `steps:
+  - skill: research
+    then: goes-on
+  - run: ./scripts/try.sh
+    id: try
+    foreach: |
+      careful
+      terse
+      quick
+  - choose: \${{ steps.try.outputs }}
+    id: pick
+    ask: Which one goes on?
+  - run: ./scripts/try.sh
+    id: check
+`;
+
+const LANES = `steps:
+  - skill: research
+    then: goes-on
+  - run: ./scripts/try.sh
+    id: try
+    workspace: own
+    foreach: |
+      careful
+      terse
+  - choose: \${{ steps.try.outputs }}
+    id: pick
+    ask: Which one goes on?
+    merge: winner
+  - run: ./scripts/try.sh
+    id: check
+`;
+
+const PARTS = `steps:
+  - skill: research
+    then: goes-on
+  - run: ./scripts/try.sh
+    id: parts
+    workspace: own
+    foreach: |
+      api
+      web
+  - merge: all
+  - run: ./scripts/try.sh
+    id: check
+`;
+
+const PARTS_RESOLVED = PARTS.replace(
+  "  - merge: all\n",
+  "  - merge: all\n    resolve:\n      model: opus\n      effort: high\n",
+);
+
+const SKILL_LANES = `steps:
+  - skill: research
+    then: goes-on
+  - skill: implement
+    id: draft
+    workspace: own
+    foreach: |
+      careful
+      terse
+    then: goes-on
+  - choose: \${{ steps.draft.outputs }}
+    id: pick
+    ask: Which one goes on?
+    merge: winner
+  - skill: review
+`;
+
+const TRIED_FIRST = `steps:
+  - run: ./scripts/try.sh
+    id: try
+    foreach: |
+      careful
+      terse
+  - choose: \${{ steps.try.outputs }}
+    id: pick
+    ask: Which one goes on?
+`;
+
+const BUDGETED = `steps:
+  - skill: research
+    then: goes-on
+  - run: ./scripts/try.sh
+    id: try
+    budget:
+      minutes: 30
+    foreach: |
+      [{"label": "careful"}, {"label": "terse", "budget": {"minutes": 5}}, {"label": "quick"}]
+  - choose: \${{ steps.try.outputs }}
+    id: pick
+    ask: Which one goes on?
+`;
+
+const TOKENED = `steps:
+  - skill: research
+    then: goes-on
+  - skill: implement
+    id: build
+    budget:
+      tokens: 400000
+    foreach: |
+      [{"label": "claude"}, {"label": "codex", "budget": {"minutes": 10}}]
+    then: goes-on
+  - choose: \${{ steps.build.outputs }}
+    id: pick
+    ask: Which one goes on?
+`;
+
+const TRY = "#!/bin/sh\nexit 0\n";
+
+const RELAYED = `steps:
+  - skill: research
+    then: goes-on
+  - skill: implement
+    confirm: true
+    notify: ./scripts/notify.sh
+`;
+
+const NOTIFY = "#!/bin/sh\ncat\n";
+
 const PAIR = `steps:
   - skill: research
   - skill: implement
+`;
+
+const GATED = `steps:
+  - skill: research
+    then: goes-on
+  - skill: implement
+    confirm: true
 `;
 
 function offeredAs({
@@ -78,7 +294,13 @@ describe("FlowService", () => {
   let hookToken: string;
 
   beforeEach(async () => {
-    bed = await bootFlows();
+    await bootWith();
+  });
+
+  async function bootWith(
+    options: Parameters<typeof bootFlows>[0] = {},
+  ): Promise<void> {
+    bed = await bootFlows(options);
     sessions = bed.module.get(SessionService);
     bed.skillDisk.put(`${FLOW_BED_ROOT}/.claude/skills`, [
       { folder: "research", text: "" },
@@ -90,8 +312,22 @@ describe("FlowService", () => {
       { name: "ship", text: SHIP },
       { name: "pair", text: PAIR },
       { name: "steps-with-args", text: STEPS_WITH_ARGS },
+      { name: "together", text: GOES_ON_TOGETHER },
+      { name: "each", text: EACH },
+      { name: "overridden", text: OVERRIDDEN },
+      { name: "gated", text: GATED },
+      { name: "picked", text: PICKED },
+      { name: "relayed", text: RELAYED },
+      { name: "tried", text: TRIED },
+      { name: "lanes", text: LANES },
+      { name: "skill-lanes", text: SKILL_LANES },
+      { name: "parts", text: PARTS },
+      { name: "parts-resolved", text: PARTS_RESOLVED },
+      { name: "tried-first", text: TRIED_FIRST },
+      { name: "budgeted", text: BUDGETED },
+      { name: "tokened", text: TOKENED },
     ]);
-  });
+  }
 
   afterEach(async () => {
     await bed.module.close();
@@ -99,6 +335,8 @@ describe("FlowService", () => {
 
   async function createTask(prompt: string): Promise<void> {
     await createFlowTask(bed, {
+      inputs: null,
+      from: "base",
       orgId: null,
       id: TASK_ID,
       prompt,
@@ -129,7 +367,8 @@ describe("FlowService", () => {
   }
 
   async function nextSessionOf(sessionId = SESSION_ID): Promise<string> {
-    const nextId = (await runOf(sessionId))?.nextSessionId ?? null;
+    const target = (await runOf(sessionId))?.next ?? null;
+    const nextId = target?.kind === "session" ? target.sessionId : null;
     if (nextId === null) {
       throw new Error(`the step of ${sessionId} has no next session`);
     }
@@ -145,6 +384,14 @@ describe("FlowService", () => {
       token: hookToken,
       event: "Stop",
       body: { last_assistant_message: lastAssistantMessage },
+    });
+  }
+
+  function promptSubmitted(): void {
+    bed.receiver.deliver({
+      token: hookToken,
+      event: "UserPromptSubmit",
+      body: { prompt: "Go on." },
     });
   }
 
@@ -165,7 +412,7 @@ describe("FlowService", () => {
   async function handedOver(): Promise<string> {
     await vi.waitFor(async () => {
       await expect(runOf()).resolves.toMatchObject({
-        nextSessionId: expect.any(String),
+        next: { kind: "session", sessionId: expect.any(String) },
       });
     });
     return nextSessionOf();
@@ -208,30 +455,51 @@ describe("FlowService", () => {
 
     await vi.waitFor(async () => {
       await expect(runOf()).resolves.toEqual({
+        runId: expect.any(String),
+        status: "running",
         flowName: "ship",
+        source: { kind: "working-tree" },
         steps: [
           {
+            kind: "skill",
             skill: "research",
             args: null,
             prompt: "/research add a button",
             transition: "goes-on",
+            status: "running",
+            round: 0,
           },
           {
+            kind: "skill",
             skill: "implement",
             args: null,
             prompt: "/implement add a button",
             transition: "goes-on",
+            status: null,
+            round: 0,
           },
           {
+            kind: "skill",
             skill: "review",
             args: null,
             prompt: "/review add a button",
             transition: "waits",
+            status: null,
+            round: 0,
           },
         ],
+        seq: 0,
         stepIndex: 0,
+        round: 0,
+        stop: null,
+        paused: false,
+        suspension: null,
+        answer: null,
         done: false,
-        nextSessionId: null,
+        upcoming: 1,
+        next: null,
+        missing: [],
+        parent: null,
       });
     });
     await expect(taskTitles(bed)).resolves.toEqual(["add a button"]);
@@ -261,7 +529,7 @@ describe("FlowService", () => {
     await expect(runOf(nextId)).resolves.toMatchObject({
       stepIndex: 1,
       done: false,
-      nextSessionId: null,
+      next: null,
     });
     await expect(runOf()).resolves.toMatchObject({ stepIndex: 0 });
     const step = await started(nextId);
@@ -269,6 +537,202 @@ describe("FlowService", () => {
     expect(step).not.toContain("--resume");
     expect(step.slice(2, 6)).toEqual(["--model", "sonnet", "--effort", "max"]);
     expect(step.slice(-2)).toEqual(["--", "/implement add a button"]);
+  });
+
+  it("starts a step that reuses in a new session going on with the conversation of the step before, and a step that forks in a copy of it", async () => {
+    await createTask("/together add a button");
+    await vi.waitFor(async () => {
+      await expect(runOf()).resolves.not.toBeNull();
+    });
+    const [, conversation] = await started();
+
+    replyEnds(DONE_REPLY);
+    const reusing = await handedOver();
+    const reused = await started(reusing);
+
+    expect(reusing).not.toBe(SESSION_ID);
+    expect(reused.slice(0, 2)).toEqual(["--resume", conversation]);
+    expect(reused).not.toContain("--session-id");
+
+    replyEnds(DONE_REPLY);
+    await vi.waitFor(async () => {
+      await expect(runOf(reusing)).resolves.toMatchObject({
+        next: { kind: "session", sessionId: expect.any(String) },
+      });
+    });
+    const forked = await started(await nextSessionOf(reusing));
+
+    expect(forked.slice(0, 5)).toEqual([
+      "--resume",
+      conversation,
+      "--fork-session",
+      "--session-id",
+      expect.not.stringMatching(conversation ?? ""),
+    ]);
+  });
+
+  it("lists the run of a task as its node: its flow, the place of its current step among all its steps, and each step run played with what opens it", async () => {
+    await launch("/ship add a button");
+    replyEnds(DONE_REPLY);
+    const second = await handedOver();
+
+    const { runs } = await bed.queries.execute(
+      new ListTaskRunsQuery({ taskIds: [TASK_ID, ADDED_ID] }),
+    );
+
+    const runId = (await runOf())?.runId;
+    expect(runs).toEqual([
+      {
+        taskId: TASK_ID,
+        runId,
+        flowName: "ship",
+        number: 1,
+        keptFrom: null,
+        numbered: false,
+        level: "project",
+        status: "running",
+        currentSeq: 1,
+        stepIndex: 1,
+        stepCount: 3,
+        steps: [
+          {
+            seq: 0,
+            stepId: "research",
+            round: 0,
+            looped: false,
+            kept: false,
+            status: "success",
+            target: { kind: "session", sessionId: SESSION_ID },
+            item: null,
+            variants: null,
+            keepFailure: null,
+            lane: null,
+            workspace: "shared",
+            merge: null,
+            join: null,
+            resolving: null,
+            agent: "claude",
+            workflow: null,
+            sub: null,
+          },
+          {
+            seq: 1,
+            stepId: "implement",
+            round: 0,
+            looped: false,
+            kept: false,
+            status: "running",
+            target: { kind: "session", sessionId: second },
+            item: null,
+            variants: null,
+            keepFailure: null,
+            lane: null,
+            workspace: "shared",
+            merge: null,
+            join: null,
+            resolving: null,
+            agent: "claude",
+            workflow: null,
+            sub: null,
+          },
+        ],
+        outputs: [],
+        agent: "claude",
+      },
+    ]);
+  });
+
+  it("plays each item of a foreach: step in its own session, one after the other, and lists each item run with its place and label", async () => {
+    await createTask("/each add a button");
+    await vi.waitFor(async () => {
+      await expect(runOf()).resolves.not.toBeNull();
+    });
+    const firstArgs = await started();
+    expect(firstArgs.join(" ")).toContain("alpha");
+
+    replyEnds(DONE_REPLY);
+    const second = await handedOver();
+    const secondArgs = await started(second);
+    expect(secondArgs.join(" ")).toContain("beta");
+    expect(secondArgs.join(" ")).not.toContain("alpha");
+
+    const { runs } = await bed.queries.execute(
+      new ListTaskRunsQuery({ taskIds: [TASK_ID] }),
+    );
+    expect(runs[0]?.steps).toEqual([
+      {
+        seq: 1,
+        stepId: "implement",
+        round: 0,
+        looped: false,
+        kept: false,
+        status: "success",
+        target: { kind: "session", sessionId: SESSION_ID },
+        item: { index: 0, count: 2, label: "alpha" },
+        variants: null,
+        keepFailure: null,
+        lane: null,
+        workspace: "shared",
+        merge: null,
+        join: null,
+        resolving: null,
+        agent: "claude",
+        workflow: null,
+        sub: null,
+      },
+      {
+        seq: 2,
+        stepId: "implement",
+        round: 0,
+        looped: false,
+        kept: false,
+        status: "running",
+        target: { kind: "session", sessionId: second },
+        item: { index: 1, count: 2, label: "beta" },
+        variants: null,
+        keepFailure: null,
+        lane: null,
+        workspace: "shared",
+        merge: null,
+        join: null,
+        resolving: null,
+        agent: "claude",
+        workflow: null,
+        sub: null,
+      },
+    ]);
+    expect(runs[0]).toMatchObject({ currentSeq: 2, stepIndex: 0 });
+  });
+
+  it("starts each item with the skill and model its object overrides, and fails the item that calls a skill the repo does not have", async () => {
+    await createTask("/overridden");
+    await vi.waitFor(async () => {
+      await expect(runOf()).resolves.not.toBeNull();
+    });
+    const careful = (await started()).join(" ");
+    expect(careful).toContain("/implement");
+    expect(careful).toContain("opus");
+
+    replyEnds(DONE_REPLY);
+    const terseId = await handedOver();
+    const terse = (await started(terseId)).join(" ");
+    expect(terse).toContain("/review");
+    expect(terse).toContain("haiku");
+    expect(terse).not.toContain("/implement");
+
+    replyEnds(DONE_REPLY);
+    await vi.waitFor(async () => {
+      const { runs } = await bed.queries.execute(
+        new ListTaskRunsQuery({ taskIds: [TASK_ID] }),
+      );
+      expect(runs[0]?.steps.at(-1)).toMatchObject({
+        seq: 3,
+        status: "failed",
+        target: { kind: "step" },
+        item: { index: 2, count: 3, label: "deep" },
+      });
+    });
+    expect(await sessionsOfTask()).toHaveLength(2);
   });
 
   it("goes on through every step, each in its own session, until the last one waits", async () => {
@@ -280,7 +744,7 @@ describe("FlowService", () => {
     replyEnds(DONE_REPLY);
     await vi.waitFor(async () => {
       await expect(runOf(second)).resolves.toMatchObject({
-        nextSessionId: expect.any(String),
+        next: { kind: "session", sessionId: expect.any(String) },
       });
     });
     const third = await nextSessionOf(second);
@@ -294,6 +758,97 @@ describe("FlowService", () => {
     expect(last[0]).toBe("--session-id");
     expect(last.slice(-2)).toEqual(["--", "/review add a button"]);
     await expect(sessionsOfTask()).resolves.toHaveLength(3);
+  });
+
+  it("records the run, each of its steps and their events as it goes, and ends it in success once the last step's reply ends", async () => {
+    await launch("/ship add a button");
+    bed.clock.advance(1000);
+    replyEnds(DONE_REPLY);
+    const second = await handedOver();
+    await started(second);
+    bed.clock.advance(1000);
+    replyEnds(DONE_REPLY);
+    await vi.waitFor(async () => {
+      await expect(runOf(second)).resolves.toMatchObject({
+        next: { kind: "session", sessionId: expect.any(String) },
+      });
+    });
+    const third = await nextSessionOf(second);
+    await started(third);
+
+    bed.clock.advance(1000);
+    replyEnds("The review is done.");
+
+    const db = bed.module.get<symbol, FlowDb>(FLOW_DB);
+    await vi.waitFor(async () => {
+      await expect(
+        db.selectFrom("flow_run").select("status").executeTakeFirst(),
+      ).resolves.toEqual({ status: "success" });
+    });
+    const run = await db
+      .selectFrom("flow_run")
+      .select(["id", "task_id", "flow_source", "ended_at"])
+      .executeTakeFirstOrThrow();
+    expect(run.task_id).toBe(TASK_ID);
+    expect(run.ended_at).not.toBeNull();
+    await expect(
+      db
+        .selectFrom("flow_run_step")
+        .select(["seq", "step_id", "session_id", "status"])
+        .where("run_id", "=", run.id)
+        .orderBy("seq")
+        .execute(),
+    ).resolves.toEqual([
+      {
+        seq: 0,
+        step_id: "research",
+        session_id: SESSION_ID,
+        status: "success",
+      },
+      { seq: 1, step_id: "implement", session_id: second, status: "success" },
+      { seq: 2, step_id: "review", session_id: third, status: "success" },
+    ]);
+    await expect(
+      db
+        .selectFrom("flow_event")
+        .select(["seq", "type"])
+        .where("run_id", "=", run.id)
+        .orderBy("id")
+        .execute(),
+    ).resolves.toEqual([
+      { seq: 0, type: "step-start" },
+      { seq: 0, type: "step-result" },
+      { seq: 1, type: "step-start" },
+      { seq: 1, type: "step-result" },
+      { seq: 2, type: "step-start" },
+      { seq: 2, type: "step-result" },
+      { seq: null, type: "finish" },
+    ]);
+  });
+
+  it("keeps running the flow it launched when its file changes during the run", async () => {
+    await launch("/ship add a button");
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      {
+        name: "ship",
+        text: `steps:
+  - skill: review
+  - skill: research
+`,
+      },
+    ]);
+
+    await expect(runOf()).resolves.toMatchObject({
+      flowName: "ship",
+      steps: [
+        { skill: "research" },
+        { skill: "implement" },
+        { skill: "review" },
+      ],
+    });
+    await next(0);
+    const step = await started(await nextSessionOf());
+    expect(step.slice(-2)).toEqual(["--", "/implement add a button"]);
   });
 
   it("starts each step with its own args, the flow's text only where $ARGUMENTS stands or where a step has no args", async () => {
@@ -338,7 +893,7 @@ describe("FlowService", () => {
     });
     await expect(runOf()).resolves.toMatchObject({
       stepIndex: 0,
-      nextSessionId: null,
+      next: null,
     });
     await expect(sessionsOfTask()).resolves.toHaveLength(1);
   });
@@ -361,6 +916,51 @@ describe("FlowService", () => {
     await expect(sessionsOfTask()).resolves.toHaveLength(2);
   });
 
+  it("tells a step session moved on once its reply hands over, and not while its step waits for you", async () => {
+    const flows = bed.module.get(FlowService);
+    await expect(flows.movedOnFrom(SESSION_ID)).resolves.toBe(false);
+    await launch("/ship add a button");
+
+    await expect(flows.movedOnFrom(SESSION_ID)).resolves.toBe(false);
+    await flows.replyEnded(doneAt(0));
+
+    await expect(flows.movedOnFrom(SESSION_ID)).resolves.toBe(true);
+    const nextId = await nextSessionOf();
+    await expect(flows.movedOnFrom(nextId)).resolves.toBe(false);
+    await flows.replyEnded({ ...doneAt(1, nextId), lastAssistantMessage: "" });
+    await expect(flows.movedOnFrom(nextId)).resolves.toBe(false);
+  });
+
+  it("tells the end of a run once, and no step that hands over to the next", async () => {
+    const ends: unknown[] = [];
+    bed.module
+      .get(EventBus)
+      .pipe(ofType(FlowRunEndedEvent, FlowStepFailedEvent))
+      .subscribe((event) => ends.push(event.props));
+    const flows = bed.module.get(FlowService);
+    await launch("/ship add a button");
+    const runId = (await runOf())?.runId ?? "";
+
+    await flows.replyEnded(doneAt(0));
+    const second = await nextSessionOf();
+    await flows.replyEnded(doneAt(1, second));
+    const third = await nextSessionOf(second);
+    expect(ends).toEqual([]);
+    await flows.replyEnded(doneAt(2, third));
+
+    expect(ends).toEqual([
+      {
+        runId,
+        taskId: TASK_ID,
+        seq: 2,
+        flow: "ship",
+        status: "success",
+        at: expect.any(Date),
+      },
+    ]);
+    await expect(flows.movedOnFrom(third)).resolves.toBe(true);
+  });
+
   it("waits on a step that waits for you, whatever its reply says, until you start the next step", async () => {
     await launch("/pair add a button");
 
@@ -370,13 +970,13 @@ describe("FlowService", () => {
     ).resolves.toBe(false);
     await expect(runOf()).resolves.toMatchObject({
       stepIndex: 0,
-      nextSessionId: null,
+      next: null,
     });
 
     const view = await next(0);
     expect(view).toMatchObject({
       stepIndex: 0,
-      nextSessionId: expect.any(String),
+      next: { kind: "session", sessionId: expect.any(String) },
     });
     const nextId = await nextSessionOf();
     await expect(runOf(nextId)).resolves.toMatchObject({
@@ -396,7 +996,7 @@ describe("FlowService", () => {
     await expect(next(1, last)).resolves.toMatchObject({
       stepIndex: 1,
       done: true,
-      nextSessionId: null,
+      next: null,
     });
     await expect(sessionsOfTask()).resolves.toHaveLength(2);
   });
@@ -407,8 +1007,8 @@ describe("FlowService", () => {
 
     const [first, second] = await Promise.all([next(0), next(0)]);
 
-    expect(first.nextSessionId).not.toBeNull();
-    expect(second.nextSessionId).toBe(first.nextSessionId);
+    expect(first.next).not.toBeNull();
+    expect(second.next).toEqual(first.next);
     expect(steps).toHaveBeenCalledTimes(1);
     await expect(sessionsOfTask()).resolves.toHaveLength(2);
   });
@@ -421,7 +1021,7 @@ describe("FlowService", () => {
 
     await expect(next(0)).resolves.toMatchObject({
       stepIndex: 0,
-      nextSessionId: nextId,
+      next: { kind: "session", sessionId: nextId },
     });
     expect(steps).not.toHaveBeenCalled();
     await expect(runOf(nextId)).resolves.toMatchObject({ stepIndex: 1 });
@@ -443,6 +1043,957 @@ describe("FlowService", () => {
     await expect(sessionsOfTask()).resolves.toHaveLength(2);
   });
 
+  it("tells of each step it starts, at launch and at each hand-over, but not of a step taken back", async () => {
+    const stepStarts: FlowStepStartedEvent["props"][] = [];
+    bed.module
+      .get(EventBus)
+      .pipe(ofType(FlowStepStartedEvent))
+      .subscribe((event) => stepStarts.push(event.props));
+    await launch("/ship add a button");
+    const run = await bed.module
+      .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+      .bySessionId(SESSION_ID);
+    const runId = run?.id ?? "";
+    vi.spyOn(sessions, "startStep").mockRejectedValueOnce(
+      new Error("the step could not start"),
+    );
+    await expect(next(0)).rejects.toThrow("the step could not start");
+    bed.clock.advance(1000);
+    await next(0);
+
+    expect(stepStarts).toEqual([
+      {
+        runId,
+        taskId: TASK_ID,
+        seq: 0,
+        flow: "ship",
+        level: "project",
+        step: 0,
+        steps: 3,
+        at: run?.startedAt,
+      },
+      {
+        runId,
+        taskId: TASK_ID,
+        seq: 1,
+        flow: "ship",
+        level: "project",
+        step: 1,
+        steps: 3,
+        at: new Date((run?.startedAt.getTime() ?? 0) + 1000),
+      },
+    ]);
+  });
+
+  it("suspends on a step that waits for approval, opening no session and telling it waits, then opens its session once approved", async () => {
+    const suspensions: FlowStepSuspendedEvent["props"][] = [];
+    const stepStarts: FlowStepStartedEvent["props"][] = [];
+    const bus = bed.module.get(EventBus);
+    bus
+      .pipe(ofType(FlowStepSuspendedEvent))
+      .subscribe((event) => suspensions.push(event.props));
+    bus
+      .pipe(ofType(FlowStepStartedEvent))
+      .subscribe((event) => stepStarts.push(event.props));
+    await launch("/gated add a button");
+    const runId =
+      (
+        await bed.module
+          .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+          .bySessionId(SESSION_ID)
+      )?.id ?? "";
+
+    await next(0);
+
+    expect(suspensions).toEqual([
+      {
+        runId,
+        taskId: TASK_ID,
+        seq: 1,
+        flow: "gated",
+        waitsFor: "approval",
+        text: "/implement add a button",
+      },
+    ]);
+    await expect(sessionsOfTask()).resolves.toHaveLength(1);
+    const service = bed.module.get(FlowStepAnswerService);
+    await expect(
+      service.answered({
+        runId,
+        seq: 1,
+        answer: "ok",
+        fields: {},
+        answerer: IN_APP_ANSWERER,
+      }),
+    ).resolves.toBe(false);
+
+    const target = await service.approved({
+      runId,
+      seq: 1,
+      answerer: IN_APP_ANSWERER,
+    });
+
+    expect(target).toEqual({ kind: "session", sessionId: expect.any(String) });
+    await expect(sessionsOfTask()).resolves.toHaveLength(2);
+    await expect(
+      service.approved({
+        runId,
+        seq: 1,
+        answerer: IN_APP_ANSWERER,
+      }),
+    ).resolves.toBeNull();
+    expect(stepStarts.map(({ step }) => step)).toEqual([0, 1]);
+  });
+
+  it("gives each skill variant its run, its step, its label and the folder for its artifacts", async () => {
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/notify.sh": NOTIFY });
+    const trust = bed.module.get(TrustService);
+    await trust.approve({
+      root: FLOW_BED_ROOT,
+      script: "scripts/notify.sh",
+      content: NOTIFY,
+      fingerprint: trust.fingerprintOf(NOTIFY),
+    });
+    await launch("/picked add a button");
+    const worktree =
+      (await bed.module.get(WorktreeService).placeOf(TASK_ID))?.path ?? "";
+    replyEnds(DONE_REPLY);
+    await vi.waitFor(async () => {
+      await expect(runOf()).resolves.toMatchObject({
+        next: { kind: "step" },
+      });
+    });
+    const run = await bed.module
+      .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+      .bySessionId(SESSION_ID);
+    let env: Record<string, string> = {};
+    await vi.waitFor(async () => {
+      const sessionId =
+        (
+          await bed.module
+            .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+            .bySessionId(SESSION_ID)
+        )?.stepAt(2)?.sessionId ?? null;
+      expect(sessionId).not.toBeNull();
+      await sessions.start({ sessionId: sessionId ?? "" }, (start) => {
+        env = start.env;
+        return Promise.resolve(null);
+      });
+    });
+
+    expect(run?.key).toBe("r1");
+    expect(env).toMatchObject({
+      VERDIKT_RUN: "r1",
+      VERDIKT_STEP: "build",
+      VERDIKT_VARIANT: "claude",
+      VERDIKT_ARTIFACTS_DIR: `${worktree}/.verdikt/runs/r1/build/claude`,
+    });
+    await expect(
+      inMemoryDiskOf(bed).exists(`${worktree}/.verdikt/runs/r1/build/claude`),
+    ).resolves.toBe(true);
+  });
+
+  it("plays three run: variants from the same start, and the step after the choice sees only the kept one", async () => {
+    const scripts: FlowScriptStepStartedEvent["props"][] = [];
+    const seen: string[][] = [];
+    const worktrees = bed.module.get(WorktreeService);
+    const flows = bed.module.get(FlowService);
+    bed.module
+      .get(EventBus)
+      .pipe(ofType(FlowScriptStepStartedEvent))
+      .subscribe((event) => scripts.push(event.props));
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/try.sh": TRY });
+    const trust = bed.module.get(TrustService);
+    await trust.approve({
+      root: FLOW_BED_ROOT,
+      script: "scripts/try.sh",
+      content: TRY,
+      fingerprint: trust.fingerprintOf(TRY),
+    });
+    await launch("/tried add a button");
+    const worktree = (await worktrees.placeOf(TASK_ID))?.path ?? "";
+    const files = bed.git.filesOf(worktree);
+    files.set("app.ts", "start\n");
+    replyEnds(DONE_REPLY);
+
+    for (const [index, label] of ["careful", "terse", "quick"].entries()) {
+      await vi.waitFor(() => {
+        expect(scripts).toHaveLength(index + 1);
+      });
+      const script = scripts[index];
+      if (script === undefined) throw new Error("no variant started");
+      seen.push([...files.keys()].toSorted());
+      files.set(`${label}.ts`, `${label}\n`);
+      await flows.scriptStepEnded({
+        runId: script.runId,
+        seq: script.seq,
+        status: "success",
+        outputs: {},
+      });
+    }
+    const runId = scripts[0]?.runId ?? "";
+    await vi.waitFor(async () => {
+      const run = await bed.module
+        .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+        .getById(runId);
+      expect(run?.stepAt(5)?.status).toBe("suspended");
+    });
+    expect([...files.keys()].toSorted()).toEqual(["app.ts"]);
+    await expect(
+      flows.relayAnswer({
+        runId,
+        seq: 5,
+        choice: "terse",
+        answerer: IN_APP_ANSWERER,
+      }),
+    ).resolves.toBe("answered");
+    await vi.waitFor(() => {
+      expect(scripts).toHaveLength(4);
+    });
+
+    expect(seen).toEqual([["app.ts"], ["app.ts"], ["app.ts"]]);
+    expect(scripts[3]?.seq).toBe(6);
+    expect([...files.keys()].toSorted()).toEqual(["app.ts", "terse.ts"]);
+  });
+
+  it("plays two own run: variants at once, each in a lane worktree of its own, and keeps only the winner's file once the lanes are gone", async () => {
+    const scripts: FlowScriptStepStartedEvent["props"][] = [];
+    const worktrees = bed.module.get(WorktreeService);
+    const flows = bed.module.get(FlowService);
+    bed.module
+      .get(EventBus)
+      .pipe(ofType(FlowScriptStepStartedEvent))
+      .subscribe((event) => scripts.push(event.props));
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/try.sh": TRY });
+    const trust = bed.module.get(TrustService);
+    await trust.approve({
+      root: FLOW_BED_ROOT,
+      script: "scripts/try.sh",
+      content: TRY,
+      fingerprint: trust.fingerprintOf(TRY),
+    });
+    await launch("/lanes add a button");
+    const worktree = (await worktrees.placeOf(TASK_ID))?.path ?? "";
+    const files = bed.git.filesOf(worktree);
+    files.set("app.ts", "start\n");
+    replyEnds(DONE_REPLY);
+
+    await vi.waitFor(() => {
+      expect(scripts).toHaveLength(2);
+    });
+    const lanes = await worktrees.lanesOfTask(TASK_ID);
+    expect(lanes.map((lane) => lane.seq)).toEqual(
+      scripts.map((script) => script.seq),
+    );
+    for (const [index, label] of ["careful", "terse"].entries()) {
+      const lane = lanes[index];
+      if (lane === undefined) throw new Error("no lane worktree");
+      bed.git.filesOf(lane.path).set(`${label}.ts`, `${label}\n`);
+    }
+    const range = await bed.module
+      .get(PortService)
+      .claimLane(lanes[0]?.laneId ?? "");
+    const [playing] = await flows.taskRuns([TASK_ID]);
+    const tried = playing?.steps.find((step) => step.stepId === "try");
+    expect(tried?.variants?.map((variant) => variant.worktree)).toEqual(
+      lanes.map((one) => one.name),
+    );
+    expect(
+      playing?.steps
+        .filter((step) => step.item !== null)
+        .map(({ lane, workspace }) => ({ lane, workspace })),
+    ).toEqual([
+      {
+        lane: { worktree: lanes[0]?.name, port: range.base },
+        workspace: "own",
+      },
+      { lane: { worktree: lanes[1]?.name, port: null }, workspace: "own" },
+    ]);
+    expect(playing?.steps[0]).toMatchObject({
+      workspace: "shared",
+      lane: null,
+    });
+    for (const script of scripts) {
+      await flows.scriptStepEnded({
+        runId: script.runId,
+        seq: script.seq,
+        status: "success",
+        outputs: {},
+      });
+    }
+    const runId = scripts[0]?.runId ?? "";
+    await vi.waitFor(async () => {
+      const run = await bed.module
+        .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+        .getById(runId);
+      expect(run?.stepAt(4)?.status).toBe("suspended");
+    });
+    expect([...files.keys()].toSorted()).toEqual(["app.ts"]);
+    await expect(
+      flows.relayAnswer({
+        runId,
+        seq: 4,
+        choice: "terse",
+        answerer: IN_APP_ANSWERER,
+      }),
+    ).resolves.toBe("answered");
+    await vi.waitFor(() => {
+      expect(scripts).toHaveLength(3);
+    });
+
+    expect(scripts[2]?.seq).toBe(5);
+    expect([...files.keys()].toSorted()).toEqual(["app.ts", "terse.ts"]);
+    await expect(worktrees.lanesOfTask(TASK_ID)).resolves.toEqual([]);
+    expect(
+      bed.git.worktreesOf(FLOW_BED_ROOT).map((one) => one.path),
+    ).not.toEqual(expect.arrayContaining(lanes.map((lane) => lane.path)));
+  });
+
+  it("merges every part of an own run: step into the task's worktree at a merge: all step, then plays the next step on both parts' files with no lane left", async () => {
+    const scripts: FlowScriptStepStartedEvent["props"][] = [];
+    const worktrees = bed.module.get(WorktreeService);
+    const flows = bed.module.get(FlowService);
+    bed.module
+      .get(EventBus)
+      .pipe(ofType(FlowScriptStepStartedEvent))
+      .subscribe((event) => scripts.push(event.props));
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/try.sh": TRY });
+    const trust = bed.module.get(TrustService);
+    await trust.approve({
+      root: FLOW_BED_ROOT,
+      script: "scripts/try.sh",
+      content: TRY,
+      fingerprint: trust.fingerprintOf(TRY),
+    });
+    await launch("/parts add a button");
+    const worktree = (await worktrees.placeOf(TASK_ID))?.path ?? "";
+    const files = bed.git.filesOf(worktree);
+    files.set("app.ts", "start\n");
+    replyEnds(DONE_REPLY);
+    await vi.waitFor(() => {
+      expect(scripts).toHaveLength(2);
+    });
+    const lanes = await worktrees.lanesOfTask(TASK_ID);
+    for (const [index, part] of ["api", "web"].entries()) {
+      bed.git.filesOf(lanes[index]?.path ?? "").set(`${part}.ts`, `${part}\n`);
+    }
+    const head = bed.git.headOf(worktree);
+
+    for (const script of scripts) {
+      await flows.scriptStepEnded({
+        runId: script.runId,
+        seq: script.seq,
+        status: "success",
+        outputs: {},
+      });
+    }
+    await vi.waitFor(() => {
+      expect(scripts).toHaveLength(3);
+    });
+
+    expect(scripts[2]?.stepId).toBe("check");
+    expect([...files.keys()].toSorted()).toEqual([
+      "api.ts",
+      "app.ts",
+      "web.ts",
+    ]);
+    expect(bed.git.headOf(worktree)).toBe(head);
+    await expect(worktrees.lanesOfTask(TASK_ID)).resolves.toEqual([]);
+    const [playing] = await flows.taskRuns([TASK_ID]);
+    expect(
+      playing?.steps.find((step) => step.merge !== null)?.merge,
+    ).toStrictEqual({
+      phase: "done",
+      lanes: [
+        { lane: "api", outcome: "merged", paths: [], hunks: 0 },
+        { lane: "web", outcome: "merged", paths: [], hunks: 0 },
+      ],
+      next: { id: "check", does: "scripts/try.sh" },
+      failure: null,
+      resolve: { model: "sonnet", effort: "medium", always: false },
+      agent: null,
+    });
+  });
+
+  async function conflictingParts(prompt = "/parts add a button") {
+    const scripts: FlowScriptStepStartedEvent["props"][] = [];
+    const worktrees = bed.module.get(WorktreeService);
+    const flows = bed.module.get(FlowService);
+    const steps = vi.spyOn(sessions, "startStep");
+    bed.module
+      .get(EventBus)
+      .pipe(ofType(FlowScriptStepStartedEvent))
+      .subscribe((event) => scripts.push(event.props));
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/try.sh": TRY });
+    const trust = bed.module.get(TrustService);
+    await trust.approve({
+      root: FLOW_BED_ROOT,
+      script: "scripts/try.sh",
+      content: TRY,
+      fingerprint: trust.fingerprintOf(TRY),
+    });
+    await launch(prompt);
+    const worktree = (await worktrees.placeOf(TASK_ID))?.path ?? "";
+    const files = bed.git.filesOf(worktree);
+    files.set("app.ts", "start\n");
+    replyEnds(DONE_REPLY);
+    await vi.waitFor(() => {
+      expect(scripts).toHaveLength(2);
+    });
+    const lanes = await worktrees.lanesOfTask(TASK_ID);
+    for (const [index, part] of ["api", "web"].entries()) {
+      bed.git.filesOf(lanes[index]?.path ?? "").set("app.ts", `${part}\n`);
+    }
+    steps.mockClear();
+    for (const script of scripts) {
+      await flows.scriptStepEnded({
+        runId: script.runId,
+        seq: script.seq,
+        status: "success",
+        outputs: {},
+      });
+    }
+    await vi.waitFor(() => {
+      expect(steps).toHaveBeenCalledTimes(1);
+    });
+    const [from, resolving] = steps.mock.calls[0] ?? [];
+    await started(resolving?.sessionId);
+    return { scripts, files, from, resolving, worktrees, flows };
+  }
+
+  it("lets an agent resolve two parts that change the same line, in a new session with the model and effort of resolve:, then merges the part and plays the next step", async () => {
+    const { scripts, files, from, resolving, worktrees } =
+      await conflictingParts();
+
+    expect(from).toBe(SESSION_ID);
+    expect(resolving?.step).toMatchObject({
+      model: "sonnet",
+      effort: "medium",
+      conversation: { kind: "new" },
+    });
+    expect(resolving?.step.prompt).toContain("- app.ts");
+    expect(files.get("app.ts")).toContain("<<<<<<<");
+    files.set("app.ts", "api\nweb\n");
+    replyEnds(DONE_REPLY);
+    await vi.waitFor(() => {
+      expect(scripts).toHaveLength(3);
+    });
+
+    expect(scripts[2]?.stepId).toBe("check");
+    expect(files.get("app.ts")).toBe("api\nweb\n");
+    await expect(worktrees.lanesOfTask(TASK_ID)).resolves.toEqual([]);
+  });
+
+  it("starts the resolving agent with the model and effort a merge step's resolve: names", async () => {
+    const { resolving } = await conflictingParts(
+      "/parts-resolved add a button",
+    );
+
+    expect(resolving?.step).toMatchObject({
+      model: "opus",
+      effort: "high",
+      conversation: { kind: "new" },
+    });
+  });
+
+  it("holds the merge when the agent leaves markers, and leaving the part out puts the task's files back as they were before it", async () => {
+    const { scripts, files, worktrees, flows } = await conflictingParts();
+
+    replyEnds(DONE_REPLY);
+    await vi.waitFor(async () => {
+      const [playing] = await flows.taskRuns([TASK_ID]);
+      expect(
+        playing?.steps.find((step) => step.merge !== null)?.merge?.failure,
+      ).toBe("markers");
+    });
+    const runId = scripts[0]?.runId ?? "";
+    const [playing] = await flows.taskRuns([TASK_ID]);
+    const seq = playing?.steps.find((step) => step.merge !== null)?.seq ?? -1;
+    await expect(
+      bed.commands.execute(
+        new LeaveLaneOutCommand({ runId, seq, lane: "web" }),
+      ),
+    ).resolves.toBe(true);
+    await vi.waitFor(() => {
+      expect(scripts).toHaveLength(3);
+    });
+
+    expect(files.get("app.ts")).toBe("api\n");
+    await expect(worktrees.lanesOfTask(TASK_ID)).resolves.toEqual([]);
+  });
+
+  it("holds the merge when the agent's session stops on an error", async () => {
+    const { flows, files } = await conflictingParts();
+
+    bed.receiver.deliver({ token: hookToken, event: "StopFailure", body: {} });
+
+    await vi.waitFor(async () => {
+      const [playing] = await flows.taskRuns([TASK_ID]);
+      expect(
+        playing?.steps.find((step) => step.merge !== null)?.merge?.failure,
+      ).toBe("agent");
+    });
+    expect(files.get("app.ts")).toContain("<<<<<<<");
+  });
+
+  it("plays two own skill variants at once, each Claude session in its lane worktree on its lane's ports, brings their artifacts back and goes on from the task's session", async () => {
+    await bed.module.close();
+    await bootWith({ imports: [CoreScriptModule] });
+    const worktrees = bed.module.get(WorktreeService);
+    const scripts = bed.module.get(ScriptService, { strict: false });
+    const disk = inMemoryDiskOf(bed);
+    const repository =
+      bed.module.get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY);
+    await launch("/skill-lanes add a button");
+    const runId = (await runOf())?.runId ?? "";
+    replyEnds(DONE_REPLY);
+    await vi.waitFor(async () => {
+      expect(await worktrees.lanesOfTask(TASK_ID)).toHaveLength(2);
+      const run = await repository.getById(runId);
+      expect(run?.stepAt(3)?.sessionId).not.toBeNull();
+    });
+    const run = await repository.getById(runId);
+    const laneSessions = [2, 3].map((seq) => run?.stepAt(seq)?.sessionId ?? "");
+    const lanes = await worktrees.lanesOfTask(TASK_ID);
+
+    for (const sessionId of laneSessions) {
+      await sessions.start({ sessionId }, async (start) => {
+        hookToken = start.env.VERDIKT_HOOK_TOKEN ?? "";
+        const { cwd, env } = await scripts.shellPlace({
+          taskId: start.taskId,
+          laneId: start.laneId,
+        });
+        await disk.write({
+          path: `${start.env.VERDIKT_ARTIFACTS_DIR ?? ""}/where.txt`,
+          bytes: new TextEncoder().encode(`${cwd} ${env.VERDIKT_PORT ?? ""}`),
+        });
+      });
+      replyEnds(DONE_REPLY);
+    }
+
+    await vi.waitFor(async () => {
+      expect((await repository.getById(runId))?.stepAt(4)?.status).toBe(
+        "suspended",
+      );
+    });
+    const worktree = (await worktrees.placeOf(TASK_ID))?.path ?? "";
+    const ports = bed.module.get(PortService);
+    const written = await Promise.all(
+      lanes.map(async (lane, index) => {
+        const label = index === 0 ? "careful" : "terse";
+        const range = await ports.findLane(lane.laneId);
+        return {
+          read: disk.read(
+            `${worktree}/.verdikt/runs/${run?.key ?? ""}/draft/${label}/where.txt`,
+          ),
+          expected: `${lane.path} ${String(range?.base ?? "")}`,
+        };
+      }),
+    );
+    expect(written.map(({ read }) => read)).toEqual(
+      written.map(({ expected }) => expected),
+    );
+    expect(new Set(written.map(({ read }) => read)).size).toBe(2);
+    expect(
+      (await sessionsOfTask())
+        .filter(({ id }) => laneSessions.includes(id))
+        .map(({ state }) => state),
+    ).toEqual(["off", "off"]);
+    await expect(
+      bed.module.get(FlowService).relayAnswer({
+        runId,
+        seq: 4,
+        choice: "terse",
+        answerer: IN_APP_ANSWERER,
+      }),
+    ).resolves.toBe("answered");
+    await vi.waitFor(async () => {
+      expect(
+        (await repository.getById(runId))?.stepAt(5)?.sessionId,
+      ).toBeTruthy();
+    });
+    const review =
+      (await repository.getById(runId))?.stepAt(5)?.sessionId ?? "";
+    const start = await sessions.startOf(review);
+    expect(start.laneId).toBeNull();
+  });
+
+  it("starts a flow whose first step plays run: variants with its first variant, never with the script of the step that holds them", async () => {
+    const scripts: FlowScriptStepStartedEvent["props"][] = [];
+    bed.module
+      .get(EventBus)
+      .pipe(ofType(FlowScriptStepStartedEvent))
+      .subscribe((event) => scripts.push(event.props));
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/try.sh": TRY });
+    const trust = bed.module.get(TrustService);
+    await trust.approve({
+      root: FLOW_BED_ROOT,
+      script: "scripts/try.sh",
+      content: TRY,
+      fingerprint: trust.fingerprintOf(TRY),
+    });
+
+    await createTask("/tried-first add a button");
+
+    await vi.waitFor(() => {
+      expect(scripts).not.toHaveLength(0);
+    });
+    expect(scripts.map(({ seq }) => seq)).toEqual([1]);
+    const run = await storedRun(scripts[0]?.runId ?? "");
+    expect(run?.stepAt(0)?.startCommit).toEqual(expect.any(String));
+  });
+
+  async function variantsTried(
+    prompt: string,
+  ): Promise<FlowScriptStepStartedEvent["props"][]> {
+    const scripts: FlowScriptStepStartedEvent["props"][] = [];
+    bed.module
+      .get(EventBus)
+      .pipe(ofType(FlowScriptStepStartedEvent))
+      .subscribe((event) => scripts.push(event.props));
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/try.sh": TRY });
+    const trust = bed.module.get(TrustService);
+    await trust.approve({
+      root: FLOW_BED_ROOT,
+      script: "scripts/try.sh",
+      content: TRY,
+      fingerprint: trust.fingerprintOf(TRY),
+    });
+    await launch(prompt);
+    replyEnds(DONE_REPLY);
+    await vi.waitFor(() => {
+      expect(scripts).toHaveLength(1);
+    });
+    return scripts;
+  }
+
+  async function storedRun(runId: string) {
+    return bed.module
+      .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+      .getById(runId);
+  }
+
+  it("ends a run: variant whose budget of minutes ran out, notes it, and plays the next variant, an item's budget replacing the step's", async () => {
+    const reached: FlowBudgetReachedEvent["props"][] = [];
+    bed.module
+      .get(EventBus)
+      .pipe(ofType(FlowBudgetReachedEvent))
+      .subscribe((event) => reached.push(event.props));
+    const scripts = await variantsTried("/budgeted add a button");
+    const careful = scripts[0];
+    if (careful === undefined) throw new Error("no variant started");
+
+    bed.clock.advance(29 * 60_000);
+    await expect(storedRun(careful.runId)).resolves.toMatchObject({
+      status: "running",
+    });
+    bed.clock.advance(60_000);
+    await vi.waitFor(() => {
+      expect(scripts).toHaveLength(2);
+    });
+    bed.clock.advance(5 * 60_000);
+    await vi.waitFor(() => {
+      expect(scripts).toHaveLength(3);
+    });
+
+    const run = await storedRun(careful.runId);
+    expect(run?.stepAt(careful.seq)).toMatchObject({
+      status: "success",
+      budgetReachedAt: new Date(FAKE_CLOCK_START.getTime() + 30 * 60_000),
+    });
+    expect(run?.stepAt(scripts[1]?.seq ?? 0)?.budgetReachedAt).toEqual(
+      new Date(FAKE_CLOCK_START.getTime() + 35 * 60_000),
+    );
+    expect(reached.map(({ label, kind }) => ({ label, kind }))).toEqual([
+      { label: "careful", kind: "script" },
+      { label: "terse", kind: "script" },
+    ]);
+  });
+
+  it("limits the tokens of a skill variant's session, ends it when the session says the limit is crossed, and times the next by its own budget", async () => {
+    const limits = vi.spyOn(bed.module.get(SessionService), "limitTokens");
+    await launch("/tokened add a button");
+    const repository =
+      bed.module.get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY);
+    async function itemSession(seq: number): Promise<string> {
+      let sessionId: string | null = null;
+      await vi.waitFor(async () => {
+        const run = await repository.bySessionId(SESSION_ID);
+        sessionId = run?.stepAt(seq)?.sessionId ?? null;
+        expect(sessionId).not.toBeNull();
+      });
+      return sessionId ?? "";
+    }
+    replyEnds(DONE_REPLY);
+    const claude = await itemSession(2);
+    await started(claude);
+    await vi.waitFor(() => {
+      expect(limits).toHaveBeenCalledWith(claude, 400_000);
+    });
+
+    bed.module
+      .get(EventBus)
+      .publish(
+        new SessionTokensReachedEvent({ sessionId: claude, taskId: TASK_ID }),
+      );
+    const codex = await itemSession(3);
+    await started(codex);
+    bed.clock.advance(10 * 60_000);
+
+    await vi.waitFor(async () => {
+      const run = await repository.bySessionId(SESSION_ID);
+      expect(run?.stepAt(3)?.budgetReachedAt).toEqual(
+        new Date(FAKE_CLOCK_START.getTime() + 10 * 60_000),
+      );
+    });
+    const run = await repository.bySessionId(SESSION_ID);
+    expect(run?.stepAt(2)).toMatchObject({
+      status: "success",
+      budgetReachedAt: FAKE_CLOCK_START,
+    });
+    expect(limits).toHaveBeenCalledTimes(1);
+  });
+
+  it("watches again at start-up the budget of the variant that runs, from when it started", async () => {
+    const scripts = await variantsTried("/budgeted add a button");
+    const budgets = bed.module.get(FlowBudgetService);
+    budgets.onModuleDestroy();
+    bed.clock.advance(31 * 60_000);
+
+    await budgets.onApplicationBootstrap();
+
+    await vi.waitFor(() => {
+      expect(scripts).toHaveLength(2);
+    });
+    const run = await storedRun(scripts[0]?.runId ?? "");
+    expect(run?.stepAt(scripts[0]?.seq ?? 0)?.budgetReachedAt).toEqual(
+      new Date(FAKE_CLOCK_START.getTime() + 31 * 60_000),
+    );
+  });
+
+  it("asks a choose: step of a person and its notify: script, takes the first valid answer with who gave it, and goes on", async () => {
+    const opened: FlowAskOpenedEvent["props"][] = [];
+    const closed: FlowAskClosedEvent["props"][] = [];
+    const bus = bed.module.get(EventBus);
+    bus
+      .pipe(ofType(FlowAskOpenedEvent))
+      .subscribe((event) => opened.push(event.props));
+    bus
+      .pipe(ofType(FlowAskClosedEvent))
+      .subscribe((event) => closed.push(event.props));
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/notify.sh": NOTIFY });
+    const trust = bed.module.get(TrustService);
+    await trust.approve({
+      root: FLOW_BED_ROOT,
+      script: "scripts/notify.sh",
+      content: NOTIFY,
+      fingerprint: trust.fingerprintOf(NOTIFY),
+    });
+    await launch("/picked add a button");
+    const repository =
+      bed.module.get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY);
+    async function itemSession(seq: number): Promise<string> {
+      let sessionId: string | null = null;
+      await vi.waitFor(async () => {
+        const run = await repository.bySessionId(SESSION_ID);
+        sessionId = run?.stepAt(seq)?.sessionId ?? null;
+        expect(sessionId).not.toBeNull();
+      });
+      return sessionId ?? "";
+    }
+    replyEnds(DONE_REPLY);
+    await started(await itemSession(2));
+    replyEnds(DONE_REPLY);
+    await started(await itemSession(3));
+    replyEnds(DONE_REPLY);
+    await vi.waitFor(() => {
+      expect(opened).toHaveLength(1);
+    });
+    const runId = opened[0]?.runId ?? "";
+    const flows = bed.module.get(FlowService);
+    const answerer = {
+      kind: "script" as const,
+      by: "@ana",
+      via: "Slack #ship",
+      note: null,
+      script: "scripts/notify.sh",
+    };
+
+    expect(opened[0]).toMatchObject({
+      taskId: TASK_ID,
+      seq: 4,
+      askId: `${runId}/4`,
+      flow: "picked",
+      script: { path: "scripts/notify.sh", content: NOTIFY },
+      secrets: [],
+      input: {
+        ask: "choose",
+        question: "Which one goes on?",
+        flow: "picked",
+        run: runId,
+        step: "pick",
+        with: {},
+        variants: [
+          expect.objectContaining({
+            label: "claude",
+            kind: "skill",
+            minutes: 0,
+            rank: null,
+          }),
+          expect.objectContaining({
+            label: "codex",
+            kind: "skill",
+            minutes: 0,
+            rank: null,
+          }),
+        ],
+      },
+    });
+    expect(
+      opened[0]?.input.variants.map((variant) =>
+        Object.keys(variant).toSorted(),
+      ),
+    ).toEqual([NOTIFY_VARIANT_KEYS, NOTIFY_VARIANT_KEYS]);
+    await expect(
+      flows.relayAnswer({ runId, seq: 4, choice: "gemini", answerer }),
+    ).resolves.toBe("unknown-choice");
+    await expect(flows.notifyFailed({ runId, seq: 4 })).resolves.toBe(true);
+    const stored = await bed.module
+      .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+      .getById(runId);
+    if (stored === null) throw new Error("the run was not kept");
+    expect(
+      bed.module.get(FlowRunViewService).suspensionOf(stored, 4),
+    ).toMatchObject({
+      kind: "choice",
+      variantStep: true,
+      notify: { script: "scripts/notify.sh", failed: true },
+    });
+
+    await expect(
+      flows.relayAnswer({ runId, seq: 4, choice: "codex", answerer }),
+    ).resolves.toBe("answered");
+
+    expect(closed).toEqual([{ runId, seq: 4, askId: `${runId}/4` }]);
+    await expect(
+      flows.relayAnswer({ runId, seq: 4, choice: "claude", answerer }),
+    ).resolves.toBe("closed");
+    await vi.waitFor(async () => {
+      await expect(sessionsOfTask()).resolves.toHaveLength(4);
+    });
+    const answered = await bed.module
+      .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+      .getById(runId);
+    if (answered === null) throw new Error("the run was not kept");
+    expect(
+      bed.module.get(FlowRunViewService).answerOf(answered, 4),
+    ).toMatchObject({ ...answerer, choice: "codex" });
+  });
+
+  it("relays a confirm: true step to its notify: script, which approves it with approve", async () => {
+    const opened: FlowAskOpenedEvent["props"][] = [];
+    bed.module
+      .get(EventBus)
+      .pipe(ofType(FlowAskOpenedEvent))
+      .subscribe((event) => opened.push(event.props));
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/notify.sh": NOTIFY });
+    const trust = bed.module.get(TrustService);
+    await trust.approve({
+      root: FLOW_BED_ROOT,
+      script: "scripts/notify.sh",
+      content: NOTIFY,
+      fingerprint: trust.fingerprintOf(NOTIFY),
+    });
+    await launch("/relayed add a button");
+
+    await next(0);
+
+    expect(opened[0]?.input).toMatchObject({
+      ask: "confirm",
+      question: "/implement add a button",
+      variants: [
+        expect.objectContaining({ label: "approve" }),
+        expect.objectContaining({ label: "reject" }),
+      ],
+    });
+    const runId = opened[0]?.runId ?? "";
+    await expect(
+      bed.module.get(FlowService).relayAnswer({
+        runId,
+        seq: 1,
+        choice: "approve",
+        answerer: {
+          kind: "script",
+          by: null,
+          via: null,
+          note: null,
+          script: "scripts/notify.sh",
+        },
+      }),
+    ).resolves.toBe("answered");
+    await expect(sessionsOfTask()).resolves.toHaveLength(2);
+  });
+
+  it("ends the run when a step that waits for approval is rejected", async () => {
+    await launch("/gated add a button");
+    const runId =
+      (
+        await bed.module
+          .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+          .bySessionId(SESSION_ID)
+      )?.id ?? "";
+    await next(0);
+
+    await expect(
+      bed.module.get(FlowStepAnswerService).rejected({
+        runId,
+        seq: 1,
+        answerer: IN_APP_ANSWERER,
+      }),
+    ).resolves.toBe(true);
+
+    const run = await bed.module
+      .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+      .getById(runId);
+    expect(run?.status).toBe("canceled");
+    await expect(sessionsOfTask()).resolves.toHaveLength(1);
+  });
+
+  it("keeps a step that waits for approval suspended when its approved session cannot start, so Approve starts it again", async () => {
+    await launch("/gated add a button");
+    const repository =
+      bed.module.get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY);
+    const runId = (await repository.bySessionId(SESSION_ID))?.id ?? "";
+    await next(0);
+    vi.spyOn(sessions, "startStep").mockRejectedValueOnce(
+      new Error("the step could not start"),
+    );
+    const service = bed.module.get(FlowStepAnswerService);
+
+    await expect(
+      service.approved({
+        runId,
+        seq: 1,
+        answerer: IN_APP_ANSWERER,
+      }),
+    ).rejects.toThrow("the step could not start");
+
+    const run = await repository.getById(runId);
+    expect(run?.status).toBe("suspended");
+    expect(run?.stepAt(1)?.status).toBe("suspended");
+    expect(run?.stepAt(1)?.sessionId).toBeNull();
+    await expect(
+      service.approved({
+        runId,
+        seq: 1,
+        answerer: IN_APP_ANSWERER,
+      }),
+    ).resolves.toEqual({
+      kind: "session",
+      sessionId: expect.any(String),
+    });
+  });
+
   it("stays on its step and reports the failure when the next step cannot start, so Next starts that step again", async () => {
     await launch("/ship add a button");
     vi.spyOn(sessions, "startStep").mockRejectedValueOnce(
@@ -452,14 +2003,15 @@ describe("FlowService", () => {
     await expect(next(0)).rejects.toThrow("the step could not start");
     await expect(runOf()).resolves.toMatchObject({
       stepIndex: 0,
-      nextSessionId: null,
+      next: null,
     });
-    await expect(
-      bed.module.get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY).findAll(),
-    ).resolves.toHaveLength(1);
+    const runs = await bed.module
+      .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+      .findAll();
+    expect(runs.map(({ steps }) => steps.length)).toEqual([1]);
 
     await expect(next(0)).resolves.toMatchObject({
-      nextSessionId: expect.any(String),
+      next: { kind: "session", sessionId: expect.any(String) },
     });
     const step = await started(await nextSessionOf());
     expect(step.slice(-2)).toEqual(["--", "/implement add a button"]);
@@ -470,20 +2022,126 @@ describe("FlowService", () => {
     const repository =
       bed.module.get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY);
     const [run] = await repository.findAll();
-    const lost = run?.advance(0, { sessionId: "lost-session", at: new Date() });
-    if (run === undefined || lost == null) {
+    const lost =
+      run?.advance({
+        fromSeq: 0,
+        nextSessionId: "lost-session",
+        at: new Date(),
+      }) ?? null;
+    if (run === undefined || lost === null) {
       throw new Error("the first step could not be handed over");
     }
-    await repository.save([run, lost]);
+    await repository.save(run);
 
     await bed.module.get(FlowService).onApplicationBootstrap();
 
-    await expect(runOf()).resolves.toMatchObject({ nextSessionId: null });
+    await expect(runOf()).resolves.toMatchObject({ next: null });
     await expect(runOf("lost-session")).resolves.toBeNull();
     await expect(next(0)).resolves.toMatchObject({
-      nextSessionId: expect.any(String),
+      next: { kind: "session", sessionId: expect.any(String) },
     });
     await expect(sessionsOfTask()).resolves.toHaveLength(2);
+  });
+
+  it("interrupts at start-up a run whose step's claude is gone, and runs it again once a prompt is submitted in that step", async () => {
+    await launch("/ship add a button");
+
+    await bed.module.get(FlowService).onApplicationBootstrap();
+
+    const run = await bed.module
+      .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+      .bySessionId(SESSION_ID);
+    await expect(runOf()).resolves.toMatchObject({
+      runId: run?.id,
+      status: "interrupted",
+      stepIndex: 0,
+    });
+    promptSubmitted();
+    await vi.waitFor(async () => {
+      await expect(runOf()).resolves.toMatchObject({ status: "running" });
+    });
+  });
+
+  it("recovers at start-up each run as it is stored when its turn comes, keeping what a hook changed after the runs were read", async () => {
+    await launch("/ship add a button");
+    const repository =
+      bed.module.get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY);
+    const read = repository.unfinished.bind(repository);
+    vi.spyOn(repository, "unfinished").mockImplementation(async () => {
+      const runs = await read();
+      replyEnds("I have a question before I go on.");
+      await vi.waitFor(async () => {
+        await expect(runOf()).resolves.toMatchObject({ status: "waiting" });
+      });
+      return runs;
+    });
+
+    await bed.module.get(FlowService).onApplicationBootstrap();
+
+    await expect(runOf()).resolves.toMatchObject({ status: "waiting" });
+  });
+
+  it("keeps running at start-up a run whose step's claude still runs", async () => {
+    await launch("/ship add a button");
+    await bed.module.get(ProcessService).start({
+      owner: { kind: "session", id: SESSION_ID },
+      command: FAKE_CLAUDE.path,
+      args: [],
+      cwd: "/work",
+    });
+
+    await bed.module.get(FlowService).onApplicationBootstrap();
+
+    await expect(runOf()).resolves.toMatchObject({ status: "running" });
+  });
+
+  it("runs again when a prompt is submitted in a step whose reply ended, and tells whoever watches", async () => {
+    await launch("/ship add a button");
+    replyEnds("I have a question before I go on.");
+    await vi.waitFor(async () => {
+      await expect(runOf()).resolves.toMatchObject({ status: "waiting" });
+    });
+    const stop = new AbortController();
+    const changes = bed.module
+      .get(FlowService)
+      .watchRuns({ signal: stop.signal });
+    await changes.next();
+
+    promptSubmitted();
+
+    await expect(changes.next()).resolves.toEqual({
+      done: false,
+      value: { sessionId: SESSION_ID, stepStartWaiting: false },
+    });
+    stop.abort();
+    await changes.return(undefined);
+    await expect(runOf()).resolves.toMatchObject({ status: "running" });
+  });
+
+  it("tells whoever watches when a lane worktree of a run is made or removed, after the run's last change", async () => {
+    await launch("/ship add a button");
+    const runId = (await runOf())?.runId ?? "";
+    const stop = new AbortController();
+    const changes = bed.module
+      .get(FlowService)
+      .watchRuns({ signal: stop.signal });
+    await changes.next();
+    const bus = bed.module.get(EventBus);
+
+    bus.publish(
+      new LaneWorktreeReadyEvent("lane-1", TASK_ID, runId, 1, "/lanes/api"),
+    );
+    await expect(changes.next()).resolves.toEqual({
+      done: false,
+      value: { sessionId: SESSION_ID, stepStartWaiting: false },
+    });
+    bus.publish(new LaneWorktreeRemovedEvent("lane-1", TASK_ID, runId));
+    await expect(changes.next()).resolves.toEqual({
+      done: false,
+      value: { sessionId: SESSION_ID, stepStartWaiting: false },
+    });
+    stop.abort();
+    await changes.return(undefined);
   });
 
   it("counts a marker only for the step whose reply carried it, even once Next moved on", async () => {
@@ -499,7 +2157,7 @@ describe("FlowService", () => {
     ).resolves.toBe(false);
     await expect(runOf(nextId)).resolves.toMatchObject({
       stepIndex: 1,
-      nextSessionId: null,
+      next: null,
     });
   });
 
@@ -511,10 +2169,10 @@ describe("FlowService", () => {
 
     await expect(next(0)).rejects.toThrow("the run could not be saved");
     await expect(sessionsOfTask()).resolves.toHaveLength(1);
-    await expect(runOf()).resolves.toMatchObject({ nextSessionId: null });
+    await expect(runOf()).resolves.toMatchObject({ next: null });
 
     await expect(next(0)).resolves.toMatchObject({
-      nextSessionId: expect.any(String),
+      next: { kind: "session", sessionId: expect.any(String) },
     });
     await expect(sessionsOfTask()).resolves.toHaveLength(2);
   });
@@ -567,7 +2225,7 @@ describe("FlowService", () => {
     ).rejects.toThrow("the step could not start");
     await expect(runOf()).resolves.toMatchObject({
       stepIndex: 0,
-      nextSessionId: null,
+      next: null,
     });
   });
 
@@ -584,7 +2242,8 @@ describe("FlowService", () => {
       fastMode: false,
     });
 
-    expect(added.title).toBe("/research the logout");
+    expect(added.flowStep).toBeNull();
+    expect(added.session?.title).toBe("/research the logout");
     await vi.waitFor(async () => {
       await expect(
         bed.queries.execute(new GetFlowRunQuery({ sessionId: ADDED_ID })),
@@ -603,6 +2262,25 @@ describe("FlowService", () => {
       "the run could not be saved",
     );
     expect((await sessions.forTasks([TASK_ID])).get(TASK_ID) ?? []).toEqual([]);
+  });
+
+  it("refuses a launch whose first item calls a skill the repo does not have, recording no run and no session", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      {
+        name: "deploy-each",
+        text: 'steps:\n  - skill: implement\n    foreach: |\n      [{"label": "deep", "skill": "deploy"}]\n',
+      },
+    ]);
+
+    await expect(createTask("/deploy-each")).rejects.toThrow(
+      "The item deep calls /deploy, a skill this repo does not have.",
+    );
+    expect(
+      await bed.module
+        .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+        .ofTasks([TASK_ID]),
+    ).toEqual([]);
+    expect(await sessionsOfTask()).toEqual([]);
   });
 
   it("reports why the session could not be created even when its run cannot be removed", async () => {
@@ -631,16 +2309,20 @@ describe("FlowService", () => {
       await expect(runOf()).resolves.not.toBeNull();
     });
     const flows = bed.module.get(FlowService);
+    const run = await bed.module
+      .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+      .bySessionId(SESSION_ID);
 
-    await expect(flows.stepOf(SESSION_ID, 1)).resolves.toEqual({
+    expect(run?.id).not.toBe(SESSION_ID);
+    await expect(flows.stepOf(SESSION_ID, 0)).resolves.toEqual({
       flow: "ship",
       level: "project",
-      run: SESSION_ID,
-      step: 1,
+      run: run?.id,
+      step: 0,
       steps: 3,
-      skill: "implement",
+      skill: "research",
     });
-    await expect(flows.stepOf(SESSION_ID, 3)).resolves.toBeNull();
+    await expect(flows.stepOf(SESSION_ID, 1)).resolves.toBeNull();
     await expect(flows.stepOf(ADDED_ID, 0)).resolves.toBeNull();
   });
 
@@ -755,6 +2437,8 @@ describe("FlowService with the organisation plugin", () => {
 
   it("names an organisation flow by its namespace and name in the step a session is in", async () => {
     await createFlowTask(bed, {
+      inputs: null,
+      from: "base",
       id: TASK_ID,
       orgId: null,
       prompt: "/northwind:check the login",
@@ -767,7 +2451,7 @@ describe("FlowService with the organisation plugin", () => {
       ).resolves.toEqual({
         flow: "northwind:check",
         level: "organisation",
-        run: SESSION_ID,
+        run: expect.not.stringMatching(SESSION_ID),
         step: 0,
         steps: 1,
         skill: "northwind:review",
@@ -778,6 +2462,8 @@ describe("FlowService with the organisation plugin", () => {
   it("starts an organisation flow's first step with the plugin folder", async () => {
     const sessions = bed.module.get(SessionService);
     await createFlowTask(bed, {
+      inputs: null,
+      from: "base",
       orgId: null,
       id: TASK_ID,
       prompt: "/northwind:check the login",

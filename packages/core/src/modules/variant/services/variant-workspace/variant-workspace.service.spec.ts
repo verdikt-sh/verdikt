@@ -1,0 +1,522 @@
+import { FlowRunStoppedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-stopped.event";
+import { FlowVariantEndedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-variant-ended.event";
+import { FlowVariantsStartingEvent } from "@repo/core/modules/flow/domain/flow-run/flow-variants-starting.event";
+import { GitService } from "@repo/core/modules/git/git.service";
+import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
+import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
+import {
+  createFlowTask,
+  FLOW_BED_ROOT,
+} from "@repo/core/test-utils/flow-testing";
+import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
+import {
+  bootVariants,
+  CAREFUL,
+  TERSE,
+  VARIANT_RUN_ID as RUN_ID,
+  VARIANT_TASK_ID as TASK_ID,
+  variantDirOf,
+  type VariantBed,
+  variantStepRules as variantStep,
+} from "@repo/core/test-utils/variant-testing";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const REFS = `refs/verdikt/runs/${TASK_ID}/r1/try`;
+
+describe("VariantWorkspaceService", () => {
+  let variants: VariantBed;
+  let bed: VariantBed["bed"];
+  let disk: VariantBed["disk"];
+  let worktree: string;
+  let documents: string;
+  let ready: VariantBed["ready"];
+  let setAside: VariantBed["setAside"];
+  let kept: VariantBed["kept"];
+
+  beforeEach(async () => {
+    variants = await bootVariants();
+    ({ bed, disk, worktree, documents, ready, setAside, kept } = variants);
+  });
+
+  afterEach(async () => {
+    await bed.module.close();
+  });
+
+  function start(taskId?: string): Promise<void> {
+    return variants.start(taskId);
+  }
+
+  function play(...args: Parameters<VariantBed["play"]>): Promise<void> {
+    return variants.play(...args);
+  }
+
+  function keep(...args: Parameters<VariantBed["keep"]>): Promise<void> {
+    return variants.keep(...args);
+  }
+
+  it("snapshots the start under a ref, and copies the task's documents and state paths beside it", async () => {
+    await start();
+
+    const commit = bed.git.refsOf(worktree).includes(`${REFS}/start`);
+    expect(commit).toBe(true);
+    expect(ready).toHaveBeenCalledWith({
+      runId: RUN_ID,
+      seq: 1,
+      outcome: { kind: "start", commit: expect.any(String) },
+    });
+    const folder = `${worktree}/.verdikt/runs/r1/try/start`;
+    expect(disk.read(`${folder}/documents/plan.md`)).toBe("the plan\n");
+    expect(disk.read(`${folder}/state/state.json`)).toBe("{}\n");
+    expect(disk.read(`${worktree}/.verdikt/runs/.gitignore`)).toBe("*\n");
+  });
+
+  it("makes the artifacts folder of every variant before they start, and starts them still when one cannot be made", async () => {
+    const createFolder = vi
+      .spyOn(disk, "createFolder")
+      .mockResolvedValueOnce(false);
+
+    await start();
+
+    expect(createFolder.mock.calls.map(([path]) => path)).toEqual([
+      `${worktree}/${variantDirOf(CAREFUL)}`,
+      `${worktree}/${variantDirOf(TERSE)}`,
+    ]);
+    expect(ready).toHaveBeenCalledWith({
+      runId: RUN_ID,
+      seq: 1,
+      outcome: { kind: "start", commit: expect.any(String) },
+    });
+    expect(bed.logger.entries).toContainEqual(
+      expect.objectContaining({
+        level: "warn",
+        message: "the artifacts folder of a variant could not be made",
+      }),
+    );
+  });
+
+  it("sets a variant aside under its ref and folder, then puts the worktree, documents and state back to the start", async () => {
+    await start();
+
+    await play(CAREFUL, {
+      file: "careful.ts",
+      text: "c\n",
+      plan: "careful plan\n",
+    });
+
+    expect(setAside).toHaveBeenLastCalledWith({
+      runId: RUN_ID,
+      seq: 2,
+      outcome: { kind: "set-aside" },
+    });
+    expect(bed.git.refsOf(worktree)).toEqual([
+      `${REFS}/careful`,
+      `${REFS}/start`,
+    ]);
+    expect([...bed.git.filesOf(worktree).keys()]).toEqual(["app.ts"]);
+    expect(disk.read(`${documents}/plan.md`)).toBe("the plan\n");
+    expect(disk.read(`${worktree}/state.json`)).toBe("{}\n");
+    const folder = `${worktree}/.verdikt/runs/r1/try/careful`;
+    expect(disk.read(`${folder}/files/careful.ts`)).toBe("c\n");
+    expect(disk.read(`${folder}/documents/plan.md`)).toBe("careful plan\n");
+    expect(disk.read(`${folder}/state/state.json`)).toBe('{"by":"careful"}\n');
+  });
+
+  it("sets the same variant aside twice without losing what it changed", async () => {
+    await start();
+    await play(CAREFUL, {
+      file: "careful.ts",
+      text: "c\n",
+      plan: "careful plan\n",
+    });
+
+    bed.events.publish(
+      new FlowVariantEndedEvent({
+        runId: RUN_ID,
+        taskId: TASK_ID,
+        seq: 2,
+        variantStep: variantStep(),
+        start: variants.startCommit(),
+        place: CAREFUL,
+      }),
+    );
+    await vi.waitFor(() => {
+      expect(setAside).toHaveBeenCalledTimes(2);
+    });
+    await keep(CAREFUL);
+
+    expect(bed.git.filesOf(worktree).get("careful.ts")).toBe("c\n");
+  });
+
+  it("keeps the winner: merges its changes, brings back its documents and state, and files the loser's away", async () => {
+    await start();
+    await play(CAREFUL, {
+      file: "careful.ts",
+      text: "c\n",
+      plan: "careful plan\n",
+    });
+    await play(TERSE, { file: "terse.ts", text: "t\n", plan: "terse plan\n" });
+    disk.put(`${worktree}/.verdikt/runs/r1/try/terse/notes.txt`, "artifact\n");
+
+    await keep(CAREFUL);
+
+    expect(kept).toHaveBeenCalledWith({
+      runId: RUN_ID,
+      seq: 4,
+      outcome: { kind: "kept" },
+    });
+    expect([...bed.git.filesOf(worktree).keys()].toSorted()).toEqual([
+      "app.ts",
+      "careful.ts",
+    ]);
+    expect(disk.read(`${documents}/plan.md`)).toBe("careful plan\n");
+    expect(disk.read(`${worktree}/state.json`)).toBe('{"by":"careful"}\n');
+    expect(disk.read(`${documents}/variants/terse/plan.md`)).toBe(
+      "terse plan\n",
+    );
+    expect(disk.read(`${documents}/variants/terse/notes.txt`)).toBe(
+      "artifact\n",
+    );
+    expect(
+      disk.pathsUnder(`${worktree}/.verdikt/runs/r1/try/terse/files`),
+    ).toEqual([]);
+    expect(bed.git.refsOf(worktree)).toEqual([
+      `${REFS}/careful`,
+      `${REFS}/start`,
+    ]);
+  });
+
+  it("files nothing of the losers away under keep: none", async () => {
+    await start();
+    await play(CAREFUL, {
+      file: "careful.ts",
+      text: "c\n",
+      plan: "careful plan\n",
+    });
+    await play(TERSE, { file: "terse.ts", text: "t\n", plan: "terse plan\n" });
+
+    await keep(CAREFUL, { rule: "none" });
+
+    expect(disk.pathsUnder(`${documents}/variants`)).toEqual([]);
+    expect(bed.git.refsOf(worktree)).not.toContain(`${REFS}/terse`);
+  });
+
+  it("answers a conflict with its paths when the worktree changed what the winner changed", async () => {
+    await start();
+    await play(CAREFUL, {
+      file: "app.ts",
+      text: "careful\n",
+      plan: "careful plan\n",
+    });
+    bed.git.filesOf(worktree).set("app.ts", "the user's\n");
+
+    await keep(CAREFUL);
+
+    expect(kept).toHaveBeenCalledWith({
+      runId: RUN_ID,
+      seq: 4,
+      outcome: { kind: "conflict", paths: ["app.ts"] },
+    });
+    expect(bed.git.filesOf(worktree).get("app.ts")).toBe("the user's\n");
+  });
+
+  it("keeps a kept result whose ref is gone by its outputs alone, leaving the worktree as it is", async () => {
+    await start();
+
+    await keep(CAREFUL, { keptResult: true });
+
+    expect(kept).toHaveBeenCalledWith({
+      runId: RUN_ID,
+      seq: 4,
+      outcome: { kind: "kept" },
+    });
+    expect([...bed.git.filesOf(worktree).keys()]).toEqual(["app.ts"]);
+  });
+
+  it("fails to keep a winner played in this run that has no ref", async () => {
+    await start();
+
+    await keep(CAREFUL);
+
+    expect(kept).toHaveBeenCalledWith({
+      runId: RUN_ID,
+      seq: 4,
+      outcome: {
+        kind: "failed",
+        reason: "The kept variant careful has no snapshot to merge.",
+      },
+    });
+    expect([...bed.git.filesOf(worktree).keys()]).toEqual(["app.ts"]);
+  });
+
+  it("fails to keep when the answer names no variant of the step", async () => {
+    await start();
+
+    await keep(null);
+
+    expect(kept).toHaveBeenCalledWith({
+      runId: RUN_ID,
+      seq: 4,
+      outcome: {
+        kind: "failed",
+        reason: "The answer names none of the variants of this step.",
+      },
+    });
+  });
+
+  it("fails to keep, and says so, when git cannot write the winner into the worktree", async () => {
+    await start();
+    await play(CAREFUL, { file: "c.ts", text: "c\n", plan: "p\n" });
+    vi.spyOn(bed.module.get(GitService), "writeTree").mockResolvedValue(false);
+
+    await keep(CAREFUL);
+
+    expect(kept).toHaveBeenCalledWith({
+      runId: RUN_ID,
+      seq: 4,
+      outcome: {
+        kind: "failed",
+        reason: "Git could not write the kept variant into the worktree.",
+      },
+    });
+  });
+
+  it("snapshots the start of a task whose worktree is still being made once that worktree is ready", async () => {
+    const other = "0190a3c2-7b1e-7c00-8000-0000000000fe";
+    bed.events.publish(
+      new FlowVariantsStartingEvent({
+        runId: RUN_ID,
+        taskId: other,
+        seq: 1,
+        variantStep: variantStep(),
+        places: [CAREFUL, TERSE],
+      }),
+    );
+
+    await createFlowTask(bed, {
+      inputs: null,
+      from: "base",
+      id: other,
+      orgId: null,
+      prompt: "Fix the signup",
+      session: firstSessionOf(other),
+    });
+
+    await vi.waitFor(() => {
+      expect(ready).toHaveBeenCalledWith({
+        runId: RUN_ID,
+        seq: 1,
+        outcome: { kind: "start", commit: expect.any(String) },
+      });
+    });
+    expect(ready).toHaveBeenCalledTimes(1);
+  });
+
+  describe("a task whose worktree is not made yet", () => {
+    const other = "0190a3c2-7b1e-7c00-8000-0000000000fd";
+    const NO_WORKTREE = {
+      kind: "failed",
+      reason: "The task's worktree could not be made, so no variant started.",
+    };
+
+    function startOther(seq = 1): void {
+      bed.events.publish(
+        new FlowVariantsStartingEvent({
+          runId: RUN_ID,
+          taskId: other,
+          seq,
+          variantStep: variantStep(),
+          places: [CAREFUL, TERSE],
+        }),
+      );
+    }
+
+    async function createOther(): Promise<void> {
+      await createFlowTask(bed, {
+        inputs: null,
+        from: "base",
+        id: other,
+        orgId: null,
+        prompt: "Fix the signup",
+        session: firstSessionOf(other),
+      });
+    }
+
+    it("fails the start of the variants with a reason when the worktree failed before they asked", async () => {
+      vi.spyOn(bed.git, "addWorktree").mockResolvedValue("unknown");
+      await createOther();
+      const worktrees = bed.module.get(WorktreeService);
+      await vi.waitUntil(async () => worktrees.failureOf(other));
+
+      startOther();
+
+      await vi.waitFor(() => {
+        expect(ready).toHaveBeenCalledWith({
+          runId: RUN_ID,
+          seq: 1,
+          outcome: NO_WORKTREE,
+        });
+      });
+    });
+
+    it("fails the start of the variants with a reason when the worktree fails while they wait", async () => {
+      vi.spyOn(bed.git, "addWorktree").mockResolvedValue("unknown");
+      startOther();
+
+      await createOther();
+
+      await vi.waitFor(() => {
+        expect(ready).toHaveBeenCalledWith({
+          runId: RUN_ID,
+          seq: 1,
+          outcome: NO_WORKTREE,
+        });
+      });
+      expect(ready).toHaveBeenCalledTimes(1);
+    });
+
+    it("fails the start of the variants with a reason when their task goes off while they wait", async () => {
+      startOther();
+      bed.events.publish(new TaskStateChangedEvent(other, "off"));
+
+      await vi.waitFor(() => {
+        expect(ready).toHaveBeenCalledWith({
+          runId: RUN_ID,
+          seq: 1,
+          outcome: {
+            kind: "failed",
+            reason:
+              "The task was turned off before its worktree was ready, so no variant started.",
+          },
+        });
+      });
+      await createOther();
+      startOther(2);
+
+      await vi.waitFor(() => {
+        expect(ready).toHaveBeenCalledTimes(2);
+      });
+      expect(ready.mock.calls.map(([{ seq }]) => seq)).toEqual([1, 2]);
+    });
+
+    it("drops the wait without an answer when its run stops, so the worktree made later starts nothing for it", async () => {
+      startOther();
+      bed.events.publish(
+        new FlowRunStoppedEvent({ runId: RUN_ID, taskId: other }),
+      );
+
+      await createOther();
+      startOther(2);
+
+      await vi.waitFor(() => {
+        expect(ready).toHaveBeenCalled();
+      });
+      expect(ready.mock.calls.map(([{ seq }]) => seq)).toEqual([2]);
+    });
+  });
+
+  it("shares the folder of a task that works in the repo's own checkout", async () => {
+    const other = "0190a3c2-7b1e-7c00-8000-0000000000ff";
+    await bed.module.get(WorktreeService).onCheckout({
+      taskId: other,
+      repoId: bed.repoId,
+      repoRoot: FLOW_BED_ROOT,
+      branch: "main",
+    });
+
+    await start(other);
+    await play(CAREFUL, {
+      file: "c.ts",
+      text: "c\n",
+      plan: "p\n",
+      taskId: other,
+    });
+    await keep(CAREFUL, { taskId: other });
+
+    expect(ready).toHaveBeenCalledWith({
+      runId: RUN_ID,
+      seq: 1,
+      outcome: { kind: "shared" },
+    });
+    expect(setAside).toHaveBeenCalledWith({
+      runId: RUN_ID,
+      seq: 2,
+      outcome: { kind: "set-aside" },
+    });
+    expect(kept).toHaveBeenCalledWith({
+      runId: RUN_ID,
+      seq: 4,
+      outcome: { kind: "kept" },
+    });
+    expect(bed.git.refsOf(worktree)).toEqual([]);
+  });
+
+  it("sets nothing aside and keeps nothing for variants that share a worktree made after they started", async () => {
+    await play(CAREFUL, { file: "c.ts", text: "c\n", plan: "p\n" });
+    await keep(CAREFUL);
+
+    expect(setAside).toHaveBeenCalledWith({
+      runId: RUN_ID,
+      seq: 2,
+      outcome: { kind: "set-aside" },
+    });
+    expect(kept).toHaveBeenCalledWith({
+      runId: RUN_ID,
+      seq: 4,
+      outcome: { kind: "kept" },
+    });
+    expect(bed.git.filesOf(worktree).get("c.ts")).toBe("c\n");
+    expect(bed.git.refsOf(worktree)).toEqual([]);
+  });
+
+  it("puts the worktree back to the start when the variant's files cannot be set aside after its ref was written", async () => {
+    await start();
+    vi.spyOn(disk, "write").mockResolvedValue(false);
+
+    await play(CAREFUL, { file: "c.ts", text: "c\n", plan: "careful plan\n" });
+
+    expect(setAside).toHaveBeenCalledWith({
+      runId: RUN_ID,
+      seq: 2,
+      outcome: {
+        kind: "failed",
+        reason: "The files of the variant could not be set aside.",
+      },
+    });
+    expect(bed.git.refsOf(worktree)).toContain(`${REFS}/careful`);
+    expect([...bed.git.filesOf(worktree).keys()]).toEqual(["app.ts"]);
+    expect(disk.read(`${documents}/plan.md`)).toBe("the plan\n");
+  });
+
+  it("leaves the variant's work in the worktree when git cannot write its ref", async () => {
+    await start();
+    vi.spyOn(bed.module.get(GitService), "setRef").mockResolvedValue(false);
+
+    await play(CAREFUL, { file: "c.ts", text: "c\n", plan: "p\n" });
+
+    expect(setAside).toHaveBeenCalledWith({
+      runId: RUN_ID,
+      seq: 2,
+      outcome: {
+        kind: "failed",
+        reason: `Git could not write the ref ${REFS}/careful.`,
+      },
+    });
+    expect(bed.git.filesOf(worktree).get("c.ts")).toBe("c\n");
+  });
+
+  it("says the worktree is not back at the start when git cannot move it there", async () => {
+    await start();
+    vi.spyOn(bed.module.get(GitService), "resetHead").mockResolvedValue(false);
+
+    await play(CAREFUL, { file: "c.ts", text: "c\n", plan: "p\n" });
+
+    expect(setAside).toHaveBeenCalledWith({
+      runId: RUN_ID,
+      seq: 2,
+      outcome: {
+        kind: "failed",
+        reason: "Git could not put the worktree back to the start snapshot.",
+      },
+    });
+  });
+});

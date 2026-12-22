@@ -1,0 +1,336 @@
+import type { FlowRun, TaskRun, TaskRunStep } from "@repo/sdk";
+import { describe, expect, it } from "vitest";
+
+import {
+  currentSessionOf,
+  nextStepOffered,
+  rerunOffered,
+  stepLabel,
+  stepSessionEntries,
+  taskFlowEntries,
+  taskRunOf,
+} from "~/lib/flow-entries";
+
+const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
+const OTHER_TASK_ID = "0190a4c0-0000-7000-8000-000000000002";
+const PLAN_SESSION = "0190a4c0-0000-7000-9000-000000000001";
+const REVIEW_SESSION = "0190a4c0-0000-7000-9000-000000000002";
+
+function stepOf({
+  seq,
+  stepId,
+  target,
+}: Pick<TaskRunStep, "seq" | "stepId" | "target">): TaskRunStep {
+  return {
+    agent: target.kind === "session" ? "claude" : null,
+    workflow: null,
+    seq,
+    stepId,
+    round: 0,
+    looped: false,
+    kept: false,
+    variants: null,
+    keepFailure: null,
+    status: "success",
+    target,
+    item: null,
+    lane: null,
+    workspace: "shared",
+    merge: null,
+    join: null,
+    resolving: null,
+    sub: null,
+  };
+}
+
+function taskRun(overrides: Partial<TaskRun> = {}): TaskRun {
+  return {
+    agent: "claude",
+    taskId: TASK_ID,
+    runId: "run-1",
+    flowName: "ship",
+    number: 1,
+    keptFrom: null,
+    numbered: false,
+    status: "running",
+    stepIndex: 1,
+    stepCount: 3,
+    outputs: [],
+    steps: [
+      stepOf({
+        seq: 0,
+        stepId: "plan",
+        target: { kind: "session", sessionId: PLAN_SESSION },
+      }),
+      stepOf({
+        seq: 1,
+        stepId: "review",
+        target: { kind: "session", sessionId: REVIEW_SESSION },
+      }),
+    ],
+    ...overrides,
+  };
+}
+
+function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
+  return {
+    runId: "run-1",
+    source: null,
+    status: "running",
+    flowName: "ship",
+    steps: [
+      {
+        kind: "skill",
+        skill: "plan",
+        args: null,
+        prompt: "/plan",
+        transition: "waits",
+        status: "success",
+        round: 0,
+      },
+      {
+        kind: "skill",
+        skill: "review",
+        args: null,
+        prompt: "/review",
+        transition: "waits",
+        status: "running",
+        round: 0,
+      },
+      {
+        kind: "skill",
+        skill: "open-pr",
+        args: null,
+        prompt: "/open-pr",
+        transition: "waits",
+        status: null,
+        round: 0,
+      },
+    ],
+    seq: 1,
+    stepIndex: 1,
+    round: 0,
+    missing: [],
+    stop: null,
+    suspension: null,
+    answer: null,
+    paused: false,
+    done: false,
+    upcoming: 2,
+    next: null,
+    parent: null,
+    ...overrides,
+  };
+}
+
+describe("the run a task's flow entries act on", () => {
+  it("is the task's latest run", () => {
+    const first = taskRun({ runId: "run-1" });
+    const latest = taskRun({ runId: "run-2" });
+    const other = taskRun({ runId: "run-3", taskId: OTHER_TASK_ID });
+
+    expect(taskRunOf([first, latest, other], TASK_ID)).toBe(latest);
+    expect(taskRunOf([other], TASK_ID)).toBeNull();
+  });
+
+  it("is moved on from the session of its latest step", () => {
+    expect(currentSessionOf(taskRun())).toBe(REVIEW_SESSION);
+    expect(
+      currentSessionOf(
+        taskRun({
+          steps: [
+            stepOf({
+              seq: 0,
+              stepId: "plan",
+              target: { kind: "session", sessionId: PLAN_SESSION },
+            }),
+            stepOf({
+              seq: 1,
+              stepId: "lint",
+              target: { kind: "step", runId: "run-1", seq: 1 },
+            }),
+          ],
+        }),
+      ),
+    ).toBeNull();
+  });
+});
+
+describe("a task with a flow", () => {
+  it("offers its next step, named by the step, then its graph", () => {
+    expect(
+      taskFlowEntries({
+        run: taskRun(),
+        flow: flowRun(),
+        worktreeReady: true,
+      }).map(({ id, label, shortcut }) => [id, label, shortcut]),
+    ).toEqual([
+      ["next-step", "Next step: /open-pr", "next-flow-step"],
+      ["open-graph", "Open flow graph", "toggle-flow-graph"],
+    ]);
+  });
+
+  it("names the next step plainly when the flow has none left to name", () => {
+    expect(
+      taskFlowEntries({
+        run: taskRun(),
+        flow: flowRun({ upcoming: null }),
+        worktreeReady: true,
+      })[0]?.label,
+    ).toBe("Next step");
+  });
+
+  it("offers only its graph while the next step cannot be started", () => {
+    for (const flow of [
+      null,
+      flowRun({ status: "failed" }),
+      flowRun({ done: true }),
+      flowRun({ missing: ["pr"] }),
+      flowRun({ stop: { kind: "answer", answer: null } }),
+      flowRun({ next: { kind: "session", sessionId: PLAN_SESSION } }),
+    ]) {
+      expect(
+        taskFlowEntries({ run: taskRun(), flow, worktreeReady: true }).map(
+          ({ id }) => id,
+        ),
+      ).toEqual(["open-graph"]);
+    }
+  });
+
+  it("offers nothing to a task without a flow", () => {
+    expect(
+      taskFlowEntries({ run: null, flow: null, worktreeReady: true }),
+    ).toEqual([]);
+  });
+
+  it("offers only its graph while its worktree is missing", () => {
+    expect(
+      taskFlowEntries({
+        run: taskRun(),
+        flow: flowRun(),
+        worktreeReady: false,
+      }).map(({ id }) => id),
+    ).toEqual(["open-graph"]);
+  });
+
+  it("opens the graph by a link to the task, at the step asked", () => {
+    const [, graph] = taskFlowEntries({
+      run: taskRun(),
+      flow: flowRun(),
+      worktreeReady: true,
+    });
+    expect(graph?.link).toMatchObject({
+      to: "/tasks/$taskId",
+      params: { taskId: taskRun().taskId },
+      search: { graph: true },
+    });
+    const review = taskRun().steps[1];
+    if (review === undefined) throw new Error("no review step");
+    expect(
+      stepSessionEntries({ run: taskRun(), step: review, flow: flowRun() })[0]
+        ?.link?.search,
+    ).toMatchObject({ graph: true, graphStep: review.stepId });
+  });
+});
+
+describe("the next step", () => {
+  it("is offered while the flow waits on its current step", () => {
+    expect(nextStepOffered(flowRun())).toBe(true);
+    expect(nextStepOffered(flowRun({ done: true }))).toBe(false);
+  });
+
+  it("reads a skill with its arguments, and a script by its path", () => {
+    expect(
+      stepLabel({
+        kind: "skill",
+        skill: "fix",
+        args: "the $ARGUMENTS",
+        prompt: "/fix",
+        transition: "waits",
+        status: null,
+        round: 0,
+      }),
+    ).toBe("/fix the …");
+    expect(
+      stepLabel({
+        kind: "script",
+        id: "lint",
+        path: "scripts/lint.sh",
+        transition: "goes-on",
+        outputs: {},
+        status: null,
+        round: 0,
+      }),
+    ).toBe("./scripts/lint.sh");
+  });
+});
+
+describe("a step's session", () => {
+  const review = taskRun().steps[1];
+  const plan = taskRun().steps[0];
+
+  it("is run again when its step stands still, held, failed or interrupted", () => {
+    const waiting = (overrides: Partial<FlowRun> = {}): FlowRun =>
+      flowRun({ status: "waiting", ...overrides });
+    expect(rerunOffered(waiting({ missing: ["pr"] }))).toBe(true);
+    expect(
+      rerunOffered(waiting({ stop: { kind: "answer", answer: "x" } })),
+    ).toBe(true);
+    expect(rerunOffered(waiting({ stop: { kind: "failed" } }))).toBe(true);
+    expect(rerunOffered(waiting())).toBe(true);
+    expect(rerunOffered(flowRun({ status: "interrupted" }))).toBe(true);
+    expect(rerunOffered(flowRun())).toBe(false);
+    expect(rerunOffered(flowRun({ status: "success" }))).toBe(false);
+    expect(
+      rerunOffered(
+        waiting({
+          missing: ["pr"],
+          stop: { kind: "limit", max: 2, target: "fix" },
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      rerunOffered(waiting({ stop: { kind: "needs", steps: ["open-pr"] } })),
+    ).toBe(false);
+  });
+
+  it("offers to run its step again, then to show it in the graph", () => {
+    if (review === undefined) throw new Error("no review step");
+    expect(
+      stepSessionEntries({
+        run: taskRun(),
+        step: review,
+        flow: flowRun({ status: "waiting", missing: ["pr"] }),
+      }).map(({ id, label, shortcut }) => [id, label, shortcut]),
+    ).toEqual([
+      ["rerun-step", "Run this step again", null],
+      ["show-in-graph", "Show in the graph", null],
+    ]);
+  });
+
+  it("only shows in the graph a step the run has gone past, or one going on", () => {
+    if (review === undefined || plan === undefined) throw new Error("no step");
+    expect(
+      stepSessionEntries({ run: taskRun(), step: plan, flow: flowRun() }).map(
+        ({ id }) => id,
+      ),
+    ).toEqual(["show-in-graph"]);
+    expect(
+      stepSessionEntries({ run: taskRun(), step: review, flow: flowRun() }).map(
+        ({ id }) => id,
+      ),
+    ).toEqual(["show-in-graph"]);
+    expect(
+      stepSessionEntries({
+        run: taskRun(),
+        step: plan,
+        flow: flowRun({
+          status: "waiting",
+          seq: 0,
+          stepIndex: 0,
+          missing: ["plan"],
+        }),
+      }).map(({ id }) => id),
+    ).toEqual(["show-in-graph"]);
+  });
+});

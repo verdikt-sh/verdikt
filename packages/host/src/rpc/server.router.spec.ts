@@ -833,22 +833,38 @@ describe("server procedures over a message port", () => {
     );
   }
 
-  function pokeSocketHeard(): Promise<void> {
+  function pokeHeardAndPullsSettled(): Promise<void> {
     const server = app.get(ServerService);
     const watchPokes = server.watchPokes.bind(server);
+    const pullChanges = server.pullChanges.bind(server);
+    let poked = false;
+    let pulling = 0;
     return new Promise((resolve) => {
+      const settleIfQuiet = () => {
+        if (poked && pulling === 0) resolve();
+      };
       vi.spyOn(server, "watchPokes").mockImplementation(({ orgId, listener }) =>
         watchPokes({
           orgId,
           listener: {
             ...listener,
             poke: (seq) => {
-              resolve();
+              poked = true;
               listener.poke(seq);
+              setImmediate(settleIfQuiet);
             },
           },
         }),
       );
+      vi.spyOn(server, "pullChanges").mockImplementation(async (input) => {
+        pulling += 1;
+        try {
+          return await pullChanges(input);
+        } finally {
+          pulling -= 1;
+          settleIfQuiet();
+        }
+      });
     });
   }
 
@@ -959,9 +975,9 @@ describe("server procedures over a message port", () => {
   });
 
   it("sends SERVER.SESSION_ENDED once the server revoked the session, and answers solo afterwards", async () => {
-    const heard = pokeSocketHeard();
+    const quiet = pokeHeardAndPullsSettled();
     await client.server.connect(CONNECT);
-    await heard;
+    await quiet;
     await script({ session: "revoked" });
 
     const { error } = await safe(client.server.check(ORG));

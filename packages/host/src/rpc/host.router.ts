@@ -11,6 +11,7 @@ import type { SyncService } from "@repo/core/modules/sync/sync.service";
 import type { TeamService } from "@repo/core/modules/team/team.service";
 import { documentRouter } from "@repo/host/rpc/document.router";
 import { exportRouter } from "@repo/host/rpc/export.router";
+import { flowSecretRouter } from "@repo/host/rpc/flow-secret.router";
 import { flowRouter } from "@repo/host/rpc/flow.router";
 import { insightsRouter } from "@repo/host/rpc/insights.router";
 import {
@@ -60,20 +61,13 @@ import {
 import {
   toAddedRepo,
   toAddRepoCommand,
+  toAgentFileOpened,
+  toAgentFiles,
+  toListAgentFilesQuery,
+  toOpenAgentFileCommand,
   toListReposQuery,
   toRepoList,
 } from "@repo/host/rpc/mappers/repo.mapper";
-import {
-  toDeclineScriptCommand,
-  toGetScriptRunQuery,
-  toRunScriptCommand,
-  toScriptRun,
-  toTrustScriptCommand,
-  toListTrustedReposQuery,
-  toRevokeTrustCommand,
-  toTrustedRepos,
-  toScriptDone,
-} from "@repo/host/rpc/mappers/script.mapper";
 import {
   toAcceptAccessLinkCommand,
   toCheckServerCommand,
@@ -110,7 +104,10 @@ import {
   toArchiveOutcome,
   toArchiveTaskCommand,
   toAwaitArchiveQuery,
+  toChangeFlowCommand,
   toCreateTaskCommand,
+  toNewFlowCommand,
+  toNewFlowTask,
   toListArchivedQuery,
   toListTasksQuery,
   toListUncommittedQuery,
@@ -118,7 +115,7 @@ import {
   toMoveTaskToOrganisationCommand,
   toPinTaskCommand,
   toRenameTaskCommand,
-  toTask,
+  toCreatedTask,
   toTaskDone,
   toTaskList,
   toTaskUncommitted,
@@ -132,16 +129,19 @@ import {
   toResizeTerminalCommand,
   toTerminalDone,
 } from "@repo/host/rpc/mappers/terminal.mapper";
+import { mcpServerRouter } from "@repo/host/rpc/mcp-server.router";
 import { notificationRouter } from "@repo/host/rpc/notification.router";
 import { organisationPluginRouter } from "@repo/host/rpc/organisation-plugin.router";
 import { preferenceRouter } from "@repo/host/rpc/preference.router";
 import { problemReportRouter } from "@repo/host/rpc/problem-report.router";
+import { scriptRouter } from "@repo/host/rpc/script.router";
 import { sessionRouter } from "@repo/host/rpc/session.router";
 import { skillRouter } from "@repo/host/rpc/skill.router";
 import { syncRouter } from "@repo/host/rpc/sync.router";
 import { taskPanelRouter } from "@repo/host/rpc/task-panel.router";
 import { taskRestoreRouter } from "@repo/host/rpc/task-restore.router";
 import { teamRouter } from "@repo/host/rpc/team.router";
+import { variantRouter } from "@repo/host/rpc/variant.router";
 import { hostContract } from "@repo/sdk";
 
 export type HostContext = {
@@ -207,7 +207,17 @@ export const hostRouter = os.router({
       toTaskDone(await context.commandBus.execute(toMoveTaskCommand(input))),
     ),
     create: os.task.create.handler(async ({ context, input }) =>
-      toTask(await context.commandBus.execute(toCreateTaskCommand(input))),
+      toCreatedTask(
+        await context.commandBus.execute(toCreateTaskCommand(input)),
+      ),
+    ),
+    changeFlow: os.task.changeFlow.handler(async ({ context, input }) =>
+      toCreatedTask(
+        await context.commandBus.execute(toChangeFlowCommand(input)),
+      ),
+    ),
+    newFlow: os.task.newFlow.handler(async ({ context, input }) =>
+      toNewFlowTask(await context.commandBus.execute(toNewFlowCommand(input))),
     ),
     rename: os.task.rename.handler(async ({ context, input }) =>
       toTaskDone(await context.commandBus.execute(toRenameTaskCommand(input))),
@@ -254,6 +264,16 @@ export const hostRouter = os.router({
     ),
     add: os.repo.add.handler(async ({ context }) =>
       toAddedRepo(await context.commandBus.execute(toAddRepoCommand())),
+    ),
+    agentFiles: os.repo.agentFiles.handler(async ({ context, input }) =>
+      toAgentFiles(
+        await context.queryBus.execute(toListAgentFilesQuery(input)),
+      ),
+    ),
+    openAgentFile: os.repo.openAgentFile.handler(async ({ context, input }) =>
+      toAgentFileOpened(
+        await context.commandBus.execute(toOpenAgentFileCommand(input)),
+      ),
     ),
   },
   sync: syncRouter,
@@ -374,35 +394,7 @@ export const hostRouter = os.router({
         ),
     ),
   },
-  script: {
-    get: os.script.get.handler(async ({ context, input }) =>
-      toScriptRun(await context.queryBus.execute(toGetScriptRunQuery(input))),
-    ),
-    watchRun: os.script.watchRun.handler(({ context, input }) =>
-      context.scripts.watchRun(input),
-    ),
-    run: os.script.run.handler(async ({ context, input }) =>
-      toScriptRun(await context.commandBus.execute(toRunScriptCommand(input))),
-    ),
-    trust: os.script.trust.handler(async ({ context, input }) =>
-      toScriptRun(
-        await context.commandBus.execute(toTrustScriptCommand(input)),
-      ),
-    ),
-    decline: os.script.decline.handler(async ({ context, input }) =>
-      toScriptRun(
-        await context.commandBus.execute(toDeclineScriptCommand(input)),
-      ),
-    ),
-    trusted: os.script.trusted.handler(async ({ context }) =>
-      toTrustedRepos(await context.queryBus.execute(toListTrustedReposQuery())),
-    ),
-    revoke: os.script.revoke.handler(async ({ context, input }) =>
-      toScriptDone(
-        await context.commandBus.execute(toRevokeTrustCommand(input)),
-      ),
-    ),
-  },
+  script: scriptRouter,
   document: documentRouter,
   skill: skillRouter,
   comment: {
@@ -475,9 +467,12 @@ export const hostRouter = os.router({
   export: exportRouter,
   insights: insightsRouter,
   flow: flowRouter,
+  flowSecret: flowSecretRouter,
+  mcpServer: mcpServerRouter,
   organisationPlugin: organisationPluginRouter,
   team: teamRouter,
   taskPanel: taskPanelRouter,
+  variant: variantRouter,
   problemReport: problemReportRouter,
 });
 

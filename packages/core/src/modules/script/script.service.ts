@@ -18,13 +18,13 @@ import {
   ScriptRunAggregate,
   scriptRunIdOf,
 } from "@repo/core/modules/script/domain/script-run/script-run.aggregate";
-import { ScriptLaunchNotPassedException } from "@repo/core/modules/script/domain/script-run/script-run.exceptions";
 import { ScriptInterpreterDomainService } from "@repo/core/modules/script/domain/services/script-interpreter/script-interpreter.domain-service";
 import { WorktreeEnvironmentDomainService } from "@repo/core/modules/script/domain/services/worktree-environment/worktree-environment.domain-service";
 import type {
   ScriptRunChangeResponseDto,
   ScriptRunResponseDto,
 } from "@repo/core/modules/script/mappers/script-run.response.dto";
+import type { StepScriptRunResponseDto } from "@repo/core/modules/script/mappers/step-script-run.response.dto";
 import type { ScriptName } from "@repo/core/modules/script/script.config";
 import {
   type LaunchEnd,
@@ -45,12 +45,28 @@ import {
 } from "@repo/core/modules/script/services/script-view/script-view.service";
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
 import {
+  type ShellPlace,
+  type ShellPlaceInput,
+  ShellPlaceService,
+} from "@repo/core/modules/script/services/shell-place/shell-place.service";
+import {
+  type StepScriptInput,
+  StepScriptViewService,
+  type WatchStepScriptInput,
+} from "@repo/core/modules/script/services/step-script/step-script-view.service";
+import {
+  StepTestService,
+  type StepTestTarget,
+  type StepTestView,
+  type WatchStepTestOptions,
+} from "@repo/core/modules/script/services/step-test/step-test.service";
+import {
   type TeardownEnd,
   TeardownWaitService,
 } from "@repo/core/modules/script/services/teardown-wait/teardown-wait.service";
-import { TaskOffException } from "@repo/core/modules/task/domain/task/task.exceptions";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
+import { CheckoutReadyEvent } from "@repo/core/modules/worktree/domain/worktree/checkout-ready.event";
 import { WorktreeReadyEvent } from "@repo/core/modules/worktree/domain/worktree/worktree-ready.event";
 import {
   type WorktreePlace,
@@ -65,6 +81,16 @@ export type {
   WatchRunningOptions,
 };
 
+export type {
+  ShellPlace,
+  ShellPlaceInput,
+} from "@repo/core/modules/script/services/shell-place/shell-place.service";
+export type { StepScriptRunResponseDto } from "@repo/core/modules/script/mappers/step-script-run.response.dto";
+export type {
+  StepScriptInput,
+  WatchStepScriptInput,
+} from "@repo/core/modules/script/services/step-script/step-script-view.service";
+
 export interface ScriptInput {
   taskId: string;
   script: ScriptName;
@@ -76,20 +102,17 @@ export interface TrustScriptInput extends ScriptInput {
 
 export type WatchScriptInput = WatchScriptRunInput;
 
-export interface ShellPlace {
-  cwd: string;
-  env: Record<string, string>;
-}
-
 interface ScriptPlace {
   place: WorktreePlace;
   root: string;
   file: ScriptFile;
 }
 
-@EventsHandler(WorktreeReadyEvent)
+@EventsHandler(WorktreeReadyEvent, CheckoutReadyEvent)
 @Injectable()
-export class ScriptService implements IEventHandler<WorktreeReadyEvent> {
+export class ScriptService implements IEventHandler<
+  WorktreeReadyEvent | CheckoutReadyEvent
+> {
   private readonly logger: LoggerPort;
 
   public constructor(
@@ -110,12 +133,17 @@ export class ScriptService implements IEventHandler<WorktreeReadyEvent> {
     private readonly launches: LaunchWaitService,
     private readonly teardowns: TeardownWaitService,
     private readonly running: ScriptRunningService,
+    private readonly steps: StepScriptViewService,
+    private readonly tests: StepTestService,
+    private readonly shells: ShellPlaceService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "script" });
   }
 
-  public async handle(event: WorktreeReadyEvent): Promise<void> {
+  public async handle(
+    event: WorktreeReadyEvent | CheckoutReadyEvent,
+  ): Promise<void> {
     try {
       await this.start({ taskId: event.taskId, script: "launch" });
     } catch (error) {
@@ -215,22 +243,8 @@ export class ScriptService implements IEventHandler<WorktreeReadyEvent> {
     return this.teardowns.ended(taskId, wait);
   }
 
-  public async shellPlace(taskId: string): Promise<ShellPlace> {
-    const place = await this.views.placeOf(taskId);
-    if (await this.refused({ taskId, script: "shell" })) {
-      throw new TaskOffException("the task is off", { metadata: { taskId } });
-    }
-    const key = scriptRunIdOf(taskId, "launch");
-    const launch =
-      this.watch.status(key) === null ? await this.views.knownRunOf(key) : null;
-    if (launch?.status !== "passed" && launch?.status !== "absent") {
-      throw new ScriptLaunchNotPassedException(
-        "launch has not passed in the worktree of this task",
-        { metadata: { taskId } },
-      );
-    }
-    const range = await this.ports.claim(taskId);
-    return { cwd: place.path, env: this.environments.environmentOf(range) };
+  public shellPlace(input: ShellPlaceInput): Promise<ShellPlace> {
+    return this.shells.placeOf(input);
   }
 
   public shown(path: string): string {
@@ -255,6 +269,25 @@ export class ScriptService implements IEventHandler<WorktreeReadyEvent> {
     input: WatchScriptInput,
   ): AsyncGenerator<ScriptRunChangeResponseDto> {
     return this.views.watchRun(input);
+  }
+
+  public step(
+    input: StepScriptInput,
+  ): Promise<StepScriptRunResponseDto | null> {
+    return this.steps.view(input);
+  }
+
+  public watchStep(
+    input: WatchStepScriptInput,
+  ): AsyncGenerator<StepScriptRunResponseDto> {
+    return this.steps.watchStep(input);
+  }
+
+  public watchStepTest(
+    target: StepTestTarget,
+    options: WatchStepTestOptions = {},
+  ): AsyncGenerator<StepTestView> {
+    return this.tests.watch(target, options);
   }
 
   private async decide({
@@ -432,10 +465,12 @@ export class ScriptService implements IEventHandler<WorktreeReadyEvent> {
   private async read({ taskId, script }: ScriptInput): Promise<ScriptPlace> {
     const place = await this.views.placeOf(taskId);
     const repo = await this.repos.get(place.repoId);
-    const file = await this.disk.read({
-      worktree: place.path,
-      path: this.interpreters.pathOf(script),
-    });
+    const file: ScriptFile = (await this.worktrees.ownsFolder(taskId))
+      ? await this.disk.read({
+          worktree: place.path,
+          path: this.interpreters.pathOf(script),
+        })
+      : { kind: "absent" };
     return { place, root: repo.root, file };
   }
 

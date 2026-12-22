@@ -59,6 +59,36 @@ import * as addLoadUploadSentGroup from "@repo/db/sqlite/migrations/0057-add-loa
 import * as createFrictionUpload from "@repo/db/sqlite/migrations/0058-create-friction-upload";
 import * as pullEveryDocumentKind from "@repo/db/sqlite/migrations/0059-pull-every-document-kind";
 import * as createNotifiedStorageAlert from "@repo/db/sqlite/migrations/0060-create-notified-storage-alert";
+import * as createFlowRunRecords from "@repo/db/sqlite/migrations/0061-create-flow-run-records";
+import * as copyFlowRunChains from "@repo/db/sqlite/migrations/0062-copy-flow-run-chains";
+import * as dropFlowRunChain from "@repo/db/sqlite/migrations/0063-drop-flow-run-chain";
+import * as createStepScriptRun from "@repo/db/sqlite/migrations/0064-create-step-script-run";
+import * as createTaskActivity from "@repo/db/sqlite/migrations/0065-create-task-activity";
+import * as createSessionSharedConversation from "@repo/db/sqlite/migrations/0066-create-session-shared-conversation";
+import * as copySessionRows from "@repo/db/sqlite/migrations/0067-copy-session-rows";
+import * as replaceSession from "@repo/db/sqlite/migrations/0068-replace-session";
+import * as addFlowRunPausedAt from "@repo/db/sqlite/migrations/0069-add-flow-run-paused-at";
+import * as addFlowRunStepAnswer from "@repo/db/sqlite/migrations/0070-add-flow-run-step-answer";
+import * as addWorktreeKind from "@repo/db/sqlite/migrations/0071-add-worktree-kind";
+import * as createNewFlow from "@repo/db/sqlite/migrations/0072-create-new-flow";
+import * as createFlowChange from "@repo/db/sqlite/migrations/0073-create-flow-change";
+import * as addFlowRunKeptResults from "@repo/db/sqlite/migrations/0074-add-flow-run-kept-results";
+import * as addFlowRunKey from "@repo/db/sqlite/migrations/0075-add-flow-run-key";
+import * as addSessionStepEnv from "@repo/db/sqlite/migrations/0076-add-session-step-env";
+import * as addFlowRunStepBudgetReached from "@repo/db/sqlite/migrations/0077-add-flow-run-step-budget-reached";
+import * as createFlowEventBudgetReached from "@repo/db/sqlite/migrations/0078-create-flow-event-budget-reached";
+import * as copyFlowEventRows from "@repo/db/sqlite/migrations/0079-copy-flow-event-rows";
+import * as replaceFlowEvent from "@repo/db/sqlite/migrations/0080-replace-flow-event";
+import * as createStepScriptRunBudget from "@repo/db/sqlite/migrations/0081-create-step-script-run-budget";
+import * as copyStepScriptRunRows from "@repo/db/sqlite/migrations/0082-copy-step-script-run-rows";
+import * as replaceStepScriptRun from "@repo/db/sqlite/migrations/0083-replace-step-script-run";
+import * as addFlowRunStepFailure from "@repo/db/sqlite/migrations/0084-add-flow-run-step-failure";
+import * as createLaneWorktree from "@repo/db/sqlite/migrations/0085-create-lane-worktree";
+import * as addSessionLaneId from "@repo/db/sqlite/migrations/0086-add-session-lane-id";
+import * as addFlowRunStepMerge from "@repo/db/sqlite/migrations/0087-add-flow-run-step-merge";
+import * as addSessionAgent from "@repo/db/sqlite/migrations/0088-add-session-agent";
+import * as addFlowRunParent from "@repo/db/sqlite/migrations/0089-add-flow-run-parent";
+import * as addFlowRunStepWorkflowRun from "@repo/db/sqlite/migrations/0090-add-flow-run-step-workflow-run";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -122,4 +152,34 @@ export const sqliteMigrations: Migrations = {
   "0058-create-friction-upload": createFrictionUpload,
   "0059-pull-every-document-kind": pullEveryDocumentKind,
   "0060-create-notified-storage-alert": createNotifiedStorageAlert,
+  "0061-create-flow-run-records": createFlowRunRecords,
+  "0062-copy-flow-run-chains": copyFlowRunChains,
+  "0063-drop-flow-run-chain": dropFlowRunChain,
+  "0064-create-step-script-run": createStepScriptRun,
+  "0065-create-task-activity": createTaskActivity,
+  "0066-create-session-shared-conversation": createSessionSharedConversation,
+  "0067-copy-session-rows": copySessionRows,
+  "0068-replace-session": replaceSession,
+  "0069-add-flow-run-paused-at": addFlowRunPausedAt,
+  "0070-add-flow-run-step-answer": addFlowRunStepAnswer,
+  "0071-add-worktree-kind": addWorktreeKind,
+  "0072-create-new-flow": createNewFlow,
+  "0073-create-flow-change": createFlowChange,
+  "0074-add-flow-run-kept-results": addFlowRunKeptResults,
+  "0075-add-flow-run-key": addFlowRunKey,
+  "0076-add-session-step-env": addSessionStepEnv,
+  "0077-add-flow-run-step-budget-reached": addFlowRunStepBudgetReached,
+  "0078-create-flow-event-budget-reached": createFlowEventBudgetReached,
+  "0079-copy-flow-event-rows": copyFlowEventRows,
+  "0080-replace-flow-event": replaceFlowEvent,
+  "0081-create-step-script-run-budget": createStepScriptRunBudget,
+  "0082-copy-step-script-run-rows": copyStepScriptRunRows,
+  "0083-replace-step-script-run": replaceStepScriptRun,
+  "0084-add-flow-run-step-failure": addFlowRunStepFailure,
+  "0085-create-lane-worktree": createLaneWorktree,
+  "0086-add-session-lane-id": addSessionLaneId,
+  "0087-add-flow-run-step-merge": addFlowRunStepMerge,
+  "0088-add-session-agent": addSessionAgent,
+  "0089-add-flow-run-parent": addFlowRunParent,
+  "0090-add-flow-run-step-workflow-run": addFlowRunStepWorkflowRun,
 };

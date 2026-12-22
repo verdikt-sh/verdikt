@@ -22,6 +22,8 @@ export interface StartOptions {
   theme: string | null;
   lockedFolder: string | null;
   pluginDirs: readonly string[];
+  mcpConfig: string | null;
+  workflowScript: string | null;
 }
 
 const PERMISSION_MODE_FLAGS: Readonly<
@@ -78,6 +80,9 @@ export class SessionStartDomainService {
       ...(options.effort === null ? [] : ["--effort", options.effort]),
       ...this.settingsOf(options),
       ...options.pluginDirs.flatMap((dir) => ["--plugin-dir", dir]),
+      ...(options.mcpConfig === null
+        ? []
+        : ["--mcp-config", options.mcpConfig]),
       "--append-system-prompt",
       session.stepInstruction === null
         ? AGENT_INSTRUCTION
@@ -96,11 +101,27 @@ export class SessionStartDomainService {
           ];
     }
     return [
-      "--session-id",
-      session.conversationId,
+      ...this.firstStartOf(session),
       ...shared,
       "--",
       session.pendingPrompt ?? session.prompt,
+    ];
+  }
+
+  private firstStartOf(session: SessionAggregate): string[] {
+    const resumed = session.resumedConversationId;
+    if (resumed === null) {
+      return ["--session-id", session.conversationId];
+    }
+    if (resumed === session.conversationId) {
+      return ["--resume", resumed];
+    }
+    return [
+      "--resume",
+      resumed,
+      "--fork-session",
+      "--session-id",
+      session.conversationId,
     ];
   }
 
@@ -114,27 +135,41 @@ export class SessionStartDomainService {
     hookEvents,
     theme,
     lockedFolder,
+    workflowScript,
   }: StartOptions): string[] {
     if (
       !fastMode &&
       hooksUrl === null &&
       theme === null &&
-      lockedFolder === null
+      lockedFolder === null &&
+      workflowScript === null
     ) {
       return [];
     }
+    const lock = lockedFolder === null ? null : this.lockOf(lockedFolder);
     const settings = {
       ...(fastMode ? { fastMode: true } : {}),
       ...(theme === null ? {} : { theme }),
       ...(hooksUrl === null
         ? {}
         : { hooks: this.hooksOf(hooksUrl, hookEvents) }),
-      ...(lockedFolder === null ? {} : this.lockOf(lockedFolder)),
+      ...lock,
+      ...(workflowScript === null
+        ? {}
+        : {
+            permissions: {
+              ...lock?.permissions,
+              allow: ["Workflow", `Read(/${workflowScript})`],
+            },
+          }),
     };
     return ["--settings", JSON.stringify(settings)];
   }
 
-  private lockOf(folder: string): Record<string, unknown> {
+  private lockOf(folder: string): {
+    permissions: { deny: string[] };
+    sandbox: Record<string, unknown>;
+  } {
     return {
       permissions: {
         deny: [`Edit(/${folder}/**)`],

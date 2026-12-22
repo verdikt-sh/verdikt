@@ -28,3 +28,11 @@ export class SessionTaskPutDownException extends ExceptionBase {
 export class SessionMemberTaskGoneException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.SESSION_MEMBER_TASK_GONE;
 }
+
+export class SessionRunsOnceException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.SESSION_RUNS_ONCE;
+}
+
+export class SessionSkillFileMissingException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.SESSION_SKILL_FILE_MISSING;
+}

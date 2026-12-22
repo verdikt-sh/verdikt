@@ -1,0 +1,527 @@
+import type {
+  ClaudeModels,
+  FlowDetail,
+  FlowSummary,
+  Preferences,
+} from "@repo/sdk";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from "@tanstack/react-router";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { TooltipProvider } from "~/components/ui/tooltip";
+import { NewTaskContainer } from "~/features/new-task/new-task.container";
+import {
+  claudeModelsQuery,
+  flowListQuery,
+  flowQuery,
+  preferencesQuery,
+  repoListQuery,
+  skillListQuery,
+  taskListQuery,
+} from "~/lib/host-queries";
+import { validateNewTaskSearch } from "~/lib/new-task-search";
+
+const host = vi.hoisted(() => ({
+  create: vi.fn<(input: unknown) => Promise<unknown>>(),
+  prepare: vi.fn<(input: unknown) => Promise<unknown>>(),
+  pending: vi.fn<() => Promise<unknown>>(),
+}));
+
+vi.mock("~/lib/host", async () => {
+  const { fakeHost } = await import("~/__tests__/fake-host");
+  const client = {
+    task: { list: () => host.pending(), create: host.create },
+    repo: { list: () => host.pending(), add: () => host.pending() },
+    preference: { get: () => host.pending(), set: () => host.pending() },
+    skill: { list: () => host.pending() },
+    claudeCode: { find: () => host.pending(), models: () => host.pending() },
+    flow: {
+      list: () => host.pending(),
+      get: () => host.pending(),
+      prepare: host.prepare,
+      trust: () => host.pending(),
+    },
+  };
+  return fakeHost(client as never);
+});
+
+const PLATFORM = {
+  id: "0190a4c0-0000-7000-8000-0000000000aa",
+  name: "platform",
+  firstName: "ada",
+};
+const WIDGET = {
+  id: "0190a4c0-0000-7000-8000-0000000000bb",
+  name: "widget",
+  firstName: "ada",
+};
+const PREFERENCES: Preferences = {
+  theme: "system",
+  firstLaunch: "done",
+  lastRepo: null,
+  model: "opus",
+  effort: "high",
+  permissionMode: "own",
+  fastMode: false,
+  notifyReplyFinished: true,
+  notifyNeedsYou: true,
+  notifyComments: true,
+  notifyStorage: true,
+  notificationSound: true,
+  reportWriter: "claude",
+  reportPostsWithGh: true,
+  reportAttachesActions: true,
+  currentOrganisation: null,
+};
+const MODELS: ClaudeModels = {
+  source: "claude-code",
+  hooksOff: false,
+  models: [
+    {
+      value: "opus",
+      displayName: "Opus",
+      description: null,
+      effortLevels: ["high"],
+      supportsFastMode: false,
+      isDefault: true,
+      disabled: false,
+      version: null,
+      older: false,
+      resolvedModel: null,
+    },
+  ],
+};
+const SHIP_ID = "project:/code/platform:ship";
+const SHIP_SUMMARY: FlowSummary = {
+  id: SHIP_ID,
+  token: "/ship",
+  name: "ship",
+  description: "Plan, build, then open the PR.",
+  level: "project",
+  repoPath: "/code/platform",
+  stepCount: 2,
+  launchable: true,
+  problem: null,
+  local: null,
+};
+const SHIP: FlowDetail = {
+  ...SHIP_SUMMARY,
+  source: null,
+  label: "platform",
+  path: ".verdikt/flows/ship.yaml",
+  defaults: { model: null, effort: null, permissions: null },
+  problemDetail: null,
+  localChanges: null,
+  inputs: [
+    {
+      name: "goal",
+      types: ["prompt"],
+      required: true,
+      default: null,
+      label: "Goal",
+      description: null,
+      options: [],
+      many: false,
+      min: null,
+      max: null,
+      suggests: false,
+      strict: false,
+      secret: false,
+      items: null,
+      budget: null,
+    },
+  ],
+  steps: [
+    {
+      id: "plan",
+      kind: "skill",
+      next: [{ answer: null, to: "build" }],
+      skill: "plan",
+      args: null,
+      description: null,
+      transition: "goes-on",
+      model: null,
+      effort: null,
+      problem: null,
+      place: null,
+      variantStep: false,
+      listInput: null,
+    },
+    {
+      id: "build",
+      kind: "skill",
+      next: [{ answer: null, to: null }],
+      skill: "build",
+      args: null,
+      description: null,
+      transition: "waits",
+      model: null,
+      effort: null,
+      problem: null,
+      place: null,
+      variantStep: false,
+      listInput: null,
+    },
+  ],
+};
+
+beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", NoResizeObserver);
+  for (const call of Object.values(host)) call.mockReset();
+  host.pending.mockReturnValue(new Promise(() => undefined));
+  host.create.mockReturnValue(new Promise(() => undefined));
+  host.prepare.mockResolvedValue({
+    refused: null,
+    missing: [],
+    secrets: [],
+    signIns: [],
+    questions: [],
+  });
+  Element.prototype.scrollIntoView = vi.fn();
+  localStorage.clear();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+function openNewTask({
+  flows = [SHIP_SUMMARY],
+  lastRepo = null,
+  at = "/new-task",
+  detail = SHIP,
+}: {
+  flows?: FlowSummary[];
+  lastRepo?: string | null;
+  at?: string;
+  detail?: FlowDetail;
+} = {}) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  queryClient.setQueryData(repoListQuery().queryKey, {
+    repos: [PLATFORM, WIDGET],
+  });
+  queryClient.setQueryData(preferencesQuery().queryKey, {
+    ...PREFERENCES,
+    lastRepo,
+  });
+  queryClient.setQueryData(skillListQuery(PLATFORM.id).queryKey, {
+    skills: [],
+  });
+  queryClient.setQueryData(claudeModelsQuery().queryKey, MODELS);
+  queryClient.setQueryData(flowListQuery(PLATFORM.id).queryKey, { flows });
+  queryClient.setQueryData(flowListQuery(WIDGET.id).queryKey, { flows: [] });
+  queryClient.setQueryData(flowQuery(SHIP_ID).queryKey, detail);
+  queryClient.setQueryData(taskListQuery().queryKey, { tasks: [] });
+  const rootRoute = createRootRoute({
+    component: () => (
+      <TooltipProvider>
+        <Outlet />
+      </TooltipProvider>
+    ),
+  });
+  const appRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    id: "_app",
+    component: Outlet,
+  });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([
+      appRoute.addChildren([
+        createRoute({
+          getParentRoute: () => appRoute,
+          path: "/new-task",
+          validateSearch: validateNewTaskSearch,
+          component: NewTaskContainer,
+        }),
+      ]),
+      createRoute({
+        getParentRoute: () => rootRoute,
+        path: "/tasks/$taskId/sessions/$sessionId",
+        component: () => <p>Session</p>,
+      }),
+      createRoute({
+        getParentRoute: () => rootRoute,
+        path: "/flows/$flowId",
+        component: () => <p>Flow</p>,
+      }),
+    ]),
+    history: createMemoryHistory({ initialEntries: [at] }),
+  });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return { search: () => router.state.location.search };
+}
+
+it("asks for a flow first when the repository offers some, grouped by where they live, No flow picked", async () => {
+  openNewTask();
+
+  const list = await screen.findByRole("listbox");
+  expect(
+    within(list).getByRole("option", { name: /^No flow/u }),
+  ).toHaveAttribute("aria-selected", "true");
+  expect(
+    within(list).getByRole("group", { name: "This repository · platform" }),
+  ).toHaveTextContent("/ship");
+  expect(
+    screen.getByRole("link", { name: /^Continue without a flow/u }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("textbox", { name: "Prompt" }),
+  ).not.toBeInTheDocument();
+});
+
+it("opens the prompt with a No flow chip once No flow is chosen, and comes back to the choice with Change", async () => {
+  const view = openNewTask();
+
+  fireEvent.click(
+    await screen.findByRole("link", { name: /^Continue without a flow/u }),
+  );
+
+  expect(
+    await screen.findByRole("textbox", { name: "Prompt" }),
+  ).toBeInTheDocument();
+  expect(view.search()).toMatchObject({ flow: "none" });
+
+  fireEvent.click(screen.getByRole("link", { name: "Change" }));
+
+  expect(await screen.findByRole("listbox")).toBeInTheDocument();
+  expect(view.search()).toMatchObject({ flow: "" });
+});
+
+it("opens the prompt at once, with no chip, when the repository offers no flow", async () => {
+  openNewTask({ flows: [] });
+
+  expect(
+    await screen.findByRole("textbox", { name: "Prompt" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("link", { name: "Change" }),
+  ).not.toBeInTheDocument();
+});
+
+it("previews the flow picked and continues to its form", async () => {
+  const view = openNewTask({
+    at: `/new-task?pick=${encodeURIComponent(SHIP_ID)}`,
+  });
+
+  fireEvent.click(
+    await screen.findByRole("link", { name: /^Continue with \/ship/u }),
+  );
+
+  expect(
+    await screen.findByRole("form", { name: "Inputs of /ship" }),
+  ).toBeInTheDocument();
+  expect(view.search()).toMatchObject({ flow: SHIP_ID });
+});
+
+it("previews a flow card on a click, and continues to its form only on ↵", async () => {
+  const view = openNewTask();
+
+  fireEvent.click(await screen.findByRole("option", { name: /^\/ship/u }));
+
+  expect(
+    await screen.findByRole("link", { name: /^Continue with \/ship/u }),
+  ).toBeVisible();
+  expect(view.search()).toMatchObject({ flow: "" });
+
+  fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+
+  expect(
+    await screen.findByRole("form", { name: "Inputs of /ship" }),
+  ).toBeInTheDocument();
+  expect(view.search()).toMatchObject({ flow: SHIP_ID });
+});
+
+const LOCAL = { files: 2, only: false };
+const LOCAL_SHIP: FlowDetail = {
+  ...SHIP,
+  local: LOCAL,
+  source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5" },
+  localChanges: {
+    files: [
+      { path: ".verdikt/flows/ship.yaml", change: "changed", diff: null },
+      { path: "scripts/judge.sh", change: "new", diff: null },
+    ],
+    stepCount: 2,
+    problem: null,
+    problemDetail: null,
+  },
+};
+
+it("runs a flow from its base ref unless Local is picked, then continues to launch its working-tree copy", async () => {
+  const view = openNewTask({
+    flows: [{ ...SHIP_SUMMARY, local: LOCAL }],
+    detail: LOCAL_SHIP,
+    at: `/new-task?pick=${encodeURIComponent(SHIP_ID)}`,
+  });
+
+  const runFrom = await screen.findByRole("group", { name: "Run from" });
+  const base = within(runFrom).getByRole("button", {
+    name: "origin/main · a1b2c3d",
+  });
+  expect(base).toHaveAttribute("aria-current", "page");
+  expect(
+    screen.getByRole("link", { name: /^Continue with \/ship/u }),
+  ).toBeVisible();
+
+  fireEvent.click(
+    within(runFrom).getByRole("button", { name: /^Local · 2 files differ/u }),
+  );
+  expect(
+    screen.getByText(
+      "/ship runs from your working tree, not pushed yet: .verdikt/flows/ship.yaml, scripts/judge.sh.",
+    ),
+  ).toBeVisible();
+  fireEvent.click(
+    screen.getByRole("link", { name: /^Continue with local \/ship/u }),
+  );
+
+  const form = await screen.findByRole("form", { name: "Inputs of /ship" });
+  expect(view.search()).toMatchObject({ flow: SHIP_ID, from: "local" });
+  fireEvent.change(screen.getByLabelText(/^Goal/u), {
+    target: { value: "Fix the login" },
+  });
+  fireEvent.click(
+    within(form).getByRole("button", { name: /^Launch local copy/u }),
+  );
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledOnce();
+  });
+  expect(host.prepare).toHaveBeenCalledWith(
+    expect.objectContaining({ prompt: "/ship", from: "local" }),
+  );
+  expect(host.create).toHaveBeenCalledWith(
+    expect.objectContaining({ prompt: "/ship", from: "local" }),
+  );
+});
+
+it("launches a flow from its base ref by default", async () => {
+  openNewTask({
+    flows: [{ ...SHIP_SUMMARY, local: LOCAL }],
+    detail: LOCAL_SHIP,
+    at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}`,
+  });
+  const form = await screen.findByRole("form", { name: "Inputs of /ship" });
+  fireEvent.change(screen.getByLabelText(/^Goal/u), {
+    target: { value: "Fix the login" },
+  });
+  fireEvent.click(
+    within(form).getByRole("button", { name: /^Launch(?! local)/u }),
+  );
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledOnce();
+  });
+  expect(host.create).toHaveBeenCalledWith(
+    expect.objectContaining({ from: "base" }),
+  );
+});
+
+function pressConfirm(): void {
+  act(() => {
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        code: "Enter",
+        metaKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  });
+}
+
+it("keeps Launch disabled while a required input is empty, says what it misses only once ⌘↵ tried, then launches the flow with its inputs by name", async () => {
+  openNewTask({ at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}` });
+  const form = await screen.findByRole("form", { name: "Inputs of /ship" });
+  expect(form).toHaveTextContent(
+    "platform · The flow lives in this repository, so it runs there.",
+  );
+  expect(screen.queryByText("/ship needs its Goal.")).not.toBeInTheDocument();
+  expect(within(form).getByRole("button", { name: /^Launch/u })).toBeDisabled();
+
+  pressConfirm();
+
+  expect(await screen.findByText("/ship needs its Goal.")).toBeVisible();
+  expect(host.prepare).not.toHaveBeenCalled();
+
+  fireEvent.change(screen.getByLabelText(/^Goal/u), {
+    target: { value: "Fix the login" },
+  });
+  fireEvent.click(within(form).getByRole("button", { name: /^Launch/u }));
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledOnce();
+  });
+  expect(host.prepare).toHaveBeenCalledWith(
+    expect.objectContaining({
+      repoId: PLATFORM.id,
+      prompt: "/ship",
+      inputs: { goal: "Fix the login" },
+    }),
+  );
+  expect(host.create).toHaveBeenCalledWith(
+    expect.objectContaining({
+      repoId: PLATFORM.id,
+      prompt: "/ship",
+      inputs: { goal: "Fix the login" },
+    }),
+  );
+});
+
+it("launches nothing with a flow the chosen repository does not have, and says so", async () => {
+  openNewTask({
+    lastRepo: WIDGET.id,
+    at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}`,
+  });
+  const form = await screen.findByRole("form", { name: "Inputs of /ship" });
+
+  expect(
+    screen.getByText(
+      "/ship is not in widget. Choose the repository it lives in.",
+    ),
+  ).toBeVisible();
+  fireEvent.change(screen.getByLabelText(/^Goal/u), {
+    target: { value: "Fix the login" },
+  });
+  expect(within(form).getByRole("button", { name: /^Launch/u })).toBeDisabled();
+});
+
+it("keeps the prompt, with a No flow chip, when a repository with flows is chosen in it", async () => {
+  const view = openNewTask({ lastRepo: WIDGET.id });
+  const prompt = await screen.findByRole("textbox", { name: "Prompt" });
+  fireEvent.change(prompt, { target: { value: "Dark mode" } });
+  await vi.waitFor(() => {
+    expect(view.search()).toMatchObject({ flow: "none" });
+  });
+
+  fireEvent.pointerDown(
+    screen.getByRole("button", { name: "Repository: widget" }),
+    { button: 0, ctrlKey: false },
+  );
+  fireEvent.click(
+    await screen.findByRole("menuitemradio", { name: "platform" }),
+  );
+
+  expect(
+    await screen.findByRole("link", { name: "Change" }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "Prompt" })).toHaveTextContent(
+    "Dark mode",
+  );
+});

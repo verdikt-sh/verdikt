@@ -41,6 +41,7 @@ const host = vi.hoisted(() => ({
   pinTask: vi.fn<(input: unknown) => Promise<unknown>>(),
   copy: vi.fn<(text: string) => Promise<void>>(),
   notify: vi.fn<(code: string, values?: Record<string, string>) => void>(),
+  taskRuns: vi.fn<() => Promise<unknown>>(),
 }));
 
 const idle = vi.hoisted(() => new Set<() => void>());
@@ -82,6 +83,8 @@ vi.mock("~/lib/host", async () => {
       restoreSettled: () => new Promise(() => undefined),
       restoreWorktree: () => new Promise(() => undefined),
       list: () => host.list(),
+      create: () => new Promise(() => undefined),
+      worktreePresence: () => new Promise(() => undefined),
       turn: (input: unknown) => host.turnTask(input),
       pin: (input: unknown) => host.pinTask(input),
       unpin: (input: unknown) => host.pinTask(input),
@@ -96,8 +99,16 @@ vi.mock("~/lib/host", async () => {
       list: () => host.openInList(),
       openTask: () => new Promise(() => undefined),
     },
+    repo: { list: () => new Promise(() => undefined) },
     claudeCode: { find: () => host.find() },
     team: { putDown: () => new Promise(() => undefined) },
+    flow: {
+      list: () => new Promise(() => undefined),
+      taskRuns: () => host.taskRuns(),
+      run: () => new Promise(() => undefined),
+      next: () => new Promise(() => undefined),
+      rerunStep: () => new Promise(() => undefined),
+    },
   };
   return {
     orpc: createTanstackQueryUtils(client as never),
@@ -178,6 +189,7 @@ beforeEach(() => {
   host.turnTask.mockResolvedValue(null);
   host.pinTask.mockResolvedValue(null);
   host.copy.mockResolvedValue();
+  host.taskRuns.mockReturnValue(new Promise(() => undefined));
   Object.defineProperty(navigator, "clipboard", {
     configurable: true,
     value: { writeText: host.copy },
@@ -420,7 +432,7 @@ function selected(): string | null {
   );
 }
 
-it("offers Archived and Settings under Go to before anything is typed, the first selected", async () => {
+it("offers Archived, Flows and Settings under Go to before anything is typed, the first selected", async () => {
   const { field } = await renderMenu();
 
   expect(field).toHaveAttribute(
@@ -428,7 +440,7 @@ it("offers Archived and Settings under Go to before anything is typed, the first
     "Go to a task, a session, a document, or run a command…",
   );
   expect(screen.getByRole("group", { name: "Go to" })).toBeInTheDocument();
-  expect(rows()).toEqual(["Archived", "Settings", "New task"]);
+  expect(rows()).toEqual(["Archived", "Settings", "Flows", "New task"]);
   expect(selected()).toBe("Archived");
   expect(screen.getByText("Navigate")).toBeInTheDocument();
   expect(screen.getByText("Close")).toBeInTheDocument();
@@ -525,7 +537,7 @@ it("lists the recent places but the one on screen and the ones gone, before Go t
     "Rate limit optionsRate limiting on the public API",
     "Rate limiting on the public APIplatform",
   ]);
-  expect(groupRows("Go to")).toEqual(["Archived", "Settings"]);
+  expect(groupRows("Go to")).toEqual(["Archived", "Settings", "Flows"]);
 });
 
 it("leaves Recent out before any visit", async () => {
@@ -534,7 +546,7 @@ it("leaves Recent out before any visit", async () => {
   expect(
     screen.queryByRole("group", { name: "Recent" }),
   ).not.toBeInTheDocument();
-  expect(rows()).toEqual(["Archived", "Settings", "New task"]);
+  expect(rows()).toEqual(["Archived", "Settings", "Flows", "New task"]);
 });
 
 it("searches tasks then sessions, five and four at most, the found letters in bold", async () => {
@@ -948,3 +960,63 @@ it.each([
     opener.remove();
   },
 );
+
+it("offers the flow of the task on screen in its own group before Go to, and opens its graph", async () => {
+  host.taskRuns.mockResolvedValue({
+    runs: [
+      {
+        taskId: "t1",
+        runId: "run-1",
+        flowName: "ship",
+        status: "running",
+        stepIndex: 0,
+        stepCount: 3,
+        steps: [
+          {
+            seq: 0,
+            stepId: "plan",
+            round: 0,
+            looped: false,
+            status: "running",
+            target: { kind: "session", sessionId: "s1" },
+            item: null,
+          },
+        ],
+      },
+    ],
+  });
+  const { href } = await renderMenu({
+    tasks: TASKS,
+    onScreen: { taskId: "t1", sessionId: null },
+  });
+
+  const group = await screen.findByRole("group", { name: "Flow · /ship" });
+  expectGroups([
+    "Flow · /ship",
+    "Go to",
+    "Create",
+    "Rate limiting on the public API",
+  ]);
+  expect(groupRows("Flow · /ship")).toEqual(["Open flow graph"]);
+
+  fireEvent.click(within(group).getByRole("option"));
+
+  await vi.waitFor(() => {
+    expect(href()).toBe("/tasks/t1?rename=false&graph=true");
+  });
+});
+
+it("leaves the flow group out for a task without a flow", async () => {
+  host.taskRuns.mockResolvedValue({ runs: [] });
+  await renderMenu({
+    tasks: TASKS,
+    onScreen: { taskId: "t1", sessionId: null },
+  });
+
+  await vi.waitFor(() => {
+    expect(host.taskRuns).toHaveBeenCalled();
+  });
+  expect(
+    screen.queryByRole("group", { name: /^Flow/u }),
+  ).not.toBeInTheDocument();
+});

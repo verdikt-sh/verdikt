@@ -14,6 +14,10 @@ import { sendKeys, shortcut } from "./key-events.js";
 
 export { fakeClaude } from "./fake-claude.js";
 
+export const NEW_TASK_URL = /\/new-task(?:\?flow=none)?$/u;
+
+export const NO_FLOW_URL = /\/new-task\?flow=none$/u;
+
 const SESSION_URL =
   /\/tasks\/([0-9a-f-]{36})\/sessions\/([0-9a-f-]{36})(?:\?.*)?$/u;
 
@@ -62,6 +66,10 @@ export function prompt(page: Page): Locator {
   return page.getByRole("textbox", { name: "Prompt" });
 }
 
+export function continueWithoutFlow(page: Page): Locator {
+  return page.getByRole("link", { name: /^Continue without a flow/u });
+}
+
 export function menuButton(page: Page, label: string): Locator {
   return page.getByRole("button", { name: new RegExp(`^${label}: `, "u") });
 }
@@ -73,6 +81,11 @@ export async function openNewTask(
   await expect(page.getByRole("link", { name: "New task" })).toBeVisible();
   await pressNewTask(app);
   await expect(heading(page)).toBeVisible();
+  await expect(prompt(page).or(continueWithoutFlow(page))).toBeVisible();
+  if (await continueWithoutFlow(page).isVisible()) {
+    await continueWithoutFlow(page).click();
+    await expect(prompt(page)).toBeVisible();
+  }
 }
 
 export async function addRepository(
@@ -114,21 +127,30 @@ export async function submitSession(
   return { taskId, sessionId };
 }
 
-export async function openTaskWork(page: Page, taskId: string): Promise<void> {
-  await page.evaluate((path) => {
+async function pushPath(page: Page, path: string): Promise<void> {
+  await page.evaluate((target) => {
     const state: unknown = window.history.state;
     const index = Number(Reflect.get(Object(state), "__TSR_index") ?? 0) + 1;
     const key = Math.random().toString(36).slice(2);
     window.history.pushState(
       { __TSR_index: index, key, __TSR_key: key },
       "",
-      path,
+      target,
     );
     window.dispatchEvent(
       new PopStateEvent("popstate", { state: window.history.state }),
     );
-  }, `/tasks/${taskId}/work`);
+  }, path);
+}
+
+export async function openTaskWork(page: Page, taskId: string): Promise<void> {
+  await pushPath(page, `/tasks/${taskId}/work`);
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}/work$`, "u"));
+}
+
+export async function openTaskView(page: Page, taskId: string): Promise<void> {
+  await pushPath(page, `/tasks/${taskId}`);
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`, "u"));
 }
 
 export async function submitTask(page: Page, text: string): Promise<string> {

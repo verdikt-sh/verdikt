@@ -99,6 +99,15 @@ it("starts nothing when no step start waits", async () => {
   expect(host.open).not.toHaveBeenCalled();
 });
 
+it("starts nothing for a run that changed with no session, and keeps following the runs", async () => {
+  host.changes = [{ sessionId: null, stepStartWaiting: false }, WAITING];
+
+  await renderFeed();
+
+  await settled();
+  expect(host.open).toHaveBeenCalledOnce();
+});
+
 it("starts a waiting step start once when it is told twice while its claude opens", async () => {
   host.open.mockReturnValue(new Promise(() => undefined));
   host.changes = [WAITING, WAITING];
@@ -126,4 +135,27 @@ it("leaves no refusal when the host already runs the claude of the step", async 
   expect(
     renderHook(() => useTerminalEnding(SESSION_ID)).result.current,
   ).toBeUndefined();
+});
+
+it("starts the claude of every lane of a step in the background, so the page stays where it is", async () => {
+  const lanes = [
+    "0190a4c0-0000-7000-9000-0000000000a1",
+    "0190a4c0-0000-7000-9000-0000000000a2",
+  ];
+  host.changes = lanes.map((sessionId) => ({
+    sessionId,
+    stepStartWaiting: true,
+  }));
+
+  const page = window.location.href;
+
+  await renderFeed();
+
+  await settled();
+  expect(window.location.href).toBe(page);
+  expect(
+    host.open.mock.calls.map(
+      ([options]) => (options as { sessionId: string }).sessionId,
+    ),
+  ).toEqual(lanes);
 });

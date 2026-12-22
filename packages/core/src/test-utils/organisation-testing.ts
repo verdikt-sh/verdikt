@@ -25,6 +25,10 @@ import {
 import { SyncEngineService } from "@repo/core/modules/sync/services/sync-engine/sync-engine.service";
 import { CoreSyncModule } from "@repo/core/modules/sync/sync.module";
 import {
+  TASK_ACTIVITY_DB,
+  type TaskActivityDb,
+} from "@repo/core/modules/task-activity/database/task-activity.tables";
+import {
   TASK_DB,
   type TaskDb,
 } from "@repo/core/modules/task/database/task.tables";
@@ -63,7 +67,9 @@ export interface OrganisationBed extends DocumentBed {
   close: () => Promise<void>;
 }
 
-export async function bootOrganisations(): Promise<OrganisationBed> {
+export async function bootOrganisations({
+  features = [],
+}: { features?: readonly string[] } = {}): Promise<OrganisationBed> {
   const directory = await mkdtemp(join(tmpdir(), "verdikt-organisations-"));
   const scriptFile = join(directory, "test-server.json");
   await writeFile(
@@ -75,6 +81,7 @@ export async function bootOrganisations(): Promise<OrganisationBed> {
       release: "0.1.0",
       protocol: 1,
       appFloor: { protocol: 1, release: "0.1.0" },
+      features,
       accounts: [{ email: EMAIL, password: "pw", role: "member" }],
     }),
   );
@@ -140,6 +147,7 @@ export interface OrganisationTables {
   documents: ShareableDocumentDb;
   team: TeamDb;
   sync: SyncDb;
+  activities: TaskActivityDb;
 }
 
 export function organisationTables(bed: OrganisationBed): OrganisationTables {
@@ -151,5 +159,6 @@ export function organisationTables(bed: OrganisationBed): OrganisationTables {
     ),
     team: bed.module.get<symbol, TeamDb>(TEAM_DB),
     sync: bed.module.get<symbol, SyncDb>(SYNC_DB),
+    activities: bed.module.get<symbol, TaskActivityDb>(TASK_ACTIVITY_DB),
   };
 }

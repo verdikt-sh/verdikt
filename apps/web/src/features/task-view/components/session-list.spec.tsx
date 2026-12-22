@@ -1,4 +1,4 @@
-import type { Session } from "@repo/sdk";
+import type { Session, TaskRun, TaskRunStep } from "@repo/sdk";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -36,6 +36,7 @@ type Showing = {
   taskOff?: boolean;
   disabledReason?: string | null;
   ended?: { state: "archived" | "gone"; memberName: string } | null;
+  runs?: readonly TaskRun[];
 };
 
 const TASK_ID = "0190a4c0-0000-7000-8000-0000000000aa";
@@ -76,6 +77,7 @@ async function showList({
   taskOff = false,
   disabledReason = null,
   ended = null,
+  runs = [],
 }: Showing = {}): Promise<HTMLElement> {
   const rootRoute = createRootRoute({
     component: () => (
@@ -86,6 +88,8 @@ async function showList({
           taskOff={taskOff}
           newSessionDisabledReason={disabledReason}
           ended={ended}
+          runs={runs}
+          shown={runs.at(-1) ?? null}
           now={NOW}
         />
       </TooltipProvider>
@@ -97,6 +101,49 @@ async function showList({
   });
   render(<RouterProvider router={router} />);
   return screen.findByRole("region", { name: "Sessions" });
+}
+
+function stepIn(seq: number, sessionId: string | null): TaskRunStep {
+  return {
+    agent: sessionId === null ? null : "claude",
+    workflow: null,
+    seq,
+    stepId: `step-${String(seq)}`,
+    round: 0,
+    looped: false,
+    kept: false,
+    variants: null,
+    keepFailure: null,
+    status: "success",
+    target:
+      sessionId === null
+        ? { kind: "step", runId: "run-1", seq }
+        : { kind: "session", sessionId },
+    item: null,
+    lane: null,
+    workspace: "shared",
+    merge: null,
+    join: null,
+    resolving: null,
+    sub: null,
+  };
+}
+
+function runOf(steps: TaskRunStep[], runId = "run-1"): TaskRun {
+  return {
+    agent: "claude",
+    taskId: TASK_ID,
+    runId,
+    flowName: "ship",
+    number: 1,
+    keptFrom: null,
+    numbered: false,
+    status: "running",
+    stepIndex: steps.length - 1,
+    stepCount: 4,
+    outputs: [],
+    steps,
+  };
 }
 
 function lines(section: HTMLElement): string[] {
@@ -242,3 +289,56 @@ it.each([
     ).not.toBeInTheDocument();
   },
 );
+
+it("lists only the sessions outside the flow run, counts them, and says how many sessions are in the flow", async () => {
+  const section = await showList({
+    runs: [runOf([stepIn(0, PLAN.id), stepIn(1, null), stepIn(2, REVIEW.id)])],
+  });
+
+  expect(lines(section)).toEqual(["OnWrite the testsLast activity 5m"]);
+  expect(within(section).getByText("1")).toBeInTheDocument();
+  expect(section).toHaveTextContent("2 sessions of /ship are in the flow");
+});
+
+it("says a single session of the flow is in the flow", async () => {
+  const section = await showList({
+    runs: [runOf([stepIn(0, PLAN.id), stepIn(1, PLAN.id)])],
+  });
+
+  expect(section).toHaveTextContent("1 session of /ship is in the flow");
+});
+
+it("hides the sessions of every run of the task, and counts each of them in the flow", async () => {
+  const section = await showList({
+    runs: [
+      runOf([stepIn(0, PLAN.id)], "run-0"),
+      runOf([stepIn(0, REVIEW.id)], "run-1"),
+    ],
+  });
+
+  expect(lines(section)).toEqual(["OnWrite the testsLast activity 5m"]);
+  expect(section).toHaveTextContent("2 sessions of /ship are in the flow");
+});
+
+it("says nothing about the flow for a task with no run", async () => {
+  const without = await showList();
+  expect(without).not.toHaveTextContent("in the flow");
+});
+
+it("says nothing about the flow for a run whose steps ran only scripts", async () => {
+  const section = await showList({ runs: [runOf([stepIn(0, null)])] });
+
+  expect(section).not.toHaveTextContent("in the flow");
+  expect(lines(section)).toHaveLength(3);
+});
+
+it("names the button New standalone session in a task that has a flow run", async () => {
+  const section = await showList({ runs: [runOf([stepIn(0, PLAN.id)])] });
+
+  expect(
+    within(section).getByRole("link", { name: "New standalone session" }),
+  ).toHaveAttribute("href", `/tasks/${TASK_ID}/new-session`);
+  expect(
+    within(section).queryByRole("link", { name: "New session" }),
+  ).not.toBeInTheDocument();
+});

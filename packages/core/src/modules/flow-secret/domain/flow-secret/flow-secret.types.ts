@@ -1,0 +1,25 @@
+export const SECRET_NAME_PATTERN = /^[A-Z_][A-Z0-9_]*$/u;
+
+export const MIN_SECRET_LENGTH = 8;
+
+export const MAX_RETIRED_VALUES = 50;
+
+export const SECRET_PLACES = ["keychain", "file"] as const;
+
+export type SecretPlace = (typeof SECRET_PLACES)[number];
+
+export interface FlowSecret {
+  name: string;
+  value: string;
+  flows: string[] | null;
+  setAt: Date;
+  replacedAt: Date | null;
+  usedAt: Date | null;
+}
+
+export interface SecretShelf {
+  secrets: FlowSecret[];
+  retired: string[];
+}
+
+export const EMPTY_SHELF: SecretShelf = { secrets: [], retired: [] };

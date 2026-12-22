@@ -1,6 +1,11 @@
-import type { INestApplicationContext } from "@nestjs/common";
+import { type INestApplicationContext, Module } from "@nestjs/common";
 import type { DatabaseDialectPort } from "@repo/core/modules/database/adapters/database-dialect/database-dialect.port";
 import { SqliteDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/sqlite-database-dialect.adapter";
+import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import {
+  FLOW_DB,
+  type FlowDb,
+} from "@repo/core/modules/flow/database/flow.tables";
 import { GIT_PORT } from "@repo/core/modules/git/adapters/git/git.port";
 import { FakeProcessAdapter } from "@repo/core/modules/process/adapters/process/fake-process.adapter";
 import { PROCESS_PORT } from "@repo/core/modules/process/adapters/process/process.port";
@@ -13,6 +18,8 @@ import {
   ScriptService,
 } from "@repo/core/modules/script/script.service";
 import { ScriptViewService } from "@repo/core/modules/script/services/script-view/script-view.service";
+import { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
+import { HOOK_RECEIVER_PORT } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import { CreateTaskCommand } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import type { CreateTaskResponseDto } from "@repo/core/modules/task/commands/create-task/create-task.response.dto";
 import { TurnTaskCommand } from "@repo/core/modules/task/commands/turn-task/turn-task.command";
@@ -27,12 +34,13 @@ import {
 } from "@repo/core/test-utils/task-creation-testing";
 import { expect, vi } from "vitest";
 
-const SCRIPT_TEST_ROOT = "/code/platform";
+export const SCRIPT_TEST_ROOT = "/code/platform";
 export const SCRIPT_TEST_WORKTREES = "/fake/home/Verdikt/worktrees/platform";
 
 export interface ScriptBed extends TaskCreationBed {
   processes: FakeProcessAdapter;
   scripts: InMemoryScriptDiskAdapter;
+  receiver: FakeHookReceiverAdapter;
   service: ScriptService;
   views: ScriptViewService;
   createTask: (input: {
@@ -62,6 +70,12 @@ export async function bootScripts({
     ...(dialect === undefined ? {} : { dialect }),
   });
   const { processes, scripts } = fakeScriptsOf(bed.module);
+  const receiver = bed.module.get<symbol, unknown>(HOOK_RECEIVER_PORT, {
+    strict: false,
+  });
+  if (!(receiver instanceof FakeHookReceiverAdapter)) {
+    throw new TypeError("the app does not run the fake hook receiver");
+  }
   const repo = await bed.addRepo({
     root: SCRIPT_TEST_ROOT,
     userName: "Ada Lovelace",
@@ -70,11 +84,14 @@ export async function bootScripts({
     ...bed,
     processes,
     scripts,
+    receiver,
     service: bed.module.get(ScriptService),
     views: bed.module.get(ScriptViewService),
     createTask: ({ index, title, repoId = repo.id }) =>
       bed.commands.execute(
         new CreateTaskCommand({
+          inputs: null,
+          from: "base",
           orgId: null,
           id: scriptTaskId(index),
           prompt: title,
@@ -154,4 +171,31 @@ export async function settledScript(
     expect(statuses).toContain(view.state.status);
     return view;
   });
+}
+
+@Module({ providers: [CoreDatabaseModule.provideTables(FLOW_DB)] })
+export class FlowRunSeedModule {}
+
+export async function seedFlowRun(
+  app: INestApplicationContext,
+  { runId, taskId }: { runId: string; taskId: string },
+): Promise<void> {
+  const db = app.get<symbol, FlowDb>(FLOW_DB, { strict: false });
+  const at = new Date(0);
+  await db
+    .insertInto("flow_run")
+    .values({
+      id: runId,
+      task_id: taskId,
+      flow_name: "checked",
+      flow_ref: "checked",
+      flow_source: null,
+      flow_snapshot: "{}",
+      status: "running",
+      started_at: at,
+      ended_at: null,
+      created_at: at,
+      updated_at: at,
+    })
+    .execute();
 }

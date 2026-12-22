@@ -1,11 +1,13 @@
 import { ORPCError } from "@orpc/client";
 import type {
   ClaudeModels,
+  FlowSummary,
   Preferences,
   RepoList,
   SkillList,
   Task,
   TaskList,
+  TaskRun,
 } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -29,10 +31,12 @@ import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewSessionContainer } from "~/features/new-task/new-session.container";
 import {
   claudeModelsQuery,
+  flowListQuery,
   preferencesQuery,
   repoListQuery,
   skillListQuery,
   taskListQuery,
+  taskRunsQuery,
 } from "~/lib/host-queries";
 
 const host = vi.hoisted(() => ({
@@ -45,6 +49,8 @@ const host = vi.hoisted(() => ({
   findClaudeCode: vi.fn<() => Promise<unknown>>(),
   listModels: vi.fn<() => Promise<unknown>>(),
   getScript: vi.fn<() => Promise<unknown>>(),
+  prepare: vi.fn<(input: unknown) => Promise<unknown>>(),
+  trust: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -63,6 +69,10 @@ vi.mock("~/lib/host", async () => {
       models: () => host.listModels(),
     },
     script: { get: () => host.getScript() },
+    flow: {
+      prepare: (input: unknown) => host.prepare(input),
+      trust: (input: unknown) => host.trust(input),
+    },
   };
   return fakeHost(client as never);
 });
@@ -134,6 +144,18 @@ const SKILLS: SkillList = {
     { name: "tdd", description: null },
   ],
 };
+const CHECKED: FlowSummary = {
+  id: "project:/code/widget:checked",
+  token: "/checked",
+  name: "checked",
+  description: null,
+  level: "project",
+  repoPath: "/code/widget",
+  stepCount: 2,
+  launchable: true,
+  problem: null,
+  local: null,
+};
 const UUID_V7 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
@@ -177,6 +199,13 @@ beforeEach(() => {
   host.findClaudeCode.mockReturnValue(new Promise(() => undefined));
   host.listModels.mockReturnValue(new Promise(() => undefined));
   host.getScript.mockReturnValue(new Promise(() => undefined));
+  host.prepare.mockResolvedValue({
+    refused: null,
+    missing: [],
+    secrets: [],
+    signIns: [],
+    questions: [],
+  });
   localStorage.clear();
 });
 
@@ -189,6 +218,8 @@ type Opening = {
   preferences?: Preferences;
   models?: ClaudeModels | null;
   at?: string;
+  flows?: FlowSummary[];
+  runs?: TaskRun[];
 };
 
 async function openNewSession({
@@ -196,6 +227,8 @@ async function openNewSession({
   preferences = PREFERENCES,
   models = MODELS,
   at = TASK_ID,
+  flows = [],
+  runs = [],
 }: Opening = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -214,6 +247,8 @@ async function openNewSession({
     queryClient.setQueryData(claudeModelsQuery().queryKey, models);
   }
   queryClient.setQueryData(skillListQuery(WIDGET.id).queryKey, SKILLS);
+  queryClient.setQueryData(flowListQuery(WIDGET.id).queryKey, { flows });
+  queryClient.setQueryData(taskRunsQuery([at]).queryKey, { runs });
   const router = routerAt(
     () => (
       <TooltipProvider>
@@ -265,6 +300,11 @@ function routerAt(root: () => React.ReactNode, at: string) {
         }),
         createRoute({
           getParentRoute: () => app,
+          path: "/tasks/$taskId/runs/$runId/steps/$seq",
+          component: () => <p>Step</p>,
+        }),
+        createRoute({
+          getParentRoute: () => app,
           path: "/tasks/$taskId",
           component: () => <p>Task view</p>,
         }),
@@ -289,6 +329,42 @@ function pressConfirm(): void {
     );
   });
 }
+
+it("asks for a new standalone session in a task that has a flow run, and says it runs outside the flow", async () => {
+  await openNewSession({
+    runs: [
+      {
+        agent: "claude",
+        taskId: TASK_ID,
+        runId: "run-1",
+        flowName: "ship",
+        number: 1,
+        keptFrom: null,
+        numbered: false,
+        status: "running",
+        stepIndex: 0,
+        stepCount: 2,
+        outputs: [],
+        steps: [],
+      },
+    ],
+  });
+
+  expect(
+    screen.getAllByRole("heading", {
+      level: 1,
+      name: "New standalone session",
+    }),
+  ).toHaveLength(2);
+  expect(
+    screen.getByText("Runs in the worktree of the task, outside the flow."),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByText(
+      "Runs in the task's worktree, next to its other sessions.",
+    ),
+  ).not.toBeInTheDocument();
+});
 
 it("asks for a new session in the task, with the prompt focused, and says where it runs", async () => {
   const { prompt } = await openNewSession();
@@ -663,4 +739,33 @@ it("says the task is not found when it is not in the list", async () => {
   expect(
     screen.queryByRole("textbox", { name: "Prompt" }),
   ).not.toBeInTheDocument();
+});
+
+it("asks the host about a flow before it adds it, and opens its first script step once the host answers", async () => {
+  const { promise, resolve } = Promise.withResolvers<unknown>();
+  host.createSession.mockReturnValue(promise);
+  const { prompt, pathname } = await openNewSession({
+    flows: [CHECKED],
+  });
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+  fireEvent.keyDown(window, { key: "Enter", code: "Enter", metaKey: true });
+
+  await vi.waitFor(() => {
+    expect(host.createSession).toHaveBeenCalledOnce();
+  });
+  expect(host.prepare).toHaveBeenCalledWith(
+    expect.objectContaining({
+      repoId: WIDGET.id,
+      prompt: "/checked the logout",
+    }),
+  );
+  expect(pathname()).toBe(`/tasks/${TASK_ID}/new-session`);
+  resolve({
+    session: null,
+    flowStep: { kind: "step", runId: "run-1", seq: 0 },
+  });
+
+  await vi.waitFor(() => {
+    expect(pathname()).toBe(`/tasks/${TASK_ID}/runs/run-1/steps/0`);
+  });
 });

@@ -1,0 +1,78 @@
+import type { FlowRun, RunAgainInput } from "@repo/sdk";
+
+import { useRunAgainView, useTaskRuns } from "~/api/flow.queries";
+import { DropdownMenuItem } from "~/components/ui/dropdown-menu";
+import { RunAbAgainDialog } from "~/features/task-work/components/run-ab-again-dialog";
+import { RunAgainDialog } from "~/features/task-work/components/run-again-dialog";
+
+export function RunAgainItems({
+  runId,
+  onPick,
+}: {
+  runId: string;
+  onPick: (kind: "ab" | "modified") => void;
+}) {
+  const { view } = useRunAgainView(runId, "base");
+  return (
+    <>
+      {view?.ab ? (
+        <DropdownMenuItem
+          onSelect={() => {
+            onPick("ab");
+          }}
+        >
+          Run another A/B…
+        </DropdownMenuItem>
+      ) : null}
+      <DropdownMenuItem
+        onSelect={() => {
+          onPick("modified");
+        }}
+      >
+        Run again with the modified flow…
+      </DropdownMenuItem>
+    </>
+  );
+}
+
+export function RunAgainDialogs({
+  taskId,
+  run,
+  kind,
+  starting,
+  onStart,
+  onClose,
+}: {
+  taskId: string;
+  run: FlowRun;
+  kind: "ab" | "modified";
+  starting: boolean;
+  onStart: (input: RunAgainInput) => void;
+  onClose: () => void;
+}) {
+  const runs = useTaskRuns([taskId]);
+  const earlier = runs.find(({ runId }) => runId === run.runId)?.number;
+  if (earlier === undefined) return null;
+  return kind === "ab" ? (
+    <RunAbAgainDialog
+      runId={run.runId}
+      flowName={run.flowName}
+      earlier={earlier}
+      starting={starting}
+      onStart={(from, ab) => {
+        onStart({ runId: run.runId, from, ab });
+      }}
+      onClose={onClose}
+    />
+  ) : (
+    <RunAgainDialog
+      runId={run.runId}
+      earlier={earlier}
+      starting={starting}
+      onStart={(from) => {
+        onStart({ runId: run.runId, from, ab: null });
+      }}
+      onClose={onClose}
+    />
+  );
+}

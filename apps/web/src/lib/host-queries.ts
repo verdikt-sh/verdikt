@@ -1,6 +1,10 @@
 import type {
+  LaunchFrom,
   MemberDocumentPathInput,
+  RefreshOutputInput,
   ScriptName,
+  StepTestTarget,
+  SuggestInput,
   WorktreePresence,
 } from "@repo/sdk";
 import {
@@ -18,6 +22,8 @@ const PRESENCE_OF = "worktreePresenceOf";
 
 const NEWER_RELEASE_STALE_MS = 24 * 60 * 60 * 1000;
 const PRESENCE_REREAD_MS = 2000;
+const WORKFLOW_PHASES_REREAD_MS = 3000;
+const OUTPUT_REFRESH_MS = 60_000;
 
 type PresenceRead = Query & {
   state: { data: WorktreePresence | undefined };
@@ -155,6 +161,14 @@ export function claudeCodeQuery() {
 
 export function agentInstructionQuery() {
   return orpc.session.agentInstruction.queryOptions({ staleTime: Infinity });
+}
+
+export function sessionAdditionsQuery() {
+  return orpc.session.additions.queryOptions({ staleTime: Infinity });
+}
+
+export function agentFilesQuery(repoId: string) {
+  return orpc.repo.agentFiles.queryOptions({ input: { repoId } });
 }
 
 export function sessionScreenQuery(sessionId: string) {
@@ -297,10 +311,120 @@ export function flowRunQuery(sessionId: string) {
   });
 }
 
+export function taskRunsQuery(taskIds: readonly string[]) {
+  return queryOptions({
+    queryKey: orpc.flow.taskRuns.queryKey({ input: { taskIds: [...taskIds] } }),
+    queryFn: () => orpc.flow.taskRuns.call({ taskIds: [...taskIds] }),
+    staleTime: Infinity,
+  });
+}
+
+export function runAgainQuery(runId: string, from: LaunchFrom) {
+  const input = { runId, from };
+  return queryOptions({
+    queryKey: orpc.flow.runAgainView.queryKey({ input }),
+    queryFn: () => orpc.flow.runAgainView.call(input),
+  });
+}
+
+export function flowRunStepQuery(runId: string, seq: number) {
+  const input = { runId, seq };
+  return queryOptions({
+    queryKey: orpc.flow.runStep.queryKey({ input }),
+    queryFn: () => orpc.flow.runStep.call(input),
+    staleTime: Infinity,
+  });
+}
+
+export function workflowPhasesQuery({
+  runId,
+  seq,
+  running,
+}: {
+  runId: string;
+  seq: number;
+  running: boolean;
+}) {
+  const input = { runId, seq };
+  return queryOptions({
+    queryKey: [...orpc.flow.workflowPhases.queryKey({ input }), { running }],
+    queryFn: () => orpc.flow.workflowPhases.call(input),
+    staleTime: running ? 0 : Infinity,
+    refetchInterval: running ? WORKFLOW_PHASES_REREAD_MS : false,
+  });
+}
+
+export function stepsOfRunQuery(runId: string) {
+  const input = { runId };
+  return queryOptions({
+    queryKey: orpc.flow.stepsOfRun.queryKey({ input }),
+    queryFn: () => orpc.flow.stepsOfRun.call(input),
+    staleTime: Infinity,
+  });
+}
+
+export function scriptRunsQuery(runId: string) {
+  const input = { runId };
+  return queryOptions({
+    queryKey: orpc.script.runs.queryKey({ input }),
+    queryFn: () => orpc.script.runs.call(input),
+    staleTime: Infinity,
+  });
+}
+
+export function stepScriptRunQuery(runId: string, seq: number) {
+  const input = { runId, seq };
+  return queryOptions({
+    queryKey: orpc.script.step.queryKey({ input }),
+    queryFn: () => orpc.script.step.call(input),
+    refetchOnWindowFocus: false,
+  });
+}
+
 export function flowGroupsQuery() {
   return orpc.flow.groups.queryOptions({ staleTime: Infinity });
 }
 
 export function flowQuery(id: string) {
   return orpc.flow.get.queryOptions({ input: { id }, staleTime: Infinity });
+}
+
+export function stepTestQuery(target: StepTestTarget) {
+  return orpc.script.stepTest.queryOptions({
+    input: target,
+    staleTime: Infinity,
+  });
+}
+
+export function flowChangesQuery(id: string) {
+  return orpc.flow.changes.queryOptions({ input: { id } });
+}
+
+export function newFlowQuery(id: string) {
+  return orpc.flow.newFlow.queryOptions({ input: { id } });
+}
+
+export function flowSuggestQuery(input: SuggestInput | null) {
+  return queryOptions({
+    queryKey: orpc.flow.suggest.queryKey({
+      input: input === null ? skipToken : input,
+    }),
+    queryFn: input === null ? skipToken : () => orpc.flow.suggest.call(input),
+    retry: false,
+  });
+}
+
+export function outputStateQuery(input: RefreshOutputInput) {
+  return queryOptions({
+    queryKey: orpc.script.refreshOutput.queryKey({ input }),
+    queryFn: () => orpc.script.refreshOutput.call(input),
+    staleTime: OUTPUT_REFRESH_MS / 2,
+    refetchInterval: OUTPUT_REFRESH_MS,
+    refetchIntervalInBackground: false,
+    retry: false,
+  });
+}
+
+export function secretsQuery() {
+  return orpc.flowSecret.list.queryOptions();
 }

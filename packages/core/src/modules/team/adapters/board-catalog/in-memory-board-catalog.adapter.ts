@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import type { ClockPort } from "@repo/core/modules/clock/adapters/clock/clock.port";
+import type { TaskActivity } from "@repo/core/modules/task-activity/task-activity.service";
 import type {
   BoardCatalogPort,
   CatalogMember,
@@ -101,6 +102,102 @@ function taskTitle(index: number): string {
     : `${title} (${Math.floor(index / titles) + 1})`;
 }
 
+const ACTIVITIES: readonly (TaskActivity | null)[] = [
+  {
+    flow: {
+      name: "ship",
+      personal: false,
+      status: "running",
+      step: "review",
+      round: 2,
+      index: 4,
+      count: 8,
+    },
+    sessions: 3,
+    working: 1,
+    needsInput: 0,
+    failed: 0,
+    unread: 0,
+  },
+  {
+    flow: {
+      name: "hotfix",
+      personal: false,
+      status: "failed",
+      step: "review",
+      round: 0,
+      index: 1,
+      count: 2,
+    },
+    sessions: 2,
+    working: 0,
+    needsInput: 0,
+    failed: 1,
+    unread: 0,
+  },
+  {
+    flow: {
+      name: "ship",
+      personal: false,
+      status: "waiting",
+      step: "ask",
+      round: 0,
+      index: 5,
+      count: 8,
+    },
+    sessions: 2,
+    working: 0,
+    needsInput: 1,
+    failed: 0,
+    unread: 0,
+  },
+  {
+    flow: null,
+    sessions: 2,
+    working: 1,
+    needsInput: 0,
+    failed: 0,
+    unread: 0,
+  },
+  {
+    flow: {
+      name: "ship",
+      personal: false,
+      status: "success",
+      step: null,
+      round: 0,
+      index: 8,
+      count: 8,
+    },
+    sessions: 1,
+    working: 0,
+    needsInput: 0,
+    failed: 0,
+    unread: 0,
+  },
+  {
+    flow: {
+      name: null,
+      personal: true,
+      status: "running",
+      step: null,
+      round: 0,
+      index: 1,
+      count: 4,
+    },
+    sessions: 1,
+    working: 1,
+    needsInput: 0,
+    failed: 0,
+    unread: 0,
+  },
+  null,
+];
+
+function activityOf(index: number): TaskActivity | null {
+  return ACTIVITIES[index % ACTIVITIES.length] ?? null;
+}
+
 export class InMemoryBoardCatalogAdapter
   implements BoardCatalogPort, BoardPulsePort
 {
@@ -129,6 +226,7 @@ export class InMemoryBoardCatalogAdapter
       documents: 1 + (index % DOCUMENT_TEXTS.length),
       openComments: index % 3,
       changedAt: this.minutesAgo(index),
+      activity: activityOf(index),
     }));
   }
 

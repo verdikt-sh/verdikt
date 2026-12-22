@@ -47,6 +47,36 @@ export interface SharedSkillUse {
   effort: string | null;
 }
 
+export interface FlowStepStart {
+  id: string;
+  at: Date;
+  member: string;
+  org: string;
+  flow: string;
+  flowLevel: SkillUseLevel;
+  run: string;
+  task: string;
+  step: number;
+  steps: number;
+  repo: string | null;
+}
+
+export interface SharedFlowStepStart {
+  id: string;
+  at: string;
+  flow: string;
+  flowLevel: SharedSkillUseLevel;
+  run: string;
+  task: string;
+  step: number;
+  steps: number;
+  repo: string | null;
+}
+
+export type SkillUseEntry =
+  | { kind: "skill use"; use: SkillUse }
+  | { kind: "flow step start"; start: FlowStepStart };
+
 export interface SharingScope {
   orgId: string;
   taskOrgId: string | null;

@@ -62,6 +62,8 @@ describe("CreateTaskCommandHandler", () => {
   function create(id = TASK_ID, prompt = PROMPT) {
     return bed.commands.execute(
       new CreateTaskCommand({
+        inputs: null,
+        from: "base",
         orgId: null,
         id,
         prompt,
@@ -108,6 +110,7 @@ describe("CreateTaskCommandHandler", () => {
         failure: null,
       },
       state: "on",
+      flowStep: null,
     });
     expect(bed.git.worktreesOf(ROOT)).toEqual([
       {
@@ -125,6 +128,8 @@ describe("CreateTaskCommandHandler", () => {
     });
     await bed.commands.execute(
       new CreateTaskCommand({
+        inputs: null,
+        from: "base",
         orgId: null,
         id: OTHER_ID,
         prompt: PROMPT,
@@ -151,6 +156,8 @@ describe("CreateTaskCommandHandler", () => {
 
     await bed.commands.execute(
       new CreateTaskCommand({
+        inputs: null,
+        from: "base",
         orgId: null,
         id: TASK_ID,
         prompt: PROMPT,
@@ -170,6 +177,7 @@ describe("CreateTaskCommandHandler", () => {
       .startOf(firstSessionIdOf(TASK_ID));
     expect(start).toEqual({
       taskId: TASK_ID,
+      laneId: null,
       command: FAKE_CLAUDE.path,
       args: [
         "--session-id",
@@ -200,6 +208,8 @@ describe("CreateTaskCommandHandler", () => {
     await expect(
       bed.commands.execute(
         new CreateTaskCommand({
+          inputs: null,
+          from: "base",
           orgId: null,
           id: OTHER_ID,
           prompt: PROMPT,
@@ -303,6 +313,8 @@ describe("CreateTaskCommandHandler", () => {
 
     await bed.commands.execute(
       new CreateTaskCommand({
+        inputs: null,
+        from: "base",
         orgId: organisation.orgId,
         id: TASK_ID,
         prompt: PROMPT,
@@ -377,6 +389,8 @@ describe("CreateTaskCommandHandler", () => {
     await expect(
       bed.commands.execute(
         new CreateTaskCommand({
+          inputs: null,
+          from: "base",
           orgId: null,
           id: TASK_ID,
           prompt: PROMPT,
@@ -410,6 +424,8 @@ describe("CreateTaskCommandHandler", () => {
     await expect(
       bed.commands.execute(
         new CreateTaskCommand({
+          inputs: null,
+          from: "base",
           orgId: null,
           id: TASK_ID,
           prompt: "Another",

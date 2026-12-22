@@ -11,6 +11,10 @@ import {
   type DocumentTable,
 } from "@repo/db/synced/tables/document.table";
 import {
+  TASK_ACTIVITY_COLUMNS,
+  type TaskActivityTable,
+} from "@repo/db/synced/tables/task-activity.table";
+import {
   TASK_COLUMNS,
   type TaskTable,
 } from "@repo/db/synced/tables/task.table";
@@ -21,6 +25,7 @@ export interface SyncedDatabase {
   comment_thread: CommentThreadTable;
   comment: CommentTable;
   document: DocumentTable;
+  task_activity: TaskActivityTable;
 }
 
 export const SYNCED_COLUMNS = {
@@ -28,4 +33,5 @@ export const SYNCED_COLUMNS = {
   comment_thread: COMMENT_THREAD_COLUMNS,
   comment: COMMENT_COLUMNS,
   document: DOCUMENT_COLUMNS,
+  task_activity: TASK_ACTIVITY_COLUMNS,
 } as const satisfies DatabaseColumns<SyncedDatabase>;

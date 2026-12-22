@@ -56,6 +56,12 @@ function targetShown(target: NotificationTarget, place: ViewedPlace): boolean {
       place.pathname === `/tasks/${target.taskId}/sessions/${target.sessionId}`
     );
   }
+  if (target.kind === "step") {
+    return (
+      place.pathname ===
+      `/tasks/${target.taskId}/runs/${target.runId}/steps/${String(target.seq)}`
+    );
+  }
   if (target.kind === "storage") {
     return (
       place.pathname === "/insights" &&

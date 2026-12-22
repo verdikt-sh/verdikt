@@ -123,6 +123,8 @@ describe("who may call what on the server", () => {
     "load.putHours": () => anonymous.load.putHours({ rows: [] }),
     "load.share": () => anonymous.load.share({ shares: true }),
     "skillUses.append": () => anonymous.skillUses.append({ uses: [] }),
+    "flowStepStarts.append": () =>
+      anonymous.flowStepStarts.append({ starts: [] }),
     "frictions.report": () =>
       anonymous.frictions.report({
         frictions: [

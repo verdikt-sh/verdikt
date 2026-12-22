@@ -1,10 +1,23 @@
 import type { ExceptionCode } from "@repo/sdk/exception-codes";
 
 import {
+  FLOW_FORM_MESSAGES,
+  type FlowFormCode,
+} from "~/lib/flow-form-messages";
+import {
+  FLOW_STEP_MESSAGES,
+  type FlowStepCode,
+} from "~/lib/flow-step-messages";
+import {
   type Message,
   PAGE_MESSAGES,
   type PageCode,
 } from "~/lib/page-messages";
+import { SESSION_EXCEPTION_MESSAGES } from "~/lib/session-messages";
+import {
+  STEP_TEST_MESSAGES,
+  type StepTestCode,
+} from "~/lib/step-test-messages";
 
 export type { Message };
 
@@ -71,12 +84,53 @@ const STORAGE_MESSAGES = {
   },
 } as const;
 
-type FlowCode = "FLOWS.NOT_LOADED" | "FLOWS.EMPTY";
+type FlowCode =
+  | "FLOWS.NOT_LOADED"
+  | "FLOWS.EMPTY"
+  | "FLOW_START.QUESTION"
+  | "FLOW_START.SIGN_IN_UNAVAILABLE"
+  | "FLOW_START.SIGN_IN_NOT_OPENED"
+  | "FLOW.CHANGES_NOT_LOADED"
+  | "FLOW.NO_CHANGES"
+  | "FLOW.CHANGE_UNREADABLE"
+  | "FLOW.NO_BASE_REF";
 
 const FLOW_MESSAGES = {
   "FLOWS.NOT_LOADED": { text: "Your flows could not be loaded." },
   "FLOWS.EMPTY": {
     text: "No flow yet. Write one in .verdikt/flows/ of a repo or of your home folder.",
+  },
+  "FLOW_START.QUESTION": {
+    text: "Each script runs as you, with the network.",
+  },
+  "FLOW_START.SIGN_IN_UNAVAILABLE": {
+    text: "Verdikt cannot keep a sign-in on this device",
+    detail:
+      "Sign-ins are kept where your secrets are: unlock it in Settings › Secrets, then sign in again.",
+  },
+  "FLOW_START.SIGN_IN_NOT_OPENED": {
+    text: "The sign-in page could not be opened",
+    detail: "Try again in a moment.",
+  },
+  "FLOW.CHANGES_NOT_LOADED": {
+    text: "What changed in this flow could not be loaded.",
+  },
+  "FLOW.NO_CHANGES": {
+    text: "Only a flow of a repo has changes to compare.",
+  },
+  "FLOW.CHANGE_UNREADABLE": {
+    text: "One version of the flow file does not read: there is no graph to compare.",
+  },
+  "FLOW.NO_BASE_REF": {
+    text: "This repo has no base ref to compare the flow with.",
+  },
+} as const;
+
+type FlowRunCode = "FLOW_RUN.STEPS_NOT_LOADED";
+
+const FLOW_RUN_MESSAGES = {
+  "FLOW_RUN.STEPS_NOT_LOADED": {
+    text: "The steps of this run could not be loaded.",
   },
 } as const;
 
@@ -90,20 +144,72 @@ const DIAGNOSTICS_MESSAGES = {
   },
 } as const;
 
+type SecretCode =
+  | "SECRET.NAME"
+  | "SECRET.SHORT"
+  | "SECRET.FLOWS"
+  | "SECRET.NOT_SAVED"
+  | "SECRET.NO_PLACE"
+  | "SECRET.NO_KEYRING"
+  | "SECRET.FILE_OFFERED"
+  | "SECRET.UNREADABLE"
+  | "SECRET.UNREADABLE_NOT_SAVED"
+  | "SECRET.NOT_LOADED";
+
+const SECRET_MESSAGES = {
+  "SECRET.NAME": {
+    text: "A name holds capital letters, digits and _, and does not start with a digit.",
+  },
+  "SECRET.SHORT": {
+    text: "Shorter than {shortest} characters is refused: it could not be masked.",
+  },
+  "SECRET.FLOWS": {
+    text: "That flow is not one of yours anymore: pick another.",
+  },
+  "SECRET.NOT_SAVED": { text: "Verdikt could not save it on {device}." },
+  "SECRET.NO_PLACE": {
+    text: "Verdikt has nowhere to keep a secret on {device}.",
+  },
+  "SECRET.NO_KEYRING": {
+    text: "No keyring on {device}",
+    detail:
+      "Verdikt keeps no secret here. Your flows can still read the ones your shell sets.",
+  },
+  "SECRET.FILE_OFFERED": {
+    text: "No keyring on {device}",
+    detail:
+      "Secrets go to {file}, in plain text, readable by you only (0600). Anyone who can log in as you, or reads a backup of that folder, can read them.",
+  },
+  "SECRET.UNREADABLE": {
+    text: "Verdikt could not read the secrets it keeps",
+    detail: "A flow that needs one says so before launch and does not start.",
+  },
+  "SECRET.UNREADABLE_NOT_SAVED": {
+    text: "Verdikt could not read the secrets it keeps, so it saved nothing.",
+  },
+  "SECRET.NOT_LOADED": { text: "Your secrets could not be loaded." },
+} as const;
+
 export type MessageCode =
   | ExceptionCode
   | PageCode
   | PickedUpCode
   | FlowCode
+  | FlowFormCode
+  | FlowStepCode
+  | FlowRunCode
+  | StepTestCode
   | StorageCode
   | InsightsCode
-  | DiagnosticsCode;
+  | DiagnosticsCode
+  | SecretCode;
 
 export type MessageValues = Readonly<Record<string, string>>;
 
 type Filled<M> = { -readonly [K in keyof M]: string };
 
 const EXCEPTION_MESSAGES = {
+  ...SESSION_EXCEPTION_MESSAGES,
   "GENERIC.ARGUMENT_INVALID": { text: "Verdikt could not use that value." },
   "GENERIC.ARGUMENT_NOT_PROVIDED": {
     text: "Verdikt was missing a value it needs.",
@@ -192,13 +298,6 @@ const EXCEPTION_MESSAGES = {
     text: "Verdikt no longer knows that repository.",
     detail: "Add it again from the Repository menu.",
   },
-  "CLAUDE_CODE.MISSING": {
-    text: "Needs Claude Code, which is not installed on this device.",
-  },
-  "CLAUDE_CODE.MODEL_NOT_LISTED": {
-    text: "Claude Code no longer offers this session's model.",
-    detail: "Start a new session with another model.",
-  },
   "SCRIPT.WORKTREE_NOT_READY": {
     text: "The worktree of this task is not ready yet.",
   },
@@ -216,26 +315,6 @@ const EXCEPTION_MESSAGES = {
   },
   "TASK.ORGANISATION_NOT_CONNECTED": {
     text: "This organisation is no longer connected.",
-  },
-  "SESSION.OFF": {
-    text: "This session is off. Its conversation is kept.",
-  },
-  "SESSION.ALREADY_RUNNING": {
-    text: "This session's Claude Code is still running.",
-  },
-  "SESSION.CONVERSATION_NOT_FOUND": {
-    text: "Conversation not found",
-    detail:
-      "“{title}” cannot resume: Claude Code no longer has this conversation, and Verdikt has no copy of it to put back. The worktree, the branch and the documents of the task are untouched.",
-  },
-  "SESSION.TASK_ARCHIVED": {
-    text: "This session's task is archived. Restore the task first.",
-  },
-  "SESSION.LOCK_NOT_READY": {
-    text: "The worktree of this task is not ready yet.",
-  },
-  "SESSION.TASK_PUT_DOWN": {
-    text: "This task is put down. Pick it up again from the Board first.",
   },
   "PROCESS.CWD_INVALID": {
     text: "This could not start: its folder is missing.",
@@ -287,15 +366,52 @@ const EXCEPTION_MESSAGES = {
     detail: "Choose the repository to pick the task up in.",
   },
   "TEAM.NOT_PICKED_UP": { text: "This task is not picked up anymore." },
-  "SESSION.MEMBER_TASK_GONE": {
-    text: "Its member archived or removed this task, so no session of it can start.",
-    detail: "Its sessions stay readable here.",
-  },
   "TASK.PICKED_UP_WORKTREE_NOT_READY": {
     text: "The worktree of this task is not ready.",
     detail: "Pick it up again once it is.",
   },
   "FLOW.NOT_FOUND": { text: "This flow is no longer there." },
+  "FLOW_START.NOT_TRUSTED": {
+    text: "A script of this flow is not approved",
+    detail: "Start the flow again to read it and approve it.",
+  },
+  "FLOW_START.MISSING": {
+    text: "A command this flow requires is missing",
+    detail:
+      "Install what is missing where Claude finds it, then start the flow again.",
+  },
+  "FLOW_START.SECRETS": {
+    text: "A secret this flow needs cannot be used",
+    detail:
+      "Add it, or unlock where it is kept, in Settings › Secrets, then start the flow again.",
+  },
+  "FLOW_START.SIGN_IN": {
+    text: "An MCP server this flow uses is not signed in",
+    detail: "Sign in to it, then start the flow again.",
+  },
+  "FLOW_START.REFUSED": {
+    text: "This flow cannot start with what you typed",
+    detail: "Type what it asks for after its name, then start it again.",
+  },
+  "FLOW.VALUE_REFUSED": {
+    text: "This value cannot be recorded",
+    detail:
+      "The step could not record it either: its name or its size is not one a step output can have.",
+  },
+  "FLOW.LOCAL_NOT_DISCARDED": {
+    text: "Some local changes are still there",
+    detail:
+      "Git could not put every file back as it is on the base branch. Look at the files, then try again.",
+  },
+  "FLOW.NAME_REFUSED": {
+    text: "A flow cannot have this name",
+    detail:
+      "Use letters, digits, dots, dashes and underscores, starting with a letter or a digit.",
+  },
+  "FLOW.NAME_TAKEN": {
+    text: "A flow already has this name here",
+    detail: "Pick another name, or save it in the other place.",
+  },
   "PROBLEM_REPORT.NOT_SENT": {
     text: "GitHub did not confirm the issue",
     detail:
@@ -314,9 +430,14 @@ export const MESSAGES = {
   ...PAGE_MESSAGES,
   ...PICKED_UP_MESSAGES,
   ...FLOW_MESSAGES,
+  ...FLOW_FORM_MESSAGES,
+  ...FLOW_STEP_MESSAGES,
+  ...FLOW_RUN_MESSAGES,
+  ...STEP_TEST_MESSAGES,
   ...STORAGE_MESSAGES,
   ...INSIGHTS_MESSAGES,
   ...DIAGNOSTICS_MESSAGES,
+  ...SECRET_MESSAGES,
   ...EXCEPTION_MESSAGES,
 } as const satisfies Record<MessageCode, Message>;
 

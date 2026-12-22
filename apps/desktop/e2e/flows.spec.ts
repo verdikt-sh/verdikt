@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   realpathSync,
@@ -22,12 +23,21 @@ import {
 } from "./real-server.js";
 import { homeOf, repoWithoutLaunch, type ScriptRepo } from "./script-tasks.js";
 import { createPassword, followLink, openApp } from "./server-screen.js";
-import { openedExternally, stubOpenExternal } from "./terminal-links.js";
 
 const SHIP = `description: Research then implement
 steps:
   - skill: research
     then: goes-on
+  - skill: implement
+`;
+
+const FIX = `version: 2
+description: Fix an issue
+inputs:
+  goal: { type: prompt, required: true }
+  issue: { type: [url, text] }
+  base: { type: branch, default: main }
+steps:
   - skill: implement
 `;
 
@@ -56,6 +66,7 @@ function repoWithShipFlow(): ScriptRepo {
   const flows = join(platform.root, ".verdikt", "flows");
   mkdirSync(flows, { recursive: true });
   writeFileSync(join(flows, "ship.yaml"), SHIP);
+  writeFileSync(join(flows, "fix.yaml"), FIX);
   return platform;
 }
 
@@ -109,7 +120,7 @@ function lastArgumentOf(call: string[] | undefined): string {
   return path === undefined ? "" : realpathSync(path);
 }
 
-test("the Flows tab lists the flows of each repo, shows one read-only, and opens its file in the default editor", async () => {
+test("the Flows tab lists the flows of each repo with the inputs they ask, shows one read-only, and opens its file in the default editor", async () => {
   const platform = repoWithShipFlow();
   scratch.push(platform);
   const fake = installFakeOpen(test.info().outputPath("fake-open"));
@@ -123,14 +134,33 @@ test("the Flows tab lists the flows of each repo, shows one read-only, and opens
       await openFlows(page);
       const group = page.getByRole("region", { name: /^platform/u });
       await expect(group).toContainText(".verdikt/flows/");
-      await expect(group.getByRole("link")).toContainText("/ship");
-      await expect(group.getByRole("link")).toContainText("research");
-      await expect(page.getByRole("button", { name: "New flow" })).toHaveCount(
-        0,
+      const ship = group.getByRole("link", { name: /^\/ship/u });
+      await expect(ship).toContainText("research");
+      await expect(group.getByRole("link", { name: /^\/fix/u })).toContainText(
+        "3 inputs",
       );
       await expectNoAccessibilityViolations(page, { electron: true });
 
-      await group.getByRole("link").click();
+      await group.getByRole("link", { name: /^\/fix/u }).click();
+      const inputs = page.getByRole("list", { name: "Inputs" });
+      await expect(inputs.getByRole("listitem")).toHaveText([
+        "goalpromptrequired",
+        "issue[url, text]optional",
+        "basebranchdefault main",
+      ]);
+      await expect(page.getByRole("list", { name: "Steps" })).toContainText(
+        "Session",
+      );
+      await expectNoAccessibilityViolations(page, { electron: true });
+
+      await openFlows(page);
+      await ship.hover();
+      const newTask = group
+        .getByRole("listitem")
+        .filter({ has: page.getByRole("link", { name: /^\/ship/u }) })
+        .getByRole("link", { name: "New task" });
+      await expect(newTask).toBeVisible();
+      await ship.click();
       await expect(
         page.getByRole("heading", { level: 1, name: "/ship" }),
       ).toBeVisible();
@@ -140,7 +170,9 @@ test("the Flows tab lists the flows of each repo, shows one read-only, and opens
           .getByRole("link", { name: "Flows" }),
       ).toHaveAttribute("aria-current", "page");
       await expect(page.getByText("Goes on by itself")).toBeVisible();
-      await expect(page.getByRole("textbox")).toHaveCount(0);
+      await expect(page.getByRole("textbox")).toHaveAccessibleName(
+        "What to change in /ship",
+      );
       await expect(
         page.getByRole("button", { name: "Edit on GitHub" }),
       ).toHaveCount(0);
@@ -156,7 +188,158 @@ test("the Flows tab lists the flows of each repo, shows one read-only, and opens
   );
 });
 
-test("a personal flow opens in the default editor, and a flow of a repo cloned from GitHub is edited there", async () => {
+test("New flow opens an empty file of the project in the default editor, and the Flows tab marks it New until it is discarded", async () => {
+  const platform = repoWithShipFlow();
+  scratch.push(platform);
+  const fake = installFakeOpen(test.info().outputPath("fake-open"));
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, platform.root);
+
+      await openFlows(page);
+      await page.getByRole("link", { name: "New flow" }).click();
+      await expect(
+        page.getByRole("heading", { level: 1, name: "New flow" }),
+      ).toBeVisible();
+      await expectNoAccessibilityViolations(page, { electron: true });
+
+      await page.getByRole("textbox", { name: "Name" }).fill("release-notes");
+      await page
+        .getByRole("button", { name: /^Open an empty file in /u })
+        .click();
+      await expect.poll(() => fake.calls().length).toBe(1);
+      const file = join(
+        platform.root,
+        ".verdikt",
+        "flows",
+        "release-notes.yaml",
+      );
+      expect(lastArgumentOf(fake.calls()[0])).toBe(realpathSync(file));
+      await expect(
+        page.getByRole("heading", { level: 1, name: "/release-notes" }),
+      ).toBeVisible();
+      await expectNoAccessibilityViolations(page, { electron: true });
+
+      await openFlows(page);
+      const group = page.getByRole("region", { name: /^platform/u });
+      const row = group
+        .getByRole("listitem")
+        .filter({ has: page.getByRole("link", { name: /^\/release-notes/u }) });
+      await expect(row.getByText("New", { exact: true })).toBeVisible();
+
+      await page.goBack();
+      await page.getByRole("button", { name: "Discard" }).click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: /^Discard/u })
+        .click();
+      await expect(group.getByRole("link", { name: /^\/ship/u })).toBeVisible();
+      await expect(
+        group.getByRole("link", { name: /^\/release-notes/u }),
+      ).toHaveCount(0);
+      expect(existsSync(file)).toBe(false);
+    },
+    { env: fake.env },
+  );
+});
+
+test("Edit this flow shows the graph of what the working tree changed in a flow against its base ref, and the change of a step once it is clicked", async () => {
+  const platform = repoWithShipFlow();
+  scratch.push(platform);
+  git(platform.root, "add", "--all");
+  git(
+    platform.root,
+    "-c",
+    "user.name=Verdikt Test",
+    "-c",
+    "user.email=test@verdikt.invalid",
+    "-c",
+    "commit.gpgsign=false",
+    "commit",
+    "--quiet",
+    "-m",
+    "flows",
+  );
+  git(platform.root, "update-ref", "refs/remotes/origin/main", "HEAD");
+  git(
+    platform.root,
+    "symbolic-ref",
+    "refs/remotes/origin/HEAD",
+    "refs/remotes/origin/main",
+  );
+  writeFileSync(
+    join(platform.root, ".verdikt", "flows", "ship.yaml"),
+    `${SHIP}  - skill: review\n`,
+  );
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+
+    await openFlows(page);
+    await page.getByRole("link", { name: /^\/ship/u }).click();
+    const local = page.getByRole("region", { name: "Local changes" });
+    await expect(local.getByLabel("What changed")).toContainText(
+      "1 step added",
+    );
+
+    await page.getByRole("link", { name: "Edit this flow" }).click();
+    const edit = page.getByRole("main", { name: "Edit flow" });
+    await expect(edit).toContainText("local changes, not pushed");
+    await expect(edit.getByLabel("What changed")).toContainText("1 step added");
+    await expectNoAccessibilityViolations(page, { electron: true });
+
+    await edit.locator('[data-step="review"]').click();
+    await expect(
+      edit.getByRole("region", { name: "Change of /review" }),
+    ).toContainText("Added");
+    await expectNoAccessibilityViolations(page, { electron: true });
+
+    await edit.getByRole("link", { name: "Done" }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "/ship" }),
+    ).toBeVisible();
+  });
+});
+
+test("Test on a script step not yet approved refuses it, as a launch would, without running it, and leaves no worktree behind", async () => {
+  const platform = repoWithoutLaunch();
+  scratch.push(platform);
+  const flows = join(platform.root, ".verdikt", "flows");
+  mkdirSync(flows, { recursive: true });
+  mkdirSync(join(platform.root, "scripts"));
+  writeFileSync(
+    join(flows, "check.yaml"),
+    "description: Check the repo\nsteps:\n  - run: ./scripts/check.sh\n",
+  );
+  writeFileSync(
+    join(platform.root, "scripts", "check.sh"),
+    "#!/bin/sh\necho checked\n",
+    { mode: 0o755 },
+  );
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+
+    await openFlows(page);
+    await page.getByRole("link", { name: /^\/check/u }).click();
+    await page.getByRole("button", { name: "Test check" }).click();
+
+    const card = page.getByRole("region", { name: "Test check" });
+    await expect(card.getByRole("alert")).toContainText("is not approved yet");
+    await expect(card).toContainText("Failed");
+    await expect
+      .poll(() => git(platform.root, "worktree", "list").split("\n").length)
+      .toBe(1);
+    await expectNoAccessibilityViolations(page, { electron: true });
+  });
+});
+
+test("a personal flow and a flow of a repo cloned from GitHub both open in the default editor", async () => {
   const platform = repoWithShipFlow();
   scratch.push(platform);
   git(
@@ -201,10 +384,12 @@ test("a personal flow opens in the default editor, and a flow of a repo cloned f
       ).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Edit on GitHub" }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("button", { name: /^Open in /u }),
       ).toHaveCount(0);
+      await page.getByRole("button", { name: /^Open in /u }).click();
+      await expect.poll(() => fake.calls().length).toBe(2);
+      expect(lastArgumentOf(fake.calls()[1])).toBe(
+        realpathSync(join(platform.root, ".verdikt", "flows", "ship.yaml")),
+      );
     },
     { env: fake.env },
   );
@@ -223,7 +408,7 @@ test("the open Flows tab shows a flow written by hand into a repo added while th
       .getByRole("link", { name: "Flows" })
       .click();
     const group = page.getByRole("region", { name: /^platform/u });
-    await expect(group.getByRole("link")).toContainText("/ship");
+    await expect(group.getByRole("link", { name: /^\/ship/u })).toBeVisible();
 
     writeFileSync(
       join(platform.root, ".verdikt", "flows", "hotfix.yaml"),
@@ -235,17 +420,20 @@ test("the open Flows tab shows a flow written by hand into a repo added while th
     mkdirSync(personal, { recursive: true });
     writeFileSync(join(personal, "tidy.yaml"), "steps:\n  - skill: review\n");
     await expect(
-      page.getByRole("region", { name: /^Personal/u }).getByRole("link"),
-    ).toContainText("/tidy");
+      page
+        .getByRole("region", { name: /^Personal/u })
+        .getByRole("link", { name: /^\/tidy/u }),
+    ).toBeVisible();
   });
 });
 
 test.describe("with a server that publishes an organisation plugin", () => {
   useRealPostgres();
 
-  test("the organisation's flows come first, read-only, and open on GitHub to be edited", async () => {
+  test("the organisation's flows come first, read-only, and open in the default editor", async () => {
     const plugin = pluginOrigin();
     scratch.push(plugin);
+    const fake = installFakeOpen(test.info().outputPath("fake-open"));
     await withRealServer(
       async (server) => {
         const appLink = await server.appLinkOf(await server.firstAdminLink());
@@ -253,7 +441,6 @@ test.describe("with a server that publishes an organisation plugin", () => {
           test.info().outputPath("user-data"),
           async (app) => {
             const page = await openApp(app, "light");
-            await stubOpenExternal(app);
             expect(await followLink(app, appLink)).toBe(true);
             await createPassword(page, OWNER);
             await expect(heading(page)).toBeVisible();
@@ -266,12 +453,13 @@ test.describe("with a server that publishes an organisation plugin", () => {
               name: new RegExp(`^${ORGANIZATION}`, "u"),
             });
             await expect(group).toContainText(PLUGIN_REPOSITORY);
-            await expect(group.getByRole("link")).toContainText(
-              "/northwind:release",
-            );
+            const release = group.getByRole("link", {
+              name: /^\/northwind:release/u,
+            });
+            await expect(release).toBeVisible();
             await expectNoAccessibilityViolations(page, { electron: true });
 
-            await group.getByRole("link").click();
+            await release.click();
             await expect(
               page.getByRole("heading", {
                 level: 1,
@@ -282,18 +470,22 @@ test.describe("with a server that publishes an organisation plugin", () => {
               page.getByText(`${PLUGIN_REPOSITORY} · flows/release.yaml`),
             ).toBeVisible();
             await expect(
-              page.getByRole("button", { name: /^Open in /u }),
+              page.getByRole("button", { name: "Edit on GitHub" }),
             ).toHaveCount(0);
             await expectNoAccessibilityViolations(page, { electron: true });
 
-            await page.getByRole("button", { name: "Edit on GitHub" }).click();
-            await expect
-              .poll(() => openedExternally(app))
-              .toEqual([
-                `https://github.com/${PLUGIN_REPOSITORY}/blob/HEAD/flows/release.yaml`,
-              ]);
+            await page.getByRole("button", { name: /^Open in /u }).click();
+            await expect.poll(() => fake.calls().length).toBe(1);
+            expect(lastArgumentOf(fake.calls()[0])).toMatch(
+              /\/flows\/release\.yaml$/u,
+            );
           },
-          { env: { VERDIKT_ORGANIZATION_PLUGIN_ORIGIN: plugin.origin } },
+          {
+            env: {
+              ...fake.env,
+              VERDIKT_ORGANIZATION_PLUGIN_ORIGIN: plugin.origin,
+            },
+          },
         );
       },
       { env: { VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY: PLUGIN_REPOSITORY } },

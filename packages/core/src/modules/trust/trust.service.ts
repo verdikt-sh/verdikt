@@ -20,6 +20,8 @@ export type {
   ScriptDiffLine,
 } from "@repo/core/modules/trust/domain/services/script-diff/script-diff.domain-service";
 
+const PERSONAL_LEVEL = "personal";
+
 export interface TrustInput {
   root: string;
   script: string;
@@ -44,6 +46,16 @@ export interface TrustedRoot {
   scripts: string[];
 }
 
+export interface FrozenTrustInput {
+  script: { level: string; root: string; path: string; fingerprint: string };
+  content: string;
+}
+
+export type FrozenTrustVerdict =
+  | { kind: "open" }
+  | { kind: "changed" }
+  | { kind: "untrusted"; question: TrustQuestion };
+
 export type TrustAnswer =
   | { trusted: TrustedWorkspaceVO; question: null }
   | { trusted: null; question: TrustQuestion };
@@ -59,6 +71,14 @@ export class TrustService {
     private readonly diffs: ScriptDiffDomainService,
     private readonly clock: ClockService,
   ) {}
+
+  public fingerprintOf(content: string): string {
+    return this.fingerprints.of(content);
+  }
+
+  public diffBetween(before: string, after: string): ScriptDiff {
+    return this.diffs.between(before, after);
+  }
 
   public async check(input: TrustInput): Promise<TrustAnswer> {
     const fingerprint = this.fingerprints.of(input.content);
@@ -83,6 +103,23 @@ export class TrustService {
             : this.diffs.between(latest.content, input.content),
       },
     };
+  }
+
+  public async frozenVerdict({
+    script: { level, root, path, fingerprint },
+    content,
+  }: FrozenTrustInput): Promise<FrozenTrustVerdict> {
+    if (this.fingerprints.of(content) !== fingerprint) {
+      return { kind: "changed" };
+    }
+    const input = { root, script: path, content };
+    const answer =
+      level === PERSONAL_LEVEL
+        ? await this.approve({ ...input, fingerprint })
+        : await this.check(input);
+    return answer.question === null
+      ? { kind: "open" }
+      : { kind: "untrusted", question: answer.question };
   }
 
   public async approve({

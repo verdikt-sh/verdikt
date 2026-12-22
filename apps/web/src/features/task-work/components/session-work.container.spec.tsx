@@ -51,6 +51,7 @@ const host = vi.hoisted(() => ({
   openTask: vi.fn<(input: unknown) => Promise<unknown>>(),
   worktreePresence: vi.fn<(input: unknown) => Promise<unknown>>(),
   flowRun: vi.fn<(input: unknown) => Promise<unknown>>(),
+  workflowPhases: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/notify", async () => {
@@ -70,7 +71,10 @@ vi.mock("~/lib/host", async () => {
       restoreWorktree: () => new Promise(() => undefined),
       worktreePresence: (input: unknown) => host.worktreePresence(input),
     },
-    flow: { run: (input: unknown) => host.flowRun(input) },
+    flow: {
+      run: (input: unknown) => host.flowRun(input),
+      workflowPhases: (input: unknown) => host.workflowPhases(input),
+    },
     session: {
       turn: (input: unknown) => host.turnSession(input),
       restore: () => new Promise(() => undefined),
@@ -112,19 +116,42 @@ const READY = {
 };
 
 const SHIP_AT_FIRST_STEP = {
+  runId: "run-1",
+  status: "running",
   flowName: "ship",
   steps: [
-    { skill: "research", args: null, prompt: "/research", transition: "waits" },
     {
+      kind: "skill",
+      skill: "research",
+      args: null,
+      prompt: "/research",
+      transition: "waits",
+      status: null,
+      round: 0,
+    },
+    {
+      kind: "skill",
       skill: "implement",
       args: null,
       prompt: "/implement",
       transition: "waits",
+      status: null,
+      round: 0,
     },
   ],
+  seq: 0,
   stepIndex: 0,
+  round: 0,
+  missing: [],
+  stop: null,
+  suspension: null,
+  answer: null,
+  paused: false,
   done: false,
-  nextSessionId: null,
+  upcoming: 1,
+  next: null,
+  parent: null,
+  source: null,
 } satisfies FlowRun;
 
 const PRESENT = {
@@ -403,6 +430,72 @@ it("offers the flow's Next step while the task's worktree is there", async () =>
   expect(
     await screen.findByRole("button", { name: "Next step: /implement" }),
   ).toBeInTheDocument();
+});
+
+const DEEP_AT_ITS_WORKFLOW = {
+  ...SHIP_AT_FIRST_STEP,
+  flowName: "ship-compare",
+  steps: [
+    {
+      kind: "workflow",
+      workflow: "ship-deep",
+      args: null,
+      prompt: "Run the ship-deep workflow",
+      transition: "goes-on",
+      status: "running",
+      round: 0,
+    },
+  ],
+  upcoming: null,
+} satisfies FlowRun;
+
+const PHASES = {
+  phases: [
+    { index: 0, title: "Explore", status: "done", agents: [] },
+    {
+      index: 1,
+      title: "Verify",
+      status: "running",
+      agents: [{ label: "check the tests", status: "running" }],
+    },
+  ],
+};
+
+it("heads the open phase of a workflow step with its place, and lists its agents above the terminal", async () => {
+  host.flowRun.mockResolvedValue(DEEP_AT_ITS_WORKFLOW);
+  host.workflowPhases.mockResolvedValue(PHASES);
+  const { router } = openSessionRoute({ tasks: [task()] });
+
+  act(() => {
+    router.history.push(`/tasks/${TASK_ID}/sessions/${SESSION_ID}?phase=1`);
+  });
+
+  expect(await screen.findByText("phase 2 of 2")).toBeInTheDocument();
+  expect(
+    within(screen.getByRole("region", { name: "Flow" })).getByText(
+      /^\/ship-compare/,
+    ),
+  ).toHaveTextContent("/ship-compare › ship-deep › Verify");
+  expect(
+    within(screen.getByRole("region", { name: "Phase agents" })).getByText(
+      "check the tests",
+    ),
+  ).toBeInTheDocument();
+  expect(host.workflowPhases).toHaveBeenCalledWith({ runId: "run-1", seq: 0 });
+});
+
+it("shows no phase and asks for none when no phase is open", async () => {
+  host.flowRun.mockResolvedValue(DEEP_AT_ITS_WORKFLOW);
+  host.workflowPhases.mockResolvedValue(PHASES);
+  openSession({ tasks: [task()] });
+
+  expect(
+    await screen.findByRole("region", { name: "Flow" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("region", { name: "Phase agents" }),
+  ).not.toBeInTheDocument();
+  expect(host.workflowPhases).not.toHaveBeenCalled();
 });
 
 it("offers no Next step while the task's worktree is missing, and offers it again once it is back and the window comes to the front", async () => {

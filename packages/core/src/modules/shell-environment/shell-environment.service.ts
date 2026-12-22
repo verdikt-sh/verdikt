@@ -1,3 +1,5 @@
+import { isAbsolute, join } from "node:path";
+
 import {
   Inject,
   Injectable,
@@ -105,11 +107,41 @@ export class ShellEnvironmentService implements OnApplicationBootstrap {
     };
   }
 
+  public async missing(commands: readonly string[]): Promise<string[]> {
+    const found = await Promise.all(
+      [...new Set(commands)].map(async (command) =>
+        (await this.locate(command)) === null ? command : null,
+      ),
+    );
+    return found.filter((command) => command !== null);
+  }
+
+  public async locate(command: string): Promise<string | null> {
+    const reading = this.state().status === "reading";
+    const found = await this.search(command);
+    if (found !== null || !reading) {
+      return found;
+    }
+    await this.whenUsable();
+    return this.search(command);
+  }
+
   public loginShell(): string {
     return (
       this.agentEnvironment({}).SHELL ??
       LAST_RESORT_SHELLS[this.config.getHostPlatform()]
     );
+  }
+
+  private async search(command: string): Promise<string | null> {
+    const candidates = (this.agentEnvironment({}).PATH ?? "")
+      .split(":")
+      .filter((folder) => isAbsolute(folder))
+      .map((folder) => join(folder, command));
+    const runnable = await Promise.all(
+      candidates.map((candidate) => this.port.runnable(candidate)),
+    );
+    return candidates[runnable.indexOf(true)] ?? null;
   }
 
   private begin(): void {

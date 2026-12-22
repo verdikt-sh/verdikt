@@ -2,6 +2,7 @@ import { getDesktopBridge } from "@repo/sdk/electron-client";
 
 import { ARCHIVE_MESSAGES, type ArchiveCode } from "~/lib/archive-messages";
 import { DOC_LINK_MESSAGES, type DocLinkCode } from "~/lib/doc-link-messages";
+import { FLOW_RUN_MESSAGES, type FlowRunCode } from "~/lib/flow-run-messages";
 import {
   PROBLEM_REPORT_MESSAGES,
   type ProblemReportCode,
@@ -12,6 +13,7 @@ export type Message = { text: string; detail?: string; action?: string };
 
 export type PageCode =
   | ArchiveCode
+  | FlowRunCode
   | ReaderCode
   | ProblemReportCode
   | "HOST.STARTING_SLOWLY"
@@ -127,12 +129,13 @@ export type PageCode =
   | "SESSION.TASK_OFF"
   | "SESSION.HOOKS_OFF"
   | "SESSION.NO_STATUS"
-  | "FLOW.STEP_NOT_STARTED"
   | "SESSIONS.TASK_OFF"
   | "MODELS.NOT_LOADED"
   | "PROMPT.TOO_LONG"
   | "FILES.NOT_LOADED"
   | "AGENT_INSTRUCTION.NOT_LOADED"
+  | "AGENT_FILES.NOT_LOADED"
+  | "SESSION_ADDITIONS.NOT_LOADED"
   | "COMMENT.RESOLVED"
   | "COMMENT.DELETED"
   | "COMMENTS.COPIED"
@@ -440,7 +443,6 @@ export const PAGE_MESSAGES = {
   "OPEN_IN.FILE_NOT_FOUND": { text: "{path} is not in this task" },
   "DOCUMENTS.NOT_LOADED": { text: "Documents could not be loaded." },
   "SESSION.NOT_RESUMED": { text: "The session could not be resumed." },
-  "FLOW.STEP_NOT_STARTED": { text: "The next step could not start." },
   "SESSION.WAKING": { text: "Waking…" },
   "SESSION.FAILED": {
     text: "Claude Code stopped with an error, so this session is off. Its conversation is kept.",
@@ -469,6 +471,12 @@ export const PAGE_MESSAGES = {
   },
   "FILES.NOT_LOADED": { text: "Files could not be loaded." },
   "AGENT_INSTRUCTION.NOT_LOADED": { text: "The text could not be loaded." },
+  "AGENT_FILES.NOT_LOADED": {
+    text: "The files of this repo could not be read.",
+  },
+  "SESSION_ADDITIONS.NOT_LOADED": {
+    text: "The additions could not be loaded.",
+  },
   "COMMENT.RESOLVED": {
     text: "Thread resolved",
     action: "Undo",
@@ -483,6 +491,7 @@ export const PAGE_MESSAGES = {
   "COMMENTS.NOT_COPIED": { text: "Couldn't copy the comments" },
   ...DOC_LINK_MESSAGES,
   ...ARCHIVE_MESSAGES,
+  ...FLOW_RUN_MESSAGES,
   ...READER_MESSAGES,
   ...PROBLEM_REPORT_MESSAGES,
 } as const satisfies Record<PageCode, Message>;

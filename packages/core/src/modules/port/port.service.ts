@@ -12,6 +12,8 @@ export interface PortRange {
   size: number;
 }
 
+const LANE_KEY = "lane:";
+
 @Injectable()
 export class PortService {
   public constructor(
@@ -44,5 +46,17 @@ export class PortService {
     if (range !== null) {
       await this.ranges.delete(range);
     }
+  }
+
+  public claimLane(laneId: string): Promise<PortRange> {
+    return this.claim(`${LANE_KEY}${laneId}`);
+  }
+
+  public findLane(laneId: string): Promise<PortRange | null> {
+    return this.find(`${LANE_KEY}${laneId}`);
+  }
+
+  public releaseLane(laneId: string): Promise<void> {
+    return this.release(`${LANE_KEY}${laneId}`);
   }
 }

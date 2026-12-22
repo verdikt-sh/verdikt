@@ -6,7 +6,12 @@ import {
 import { EventBus } from "@nestjs/cqrs";
 import { GitMissingException } from "@repo/core/libs/exceptions/exception";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
-import { GitService } from "@repo/core/modules/git/git.service";
+import {
+  type GitCommitFileInput,
+  type GitFilesRestoreInput,
+  GitService,
+  type GitTreeBlob,
+} from "@repo/core/modules/git/git.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
@@ -26,16 +31,6 @@ export interface RepoView {
 export interface RepoIdentity {
   remote: string | null;
   name: string;
-}
-
-export interface GitHubFileInRepo {
-  root: string;
-  path: string;
-}
-
-export interface GitHubFileInRepository {
-  repository: string;
-  path: string;
 }
 
 export interface RepoBase {
@@ -94,6 +89,31 @@ export class RepoService implements OnApplicationBootstrap {
     );
   }
 
+  public baseFile(input: GitCommitFileInput): Promise<GitTreeBlob | null> {
+    return this.unlessGitFails(
+      "a file of a repo's base ref could not be read",
+      () => this.git.treeFile(input),
+    );
+  }
+
+  public currentBranch({
+    root,
+  }: Pick<RepoView, "root">): Promise<string | null> {
+    return this.unlessGitFails(
+      "the branch a repo's checkout is on could not be read",
+      () => this.git.currentBranch(root),
+    );
+  }
+
+  public async restoreFiles(input: GitFilesRestoreInput): Promise<boolean> {
+    return (
+      (await this.unlessGitFails(
+        "files of a repo could not be restored from its base ref",
+        () => this.git.restoreFiles(input),
+      )) ?? false
+    );
+  }
+
   public async onApplicationBootstrap(): Promise<void> {
     try {
       for (const repo of await this.all()) {
@@ -130,26 +150,6 @@ export class RepoService implements OnApplicationBootstrap {
   public async remotesOf({ root }: Pick<RepoView, "root">): Promise<string[]> {
     const urls = await this.git.remoteUrls(root);
     return urls.map((url) => this.remotes.of(url) ?? url);
-  }
-
-  public async gitHubFileUrlOf({
-    root,
-    path,
-  }: GitHubFileInRepo): Promise<string | null> {
-    const [url, base] = await Promise.all([
-      this.git.originUrl(root),
-      this.git.defaultBase(root),
-    ]);
-    const remote = url === null ? null : this.remotes.of(url);
-    const repository =
-      remote === null ? null : this.remotes.gitHubRepositoryOf(remote);
-    return repository === null
-      ? null
-      : this.remotes.gitHubFileUrl({ repository, base, path });
-  }
-
-  public gitHubFileUrl({ repository, path }: GitHubFileInRepository): string {
-    return this.remotes.gitHubFileUrl({ repository, base: null, path });
   }
 
   public async get(id: string): Promise<RepoView> {

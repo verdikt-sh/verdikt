@@ -1,0 +1,249 @@
+import { posix } from "node:path";
+
+import type {
+  GitBetweenInput,
+  GitChange,
+  GitMerge,
+  GitMergeInput,
+} from "@repo/core/modules/git/adapters/git/git.port";
+
+type FakeFiles = Map<string, string>;
+
+const IGNORE_FILE = ".gitignore";
+
+function linesIn(text: string | undefined): string[] {
+  return text === undefined || text === ""
+    ? []
+    : text.replace(/\n$/u, "").split("\n");
+}
+
+function lineCounts(
+  before: string | undefined,
+  after: string | undefined,
+): { added: number; removed: number } {
+  const old = linesIn(before);
+  const now = linesIn(after);
+  const left = [...old];
+  let kept = 0;
+  for (const line of now) {
+    const at = left.indexOf(line);
+    if (at !== -1) {
+      left.splice(at, 1);
+      kept += 1;
+    }
+  }
+  return { added: now.length - kept, removed: old.length - kept };
+}
+
+function matches(pattern: string, path: string): boolean {
+  if (pattern === "*") {
+    return true;
+  }
+  const name = posix.basename(path);
+  if (pattern.startsWith("*.")) {
+    return name.endsWith(pattern.slice(1));
+  }
+  return path === pattern || name === pattern;
+}
+
+function changeOf(
+  path: string,
+  { before, after }: { before: string | undefined; after: string | undefined },
+): GitChange {
+  const { added, removed } = lineCounts(before, after);
+  if (before === undefined) {
+    return { path, change: "added", added, removed };
+  }
+  return {
+    path,
+    change: after === undefined ? "deleted" : "modified",
+    added,
+    removed,
+  };
+}
+
+export class FakeGitCommits {
+  private readonly worktrees = new Map<string, FakeFiles>();
+
+  private readonly trees = new Map<string, ReadonlyMap<string, string>>();
+
+  private readonly refs = new Map<string, Map<string, string>>();
+
+  private readonly parents = new Map<string, string>();
+
+  private count = 0;
+
+  public filesOf(path: string): FakeFiles {
+    const found = this.worktrees.get(path) ?? new Map<string, string>();
+    this.worktrees.set(path, found);
+    return found;
+  }
+
+  public treeOf(commit: string): ReadonlyMap<string, string> | null {
+    return this.trees.get(commit) ?? null;
+  }
+
+  public checkedOut(path: string, commit: string): boolean {
+    const tree = this.treeOf(commit);
+    for (const [file, text] of tree ?? []) {
+      this.filesOf(path).set(file, text);
+    }
+    return tree !== null;
+  }
+
+  public known(commit: string, tree: ReadonlyMap<string, string>): void {
+    if (!this.trees.has(commit)) {
+      this.trees.set(commit, tree);
+    }
+  }
+
+  public snapshot(path: string, parent: string | null): string {
+    const files = this.filesOf(path);
+    const kept = [...files].filter(([file]) => !this.ignored(files, file));
+    const commit = this.stored(
+      new Map(kept.toSorted(([a], [b]) => a.localeCompare(b))),
+    );
+    if (parent !== null) {
+      this.parents.set(commit, parent);
+    }
+    return commit;
+  }
+
+  public commitOf(repository: string, revision: string): string | null {
+    if (revision.endsWith("^")) {
+      const child = this.commitOf(repository, revision.slice(0, -1));
+      return child === null ? null : (this.parents.get(child) ?? null);
+    }
+    const ref = this.refs.get(repository)?.get(revision);
+    return ref ?? (this.trees.has(revision) ? revision : null);
+  }
+
+  public setRef(
+    repository: string,
+    { ref, commit }: { ref: string; commit: string },
+  ): void {
+    const refs = this.refs.get(repository) ?? new Map<string, string>();
+    refs.set(ref, commit);
+    this.refs.set(repository, refs);
+  }
+
+  public deleteRefs(repository: string, prefix: string): void {
+    const refs = this.refs.get(repository);
+    const folder = prefix.endsWith("/") ? prefix : `${prefix}/`;
+    for (const ref of refs?.keys() ?? []) {
+      if (ref === prefix || ref.startsWith(folder)) {
+        refs?.delete(ref);
+      }
+    }
+  }
+
+  public refsOf(repository: string): string[] {
+    return [...(this.refs.get(repository)?.keys() ?? [])].toSorted();
+  }
+
+  public changesBetween({ from, to }: GitBetweenInput): GitChange[] | null {
+    const before = this.treeOf(from);
+    const after = this.treeOf(to);
+    if (before === null || after === null) {
+      return null;
+    }
+    const paths = new Set([...before.keys(), ...after.keys()]);
+    return [...paths]
+      .filter((path) => before.get(path) !== after.get(path))
+      .toSorted()
+      .map((path) =>
+        changeOf(path, { before: before.get(path), after: after.get(path) }),
+      );
+  }
+
+  public writeTree(path: string, { from, to }: GitBetweenInput): boolean {
+    const changes = this.changesBetween({ git: "", root: path, from, to });
+    const target = this.treeOf(to);
+    if (changes === null || target === null) {
+      return false;
+    }
+    const files = this.filesOf(path);
+    for (const { path: file, change } of changes) {
+      const text = target.get(file);
+      if (change === "deleted" || text === undefined) {
+        files.delete(file);
+      } else {
+        files.set(file, text);
+      }
+    }
+    return true;
+  }
+
+  public merge({ base, ours, theirs }: GitMergeInput): GitMerge {
+    const start = this.treeOf(base);
+    const left = this.treeOf(ours);
+    const right = this.treeOf(theirs);
+    if (start === null || left === null || right === null) {
+      return { kind: "failed" };
+    }
+    const merged = new Map(left);
+    const conflicts: string[] = [];
+    const marked = new Map(left);
+    for (const path of new Set([...left.keys(), ...right.keys()])) {
+      const was = start.get(path);
+      const mine = left.get(path);
+      const theirsNow = right.get(path);
+      if (theirsNow === was || theirsNow === mine) {
+        continue;
+      }
+      if (mine !== was) {
+        conflicts.push(path);
+        marked.set(
+          path,
+          `<<<<<<< ours\n${mine ?? ""}=======\n${theirsNow ?? ""}>>>>>>> theirs\n`,
+        );
+      } else if (theirsNow === undefined) {
+        merged.delete(path);
+      } else {
+        merged.set(path, theirsNow);
+      }
+    }
+    if (conflicts.length > 0) {
+      return {
+        kind: "conflict",
+        paths: conflicts.toSorted(),
+        tree: this.stored(marked),
+      };
+    }
+    return { kind: "merged", tree: this.stored(merged) };
+  }
+
+  public commitTree(tree: string, parent: string): string | null {
+    const files = this.treeOf(tree);
+    if (files === null || !this.trees.has(parent)) {
+      return null;
+    }
+    const commit = this.stored(files);
+    this.parents.set(commit, parent);
+    return commit;
+  }
+
+  private stored(tree: ReadonlyMap<string, string>): string {
+    this.count += 1;
+    const commit = this.count.toString(16).padStart(40, "c");
+    this.trees.set(commit, tree);
+    return commit;
+  }
+
+  private ignored(files: FakeFiles, path: string): boolean {
+    return [...files].some(([file, text]) => {
+      if (posix.basename(file) !== IGNORE_FILE) {
+        return false;
+      }
+      const folder = posix.dirname(file);
+      const inside = folder === "." ? path : path.slice(folder.length + 1);
+      if (folder !== "." && !path.startsWith(`${folder}/`)) {
+        return false;
+      }
+      return text
+        .split("\n")
+        .filter((line) => line.trim() !== "")
+        .some((line) => matches(line.trim(), inside));
+    });
+  }
+}

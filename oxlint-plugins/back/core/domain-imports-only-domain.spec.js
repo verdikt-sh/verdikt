@@ -35,6 +35,11 @@ suite(rule, {
         'import { buildTask } from "@repo/core/modules/task/services/task-build/task-build.service";',
     },
     {
+      title: "the layout of the variant folders, which core, host and UI share",
+      file: core("flow/domain/flow-run/step-runs/step-runs.entity.ts"),
+      source: 'import { variantDirOf } from "@repo/sdk/variant-path";',
+    },
+    {
       title: "a service, outside the domain, reading a port and the contract",
       file: core("task/task.service.ts"),
       source:
@@ -110,6 +115,16 @@ suite(rule, {
       source:
         'import { readVisibility } from "@repo/db/synced-table/synced-table";',
       problems: [{ says: /is package `@repo\/db`/ }],
+    },
+    {
+      title: "the UI contract, beside the one layout it shares",
+      file: aggregate,
+      source:
+        'import { taskTitleOf } from "@repo/sdk/task-title";\nimport type { HostContract } from "@repo/sdk";',
+      problems: [
+        { says: /is package `@repo\/sdk`/, line: 1 },
+        { says: /is package `@repo\/sdk`/, line: 2 },
+      ],
     },
     {
       title: "a port reached by a relative path",

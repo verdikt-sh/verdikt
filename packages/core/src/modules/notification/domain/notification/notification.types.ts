@@ -8,6 +8,7 @@ export type NotificationTarget =
       path: string;
       threadId: string;
     }
+  | { kind: "step"; taskId: string; runId: string; seq: number }
   | { kind: "storage"; orgId: string };
 
 export interface Notification {

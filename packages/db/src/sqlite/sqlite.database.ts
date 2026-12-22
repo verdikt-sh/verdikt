@@ -33,6 +33,18 @@ import {
   type DocumentOutboxTargetTable,
 } from "@repo/db/sqlite/tables/document-outbox.table";
 import {
+  FLOW_CHANGE_COLUMNS,
+  type FlowChangeTable,
+} from "@repo/db/sqlite/tables/flow-change.table";
+import {
+  FLOW_EVENT_COLUMNS,
+  type FlowEventTable,
+} from "@repo/db/sqlite/tables/flow-event.table";
+import {
+  FLOW_RUN_STEP_COLUMNS,
+  type FlowRunStepTable,
+} from "@repo/db/sqlite/tables/flow-run-step.table";
+import {
   FLOW_RUN_COLUMNS,
   type FlowRunTable,
 } from "@repo/db/sqlite/tables/flow-run.table";
@@ -40,6 +52,10 @@ import {
   FRICTION_UPLOAD_COLUMNS,
   type FrictionUploadTable,
 } from "@repo/db/sqlite/tables/friction-upload.table";
+import {
+  LANE_WORKTREE_COLUMNS,
+  type LaneWorktreeTable,
+} from "@repo/db/sqlite/tables/lane-worktree.table";
 import {
   LOAD_ANNOTATION_COLUMNS,
   type LoadAnnotationTable,
@@ -77,6 +93,10 @@ import {
   type MemberDocumentTable,
 } from "@repo/db/sqlite/tables/member-document.table";
 import {
+  MEMBER_TASK_ACTIVITY_COLUMNS,
+  type MemberTaskActivityTable,
+} from "@repo/db/sqlite/tables/member-task-activity.table";
+import {
   MEMBER_TASK_OUTSIDE_COLUMNS,
   type MemberTaskOutsideTable,
 } from "@repo/db/sqlite/tables/member-task-outside.table";
@@ -84,6 +104,10 @@ import {
   MEMBER_TASK_COLUMNS,
   type MemberTaskTable,
 } from "@repo/db/sqlite/tables/member-task.table";
+import {
+  NEW_FLOW_COLUMNS,
+  type NewFlowTable,
+} from "@repo/db/sqlite/tables/new-flow.table";
 import {
   NOTIFIED_COMMENT_CURSOR_COLUMNS,
   type NotifiedCommentCursorTable,
@@ -133,9 +157,21 @@ import {
   type SkillUseUploadTable,
 } from "@repo/db/sqlite/tables/skill-use-upload.table";
 import {
+  STEP_SCRIPT_RUN_COLUMNS,
+  type StepScriptRunTable,
+} from "@repo/db/sqlite/tables/step-script-run.table";
+import {
   SYNC_ORGANISATION_COLUMNS,
   type SyncOrganisationTable,
 } from "@repo/db/sqlite/tables/sync-organisation.table";
+import {
+  TASK_ACTIVITY_OUTBOX_TARGET_COLUMNS,
+  type TaskActivityOutboxTargetTable,
+} from "@repo/db/sqlite/tables/task-activity-outbox-target.table";
+import {
+  TASK_ACTIVITY_OUTBOX_COLUMNS,
+  type TaskActivityOutboxTable,
+} from "@repo/db/sqlite/tables/task-activity-outbox.table";
 import {
   TASK_OUTBOX_TARGET_COLUMNS,
   type TaskOutboxTargetTable,
@@ -166,6 +202,7 @@ export interface HostTables {
   preference: PreferenceTable;
   repo: RepoTable;
   worktree: WorktreeTable;
+  lane_worktree: LaneWorktreeTable;
   trusted_script: TrustedScriptTable;
   port_range: PortRangeTable;
   script_run: ScriptRunTable;
@@ -196,6 +233,8 @@ export interface HostTables {
   notified_comment_cursor: NotifiedCommentCursorTable;
   task_panel: TaskPanelTable;
   flow_run: FlowRunTable;
+  flow_run_step: FlowRunStepTable;
+  flow_event: FlowEventTable;
   load_minute: LoadMinuteTable;
   load_hour: LoadHourTable;
   load_annotation: LoadAnnotationTable;
@@ -203,6 +242,12 @@ export interface HostTables {
   skill_use_upload: SkillUseUploadTable;
   friction_upload: FrictionUploadTable;
   notified_storage_alert: NotifiedStorageAlertTable;
+  new_flow: NewFlowTable;
+  flow_change: FlowChangeTable;
+  step_script_run: StepScriptRunTable;
+  task_activity_outbox: TaskActivityOutboxTable;
+  task_activity_outbox_target: TaskActivityOutboxTargetTable;
+  member_task_activity: MemberTaskActivityTable;
 }
 
 export type SqliteDatabase = SyncedDatabase & HostTables;
@@ -212,6 +257,7 @@ export const SQLITE_COLUMNS = {
   preference: PREFERENCE_COLUMNS,
   repo: REPO_COLUMNS,
   worktree: WORKTREE_COLUMNS,
+  lane_worktree: LANE_WORKTREE_COLUMNS,
   trusted_script: TRUSTED_SCRIPT_COLUMNS,
   port_range: PORT_RANGE_COLUMNS,
   script_run: SCRIPT_RUN_COLUMNS,
@@ -242,6 +288,8 @@ export const SQLITE_COLUMNS = {
   notified_comment_cursor: NOTIFIED_COMMENT_CURSOR_COLUMNS,
   task_panel: TASK_PANEL_COLUMNS,
   flow_run: FLOW_RUN_COLUMNS,
+  flow_run_step: FLOW_RUN_STEP_COLUMNS,
+  flow_event: FLOW_EVENT_COLUMNS,
   load_minute: LOAD_MINUTE_COLUMNS,
   load_hour: LOAD_HOUR_COLUMNS,
   load_annotation: LOAD_ANNOTATION_COLUMNS,
@@ -249,4 +297,10 @@ export const SQLITE_COLUMNS = {
   skill_use_upload: SKILL_USE_UPLOAD_COLUMNS,
   friction_upload: FRICTION_UPLOAD_COLUMNS,
   notified_storage_alert: NOTIFIED_STORAGE_ALERT_COLUMNS,
+  new_flow: NEW_FLOW_COLUMNS,
+  flow_change: FLOW_CHANGE_COLUMNS,
+  step_script_run: STEP_SCRIPT_RUN_COLUMNS,
+  task_activity_outbox: TASK_ACTIVITY_OUTBOX_COLUMNS,
+  task_activity_outbox_target: TASK_ACTIVITY_OUTBOX_TARGET_COLUMNS,
+  member_task_activity: MEMBER_TASK_ACTIVITY_COLUMNS,
 } as const satisfies DatabaseColumns<SqliteDatabase>;

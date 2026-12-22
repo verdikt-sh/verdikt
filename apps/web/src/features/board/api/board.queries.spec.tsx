@@ -69,6 +69,7 @@ function card(taskId: string, changedAt: string): Card {
     title: `Task ${taskId}`,
     documents: 1,
     openComments: 0,
+    activity: null,
     changedAt,
   };
 }

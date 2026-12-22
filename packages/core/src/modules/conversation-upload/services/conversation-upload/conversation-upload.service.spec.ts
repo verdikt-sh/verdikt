@@ -5,6 +5,7 @@ import { gunzipSync } from "node:zlib";
 
 import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
 import { ConversationUploadAggregate } from "@repo/core/modules/conversation-upload/domain/conversation-upload/conversation-upload.aggregate";
+import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import type {
   ConversationChunkUpload,
   PutConversationChunkRefusal,
@@ -15,6 +16,7 @@ import { OrganisationLeftEvent } from "@repo/core/modules/sync/domain/sync-organ
 import {
   bootUploads,
   bytesOf,
+  LOCKED_CIPHER,
   MIB,
   UPLOAD_CONVERSATION,
   UPLOAD_FILE,
@@ -25,6 +27,8 @@ import {
 } from "@repo/core/test-utils/conversation-upload-testing";
 import { CONNECTED_ORGANISATION_ID } from "@repo/core/test-utils/server-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const PLANTED = "xoxb-planted-upload-secret-7730";
 
 const CONTOSO_ID = "0193f5a0-7c1e-7a00-8000-000000000002";
 
@@ -115,6 +119,102 @@ describe("ConversationUploadService", () => {
       expect(bed.api.mostInFlight).toBe(1);
       expect(await bed.rows()).toMatchObject([
         { offset: 2.5 * MIB, nextSeq: 3, pendingEnd: null, state: "following" },
+      ]);
+    });
+
+    it("masks a flow secret, and its base64 and URL forms, in the conversation it sends, even across two chunks", async () => {
+      const bed = await connected();
+      const set = await bed.module.get(FlowSecretService).set({
+        name: "SLACK_BOT_TOKEN",
+        value: PLANTED,
+        flows: null,
+      });
+      expect(set).toEqual({ state: "set" });
+      const forms = [
+        PLANTED,
+        Buffer.from(PLANTED).toString("base64"),
+        encodeURIComponent(`${PLANTED}&`).slice(0, -3),
+      ];
+      const line = Buffer.from(
+        `{"tool":"echo ${forms[0]} ${forms[1]} ?t=${encodeURIComponent(`${PLANTED}/x`)}"}\n`,
+      );
+      const across = Buffer.from(PLANTED);
+      const half = Math.floor(across.length / 2);
+      const file = Buffer.concat([
+        line,
+        Buffer.alloc(MIB - line.length - half, 0x20),
+        across,
+        Buffer.from("\n"),
+      ]);
+      bed.files.write(UPLOAD_FILE, file);
+
+      await bed.kept();
+
+      const sent = bed.api.chunks.map(({ gzip }) => gunzipSync(gzip));
+      expect(sent.map((chunk) => chunk.length)).toEqual([
+        MIB,
+        file.length - MIB,
+      ]);
+      const whole = Buffer.concat(sent).toString("utf8");
+      const found = [
+        ...forms,
+        encodeURIComponent(PLANTED),
+        PLANTED.slice(0, half),
+        PLANTED.slice(half),
+      ].filter((form) => whole.includes(form));
+      expect(found).toEqual([]);
+      expect(await bed.rows()).toMatchObject([
+        { offset: file.length, state: "following" },
+      ]);
+    });
+
+    it("masks the value a flow secret had before it was replaced", async () => {
+      const bed = await connected();
+      const secrets = bed.module.get(FlowSecretService);
+      const replaced = `${PLANTED}-before`;
+      await secrets.set({
+        name: "SLACK_BOT_TOKEN",
+        value: replaced,
+        flows: null,
+      });
+      await secrets.set({
+        name: "SLACK_BOT_TOKEN",
+        value: PLANTED,
+        flows: null,
+      });
+      bed.files.write(
+        UPLOAD_FILE,
+        Buffer.from(`{"tool":"echo ${replaced} ${PLANTED}"}\n`),
+      );
+
+      await bed.kept();
+
+      const whole = Buffer.concat(
+        bed.api.chunks.map(({ gzip }) => gunzipSync(gzip)),
+      ).toString("utf8");
+      expect(whole).not.toContain(PLANTED);
+      expect(whole).not.toContain(PLANTED.slice(0, 12));
+      expect(bed.api.chunks).toHaveLength(1);
+    });
+
+    it("sends nothing while the flow secrets cannot be read, and keeps the conversation due", async () => {
+      const first = await connected();
+      await first.module.get(FlowSecretService).set({
+        name: "SLACK_BOT_TOKEN",
+        value: PLANTED,
+        flows: null,
+      });
+      await first.module.close();
+      beds = beds.filter((bed) => bed !== first);
+      const bed = await boot({ cipher: LOCKED_CIPHER });
+      await bed.connect();
+      bed.files.write(UPLOAD_FILE, Buffer.from(`{"tool":"echo ${PLANTED}"}\n`));
+
+      await bed.kept();
+
+      expect(bed.api.chunks).toEqual([]);
+      expect(await bed.rows()).toMatchObject([
+        { offset: 0, state: "following" },
       ]);
     });
 

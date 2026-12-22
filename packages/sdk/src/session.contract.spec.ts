@@ -63,7 +63,7 @@ describe("createSessionInputSchema", () => {
 });
 
 describe("createTaskInputSchema", () => {
-  it("takes the first session with its choices, and the same bound on the prompt", () => {
+  it("takes the first session with its choices, the same bound on the prompt, and the flow inputs a form filled by name", () => {
     const task = {
       id: "01890a5d-ac96-774b-bcce-b302099a8059",
       prompt: "Fix the login",
@@ -72,7 +72,15 @@ describe("createTaskInputSchema", () => {
       session: { ...CHOICES, id: CREATE.id },
     };
 
-    expect(createTaskInputSchema.parse(task)).toEqual(task);
+    expect(createTaskInputSchema.parse(task)).toEqual({
+      ...task,
+      inputs: null,
+      from: "base",
+    });
+    expect(
+      createTaskInputSchema.parse({ ...task, inputs: { issue: "NW-482" } })
+        .inputs,
+    ).toEqual({ issue: "NW-482" });
     expect(
       createTaskInputSchema.safeParse({
         ...task,
@@ -265,18 +273,26 @@ describe("sessionTitleChangeSchema", () => {
 });
 
 describe("agentInstructionSchema", () => {
-  it("carries the text, line breaks kept", () => {
+  it("carries the text, line breaks kept, with its line count", () => {
     const instruction = {
       text: "You are running inside Verdikt.\n\n- One rule.",
+      lines: 3,
     };
 
     expect(agentInstructionSchema.parse(instruction)).toEqual(instruction);
   });
 
-  it("refuses a missing text and a field it does not name", () => {
-    expect(agentInstructionSchema.safeParse({}).success).toBe(false);
+  it("refuses a missing text, a missing or negative line count and a field it does not name", () => {
+    expect(agentInstructionSchema.safeParse({ lines: 1 }).success).toBe(false);
+    expect(agentInstructionSchema.safeParse({ text: "Hi" }).success).toBe(
+      false,
+    );
     expect(
-      agentInstructionSchema.safeParse({ text: "Hi", readOnly: true }).success,
+      agentInstructionSchema.safeParse({ text: "Hi", lines: -1 }).success,
+    ).toBe(false);
+    expect(
+      agentInstructionSchema.safeParse({ text: "Hi", lines: 1, readOnly: true })
+        .success,
     ).toBe(false);
   });
 });

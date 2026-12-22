@@ -1,7 +1,5 @@
 export const SCRIPT_DISK_PORT = Symbol("SCRIPT_DISK_PORT");
 
-export const SCRIPT_MAX_BYTES = 256 * 1024;
-
 export type ScriptUnreadableReason =
   | "not-a-file"
   | "too-big"
@@ -18,7 +16,14 @@ export interface ScriptFileInput {
   path: string;
 }
 
+export interface ScriptWriteInput extends ScriptFileInput {
+  content: string;
+}
+
 export interface ScriptDiskPort {
   read(input: ScriptFileInput): Promise<ScriptFile>;
   shown(path: string): string;
+  scratch(): Promise<string>;
+  writeScript(input: ScriptWriteInput): Promise<boolean>;
+  discard(folder: string): Promise<void>;
 }

@@ -8,6 +8,7 @@ import type {
   TaskList,
   TurnTaskInput,
 } from "@repo/sdk";
+import type { ChangeFlowInput, NewFlowInput } from "@repo/sdk/task";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { orpc } from "~/lib/host";
@@ -43,8 +44,16 @@ export function useCreateTask() {
     optimisticMutation(queryClient, {
       queryKey: taskListQuery().queryKey,
       mutationKey: orpc.task.create.mutationKey(),
-      call: ({ id, prompt, repoId, orgId, session }: NewTask) =>
-        orpc.task.create.call({ id, prompt, repoId, orgId, session }),
+      call: ({ id, prompt, inputs, from, repoId, orgId, session }: NewTask) =>
+        orpc.task.create.call({
+          id,
+          prompt,
+          inputs,
+          from,
+          repoId,
+          orgId,
+          session,
+        }),
       apply: (list: TaskList, task) => ({
         tasks: [creatingTask(task), ...list.tasks],
       }),
@@ -249,5 +258,33 @@ export function useRestoreSettled() {
       orpc.task.restoreSettled.call({ taskId }),
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: taskListQuery().queryKey }),
+  });
+}
+
+export function useAskNewFlow() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: orpc.task.newFlow.mutationKey(),
+    mutationFn: (input: NewFlowInput) => orpc.task.newFlow.call(input),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: taskListQuery().queryKey }),
+        queryClient.invalidateQueries({ queryKey: orpc.flow.key() }),
+      ]);
+    },
+  });
+}
+
+export function useChangeFlow() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: orpc.task.changeFlow.mutationKey(),
+    mutationFn: (input: ChangeFlowInput) => orpc.task.changeFlow.call(input),
+    onSuccess: async () => {
+      void queryClient.invalidateQueries({ queryKey: orpc.flow.changes.key() });
+      await queryClient.invalidateQueries({
+        queryKey: taskListQuery().queryKey,
+      });
+    },
   });
 }

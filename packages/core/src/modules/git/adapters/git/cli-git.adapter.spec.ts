@@ -132,6 +132,31 @@ describe("CliGitAdapter's internal mode", () => {
   });
 });
 
+describe("CliGitAdapter's restore", () => {
+  it("restores the working tree only, from the commit given, past an option-looking path", async () => {
+    const processes = new RecordingProcesses();
+    const adapter = adapterOn(processes);
+
+    await adapter.restoreFiles({
+      git: "/usr/bin/git",
+      root: ROOT,
+      commit: "abc123",
+      paths: ["-x.sh", ".verdikt/flows/ship.yml"],
+    });
+
+    expect(processes.runs.at(-1)?.args).toEqual(
+      expect.arrayContaining([
+        "restore",
+        "--source=abc123",
+        "--worktree",
+        "--",
+        "-x.sh",
+        ".verdikt/flows/ship.yml",
+      ]),
+    );
+  });
+});
+
 describe("CliGitAdapter's user mode", () => {
   it("adds a worktree and reads user.name with the user's own environment, hooks and filters", async () => {
     const processes = new RecordingProcesses();

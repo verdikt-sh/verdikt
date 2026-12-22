@@ -17,6 +17,7 @@ export const SYNC_MUTATION_NAMES = {
   COMMENT_THREAD_RESOLVE: "commentThread.resolve",
   COMMENT_SAVE: "comment.save",
   DOCUMENT_SAVE: "document.save",
+  TASK_ACTIVITY_SAVE: "taskActivity.save",
 } as const;
 
 export type SyncMutationName =
@@ -101,12 +102,50 @@ export const documentSaveArgsSchema = z.object({
   size: z.number().int().min(0),
 });
 
+export const SYNC_ACTIVITY_COUNT_MAX = 10_000;
+
+export const SYNC_FLOW_STEPS_MAX = 1000;
+
+const activityCountSchema = z
+  .number()
+  .int()
+  .min(0)
+  .max(SYNC_ACTIVITY_COUNT_MAX);
+
+export const activityRunStatusSchema = z
+  .enum([
+    "running",
+    "suspended",
+    "waiting",
+    "failed",
+    "success",
+    "canceled",
+    "interrupted",
+  ])
+  .catch("running");
+
+export const taskActivitySaveArgsSchema = z.object({
+  ...syncedRowSchema,
+  flowName: z.string().min(1).max(SYNC_NAME_MAX).nullable(),
+  personal: z.boolean(),
+  runStatus: activityRunStatusSchema.nullable(),
+  stepName: z.string().min(1).max(SYNC_NAME_MAX).nullable(),
+  stepRound: z.number().int().min(0).max(SYNC_FLOW_STEPS_MAX),
+  stepIndex: z.number().int().min(0).max(SYNC_FLOW_STEPS_MAX),
+  stepCount: z.number().int().min(0).max(SYNC_FLOW_STEPS_MAX),
+  sessions: activityCountSchema,
+  working: activityCountSchema,
+  needsInput: activityCountSchema,
+  failed: activityCountSchema,
+});
+
 export const syncMutationArgs = {
   [SYNC_MUTATION_NAMES.TASK_SAVE]: taskSaveArgsSchema,
   [SYNC_MUTATION_NAMES.COMMENT_THREAD_SAVE]: commentThreadSaveArgsSchema,
   [SYNC_MUTATION_NAMES.COMMENT_THREAD_RESOLVE]: commentThreadResolveArgsSchema,
   [SYNC_MUTATION_NAMES.COMMENT_SAVE]: commentSaveArgsSchema,
   [SYNC_MUTATION_NAMES.DOCUMENT_SAVE]: documentSaveArgsSchema,
+  [SYNC_MUTATION_NAMES.TASK_ACTIVITY_SAVE]: taskActivitySaveArgsSchema,
 } as const;
 
 export const pushedMutationSchema = z.object({
@@ -141,6 +180,7 @@ export const SYNCED_TABLE_NAMES = [
   "comment_thread",
   "comment",
   "document",
+  "task_activity",
 ] as const;
 
 export type SyncedTableName = (typeof SYNCED_TABLE_NAMES)[number];
@@ -196,6 +236,8 @@ export type CommentThreadResolveArgs = z.infer<
 export type CommentSaveArgs = z.infer<typeof commentSaveArgsSchema>;
 
 export type DocumentSaveArgs = z.infer<typeof documentSaveArgsSchema>;
+
+export type TaskActivitySaveArgs = z.infer<typeof taskActivitySaveArgsSchema>;
 
 export type PushedMutation = z.infer<typeof pushedMutationSchema>;
 

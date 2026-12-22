@@ -1,0 +1,328 @@
+import type {
+  StepWithRuns,
+  StepsOfRun,
+  SubFlowRun,
+  TaskRunStep,
+} from "@repo/sdk";
+import { Link } from "@tanstack/react-router";
+import { Lock, SquareTerminal } from "lucide-react";
+import { Fragment } from "react";
+
+import { OutputChips } from "~/components/app-shell/output-chips";
+import { StatusGlyph } from "~/components/status-glyph";
+import { Badge } from "~/components/ui/badge";
+import { VariantDot } from "~/components/variant-dot";
+import { formatAge } from "~/lib/age";
+import { agentLabel } from "~/lib/agent";
+import { cn } from "~/lib/cn";
+import { formatCount } from "~/lib/format";
+import { messageText } from "~/lib/message-text";
+import { type OutputChipEntry, stepOutputsOf } from "~/lib/output-chips";
+import { statusLook } from "~/lib/run-status";
+import { stepLink } from "~/lib/step-link";
+import {
+  stepLabel,
+  subFlowAt,
+  type StepRunLine,
+  type StepLine,
+  type VariantLine,
+} from "~/lib/step-runs";
+
+type StepRunListProps = {
+  taskId: string;
+  runId: string;
+  runSteps: readonly TaskRunStep[];
+  steps: StepsOfRun;
+  lines: readonly StepLine[];
+  current: number | null;
+  now: Date;
+};
+
+const VARIANT_ROW = "flex h-9 items-center gap-3 border-t pr-3 pl-9 text-item";
+
+type RunRow = Pick<StepRunLine, "label" | "note" | "status" | "target"> & {
+  live: boolean;
+  at: string | null;
+};
+
+const INDENT = {
+  run: { row: "pl-9", label: "w-40" },
+  sub: { row: "pl-14", label: "w-36" },
+} as const;
+
+function FailureLine({ failure }: { failure: string | null }) {
+  return failure === null ? null : (
+    <p className="py-1.5 pr-3 pl-9 text-detail text-destructive">{failure}</p>
+  );
+}
+
+function ageText(
+  { live, at }: { live: boolean; at: string | null },
+  now: Date,
+): string {
+  if (live) return "now";
+  return at === null ? "" : formatAge(new Date(at), now);
+}
+
+function KindIcon({ kind }: { kind: StepLine["kind"] }) {
+  const Icon = kind === "log" ? Lock : SquareTerminal;
+  return (
+    <span className="flex size-3.5 shrink-0 items-center justify-center text-muted-foreground">
+      <Icon aria-hidden="true" className="size-3.5" />
+      <span className="sr-only">{kind === "log" ? "Log" : "Session"}</span>
+    </span>
+  );
+}
+
+function StepRunRow({
+  taskId,
+  row,
+  now,
+  indent,
+}: {
+  taskId: string;
+  row: RunRow;
+  now: Date;
+  indent: keyof typeof INDENT;
+}) {
+  return (
+    <Link
+      {...stepLink(taskId, row.target)}
+      className={cn(
+        "flex h-9 items-center gap-3 border-t pr-3 text-item hover:bg-accent/50",
+        INDENT[indent].row,
+      )}
+    >
+      <span className="flex size-3.5 shrink-0 items-center justify-center">
+        <StatusGlyph status={statusLook(row.status).glyph} />
+      </span>
+      <span className={cn("shrink-0 truncate font-mono", INDENT[indent].label)}>
+        {row.label}
+      </span>
+      <span className="min-w-0 flex-1 truncate text-detail-muted">
+        {row.note}
+      </span>
+      <span className="shrink-0 text-detail-muted tabular-nums">
+        {ageText(row, now)}
+      </span>
+    </Link>
+  );
+}
+
+function VariantRunRow({
+  taskId,
+  variant,
+  now,
+}: {
+  taskId: string;
+  variant: VariantLine;
+  now: Date;
+}) {
+  const content = (
+    <>
+      <span className="flex size-3.5 shrink-0 items-center justify-center">
+        {variant.colour !== null && <VariantDot colour={variant.colour} />}
+      </span>
+      <span className="w-40 shrink-0 truncate font-mono">{variant.label}</span>
+      <span className="min-w-0 flex-1 truncate text-detail-muted">
+        {variant.note}
+      </span>
+      <span className="shrink-0 text-detail-muted tabular-nums">
+        {ageText(variant, now)}
+      </span>
+    </>
+  );
+  if (variant.target === null)
+    return <div className={VARIANT_ROW}>{content}</div>;
+  return (
+    <Link
+      {...stepLink(taskId, variant.target)}
+      className={cn(VARIANT_ROW, "hover:bg-accent/50")}
+    >
+      {content}
+    </Link>
+  );
+}
+
+function SubSteps({
+  taskId,
+  stepId,
+  sub,
+  now,
+}: {
+  taskId: string;
+  stepId: string;
+  sub: SubFlowRun | null;
+  now: Date;
+}) {
+  if (sub === null) return null;
+  return (
+    <ul aria-label={`Sub-steps of ${stepId}`}>
+      {sub.steps.map((step) => (
+        <li key={step.seq}>
+          <StepRunRow
+            taskId={taskId}
+            row={{
+              label: stepLabel(step.stepId, step),
+              note: statusLook(step.status).label,
+              status: step.status,
+              target: step.target,
+              live: false,
+              at: null,
+            }}
+            now={now}
+            indent="sub"
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function StepRow({
+  taskId,
+  runId,
+  step,
+  line,
+  current,
+  now,
+  subOf,
+}: {
+  taskId: string;
+  runId: string;
+  step: StepWithRuns | undefined;
+  line: StepLine;
+  current: boolean;
+  now: Date;
+  subOf: (seq: number) => SubFlowRun | null;
+}) {
+  const subs = line.stepRuns.map(({ seq }) => subOf(seq));
+  const flowName = subs.find((sub) => sub !== null)?.flowName ?? null;
+  return (
+    <li data-step={line.id} className="border-t first:border-t-0">
+      <div
+        data-current={current || undefined}
+        className="flex h-10 items-center gap-3 px-3 text-item data-current:bg-muted"
+      >
+        <span className="w-4 shrink-0 text-right text-detail-muted tabular-nums">
+          {formatCount(line.index + 1)}
+        </span>
+        <KindIcon kind={line.kind} />
+        <span className="w-36 shrink-0 truncate font-mono">{line.id}</span>
+        <span className="flex min-w-0 flex-1 items-center gap-1.5 text-detail-muted">
+          {line.live && <StatusGlyph status="working" />}
+          <span className="truncate">
+            {[line.state, line.note]
+              .filter((part) => part !== null)
+              .join(" · ")}
+          </span>
+        </span>
+        {step !== undefined && step.agent !== null && (
+          <Badge variant="tag">{agentLabel(step.agent)}</Badge>
+        )}
+        {flowName !== null && (
+          <Badge variant="tag">
+            {messageText("FLOW_STEP.SUB_FLOW", { flow: flowName })}
+          </Badge>
+        )}
+        {line.pill !== null && <Badge variant="outline">{line.pill}</Badge>}
+        <span className="w-12 shrink-0 text-right text-detail-muted tabular-nums">
+          {ageText(line, now)}
+        </span>
+      </div>
+      {line.listsRuns
+        ? line.stepRuns.map((stepRun) => (
+            <Fragment key={stepRun.seq}>
+              <StepRunRow
+                taskId={taskId}
+                row={stepRun}
+                now={now}
+                indent="run"
+              />
+              <SubSteps
+                taskId={taskId}
+                stepId={stepRun.label}
+                sub={subOf(stepRun.seq)}
+                now={now}
+              />
+            </Fragment>
+          ))
+        : line.stepRuns.map((stepRun) => (
+            <SubSteps
+              key={stepRun.seq}
+              taskId={taskId}
+              stepId={line.id}
+              sub={subOf(stepRun.seq)}
+              now={now}
+            />
+          ))}
+      {line.variants?.map((variant) => (
+        <Fragment key={variant.rank}>
+          <VariantRunRow taskId={taskId} variant={variant} now={now} />
+          <FailureLine failure={variant.failure} />
+        </Fragment>
+      ))}
+      <FailureLine failure={line.keepFailure} />
+      {step !== undefined && (
+        <StepOutputsRow
+          id={line.id}
+          entries={stepOutputsOf({ runId, step, stepIndex: line.index })}
+        />
+      )}
+    </li>
+  );
+}
+
+function StepOutputsRow({
+  id,
+  entries,
+}: {
+  id: string;
+  entries: readonly OutputChipEntry[];
+}) {
+  if (entries.length === 0) return null;
+  return (
+    <div className="flex items-center gap-3 border-t py-2 pr-3 pl-14">
+      <span
+        aria-hidden="true"
+        className="w-36 shrink-0 font-mono text-detail-muted"
+      >
+        outputs
+      </span>
+      <OutputChips
+        entries={entries}
+        limit={Infinity}
+        label={`Outputs of ${id}`}
+        className="min-w-0 flex-1"
+      />
+    </div>
+  );
+}
+
+export function StepRunList({
+  taskId,
+  runId,
+  runSteps,
+  steps,
+  lines,
+  current,
+  now,
+}: StepRunListProps) {
+  const subOf = (seq: number): SubFlowRun | null => subFlowAt(runSteps, seq);
+  return (
+    <ol aria-label="Steps" className="border-t">
+      {lines.map((line) => (
+        <StepRow
+          key={line.id}
+          taskId={taskId}
+          runId={runId}
+          step={steps.steps[line.index]}
+          line={line}
+          current={line.index === current}
+          now={now}
+          subOf={subOf}
+        />
+      ))}
+    </ol>
+  );
+}

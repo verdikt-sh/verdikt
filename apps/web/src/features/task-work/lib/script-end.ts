@@ -1,9 +1,20 @@
-import type { ScriptName, ScriptRun, ScriptRunEnd } from "@repo/sdk";
+import type {
+  ScriptName,
+  ScriptRun,
+  ScriptRunEnd,
+  StepScriptRun,
+} from "@repo/sdk";
 
 import { formatSeconds } from "~/lib/format";
 import { messageText } from "~/lib/message-text";
 import type { MessageCode } from "~/lib/messages";
 import { scriptFileName } from "~/lib/script-file";
+
+export type LogEnding = {
+  text: string;
+  tone: "error" | "muted";
+  details: string[];
+};
 
 type ScriptMessages = { declined: MessageCode; failed: MessageCode };
 
@@ -77,13 +88,67 @@ export function scriptEndLine(run: ScriptRun): string | null {
   return endOf(file, end);
 }
 
+function pathLines(file: string, pathSeen: string | null): string[] {
+  return pathSeen === null
+    ? []
+    : [messageText("SCRIPT.PATH_SEEN", { file }), pathSeen];
+}
+
 export function scriptPathLines(run: ScriptRun): string[] {
-  const pathSeen = run.state.end?.pathSeen ?? null;
-  if (run.state.status !== "failed" || pathSeen === null) {
-    return [];
+  return run.state.status === "failed"
+    ? pathLines(scriptFileName(run), run.state.end?.pathSeen ?? null)
+    : [];
+}
+
+function stepEndText(step: StepScriptRun): string | null {
+  const path = `./${step.script}`;
+  switch (step.ending) {
+    case null:
+      return null;
+    case "code":
+      return step.exitCode === null
+        ? messageText("FLOW_STEP.NOT_STARTED")
+        : messageText("FLOW_STEP.CODE", { code: String(step.exitCode) });
+    case "signal":
+      return messageText("FLOW_STEP.SIGNAL", { signal: step.signal ?? "" });
+    case "timeout":
+      return messageText("FLOW_STEP.TIMEOUT");
+    case "changed":
+      return messageText("FLOW_STEP.CHANGED", { path });
+    case "untrusted":
+      return messageText("FLOW_STEP.UNTRUSTED", { path });
+    case "worktree-failed":
+      return messageText("FLOW_STEP.WORKTREE_FAILED");
+    case "interrupted":
+      return messageText("FLOW_STEP.INTERRUPTED");
+    case "stopped":
+      return messageText("FLOW_STEP.STOPPED");
+    case "budget":
+      return messageText("FLOW_STEP.BUDGET");
   }
+}
+
+function notFoundLines(step: StepScriptRun): string[] {
   return [
-    messageText("SCRIPT.PATH_SEEN", { file: scriptFileName(run) }),
-    pathSeen,
+    ...(step.missingCommand === null
+      ? []
+      : [
+          messageText("FLOW_STEP.COMMAND_NOT_FOUND", {
+            command: step.missingCommand,
+          }),
+        ]),
+    ...pathLines(scriptFileName({ file: step.script }), step.pathSeen),
   ];
+}
+
+export function stepScriptEnding(step: StepScriptRun): LogEnding | null {
+  const text = stepEndText(step);
+  if (text === null) {
+    return null;
+  }
+  return {
+    text,
+    tone: step.status === "success" ? "muted" : "error",
+    details: notFoundLines(step),
+  };
 }

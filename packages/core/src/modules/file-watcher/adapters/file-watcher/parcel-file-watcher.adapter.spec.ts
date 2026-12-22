@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -14,13 +14,15 @@ import {
   ParcelWatcherClient,
 } from "@repo/core/modules/file-watcher/adapters/file-watcher/parcel-watcher.client";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Unsubscribe = () => Promise<void>;
 
 class FakeParcelClient extends ParcelWatcherClient {
   public callback: ParcelCallback | null = null;
   public unsubscribedAt: number | null = null;
+  public subscribed = 0;
+  public unsubscribed = 0;
   public refusal: Error | null = null;
   public unsubscribe: Unsubscribe = () => Promise.resolve();
 
@@ -32,9 +34,11 @@ class FakeParcelClient extends ParcelWatcherClient {
       return Promise.reject(this.refusal);
     }
     this.callback = callback;
+    this.subscribed += 1;
     return Promise.resolve({
       unsubscribe: async () => {
         this.unsubscribedAt = Date.now();
+        this.unsubscribed += 1;
         await this.unsubscribe();
       },
     });
@@ -57,10 +61,12 @@ describe("ParcelFileWatcherAdapter", () => {
 
   async function watchFolder(
     keep: (name: string) => boolean = () => true,
+    depth = 0,
   ): Promise<FileWatch | null> {
     const adapter = new ParcelFileWatcherAdapter(logger, client);
     return adapter.watch({
       folder,
+      depth,
       keep,
       onSignal: (signal) => {
         signals.push(signal);
@@ -68,8 +74,11 @@ describe("ParcelFileWatcherAdapter", () => {
     });
   }
 
-  async function watching(): Promise<FileWatch> {
-    const watch = await watchFolder();
+  async function watching(
+    keep: (name: string) => boolean = () => true,
+    depth = 0,
+  ): Promise<FileWatch> {
+    const watch = await watchFolder(keep, depth);
     if (watch === null) {
       throw new Error("the folder could not be watched");
     }
@@ -184,6 +193,57 @@ describe("ParcelFileWatcherAdapter", () => {
 
     expect(signals).toEqual(["lost"]);
     expect(client.unsubscribedAt).toBeGreaterThanOrEqual(removedAt + 95);
+  });
+
+  it("with a depth, watches a new subfolder anew, and signals a kept file already written in it", async () => {
+    await watchFolder((name) => name.endsWith(".md"), 2);
+    await mkdir(join(folder, "variants", "terse"), { recursive: true });
+    await writeFile(join(folder, "variants", "terse", "plan.md"), "# Plan");
+
+    client.send(null, [{ type: "create", path: join(folder, "variants") }]);
+
+    await vi.waitFor(() => {
+      expect(signals).toEqual(["changed"]);
+    });
+    expect(client.subscribed).toBe(2);
+    expect(client.unsubscribed).toBe(1);
+  });
+
+  it("signals the folder lost when parcel refuses to watch it anew for a new subfolder", async () => {
+    await watchFolder((name) => name.endsWith(".md"), 2);
+    await mkdir(join(folder, "variants"));
+    client.refusal = new Error("too many watches");
+
+    client.send(null, [{ type: "create", path: join(folder, "variants") }]);
+
+    await vi.waitFor(() => {
+      expect(signals).toEqual(["lost"]);
+    });
+    expect(logger.messages("warn")).toEqual([
+      "a watched folder could not be watched again",
+    ]);
+  });
+
+  it("watches nothing anew for a new subfolder past its depth", async () => {
+    await watchFolder(() => true, 1);
+    await mkdir(join(folder, "variants", "terse"), { recursive: true });
+
+    client.send(null, [
+      { type: "create", path: join(folder, "variants", "terse") },
+    ]);
+    await delay(100);
+
+    expect(client.subscribed).toBe(1);
+  });
+
+  it("lets go of the subscription made for a new subfolder when it stops meanwhile", async () => {
+    const watch = await watching(() => true, 2);
+    await mkdir(join(folder, "variants"));
+
+    client.send(null, [{ type: "create", path: join(folder, "variants") }]);
+    await watch.stop();
+
+    expect(client.unsubscribed).toBe(client.subscribed);
   });
 
   it("waits up to 1 s for the removal of a folder gone after an error", async () => {

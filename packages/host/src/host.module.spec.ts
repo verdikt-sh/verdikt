@@ -140,6 +140,7 @@ describe("HostModule", () => {
         "FakeLauncherAdapter",
         "InMemoryOpenInDiskAdapter",
         "FakeClaudeCodeAdapter",
+        "FakeCodexAdapter",
         "InMemorySecretStoreAdapter",
         "FakeServerApiAdapter",
         "FakeDeviceNameAdapter",

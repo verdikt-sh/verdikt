@@ -1,11 +1,12 @@
 import type { Session, Task } from "@repo/sdk";
 import { exceptionCodeOf } from "@repo/sdk/electron-client";
-import { useParams } from "@tanstack/react-router";
+import { useParams, useSearch } from "@tanstack/react-router";
 
 import {
   useAgentLaunchBlock,
   useClaudeModels,
 } from "~/api/claude-code.queries";
+import { useFlowRun, useWorkflowPhases } from "~/api/flow.queries";
 import { useTurnSession } from "~/api/session.mutations";
 import { useTaskList } from "~/api/task.queries";
 import { useMissingWorktree } from "~/api/worktree-presence.queries";
@@ -18,6 +19,7 @@ import { SessionFailedBar } from "~/components/session-failed-bar";
 import { WakingBar } from "~/components/waking-bar";
 import { ConversationNotFound } from "~/features/task-work/components/conversation-not-found";
 import { FlowStrip } from "~/features/task-work/components/flow-strip";
+import { PhaseAgents } from "~/features/task-work/components/phase-agents";
 import { SessionEndedBar } from "~/features/task-work/components/session-ended-bar";
 import { SessionOffBar } from "~/features/task-work/components/session-off-bar";
 import { SessionTitle } from "~/features/task-work/components/session-title";
@@ -67,6 +69,27 @@ type FailureFacts = {
   sessionFailed: boolean;
   turn: ReturnType<typeof useTurnSession>;
 };
+
+function useOpenPhase(sessionId: string) {
+  const index = useSearch({
+    from: "/_app/tasks/$taskId/sessions/$sessionId",
+    select: (search) => search.phase ?? null,
+  });
+  const run = useFlowRun(index === null ? null : sessionId);
+  const step = run?.steps[run.stepIndex];
+  const phases = useWorkflowPhases(
+    run === null || step?.kind !== "workflow"
+      ? null
+      : { runId: run.runId, seq: run.seq, running: step.status === "running" },
+  );
+  const phase = phases.find((candidate) => candidate.index === index);
+  return phase === undefined
+    ? null
+    : {
+        shown: { title: phase.title, index: phase.index, count: phases.length },
+        agents: phase.agents,
+      };
+}
 
 function SessionArea({ terminal, bar }: SessionAreaProps) {
   return (
@@ -175,6 +198,7 @@ function SessionWork({
   const off = session.state === "off";
   const ending = pickedUpEndingOf(task);
   const worktreeMissing = useMissingWorktree(task) !== null;
+  const phase = useOpenPhase(sessionId);
   const resume = (): void => {
     turnSession.mutate({ taskId, sessionId, state: "on" });
   };
@@ -227,9 +251,11 @@ function SessionWork({
       </HeaderPortal>
       <FlowStrip
         taskId={taskId}
-        sessionId={sessionId}
+        target={{ kind: "session", sessionId }}
         offersNextStep={!worktreeMissing}
+        phase={phase?.shown}
       />
+      {phase === null ? null : <PhaseAgents agents={phase.agents} />}
       <WorkSwitch
         task={task}
         session={{

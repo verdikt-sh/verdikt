@@ -8,8 +8,10 @@ import { PreferenceService } from "@repo/core/modules/preference/preference.serv
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { AddSessionCommandHandler } from "@repo/core/modules/task/commands/add-session/add-session.command-handler";
+import { ChangeFlowCommandHandler } from "@repo/core/modules/task/commands/change-flow/change-flow.command-handler";
 import { CreateTaskCommandHandler } from "@repo/core/modules/task/commands/create-task/create-task.command-handler";
 import { MoveTaskCommandHandler } from "@repo/core/modules/task/commands/move-task/move-task.command-handler";
+import { NewFlowCommandHandler } from "@repo/core/modules/task/commands/new-flow/new-flow.command-handler";
 import { PinTaskCommandHandler } from "@repo/core/modules/task/commands/pin-task/pin-task.command-handler";
 import { RenameTaskCommandHandler } from "@repo/core/modules/task/commands/rename-task/rename-task.command-handler";
 import { TurnTaskCommandHandler } from "@repo/core/modules/task/commands/turn-task/turn-task.command-handler";
@@ -26,6 +28,7 @@ import {
   type TaskRepositoryPort,
 } from "@repo/core/modules/task/database/task/task.repository.port";
 import { TaskOrderDomainService } from "@repo/core/modules/task/domain/services/task-order/task-order.domain-service";
+import { GetSessionAdditionsQueryHandler } from "@repo/core/modules/task/queries/get-session-additions/get-session-additions.query-handler";
 import { ListArchivedQueryHandler } from "@repo/core/modules/task/queries/list-archived/list-archived.query-handler";
 import { ListTasksQueryHandler } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query-handler";
 import { TaskCreationService } from "@repo/core/modules/task/services/task-creation/task-creation.service";
@@ -100,8 +103,11 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
     TaskService,
     ListTasksQueryHandler,
     ListArchivedQueryHandler,
+    GetSessionAdditionsQueryHandler,
     MoveTaskCommandHandler,
     CreateTaskCommandHandler,
+    ChangeFlowCommandHandler,
+    NewFlowCommandHandler,
     AddSessionCommandHandler,
     RenameTaskCommandHandler,
     TurnTaskCommandHandler,

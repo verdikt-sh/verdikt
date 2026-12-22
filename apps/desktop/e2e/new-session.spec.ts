@@ -100,10 +100,14 @@ async function startTask(
 
 async function openTaskView(page: Page, title: string): Promise<void> {
   await taskRow(page, title).click();
-  const openTask = page.getByTitle(/^Open the task: /u);
-  await expect(sessionsSection(page).or(openTask)).toBeVisible();
-  if (await openTask.isVisible()) await openTask.click();
-  await expect(sessionsSection(page)).toBeVisible();
+  const openTask = page.getByTitle(`Open the task: ${title}`, {
+    exact: true,
+  });
+  await expect(async () => {
+    if (await sessionsSection(page).isVisible()) return;
+    await openTask.click({ timeout: 1000 });
+    await expect(sessionsSection(page)).toBeVisible({ timeout: 1000 });
+  }).toPass();
 }
 
 async function newSessionFromTaskView(page: Page, title: string) {
@@ -204,10 +208,9 @@ test("New session with a flow token starts the flow's first step in the task's w
       "/review-branch the expiry",
     ]);
     expect(secondStart.cwd).toBe(await worktreeOf(app, SLUG));
-    await expect(sessionRow(page, "/review-branch the expiry")).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    await expect(
+      sessionRow(page, "/review-branch the expiry", 3),
+    ).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("region", { name: "Flow" })).toContainText(
       "/check",
     );

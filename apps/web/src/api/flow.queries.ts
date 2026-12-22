@@ -1,6 +1,25 @@
-import type { FlowDetail, FlowGroup, FlowRun, FlowSummary } from "@repo/sdk";
+import type {
+  FlowChangesRead,
+  FlowDetail,
+  FlowGroup,
+  FlowRun,
+  FlowRunStepRead,
+  FlowSummary,
+  LaunchFrom,
+  NewFlow,
+  RunAgainView,
+  StepsOfRunRead,
+  StepTarget,
+  SuggestAnswer,
+  SubFlowRun,
+  SuggestInput,
+  TaskRun,
+  WorkflowPhase,
+} from "@repo/sdk";
 import {
+  keepPreviousData,
   type QueryClient,
+  useQueries,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -12,19 +31,42 @@ import { orpc } from "~/lib/host";
 import {
   flowGroupsQuery,
   flowListQuery,
+  flowChangesQuery,
   flowQuery,
   flowRunQuery,
+  flowRunStepQuery,
+  flowSuggestQuery,
+  newFlowQuery,
+  runAgainQuery,
+  stepsOfRunQuery,
   taskListQuery,
+  taskRunsQuery,
+  workflowPhasesQuery,
 } from "~/lib/host-queries";
+import { subFlowAt } from "~/lib/step-runs";
 import { tellStepStartWaiting } from "~/lib/step-starts";
+import type { WorkflowStepShown } from "~/lib/workflow-status";
+
+type FlowRunAt = {
+  run: FlowRun | null;
+  next: StepTarget | null | undefined;
+};
+
+const NO_RUNS: readonly TaskRun[] = [];
+const NO_PHASES: readonly WorkflowPhase[] = [];
+const NO_STEP: WorkflowStepShown = { runId: "", seq: 0, running: false };
 
 export function useFlows(repoId: string | null): {
   flows: FlowSummary[];
+  loading: boolean;
+  failed: boolean;
   reread: () => void;
 } {
   const query = useQuery({ ...flowListQuery(repoId), retryOnMount: false });
   return {
     flows: query.data?.flows ?? [],
+    loading: repoId !== null && query.isPending,
+    failed: query.isError,
     reread: () => {
       if (repoId !== null) {
         void query.refetch();
@@ -54,8 +96,170 @@ export function useFlow(id: string): {
   };
 }
 
-export function useFlowRun(sessionId: string): FlowRun | null {
-  return useQuery(flowRunQuery(sessionId)).data ?? null;
+export function useFlowChanges(id: string): {
+  changes: FlowChangesRead;
+  loading: boolean;
+  failed: boolean;
+} {
+  const query = useQuery(flowChangesQuery(id));
+  return {
+    changes: query.data ?? null,
+    loading: query.isPending,
+    failed: query.isError,
+  };
+}
+
+export function useNewFlow(id: string): {
+  newFlow: NewFlow | null;
+  loading: boolean;
+  failed: boolean;
+} {
+  const query = useQuery(newFlowQuery(id));
+  return {
+    newFlow: query.data ?? null,
+    loading: query.isPending,
+    failed: query.isError,
+  };
+}
+
+export function useSuggestions(
+  input: SuggestInput | null,
+): SuggestAnswer | null {
+  return useQuery(flowSuggestQuery(input)).data?.answer ?? null;
+}
+
+export function useFlowRun(sessionId: string | null): FlowRun | null {
+  return (
+    useQuery({ ...flowRunQuery(sessionId ?? ""), enabled: sessionId !== null })
+      .data ?? null
+  );
+}
+
+export function useFlowRunStep({
+  runId,
+  seq,
+}: {
+  runId: string;
+  seq: number;
+}): { step: FlowRunStepRead; loading: boolean; failed: boolean } {
+  const query = useQuery(flowRunStepQuery(runId, seq));
+  return {
+    step: query.data ?? null,
+    loading: query.isPending,
+    failed: query.isError,
+  };
+}
+
+export function useRunAgainView(
+  runId: string,
+  from: LaunchFrom,
+): { view: RunAgainView | null; failed: boolean } {
+  const query = useQuery({
+    ...runAgainQuery(runId, from),
+    placeholderData: keepPreviousData,
+  });
+  return { view: query.data ?? null, failed: query.isError };
+}
+
+export function useTaskRuns(taskIds: readonly string[]): readonly TaskRun[] {
+  return (
+    useQuery({ ...taskRunsQuery(taskIds), enabled: taskIds.length > 0 }).data
+      ?.runs ?? NO_RUNS
+  );
+}
+
+export function useSubFlowOf({
+  taskId,
+  runId,
+  seq,
+}: {
+  taskId: string;
+  runId: string;
+  seq: number;
+}): { sub: SubFlowRun | null; loading: boolean } {
+  const query = useQuery(taskRunsQuery([taskId]));
+  const steps =
+    query.data?.runs.find((run) => run.runId === runId)?.steps ?? [];
+  return { sub: subFlowAt(steps, seq), loading: query.isPending };
+}
+
+export function useStepsOfRun(runId: string): {
+  steps: StepsOfRunRead;
+  loading: boolean;
+  failed: boolean;
+} {
+  const query = useQuery(stepsOfRunQuery(runId));
+  return {
+    steps: query.data ?? null,
+    loading: query.isPending,
+    failed: query.isError,
+  };
+}
+
+export function useStepsOfRuns(
+  runIds: readonly string[],
+): readonly StepsOfRunRead[] {
+  return useQueries({
+    queries: runIds.map((runId) => stepsOfRunQuery(runId)),
+  }).map((result) => result.data ?? null);
+}
+
+export function useWorkflowPhases(
+  step: WorkflowStepShown | null,
+): readonly WorkflowPhase[] {
+  return (
+    useQuery({
+      ...workflowPhasesQuery(step ?? NO_STEP),
+      enabled: step !== null,
+    }).data?.phases ?? NO_PHASES
+  );
+}
+
+export function useWorkflowPhasesOf(
+  steps: readonly WorkflowStepShown[],
+): (step: { runId: string; seq: number }) => readonly WorkflowPhase[] {
+  const read = useQueries({
+    queries: steps.map((step) => workflowPhasesQuery(step)),
+  });
+  return ({ runId, seq }) => {
+    const at = steps.findIndex(
+      (step) => step.runId === runId && step.seq === seq,
+    );
+    return read[at]?.data?.phases ?? NO_PHASES;
+  };
+}
+
+function flowRunAt(
+  run: FlowRun | null,
+  query: {
+    isFetching: boolean;
+    isStale: boolean;
+    isFetchedAfterMount: boolean;
+    isError: boolean;
+  },
+): FlowRunAt {
+  const current =
+    !query.isFetching &&
+    !query.isError &&
+    (!query.isStale || query.isFetchedAfterMount);
+  return { run, next: run === null || !current ? undefined : run.next };
+}
+
+export function useFlowRunAt(target: StepTarget): FlowRunAt {
+  const bySession = useQuery({
+    ...flowRunQuery(target.kind === "session" ? target.sessionId : ""),
+    enabled: target.kind === "session",
+  });
+  const byStep = useQuery({
+    ...flowRunStepQuery(
+      target.kind === "step" ? target.runId : "",
+      target.kind === "step" ? target.seq : 0,
+    ),
+    enabled: target.kind === "step",
+  });
+  return target.kind === "session"
+    ? flowRunAt(bySession.data ?? null, bySession)
+    : flowRunAt(byStep.data?.run ?? null, byStep);
 }
 
 async function follow(
@@ -71,11 +275,21 @@ async function follow(
     await queryClient.invalidateQueries({
       queryKey: taskListQuery().queryKey,
     });
+    const { sessionId, stepStartWaiting } = change.value;
+    if (sessionId !== null) {
+      void queryClient.invalidateQueries({
+        queryKey: flowRunQuery(sessionId).queryKey,
+      });
+    }
+    void queryClient.invalidateQueries({ queryKey: orpc.flow.runStep.key() });
+    void queryClient.invalidateQueries({ queryKey: orpc.flow.taskRuns.key() });
     void queryClient.invalidateQueries({
-      queryKey: flowRunQuery(change.value.sessionId).queryKey,
+      queryKey: orpc.flow.stepsOfRun.key(),
     });
-    if (change.value.stepStartWaiting) {
-      tellStepStartWaiting(change.value.sessionId);
+    void queryClient.invalidateQueries({ queryKey: orpc.script.runs.key() });
+    void queryClient.invalidateQueries({ queryKey: orpc.variant.key() });
+    if (sessionId !== null && stepStartWaiting) {
+      tellStepStartWaiting(sessionId);
     }
   }
 }
@@ -92,7 +306,7 @@ export function useFlowRunFeed(): void {
       name: "flow runs",
       signal: stop.signal,
       follow: (signal) => follow(queryClient, signal),
-      rereads: orpc.flow.run.key(),
+      rereads: orpc.flow.key(),
     });
     return () => {
       stop.abort();
@@ -104,6 +318,7 @@ function rereadCatalog(queryClient: QueryClient): void {
   for (const queryKey of [
     orpc.flow.groups.key(),
     orpc.flow.get.key(),
+    orpc.flow.changes.key(),
     orpc.flow.list.key(),
     orpc.skill.list.key(),
   ]) {

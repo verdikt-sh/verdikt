@@ -11,6 +11,7 @@ import {
   type SessionRepositoryPort,
 } from "@repo/core/modules/session/database/session/session.repository.port";
 import type { LockedFolders } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
+import type { StepOutput } from "@repo/core/modules/session/domain/services/step-output/step-output.domain-service";
 import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/session/session-reply-ended.event";
 import {
   SessionAlreadyRunningException,
@@ -311,6 +312,7 @@ describe("SessionService", () => {
 
       expect(start).toEqual({
         taskId: TASK,
+        laneId: null,
         command: FAKE_CLAUDE.path,
         args: [
           "--session-id",
@@ -365,11 +367,14 @@ describe("SessionService", () => {
 
     it("starts a session made for a step on the step's prompt and choices, titles it by that prompt, then forgets the prompt once started", async () => {
       await sessions.create(newSession({ prompt: "add a button" }), {
-        index: 0,
+        seq: 0,
         prompt: "/research add a button",
+        agent: "claude",
         model: "haiku",
         effort: "low",
         instruction: null,
+        conversation: { kind: "new" },
+        environment: {},
       });
 
       const first = await sessions.startOf(FIRST);
@@ -392,11 +397,14 @@ describe("SessionService", () => {
       const created = await sessions.startStep(FIRST, {
         sessionId: SECOND,
         step: {
-          index: 1,
+          seq: 1,
           prompt: "/implement add a button",
+          agent: "claude",
           model: "sonnet",
           effort: "max",
           instruction: "End with the marker.",
+          conversation: { kind: "new" },
+          environment: {},
         },
       });
 
@@ -425,6 +433,33 @@ describe("SessionService", () => {
       expect(step.args.slice(-2)).toEqual(["--", "/implement add a button"]);
     });
 
+    it("starts the step of a lane in a session that keeps the lane, so it starts in the lane's worktree", async () => {
+      await sessions.create(newSession());
+
+      await sessions.startStep(FIRST, {
+        sessionId: SECOND,
+        laneId: "lane-1",
+        step: {
+          seq: 1,
+          prompt: "/implement",
+          model: "opus",
+          effort: "high",
+          instruction: null,
+          conversation: { kind: "new" },
+          environment: {},
+          agent: "claude",
+        },
+      });
+
+      await expect(sessions.startOf(SECOND)).resolves.toMatchObject({
+        taskId: TASK,
+        laneId: "lane-1",
+      });
+      await expect(sessions.startOf(FIRST)).rejects.toThrow(
+        "the session is off",
+      );
+    });
+
     it("turns the previous step's session off and hangs up its running claude", async () => {
       await sessions.create(newSession());
       await sessions.start({ sessionId: FIRST }, () => Promise.resolve(null));
@@ -433,11 +468,14 @@ describe("SessionService", () => {
       await sessions.startStep(FIRST, {
         sessionId: SECOND,
         step: {
-          index: 1,
+          seq: 1,
           prompt: "/implement",
+          agent: "claude",
           model: "opus",
           effort: "high",
           instruction: null,
+          conversation: { kind: "new" },
+          environment: {},
         },
       });
 
@@ -459,11 +497,14 @@ describe("SessionService", () => {
       await sessions.startStep(FIRST, {
         sessionId: SECOND,
         step: {
-          index: 1,
+          seq: 1,
           prompt: "/implement",
+          agent: "claude",
           model: "opus",
           effort: "high",
           instruction: null,
+          conversation: { kind: "new" },
+          environment: {},
         },
       });
 
@@ -472,16 +513,164 @@ describe("SessionService", () => {
       await expect(sessions.waitsForStepStart(SECOND)).resolves.toBe(false);
     });
 
+    it("starts a step that reuses the conversation of the session before it by resuming that conversation", async () => {
+      await sessions.create(newSession());
+      const conversation = (await sessions.startOf(FIRST)).args[1];
+      await sessions.start({ sessionId: FIRST }, () => Promise.resolve(null));
+
+      await sessions.startStep(FIRST, {
+        sessionId: SECOND,
+        step: {
+          seq: 1,
+          prompt: "/review",
+          agent: "claude",
+          model: "opus",
+          effort: "high",
+          instruction: null,
+          conversation: { kind: "reuse", sessionId: FIRST },
+          environment: {},
+        },
+      });
+
+      const step = await sessions.startOf(SECOND);
+      expect(step.args.slice(0, 2)).toEqual(["--resume", conversation]);
+      expect(step.args.slice(-2)).toEqual(["--", "/review"]);
+    });
+
+    it("refuses to start a step that reuses a conversation while the session before it still runs it", async () => {
+      await sessions.create(newSession());
+      await sessions.start({ sessionId: FIRST }, () => Promise.resolve(null));
+      await sessions.startStep(FIRST, {
+        sessionId: SECOND,
+        step: {
+          seq: 1,
+          prompt: "/review",
+          agent: "claude",
+          model: "opus",
+          effort: "high",
+          instruction: null,
+          conversation: { kind: "reuse", sessionId: FIRST },
+          environment: {},
+        },
+      });
+      await sessions.turn(FIRST, "on");
+      await runClaude(FIRST);
+
+      await expect(sessions.startOf(SECOND)).rejects.toBeInstanceOf(
+        SessionAlreadyRunningException,
+      );
+    });
+
+    it("refuses the start of the session before a reusing step while that step's claude runs the conversation", async () => {
+      await sessions.create(newSession());
+      await sessions.start({ sessionId: FIRST }, () => Promise.resolve(null));
+      await sessions.startStep(FIRST, {
+        sessionId: SECOND,
+        step: {
+          seq: 1,
+          prompt: "/review",
+          agent: "claude",
+          model: "opus",
+          effort: "high",
+          instruction: null,
+          conversation: { kind: "reuse", sessionId: FIRST },
+          environment: {},
+        },
+      });
+      await runClaude(SECOND);
+      await sessions.turn(FIRST, "on");
+
+      await expect(sessions.startOf(FIRST)).rejects.toBeInstanceOf(
+        SessionAlreadyRunningException,
+      );
+    });
+
+    it("starts a step that forks the conversation of the session before it under a conversation of its own", async () => {
+      await sessions.create(newSession());
+      const conversation = (await sessions.startOf(FIRST)).args[1];
+      await sessions.start({ sessionId: FIRST }, () => Promise.resolve(null));
+
+      await sessions.startStep(FIRST, {
+        sessionId: SECOND,
+        step: {
+          seq: 1,
+          prompt: "/review",
+          agent: "claude",
+          model: "opus",
+          effort: "high",
+          instruction: null,
+          conversation: { kind: "fork", sessionId: FIRST },
+          environment: {},
+        },
+      });
+
+      const step = await sessions.startOf(SECOND);
+      expect(step.args.slice(0, 4)).toEqual([
+        "--resume",
+        conversation,
+        "--fork-session",
+        "--session-id",
+      ]);
+      expect(step.args[4]).toMatch(UUID_V4);
+      expect(step.args[4]).not.toBe(conversation);
+    });
+
+    it("refuses a step that reuses the conversation of a session of another task", async () => {
+      await sessions.create(newSession());
+      await sessions.create(newSession({ id: THIRD, taskId: OTHER_TASK }));
+
+      await expect(
+        sessions.startStep(FIRST, {
+          sessionId: SECOND,
+          step: {
+            seq: 1,
+            prompt: "/review",
+            agent: "claude",
+            model: "opus",
+            effort: "high",
+            instruction: null,
+            conversation: { kind: "reuse", sessionId: THIRD },
+            environment: {},
+          },
+        }),
+      ).rejects.toThrow("the conversation a step goes on from");
+      await expect(sessions.titleOf(SECOND)).resolves.toBeNull();
+    });
+
+    it("refuses a step that reuses the conversation of a session that is gone, as a conversation not found", async () => {
+      await sessions.create(newSession());
+
+      await expect(
+        sessions.startStep(FIRST, {
+          sessionId: SECOND,
+          step: {
+            seq: 1,
+            prompt: "/review",
+            agent: "claude",
+            model: "opus",
+            effort: "high",
+            instruction: null,
+            conversation: { kind: "reuse", sessionId: THIRD },
+            environment: {},
+          },
+        }),
+      ).rejects.toBeInstanceOf(SessionConversationNotFoundException);
+      await expect(sessions.titleOf(SECOND)).resolves.toBeNull();
+    });
+
     it("creates no step session for a session that does not exist", async () => {
       await expect(
         sessions.startStep(FIRST, {
           sessionId: SECOND,
           step: {
-            index: 1,
+            seq: 1,
             prompt: "/implement",
+            agent: "claude",
             model: "opus",
             effort: "high",
             instruction: null,
+            conversation: { kind: "new" },
+            environment: {},
           },
         }),
       ).rejects.toThrow("no session has this id");
@@ -604,6 +793,19 @@ describe("SessionService", () => {
       expect(processes.isOwnerLive({ kind: "session", id: FIRST })).toBe(false);
       const [listed] = (await sessions.forTasks([TASK])).get(TASK) ?? [];
       expect(listed?.state).toBe("off");
+    });
+
+    it("says a session is live while its claude runs, and not once it is turned off", async () => {
+      await sessions.create(newSession());
+      await sessions.create(newSession({ id: SECOND }));
+      await runClaude(FIRST);
+
+      expect(sessions.isLive(FIRST)).toBe(true);
+      expect(sessions.isLive(SECOND)).toBe(false);
+
+      await sessions.turn(FIRST, "off");
+
+      expect(sessions.isLive(FIRST)).toBe(false);
     });
 
     it("turns a session back on without touching any process", async () => {
@@ -827,6 +1029,279 @@ describe("SessionService", () => {
     const { args } = await sessions.startOf(FIRST);
 
     expect(args).not.toContain("--plugin-dir");
+  });
+
+  describe("a command channel", () => {
+    let receiver: FakeHookReceiverAdapter;
+    let outputs: StepOutput[];
+
+    beforeEach(async () => {
+      receiver = new FakeHookReceiverAdapter();
+      outputs = [];
+      bed = await bootTaskCreation({
+        env: {
+          VERDIKT_AGENT_COMMAND_EXECUTABLE:
+            "/Applications/Verdikt.app/Contents/MacOS/Verdikt",
+        },
+        overrides: [{ provide: HOOK_RECEIVER_PORT, useValue: receiver }],
+      });
+      sessions = bed.module.get(SessionService);
+    });
+
+    it("gives a script the command, the receiver and a token of its own, which records its outputs", async () => {
+      const channel = await sessions.commandChannel({
+        declared: null,
+        onAnswer: null,
+        onOutput: (output) => {
+          outputs.push(output);
+        },
+      });
+      const token = channel.env.VERDIKT_HOOK_TOKEN ?? "";
+
+      expect(channel.env).toEqual({
+        VERDIKT_COMMAND: expect.stringMatching(/agent-plugin\/.+/u),
+        VERDIKT_HOOK_URL: "http://127.0.0.1:1",
+        VERDIKT_HOOK_TOKEN: expect.stringMatching(/^[\w-]{43}$/u),
+      });
+      expect(receiver.deliverOutput({ token, text: "pr_url=x" })).toEqual({
+        accepted: true,
+        refusal: null,
+      });
+      expect(outputs).toEqual([{ key: "pr_url", value: "x" }]);
+    });
+
+    async function opened(): Promise<(text: string) => unknown> {
+      const channel = await sessions.commandChannel({
+        declared: null,
+        onAnswer: null,
+        onOutput: (output) => {
+          outputs.push(output);
+        },
+      });
+      const token = channel.env.VERDIKT_HOOK_TOKEN ?? "";
+      return (text) => receiver.deliverOutput({ token, text });
+    }
+
+    it("keeps each value whole, an empty one included", async () => {
+      const posted = await opened();
+
+      posted("pr_url=https://example.test/pr/1?a=b");
+      posted("pr_url=");
+
+      expect(outputs).toEqual([
+        { key: "pr_url", value: "https://example.test/pr/1?a=b" },
+        { key: "pr_url", value: "" },
+      ]);
+    });
+
+    it("refuses a line that is not key=value or whose key is not a name", async () => {
+      const posted = await opened();
+
+      for (const text of [
+        "no equals",
+        "=value",
+        "1st=a",
+        "a-b=c",
+        `${"k".repeat(65)}=v`,
+      ]) {
+        expect(posted(text)).toEqual({
+          accepted: false,
+          refusal:
+            "Write an output as key=value, its key made of letters, digits and _, not starting with a digit, 64 characters at most.",
+          reason: "invalid",
+        });
+      }
+      expect(posted(`${"k".repeat(64)}=v`)).toEqual({
+        accepted: true,
+        refusal: null,
+      });
+      expect(outputs).toHaveLength(1);
+    });
+
+    it("takes a value of 64 KiB and refuses a larger one", async () => {
+      const posted = await opened();
+
+      expect(posted(`big=${"é".repeat(32_768)}`)).toEqual({
+        accepted: true,
+        refusal: null,
+      });
+      expect(posted(`big=${"é".repeat(32_768)}x`)).toEqual({
+        accepted: false,
+        refusal: "An output value holds 64 KiB at most.",
+        reason: "too-large",
+      });
+      expect(outputs).toHaveLength(1);
+    });
+
+    it("takes 100 keys, rewrites any of them, the last write winning, and refuses a 101st", async () => {
+      const posted = await opened();
+
+      for (let index = 0; index < 100; index += 1) {
+        posted(`key_${String(index)}=v`);
+      }
+
+      expect(posted("key_101=v")).toEqual({
+        accepted: false,
+        refusal: "A step records 100 outputs at most.",
+        reason: "too-many",
+      });
+      expect(posted("key_0=last")).toEqual({ accepted: true, refusal: null });
+      expect(outputs).toHaveLength(101);
+      expect(outputs.at(-1)).toEqual({ key: "key_0", value: "last" });
+    });
+
+    it("refuses a key its step does not declare, naming the ones it does", async () => {
+      const channel = await sessions.commandChannel({
+        declared: ["pr_url", "summary"],
+        onAnswer: null,
+        onOutput: (output) => {
+          outputs.push(output);
+        },
+      });
+      const token = channel.env.VERDIKT_HOOK_TOKEN ?? "";
+
+      expect(receiver.deliverOutput({ token, text: "branch=main" })).toEqual({
+        accepted: false,
+        refusal:
+          'This step declares no output "branch": it declares pr_url, summary.',
+        reason: "undeclared",
+      });
+      expect(receiver.deliverOutput({ token, text: "pr_url=x" })).toEqual({
+        accepted: true,
+        refusal: null,
+      });
+      expect(outputs).toEqual([{ key: "pr_url", value: "x" }]);
+    });
+
+    it("records the outputs of a step's session where the flow keeps them, refusing a session that runs no step", async () => {
+      const recorded: { sessionId: string; output: StepOutput }[] = [];
+      sessions.answerHooksWith({
+        outputs: {
+          keysOf: (sessionId) =>
+            Promise.resolve(
+              sessionId === SECOND
+                ? {
+                    declared: ["pr_url"],
+                    recorded: recorded.map(({ output }) => output.key),
+                  }
+                : null,
+            ),
+          record: (sessionId, output) => {
+            recorded.push({ sessionId, output });
+            return Promise.resolve();
+          },
+        },
+      });
+      const tokens = new Map<string, string>();
+      const started = (sessionId: string): Promise<unknown> =>
+        sessions.start({ sessionId }, (start) => {
+          tokens.set(sessionId, start.env.VERDIKT_HOOK_TOKEN ?? "");
+          return Promise.resolve(null);
+        });
+      await sessions.create(newSession());
+      await started(FIRST);
+      await sessions.startStep(FIRST, {
+        sessionId: SECOND,
+        step: {
+          seq: 1,
+          prompt: "/implement add a button",
+          agent: "claude",
+          model: "sonnet",
+          effort: "max",
+          instruction: "End with the marker.",
+          conversation: { kind: "new" },
+          environment: {},
+        },
+      });
+      await started(SECOND);
+
+      await expect(
+        receiver.deliverSessionOutput({
+          token: tokens.get(SECOND) ?? "",
+          text: "pr_url=https://example.test/pr/1",
+        }),
+      ).resolves.toEqual({ accepted: true, refusal: null });
+      await expect(
+        receiver.deliverSessionOutput({
+          token: tokens.get(SECOND) ?? "",
+          text: "branch=main",
+        }),
+      ).resolves.toEqual({
+        accepted: false,
+        refusal: 'This step declares no output "branch": it declares pr_url.',
+        reason: "undeclared",
+      });
+      expect(recorded).toEqual([
+        {
+          sessionId: SECOND,
+          output: { key: "pr_url", value: "https://example.test/pr/1" },
+        },
+      ]);
+    });
+
+    it("refuses the output of a session that runs no step of a flow", async () => {
+      let token = "";
+      await sessions.create(newSession());
+      await sessions.start({ sessionId: FIRST }, (start) => {
+        token = start.env.VERDIKT_HOOK_TOKEN ?? "";
+        return Promise.resolve(null);
+      });
+
+      await expect(
+        receiver.deliverSessionOutput({ token, text: "pr_url=x" }),
+      ).resolves.toEqual({
+        accepted: false,
+        refusal:
+          "Only a step of a flow records outputs: this session runs none.",
+        reason: "undeclared",
+      });
+    });
+
+    it("counts the keys of each channel on its own", async () => {
+      const first = await opened();
+      const second = await opened();
+
+      for (let index = 0; index < 100; index += 1) {
+        first(`key_${String(index)}=v`);
+      }
+
+      expect(second("key_101=v")).toEqual({ accepted: true, refusal: null });
+    });
+
+    it("revokes its token once closed", async () => {
+      const channel = await sessions.commandChannel({
+        declared: null,
+        onAnswer: null,
+        onOutput: (output) => {
+          outputs.push(output);
+        },
+      });
+      const token = channel.env.VERDIKT_HOOK_TOKEN ?? "";
+
+      channel.close();
+
+      expect(receiver.admitted()).not.toContain(token);
+      expect(receiver.deliverOutput({ token, text: "a=b" })).toBe(
+        "unknown token",
+      );
+      expect(outputs).toEqual([]);
+    });
+
+    it("gives the command alone, and logs it, when the receiver cannot listen", async () => {
+      receiver.listen = () => Promise.reject(new Error("no port left"));
+
+      const channel = await sessions.commandChannel({
+        declared: null,
+        onAnswer: null,
+        onOutput: () => undefined,
+      });
+
+      expect(Object.keys(channel.env)).toEqual(["VERDIKT_COMMAND"]);
+      expect(bed.logger.messages("warn")).toContain(
+        "the hook receiver could not listen",
+      );
+      channel.close();
+    });
   });
 
   describe("the status of a session", () => {

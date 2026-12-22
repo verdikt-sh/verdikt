@@ -21,7 +21,15 @@ export type LoadOwnerKind =
   | "worktree-files"
   | "account-name"
   | "problem-report"
-  | "load";
+  | "load"
+  | "flow-step"
+  | "flow-suggest"
+  | "flow-refresh"
+  | "flow-notify"
+  | "flow-step-test"
+  | "mcp-server"
+  | "variant-clone"
+  | "lane-worktree";
 
 export interface LoadOwnedProcesses {
   owner: { kind: LoadOwnerKind; id: string };
@@ -86,6 +94,14 @@ const OWNER_RULE: Record<LoadOwnerKind, OwnerRule> = {
   "account-name": "app",
   "problem-report": "app",
   load: "app",
+  "flow-step": "by-cwd",
+  "flow-suggest": "app",
+  "flow-refresh": "by-cwd",
+  "flow-notify": "by-cwd",
+  "flow-step-test": "app",
+  "mcp-server": "by-cwd",
+  "variant-clone": "app",
+  "lane-worktree": "by-cwd",
 };
 
 const RULE_ORDER: Record<OwnerRule, number> = {

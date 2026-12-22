@@ -8,7 +8,9 @@ const AT = new Date("2026-11-16T10:00:00.000Z");
 const ROW: Selectable<SessionTable> = {
   id: "0190a3c2-7b1e-7c00-9000-000000000001",
   task_id: "0190a3c2-7b1e-7c00-8000-000000000001",
+  lane_id: "0193f5a0-7c1e-7a00-8000-0000000001a1",
   conversation_id: "4b1f6c1e-2c4d-4e5f-8a9b-0c1d2e3f4a5b",
+  resumed_conversation_id: "9c2e4d1a-5b6f-4a7c-8d9e-0f1a2b3c4d5e",
   title: "Fix the login",
   prompt: "Fix the login",
   state: "off",
@@ -23,6 +25,8 @@ const ROW: Selectable<SessionTable> = {
   pending_prompt: "/implement add a button",
   step_instruction: null,
   step_index: null,
+  step_env_json: null,
+  agent: "codex",
   last_active_at: AT,
   archived_at: AT,
   created_at: AT,
@@ -45,5 +49,10 @@ describe("SessionMapper", () => {
 
     expect(session.effort).toBe("high");
     expect(session.permissionMode).toBe("ask");
+  });
+
+  it("reads a session kept before agents were recorded, or with an agent it does not know, as a Claude session", () => {
+    expect(mapper.toDomain({ ...ROW, agent: null }).agent).toBe("claude");
+    expect(mapper.toDomain({ ...ROW, agent: "gemini" }).agent).toBe("claude");
   });
 });

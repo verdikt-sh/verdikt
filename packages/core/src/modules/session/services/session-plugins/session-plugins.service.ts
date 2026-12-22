@@ -39,6 +39,11 @@ export class SessionPluginsService {
     };
   }
 
+  public async commandEnv(): Promise<Record<string, string>> {
+    const agent = await this.agentPlugin();
+    return agent === null ? {} : { [AGENT_COMMAND_VARIABLE]: agent.command };
+  }
+
   private async agentPlugin(): Promise<WrittenAgentPlugin | null> {
     try {
       return await this.agent.ensure();
