@@ -100,7 +100,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await sql`truncate document, comment, comment_thread, task, sync_counter,
+  await sql`truncate document, comment, comment_thread, task, task_activity, sync_counter,
     sync_client, sync_refused_mutation`.execute(db);
   blobs = new InMemoryBlobStoreAdapter();
   sync = new SyncRepository(db);
