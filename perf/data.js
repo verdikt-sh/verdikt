@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797975570847,
+  "lastUpdate": 1797975733519,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -59836,6 +59836,624 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 443.9796000000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3cb0b659ec9a4626ed505c23e4f749c7cd57f8a3",
+          "message": "refactor(flow): fold the unreleased flow migrations and tighten their schema (#506)\n\n**Now:** flows came with 30 SQLite migrations (0061–0090) and a run\nsnapshot with 20 JSON versions, none of them released. Several\nreferences have no foreign key or index, one corrupt JSON column makes\nevery run of a task unreadable, the server turns a run status it does\nnot know into `running`, and the server purge recomputes its whole\nwindow at each batch of 5,000 rows.\n**After:** 3 migrations with the same final schema plus the keys and\nindexes below. The snapshot is at version 3. A corrupt run is set aside\non its own. An unknown status is kept as it came. The purge is linear.\n\n## Review map\n\n**+ added**\n- `packages/db/src/sqlite/migrations/0061-create-flow-tables.ts`: every\nflow table, with its final columns, keys and indexes\n-\n`packages/db/src/sqlite/migrations/0062-copy-flow-run-chains-and-sessions.ts`,\n`0063-replace-flow-run-chain-and-session.ts`\n-\n`packages/core/src/modules/task-activity/mappers/task-activity.mapper.spec.ts`\n\n**~ changed (read these)**\n- `packages/core/src/modules/flow/mappers/flow-snapshot.mapper.ts`,\n`flow-snapshot-flow.mapper.ts`, `flow-snapshot-step.mapper.ts`,\n`flow-run-step.mapper.ts`: snapshot folded to v1 → v2 → v3\n- `packages/core/src/modules/flow/mappers/flow-run.mapper.ts`,\n`database/flow-run/flow-run.repository.ts`: `FLOW_RUN.UNREADABLE`\n- `packages/server-contract/src/sync.contract.ts`,\n`packages/db/src/postgres/migrations/0028-create-task-activity.ts`: run\nstatus, `task_activity → task` key\n- `apps/server/src/storage/database/leaving-rows.repository.ts`: linear\npurge\n- `docs/adr/0202`, `0204`, `0210`, `0227`, `0228`: migration numbers and\nsnapshot versions corrected in place (facts, not decisions)\n\n<details><summary>~ changed, mechanical</summary>\n\n- `packages/db/src/sqlite/sqlite.migrations.ts`,\n`sqlite.migrations.spec.ts`\n- `packages/db/src/sqlite/migrations/0091-add-member-directory-email.ts`\n→ `0064-add-member-directory-email.ts` (renamed only)\n- `packages/core/src/test-utils/script-testing.ts`,\n`variant-testing.ts`, and the specs that now seed the task or the run a\nnew key points to\n- `packages/core/src/libs/exceptions/exception.codes.ts`,\n`flow.exceptions.ts`, `log-messages.catalog.ts`\n- `packages/sdk/src/exception-codes.ts`, `apps/web/src/lib/messages.ts`:\nthe new code is published, and the page gets the message that\n`Record<ExceptionCode, Message>` requires\n- server specs and e2e: `stored-kinds.spec.ts`,\n`task-activity-save.mutation.spec.ts`, `sync-push.e2e.spec.ts`,\n`sync-fixtures.ts`\n</details>\n\n**− removed**\n- `packages/db/src/sqlite/migrations/0061-create-flow-run-records.ts` …\n`0090-add-flow-run-step-workflow-run.ts` (30 files)\n-\n`packages/core/src/modules/flow/mappers/flow-snapshot-versions.mapper.ts`\n\n## Domain\n\nBefore (main, after 0090):\n\n```mermaid\nerDiagram\n  task ||--o{ flow_run : \"task_id (no key)\"\n  flow_run ||--o{ flow_run : \"parent_run_id (no key)\"\n  flow_run ||--o{ flow_run_step : \"run_id CASCADE\"\n  flow_run ||--o{ flow_event : \"run_id CASCADE\"\n  flow_run ||--o{ step_script_run : \"run_id CASCADE\"\n  flow_run ||--o{ lane_worktree : \"run_id (no key)\"\n  task ||--o{ new_flow : \"task_id (no key)\"\n  task ||--o{ flow_change : \"task_id (no key)\"\n  lane_worktree ||--o{ session : \"lane_id (no key)\"\n  task ||--|| task_activity_pg : \"id (no key, server)\"\n```\n\nAfter:\n\n```mermaid\nerDiagram\n  task ||--o{ flow_run : \"task_id (no key, see decisions) UNIQUE(task_id, run_key)\"\n  flow_run ||--o{ flow_run : \"parent_run_id CASCADE\"\n  flow_run ||--o{ flow_run_step : \"run_id CASCADE\"\n  flow_run ||--o{ flow_event : \"run_id CASCADE\"\n  flow_run ||--o{ step_script_run : \"run_id CASCADE\"\n  flow_run ||--o{ lane_worktree : \"run_id NO ACTION\"\n  task ||--o{ new_flow : \"task_id NO ACTION\"\n  task ||--o{ flow_change : \"task_id NO ACTION\"\n  lane_worktree ||--o{ session : \"lane_id (no key, see decisions)\"\n  task ||--|| task_activity_pg : \"id NO ACTION (server)\"\n```\n\n<details><summary>SQLite schema dump, main after 0090 vs this branch\nafter 0063 (only difference)</summary>\n\n```diff\n+ flow_change:   fk task_id -> task.id NO ACTION; idx flow_change_task_id_index(task_id)\n+ flow_run:      fk parent_run_id -> flow_run.id CASCADE\n+                idx flow_run_flow_name_index, flow_run_parent_run_id_index, flow_run_status_index\n- flow_run:      idx flow_run_task_id_index(task_id)\n+ flow_run:      unique flow_run_task_key_unique(task_id, run_key)\n+ lane_worktree: fk run_id -> flow_run.id NO ACTION\n+ new_flow:      fk task_id -> task.id NO ACTION; idx new_flow_task_id_index(task_id)\n+ step_script_run: idx step_script_run_status_index(status)\n```\nEvery table, column, type, default and other index is identical.\n</details>\n\n## Technical decisions\n\n**Migrations**\n- **Three migrations, not one.** 0061 renames the old `flow_run` to\n`flow_run_chain` and creates every flow table with its final shape. 0062\ncopies the old chains and the sessions. 0063 drops `flow_run_chain` and\nswaps the new `session` in. The session table still has to be rebuilt,\nbecause its `unique(conversation_id)` from 0012 (released) is gone\n(ADR-0210), and SQLite cannot drop a constraint.\n`0091-add-member-directory-email` (#360, unreleased) becomes\n`0064-add-member-directory-email` unchanged, since\n`migration-list-is-ordered` refuses a gap. The next migration is 0065.\n- **The snapshot is folded to version 3, not 1.** Versions 1 and 2 may\nsit in released databases (v0.8.0), so they still read. Every version\nfrom 3 to 20 existed only on dev builds, so version 3 is now the final\nshape. Its fields have no defaults: every key is required.\n- **Dev databases that ran the old 0061–0090 must be reset.** Their\n`kysely_migration` names migrations that no longer exist. Postgres\n`0028-create-task-activity` was edited in place for the same reason: no\nserver release holds it.\n\n**Foreign keys**\n- **`flow_run.parent_run_id` CASCADE.** A child run exists only through\nits parent's flow step (ADR-0228), so it goes with the parent.\n- **`lane_worktree.run_id`, `new_flow.task_id`, `flow_change.task_id` NO\nACTION.** Nothing deletes these parents today: a task is archived, not\ndeleted. If a delete ever comes, it must decide what happens to these\nrows rather than lose them silently.\n- **No key on `flow_run.task_id`.** `TaskCreationService` saves the run\nand its sessions before the task row, so a key fails at task creation.\nFollow-up: save the task before its run, then add the key.\n- **No key on `session.lane_id`.** A removed lane is deleted while its\nsessions stay. Follow-up: keep a removed lane as a row in an ended\nstate, then add the key.\n- **Postgres `task_activity.id → task.id`.** It is safe for sync\nordering: the server never hard-deletes a task (soft delete), and the\nsync parent check refuses a push before writing (`PARENT_NOT_FOUND`), as\nfor `comment` and `document`, which already reference `task.id`.\n\n**Indexes**\n- **`UNIQUE(task_id, run_key)`.** The key stays `r${runs of the task +\n1}`. Two starts of the same task at the same time now fail on the\nconstraint instead of writing two `r3`.\n- **Known limit:** a run left out because it cannot be read (below) is\nnot counted, so the next start of that task collides with this\nconstraint and fails. The error is visible, never a silent overwrite.\n\n**Robustness**\n- **One corrupt JSON column no longer breaks every run.**\n- Each JSON column is parsed through one helper: `flow_ref`,\n`flow_source`, `flow_snapshot` and `kept_results`, and on each step\n`output_json`, `input_json`, `answer_json` and `merge_json`. When a\ncolumn fails to parse, the helper throws `FLOW_RUN.UNREADABLE`, which\nnames the run and the column.\n- The lists (`findAll`, `ofTasks`, `unfinished`…) leave that run out and\nlog `a flow run could not be read and is left out` (in the diagnostics\ncatalog). Every other run stays readable.\n  - `getById` and `bySessionId` throw the error for that run only.\n- **The server purge is linear.**\n- Before, each batch recomputed `row_number()` and a running byte sum\nover every stored row. Now the count of leaving rows is computed once.\nEach batch then deletes the `min(left, 5000)` oldest rows by `(date,\ntable, ctid)`. Because the leaving rows are always the oldest end of\nthat same order, it deletes the same rows.\n- On Postgres, the batch uses the `(org_id, date)` indexes of\n`friction`, `skill_use` and `flow_step_start`.\n- Known limit: `member_load_hour` (no org scope) has no index on `hour`\nalone, so it is a sorted scan, still once per batch.\n\n**Contract**\n- **`task.create` and `session.create` are unchanged.** They ship in the\nsame bundle as the host, so the page and the host never disagree\n(ADR-0005). CODING_STANDARDS keeps a contract change to what a feature\nneeds, and none needs this one.\n- **An unknown run status is kept as it came.**\n- Before, `activityRunStatusSchema.catch(\"running\")` stored a status a\nnewer app sends (for instance a future `paused`) as `running`. Every\nother member then saw a run as running when it was not, and the real\nvalue was lost.\n- Now the schema is a bounded string (1 to 32 characters). The\n`run_status` CHECK of `task_activity` is dropped, and the server stores\nthe value as is. This mirrors how ADR-0124 keeps an unknown visibility.\n- An app that does not know the status shows the activity without its\nflow block (`runStatusOf` already maps an unknown status to `null`). An\napp that knows it shows it.\n\n**Not changed**\n- **`flow_event`** is written and never read. It is left as is and\ntracked in #428.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-22T22:21:41+01:00",
+          "tree_id": "4593810f3ce9c3d1f1b06dcc7d75ceb507f93404",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/3cb0b659ec9a4626ed505c23e4f749c7cd57f8a3"
+        },
+        "date": 1797975732162,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 24232,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 350011,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 763.7,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 352,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 11,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 388,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 808.7000000000116,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 17.094875000000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 2628.484458,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 690.8,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 488.9,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 546.3,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 49.46491599999899,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 7.44,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.22670800000000213,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 1.5783330000000149,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.381292000000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.3814580000000092,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 10.534334000000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.26683300000001964,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.9544999999999959,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.19379200000000196,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 1.1368750000000034,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 4.787707999999981,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 0.9861659999999972,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.8093340000000069,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.6833330000000046,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 2.9541250000000048,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 8.564125000000018,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 1.2009579999999858,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.29258299999997917,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 79.473625,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in generated (one run)",
+            "value": 4.264875000000075,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in words (one run)",
+            "value": 2.6275829999999587,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in generated (one run)",
+            "value": 7.006582999999978,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in words (one run)",
+            "value": 4.000750000000039,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in generated (one run)",
+            "value": 4.32000000000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in words (one run)",
+            "value": 4.464083000000073,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in generated (one run)",
+            "value": 1.5884169999999358,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in words (one run)",
+            "value": 2.3935000000000173,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in generated (one run)",
+            "value": 3.5373749999999973,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in words (one run)",
+            "value": 3.220874999999978,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in generated (one run)",
+            "value": 14.765749999999912,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in words (one run)",
+            "value": 6.645666000000006,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in generated (one run)",
+            "value": 10.392207999999982,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in words (one run)",
+            "value": 2.221916999999962,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in generated (one run)",
+            "value": 6.331250000000068,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in words (one run)",
+            "value": 4.810207999999989,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in generated (one run)",
+            "value": 9.271333000000027,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in words (one run)",
+            "value": 7.398416999999995,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in generated (one run)",
+            "value": 4.875792000000047,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in words (one run)",
+            "value": 5.4799580000000105,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of @ (one run)",
+            "value": 56.92383300000006,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of letters (one run)",
+            "value": 54.855875000000026,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of log lines (one run)",
+            "value": 88.79091699999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of nested folders (one run)",
+            "value": 56.072499999999934,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of quoted nested folders (one run)",
+            "value": 58.88779199999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated addresses (one run)",
+            "value": 53.774625000000015,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated apostrophes (one run)",
+            "value": 52.05475000000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated labels (one run)",
+            "value": 48.816332999999986,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of words that start like the values (one run)",
+            "value": 86.87512499999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 153.19999999995343,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 6,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 95,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 741.0999999999767,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 149.79999999998836,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 43.800000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 42.4000000001397,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 42.59999999997672,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 157.09999999997672,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 0.9438099999999967,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 282.705078125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 2.900000000023283,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 5.600000000093132,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 16.899999999906868,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 45,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 1,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 2,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 1,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 2,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 672,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 928,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 460.05842699999994,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
