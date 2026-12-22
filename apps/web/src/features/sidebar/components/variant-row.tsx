@@ -1,6 +1,10 @@
 import { Link } from "@tanstack/react-router";
 
 import { VariantDot } from "~/components/variant-dot";
+import {
+  AttentionMarks,
+  useRowAttention,
+} from "~/features/sidebar/components/attention-marks";
 import { LaneEnd } from "~/features/sidebar/components/lane-end";
 import { RowAgent } from "~/features/sidebar/components/row-agent";
 import { namedWithAgent, type TreeRow } from "~/features/sidebar/lib/tree-rows";
@@ -75,6 +79,7 @@ function VariantLabel({ row }: { row: VariantRowProps["row"] }) {
 
 export function VariantRow({ row, selected }: VariantRowProps) {
   const name = namedWithAgent(row);
+  const attention = useRowAttention(row.attention);
   return (
     <div
       id={`row-${row.key}`}
@@ -105,6 +110,7 @@ export function VariantRow({ row, selected }: VariantRowProps) {
       ) : (
         <LaneEnd worktree={row.worktree} />
       )}
+      <AttentionMarks attention={attention} />
     </div>
   );
 }

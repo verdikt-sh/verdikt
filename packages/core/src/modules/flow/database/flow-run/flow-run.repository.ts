@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { EventBus } from "@nestjs/cqrs";
 import type { AggregateID } from "@repo/core/libs/ddd/entity.base";
 import type { FlowRunRepositoryPort } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import {
@@ -25,6 +26,7 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
   public constructor(
     @Inject(FLOW_DB) private readonly db: FlowDb,
     stepIds: StepIdDomainService,
+    private readonly events: EventBus,
   ) {
     this.#mapper = new FlowRunMapper(stepIds);
   }
@@ -139,6 +141,7 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
     if (all.length === 0) {
       return;
     }
+    const ends = all.flatMap((run) => run.endsToTell());
     const written = all.map((run) => ({
       ...this.#mapper.toPersistence(run),
       takenBack: run.takenBack,
@@ -210,6 +213,7 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
     for (const run of all) {
       run.saved();
     }
+    this.events.publishAll(ends);
   }
 
   public async delete(run: FlowRunAggregate): Promise<boolean> {

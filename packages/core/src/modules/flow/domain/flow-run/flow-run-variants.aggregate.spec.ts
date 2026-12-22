@@ -189,6 +189,25 @@ describe("FlowRunAggregate, a variant step", () => {
     expect(run.variantPhase()).toBeNull();
   });
 
+  it("tells the failure of a variant once the run holds on it, and not while the variant is set aside", () => {
+    const run = launched(TRY, PICK, SHIP);
+    ready(run);
+    run.saved();
+
+    ended(run, { seq: 1, status: "failed" });
+
+    expect(run.endsToTell()).toStrictEqual([]);
+    run.saved();
+
+    setAside(run, 1);
+
+    expect(
+      run
+        .endsToTell()
+        .map(({ props }) => ("step" in props ? props.step : null)),
+    ).toStrictEqual(["try"]);
+  });
+
   it("fails the step, held, when the start snapshot cannot be taken, and asks for it again on Retry", () => {
     const run = launched(TRY, PICK, SHIP);
 

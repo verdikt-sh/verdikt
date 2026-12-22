@@ -102,7 +102,7 @@ function renderRow(
     { expanded: new Set() },
   );
   if (row?.kind !== "task") throw new Error("no task row");
-  row.stepsWaiting = stepsWaiting;
+  row.steps = { ...row.steps, steps: stepsWaiting };
   const rootRoute = createRootRoute({
     component: () => (
       <div role="tree">

@@ -1308,7 +1308,7 @@ describe("a task whose flow waits on a suspended step", () => {
       runs: [run()],
     });
 
-    expect(waiting).toMatchObject({ stepsWaiting: 1 });
-    expect(quiet).toMatchObject({ stepsWaiting: 0 });
+    expect(waiting).toMatchObject({ steps: { steps: 1 } });
+    expect(quiet).toMatchObject({ steps: { steps: 0 } });
   });
 });

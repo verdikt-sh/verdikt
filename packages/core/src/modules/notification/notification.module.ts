@@ -1,6 +1,7 @@
 import { type DynamicModule, Module } from "@nestjs/common";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import {
   DelegatedNotifierAdapter,
   type NotifierDelegates,
@@ -48,6 +49,7 @@ export class CoreNotificationModule {
     return {
       module: CoreNotificationModule,
       imports: [
+        CoreFlowModule,
         CorePreferenceModule,
         CoreSessionModule,
         CoreTaskModule,

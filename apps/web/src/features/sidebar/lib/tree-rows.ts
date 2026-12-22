@@ -13,9 +13,14 @@ import {
   type VariantsRowKey,
 } from "~/features/sidebar/lib/row-keys";
 import {
+  type RunAttention,
+  runIsOn,
+  runsAttention,
+  type StepsAttention,
+} from "~/features/sidebar/lib/run-attention";
+import {
   type PhaseRow,
   type RunsShown,
-  runIsOn,
   runRows,
 } from "~/features/sidebar/lib/run-rows";
 import type { AgentLabel } from "~/lib/agent";
@@ -58,7 +63,7 @@ export type TreeRow =
       task: Task;
       expanded: boolean;
       worktreeFailed: boolean;
-      stepsWaiting: number;
+      steps: StepsAttention;
       off: boolean;
       setSize: number;
       posInSet: number;
@@ -71,6 +76,7 @@ export type TreeRow =
       run: TaskRun;
       numbered: boolean;
       expanded: boolean;
+      attention: RunAttention | null;
       setSize: number;
       posInSet: number;
     }
@@ -103,6 +109,7 @@ export type TreeRow =
       step: SubStep;
       kept: boolean;
       expanded: boolean | null;
+      attention: RunAttention | null;
       setSize: number;
       posInSet: number;
     }
@@ -119,6 +126,7 @@ export type TreeRow =
       colour: VariantColour | null;
       open: VariantOpen;
       worktree: string | null;
+      attention: RunAttention;
     } & RunChild)
   | {
       kind: "new-session";
@@ -192,12 +200,6 @@ export function rowHeight(row: TreeRow): number {
 
 export function isArrowKey(key: string): key is ArrowKey {
   return ARROW_KEYS.has(key);
-}
-
-function stepsWaiting(runs: readonly TaskRun[]): number {
-  return runs
-    .flatMap((run) => run.steps)
-    .filter((step) => step.status === "suspended").length;
 }
 
 function worktreeFailed(task: Task): boolean {
@@ -276,7 +278,7 @@ function taskRows(
     key: taskRowKey(task.id),
     task,
     worktreeFailed: worktreeFailed(task),
-    stepsWaiting: stepsWaiting(runs.runs),
+    steps: runsAttention(runs.runs),
     off,
     ...position,
   };

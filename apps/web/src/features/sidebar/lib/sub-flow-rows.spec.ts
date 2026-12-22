@@ -511,3 +511,140 @@ describe("a workflow: step in the sidebar", () => {
     });
   });
 });
+
+const careful = {
+  label: "careful",
+  rank: 1,
+  status: "running" as const,
+  kept: null,
+  skill: null,
+  model: null,
+  dir: null,
+  documents: null,
+  seq: 1,
+  budget: null,
+  budgetReached: false,
+  failure: null,
+  worktree: null,
+};
+
+function waitingSub(status: TaskRunStep["status"] = "suspended") {
+  const base = sub({ status: "waiting" });
+  return {
+    ...base,
+    steps: base.steps.map((step) =>
+      step.stepId === "check" ? { ...step, status } : step,
+    ),
+  };
+}
+
+function attentionAt(rows: readonly TreeRow[], key: string) {
+  const row = rowOf(rows, key);
+  if (row?.kind === "task") return row.steps;
+  if (row?.kind === "run" || row?.kind === "step" || row?.kind === "variant") {
+    return row.attention;
+  }
+  throw new Error(`no row ${key} that carries attention`);
+}
+
+describe("a step that needs you deep in a run", () => {
+  it("counts on the task row when the task is folded", () => {
+    const [, row] = toTreeRows([flowTask], {
+      expanded: new Set(),
+      runs: [run(waitingSub())],
+    });
+
+    expect(row).toMatchObject({ kind: "task", steps: { steps: 1 } });
+  });
+
+  it("counts on the folded run row, and on nothing once the run is open", () => {
+    const folded = toTreeRows([flowTask], {
+      expanded,
+      folded: new Set([RUN]),
+      runs: [run(waitingSub())],
+    });
+    const open = toTreeRows([flowTask], {
+      expanded,
+      runs: [run(waitingSub())],
+    });
+
+    expect(attentionAt(folded, RUN)).toMatchObject({ steps: 1 });
+    expect(attentionAt(open, RUN)).toBeNull();
+    expect(attentionAt(open, FINAL)).toBeNull();
+  });
+
+  it("counts on the folded flow: step, with the sessions of its child run", () => {
+    const rows = toTreeRows([flowTask], {
+      expanded,
+      folded: new Set([FINAL]),
+      runs: [run(waitingSub())],
+    });
+
+    expect(attentionAt(rows, FINAL)).toMatchObject({
+      steps: 1,
+      failed: false,
+      sessions: [{ id: "open-pr" }],
+    });
+  });
+
+  it("counts on the variant whose child run waits", () => {
+    const step = {
+      ...finalStep(waitingSub()),
+      stepId: "try",
+      variants: [careful],
+    };
+    const rows = toTreeRows([flowTask], {
+      expanded,
+      runs: [run(null, { steps: [step] })],
+    });
+
+    expect(attentionAt(rows, FINAL)).toMatchObject({ steps: 1 });
+  });
+
+  it("marks a failed sub-step on the task and the folded run while the run goes on, never once it is over", () => {
+    const failed = run(waitingSub("failed"));
+    const on = toTreeRows([flowTask], {
+      expanded,
+      folded: new Set([RUN]),
+      runs: [failed],
+    });
+    const over = toTreeRows([flowTask], {
+      expanded,
+      folded: new Set([RUN]),
+      runs: [{ ...failed, status: "canceled" }],
+    });
+
+    expect(attentionAt(on, "task:f")).toMatchObject({ failed: true });
+    expect(attentionAt(on, RUN)).toMatchObject({ failed: true });
+    expect(attentionAt(over, "task:f")).toMatchObject({ failed: false });
+    expect(attentionAt(over, RUN)).toMatchObject({ failed: false });
+  });
+
+  it("marks a variant stopped at its budget like a failure", () => {
+    const step = {
+      ...finalStep(null),
+      stepId: "try",
+      variants: [{ ...careful, budgetReached: true }],
+    };
+    const [, row] = toTreeRows([flowTask], {
+      expanded: new Set(),
+      runs: [run(null, { steps: [step] })],
+    });
+
+    expect(row).toMatchObject({ steps: { failed: true } });
+  });
+
+  it("counts nothing for a step kept from an earlier run", () => {
+    const kept = {
+      ...finalStep(waitingSub("failed")),
+      kept: true,
+      status: "suspended" as const,
+    };
+    const [, row] = toTreeRows([flowTask], {
+      expanded: new Set(),
+      runs: [run(null, { steps: [kept] })],
+    });
+
+    expect(row).toMatchObject({ steps: { steps: 0, failed: false } });
+  });
+});

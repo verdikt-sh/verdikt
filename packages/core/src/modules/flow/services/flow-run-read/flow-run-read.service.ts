@@ -4,6 +4,7 @@ import {
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowRunLaneViewService } from "@repo/core/modules/flow/services/flow-run-lane-view/flow-run-lane-view.service";
 import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
 import type {
@@ -19,6 +20,7 @@ export class FlowRunReadService {
     @Inject(FLOW_RUN_REPOSITORY) private readonly runs: FlowRunRepositoryPort,
     private readonly views: FlowRunViewService,
     private readonly laneViews: FlowRunLaneViewService,
+    private readonly references: FlowReferenceDomainService,
   ) {}
 
   public async taskRuns(taskIds: readonly string[]): Promise<TaskRunView[]> {
@@ -47,6 +49,14 @@ export class FlowRunReadService {
     return { run: await this.viewOf(run, seq), seq, taskId: run.taskId };
   }
 
+  public async trailOf({ runId, seq }: RunStepInput): Promise<string[]> {
+    const run = await this.runs.getById(runId);
+    if (run === null) {
+      return [];
+    }
+    return run.parent() === null ? [] : this.labelsUp(run, seq);
+  }
+
   public async viewOf(
     run: FlowRunAggregate,
     seq: number,
@@ -54,5 +64,23 @@ export class FlowRunReadService {
     const runId = run.parent()?.runId ?? null;
     const parent = runId === null ? null : await this.runs.getById(runId);
     return this.views.of(run, { seq, parent });
+  }
+
+  private async labelsUp(
+    run: FlowRunAggregate,
+    seq: number,
+  ): Promise<string[]> {
+    const item = run.stepAt(seq)?.item ?? null;
+    const here =
+      item === null
+        ? (run.path().snapshotStep(seq)?.id ?? null)
+        : this.references.labelOf(item.value);
+    const parent = run.parent();
+    const top = parent === null ? null : await this.runs.getById(parent.runId);
+    const above =
+      top === null || parent === null
+        ? []
+        : await this.labelsUp(top, parent.seq);
+    return here === null ? above : [...above, here];
   }
 }

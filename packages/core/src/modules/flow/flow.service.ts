@@ -345,6 +345,10 @@ export class FlowService implements OnApplicationBootstrap {
     return this.reads.runStep(input);
   }
 
+  public trailOf(input: RunStepInput): Promise<string[]> {
+    return this.reads.trailOf(input);
+  }
+
   public enterOutput(input: EnterOutputInput): Promise<boolean> {
     return this.stepOutputs.entered(input);
   }
@@ -403,6 +407,11 @@ export class FlowService implements OnApplicationBootstrap {
   ): Promise<FlowStepOf | null> {
     const run = await this.runs.bySessionId(sessionId);
     return run === null ? null : this.views.stepOf(run, seq);
+  }
+
+  public async movedOnFrom(sessionId: string): Promise<boolean> {
+    const run = await this.runs.bySessionId(sessionId);
+    return run?.movedOnFrom(sessionId) === true;
   }
 
   public async next({

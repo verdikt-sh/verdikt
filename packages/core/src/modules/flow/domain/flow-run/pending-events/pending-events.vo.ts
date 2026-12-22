@@ -32,6 +32,11 @@ export interface StartedStep extends StepStartPayload {
   seq: number;
 }
 
+export interface PendingEnds {
+  failed: number | null;
+  finished: { status: RunStatus; at: Date } | null;
+}
+
 export class PendingEventsVO extends ValueObject<PendingEventsProps> {
   public static none(): PendingEventsVO {
     return new PendingEventsVO({ events: [], takenBack: [] });
@@ -43,6 +48,23 @@ export class PendingEventsVO extends ValueObject<PendingEventsProps> {
 
   public get takenBack(): readonly TakenBackStep[] {
     return this.props.takenBack;
+  }
+
+  public ends(): PendingEnds {
+    const failed = this.props.events.find(
+      ({ content }) =>
+        content.type === "step-result" && content.payload.status === "failed",
+    );
+    const finish = this.props.events.findLast(
+      ({ content }) => content.type === "finish",
+    );
+    return {
+      failed: failed?.seq ?? null,
+      finished:
+        finish?.content.type === "finish"
+          ? { status: finish.content.payload.status, at: finish.at }
+          : null,
+    };
   }
 
   public with(input: RecordInput): PendingEventsVO {

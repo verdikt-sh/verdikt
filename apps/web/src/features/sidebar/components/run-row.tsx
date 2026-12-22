@@ -1,5 +1,9 @@
 import { ArrowRightLeft, ChevronRight } from "lucide-react";
 
+import {
+  AttentionMarks,
+  useRowAttention,
+} from "~/features/sidebar/components/attention-marks";
 import type { TreeRow } from "~/features/sidebar/lib/tree-rows";
 import { runNumberLabel } from "~/lib/run-again";
 import { stepPlace } from "~/lib/run-status";
@@ -13,6 +17,7 @@ type RunRowProps = {
 export function RunRow({ row, selected, drop }: RunRowProps) {
   const name = `/${row.run.flowName}`;
   const place = stepPlace(row.run.stepIndex, row.run.stepCount);
+  const attention = useRowAttention(row.attention);
   return (
     <div
       id={`row-${row.key}`}
@@ -45,6 +50,7 @@ export function RunRow({ row, selected, drop }: RunRowProps) {
         {row.numbered ? `${runNumberLabel(row.run.number)} · ` : null}
         {place}
       </span>
+      <AttentionMarks attention={attention} />
     </div>
   );
 }

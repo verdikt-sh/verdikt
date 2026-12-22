@@ -2,6 +2,10 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 
 import { StatusGlyph } from "~/components/status-glyph";
+import {
+  AttentionMarks,
+  useRowAttention,
+} from "~/features/sidebar/components/attention-marks";
 import { RowAgent } from "~/features/sidebar/components/row-agent";
 import { namedWithAgent, type TreeRow } from "~/features/sidebar/lib/tree-rows";
 import { statusLook } from "~/lib/run-status";
@@ -14,6 +18,7 @@ type StepRowProps = {
 
 export function StepRow({ row, selected, drop }: StepRowProps) {
   const name = namedWithAgent(row);
+  const attention = useRowAttention(row.attention);
   return (
     <div
       id={`row-${row.key}`}
@@ -65,6 +70,7 @@ export function StepRow({ row, selected, drop }: StepRowProps) {
           kept
         </span>
       ) : null}
+      <AttentionMarks attention={attention} />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 /* oxlint-disable max-lines -- every command of a flow run changes its private state and pending events, and verdikt-ddd forbids a base class to split it; a split waits for its own design */
 import { Entity } from "@repo/core/libs/ddd/entity.base";
 import type { FlowEventVO } from "@repo/core/modules/flow/domain/flow-run/flow-event/flow-event.vo";
+import { FlowRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-ended.event";
 import type {
   AdvanceInput,
   Answered,
@@ -37,6 +38,7 @@ import type {
   LeaveLaneOutInput,
   WorkStartInput,
 } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
+import { FlowStepFailedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-failed.event";
 import { PendingEventsVO } from "@repo/core/modules/flow/domain/flow-run/pending-events/pending-events.vo";
 import { RunPathVO } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
 import { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
@@ -1060,6 +1062,43 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
 
   public saved(): void {
     this.#pending = PendingEventsVO.none();
+  }
+
+  public movedOnFrom(sessionId: string): boolean {
+    const step =
+      this.props.steps.findLast((played) => played.sessionId === sessionId) ??
+      null;
+    return step !== null && (this.isOver() || step.endedAt !== null);
+  }
+
+  public endsToTell(): (FlowStepFailedEvent | FlowRunEndedEvent)[] {
+    const { failed, finished } = this.#pending.ends();
+    const said = {
+      runId: this.id,
+      taskId: this.taskId,
+      flow: this.snapshot.name,
+    };
+    if (finished !== null) {
+      const { status, at } = finished;
+      const last = this.currentStep();
+      return this.props.parent === null &&
+        last !== null &&
+        (status === "success" || status === "failed")
+        ? [new FlowRunEndedEvent({ ...said, seq: last.seq, status, at })]
+        : [];
+    }
+    const step = failed === null ? null : this.path().snapshotStep(failed);
+    if (failed === null || step === null || this.props.status !== "waiting") {
+      return [];
+    }
+    return [
+      new FlowStepFailedEvent({
+        ...said,
+        seq: failed,
+        step: step.id,
+        failure: this.stepAt(failed)?.failure ?? null,
+      }),
+    ];
   }
 
   public advance({

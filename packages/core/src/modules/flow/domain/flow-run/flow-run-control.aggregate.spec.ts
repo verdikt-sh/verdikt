@@ -1,4 +1,6 @@
+import { FlowRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-ended.event";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { FlowStepFailedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-failed.event";
 import type {
   FlowSnapshot,
   SnapshotStep,
@@ -416,5 +418,95 @@ describe("FlowRunAggregate, paused or stopped", () => {
 
     expect(run.stepAt(1)?.status).toBe("failed");
     expect(run.status).toBe("canceled");
+  });
+});
+
+describe("FlowRunAggregate, the ends it tells once saved", () => {
+  it("tells nothing when a step ends and the next one starts", () => {
+    const run = launched(skill("plan"), script("check"));
+
+    run.advance({ fromSeq: 0, nextSessionId: null, at: HANDED });
+
+    expect(run.endsToTell()).toEqual([]);
+  });
+
+  it("tells a step that failed and holds the run, once", () => {
+    const run = onScript(skill("ship"));
+
+    run.scriptEnded({
+      seq: 1,
+      status: "failed",
+      nextSessionId: "session-2",
+      outputs: {},
+      at: ENDED,
+    });
+
+    expect(run.endsToTell()).toEqual([
+      new FlowStepFailedEvent({
+        runId: "run-1",
+        taskId: "task-1",
+        seq: 1,
+        flow: "ship",
+        step: "check",
+        failure: run.stepAt(1)?.failure ?? null,
+      }),
+    ]);
+    run.saved();
+    expect(run.endsToTell()).toEqual([]);
+  });
+
+  it("tells the end of a run that finished, and not the step that finished it", () => {
+    const run = onScript();
+
+    run.scriptEnded({
+      seq: 1,
+      status: "success",
+      nextSessionId: null,
+      outputs: {},
+      at: ENDED,
+    });
+
+    expect(run.endsToTell()).toEqual([
+      new FlowRunEndedEvent({
+        runId: "run-1",
+        taskId: "task-1",
+        seq: 1,
+        flow: "ship",
+        status: "success",
+        at: ENDED,
+      }),
+    ]);
+  });
+
+  it("tells nothing of a run the user stopped", () => {
+    const run = onScript();
+
+    run.cancel(ENDED);
+
+    expect(run.endsToTell()).toEqual([]);
+  });
+
+  it("tells nothing of the end of a child run, whose step in the parent goes on", () => {
+    const run = FlowRunAggregate.start({
+      id: "child-1",
+      taskId: "task-1",
+      parent: { runId: "run-1", seq: 2 },
+      sessionId: null,
+      ref: { level: "project", repoPath: "/code/platform", name: "check" },
+      source: { kind: "working-tree" },
+      snapshot: snapshotOf([script("check")]),
+      at: LAUNCHED,
+    });
+
+    run.scriptEnded({
+      seq: 0,
+      status: "success",
+      nextSessionId: null,
+      outputs: {},
+      at: ENDED,
+    });
+
+    expect(run.status).toBe("success");
+    expect(run.endsToTell()).toEqual([]);
   });
 });

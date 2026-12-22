@@ -12,7 +12,9 @@ import {
 import { FlowAskClosedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-ask-closed.event";
 import { FlowAskOpenedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-ask-opened.event";
 import { FlowBudgetReachedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-budget-reached.event";
+import { FlowRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-ended.event";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
+import { FlowStepFailedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-failed.event";
 import { FlowStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-started.event";
 import { FlowStepSuspendedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-suspended.event";
 import { IN_APP_ANSWERER } from "@repo/core/modules/flow/domain/flow/answerer.types";
@@ -912,6 +914,51 @@ describe("FlowService", () => {
     ).resolves.toBe(false);
     expect(steps).toHaveBeenCalledTimes(1);
     await expect(sessionsOfTask()).resolves.toHaveLength(2);
+  });
+
+  it("tells a step session moved on once its reply hands over, and not while its step waits for you", async () => {
+    const flows = bed.module.get(FlowService);
+    await expect(flows.movedOnFrom(SESSION_ID)).resolves.toBe(false);
+    await launch("/ship add a button");
+
+    await expect(flows.movedOnFrom(SESSION_ID)).resolves.toBe(false);
+    await flows.replyEnded(doneAt(0));
+
+    await expect(flows.movedOnFrom(SESSION_ID)).resolves.toBe(true);
+    const nextId = await nextSessionOf();
+    await expect(flows.movedOnFrom(nextId)).resolves.toBe(false);
+    await flows.replyEnded({ ...doneAt(1, nextId), lastAssistantMessage: "" });
+    await expect(flows.movedOnFrom(nextId)).resolves.toBe(false);
+  });
+
+  it("tells the end of a run once, and no step that hands over to the next", async () => {
+    const ends: unknown[] = [];
+    bed.module
+      .get(EventBus)
+      .pipe(ofType(FlowRunEndedEvent, FlowStepFailedEvent))
+      .subscribe((event) => ends.push(event.props));
+    const flows = bed.module.get(FlowService);
+    await launch("/ship add a button");
+    const runId = (await runOf())?.runId ?? "";
+
+    await flows.replyEnded(doneAt(0));
+    const second = await nextSessionOf();
+    await flows.replyEnded(doneAt(1, second));
+    const third = await nextSessionOf(second);
+    expect(ends).toEqual([]);
+    await flows.replyEnded(doneAt(2, third));
+
+    expect(ends).toEqual([
+      {
+        runId,
+        taskId: TASK_ID,
+        seq: 2,
+        flow: "ship",
+        status: "success",
+        at: expect.any(Date),
+      },
+    ]);
+    await expect(flows.movedOnFrom(third)).resolves.toBe(true);
   });
 
   it("waits on a step that waits for you, whatever its reply says, until you start the next step", async () => {

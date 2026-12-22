@@ -233,6 +233,7 @@ describe("NotificationTextDomainService", () => {
         seq: 2,
         task: "Fix the login",
         flow: "ship",
+        trail: [],
         waitsFor,
         text,
         sound: true,
@@ -253,6 +254,25 @@ describe("NotificationTextDomainService", () => {
     });
   });
 
+  it("names a step of a child run by its trail, from the variant or the flow step that started it", () => {
+    expect(
+      texts.stepSuspended({
+        taskId: TASK,
+        runId: RUN,
+        seq: 1,
+        task: "Fix the login",
+        flow: "ship-careful",
+        trail: ["careful", "review"],
+        waitsFor: "answer",
+        text: "Apply the migration to dev.db?",
+        sound: true,
+      }),
+    ).toMatchObject({
+      title: "careful › review",
+      subtitle: "Has a question · in Fix the login",
+    });
+  });
+
   it("says which variant of a flow reached its budget, in which task, and opens that variant", () => {
     expect(
       texts.budgetReached({
@@ -261,6 +281,7 @@ describe("NotificationTextDomainService", () => {
         seq: 4,
         task: "Fix the login",
         flow: "ship",
+        trail: [],
         label: "careful",
         sound: false,
       }),

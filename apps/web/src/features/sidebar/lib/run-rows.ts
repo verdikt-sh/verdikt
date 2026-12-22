@@ -22,6 +22,11 @@ import {
   variantRowKey,
   variantsRowKey,
 } from "~/features/sidebar/lib/row-keys";
+import {
+  attentionOf,
+  runIsOn,
+  scopeIn,
+} from "~/features/sidebar/lib/run-attention";
 import type { TreeRow, VariantOpen } from "~/features/sidebar/lib/tree-rows";
 import { type AgentLabel, agentLabel } from "~/lib/agent";
 import { agentLabelOf } from "~/lib/agent-label";
@@ -30,7 +35,6 @@ import { STEP } from "~/lib/flow-node";
 import { formatCounted } from "~/lib/format";
 import { LANE_OUTCOMES } from "~/lib/lanes";
 import { runNumberLabel } from "~/lib/run-again";
-import { statusLook } from "~/lib/run-status";
 import {
   stepLabel,
   variantCountOf,
@@ -71,6 +75,8 @@ type RunVariant = NonNullable<TaskRunStep["variants"]>[number];
 
 type RowRun = Pick<TaskRun, "runId" | "taskId" | "agent" | "keptFrom"> & {
   steps: readonly TaskRunStep[];
+  on: boolean;
+  sessions: readonly Task["sessions"][number][];
 };
 
 type RowPosition = {
@@ -87,10 +93,6 @@ type SubShown = {
   folded: ReadonlySet<string>;
   open: string | null;
 };
-
-export function runIsOn(run: TaskRun): boolean {
-  return !statusLook(run.status).over;
-}
 
 function runLinesOf(run: RowRun): RunLine[] {
   const lines: RunLine[] = [];
@@ -191,6 +193,10 @@ function variantRows(
         colour: variantDotOf(variant),
         open,
         worktree: variant.worktree,
+        attention: attentionOf(
+          run,
+          run.steps.filter(({ seq }) => seq === variant.seq),
+        ),
         ...child,
         posInSet: index + 1,
       };
@@ -216,6 +222,7 @@ function agentRow(
       colour: null,
       open: { kind: "session", sessionId: target.sessionId },
       worktree: null,
+      attention: attentionOf(run, [step]),
       ...position,
       runId: run.runId,
     },
@@ -242,6 +249,7 @@ export function runRows(
   const expanded =
     place.shown.expanded.has(key) ||
     (!place.shown.folded.has(key) && (runIsOn(run) || holdsOpen));
+  const shownRun = { ...run, on: runIsOn(run), sessions: task.sessions };
   const row: TreeRow = {
     kind: "run",
     key,
@@ -250,16 +258,17 @@ export function runRows(
     run,
     numbered: run.numbered,
     expanded,
+    attention: expanded ? null : attentionOf(shownRun, run.steps),
     setSize: place.setSize,
     posInSet: place.posInSet,
   };
   if (!expanded) return [row];
-  const lines = runLinesOf(run);
+  const lines = runLinesOf(shownRun);
   return [
     row,
     ...lines.flatMap((line, index) =>
       stepRowsOf(task, {
-        run,
+        run: shownRun,
         line,
         shown: place.shown,
         position: {
@@ -351,6 +360,10 @@ function stepRowsOf(
       step,
       kept,
       expanded: open,
+      attention:
+        sub === null || open === true
+          ? null
+          : attentionOf(subRunOf(run, sub), sub.steps),
       ...position,
     },
     ...(sub === null || open !== true
@@ -375,13 +388,7 @@ function subRowsOf(
     position: RowPosition;
   },
 ): TreeRow[] {
-  const child: RowRun = {
-    runId: sub.runId,
-    taskId: task.id,
-    agent: run.agent,
-    keptFrom: null,
-    steps: sub.steps.map((subStep) => ({ ...subStep, sub: null })),
-  };
+  const child = subRunOf(run, sub);
   const lines = runLinesOf(child);
   return lines.flatMap((line, index) =>
     stepRowsOf(task, {
@@ -400,6 +407,17 @@ function subRowsOf(
   );
 }
 
+function subRunOf(run: RowRun, sub: SubFlowRun): RowRun {
+  return {
+    runId: sub.runId,
+    taskId: run.taskId,
+    agent: run.agent,
+    keptFrom: null,
+    steps: sub.steps.map((subStep) => ({ ...subStep, sub: null })),
+    ...scopeIn(run, sub),
+  };
+}
+
 function agentShown(
   run: Pick<TaskRun, "agent">,
   step: { agent: AgentName | null },
@@ -416,7 +434,7 @@ function subFlowOpen(
   if (shown.expanded.has(key)) return true;
   if (shown.folded.has(key)) return false;
   return (
-    !statusLook(sub.status).over ||
+    runIsOn(sub) ||
     (shown.open !== null && subRowKeysOf(taskId, sub).includes(shown.open))
   );
 }

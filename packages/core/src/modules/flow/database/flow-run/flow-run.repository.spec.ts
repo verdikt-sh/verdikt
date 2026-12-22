@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { CqrsModule } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { FlowRunRepository } from "@repo/core/modules/flow/database/flow-run/flow-run.repository";
@@ -23,6 +24,7 @@ import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 @Module({
+  imports: [CqrsModule],
   providers: [
     CoreDatabaseModule.provideTables(FLOW_DB),
     StepIdDomainService,

@@ -150,4 +150,16 @@ describe("FlowRunReadService", () => {
       reads.runStep({ runId: parentId, seq: 1 }),
     ).resolves.toMatchObject({ run: { parent: null } });
   });
+
+  it("tells the trail of a step of a child run, from the flow: step that started it, and none for a step of the parent", async () => {
+    const { parentId, childId } = await playingChild();
+
+    await expect(reads.trailOf({ runId: childId, seq: 0 })).resolves.toEqual([
+      "final",
+      "tag",
+    ]);
+    await expect(reads.trailOf({ runId: parentId, seq: 0 })).resolves.toEqual(
+      [],
+    );
+  });
 });
