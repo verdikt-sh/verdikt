@@ -50,6 +50,7 @@ import { ScriptViewService } from "@repo/core/modules/script/services/script-vie
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
 import { ShellPlaceService } from "@repo/core/modules/script/services/shell-place/shell-place.service";
 import { StartupTurnOffService } from "@repo/core/modules/script/services/startup-turn-off/startup-turn-off.service";
+import { StepPlaceService } from "@repo/core/modules/script/services/step-place/step-place.service";
 import { StepScriptViewService } from "@repo/core/modules/script/services/step-script/step-script-view.service";
 import { StepScriptService } from "@repo/core/modules/script/services/step-script/step-script.service";
 import { StepTestService } from "@repo/core/modules/script/services/step-test/step-test.service";
@@ -112,6 +113,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     GetScriptRunQueryHandler,
     ListTrustedReposQueryHandler,
     StepScriptViewService,
+    StepPlaceService,
     StepScriptService,
     LanePlaceService,
     LaneScriptService,

@@ -593,6 +593,30 @@ describe("StepScriptService", () => {
     });
   });
 
+  it("fails the step and says so when its script could not run, even when the end of the script cannot be kept", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+    vi.spyOn(
+      bed.module.get<StepScriptRunRepositoryPort>(STEP_SCRIPT_RUN_REPOSITORY),
+      "save",
+    ).mockRejectedValue(new Error("the disk is full"));
+
+    start(script);
+
+    await vi.waitFor(() => {
+      expect(ended).toHaveBeenCalledWith({
+        runId: RUN_ID,
+        seq: 1,
+        status: "error",
+        outputs: {},
+        failure: "The script of this step could not run.",
+      });
+    });
+    expect(bed.processes.spawned).toEqual([]);
+  });
+
   it("lists the last run of each step script of a flow run, with how it ended and when, without its log", async () => {
     await boot();
     const script = frozen();

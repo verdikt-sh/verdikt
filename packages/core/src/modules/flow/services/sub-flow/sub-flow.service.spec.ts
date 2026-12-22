@@ -442,6 +442,12 @@ steps:
         expect.objectContaining({ id: parentId, status: "waiting" }),
       );
     });
+    const parent = await bed.module
+      .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+      .getById(parentId);
+    expect(parent?.stepAt(1)?.failure).toBe(
+      'The sub-flow "final" was stopped.',
+    );
 
     bed.clock.advance(1000);
     await flows.rerunStep({ runId: parentId, seq: 1 });
@@ -519,6 +525,30 @@ steps:
           new RunFlowAgainCommand({ runId: childId, from: "base", ab: null }),
         ),
     ).rejects.toThrow("a child run runs again through its parent's flow: step");
+  });
+
+  it("fails the flow: step and says why when its child run cannot start", async () => {
+    const runs = bed.module.get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY);
+    vi.spyOn(runs, "childrenOf").mockRejectedValue(
+      new Error("the database is locked"),
+    );
+    const runId = await launched();
+
+    await flows.scriptStepEnded({
+      runId,
+      seq: 0,
+      status: "success",
+      outputs: {},
+    });
+
+    await vi.waitFor(async () => {
+      const run = await runs.getById(runId);
+      expect(run?.status).toBe("waiting");
+      expect(run?.stepAt(1)).toMatchObject({
+        status: "failed",
+        failure: "The sub-flow of this step could not start.",
+      });
+    });
   });
 
   it("stops the child run of a parent that stops", async () => {
@@ -624,6 +654,10 @@ steps:
     expect(started.map(({ script }) => script.path)).toEqual([
       "scripts/check.sh",
     ]);
+    const run = await bed.module
+      .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+      .getById(parentId);
+    expect(run?.stepAt(1)?.failure).toContain("version");
   });
 
   async function compared(): Promise<string> {

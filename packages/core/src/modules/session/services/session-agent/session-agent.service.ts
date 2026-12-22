@@ -11,6 +11,7 @@ import { SessionStartDomainService } from "@repo/core/modules/session/domain/ser
 import type { TaskLock } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import { StepOutputDomainService } from "@repo/core/modules/session/domain/services/step-output/step-output.domain-service";
 import type { AgentName } from "@repo/core/modules/session/domain/session/agent.catalog";
+import { SessionEndedEvent } from "@repo/core/modules/session/domain/session/session-ended.event";
 import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/session/session-reply-ended.event";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 import {
@@ -64,7 +65,10 @@ export class SessionAgentService {
     this.launchers = {
       claude: {
         startOf: (session, lock) => this.claudeStartOf(session, lock),
-        ended: () => Promise.resolve(),
+        ended: (session, exit) => {
+          this.endTold(session, exit);
+          return Promise.resolve();
+        },
         unstarted: () => Promise.resolve(),
       },
       codex: {
@@ -170,11 +174,16 @@ export class SessionAgentService {
     exit: SessionExit | null,
   ): Promise<void> {
     const sessionId = session.id;
-    if (exit === null) {
+    if (exit === null || !this.isClean(exit)) {
       await this.codex.discard(sessionId);
+      this.logger.info("a Codex session ended without a closing message", {
+        sessionId,
+        exit,
+      });
+      this.endTold(session, exit);
       return;
     }
-    const message = await this.closingMessageOf(sessionId, exit);
+    const message = await this.closingMessageOf(sessionId);
     if (message !== null) {
       await this.recorded(sessionId, message);
     }
@@ -190,20 +199,15 @@ export class SessionAgentService {
     );
   }
 
+  private endTold(session: SessionAggregate, exit: SessionExit | null): void {
+    this.events.publish(
+      new SessionEndedEvent(session.taskId, session.id, exit),
+    );
+  }
+
   private async closingMessageOf(
     sessionId: string,
-    exit: SessionExit,
   ): Promise<ClosingMessage | null> {
-    if (!this.isClean(exit)) {
-      await this.codex.discard(sessionId);
-      this.logger.warn("a Codex session ended without success", {
-        sessionId,
-        code: exit.code,
-        signal: exit.signal,
-        error: exit.error,
-      });
-      return null;
-    }
     const read = this.codexStart.closingMessageOf(
       await this.codex.closingMessage(sessionId),
     );

@@ -1,6 +1,7 @@
 import { ofType } from "@nestjs/cqrs";
 import { CodexMissingException } from "@repo/core/modules/codex/codex.service";
 import type { StepOutput } from "@repo/core/modules/session/domain/services/step-output/step-output.domain-service";
+import { SessionEndedEvent } from "@repo/core/modules/session/domain/session/session-ended.event";
 import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/session/session-reply-ended.event";
 import {
   SessionRunsOnceException,
@@ -61,6 +62,7 @@ describe("SessionAgentService", () => {
   let codex: ReturnType<typeof fakeCodexOf>;
   let recorded: StepOutput[];
   let ended: SessionReplyEndedEvent[];
+  let sessionEnds: SessionEndedEvent[];
   let skillFile: string | null;
 
   beforeEach(async () => {
@@ -70,6 +72,7 @@ describe("SessionAgentService", () => {
     sessions = bed.module.get(SessionService);
     recorded = [];
     ended = [];
+    sessionEnds = [];
     skillFile = SKILL_FILE;
     sessions.answerHooksWith({
       outputs: {
@@ -87,6 +90,9 @@ describe("SessionAgentService", () => {
     sessions.skillFilesWith({ fileOf: () => Promise.resolve(skillFile) });
     bed.events.pipe(ofType(SessionReplyEndedEvent)).subscribe((event) => {
       ended.push(event);
+    });
+    bed.events.pipe(ofType(SessionEndedEvent)).subscribe((event) => {
+      sessionEnds.push(event);
     });
   });
 
@@ -209,7 +215,7 @@ describe("SessionAgentService", () => {
     expect(recorded).toEqual([{ key: "verdict", value: "approve" }]);
   });
 
-  it("ends the reply with no message when Codex exits with an error", async () => {
+  it("tells the end of its session, and of no reply, when Codex exits with an error", async () => {
     await started("codex");
     codex.closesWith(
       SESSION,
@@ -219,9 +225,8 @@ describe("SessionAgentService", () => {
     await sessions.ended(SESSION, CRASH);
 
     expect(recorded).toEqual([]);
-    expect(ended).toEqual([
-      expect.objectContaining({ lastAssistantMessage: null }),
-    ]);
+    expect(ended).toEqual([]);
+    expect(sessionEnds).toEqual([new SessionEndedEvent(TASK, SESSION, CRASH)]);
     expect(codex.keeps(SESSION)).toBe(false);
   });
 
@@ -278,15 +283,13 @@ describe("SessionAgentService", () => {
     );
   });
 
-  it("still ends the reply of a Codex step that exited with an error and whose files cannot be removed, logging it", async () => {
+  it("still tells the end of a Codex session that exited with an error and whose files cannot be removed, logging it", async () => {
     await started("codex");
     codex.failsToDiscard();
 
     await sessions.ended(SESSION, CRASH);
 
-    expect(ended).toEqual([
-      expect.objectContaining({ lastAssistantMessage: null }),
-    ]);
+    expect(sessionEnds).toHaveLength(1);
     expect(bed.logger.messages("warn")).toContain(
       "the files of a Codex session could not be removed",
     );

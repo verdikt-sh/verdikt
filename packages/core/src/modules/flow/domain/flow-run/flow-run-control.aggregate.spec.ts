@@ -411,6 +411,44 @@ describe("FlowRunAggregate, paused or stopped", () => {
     expect(run.cancel(LATER)).toBe(false);
   });
 
+  it("is no longer paused once stopped", () => {
+    const run = onScript(skill("ship"));
+    run.pause(ENDED);
+
+    run.cancel(LATER);
+
+    expect(run.isPaused()).toBe(false);
+  });
+
+  it("never leaves its end: no late answer of a step moves a stopped run again", () => {
+    const run = onScript(skill("ship"));
+    run.cancel(LATER);
+
+    expect(run.takeBack(1, LATER)).toBe(false);
+    expect(run.workStarted({ seq: 1, at: LATER })).toBe(false);
+    expect(run.resume({ nextSessionId: "session-2", at: LATER })).toBeNull();
+    expect(
+      run.scriptEnded({
+        seq: 1,
+        status: "success",
+        nextSessionId: "session-2",
+        outputs: {},
+        at: LATER,
+      }),
+    ).toEqual({ kind: "ignored" });
+    expect(run.status).toBe("canceled");
+    expect(run.stepAt(1)?.status).toBe("canceled");
+  });
+
+  it("reads a step canceled by Stop as canceled, not as skipped, once the run is restarted", () => {
+    const run = onScript(skill("ship"));
+    run.cancel(LATER);
+
+    run.restart({ index: 0, args: null, nextSessionId: "s", at: LATER });
+
+    expect(run.path().statuses()).toEqual(["running", "canceled", null]);
+  });
+
   it("keeps the result of a step that already ended when it stops", () => {
     const run = failedOnScript(skill("ship"));
 
@@ -508,5 +546,75 @@ describe("FlowRunAggregate, the ends it tells once saved", () => {
 
     expect(run.status).toBe("success");
     expect(run.endsToTell()).toEqual([]);
+  });
+});
+
+describe("FlowRunAggregate, a step that cannot go on", () => {
+  const reason = "Its session ended before the step did (exit code 1).";
+
+  it("fails the running step whose session ended, says why, and holds the run", () => {
+    const run = launched(skill("plan"), skill("ship"));
+
+    expect(run.sessionEnded({ seq: 0, reason, at: ENDED })).toBe(true);
+
+    expect(run.status).toBe("waiting");
+    expect(run.stepAt(0)).toMatchObject({ status: "failed", failure: reason });
+    expect(run.path().stop()).toEqual({ kind: "failed" });
+    expect(run.rerun({ seq: 0, sessionId: "again", at: LATER })).toMatchObject({
+      status: "running",
+      failure: null,
+    });
+  });
+
+  it("leaves a step that waits for the user as it is when its session ends", () => {
+    const run = launched(skill("plan"), skill("ship"));
+    run.replyEnded({ seq: 0, marker: false, at: HANDED });
+
+    expect(run.sessionEnded({ seq: 0, reason, at: ENDED })).toBe(false);
+
+    expect(run.stepAt(0)).toMatchObject({ status: "waiting", failure: null });
+  });
+
+  it("ignores the end of the session of a step the run left, or of a run that is over", () => {
+    const moved = onScript(skill("ship"));
+    const stopped = launched(skill("plan"), skill("ship"));
+    stopped.cancel(ENDED);
+
+    expect(moved.sessionEnded({ seq: 0, reason, at: LATER })).toBe(false);
+    expect(stopped.sessionEnded({ seq: 0, reason, at: LATER })).toBe(false);
+    expect(stopped.status).toBe("canceled");
+  });
+
+  it("fails a step the engine could not start, which then holds no session", () => {
+    const run = launched(skill("plan"), skill("ship"));
+    run.advance({ fromSeq: 0, nextSessionId: "session-2", at: HANDED });
+
+    expect(run.startFailed({ seq: 1, reason, at: ENDED })).toBe(true);
+
+    expect(run.stepAt(1)).toMatchObject({
+      status: "failed",
+      failure: reason,
+      sessionId: null,
+    });
+    expect(run.endsToTell()).toEqual([
+      expect.objectContaining({
+        props: expect.objectContaining({ seq: 1, failure: reason }),
+      }),
+    ]);
+  });
+
+  it("says why a script step failed when the engine knows it", () => {
+    const run = onScript(skill("ship"));
+
+    run.scriptEnded({
+      seq: 1,
+      status: "error",
+      failure: reason,
+      nextSessionId: null,
+      outputs: {},
+      at: ENDED,
+    });
+
+    expect(run.stepAt(1)).toMatchObject({ status: "failed", failure: reason });
   });
 });

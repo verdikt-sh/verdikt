@@ -14,11 +14,13 @@ import {
   type FlowDb,
 } from "@repo/core/modules/flow/database/flow.tables";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { FlowRunStaleException } from "@repo/core/modules/flow/domain/flow-run/flow-run.exceptions";
 import type { RunParent } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
 import { FlowRunUnreadableException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { FlowRunMapper } from "@repo/core/modules/flow/mappers/flow-run.mapper";
+import { FlowRunKeyService } from "@repo/core/modules/flow/services/flow-run-key/flow-run-key.service";
 import { CoreShellEnvironmentModule } from "@repo/core/modules/shell-environment/shell-environment.module";
 import {
   type CoreTestingModule,
@@ -48,6 +50,7 @@ import {
     CoreDatabaseModule.provideTables(FLOW_DB),
     StepIdDomainService,
     FlowReferenceDomainService,
+    FlowRunKeyService,
     { provide: FLOW_RUN_REPOSITORY, useClass: FlowRunRepository },
   ],
 })
@@ -173,9 +176,10 @@ describe.runIf(testDatabaseKind() === "sqlite")(
     }
 
     it("gives back a saved flow run with its key, its source, its snapshot, its steps and its dates", async () => {
-      await runs.save(run(1));
+      const saved = run(1);
+      await runs.save(saved);
 
-      await expect(runs.getById(idOf(1))).resolves.toEqual(run(1));
+      await expect(runs.getById(idOf(1))).resolves.toEqual(saved);
       expect((await runs.getById(idOf(1)))?.key).toBe("r1");
     });
 
@@ -201,6 +205,60 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         { seq: 1, type: "step-start" },
       ]);
       expect(saved.pendingEvents).toEqual([]);
+    });
+
+    it("refuses a copy of the run read before another one was saved, and keeps what that one wrote", async () => {
+      await runs.save(run(1));
+      const stale = await runs.getById(idOf(1));
+      const stopped = await runs.getById(idOf(1));
+      stopped?.cancel(LATER);
+      await runs.save(stopped ?? []);
+      stale?.advance({ fromSeq: 0, nextSessionId: idOf(201), at: LATER });
+
+      await expect(runs.save(stale ?? [])).rejects.toThrow(
+        FlowRunStaleException,
+      );
+
+      const kept = await runs.getById(idOf(1));
+      expect(kept?.status).toBe("canceled");
+      expect(kept?.steps).toHaveLength(1);
+    });
+
+    it("saves the same copy again and again, each save on top of its own last one", async () => {
+      const saved = run(1);
+      await runs.save(saved);
+      saved.pause(LATER);
+      await runs.save(saved);
+      saved.cancel(LATER);
+
+      await expect(runs.save(saved)).resolves.toBeUndefined();
+    });
+
+    it("gives the key after the highest of a task, whatever how many runs are left", async () => {
+      const keys = module.get(FlowRunKeyService);
+      await expect(keys.next("task-1")).resolves.toBe("r1");
+      await runs.save([run(9), run(10)]);
+      await runs.delete(run(9));
+
+      await expect(keys.next("task-1")).resolves.toBe("r11");
+      await expect(keys.next("task-2")).resolves.toBe("r1");
+    });
+
+    it("refuses two runs of one task under the same key", async () => {
+      await runs.save(run(1));
+      const twin = FlowRunAggregate.start({
+        id: idOf(2),
+        taskId: "task-1",
+        key: "r1",
+        parent: null,
+        sessionId: null,
+        ref: run(2).ref,
+        source: null,
+        snapshot: run(2).snapshot,
+        at: AT,
+      });
+
+      await expect(runs.save(twin)).rejects.toThrow("UNIQUE constraint failed");
     });
 
     it("writes the outputs a script step recorded once the step is saved again", async () => {
@@ -446,6 +504,15 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       expect(
         logger.entries.find(({ level }) => level === "warn")?.fields,
       ).toMatchObject({ runId: idOf(1), column: "flow_run.flow_snapshot" });
+    });
+
+    it("still counts the key of a run it cannot read, so the next run takes a free one", async () => {
+      await runs.save([run(1), run(2)]);
+      await breakSnapshotOf(idOf(2));
+
+      await expect(module.get(FlowRunKeyService).next("task-1")).resolves.toBe(
+        "r3",
+      );
     });
 
     it("refuses the run it cannot read, by its id or a session, with an error that names the run and its column", async () => {

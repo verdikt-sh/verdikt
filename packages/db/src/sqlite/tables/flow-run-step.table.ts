@@ -21,6 +21,7 @@ export interface FlowRunStepTable {
   start_commit: string | null;
   merge_json: string | null;
   workflow_run_id: string | null;
+  skipped_at: Date | null;
 }
 
 export const FLOW_RUN_STEP_COLUMNS = {
@@ -43,4 +44,5 @@ export const FLOW_RUN_STEP_COLUMNS = {
   start_commit: { kind: "text", nullable: true, optional: true },
   merge_json: { kind: "text", nullable: true, optional: true },
   workflow_run_id: { kind: "text", nullable: true, optional: true },
+  skipped_at: { kind: "timestamp", nullable: true, optional: true },
 } as const satisfies TableColumns<FlowRunStepTable>;

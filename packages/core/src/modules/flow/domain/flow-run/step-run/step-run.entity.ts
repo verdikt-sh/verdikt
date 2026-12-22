@@ -53,6 +53,7 @@ export interface StepRunProps {
   startedAt: Date;
   rerunAt: Date | null;
   endedAt: Date | null;
+  skippedAt: Date | null;
   keptFrom: string | null;
   budgetReachedAt: Date | null;
   failure: string | null;
@@ -140,6 +141,7 @@ export class StepRunEntity extends Entity<StepRunProps> {
         startedAt: input.at,
         rerunAt: null,
         endedAt: null,
+        skippedAt: null,
         keptFrom: null,
         budgetReachedAt: null,
         failure: null,
@@ -313,6 +315,10 @@ export class StepRunEntity extends Entity<StepRunProps> {
     return this.props.endedAt;
   }
 
+  public get skippedAt(): Date | null {
+    return this.props.skippedAt;
+  }
+
   public get keptFrom(): string | null {
     return this.props.keptFrom;
   }
@@ -369,12 +375,15 @@ export class StepRunEntity extends Entity<StepRunProps> {
   public becomes(status: RunStatus, at: Date): void {
     this.props.status = status;
     this.props.endedAt = null;
+    this.props.skippedAt = null;
+    if (status === "running") {
+      this.props.failure = null;
+    }
     this.touch(at);
   }
 
   public played(): PlayedStep {
-    const { stepId, seq, round, parentSeq, status, outputs, endedAt } =
-      this.props;
+    const { stepId, seq, round, parentSeq, status, outputs } = this.props;
     return {
       stepId,
       seq,
@@ -382,7 +391,8 @@ export class StepRunEntity extends Entity<StepRunProps> {
       parentSeq,
       status,
       outputs,
-      ended: endedAt !== null,
+      ended: this.props.endedAt !== null,
+      skipped: this.props.skippedAt !== null,
     };
   }
 
@@ -434,19 +444,22 @@ export class StepRunEntity extends Entity<StepRunProps> {
 
   public resumes(sessionId: string | null, at: Date): void {
     this.props.sessionId = sessionId;
-    this.props.failure = null;
     this.props.merge = null;
     this.becomes("running", at);
-  }
-
-  public startsNoSession(at: Date): void {
-    this.props.sessionId = null;
-    this.touch(at);
   }
 
   public suspendsAgain(at: Date): void {
     this.props.sessionId = null;
     this.becomes("suspended", at);
+  }
+
+  public isUnfinished(): boolean {
+    return this.props.endedAt === null || this.isHeld();
+  }
+
+  public skips(at: Date): void {
+    this.props.skippedAt = at;
+    this.touch(at);
   }
 
   public ends(status: RunStatus, at: Date): void {

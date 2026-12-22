@@ -410,6 +410,10 @@ const EXCEPTION_MESSAGES = {
     detail:
       "The step could not record it either: its name or its size is not one a step output can have.",
   },
+  "FLOW.RUN_STALE": {
+    text: "This flow moved on meanwhile",
+    detail: "Look at where it stands now, then try again.",
+  },
   "FLOW.LOCAL_NOT_DISCARDED": {
     text: "Some local changes are still there",
     detail:

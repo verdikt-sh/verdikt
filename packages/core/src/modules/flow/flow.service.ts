@@ -4,7 +4,6 @@ import {
   type OnApplicationBootstrap,
 } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
-import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
   FLOW_RUN_REPOSITORY,
   type FlowRunRepositoryPort,
@@ -84,6 +83,10 @@ import {
   type RelayedAnswerInput,
   type RelayOutcome,
 } from "@repo/core/modules/flow/services/flow-step-answer/flow-step-answer.service";
+import {
+  FlowStepFailureService,
+  type StepFailure,
+} from "@repo/core/modules/flow/services/flow-step-failure/flow-step-failure.service";
 import { FlowStepHandoverService } from "@repo/core/modules/flow/services/flow-step-handover/flow-step-handover.service";
 import {
   type EnterOutputInput,
@@ -188,7 +191,6 @@ export class FlowService implements OnApplicationBootstrap {
     @Inject(FLOW_RUN_REPOSITORY) private readonly runs: FlowRunRepositoryPort,
     private readonly sessions: SessionService,
     private readonly expansion: FlowExpansionDomainService,
-    private readonly clock: ClockService,
     private readonly notice: FlowRunNoticeService,
     private readonly catalog: FlowCatalogService,
     private readonly recovery: FlowRunRecoveryService,
@@ -208,6 +210,7 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly handover: FlowStepHandoverService,
     private readonly sessionStarts: FlowSessionStartService,
     private readonly variantSteps: FlowVariantStepService,
+    private readonly failures: FlowStepFailureService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -386,6 +389,10 @@ export class FlowService implements OnApplicationBootstrap {
     return this.queued(input.runId, () => this.scriptSteps.ended(input));
   }
 
+  public stepFailed(input: StepFailure): Promise<void> {
+    return this.failures.failed(input);
+  }
+
   public variantsReady(
     input: VariantOutcomeInput<VariantsReady>,
   ): Promise<void> {
@@ -465,18 +472,9 @@ export class FlowService implements OnApplicationBootstrap {
     if (found === null || stepIndex === null) {
       return false;
     }
-    return this.queued(found.id, async () => {
-      const run = await this.runs.bySessionId(sessionId);
-      if (
-        run?.runs().stepOf(sessionId)?.seq !== stepIndex ||
-        !run.workStarted({ seq: stepIndex, at: this.clock.now() })
-      ) {
-        return false;
-      }
-      await this.runs.save(run);
-      this.notice.changed(sessionId);
-      return true;
-    });
+    return this.queued(found.id, () =>
+      this.handover.workStarted(sessionId, stepIndex),
+    );
   }
 
   public watchRuns(options: WatchRunsOptions): AsyncGenerator<FlowRunChange> {

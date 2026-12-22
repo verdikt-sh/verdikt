@@ -40,6 +40,7 @@ export interface FlowRunProps {
   startedAt: Date;
   endedAt: Date | null;
   pausedAt: Date | null;
+  version: number;
 }
 
 export interface KeptResults {
@@ -133,9 +134,16 @@ export interface AdvanceInput {
 
 export type ScriptEndStatus = "success" | "failed" | "error";
 
+export interface StepFailInput {
+  seq: number;
+  reason: string;
+  at: Date;
+}
+
 export interface ScriptEndInput {
   seq: number;
   status: ScriptEndStatus;
+  failure?: string | null;
   nextSessionId: string | null;
   outputs: StepOutputs;
   at: Date;
@@ -144,6 +152,7 @@ export interface ScriptEndInput {
 export interface ChildEndInput {
   seq: number;
   status: "success" | "failed" | "canceled";
+  failure?: string | null;
   nextSessionId: string | null;
   outputs: StepOutputs;
   at: Date;

@@ -28,8 +28,8 @@ import {
 import type { StepScriptEnding } from "@repo/core/modules/script/domain/step-script-run/step-script-run.types";
 import { FrozenScriptGateService } from "@repo/core/modules/script/services/frozen-script-gate/frozen-script-gate.service";
 import { LanePlaceService } from "@repo/core/modules/script/services/lane-place/lane-place.service";
-import { LaunchWaitService } from "@repo/core/modules/script/services/launch-wait/launch-wait.service";
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
+import { StepPlaceService } from "@repo/core/modules/script/services/step-place/step-place.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
 import { TaskService } from "@repo/core/modules/task/task.service";
@@ -46,11 +46,6 @@ type StepEvent =
   | FlowBudgetReachedEvent
   | TaskStateChangedEvent;
 
-type StepPlace =
-  | { kind: "ready"; place: WorktreePlace }
-  | { kind: "off" }
-  | { kind: "worktree-failed" };
-
 type StepStart = FlowScriptStepStartedEvent["props"];
 
 interface StepEnd {
@@ -61,6 +56,7 @@ interface StepEnd {
   missingCommand: string | null;
   diff: StepScriptDiff | null;
   outputs: Record<string, string>;
+  failure: string | null;
 }
 
 interface SpawnInput {
@@ -73,6 +69,8 @@ interface SpawnInput {
   outputs: Record<string, string>;
 }
 
+const SCRIPT_NOT_RUN = "The script of this step could not run.";
+
 const NOT_RUN = {
   exitCode: null,
   signal: null,
@@ -80,6 +78,7 @@ const NOT_RUN = {
   missingCommand: null,
   diff: null,
   outputs: {},
+  failure: null,
 } as const;
 
 @EventsHandler(
@@ -93,7 +92,6 @@ export class StepScriptService
   implements IEventHandler<StepEvent>, OnModuleInit
 {
   private readonly live = new Map<string, string>();
-  private readonly waits = new Map<string, AbortController>();
   private readonly budgeted = new Set<string>();
   private readonly logger: LoggerPort;
 
@@ -114,7 +112,7 @@ export class StepScriptService
     private readonly notFound: CommandNotFoundDomainService,
     private readonly environments: WorktreeEnvironmentDomainService,
     private readonly watch: ScriptWatchService,
-    private readonly launches: LaunchWaitService,
+    private readonly places: StepPlaceService,
     private readonly clock: ClockService,
     private readonly secrets: FlowSecretService,
     private readonly variants: VariantService,
@@ -176,7 +174,7 @@ export class StepScriptService
   private async stop(keys: readonly string[]): Promise<void> {
     await Promise.all(
       keys.map(async (key) => {
-        this.waits.get(key)?.abort();
+        this.places.leave(key);
         const ended = this.watch.stop(key);
         await this.processes.reapOwner({ kind: "flow-step", id: key });
         await ended;
@@ -202,14 +200,16 @@ export class StepScriptService
       const end = await this.ran(run, step);
       await this.ended(run, end);
     } catch (error) {
-      this.logger.error("a step script could not run", { err: error });
-      await this.ended(run, { ending: "code", ...NOT_RUN }).catch(
-        (failure: unknown) => {
-          this.logger.error("the end of a step script could not be kept", {
-            err: failure,
-          });
-        },
-      );
+      this.logger.error("a step script could not run", {
+        runId: step.runId,
+        seq: step.seq,
+        err: error,
+      });
+      await this.ended(run, {
+        ending: "code",
+        ...NOT_RUN,
+        failure: SCRIPT_NOT_RUN,
+      });
     }
   }
 
@@ -217,7 +217,7 @@ export class StepScriptService
     run: StepScriptRunAggregate,
     step: StepStart,
   ): Promise<StepEnd> {
-    const after = await this.placeAfterLaunch(run.id, step.taskId);
+    const after = await this.places.placeAfterLaunch(run.id, step.taskId);
     if (after.kind === "worktree-failed") {
       return { ending: "worktree-failed", ...NOT_RUN };
     }
@@ -236,40 +236,6 @@ export class StepScriptService
       return { ending: "stopped", ...NOT_RUN };
     }
     return this.launched(run, { step, place });
-  }
-
-  private async placeAfterLaunch(
-    key: string,
-    taskId: string,
-  ): Promise<StepPlace> {
-    const place = await this.worktrees.placeOf(taskId);
-    if (place !== null) {
-      return { kind: "ready", place };
-    }
-    const waiting = new AbortController();
-    this.waits.set(key, waiting);
-    try {
-      const settled = await this.worktrees.settled(taskId, waiting.signal);
-      if (settled === null) {
-        return { kind: "off" };
-      }
-      if (settled.kind === "failed") {
-        return { kind: "worktree-failed" };
-      }
-      const end = await this.launches.ended(taskId, {
-        signal: waiting.signal,
-        start: () => Promise.resolve(),
-      });
-      const ready = end === "off" ? null : await this.worktrees.placeOf(taskId);
-      return ready === null ? { kind: "off" } : { kind: "ready", place: ready };
-    } catch (error) {
-      if (waiting.signal.aborted) {
-        return { kind: "off" };
-      }
-      throw error;
-    } finally {
-      this.waits.delete(key);
-    }
   }
 
   private contractOf(
@@ -446,6 +412,7 @@ export class StepScriptService
       }),
       diff: null,
       outputs,
+      failure: null,
     };
   }
 
@@ -469,8 +436,9 @@ export class StepScriptService
 
   private async ended(
     run: StepScriptRunAggregate,
-    { outputs, ...end }: StepEnd,
+    { outputs, failure, ...end }: StepEnd,
   ): Promise<void> {
+    const { runId, seq } = run;
     try {
       if (run.status === "running") {
         run.end({
@@ -481,16 +449,32 @@ export class StepScriptService
         });
         await this.runs.save(run);
       }
+    } catch (error) {
+      this.logger.error("the end of a step script could not be kept", {
+        runId,
+        seq,
+        err: error,
+      });
     } finally {
       this.watch.end(run.id);
       this.live.delete(run.id);
       this.budgeted.delete(run.id);
     }
-    await this.flows.scriptStepEnded({
-      runId: run.runId,
-      seq: run.seq,
-      status: run.result(),
-      outputs,
-    });
+    await this.flows
+      .scriptStepEnded({
+        runId,
+        seq,
+        status: failure === null ? run.result() : "error",
+        outputs,
+        ...(failure === null ? {} : { failure }),
+      })
+      .catch((error: unknown) =>
+        this.flows.stepFailed({
+          runId,
+          seq,
+          reason: "The end of this step's script could not be handled.",
+          err: error,
+        }),
+      );
   }
 }

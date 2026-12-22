@@ -299,7 +299,9 @@ describe("FlowRunAggregate over the items of a foreach step", () => {
   it("fails an item refused at its start with no session, the step failing and the run waiting as at a failing item", () => {
     const run = planned([UPGRADE, REPORT], '["react 19","vite 7"]');
 
-    expect(run.itemRefused(2, ENDED)).toBe(true);
+    expect(
+      run.startFailed({ seq: 2, reason: "Unknown skill.", at: ENDED }),
+    ).toBe(true);
 
     expect(rowsOf(run).slice(1)).toEqual([
       {
@@ -321,8 +323,12 @@ describe("FlowRunAggregate over the items of a foreach step", () => {
     ]);
     expect(run.status).toBe("waiting");
     expect(run.path().stop()).toEqual({ kind: "failed" });
-    expect(run.itemRefused(2, ENDED)).toBe(false);
-    expect(run.itemRefused(0, ENDED)).toBe(false);
+    expect(
+      run.startFailed({ seq: 2, reason: "Unknown skill.", at: ENDED }),
+    ).toBe(false);
+    expect(
+      run.startFailed({ seq: 0, reason: "Unknown skill.", at: ENDED }),
+    ).toBe(false);
   });
 
   it("ends a step with an empty list at once, with each output an empty list, and goes on", () => {

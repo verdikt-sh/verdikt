@@ -322,6 +322,37 @@ describe("FlowRunAggregate, the own lanes of a foreach: step", () => {
     expect(run.status).toBe("waiting");
   });
 
+  it("fails only the lane whose session ended, and lets the others go on", () => {
+    const run = draftsStarted();
+
+    expect(
+      run.sessionEnded({ seq: 2, reason: "Its session ended.", at: LATER }),
+    ).toBe(true);
+
+    expect(run.stepAt(2)).toMatchObject({
+      status: "failed",
+      failure: "Its session ended.",
+    });
+    expect(run.liveSeqs()).toEqual([3]);
+    expect(run.status).toBe("running");
+  });
+
+  it("cancels every lane still live when the run stops, and keeps the result of a lane that ended", () => {
+    const run = launched(PARTS, PICK, SHIP);
+    ready(run);
+    ended(run, { seq: 1 });
+
+    run.cancel(LATER);
+
+    expect(statuses(run)).toEqual([
+      [0, "canceled"],
+      [1, "success"],
+      [2, "canceled"],
+      [3, "canceled"],
+    ]);
+    expect(run.steps.every(({ endedAt }) => endedAt !== null)).toBe(true);
+  });
+
   it("closes its lanes when the run ends before a step joins them, and not before", () => {
     const run = launched(PARTS, PICK, SHIP);
     ready(run);

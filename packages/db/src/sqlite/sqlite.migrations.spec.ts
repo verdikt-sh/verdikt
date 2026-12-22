@@ -322,6 +322,7 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         paused_at: null,
         kept_results: null,
         run_key: null,
+        version: 1,
         parent_run_id: null,
         parent_seq: null,
         created_at: AT,
@@ -348,7 +349,9 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         start_commit: null,
         merge_json: null,
         workflow_run_id: null,
+        workflow_session_id: null,
         rerun_at: null,
+        skipped_at: null,
       },
       {
         run_id: "s0",
@@ -369,7 +372,9 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         start_commit: null,
         merge_json: null,
         workflow_run_id: null,
+        workflow_session_id: null,
         rerun_at: null,
+        skipped_at: null,
       },
       {
         run_id: "s0",
@@ -390,7 +395,9 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         start_commit: null,
         merge_json: null,
         workflow_run_id: null,
+        workflow_session_id: null,
         rerun_at: null,
+        skipped_at: null,
       },
     ]);
   });
@@ -760,6 +767,7 @@ describe("the SQLite migrations, for the sessions and worktrees of a flow", () =
         conversation_file: "/conversations/s0.jsonl",
         marked_unread: 1,
         archived_at: null,
+        first_started_at: null,
         pending_prompt: "/review",
         step_instruction: "End with the marker.",
         step_index: 2,
@@ -773,6 +781,7 @@ describe("the SQLite migrations, for the sessions and worktrees of a flow", () =
         conversation_id: "conversation-s0",
         conversation_file: null,
         archived_at: null,
+        first_started_at: null,
         pending_prompt: null,
         step_instruction: null,
         step_index: null,

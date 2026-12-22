@@ -10,7 +10,9 @@ import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-r
 import type { FlowLaunch } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { FlowNewService } from "@repo/core/modules/flow/services/flow-new/flow-new.service";
+import { FlowRunKeyService } from "@repo/core/modules/flow/services/flow-run-key/flow-run-key.service";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
+import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
 import { FlowStartCheckService } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
 import type { FlowStart } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
@@ -35,6 +37,8 @@ export class FlowSessionStartService {
     private readonly scriptSteps: FlowScriptStepService,
     private readonly startCheck: FlowStartCheckService,
     private readonly newFlows: FlowNewService,
+    private readonly queue: FlowRunQueueService,
+    private readonly keys: FlowRunKeyService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -53,11 +57,23 @@ export class FlowSessionStartService {
         },
       );
     }
+    const run = await this.queue.startsIn(session.taskId, () =>
+      this.recorded(session, launch),
+    );
+    return this.queue.queued(run.id, () =>
+      this.headStarted(run, { session, launch }),
+    );
+  }
+
+  private async recorded(
+    session: NewSession,
+    launch: FlowLaunch,
+  ): Promise<FlowRunAggregate> {
     const at = this.clock.now();
     const run = FlowRunAggregate.start({
       id: uuidV7(at),
       taskId: session.taskId,
-      key: `r${String((await this.runs.ofTasks([session.taskId])).length + 1)}`,
+      key: await this.keys.next(session.taskId),
       sessionId: session.id,
       ref: launch.ref,
       source: launch.source,
@@ -73,6 +89,14 @@ export class FlowSessionStartService {
       throw new ArgumentInvalidException(refusal);
     }
     await this.runs.save(run);
+    return run;
+  }
+
+  private async headStarted(
+    run: FlowRunAggregate,
+    { session, launch }: { session: NewSession; launch: FlowLaunch },
+  ): Promise<FlowStart> {
+    const at = run.startedAt;
     await this.newFlows.launched(this.catalog.idOf(launch.ref));
     const head = run.currentStep();
     if (head === null || head.sessionId !== session.id) {

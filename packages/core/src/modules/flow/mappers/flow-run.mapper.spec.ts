@@ -42,6 +42,7 @@ function storedWith(flowSnapshot: string) {
       paused_at: null,
       kept_results: null,
       run_key: null,
+      version: 1,
       parent_run_id: null,
       parent_seq: null,
       created_at: AT,
@@ -68,6 +69,7 @@ function storedWith(flowSnapshot: string) {
         start_commit: null,
         merge_json: null,
         workflow_run_id: null,
+        skipped_at: null,
       },
     ],
   };

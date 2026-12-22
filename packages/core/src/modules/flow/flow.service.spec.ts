@@ -1043,7 +1043,7 @@ describe("FlowService", () => {
     await expect(sessionsOfTask()).resolves.toHaveLength(2);
   });
 
-  it("tells of each step it starts, at launch and at each hand-over, but not of a step taken back", async () => {
+  it("tells of each step it starts, at launch and at each hand-over, but not of a step that could not start", async () => {
     const stepStarts: FlowStepStartedEvent["props"][] = [];
     bed.module
       .get(EventBus)
@@ -1057,9 +1057,10 @@ describe("FlowService", () => {
     vi.spyOn(sessions, "startStep").mockRejectedValueOnce(
       new Error("the step could not start"),
     );
-    await expect(next(0)).rejects.toThrow("the step could not start");
-    bed.clock.advance(1000);
     await next(0);
+    expect(stepStarts).toHaveLength(1);
+    bed.clock.advance(1000);
+    await bed.module.get(FlowService).rerunStep({ runId, seq: 1 });
 
     expect(stepStarts).toEqual([
       {
@@ -1994,27 +1995,67 @@ describe("FlowService", () => {
     });
   });
 
-  it("stays on its step and reports the failure when the next step cannot start, so Next starts that step again", async () => {
+  it("fails the next step and says why when its session cannot be created, so Retry starts that step again", async () => {
     await launch("/ship add a button");
     vi.spyOn(sessions, "startStep").mockRejectedValueOnce(
       new Error("the step could not start"),
     );
 
-    await expect(next(0)).rejects.toThrow("the step could not start");
-    await expect(runOf()).resolves.toMatchObject({
-      stepIndex: 0,
-      next: null,
-    });
-    const runs = await bed.module
-      .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
-      .findAll();
-    expect(runs.map(({ steps }) => steps.length)).toEqual([1]);
+    await next(0);
 
-    await expect(next(0)).resolves.toMatchObject({
-      next: { kind: "session", sessionId: expect.any(String) },
+    const repository =
+      bed.module.get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY);
+    const [run] = await repository.findAll();
+    expect(run?.status).toBe("waiting");
+    expect(run?.stepAt(0)?.status).toBe("success");
+    expect(run?.stepAt(1)).toMatchObject({
+      status: "failed",
+      sessionId: null,
+      failure: "The session of this step could not be created.",
     });
+    const { runs } = await bed.queries.execute(
+      new ListTaskRunsQuery({ taskIds: [TASK_ID] }),
+    );
+    expect(runs[0]?.steps.map(({ keepFailure }) => keepFailure)).toEqual([
+      null,
+      "The session of this step could not be created.",
+    ]);
+
+    const again = await bed.module
+      .get(FlowService)
+      .rerunStep({ runId: run?.id ?? "", seq: 1 });
+    expect(again).toEqual({ kind: "session", sessionId: expect.any(String) });
     const step = await started(await nextSessionOf());
     expect(step.slice(-2)).toEqual(["--", "/implement add a button"]);
+  });
+
+  it("fails the step whose session ends before it replied, and says how it ended", async () => {
+    await launch("/ship add a button");
+
+    await sessions.ended(SESSION_ID, { code: 1, signal: null, error: null });
+
+    const repository =
+      bed.module.get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY);
+    await vi.waitFor(async () => {
+      const run = await repository.bySessionId(SESSION_ID);
+      expect(run?.status).toBe("waiting");
+      expect(run?.stepAt(0)).toMatchObject({
+        status: "failed",
+        failure: "Its session ended before the step did (exit code 1).",
+      });
+    });
+  });
+
+  it("leaves the run as it is when the app quits, for the next start to interrupt it", async () => {
+    await launch("/ship add a button");
+
+    await sessions.quitting();
+    await sessions.ended(SESSION_ID, { code: 0, signal: null, error: null });
+
+    const run = await bed.module
+      .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+      .bySessionId(SESSION_ID);
+    expect(run?.status).toBe("running");
   });
 
   it("takes back at start-up a step whose session was never created, so Next starts that step again", async () => {
@@ -2041,6 +2082,24 @@ describe("FlowService", () => {
       next: { kind: "session", sessionId: expect.any(String) },
     });
     await expect(sessionsOfTask()).resolves.toHaveLength(2);
+  });
+
+  it("keeps at start-up a step that failed to start, with its reason", async () => {
+    await launch("/ship add a button");
+    vi.spyOn(sessions, "startStep").mockRejectedValueOnce(
+      new Error("the step could not start"),
+    );
+    await next(0);
+
+    await bed.module.get(FlowService).onApplicationBootstrap();
+
+    const run = await bed.module
+      .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+      .bySessionId(SESSION_ID);
+    expect(run?.stepAt(1)).toMatchObject({
+      status: "failed",
+      failure: "The session of this step could not be created.",
+    });
   });
 
   it("interrupts at start-up a run whose step's claude is gone, and runs it again once a prompt is submitted in that step", async () => {
@@ -2214,18 +2273,20 @@ describe("FlowService", () => {
     ]);
   });
 
-  it("stays on its step when the marker's next step cannot start", async () => {
+  it("fails the next step when the marker's next step cannot start", async () => {
     await launch("/ship add a button");
     vi.spyOn(sessions, "startStep").mockRejectedValueOnce(
       new Error("the step could not start"),
     );
 
-    await expect(
-      bed.module.get(FlowService).replyEnded(doneAt(0)),
-    ).rejects.toThrow("the step could not start");
-    await expect(runOf()).resolves.toMatchObject({
-      stepIndex: 0,
-      next: null,
+    await bed.module.get(FlowService).replyEnded(doneAt(0));
+
+    const run = await bed.module
+      .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+      .bySessionId(SESSION_ID);
+    expect(run?.stepAt(1)).toMatchObject({
+      status: "failed",
+      failure: "The session of this step could not be created.",
     });
   });
 
