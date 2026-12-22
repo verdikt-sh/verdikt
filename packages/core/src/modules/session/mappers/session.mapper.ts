@@ -42,6 +42,7 @@ export class SessionMapper implements PersistenceMapper<
           row.step_env_json === null
             ? null
             : STEP_ENVIRONMENT.parse(row.step_env_json),
+        laneId: row.lane_id ?? null,
         lastActiveAt: row.last_active_at,
         archivedAt: row.archived_at,
       },
@@ -74,6 +75,7 @@ export class SessionMapper implements PersistenceMapper<
         session.stepEnvironment === null
           ? null
           : STEP_ENVIRONMENT.stringify(session.stepEnvironment),
+      lane_id: session.laneId,
       last_active_at: session.lastActiveAt,
       archived_at: session.archivedAt,
       created_at: session.createdAt,

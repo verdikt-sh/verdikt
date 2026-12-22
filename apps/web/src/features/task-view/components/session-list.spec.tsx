@@ -118,6 +118,11 @@ function stepIn(seq: number, sessionId: string | null): TaskRunStep {
         ? { kind: "step", runId: "run-1", seq }
         : { kind: "session", sessionId },
     item: null,
+    lane: null,
+    workspace: "shared",
+    merge: null,
+    join: null,
+    agent: null,
   };
 }
 

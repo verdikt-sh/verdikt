@@ -1,3 +1,4 @@
+import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import type {
   RouteStop,
   StepStatus,
@@ -14,8 +15,20 @@ import type {
   StepTarget,
   Transition,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
-import type { Budget } from "@repo/core/modules/flow/domain/flow/variant.types";
+import type {
+  LaneMerge,
+  MergeFailure,
+  MergePhase,
+} from "@repo/core/modules/flow/domain/flow/merge.types";
+import type {
+  Budget,
+  StepWorkspace,
+} from "@repo/core/modules/flow/domain/flow/variant.types";
 import type { VariantKind } from "@repo/core/modules/flow/domain/services/step-choice/step-choice.domain-service";
+import type {
+  RunLanes,
+  RunLaneView,
+} from "@repo/core/modules/flow/services/flow-run-lane-view/flow-run-lane-view.service";
 
 export interface FlowRunSkillStepView {
   kind: "skill";
@@ -55,11 +68,20 @@ export interface FlowRunChooseStepView {
   round: number;
 }
 
+export interface FlowRunMergeStepView {
+  kind: "merge";
+  id: string;
+  transition: "goes-on";
+  status: StepStatus;
+  round: number;
+}
+
 export type FlowRunStepView =
   | FlowRunSkillStepView
   | FlowRunScriptStepView
   | FlowRunAskStepView
-  | FlowRunChooseStepView;
+  | FlowRunChooseStepView
+  | FlowRunMergeStepView;
 
 export interface NotifyView {
   script: string;
@@ -154,6 +176,7 @@ export interface RunVariantView {
   budget: Budget | null;
   budgetReached: boolean;
   failure: string | null;
+  worktree: string | null;
 }
 
 export interface TaskRunStepView {
@@ -167,6 +190,36 @@ export interface TaskRunStepView {
   kept: boolean;
   variants: RunVariantView[] | null;
   keepFailure: string | null;
+  lane: RunLaneView | null;
+  workspace: StepWorkspace;
+  merge: RunMergeView | null;
+  join: StepJoin | null;
+  agent: StepAgentView | null;
+}
+
+export interface StepAgentView {
+  does: string;
+  model: string;
+  effort: string;
+}
+
+export type StepJoin = "winner" | "all";
+
+export interface RunMergeView {
+  phase: MergePhase;
+  lanes: LaneMerge[];
+  next: { id: string; does: string } | null;
+  failure: MergeFailure | null;
+  resolve: { model: string; effort: string; always: boolean };
+  agent: MergeAgentView | null;
+}
+
+export interface MergeAgentView {
+  seq: number;
+  sessionId: string | null;
+  review: boolean;
+  paths: string[];
+  hunks: number;
 }
 
 export interface StepOutputView {
@@ -253,3 +306,10 @@ export interface RunStepInput {
   runId: string;
   seq: number;
 }
+
+export type LanedRun = { run: FlowRunAggregate; lanes: RunLanes };
+
+export type NodeInput = {
+  runs: readonly FlowRunAggregate[];
+  lanes?: RunLanes;
+};

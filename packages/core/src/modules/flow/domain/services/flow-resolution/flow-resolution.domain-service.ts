@@ -7,26 +7,26 @@ import {
   NOT_READ,
 } from "@repo/core/modules/flow/domain/flow/flow.catalog";
 import type {
-  ChooseStep,
   Flow,
   FlowDefinition,
   FlowFile,
   FlowLevel,
   FlowProblem,
-  LocalFileChange,
-  LocalFlow,
   ScriptPresence,
   ScriptStep,
   SnapshotStep,
   Step,
   StepSession,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
-import {
-  JUDGE_CHOICE_OUTPUT,
-  OUTCOME_OUTPUT,
-} from "@repo/core/modules/flow/domain/flow/flow.types";
+import { OUTCOME_OUTPUT } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type {
+  LocalFileChange,
+  LocalFlow,
+} from "@repo/core/modules/flow/domain/flow/local-flow.types";
+import { FlowJoinDomainService } from "@repo/core/modules/flow/domain/services/flow-join/flow-join.domain-service";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
+import { ForkNestingDomainService } from "@repo/core/modules/flow/domain/services/fork-nesting/fork-nesting.domain-service";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
 import {
   type SkillStepCheck,
@@ -40,6 +40,8 @@ const SPACES = /\s+/gu;
 const ASK_LABEL = "ask";
 
 const CHOOSE_LABEL = "choose";
+
+const MERGE_STEP_LABEL = "merge";
 
 function argsOf(step: Step): string | null {
   if (step.kind === "skill") {
@@ -56,6 +58,7 @@ const KIND_NAMES: Readonly<Record<Step["kind"], string>> = {
   script: "a run:",
   ask: "an ask:",
   choose: "a choose:",
+  merge: "a merge:",
   unknown: "a run:",
 };
 
@@ -128,6 +131,9 @@ export function stepLabelOf(step: Step): string {
   if (step.kind === "choose") {
     return CHOOSE_LABEL;
   }
+  if (step.kind === "merge") {
+    return MERGE_STEP_LABEL;
+  }
   return step.kind === "script" ? `./${step.path}` : step.type;
 }
 
@@ -174,7 +180,15 @@ export class FlowResolutionDomainService {
     private readonly routes: FlowRouteDomainService,
     private readonly copies: LocalCopyDomainService,
     private readonly skillSteps: SkillStepDomainService,
+    private readonly joins: FlowJoinDomainService,
+    private readonly forks: ForkNestingDomainService,
   ) {}
+
+  public doesOf(step: SnapshotStep): string {
+    return step.kind === "script"
+      ? step.script.path
+      : this.snapshotLabelOf(step);
+  }
 
   public snapshotLabelOf(step: SnapshotStep): string {
     if (step.kind === "skill") {
@@ -182,6 +196,9 @@ export class FlowResolutionDomainService {
     }
     if (step.kind === "choose") {
       return CHOOSE_LABEL;
+    }
+    if (step.kind === "merge") {
+      return MERGE_STEP_LABEL;
     }
     return step.kind === "script" ? `./${step.script.path}` : ASK_LABEL;
   }
@@ -363,7 +380,9 @@ export class FlowResolutionDomainService {
     if (wrong !== null) {
       return FlowProblemVO.ofStep(wrong.reason, wrong.step);
     }
-    const unchosen = this.chooseProblem(definition.steps, ids);
+    const unchosen =
+      this.joins.problemOf(definition.steps, ids) ??
+      this.forkProblem(definition.steps, ids);
     if (unchosen !== null) {
       return unchosen;
     }
@@ -428,60 +447,37 @@ export class FlowResolutionDomainService {
     return `${at}, but step ${String(runBefore + 1)}, ${kind} step, may run right before it and has no conversation.`;
   }
 
-  private chooseProblem(
+  private forkProblem(
     steps: readonly Step[],
     ids: readonly string[],
   ): FlowProblem | null {
-    for (const [index, step] of steps.entries()) {
-      if (step.kind !== "choose") {
-        continue;
-      }
-      const reason = this.chooseReason(step, { index, steps, ids });
-      if (reason !== null) {
-        return { ...FlowProblemVO.ofStep(reason, index), place: step.place };
-      }
-    }
-    return null;
-  }
-
-  private chooseReason(
-    step: ChooseStep,
-    {
-      index,
-      steps,
-      ids,
-    }: { index: number; steps: readonly Step[]; ids: readonly string[] },
-  ): string | null {
-    const at = `Step ${String(index + 1)} chooses`;
-    const variants = ids.indexOf(step.variants);
-    const target = steps[variants];
-    if (variants < 0 || variants >= index) {
-      return `${at} among the variants of ${step.variants}, but no step before it has that id.`;
-    }
-    if (
-      target === undefined ||
-      (target.kind !== "skill" && target.kind !== "script") ||
-      target.foreach === null
-    ) {
-      return `${at} among the variants of ${step.variants}, but that step has no foreach:, so it makes no variants.`;
-    }
-    if (step.judge === null) {
+    const problems = this.forks.problemsOf(
+      steps.flatMap((step, index) =>
+        (step.kind === "skill" || step.kind === "script") &&
+        step.foreach !== null
+          ? [
+              {
+                stepId: ids[index] ?? "",
+                step: index,
+                workspace: step.workspace,
+                lanes: step.foreach.includes("${{")
+                  ? null
+                  : this.references.itemsOf(step.foreach).length,
+                forks: [],
+              },
+            ]
+          : [],
+      ),
+    );
+    const problem = problems[0] ?? null;
+    if (problem === null) {
       return null;
     }
-    const judge = ids.indexOf(step.judge.step);
-    const judging = steps[judge];
-    if (judge < 0 || judge >= index || judging === undefined) {
-      return `${at} with the pick of ${step.judge.step}, but no step before it has that id.`;
-    }
-    const key = step.judge.key ?? JUDGE_CHOICE_OUTPUT;
-    const declared =
-      judging.kind === "skill" || judging.kind === "script"
-        ? judging.outputs
-        : null;
-    if (declared?.some((output) => output.key === key) !== true) {
-      return `${at} with the pick of ${step.judge.step}, but that step declares no ${key} output.`;
-    }
-    return null;
+    const step = steps[problem.step ?? -1] ?? null;
+    return {
+      ...problem,
+      place: step === null || step.kind === "unknown" ? null : step.place,
+    };
   }
 
   private scriptProblem(

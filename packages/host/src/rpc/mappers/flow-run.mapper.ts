@@ -5,6 +5,7 @@ import {
   toChoiceSuspension,
   toFlowRunAskStep,
   toFlowRunChooseStep,
+  toFlowRunMergeStep,
   toFlowRunScriptStep,
   toFlowRunSkillStep,
   toRecordedAnswer,
@@ -38,7 +39,9 @@ export function toFlowRun(run: FlowRunResponseDto): FlowRun {
           ? toFlowRunAskStep(step)
           : step.kind === "choose"
             ? toFlowRunChooseStep(step)
-            : toFlowRunSkillStep(step),
+            : step.kind === "merge"
+              ? toFlowRunMergeStep(step)
+              : toFlowRunSkillStep(step),
     ),
     seq: run.seq,
     stepIndex: run.stepIndex,
@@ -86,15 +89,7 @@ export function toFlowRunRead(run: FlowRunResponseDto | null): FlowRunRead {
     status: run.status,
     flowName: run.flowName,
     source: run.source === null ? null : { ...run.source },
-    steps: run.steps.map((step) =>
-      step.kind === "script"
-        ? toFlowRunScriptStep(step)
-        : step.kind === "ask"
-          ? toFlowRunAskStep(step)
-          : step.kind === "choose"
-            ? toFlowRunChooseStep(step)
-            : toFlowRunSkillStep(step),
-    ),
+    steps: toFlowRun(run).steps,
     seq: run.seq,
     stepIndex: run.stepIndex,
     round: run.round,

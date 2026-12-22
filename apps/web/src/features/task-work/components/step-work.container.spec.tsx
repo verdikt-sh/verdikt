@@ -516,3 +516,60 @@ it("shows what is left of a variant that was not kept, rather than its step", as
     await screen.findByRole("list", { name: "Artifacts · 1" }),
   ).toHaveTextContent("variants/terse/plan.md");
 });
+
+it("shows the join block of a merge step that joins every part, from the merge its run reports", async () => {
+  const mergeStep = {
+    kind: "merge" as const,
+    id: "merge",
+    transition: "goes-on" as const,
+    status: "success" as const,
+    round: 0,
+  };
+  host.runStep.mockResolvedValue({
+    run: { ...RUN, steps: [RUN.steps[0], mergeStep, RUN.steps[1]] },
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  host.taskRuns.mockResolvedValue({
+    runs: [
+      {
+        taskId: TASK_ID,
+        runId: RUN_ID,
+        flowName: "ship",
+        number: 1,
+        keptFrom: null,
+        numbered: false,
+        status: "running",
+        stepIndex: 2,
+        stepCount: 3,
+        outputs: [],
+        steps: [
+          {
+            seq: 1,
+            stepId: "merge",
+            round: 0,
+            looped: false,
+            kept: false,
+            variants: null,
+            status: "success",
+            target: { kind: "step", runId: RUN_ID, seq: 1 },
+            item: null,
+            merge: {
+              phase: "done",
+              lanes: [{ lane: "api", outcome: "merged", paths: [], hunks: 0 }],
+              next: { id: "tests", does: "scripts/check.sh" },
+              failure: null,
+              resolve: { model: "sonnet", effort: "medium", always: false },
+              agent: null,
+            },
+          },
+        ],
+      },
+    ],
+  });
+  openStep({ tasks: [task()] });
+
+  expect(await screen.findByText("api merged into the task")).toBeVisible();
+  expect(screen.getByText("Then tests runs")).toBeVisible();
+  expect(host.step).not.toHaveBeenCalled();
+});

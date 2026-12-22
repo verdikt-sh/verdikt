@@ -27,6 +27,8 @@ const RERUN_STEP: FlowEntry = {
   link: null,
 };
 
+export const MERGE_ALL_PARTS = "merge · all parts";
+
 function openGraph(taskId: string): FlowEntry {
   return {
     id: "open-graph",
@@ -61,6 +63,9 @@ export function stepLabel(step: FlowRunStep): string {
   }
   if (step.kind === "choose") {
     return step.question ?? step.id;
+  }
+  if (step.kind === "merge") {
+    return MERGE_ALL_PARTS;
   }
   return step.args === null
     ? `/${step.skill}`

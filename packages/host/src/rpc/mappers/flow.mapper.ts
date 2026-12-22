@@ -165,6 +165,11 @@ export function toTaskRuns(read: ListTaskRunsResponseDto): TaskRuns {
         kept: step.kept,
         variants: step.variants,
         keepFailure: step.keepFailure,
+        lane: step.lane,
+        workspace: step.workspace,
+        merge: step.merge,
+        join: step.join,
+        agent: step.agent,
       })),
       outputs: run.outputs.map(toTaskOutput),
     })),
@@ -472,6 +477,8 @@ export {
   toSkipStepCommand,
   toStopRunCommand,
 } from "@repo/host/rpc/mappers/flow-run-control.mapper";
+
+export { toLeaveLaneOutCommand } from "@repo/host/rpc/mappers/leave-lane-out.mapper";
 
 export {
   toEnterStepOutputCommand,

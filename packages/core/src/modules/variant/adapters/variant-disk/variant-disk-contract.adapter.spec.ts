@@ -10,9 +10,17 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { InMemoryVariantDiskAdapter } from "@repo/core/modules/variant/adapters/variant-disk/in-memory-variant-disk.adapter";
-import { NodeVariantDiskAdapter } from "@repo/core/modules/variant/adapters/variant-disk/node-variant-disk.adapter";
+import {
+  cloneCommand,
+  NodeVariantDiskAdapter,
+} from "@repo/core/modules/variant/adapters/variant-disk/node-variant-disk.adapter";
 import type { VariantDiskPort } from "@repo/core/modules/variant/adapters/variant-disk/variant-disk.port";
-import { afterEach, describe, expect, it } from "vitest";
+import { hostPlatform } from "@repo/core/test-utils/platform-testing";
+import {
+  bootRealProcessService,
+  type RealProcessBed,
+} from "@repo/core/test-utils/process-testing";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 interface Disk {
   port: VariantDiskPort;
@@ -22,12 +30,22 @@ interface Disk {
   close: () => Promise<void>;
 }
 
+let processes: RealProcessBed;
+
+beforeAll(async () => {
+  processes = await bootRealProcessService();
+});
+
+afterAll(async () => {
+  await processes.close();
+});
+
 async function realDisk(): Promise<Disk> {
   const root = await realpath(
     await mkdtemp(join(tmpdir(), "verdikt-variant-disk-")),
   );
   return {
-    port: new NodeVariantDiskAdapter(),
+    port: new NodeVariantDiskAdapter(processes.service),
     root,
     write: async (path, text) => {
       await mkdir(dirname(path), { recursive: true });
@@ -75,6 +93,47 @@ describe.each([
     }
     return disk.root;
   }
+
+  it("clones a folder over an older copy, and a file with its -wal and -shm neighbours", async () => {
+    const root = await boot({
+      "work/tasks/fix/task.md": "task\n",
+      "work/db/dev.sqlite": "db\n",
+      "work/db/dev.sqlite-wal": "wal\n",
+      "lane/tasks/fix/old.md": "old\n",
+    });
+    const platform = hostPlatform();
+
+    await expect(
+      disk.port.clone({
+        from: join(root, "work/tasks/fix"),
+        to: join(root, "lane/tasks/fix"),
+        platform,
+      }),
+    ).resolves.toBe(true);
+    await expect(
+      disk.port.clone({
+        from: join(root, "work/db/dev.sqlite"),
+        to: join(root, "lane/db/dev.sqlite"),
+        platform,
+      }),
+    ).resolves.toBe(true);
+    await expect(
+      disk.port.clone({
+        from: join(root, "work/missing.sqlite"),
+        to: join(root, "lane/missing.sqlite"),
+        platform,
+      }),
+    ).resolves.toBe(true);
+
+    expect(await disk.read(join(root, "lane/tasks/fix/task.md"))).toBe(
+      "task\n",
+    );
+    expect(await disk.read(join(root, "lane/tasks/fix/old.md"))).toBeNull();
+    expect(await disk.read(join(root, "lane/db/dev.sqlite"))).toBe("db\n");
+    expect(await disk.read(join(root, "lane/db/dev.sqlite-wal"))).toBe("wal\n");
+    expect(await disk.read(join(root, "lane/db/dev.sqlite-shm"))).toBeNull();
+    expect(await disk.read(join(root, "lane/missing.sqlite"))).toBeNull();
+  });
 
   it("replaces a folder by a copy of another, dropping what the copy does not hold", async () => {
     const root = await boot({
@@ -215,5 +274,22 @@ describe.each([
     expect(await disk.port.bytesOf(join(root, "careful/none.md"))).toBeNull();
     expect(await disk.port.statOf(join(root, "careful/none.md"))).toBeNull();
     expect(await disk.port.statOf(join(root, "careful"))).toBeNull();
+  });
+});
+
+describe("cloneCommand", () => {
+  it("clones with clonefile on macOS and with a reflink when it can on Linux", () => {
+    expect(cloneCommand({ from: "/a", to: "/b", platform: "darwin" })).toEqual([
+      "-c",
+      "-R",
+      "/a",
+      "/b",
+    ]);
+    expect(cloneCommand({ from: "/a", to: "/b", platform: "linux" })).toEqual([
+      "--reflink=auto",
+      "-R",
+      "/a",
+      "/b",
+    ]);
   });
 });

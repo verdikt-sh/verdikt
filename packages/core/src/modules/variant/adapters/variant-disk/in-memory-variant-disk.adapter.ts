@@ -44,6 +44,13 @@ export class InMemoryVariantDiskAdapter implements VariantDiskPort {
     return Promise.resolve(true);
   }
 
+  public async clone({ from, to }: VariantCopyInput): Promise<boolean> {
+    for (const end of ["", "-wal", "-shm"]) {
+      await this.replace({ from: `${from}${end}`, to: `${to}${end}` });
+    }
+    return true;
+  }
+
   public replace({ from, to }: VariantCopyInput): Promise<boolean> {
     const file = this.texts.get(from);
     const inside = this.pathsUnder(from).map((path): [string, string] => [

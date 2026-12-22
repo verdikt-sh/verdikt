@@ -15,6 +15,8 @@ import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/serv
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
 import { StepOrderVO } from "@repo/core/modules/flow/domain/step-order/step-order.vo";
+import { RunLanes } from "@repo/core/modules/flow/services/flow-run-lane-view/flow-run-lane-view.service";
+import { FlowRunMergeViewService } from "@repo/core/modules/flow/services/flow-run-merge-view/flow-run-merge-view.service";
 import type {
   FlowRunStepView,
   NotifyView,
@@ -32,6 +34,8 @@ import type {
   StepWithRunsView,
   StepsOfRunView,
   FlowStepOf,
+  LanedRun,
+  NodeInput,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
 import { variantDirOf } from "@repo/sdk/variant-path";
 import { variantDocumentsOf } from "@repo/server-contract/document-path";
@@ -44,13 +48,15 @@ export class FlowRunViewService {
     private readonly suspension: StepSuspensionDomainService,
     private readonly resolution: FlowResolutionDomainService,
     private readonly overrides: ItemOverrideDomainService,
+    private readonly merges: FlowRunMergeViewService,
   ) {}
 
   public node(
     run: FlowRunAggregate,
-    runs: readonly FlowRunAggregate[],
+    { runs, lanes = new RunLanes() }: NodeInput,
   ): TaskRunView {
     const current = run.currentStep();
+    const laned = { run, lanes };
     return {
       taskId: run.taskId,
       runId: run.id,
@@ -63,29 +69,28 @@ export class FlowRunViewService {
       currentSeq: current?.seq ?? null,
       stepIndex: current === null ? 0 : run.path().placeOf(current.seq),
       stepCount: run.snapshot.steps.length,
-      steps: run.steps.flatMap((step) => this.stepRunOf(run, step) ?? []),
+      steps: run.steps.flatMap((one) => this.stepRunOf(laned, one) ?? []),
       outputs: this.lastOutputsOf(run),
     };
   }
 
-  public steps(run: FlowRunAggregate): StepsOfRunView {
+  public steps(run: FlowRunAggregate, lanes = new RunLanes()): StepsOfRunView {
     const statuses = run.path().statuses();
     return {
       startedAt: run.startedAt.toISOString(),
       base: run.source?.kind === "base" ? run.source.ref : null,
       steps: run.snapshot.steps.map((step, index): StepWithRunsView => ({
         id: step.id,
-        does:
-          step.kind === "script"
-            ? step.script.path
-            : this.resolution.snapshotLabelOf(step),
+        does: this.resolution.doesOf(step),
         next: this.edgesOf(run, index),
         status: statuses[index] ?? null,
         session: step.kind === "skill" ? step.session : null,
         max: step.route?.max ?? null,
         stepRuns: run.steps.flatMap((played): StepRunView[] => {
           const stepRun =
-            played.stepId === step.id ? this.stepRunOf(run, played) : null;
+            played.stepId === step.id
+              ? this.stepRunOf({ run, lanes }, played)
+              : null;
           return stepRun === null
             ? []
             : [
@@ -134,15 +139,8 @@ export class FlowRunViewService {
         const outputs =
           played === null ? recorded : run.runs().outputsBefore(played.seq);
         const variants = played === null ? {} : run.variantsBefore(played.seq);
-        if (step.kind === "choose") {
-          return {
-            kind: "choose",
-            id: step.id,
-            question: step.question,
-            transition: "goes-on",
-            status,
-            round,
-          };
+        if (step.kind === "choose" || step.kind === "merge") {
+          return this.merges.joinViewOf(step, { status, round });
         }
         if (step.kind === "ask") {
           return {
@@ -415,7 +413,7 @@ export class FlowRunViewService {
   }
 
   private stepRunOf(
-    run: FlowRunAggregate,
+    { run, lanes }: LanedRun,
     step: StepRunEntity,
   ): TaskRunStepView | null {
     const target = run.runs().targetAt(step.seq);
@@ -449,13 +447,19 @@ export class FlowRunViewService {
                 ? MASK
                 : this.references.labelOf(step.item.value),
             },
-      variants: this.variantsOf(run, step.seq),
+      variants: this.variantsOf({ run, lanes }, step.seq),
       keepFailure: run.keepsVariantStep(step.seq) ? step.failure : null,
+      lane: lanes.laneOf(run, step),
+      workspace: run.workspaceAt(step.seq),
+      ...this.merges.viewsOf(run, {
+        step,
+        doesOf: (next) => this.resolution.doesOf(next),
+      }),
     };
   }
 
   private variantsOf(
-    run: FlowRunAggregate,
+    { run, lanes }: LanedRun,
     seq: number,
   ): RunVariantView[] | null {
     const list = run.variantListAt(seq);
@@ -484,6 +488,7 @@ export class FlowRunViewService {
         budget: this.overrides.budgetOf(step, value),
         budgetReached: (played?.budgetReachedAt ?? null) !== null,
         failure: played?.failure ?? (index === 0 ? unstarted : null),
+        worktree: lanes.worktreeOf(run.id, played),
       };
     });
   }

@@ -35,5 +35,5 @@ A ref of Verdikt's own, outside the branches and tags, that keeps a snapshot a f
 _Avoid_: hidden branch, temporary branch
 
 **Three-way merge**:
-The merge of two commits against the commit both started from, computed by git without touching the worktree, that yields a tree or the paths both changed apart.
+The merge of two commits against the commit both started from, computed by git without touching the worktree, that yields a tree, or the paths both changed apart with the tree that holds their conflict markers.
 _Avoid_: rebase, cherry-pick

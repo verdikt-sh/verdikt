@@ -67,12 +67,13 @@ export class FlowStepOutputService implements OnModuleInit {
   public rerun({ runId, seq }: StepRunInput): Promise<StepTarget | null> {
     return this.queue.queued(runId, async () => {
       const run = await this.runs.getById(runId);
-      const from = run?.stepAt(seq)?.sessionId ?? null;
+      const from = run?.stepAt(seq)?.sessionId ?? run?.sessionFrom() ?? null;
       const at = this.clock.now();
       const step =
         run?.rerun({
           seq,
           sessionId: this.scriptSteps.sessionFor(run, seq),
+          laneSessionIds: this.scriptSteps.laneSessionsFor(run, seq),
           at,
         }) ?? null;
       if (run === null || step === null) {
@@ -82,7 +83,10 @@ export class FlowStepOutputService implements OnModuleInit {
       if (from !== null) {
         this.notice.changed(from);
       }
-      await this.scriptSteps.opened(run, { from, next: step, at });
+      const lanes = run.runningLanes();
+      for (const next of lanes.length > 0 ? lanes : [step]) {
+        await this.scriptSteps.opened(run, { from, next, at });
+      }
       this.notice.runChanged(run);
       return run.runs().targetAt(seq);
     });
@@ -94,7 +98,7 @@ export class FlowStepOutputService implements OnModuleInit {
   }: StepRunInput): Promise<StepTarget | null> {
     return this.queue.queued(runId, async () => {
       const run = await this.runs.getById(runId);
-      const from = run?.runs().sessionIds().at(-1) ?? null;
+      const from = run?.sessionFrom() ?? null;
       const at = this.clock.now();
       const step =
         run?.oneMoreRound({ seq, nextSessionId: randomUUID(), at }) ?? null;
@@ -155,7 +159,7 @@ export class FlowStepOutputService implements OnModuleInit {
       return false;
     }
     const at = this.clock.now();
-    const from = run.runs().sessionIds().at(-1) ?? null;
+    const from = run.sessionFrom() ?? null;
     const end = run.entered({
       seq,
       output: { key, value },

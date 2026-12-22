@@ -62,6 +62,14 @@ export class VariantPlaceDomainService {
     return `${this.taskRefs(step.taskId)}${step.key}/${step.folder}/${slug}`;
   }
 
+  public mergeRef(
+    step: VariantStepPlace,
+    { seq, lane }: { seq: number; lane: string | null },
+  ): string {
+    const merge = `${VARIANT_START_FOLDER}.merge-${seq}`;
+    return this.refOf(step, lane === null ? merge : `${merge}.${lane}`);
+  }
+
   public startFolder(step: VariantStepPlace): string {
     return this.folderOf(step, VARIANT_START_FOLDER);
   }

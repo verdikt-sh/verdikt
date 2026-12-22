@@ -24,10 +24,10 @@ export type VariantPlaces =
 type RuledStep =
   | Pick<
       Extract<Step, { kind: "skill" | "script" }>,
-      "kind" | "keep" | "state" | "budget" | "foreach"
+      "kind" | "keep" | "state" | "budget" | "foreach" | "workspace"
     >
   | Pick<Extract<Step, { kind: "choose" }>, "kind" | "variants">
-  | { kind: "ask" | "unknown" };
+  | { kind: "ask" | "merge" | "unknown" };
 
 const OUTSIDE_SLUG = /[^a-z0-9._-]+/gu;
 
@@ -47,11 +47,12 @@ export class VariantStepDomainService {
     return steps.map((step, index) =>
       (step.kind === "skill" || step.kind === "script") &&
       step.foreach !== null &&
-      chosen.has(ids[index] ?? "")
+      (chosen.has(ids[index] ?? "") || step.workspace === "own")
         ? {
             keep: step.keep ?? definition.keep ?? "artifacts",
             state: step.state,
             budget: step.budget,
+            workspace: step.workspace,
           }
         : null,
     );

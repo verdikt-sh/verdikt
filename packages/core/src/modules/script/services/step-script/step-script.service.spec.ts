@@ -11,6 +11,7 @@ import {
   type ScriptStepEndInput,
   type VariantPlace,
 } from "@repo/core/modules/flow/flow.service";
+import { PortService } from "@repo/core/modules/port/port.service";
 import {
   STEP_SCRIPT_RUN_REPOSITORY,
   type StepScriptRunRepositoryPort,
@@ -22,6 +23,7 @@ import { StepScriptViewService } from "@repo/core/modules/script/services/step-s
 import { StepScriptService } from "@repo/core/modules/script/services/step-script/step-script.service";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
+import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
   bootScripts,
   SCRIPT_TEST_WORKTREES,
@@ -33,6 +35,8 @@ import {
 import { afterEach, describe, expect, it, type Mock, vi } from "vitest";
 
 const CHECK = "#!/usr/bin/env bash\nset -euo pipefail\npnpm test\n";
+const LAUNCH = "#!/usr/bin/env bash\npnpm install\n";
+const TEARDOWN = "#!/usr/bin/env bash\ndocker compose down\n";
 const ROOT = "/code/platform";
 const WORKTREE = `${SCRIPT_TEST_WORKTREES}/fix-the-login`;
 const PERSONAL = "/fake/home/.verdikt";
@@ -241,6 +245,121 @@ describe("StepScriptService", () => {
       VERDIKT_VARIANT: "Careful",
       VERDIKT_ARTIFACTS_DIR: `${WORKTREE}/.verdikt/runs/r1/try.2/careful`,
     });
+  });
+
+  it("runs the script of a lane in the lane's worktree on a port range of its own, and frees that range once the lane is removed", async () => {
+    await boot();
+    const script = frozen();
+    const worktrees = bed.module.get(WorktreeService);
+    const [lane] = await worktrees.addLanes([
+      {
+        taskId: scriptTaskId(1),
+        runId: RUN_ID,
+        seq: 1,
+        name: "try-careful",
+        commit: "HEAD",
+      },
+    ]);
+    const path = lane?.place.path ?? "";
+    expect(lane?.failure).toBeNull();
+    bed.scripts.write(`${path}/scripts/check.sh`, CHECK);
+    await trusted(script);
+
+    start(script);
+    await spawned();
+
+    const laneId = lane?.place.laneId ?? "";
+    const ports = bed.module.get(PortService);
+    const range = await ports.findLane(laneId);
+    const taskRange = await ports.claim(scriptTaskId(1));
+    expect(bed.processes.spawned[0]?.cwd).toBe(path);
+    expect(bed.processes.spawned[0]?.env?.VERDIKT_PORT).toBe(
+      String(range?.base),
+    );
+    expect(range?.base).not.toBe(taskRange.base);
+    await worktrees.removeLanes([laneId]);
+    await vi.waitFor(async () => {
+      await expect(ports.findLane(laneId)).resolves.toBeNull();
+    });
+  });
+
+  it("runs the repository's trusted launch once in a lane, on the lane's port range, before the lane's first script", async () => {
+    await boot();
+    const script = frozen();
+    const worktrees = bed.module.get(WorktreeService);
+    const [lane] = await worktrees.addLanes([
+      {
+        taskId: scriptTaskId(1),
+        runId: RUN_ID,
+        seq: 1,
+        name: "try-careful",
+        commit: "HEAD",
+      },
+    ]);
+    const path = lane?.place.path ?? "";
+    bed.scripts.write(`${path}/scripts/check.sh`, CHECK);
+    bed.scripts.write(bed.launchOf(path), LAUNCH);
+    await trusted(script);
+    await bed.module.get(TrustService).approve({
+      root: ROOT,
+      script: "launch",
+      content: LAUNCH,
+      fingerprint: bed.module.get(TrustService).fingerprintOf(LAUNCH),
+    });
+
+    start(script);
+    await spawned();
+    const range = await bed.module
+      .get(PortService)
+      .findLane(lane?.place.laneId ?? "");
+    expect(bed.processes.spawned[0]).toMatchObject({
+      args: ["bash", ".verdikt/launch.sh"],
+      cwd: path,
+      env: expect.objectContaining({ VERDIKT_PORT: String(range?.base) }),
+    });
+    bed.processes.exit(FIRST_PID, { code: 0, signal: null, error: null });
+    await vi.waitFor(() => {
+      expect(bed.processes.spawned).toHaveLength(2);
+    });
+    expect(bed.processes.spawned[1]).toMatchObject({
+      args: ["bash", "scripts/check.sh"],
+      cwd: path,
+    });
+  });
+
+  it("runs the repository's trusted teardown in a lane, and stops what its launch left running, before the lane is removed", async () => {
+    await boot();
+    const worktrees = bed.module.get(WorktreeService);
+    const [lane] = await worktrees.addLanes([
+      {
+        taskId: scriptTaskId(1),
+        runId: RUN_ID,
+        seq: 1,
+        name: "try-careful",
+        commit: "HEAD",
+      },
+    ]);
+    const path = lane?.place.path ?? "";
+    bed.scripts.write(`${path}/.verdikt/teardown.sh`, TEARDOWN);
+    await bed.module.get(TrustService).approve({
+      root: ROOT,
+      script: "teardown",
+      content: TEARDOWN,
+      fingerprint: bed.module.get(TrustService).fingerprintOf(TEARDOWN),
+    });
+
+    const removed = worktrees.removeLanes([lane?.place.laneId ?? ""]);
+    await spawned();
+    expect(bed.processes.spawned[0]).toMatchObject({
+      args: ["bash", ".verdikt/teardown.sh"],
+      cwd: path,
+    });
+    await expect(worktrees.lanesOfTask(scriptTaskId(1))).resolves.toHaveLength(
+      1,
+    );
+    bed.processes.exit(FIRST_PID, { code: 0, signal: null, error: null });
+    await removed;
+    await expect(worktrees.lanesOfTask(scriptTaskId(1))).resolves.toEqual([]);
   });
 
   it("hands the outputs a script records to its step, and gives it the outputs of the steps before it", async () => {

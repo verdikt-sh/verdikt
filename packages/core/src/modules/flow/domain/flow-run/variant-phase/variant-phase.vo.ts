@@ -3,12 +3,15 @@ import type {
   RunStatus,
   SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { ResolveTarget } from "@repo/core/modules/flow/domain/flow/merge.types";
 
 export type VariantPhaseKind =
   | "starting"
   | "playing"
   | "setting-aside"
-  | "keeping";
+  | "keeping"
+  | "merging"
+  | "checking";
 
 export interface VariantPhase {
   kind: VariantPhaseKind;
@@ -23,6 +26,8 @@ export interface PhaseStep {
   held: boolean;
   kept: boolean;
   answered: boolean;
+  merged: boolean;
+  resolves: ResolveTarget["kind"] | null;
   items: number | null;
 }
 
@@ -32,6 +37,7 @@ export interface VariantPhaseProps {
   current: PhaseStep | null;
   parent: PhaseStep | null;
   children: number;
+  lanesLive: number | null;
   variantStepIds: readonly string[];
 }
 
@@ -43,6 +49,11 @@ export class VariantPhaseVO extends ValueObject<VariantPhaseProps> {
     }
     if (parent !== null) {
       return this.itemPhase(current, parent);
+    }
+    if (this.stepOf(current.stepId)?.kind === "merge") {
+      return !current.ended && current.status === "running" && !current.merged
+        ? { kind: "merging", seq: current.seq }
+        : null;
     }
     if (this.isVariantStep(current.stepId)) {
       return !current.ended &&
@@ -70,12 +81,34 @@ export class VariantPhaseVO extends ValueObject<VariantPhaseProps> {
     current: PhaseStep,
     parent: PhaseStep,
   ): VariantPhase | null {
+    if (current.resolves !== null) {
+      return this.checkPhase(current, parent);
+    }
     if (parent.ended || !this.isVariantStep(parent.stepId)) {
       return null;
+    }
+    const { lanesLive } = this.props;
+    if (lanesLive !== null) {
+      return {
+        kind: lanesLive === 0 ? "setting-aside" : "playing",
+        seq: parent.seq,
+      };
     }
     return current.ended && !current.held && !current.kept
       ? { kind: "setting-aside", seq: current.seq }
       : { kind: "playing", seq: parent.seq };
+  }
+
+  private checkPhase(
+    current: PhaseStep,
+    parent: PhaseStep,
+  ): VariantPhase | null {
+    const answered = current.ended
+      ? current.status === "canceled"
+      : current.status === "waiting";
+    return !parent.ended && current.resolves === "resolve" && answered
+      ? { kind: "checking", seq: parent.seq }
+      : null;
   }
 
   private isVariantStep(stepId: string): boolean {

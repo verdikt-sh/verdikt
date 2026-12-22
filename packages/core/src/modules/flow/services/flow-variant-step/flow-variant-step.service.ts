@@ -11,6 +11,8 @@ import type {
   VariantAnswered,
   VariantAnswerInput,
 } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
+import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
+import type { MergeReport } from "@repo/core/modules/flow/domain/flow/merge.types";
 import type {
   VariantKept,
   VariantSetAside,
@@ -86,7 +88,7 @@ export class FlowVariantStepService {
       return;
     }
     const at = this.clock.now();
-    const from = run.runs().sessionIds().at(-1) ?? null;
+    const from = run.sessionFrom() ?? null;
     const end = run.budgetReached({ seq, nextSessionId: randomUUID(), at });
     if (end.kind === "ignored") {
       return;
@@ -103,6 +105,10 @@ export class FlowVariantStepService {
     this.notice.runChanged(run);
   }
 
+  public merged(input: VariantOutcomeInput<MergeReport>): Promise<void> {
+    return this.answered(input, (run, answer) => run.lanesMerged(answer));
+  }
+
   public async resent(runId: string): Promise<void> {
     const run = await this.runs.getById(runId);
     if (run !== null) {
@@ -110,7 +116,7 @@ export class FlowVariantStepService {
     }
   }
 
-  private async answered<Outcome extends { kind: string }>(
+  private async answered<Outcome>(
     { runId, seq, outcome }: VariantOutcomeInput<Outcome>,
     answer: Answer<Outcome>,
   ): Promise<void> {
@@ -119,21 +125,30 @@ export class FlowVariantStepService {
       return;
     }
     const at = this.clock.now();
-    const from = run.runs().sessionIds().at(-1) ?? null;
+    const from = run.sessionFrom() ?? null;
     const end = answer(run, {
       seq,
       outcome,
       nextSessionId: randomUUID(),
+      laneSessionIds: this.scriptSteps.laneSessionsFor(run, seq),
       at,
     });
     if (end.kind === "ignored") {
       return;
     }
     await this.runs.save(run);
-    if (end.kind === "next") {
-      await this.scriptSteps.opened(run, { from, next: end.step, at });
+    const opened = this.openedSteps(end);
+    for (const next of opened) {
+      await this.scriptSteps.opened(run, { from, next, at });
     }
     this.notice.runChanged(run);
+  }
+
+  private openedSteps(end: VariantAnswered): StepRunEntity[] {
+    if (end.kind === "next") {
+      return [end.step];
+    }
+    return end.kind === "lanes" ? end.steps : [];
   }
 
   private async turnedOff(sessionId: string | null): Promise<void> {

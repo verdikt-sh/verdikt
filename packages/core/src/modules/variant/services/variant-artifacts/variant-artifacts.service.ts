@@ -74,7 +74,14 @@ export class VariantArtifactsService {
       name,
       path: `${folder}/${name}`,
     }));
-    const documents = this.places.documentsOf(folder);
+    return [...written, ...(await this.changedDocumentsOf(step, slug))];
+  }
+
+  public async changedDocumentsOf(
+    step: VariantStepPlace,
+    slug: string,
+  ): Promise<VariantArtifactFile[]> {
+    const documents = this.places.documentsOf(this.places.folderOf(step, slug));
     const start = this.places.documentsOf(this.places.startFolder(step));
     const changed: VariantArtifactFile[] = [];
     for (const name of await this.disk.files(documents)) {
@@ -83,6 +90,6 @@ export class VariantArtifactsService {
         changed.push({ name, path });
       }
     }
-    return [...written, ...changed];
+    return changed;
   }
 }

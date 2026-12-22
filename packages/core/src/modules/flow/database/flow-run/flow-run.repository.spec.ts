@@ -218,6 +218,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
                 keep: "artifacts",
                 state: [],
                 budget: { minutes: 30, tokens: 400_000 },
+                workspace: "shared",
               },
             },
             {

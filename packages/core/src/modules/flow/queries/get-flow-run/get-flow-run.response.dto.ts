@@ -44,6 +44,13 @@ export type FlowRunStepResponseDto =
       transition: "goes-on";
       status: StepStatus;
       round: number;
+    }
+  | {
+      kind: "merge";
+      id: string;
+      transition: "goes-on";
+      status: StepStatus;
+      round: number;
     };
 
 export interface NotifyResponseDto {

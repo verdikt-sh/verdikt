@@ -16,6 +16,7 @@ import type { GitReadInvocation } from "@repo/core/modules/git/adapters/git/git-
 import type {
   GitBetweenInput,
   GitChange,
+  GitCommitTreeInput,
   GitMerge,
   GitMergeInput,
   GitRefPrefixInput,
@@ -80,6 +81,24 @@ export class GitCommitClient {
     } finally {
       await rm(folder, { recursive: true, force: true });
     }
+  }
+
+  public async commitTree({
+    tree,
+    parent,
+    message,
+    ...repo
+  }: GitCommitTreeInput): Promise<string | null> {
+    const ran = await this.write(repo, [
+      "commit-tree",
+      "--no-gpg-sign",
+      tree,
+      "-p",
+      parent,
+      "-m",
+      message,
+    ]);
+    return succeeded(ran) ? text(ran.output) : null;
   }
 
   public async setRef({

@@ -291,13 +291,17 @@ describe("ScriptTurnService", () => {
     expect(bed.module.get(ScriptWatchService).status(`${TASK}:launch`)).toBe(
       "starting",
     );
-    await expect(bed.service.shellPlace(TASK)).rejects.toMatchObject({
+    await expect(
+      bed.service.shellPlace({ taskId: TASK, laneId: null }),
+    ).rejects.toMatchObject({
       code: "SCRIPT.LAUNCH_NOT_PASSED",
     });
     bed.processes.exit(FIRST_PID, { code: 0, signal: null, error: null });
     await settled("teardown", ["passed"]);
     await settled("launch", ["absent"]);
-    await expect(bed.service.shellPlace(TASK)).resolves.toMatchObject({
+    await expect(
+      bed.service.shellPlace({ taskId: TASK, laneId: null }),
+    ).resolves.toMatchObject({
       cwd: WORKTREE,
     });
   });

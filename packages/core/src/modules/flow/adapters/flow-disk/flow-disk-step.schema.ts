@@ -8,6 +8,11 @@ import {
   foreachSchema,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-foreach.schema";
 import {
+  MERGE_KEY,
+  MERGE_KEYS_PROBLEM,
+  mergeKeys,
+} from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-merge.schema";
+import {
   notifyOf,
   notifySchema,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-notify.schema";
@@ -101,6 +106,11 @@ const chooseStepSchema = z.strictObject({
   ...chooseKeys,
 });
 
+const mergeStepSchema = z.strictObject({
+  id: stepIdSchema.nullable().default(null),
+  ...mergeKeys,
+});
+
 export const STEP_KEYS: readonly string[] = [
   ...new Set([
     ...skillStepSchema
@@ -109,6 +119,7 @@ export const STEP_KEYS: readonly string[] = [
     ...runStepSchema.keyof().options,
     ...askStepSchema.keyof().options,
     ...chooseStepSchema.keyof().options,
+    ...mergeStepSchema.keyof().options,
   ]),
 ];
 
@@ -127,6 +138,7 @@ export const STEP_KIND_KEYS: Readonly<
   script: RUN_KEY,
   ask: ASK_KEY,
   choose: CHOOSE_KEY,
+  merge: MERGE_KEY,
 };
 
 const ASK_STEP_KEYS: readonly string[] = askStepSchema.keyof().options;
@@ -137,9 +149,12 @@ const ASK_KEYS_PROBLEM =
 const CHOOSE_STEP_KEYS: readonly string[] = chooseStepSchema.keyof().options;
 
 const CHOOSE_KEYS_PROBLEM =
-  "a choose: step takes only id:, ask:, suggest:, answer:, notify:, next: and max:";
+  "a choose: step takes only id:, ask:, suggest:, answer:, notify:, merge:, next: and max:";
 
-const ONE_KIND_PROBLEM = "a step is one of skill:, run:, ask: or choose:";
+const MERGE_STEP_KEYS: readonly string[] = mergeStepSchema.keyof().options;
+
+const ONE_KIND_PROBLEM =
+  "a step is one of skill:, run:, ask:, choose: or merge:";
 
 const CONFIRM_FOREACH_PROBLEM =
   "confirm: asks once before the step runs, so the step has no foreach:";
@@ -255,6 +270,46 @@ function chooseStepOf(
   };
 }
 
+function mergeStepOf(
+  raw: Record<string, unknown>,
+  context: z.RefinementCtx,
+): Step {
+  if ("skill" in raw || RUN_KEY in raw) {
+    context.addIssue({
+      code: "custom",
+      message: ONE_KIND_PROBLEM,
+      path: [MERGE_KEY],
+    });
+    return z.NEVER;
+  }
+  const otherKey =
+    Object.keys(raw).find(
+      (key) => STEP_KEYS.includes(key) && !MERGE_STEP_KEYS.includes(key),
+    ) ?? null;
+  if (otherKey !== null) {
+    context.addIssue({
+      code: "custom",
+      message: MERGE_KEYS_PROBLEM,
+      path: [otherKey],
+    });
+    return z.NEVER;
+  }
+  const parsed = mergeStepSchema.safeParse(raw);
+  if (!parsed.success) {
+    addIssueOf(context, parsed.error.issues[0]);
+    return z.NEVER;
+  }
+  const { id, resolve, next, max } = parsed.data;
+  const route = routeOf({ answer: null, next, max, on_fail: null }, context);
+  return {
+    kind: "merge",
+    id,
+    resolve,
+    place: null,
+    route: route === null ? null : { ...route, place: null },
+  };
+}
+
 const SCRIPT_STEP_REFUSED_KEYS = [
   { key: "then", problem: "a run: step goes on by itself and has no then:" },
   {
@@ -314,6 +369,7 @@ function scriptStepOf(
     keep,
     state,
     budget,
+    workspace,
     ...keys
   } = foreachPicked(parsed.data, context);
   if (confirmProblem({ confirm, foreach }, context)) {
@@ -349,6 +405,7 @@ function scriptStepOf(
     keep,
     state,
     budget,
+    workspace,
   };
 }
 
@@ -360,6 +417,9 @@ export const stepSchema = z
     }
     if (ASK_KEY in raw) {
       return askStepOf(raw, context);
+    }
+    if (MERGE_KEY in raw) {
+      return mergeStepOf(raw, context);
     }
     if ("run" in raw && !("skill" in raw)) {
       return scriptStepOf(raw, context);

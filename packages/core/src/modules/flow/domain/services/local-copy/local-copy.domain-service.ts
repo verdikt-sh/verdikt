@@ -4,8 +4,8 @@ import type {
   Flow,
   FlowDefinition,
   FlowFile,
-  LocalFileChange,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { LocalFileChange } from "@repo/core/modules/flow/domain/flow/local-flow.types";
 
 export interface LocalSources {
   base: readonly FlowFile[];
@@ -28,7 +28,7 @@ export class LocalCopyDomainService {
     return [
       ...new Set(
         (definition?.steps ?? []).flatMap((step) =>
-          step.kind === "unknown"
+          step.kind === "unknown" || step.kind === "merge"
             ? []
             : [
                 ...(step.kind === "script" ? [step.path] : []),

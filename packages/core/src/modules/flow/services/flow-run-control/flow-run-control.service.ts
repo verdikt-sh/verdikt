@@ -20,6 +20,12 @@ export interface RestartRunInput {
   args: string | null;
 }
 
+export interface LeaveLaneOutRequest {
+  runId: string;
+  seq: number;
+  lane: string;
+}
+
 type Move = (run: FlowRunAggregate, at: Date) => GoneOn | null;
 
 @Injectable()
@@ -55,15 +61,33 @@ export class FlowRunControlService {
   }
 
   public pause(runId: string): Promise<boolean> {
-    return this.queue.queued(runId, async () => {
-      const run = await this.runs.getById(runId);
-      if (run?.pause(this.clock.now()) !== true) {
-        return false;
-      }
-      await this.runs.save(run);
-      this.notice.runChanged(run);
-      return true;
-    });
+    return this.applied(runId, (run, at) => run.pause(at));
+  }
+
+  public leaveLaneOut({
+    runId,
+    seq,
+    lane,
+  }: LeaveLaneOutRequest): Promise<boolean> {
+    return this.applied(runId, (run, at) =>
+      run.leaveLaneOut({ seq, lane, at }),
+    );
+  }
+
+  public async replyFailed(
+    sessionId: string,
+    seq: number | null,
+  ): Promise<boolean> {
+    const found = seq === null ? null : await this.runs.bySessionId(sessionId);
+    if (found === null || seq === null) {
+      return false;
+    }
+    return this.applied(
+      found.id,
+      (run, at) =>
+        run.runs().stepOf(sessionId)?.seq === seq &&
+        run.resolveFailed({ seq, at }),
+    );
   }
 
   public stop(runId: string): Promise<boolean> {
@@ -79,13 +103,28 @@ export class FlowRunControlService {
     });
   }
 
+  private applied(
+    runId: string,
+    change: (run: FlowRunAggregate, at: Date) => boolean,
+  ): Promise<boolean> {
+    return this.queue.queued(runId, async () => {
+      const run = await this.runs.getById(runId);
+      if (run === null || !change(run, this.clock.now())) {
+        return false;
+      }
+      await this.runs.save(run);
+      this.notice.runChanged(run);
+      return true;
+    });
+  }
+
   private moved(runId: string, move: Move): Promise<StepTarget | null> {
     return this.queue.queued(runId, async () => {
       const run = await this.runs.getById(runId);
       if (run === null) {
         return null;
       }
-      const from = run.runs().sessionIds().at(-1) ?? null;
+      const from = run.sessionFrom() ?? null;
       const asked = run.currentStep();
       const askedSeq = asked?.isIn("suspended") === true ? asked.seq : null;
       const at = this.clock.now();

@@ -5,7 +5,6 @@ import type {
   Flow,
   FlowFile,
   FlowLevel,
-  LocalFileChange,
   FlowProblem,
   ProblemPlace,
   RouteTarget,
@@ -16,9 +15,12 @@ import type {
   StepRoute,
   StepSession,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { LocalFileChange } from "@repo/core/modules/flow/domain/flow/local-flow.types";
+import { FlowJoinDomainService } from "@repo/core/modules/flow/domain/services/flow-join/flow-join.domain-service";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
+import { ForkNestingDomainService } from "@repo/core/modules/flow/domain/services/fork-nesting/fork-nesting.domain-service";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
 import { SkillStepDomainService } from "@repo/core/modules/flow/domain/services/skill-step/skill-step.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
@@ -50,6 +52,7 @@ function definition(...skills: string[]): FlowDefinition {
       keep: null,
       state: [],
       budget: null,
+      workspace: "shared",
       id: null,
       skill,
       args: null,
@@ -82,6 +85,8 @@ const resolution = new FlowResolutionDomainService(
   new FlowRouteDomainService(),
   new LocalCopyDomainService(),
   new SkillStepDomainService(),
+  new FlowJoinDomainService(),
+  new ForkNestingDomainService(),
 );
 
 const NO_SCRIPTS: ReadonlyMap<string, ScriptPresence> = new Map();
@@ -127,6 +132,7 @@ function script(path: string, line: number): ScriptStep {
     keep: null,
     state: [],
     budget: null,
+    workspace: "shared",
     id: null,
     path,
     timeoutMs: 600_000,
@@ -270,6 +276,7 @@ function routed(
         keep: null,
         state: [],
         budget: null,
+        workspace: "shared",
         id,
         skill: "plan",
         args: null,
@@ -334,6 +341,7 @@ function skillAt(
     keep: null,
     state: [],
     budget: null,
+    workspace: "shared",
     id: null,
     skill,
     args: null,
@@ -412,6 +420,29 @@ function serverProblemAt({
     servers,
   });
   return flow?.problem ?? null;
+}
+
+function lanes(items: number): ScriptStep {
+  return {
+    ...script("scripts/check.sh", 3),
+    id: "parts",
+    foreach: Array.from({ length: items }, (_, at) => `p${String(at)}`).join(
+      "\n",
+    ),
+    workspace: "own",
+  };
+}
+
+function flowOf(
+  steps: Step[],
+): ReturnType<typeof projectWith>[number]["problem"] | null {
+  return (
+    projectWith({
+      files: [file("ship", { ...definition(), steps })],
+      skills: ["plan"],
+      scripts: new Map([["scripts/check.sh", "file"]]),
+    })[0]?.problem ?? null
+  );
 }
 
 describe("FlowResolutionDomainService", () => {
@@ -527,6 +558,33 @@ describe("FlowResolutionDomainService", () => {
         files: null,
       });
     }
+  });
+
+  it("refuses an own step whose literal list keeps more than 6 lane worktrees, and one no later step joins, at the step's line", () => {
+    const choose = {
+      kind: "choose" as const,
+      id: null,
+      variants: "parts",
+      question: "Which one?",
+      judge: null,
+      decides: false,
+      notify: null,
+      place: null,
+      route: null,
+    };
+
+    expect(flowOf([lanes(6), choose])).toBeNull();
+    expect(flowOf([lanes(7), choose])).toEqual({
+      reason:
+        "Step 1 keeps 7 lane worktrees at once, and a flow keeps at most 6: list fewer items or use workspace: shared.",
+      cause: null,
+      place: runLine(3),
+      step: 0,
+      files: null,
+    });
+    expect(flowOf([lanes(2)])?.reason).toBe(
+      "Step 1 has workspace: own, but no later step joins its lanes: add a merge: all step after it, or a choose: step that names it.",
+    );
   });
 
   it("lets a flow start with a run: step", () => {

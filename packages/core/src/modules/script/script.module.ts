@@ -37,6 +37,8 @@ import { ListStepScriptRunsQueryHandler } from "@repo/core/modules/script/querie
 import { ListTrustedReposQueryHandler } from "@repo/core/modules/script/queries/list-trusted-repos/list-trusted-repos.query-handler";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { FrozenScriptGateService } from "@repo/core/modules/script/services/frozen-script-gate/frozen-script-gate.service";
+import { LanePlaceService } from "@repo/core/modules/script/services/lane-place/lane-place.service";
+import { LaneScriptService } from "@repo/core/modules/script/services/lane-script/lane-script.service";
 import { LaunchWaitService } from "@repo/core/modules/script/services/launch-wait/launch-wait.service";
 import { NotifyScriptService } from "@repo/core/modules/script/services/notify-script/notify-script.service";
 import { OutputRefreshService } from "@repo/core/modules/script/services/output-refresh/output-refresh.service";
@@ -46,6 +48,7 @@ import { ScriptTrustService } from "@repo/core/modules/script/services/script-tr
 import { ScriptTurnService } from "@repo/core/modules/script/services/script-turn/script-turn.service";
 import { ScriptViewService } from "@repo/core/modules/script/services/script-view/script-view.service";
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
+import { ShellPlaceService } from "@repo/core/modules/script/services/shell-place/shell-place.service";
 import { StartupTurnOffService } from "@repo/core/modules/script/services/startup-turn-off/startup-turn-off.service";
 import { StepScriptViewService } from "@repo/core/modules/script/services/step-script/step-script-view.service";
 import { StepScriptService } from "@repo/core/modules/script/services/step-script/step-script.service";
@@ -110,6 +113,9 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     ListTrustedReposQueryHandler,
     StepScriptViewService,
     StepScriptService,
+    LanePlaceService,
+    LaneScriptService,
+    ShellPlaceService,
     GetStepScriptRunQueryHandler,
     ListStepScriptRunsQueryHandler,
     SuggestionListDomainService,

@@ -6,10 +6,8 @@ import {
   type FlowDiskPort,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import { FlowNotFoundException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
-import type {
-  LocalFileChange,
-  NewFlowLevel,
-} from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { NewFlowLevel } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { LocalFileChange } from "@repo/core/modules/flow/domain/flow/local-flow.types";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
 import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { FlowEntryService } from "@repo/core/modules/flow/services/flow-entry/flow-entry.service";

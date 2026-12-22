@@ -14,8 +14,8 @@ import type {
   FlowRef,
   FlowLaunchFrom,
   FlowSource,
-  LocalFlow,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { LocalFlow } from "@repo/core/modules/flow/domain/flow/local-flow.types";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import type { FlowDetailResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import type { FlowGroupResponseDto } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.response.dto";

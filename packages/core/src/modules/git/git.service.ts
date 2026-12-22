@@ -12,6 +12,7 @@ import {
   type GitBranchInput,
   type GitBranchPlace,
   type GitChange,
+  type GitCommitTreeInput,
   type GitFailure,
   type GitPort,
   type GitLockInput,
@@ -60,6 +61,7 @@ export type GitRefInput = Omit<GitSetRefInput, "git">;
 export type GitRefsInput = Omit<GitRefPrefixInput, "git">;
 export type GitCommitsInput = Omit<GitBetweenInput, "git">;
 export type GitThreeWayInput = Omit<GitMergeInput, "git">;
+export type GitTreeCommitInput = Omit<GitCommitTreeInput, "git">;
 export type GitHeadResetInput = Omit<GitResetHeadInput, "git">;
 export type GitCommitOfInput = Omit<GitRevisionInput, "git">;
 
@@ -151,6 +153,10 @@ export class GitService {
 
   public async mergeTrees(input: GitThreeWayInput): Promise<GitMerge> {
     return this.port.mergeTrees({ ...input, git: await this.probe() });
+  }
+
+  public async commitTree(input: GitTreeCommitInput): Promise<string | null> {
+    return this.port.commitTree({ ...input, git: await this.probe() });
   }
 
   public async writeTree(input: GitCommitsInput): Promise<boolean> {

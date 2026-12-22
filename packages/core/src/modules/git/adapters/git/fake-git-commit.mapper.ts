@@ -83,6 +83,14 @@ export class FakeGitCommits {
     return this.trees.get(commit) ?? null;
   }
 
+  public checkedOut(path: string, commit: string): boolean {
+    const tree = this.treeOf(commit);
+    for (const [file, text] of tree ?? []) {
+      this.filesOf(path).set(file, text);
+    }
+    return tree !== null;
+  }
+
   public known(commit: string, tree: ReadonlyMap<string, string>): void {
     if (!this.trees.has(commit)) {
       this.trees.set(commit, tree);
@@ -175,6 +183,7 @@ export class FakeGitCommits {
     }
     const merged = new Map(left);
     const conflicts: string[] = [];
+    const marked = new Map(left);
     for (const path of new Set([...left.keys(), ...right.keys()])) {
       const was = start.get(path);
       const mine = left.get(path);
@@ -184,6 +193,10 @@ export class FakeGitCommits {
       }
       if (mine !== was) {
         conflicts.push(path);
+        marked.set(
+          path,
+          `<<<<<<< ours\n${mine ?? ""}=======\n${theirsNow ?? ""}>>>>>>> theirs\n`,
+        );
       } else if (theirsNow === undefined) {
         merged.delete(path);
       } else {
@@ -191,9 +204,23 @@ export class FakeGitCommits {
       }
     }
     if (conflicts.length > 0) {
-      return { kind: "conflict", paths: conflicts.toSorted() };
+      return {
+        kind: "conflict",
+        paths: conflicts.toSorted(),
+        tree: this.stored(marked),
+      };
     }
     return { kind: "merged", tree: this.stored(merged) };
+  }
+
+  public commitTree(tree: string, parent: string): string | null {
+    const files = this.treeOf(tree);
+    if (files === null || !this.trees.has(parent)) {
+      return null;
+    }
+    const commit = this.stored(files);
+    this.parents.set(commit, parent);
+    return commit;
   }
 
   private stored(tree: ReadonlyMap<string, string>): string {

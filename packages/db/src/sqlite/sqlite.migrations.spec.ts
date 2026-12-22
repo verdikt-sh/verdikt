@@ -333,6 +333,7 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         budget_reached_at: null,
         failure: null,
         start_commit: null,
+        merge_json: null,
       },
       {
         run_id: "s0",
@@ -351,6 +352,7 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         budget_reached_at: null,
         failure: null,
         start_commit: null,
+        merge_json: null,
       },
       {
         run_id: "s0",
@@ -369,6 +371,7 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         budget_reached_at: null,
         failure: null,
         start_commit: null,
+        merge_json: null,
       },
     ]);
   });
@@ -569,6 +572,7 @@ describe("the SQLite migrations, for a step that reuses the conversation before 
         step_instruction: "End with the marker.",
         step_index: 2,
         step_env_json: null,
+        lane_id: null,
         resumed_conversation_id: null,
       },
       {
@@ -580,6 +584,7 @@ describe("the SQLite migrations, for a step that reuses the conversation before 
         step_instruction: null,
         step_index: null,
         step_env_json: null,
+        lane_id: null,
         resumed_conversation_id: "conversation-s0",
       },
     ]);
@@ -676,6 +681,29 @@ describe("the SQLite migrations, for a variant that reaches its budget", () => {
     ]);
   });
 
+  it("keeps every step with no merge report, and records the report of a merge step", async () => {
+    await new DatabaseMigrator(db, migrationsBefore("0087")).migrateToLatest();
+    await db.insertInto("flow_run").values(RUN).execute();
+    await db.insertInto("flow_run_step").values(STEP).execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+    await db
+      .insertInto("flow_run_step")
+      .values({ ...STEP, seq: 2, merge_json: '{"v":1}' })
+      .execute();
+
+    await expect(
+      db
+        .selectFrom("flow_run_step")
+        .select(["seq", "merge_json"])
+        .orderBy("seq")
+        .execute(),
+    ).resolves.toEqual([
+      { seq: 1, merge_json: null },
+      { seq: 2, merge_json: '{"v":1}' },
+    ]);
+  });
+
   it("keeps every step, event and script run, and records when a step reached its budget", async () => {
     await sql`pragma foreign_keys = on`.execute(db);
     await new DatabaseMigrator(db, migrationsBefore("0077")).migrateToLatest();
@@ -736,5 +764,88 @@ describe("the SQLite migrations, for a variant that reaches its budget", () => {
     await expect(
       db.selectFrom("step_script_run").selectAll().execute(),
     ).resolves.toEqual([]);
+  });
+});
+
+function laneRow(id: string, seq: number, status = "creating") {
+  return {
+    id,
+    task_id: "task-1",
+    run_id: "run-1",
+    seq,
+    name: "parts-api",
+    path: "/work/task.lanes/run-1/parts-api",
+    status,
+    failure: null,
+    created_at: "2026-12-21T09:00:00.000Z",
+    updated_at: "2026-12-21T09:00:00.000Z",
+  };
+}
+
+describe("the lane worktrees table (ADR-0226)", () => {
+  let db: Kysely<any>;
+
+  beforeEach(async () => {
+    db = new Kysely({
+      dialect: new SqliteDialect({ database: new Database(":memory:") }),
+    });
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+  });
+
+  afterEach(async () => {
+    await db.destroy();
+  });
+
+  it("keeps one lane worktree per step run of a run, in a known status", async () => {
+    await db.insertInto("lane_worktree").values(laneRow("l1", 2)).execute();
+
+    await expect(
+      db.insertInto("lane_worktree").values(laneRow("l2", 2)).execute(),
+    ).rejects.toThrow(/UNIQUE/u);
+    await expect(
+      db
+        .insertInto("lane_worktree")
+        .values(laneRow("l3", 3, "gone"))
+        .execute(),
+    ).rejects.toThrow(/CHECK/u);
+    await expect(
+      db.selectFrom("lane_worktree").select(["id", "seq", "status"]).execute(),
+    ).resolves.toEqual([{ id: "l1", seq: 2, status: "creating" }]);
+  });
+});
+
+describe("the SQLite migrations, for a session in a lane's worktree (ADR-0226)", () => {
+  let db: Kysely<any>;
+
+  beforeEach(() => {
+    db = new Kysely({
+      dialect: new SqliteDialect({ database: new Database(":memory:") }),
+    });
+  });
+
+  afterEach(async () => {
+    await db.destroy();
+  });
+
+  it("keeps every session in the task's worktree, and lets a session name its lane", async () => {
+    await new DatabaseMigrator(db, migrationsBefore("0086")).migrateToLatest();
+    await db.insertInto("session").values(session("s0")).execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+    await db
+      .insertInto("session")
+      .values({ ...session("s1"), lane_id: "lane-1" })
+      .execute();
+
+    await expect(
+      db
+        .selectFrom("session")
+        .select(["id", "lane_id"])
+        .orderBy("id")
+        .execute(),
+    ).resolves.toEqual([
+      { id: "s0", lane_id: null },
+      { id: "s1", lane_id: "lane-1" },
+    ]);
   });
 });

@@ -42,6 +42,9 @@ function toneOf(edge: GraphEdge): ChangeTone {
 }
 
 function lookOf(edge: GraphEdge): Look {
+  if (edge.conflict) {
+    return "destructive";
+  }
   const tone = toneOf(edge);
   if (tone !== "none") {
     return tone;
@@ -105,6 +108,7 @@ function EdgeLine({ edge, id }: { edge: GraphEdge; id: string }) {
     <path
       data-testid="flow-edge"
       data-change={edge.change ?? undefined}
+      data-conflict={edge.conflict || undefined}
       d={pathOf(edge.points)}
       fill="none"
       strokeDasharray={

@@ -10,6 +10,7 @@ import type {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { FlowInputDomainService } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
+import { FlowJoinDomainService } from "@repo/core/modules/flow/domain/services/flow-join/flow-join.domain-service";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { SnapshotStepsDomainService } from "@repo/core/modules/flow/domain/services/snapshot-steps/snapshot-steps.domain-service";
@@ -44,6 +45,7 @@ const SHIP: FlowDefinition = {
       keep: null,
       state: [],
       budget: null,
+      workspace: "shared",
       id: null,
       skill: "research",
       args: null,
@@ -64,6 +66,7 @@ const SHIP: FlowDefinition = {
       keep: null,
       state: [],
       budget: null,
+      workspace: "shared",
       id: "build",
       skill: "implement",
       args: null,
@@ -115,6 +118,7 @@ const expansion = new FlowExpansionDomainService(
   new SnapshotStepsDomainService(
     new StepIdDomainService(),
     new VariantStepDomainService(),
+    new FlowJoinDomainService(),
   ),
   new ItemOverrideDomainService(
     new FlowReferenceDomainService(),
@@ -362,7 +366,7 @@ describe("FlowExpansionDomainService", () => {
     const listed = (foreach: string) => ({
       ...snapshot,
       steps: snapshot.steps.map((step, index) =>
-        index === 1 && step.kind !== "ask" && step.kind !== "choose"
+        index === 1 && (step.kind === "skill" || step.kind === "script")
           ? { ...step, foreach }
           : step,
       ),
@@ -602,14 +606,19 @@ describe("FlowExpansionDomainService", () => {
     expect(
       variantStepOf({ ...SHIP, steps: [tried, choose, listed] }),
     ).toStrictEqual([
-      { keep: "artifacts", state: [".cache"], budget: BUDGET },
+      {
+        keep: "artifacts",
+        state: [".cache"],
+        budget: BUDGET,
+        workspace: "shared",
+      },
       "not a variant step",
       null,
     ]);
     expect(
       variantStepOf({ ...SHIP, keep: "none", steps: [tried, choose] }),
     ).toStrictEqual([
-      { keep: "none", state: [".cache"], budget: BUDGET },
+      { keep: "none", state: [".cache"], budget: BUDGET, workspace: "shared" },
       "not a variant step",
     ]);
     expect(
@@ -619,7 +628,12 @@ describe("FlowExpansionDomainService", () => {
         steps: [{ ...tried, keep: "artifacts" }, choose],
       }),
     ).toStrictEqual([
-      { keep: "artifacts", state: [".cache"], budget: BUDGET },
+      {
+        keep: "artifacts",
+        state: [".cache"],
+        budget: BUDGET,
+        workspace: "shared",
+      },
       "not a variant step",
     ]);
   });
@@ -637,6 +651,7 @@ describe("FlowExpansionDomainService", () => {
           keep: null,
           state: [],
           budget: null,
+          workspace: "shared",
           id: null,
           path: "scripts/check.sh",
           timeoutMs: 90_000,
@@ -731,6 +746,7 @@ describe("FlowExpansionDomainService", () => {
                 keep: null,
                 state: [],
                 budget: null,
+                workspace: "shared",
                 id: null,
                 path: "scripts/check.sh",
                 timeoutMs: 90_000,

@@ -9,6 +9,7 @@ import {
   toResumeRunCommand,
   toSkipStepCommand,
   toStopRunCommand,
+  toLeaveLaneOutCommand,
   toAnswerStepCommand,
   toApproveStepCommand,
   toRejectStepCommand,
@@ -118,6 +119,11 @@ export const flowRouter = {
   ),
   stopRun: os.flow.stopRun.handler(async ({ context, input }) =>
     toStepHandled(await context.commandBus.execute(toStopRunCommand(input))),
+  ),
+  leaveLaneOut: os.flow.leaveLaneOut.handler(async ({ context, input }) =>
+    toStepHandled(
+      await context.commandBus.execute(toLeaveLaneOutCommand(input)),
+    ),
   ),
   watchRuns: os.flow.watchRuns.handler(({ context, signal }) =>
     context.flows.watchRuns({ signal }),

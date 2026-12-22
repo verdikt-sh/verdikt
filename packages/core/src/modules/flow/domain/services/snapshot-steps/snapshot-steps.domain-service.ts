@@ -12,6 +12,7 @@ import type {
   SnapshotStep,
   StepRoute,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { FlowJoinDomainService } from "@repo/core/modules/flow/domain/services/flow-join/flow-join.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import type { McpServer } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
@@ -88,6 +89,7 @@ export class SnapshotStepsDomainService {
   public constructor(
     private readonly ids: StepIdDomainService,
     private readonly variants: VariantStepDomainService,
+    private readonly joins: FlowJoinDomainService,
   ) {}
 
   public stepsOf(
@@ -102,6 +104,7 @@ export class SnapshotStepsDomainService {
       steps,
       ids,
     });
+    const joinsAt = this.joins.joinsOf(steps, ids);
     return steps.map((step, index): SnapshotStep => {
       const id = ids[index] ?? step.id ?? "";
       const variantStep = variantStepAt[index] ?? null;
@@ -131,6 +134,19 @@ export class SnapshotStepsDomainService {
           outputs: null,
           route: routeOf(step.route),
           notify: notifyOf(step.notify, scripts),
+        };
+      }
+      if (step.kind === "merge") {
+        return {
+          kind: "merge",
+          id,
+          joins: joinsAt[index] ?? "",
+          resolve: step.resolve,
+          transition: "goes-on",
+          foreach: null,
+          outputs: null,
+          route: routeOf(step.route),
+          notify: null,
         };
       }
       if (step.kind === "skill") {

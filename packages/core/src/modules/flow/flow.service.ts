@@ -15,6 +15,7 @@ import type {
   FrozenScript,
   StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { MergeReport } from "@repo/core/modules/flow/domain/flow/merge.types";
 import type {
   VariantKept,
   VariantSetAside,
@@ -41,6 +42,7 @@ import {
   type NewFlowTarget,
   type NewFlowTargetInput,
 } from "@repo/core/modules/flow/services/flow-new/flow-new.service";
+import { FlowRunLaneViewService } from "@repo/core/modules/flow/services/flow-run-lane-view/flow-run-lane-view.service";
 import {
   type FlowRunChange,
   FlowRunNoticeService,
@@ -110,6 +112,7 @@ import {
 
 export type {
   KeepRule,
+  LaneFailure,
   VariantStep,
   VariantKept,
   VariantPlace,
@@ -195,6 +198,7 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly stepOutputs: FlowStepOutputService,
     private readonly suggesters: FlowSuggestService,
     private readonly views: FlowRunViewService,
+    private readonly laneViews: FlowRunLaneViewService,
     private readonly answers: FlowStepAnswerService,
     private readonly newFlows: FlowNewService,
     private readonly flowChanges: FlowChangesService,
@@ -327,12 +331,15 @@ export class FlowService implements OnApplicationBootstrap {
 
   public async taskRuns(taskIds: readonly string[]): Promise<TaskRunView[]> {
     const runs = await this.runs.ofTasks(taskIds);
-    return runs.map((run) => this.views.node(run, runs));
+    const lanes = await this.laneViews.ofTasks(taskIds);
+    return runs.map((run) => this.views.node(run, { runs, lanes }));
   }
 
   public async stepsOfRun(runId: string): Promise<StepsOfRunView | null> {
     const run = await this.runs.getById(runId);
-    return run === null ? null : this.views.steps(run);
+    return run === null
+      ? null
+      : this.views.steps(run, await this.laneViews.ofTasks([run.taskId]));
   }
 
   public async refresher(
@@ -400,6 +407,10 @@ export class FlowService implements OnApplicationBootstrap {
 
   public variantKept(input: VariantOutcomeInput<VariantKept>): Promise<void> {
     return this.queued(input.runId, () => this.variantSteps.kept(input));
+  }
+
+  public lanesMerged(input: VariantOutcomeInput<MergeReport>): Promise<void> {
+    return this.queued(input.runId, () => this.variantSteps.merged(input));
   }
 
   public async stepOf(

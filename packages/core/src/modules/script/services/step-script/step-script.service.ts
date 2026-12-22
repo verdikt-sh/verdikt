@@ -8,7 +8,6 @@ import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-import { PortService } from "@repo/core/modules/port/port.service";
 import {
   type OutputPiece,
   ProcessService,
@@ -28,6 +27,7 @@ import {
 } from "@repo/core/modules/script/domain/step-script-run/step-script-run.aggregate";
 import type { StepScriptEnding } from "@repo/core/modules/script/domain/step-script-run/step-script-run.types";
 import { FrozenScriptGateService } from "@repo/core/modules/script/services/frozen-script-gate/frozen-script-gate.service";
+import { LanePlaceService } from "@repo/core/modules/script/services/lane-place/lane-place.service";
 import { LaunchWaitService } from "@repo/core/modules/script/services/launch-wait/launch-wait.service";
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -105,7 +105,7 @@ export class StepScriptService
     private readonly worktrees: WorktreeService,
     private readonly tasks: TaskService,
     private readonly repos: RepoService,
-    private readonly ports: PortService,
+    private readonly lanes: LanePlaceService,
     private readonly trust: TrustService,
     private readonly processes: ProcessService,
     private readonly sessions: SessionService,
@@ -227,7 +227,7 @@ export class StepScriptService
     ) {
       return { ending: "stopped", ...NOT_RUN };
     }
-    const { place } = after;
+    const place = await this.lanes.placeFor(step, after.place);
     const refused = await this.refused(step, place);
     if (refused !== null) {
       return refused;
@@ -329,7 +329,7 @@ export class StepScriptService
       return { ending: "code", ...NOT_RUN };
     }
     const [range, repo, views] = await Promise.all([
-      this.ports.claim(step.taskId),
+      this.lanes.rangeFor(step),
       this.repos.get(place.repoId),
       this.worktrees.forTasks([step.taskId]),
     ]);

@@ -96,6 +96,7 @@ function runVariant(
     budget: null,
     budgetReached: false,
     failure: null,
+    worktree: null,
     ...over,
   };
 }
@@ -133,6 +134,11 @@ function taskRunOf(variants: RunVariant[]): TaskRun {
         status: "success",
         target: { kind: "step", runId: "run-1", seq: 1 },
         item: null,
+        lane: null,
+        workspace: "shared",
+        merge: null,
+        join: null,
+        agent: null,
         kept: false,
         keepFailure: null,
         variants,

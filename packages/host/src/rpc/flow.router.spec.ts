@@ -264,6 +264,11 @@ describe("the flow routes", () => {
               item: null,
               variants: null,
               keepFailure: null,
+              lane: null,
+              workspace: "shared",
+              merge: null,
+              join: null,
+              agent: null,
             },
             {
               seq: 1,
@@ -276,6 +281,11 @@ describe("the flow routes", () => {
               item: null,
               variants: null,
               keepFailure: null,
+              lane: null,
+              workspace: "shared",
+              merge: null,
+              join: null,
+              agent: null,
             },
           ],
           outputs: [],
@@ -307,6 +317,11 @@ describe("the flow routes", () => {
               item: null,
               variants: null,
               keepFailure: null,
+              lane: null,
+              workspace: "shared",
+              merge: null,
+              join: null,
+              agent: null,
               outputs: [],
               answer: null,
               startedAt: expect.any(String),
@@ -579,6 +594,24 @@ describe("the flow routes", () => {
     );
   });
 
+  it("leaves no lane out of a run whose merge holds no conflict", async () => {
+    await client.task.create({
+      orgId: null,
+      id: TASK,
+      prompt: "/ship add a button",
+      repoId,
+      session: { id: SESSION, ...CHOICES },
+    });
+    const runId = (await client.flow.run({ sessionId: SESSION }))?.runId ?? "";
+
+    await expect(
+      client.flow.leaveLaneOut({ runId, seq: 1, lane: "docs" }),
+    ).resolves.toEqual({ handled: false });
+    await expect(client.flow.run({ sessionId: SESSION })).resolves.toEqual(
+      expect.objectContaining({ status: "running" }),
+    );
+  });
+
   it("shows what a run started again keeps, starts it, and numbers it among the task's runs", async () => {
     await client.task.create({
       orgId: null,
@@ -730,6 +763,36 @@ describe("the flow routes", () => {
       expect.objectContaining({
         args: [`${FAKE_HOME}/.verdikt/flows/solo.yaml`],
       }),
+    ]);
+  });
+
+  it("reads a flow whose parts run in their own worktree and join at a merge: all step", async () => {
+    fakeFlowDiskOf(app).put(`${ROOT}/.verdikt/flows`, [
+      {
+        name: "parts",
+        text: [
+          "steps:",
+          "  - skill: research",
+          "    id: parts",
+          "    workspace: own",
+          "    foreach: |",
+          "      api",
+          "      web",
+          "  - merge: all",
+          "  - skill: implement",
+          "",
+        ].join("\n"),
+      },
+    ]);
+
+    const flow = await client.flow.get({ id: `project:${ROOT}:parts` });
+
+    expect(
+      flow?.steps.map(({ id, kind, problem }) => ({ id, kind, problem })),
+    ).toEqual([
+      { id: "parts", kind: "skill", problem: null },
+      { id: "merge", kind: "merge", problem: null },
+      { id: "implement", kind: "skill", problem: null },
     ]);
   });
 

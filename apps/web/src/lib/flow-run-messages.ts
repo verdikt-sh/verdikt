@@ -14,7 +14,8 @@ export type FlowRunCode =
   | "FLOW.VALUE_NOT_ENTERED"
   | "FLOW.STEP_NOT_ANSWERED"
   | "FLOW.STEP_NOT_APPROVED"
-  | "FLOW.STEP_NOT_REJECTED";
+  | "FLOW.STEP_NOT_REJECTED"
+  | "FLOW.LANE_NOT_LEFT_OUT";
 
 export const FLOW_RUN_MESSAGES = {
   "FLOW.STEP_NOT_STARTED": { text: "The next step could not start." },
@@ -37,4 +38,5 @@ export const FLOW_RUN_MESSAGES = {
   "FLOW.STEP_NOT_ANSWERED": { text: "The answer could not be sent." },
   "FLOW.STEP_NOT_APPROVED": { text: "The step could not be approved." },
   "FLOW.STEP_NOT_REJECTED": { text: "The step could not be rejected." },
+  "FLOW.LANE_NOT_LEFT_OUT": { text: "The part could not be left out." },
 } as const satisfies Record<FlowRunCode, { text: string }>;

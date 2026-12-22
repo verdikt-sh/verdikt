@@ -236,6 +236,7 @@ describe("FlowStepOutputService, through FlowService", () => {
     expect(rows[0]?.session_id).not.toBe(SESSION_ID);
     expect(steps).toHaveBeenCalledWith(SESSION_ID, {
       sessionId: rows[0]?.session_id,
+      laneId: null,
       step: expect.objectContaining({ seq: 0, prompt: "/implement NW-482" }),
     });
     await expect(flows.rerunStep({ runId, seq: 0 })).resolves.toBeNull();

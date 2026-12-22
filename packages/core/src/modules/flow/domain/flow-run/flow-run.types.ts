@@ -16,6 +16,7 @@ import type {
   ItemValue,
   RunStatus,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { MergeReport } from "@repo/core/modules/flow/domain/flow/merge.types";
 import type {
   VariantStep,
   VariantPlace,
@@ -62,6 +63,14 @@ export type VariantRequest =
       places: VariantPlace[];
     }
   | {
+      kind: "setting-aside-lanes";
+      seq: number;
+      variantStep: VariantStep;
+      start: string | null;
+      lanes: { seq: number; place: VariantPlace }[];
+      places: VariantPlace[];
+    }
+  | {
       kind: "keeping";
       seq: number;
       variantStep: VariantStep;
@@ -69,7 +78,34 @@ export type VariantRequest =
       winner: VariantPlace | null;
       keptResult: boolean;
       places: VariantPlace[];
+      laneSeqs: number[];
+    }
+  | {
+      kind: "merging";
+      seq: number;
+      variantStep: VariantStep;
+      start: string | null;
+      lanes: LaneToMerge[];
+      laneSeqs: number[];
+      places: VariantPlace[];
+    }
+  | {
+      kind: "checking";
+      seq: number;
+      variantStep: VariantStep;
+      start: string | null;
+      lanes: LaneToMerge[];
+      laneSeqs: number[];
+      places: VariantPlace[];
+      report: MergeReport;
+      lane: string;
+      leaves: boolean;
     };
+
+export interface LaneToMerge {
+  place: VariantPlace;
+  merges: boolean;
+}
 
 export interface StartFlowRunInput {
   id: string;
@@ -136,14 +172,24 @@ export interface VariantAnswerInput<Outcome> {
   seq: number;
   outcome: Outcome;
   nextSessionId: string | null;
+  laneSessionIds?: readonly string[];
   at: Date;
 }
 
-export type VariantAnswered = GoneOn | { kind: "ignored" };
+export type VariantAnswered =
+  | GoneOn
+  | { kind: "ignored" }
+  | { kind: "lanes"; steps: StepRunEntity[] };
 
 export interface ReplyEndInput {
   seq: number;
   marker: boolean;
+  at: Date;
+}
+
+export interface LeaveLaneOutInput {
+  seq: number;
+  lane: string;
   at: Date;
 }
 
@@ -237,6 +283,7 @@ export type Entered =
 export interface RerunInput {
   seq: number;
   sessionId: string | null;
+  laneSessionIds?: readonly string[];
   at: Date;
 }
 

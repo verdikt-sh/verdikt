@@ -49,6 +49,29 @@ it("runs its action", () => {
   expect(onClick).toHaveBeenCalledOnce();
 });
 
+it("puts the label of a link action inside the link, and greys out an action with nothing to run", () => {
+  render(
+    <Banner
+      tone="warning"
+      role="status"
+      icon={null}
+      title="Held"
+      actions={[
+        {
+          label: "Open the session",
+          link: (label) => <a href="/sessions/s1">{label}</a>,
+        },
+        { label: "Resolve", disabled: true },
+      ]}
+    />,
+  );
+
+  expect(
+    screen.getByRole("link", { name: "Open the session" }),
+  ).toHaveAttribute("href", "/sessions/s1");
+  expect(screen.getByRole("button", { name: "Resolve" })).toBeDisabled();
+});
+
 it("says the server cannot be reached in the warning tone, with its detail and Retry", () => {
   const message = MESSAGES["SERVER.UNREACHABLE"];
   render(

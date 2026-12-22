@@ -4,6 +4,7 @@ import { FlowGraphEdges } from "~/components/flow-graph-edges";
 import { PlacedBox } from "~/components/placed-box";
 import { ReadOnlyBadge } from "~/components/read-only-badge";
 import { Badge } from "~/components/ui/badge";
+import { Card } from "~/components/ui/card";
 import { ZoomControls } from "~/components/zoom-controls";
 import { useZoomPan } from "~/hooks/use-zoom-pan";
 import type { FlowGraph } from "~/lib/flow-graph";
@@ -68,6 +69,28 @@ export function FlowGraphFrame({
         >
           <FlowGraphEdges graph={graph} />
           {children}
+          {graph.lanes.map((lane) => (
+            <PlacedBox key={lane.id} box={lane}>
+              <Card
+                size="tile"
+                edge="dashed"
+                data-lane={lane.id}
+                className="size-full justify-center"
+              >
+                <span className="flex min-w-0 flex-col items-center gap-0.5">
+                  <span className="max-w-full truncate font-mono text-detail-muted">
+                    {`own · ${lane.label}`}
+                  </span>
+                  <span className="max-w-full truncate font-mono text-item">
+                    {lane.name}
+                  </span>
+                  <span className="max-w-full truncate text-detail-muted">
+                    {lane.does}
+                  </span>
+                </span>
+              </Card>
+            </PlacedBox>
+          ))}
           {graph.end !== null && (
             <PlacedBox box={graph.end}>
               <Badge variant="hint">end</Badge>

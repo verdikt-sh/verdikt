@@ -6,6 +6,7 @@ import {
   open,
   readdir,
   realpath,
+  rm,
   stat,
   unlink,
   writeFile,
@@ -37,6 +38,8 @@ import {
   type PutBackDocuments,
   type PutBackDocumentsInput,
   type PutBackFilesInput,
+  type LaneFolderInput,
+  type LaneFolderRemoval,
   type RemovalFactsInput,
   type TaskFileInput,
   type TaskFileDeletion,
@@ -50,10 +53,13 @@ import {
   type WorktreeProbeInput,
   type WorktreeResolveInput,
 } from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
+import { LaneFolderDomainService } from "@repo/core/modules/worktree/domain/services/lane-folder/lane-folder.domain-service";
 import {
   type RemovalFacts,
   TASKS_FOLDER,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.types";
+
+const LANE_FOLDERS = new LaneFolderDomainService();
 
 const OPEN_INSIDE =
   constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
@@ -307,6 +313,25 @@ export class NodeWorktreeDiskAdapter implements WorktreeDiskPort {
       return "unknown";
     }
     return entry === "missing" ? "missing" : "present";
+  }
+
+  public async removeLaneFolder({
+    taskWorktree,
+    path,
+  }: LaneFolderInput): Promise<LaneFolderRemoval> {
+    const [realPath, realLanesFolder] = await Promise.all([
+      realOf(path),
+      realOf(LANE_FOLDERS.lanesFolderOf(taskWorktree)),
+    ]);
+    if (!LANE_FOLDERS.mayRemove({ path, realPath, realLanesFolder })) {
+      return "refused";
+    }
+    try {
+      await rm(path, { recursive: true, force: true });
+      return "removed";
+    } catch {
+      return "failed";
+    }
   }
 
   public realPath(path: string): Promise<string | null> {

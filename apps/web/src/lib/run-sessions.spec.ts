@@ -19,6 +19,11 @@ function sessionStep(seq: number, sessionId: string): TaskRunStep {
     status: "success",
     target: { kind: "session", sessionId },
     item: null,
+    lane: null,
+    workspace: "shared",
+    merge: null,
+    join: null,
+    agent: null,
   };
 }
 

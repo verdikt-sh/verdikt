@@ -16,6 +16,7 @@ function script(path: string) {
     keep: null,
     state: [],
     budget: null,
+    workspace: "shared" as const,
     id: null,
     path,
     timeoutMs: 1000,

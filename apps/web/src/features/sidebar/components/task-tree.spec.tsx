@@ -221,6 +221,11 @@ it("shows a task's flow run as a node of its steps, and opens a script step's lo
         kept: false,
         variants: null,
         keepFailure: null,
+        lane: null,
+        workspace: "shared",
+        merge: null,
+        join: null,
+        agent: null,
         status: "success",
         target: { kind: "session", sessionId: SESSION },
         item: null,
@@ -233,6 +238,11 @@ it("shows a task's flow run as a node of its steps, and opens a script step's lo
         kept: false,
         variants: null,
         keepFailure: null,
+        lane: null,
+        workspace: "shared",
+        merge: null,
+        join: null,
+        agent: null,
         status: "running",
         target: { kind: "step", runId: RUN, seq: 1 },
         item: null,
@@ -283,6 +293,7 @@ it("nests the variants of a step under its line, and opens a variant that was no
     budget: null,
     budgetReached: false,
     failure: null,
+    worktree: index === 0 ? "try-careful" : null,
     ...variant,
   }));
   const run: TaskRun = {
@@ -304,6 +315,14 @@ it("nests the variants of a step under its line, and opens a variant that was no
       kept: false,
       variants,
       keepFailure: null,
+      lane: {
+        worktree: label === "careful" ? "try-careful" : null,
+        port: null,
+      },
+      workspace: "own",
+      merge: null,
+      join: null,
+      agent: null,
       status: "success",
       target: { kind: "session", sessionId: seq === 0 ? SESSION : "gone" },
       item: { index: seq, count: 2, label },
@@ -320,8 +339,12 @@ it("nests the variants of a step under its line, and opens a variant that was no
   });
   expect(group).toHaveAttribute("aria-level", "3");
   expect(within(group).getByText("careful kept")).toBeVisible();
-  const kept = screen.getByRole("treeitem", { name: "careful, kept" });
+  const kept = screen.getByRole("treeitem", {
+    name: "careful, try-careful worktree, kept",
+  });
   expect(kept).toHaveAttribute("aria-level", "4");
+  expect(within(kept).getByText("try-careful")).toBeVisible();
+  expect(kept).toHaveTextContent(/^careful try-careful$/u);
   const terse = screen.getByRole("treeitem", { name: "terse, not kept" });
   expect(within(terse).getByRole("link", { name: "terse" })).toHaveAttribute(
     "href",

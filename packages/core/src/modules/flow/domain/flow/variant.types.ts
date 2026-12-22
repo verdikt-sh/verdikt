@@ -29,16 +29,22 @@ export const budgetSchema: z.ZodType<Budget> = z
     "budget: holds minutes:, tokens: or both",
   );
 
+export const STEP_WORKSPACES = ["shared", "own"] as const;
+
+export type StepWorkspace = (typeof STEP_WORKSPACES)[number];
+
 export interface VariantRules {
   keep: KeepRule | null;
   state: string[];
   budget: Budget | null;
+  workspace: StepWorkspace;
 }
 
 export interface VariantStep {
   keep: KeepRule;
   state: string[];
   budget: Budget | null;
+  workspace: StepWorkspace;
 }
 
 export interface ItemOverride {
@@ -72,8 +78,14 @@ export interface StepVariants {
 
 export type VariantValues = Readonly<Record<string, StepVariants>>;
 
+export interface LaneFailure {
+  index: number;
+  reason: string;
+}
+
 export type VariantsReady =
   | { kind: "start"; commit: string }
+  | { kind: "lanes"; commit: string; failed: LaneFailure[] }
   | { kind: "shared" }
   | { kind: "failed"; reason: string };
 

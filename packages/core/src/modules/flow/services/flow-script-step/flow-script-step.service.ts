@@ -19,11 +19,15 @@ import type {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
+import { FlowMergeStepService } from "@repo/core/modules/flow/services/flow-merge-step/flow-merge-step.service";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
-import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
+import {
+  type LanePlace,
+  WorktreeService,
+} from "@repo/core/modules/worktree/worktree.service";
 import { absoluteVariantDirOf } from "@repo/sdk/variant-path";
 
 export interface HandOverInput {
@@ -66,6 +70,7 @@ export class FlowScriptStepService {
     private readonly overrides: ItemOverrideDomainService,
     private readonly worktrees: WorktreeService,
     private readonly notice: FlowRunNoticeService,
+    private readonly mergeSteps: FlowMergeStepService,
     private readonly clock: ClockService,
     logging: LoggingService,
   ) {
@@ -80,6 +85,10 @@ export class FlowScriptStepService {
       at,
     });
     if (next === null) {
+      if (run.isLaneAt(seq)) {
+        await this.laneHandedOver(run, { from, seq });
+        return true;
+      }
       const variants = run.variantRequest() !== null;
       if (
         variants ||
@@ -109,7 +118,7 @@ export class FlowScriptStepService {
       return;
     }
     const at = this.clock.now();
-    const from = run.runs().sessionIds().at(-1) ?? null;
+    const from = run.sessionFrom() ?? null;
     const end = run.scriptEnded({
       seq,
       status,
@@ -137,6 +146,10 @@ export class FlowScriptStepService {
   }
 
   public startAt(run: FlowRunAggregate, seq: number): StepStart {
+    const merge = this.mergeSteps.startOf(run, seq);
+    if (merge !== null) {
+      return merge;
+    }
     return this.expansion.startOf(run.snapshot, {
       index: run.path().placeOf(seq),
       seq,
@@ -157,6 +170,13 @@ export class FlowScriptStepService {
           skills: run.snapshot.skills,
         })
       : null;
+  }
+
+  public laneSessionsFor(run: FlowRunAggregate, seq: number): string[] {
+    const step = run.stepAt(seq);
+    const parentSeq = step?.parentSeq ?? null;
+    const play = parentSeq === null ? step : run.stepAt(parentSeq);
+    return (play?.items ?? []).map(() => randomUUID());
   }
 
   public sessionFor(run: FlowRunAggregate, seq: number): string | null {
@@ -231,6 +251,22 @@ export class FlowScriptStepService {
     return true;
   }
 
+  private async laneHandedOver(
+    run: FlowRunAggregate,
+    { from, seq }: Omit<HandOverInput, "run">,
+  ): Promise<void> {
+    await this.runs.save(run);
+    if (run.stepAt(seq)?.endedAt !== null) {
+      await this.sessions.turn(from, "off").catch((error: unknown) => {
+        this.logger.warn("the session of a lane that ended stays on", {
+          sessionId: from,
+          err: error,
+        });
+      });
+    }
+    this.notice.runChanged(run);
+  }
+
   private changedIn(step: StepRunEntity): void {
     if (step.sessionId !== null) {
       this.notice.changed(step.sessionId);
@@ -241,12 +277,14 @@ export class FlowScriptStepService {
     run: FlowRunAggregate,
     { from, sessionId, seq }: SessionOpenInput,
   ): Promise<void> {
+    const lane = await this.laneAt(run, seq);
     const step = {
       ...this.startAt(run, seq),
-      environment: await this.contractOf(run, seq),
+      environment: await this.contractOf(run, { seq, lane }),
     };
+    const laneId = lane?.laneId ?? null;
     if (from !== null) {
-      await this.sessions.startStep(from, { sessionId, step });
+      await this.sessions.startStep(from, { sessionId, step, laneId });
       return;
     }
     const launch = run.snapshot.launch;
@@ -260,6 +298,7 @@ export class FlowScriptStepService {
       {
         id: sessionId,
         taskId: run.taskId,
+        laneId,
         prompt: step.prompt,
         model: step.model,
         effort: step.effort,
@@ -270,15 +309,27 @@ export class FlowScriptStepService {
     );
   }
 
-  private async contractOf(
+  private async laneAt(
     run: FlowRunAggregate,
     seq: number,
+  ): Promise<LanePlace | null> {
+    if (!run.isLaneAt(seq)) {
+      return null;
+    }
+    return this.worktrees.laneAt({ taskId: run.taskId, runId: run.id, seq });
+  }
+
+  private async contractOf(
+    run: FlowRunAggregate,
+    { seq, lane }: { seq: number; lane: LanePlace | null },
   ): Promise<Record<string, string>> {
     const variant = run.variantOf(seq);
     const worktree =
       variant === null
         ? null
-        : ((await this.worktrees.placeOf(run.taskId))?.path ?? null);
+        : (lane?.path ??
+          (await this.worktrees.placeOf(run.taskId))?.path ??
+          null);
     return {
       ...(run.key === null ? {} : { VERDIKT_RUN: run.key }),
       VERDIKT_STEP: run.path().snapshotStep(seq)?.id ?? "",

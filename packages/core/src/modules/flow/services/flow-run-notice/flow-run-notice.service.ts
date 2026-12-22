@@ -8,6 +8,10 @@ import {
   type NotifyVariant,
 } from "@repo/core/modules/flow/domain/flow-run/flow-ask-opened.event";
 import { FlowBudgetReachedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-budget-reached.event";
+import { FlowLanesClosingEvent } from "@repo/core/modules/flow/domain/flow-run/flow-lanes-closing.event";
+import { FlowLanesEndedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-lanes-ended.event";
+import { FlowMergeCheckEvent } from "@repo/core/modules/flow/domain/flow-run/flow-merge-check.event";
+import { FlowMergeRequestedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-merge-requested.event";
 import { FlowRunChangedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-changed.event";
 import { FlowRunStoppedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-stopped.event";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
@@ -75,6 +79,21 @@ export class FlowRunNoticeService {
       this.noted(run.id, null);
     }
     this.variantRequested(run);
+    if (run.closesLanes()) {
+      this.events.publish(
+        new FlowLanesClosingEvent({ runId: run.id, taskId: run.taskId }),
+      );
+    }
+  }
+
+  public viewChanged(run: FlowRunAggregate): void {
+    const sessionIds = run.runs().sessionIds();
+    for (const sessionId of sessionIds) {
+      this.noted(sessionId, sessionId);
+    }
+    if (sessionIds.length === 0) {
+      this.noted(run.id, null);
+    }
   }
 
   public variantRequested(run: FlowRunAggregate): void {
@@ -112,8 +131,51 @@ export class FlowRunNoticeService {
           place,
         }),
       );
+    } else if (request.kind === "setting-aside-lanes") {
+      const { seq, variantStep, start, lanes } = request;
+      this.events.publish(
+        new FlowLanesEndedEvent({
+          runId,
+          taskId,
+          seq,
+          variantStep,
+          start,
+          lanes,
+        }),
+      );
+    } else if (request.kind === "merging") {
+      const { seq, variantStep, start, lanes, laneSeqs } = request;
+      this.events.publish(
+        new FlowMergeRequestedEvent({
+          runId,
+          taskId,
+          seq,
+          variantStep,
+          start,
+          lanes,
+          laneSeqs,
+        }),
+      );
+    } else if (request.kind === "checking") {
+      const { seq, variantStep, start, lanes, laneSeqs } = request;
+      const { report, lane, leaves } = request;
+      this.events.publish(
+        new FlowMergeCheckEvent({
+          runId,
+          taskId,
+          seq,
+          variantStep,
+          start,
+          lanes,
+          laneSeqs,
+          report,
+          lane,
+          leaves,
+        }),
+      );
     } else {
-      const { seq, variantStep, start, winner, keptResult, places } = request;
+      const { seq, variantStep, start, winner, keptResult, places, laneSeqs } =
+        request;
       const losers = places.filter((place) => place.slug !== winner?.slug);
       this.events.publish(
         new FlowVariantKeepRequestedEvent({
@@ -125,6 +187,7 @@ export class FlowRunNoticeService {
           winner,
           keptResult,
           losers,
+          laneSeqs,
         }),
       );
     }

@@ -25,6 +25,7 @@ import {
   TooltipTrigger,
 } from "~/components/ui/tooltip";
 import { HeldStepBanner } from "~/features/task-work/components/held-step-banner";
+import { LaneBar } from "~/features/task-work/components/lane-bar";
 import { RoundsMenu } from "~/features/task-work/components/rounds-menu";
 import {
   RunAgainDialogs,
@@ -79,7 +80,7 @@ function WithPrompt({
   step: FlowRunStep;
   children: ReactNode;
 }) {
-  if (step.kind === "script") {
+  if (step.kind === "script" || step.kind === "merge") {
     return children;
   }
   return (
@@ -158,6 +159,7 @@ export function FlowStrip({ taskId, target, offersNextStep }: FlowStripProps) {
         />
       </section>
       <HeldStepBanner taskId={taskId} run={run} />
+      <LaneBar runId={run.runId} seq={run.seq} />
     </>
   );
 }

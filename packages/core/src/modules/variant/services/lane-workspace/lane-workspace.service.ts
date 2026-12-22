@@ -1,0 +1,237 @@
+import { Inject, Injectable } from "@nestjs/common";
+import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
+import { CoreConfigService } from "@repo/core/modules/config/config.service";
+import { FlowLanesClosingEvent } from "@repo/core/modules/flow/domain/flow-run/flow-lanes-closing.event";
+import { FlowLanesEndedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-lanes-ended.event";
+import type { FlowVariantKeepRequestedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-variant-keep-requested.event";
+import type { FlowVariantsStartingEvent } from "@repo/core/modules/flow/domain/flow-run/flow-variants-starting.event";
+import {
+  FlowService,
+  type LaneFailure,
+  type VariantPlace,
+  type VariantSetAside,
+  type VariantsReady,
+} from "@repo/core/modules/flow/flow.service";
+import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
+import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import {
+  VARIANT_DISK_PORT,
+  type VariantDiskPort,
+} from "@repo/core/modules/variant/adapters/variant-disk/variant-disk.port";
+import { VariantPlaceDomainService } from "@repo/core/modules/variant/domain/services/variant-place/variant-place.domain-service";
+import {
+  type StepWork,
+  VariantWorkFailed,
+  VariantWorkService,
+} from "@repo/core/modules/variant/services/variant-work/variant-work.service";
+import {
+  type LanePlace,
+  WorktreeService,
+} from "@repo/core/modules/worktree/worktree.service";
+
+type LaneEvent = FlowLanesEndedEvent | FlowLanesClosingEvent;
+
+type LanesEnded = FlowLanesEndedEvent["props"];
+
+const SET_ASIDE_FAILED = "The lanes could not be set aside.";
+const NO_START =
+  "The step's start commit is unknown, so its lanes were not kept.";
+const LANE_GONE = "The worktree of a lane is gone, so its work was not kept.";
+const NO_WORK = "The task's worktree is gone, so the lanes were not kept.";
+
+@EventsHandler(FlowLanesEndedEvent, FlowLanesClosingEvent)
+@Injectable()
+export class LaneWorkspaceService implements IEventHandler<LaneEvent> {
+  private readonly logger: LoggerPort;
+
+  public constructor(
+    private readonly flows: FlowService,
+    private readonly worktrees: WorktreeService,
+    private readonly work: VariantWorkService,
+    private readonly places: VariantPlaceDomainService,
+    @Inject(VARIANT_DISK_PORT) private readonly disk: VariantDiskPort,
+    private readonly config: CoreConfigService,
+    logging: LoggingService,
+  ) {
+    this.logger = logging.child({ context: "variant" });
+  }
+
+  public async handle(event: LaneEvent): Promise<void> {
+    const { runId } = event.props;
+    if (event instanceof FlowLanesClosingEvent) {
+      await this.worktrees.removeLanesOfRun({
+        runId,
+        taskId: event.props.taskId,
+      });
+      return;
+    }
+    const outcome = await this.setAside(event.props).catch(
+      (error: unknown): VariantSetAside => {
+        this.logger.warn("the lanes of a step stayed out", { err: error });
+        return {
+          kind: "failed",
+          reason:
+            error instanceof VariantWorkFailed
+              ? error.message
+              : SET_ASIDE_FAILED,
+        };
+      },
+    );
+    await this.flows.variantSetAside({ runId, seq: event.props.seq, outcome });
+  }
+
+  public async started(
+    props: FlowVariantsStartingEvent["props"],
+    { work, commit }: { work: StepWork; commit: string },
+  ): Promise<VariantsReady> {
+    const { taskId, runId, seq } = props;
+    const added = await this.worktrees.addLanes(
+      props.places.map((place, index) => ({
+        taskId,
+        runId,
+        seq: seq + 1 + index,
+        name: `${place.folder}-${place.slug}`,
+        commit,
+      })),
+    );
+    const failed: LaneFailure[] = [];
+    for (const [index, { place, failure }] of added.entries()) {
+      const variant = props.places[index] ?? null;
+      const reason =
+        failure ??
+        (await this.filled(work, place.path)) ??
+        (variant === null
+          ? null
+          : await this.folderMade({ taskId, lane: place.path, variant }));
+      if (reason !== null) {
+        failed.push({ index, reason });
+      }
+    }
+    return { kind: "lanes", commit, failed };
+  }
+
+  public async kept(
+    props: FlowVariantKeepRequestedEvent["props"],
+  ): Promise<void> {
+    if (props.variantStep.workspace === "own") {
+      await this.worktrees.removeLanesOfSteps({
+        runId: props.runId,
+        taskId: props.taskId,
+        seqs: props.laneSeqs,
+      });
+    }
+  }
+
+  private async filled(work: StepWork, lane: string): Promise<string | null> {
+    const { worktree, taskFolder } = work.workspace;
+    const paths = [
+      ...(taskFolder === null ? [] : [taskFolder.slice(worktree.length + 1)]),
+      ...work.variantStep.state,
+    ];
+    for (const path of paths) {
+      const cloned = await this.disk.clone({
+        from: `${worktree}/${path}`,
+        to: `${lane}/${path}`,
+        platform: this.config.getHostPlatform(),
+      });
+      if (!cloned) {
+        return `${path} could not be cloned into the lane's worktree.`;
+      }
+    }
+    return null;
+  }
+
+  private async folderMade({
+    taskId,
+    lane,
+    variant,
+  }: {
+    taskId: string;
+    lane: string;
+    variant: VariantPlace;
+  }): Promise<string | null> {
+    const ignored = await this.disk.ignoreAll(this.places.runsFolder(lane));
+    const made = await this.disk.createFolder(
+      this.places.folderOf(
+        this.places.stepOf({ worktree: lane, taskId }, variant),
+        variant.slug,
+      ),
+    );
+    return ignored && made
+      ? null
+      : "The artifacts folder could not be made in the lane's worktree.";
+  }
+
+  private async setAside(props: LanesEnded): Promise<VariantSetAside> {
+    const { start, taskId, runId } = props;
+    if (start === null) {
+      return { kind: "failed", reason: NO_START };
+    }
+    for (const { seq, place } of props.lanes) {
+      const lane = await this.worktrees.laneAt({ taskId, runId, seq });
+      if (lane === null) {
+        return { kind: "failed", reason: LANE_GONE };
+      }
+      const work = await this.work.workOf(props, place);
+      if (work === null) {
+        return { kind: "failed", reason: NO_WORK };
+      }
+      await this.laneSetAside(this.inLane(work, lane), { start, place });
+      await this.artifactsCopied(work, { lane: lane.path, place });
+    }
+    return { kind: "set-aside" };
+  }
+
+  private async laneSetAside(
+    work: StepWork,
+    { start, place }: { start: string; place: VariantPlace },
+  ): Promise<void> {
+    const { worktree } = work.workspace;
+    const commit = await this.work.snapshot(worktree, {
+      parent: start,
+      name: place.slug,
+    });
+    await this.work.reffed(worktree, {
+      ref: this.places.refOf(work.step, place.slug),
+      commit,
+    });
+    await this.work.keptAside(work, { place, start, commit });
+  }
+
+  private async artifactsCopied(
+    work: StepWork,
+    { lane, place }: { lane: string; place: VariantPlace },
+  ): Promise<void> {
+    const to = this.places.folderOf(work.step, place.slug);
+    const from = this.places.folderOf(
+      { ...work.step, worktree: lane },
+      place.slug,
+    );
+    for (const name of await this.disk.files(from)) {
+      if (
+        !(await this.disk.copyFile({
+          from: `${from}/${name}`,
+          to: `${to}/${name}`,
+        }))
+      ) {
+        throw new VariantWorkFailed(
+          "The artifacts of a lane could not be copied to the task.",
+        );
+      }
+    }
+  }
+
+  private inLane(work: StepWork, lane: LanePlace): StepWork {
+    const { worktree, taskFolder } = work.workspace;
+    return {
+      ...work,
+      workspace: {
+        worktree: lane.path,
+        taskFolder:
+          taskFolder === null
+            ? null
+            : `${lane.path}${taskFolder.slice(worktree.length)}`,
+      },
+    };
+  }
+}

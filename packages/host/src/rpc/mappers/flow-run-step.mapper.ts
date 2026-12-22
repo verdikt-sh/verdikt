@@ -11,6 +11,7 @@ import type {
   FlowRunScriptStep,
   FlowRunSkillStep,
   FlowRunChooseStep,
+  FlowRunMergeStep,
   RunStepInput,
   RecordedAnswer,
 } from "@repo/sdk";
@@ -82,6 +83,18 @@ export function toFlowRunChooseStep(
     kind: "choose",
     id: step.id,
     question: step.question,
+    transition: step.transition,
+    status: step.status,
+    round: step.round,
+  };
+}
+
+export function toFlowRunMergeStep(
+  step: Extract<FlowRunResponseDto["steps"][number], { kind: "merge" }>,
+): FlowRunMergeStep {
+  return {
+    kind: "merge",
+    id: step.id,
     transition: step.transition,
     status: step.status,
     round: step.round,

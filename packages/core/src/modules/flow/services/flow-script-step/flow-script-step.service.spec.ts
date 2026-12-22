@@ -247,6 +247,7 @@ describe("FlowScriptStepService, through FlowService", () => {
     expect(rows[1]?.session_id).toBeNull();
     expect(steps).toHaveBeenCalledWith(SESSION_ID, {
       sessionId: rows[2]?.session_id,
+      laneId: null,
       step: expect.objectContaining({
         seq: 2,
         prompt: "/review add a button",

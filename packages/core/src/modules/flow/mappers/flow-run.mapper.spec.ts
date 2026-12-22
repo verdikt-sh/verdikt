@@ -5,6 +5,7 @@ import {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { FlowInputDomainService } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
+import { FlowJoinDomainService } from "@repo/core/modules/flow/domain/services/flow-join/flow-join.domain-service";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { SnapshotStepsDomainService } from "@repo/core/modules/flow/domain/services/snapshot-steps/snapshot-steps.domain-service";
@@ -57,6 +58,7 @@ function storedWith(flowSnapshot: string) {
         budget_reached_at: null,
         failure: null,
         start_commit: null,
+        merge_json: null,
       },
     ],
   };
@@ -249,6 +251,7 @@ describe("FlowRunMapper", () => {
         new SnapshotStepsDomainService(
           new StepIdDomainService(),
           new VariantStepDomainService(),
+          new FlowJoinDomainService(),
         ),
         new ItemOverrideDomainService(
           new FlowReferenceDomainService(),
@@ -328,6 +331,94 @@ describe("FlowRunMapper", () => {
     expect(
       again.steps.map(({ failure, startCommit }) => [failure, startCommit]),
     ).toEqual([["Git could not snapshot the worktree.", "c0"]]);
+  });
+
+  it("reads a step saved before merge steps with no merge report, and keeps the report of a merge step through a save and a read", () => {
+    const run = mapper.toDomain(storedWith(SAVED_BEFORE_IDS));
+    const before = run.steps.map(({ merge }) => merge);
+    run.steps[0]?.merged(
+      {
+        checked: [
+          {
+            lane: "api",
+            outcome: "merged",
+            conflict: { paths: ["src/app.ts"], hunks: 2 },
+          },
+          {
+            lane: "docs",
+            outcome: "conflict",
+            paths: ["docs/api.md"],
+            hunks: 1,
+            before: "c2",
+          },
+          { lane: "web", outcome: "left-out", conflict: null },
+        ],
+        commit: null,
+        failure: "markers",
+      },
+      LATER,
+    );
+
+    const rows = mapper.toPersistence(run);
+    const again = mapper.toDomain(rows);
+
+    expect(before).toEqual([null]);
+    expect(rows.steps[0]?.merge_json).toContain('"v":1');
+    expect(again.steps.map(({ merge }) => merge)).toEqual([
+      {
+        checked: [
+          {
+            lane: "api",
+            outcome: "merged",
+            conflict: { paths: ["src/app.ts"], hunks: 2 },
+          },
+          {
+            lane: "docs",
+            outcome: "conflict",
+            paths: ["docs/api.md"],
+            hunks: 1,
+            before: "c2",
+          },
+          { lane: "web", outcome: "left-out", conflict: null },
+        ],
+        commit: null,
+        failure: "markers",
+      },
+    ]);
+  });
+
+  it("reads the variants of a step saved before steps had a workspace as sharing the task's worktree, and keeps an own workspace through a save and a read", () => {
+    const run = mapper.toDomain(storedWith(SAVED_BEFORE_IDS));
+    const rows = mapper.toPersistence(run);
+    const json = JSON.parse(rows.run.flow_snapshot) as {
+      value: { steps: [{ variantStep: Record<string, unknown> }] };
+    };
+    json.value.steps[0].variantStep = {
+      keep: "artifacts",
+      state: [],
+      budget: null,
+    };
+    const before = mapper.toDomain({
+      ...rows,
+      run: { ...rows.run, flow_snapshot: JSON.stringify(json) },
+    });
+    json.value.steps[0].variantStep.workspace = "own";
+    const own = mapper.toDomain(
+      mapper.toPersistence(
+        mapper.toDomain({
+          ...rows,
+          run: { ...rows.run, flow_snapshot: JSON.stringify(json) },
+        }),
+      ),
+    );
+
+    expect(
+      [before, own].map(({ snapshot }) =>
+        snapshot.steps[0]?.kind === "skill"
+          ? snapshot.steps[0].variantStep?.workspace
+          : null,
+      ),
+    ).toEqual(["shared", "own"]);
   });
 
   it("keeps the input a restarted step was given and the run's pause through a save and a read", () => {
@@ -558,7 +649,7 @@ describe("FlowRunMapper", () => {
       snapshot: {
         ...snapshot,
         steps: snapshot.steps.map((step) =>
-          step.kind === "ask" || step.kind === "choose"
+          step.kind === "ask" || step.kind === "choose" || step.kind === "merge"
             ? step
             : { ...step, foreach: '[{"label":"react","version":"19"}, "zod"]' },
         ),
@@ -602,7 +693,7 @@ describe("FlowRunMapper", () => {
       snapshot: {
         ...snapshot,
         steps: snapshot.steps.map((step) =>
-          step.kind === "ask" || step.kind === "choose"
+          step.kind === "ask" || step.kind === "choose" || step.kind === "merge"
             ? step
             : {
                 ...step,

@@ -172,6 +172,7 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
                 budget_reached_at: update.ref("excluded.budget_reached_at"),
                 failure: update.ref("excluded.failure"),
                 start_commit: update.ref("excluded.start_commit"),
+                merge_json: update.ref("excluded.merge_json"),
                 status: update.ref("excluded.status"),
                 ended_at: update.ref("excluded.ended_at"),
               })),

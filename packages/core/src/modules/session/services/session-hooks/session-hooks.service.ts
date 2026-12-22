@@ -30,10 +30,7 @@ import {
   StepOutputDomainService,
 } from "@repo/core/modules/session/domain/services/step-output/step-output.domain-service";
 import { FrictionReportedEvent } from "@repo/core/modules/session/domain/session/friction-reported.event";
-import { SessionFileWrittenEvent } from "@repo/core/modules/session/domain/session/session-file-written.event";
 import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
-import { SessionPromptSubmittedEvent } from "@repo/core/modules/session/domain/session/session-prompt-submitted.event";
-import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/session/session-reply-ended.event";
 import { SessionSkillCalledEvent } from "@repo/core/modules/session/domain/session/session-skill-called.event";
 import {
   HOOK_TOKEN_VARIABLE,
@@ -41,6 +38,7 @@ import {
   type HookFacts,
   type SessionStatus,
 } from "@repo/core/modules/session/domain/session/session.types";
+import { hookEventsOf } from "@repo/core/modules/session/mappers/session-hook-events.mapper";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
 import { SessionReplyFinishService } from "@repo/core/modules/session/services/session-reply-finish/session-reply-finish.service";
@@ -374,36 +372,14 @@ export class SessionHooksService implements BeforeApplicationShutdown {
       file: facts.conversationFile,
       taskId: start.taskId,
     });
-    if (report.event === "PostToolUse" && facts.writtenFile !== null) {
-      this.events.publish(
-        new SessionFileWrittenEvent(
-          start.taskId,
-          queued.sessionId,
-          facts.writtenFile,
-        ),
-      );
-    }
-    if (report.event === "UserPromptSubmit") {
-      this.events.publish(
-        new SessionPromptSubmittedEvent(
-          start.taskId,
-          queued.sessionId,
-          start.stepIndex,
-        ),
-      );
-    }
     if (report.event === "Stop") {
       this.conversations.replied(queued.sessionId);
-      this.events.publish(
-        new SessionReplyEndedEvent(
-          start.taskId,
-          queued.sessionId,
-          start.conversationId,
-          facts.conversationFile,
-          facts.lastAssistantMessage,
-          start.stepIndex,
-        ),
-      );
+    }
+    const source = { ...start, sessionId: queued.sessionId };
+    for (const event of hookEventsOf(report.event, { source, facts })) {
+      this.events.publish(event);
+    }
+    if (report.event === "Stop") {
       this.finishes.stopped({
         taskId: start.taskId,
         sessionId: queued.sessionId,

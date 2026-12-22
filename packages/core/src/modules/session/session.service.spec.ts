@@ -312,6 +312,7 @@ describe("SessionService", () => {
 
       expect(start).toEqual({
         taskId: TASK,
+        laneId: null,
         command: FAKE_CLAUDE.path,
         args: [
           "--session-id",
@@ -428,6 +429,32 @@ describe("SessionService", () => {
       ]);
       expect(step.args).toContain("--system-prompt-snapshot");
       expect(step.args.slice(-2)).toEqual(["--", "/implement add a button"]);
+    });
+
+    it("starts the step of a lane in a session that keeps the lane, so it starts in the lane's worktree", async () => {
+      await sessions.create(newSession());
+
+      await sessions.startStep(FIRST, {
+        sessionId: SECOND,
+        laneId: "lane-1",
+        step: {
+          seq: 1,
+          prompt: "/implement",
+          model: "opus",
+          effort: "high",
+          instruction: null,
+          conversation: { kind: "new" },
+          environment: {},
+        },
+      });
+
+      await expect(sessions.startOf(SECOND)).resolves.toMatchObject({
+        taskId: TASK,
+        laneId: "lane-1",
+      });
+      await expect(sessions.startOf(FIRST)).rejects.toThrow(
+        "the session is off",
+      );
     });
 
     it("turns the previous step's session off and hangs up its running claude", async () => {

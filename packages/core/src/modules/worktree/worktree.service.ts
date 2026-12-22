@@ -1,5 +1,4 @@
 import { join } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 
 import {
   Inject,
@@ -30,6 +29,15 @@ import {
   WORKTREE_REPOSITORY,
   type WorktreeRepositoryPort,
 } from "@repo/core/modules/worktree/database/worktree/worktree.repository.port";
+import type {
+  LaneOutcome,
+  LanePlace,
+  LaneRequest,
+  LaneRun,
+  LaneStep,
+  LaneSteps,
+  LaneTeardown,
+} from "@repo/core/modules/worktree/domain/lane-worktree/lane-worktree.types";
 import { BranchNameDomainService } from "@repo/core/modules/worktree/domain/services/branch-name/branch-name.domain-service";
 import {
   type TaskFolderName,
@@ -46,6 +54,7 @@ import type {
   WorktreePlace,
   WorktreeSettled,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.types";
+import { LaneWorktreeService } from "@repo/core/modules/worktree/services/lane-worktree/lane-worktree.service";
 import {
   type CheckoutTaskInput,
   type CreateWorktreeInput,
@@ -105,57 +114,46 @@ export type {
   PutBackFile,
   SkippedReason,
 } from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
-
+export type { LanePlace, LaneStep, TaskFolderName, WorktreeFileListing };
 export type { CreateWorktreeInput } from "@repo/core/modules/worktree/services/worktree-creation/worktree-creation.service";
-
 export type {
   KeepTaskDocumentsInput,
   KeptFiles,
   PutBackTaskFilesInput,
 } from "@repo/core/modules/worktree/services/worktree-documents/worktree-documents.service";
-
 export type {
   RemovalStop,
   RemoveWorktreeInput,
   WorktreeRemoval,
 } from "@repo/core/modules/worktree/services/worktree-removal/worktree-removal.service";
-
 export type {
   RecreateWorktreeInput,
   WorktreeBranch,
   WorktreeBranchInput,
   WorktreeRecreation,
 } from "@repo/core/modules/worktree/services/worktree-recreation/worktree-recreation.service";
-
 export type {
   LockedCopiesContent,
   LockedCopiesFiles,
   LockedCopy,
   LockedCopiesWritten,
 } from "@repo/core/modules/worktree/adapters/locked-copies-disk/locked-copies-disk.port";
-
 export type {
   LeaveLockedFolderInput,
   LockedCopiesProvider,
   RewriteLockedCopiesInput,
   WriteLockedCopiesInput,
 } from "@repo/core/modules/worktree/services/worktree-locked-copies/worktree-locked-copies.service";
-
 export {
   WORKTREE_FAILURES,
   type WorktreeFailure,
   type WorktreeStatus,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.aggregate";
-
 export type {
   FileWatch,
   FileWatchSignal,
 } from "@repo/core/modules/file-watcher/adapters/file-watcher/file-watcher.port";
-
 export type { WorktreeView } from "@repo/core/modules/worktree/services/worktree-view/worktree-view.service";
-export type { TaskFolderName } from "@repo/core/modules/worktree/domain/services/worktree-path/worktree-path.domain-service";
-export type { WorktreeFileListing } from "@repo/core/modules/worktree/adapters/worktree-files/worktree-files.port";
-
 export type {
   TaskFolderEntry,
   TaskFolderNamesRequest,
@@ -166,13 +164,10 @@ export type {
   WorktreeFileTarget,
   WorktreeProbeRequest,
 } from "@repo/core/modules/worktree/services/worktree-file/worktree-file.service";
-
 export type {
   WorktreePlace,
   WorktreeSettled,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.types";
-
-const FIRST_NAME_WAIT_MS = 1000;
 
 @Injectable()
 export class WorktreeService implements OnApplicationBootstrap {
@@ -198,6 +193,7 @@ export class WorktreeService implements OnApplicationBootstrap {
     private readonly events: EventBus,
     private readonly views: WorktreeViewService,
     private readonly waits: WorktreeWaitService,
+    private readonly lanes: LaneWorktreeService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "worktree" });
@@ -215,15 +211,8 @@ export class WorktreeService implements OnApplicationBootstrap {
   }
 
   public async failInterrupted(): Promise<void> {
-    const left = await this.worktrees.findCreating();
-    if (left.length === 0) {
-      return;
-    }
-    const at = this.clock.now();
-    for (const worktree of left) {
-      worktree.fail("interrupted", at);
-    }
-    await this.worktrees.save(left);
+    await this.creation.failInterrupted();
+    await this.lanes.clearInterrupted();
   }
 
   public async create(
@@ -252,9 +241,7 @@ export class WorktreeService implements OnApplicationBootstrap {
         this.published(input, view);
         return view;
       })
-      .finally(() => {
-        this.making.delete(input.taskId);
-      });
+      .finally(() => this.making.delete(input.taskId));
   }
 
   public async ownsFolder(taskId: string): Promise<boolean> {
@@ -307,29 +294,16 @@ export class WorktreeService implements OnApplicationBootstrap {
     const all = await this.worktrees.findAll();
     const byTask = new Map(all.map((worktree) => [worktree.taskId, worktree]));
     return new Map(
-      taskIds.map((taskId): [string, WorktreeView] => {
-        const view = this.writtenViewOf(taskId, byTask.get(taskId));
-        if (view !== null) {
-          return [taskId, view];
-        }
-        return [taskId, making.has(taskId) ? BEING_MADE : NEVER_STARTED];
-      }),
+      taskIds.map((taskId): [string, WorktreeView] => [
+        taskId,
+        this.writtenViewOf(taskId, byTask.get(taskId)) ??
+          (making.has(taskId) ? BEING_MADE : NEVER_STARTED),
+      ]),
     );
   }
 
-  public async firstName(root: string): Promise<string> {
-    const stop = new AbortController();
-    const userName = await Promise.race([
-      this.git.userName(root).catch(() => null),
-      delay(FIRST_NAME_WAIT_MS, null, { signal: stop.signal }).catch(
-        () => null,
-      ),
-    ]);
-    stop.abort();
-    return this.branchName.firstName({
-      userName,
-      osUserName: this.disk.osUserName(),
-    });
+  public firstName(root: string): Promise<string> {
+    return this.creation.firstName(root);
   }
 
   public readTaskFolder(
@@ -487,6 +461,34 @@ export class WorktreeService implements OnApplicationBootstrap {
       failure: () => this.failureOf(taskId),
       place: () => this.placeOf(taskId),
     });
+  }
+
+  public addLanes(requests: readonly LaneRequest[]): Promise<LaneOutcome[]> {
+    return this.lanes.add(requests);
+  }
+
+  public removeLanes(laneIds: readonly string[]): Promise<void> {
+    return this.lanes.remove(laneIds);
+  }
+
+  public removeLanesOfRun(run: LaneRun): Promise<void> {
+    return this.lanes.removeOfRun(run);
+  }
+
+  public removeLanesOfSteps(steps: LaneSteps): Promise<void> {
+    return this.lanes.removeOfSteps(steps);
+  }
+
+  public lanesOfTask(taskId: string): Promise<LanePlace[]> {
+    return this.lanes.ofTask(taskId);
+  }
+
+  public laneAt(step: LaneStep): Promise<LanePlace | null> {
+    return this.lanes.at(step);
+  }
+
+  public tearsDownLanesWith(teardown: LaneTeardown): void {
+    this.lanes.tearsDownWith(teardown);
   }
 
   public async placeOf(taskId: string): Promise<WorktreePlace | null> {

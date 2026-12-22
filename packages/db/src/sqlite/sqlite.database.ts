@@ -53,6 +53,10 @@ import {
   type FrictionUploadTable,
 } from "@repo/db/sqlite/tables/friction-upload.table";
 import {
+  LANE_WORKTREE_COLUMNS,
+  type LaneWorktreeTable,
+} from "@repo/db/sqlite/tables/lane-worktree.table";
+import {
   LOAD_ANNOTATION_COLUMNS,
   type LoadAnnotationTable,
 } from "@repo/db/sqlite/tables/load-annotation.table";
@@ -198,6 +202,7 @@ export interface HostTables {
   preference: PreferenceTable;
   repo: RepoTable;
   worktree: WorktreeTable;
+  lane_worktree: LaneWorktreeTable;
   trusted_script: TrustedScriptTable;
   port_range: PortRangeTable;
   script_run: ScriptRunTable;
@@ -252,6 +257,7 @@ export const SQLITE_COLUMNS = {
   preference: PREFERENCE_COLUMNS,
   repo: REPO_COLUMNS,
   worktree: WORKTREE_COLUMNS,
+  lane_worktree: LANE_WORKTREE_COLUMNS,
   trusted_script: TRUSTED_SCRIPT_COLUMNS,
   port_range: PORT_RANGE_COLUMNS,
   script_run: SCRIPT_RUN_COLUMNS,

@@ -1,0 +1,135 @@
+import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
+import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
+import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { PortService } from "@repo/core/modules/port/port.service";
+import { ProcessService } from "@repo/core/modules/process/process.service";
+import { RepoService } from "@repo/core/modules/repo/repo.service";
+import {
+  SCRIPT_DISK_PORT,
+  type ScriptDiskPort,
+} from "@repo/core/modules/script/adapters/script-disk/script-disk.port";
+import type { ScriptName } from "@repo/core/modules/script/domain/script-run/script-run.types";
+import { ScriptInterpreterDomainService } from "@repo/core/modules/script/domain/services/script-interpreter/script-interpreter.domain-service";
+import { WorktreeEnvironmentDomainService } from "@repo/core/modules/script/domain/services/worktree-environment/worktree-environment.domain-service";
+import { TrustService } from "@repo/core/modules/trust/trust.service";
+import {
+  type LanePlace,
+  WorktreeService,
+} from "@repo/core/modules/worktree/worktree.service";
+
+const TEARDOWN_TIMEOUT_MS = 5 * 60_000;
+const TEARDOWN_MAX_BYTES = 64 * 1024;
+
+@Injectable()
+export class LaneScriptService implements OnModuleInit {
+  private readonly logger: LoggerPort;
+  private readonly launches = new Map<string, Promise<void>>();
+
+  public constructor(
+    private readonly worktrees: WorktreeService,
+    private readonly repos: RepoService,
+    private readonly ports: PortService,
+    private readonly trust: TrustService,
+    private readonly processes: ProcessService,
+    @Inject(SCRIPT_DISK_PORT) private readonly disk: ScriptDiskPort,
+    private readonly interpreters: ScriptInterpreterDomainService,
+    private readonly environments: WorktreeEnvironmentDomainService,
+    logging: LoggingService,
+  ) {
+    this.logger = logging.child({ context: "script" });
+  }
+
+  public onModuleInit(): void {
+    this.worktrees.tearsDownLanesWith((lane) => this.tornDown(lane));
+  }
+
+  public launched(lane: LanePlace, repoId: string): Promise<void> {
+    const known = this.launches.get(lane.laneId) ?? null;
+    if (known !== null) {
+      return known;
+    }
+    const launch = this.launch(lane, repoId).catch((error: unknown) => {
+      this.logger.warn("a lane's launch could not run", {
+        laneId: lane.laneId,
+        err: error,
+      });
+    });
+    this.launches.set(lane.laneId, launch);
+    return launch;
+  }
+
+  private async launch(lane: LanePlace, repoId: string): Promise<void> {
+    const command = await this.commandOf({ lane, script: "launch", repoId });
+    if (command === null) {
+      return;
+    }
+    const started = await this.processes.start({
+      owner: { kind: "lane-worktree", id: lane.laneId },
+      ...command,
+      afterExit: "keep",
+    });
+    await started.exited;
+  }
+
+  private async tornDown(lane: LanePlace): Promise<void> {
+    this.launches.delete(lane.laneId);
+    const place = await this.worktrees.placeOf(lane.taskId);
+    const command =
+      place === null
+        ? null
+        : await this.commandOf({
+            lane,
+            script: "teardown",
+            repoId: place.repoId,
+          });
+    if (command !== null) {
+      await this.processes.run({
+        owner: { kind: "lane-worktree", id: lane.laneId },
+        ...command,
+        timeoutMs: TEARDOWN_TIMEOUT_MS,
+        maxBytes: TEARDOWN_MAX_BYTES,
+      });
+    }
+    await this.processes.reapOwner({ kind: "lane-worktree", id: lane.laneId });
+  }
+
+  private async commandOf({
+    lane,
+    script,
+    repoId,
+  }: {
+    lane: LanePlace;
+    script: ScriptName;
+    repoId: string;
+  }): Promise<{
+    command: string;
+    args: string[];
+    cwd: string;
+    env: Record<string, string>;
+  } | null> {
+    const path = this.interpreters.pathOf(script);
+    const file = await this.disk.read({ worktree: lane.path, path });
+    if (file.kind !== "found") {
+      return null;
+    }
+    const repo = await this.repos.get(repoId);
+    const { trusted } = await this.trust.check({
+      root: repo.root,
+      script,
+      content: file.content,
+    });
+    if (trusted === null) {
+      this.logger.info("a lane's script waits for trust and does not run", {
+        laneId: lane.laneId,
+        script,
+      });
+      return null;
+    }
+    const range = await this.ports.claimLane(lane.laneId);
+    return {
+      ...this.interpreters.interpreterOf({ content: trusted.content, path }),
+      cwd: lane.path,
+      env: this.environments.environmentOf(range),
+    };
+  }
+}

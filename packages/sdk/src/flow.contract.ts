@@ -34,19 +34,21 @@ import {
   type askSuspensionSchema,
   type choiceSuspensionSchema,
   type failedStopSchema,
-  type flowRunAskStepSchema,
-  type flowRunChooseStepSchema,
-  type flowRunScriptStepSchema,
-  type flowRunSkillStepSchema,
   flowRunStepSchema,
   type limitStopSchema,
+  leaveLaneOutInputSchema,
   type needsStopSchema,
   type pausedStopSchema,
   budgetSchema,
   routeStopSchema,
   runItemSchema,
+  runLaneSchema,
+  runMergeSchema,
+  stepAgentSchema,
   runStatusSchema,
   runVariantSchema,
+  stepsOfRunInputSchema,
+  taskRunsInputSchema,
   recordedAnswerSchema,
   stepStatusSchema,
   suspensionSchema,
@@ -171,10 +173,6 @@ export const flowRunSchema = z.strictObject({
 
 export const flowRunReadSchema = flowRunSchema.nullable();
 
-export const taskRunsInputSchema = z.object({
-  taskIds: z.array(z.uuid()).max(1000),
-});
-
 export const taskRunStepSchema = z.strictObject({
   seq: z.number().int().nonnegative(),
   stepId: z.string(),
@@ -186,6 +184,11 @@ export const taskRunStepSchema = z.strictObject({
   kept: z.boolean(),
   variants: z.array(runVariantSchema).nullable(),
   keepFailure: z.string().nullable(),
+  lane: runLaneSchema.nullable(),
+  workspace: z.enum(["shared", "own"]),
+  merge: runMergeSchema.nullable(),
+  join: z.enum(["winner", "all"]).nullable(),
+  agent: stepAgentSchema.nullable(),
 });
 
 export const taskRunSchema = z.strictObject({
@@ -205,8 +208,6 @@ export const taskRunSchema = z.strictObject({
 export const taskRunsSchema = z.strictObject({
   runs: z.array(taskRunSchema),
 });
-
-export const stepsOfRunInputSchema = z.object({ runId: z.string().min(1) });
 
 export const stepRunSchema = taskRunStepSchema.extend({
   outputs: z.array(stepOutputSchema),
@@ -385,6 +386,7 @@ export const flowContract = {
   runAgainView: oc.input(runAgainTargetSchema).output(runAgainViewSchema),
   runAgain: oc.input(runAgainInputSchema).output(stepRerunSchema),
   stopRun: oc.input(runInputSchema).output(stepHandledSchema),
+  leaveLaneOut: oc.input(leaveLaneOutInputSchema).output(stepHandledSchema),
   watchRuns: oc.output(eventIterator(flowRunChangeSchema)),
   groups: oc.output(flowGroupsSchema),
   get: oc.input(flowIdInputSchema).output(flowDetailReadSchema),
@@ -404,15 +406,11 @@ export const flowContract = {
 export type RunStatus = z.infer<typeof runStatusSchema>;
 export type FlowRunStep = z.infer<typeof flowRunStepSchema>;
 export type StepStatus = z.infer<typeof stepStatusSchema>;
-export type FlowRunSkillStep = z.infer<typeof flowRunSkillStepSchema>;
-export type FlowRunScriptStep = z.infer<typeof flowRunScriptStepSchema>;
-export type FlowRunAskStep = z.infer<typeof flowRunAskStepSchema>;
 export type AskField = z.infer<typeof askFieldSchema>;
 export type Suspension = z.infer<typeof suspensionSchema>;
 export type AskSuspension = z.infer<typeof askSuspensionSchema>;
 export type ApprovalSuspension = z.infer<typeof approvalSuspensionSchema>;
 export type ChoiceSuspension = z.infer<typeof choiceSuspensionSchema>;
-export type FlowRunChooseStep = z.infer<typeof flowRunChooseStepSchema>;
 export type RecordedAnswer = z.infer<typeof recordedAnswerSchema>;
 export type ListFlowsInput = z.infer<typeof listFlowsInputSchema>;
 export type FlowSummary = z.infer<typeof flowSummarySchema>;
@@ -432,6 +430,7 @@ export type TaskRunsInput = z.infer<typeof taskRunsInputSchema>;
 export type TaskRun = z.infer<typeof taskRunSchema>;
 export type TaskRunStep = z.infer<typeof taskRunStepSchema>;
 export type RunItem = z.infer<typeof runItemSchema>;
+export type RunLane = z.infer<typeof runLaneSchema>;
 export type Budget = z.infer<typeof budgetSchema>;
 export type StepsOfRunInput = z.infer<typeof stepsOfRunInputSchema>;
 export type StepRun = z.infer<typeof stepRunSchema>;

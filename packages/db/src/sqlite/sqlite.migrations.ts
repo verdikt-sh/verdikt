@@ -83,6 +83,9 @@ import * as createStepScriptRunBudget from "@repo/db/sqlite/migrations/0081-crea
 import * as copyStepScriptRunRows from "@repo/db/sqlite/migrations/0082-copy-step-script-run-rows";
 import * as replaceStepScriptRun from "@repo/db/sqlite/migrations/0083-replace-step-script-run";
 import * as addFlowRunStepFailure from "@repo/db/sqlite/migrations/0084-add-flow-run-step-failure";
+import * as createLaneWorktree from "@repo/db/sqlite/migrations/0085-create-lane-worktree";
+import * as addSessionLaneId from "@repo/db/sqlite/migrations/0086-add-session-lane-id";
+import * as addFlowRunStepMerge from "@repo/db/sqlite/migrations/0087-add-flow-run-step-merge";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -170,4 +173,7 @@ export const sqliteMigrations: Migrations = {
   "0082-copy-step-script-run-rows": copyStepScriptRunRows,
   "0083-replace-step-script-run": replaceStepScriptRun,
   "0084-add-flow-run-step-failure": addFlowRunStepFailure,
+  "0085-create-lane-worktree": createLaneWorktree,
+  "0086-add-session-lane-id": addSessionLaneId,
+  "0087-add-flow-run-step-merge": addFlowRunStepMerge,
 };

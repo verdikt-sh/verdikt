@@ -38,6 +38,7 @@ import type {
   SessionStatus,
   SessionWording,
   StatusReportState,
+  StepSessionInput,
   StepStart,
 } from "@repo/core/modules/session/domain/session/session.types";
 import {
@@ -117,6 +118,7 @@ export { REPORT_ISSUE_SKILL } from "@repo/core/modules/session/domain/session/ag
 
 export interface SessionStart {
   taskId: string;
+  laneId: string | null;
   command: string;
   args: string[];
   env: Record<string, string>;
@@ -126,6 +128,10 @@ export interface NewSession extends SessionChoices {
   id: string;
   taskId: string;
   prompt: string;
+}
+
+export interface NewSessionInput extends NewSession {
+  laneId?: string | null;
 }
 
 const QUIT_COPY_TIMEOUT_MS = 400;
@@ -194,7 +200,7 @@ export class SessionService implements OnApplicationBootstrap {
   }
 
   public async create(
-    session: NewSession,
+    session: NewSessionInput,
     step: StepStart | null = null,
   ): Promise<SessionView> {
     if ((await this.sessions.getById(session.id)) !== null) {
@@ -210,6 +216,7 @@ export class SessionService implements OnApplicationBootstrap {
       effort: session.effort,
       permissionMode: session.permissionMode,
       fastMode: session.fastMode,
+      laneId: session.laneId ?? null,
       at: this.clock.now(),
     });
     if (step !== null) {
@@ -277,13 +284,14 @@ export class SessionService implements OnApplicationBootstrap {
 
   public async startStep(
     fromSessionId: string,
-    { sessionId, step }: { sessionId: string; step: StepStart },
+    { sessionId, step, laneId = null }: StepSessionInput,
   ): Promise<SessionView> {
     const from = await this.writer.found(fromSessionId);
     const created = await this.create(
       {
         id: sessionId,
         taskId: from.taskId,
+        laneId,
         prompt: step.prompt,
         model: step.model,
         effort: step.effort,
@@ -384,6 +392,7 @@ export class SessionService implements OnApplicationBootstrap {
     });
     return {
       taskId: session.taskId,
+      laneId: session.laneId,
       command: accepted.command,
       ...(await this.launches.launchOf(session, { accepted, lock })),
     };

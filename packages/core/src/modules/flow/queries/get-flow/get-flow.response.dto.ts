@@ -2,11 +2,11 @@ import type {
   FlowDefaults,
   InputType,
   ItemValue,
-  LocalFileChange,
   ProblemPlace,
   Step,
   Transition,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { LocalFileChange } from "@repo/core/modules/flow/domain/flow/local-flow.types";
 import type { Budget } from "@repo/core/modules/flow/domain/flow/variant.types";
 import type { StepEdge } from "@repo/core/modules/flow/domain/step-order/step-order.vo";
 import type { FlowSummaryResponseDto } from "@repo/core/modules/flow/queries/list-flows/list-flows.response.dto";

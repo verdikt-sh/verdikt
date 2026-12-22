@@ -55,6 +55,12 @@ export interface StepStart {
   environment: Record<string, string>;
 }
 
+export interface StepSessionInput {
+  sessionId: string;
+  step: StepStart;
+  laneId?: string | null;
+}
+
 export const HOOK_EVENTS = [
   "UserPromptSubmit",
   "PreToolUse",

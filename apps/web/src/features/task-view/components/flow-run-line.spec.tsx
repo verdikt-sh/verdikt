@@ -79,6 +79,11 @@ const STEPS: StepsOfRun = {
           status: "success",
           target: { kind: "session", sessionId: "s-build" },
           item: null,
+          lane: null,
+          workspace: "shared",
+          merge: null,
+          join: null,
+          agent: null,
           outputs: [],
           answer: null,
           startedAt: "2026-12-18T10:15:00.000Z",
@@ -108,6 +113,11 @@ const STEPS: StepsOfRun = {
           status: "failed",
           target: { kind: "step", runId: "run-1", seq: 1 },
           item: null,
+          lane: null,
+          workspace: "shared",
+          merge: null,
+          join: null,
+          agent: null,
           outputs: [],
           answer: "fail",
           startedAt: "2026-12-18T10:20:00.000Z",
@@ -124,6 +134,11 @@ const STEPS: StepsOfRun = {
           status: "running",
           target: { kind: "step", runId: "run-1", seq: 2 },
           item: null,
+          lane: null,
+          workspace: "shared",
+          merge: null,
+          join: null,
+          agent: null,
           outputs: [],
           answer: null,
           startedAt: "2026-12-18T10:59:00.000Z",
@@ -722,6 +737,7 @@ const TRY_VARIANTS: StepsOfRun = {
                   budget: null,
                   budgetReached: false,
                   failure: null,
+                  worktree: null,
                   seq: 0,
                 },
                 {
@@ -736,12 +752,18 @@ const TRY_VARIANTS: StepsOfRun = {
                   budget: null,
                   budgetReached: false,
                   failure: null,
+                  worktree: null,
                   seq: null,
                 },
               ],
               status: "success",
               target: { kind: "session", sessionId: "s-terse" },
               item: { index: 0, count: 2, label: "terse" },
+              lane: null,
+              workspace: "shared",
+              merge: null,
+              join: null,
+              agent: null,
               startedAt: "2026-12-18T10:15:00.000Z",
               endedAt: "2026-12-18T10:20:00.000Z",
             },
@@ -799,4 +821,120 @@ it("says once, under its row, why a variant failed and why the keep of its step 
   expect(
     within(steps).getAllByText("The winner could not be applied."),
   ).toHaveLength(1);
+});
+
+it("draws a dashed node for each lane worktree a step played in, joined into the step that keeps one", async () => {
+  const [build] = STEPS.steps;
+  const played = build?.stepRuns[0];
+  if (build === undefined || played === undefined) throw new Error("no step");
+  const lane = (seq: number, label: string) => ({
+    ...played,
+    seq,
+    item: { index: seq, count: 2, label },
+    lane: { worktree: `build-${label}`, port: 3100 + seq },
+    workspace: "own" as const,
+    merge: null,
+    join: null,
+    agent: null,
+  });
+  host.stepsOfRun.mockResolvedValue({
+    ...STEPS,
+    steps: [
+      { ...build, stepRuns: [lane(0, "api"), lane(1, "ui")] },
+      ...STEPS.steps.slice(1),
+    ],
+  });
+
+  const graph = await showGraph();
+
+  expect(within(graph).getByText("own · build-api")).toBeVisible();
+  expect(within(graph).getByText("own · build-ui")).toBeVisible();
+  expect(
+    within(node(graph, /scripts\/test\.sh/)).getByText(
+      "keeps one · merge: winner",
+    ),
+  ).toBeVisible();
+});
+
+it("says a merge step that joins the lanes keeps them all", async () => {
+  const [build, test] = STEPS.steps;
+  const played = build?.stepRuns[0];
+  if (build === undefined || test === undefined || played === undefined) {
+    throw new Error("no step");
+  }
+  const lane = (seq: number, label: string) => ({
+    ...played,
+    seq,
+    item: { index: seq, count: 2, label },
+    lane: { worktree: `build-${label}`, port: null },
+    workspace: "own" as const,
+    merge: null,
+    join: null,
+    agent: null,
+  });
+  host.stepsOfRun.mockResolvedValue({
+    ...STEPS,
+    steps: [
+      { ...build, stepRuns: [lane(0, "api"), lane(1, "ui")] },
+      { ...test, does: "merge", stepRuns: [] },
+      ...STEPS.steps.slice(2),
+    ],
+  });
+
+  const graph = await showGraph();
+
+  expect(
+    within(node(graph, /merge/)).getByText("keeps all · merge: all"),
+  ).toBeVisible();
+});
+
+it("draws the join of a part in conflict in the destructive tone", async () => {
+  const [build, test] = STEPS.steps;
+  const played = build?.stepRuns[0];
+  if (build === undefined || test === undefined || played === undefined) {
+    throw new Error("no step");
+  }
+  const lane = (seq: number, label: string) => ({
+    ...played,
+    seq,
+    item: { index: seq, count: 2, label },
+    lane: { worktree: `build-${label}`, port: null },
+    workspace: "own" as const,
+    merge: null,
+    join: null,
+    agent: null,
+  });
+  const merging = {
+    ...played,
+    seq: 2,
+    stepId: test.id,
+    status: "waiting" as const,
+    merge: {
+      phase: "resolving" as const,
+      lanes: [
+        { lane: "api", outcome: "merged" as const, paths: [], hunks: 0 },
+        { lane: "ui", outcome: "conflict" as const, paths: ["a.ts"], hunks: 1 },
+      ],
+      next: null,
+      failure: null,
+      resolve: { model: "sonnet", effort: "medium", always: false },
+      agent: null,
+    },
+  };
+  host.stepsOfRun.mockResolvedValue({
+    ...STEPS,
+    steps: [
+      { ...build, stepRuns: [lane(0, "api"), lane(1, "ui")] },
+      { ...test, does: "merge", stepRuns: [merging] },
+      ...STEPS.steps.slice(2),
+    ],
+  });
+
+  const graph = await showGraph();
+
+  const conflicts = within(graph)
+    .getAllByTestId("flow-edge")
+    .filter((edge) => edge.dataset.conflict === "true");
+  expect(conflicts).toHaveLength(1);
+  expect(conflicts[0]).toHaveClass("stroke-destructive");
 });

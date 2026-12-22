@@ -213,7 +213,7 @@ steps:
     args: "Upgrade ${{ item }}"
 ```
 
-The list is read when the step starts, from a reference or from text written in the file: a JSON array, or one item per line, blank lines left out. An item may be a JSON object: `${{ item.<field> }}` reads one of its fields, and the task names the item by its `label` field, else by the item itself. In a skill step's `args`, `${{ item }}` is replaced as an output is, by `[item]` with the value in an `<output step="<id>" key="item">` block after the prompt; a script reads it on stdin, in `item`. `${{ item }}` outside a `foreach:` step, or a `foreach:` that reads `${{ item }}` or a later step, keeps the flow listed with its problem. `max_parallel:` may only say `1`: items do not run side by side yet.
+The list is read when the step starts, from a reference or from text written in the file: a JSON array, or one item per line, blank lines left out. An item may be a JSON object: `${{ item.<field> }}` reads one of its fields, and the task names the item by its `label` field, else by the item itself. In a skill step's `args`, `${{ item }}` is replaced as an output is, by `[item]` with the value in an `<output step="<id>" key="item">` block after the prompt; a script reads it on stdin, in `item`. `${{ item }}` outside a `foreach:` step, or a `foreach:` that reads `${{ item }}` or a later step, keeps the flow listed with its problem. `max_parallel:` may only say `1`: items run side by side only in their own worktrees, with `workspace: own` (see below).
 
 Each item is an item run of its own, under the step in the task's sidebar, labelled with its item, with its own session for a skill step and its own log for a script. Every item of a skill step starts from the session of the step before the `foreach:` step, as its `session:` says. Once the last item ends, the step's outputs are, for each key, a JSON list of what each item recorded, in their order (`null` for an item that recorded nothing), so the steps after it read `${{ steps.upgrade.outputs.<key> }}` as one list; an empty list plays no item and gives `[]`. An item that fails fails the step, and its `next:` answers `failed`, with the outputs of the items before it.
 
@@ -226,6 +226,63 @@ An item object of a skill step may change how its own session starts: its `skill
     [{ "label": "careful", "model": "opus" },
      { "label": "terse", "skill": "implement-terse", "effort": "low" }]
 ```
+
+### Lanes in their own worktree
+
+`workspace:` says where the items of a `foreach:` step play. `shared`, the default, plays them in the task's worktree, one after the other. `own` plays them all at once, each in a lane worktree of its own: a detached worktree beside the task's, at `<task worktree>.lanes/<run>/<step>-<item>`, made from the commit the step starts on, with the task folder and the step's `state:` paths cloned in. A script step of a lane runs in its lane worktree, on a port range of its own in `VERDIKT_PORT`.
+
+|                 | `workspace: shared` (default)                                | `workspace: own`                                                        |
+| --------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| Where           | the task's worktree, one lane after the other, reset between | a worktree per lane, from the task's state, uncommitted edits included  |
+| Lanes run       | one at a time                                                | at the same time                                                        |
+| Nesting         | one level                                                    | two levels of worktrees under the task                                  |
+| Cost per lane   | none                                                         | a checkout, a setup script, its own port range                          |
+| The lane's code | reset after its turn; a losing lane's code goes              | its worktree, deleted when the lane loses                               |
+| Joined by       | a later `choose:` step, if any                               | exactly one later step: `choose:` with `merge: winner`, or `merge: all` |
+| Use it for      | a skill or short flow per lane                               | long flows, a dev server, parallel lanes                                |
+
+An A/B keeps one lane: a later `choose:` step picks it, and `merge: winner` merges it into the task's worktree.
+
+```yaml
+- run: ./scripts/try.sh
+  id: try
+  workspace: own
+  foreach: |
+    careful
+    terse
+- choose: ${{ steps.try.outputs }}
+  ask: Which one goes on?
+  merge: winner # the kept lane is merged into the task's worktree
+```
+
+Parts keep every lane: each did a different piece of the work, and a later `merge: all` step merges them all into the task's worktree: it joins the nearest `own` step before it that no other step joins.
+
+```yaml
+- skill: implement
+  id: parts
+  workspace: own
+  foreach: |
+    api
+    ui
+- merge: all # git merges every part into the task, no agent
+- run: pnpm test
+```
+
+The merge step checks each lane with `git merge-tree` against the task and the lanes merged before it, then merges them in the order of the file, with no agent: nothing is rewritten and it costs nothing. The task's branch, `HEAD` and index do not move: the merge lands in the task's worktree as uncommitted changes. The documents each lane wrote come back to the task folder in the same order; when two lanes wrote the same document, the first keeps its name and the next one's goes under `variants/<lane>/`. A lane that failed or was skipped is left out.
+
+When a lane changed the same lines as the task or a lane merged before it, git writes that lane with its conflict markers into the task's worktree, and an agent resolves them in a session of its own, with the model and effort `resolve:` gives, `sonnet` and `medium` unless the step says otherwise. Each time the agent's reply ends, the step checks the files again: once no marker is left, it goes on with the next lane. When markers are left, or the agent's session stops on an error, the step waits for you: **Resolve in a session** opens that session for you to finish the work and press `Next step`, and **Leave <lane> out** puts the task's files back as they were before that lane and goes on without it. `resolve: always` also has an agent review the whole merge, from the commit the lanes started from to now, even when no lane conflicted.
+
+```yaml
+- merge: all
+  resolve:
+    model: opus # the agent that resolves a conflict; sonnet when not set
+    effort: high # medium when not set
+    always: true # review every merge, clean or not
+```
+
+`resolve: always` alone is short for `always: true` with the default model and effort.
+
+An `own` step must be joined by exactly one later `choose:` or `merge: all` step, cannot say `max_parallel:` nor a `session:` of `reuse` or `fork`, and a flow keeps at most 6 lane worktrees at once, nested forks counted together; a flow that breaks one of these rules stays listed with its problem. Once the winner is kept, the parts are merged, or the run is over, the lane worktrees are removed; archiving the task removes them too.
 
 ## How a step ends
 

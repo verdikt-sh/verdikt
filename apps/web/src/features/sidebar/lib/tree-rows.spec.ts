@@ -87,6 +87,11 @@ function keptStep(seq: number, stepId: string) {
     status: "success" as const,
     target: { kind: "step" as const, runId: "r2", seq },
     item: null,
+    lane: null,
+    workspace: "shared" as const,
+    merge: null,
+    join: null,
+    agent: null,
     variants: null,
     keepFailure: null,
   };
@@ -211,6 +216,11 @@ function run(options: Partial<TaskRun> = {}): TaskRun {
         status: "success",
         target: { kind: "session", sessionId: "f1" },
         item: null,
+        lane: null,
+        workspace: "shared",
+        merge: null,
+        join: null,
+        agent: null,
       },
       {
         seq: 1,
@@ -223,6 +233,11 @@ function run(options: Partial<TaskRun> = {}): TaskRun {
         status: "success",
         target: { kind: "step", runId: "r", seq: 1 },
         item: null,
+        lane: null,
+        workspace: "shared",
+        merge: null,
+        join: null,
+        agent: null,
       },
       {
         seq: 2,
@@ -235,6 +250,11 @@ function run(options: Partial<TaskRun> = {}): TaskRun {
         status: "running",
         target: { kind: "session", sessionId: "f2" },
         item: null,
+        lane: null,
+        workspace: "shared",
+        merge: null,
+        join: null,
+        agent: null,
       },
     ],
     ...options,
@@ -257,6 +277,7 @@ function tried(
     budget: null,
     budgetReached: false,
     failure: null,
+    worktree: null,
     ...variant,
     ...over[index],
   }));
@@ -277,6 +298,11 @@ function itemOf(
     status: seq === 1 ? "success" : "running",
     target: { kind: "session", sessionId: `f${String(seq)}` },
     item: { index: seq - 1, count: 3, label: seq === 1 ? "careful" : "deep" },
+    lane: null,
+    workspace: "shared",
+    merge: null,
+    join: null,
+    agent: null,
   };
 }
 
@@ -345,6 +371,11 @@ describe("a task that runs a flow", () => {
           status: "running",
           target: { kind: "session", sessionId: "f2" },
           item: null,
+          lane: null,
+          workspace: "shared",
+          merge: null,
+          join: null,
+          agent: null,
         },
       ],
     });
@@ -384,6 +415,11 @@ describe("a task that runs a flow", () => {
               status: "success",
               target: { kind: "session", sessionId: "f1" },
               item: { index: 0, count: 2, label: "auth" },
+              lane: null,
+              workspace: "shared",
+              merge: null,
+              join: null,
+              agent: null,
             },
             {
               seq: 2,
@@ -396,6 +432,11 @@ describe("a task that runs a flow", () => {
               status: "running",
               target: { kind: "session", sessionId: "f2" },
               item: { index: 1, count: 2, label: "billing" },
+              lane: null,
+              workspace: "shared",
+              merge: null,
+              join: null,
+              agent: null,
             },
           ],
         }),
@@ -458,6 +499,123 @@ describe("a task that runs a flow", () => {
         open: { kind: "session", sessionId: "f2" },
       },
       { mark: "not kept", open: { kind: "step", seq: 3 } },
+    ]);
+  });
+
+  it("ends the row of a variant that plays in a lane worktree of its own with that worktree's name", () => {
+    const own = tried([
+      { worktree: "try-careful" },
+      { worktree: "try-deep" },
+      {},
+    ]);
+    const rows = toTreeRows([flowTask], {
+      expanded,
+      runs: [run({ steps: [itemOf(1, own), itemOf(2, own)] })],
+    });
+
+    expect(rows.slice(4, 7)).toMatchObject([
+      { label: "careful", mark: "done", worktree: "try-careful" },
+      { label: "deep", mark: "working", worktree: "try-deep" },
+      { label: "terse", mark: "queued", worktree: null },
+    ]);
+  });
+
+  it("names the lanes of a step joined by merge: all its parts, says which were merged or left out, then the merge step", () => {
+    const parts = tried([
+      { worktree: "try-careful" },
+      { worktree: "try-deep" },
+      {},
+    ]);
+    const part = (seq: number) => ({
+      ...itemOf(seq, parts),
+      workspace: "own" as const,
+      join: "all" as const,
+    });
+    const playing = toTreeRows([flowTask], {
+      expanded,
+      runs: [run({ steps: [part(1), part(2)] })],
+    });
+    expect(playing.slice(3, 5)).toMatchObject([
+      { kind: "variants", label: "try · 3 parts" },
+      { label: "careful", mark: "done", worktree: "try-careful" },
+    ]);
+
+    const merge: TaskRun["steps"][number] = {
+      ...itemOf(4, tried([])),
+      stepId: "merge",
+      variants: null,
+      item: null,
+      status: "success",
+      target: { kind: "step", runId: "r", seq: 4 },
+      merge: {
+        phase: "done",
+        lanes: [
+          { lane: "careful", outcome: "merged", paths: [], hunks: 0 },
+          { lane: "deep", outcome: "merged", paths: [], hunks: 0 },
+          { lane: "terse", outcome: "left-out", paths: [], hunks: 0 },
+        ],
+        next: null,
+        failure: null,
+        resolve: { model: "sonnet", effort: "medium", always: false },
+        agent: null,
+      },
+    };
+    const merged = tried([{}, { status: "success" }, { status: "failed" }]);
+    const after = toTreeRows([flowTask], {
+      expanded,
+      runs: [
+        run({
+          steps: [
+            { ...part(1), variants: merged },
+            { ...part(2), variants: merged },
+            merge,
+          ],
+        }),
+      ],
+    });
+    expect(after.slice(3, 8)).toMatchObject([
+      { kind: "variants", label: "try · 3 parts" },
+      { label: "careful", mark: "merged", worktree: null },
+      { label: "deep", mark: "merged" },
+      { label: "terse", mark: "left out" },
+      { kind: "step", label: "merge · all parts" },
+    ]);
+  });
+
+  it("shows the agent that resolves a conflict of a merge: all step under it, with its model and effort, opening its session", () => {
+    const merge: TaskRun["steps"][number] = {
+      ...itemOf(4, tried([])),
+      stepId: "merge",
+      variants: null,
+      item: null,
+      status: "waiting",
+      target: { kind: "step", runId: "r", seq: 4 },
+    };
+    const resolving: TaskRun["steps"][number] = {
+      ...merge,
+      seq: 5,
+      status: "running",
+      target: { kind: "session", sessionId: "s-resolve" },
+      agent: { does: "resolve docs/api.md", model: "sonnet", effort: "medium" },
+    };
+
+    const rows = toTreeRows([flowTask], {
+      expanded,
+      runs: [run({ steps: [merge, resolving] })],
+    });
+
+    const at = rows.findIndex(
+      ({ key }) => key === stepRowKey({ taskId: "f", runId: "r", seq: 4 }),
+    );
+    expect(rows.slice(at, at + 2)).toMatchObject([
+      { kind: "step" },
+      {
+        kind: "variant",
+        key: sessionRowKey("f", "s-resolve"),
+        label: "resolve docs/api.md",
+        mark: "Sonnet · medium",
+        open: { kind: "session", sessionId: "s-resolve" },
+      },
     ]);
   });
 

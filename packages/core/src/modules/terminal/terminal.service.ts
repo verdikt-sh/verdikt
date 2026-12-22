@@ -184,7 +184,10 @@ export class TerminalService {
     }
     const request = { sessionId, folders: this.tasks };
     return this.sessions.start(request, async (session) => {
-      const { cwd, env } = await this.scripts.shellPlace(session.taskId);
+      const { cwd, env } = await this.scripts.shellPlace({
+        taskId: session.taskId,
+        laneId: session.laneId,
+      });
       return start({
         owner: { kind: "session", id: sessionId },
         command: session.command,
@@ -207,7 +210,7 @@ export class TerminalService {
     taskId: string,
   ): Promise<void> {
     try {
-      await this.scripts.shellPlace(taskId);
+      await this.scripts.shellPlace({ taskId, laneId: null });
     } catch (error) {
       const terminalId = entry.terminal.id;
       if (error instanceof ExceptionBase && PLACE_REFUSALS.has(error.code)) {
@@ -243,7 +246,10 @@ export class TerminalService {
         taskId: null,
       };
     }
-    const { cwd, env } = await this.scripts.shellPlace(taskId);
+    const { cwd, env } = await this.scripts.shellPlace({
+      taskId,
+      laneId: null,
+    });
     return {
       owner: { kind: "worktree", id: taskId },
       command:

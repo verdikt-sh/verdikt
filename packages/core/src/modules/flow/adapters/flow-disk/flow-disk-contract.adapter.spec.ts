@@ -170,6 +170,7 @@ describe.each([
               keep: null,
               state: [],
               budget: null,
+              workspace: "shared",
               id: null,
               skill: "research",
               args: null,
@@ -190,6 +191,7 @@ describe.each([
               keep: null,
               state: [],
               budget: null,
+              workspace: "shared",
               id: null,
               skill: "implement",
               args: null,
@@ -861,6 +863,7 @@ describe.each([
         keep: null,
         state: [],
         budget: null,
+        workspace: "shared",
         id: "gate",
         path: "scripts/check.sh",
         timeoutMs: 90_000,
@@ -877,6 +880,7 @@ describe.each([
         keep: null,
         state: [],
         budget: null,
+        workspace: "shared",
         id: null,
         path: "scripts/lint.sh",
         timeoutMs: 600_000,
@@ -1130,9 +1134,7 @@ describe.each([
     expect(upgrade?.problem).toBeNull();
     expect(
       upgrade?.definition?.steps.map((step) =>
-        step.kind === "unknown" || step.kind === "ask" || step.kind === "choose"
-          ? null
-          : step.foreach,
+        step.kind === "skill" || step.kind === "script" ? step.foreach : null,
       ),
     ).toEqual([
       null,
@@ -1156,6 +1158,196 @@ describe.each([
         [
           "empty",
           "The flow is not valid at steps.1.foreach: a foreach: list is not empty.",
+        ],
+      ]),
+    );
+  });
+
+  it("reads the workspace: of a foreach: step, shared by default, merge: winner on a choose:, and refuses own without foreach:, with max_parallel: or with a session that goes on", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "lanes",
+        text: afterPlan([
+          "  - run: ./bump.sh",
+          "    id: parts",
+          "    foreach: api web",
+          "    workspace: own",
+          "  - run: ./bump.sh",
+          "    foreach: api web",
+          "  - choose: ${{ steps.parts.outputs }}",
+          "    ask: Which one goes on?",
+          "    merge: winner",
+        ]),
+      },
+      {
+        name: "alone",
+        text: afterPlan(["  - run: ./bump.sh", "    workspace: own"]),
+      },
+      {
+        name: "parallel",
+        text: afterPlan([
+          "  - run: ./bump.sh",
+          "    foreach: api web",
+          "    workspace: own",
+          "    max_parallel: 1",
+        ]),
+      },
+      {
+        name: "reused",
+        text: afterPlan([
+          "  - skill: upgrade",
+          "    foreach: api web",
+          "    workspace: own",
+          "    session: reuse",
+        ]),
+      },
+      {
+        name: "unknown",
+        text: afterPlan([
+          "  - run: ./bump.sh",
+          "    foreach: api web",
+          "    workspace: mine",
+        ]),
+      },
+      {
+        name: "merged",
+        text: afterPlan([
+          "  - run: ./bump.sh",
+          "    id: parts",
+          "    foreach: api web",
+          "    workspace: own",
+          "  - choose: ${{ steps.parts.outputs }}",
+          "    ask: Which one goes on?",
+          "    merge: all",
+        ]),
+      },
+    ]);
+
+    const files = await disk.port.files(flows);
+    const lanes = files.find(({ name }) => name === "lanes");
+
+    expect(lanes?.problem).toBeNull();
+    expect(
+      lanes?.definition?.steps.map((step) =>
+        step.kind === "skill" || step.kind === "script"
+          ? step.workspace
+          : step.kind,
+      ),
+    ).toEqual(["shared", "own", "shared", "choose"]);
+    expect(
+      files
+        .filter(({ name }) => name !== "lanes")
+        .map(({ name, problem }) => [name, problem?.reason]),
+    ).toEqual(
+      expect.arrayContaining([
+        [
+          "alone",
+          "The flow is not valid at steps.1.workspace: workspace: own gives each item of a foreach: list its own worktree, so it goes with a foreach: list.",
+        ],
+        [
+          "parallel",
+          "The flow is not valid at steps.1.workspace: workspace: own runs every item at once, each in its own worktree, so the step has no max_parallel:.",
+        ],
+        [
+          "reused",
+          "The flow is not valid at steps.1.workspace: workspace: own starts each item in a new worktree, so its session: is new.",
+        ],
+        [
+          "unknown",
+          "The flow is not valid at steps.1.workspace: workspace: is shared or own.",
+        ],
+        [
+          "merged",
+          "The flow is not valid at steps.2.merge: a choose: step keeps one variant, so its merge: is winner.",
+        ],
+      ]),
+    );
+  });
+
+  it("reads a merge: all step that joins every lane, its resolve: as always or as a model and effort, and refuses another merge: value or effort", async () => {
+    const flows = join(disk.root, "flows");
+    const parts = [
+      "  - run: ./bump.sh",
+      "    id: parts",
+      "    foreach: api web",
+      "    workspace: own",
+    ];
+    await disk.write(flows, [
+      {
+        name: "plain",
+        text: afterPlan([...parts, "  - merge: all", "    id: join"]),
+      },
+      {
+        name: "always",
+        text: afterPlan([...parts, "  - merge: all", "    resolve: always"]),
+      },
+      {
+        name: "tuned",
+        text: afterPlan([
+          ...parts,
+          "  - merge: all",
+          "    resolve:",
+          "      model: opus",
+          "      effort: high",
+          "      always: true",
+        ]),
+      },
+      {
+        name: "effort",
+        text: afterPlan([
+          ...parts,
+          "  - merge: all",
+          "    resolve:",
+          "      effort: loud",
+        ]),
+      },
+      {
+        name: "value",
+        text: afterPlan([...parts, "  - merge: some"]),
+      },
+      {
+        name: "other",
+        text: afterPlan([...parts, "  - merge: all", "    foreach: api web"]),
+      },
+    ]);
+
+    const files = await disk.port.files(flows);
+    const stepOf = (name: string) =>
+      files.find((file) => file.name === name)?.definition?.steps[2];
+
+    expect(stepOf("plain")).toMatchObject({
+      kind: "merge",
+      id: "join",
+      resolve: { model: "sonnet", effort: "medium", always: false },
+    });
+    expect(stepOf("always")).toMatchObject({
+      kind: "merge",
+      id: null,
+      resolve: { model: "sonnet", effort: "medium", always: true },
+    });
+    expect(stepOf("tuned")).toMatchObject({
+      resolve: { model: "opus", effort: "high", always: true },
+    });
+    expect(
+      files
+        .filter(({ problem }) => problem !== null)
+        .map(({ name, problem }) => [name, problem?.reason]),
+    ).toEqual(
+      expect.arrayContaining([
+        [
+          "effort",
+          expect.stringContaining(
+            "The flow is not valid at steps.2.resolve.effort:",
+          ),
+        ],
+        [
+          "value",
+          "The flow is not valid at steps.2.merge: merge: is all on a merge step, which keeps every lane, or winner on a choose: step.",
+        ],
+        [
+          "other",
+          "The flow is not valid at steps.2.foreach: a merge: step takes only id:, merge:, resolve:, next: and max:.",
         ],
       ]),
     );
@@ -1736,7 +1928,7 @@ describe.each([
     expect(reasons).toEqual({
       empty: expect.stringContaining("an ask: question is not empty"),
       beside: expect.stringContaining(
-        "a step is one of skill:, run:, ask: or choose:",
+        "a step is one of skill:, run:, ask:, choose: or merge:",
       ),
       choice: expect.stringContaining("a choice field lists its options:"),
       outcome: expect.stringContaining(

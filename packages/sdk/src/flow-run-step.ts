@@ -56,11 +56,20 @@ export const flowRunChooseStepSchema = z.strictObject({
   round: z.number().int().nonnegative(),
 });
 
+export const flowRunMergeStepSchema = z.strictObject({
+  kind: z.literal("merge"),
+  id: z.string(),
+  transition: z.literal("goes-on"),
+  status: stepStatusSchema,
+  round: z.number().int().nonnegative(),
+});
+
 export const flowRunStepSchema = z.discriminatedUnion("kind", [
   flowRunSkillStepSchema,
   flowRunScriptStepSchema,
   flowRunAskStepSchema,
   flowRunChooseStepSchema,
+  flowRunMergeStepSchema,
 ]);
 
 export const askFieldSchema = z.strictObject({
@@ -112,6 +121,53 @@ export const budgetSchema = z.strictObject({
   tokens: z.number().int().positive().nullable(),
 });
 
+export const taskRunsInputSchema = z.object({
+  taskIds: z.array(z.uuid()).max(1000),
+});
+
+export const stepsOfRunInputSchema = z.object({ runId: z.string().min(1) });
+
+export const runLaneSchema = z.strictObject({
+  worktree: z.string().nullable(),
+  port: z.number().int().nonnegative().nullable(),
+});
+
+export const laneMergeSchema = z.strictObject({
+  lane: z.string(),
+  outcome: z.enum(["merged", "conflict", "left-out"]),
+  paths: z.array(z.string()),
+  hunks: z.number().int().nonnegative(),
+});
+
+export const mergeAgentSchema = z.strictObject({
+  seq: z.number().int().nonnegative(),
+  sessionId: z.string().nullable(),
+  review: z.boolean(),
+  paths: z.array(z.string()),
+  hunks: z.number().int().nonnegative(),
+});
+
+export const stepAgentSchema = z.strictObject({
+  does: z.string(),
+  model: z.string(),
+  effort: z.string(),
+});
+
+export const runMergeSchema = z.strictObject({
+  phase: z.enum(["checking", "merging", "resolving", "held", "done"]),
+  lanes: z.array(laneMergeSchema),
+  next: z.strictObject({ id: z.string(), does: z.string() }).nullable(),
+  failure: z
+    .enum(["conflict", "git", "markers", "agent", "documents"])
+    .nullable(),
+  resolve: z.strictObject({
+    model: z.string(),
+    effort: z.string(),
+    always: z.boolean(),
+  }),
+  agent: mergeAgentSchema.nullable(),
+});
+
 export const runVariantSchema = z.strictObject({
   label: z.string(),
   rank: z.number().int().positive(),
@@ -125,6 +181,7 @@ export const runVariantSchema = z.strictObject({
   budget: budgetSchema.nullable(),
   budgetReached: z.boolean(),
   failure: z.string().nullable(),
+  worktree: z.string().nullable(),
 });
 
 export const choiceSuspensionSchema = z.strictObject({
@@ -186,3 +243,21 @@ export const routeStopSchema = z.discriminatedUnion("kind", [
   needsStopSchema,
   pausedStopSchema,
 ]);
+
+export type FlowRunSkillStep = z.infer<typeof flowRunSkillStepSchema>;
+export type FlowRunScriptStep = z.infer<typeof flowRunScriptStepSchema>;
+export type FlowRunAskStep = z.infer<typeof flowRunAskStepSchema>;
+export type FlowRunChooseStep = z.infer<typeof flowRunChooseStepSchema>;
+export type FlowRunMergeStep = z.infer<typeof flowRunMergeStepSchema>;
+export type LaneMerge = z.infer<typeof laneMergeSchema>;
+export type RunMerge = z.infer<typeof runMergeSchema>;
+export type MergeAgent = z.infer<typeof mergeAgentSchema>;
+export type StepAgent = z.infer<typeof stepAgentSchema>;
+
+export const leaveLaneOutInputSchema = z.object({
+  runId: z.string().min(1),
+  seq: z.number().int().nonnegative(),
+  lane: z.string().min(1),
+});
+
+export type LeaveLaneOutInput = z.infer<typeof leaveLaneOutInputSchema>;

@@ -12,6 +12,8 @@ import { StatusGlyph } from "~/components/status-glyph";
 import { WorkTitle } from "~/components/work-title";
 import { useStepScriptRun } from "~/features/task-work/api/script.queries";
 import { FlowStrip } from "~/features/task-work/components/flow-strip";
+import { JoinBlock } from "~/features/task-work/components/join-block";
+import { MergeHeldBanner } from "~/features/task-work/components/merge-held-banner";
 import { ScriptLog } from "~/features/task-work/components/script-log";
 import { StepLogBar } from "~/features/task-work/components/step-log-bar";
 import { StepScriptDiff } from "~/features/task-work/components/step-script-diff";
@@ -22,7 +24,7 @@ import { runStepTitleOf } from "~/lib/flow-step";
 import { formatCount } from "~/lib/format";
 import { MESSAGES } from "~/lib/messages";
 import { statusLook } from "~/lib/run-status";
-import { leftVariantAt, variantPartAt } from "~/lib/step-runs";
+import { leftVariantAt, mergeAt, variantPartAt } from "~/lib/step-runs";
 
 type ScriptStep = Extract<FlowRunStep, { kind: "script" }>;
 
@@ -43,6 +45,36 @@ function glyphOf(step: StepScriptRun | null): "working" | "failed" | "idle" {
     return "working";
   }
   return step?.status === "failed" ? "failed" : "idle";
+}
+
+function StepHeader({
+  taskId,
+  taskTitle,
+  children,
+}: {
+  taskId: string;
+  taskTitle: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <>
+      <HeaderPortal slot="title">
+        <span className="flex min-w-0 items-center gap-2">
+          <WorkTitle taskId={taskId} title={taskTitle} />
+          <span
+            aria-hidden="true"
+            className="shrink-0 text-intro-muted text-muted-foreground/50"
+          >
+            /
+          </span>
+          {children}
+        </span>
+      </HeaderPortal>
+      <HeaderPortal slot="actions">
+        <TaskOpenIn taskId={taskId} />
+      </HeaderPortal>
+    </>
+  );
 }
 
 export function StepWorkContainer() {
@@ -106,6 +138,29 @@ export function StepWorkContainer() {
       />
     );
   }
+  const merge = mergeAt(runs, { runId: params.runId, seq });
+  if (step.kind === "merge" && merge !== null) {
+    return (
+      <>
+        <StepHeader taskId={task.id} taskTitle={task.title}>
+          <HeaderTitle>{step.id}</HeaderTitle>
+          <StatusGlyph status={statusLook(step.status).glyph} />
+        </StepHeader>
+        <FlowStrip
+          taskId={task.id}
+          target={{ kind: "step", runId: params.runId, seq }}
+          offersNextStep={false}
+        />
+        <MergeHeldBanner
+          taskId={task.id}
+          runId={params.runId}
+          seq={seq}
+          merge={merge}
+        />
+        <JoinBlock merge={merge} />
+      </>
+    );
+  }
   if (step.kind !== "script") {
     return <NotFound />;
   }
@@ -136,25 +191,13 @@ function StepWork({
   const { script, loading, failed } = useStepScriptRun(runId, seq);
   return (
     <>
-      <HeaderPortal slot="title">
-        <span className="flex min-w-0 items-center gap-2">
-          <WorkTitle taskId={taskId} title={taskTitle} />
-          <span
-            aria-hidden="true"
-            className="shrink-0 text-intro-muted text-muted-foreground/50"
-          >
-            /
-          </span>
-          <HeaderTitle>
-            {step.id}
-            {script === null ? null : runOf(script)}
-          </HeaderTitle>
-          <StatusGlyph status={glyphOf(script)} />
-        </span>
-      </HeaderPortal>
-      <HeaderPortal slot="actions">
-        <TaskOpenIn taskId={taskId} />
-      </HeaderPortal>
+      <StepHeader taskId={taskId} taskTitle={taskTitle}>
+        <HeaderTitle>
+          {step.id}
+          {script === null ? null : runOf(script)}
+        </HeaderTitle>
+        <StatusGlyph status={glyphOf(script)} />
+      </StepHeader>
       <FlowStrip
         taskId={taskId}
         target={{ kind: "step", runId, seq }}
@@ -198,22 +241,10 @@ function SuspendedStepWork({
 }) {
   return (
     <>
-      <HeaderPortal slot="title">
-        <span className="flex min-w-0 items-center gap-2">
-          <WorkTitle taskId={taskId} title={taskTitle} />
-          <span
-            aria-hidden="true"
-            className="shrink-0 text-intro-muted text-muted-foreground/50"
-          >
-            /
-          </span>
-          <HeaderTitle>{runStepTitleOf(step)}</HeaderTitle>
-          <StatusGlyph status={statusLook(step.status).glyph} />
-        </span>
-      </HeaderPortal>
-      <HeaderPortal slot="actions">
-        <TaskOpenIn taskId={taskId} />
-      </HeaderPortal>
+      <StepHeader taskId={taskId} taskTitle={taskTitle}>
+        <HeaderTitle>{runStepTitleOf(step)}</HeaderTitle>
+        <StatusGlyph status={statusLook(step.status).glyph} />
+      </StepHeader>
       <FlowStrip
         taskId={taskId}
         target={{ kind: "step", runId, seq }}

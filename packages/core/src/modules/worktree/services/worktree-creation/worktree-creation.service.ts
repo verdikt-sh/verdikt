@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 import { Inject, Injectable } from "@nestjs/common";
 import {
@@ -71,6 +72,8 @@ const NO_FACTS: RepositoryFacts = {
 
 const DETACHED = "HEAD";
 
+const FIRST_NAME_WAIT_MS = 1000;
+
 @Injectable()
 export class WorktreeCreationService {
   private readonly logger: LoggerPort;
@@ -88,6 +91,33 @@ export class WorktreeCreationService {
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "worktree" });
+  }
+
+  public async firstName(root: string): Promise<string> {
+    const stop = new AbortController();
+    const userName = await Promise.race([
+      this.git.userName(root).catch(() => null),
+      delay(FIRST_NAME_WAIT_MS, null, { signal: stop.signal }).catch(
+        () => null,
+      ),
+    ]);
+    stop.abort();
+    return this.branchName.firstName({
+      userName,
+      osUserName: this.disk.osUserName(),
+    });
+  }
+
+  public async failInterrupted(): Promise<void> {
+    const left = await this.worktrees.findCreating();
+    if (left.length === 0) {
+      return;
+    }
+    const at = this.clock.now();
+    for (const worktree of left) {
+      worktree.fail("interrupted", at);
+    }
+    await this.worktrees.save(left);
   }
 
   public async build(

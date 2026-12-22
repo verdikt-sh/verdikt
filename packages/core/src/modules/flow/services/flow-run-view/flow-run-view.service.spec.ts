@@ -10,12 +10,14 @@ import type {
 import type { VariantsReady } from "@repo/core/modules/flow/domain/flow/variant.types";
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { FlowInputDomainService } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
+import { FlowJoinDomainService } from "@repo/core/modules/flow/domain/services/flow-join/flow-join.domain-service";
 import {
   FlowReferenceDomainService,
   MASK,
 } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
+import { ForkNestingDomainService } from "@repo/core/modules/flow/domain/services/fork-nesting/fork-nesting.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
 import { SkillStepDomainService } from "@repo/core/modules/flow/domain/services/skill-step/skill-step.domain-service";
@@ -23,6 +25,7 @@ import { SnapshotStepsDomainService } from "@repo/core/modules/flow/domain/servi
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
+import { FlowRunMergeViewService } from "@repo/core/modules/flow/services/flow-run-merge-view/flow-run-merge-view.service";
 import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
 import { describe, expect, it } from "vitest";
 
@@ -44,6 +47,7 @@ const view = new FlowRunViewService(
     new SnapshotStepsDomainService(
       new StepIdDomainService(),
       new VariantStepDomainService(),
+      new FlowJoinDomainService(),
     ),
     new ItemOverrideDomainService(references, new VariantStepDomainService()),
   ),
@@ -55,8 +59,11 @@ const view = new FlowRunViewService(
     new FlowRouteDomainService(),
     new LocalCopyDomainService(),
     new SkillStepDomainService(),
+    new FlowJoinDomainService(),
+    new ForkNestingDomainService(),
   ),
   new ItemOverrideDomainService(references, new VariantStepDomainService()),
+  new FlowRunMergeViewService(),
 );
 
 const UPGRADE: SnapshotStep = {
@@ -228,9 +235,9 @@ describe("FlowRunViewService", () => {
       secret: false,
     });
 
-    expect(view.node(run, [run]).steps.map(({ item }) => item)).toEqual([
-      { index: 0, count: 2, label: "alpha" },
-    ]);
+    expect(
+      view.node(run, { runs: [run] }).steps.map(({ item }) => item),
+    ).toEqual([{ index: 0, count: 2, label: "alpha" }]);
   });
 
   it("masks the label of an item run whose list reads a secret", () => {
@@ -241,9 +248,9 @@ describe("FlowRunViewService", () => {
       secret: true,
     });
 
-    expect(view.node(run, [run]).steps.map(({ item }) => item)).toEqual([
-      { index: 0, count: 2, label: MASK },
-    ]);
+    expect(
+      view.node(run, { runs: [run] }).steps.map(({ item }) => item),
+    ).toEqual([{ index: 0, count: 2, label: MASK }]);
   });
 
   it("lists every step of the run's flow with its step runs in order, its session mode, its max: and the answer that routed each step run", () => {
@@ -516,7 +523,7 @@ describe("FlowRunViewService", () => {
         outcome: "pass",
       });
 
-      expect(view.node(run, [run]).outputs).toEqual([
+      expect(view.node(run, { runs: [run] }).outputs).toEqual([
         {
           seq: 2,
           stepId: "build",
@@ -601,7 +608,7 @@ describe("FlowRunViewService", () => {
 
       expect(
         view
-          .node(upgraded, [upgraded])
+          .node(upgraded, { runs: [upgraded] })
           .outputs.map(({ seq, value }) => [seq, value]),
       ).toEqual([
         [1, "https://example.test/alpha"],
@@ -747,7 +754,7 @@ function playedOver(run: FlowRunAggregate, seq: number): void {
 }
 
 function variantsOf(run: FlowRunAggregate) {
-  return view.node(run, [run]).steps.map(({ seq, variants }) => ({
+  return view.node(run, { runs: [run] }).steps.map(({ seq, variants }) => ({
     seq,
     variants: variants?.map(({ label, status, kept, seq: at }) => ({
       label,
@@ -767,6 +774,7 @@ describe("FlowRunViewService, the variants of a step", () => {
       keep: "artifacts",
       state: [],
       budget: { minutes: 30, tokens: 400_000 },
+      workspace: "shared",
     },
   };
   const PICK: SnapshotStep = {
@@ -787,7 +795,7 @@ describe("FlowRunViewService, the variants of a step", () => {
     const run = launched([TRY, PICK]);
     const EACH = { minutes: 30, tokens: 400_000 };
 
-    expect(view.node(run, [run]).steps).toEqual([
+    expect(view.node(run, { runs: [run] }).steps).toEqual([
       expect.objectContaining({
         seq: 1,
         variants: [
@@ -804,6 +812,7 @@ describe("FlowRunViewService, the variants of a step", () => {
             budget: EACH,
             budgetReached: false,
             failure: null,
+            worktree: null,
           },
           {
             label: "terse",
@@ -818,6 +827,7 @@ describe("FlowRunViewService, the variants of a step", () => {
             budget: { minutes: null, tokens: 1000 },
             budgetReached: false,
             failure: null,
+            worktree: null,
           },
           {
             label: "deep",
@@ -832,6 +842,7 @@ describe("FlowRunViewService, the variants of a step", () => {
             budget: EACH,
             budgetReached: false,
             failure: null,
+            worktree: null,
           },
         ],
       }),
@@ -844,7 +855,7 @@ describe("FlowRunViewService, the variants of a step", () => {
 
     expect(
       view
-        .node(run, [run])
+        .node(run, { runs: [run] })
         .steps.at(0)
         ?.variants?.map(({ label, budgetReached }) => ({
           label,
@@ -872,7 +883,7 @@ describe("FlowRunViewService, the variants of a step", () => {
 
     expect(
       view
-        .node(run, [run])
+        .node(run, { runs: [run] })
         .steps.at(0)
         ?.variants?.map(({ label, failure }) => ({ label, failure })),
     ).toEqual([
@@ -883,7 +894,7 @@ describe("FlowRunViewService, the variants of a step", () => {
       { label: "terse", failure: null },
       { label: "deep", failure: null },
     ]);
-    expect(view.node(run, [run]).steps.at(0)?.keepFailure).toBeNull();
+    expect(view.node(run, { runs: [run] }).steps.at(0)?.keepFailure).toBeNull();
   });
 
   it("says why no variant started on the first variant, when the task's worktree could not be made", () => {
@@ -893,15 +904,17 @@ describe("FlowRunViewService, the variants of a step", () => {
     });
 
     expect(
-      view.node(run, [run]).steps.map(({ seq, status, variants }) => ({
-        seq,
-        status,
-        variants: variants?.map(({ label, status: played, failure }) => ({
-          label,
-          status: played,
-          failure,
+      view
+        .node(run, { runs: [run] })
+        .steps.map(({ seq, status, variants }) => ({
+          seq,
+          status,
+          variants: variants?.map(({ label, status: played, failure }) => ({
+            label,
+            status: played,
+            failure,
+          })),
         })),
-      })),
     ).toEqual([
       {
         seq: 0,
@@ -942,7 +955,7 @@ describe("FlowRunViewService, the variants of a step", () => {
 
     expect(
       view
-        .node(run, [run])
+        .node(run, { runs: [run] })
         .steps.map(({ seq, keepFailure }) => ({ seq, keepFailure })),
     ).toEqual([
       { seq: 1, keepFailure: null },
@@ -1001,6 +1014,6 @@ describe("FlowRunViewService, the variants of a step", () => {
       { seq: 4, variants: undefined },
       { seq: 6, variants: undefined },
     ]);
-    expect(view.node(run, [run]).steps.at(-1)?.variants).toBeNull();
+    expect(view.node(run, { runs: [run] }).steps.at(-1)?.variants).toBeNull();
   });
 });

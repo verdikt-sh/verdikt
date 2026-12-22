@@ -1,4 +1,5 @@
 import { EventBus, ofType } from "@nestjs/cqrs";
+import { LeaveLaneOutCommand } from "@repo/core/modules/flow/commands/leave-lane-out/leave-lane-out.command";
 import { NextStepCommand } from "@repo/core/modules/flow/commands/next-step/next-step.command";
 import {
   FLOW_RUN_REPOSITORY,
@@ -23,10 +24,15 @@ import { ListTaskRunsQuery } from "@repo/core/modules/flow/queries/list-task-run
 import { FlowBudgetService } from "@repo/core/modules/flow/services/flow-budget/flow-budget.service";
 import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
 import { FlowStepAnswerService } from "@repo/core/modules/flow/services/flow-step-answer/flow-step-answer.service";
+import { PortService } from "@repo/core/modules/port/port.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
+import { CoreScriptModule } from "@repo/core/modules/script/script.module";
+import { ScriptService } from "@repo/core/modules/script/script.service";
 import { SessionTokensReachedEvent } from "@repo/core/modules/session/domain/session/session-tokens-reached.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
+import { LaneWorktreeReadyEvent } from "@repo/core/modules/worktree/domain/lane-worktree/lane-worktree-ready.event";
+import { LaneWorktreeRemovedEvent } from "@repo/core/modules/worktree/domain/lane-worktree/lane-worktree-removed.event";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import { FAKE_CLOCK_START } from "@repo/core/test-utils/fake-adapters";
 import {
@@ -133,6 +139,59 @@ const TRIED = `steps:
     id: check
 `;
 
+const LANES = `steps:
+  - skill: research
+    then: goes-on
+  - run: ./scripts/try.sh
+    id: try
+    workspace: own
+    foreach: |
+      careful
+      terse
+  - choose: \${{ steps.try.outputs }}
+    id: pick
+    ask: Which one goes on?
+    merge: winner
+  - run: ./scripts/try.sh
+    id: check
+`;
+
+const PARTS = `steps:
+  - skill: research
+    then: goes-on
+  - run: ./scripts/try.sh
+    id: parts
+    workspace: own
+    foreach: |
+      api
+      web
+  - merge: all
+  - run: ./scripts/try.sh
+    id: check
+`;
+
+const PARTS_RESOLVED = PARTS.replace(
+  "  - merge: all\n",
+  "  - merge: all\n    resolve:\n      model: opus\n      effort: high\n",
+);
+
+const SKILL_LANES = `steps:
+  - skill: research
+    then: goes-on
+  - skill: implement
+    id: draft
+    workspace: own
+    foreach: |
+      careful
+      terse
+    then: goes-on
+  - choose: \${{ steps.draft.outputs }}
+    id: pick
+    ask: Which one goes on?
+    merge: winner
+  - skill: review
+`;
+
 const TRIED_FIRST = `steps:
   - run: ./scripts/try.sh
     id: try
@@ -223,7 +282,13 @@ describe("FlowService", () => {
   let hookToken: string;
 
   beforeEach(async () => {
-    bed = await bootFlows();
+    await bootWith();
+  });
+
+  async function bootWith(
+    options: Parameters<typeof bootFlows>[0] = {},
+  ): Promise<void> {
+    bed = await bootFlows(options);
     sessions = bed.module.get(SessionService);
     bed.skillDisk.put(`${FLOW_BED_ROOT}/.claude/skills`, [
       { folder: "research", text: "" },
@@ -242,11 +307,15 @@ describe("FlowService", () => {
       { name: "picked", text: PICKED },
       { name: "relayed", text: RELAYED },
       { name: "tried", text: TRIED },
+      { name: "lanes", text: LANES },
+      { name: "skill-lanes", text: SKILL_LANES },
+      { name: "parts", text: PARTS },
+      { name: "parts-resolved", text: PARTS_RESOLVED },
       { name: "tried-first", text: TRIED_FIRST },
       { name: "budgeted", text: BUDGETED },
       { name: "tokened", text: TOKENED },
     ]);
-  });
+  }
 
   afterEach(async () => {
     await bed.module.close();
@@ -524,6 +593,11 @@ describe("FlowService", () => {
             item: null,
             variants: null,
             keepFailure: null,
+            lane: null,
+            workspace: "shared",
+            merge: null,
+            join: null,
+            agent: null,
           },
           {
             seq: 1,
@@ -536,6 +610,11 @@ describe("FlowService", () => {
             item: null,
             variants: null,
             keepFailure: null,
+            lane: null,
+            workspace: "shared",
+            merge: null,
+            join: null,
+            agent: null,
           },
         ],
         outputs: [],
@@ -572,6 +651,11 @@ describe("FlowService", () => {
         item: { index: 0, count: 2, label: "alpha" },
         variants: null,
         keepFailure: null,
+        lane: null,
+        workspace: "shared",
+        merge: null,
+        join: null,
+        agent: null,
       },
       {
         seq: 2,
@@ -584,6 +668,11 @@ describe("FlowService", () => {
         item: { index: 1, count: 2, label: "beta" },
         variants: null,
         keepFailure: null,
+        lane: null,
+        workspace: "shared",
+        merge: null,
+        join: null,
+        agent: null,
       },
     ]);
     expect(runs[0]).toMatchObject({ currentSeq: 2, stepIndex: 0 });
@@ -1096,6 +1185,368 @@ describe("FlowService", () => {
     expect([...files.keys()].toSorted()).toEqual(["app.ts", "terse.ts"]);
   });
 
+  it("plays two own run: variants at once, each in a lane worktree of its own, and keeps only the winner's file once the lanes are gone", async () => {
+    const scripts: FlowScriptStepStartedEvent["props"][] = [];
+    const worktrees = bed.module.get(WorktreeService);
+    const flows = bed.module.get(FlowService);
+    bed.module
+      .get(EventBus)
+      .pipe(ofType(FlowScriptStepStartedEvent))
+      .subscribe((event) => scripts.push(event.props));
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/try.sh": TRY });
+    const trust = bed.module.get(TrustService);
+    await trust.approve({
+      root: FLOW_BED_ROOT,
+      script: "scripts/try.sh",
+      content: TRY,
+      fingerprint: trust.fingerprintOf(TRY),
+    });
+    await launch("/lanes add a button");
+    const worktree = (await worktrees.placeOf(TASK_ID))?.path ?? "";
+    const files = bed.git.filesOf(worktree);
+    files.set("app.ts", "start\n");
+    replyEnds(DONE_REPLY);
+
+    await vi.waitFor(() => {
+      expect(scripts).toHaveLength(2);
+    });
+    const lanes = await worktrees.lanesOfTask(TASK_ID);
+    expect(lanes.map((lane) => lane.seq)).toEqual(
+      scripts.map((script) => script.seq),
+    );
+    for (const [index, label] of ["careful", "terse"].entries()) {
+      const lane = lanes[index];
+      if (lane === undefined) throw new Error("no lane worktree");
+      bed.git.filesOf(lane.path).set(`${label}.ts`, `${label}\n`);
+    }
+    const range = await bed.module
+      .get(PortService)
+      .claimLane(lanes[0]?.laneId ?? "");
+    const [playing] = await flows.taskRuns([TASK_ID]);
+    const tried = playing?.steps.find((step) => step.stepId === "try");
+    expect(tried?.variants?.map((variant) => variant.worktree)).toEqual(
+      lanes.map((one) => one.name),
+    );
+    expect(
+      playing?.steps
+        .filter((step) => step.item !== null)
+        .map(({ lane, workspace }) => ({ lane, workspace })),
+    ).toEqual([
+      {
+        lane: { worktree: lanes[0]?.name, port: range.base },
+        workspace: "own",
+      },
+      { lane: { worktree: lanes[1]?.name, port: null }, workspace: "own" },
+    ]);
+    expect(playing?.steps[0]).toMatchObject({
+      workspace: "shared",
+      lane: null,
+    });
+    for (const script of scripts) {
+      await flows.scriptStepEnded({
+        runId: script.runId,
+        seq: script.seq,
+        status: "success",
+        outputs: {},
+      });
+    }
+    const runId = scripts[0]?.runId ?? "";
+    await vi.waitFor(async () => {
+      const run = await bed.module
+        .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+        .getById(runId);
+      expect(run?.stepAt(4)?.status).toBe("suspended");
+    });
+    expect([...files.keys()].toSorted()).toEqual(["app.ts"]);
+    await expect(
+      flows.relayAnswer({
+        runId,
+        seq: 4,
+        choice: "terse",
+        answerer: IN_APP_ANSWERER,
+      }),
+    ).resolves.toBe("answered");
+    await vi.waitFor(() => {
+      expect(scripts).toHaveLength(3);
+    });
+
+    expect(scripts[2]?.seq).toBe(5);
+    expect([...files.keys()].toSorted()).toEqual(["app.ts", "terse.ts"]);
+    await expect(worktrees.lanesOfTask(TASK_ID)).resolves.toEqual([]);
+    expect(
+      bed.git.worktreesOf(FLOW_BED_ROOT).map((one) => one.path),
+    ).not.toEqual(expect.arrayContaining(lanes.map((lane) => lane.path)));
+  });
+
+  it("merges every part of an own run: step into the task's worktree at a merge: all step, then plays the next step on both parts' files with no lane left", async () => {
+    const scripts: FlowScriptStepStartedEvent["props"][] = [];
+    const worktrees = bed.module.get(WorktreeService);
+    const flows = bed.module.get(FlowService);
+    bed.module
+      .get(EventBus)
+      .pipe(ofType(FlowScriptStepStartedEvent))
+      .subscribe((event) => scripts.push(event.props));
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/try.sh": TRY });
+    const trust = bed.module.get(TrustService);
+    await trust.approve({
+      root: FLOW_BED_ROOT,
+      script: "scripts/try.sh",
+      content: TRY,
+      fingerprint: trust.fingerprintOf(TRY),
+    });
+    await launch("/parts add a button");
+    const worktree = (await worktrees.placeOf(TASK_ID))?.path ?? "";
+    const files = bed.git.filesOf(worktree);
+    files.set("app.ts", "start\n");
+    replyEnds(DONE_REPLY);
+    await vi.waitFor(() => {
+      expect(scripts).toHaveLength(2);
+    });
+    const lanes = await worktrees.lanesOfTask(TASK_ID);
+    for (const [index, part] of ["api", "web"].entries()) {
+      bed.git.filesOf(lanes[index]?.path ?? "").set(`${part}.ts`, `${part}\n`);
+    }
+    const head = bed.git.headOf(worktree);
+
+    for (const script of scripts) {
+      await flows.scriptStepEnded({
+        runId: script.runId,
+        seq: script.seq,
+        status: "success",
+        outputs: {},
+      });
+    }
+    await vi.waitFor(() => {
+      expect(scripts).toHaveLength(3);
+    });
+
+    expect(scripts[2]?.stepId).toBe("check");
+    expect([...files.keys()].toSorted()).toEqual([
+      "api.ts",
+      "app.ts",
+      "web.ts",
+    ]);
+    expect(bed.git.headOf(worktree)).toBe(head);
+    await expect(worktrees.lanesOfTask(TASK_ID)).resolves.toEqual([]);
+    const [playing] = await flows.taskRuns([TASK_ID]);
+    expect(
+      playing?.steps.find((step) => step.merge !== null)?.merge,
+    ).toStrictEqual({
+      phase: "done",
+      lanes: [
+        { lane: "api", outcome: "merged", paths: [], hunks: 0 },
+        { lane: "web", outcome: "merged", paths: [], hunks: 0 },
+      ],
+      next: { id: "check", does: "scripts/try.sh" },
+      failure: null,
+      resolve: { model: "sonnet", effort: "medium", always: false },
+      agent: null,
+    });
+  });
+
+  async function conflictingParts(prompt = "/parts add a button") {
+    const scripts: FlowScriptStepStartedEvent["props"][] = [];
+    const worktrees = bed.module.get(WorktreeService);
+    const flows = bed.module.get(FlowService);
+    const steps = vi.spyOn(sessions, "startStep");
+    bed.module
+      .get(EventBus)
+      .pipe(ofType(FlowScriptStepStartedEvent))
+      .subscribe((event) => scripts.push(event.props));
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/try.sh": TRY });
+    const trust = bed.module.get(TrustService);
+    await trust.approve({
+      root: FLOW_BED_ROOT,
+      script: "scripts/try.sh",
+      content: TRY,
+      fingerprint: trust.fingerprintOf(TRY),
+    });
+    await launch(prompt);
+    const worktree = (await worktrees.placeOf(TASK_ID))?.path ?? "";
+    const files = bed.git.filesOf(worktree);
+    files.set("app.ts", "start\n");
+    replyEnds(DONE_REPLY);
+    await vi.waitFor(() => {
+      expect(scripts).toHaveLength(2);
+    });
+    const lanes = await worktrees.lanesOfTask(TASK_ID);
+    for (const [index, part] of ["api", "web"].entries()) {
+      bed.git.filesOf(lanes[index]?.path ?? "").set("app.ts", `${part}\n`);
+    }
+    steps.mockClear();
+    for (const script of scripts) {
+      await flows.scriptStepEnded({
+        runId: script.runId,
+        seq: script.seq,
+        status: "success",
+        outputs: {},
+      });
+    }
+    await vi.waitFor(() => {
+      expect(steps).toHaveBeenCalledTimes(1);
+    });
+    const [from, resolving] = steps.mock.calls[0] ?? [];
+    await started(resolving?.sessionId);
+    return { scripts, files, from, resolving, worktrees, flows };
+  }
+
+  it("lets an agent resolve two parts that change the same line, in a new session with the model and effort of resolve:, then merges the part and plays the next step", async () => {
+    const { scripts, files, from, resolving, worktrees } =
+      await conflictingParts();
+
+    expect(from).toBe(SESSION_ID);
+    expect(resolving?.step).toMatchObject({
+      model: "sonnet",
+      effort: "medium",
+      conversation: { kind: "new" },
+    });
+    expect(resolving?.step.prompt).toContain("- app.ts");
+    expect(files.get("app.ts")).toContain("<<<<<<<");
+    files.set("app.ts", "api\nweb\n");
+    replyEnds(DONE_REPLY);
+    await vi.waitFor(() => {
+      expect(scripts).toHaveLength(3);
+    });
+
+    expect(scripts[2]?.stepId).toBe("check");
+    expect(files.get("app.ts")).toBe("api\nweb\n");
+    await expect(worktrees.lanesOfTask(TASK_ID)).resolves.toEqual([]);
+  });
+
+  it("starts the resolving agent with the model and effort a merge step's resolve: names", async () => {
+    const { resolving } = await conflictingParts(
+      "/parts-resolved add a button",
+    );
+
+    expect(resolving?.step).toMatchObject({
+      model: "opus",
+      effort: "high",
+      conversation: { kind: "new" },
+    });
+  });
+
+  it("holds the merge when the agent leaves markers, and leaving the part out puts the task's files back as they were before it", async () => {
+    const { scripts, files, worktrees, flows } = await conflictingParts();
+
+    replyEnds(DONE_REPLY);
+    await vi.waitFor(async () => {
+      const [playing] = await flows.taskRuns([TASK_ID]);
+      expect(
+        playing?.steps.find((step) => step.merge !== null)?.merge?.failure,
+      ).toBe("markers");
+    });
+    const runId = scripts[0]?.runId ?? "";
+    const [playing] = await flows.taskRuns([TASK_ID]);
+    const seq = playing?.steps.find((step) => step.merge !== null)?.seq ?? -1;
+    await expect(
+      bed.commands.execute(
+        new LeaveLaneOutCommand({ runId, seq, lane: "web" }),
+      ),
+    ).resolves.toBe(true);
+    await vi.waitFor(() => {
+      expect(scripts).toHaveLength(3);
+    });
+
+    expect(files.get("app.ts")).toBe("api\n");
+    await expect(worktrees.lanesOfTask(TASK_ID)).resolves.toEqual([]);
+  });
+
+  it("holds the merge when the agent's session stops on an error", async () => {
+    const { flows, files } = await conflictingParts();
+
+    bed.receiver.deliver({ token: hookToken, event: "StopFailure", body: {} });
+
+    await vi.waitFor(async () => {
+      const [playing] = await flows.taskRuns([TASK_ID]);
+      expect(
+        playing?.steps.find((step) => step.merge !== null)?.merge?.failure,
+      ).toBe("agent");
+    });
+    expect(files.get("app.ts")).toContain("<<<<<<<");
+  });
+
+  it("plays two own skill variants at once, each Claude session in its lane worktree on its lane's ports, brings their artifacts back and goes on from the task's session", async () => {
+    await bed.module.close();
+    await bootWith({ imports: [CoreScriptModule] });
+    const worktrees = bed.module.get(WorktreeService);
+    const scripts = bed.module.get(ScriptService, { strict: false });
+    const disk = inMemoryDiskOf(bed);
+    const repository =
+      bed.module.get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY);
+    await launch("/skill-lanes add a button");
+    const runId = (await runOf())?.runId ?? "";
+    replyEnds(DONE_REPLY);
+    await vi.waitFor(async () => {
+      expect(await worktrees.lanesOfTask(TASK_ID)).toHaveLength(2);
+      const run = await repository.getById(runId);
+      expect(run?.stepAt(3)?.sessionId).not.toBeNull();
+    });
+    const run = await repository.getById(runId);
+    const laneSessions = [2, 3].map((seq) => run?.stepAt(seq)?.sessionId ?? "");
+    const lanes = await worktrees.lanesOfTask(TASK_ID);
+
+    for (const sessionId of laneSessions) {
+      await sessions.start({ sessionId }, async (start) => {
+        hookToken = start.env.VERDIKT_HOOK_TOKEN ?? "";
+        const { cwd, env } = await scripts.shellPlace({
+          taskId: start.taskId,
+          laneId: start.laneId,
+        });
+        await disk.write({
+          path: `${start.env.VERDIKT_ARTIFACTS_DIR ?? ""}/where.txt`,
+          bytes: new TextEncoder().encode(`${cwd} ${env.VERDIKT_PORT ?? ""}`),
+        });
+      });
+      replyEnds(DONE_REPLY);
+    }
+
+    await vi.waitFor(async () => {
+      expect((await repository.getById(runId))?.stepAt(4)?.status).toBe(
+        "suspended",
+      );
+    });
+    const worktree = (await worktrees.placeOf(TASK_ID))?.path ?? "";
+    const ports = bed.module.get(PortService);
+    const written = await Promise.all(
+      lanes.map(async (lane, index) => {
+        const label = index === 0 ? "careful" : "terse";
+        const range = await ports.findLane(lane.laneId);
+        return {
+          read: disk.read(
+            `${worktree}/.verdikt/runs/${run?.key ?? ""}/draft/${label}/where.txt`,
+          ),
+          expected: `${lane.path} ${String(range?.base ?? "")}`,
+        };
+      }),
+    );
+    expect(written.map(({ read }) => read)).toEqual(
+      written.map(({ expected }) => expected),
+    );
+    expect(new Set(written.map(({ read }) => read)).size).toBe(2);
+    expect(
+      (await sessionsOfTask())
+        .filter(({ id }) => laneSessions.includes(id))
+        .map(({ state }) => state),
+    ).toEqual(["off", "off"]);
+    await expect(
+      bed.module.get(FlowService).relayAnswer({
+        runId,
+        seq: 4,
+        choice: "terse",
+        answerer: IN_APP_ANSWERER,
+      }),
+    ).resolves.toBe("answered");
+    await vi.waitFor(async () => {
+      expect(
+        (await repository.getById(runId))?.stepAt(5)?.sessionId,
+      ).toBeTruthy();
+    });
+    const review =
+      (await repository.getById(runId))?.stepAt(5)?.sessionId ?? "";
+    const start = await sessions.startOf(review);
+    expect(start.laneId).toBeNull();
+  });
+
   it("starts a flow whose first step plays run: variants with its first variant, never with the script of the step that holds them", async () => {
     const scripts: FlowScriptStepStartedEvent["props"][] = [];
     bed.module
@@ -1589,6 +2040,32 @@ describe("FlowService", () => {
     stop.abort();
     await changes.return(undefined);
     await expect(runOf()).resolves.toMatchObject({ status: "running" });
+  });
+
+  it("tells whoever watches when a lane worktree of a run is made or removed, after the run's last change", async () => {
+    await launch("/ship add a button");
+    const runId = (await runOf())?.runId ?? "";
+    const stop = new AbortController();
+    const changes = bed.module
+      .get(FlowService)
+      .watchRuns({ signal: stop.signal });
+    await changes.next();
+    const bus = bed.module.get(EventBus);
+
+    bus.publish(
+      new LaneWorktreeReadyEvent("lane-1", TASK_ID, runId, 1, "/lanes/api"),
+    );
+    await expect(changes.next()).resolves.toEqual({
+      done: false,
+      value: { sessionId: SESSION_ID, stepStartWaiting: false },
+    });
+    bus.publish(new LaneWorktreeRemovedEvent("lane-1", TASK_ID, runId));
+    await expect(changes.next()).resolves.toEqual({
+      done: false,
+      value: { sessionId: SESSION_ID, stepStartWaiting: false },
+    });
+    stop.abort();
+    await changes.return(undefined);
   });
 
   it("counts a marker only for the step whose reply carried it, even once Next moved on", async () => {

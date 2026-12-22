@@ -23,7 +23,9 @@ export interface ProcessOwner {
     | "flow-refresh"
     | "flow-notify"
     | "flow-step-test"
-    | "mcp-server";
+    | "mcp-server"
+    | "variant-clone"
+    | "lane-worktree";
   id: string;
 }
 

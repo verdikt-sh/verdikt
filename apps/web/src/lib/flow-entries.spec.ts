@@ -32,6 +32,11 @@ function stepOf({
     status: "success",
     target,
     item: null,
+    lane: null,
+    workspace: "shared",
+    merge: null,
+    join: null,
+    agent: null,
   };
 }
 

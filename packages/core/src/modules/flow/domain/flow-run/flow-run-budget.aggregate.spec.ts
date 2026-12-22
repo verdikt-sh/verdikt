@@ -18,6 +18,7 @@ const TRY: SnapshotScriptStep = {
     keep: "artifacts",
     state: [],
     budget: { minutes: 30, tokens: null },
+    workspace: "shared",
   },
   id: "try",
   script: {

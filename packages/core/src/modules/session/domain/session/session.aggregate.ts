@@ -58,6 +58,7 @@ export interface SessionProps extends SessionChoices {
   stepInstruction: string | null;
   stepIndex: number | null;
   stepEnvironment: Record<string, string> | null;
+  laneId: string | null;
   lastActiveAt: Date;
   archivedAt: Date | null;
 }
@@ -72,6 +73,7 @@ export interface CreateSessionInput extends SessionChoices {
   taskId: string;
   conversationId: string;
   prompt: string;
+  laneId?: string | null;
   at: Date;
 }
 
@@ -94,6 +96,7 @@ export class SessionAggregate extends Entity<SessionProps> {
         stepInstruction: null,
         stepIndex: null,
         stepEnvironment: null,
+        laneId: input.laneId ?? null,
         model: input.model,
         effort: input.effort,
         permissionMode: input.permissionMode,
@@ -160,6 +163,10 @@ export class SessionAggregate extends Entity<SessionProps> {
 
   public get stepEnvironment(): Record<string, string> | null {
     return this.props.stepEnvironment;
+  }
+
+  public get laneId(): string | null {
+    return this.props.laneId;
   }
 
   public get stepIndex(): number | null {

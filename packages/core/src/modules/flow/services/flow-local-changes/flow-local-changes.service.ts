@@ -4,7 +4,7 @@ import {
   FLOW_DISK_PORT,
   type FlowDiskPort,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
-import type { LocalFileChange } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { LocalFileChange } from "@repo/core/modules/flow/domain/flow/local-flow.types";
 import type { LocalFileResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import type { RepoBase } from "@repo/core/modules/repo/repo.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";

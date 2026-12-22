@@ -20,6 +20,8 @@ const ASK_STEP_ID = "ask";
 
 const CHOOSE_STEP_ID = "choose";
 
+const MERGE_STEP_ID = "merge";
+
 @Injectable()
 export class StepIdDomainService {
   public sourceOf(step: Step): StepIdSource {
@@ -34,6 +36,9 @@ export class StepIdDomainService {
     }
     if (step.kind === "choose") {
       return { id: step.id, skill: CHOOSE_STEP_ID };
+    }
+    if (step.kind === "merge") {
+      return { id: step.id, skill: MERGE_STEP_ID };
     }
     const name = posix.basename(step.path);
     const dot = name.lastIndexOf(".");

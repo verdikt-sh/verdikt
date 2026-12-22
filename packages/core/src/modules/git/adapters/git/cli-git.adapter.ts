@@ -30,6 +30,7 @@ import type {
   AddWorktreeInput,
   FindRepositoryInput,
   GitBetweenInput,
+  GitCommitTreeInput,
   GitChange,
   GitMerge,
   GitMergeInput,
@@ -75,6 +76,13 @@ const REMOVE_TIMEOUT_MS = 300_000;
 const LIST_MAX_BYTES = 16 * MAX_BYTES;
 
 const decoder = new TextDecoder();
+
+function forceArgsOf(force: GitRemoveInput["force"]): string[] {
+  if (force === "even-locked") {
+    return ["--force", "--force"];
+  }
+  return force ? ["--force"] : [];
+}
 
 export class CliGitAdapter implements GitPort {
   private readonly failures: GitAddFailureClient;
@@ -330,7 +338,7 @@ export class CliGitAdapter implements GitPort {
   }: GitRemoveInput): Promise<GitRemoval> {
     const invocation = {
       git,
-      args: ["worktree", "remove", ...(force ? ["--force"] : []), path],
+      args: ["worktree", "remove", ...forceArgsOf(force), path],
       cwd: root,
     };
     const ran = await this.executable.internal(invocation, {
@@ -458,6 +466,10 @@ export class CliGitAdapter implements GitPort {
 
   public writeTree(input: GitBetweenInput): Promise<boolean> {
     return this.commits.writeTree(input);
+  }
+
+  public commitTree(input: GitCommitTreeInput): Promise<string | null> {
+    return this.commits.commitTree(input);
   }
 
   public resetHead(input: GitResetHeadInput): Promise<boolean> {

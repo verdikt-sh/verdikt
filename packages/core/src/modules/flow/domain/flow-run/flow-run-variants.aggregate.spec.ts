@@ -36,7 +36,12 @@ function script(id: string): SnapshotScriptStep {
 const TRY: SnapshotStep = {
   ...script("try"),
   foreach: "careful\nterse",
-  variantStep: { keep: "artifacts", state: [], budget: null },
+  variantStep: {
+    keep: "artifacts",
+    state: [],
+    budget: null,
+    workspace: "shared",
+  },
 };
 
 const PICK: SnapshotChooseStep = {

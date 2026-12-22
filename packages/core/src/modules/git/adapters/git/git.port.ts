@@ -84,8 +84,10 @@ export interface GitLockInput extends GitWorktreePathInput {
   reason: string;
 }
 
+export type GitRemoveForce = boolean | "even-locked";
+
 export interface GitRemoveInput extends GitWorktreePathInput {
-  force: boolean;
+  force: GitRemoveForce;
 }
 
 export interface GitBaseRef {
@@ -147,6 +149,12 @@ export interface GitMergeInput extends GitRepositoryInput {
   theirs: string;
 }
 
+export interface GitCommitTreeInput extends GitRepositoryInput {
+  tree: string;
+  parent: string;
+  message: string;
+}
+
 export interface GitResetHeadInput extends GitRepositoryInput {
   commit: string;
 }
@@ -166,7 +174,7 @@ export interface GitChange {
 
 export type GitMerge =
   | { kind: "merged"; tree: string }
-  | { kind: "conflict"; paths: string[] }
+  | { kind: "conflict"; paths: string[]; tree: string }
   | { kind: "failed" };
 
 export interface GitPort {
@@ -200,6 +208,7 @@ export interface GitPort {
   changesBetween(input: GitBetweenInput): Promise<GitChange[] | null>;
   mergeTrees(input: GitMergeInput): Promise<GitMerge>;
   writeTree(input: GitBetweenInput): Promise<boolean>;
+  commitTree(input: GitCommitTreeInput): Promise<string | null>;
   resetHead(input: GitResetHeadInput): Promise<boolean>;
   commitOf(input: GitRevisionInput): Promise<string | null>;
 }

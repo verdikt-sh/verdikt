@@ -34,6 +34,8 @@ const ownerSchema = z.object({
     "flow-notify",
     "flow-step-test",
     "mcp-server",
+    "variant-clone",
+    "lane-worktree",
   ]),
   id: z.string(),
 });

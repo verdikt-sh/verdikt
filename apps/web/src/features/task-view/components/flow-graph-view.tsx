@@ -6,6 +6,7 @@ import {
 } from "~/features/task-view/components/flow-graph-canvas";
 import { FlowNodePanel } from "~/features/task-view/components/flow-node-panel";
 import { flowGraph } from "~/lib/flow-graph";
+import { lanesOf } from "~/lib/lanes";
 import { stepOutputsOf } from "~/lib/output-chips";
 import type { StepLine } from "~/lib/step-runs";
 
@@ -21,6 +22,18 @@ type FlowGraphViewProps = {
   onPick: (step: string) => void;
 };
 
+function conflictingLanesOf(steps: StepsOfRun): Set<string> {
+  return new Set(
+    steps.steps.flatMap(({ stepRuns }) =>
+      stepRuns.flatMap(({ merge }) =>
+        (merge?.lanes ?? [])
+          .filter(({ outcome }) => outcome === "conflict")
+          .map(({ lane }) => lane),
+      ),
+    ),
+  );
+}
+
 export function FlowGraphView({
   taskId,
   run,
@@ -32,7 +45,19 @@ export function FlowGraphView({
   picked: pickedId,
   onPick,
 }: FlowGraphViewProps) {
-  const graph = flowGraph(steps.steps);
+  const conflicting = conflictingLanesOf(steps);
+  const graph = flowGraph(
+    steps.steps.map((step) => ({
+      ...step,
+      lanes: lanesOf(step),
+      conflicts: lanesOf({
+        ...step,
+        stepRuns: step.stepRuns.filter(
+          ({ item }) => item !== null && conflicting.has(item.label),
+        ),
+      }).map(({ worktree }) => worktree),
+    })),
+  );
   const pickedAt = lines.findIndex(({ id }) => id === pickedId);
   const picked = lines[pickedAt === -1 ? (current ?? 0) : pickedAt] ?? null;
   const pickedStep = picked === null ? undefined : steps.steps[picked.index];

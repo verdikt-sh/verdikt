@@ -32,7 +32,14 @@ export type FlowStepCode =
   | "FLOW_STEP.MAY_HAVE_ACTED"
   | "FLOW_STEP.NEEDS"
   | "FLOW_STEP.PAUSED"
-  | "FLOW_STEP.PAUSING";
+  | "FLOW_STEP.PAUSING"
+  | "FLOW_STEP.MERGE_CONFLICT"
+  | "FLOW_STEP.MERGE_FAILED"
+  | "FLOW_STEP.MERGE_MARKERS"
+  | "FLOW_STEP.MERGE_AGENT_FAILED"
+  | "FLOW_STEP.MERGE_DOCUMENTS"
+  | "FLOW_STEP.LANE_WORKTREE_MAKING"
+  | "FLOW_STEP.LANE_WORKTREE_REMOVED";
 
 export const FLOW_STEP_MESSAGES = {
   "FLOW_STEP.CODE": { text: "Exited with code {code}" },
@@ -103,4 +110,25 @@ export const FLOW_STEP_MESSAGES = {
   },
   "FLOW_STEP.PAUSED": { text: "The flow is paused" },
   "FLOW_STEP.PAUSING": { text: "The flow pauses before its next step" },
+  "FLOW_STEP.MERGE_CONFLICT": {
+    text: "Some parts conflict with each other, so nothing was merged into the task. Every lane keeps its worktree.",
+  },
+  "FLOW_STEP.MERGE_FAILED": {
+    text: "Git could not merge the parts, so nothing was merged into the task. Every lane keeps its worktree.",
+  },
+  "FLOW_STEP.MERGE_MARKERS": {
+    text: "The agent left conflict markers in the task's files. Resolve them in its session, or leave the part out.",
+  },
+  "FLOW_STEP.MERGE_AGENT_FAILED": {
+    text: "The agent stopped on an error before the conflict was resolved. Resolve it in its session, or leave the part out.",
+  },
+  "FLOW_STEP.MERGE_DOCUMENTS": {
+    text: "The parts were merged into the task's files, but some of their documents could not be brought back. Every lane keeps its worktree.",
+  },
+  "FLOW_STEP.LANE_WORKTREE_MAKING": {
+    text: "Its own worktree is being made",
+  },
+  "FLOW_STEP.LANE_WORKTREE_REMOVED": {
+    text: "Its own worktree was removed",
+  },
 } as const satisfies Record<FlowStepCode, Message>;

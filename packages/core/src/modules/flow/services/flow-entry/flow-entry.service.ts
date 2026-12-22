@@ -4,8 +4,8 @@ import { FlowProblemVO } from "@repo/core/modules/flow/domain/flow-problem/flow-
 import type {
   Flow,
   FlowRef,
-  LocalFlow,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { LocalFlow } from "@repo/core/modules/flow/domain/flow/local-flow.types";
 import { stepLabelOf } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import type {
   FlowProblemDetailResponseDto,

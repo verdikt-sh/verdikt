@@ -19,6 +19,7 @@ import {
 import type { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import {
   KEPT_RESULTS_JSON,
+  MERGE_JSON,
   RECORDED_ANSWER_JSON,
   STEP_INPUT_JSON,
   STEP_OUTPUTS_JSON,
@@ -159,6 +160,8 @@ export class FlowRunMapper implements PersistenceMapper<
         budget_reached_at: step.budgetReachedAt,
         failure: step.failure,
         start_commit: step.startCommit,
+        merge_json:
+          step.merge === null ? null : MERGE_JSON.stringify(step.merge),
       })),
     };
   }
@@ -207,6 +210,8 @@ export class FlowRunMapper implements PersistenceMapper<
         budgetReachedAt: row.budget_reached_at,
         failure: row.failure,
         startCommit: row.start_commit,
+        merge:
+          row.merge_json === null ? null : MERGE_JSON.parse(row.merge_json),
         startedAt: row.started_at,
         endedAt: row.ended_at,
       },

@@ -55,6 +55,13 @@ export const chooseKeys = {
   suggest: judgeSchema("suggest"),
   answer: judgeSchema("answer"),
   ...notifySchema,
+  merge: z
+    .literal(
+      "winner",
+      "a choose: step keeps one variant, so its merge: is winner",
+    )
+    .nullable()
+    .default(null),
   next: routeSchema.next,
   max: routeSchema.max,
 };

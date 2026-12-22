@@ -132,3 +132,90 @@ it("keeps what a change did to each edge, and no change on an edge that has none
   expect(changeOf("plan", "ship")).toBe("added");
   expect(changeOf("build", "ship")).toBeNull();
 });
+
+it("fans a step that plays in lane worktrees out into one node per lane, named with what it runs, side by side, and joins them into the step after it", () => {
+  const graph = flowGraph([
+    step("plan", [edge("parts")]),
+    {
+      ...step("parts", [{ ...edge("pick"), taken: true }]),
+      lanes: [
+        { worktree: "parts-api", name: "api", does: "skill /implement-api" },
+        { worktree: "parts-ui", name: "ui", does: "skill /implement-ui" },
+      ],
+    },
+    step("pick", [edge(null)]),
+  ]);
+  const [plan, parts, pick] = graph.nodes;
+
+  expect(
+    graph.lanes.map(({ id, step: of, label, name, does }) => ({
+      id,
+      of,
+      label,
+      name,
+      does,
+    })),
+  ).toEqual([
+    {
+      id: "parts/parts-api",
+      of: "parts",
+      label: "parts-api",
+      name: "api",
+      does: "skill /implement-api",
+    },
+    {
+      id: "parts/parts-ui",
+      of: "parts",
+      label: "parts-ui",
+      name: "ui",
+      does: "skill /implement-ui",
+    },
+  ]);
+  const [api, ui] = graph.lanes;
+  expect(api?.y).toBe(ui?.y);
+  expect(api?.y).toBeGreaterThan(parts?.y ?? Infinity);
+  expect(pick?.y).toBeGreaterThan(api?.y ?? Infinity);
+  expect(plan?.y).toBeLessThan(parts?.y ?? 0);
+  expect(
+    graph.edges.map(({ from, to, taken }) => ({ from, to, taken })),
+  ).toEqual([
+    { from: "plan", to: "parts", taken: false },
+    { from: "parts", to: "parts/parts-api", taken: true },
+    { from: "parts", to: "parts/parts-ui", taken: true },
+    { from: "parts/parts-api", to: "pick", taken: true },
+    { from: "parts/parts-ui", to: "pick", taken: true },
+    { from: "pick", to: null, taken: false },
+  ]);
+  expect(graph.joins).toEqual(["pick"]);
+});
+
+it("marks the join of a lane in conflict as a conflict edge, and only that one", () => {
+  const graph = flowGraph([
+    {
+      ...step("parts", [{ ...edge("merge"), taken: true }]),
+      lanes: [
+        { worktree: "parts-api", name: "api", does: "scripts/part.sh" },
+        { worktree: "parts-docs", name: "docs", does: "scripts/part.sh" },
+      ],
+      conflicts: ["parts-docs"],
+    },
+    step("merge", [edge(null)]),
+  ]);
+
+  expect(
+    graph.edges.map(({ from, to, conflict }) => ({ from, to, conflict })),
+  ).toEqual([
+    { from: "parts", to: "parts/parts-api", conflict: false },
+    { from: "parts", to: "parts/parts-docs", conflict: false },
+    { from: "parts/parts-api", to: "merge", conflict: false },
+    { from: "parts/parts-docs", to: "merge", conflict: true },
+    { from: "merge", to: null, conflict: false },
+  ]);
+});
+
+it("draws no lane node for a step that played in no lane worktree", () => {
+  const graph = flowGraph([step("plan", [edge(null)])]);
+
+  expect(graph.lanes).toEqual([]);
+  expect(graph.joins).toEqual([]);
+});

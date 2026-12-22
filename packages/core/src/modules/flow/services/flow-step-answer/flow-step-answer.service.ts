@@ -98,7 +98,7 @@ export class FlowStepAnswerService {
         return false;
       }
       const at = this.clock.now();
-      const from = run.runs().sessionIds().at(-1) ?? null;
+      const from = run.sessionFrom() ?? null;
       const end = run.answered({
         seq,
         answer,
@@ -130,7 +130,7 @@ export class FlowStepAnswerService {
       if (run === null) {
         return null;
       }
-      const from = run.runs().sessionIds().at(-1) ?? null;
+      const from = run.sessionFrom() ?? null;
       const approved = run.approved({
         seq,
         sessionId: this.scriptSteps.sessionFor(run, seq),

@@ -13,12 +13,20 @@ type BannerEdge = "top" | "bottom" | "around";
 
 type BannerAction = {
   label: string;
-  onClick: () => void;
   icon?: React.ReactNode;
   disabled?: boolean;
   external?: boolean;
   busy?: boolean;
-};
+} & (
+  | { onClick: () => void; link?: never }
+  | {
+      link: (label: React.ReactNode) => React.ReactElement;
+      onClick?: never;
+      disabled?: never;
+      busy?: never;
+    }
+  | { disabled: true; onClick?: never; link?: never }
+);
 
 type BannerProps = {
   tone: BannerTone;
@@ -112,11 +120,26 @@ function BannerButton({
   first: boolean;
 }) {
   const busy = action.busy === true;
+  const look = {
+    size: ACTION_SIZE[edge],
+    variant: first ? ("outline" as const) : ("ghost" as const),
+    className: buttonVariants({ edge, fit, first }),
+  };
+  if (action.link !== undefined) {
+    return (
+      <Button asChild {...look}>
+        {action.link(
+          <>
+            {action.icon}
+            {action.label}
+          </>,
+        )}
+      </Button>
+    );
+  }
   return (
     <Button
-      size={ACTION_SIZE[edge]}
-      variant={first ? "outline" : "ghost"}
-      className={buttonVariants({ edge, fit, first })}
+      {...look}
       disabled={action.disabled === true || busy}
       aria-busy={busy ? true : undefined}
       onClick={action.onClick}

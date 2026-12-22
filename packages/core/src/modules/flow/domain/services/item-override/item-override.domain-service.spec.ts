@@ -21,6 +21,7 @@ const SAME_START = {
   keep: "artifacts" as const,
   state: [],
   budget: STEP_BUDGET,
+  workspace: "shared" as const,
 };
 
 const SKILL_STEP: SnapshotSkillStep = {
@@ -145,7 +146,12 @@ describe("ItemOverrideDomainService", () => {
       overrides.budgetOf(
         {
           ...step,
-          variantStep: { keep: "artifacts", state: [], budget: null },
+          variantStep: {
+            keep: "artifacts",
+            state: [],
+            budget: null,
+            workspace: "shared",
+          },
         },
         "careful",
       ),

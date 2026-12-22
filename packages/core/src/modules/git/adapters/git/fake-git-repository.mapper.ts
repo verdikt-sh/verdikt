@@ -144,8 +144,8 @@ export function removalIn(
   repositories: ReadonlyMap<string, FakeRepository>,
   { root, path, force }: Omit<GitRemoveInput, "git">,
 ): GitRemoval {
-  const repository = repositories.get(root) ?? null;
-  if (path === root && repository !== null) {
+  const repository = repositoryIn(repositories, root);
+  if (path === repository?.root) {
     return "failed";
   }
   const found =
@@ -153,16 +153,30 @@ export function removalIn(
   if (repository === null || found === null) {
     return "not-registered";
   }
-  if (found.lockReason !== null) {
+  if (found.lockReason !== null && force !== "even-locked") {
     return "locked";
   }
-  if (found.files.length > 0 && !force) {
+  if (found.files.length > 0 && force === false) {
     return "dirty";
   }
   repository.worktrees = repository.worktrees.filter(
     (worktree) => worktree !== found,
   );
   return "removed";
+}
+
+export function registeredIn(
+  repositories: ReadonlyMap<string, FakeRepository>,
+  path: string,
+): RegisteredWorktree | null {
+  for (const repository of repositories.values()) {
+    const found =
+      repository.worktrees.find((worktree) => worktree.path === path) ?? null;
+    if (found !== null) {
+      return found;
+    }
+  }
+  return null;
 }
 
 export function repositoryRootOf(
@@ -177,4 +191,27 @@ export function repositoryRootOf(
       repository.worktrees.some((worktree) => worktree.path === path),
     )?.root ?? null
   );
+}
+
+export function repositoryIn(
+  repositories: ReadonlyMap<string, FakeRepository>,
+  path: string,
+): FakeRepository | null {
+  const root = repositoryRootOf(repositories, path);
+  return root === null ? null : (repositories.get(root) ?? null);
+}
+
+export function detachedIn(
+  repositories: ReadonlyMap<string, FakeRepository>,
+  { root, path }: { root: string; path: string },
+): boolean {
+  const repository = repositoryIn(repositories, root);
+  repository?.worktrees.push({
+    path,
+    branch: null,
+    lockReason: null,
+    folder: true,
+    files: [],
+  });
+  return repository !== null;
 }

@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { VariantDot } from "~/components/variant-dot";
+import { LaneEnd } from "~/features/sidebar/components/lane-end";
 import type { TreeRow } from "~/features/sidebar/lib/tree-rows";
 import { cn } from "~/lib/cn";
 
@@ -81,14 +82,23 @@ export function VariantRow({ row, selected }: VariantRowProps) {
       aria-setsize={row.setSize}
       aria-posinset={row.posInSet}
       aria-selected={selected}
-      aria-label={`${row.label}, ${row.mark}`}
+      aria-label={
+        row.worktree === null
+          ? `${row.label}, ${row.mark}`
+          : `${row.label}, ${row.worktree} worktree, ${row.mark}`
+      }
       data-dim={row.taskOff || undefined}
       className={cn(ROW, "pl-14")}
     >
       <span className="flex size-4 shrink-0 items-center justify-center group-data-dim/row:opacity-65">
         {row.colour !== null && <VariantDot colour={row.colour} />}
       </span>
-      <VariantLabel row={row} /> <span className={ASIDE}>{row.mark}</span>
+      <VariantLabel row={row} />{" "}
+      {row.worktree === null ? (
+        <span className={ASIDE}>{row.mark}</span>
+      ) : (
+        <LaneEnd worktree={row.worktree} />
+      )}
     </div>
   );
 }

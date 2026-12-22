@@ -44,6 +44,7 @@ export interface VariantBed {
   ready: MockInstance<FlowService["variantsReady"]>;
   setAside: MockInstance<FlowService["variantSetAside"]>;
   kept: MockInstance<FlowService["variantKept"]>;
+  merged: MockInstance<FlowService["lanesMerged"]>;
   startCommit: () => string | null;
   start: (taskId?: string) => Promise<void>;
   play: (place: VariantPlace, writes: VariantPlayOptions) => Promise<void>;
@@ -61,7 +62,12 @@ export const CAREFUL = variantPlaceOf("careful");
 export const TERSE = variantPlaceOf("terse");
 
 export function variantStepRules(rule: KeepRule = "artifacts"): VariantStep {
-  return { keep: rule, state: ["state.json"], budget: null };
+  return {
+    keep: rule,
+    state: ["state.json"],
+    budget: null,
+    workspace: "shared",
+  };
 }
 
 export function inMemoryDiskOf(
@@ -83,6 +89,7 @@ export async function bootVariants(): Promise<VariantBed> {
   const ready = vi.spyOn(flows, "variantsReady").mockResolvedValue();
   const setAside = vi.spyOn(flows, "variantSetAside").mockResolvedValue();
   const kept = vi.spyOn(flows, "variantKept").mockResolvedValue();
+  const merged = vi.spyOn(flows, "lanesMerged").mockResolvedValue();
   await createFlowTask(bed, {
     inputs: null,
     from: "base",
@@ -112,6 +119,7 @@ export async function bootVariants(): Promise<VariantBed> {
     ready,
     setAside,
     kept,
+    merged,
     startCommit,
     start: async (taskId = VARIANT_TASK_ID) => {
       bed.events.publish(
@@ -160,6 +168,7 @@ export async function bootVariants(): Promise<VariantBed> {
           winner,
           keptResult,
           losers: [CAREFUL, TERSE].filter((place) => place !== winner),
+          laneSeqs: [],
         }),
       );
       await vi.waitFor(() => {

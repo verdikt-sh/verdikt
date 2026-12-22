@@ -3,6 +3,7 @@ import type {
   CreateFlowFileInput,
   EnterOutputInput,
   FlowIdInput,
+  LeaveLaneOutInput,
   NextStepInput,
   PrepareFlowInput,
   RestartRunInput,
@@ -188,6 +189,14 @@ export function useResumeRun() {
         });
       }
     },
+  });
+}
+
+export function useLeaveLaneOut() {
+  return useMutation({
+    mutationKey: orpc.flow.leaveLaneOut.mutationKey(),
+    mutationFn: (input: LeaveLaneOutInput) =>
+      orpc.flow.leaveLaneOut.call(input),
   });
 }
 

@@ -8,6 +8,7 @@ import {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
   KEEP_RULES,
+  STEP_WORKSPACES,
   budgetSchema,
 } from "@repo/core/modules/flow/domain/flow/variant.types";
 import { MCP_SERVER_ORIGINS } from "@repo/core/modules/mcp-server/mcp-server.service";
@@ -134,6 +135,22 @@ export const snapshotChooseStepSchema = z.object({
   notify: snapshotNotifySchema,
 });
 
+export const snapshotMergeStepSchema = z.object({
+  kind: z.literal("merge"),
+  id: z.string(),
+  joins: z.string(),
+  resolve: z.object({
+    model: z.string(),
+    effort: z.enum(SESSION_EFFORTS),
+    always: z.boolean(),
+  }),
+  transition: z.literal("goes-on"),
+  foreach: z.null(),
+  outputs: z.null(),
+  route: stepRouteSchema.nullable(),
+  notify: z.null(),
+});
+
 export const snapshotLaunchSchema = z.object({
   permissionMode: z.enum(SESSION_PERMISSION_MODES),
   fastMode: z.boolean(),
@@ -187,6 +204,7 @@ export const variantStepSchema = z
     keep: z.enum(KEEP_RULES),
     state: z.array(z.string()),
     budget: budgetSchema.nullable().default(null),
+    workspace: z.enum(STEP_WORKSPACES).default("shared"),
   })
   .nullable();
 
@@ -209,4 +227,5 @@ export const snapshotStepSchema = z.discriminatedUnion("kind", [
   snapshotScriptStepV2Schema.extend({ variantStep: variantStepSchema }),
   snapshotAskStepSchema.extend({ notify: snapshotNotifySchema }),
   snapshotChooseStepSchema,
+  snapshotMergeStepSchema,
 ]);

@@ -2,6 +2,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { MessageChannel } from "node:worker_threads";
 
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import { PortService } from "@repo/core/modules/port/port.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import { SessionTurnedOnEvent } from "@repo/core/modules/session/domain/session/session-turned-on.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -9,6 +10,7 @@ import { LAST_RESORT_SHELLS } from "@repo/core/modules/shell-environment/shell-e
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { OpenTerminalCommand } from "@repo/core/modules/terminal/commands/open-terminal/open-terminal.command";
 import { TerminalGoneException } from "@repo/core/modules/terminal/domain/terminal/terminal.exceptions";
+import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
   FakeShellEnvironmentAdapter,
   SHELL_ENVIRONMENT_PORT,
@@ -34,6 +36,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const WORKTREE = `${SCRIPT_TEST_WORKTREES}/fix-the-login`;
+const LANE_SESSION = "0193f5a0-7c1e-7a00-8000-00000000c0de";
 const FIRST_PTY_PID = 8000;
 const TURN_SETTLES_MS = 100;
 
@@ -354,6 +357,39 @@ describe("OpenTerminalCommandHandler", () => {
           .isOwnerLive({ kind: "session", id: sessionId }),
       ).toBe(true);
       expect(expected.taskId).toBe(taskId);
+    });
+
+    it("starts the claude of a lane's session in the lane's worktree, on the lane's ports", async () => {
+      const taskId = await readyTask();
+      const [lane] = await bed.module
+        .get(WorktreeService)
+        .addLanes([
+          { taskId, runId: "run-1", seq: 1, name: "parts-api", commit: "HEAD" },
+        ]);
+      const laneId = lane?.place.laneId ?? "";
+      await bed.module.get(SessionService).startStep(sessionId, {
+        sessionId: LANE_SESSION,
+        laneId,
+        step: {
+          seq: 1,
+          prompt: "/implement the api",
+          model: "opus",
+          effort: "high",
+          instruction: null,
+          conversation: { kind: "new" },
+          environment: {},
+        },
+      });
+      const { terminalId } = offer();
+
+      await openSession(terminalId, LANE_SESSION);
+
+      const range = await bed.module.get(PortService).findLane(laneId);
+      expect(bed.ptys.spawned[0]?.input).toMatchObject({
+        cwd: lane?.place.path,
+        env: expect.objectContaining({ VERDIKT_PORT: String(range?.base) }),
+      });
+      expect(lane?.place.path).not.toBe(WORKTREE);
     });
 
     it("resumes the conversation on the next start, once the first went through", async () => {

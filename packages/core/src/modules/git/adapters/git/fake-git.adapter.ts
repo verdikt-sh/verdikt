@@ -2,6 +2,7 @@ import { join } from "node:path";
 
 import { FakeGitCommits } from "@repo/core/modules/git/adapters/git/fake-git-commit.mapper";
 import {
+  detachedIn,
   type FakeGitRepositoryInput,
   type FakeRepository,
   type FakeWorktree,
@@ -9,6 +10,7 @@ import {
   fakeRepositoryOf,
   placeOf,
   type RegisteredWorktree,
+  registeredIn,
   removalIn,
   repositoryRootOf,
 } from "@repo/core/modules/git/adapters/git/fake-git-repository.mapper";
@@ -26,6 +28,7 @@ import type {
   GitBaseRef,
   GitBranchInput,
   GitBetweenInput,
+  GitCommitTreeInput,
   GitBranchPlace,
   GitChange,
   GitFailure,
@@ -232,19 +235,18 @@ export class FakeGitAdapter implements GitPort {
   public addDetachedWorktree({
     root,
     path,
+    commit,
   }: AddDetachedWorktreeInput): Promise<boolean> {
-    const repository = this.repositories.get(root) ?? null;
-    if (repository === null || this.takenPaths.has(path)) {
+    if (
+      this.takenPaths.has(path) ||
+      !detachedIn(this.repositories, { root, path })
+    ) {
       return Promise.resolve(false);
     }
-    repository.worktrees.push({
-      path,
-      branch: null,
-      lockReason: null,
-      folder: true,
-      files: [],
-    });
     this.takenPaths.add(path);
+    if (this.commits.checkedOut(path, commit)) {
+      this.heads.set(path, commit);
+    }
     return Promise.resolve(true);
   }
 
@@ -437,6 +439,13 @@ export class FakeGitAdapter implements GitPort {
     return Promise.resolve(known && this.commits.writeTree(input.root, input));
   }
 
+  public commitTree(input: GitCommitTreeInput): Promise<string | null> {
+    const known = this.known(input.root, input.parent);
+    return Promise.resolve(
+      known ? this.commits.commitTree(input.tree, input.parent) : null,
+    );
+  }
+
   public resetHead({ root, commit }: GitResetHeadInput): Promise<boolean> {
     const known = this.known(root, commit);
     if (known) {
@@ -486,14 +495,6 @@ export class FakeGitAdapter implements GitPort {
   }
 
   private registered(path: string): RegisteredWorktree | null {
-    for (const repository of this.repositories.values()) {
-      const found = repository.worktrees.find(
-        (worktree) => worktree.path === path,
-      );
-      if (found !== undefined) {
-        return found;
-      }
-    }
-    return null;
+    return registeredIn(this.repositories, path);
   }
 }

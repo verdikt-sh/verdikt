@@ -69,5 +69,8 @@ export function mergeOf({
   }
   const end = rest.indexOf("");
   const paths = end === -1 ? rest : rest.slice(0, end);
-  return { kind: "conflict", paths: [...new Set(paths)].toSorted() };
+  if (!/^[0-9a-f]+$/u.test(tree)) {
+    return { kind: "failed" };
+  }
+  return { kind: "conflict", paths: [...new Set(paths)].toSorted(), tree };
 }

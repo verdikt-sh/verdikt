@@ -43,12 +43,23 @@ type NodeProps = {
   step: StepWithRuns;
   line: StepLine;
   current: boolean;
+  joins: boolean;
   picked: boolean;
   onPick: (stepId: string) => void;
   onRestart: (() => void) | null;
 };
 
-function subtitleOf(line: StepLine): string {
+const KEEPS_ONE = "keeps one · merge: winner";
+
+const KEEPS_ALL = "keeps all · merge: all";
+
+const MERGE_STEP = "merge";
+
+function subtitleOf(
+  { line, step }: { line: StepLine; step: StepWithRuns },
+  joins: boolean,
+): string {
+  if (joins) return step.does === MERGE_STEP ? KEEPS_ALL : KEEPS_ONE;
   return [line.state, line.note].filter((part) => part !== null).join(" · ");
 }
 
@@ -128,6 +139,7 @@ function StepNode({
   step,
   line,
   current,
+  joins,
   picked,
   onPick,
   onRestart,
@@ -159,7 +171,9 @@ function StepNode({
               </span>
             )}
           </span>
-          <span className="truncate text-detail-muted">{subtitleOf(line)}</span>
+          <span className="truncate text-detail-muted">
+            {subtitleOf({ line, step }, joins)}
+          </span>
         </Button>
       </NodeMenu>
       <span id={id} className="sr-only">
@@ -187,6 +201,7 @@ function GraphNodes({ graph, nodes }: FlowGraphCanvasProps) {
             step={step}
             line={line}
             current={index === current}
+            joins={graph.joins.includes(step.id)}
             picked={step.id === picked}
             onPick={onPick}
             onRestart={

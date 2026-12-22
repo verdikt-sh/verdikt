@@ -23,6 +23,7 @@ function skill(name: string, more: Partial<SkillStep> = {}): SkillStep {
     keep: null,
     state: [],
     budget: null,
+    workspace: "shared",
     outputs: null,
     confirm: false,
     mcp: [],

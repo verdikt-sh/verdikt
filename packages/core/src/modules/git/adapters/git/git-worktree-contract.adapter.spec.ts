@@ -243,6 +243,23 @@ describe.each([
     expect(left?.map((entry) => entry.path)).toEqual([repository.root]);
   });
 
+  it("adds a detached worktree from a linked worktree, into its repository", async () => {
+    await begin();
+    const linked = await added("task");
+    const path = world.place("lane");
+
+    await expect(
+      world.port.addDetachedWorktree({
+        ...repository,
+        root: linked,
+        path,
+        commit: "HEAD",
+      }),
+    ).resolves.toBe(true);
+    const entries = await world.port.worktrees(repository);
+    expect(entries?.map((entry) => entry.path)).toContain(path);
+  });
+
   it("removes a clean unlocked worktree, and forgets it", async () => {
     await begin();
     const path = await added("clean");
@@ -283,6 +300,19 @@ describe.each([
     await expect(
       world.port.removeWorktree({ ...repository, path, force: true }),
     ).resolves.toBe("locked");
+  });
+
+  it("removes a locked worktree with changes when forced even locked, as git does with --force twice", async () => {
+    await begin();
+    const path = await added("locked");
+    await world.change(path, "untracked");
+
+    await expect(
+      world.port.removeWorktree({ ...repository, path, force: "even-locked" }),
+    ).resolves.toBe("removed");
+
+    const entries = await world.port.worktrees(repository);
+    expect(entries?.map((entry) => entry.path)).toEqual([repository.root]);
   });
 
   it("removes the entry of a worktree whose folder is gone", async () => {

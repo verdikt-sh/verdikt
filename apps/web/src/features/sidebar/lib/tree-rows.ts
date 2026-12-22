@@ -112,6 +112,7 @@ export type TreeRow =
       mark: string;
       colour: VariantColour | null;
       open: VariantOpen;
+      worktree: string | null;
     } & RunChild)
   | {
       kind: "new-session";

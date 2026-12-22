@@ -14,6 +14,7 @@ export class FlowVariantKeepRequestedEvent {
       winner: VariantPlace | null;
       keptResult: boolean;
       losers: VariantPlace[];
+      laneSeqs: number[];
     },
   ) {}
 }

@@ -12,10 +12,12 @@ import type {
   Flow,
   FlowFile,
   FlowLevel,
-  LocalFileChange,
-  LocalFlow,
   ScriptPresence,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type {
+  LocalFileChange,
+  LocalFlow,
+} from "@repo/core/modules/flow/domain/flow/local-flow.types";
 import {
   FlowResolutionDomainService,
   type ScriptPresences,

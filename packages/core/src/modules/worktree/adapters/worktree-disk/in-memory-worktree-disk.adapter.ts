@@ -12,6 +12,8 @@ import {
   type PutBackDocuments,
   type PutBackDocumentsInput,
   type PutBackFilesInput,
+  type LaneFolderInput,
+  type LaneFolderRemoval,
   type RemovalFactsInput,
   type TaskFileInput,
   type TaskFileDeletion,
@@ -25,6 +27,7 @@ import {
   type WorktreeProbeInput,
   type WorktreeResolveInput,
 } from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
+import { LaneFolderDomainService } from "@repo/core/modules/worktree/domain/services/lane-folder/lane-folder.domain-service";
 import {
   type RemovalFacts,
   TASKS_FOLDER,
@@ -44,6 +47,8 @@ export interface WriteBytesInput {
   bytes: Uint8Array;
   at?: Date;
 }
+
+const LANE_FOLDERS = new LaneFolderDomainService();
 
 const PARENT = "..";
 
@@ -299,6 +304,34 @@ export class InMemoryWorktreeDiskAdapter implements WorktreeDiskPort {
     const there =
       this.links.has(path) || this.files.has(path) || this.hasFolder(path);
     return Promise.resolve(there ? "present" : "missing");
+  }
+
+  public removeLaneFolder({
+    taskWorktree,
+    path,
+  }: LaneFolderInput): Promise<LaneFolderRemoval> {
+    if (this.readsFail) {
+      return Promise.resolve("failed");
+    }
+    const may = LANE_FOLDERS.mayRemove({
+      path,
+      realPath: isAbsolute(path) ? this.realOf(path) : null,
+      realLanesFolder: this.realOf(LANE_FOLDERS.lanesFolderOf(taskWorktree)),
+    });
+    if (!may) {
+      return Promise.resolve("refused");
+    }
+    const inside = (entry: string) =>
+      entry === path || entry.startsWith(`${path}/`);
+    for (const entry of [...this.files.keys()].filter(inside)) {
+      this.files.delete(entry);
+      this.rawBytes.delete(entry);
+      this.modifiedAt.delete(entry);
+    }
+    for (const entry of [...this.madeFolders].filter(inside)) {
+      this.madeFolders.delete(entry);
+    }
+    return Promise.resolve("removed");
   }
 
   public realPath(path: string): Promise<string | null> {

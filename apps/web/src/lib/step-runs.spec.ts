@@ -7,6 +7,7 @@ import type {
 } from "@repo/sdk";
 import { describe, expect, it } from "vitest";
 
+import { lanesOf } from "~/lib/lanes";
 import {
   leftVariantAt,
   stepRunsAt,
@@ -33,6 +34,11 @@ function sessionStepRun(
     status: stepRun.status ?? "success",
     target: { kind: "session", sessionId: stepRun.sessionId },
     item: stepRun.item ?? null,
+    lane: stepRun.lane ?? null,
+    workspace: stepRun.workspace ?? "shared",
+    merge: stepRun.merge ?? null,
+    join: stepRun.join ?? null,
+    agent: stepRun.agent ?? null,
     outputs: [],
     answer: stepRun.answer ?? null,
     startedAt: stepRun.startedAt ?? `2026-12-18T10:0${seq}:00.000Z`,
@@ -305,6 +311,7 @@ function variant(
     budget: null,
     budgetReached: false,
     failure: null,
+    worktree: null,
     ...over,
   };
 }
@@ -394,6 +401,27 @@ describe("stepLines, a step of variants", () => {
         colour: null,
       },
     ]);
+  });
+
+  it("counts parts, not variants, for lanes that merge: all joins, and says which part plays", () => {
+    const steps = tried([
+      variant({ label: "api", rank: 1, status: "running", seq: 1 }),
+      variant({ label: "ui", rank: 2, status: "running", seq: 2 }),
+    ]);
+    const parts = {
+      ...steps,
+      steps: steps.steps.map((step) => ({
+        ...step,
+        stepRuns: step.stepRuns.map((stepRun) => ({
+          ...stepRun,
+          join: "all" as const,
+        })),
+      })),
+    };
+
+    const [line] = stepLines(parts, []);
+
+    expect(line).toMatchObject({ pill: "2 parts", state: "part 1 of 2" });
   });
 
   it("says which variant was kept once the choice is made, and lists no variants for an ordinary foreach", () => {
@@ -507,6 +535,7 @@ describe("leftVariantAt", () => {
     budget: null,
     budgetReached: false,
     failure: null,
+    worktree: null,
     ...listed,
   }));
   const runs: TaskRun[] = [
@@ -532,6 +561,11 @@ describe("leftVariantAt", () => {
         status: "success",
         target: { kind: "session", sessionId: `s${String(seq)}` },
         item: { index: seq - 1, count: 2, label },
+        lane: null,
+        workspace: "shared",
+        merge: null,
+        join: null,
+        agent: null,
       })),
     },
   ];
@@ -657,5 +691,60 @@ describe("stepRunsAt", () => {
   it("gives nothing for a step played once or a seq the run does not have", () => {
     expect(stepRunsAt({ run: LOOPED, scripts: SCRIPTS, seq: 0 })).toBeNull();
     expect(stepRunsAt({ run: LOOPED, scripts: SCRIPTS, seq: 42 })).toBeNull();
+  });
+});
+
+function laneRun(
+  seq: number,
+  { label, worktree }: { label: string; worktree: string | null },
+): StepRun {
+  return scriptStepRun(seq, {
+    stepId: "parts",
+    item: { index: seq - 1, count: 2, label },
+    lane: { worktree, port: null },
+    workspace: "own",
+    merge: null,
+    join: null,
+    agent: null,
+  });
+}
+
+describe("lanesOf", () => {
+  it("names each lane worktree a step played in, with the lane's name and what it runs, and falls back on the item's label before the lane has a worktree", () => {
+    const step = row({
+      id: "parts",
+      does: "scripts/part.sh",
+      session: null,
+      stepRuns: [
+        laneRun(1, { label: "api", worktree: "parts-api" }),
+        laneRun(2, { label: "ui", worktree: null }),
+      ],
+    });
+
+    expect(lanesOf(step)).toEqual([
+      { worktree: "parts-api", name: "api", does: "scripts/part.sh" },
+      { worktree: "ui", name: "ui", does: "scripts/part.sh" },
+    ]);
+  });
+
+  it("says a lane of a session step runs its skill", () => {
+    const step = row({
+      id: "parts",
+      does: "implement-ui",
+      stepRuns: [laneRun(1, { label: "ui", worktree: "parts-ui" })],
+    });
+
+    expect(lanesOf(step)).toEqual([
+      { worktree: "parts-ui", name: "ui", does: "skill /implement-ui" },
+    ]);
+  });
+
+  it("names no lane for a step that played in the task's worktree", () => {
+    const step = row({
+      id: "plan",
+      stepRuns: [sessionStepRun(0, { stepId: "plan", sessionId: "s-1" })],
+    });
+
+    expect(lanesOf(step)).toEqual([]);
   });
 });

@@ -177,6 +177,7 @@ describe("CreateTaskCommandHandler", () => {
       .startOf(firstSessionIdOf(TASK_ID));
     expect(start).toEqual({
       taskId: TASK_ID,
+      laneId: null,
       command: FAKE_CLAUDE.path,
       args: [
         "--session-id",

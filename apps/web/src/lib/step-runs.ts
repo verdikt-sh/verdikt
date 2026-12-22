@@ -35,6 +35,8 @@ export type StepRunLine = {
 
 type RunVariant = NonNullable<TaskRunStep["variants"]>[number];
 
+type Join = TaskRunStep["join"];
+
 export type VariantLine = {
   rank: number;
   label: string;
@@ -91,6 +93,8 @@ type Placed = {
 
 const ITEM: Noun = { one: "item", other: "items" };
 const VARIANT: Noun = { one: "variant", other: "variants" };
+
+const PART: Noun = { one: "part", other: "parts" };
 const RUN: Noun = { one: "run", other: "runs" };
 const ROUND: Noun = { one: "round", other: "rounds" };
 const BUDGET_REACHED = messageOf("FLOW_STEP.BUDGET_REACHED").text;
@@ -200,6 +204,17 @@ export function leftVariantAt(
     : { variant, target: step.target };
 }
 
+export function mergeAt(
+  runs: readonly TaskRun[],
+  { runId, seq }: { runId: string; seq: number },
+): TaskRunStep["merge"] {
+  return (
+    runs
+      .find((run) => run.runId === runId)
+      ?.steps.find((candidate) => candidate.seq === seq)?.merge ?? null
+  );
+}
+
 function playsAVariant(step: TaskRunStep | undefined): boolean {
   return step?.variants?.some((variant) => variant.seq === step.seq) ?? false;
 }
@@ -227,8 +242,15 @@ export function variantPartAt(
   return playsAVariant(after) ? "parent" : null;
 }
 
-export function variantCountOf(variants: readonly RunVariant[]): string {
-  return formatCounted(variants.length, VARIANT);
+function laneNounOf(join: Join): Noun {
+  return join === "all" ? PART : VARIANT;
+}
+
+export function variantCountOf(
+  variants: readonly RunVariant[],
+  join: Join,
+): string {
+  return formatCounted(variants.length, laneNounOf(join));
 }
 
 export function variantPlaceOf(variants: readonly RunVariant[]): string | null {
@@ -271,15 +293,19 @@ function keepFailureOf(step: StepWithRuns): string | null {
   );
 }
 
+function joinOf(step: StepWithRuns): Join {
+  return step.stepRuns.at(0)?.join ?? null;
+}
+
 function variantPlaying(step: StepWithRuns): string | null {
   const variants = variantsOf(step);
   const place = variants === null ? null : variantPlaceOf(variants);
-  return place === null ? null : `variant ${place}`;
+  return place === null ? null : `${laneNounOf(joinOf(step)).one} ${place}`;
 }
 
 function pillOf(step: StepWithRuns): string | null {
   const variants = variantsOf(step);
-  if (variants !== null) return variantCountOf(variants);
+  if (variants !== null) return variantCountOf(variants, joinOf(step));
   const count = step.stepRuns.length;
   if (step.stepRuns.some((stepRun) => stepRun.item !== null)) {
     return formatCounted(count, ITEM);

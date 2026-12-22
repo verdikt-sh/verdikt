@@ -55,6 +55,20 @@ describe("PortService", () => {
     await expect(ports.find(taskId(2))).resolves.toBeNull();
   });
 
+  it("gives each lane worktree a range of its own, apart from its task's, and takes it back", async () => {
+    const task = await ports.claim(taskId(1));
+
+    const api = await ports.claimLane("lane-api");
+    const web = await ports.claimLane("lane-web");
+
+    expect([task.base, api.base, web.base]).toEqual([4300, 4310, 4320]);
+    await expect(ports.claimLane("lane-api")).resolves.toEqual(api);
+    await expect(ports.findLane("lane-web")).resolves.toEqual(web);
+    await ports.releaseLane("lane-api");
+    await expect(ports.findLane("lane-api")).resolves.toBeNull();
+    await expect(ports.find(taskId(1))).resolves.toEqual(task);
+  });
+
   it("releases a task's range, which the next task then takes", async () => {
     await ports.claim(taskId(1));
     await ports.claim(taskId(2));

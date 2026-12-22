@@ -19,6 +19,7 @@ export interface SessionTable {
   task_id: string;
   conversation_id: string;
   resumed_conversation_id: string | null;
+  lane_id: string | null;
   title: string;
   prompt: string;
   state: SessionState;
@@ -60,6 +61,7 @@ export const SESSION_COLUMNS = {
   step_instruction: { kind: "text", nullable: true, optional: true },
   step_index: { kind: "number", nullable: true, optional: true },
   step_env_json: { kind: "text", nullable: true, optional: true },
+  lane_id: { kind: "text", nullable: true, optional: true },
   archived_at: { kind: "timestamp", nullable: true, optional: true },
   last_active_at: { kind: "timestamp", nullable: false, optional: false },
   created_at: { kind: "timestamp", nullable: false, optional: false },

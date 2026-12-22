@@ -17,6 +17,7 @@ function step(id: string, { keep, foreach, budget = null }: StepRules) {
     keep,
     state: ["cache/"],
     budget,
+    workspace: "shared" as const,
     foreach,
   };
 }
@@ -136,8 +137,9 @@ describe("VariantStepDomainService", () => {
         keep: "artifacts",
         state: ["cache/"],
         budget: { minutes: 30, tokens: null },
+        workspace: "shared",
       },
-      { keep: "none", state: ["cache/"], budget: null },
+      { keep: "none", state: ["cache/"], budget: null, workspace: "shared" },
       null,
       null,
       null,
@@ -151,6 +153,9 @@ describe("VariantStepDomainService", () => {
           ids: ["a", "choose"],
         },
       ),
-    ).toEqual([{ keep: "none", state: ["cache/"], budget: null }, null]);
+    ).toEqual([
+      { keep: "none", state: ["cache/"], budget: null, workspace: "shared" },
+      null,
+    ]);
   });
 });

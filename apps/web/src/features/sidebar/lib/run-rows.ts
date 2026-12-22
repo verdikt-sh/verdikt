@@ -10,8 +10,11 @@ import {
   variantsRowKey,
 } from "~/features/sidebar/lib/row-keys";
 import type { TreeRow, VariantOpen } from "~/features/sidebar/lib/tree-rows";
+import { agentLabelOf } from "~/lib/agent-label";
+import { MERGE_ALL_PARTS } from "~/lib/flow-entries";
 import { STEP } from "~/lib/flow-node";
 import { formatCounted } from "~/lib/format";
+import { LANE_OUTCOMES } from "~/lib/lanes";
 import { runNumberLabel } from "~/lib/run-again";
 import { statusLook } from "~/lib/run-status";
 import {
@@ -98,6 +101,14 @@ function openOf(run: TaskRun, variant: RunVariant): VariantOpen {
     : { kind: "step", seq };
 }
 
+function laneMarksOf(run: TaskRun, step: TaskRunStep): string[] | null {
+  if (step.join !== "all") return null;
+  const merge = run.steps.find(
+    (other) => other.seq > step.seq && other.merge !== null,
+  )?.merge;
+  return merge?.lanes.map(({ outcome }) => LANE_OUTCOMES[outcome]) ?? null;
+}
+
 function variantRows(
   { run, step }: { run: TaskRun; step: TaskRunStep },
   position: Placed,
@@ -105,11 +116,12 @@ function variantRows(
   const variants = step.variants ?? [];
   const key = variantsRowKey({ ...run, seq: step.seq });
   const child = { ...position, runId: run.runId, setSize: variants.length };
+  const marks = laneMarksOf(run, step);
   return [
     {
       kind: "variants",
       key,
-      label: `${step.stepId} · ${variantCountOf(variants)}`,
+      label: `${step.stepId} · ${variantCountOf(variants, step.join)}`,
       aside: asideOf(variants),
       ...position,
       runId: run.runId,
@@ -125,13 +137,37 @@ function variantRows(
               ? sessionRowKey(run.taskId, open.sessionId)
               : stepRowKey({ ...run, seq: open.seq }),
         label: variant.label,
-        mark: variantMarkOf(variant),
+        mark: marks?.[index] ?? variantMarkOf(variant),
         colour: variantDotOf(variant),
         open,
+        worktree: variant.worktree,
         ...child,
         posInSet: index + 1,
       };
     }),
+  ];
+}
+
+function agentRow(
+  { run, step }: { run: TaskRun; step: TaskRunStep },
+  position: Placed,
+): TreeRow[] {
+  const { agent, target } = step;
+  if (agent === null || target.kind !== "session") {
+    return [];
+  }
+  return [
+    {
+      kind: "variant",
+      key: sessionRowKey(run.taskId, target.sessionId),
+      label: agent.does,
+      mark: agentLabelOf(agent),
+      colour: null,
+      open: { kind: "session", sessionId: target.sessionId },
+      worktree: null,
+      ...position,
+      runId: run.runId,
+    },
   ];
 }
 
@@ -181,13 +217,21 @@ export function runRows(
       if (step.variants !== null && !kept) {
         return variantRows({ run, step }, position);
       }
+      if (step.agent !== null) {
+        return agentRow({ run, step }, position);
+      }
       const { target } = step;
       if (target.kind === "step") {
         return [
           {
             kind: "step",
             key: stepRowKey({ ...run, seq: step.seq }),
-            label: label ?? stepLabel(step.stepId, step),
+            label:
+              label ??
+              stepLabel(
+                step.merge === null ? step.stepId : MERGE_ALL_PARTS,
+                step,
+              ),
             runId: run.runId,
             step,
             kept,

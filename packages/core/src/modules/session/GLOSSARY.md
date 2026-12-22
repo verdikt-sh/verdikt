@@ -52,6 +52,10 @@ _Avoid_: parent conversation
 The file Claude Code writes a conversation to, at the path its hook reports give.
 _Avoid_: session file, jsonl
 
+**Session lane**:
+The lane a step session plays for its whole life, whose lane worktree and ports it works in instead of the task's (ADR-0226). A session without one works in the task's worktree.
+_Avoid_: session worktree, session cwd
+
 **Token limit**:
 The most tokens a step session may spend before it is stopped, which a flow sets for a variant with a budget (ADR-0224).
 _Avoid_: token quota, usage cap, token budget

@@ -851,6 +851,11 @@ const RESEARCH_ROUNDS: StepsOfRun = {
         status: seq === 4 ? "running" : "success",
         target: { kind: "session", sessionId: `research-${String(seq)}` },
         item: null,
+        lane: null,
+        workspace: "shared",
+        merge: null,
+        join: null,
+        agent: null,
         outputs: [],
         answer: null,
         startedAt: "2026-12-18T10:00:00.000Z",
@@ -1972,12 +1977,18 @@ function listsVariantsDoneAndAChoice(): void {
     budget: null,
     budgetReached: false,
     failure: null,
+    worktree: null,
   }));
   const played = {
     round: 0,
     looped: false,
     kept: false,
     item: null,
+    lane: null,
+    workspace: "shared" as const,
+    merge: null,
+    join: null,
+    agent: null,
     keepFailure: null,
   };
   host.taskRuns.mockResolvedValue({

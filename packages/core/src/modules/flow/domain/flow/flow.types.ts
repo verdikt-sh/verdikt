@@ -1,4 +1,8 @@
 import type {
+  MergeStep,
+  SnapshotMergeStep,
+} from "@repo/core/modules/flow/domain/flow/merge.types";
+import type {
   KeepRule,
   VariantStep,
   VariantRules,
@@ -267,7 +271,13 @@ export interface UnknownStep {
   type: string;
 }
 
-export type Step = SkillStep | ScriptStep | AskStep | ChooseStep | UnknownStep;
+export type Step =
+  | SkillStep
+  | ScriptStep
+  | AskStep
+  | ChooseStep
+  | MergeStep
+  | UnknownStep;
 
 export type ScriptPresence = "file" | "link" | "missing" | "other";
 
@@ -330,16 +340,6 @@ export interface Flow {
   definition: FlowDefinition | null;
   problem: FlowProblem | null;
   draft: boolean;
-}
-
-export interface LocalFileChange {
-  path: string;
-  change: "changed" | "new" | "deleted";
-}
-
-export interface LocalFlow {
-  flow: Flow;
-  files: LocalFileChange[];
 }
 
 export type FlowLaunchFrom = "base" | "local";
@@ -434,7 +434,8 @@ export type SnapshotStep =
   | SnapshotSkillStep
   | SnapshotScriptStep
   | SnapshotAskStep
-  | SnapshotChooseStep;
+  | SnapshotChooseStep
+  | SnapshotMergeStep;
 
 export interface FlowSnapshotLaunch {
   permissionMode: SessionPermissionMode;

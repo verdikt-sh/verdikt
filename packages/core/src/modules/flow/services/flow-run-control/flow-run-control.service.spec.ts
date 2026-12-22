@@ -187,6 +187,7 @@ describe("FlowRunControlService", () => {
     expect(target).toEqual({ kind: "session", sessionId: rows[2]?.session_id });
     expect(steps).toHaveBeenCalledWith(SESSION_ID, {
       sessionId: rows[2]?.session_id,
+      laneId: null,
       step: expect.objectContaining({ seq: 2, prompt: "/review add a button" }),
     });
     await expect(flows.runStep({ runId, seq: 2 })).resolves.toMatchObject({
@@ -221,6 +222,7 @@ describe("FlowRunControlService", () => {
     expect(target).toEqual({ kind: "session", sessionId: rows[2]?.session_id });
     expect(steps).toHaveBeenCalledWith(SESSION_ID, {
       sessionId: rows[2]?.session_id,
+      laneId: null,
       step: expect.objectContaining({
         seq: 2,
         prompt: "/implement try the other fix",

@@ -18,6 +18,7 @@ import { FrictionReportedEvent } from "@repo/core/modules/session/domain/session
 import { SessionFileWrittenEvent } from "@repo/core/modules/session/domain/session/session-file-written.event";
 import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
 import { SessionPromptSubmittedEvent } from "@repo/core/modules/session/domain/session/session-prompt-submitted.event";
+import { SessionReplyFailedEvent } from "@repo/core/modules/session/domain/session/session-reply-failed.event";
 import { SessionReplyFinishedEvent } from "@repo/core/modules/session/domain/session/session-reply-finished.event";
 import { SessionSkillCalledEvent } from "@repo/core/modules/session/domain/session/session-skill-called.event";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
@@ -544,6 +545,21 @@ describe("SessionHooksService, with the real receiver", () => {
       await vi.waitFor(() => {
         expect(submitted).toEqual([
           new SessionPromptSubmittedEvent(TASK, STEP_SESSION, 1),
+        ]);
+      });
+    });
+
+    it("says a step's reply failed when the session stops on an error", async () => {
+      const failed: SessionReplyFailedEvent[] = [];
+      bed.events.pipe(ofType(SessionReplyFailedEvent)).subscribe((event) => {
+        failed.push(event);
+      });
+
+      await post("StopFailure");
+
+      await vi.waitFor(() => {
+        expect(failed).toEqual([
+          new SessionReplyFailedEvent(TASK, STEP_SESSION, 1),
         ]);
       });
     });

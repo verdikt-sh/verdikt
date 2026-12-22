@@ -1,0 +1,11 @@
+import type { Flow } from "@repo/core/modules/flow/domain/flow/flow.types";
+
+export interface LocalFileChange {
+  path: string;
+  change: "changed" | "new" | "deleted";
+}
+
+export interface LocalFlow {
+  flow: Flow;
+  files: LocalFileChange[];
+}

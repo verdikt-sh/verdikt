@@ -9,6 +9,10 @@ import {
   ANSWERER_KINDS,
   type ItemValue,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import {
+  MERGE_FAILURES,
+  type MergeReport,
+} from "@repo/core/modules/flow/domain/flow/merge.types";
 import { z } from "zod";
 
 export const STEP_OUTPUTS_JSON = versionedJson<StepOutputs>(
@@ -74,5 +78,41 @@ export const RECORDED_ANSWER_JSON = versionedJson<RecordedAnswer>(
     note: z.string().nullable(),
     script: z.string().nullable(),
     at: z.coerce.date(),
+  }),
+);
+
+const LANE_CONFLICT = z
+  .object({
+    paths: z.array(z.string()),
+    hunks: z.number().int().nonnegative(),
+  })
+  .nullable()
+  .default(null);
+
+export const MERGE_JSON = versionedJson<MergeReport>(
+  z.object({
+    checked: z.array(
+      z.discriminatedUnion("outcome", [
+        z.object({
+          lane: z.string(),
+          outcome: z.literal("merged"),
+          conflict: LANE_CONFLICT,
+        }),
+        z.object({
+          lane: z.string(),
+          outcome: z.literal("conflict"),
+          paths: z.array(z.string()),
+          hunks: z.number().int().nonnegative(),
+          before: z.string(),
+        }),
+        z.object({
+          lane: z.string(),
+          outcome: z.literal("left-out"),
+          conflict: LANE_CONFLICT,
+        }),
+      ]),
+    ),
+    commit: z.string().nullable(),
+    failure: z.enum(MERGE_FAILURES).nullable(),
   }),
 );

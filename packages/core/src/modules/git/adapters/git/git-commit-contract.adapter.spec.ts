@@ -308,7 +308,87 @@ describe.each([
           ours: clashing,
           theirs: winner,
         }),
-      ).toEqual({ kind: "conflict", paths: ["a.txt"] });
+      ).toMatchObject({ kind: "conflict", paths: ["a.txt"] });
+    });
+
+    it("keeps the tree of a merge in conflict, its files carrying both sides between markers", async () => {
+      const repo = await repository({ "a.txt": "a\n", "b.txt": "b\n" });
+      const start = await snapshotOf(repo);
+      await world.write(repo.root, { "a.txt": "theirs\n" });
+      const theirs = await snapshotOf(repo);
+      await world.write(repo.root, { "a.txt": "ours\n", "b.txt": "both\n" });
+      const ours = await snapshotOf(repo);
+
+      const merge = await world.port.mergeTrees({
+        ...repo,
+        base: start,
+        ours,
+        theirs,
+      });
+      if (merge.kind !== "conflict") {
+        throw new Error(`no conflict: ${merge.kind}`);
+      }
+      const commit = await world.port.commitTree({
+        ...repo,
+        tree: merge.tree,
+        parent: ours,
+        message: "conflict",
+      });
+      const blob = await world.port.treeFile({
+        ...repo,
+        commit: commit ?? "",
+        path: "a.txt",
+        maxBytes: 1024,
+      });
+      const text = new TextDecoder().decode(blob?.bytes ?? new Uint8Array());
+
+      expect(merge.paths).toEqual(["a.txt"]);
+      expect(text).toMatch(
+        /^<<<<<<< .*\nours\n=======\ntheirs\n>>>>>>> .*\n$/u,
+      );
+    });
+
+    it("commits a merged tree on a parent without moving HEAD or the index", async () => {
+      const repo = await repository({ "a.txt": "a\n", "b.txt": "b\n" });
+      const head = await world.port.head(repo);
+      const start = await snapshotOf(repo);
+      await world.write(repo.root, { "a.txt": "one\n" });
+      const one = await snapshotOf(repo);
+      await world.port.writeTree({ ...repo, from: one, to: start });
+      await world.write(repo.root, { "b.txt": "two\n" });
+      const two = await snapshotOf(repo);
+      const merge = await world.port.mergeTrees({
+        ...repo,
+        base: start,
+        ours: one,
+        theirs: two,
+      });
+      if (merge.kind !== "merged") {
+        throw new Error(`not merged: ${merge.kind}`);
+      }
+
+      const commit = await world.port.commitTree({
+        ...repo,
+        tree: merge.tree,
+        parent: one,
+        message: "Verdikt merge",
+      });
+
+      expect(
+        await world.port.commitOf({ ...repo, revision: `${commit ?? ""}^` }),
+      ).toBe(one);
+      expect(
+        (
+          await world.port.changesBetween({
+            ...repo,
+            from: one,
+            to: commit ?? "",
+          })
+        )?.map(({ path }) => path),
+      ).toEqual(["b.txt"]);
+      expect(await world.port.head(repo)).toBe(head);
+      expect(world.staged(repo.root)).toEqual([]);
+      expect(await world.read(repo.root, "a.txt")).toBe("a\n");
     });
 
     it("sets refs, and deletes every ref under a prefix and only those", async () => {

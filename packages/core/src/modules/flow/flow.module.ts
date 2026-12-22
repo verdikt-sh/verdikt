@@ -15,6 +15,7 @@ import { CreateFlowFileCommandHandler } from "@repo/core/modules/flow/commands/c
 import { DiscardLocalCommandHandler } from "@repo/core/modules/flow/commands/discard-local/discard-local.command-handler";
 import { DiscardNewFlowCommandHandler } from "@repo/core/modules/flow/commands/discard-new-flow/discard-new-flow.command-handler";
 import { EnterStepOutputCommandHandler } from "@repo/core/modules/flow/commands/enter-step-output/enter-step-output.command-handler";
+import { LeaveLaneOutCommandHandler } from "@repo/core/modules/flow/commands/leave-lane-out/leave-lane-out.command-handler";
 import { NextStepCommandHandler } from "@repo/core/modules/flow/commands/next-step/next-step.command-handler";
 import { OneMoreRoundCommandHandler } from "@repo/core/modules/flow/commands/one-more-round/one-more-round.command-handler";
 import { OpenFlowCommandHandler } from "@repo/core/modules/flow/commands/open-flow/open-flow.command-handler";
@@ -39,9 +40,11 @@ import { NEW_FLOW_REPOSITORY } from "@repo/core/modules/flow/database/new-flow/n
 import { AskedScriptsDomainService } from "@repo/core/modules/flow/domain/services/asked-scripts/asked-scripts.domain-service";
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { FlowInputDomainService } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
+import { FlowJoinDomainService } from "@repo/core/modules/flow/domain/services/flow-join/flow-join.domain-service";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
+import { ForkNestingDomainService } from "@repo/core/modules/flow/domain/services/fork-nesting/fork-nesting.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
 import { RunAgainDomainService } from "@repo/core/modules/flow/domain/services/run-again/run-again.domain-service";
@@ -73,11 +76,15 @@ import { FlowEntryService } from "@repo/core/modules/flow/services/flow-entry/fl
 import { FlowFolderReadService } from "@repo/core/modules/flow/services/flow-folder-read/flow-folder-read.service";
 import { FlowFolderWatchService } from "@repo/core/modules/flow/services/flow-folder-watch/flow-folder-watch.service";
 import { FlowLocalChangesService } from "@repo/core/modules/flow/services/flow-local-changes/flow-local-changes.service";
+import { FlowMergeStepService } from "@repo/core/modules/flow/services/flow-merge-step/flow-merge-step.service";
 import { FlowNewPlaceService } from "@repo/core/modules/flow/services/flow-new-place/flow-new-place.service";
 import { FlowNewService } from "@repo/core/modules/flow/services/flow-new/flow-new.service";
 import { FlowPlaceService } from "@repo/core/modules/flow/services/flow-place/flow-place.service";
 import { FlowRunAgainService } from "@repo/core/modules/flow/services/flow-run-again/flow-run-again.service";
 import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
+import { FlowRunLaneNoticeService } from "@repo/core/modules/flow/services/flow-run-lane-notice/flow-run-lane-notice.service";
+import { FlowRunLaneViewService } from "@repo/core/modules/flow/services/flow-run-lane-view/flow-run-lane-view.service";
+import { FlowRunMergeViewService } from "@repo/core/modules/flow/services/flow-run-merge-view/flow-run-merge-view.service";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
@@ -99,6 +106,7 @@ import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { CoreMcpServerModule } from "@repo/core/modules/mcp-server/mcp-server.module";
 import { CoreOpenInModule } from "@repo/core/modules/open-in/open-in.module";
 import { CoreOrganisationPluginModule } from "@repo/core/modules/organisation-plugin/organisation-plugin.module";
+import { CorePortModule } from "@repo/core/modules/port/port.module";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
 import { CoreSkillModule } from "@repo/core/modules/skill/skill.module";
 import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
@@ -115,6 +123,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     CoreFlowSecretModule,
     CoreMcpServerModule,
     CoreWorktreeModule,
+    CorePortModule,
   ],
   providers: [
     CoreDatabaseModule.provideTables(FLOW_DB),
@@ -139,6 +148,8 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FlowInputDomainService,
     FlowResolutionDomainService,
     SkillStepDomainService,
+    FlowJoinDomainService,
+    ForkNestingDomainService,
     FlowExpansionDomainService,
     SnapshotStepsDomainService,
     ItemOverrideDomainService,
@@ -150,12 +161,16 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FlowService,
     FlowRunNoticeService,
     FlowScriptReadService,
+    FlowMergeStepService,
     FlowScriptStepService,
     FlowStartCheckService,
     FlowRunRecoveryService,
     FlowRunQueueService,
     FlowBudgetService,
     FlowRunViewService,
+    FlowRunLaneViewService,
+    FlowRunLaneNoticeService,
+    FlowRunMergeViewService,
     FlowStepOutputService,
     FlowStepToolsService,
     FlowStepAnswerService,
@@ -197,6 +212,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     PauseRunCommandHandler,
     ResumeRunCommandHandler,
     StopRunCommandHandler,
+    LeaveLaneOutCommandHandler,
     OpenFlowCommandHandler,
     DiscardLocalCommandHandler,
     CreateFlowFileCommandHandler,

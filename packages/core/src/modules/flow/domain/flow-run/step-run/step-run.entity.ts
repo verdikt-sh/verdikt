@@ -5,6 +5,11 @@ import type {
   ItemValue,
   RunStatus,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type {
+  LaneMergeOutcome,
+  MergeReport,
+  ResolveTarget,
+} from "@repo/core/modules/flow/domain/flow/merge.types";
 
 export type StepOutputs = Readonly<Record<string, string>>;
 
@@ -50,6 +55,7 @@ export interface StepRunProps {
   budgetReachedAt: Date | null;
   failure: string | null;
   startCommit: string | null;
+  merge: MergeReport | null;
 }
 
 export interface StartStepRunInput {
@@ -67,6 +73,14 @@ export interface ItemRunInput {
   index: number;
   sessionId: string | null;
   kept: KeptItem | null;
+  at: Date;
+}
+
+export interface ResolveRunInput {
+  runId: string;
+  seq: number;
+  sessionId: string | null;
+  lane: LaneMergeOutcome | null;
   at: Date;
 }
 
@@ -125,6 +139,7 @@ export class StepRunEntity extends Entity<StepRunProps> {
         budgetReachedAt: null,
         failure: null,
         startCommit: null,
+        merge: null,
       },
       createdAt: input.at,
       updatedAt: input.at,
@@ -162,6 +177,59 @@ export class StepRunEntity extends Entity<StepRunProps> {
       item.props.endedAt = kept.endedAt;
     }
     return item;
+  }
+
+  public resolveRun({
+    runId,
+    seq,
+    sessionId,
+    lane,
+    at,
+  }: ResolveRunInput): StepRunEntity {
+    const { stepId, round } = this.props;
+    const step = StepRunEntity.started(
+      { runId, seq, stepId, round, sessionId, args: null, at },
+      { parentSeq: this.props.seq, items: null, item: null },
+    );
+    step.props.merge = {
+      checked: lane === null ? [] : [lane],
+      commit: null,
+      failure: null,
+    };
+    return step;
+  }
+
+  public resolveTarget(): ResolveTarget | null {
+    const { parentSeq, merge } = this.props;
+    if (parentSeq === null || merge === null) {
+      return null;
+    }
+    const lane = merge.checked[0] ?? null;
+    if (lane === null) {
+      return { kind: "review" };
+    }
+    return lane.outcome === "conflict"
+      ? {
+          kind: "resolve",
+          lane: lane.lane,
+          paths: lane.paths,
+          hunks: lane.hunks,
+        }
+      : { kind: "resolve", lane: lane.lane, paths: [], hunks: 0 };
+  }
+
+  public resolveHolds(failure: "markers" | "agent", at: Date): void {
+    if (this.props.merge !== null) {
+      this.props.merge = { ...this.props.merge, failure };
+    }
+    this.holds(at);
+  }
+
+  public reopens(at: Date): void {
+    if (this.props.merge !== null) {
+      this.props.merge = { ...this.props.merge, failure: null };
+    }
+    this.becomes("running", at);
   }
 
   public static idOf(runId: string, seq: number): string {
@@ -242,6 +310,15 @@ export class StepRunEntity extends Entity<StepRunProps> {
 
   public get startCommit(): string | null {
     return this.props.startCommit;
+  }
+
+  public get merge(): MergeReport | null {
+    return this.props.merge;
+  }
+
+  public merged(report: MergeReport, at: Date): void {
+    this.props.merge = report;
+    this.touch(at);
   }
 
   public fails(reason: string, at: Date): void {
@@ -325,6 +402,7 @@ export class StepRunEntity extends Entity<StepRunProps> {
   public reruns(sessionId: string | null, at: Date): void {
     this.props.sessionId = sessionId;
     this.props.failure = null;
+    this.props.merge = null;
     this.becomes("running", at);
   }
 

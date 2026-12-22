@@ -2,13 +2,26 @@ import type {
   OutputType,
   RunStatus,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
-import type { Budget } from "@repo/core/modules/flow/domain/flow/variant.types";
+import type {
+  LaneMerge,
+  MergeFailure,
+  MergePhase,
+} from "@repo/core/modules/flow/domain/flow/merge.types";
+import type {
+  Budget,
+  StepWorkspace,
+} from "@repo/core/modules/flow/domain/flow/variant.types";
 import type { StepTargetResponseDto } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.response.dto";
 
 export interface TaskRunItemResponseDto {
   index: number;
   count: number;
   label: string;
+}
+
+export interface RunLaneResponseDto {
+  worktree: string | null;
+  port: number | null;
 }
 
 export interface RunVariantResponseDto {
@@ -24,6 +37,7 @@ export interface RunVariantResponseDto {
   budget: Budget | null;
   budgetReached: boolean;
   failure: string | null;
+  worktree: string | null;
 }
 
 export interface TaskRunStepResponseDto {
@@ -37,6 +51,34 @@ export interface TaskRunStepResponseDto {
   kept: boolean;
   variants: RunVariantResponseDto[] | null;
   keepFailure: string | null;
+  lane: RunLaneResponseDto | null;
+  workspace: StepWorkspace;
+  merge: RunMergeResponseDto | null;
+  join: "winner" | "all" | null;
+  agent: StepAgentResponseDto | null;
+}
+
+export interface StepAgentResponseDto {
+  does: string;
+  model: string;
+  effort: string;
+}
+
+export interface RunMergeResponseDto {
+  phase: MergePhase;
+  lanes: LaneMerge[];
+  next: { id: string; does: string } | null;
+  failure: MergeFailure | null;
+  resolve: { model: string; effort: string; always: boolean };
+  agent: MergeAgentResponseDto | null;
+}
+
+export interface MergeAgentResponseDto {
+  seq: number;
+  sessionId: string | null;
+  review: boolean;
+  paths: string[];
+  hunks: number;
 }
 
 export interface StepOutputResponseDto {
