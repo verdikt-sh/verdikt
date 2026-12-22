@@ -28,6 +28,8 @@ export type VariantRow = {
   budget: Budget | null;
 };
 
+export type VariantCells = Readonly<Record<string, string>>;
+
 export type BudgetSummary = {
   each: string | null;
   cells: string[] | null;
@@ -99,7 +101,7 @@ export function cellOf(value: AbVariant["value"], column: string): string {
 
 export function newVariantOf(
   columns: readonly string[],
-  cells: Readonly<Record<string, string>>,
+  cells: VariantCells,
 ): CheckedVariant["value"] {
   if (columns.length === 1 && columns[0] === "value") {
     return cells.value ?? "";
@@ -144,7 +146,7 @@ export function addedRows(
     budget,
   }: {
     columns: readonly string[];
-    cells: Readonly<Record<string, string>>;
+    cells: VariantCells;
     budget: Budget | null;
   },
 ): VariantRow[] {
@@ -158,6 +160,26 @@ export function addedRows(
       budget,
     },
   ];
+}
+
+export function isBlankVariant(cells: VariantCells): boolean {
+  return Object.values(cells).every((cell) => cell.trim() === "");
+}
+
+export function withTypedRow(
+  rows: readonly VariantRow[],
+  {
+    cells,
+    ...added
+  }: {
+    columns: readonly string[];
+    cells: VariantCells | null;
+    budget: Budget | null;
+  },
+): VariantRow[] {
+  return cells === null || isBlankVariant(cells)
+    ? [...rows]
+    : addedRows(rows, { ...added, cells });
 }
 
 export function budgetTextOf(budget: Budget | null): string | null {

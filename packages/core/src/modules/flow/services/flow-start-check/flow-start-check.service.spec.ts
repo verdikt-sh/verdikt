@@ -117,6 +117,20 @@ describe("FlowStartCheckService, through FlowService", () => {
     };
   }
 
+  it.each(["/tdd the logout", "fix the logout"])(
+    "asks nothing about a prompt that starts no flow (%s)",
+    async (prompt) => {
+      await expect(prepared(prompt)).resolves.toEqual({
+        flow: null,
+        refused: null,
+        missing: [],
+        questions: [],
+        secrets: [],
+        signIns: [],
+      });
+    },
+  );
+
   it("asks once about a project script never approved, with its content, and about no command it finds", async () => {
     shell.runnables.add("/fake/bin/jq");
 

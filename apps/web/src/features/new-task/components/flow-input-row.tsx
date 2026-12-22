@@ -1,5 +1,5 @@
 import type { FlowInput } from "@repo/sdk";
-import { type ReactNode, useId, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useId } from "react";
 
 import { useClaudeModels } from "~/api/claude-code.queries";
 import { ChoiceMenu } from "~/components/choice-menu";
@@ -21,6 +21,7 @@ import {
   pickedOf,
   toggled,
 } from "~/features/new-task/lib/flow-form";
+import { useVariantRows } from "~/hooks/use-variant-rows";
 import { modelChoicesOf, olderModelChoicesOf } from "~/lib/choices";
 import {
   asksValue,
@@ -28,18 +29,14 @@ import {
   inputNeedLabel,
   inputNeedOf,
 } from "~/lib/flow-input";
-import {
-  addedRows,
-  listedRowsOf,
-  listValueOf,
-  toggledRows,
-  variantColumnsOf,
-  type VariantRow,
-} from "~/lib/run-again";
+import { listedRowsOf, listValueOf } from "~/lib/run-again";
 
 const SWITCH_ON = "true";
 
+const LINE_BREAKS = /\s*[\r\n]+\s*/gu;
+
 type FlowInputRowProps = {
+  id?: string;
   input: FlowInput;
   value: string;
   onChange: (value: string) => void;
@@ -49,7 +46,7 @@ type FlowInputRowProps = {
   note: ReactNode;
 };
 
-type ControlProps = Omit<FlowInputRowProps, "error" | "note"> & {
+type ControlProps = Omit<FlowInputRowProps, "id" | "error" | "note"> & {
   id: string;
   described: string;
   invalid: boolean;
@@ -87,32 +84,41 @@ function ChoiceControl({ input, value, onChange, id }: ControlProps) {
   );
 }
 
-function VariantsControl({ input, onChange }: ControlProps) {
-  const [rows, setRows] = useState(() => listedRowsOf(input.items ?? []));
-  const columns = variantColumnsOf(rows);
-  const changed = (next: VariantRow[]): void => {
-    setRows(next);
-    onChange(listValueOf(next));
-  };
+function submitOnEnter(event: KeyboardEvent<HTMLTextAreaElement>): void {
+  if (
+    event.key !== "Enter" ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.nativeEvent.isComposing
+  ) {
+    return;
+  }
+  event.preventDefault();
+  event.currentTarget.form?.requestSubmit();
+}
+
+function VariantsControl({ input, onChange, id }: ControlProps) {
+  const { table } = useVariantRows({
+    start: () => listedRowsOf(input.items ?? []),
+    budget: input.budget,
+    onChange: (rows) => {
+      onChange(listValueOf(rows));
+    },
+  });
   return (
-    <VariantTable
-      columns={columns}
-      rows={rows}
-      heading="Run"
-      note={
-        <>
-          <span className="font-mono">{input.name}</span> · from the file, edit
-          for this run
-        </>
-      }
-      earlier={null}
-      onToggle={(at) => {
-        changed(toggledRows(rows, at));
-      }}
-      onAdd={(cells) => {
-        changed(addedRows(rows, { columns, cells, budget: input.budget }));
-      }}
-    />
+    <div id={id}>
+      <VariantTable
+        {...table}
+        heading="Run"
+        note={
+          <>
+            <span className="font-mono">{input.name}</span> · from the file,
+            edit for this run
+          </>
+        }
+        earlier={null}
+      />
+    </div>
   );
 }
 
@@ -174,9 +180,25 @@ function Control(props: ControlProps) {
       <Textarea
         {...shared}
         text="body"
+        className="max-h-80"
         placeholder={defaultOf(input) ?? undefined}
         onChange={(event) => {
           onChange(event.target.value);
+        }}
+      />
+    );
+  }
+  if (control === "text" && !input.suggests) {
+    return (
+      <Textarea
+        {...shared}
+        text="body"
+        rows={1}
+        size="line"
+        autoComplete="off"
+        onKeyDown={submitOnEnter}
+        onChange={(event) => {
+          onChange(event.target.value.replace(LINE_BREAKS, " "));
         }}
       />
     );
@@ -215,8 +237,14 @@ function Control(props: ControlProps) {
   );
 }
 
-export function FlowInputRow({ error, note, ...props }: FlowInputRowProps) {
-  const id = useId();
+export function FlowInputRow({
+  id: given,
+  error,
+  note,
+  ...props
+}: FlowInputRowProps) {
+  const own = useId();
+  const id = given ?? own;
   const { input } = props;
   if (controlOf(input) === "variants") {
     return (

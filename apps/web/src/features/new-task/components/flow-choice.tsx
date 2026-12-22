@@ -4,6 +4,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
 import { useFlow } from "~/api/flow.queries";
 import { PageSection } from "~/components/app-shell/page";
+import { ErrorLine } from "~/components/error-line";
 import { LocalCopyBadge } from "~/components/local-copy-badge";
 import { RunFrom } from "~/components/run-from";
 import { Button } from "~/components/ui/button";
@@ -21,7 +22,11 @@ import {
   FlowNotLoaded,
   FlowPreview,
 } from "~/features/new-task/components/flow-preview";
-import { continueLabelOf, launchFromOf } from "~/lib/flow-launch-from";
+import {
+  continueLabelOf,
+  launchFromOf,
+  launchProblemOf,
+} from "~/lib/flow-launch-from";
 import { stepCountOf } from "~/lib/flow-node";
 import { NO_FLOW } from "~/lib/new-task-search";
 
@@ -97,11 +102,15 @@ function ContinueWith({ flow, from }: { flow: FlowDetail; from: LaunchFrom }) {
       <Kbd tone="on-primary">↵</Kbd>
     </>
   );
-  if (!flow.launchable) {
+  const problem = launchProblemOf(flow, from);
+  if (problem !== null) {
     return (
-      <Button size="sm" disabled>
-        {label}
-      </Button>
+      <>
+        <Button size="sm" disabled>
+          {label}
+        </Button>
+        <ErrorLine id="flow-launch-problem" text={problem} />
+      </>
     );
   }
   return (
@@ -114,15 +123,14 @@ function ContinueWith({ flow, from }: { flow: FlowDetail; from: LaunchFrom }) {
 }
 
 function PickedFlow({
-  id,
+  read: { flow, loading, failed },
   from,
   onFromChange,
 }: {
-  id: string;
+  read: ReturnType<typeof useFlow>;
   from: LaunchFrom;
   onFromChange: (from: LaunchFrom) => void;
 }) {
-  const { flow, loading, failed } = useFlow(id);
   if (flow === null) {
     return loading ? null : <FlowNotLoaded failed={failed} />;
   }
@@ -172,17 +180,27 @@ export function FlowChoice({
     from: "base",
   });
   const from = chosen.id === picked ? chosen.from : "base";
+  const read = useFlow(picked === NO_FLOW ? null : picked);
   const continueOnEnter = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Enter" || event.nativeEvent.isComposing) {
       return;
     }
-    const flow = flows.find((candidate) => candidate.id === picked);
-    if (picked === NO_FLOW || flow?.launchable === true) {
+    if (picked === NO_FLOW) {
       event.preventDefault();
-      onContinue(
-        picked,
-        flow === undefined ? "base" : launchFromOf(flow, from),
-      );
+      onContinue(NO_FLOW, "base");
+      return;
+    }
+    const listed = flows.find((candidate) => candidate.id === picked);
+    const flow =
+      read.flow ??
+      (listed === undefined ? null : { ...listed, localChanges: null });
+    if (flow === null) {
+      return;
+    }
+    const launched = launchFromOf(flow, from);
+    if (launchProblemOf(flow, launched) === null) {
+      event.preventDefault();
+      onContinue(picked, launched);
     }
   };
   return (
@@ -231,7 +249,7 @@ export function FlowChoice({
           <NoFlowPicked />
         ) : (
           <PickedFlow
-            id={picked}
+            read={read}
             from={from}
             onFromChange={(next) => {
               setChosen({ id: picked, from: next });

@@ -31,9 +31,9 @@ export const PREFERENCES_LOAD: LoadCodes = {
   failed: "PREFERENCES.NOT_LOADED",
 };
 
-export const TOO_LONG = messageOf("PROMPT.TOO_LONG", {
-  limit: formatCount(PROMPT_MAX_LENGTH),
-});
+export const PROMPT_LIMIT = formatCount(PROMPT_MAX_LENGTH);
+
+export const TOO_LONG = messageOf("PROMPT.TOO_LONG", { limit: PROMPT_LIMIT });
 
 export function isTooLong(prompt: string): boolean {
   return prompt.trim().length > PROMPT_MAX_LENGTH;

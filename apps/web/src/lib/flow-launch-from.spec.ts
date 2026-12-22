@@ -5,6 +5,7 @@ import {
   continueLabelOf,
   filesDiffer,
   launchFromOf,
+  launchProblemOf,
   localNoteOf,
   offersLocal,
   runSourceOf,
@@ -32,6 +33,22 @@ it("runs a flow only the working tree has from there, and otherwise what was cho
   );
   expect(launchFromOf({ local: CHANGED }, "base")).toBe("base");
   expect(launchFromOf({ local: CHANGED }, "local")).toBe("local");
+});
+
+it("tells why the version launched cannot start, the local copy's own reason when it is launched", () => {
+  const flow = {
+    local: CHANGED,
+    problem: "The base is broken.",
+    localChanges: {
+      files: [],
+      stepCount: 1,
+      problem: null,
+      problemDetail: null,
+    },
+  };
+
+  expect(launchProblemOf(flow, "base")).toBe("The base is broken.");
+  expect(launchProblemOf(flow, "local")).toBeNull();
 });
 
 it("names the version on the button and the files a local launch takes", () => {

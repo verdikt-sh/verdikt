@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useRef } from "react";
 
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -17,8 +17,10 @@ import {
 import {
   budgetSummaryOf,
   cellOf,
-  type VariantRow,
+  isBlankVariant,
   runNumberLabel,
+  type VariantCells,
+  type VariantRow,
 } from "~/lib/run-again";
 
 type VariantTableProps = {
@@ -27,9 +29,74 @@ type VariantTableProps = {
   heading: string | null;
   note: ReactNode;
   earlier: number | null;
+  typed: VariantCells | null;
   onToggle: (at: number) => void;
-  onAdd: (cells: Record<string, string>) => void;
+  onType: (cells: VariantCells) => void;
+  onAdd: (cells: VariantCells) => void;
 };
+
+function NewVariantRow({
+  columns,
+  cells,
+  withBudget,
+  onType,
+  onAdd,
+}: Pick<VariantTableProps, "columns" | "onType" | "onAdd"> & {
+  cells: VariantCells;
+  withBudget: boolean;
+}) {
+  const first = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    first.current?.focus();
+  }, []);
+  const addOnEnter = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (
+      event.key !== "Enter" ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.nativeEvent.isComposing
+    ) {
+      return;
+    }
+    event.preventDefault();
+    if (!isBlankVariant(cells)) {
+      onAdd(cells);
+    }
+  };
+  return (
+    <TableRow>
+      <TableCell>
+        <span className="sr-only">New variant</span>
+      </TableCell>
+      {columns.map((column, index) => (
+        <TableCell key={column}>
+          <Input
+            aria-label={`New variant ${column}`}
+            ref={index === 0 ? first : undefined}
+            value={cells[column] ?? ""}
+            onKeyDown={addOnEnter}
+            onChange={(event) => {
+              onType({ ...cells, [column]: event.target.value });
+            }}
+          />
+        </TableCell>
+      ))}
+      {withBudget ? <TableCell /> : null}
+      <TableCell className="text-right">
+        <Button
+          size="xs"
+          variant="outline"
+          disabled={isBlankVariant(cells)}
+          onClick={() => {
+            onAdd(cells);
+          }}
+        >
+          Add
+        </Button>
+      </TableCell>
+    </TableRow>
+  );
+}
 
 export function VariantTable({
   columns,
@@ -37,11 +104,20 @@ export function VariantTable({
   heading,
   note,
   earlier,
+  typed,
   onToggle,
+  onType,
   onAdd,
 }: VariantTableProps) {
-  const [adding, setAdding] = useState<Record<string, string> | null>(null);
   const budget = budgetSummaryOf(rows);
+  const opener = useRef<HTMLButtonElement>(null);
+  const added = useRef(false);
+  useEffect(() => {
+    if (typed === null && added.current) {
+      added.current = false;
+      opener.current?.focus();
+    }
+  }, [typed]);
   return (
     <section aria-label="Variants" className="flex flex-col gap-1.5">
       <FieldTitle className="items-baseline">
@@ -97,49 +173,28 @@ export function VariantTable({
               </TableCell>
             </TableRow>
           ))}
-          {adding === null ? null : (
-            <TableRow>
-              <TableCell>
-                <span className="sr-only">New variant</span>
-              </TableCell>
-              {columns.map((column) => (
-                <TableCell key={column}>
-                  <Input
-                    aria-label={`New variant ${column}`}
-                    value={adding[column] ?? ""}
-                    onChange={(event) => {
-                      setAdding({ ...adding, [column]: event.target.value });
-                    }}
-                  />
-                </TableCell>
-              ))}
-              {budget.cells === null ? null : <TableCell />}
-              <TableCell className="text-right">
-                <Button
-                  size="xs"
-                  variant="outline"
-                  disabled={Object.values(adding).every(
-                    (cell) => cell.trim() === "",
-                  )}
-                  onClick={() => {
-                    onAdd(adding);
-                    setAdding(null);
-                  }}
-                >
-                  Add
-                </Button>
-              </TableCell>
-            </TableRow>
+          {typed === null ? null : (
+            <NewVariantRow
+              columns={columns}
+              cells={typed}
+              withBudget={budget.cells !== null}
+              onType={onType}
+              onAdd={(cells) => {
+                added.current = true;
+                onAdd(cells);
+              }}
+            />
           )}
         </TableBody>
       </Table>
-      {adding === null ? (
+      {typed === null ? (
         <Button
+          ref={opener}
           size="xs"
           variant="ghost-muted"
           className="self-start"
           onClick={() => {
-            setAdding({});
+            onType({});
           }}
         >
           <Plus aria-hidden="true" />

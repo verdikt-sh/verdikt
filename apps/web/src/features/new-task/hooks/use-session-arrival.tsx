@@ -28,6 +28,7 @@ type Asked = { check: StartCheck; arrival: SessionArrival };
 
 type Arrive = {
   arrive: (arrival: SessionArrival) => void;
+  starting: boolean;
   dialog: ReactNode;
 };
 
@@ -55,10 +56,19 @@ export function useSessionArrival(): Arrive {
   const settle = useFlowSignInSettled();
   const [asked, setAskedState] = useState<Asked | null>(null);
   const [signingIn, setSigningIn] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
   const shown = useRef<Asked | null>(null);
+  const underWay = useRef<SessionArrival | null>(null);
   const setAsked = (next: Asked | null): void => {
     shown.current = next;
     setAskedState(next);
+  };
+
+  const over = (arrival: SessionArrival): void => {
+    if (underWay.current === arrival && shown.current === null) {
+      underWay.current = null;
+      setStarting(false);
+    }
   };
 
   const openLanding = async ({
@@ -132,9 +142,19 @@ export function useSessionArrival(): Arrive {
       openThenSend(arrival);
       return;
     }
-    flowArrival(arrival, arrival.flow).catch((error: unknown) => {
-      failed(arrival, error);
-    });
+    if (underWay.current !== null) {
+      arrival.refused.restore();
+      return;
+    }
+    underWay.current = arrival;
+    setStarting(true);
+    flowArrival(arrival, arrival.flow)
+      .catch((error: unknown) => {
+        failed(arrival, error);
+      })
+      .finally(() => {
+        over(arrival);
+      });
   };
 
   const trusted = async ({ check, arrival }: Asked): Promise<void> => {
@@ -174,25 +194,34 @@ export function useSessionArrival(): Arrive {
     await sendThenOpen(arrival);
   };
 
+  const dropped = ({ arrival }: Asked): void => {
+    setAsked(null);
+    over(arrival);
+    arrival.refused.restore();
+  };
+
   return {
     arrive,
+    starting,
     dialog:
       asked === null ? null : (
         <FlowScriptsTrustDialog
           check={asked.check}
           onTrust={() => {
             setAsked(null);
-            trusted(asked).catch((error: unknown) => {
-              failed(asked.arrival, error);
-            });
+            trusted(asked)
+              .catch((error: unknown) => {
+                failed(asked.arrival, error);
+              })
+              .finally(() => {
+                over(asked.arrival);
+              });
           }}
           onCancel={() => {
-            setAsked(null);
-            asked.arrival.refused.restore();
+            dropped(asked);
           }}
           onAddSecret={() => {
-            setAsked(null);
-            asked.arrival.refused.restore();
+            dropped(asked);
           }}
           signingIn={signingIn}
           onSignIn={(server) => {
@@ -203,6 +232,7 @@ export function useSessionArrival(): Arrive {
               })
               .finally(() => {
                 setSigningIn(null);
+                over(asked.arrival);
               });
           }}
         />

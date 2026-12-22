@@ -14,7 +14,7 @@ import { PromptStage } from "~/features/new-task/components/prompt-stage";
 import { useComposer } from "~/features/new-task/hooks/use-composer";
 import { useSessionArrival } from "~/features/new-task/hooks/use-session-arrival";
 import { typedIn } from "~/features/new-task/lib/composer";
-import { startsAFlow } from "~/features/new-task/lib/skill-tokens";
+import { mayStartAFlow } from "~/features/new-task/lib/skill-tokens";
 import { useDraft, useDraftActions } from "~/features/new-task/stores/draft";
 import { useChosenRepo } from "~/hooks/use-chosen-repo";
 import { useClose } from "~/hooks/use-close";
@@ -27,6 +27,7 @@ type Started = { start: NewTask; flow: boolean; restore: () => void };
 
 type Launch = {
   launch: (started: Started) => void;
+  starting: boolean;
   dialog: React.ReactNode;
 };
 
@@ -42,9 +43,10 @@ export function NewTaskContainer() {
 }
 
 function useLaunch(back: () => void): Launch {
-  const { arrive, dialog } = useSessionArrival();
+  const { arrive, starting, dialog } = useSessionArrival();
   const createTask = useCreateTask();
   return {
+    starting,
     dialog,
     launch: ({ start, flow, restore }) => {
       arrive({
@@ -132,7 +134,7 @@ function ChoiceScreen({
 
 function FlowFormScreen({ id, from }: { id: string; from: LaunchFrom }) {
   const navigate = useNavigate();
-  const { launch, dialog } = useLaunch(() => {
+  const { launch, starting, dialog } = useLaunch(() => {
     void navigate({ to: "/new-task", search: { flow: id }, replace: true });
   });
   return (
@@ -140,6 +142,7 @@ function FlowFormScreen({ id, from }: { id: string; from: LaunchFrom }) {
       <FlowForm
         id={id}
         from={from}
+        starting={starting}
         onLaunch={(start) => {
           launch({ start, flow: true, restore: () => undefined });
         }}
@@ -196,7 +199,7 @@ function NewTaskForm({ chip, settle }: { chip: boolean; settle: boolean }) {
       draft.clear();
       launch({
         start,
-        flow: startsAFlow(start.prompt, composer.flows.flows),
+        flow: mayStartAFlow(start.prompt, composer.flows),
         restore: () => {
           draft.restore(prompt);
         },

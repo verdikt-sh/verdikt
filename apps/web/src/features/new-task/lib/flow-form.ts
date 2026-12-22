@@ -1,6 +1,8 @@
 import type { FilledInputs, FlowDetail, FlowInput, InputType } from "@repo/sdk";
 
+import { isTooLong, PROMPT_LIMIT } from "~/features/new-task/lib/composer";
 import { asksValue, defaultOf } from "~/lib/flow-input";
+import { formatCount } from "~/lib/format";
 import { messageOf } from "~/lib/messages";
 import { listedRowsOf, listValueOf } from "~/lib/run-again";
 
@@ -38,6 +40,9 @@ const SWITCH_OFF = "false";
 
 export function controlOf(input: FlowInput): FormControl {
   const [type] = input.types;
+  if (input.types.includes("prompt")) {
+    return "textarea";
+  }
   if (input.types.length !== 1 || type === undefined) {
     return "text";
   }
@@ -79,34 +84,63 @@ export function initialValuesOf({
   );
 }
 
-function missingReasonOf(
-  { token, input }: { token: string; input: FlowInput },
-  value: string,
-): string | null {
-  if (asksValue(input) && value === "") {
-    return messageOf("FLOW_FORM.MISSING", {
-      flow: token,
-      input: labelOf(input),
-    }).text;
-  }
-  return controlOf(input) === "variants" && value === listValueOf([])
-    ? messageOf("FLOW_FORM.NO_VARIANT", { flow: token }).text
-    : null;
+function valueOf(values: FormValues, { name }: FlowInput): string {
+  return (values[name] ?? "").trim();
+}
+
+function reasonsOf(
+  inputs: readonly FlowInput[],
+  reasonOf: (input: FlowInput) => string | null,
+): FormValues {
+  return Object.fromEntries(
+    inputs.flatMap((input) => {
+      const reason = reasonOf(input);
+      return reason === null ? [] : [[input.name, reason]];
+    }),
+  );
 }
 
 export function missingOf(
   { token, inputs }: Pick<FlowDetail, "token" | "inputs">,
   values: FormValues,
 ): FormValues {
-  return Object.fromEntries(
-    inputs.flatMap((input) => {
-      const reason = missingReasonOf(
-        { token, input },
-        (values[input.name] ?? "").trim(),
-      );
-      return reason === null ? [] : [[input.name, reason]];
-    }),
+  return reasonsOf(inputs, (input) =>
+    asksValue(input) && valueOf(values, input) === ""
+      ? messageOf("FLOW_FORM.MISSING", { flow: token, input: labelOf(input) })
+          .text
+      : null,
   );
+}
+
+function boundsReasonOf(
+  { min, max }: Pick<FlowInput, "min" | "max">,
+  value: number,
+): string | null {
+  if (max !== null && value > max) {
+    return messageOf("FLOW_FORM.AT_MOST", { max: formatCount(max) }).text;
+  }
+  return min !== null && value < min
+    ? messageOf("FLOW_FORM.AT_LEAST", { min: formatCount(min) }).text
+    : null;
+}
+
+export function refusedOf(
+  inputs: readonly FlowInput[],
+  values: FormValues,
+): FormValues {
+  return reasonsOf(inputs, (input) => {
+    const value = valueOf(values, input);
+    const control = controlOf(input);
+    if (control === "variants" && value === listValueOf([])) {
+      return messageOf("FLOW_FORM.NO_VARIANT").text;
+    }
+    if (isTooLong(value)) {
+      return messageOf("FLOW_FORM.TOO_LONG", { limit: PROMPT_LIMIT }).text;
+    }
+    return control === "number" && value !== ""
+      ? boundsReasonOf(input, Number(value))
+      : null;
+  });
 }
 
 export function filledOf(

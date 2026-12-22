@@ -1,6 +1,8 @@
 import {
   foreachPicked,
   foreachSchema,
+  noWorkspaceProblem,
+  WORKSPACE_KEY,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-foreach.schema";
 import {
   routeOf,
@@ -37,6 +39,7 @@ export const workflowStepSchema = z.strictObject({
 });
 
 const WORKFLOW_STEP_REFUSED_KEYS = [
+  { key: WORKSPACE_KEY, problem: noWorkspaceProblem("workflow") },
   {
     key: "session",
     problem: "a workflow: step starts a new conversation and takes no session:",

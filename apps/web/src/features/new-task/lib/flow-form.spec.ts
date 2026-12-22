@@ -7,6 +7,7 @@ import {
   initialValuesOf,
   labelOf,
   missingOf,
+  refusedOf,
   toggled,
 } from "~/features/new-task/lib/flow-form";
 
@@ -51,6 +52,10 @@ describe("controlOf", () => {
 
   it("gives a flow input of several types a text box that takes either", () => {
     expect(controlOf(input({ types: ["url", "text"] }))).toBe("text");
+  });
+
+  it("gives a flow input that also takes a prompt a box of several lines", () => {
+    expect(controlOf(input({ types: ["url", "prompt"] }))).toBe("textarea");
   });
 
   it("gives a choice without options a text box", () => {
@@ -138,23 +143,50 @@ describe("missingOf", () => {
   });
 });
 
-describe("missingOf, a list of variants", () => {
-  it("names a list whose variants are all unchecked, even when it is optional", () => {
+describe("refusedOf", () => {
+  it.each([
+    [{ min: null, max: 5 }, "6", "5 at most."],
+    [{ min: 1, max: null }, "0", "1 at least."],
+    [{ min: 1, max: 5 }, "6", "5 at most."],
+  ])(
+    "says the bounds %j of a number as soon as it leaves them",
+    (bounds, value, reason) => {
+      const rounds = input({ name: "rounds", types: ["number"], ...bounds });
+
+      expect(refusedOf([rounds], { rounds: value })).toEqual({
+        rounds: reason,
+      });
+    },
+  );
+
+  it("accepts a number at its bounds, and one left empty", () => {
+    const rounds = input({ name: "rounds", types: ["number"], min: 1, max: 5 });
+
+    expect(refusedOf([rounds], { rounds: "5" })).toEqual({});
+    expect(refusedOf([rounds], { rounds: "1" })).toEqual({});
+    expect(refusedOf([rounds], { rounds: "" })).toEqual({});
+  });
+
+  it("asks for one variant when all are unchecked, even when the list is optional", () => {
     const variants = input({
       name: "variants",
       types: ["list"],
       default: "careful\nterse",
     });
 
-    expect(
-      missingOf({ token: "/ship", inputs: [variants] }, { variants: "[]" }),
-    ).toEqual({ variants: "/ship has no variant to run. Check at least one." });
-    expect(
-      missingOf(
-        { token: "/ship", inputs: [variants] },
-        { variants: '["terse"]' },
-      ),
-    ).toEqual({});
+    expect(refusedOf([variants], { variants: "[]" })).toEqual({
+      variants: "Check at least one variant.",
+    });
+    expect(refusedOf([variants], { variants: '["terse"]' })).toEqual({});
+  });
+
+  it("says the limit of a text over 100,000 characters", () => {
+    const goal = input({ name: "goal" });
+
+    expect(refusedOf([goal], { goal: "a".repeat(100_000) })).toEqual({});
+    expect(refusedOf([goal], { goal: "a".repeat(100_001) })).toEqual({
+      goal: "100,000 characters at most. Put the rest in a file.",
+    });
   });
 });
 

@@ -104,12 +104,17 @@ export function localDraftOf(
   return flow !== undefined && isLocalDraft(flow) ? flow.name : null;
 }
 
-export function startsAFlow(
+export function mayStartAFlow(
   prompt: string,
-  flows: readonly Pick<FlowSummary, "name">[],
+  {
+    flows,
+    listed,
+  }: { flows: readonly Pick<FlowSummary, "name">[]; listed: boolean },
 ): boolean {
   const name = LEADING_TOKEN.exec(prompt.trimStart())?.[1];
-  return flows.some((flow) => flow.name === name);
+  return (
+    name !== undefined && (!listed || flows.some((flow) => flow.name === name))
+  );
 }
 
 function skillOf(word: string, names: ReadonlySet<string>): string | null {
