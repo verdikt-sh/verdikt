@@ -639,7 +639,13 @@ const FORMATTED = threadOf([
   },
 ]);
 
-it("renders a comment's inline Markdown as a document does, and edits its source", () => {
+function typed(text: string): HTMLElement {
+  return screen.getByText((_, element) => element?.textContent === text, {
+    selector: "[data-slot=input-group-mirror] > span",
+  });
+}
+
+it("renders a comment's inline Markdown as a document does, and edits its source, styled as it is typed", () => {
   render(
     cardOf({ docKey: "task\nformatted.md", expanded: true, thread: FORMATTED }),
   );
@@ -660,6 +666,8 @@ it("renders a comment's inline Markdown as a document does, and edits its source
   expect(screen.getByRole("textbox", { name: "Edit comment" })).toHaveValue(
     "Rename `ad_legal_notice_not_accepted`, **now**, _see_ [the spec](https://example.com/spec)",
   );
+  expect(typed("`ad_legal_notice_not_accepted`")).toHaveClass("bg-muted");
+  expect(typed("_see_")).toHaveClass("italic");
 });
 
 it("keeps a collapsed card's links as text, so Tab never lands under its cover", () => {

@@ -50,7 +50,7 @@ function skillNames(page: Page): Locator {
 }
 
 function skillMarks(page: Page): Locator {
-  return page.locator("[data-slot=prompt-field-mirror] [data-skill]");
+  return page.locator("[data-slot=input-group-mirror] [data-skill]");
 }
 
 async function addPlatform(
@@ -293,7 +293,7 @@ test("a known skill is marked in the prompt, a path or an unknown name is not, a
         "/create-plan Rate limit, /unknown /Users/me/tdd from ~/Downloads/x.md ";
       await expect(prompt(page)).toHaveValue(DRAFT);
       await expect(skillMarks(page)).toHaveText(["/create-plan"]);
-      await expect(page.locator("[data-slot=prompt-field-mirror]")).toHaveText(
+      await expect(page.locator("[data-slot=input-group-mirror]")).toHaveText(
         `${DRAFT}\u200B`,
         { useInnerText: false },
       );
@@ -380,7 +380,7 @@ test("the text behind the prompt has the prompt's metrics and breaks its lines a
         .evaluate((root) => {
           const field = root.querySelector("textarea");
           const mirror = root.querySelector<HTMLElement>(
-            "[data-slot=prompt-field-mirror]",
+            "[data-slot=input-group-mirror]",
           );
           if (field === null || mirror === null) {
             throw new Error("expected the prompt and the text behind it");

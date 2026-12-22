@@ -348,7 +348,7 @@ it("highlights a row the mouse moves over, not one that opened under a resting m
   expect(prompt).toHaveFocus();
 });
 
-const MIRROR = "[data-slot=prompt-field-mirror]";
+const MIRROR = "[data-slot=input-group-mirror]";
 
 function marks(): string[] {
   return screen

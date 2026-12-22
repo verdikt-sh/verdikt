@@ -61,6 +61,94 @@ const LONG = [
   ]).flat(),
 ].join("\n");
 const INLINE_WIDTH = 448;
+const STYLED = [
+  "Rename `sessionCount` to **activeSessions** here, the _old_ name hides",
+  "closed ones; ~~drop it~~, see [the notes](https://example.com/notes)",
+  "and **leave `count` _alone_** while **this stays open",
+].join(" ");
+
+type FieldMirror = {
+  metrics: Record<string, string>[];
+  lines: { field: number; mirror: number; lineHeight: number };
+  widths: { field: number; mirror: number };
+  drift: number;
+};
+
+function measureFieldMirror(composer: Locator): Promise<FieldMirror> {
+  return composer.evaluate((root) => {
+    const field = root.querySelector("textarea");
+    const mirror = root.querySelector<HTMLElement>(
+      "[data-slot=input-group-mirror]",
+    );
+    if (field === null || mirror === null) {
+      throw new Error("expected the field and the text behind it");
+    }
+    const charRects = (element: HTMLElement, count: number): DOMRect[] => {
+      const rects: DOMRect[] = [];
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (
+        let node = walker.nextNode();
+        node !== null && rects.length < count;
+        node = walker.nextNode()
+      ) {
+        const length = node.textContent?.length ?? 0;
+        for (let at = 0; at < length && rects.length < count; at += 1) {
+          const range = document.createRange();
+          range.setStart(node, at);
+          range.setEnd(node, at + 1);
+          rects.push(range.getBoundingClientRect());
+        }
+      }
+      return rects;
+    };
+    const plain = mirror.cloneNode(false);
+    if (!(plain instanceof HTMLElement)) throw new Error("no plain copy");
+    plain.textContent = mirror.textContent;
+    mirror.after(plain);
+    const count = field.value.length;
+    const styled = charRects(mirror, count);
+    const typed = charRects(plain, count);
+    plain.remove();
+    const drift = Math.max(
+      ...styled.map((rect, index) => {
+        const other = typed[index];
+        return other === undefined
+          ? Number.POSITIVE_INFINITY
+          : Math.max(
+              Math.abs(rect.left - other.left),
+              Math.abs(rect.top - other.top),
+            );
+      }),
+    );
+    const metrics = [field, mirror].map((element) => {
+      const style = getComputedStyle(element);
+      return {
+        fontFamily: style.fontFamily,
+        fontSize: style.fontSize,
+        fontWeight: style.fontWeight,
+        lineHeight: style.lineHeight,
+        letterSpacing: style.letterSpacing,
+        padding: style.padding,
+        borderWidth: style.borderWidth,
+        whiteSpace: style.whiteSpace,
+        overflowWrap: style.overflowWrap,
+      };
+    });
+    mirror.style.bottom = "auto";
+    const lines = {
+      field: field.scrollHeight,
+      mirror: mirror.offsetHeight,
+      lineHeight: Number.parseFloat(getComputedStyle(field).lineHeight),
+    };
+    mirror.style.bottom = "";
+    return {
+      metrics,
+      lines,
+      widths: { field: field.clientWidth, mirror: mirror.clientWidth },
+      drift: styled.length === count ? drift : Number.POSITIVE_INFINITY,
+    };
+  });
+}
 
 test.afterEach(() => {
   cleanCreatedTasks();
@@ -222,6 +310,64 @@ test("selecting a passage, Comment and a reply create a highlighted thread, and 
             })),
         )
         .toEqual([{ text: "by key.", first: true }]);
+    },
+    { env: fakeClaude() },
+  );
+});
+
+test("the comment field styles inline Markdown as it is typed, markers faded, and every character stays under the caret across wrapped lines, light and dark", async () => {
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await page.setViewportSize(WINDOW);
+      const { taskFolder } = await createTask(app, page, "Style a comment");
+      writeTaskDocument(taskFolder, "plan.md", PLAN);
+      const shown = await openDocument(page, "plan.md");
+      await selectPassage(page, {
+        scope: paragraph(shown, "We throttle"),
+        from: "throttle",
+        to: "token",
+      });
+      await selectionBubble(page).click();
+      const composer = commentComposer(page);
+      const field = composer.getByRole("textbox", { name: "Comment" });
+      await expect(field).toBeFocused();
+
+      await page.keyboard.type(STYLED);
+
+      const mirror = composer.locator("[data-slot=input-group-mirror]");
+      await expect(mirror.locator("span.italic").first()).toHaveText("_old_");
+      await expect(mirror.locator("span.line-through")).toHaveText(
+        "~~drop it~~",
+      );
+      await expect(mirror).toContainText("**this stays open");
+      await expect(field).toHaveCSS("color", "rgba(0, 0, 0, 0)");
+      for (const theme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: theme });
+        await expect(page.locator("html.dark")).toHaveCount(
+          theme === "dark" ? 1 : 0,
+        );
+        const measured = await measureFieldMirror(composer);
+        expect(measured.metrics[1]).toEqual(measured.metrics[0]);
+        expect(measured.widths.mirror).toBe(measured.widths.field);
+        expect(measured.lines.field).toBeGreaterThan(
+          3 * measured.lines.lineHeight,
+        );
+        expect(measured.lines.mirror).toBe(measured.lines.field);
+        expect(measured.drift).toBeLessThan(0.5);
+        await field.evaluate((element) => {
+          if (element instanceof HTMLTextAreaElement) {
+            const start = element.value.indexOf("activeSessions");
+            element.setSelectionRange(start, start + "activeSessions".length);
+          }
+        });
+        await test.info().attach(`comment-field-${theme}`, {
+          body: await composer.screenshot({ caret: "initial" }),
+          contentType: "image/png",
+        });
+      }
+      await page.emulateMedia({ colorScheme: "light" });
     },
     { env: fakeClaude() },
   );
