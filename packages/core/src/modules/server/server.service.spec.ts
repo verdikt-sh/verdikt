@@ -464,6 +464,18 @@ describe("ServerService", () => {
       },
     );
 
+    it("disconnects a kept session a check found reachable, but not one opened in this launch", async () => {
+      const { service: connected } = await connectedThenRelaunched();
+      await connected.check(ORG);
+      expect(await connected.connection(ORG).then(linkOf)).toBe("reachable");
+      await expect(connected.disconnectUnlessOpened(ORG)).resolves.toBe(true);
+      await expect(connected.connection(ORG)).resolves.toBeNull();
+
+      await connected.connect(CONNECT_INPUT);
+      await expect(connected.disconnectUnlessOpened(ORG)).resolves.toBe(false);
+      await expect(connected.connection(ORG)).resolves.not.toBeNull();
+    });
+
     it("calls the link reachable again once a check succeeds", async () => {
       const { service } = await connectedThenRelaunched();
       await script({ answers: "unreachable" });
@@ -1231,6 +1243,31 @@ describe("ServerService", () => {
       return booted;
     }
 
+    it("says a session stays unreadable beside the one that signed in, until the keychain reads them all", async () => {
+      await (await boot()).service.connect(CONNECT_INPUT);
+      const { service, server } = await boot();
+      server.organisations.set("https://verdikt.contoso.dev", CONTOSO);
+      const reading = vi.spyOn(cipher, "decrypt").mockResolvedValueOnce(null);
+      await service.connect(CONTOSO_INPUT);
+      reading.mockResolvedValue(null);
+
+      await expect(service.sessionState()).resolves.toBe("signed-in");
+      await expect(service.hasUnreadableSession()).resolves.toBe(true);
+
+      reading.mockRestore();
+      await expect(service.hasUnreadableSession()).resolves.toBe(false);
+      await expect(service.connections()).resolves.toHaveLength(2);
+    });
+
+    it("says no session is unreadable before Connect, nor once every session was read", async () => {
+      const { service } = await boot();
+      await expect(service.hasUnreadableSession()).resolves.toBe(false);
+
+      await service.connect(CONNECT_INPUT);
+
+      await expect(service.hasUnreadableSession()).resolves.toBe(false);
+    });
+
     it("keeps one connection per organisation, and finds both after a relaunch", async () => {
       await bothConnected();
 
@@ -1273,6 +1310,24 @@ describe("ServerService", () => {
       await expect(service.connections()).resolves.toMatchObject([
         { orgId: ORG },
       ]);
+    });
+
+    it("ends at a check the session of a server that now answers for another organisation, and keeps the other one", async () => {
+      const { service, server } = await bothConnected();
+      server.organisations.set("https://verdikt.northwind.dev", {
+        organisationId: "0193f5a0-7c1e-7a00-8000-00000000fab0",
+        organisation: "Fabrikam",
+      });
+
+      await service.check(ORG);
+
+      expect(server.calls.at(-1)).toMatch(/^signOut /);
+      await expect(service.connections()).resolves.toMatchObject([
+        { orgId: CONTOSO.organisationId, session: { organisation: "Contoso" } },
+      ]);
+      await expect((await boot()).service.connections()).resolves.toMatchObject(
+        [{ orgId: CONTOSO.organisationId }],
+      );
     });
 
     it("keeps the first organisation connected when Connect joins another one", async () => {

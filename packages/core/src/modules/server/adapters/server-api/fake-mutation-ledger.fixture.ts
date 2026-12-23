@@ -13,18 +13,17 @@ import type {
 
 const PARENT_NOT_FOUND = "SYNC.PARENT_NOT_FOUND";
 
+const NOT_OWNER = "SYNC.NOT_OWNER";
+
 const BLOB_NOT_FOUND = "SYNC.BLOB_NOT_FOUND";
 
 interface Client {
+  owner: string;
   lastMutationId: number;
   refusals: Map<number, string>;
 }
 
 interface Organisation {
-  tasks: Set<string>;
-  threads: Set<string>;
-  comments: Set<string>;
-  documents: Set<string>;
   reached: number;
   journal: Map<string, SyncChange>;
   watchers: Set<PokeListener>;
@@ -49,6 +48,29 @@ const TABLES: Record<SyncMutation["name"], SyncTable> = {
   "taskActivity.save": "task_activity",
 };
 
+interface Written {
+  mutation: SyncMutation;
+  owner: string;
+}
+
+const PARENTS: Partial<
+  Record<SyncMutation["name"], { table: SyncTable; key: string }>
+> = {
+  "commentThread.save": { table: "task", key: "taskId" },
+  "comment.save": { table: "comment_thread", key: "threadId" },
+  "document.save": { table: "task", key: "taskId" },
+  "taskActivity.save": { table: "task", key: "id" },
+};
+
+const ATTACHED_BY_OWNER: ReadonlySet<SyncMutation["name"]> = new Set([
+  "document.save",
+  "taskActivity.save",
+]);
+
+function isSeenBy(row: SyncChange["row"], owner: string): boolean {
+  return row.owner === owner || row.visibility === "organization";
+}
+
 function idOf(mutation: SyncMutation): string {
   const id = mutation.args.id;
   return typeof id === "string" ? id : "";
@@ -62,37 +84,20 @@ export class FakeMutationLedger {
 
   public push({ orgId, owner, batch }: FakeWrite): PushAnswer {
     const organisation = this.organisationOf(orgId);
-    const client = this.clientOf(batch.clientId);
+    const client = this.clientOf(batch.clientId, owner);
     const results: PushedMutation[] = [];
     for (const mutation of batch.mutations) {
-      if (mutation.id <= client.lastMutationId) {
-        const code = client.refusals.get(mutation.id) ?? null;
-        results.push({
-          id: mutation.id,
-          outcome: code === null ? "already-applied" : "refused",
-          code,
-        });
-        continue;
-      }
-      if (mutation.id !== client.lastMutationId + 1) {
+      if (mutation.id > client.lastMutationId + 1) {
         return {
           kind: "out-of-order",
           lastMutationId: client.lastMutationId,
         };
       }
-      const code =
-        this.missingBlob(orgId, mutation) ?? this.apply(organisation, mutation);
-      client.lastMutationId = mutation.id;
-      if (code === null) {
-        this.record(organisation, { mutation, owner });
-      } else {
-        client.refusals.set(mutation.id, code);
-      }
-      results.push({
-        id: mutation.id,
-        outcome: code === null ? "applied" : "refused",
-        code,
-      });
+      results.push(
+        mutation.id <= client.lastMutationId
+          ? this.seen(client, mutation.id)
+          : this.transact(orgId, { client, mutation }),
+      );
     }
     return {
       kind: "pushed",
@@ -157,9 +162,41 @@ export class FakeMutationLedger {
     };
   }
 
+  private seen(client: Client, id: number): PushedMutation {
+    const code = client.refusals.get(id) ?? null;
+    return {
+      id,
+      outcome: code === null ? "already-applied" : "refused",
+      code,
+    };
+  }
+
+  private transact(
+    orgId: string | null,
+    { client, mutation }: { client: Client; mutation: SyncMutation },
+  ): PushedMutation {
+    const organisation = this.organisationOf(orgId);
+    const written = { mutation, owner: client.owner };
+    const code =
+      this.missingParent(organisation, written) ??
+      this.missingBlob(orgId, mutation) ??
+      this.anotherOwner(organisation, written);
+    client.lastMutationId = mutation.id;
+    if (code === null) {
+      this.record(organisation, written);
+    } else {
+      client.refusals.set(mutation.id, code);
+    }
+    return {
+      id: mutation.id,
+      outcome: code === null ? "applied" : "refused",
+      code,
+    };
+  }
+
   private record(
     organisation: Organisation,
-    { mutation, owner }: { mutation: SyncMutation; owner: string },
+    { mutation, owner }: Written,
   ): void {
     organisation.reached += 1;
     const table = TABLES[mutation.name];
@@ -177,7 +214,7 @@ export class FakeMutationLedger {
 
   private resolved(
     thread: SyncChange | undefined,
-    { mutation, owner }: { mutation: SyncMutation; owner: string },
+    { mutation, owner }: Written,
   ): SyncChange["row"] {
     const { resolvedAt, updatedAt } = mutation.args;
     return {
@@ -188,40 +225,43 @@ export class FakeMutationLedger {
     };
   }
 
-  private apply(organisation: Organisation, mutation: SyncMutation) {
-    const { args } = mutation;
-    if (mutation.name === "task.save") {
-      organisation.tasks.add(idOf(mutation));
+  private missingParent(
+    { journal }: Organisation,
+    { mutation, owner }: Written,
+  ): string | null {
+    if (mutation.name === "commentThread.resolve") {
+      const thread = journal.get(`comment_thread:${idOf(mutation)}`)?.row;
+      return thread !== undefined &&
+        isSeenBy(thread, owner) &&
+        (thread.deletedAt ?? null) === null
+        ? null
+        : PARENT_NOT_FOUND;
+    }
+    const parent = PARENTS[mutation.name];
+    if (parent === undefined) {
       return null;
     }
-    if (mutation.name === "taskActivity.save") {
-      return organisation.tasks.has(idOf(mutation)) ? null : PARENT_NOT_FOUND;
-    }
-    if (mutation.name === "commentThread.resolve") {
-      return organisation.threads.has(idOf(mutation)) ? null : PARENT_NOT_FOUND;
-    }
-    const [parents, parent, rows] =
-      mutation.name === "comment.save"
-        ? [organisation.threads, args.threadId, organisation.comments]
-        : [
-            organisation.tasks,
-            args.taskId,
-            this.childrenOf(organisation, mutation),
-          ];
-    if (typeof parent !== "string" || !parents.has(parent)) {
+    const row = journal.get(
+      `${parent.table}:${String(mutation.args[parent.key])}`,
+    )?.row;
+    if (row === undefined || !isSeenBy(row, owner)) {
       return PARENT_NOT_FOUND;
     }
-    rows.add(idOf(mutation));
-    return null;
+    return ATTACHED_BY_OWNER.has(mutation.name) && row.owner !== owner
+      ? NOT_OWNER
+      : null;
   }
 
-  private childrenOf(
-    organisation: Organisation,
-    mutation: SyncMutation,
-  ): Set<string> {
-    return mutation.name === "document.save"
-      ? organisation.documents
-      : organisation.threads;
+  private anotherOwner(
+    { journal }: Organisation,
+    { mutation, owner }: Written,
+  ): string | null {
+    const row = journal.get(`${TABLES[mutation.name]}:${idOf(mutation)}`)?.row;
+    return mutation.name === "commentThread.resolve" ||
+      row === undefined ||
+      row.owner === owner
+      ? null
+      : NOT_OWNER;
   }
 
   private missingBlob(
@@ -238,12 +278,15 @@ export class FakeMutationLedger {
       : null;
   }
 
-  private clientOf(clientId: string): Client {
+  private clientOf(clientId: string, owner: string): Client {
     const known = this.clients.get(clientId);
     if (known !== undefined) {
+      if (known.owner !== owner) {
+        throw new Error("SYNC.CLIENT_NOT_YOURS");
+      }
       return known;
     }
-    const client: Client = { lastMutationId: 0, refusals: new Map() };
+    const client: Client = { owner, lastMutationId: 0, refusals: new Map() };
     this.clients.set(clientId, client);
     return client;
   }
@@ -254,10 +297,6 @@ export class FakeMutationLedger {
       return known;
     }
     const organisation: Organisation = {
-      tasks: new Set(),
-      threads: new Set(),
-      comments: new Set(),
-      documents: new Set(),
       reached: 0,
       journal: new Map(),
       watchers: new Set(),

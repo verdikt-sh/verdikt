@@ -42,4 +42,41 @@ describe("KeyedQueue", () => {
     await expect(failed).rejects.toThrow("disk full");
     await expect(next).resolves.toBe("next");
   });
+
+  it("holds the work asked while the second of a key runs, once the first has ended", async () => {
+    const queue = new KeyedQueue();
+    const order: string[] = [];
+    const gates = new Map(
+      ["first", "second", "third"].map((name) => [
+        name,
+        Promise.withResolvers<void>(),
+      ]),
+    );
+    const ask = (name: string): Promise<void> =>
+      queue.run("a", async () => {
+        order.push(`${name} starts`);
+        await gates.get(name)?.promise;
+        order.push(`${name} ends`);
+      });
+    const first = ask("first");
+    const second = ask("second");
+    gates.get("first")?.resolve();
+    await first;
+    await new Promise(setImmediate);
+
+    const third = ask("third");
+    await new Promise(setImmediate);
+    gates.get("third")?.resolve();
+    gates.get("second")?.resolve();
+    await Promise.all([second, third]);
+
+    expect(order).toEqual([
+      "first starts",
+      "first ends",
+      "second starts",
+      "second ends",
+      "third starts",
+      "third ends",
+    ]);
+  });
 });

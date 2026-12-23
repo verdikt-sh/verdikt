@@ -8,6 +8,7 @@ import {
   TASK_ACTIVITY_REPOSITORY,
   type TaskActivityRepositoryPort,
 } from "@repo/core/modules/task-activity/database/task-activity/task-activity.repository.port";
+import { TaskActivityAggregate } from "@repo/core/modules/task-activity/domain/task-activity/task-activity.aggregate";
 import { ACTIVITY_THROTTLE_MS } from "@repo/core/modules/task-activity/services/task-activity-recorder/task-activity-recorder.service";
 import { TaskActivityService } from "@repo/core/modules/task-activity/task-activity.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
@@ -66,6 +67,31 @@ function activityOutbox(bed: TeamBed): SyncOutbox {
     throw new Error("no task activity outbox");
   }
   return outbox;
+}
+
+function saveActivity(
+  bed: TeamBed,
+  { index, owner, at }: { index: number; owner: string; at: string },
+): Promise<void> {
+  return bed.module
+    .get<TaskActivityRepositoryPort>(TASK_ACTIVITY_REPOSITORY)
+    .save(
+      TaskActivityAggregate.record({
+        taskId: documentTaskId(index),
+        orgId: TEAM_ORG,
+        owner,
+        visibility: "organization",
+        shared: {
+          flow: null,
+          sessions: 1,
+          working: 0,
+          needsInput: 0,
+          failed: 0,
+          unread: 0,
+        },
+        at: new Date(at),
+      }),
+    );
 }
 
 async function createMyTask(bed: TeamBed): Promise<void> {
@@ -246,6 +272,17 @@ describe("TaskActivityService, on SQLite", () => {
     });
     const [entry] = await outbox.outboxPage(ME, 10);
     expect(entry?.args).toMatchObject({ id: documentTaskId(1), sessions: 1 });
+  });
+
+  it("uploads an activity changed at the very instant the last upload started", async () => {
+    await boot([TASK_ACTIVITY_FEATURE]);
+    await connectTeam(bed);
+    const outbox = activityOutbox(bed);
+    await saveActivity(bed, { index: 1, owner: TEAM_ME, at: PULLED });
+
+    await expect(
+      outbox.uploadCount({ ...ME, since: new Date(PULLED) }),
+    ).resolves.toBe(1);
   });
 
   it("queues the removal of the activity of a task I delete", async () => {

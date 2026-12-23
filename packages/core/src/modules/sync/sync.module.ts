@@ -32,6 +32,7 @@ import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outbo
 import { SyncPokeService } from "@repo/core/modules/sync/services/sync-poke/sync-poke.service";
 import { SyncProgressService } from "@repo/core/modules/sync/services/sync-progress/sync-progress.service";
 import { SyncPullService } from "@repo/core/modules/sync/services/sync-pull/sync-pull.service";
+import { SyncPushService } from "@repo/core/modules/sync/services/sync-push/sync-push.service";
 import { SyncRefusalService } from "@repo/core/modules/sync/services/sync-refusal/sync-refusal.service";
 import { SyncRestoreService } from "@repo/core/modules/sync/services/sync-restore/sync-restore.service";
 import { SyncRunnersService } from "@repo/core/modules/sync/services/sync-runners/sync-runners.service";
@@ -100,6 +101,7 @@ export class CoreSyncModule {
         SyncDocumentCarryService,
         SyncPokeService,
         SyncRunnersService,
+        SyncPushService,
         SyncLeaveService,
         SyncHolderService,
         SyncMoveService,

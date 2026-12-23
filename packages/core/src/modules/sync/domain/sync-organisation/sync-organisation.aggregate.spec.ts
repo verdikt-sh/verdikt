@@ -59,6 +59,21 @@ describe("SyncOrganisationAggregate", () => {
     expect(organisation.detachedAt).toEqual(LATER);
   });
 
+  it("uploads from the instant it began to detach when that detach was cut short", () => {
+    const organisation = attached();
+    organisation.restamped(ATTACHED_AT, { tasks: 0, documents: 0 });
+    organisation.uploadFinished(ATTACHED_AT);
+
+    organisation.detaching(ATTACHED_AT);
+    organisation.detaching(LATER);
+
+    expect(organisation.attached).toBe(true);
+    expect(organisation.stage).toBe("restamping");
+    organisation.detach(LATER);
+    organisation.reattach(LATER);
+    expect(organisation.uploadSince).toEqual(ATTACHED_AT);
+  });
+
   it("detaches when it starts leaving, and keeps when the leave started", () => {
     const organisation = attached();
 
@@ -284,5 +299,99 @@ describe("SyncOrganisationAggregate", () => {
       tasks: { sent: 0, total: 0 },
       documents: { sent: 0, total: 0 },
     });
+  });
+
+  it("uploads what is not deleted the first time, then what changed since it left, and everything with its deletions while no upload has finished", () => {
+    const organisation = attached();
+    expect(organisation.uploadSince).toBeNull();
+
+    organisation.detach(ATTACHED_AT);
+    organisation.reattach(LATER);
+    expect(organisation.uploadSince).toEqual(new Date(0));
+
+    organisation.uploadFinished(LATER);
+    organisation.detach(LATER);
+    organisation.reattach(LATER);
+    expect(organisation.uploadSince).toEqual(LATER);
+  });
+
+  describe("the numbers left unanswered", () => {
+    it("trusts a number that only ever carried the same write", () => {
+      const organisation = attached();
+
+      expect(organisation.sending([{ id: 1, write: "a" }])).toBe(true);
+      expect(organisation.sending([{ id: 1, write: "a" }])).toBe(false);
+
+      expect(organisation.doubts({ id: 1, write: "a" })).toBe(false);
+      expect(organisation.doubts({ id: 1, write: "b" })).toBe(true);
+    });
+
+    it("goes on doubting a number that carried two writes, whichever it carries again", () => {
+      const organisation = attached();
+      organisation.sending([{ id: 1, write: "a" }]);
+
+      expect(organisation.sending([{ id: 1, write: "b" }])).toBe(true);
+      expect(organisation.sending([{ id: 1, write: "a" }])).toBe(false);
+
+      expect(organisation.doubts({ id: 1, write: "a" })).toBe(true);
+      expect(organisation.doubts({ id: 1, write: "b" })).toBe(true);
+    });
+
+    it("forgets only the numbers the server reached, since an older push may still give out the others", () => {
+      const organisation = attached();
+      organisation.sending([
+        { id: 1, write: "a" },
+        { id: 2, write: "b" },
+      ]);
+
+      organisation.realign(1);
+
+      expect(organisation.lastMutationId).toBe(1);
+      expect(organisation.unanswered).toEqual([{ id: 2, write: "b" }]);
+    });
+
+    it("doubts every number of a row an older version wrote, until the server answers once", () => {
+      const organisation = new SyncOrganisationAggregate({
+        id: "client-1",
+        props: {
+          ...NORTHWIND,
+          attached: true,
+          stage: "live",
+          upload: null,
+          lastMutationId: 4,
+          unanswered: null,
+          cursor: 0,
+          lastSyncedAt: null,
+          detachedAt: null,
+          leavingAt: null,
+        },
+        createdAt: ATTACHED_AT,
+        updatedAt: ATTACHED_AT,
+      });
+      const write = { id: 5, write: "a" };
+
+      expect(organisation.sending([write])).toBe(false);
+      expect(organisation.unanswered).toBeNull();
+      expect(organisation.doubts(write)).toBe(true);
+
+      organisation.realign(5);
+
+      expect(organisation.unanswered).toEqual([]);
+    });
+  });
+
+  it.each<[string, (organisation: SyncOrganisationAggregate) => void]>([
+    ["an attachment again", (row) => row.reattach(LATER)],
+    ["the end of an upload", (row) => row.uploadFinished(LATER)],
+    ["a push", (row) => row.pushed(1, LATER)],
+    ["a sync", (row) => row.synced(LATER)],
+    ["a pull", (row) => row.pulled(1, LATER)],
+    ["a detachment", (row) => row.detach(LATER)],
+  ])("is dated by %s", (_change, change) => {
+    const organisation = attached();
+
+    change(organisation);
+
+    expect(organisation.updatedAt).toEqual(LATER);
   });
 });

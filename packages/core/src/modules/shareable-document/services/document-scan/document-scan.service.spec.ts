@@ -1,13 +1,17 @@
 import { createHash } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 
+import { ofType } from "@nestjs/cqrs";
 import type { SyncOutbox } from "@repo/core/libs/sync/sync-outbox";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import {
   DOCUMENT_REPOSITORY,
   type DocumentRepositoryPort,
 } from "@repo/core/modules/shareable-document/database/document/document.repository.port";
+import { DocumentSavedEvent } from "@repo/core/modules/shareable-document/domain/document/document-saved.event";
 import { DocumentFilesService } from "@repo/core/modules/shareable-document/services/document-files/document-files.service";
 import { DocumentScanService } from "@repo/core/modules/shareable-document/services/document-scan/document-scan.service";
+import { DocumentSourceService } from "@repo/core/modules/shareable-document/services/document-source/document-source.service";
 import type { DocumentSaveArgs } from "@repo/core/modules/shareable-document/shareable-document.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import {
@@ -198,6 +202,76 @@ describe("DocumentScanService", () => {
     expect((await rows()).map(({ path }) => path.split("/").at(-1))).toEqual([
       "task.md",
     ]);
+  });
+
+  it("holds a scan asked while the one before it still runs, though an earlier one has ended", async () => {
+    await connect();
+    const source = bed.module.get(DocumentSourceService);
+    const files = source.files.bind(source);
+    const second = Promise.withResolvers<void>();
+    const reading = vi.spyOn(source, "files").mockImplementation((task) => {
+      const asked = reading.mock.calls.length;
+      return asked === 2 ? second.promise.then(() => files(task)) : files(task);
+    });
+    const first = bed.shareable.scan(TASK_ID);
+    const held = bed.shareable.scan(TASK_ID);
+    await first;
+    await vi.waitFor(() => {
+      expect(reading).toHaveBeenCalledTimes(2);
+    });
+
+    const last = bed.shareable.scan(TASK_ID);
+    await delay(20);
+
+    expect(reading).toHaveBeenCalledTimes(2);
+    second.resolve();
+    await Promise.all([held, last]);
+    expect(reading).toHaveBeenCalledTimes(3);
+  });
+
+  it("says a task's documents were saved once per scan that wrote one", async () => {
+    await connect();
+    const saved: string[] = [];
+    const following = bed.events
+      .pipe(ofType(DocumentSavedEvent))
+      .subscribe(({ taskId }) => {
+        saved.push(taskId);
+      });
+
+    await bed.shareable.scan(TASK_ID);
+    expect(saved).toEqual([TASK_ID]);
+
+    await bed.shareable.scan(TASK_ID);
+    expect(saved).toEqual([TASK_ID]);
+    following.unsubscribe();
+  });
+
+  it("sends again the documents it is told to forget, of every task they belong to", async () => {
+    await connect();
+    await bed.createTask({ index: 2, title: "Fix the logout", orgId: ORG_ID });
+    bed.disk.writeFile({
+      path: `${bed.taskFolderOf("fix-the-logout")}/plan.md`,
+      content: "# Plan",
+      at: EARLIER,
+    });
+    const scanBoth = async (): Promise<void> => {
+      await bed.shareable.scan(TASK_ID);
+      await bed.shareable.scan(documentTaskId(2));
+    };
+    await scanBoth();
+    const sent = await queued();
+    await outbox(0).acknowledge(
+      { orgId: ORG_ID, owner: OWNER },
+      sent.map(({ args, revision }) => ({ id: args.id, revision })),
+    );
+    const ids = sent.map(({ args }) => args.id);
+
+    await bed.module.get(DocumentScanService).forget(ids);
+    await scanBoth();
+
+    const again = (await queued()).map(({ args }) => args.id);
+    expect(new Set(sent.map(({ args }) => args.taskId)).size).toBe(2);
+    expect(new Set(again)).toEqual(new Set(ids));
   });
 
   it("finishes the scan a new task started before the app closes", async () => {
@@ -434,6 +508,34 @@ describe("DocumentScanService", () => {
     expect(rescan.mock.calls).toEqual(
       refused.slice(0, 4).map((taskId) => [taskId]),
     );
+  });
+
+  it("shares a file the new settings keep when they change while the task is scanned", async () => {
+    await connect();
+    await bed.shareable.follow(ORG_ID, WITHOUT_PDF);
+    writeBytes({ name: "spec.pdf", bytes: PDF });
+    const reading = Promise.withResolvers<void>();
+    const read = Promise.withResolvers<void>();
+    const readFile = bed.disk.readFile.bind(bed.disk);
+    vi.spyOn(bed.disk, "readFile").mockImplementation(async (input) => {
+      if (input.maxBytes > 0) {
+        reading.resolve();
+        await read.promise;
+      }
+      return readFile(input);
+    });
+    const scanned = bed.shareable.scan(TASK_ID);
+    await reading.promise;
+
+    await bed.shareable.follow(ORG_ID, DEFAULT_DOCUMENT_SETTINGS);
+    read.resolve();
+    await scanned;
+    await bed.shareable.scan(TASK_ID);
+
+    expect(Object.keys(await live()).toSorted()).toEqual([
+      "spec.pdf",
+      "task.md",
+    ]);
   });
 
   it("shares a file it held back for its size once the settings raise the limit", async () => {

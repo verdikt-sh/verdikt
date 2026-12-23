@@ -175,14 +175,14 @@ export class TaskService implements OnApplicationBootstrap {
   }
 
   public retitlePickedUp(taskId: string, title: string): Promise<void> {
-    return this.pickUps.retitle(taskId, title);
+    return this.list.followMemberTitle(taskId, title);
   }
 
   public followPickedUpFolder(
     taskId: string,
     taskFolder: string,
   ): Promise<void> {
-    return this.pickUps.followFolder(taskId, taskFolder);
+    return this.list.followMemberFolder(taskId, taskFolder);
   }
 
   public followMemberTask(
@@ -236,8 +236,12 @@ export class TaskService implements OnApplicationBootstrap {
     return this.organisations.moveToOrganisation(input);
   }
 
+  public forgetPickedUp(orgId: string): Promise<void> {
+    return this.list.forgetPickedUp(orgId);
+  }
+
   public async leaveOrganisation(orgId: string, to: TaskOwner): Promise<void> {
-    await this.pickUps.leaveOrganisation(orgId);
+    await this.forgetPickedUp(orgId);
     await this.organisations.returnToPersonal({ orgId, taskIds: null, to });
   }
 

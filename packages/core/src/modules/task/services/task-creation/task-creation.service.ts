@@ -46,6 +46,7 @@ import {
   TASK_LIST,
   type TaskListPort,
 } from "@repo/core/modules/task/services/task-list/task-list.port";
+import { TaskOrganisationService } from "@repo/core/modules/task/services/task-organisation/task-organisation.service";
 import {
   type LockedCopiesProvider,
   WorktreeService,
@@ -76,7 +77,6 @@ interface TaskStart {
 interface StartedTask {
   task: TaskAggregate;
   attached: ReadonlySet<string>;
-  at: Date;
 }
 
 interface TaskFinish {
@@ -100,6 +100,7 @@ export class TaskCreationService {
     @Inject(TASK_REPOSITORY) private readonly tasks: TaskRepositoryPort,
     @Inject(PICKED_UP_TASK_REPOSITORY)
     private readonly pickedUp: PickedUpTaskRepositoryPort,
+    private readonly organisations: TaskOrganisationService,
     private readonly repos: RepoService,
     private readonly worktrees: WorktreeService,
     private readonly preferences: PreferenceService,
@@ -162,7 +163,7 @@ export class TaskCreationService {
         ? { session: await this.sessions.create(newSession), flowStep: null }
         : await this.flows.createSession(newSession, launch);
     const keepTask = async () => {
-      await this.tasks.save(task);
+      await this.organisations.saveNew(task, props.orgId);
       saved();
     };
     const place = { taskId: task.id, repoId: repo.id };
@@ -373,11 +374,11 @@ export class TaskCreationService {
       ownership,
       at,
     });
-    return { task, attached, at };
+    return { task, attached };
   }
 
   private async finished(
-    { task, attached, at }: StartedTask,
+    { task, attached }: StartedTask,
     { repo, worktree, session, flowStep }: TaskFinish,
   ): Promise<CreateTaskResponseDto> {
     if (repo !== null) {
@@ -386,7 +387,7 @@ export class TaskCreationService {
     const kept =
       worktree.branch === null
         ? task
-        : await this.keptOnBranch(task, { branch: worktree.branch, at });
+        : await this.keptOnBranch(task, worktree.branch);
     return {
       ...this.#mapper.toResponse(kept, {
         orgId: TaskAggregate.spaceOf(kept.orgId, attached),
@@ -399,13 +400,10 @@ export class TaskCreationService {
 
   private async keptOnBranch(
     task: TaskAggregate,
-    { branch, at }: { branch: string; at: Date },
+    branch: string,
   ): Promise<TaskAggregate> {
     try {
-      const stored = (await this.tasks.getById(task.id)) ?? task;
-      stored.onBranch(branch, at);
-      await this.tasks.save(stored);
-      return stored;
+      return (await this.list.keepBranch(task.id, branch)) ?? task;
     } catch (error) {
       this.logger.error("the branch of a new task could not be kept", {
         err: error,

@@ -79,6 +79,8 @@ export class DocumentRepository implements DocumentRepositoryPort {
         .values(all.map((document) => this.#mapper.toPersistence(document)))
         .onConflict((conflict) =>
           conflict.column("id").doUpdateSet((update) => ({
+            org_id: update.ref("excluded.org_id"),
+            owner: update.ref("excluded.owner"),
             updated_at: update.ref("excluded.updated_at"),
             deleted_at: update.ref("excluded.deleted_at"),
             content_hash: update.ref("excluded.content_hash"),
@@ -128,6 +130,8 @@ export class DocumentRepository implements DocumentRepositoryPort {
       .values(documents.map((document) => this.#mapper.toPersistence(document)))
       .onConflict((conflict) =>
         conflict.column("id").doUpdateSet((update) => ({
+          org_id: update.ref("excluded.org_id"),
+          owner: update.ref("excluded.owner"),
           updated_at: update.ref("excluded.updated_at"),
           deleted_at: update.ref("excluded.deleted_at"),
           content_hash: update.ref("excluded.content_hash"),

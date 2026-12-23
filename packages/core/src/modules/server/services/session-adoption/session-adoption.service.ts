@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { KeyedQueue } from "@repo/core/libs/async/keyed-queue";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import {
   SERVER_API_PORT,
@@ -30,11 +31,19 @@ export interface HolderSource {
   holdersOf(orgId: string): Promise<readonly string[]>;
 }
 
+interface SessionOpening {
+  key: SessionKey;
+  session: ServerSession;
+  mark: number;
+  orgId: string;
+}
+
 const NO_HOLDERS: HolderSource = { holdersOf: () => Promise.resolve([]) };
 
 @Injectable()
 export class SessionAdoptionService {
   private source: HolderSource = NO_HOLDERS;
+  private readonly opening = new KeyedQueue();
 
   public constructor(
     @Inject(SERVER_API_PORT) private readonly api: ServerApiPort,
@@ -52,6 +61,15 @@ export class SessionAdoptionService {
     this.source = source;
   }
 
+  public disconnectUnlessOpened(orgId: string): Promise<boolean> {
+    return this.opening.run(orgId, () =>
+      this.calls.disconnect(
+        orgId,
+        () => this.registry.peek(orgId)?.openedInThisLaunch === true,
+      ),
+    );
+  }
+
   public async adopt(key: SessionKey): Promise<{ orgId: string }> {
     const mark = this.registry.mark();
     const session = await this.signedIn(key);
@@ -62,6 +80,18 @@ export class SessionAdoptionService {
         "The server did not name its organisation",
       );
     }
+    await this.opening.run(orgId, () =>
+      this.opened({ key, session, mark, orgId }),
+    );
+    return { orgId };
+  }
+
+  private async opened({
+    key,
+    session,
+    mark,
+    orgId,
+  }: SessionOpening): Promise<void> {
     const states = await this.registry.all();
     if (
       states.some((s) => s.orgId !== orgId && s.session.origin === key.origin)
@@ -85,13 +115,7 @@ export class SessionAdoptionService {
       kept: { session, incompatibility: null },
       current: () => !this.registry.touchedSince(orgId, mark),
       onKept: () => {
-        const state = this.registry.put({
-          orgId,
-          session,
-          incompatibility: null,
-        });
-        state.link = "reachable";
-        state.checkedInThisLaunch = Promise.resolve();
+        this.registry.open(orgId, session);
         this.features.follow(orgId, session.origin);
         this.calls.announceChange(orgId);
       },
@@ -112,7 +136,6 @@ export class SessionAdoptionService {
       this.calls.signOutLater(previous.session, "the replaced session");
     }
     await this.preferences.set("currentOrganisation", orgId);
-    return { orgId };
   }
 
   private async otherHolder(

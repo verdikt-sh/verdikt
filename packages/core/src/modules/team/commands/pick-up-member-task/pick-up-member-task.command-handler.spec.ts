@@ -1,16 +1,20 @@
 import {
+  mkdir,
   mkdtemp,
   readdir,
   readFile,
   realpath,
   rm,
   stat,
+  writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
+import { setImmediate } from "node:timers/promises";
 
 import { ofType } from "@nestjs/cqrs";
 import { ProcessService } from "@repo/core/modules/process/process.service";
+import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { CoreScriptModule } from "@repo/core/modules/script/script.module";
 import type { ScriptName } from "@repo/core/modules/script/script.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -22,6 +26,8 @@ import {
 } from "@repo/core/modules/task/task.service";
 import { PickUpMemberTaskCommand } from "@repo/core/modules/team/commands/pick-up-member-task/pick-up-member-task.command";
 import { PutDownMemberTaskCommand } from "@repo/core/modules/team/commands/put-down-member-task/put-down-member-task.command";
+import { LockedCopiesService } from "@repo/core/modules/team/services/locked-copies/locked-copies.service";
+import { MemberDocumentService } from "@repo/core/modules/team/services/member-document/member-document.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
   type FakeScripts,
@@ -39,6 +45,7 @@ import {
   pullTheirs,
   shelveTheirDocument,
   startTheirSession,
+  TEAM_ORG,
   type TeamBed,
   THEIR_SESSION,
   theirDocument,
@@ -46,7 +53,15 @@ import {
   theirTaskId,
   turnTheirTask,
 } from "@repo/core/test-utils/team-testing";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockInstance,
+  vi,
+} from "vitest";
 
 const PLAN = "# Their plan\n\nShip the sync.\n";
 
@@ -80,12 +95,21 @@ async function listedIds(bed: TeamBed): Promise<string[]> {
   return tasks.map(({ taskId }) => taskId);
 }
 
+async function writeMine(worktree: string): Promise<string> {
+  const mine = join(worktree, ".verdikt/tasks", basename(worktree));
+  await mkdir(mine, { recursive: true });
+  await writeFile(join(mine, "task.md"), "My prompt");
+  await writeFile(join(mine, "notes.md"), "My notes");
+  return mine;
+}
+
 describe("PickUpMemberTaskCommand", () => {
   let directory: string;
   let bed: TeamBed;
 
   afterEach(async () => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
     await bed.module.close();
     await rm(directory, { recursive: true, force: true });
   });
@@ -98,6 +122,56 @@ describe("PickUpMemberTaskCommand", () => {
     );
     bed = await bootTeam({ directory, overrides });
     await connectTeam(bed);
+  }
+
+  function whilePickingUp(pull: () => Promise<void>): void {
+    const repos = bed.module.get(RepoService);
+    const get = repos.get.bind(repos);
+    vi.spyOn(repos, "get").mockImplementationOnce(async (id) => {
+      await pull();
+      await setImmediate();
+      return get(id);
+    });
+  }
+
+  function sharedPlan(text: string): Promise<Record<string, unknown>> {
+    return shelveTheirDocument(bed, {
+      index: 1,
+      text,
+      path: ".verdikt/tasks/ship-the-sync/plan.md",
+    });
+  }
+
+  function lastTexts(): Record<string, string> {
+    const write = fakeLockedCopiesDiskOf(bed.module).writes.at(-1);
+    return Object.fromEntries(
+      (write?.content.files ?? []).map(({ path, content }) => [
+        path,
+        new TextDecoder().decode(content),
+      ]),
+    );
+  }
+
+  async function sharedIn(folder: string | null): Promise<void> {
+    await pullTheirs(bed, {
+      tasks: [theirTask(1)],
+      documents:
+        folder === null
+          ? []
+          : [
+              await shelveTheirDocument(bed, {
+                index: 1,
+                text: PLAN,
+                path: `.verdikt/tasks/${folder}/plan.md`,
+              }),
+            ],
+    });
+  }
+
+  async function leaveOrganisation(): Promise<void> {
+    await bed.module
+      .get(TaskService)
+      .leaveOrganisation(TEAM_ORG, { orgId: "local", owner: "me" });
   }
 
   async function repoIdOf(
@@ -458,6 +532,156 @@ describe("PickUpMemberTaskCommand", () => {
     expect(fakeLockedCopiesDiskOf(bed.module).writes).toHaveLength(written);
   });
 
+  describe("changed by its member while I pick it up", () => {
+    const LATER = "2026-11-05T09:00:00.000Z";
+
+    function whileMakingTheWorktree(pull: () => Promise<void>): void {
+      const add = bed.git.addWorktree.bind(bed.git);
+      vi.spyOn(bed.git, "addWorktree").mockImplementationOnce(async (input) => {
+        await pull();
+        await settledCopies();
+        return add(input);
+      });
+    }
+
+    async function settledCopies(): Promise<void> {
+      await Promise.all(rewrites.mock.results.map(({ value }) => value));
+    }
+
+    let rewrites: MockInstance<LockedCopiesService["rewrite"]>;
+    let repoId: string;
+
+    beforeEach(async () => {
+      await booted();
+      rewrites = vi.spyOn(bed.module.get(LockedCopiesService), "rewrite");
+      repoId = await repoIdOf();
+    });
+
+    it.each([
+      {
+        change: { archivedAt: new Date().toISOString() },
+        state: "archived",
+      },
+      { change: { deletedAt: LATER }, state: "gone" },
+    ])(
+      "is $state and off, and starts no session, once they ended it before it was kept",
+      async ({ change, state }) => {
+        await pullTheirs(bed, { tasks: [theirTask(1)] });
+        whilePickingUp(() =>
+          pullTheirs(bed, {
+            tasks: [theirTask(1, { ...change, updatedAt: LATER })],
+          }),
+        );
+
+        await pickUp(bed, { repoId });
+
+        await expect(listedTasks(bed)).resolves.toMatchObject([
+          { state: "off", pickedUp: { memberTaskState: state } },
+        ]);
+        await expect(startTheirSession(bed)).rejects.toMatchObject({
+          code: "SESSION.MEMBER_TASK_GONE",
+        });
+      },
+    );
+
+    it("is archived and off when they archived it while its copies were written as I picked it up again", async () => {
+      await pullTheirs(bed, { tasks: [theirTask(1)] });
+      await pickUp(bed, { repoId });
+      await bed.commands.execute(
+        new PutDownMemberTaskCommand({ taskId: theirTaskId(1) }),
+      );
+      const disk = fakeLockedCopiesDiskOf(bed.module);
+      const write = disk.write.bind(disk);
+      vi.spyOn(disk, "write").mockImplementationOnce(async (input) => {
+        await pullTheirs(bed, {
+          tasks: [
+            theirTask(1, {
+              archivedAt: new Date().toISOString(),
+              updatedAt: LATER,
+            }),
+          ],
+        });
+        await setImmediate();
+        return write(input);
+      });
+
+      await pickUp(bed, { repoId });
+
+      await expect(listedTasks(bed)).resolves.toMatchObject([
+        { state: "off", pickedUp: { memberTaskState: "archived" } },
+      ]);
+    });
+
+    it("takes the title they gave it before it was kept", async () => {
+      await pullTheirs(bed, { tasks: [theirTask(1)] });
+      whilePickingUp(() =>
+        pullTheirs(bed, {
+          tasks: [theirTask(1, { title: "Take two", updatedAt: LATER })],
+        }),
+      );
+
+      await pickUp(bed, { repoId });
+      await settledCopies();
+
+      await expect(listedTasks(bed)).resolves.toMatchObject([
+        { title: "Take two" },
+      ]);
+    });
+
+    it("is not kept when its organisation was left while its worktree was made", async () => {
+      await pullTheirs(bed, { tasks: [theirTask(1)] });
+      whilePickingUp(async () => {
+        await bed.server.disconnect(TEAM_ORG);
+        await bed.module
+          .get(TaskService)
+          .leaveOrganisation(TEAM_ORG, { orgId: "personal", owner: "local" });
+      });
+
+      await expect(pickUp(bed, { repoId })).rejects.toMatchObject({
+        code: "TEAM.MEMBER_TASK_GONE",
+      });
+
+      await expect(listedIds(bed)).resolves.toEqual([]);
+    });
+
+    it("holds the document they changed while its worktree was made", async () => {
+      await pullTheirs(bed, {
+        tasks: [theirTask(1)],
+        documents: [await sharedPlan(PLAN)],
+      });
+      const changed = {
+        ...(await sharedPlan("# A new plan\n")),
+        updatedAt: LATER,
+      };
+      whileMakingTheWorktree(() =>
+        pullTheirs(bed, { tasks: [theirTask(1)], documents: [changed] }),
+      );
+
+      await pickUp(bed, { repoId });
+      await settledCopies();
+
+      expect(lastTexts()).toEqual({ "plan.md": "# A new plan\n" });
+    });
+
+    it("holds the document the server could not give, once the server is back", async () => {
+      await pullTheirs(bed, {
+        tasks: [theirTask(1)],
+        documents: [await sharedPlan(PLAN)],
+      });
+      const unavailable = vi
+        .spyOn(bed.module.get(MemberDocumentService), "bytesOfDocument")
+        .mockResolvedValue(null);
+      await pickUp(bed, { repoId });
+      await settledCopies();
+      expect(lastTexts()).toEqual({});
+
+      unavailable.mockRestore();
+      await bed.module.get(LockedCopiesService).retry();
+
+      expect(lastTexts()).toEqual({ "plan.md": PLAN });
+    });
+  });
+
   describe("turned off and on like a task of mine", () => {
     it("turns off its sessions, stops the processes of its worktree and asks teardown, and lists it off", async () => {
       const scripts = await bootedWithScripts();
@@ -548,6 +772,217 @@ describe("PickUpMemberTaskCommand", () => {
       await expect(
         bed.module.get(TaskService).stateOf(theirTaskId(1)),
       ).resolves.toBe("off");
+    });
+  });
+
+  describe("picked up again after I left the organisation", () => {
+    const LONG_FOLDER =
+      "ship-the-sync-of-every-document-to-every-member-of-the-organisation";
+    let repoId: string;
+
+    beforeEach(async () => {
+      await booted(realDisks(join(tmpdir(), "verdikt-unused-kept-documents")));
+      vi.stubEnv("HOME", directory);
+      const add = bed.git.addWorktree.bind(bed.git);
+      vi.spyOn(bed.git, "addWorktree").mockImplementation(async (input) => {
+        const failure = await add(input);
+        if (failure === null) {
+          await mkdir(input.path, { recursive: true });
+        }
+        return failure;
+      });
+      repoId = await repoIdOf();
+    });
+
+    it("leaves my files in the folder named after the worktree when their task folder has another name", async () => {
+      await sharedIn(LONG_FOLDER);
+      const first = await pickUp(bed, { repoId });
+      const path = first.worktree.path ?? "";
+      const mine = await writeMine(path);
+      await leaveOrganisation();
+
+      const again = await pickUp(bed, { repoId });
+
+      expect(basename(path)).not.toBe(LONG_FOLDER);
+      expect(again.worktree.path).toBe(path);
+      await expect(readFile(join(mine, "task.md"), "utf8")).resolves.toBe(
+        "My prompt",
+      );
+      await expect(readFile(join(mine, "notes.md"), "utf8")).resolves.toBe(
+        "My notes",
+      );
+      await expect(
+        readFile(join(path, ".verdikt/tasks", LONG_FOLDER, "plan.md"), "utf8"),
+      ).resolves.toBe(PLAN);
+    });
+
+    it("leaves my files alone when their task no longer names a folder", async () => {
+      await sharedIn(LONG_FOLDER);
+      const first = await pickUp(bed, { repoId });
+      const mine = await writeMine(first.worktree.path ?? "");
+      await leaveOrganisation();
+      await bed.team.leaveOrganisation(TEAM_ORG);
+      await sharedIn(null);
+
+      await pickUp(bed, { repoId });
+      await bed.module.get(LockedCopiesService).rewrite(null);
+
+      await expect(readFile(join(mine, "notes.md"), "utf8")).resolves.toBe(
+        "My notes",
+      );
+    });
+
+    it("makes a worktree again when I deleted the one it left", async () => {
+      await sharedIn("ship-the-sync");
+      const first = await pickUp(bed, { repoId });
+      const path = first.worktree.path ?? "";
+      await leaveOrganisation();
+      await rm(path, { recursive: true, force: true });
+      bed.git.dropFolder(path);
+
+      const again = await pickUp(bed, { repoId });
+
+      expect(again).toMatchObject({
+        branch: first.branch,
+        worktree: { status: "ready", path },
+      });
+      await expect(
+        readFile(join(path, ".verdikt/tasks/ship-the-sync/plan.md"), "utf8"),
+      ).resolves.toBe(PLAN);
+    });
+
+    it("makes another worktree when I deleted the one it left, with its branch", async () => {
+      await sharedIn("ship-the-sync");
+      const first = await pickUp(bed, { repoId });
+      const path = first.worktree.path ?? "";
+      await leaveOrganisation();
+      await rm(path, { recursive: true, force: true });
+      bed.git.dropFolder(path);
+      bed.git.dropBranch("/code/platform", first.branch ?? "");
+
+      const again = await pickUp(bed, { repoId });
+
+      expect(again.worktree).toMatchObject({ status: "ready" });
+      await expect(
+        readFile(
+          join(
+            again.worktree.path ?? "",
+            ".verdikt/tasks/ship-the-sync/plan.md",
+          ),
+          "utf8",
+        ),
+      ).resolves.toBe(PLAN);
+    });
+
+    async function deletedWorktree(way: "left" | "put down") {
+      await sharedIn("ship-the-sync");
+      const first = await pickUp(bed, { repoId });
+      const path = first.worktree.path ?? "";
+      if (way === "left") {
+        await leaveOrganisation();
+      } else {
+        await bed.commands.execute(
+          new PutDownMemberTaskCommand({ taskId: theirTaskId(1) }),
+        );
+      }
+      await rm(path, { recursive: true, force: true });
+      bed.git.dropFolder(path);
+      return { path, branch: first.branch ?? "" };
+    }
+
+    it.each([
+      { way: "left", failure: "timed-out" },
+      { way: "left", failure: "unknown" },
+      { way: "put down", failure: "timed-out" },
+      { way: "put down", failure: "unknown" },
+    ] as const)(
+      "keeps the branch of a task I $way when git answers $failure, and takes it back at the next try",
+      async ({ way, failure }) => {
+        const { path, branch } = await deletedWorktree(way);
+        vi.mocked(bed.git.addWorktree).mockResolvedValueOnce(failure);
+
+        await expect(pickUp(bed, { repoId })).rejects.toMatchObject({
+          code: "TASK.PICKED_UP_WORKTREE_NOT_READY",
+          metadata: { cause: failure },
+        });
+
+        await expect(listedIds(bed)).resolves.toEqual([]);
+        await expect(pickUp(bed, { repoId })).resolves.toMatchObject({
+          branch,
+          worktree: { status: "ready", path },
+        });
+      },
+    );
+
+    it("keeps the branch of a task I left while someone else locks its worktree", async () => {
+      const { path } = await deletedWorktree("left");
+      const entry = { git: "git", root: "/code/platform", path };
+      await bed.git.unlockWorktree(entry);
+      await bed.git.lockWorktree({ ...entry, reason: "someone else" });
+
+      await expect(pickUp(bed, { repoId })).rejects.toMatchObject({
+        code: "TASK.PICKED_UP_WORKTREE_NOT_READY",
+        metadata: { cause: "locked-by-other" },
+      });
+    });
+
+    it("starts no other branch for a task I put down whose branch is gone", async () => {
+      const { branch } = await deletedWorktree("put down");
+      bed.git.dropBranch("/code/platform", branch);
+
+      await expect(pickUp(bed, { repoId })).rejects.toMatchObject({
+        code: "TASK.PICKED_UP_WORKTREE_NOT_READY",
+        metadata: { cause: "branch-missing" },
+      });
+
+      await expect(listedIds(bed)).resolves.toEqual([]);
+    });
+
+    it("makes a worktree in the repository I pick when the one of a task I left is gone", async () => {
+      await deletedWorktree("left");
+      bed.git.removeRepository("/code/platform");
+      const other = await bed.addRepo({ root: "/code/other" });
+
+      await expect(pickUp(bed, { repoId: other.id })).resolves.toMatchObject({
+        worktree: { status: "ready" },
+      });
+
+      expect(bed.git.worktreesOf("/code/other")).toHaveLength(1);
+    });
+
+    it("refuses a task I put down whose repository is gone", async () => {
+      await deletedWorktree("put down");
+      bed.git.removeRepository("/code/platform");
+      const other = await bed.addRepo({ root: "/code/other" });
+
+      await expect(pickUp(bed, { repoId: other.id })).rejects.toMatchObject({
+        code: "TASK.PICKED_UP_WORKTREE_NOT_READY",
+        metadata: { cause: "repo-missing" },
+      });
+    });
+
+    it("makes a worktree again when I deleted the one of a task I put down", async () => {
+      await sharedIn("ship-the-sync");
+      const first = await pickUp(bed, { repoId });
+      const path = first.worktree.path ?? "";
+      await bed.commands.execute(
+        new PutDownMemberTaskCommand({ taskId: theirTaskId(1) }),
+      );
+      await rm(path, { recursive: true, force: true });
+      bed.git.dropFolder(path);
+
+      const again = await pickUp(bed, { repoId });
+
+      expect(again.worktree.status).toBe("ready");
+      await expect(
+        readFile(
+          join(
+            again.worktree.path ?? "",
+            ".verdikt/tasks/ship-the-sync/plan.md",
+          ),
+          "utf8",
+        ),
+      ).resolves.toBe(PLAN);
     });
   });
 

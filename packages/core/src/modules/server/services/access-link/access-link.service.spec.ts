@@ -601,4 +601,109 @@ describe("AccessLinkService", () => {
       role: "admin",
     });
   });
+
+  it("leaves one session, and no link, when the same link is accepted twice at once", async () => {
+    open("invitation");
+    const answer = {
+      email: "sam@northwind.dev",
+      password: PASSWORD,
+      name: null,
+    };
+
+    const accepted = await Promise.allSettled([
+      links.accept(answer),
+      links.accept(answer),
+    ]);
+
+    expect(accepted.map(({ status }) => status)).toContain("fulfilled");
+    await expect(server.connections()).resolves.toMatchObject([
+      { session: { email: "sam@northwind.dev" }, link: "reachable" },
+    ]);
+    await expect(links.current()).resolves.toBeNull();
+  });
+
+  it("signs in at the next try when the server spent the link but did not say who joined", async () => {
+    open("invitation");
+    const answer = {
+      email: "sam@northwind.dev",
+      password: PASSWORD,
+      name: null,
+    };
+    vi.spyOn(api, "me").mockResolvedValueOnce({
+      ok: false,
+      failure: "unreachable",
+    });
+    await expect(links.accept(answer)).rejects.toThrow(
+      ServerUnreachableException,
+    );
+    await expect(sessionNow(server)).resolves.toBeNull();
+
+    await links.accept(answer);
+
+    await expect(sessionNow(server)).resolves.toMatchObject({
+      email: "sam@northwind.dev",
+    });
+    await expect(links.current()).resolves.toBeNull();
+  });
+
+  it.each(["expired", "unknown"] as const)(
+    "says a link the server calls %s only once it is accepted no longer works",
+    async (state) => {
+      open("invitation");
+      await links.current();
+      vi.spyOn(api, "acceptAccessLink").mockResolvedValue({
+        ok: false,
+        failure: "refused",
+        reason: `link-${state}`,
+      });
+
+      await expect(
+        links.accept({
+          email: "sam@northwind.dev",
+          password: PASSWORD,
+          name: null,
+        }),
+      ).rejects.toThrow(ServerAccessLinkSpentException);
+
+      await expect(links.current()).resolves.toEqual({
+        kind: "invitation",
+        state,
+        origin: "https://verdikt.northwind.dev",
+        organisation: "Northwind",
+        host: "verdikt.northwind.dev",
+        invitedBy: null,
+        email: null,
+      });
+    },
+  );
+
+  it("keeps the link opened while another one was being accepted", async () => {
+    open("invitation");
+    await links.current();
+    const answered = Promise.withResolvers<void>();
+    const accept = FakeServerApiAdapter.prototype.acceptAccessLink;
+    const asked = vi
+      .spyOn(api, "acceptAccessLink")
+      .mockImplementationOnce(async (origin, input) => {
+        await answered.promise;
+        return accept.call(api, origin, input);
+      });
+    const accepting = links.accept({
+      email: "sam@northwind.dev",
+      password: PASSWORD,
+      name: null,
+    });
+    await vi.waitFor(() => {
+      expect(asked).toHaveBeenCalledOnce();
+    });
+
+    open("reset", "reset");
+    answered.resolve();
+    await accepting;
+
+    await expect(links.current()).resolves.toMatchObject({
+      kind: "reset",
+      state: "valid",
+    });
+  });
 });

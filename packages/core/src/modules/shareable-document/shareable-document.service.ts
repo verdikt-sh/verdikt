@@ -1,10 +1,12 @@
-import { Inject, Injectable } from "@nestjs/common";
-import type { SyncOutbox } from "@repo/core/libs/sync/sync-outbox";
-import {
-  DOCUMENT_REPOSITORY,
-  type DocumentRepositoryPort,
-  type DocumentWriter,
-  type TaskWriter,
+import { Injectable } from "@nestjs/common";
+import type {
+  SyncOutbox,
+  SyncSent,
+  SyncWriter,
+} from "@repo/core/libs/sync/sync-outbox";
+import type {
+  DocumentWriter,
+  TaskWriter,
 } from "@repo/core/modules/shareable-document/database/document/document.repository.port";
 import type {
   DocumentReadInput,
@@ -13,6 +15,7 @@ import type {
   NotShared,
 } from "@repo/core/modules/shareable-document/domain/document/document.types";
 import { DocumentFactsService } from "@repo/core/modules/shareable-document/services/document-facts/document-facts.service";
+import { DocumentOwnerService } from "@repo/core/modules/shareable-document/services/document-owner/document-owner.service";
 import { DocumentScanService } from "@repo/core/modules/shareable-document/services/document-scan/document-scan.service";
 import { DocumentSharingService } from "@repo/core/modules/shareable-document/services/document-sharing/document-sharing.service";
 import {
@@ -51,16 +54,15 @@ export class ShareableDocumentService {
     private readonly shareable: ShareableContentService,
     private readonly facts: DocumentFactsService,
     private readonly sharing: DocumentSharingService,
-    @Inject(DOCUMENT_REPOSITORY)
-    private readonly documents: DocumentRepositoryPort,
+    private readonly owners: DocumentOwnerService,
   ) {}
 
   public leaveOrganisation(orgId: string, to: DocumentWriter): Promise<void> {
-    return this.documents.leaveOrganisation(orgId, to);
+    return this.owners.leaveOrganisation(orgId, to);
   }
 
   public followTasks(tasks: readonly TaskWriter[]): Promise<void> {
-    return this.documents.followTasks(tasks);
+    return this.owners.followTasks(tasks.map(({ taskId }) => taskId));
   }
 
   public followMove(taskId: string): Promise<void> {
@@ -109,6 +111,13 @@ export class ShareableDocumentService {
     taskIds: readonly string[],
   ): Promise<DocumentSaveArgs[]> {
     return this.syncs.ofTasks(writer, taskIds);
+  }
+
+  public refusedByServer(
+    writer: SyncWriter,
+    sent: readonly SyncSent[],
+  ): Promise<void> {
+    return this.syncs.refused(writer, sent);
   }
 
   public scan(taskId: string): Promise<void> {

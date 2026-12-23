@@ -59,6 +59,7 @@
     "@parcel/watcher": "catalog:",
     "@vscode/ripgrep": "catalog:",
     "better-sqlite3": "^13.0.3",
+    "fast-check": "catalog:",
     "koffi": "catalog:",
     "node-pty": "catalog:",
     "pg": "^8.23.1"

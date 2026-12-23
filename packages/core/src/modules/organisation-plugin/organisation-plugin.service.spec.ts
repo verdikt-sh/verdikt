@@ -358,6 +358,56 @@ describe("OrganisationPluginService", () => {
     }
   });
 
+  it("tries each organisation's failed fetch again at its own time, when another one fails in between", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      bed = await boot();
+      const { plugins, server, clock, module } = bed;
+      const wait = async (ms: number): Promise<void> => {
+        clock.advance(ms);
+        await vi.advanceTimersByTimeAsync(ms);
+      };
+      const northwind = await server.connections();
+      await vi.waitFor(() => {
+        expect(plugins.fetches).toHaveLength(1);
+      });
+      await wait(FETCH_RETRY_MS);
+      await vi.waitFor(() => {
+        expect(plugins.fetches).toHaveLength(2);
+      });
+      const contoso = northwind.map((connection) => ({
+        ...connection,
+        orgId: CONTOSO_ID,
+        session: { ...connection.session, pluginRepository: "contoso/skills" },
+      }));
+      const both = [...northwind, ...contoso];
+      vi.spyOn(server, "connections").mockResolvedValue(both);
+      vi.spyOn(server, "connection").mockImplementation(async (orgId) =>
+        Promise.resolve(both.find((one) => one.orgId === orgId) ?? null),
+      );
+      plugins.publish("contoso/skills", { namespace: "contoso" });
+      vi.spyOn(plugins, "clone").mockResolvedValueOnce(false);
+      module
+        .get(EventBus)
+        .publish(new ServerStateChangedEvent(CONTOSO_ID, true));
+      await vi.waitFor(() => {
+        expect(plugins.clone).toHaveBeenCalledTimes(1);
+      });
+
+      await wait(FETCH_RETRY_MS);
+      await wait(FETCH_RETRY_MS);
+
+      expect(plugins.fetches).toEqual([
+        REPOSITORY,
+        REPOSITORY,
+        "contoso/skills",
+        REPOSITORY,
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("waits twice as long after each failed fetch in a row, at most ten minutes", async () => {
     bed = await boot();
     await bed.service.refresh();
@@ -481,5 +531,29 @@ describe("OrganisationPluginService", () => {
     await vi.waitFor(async () => {
       expect(await bed.plugins.folders(CLONES)).toEqual([]);
     });
+  });
+
+  it("keeps at start the plugins of the organisations whose session the keychain cannot read", async () => {
+    bed = await boot(({ plugins, server }) => {
+      signedOut({ plugins, server });
+      server.unreadable = true;
+      void plugins.clone({ repository: REPOSITORY, folder: CONTOSO_CLONE });
+    });
+
+    await bed.service.sweep();
+
+    expect(await bed.plugins.folders(CLONES)).toEqual([CONTOSO_ID]);
+  });
+
+  it("keeps at start the plugins of an organisation whose session the keychain cannot read beside one it is signed in to", async () => {
+    bed = await boot(({ plugins, server }) => {
+      published({ plugins, server });
+      server.unreadable = true;
+      void plugins.clone({ repository: REPOSITORY, folder: CONTOSO_CLONE });
+    });
+
+    await bed.service.sweep();
+
+    expect(await bed.plugins.folders(CLONES)).toContain(CONTOSO_ID);
   });
 });

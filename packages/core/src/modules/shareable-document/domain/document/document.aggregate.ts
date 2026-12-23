@@ -108,9 +108,13 @@ export class DocumentAggregate extends Entity<DocumentProps> {
     this.writtenBy({ identity, at });
   }
 
+  public follow({ orgId, owner }: DocumentWriter): void {
+    this.props.orgId = orgId;
+    this.props.owner = owner;
+  }
+
   private writtenBy({ identity, at }: DocumentWrite): void {
-    this.props.orgId = identity.orgId;
-    this.props.owner = identity.owner;
+    this.follow(identity);
     this.touch(at);
   }
 }

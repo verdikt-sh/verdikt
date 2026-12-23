@@ -7,7 +7,14 @@ import {
   ServerTooOldException,
   ServerUnreachableException,
 } from "@repo/core/modules/server/domain/server/server.exceptions";
-import { ServerAnswerDomainService } from "@repo/core/modules/server/domain/services/server-answer/server-answer.domain-service";
+import {
+  CONVERSATION_CHUNK_REFUSALS,
+  FRICTIONS_REFUSALS,
+  PUT_DOCUMENT_REFUSALS,
+  READ_DOCUMENT_REFUSALS,
+  ServerAnswerDomainService,
+  SIGN_OUT_DEVICE_REFUSALS,
+} from "@repo/core/modules/server/domain/services/server-answer/server-answer.domain-service";
 import { describe, expect, it } from "vitest";
 
 describe("ServerAnswerDomainService", () => {
@@ -106,5 +113,35 @@ describe("ServerAnswerDomainService", () => {
         neededVersion: "0.2.0",
       }),
     ).toBeInstanceOf(ServerTooOldException);
+  });
+
+  it("says a session that is no longer authorised is a refused sign-in", () => {
+    expect(
+      answers.signInFailure({ ok: false, failure: "unauthorized" }),
+    ).toBeInstanceOf(ServerSignInRefusedException);
+  });
+
+  it("says no wait was asked when a busy server named none", () => {
+    expect(answers.tooManyAttempts().retryAfterMs).toBeNull();
+  });
+
+  it.each(["hash-mismatch", "not-text", "kind-not-kept", "too-large"] as const)(
+    "says a document the server refuses as %s was not kept",
+    (reason) => {
+      expect(answers.refused(reason, PUT_DOCUMENT_REFUSALS)).toBe(false);
+    },
+  );
+
+  it.each(["hash-mismatch", "too-large", "conflict", "store-full"] as const)(
+    "tells a conversation chunk refused as %s by that name",
+    (reason) => {
+      expect(answers.refused(reason, CONVERSATION_CHUNK_REFUSALS)).toBe(reason);
+    },
+  );
+
+  it("takes a document or a device already gone as gone, and a friction batch refused as invalid", () => {
+    expect(answers.refused("document-gone", READ_DOCUMENT_REFUSALS)).toBeNull();
+    expect(answers.refused("device-gone", SIGN_OUT_DEVICE_REFUSALS)).toBeNull();
+    expect(answers.refused("invalid", FRICTIONS_REFUSALS)).toBe("invalid");
   });
 });

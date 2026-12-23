@@ -3,6 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const OPTIONS = { firstMs: 5_000, ceilingMs: 20_000 };
 
+function timersHoldingTheApp(): number {
+  return process
+    .getActiveResourcesInfo()
+    .filter((resource) => resource === "Timeout").length;
+}
+
 describe("BackoffRetry", () => {
   let retries: number;
   let backoff: BackoffRetry;
@@ -71,5 +77,25 @@ describe("BackoffRetry", () => {
     vi.advanceTimersByTime(60_000);
 
     expect(retries).toBe(0);
+  });
+
+  it("retries a failure that comes after a success ended the wait of another", () => {
+    backoff.failed();
+    backoff.succeeded();
+
+    failThenWait(4_999);
+    expect(retries).toBe(0);
+    vi.advanceTimersByTime(1);
+
+    expect(retries).toBe(1);
+  });
+
+  it("never keeps the app running for a retry", () => {
+    vi.useRealTimers();
+    const before = timersHoldingTheApp();
+
+    backoff.failed();
+
+    expect(timersHoldingTheApp()).toBe(before);
   });
 });

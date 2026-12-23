@@ -26,6 +26,7 @@ interface Watched {
 
 interface Loading {
   again: boolean;
+  retried: boolean;
 }
 
 interface Publish {
@@ -74,6 +75,10 @@ export class MemberTaskService {
   public retryFailed(): void {
     const taskIds = [...this.#failed.keys()];
     this.#failed.clear();
+    for (const loading of this.#loading.values()) {
+      loading.again = true;
+      loading.retried = true;
+    }
     void this.refresh(taskIds);
   }
 
@@ -139,7 +144,7 @@ export class MemberTaskService {
     if (wanted.length === 0) {
       return;
     }
-    const loading: Loading = { again: false };
+    const loading: Loading = { again: false, retried: false };
     this.#loading.set(taskId, loading);
     let loaded = 0;
     try {
@@ -147,7 +152,11 @@ export class MemberTaskService {
         signal: watched.left.signal,
       });
       loaded = outcome.loaded;
-      if (outcome.failed.length > 0 && this.#watched.get(taskId) === watched) {
+      if (
+        outcome.failed.length > 0 &&
+        !loading.retried &&
+        this.#watched.get(taskId) === watched
+      ) {
         this.#failed.set(taskId, new Set([...failed, ...outcome.failed]));
       }
     } catch (error) {
@@ -158,16 +167,16 @@ export class MemberTaskService {
     } finally {
       this.#loading.delete(taskId);
     }
-    if (
-      (loading.again || loaded > 0) &&
-      this.#watched.get(taskId) === watched
-    ) {
-      await this.publish({ taskId, watched }).catch((error: unknown) => {
-        this.logger.warn("a member task could not be read again", {
-          err: error,
-          taskId,
-        });
-      });
+    const current = this.#watched.get(taskId) ?? null;
+    if ((loading.again || loaded > 0) && current !== null) {
+      await this.publish({ taskId, watched: current }).catch(
+        (error: unknown) => {
+          this.logger.warn("a member task could not be read again", {
+            err: error,
+            taskId,
+          });
+        },
+      );
     }
   }
 

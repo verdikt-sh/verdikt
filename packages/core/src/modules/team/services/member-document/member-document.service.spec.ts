@@ -290,6 +290,46 @@ describe("MemberDocumentService, through the read member document query", () => 
     expect(reads).not.toHaveBeenCalled();
   });
 
+  it("copies again a document its member changed", async () => {
+    await reading.pullShelved(PLAN);
+    await keep();
+
+    await reading.pullShelved(NEW_PLAN, { updatedAt: EDITED_AGAIN });
+
+    await expect(keep()).resolves.toBe("kept");
+    await expect(copies.read(PLAN_PLACE)).resolves.toEqual(bytesOf(NEW_PLAN));
+  });
+
+  it("copies each of two documents of the same content read at once", async () => {
+    const documents = [
+      await shelveTheirDocument(bed, { index: 1, text: PLAN }),
+      await shelveTheirDocument(bed, { index: 2, text: PLAN, path: "copy.md" }),
+    ];
+    await pullTheirs(bed, { tasks: [theirTask(1)], documents });
+
+    await Promise.all([
+      reading.read(theirTaskId(1)),
+      reading.read(theirTaskId(1), "copy.md"),
+    ]);
+
+    await expect(copies.read(PLAN_PLACE)).resolves.toEqual(bytesOf(PLAN));
+    await expect(
+      copies.read({ ...PLAN_PLACE, file: "repo/copy.md" }),
+    ).resolves.toEqual(bytesOf(PLAN));
+  });
+
+  it("titles a document from its copy while the server cannot be reached", async () => {
+    await reading.pullShelved(PLAN);
+    await keep();
+    await reading.goOffline();
+
+    await expect(
+      bed.queries.execute(new GetMemberTaskQuery({ taskId: theirTaskId(1) })),
+    ).resolves.toMatchObject({
+      documents: [{ path: "plan.md", title: "Ship the sync" }],
+    });
+  });
+
   it("answers skipped for a document gone from the server or whose content does not match", async () => {
     await reading.pullShelved(PLAN, {
       contentHash: hashOf(bytesOf("# Another plan\n")),

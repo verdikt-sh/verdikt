@@ -64,4 +64,26 @@ describe("InFlight", () => {
 
     expect(settled).toBe(true);
   });
+
+  it("waits for the second round of work as it did for the first", async () => {
+    const inFlight = new InFlight();
+    for (const round of ["first", "second"]) {
+      const held = Promise.withResolvers<string>();
+      const tracked = inFlight.track(() => held.promise);
+      let settled = false;
+      const waiting = async (): Promise<void> => {
+        await inFlight.settled();
+        settled = true;
+      };
+      const waited = waiting();
+
+      await settle();
+      expect(settled).toBe(false);
+      held.resolve(round);
+      await expect(tracked).resolves.toBe(round);
+      await waited;
+
+      expect(settled).toBe(true);
+    }
+  });
 });

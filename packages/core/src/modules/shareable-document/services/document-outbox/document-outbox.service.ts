@@ -293,7 +293,7 @@ export class DocumentOutboxService {
         query.where("document.deleted_at", "is", null),
       )
       .$if(since !== null, (query) =>
-        query.where("document.updated_at", ">", since ?? new Date(0)),
+        query.where("document.updated_at", ">=", since ?? new Date(0)),
       );
   }
 }

@@ -51,6 +51,15 @@ describe("MemberDirectoryAggregate", () => {
     expect(directory.refreshed([], REFRESHED)).toBe(true);
   });
 
+  it("sees no change when a refresh gives the same members in another order", () => {
+    const directory = MemberDirectoryAggregate.empty(ORG, OPENED);
+    const ada = { id: "ada", name: "Zoe" };
+    const alan = { id: "alan", name: "Ada" };
+    directory.refreshed([ada, alan], OPENED);
+
+    expect(directory.refreshed([alan, ada], REFRESHED)).toBe(false);
+  });
+
   it("keeps the name of a member the last refresh no longer returned, out of the listed members", () => {
     const directory = MemberDirectoryAggregate.empty(ORG, OPENED);
     directory.refreshed(

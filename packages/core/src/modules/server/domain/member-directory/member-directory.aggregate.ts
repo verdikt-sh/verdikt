@@ -39,7 +39,9 @@ export class MemberDirectoryAggregate extends Entity<MemberDirectoryProps> {
   }
 
   public refreshed(members: readonly NamedMember[], at: Date): boolean {
-    const before = JSON.stringify(this.props.entries);
+    const before = new Map(
+      this.props.entries.map((entry) => [entry.id, entry]),
+    );
     const listed = new Map(members.map((member) => [member.id, member.name]));
     const emails = new Map(
       this.props.entries.map((entry) => [entry.id, entry.email]),
@@ -55,7 +57,10 @@ export class MemberDirectoryAggregate extends Entity<MemberDirectoryProps> {
     }));
     this.props.entries = [...present, ...gone];
     this.touch(at);
-    return JSON.stringify(this.props.entries) !== before;
+    return this.props.entries.some(({ id, name, listed: isListed }) => {
+      const known = before.get(id);
+      return known?.name !== name || known.listed !== isListed;
+    });
   }
 
   public rememberEmail({ id, email }: SessionMember): void {

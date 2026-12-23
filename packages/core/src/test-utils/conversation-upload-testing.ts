@@ -49,6 +49,7 @@ import {
   bootTaskCreation,
   firstSessionIdOf,
   firstSessionOf,
+  type TaskCreationBedOptions,
 } from "@repo/core/test-utils/task-creation-testing";
 
 export const MIB = 1024 * 1024;
@@ -205,10 +206,13 @@ const PLAIN_CIPHER: SecretCipher = {
   decrypt: (cipher: string) => Promise.resolve<string | null>(cipher),
 };
 
-export const LOCKED_CIPHER: SecretCipher = {
-  encrypt: (plain: string) => Promise.resolve<string | null>(plain),
-  decrypt: () => Promise.resolve<string | null>(null),
-};
+export function cipherLockedOn(text: string): SecretCipher {
+  return {
+    ...PLAIN_CIPHER,
+    decrypt: (cipher: string) =>
+      Promise.resolve(cipher.includes(text) ? null : cipher),
+  };
+}
 
 export const REKEYED_CIPHER: SecretCipher = {
   encrypt: (plain: string) => Promise.resolve<string | null>(`new:${plain}`),
@@ -223,11 +227,17 @@ export async function bootUploads({
   api,
   files,
   cipher = PLAIN_CIPHER,
+  imports = [],
+  adapters = "native",
+  overrides = [],
 }: {
   directory: string;
   api?: ChunkServer;
   files?: SizedConversationFile;
   cipher?: typeof PLAIN_CIPHER;
+  imports?: NonNullable<TaskCreationBedOptions["imports"]>;
+  adapters?: "native" | "fake";
+  overrides?: NonNullable<TaskCreationBedOptions["overrides"]>;
 }): Promise<UploadBed> {
   const scriptFile = join(directory, "test-server.json");
   const server = api ?? new ChunkServer(scriptFile);
@@ -237,7 +247,7 @@ export async function bootUploads({
       filename: join(directory, "app.db"),
     }),
     env: {
-      VERDIKT_HOST_ADAPTERS: "native",
+      VERDIKT_HOST_ADAPTERS: adapters,
       VERDIKT_APP_VERSION: "0.1.0",
       VERDIKT_DB_PATH: join(directory, "app.db"),
     },
@@ -245,11 +255,13 @@ export async function bootUploads({
       CoreSecretStoreModule.forRoot({ cipher }),
       CoreServerModule.forRoot({ scriptFile }),
       CoreConversationUploadModule,
+      ...imports,
     ],
     overrides: [
       { provide: SERVER_API_PORT, useValue: server },
       { provide: CONVERSATION_FILE_PORT, useValue: conversationFiles },
       ...withoutComputerName(),
+      ...overrides,
     ],
   });
   const uploads = module.get(ConversationUploadService);

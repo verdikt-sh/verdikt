@@ -33,6 +33,10 @@ function keyOf({ orgId, taskId }: MemberDocumentCopyTask): string {
   return `${orgId}/${taskId}`;
 }
 
+function placeKeyOf(file: string): string {
+  return file.normalize("NFC").toLowerCase();
+}
+
 @Injectable()
 export class MemberDocumentCopyService {
   readonly #passes = new CoalescedRun(() => this.run());
@@ -199,6 +203,23 @@ export class MemberDocumentCopyService {
     }
   }
 
+  private async forgetOverwritten({
+    orgId,
+    taskId,
+    path,
+  }: MemberDocumentCopyAggregate): Promise<void> {
+    const place = placeKeyOf(this.files.copyOf(path));
+    for (const other of await this.copyRows.findByTask(taskId)) {
+      const file = this.files.copyOf(other.path);
+      if (
+        placeKeyOf(file) === place &&
+        (await this.copies.pathOf({ orgId, taskId, file })) === null
+      ) {
+        await this.copyRows.delete(other);
+      }
+    }
+  }
+
   private async removeOne(copy: MemberDocumentCopyAggregate): Promise<void> {
     try {
       await this.copies.remove({
@@ -207,6 +228,7 @@ export class MemberDocumentCopyService {
         file: this.files.copyOf(copy.path),
       });
       await this.copyRows.delete(copy);
+      await this.forgetOverwritten(copy);
     } catch (error) {
       this.logger.warn("a member document copy could not be removed", {
         err: error,

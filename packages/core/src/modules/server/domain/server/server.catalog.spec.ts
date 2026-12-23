@@ -91,6 +91,34 @@ describe("SESSION_JSON", () => {
   });
 });
 
+describe("SESSION_JSON, on what a session may hold", () => {
+  it.each([
+    { role: "owner" as const },
+    { role: "admin" as const },
+    {
+      incompatibility: {
+        outdated: "app" as const,
+        version: "0.1.0",
+        neededVersion: "0.4.0",
+      },
+    },
+    {
+      incompatibility: {
+        outdated: "server" as const,
+        version: "0.0.9",
+        neededVersion: "0.1.0",
+      },
+    },
+    { documents: { keptKinds: [], maxBytes: 0 } },
+  ])("keeps and reads back a session with %j", (change) => {
+    const sessions = { [NORTHWIND_ID]: { ...VERSION_6, ...change } };
+
+    expect(SESSION_JSON.parse(SESSION_JSON.stringify(sessions))).toEqual(
+      sessions,
+    );
+  });
+});
+
 describe("sameIdentity", () => {
   it("holds two identities the same when their document settings say the same", () => {
     expect(
@@ -116,9 +144,20 @@ describe("sameIdentity", () => {
     );
   });
 
-  it("tells two identities apart when their role differs", () => {
-    expect(sameIdentity(VERSION_6, { ...VERSION_6, role: "admin" })).toBe(
-      false,
-    );
+  it("holds two identities whose document settings are not known the same", () => {
+    const unknown = { ...VERSION_6, documents: null };
+
+    expect(sameIdentity(unknown, { ...unknown })).toBe(true);
+  });
+
+  it.each([
+    { organisation: "Northwind Traders" },
+    { organisationId: "0193f5a0-7c1e-7a00-8000-000000000009" },
+    { pluginRepository: "northwind/other-skills" },
+    { memberId: "0193f5a0-7c1e-7a00-8000-000000000009" },
+    { email: "alex@contoso.dev" },
+    { role: "admin" as const },
+  ])("tells two identities apart when they differ by %j", (change) => {
+    expect(sameIdentity(VERSION_6, { ...VERSION_6, ...change })).toBe(false);
   });
 });

@@ -9,11 +9,14 @@ export class CoalescedRun {
   public constructor(private readonly work: () => Promise<void>) {}
 
   public run(): Promise<void> {
+    if (this.pending !== null) {
+      return this.pending;
+    }
     const running = this.running;
     if (running === null) {
       return this.start();
     }
-    this.pending ??= running.then(ignore, ignore).then(() => {
+    this.pending = running.then(ignore, ignore).then(() => {
       this.pending = null;
       return this.start();
     });

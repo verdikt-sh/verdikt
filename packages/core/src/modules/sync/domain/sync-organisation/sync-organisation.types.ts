@@ -70,6 +70,16 @@ export interface SyncUploadState extends SyncUploadPosition {
   documents: SyncCount;
 }
 
+export interface SyncNumberedWrite {
+  id: number;
+  write: string;
+}
+
+export interface SyncUnansweredNumber {
+  id: number;
+  write: string | null;
+}
+
 export interface SyncPageUploaded {
   position: SyncUploadPosition;
   lastMutationId: number;

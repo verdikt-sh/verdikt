@@ -17,6 +17,7 @@ import {
   type TaskRepositoryPort,
 } from "@repo/core/modules/task/database/task/task.repository.port";
 import { ListTasksQuery } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query";
+import { TaskService } from "@repo/core/modules/task/task.service";
 import { WorktreeReadyEvent } from "@repo/core/modules/worktree/domain/worktree/worktree-ready.event";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
@@ -27,6 +28,7 @@ import {
   firstSessionOf,
   type TaskCreationBed,
 } from "@repo/core/test-utils/task-creation-testing";
+import { leaveWhileSessionStarts } from "@repo/core/test-utils/task-leave-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ROOT = "/code/platform";
@@ -332,6 +334,31 @@ describe("CreateTaskCommandHandler", () => {
     expect(rows).toEqual([
       { org_id: organisation.orgId, owner: organisation.owner },
     ]);
+  });
+
+  it("keeps the task in Personal when its organisation is left while its session starts", async () => {
+    const orgId = "0193f5a0-7c1e-7a00-8000-000000000001";
+    await bed.module.get(PreferenceService).attachOrganisation({
+      orgId,
+      owner: "0193f5a0-7c1e-7a00-8000-000000000002",
+    });
+    leaveWhileSessionStarts(bed.module, orgId);
+
+    await bed.commands.execute(
+      new CreateTaskCommand({
+        inputs: null,
+        from: "base",
+        orgId,
+        id: TASK_ID,
+        prompt: PROMPT,
+        repoId,
+        session: firstSessionOf(TASK_ID),
+      }),
+    );
+
+    const owner = await bed.module.get(TaskService).ownerOf(TASK_ID);
+    expect(owner).not.toBeNull();
+    expect(owner?.orgId).not.toBe(orgId);
   });
 
   it("lists the task as having its worktree made while git works", async () => {

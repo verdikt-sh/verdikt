@@ -2,7 +2,10 @@ import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
-import { RepoService } from "@repo/core/modules/repo/repo.service";
+import {
+  RepoService,
+  type RepoView,
+} from "@repo/core/modules/repo/repo.service";
 import {
   SessionService,
   type TaskLock,
@@ -27,7 +30,11 @@ import { TaskMapper } from "@repo/core/modules/task/mappers/task.mapper";
 import type { TaskResponseDto } from "@repo/core/modules/task/mappers/task.response.dto";
 import type { TaskTurn } from "@repo/core/modules/task/services/task-list/task-list.port";
 import type { PickUpInput } from "@repo/core/modules/task/services/task-pick-up/task-pick-up.types";
-import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
+import {
+  type WorktreePlace,
+  type WorktreeRecreation,
+  WorktreeService,
+} from "@repo/core/modules/worktree/worktree.service";
 
 export interface PickedUpTask {
   taskId: string;
@@ -38,9 +45,13 @@ export interface PickedUpTask {
 
 export type { MemberTaskState };
 
+type Refusal = Extract<TaskLock, { kind: "refused" }>["reason"];
+
 @Injectable()
 export class TaskPickUpService implements OnModuleInit {
   readonly #mapper = new TaskMapper();
+  readonly #ending = new Map<string, Refusal>();
+  readonly #forgotten = new Set<string>();
 
   public constructor(
     @Inject(PICKED_UP_TASK_REPOSITORY)
@@ -79,31 +90,22 @@ export class TaskPickUpService implements OnModuleInit {
         lockedCopies,
       });
     }
+    const left =
+      taskFolder === null
+        ? null
+        : await this.placeLeft(taskId, ["branch-missing", "repo-missing"]);
+    const homeId = left?.repoId ?? null;
+    const home = homeId === null ? repo : await this.repos.get(homeId);
     const task = PickedUpTaskAggregate.pickUp({
       ...member,
       taskId,
       taskFolder,
-      repoName: repo.name,
+      repoName: home.name,
       at: this.clock.now(),
     });
-    const worktree = await this.worktrees.create(
-      {
-        taskId,
-        repoId: repo.id,
-        repoRoot: repo.root,
-        repoName: repo.name,
-        title: taskFolder ?? task.title,
-        prompt: task.title,
-        lockedCopies,
-        lockedFolder: taskFolder,
-      },
-      () => this.pickedUp.save(task),
-    );
-    return this.#mapper.toPickedUpResponse(task, {
-      orgId: task.orgId,
-      worktree,
-      sessions: [],
-    });
+    return left === null
+      ? this.inANewWorktree(task, { repo, lockedCopies })
+      : this.backInItsWorktree(task, { previous: null, lockedCopies });
   }
 
   private async pickedUpAgain(
@@ -125,19 +127,102 @@ export class TaskPickUpService implements OnModuleInit {
         `the worktree of task ${taskId} is not ready`,
       );
     }
-    const from = task.taskFolder;
+    await this.placeLeft(taskId, []);
+    const previous = { folder: task.taskFolder };
     task.pickUpAgain({ title, memberName, taskFolder, memberTaskState });
+    return this.backInItsWorktree(task, { previous, lockedCopies });
+  }
+
+  private async placeLeft(
+    taskId: string,
+    replaceable: readonly WorktreeRecreation["kind"][],
+  ): Promise<WorktreePlace | null> {
+    const place = await this.worktrees.placeOf(taskId);
+    const repoId = place?.repoId ?? null;
+    if (
+      repoId === null ||
+      (await this.worktrees.folderOf(taskId)) !== "missing"
+    ) {
+      return place;
+    }
+    const { root } = await this.repos.get(repoId);
+    const { kind } = await this.worktrees.recreate({
+      taskId,
+      repoRoot: root,
+      branch: "kept",
+    });
+    if (replaceable.includes(kind)) {
+      return null;
+    }
+    if (kind !== "recreated") {
+      throw this.notReady(taskId, kind);
+    }
+    return place;
+  }
+
+  private notReady(
+    taskId: string,
+    cause: WorktreeRecreation["kind"],
+  ): PickedUpWorktreeNotReadyException {
+    return new PickedUpWorktreeNotReadyException(
+      `the worktree of task ${taskId} could not be recreated: ${cause}`,
+      { metadata: { cause } },
+    );
+  }
+
+  private async inANewWorktree(
+    task: PickedUpTaskAggregate,
+    {
+      repo,
+      lockedCopies,
+    }: { repo: RepoView } & Pick<PickUpInput, "lockedCopies">,
+  ): Promise<TaskResponseDto> {
+    const { taskId } = task;
+    const worktree = await this.worktrees.create(
+      {
+        taskId,
+        repoId: repo.id,
+        repoRoot: repo.root,
+        repoName: repo.name,
+        title: task.taskFolder ?? task.title,
+        prompt: task.title,
+        lockedCopies,
+        lockedFolder: task.taskFolder,
+      },
+      () => this.pickedUp.save(task),
+    );
+    const sessions = await this.sessions.forTasks([taskId]);
+    return this.#mapper.toPickedUpResponse(task, {
+      orgId: task.orgId,
+      worktree,
+      sessions: sessions.get(taskId) ?? [],
+    });
+  }
+
+  private async backInItsWorktree(
+    task: PickedUpTaskAggregate,
+    {
+      previous,
+      lockedCopies,
+    }: { previous: { folder: string | null } | null } & Pick<
+      PickUpInput,
+      "lockedCopies"
+    >,
+  ): Promise<TaskResponseDto> {
+    const { taskId } = task;
     await this.worktrees.rewriteLockedCopies({
       taskId,
       lockedCopies,
       folder: task.taskFolder,
     });
     await this.pickedUp.save(task);
-    await this.worktrees.leaveLockedFolder({
-      taskId,
-      from,
-      to: task.taskFolder,
-    });
+    if (previous !== null) {
+      await this.worktrees.leaveLockedFolder({
+        taskId,
+        from: previous.folder,
+        to: task.taskFolder,
+      });
+    }
     this.events.publish(new TaskStateChangedEvent(taskId, "on"));
     const [worktrees, sessions] = await Promise.all([
       this.worktrees.forTasks([taskId]),
@@ -171,25 +256,42 @@ export class TaskPickUpService implements OnModuleInit {
     if (task === null || task.isPutDown()) {
       return false;
     }
-    await this.sessions.turnOffAll(taskId);
     const wasOn = task.state === "on";
-    task.putDown(this.clock.now());
-    await this.pickedUp.save(task);
+    await this.ending(taskId, {
+      reason: "put-down",
+      keep: async () => {
+        task.putDown(this.clock.now());
+        await this.pickedUp.save(task);
+      },
+    });
     if (wasOn) {
       this.events.publish(new TaskStateChangedEvent(taskId, "off"));
     }
     return true;
   }
 
-  public async leaveOrganisation(orgId: string): Promise<void> {
-    const left = (await this.pickedUp.findAll()).filter(
-      (task) => task.orgId === orgId,
-    );
-    for (const task of left) {
-      await this.sessions.turnOffAll(task.id);
-      await this.pickedUp.delete(task);
-      this.events.publish(new PickedUpTaskChangedEvent(task.id));
+  public async idsIn(orgId: string): Promise<string[]> {
+    return (await this.pickedUp.findAll())
+      .filter((task) => task.orgId === orgId)
+      .map(({ taskId }) => taskId);
+  }
+
+  public async forget(taskId: string): Promise<void> {
+    const task = await this.pickedUp.getById(taskId);
+    if (task === null) {
+      return;
     }
+    await this.ending(taskId, {
+      reason: "gone",
+      keep: async () => {
+        await this.pickedUp.delete(task);
+        this.#forgotten.add(taskId);
+      },
+    });
+    if (task.state === "on") {
+      this.events.publish(new TaskStateChangedEvent(taskId, "off"));
+    }
+    this.events.publish(new PickedUpTaskChangedEvent(taskId));
   }
 
   public async isPickedUp(taskId: string): Promise<boolean> {
@@ -251,23 +353,48 @@ export class TaskPickUpService implements OnModuleInit {
     if (task === null || !task.followMemberTask(state)) {
       return;
     }
-    if (task.hasEnded() && !task.isPutDown()) {
-      await this.sessions.turnOffAll(taskId);
+    if ((state === "archived" || state === "gone") && !task.isPutDown()) {
+      await this.ending(taskId, {
+        reason: state,
+        keep: () => this.pickedUp.save(task),
+      });
+    } else {
+      await this.pickedUp.save(task);
     }
-    await this.pickedUp.save(task);
     if (before === "on" && task.state === "off") {
       this.events.publish(new TaskStateChangedEvent(taskId, "off"));
     }
     this.events.publish(new PickedUpTaskChangedEvent(taskId));
   }
 
+  private async ending(
+    taskId: string,
+    { reason, keep }: { reason: Refusal; keep: () => Promise<void> },
+  ): Promise<void> {
+    this.#ending.set(taskId, reason);
+    try {
+      await this.sessions.turnOffAll(taskId);
+      await keep();
+    } finally {
+      this.#ending.delete(taskId);
+    }
+  }
+
   public async lockOf(taskId: string): Promise<TaskLock> {
+    const endingBefore = this.#ending.get(taskId);
     const task = await this.pickedUp.getById(taskId);
     if (task === null) {
-      return { kind: "none" };
+      return this.#forgotten.has(taskId) &&
+        (await this.tasks.getById(taskId)) === null
+        ? { kind: "refused", reason: "gone" }
+        : { kind: "none" };
     }
     if (task.isPutDown()) {
       return { kind: "refused", reason: "put-down" };
+    }
+    const ending = endingBefore ?? this.#ending.get(taskId);
+    if (ending !== undefined) {
+      return { kind: "refused", reason: ending };
     }
     if (
       task.memberTaskState === "archived" ||

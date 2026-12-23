@@ -36,4 +36,14 @@ describe("SizedLru", () => {
     expect(lru.add("b", 20)).toEqual(["a"]);
     expect(lru.has("b")).toBe(true);
   });
+
+  it("keeps every key while it holds exactly its capacity, and says a key it holds was touched", () => {
+    const lru = new SizedLru(100);
+    lru.add("a", 60);
+
+    expect(lru.add("b", 40)).toEqual([]);
+    expect(lru.held).toBe(100);
+    expect(lru.touch("a")).toBe(true);
+    expect(lru.add("c", 1)).toEqual(["b"]);
+  });
 });

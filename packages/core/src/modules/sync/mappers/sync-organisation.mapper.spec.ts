@@ -1,7 +1,9 @@
+import { versionedJson } from "@repo/core/libs/json/versioned-json";
 import { SyncOrganisationMapper } from "@repo/core/modules/sync/mappers/sync-organisation.mapper";
 import type { SyncOrganisationTable } from "@repo/db/sqlite/tables/sync-organisation.table";
 import type { Selectable } from "kysely";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 const AT = new Date("2026-11-14T10:00:00.000Z");
 const mapper = new SyncOrganisationMapper();
@@ -49,6 +51,47 @@ describe("SyncOrganisationMapper", () => {
     });
   });
 
+  it("reads an upload written before the unanswered numbers without knowing any", () => {
+    const organisation = mapper.toDomain(
+      rowWith({
+        upload_phase: "markdown",
+        upload_json:
+          '{"v":2,"value":{"since":null,"tasks":{"sent":5,"total":5},"documents":{"sent":2,"total":9}}}',
+      }),
+    );
+
+    expect(organisation.upload?.documents).toEqual({ sent: 2, total: 9 });
+    expect(organisation.unanswered).toBeNull();
+  });
+
+  it("keeps the unanswered numbers of a live organisation, which has no upload", () => {
+    const unanswered = [
+      { id: 5, write: "digest" },
+      { id: 6, write: null },
+    ];
+    const row = rowWith({
+      stage: "live",
+      upload_json: JSON.stringify({
+        v: 2,
+        value: {
+          since: null,
+          tasks: { sent: 0, total: 0 },
+          documents: { sent: 0, total: 0 },
+          unanswered,
+        },
+      }),
+    });
+
+    const organisation = mapper.toDomain(row);
+
+    expect(organisation.upload).toBeNull();
+    expect(organisation.unanswered).toEqual(unanswered);
+    expect(mapper.toPersistence(organisation)).toMatchObject({
+      upload_phase: null,
+      upload_json: row.upload_json,
+    });
+  });
+
   it("writes and reads back an upload in a document phase", () => {
     const row = rowWith({
       upload_phase: "markdown",
@@ -64,5 +107,41 @@ describe("SyncOrganisationMapper", () => {
     expect(mapper.toPersistence(organisation).upload_json).toBe(
       row.upload_json,
     );
+  });
+
+  it("writes an upload with unanswered numbers that a version unaware of them still reads", () => {
+    const text = JSON.stringify({
+      v: 2,
+      value: {
+        since: null,
+        tasks: { sent: 5, total: 5 },
+        documents: { sent: 2, total: 9 },
+        unanswered: [{ id: 5, write: "digest" }],
+      },
+    });
+    const count = z.object({ sent: z.number(), total: z.number() });
+    const before = versionedJson(z.unknown()).nextVersion(
+      z.object({
+        since: z.string().nullable(),
+        tasks: count,
+        documents: count,
+      }),
+      () => ({
+        since: null,
+        tasks: { sent: 0, total: 0 },
+        documents: { sent: 0, total: 0 },
+      }),
+    );
+
+    const written = mapper.toPersistence(
+      mapper.toDomain(rowWith({ upload_phase: "markdown", upload_json: text })),
+    ).upload_json;
+
+    expect(written).toBe(text);
+    expect(before.parse(written ?? "")).toEqual({
+      since: null,
+      tasks: { sent: 5, total: 5 },
+      documents: { sent: 2, total: 9 },
+    });
   });
 });

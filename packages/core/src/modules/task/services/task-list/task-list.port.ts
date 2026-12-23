@@ -37,10 +37,13 @@ export interface TaskListPort {
   pickUp(input: PickUpInput): Promise<TaskResponseDto>;
   putDown(taskId: string): Promise<boolean>;
   followMemberTask(taskId: string, state: MemberTaskState): Promise<void>;
+  followMemberFolder(taskId: string, taskFolder: string): Promise<void>;
+  followMemberTitle(taskId: string, title: string): Promise<void>;
+  forgetPickedUp(orgId: string): Promise<void>;
+  keepBranch(taskId: string, branch: string): Promise<TaskAggregate | null>;
   pin(taskId: string): Promise<void>;
   unpin(taskId: string): Promise<void>;
   archive(taskId: string, archive: TaskArchive): Promise<boolean>;
-  keepBranch(taskId: string, branch: string): Promise<void>;
   isArchived(taskId: string): Promise<boolean>;
   restore(taskId: string): Promise<TaskResponseDto>;
   applyRemote(tasks: readonly TaskAggregate[]): Promise<void>;

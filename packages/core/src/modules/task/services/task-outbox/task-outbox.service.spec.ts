@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { CqrsModule } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
 import {
   TASK_DB,
   type TaskDb,
@@ -19,6 +20,7 @@ import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 @Module({
+  imports: [CorePreferenceModule],
   providers: [
     CoreDatabaseModule.provideTables(TASK_DB),
     { provide: TASK_REPOSITORY, useClass: TaskRepository },
