@@ -12,6 +12,7 @@ import {
   type KeptDocuments,
   type PutBackDocuments,
   type PutBackDocumentsInput,
+  type PutBackKeptDocuments,
   type PutBackFilesInput,
   type LaneFolderInput,
   type LaneFolderRemoval,
@@ -98,6 +99,10 @@ export class InMemoryWorktreeDiskAdapter implements WorktreeDiskPort {
 
   public lock(path: string): void {
     this.locked.add(path);
+  }
+
+  public unlock(path: string): void {
+    this.locked.delete(path);
   }
 
   public makeReadOnly(folder: string): void {
@@ -399,8 +404,12 @@ export class InMemoryWorktreeDiskAdapter implements WorktreeDiskPort {
 
   public putBackDocuments(
     input: PutBackDocumentsInput,
-  ): Promise<PutBackDocuments | null> {
+  ): Promise<PutBackKeptDocuments | null> {
     return this.keptDocumentsClient.putBack(input);
+  }
+
+  public setKeptAside(taskId: string): Promise<string | null> {
+    return this.keptDocumentsClient.setAside(taskId);
   }
 
   public putBackFiles(input: PutBackFilesInput): Promise<PutBackDocuments> {

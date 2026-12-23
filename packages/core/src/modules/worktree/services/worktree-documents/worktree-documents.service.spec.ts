@@ -118,6 +118,7 @@ describe("WorktreeService, on the kept documents of a task", () => {
     await expect(service.putBackDocuments(TASK)).resolves.toEqual({
       putBack: [`${TASK_FOLDER}/task.md`],
       alreadyThere: [],
+      failed: [],
     });
     expect(bed.disk.files.get(join(PATH, TASK_FOLDER, "task.md"))).toBe(
       "Fix the login",

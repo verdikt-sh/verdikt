@@ -83,6 +83,18 @@ describe("BranchNameDomainService", () => {
       expect(name("x".repeat(60)).slug).toBe("x".repeat(40));
     });
 
+    it("keeps the whole words of a title of exactly 40 characters", () => {
+      const title = `${"a".repeat(35)} bbbb`;
+
+      expect(name(title).slug).toBe(`${"a".repeat(35)}-bbbb`);
+    });
+
+    it("never cuts a word in two when the title has another break", () => {
+      expect(name(`ab ${"c".repeat(50)}`).slug).toBe("ab");
+      expect(name(`a ${"c".repeat(50)}`).slug).toBe("a");
+      expect(name(`${"a".repeat(38)} bcd efg`).slug).toBe("a".repeat(38));
+    });
+
     it("names the task when nothing is left of the title", () => {
       expect(name("¿¡!").slug).toBe("task");
       expect(name("").slug).toBe("task");
@@ -104,8 +116,27 @@ describe("BranchNameDomainService", () => {
       ).toBe("fix-3");
     });
 
+    it("steps over a taken branch among others", () => {
+      expect(name("Fix", { branches: ["main", "ada/fix", "zed"] }).slug).toBe(
+        "fix-2",
+      );
+    });
+
     it("steps over a branch that a branch of the same path would clash with", () => {
       expect(name("Fix", { branches: ["ada/fix/old"] }).slug).toBe("fix-2");
+    });
+
+    it("finds a free name after more than a hundred tasks of one slug", () => {
+      const slugs = Array.from({ length: 150 }, (_none, index) =>
+        index === 0 ? "task" : `task-${String(index + 1)}`,
+      );
+
+      expect(
+        name("修复登录", {
+          branches: slugs.map((slug) => `ada/${slug}`),
+          folders: slugs,
+        }),
+      ).toEqual({ branch: "ada/task-151", slug: "task-151" });
     });
 
     it("gives up after a hundred tries, when a branch named after the first name blocks every one", () => {

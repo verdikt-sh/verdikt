@@ -85,7 +85,8 @@ export class ArchiveService implements OnApplicationBootstrap {
     return this.ready;
   }
 
-  public archive(taskId: string): Promise<void> {
+  public async archive(taskId: string): Promise<void> {
+    await this.ready;
     return this.#queue.run(taskId, async () => {
       await this.restores.stop(taskId);
       const previous = this.cleaning.get(taskId) ?? null;
@@ -260,9 +261,12 @@ export class ArchiveService implements OnApplicationBootstrap {
   }
 
   private async load(): Promise<void> {
-    const runs = await this.runs.findAll();
-    await Promise.all(runs.map((run) => this.loadOne(run)));
-    await this.restores.load();
+    try {
+      const runs = await this.runs.findAll();
+      await Promise.all(runs.map((run) => this.loadOne(run)));
+    } finally {
+      await this.restores.load();
+    }
   }
 
   private async loadOne(run: ArchiveRunAggregate): Promise<void> {

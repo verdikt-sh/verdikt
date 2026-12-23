@@ -57,8 +57,10 @@ export class WorktreeRepository implements WorktreeRepositoryPort {
         .values(rows)
         .onConflict((conflict) =>
           conflict.column("task_id").doUpdateSet((update) => ({
+            repo_id: update.ref("excluded.repo_id"),
             path: update.ref("excluded.path"),
             branch: update.ref("excluded.branch"),
+            kind: update.ref("excluded.kind"),
             status: update.ref("excluded.status"),
             failure: update.ref("excluded.failure"),
             updated_at: update.ref("excluded.updated_at"),

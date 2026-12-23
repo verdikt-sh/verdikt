@@ -265,6 +265,7 @@ describe("ArchiveService.restore", () => {
     vi.spyOn(worktrees(), "putBackDocuments").mockResolvedValueOnce({
       putBack: ["plan.md"],
       alreadyThere: ["notes.md"],
+      failed: [],
     });
     const seen = published();
 
@@ -339,6 +340,7 @@ describe("ArchiveService.restore", () => {
     vi.spyOn(worktrees(), "putBackDocuments").mockResolvedValueOnce({
       putBack: ["plan.md"],
       alreadyThere: ["notes.md"],
+      failed: [],
     });
     vi.spyOn(
       bed.module.get(SyncService),

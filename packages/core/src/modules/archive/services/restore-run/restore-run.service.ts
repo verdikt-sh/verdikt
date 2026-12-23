@@ -31,6 +31,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import {
+  type FailedDocument,
   type RecreateWorktreeInput,
   type UncommittedConflict,
   type WorktreeRecreation,
@@ -191,11 +192,19 @@ export class RestoreRunService implements BeforeApplicationShutdown {
       }
       const run = await this.runs.getById(taskId);
       if (run !== null) {
+        if (await this.lacksKeptDocuments(run)) {
+          await this.putBackBeforeLeaving(taskId);
+        }
         await this.close(run);
       }
     } finally {
       release();
     }
+  }
+
+  public async close(run: RestoreRunAggregate): Promise<void> {
+    await this.runs.delete(run);
+    this.watch.publish(run.taskId, null);
   }
 
   public async present(
@@ -324,6 +333,7 @@ export class RestoreRunService implements BeforeApplicationShutdown {
   private async putBackDocuments(taskId: string): Promise<number | null> {
     const fetched = await this.sync.putBackDocuments(taskId);
     const kept = await this.worktrees.putBackDocuments(taskId);
+    this.assertAllBack(taskId, kept?.failed ?? []);
     const prompt = await this.sessions.firstPromptOf(taskId);
     const written =
       prompt !== null &&
@@ -337,6 +347,35 @@ export class RestoreRunService implements BeforeApplicationShutdown {
       ...(fetched ?? []),
     ]);
     return paths.size + (written ? 1 : 0);
+  }
+
+  private async putBackBeforeLeaving(taskId: string): Promise<void> {
+    const kept = await this.worktrees.putBackDocuments(taskId);
+    const failed = kept?.failed ?? [];
+    this.assertAllBack(
+      taskId,
+      failed.filter(({ reason }) => reason === "unwritable"),
+    );
+    if (failed.length > 0) {
+      this.logger.error("a kept copy that cannot be read was set aside", {
+        taskId,
+        paths: failed.map(({ path }) => path),
+        aside: await this.worktrees.setKeptAside(taskId),
+      });
+    }
+  }
+
+  private assertAllBack(
+    taskId: string,
+    failed: readonly FailedDocument[],
+  ): void {
+    if (failed.length > 0) {
+      this.logger.error("kept documents of a task could not be put back", {
+        taskId,
+        failed,
+      });
+      throw new Error("the kept documents of a task are not all back");
+    }
   }
 
   private async turnOn(taskId: string): Promise<void> {
@@ -386,9 +425,20 @@ export class RestoreRunService implements BeforeApplicationShutdown {
     return { outcome: "failed", step: run.step };
   }
 
-  private async close(run: RestoreRunAggregate): Promise<void> {
-    await this.runs.delete(run);
-    this.watch.publish(run.taskId, null);
+  private async lacksKeptDocuments({
+    taskId,
+    step,
+  }: RestoreRunAggregate): Promise<boolean> {
+    if ((await this.archiveRuns.getById(taskId)) !== null) {
+      return false;
+    }
+    if (step === "documents") {
+      return (await this.worktrees.folderOf(taskId)) === "present";
+    }
+    return (
+      step === "worktree" &&
+      (await this.worktrees.taskFolderPresence(taskId)) === "present"
+    );
   }
 
   private async publish(run: RestoreRunAggregate): Promise<void> {

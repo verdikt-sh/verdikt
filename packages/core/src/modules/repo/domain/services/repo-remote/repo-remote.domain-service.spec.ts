@@ -20,6 +20,23 @@ describe("RepoRemoteDomainService", () => {
       "gitlab.example.com/team/sub/app",
     ],
     ["git://example.com/team/app", "example.com/team/app"],
+    ["git@github.com:/verdikt-sh/verdikt.git", "github.com/verdikt-sh/verdikt"],
+    ["git@GitHub.com:verdikt-sh/verdikt", "github.com/verdikt-sh/verdikt"],
+    ["github.com:verdikt-sh/verdikt.git", "github.com/verdikt-sh/verdikt"],
+    [
+      "git+ssh://git@github.com/verdikt-sh/verdikt.git",
+      "github.com/verdikt-sh/verdikt",
+    ],
+    [
+      "  https://github.com/verdikt-sh/verdikt\n",
+      "github.com/verdikt-sh/verdikt",
+    ],
+    [
+      "https://github.com/verdikt-sh/verdikt.github.io.git",
+      "github.com/verdikt-sh/verdikt.github.io",
+    ],
+    ["https://example.com/my%20team/app.git", "example.com/my team/app"],
+    ["git@example.com:team/a:b.git", "example.com/team/a:b"],
   ])("names %s as %s", (url, remote) => {
     expect(remotes.of(url)).toBe(remote);
   });
@@ -30,6 +47,9 @@ describe("RepoRemoteDomainService", () => {
     "file:///tmp/app.git",
     "../app",
     "https://github.com/",
+    "file://server/share/app.git",
+    "https://example.com/%zz",
+    "git@example.com:",
   ])("names no remote for %j, which is not on a host", (url) => {
     expect(remotes.of(url)).toBeNull();
   });

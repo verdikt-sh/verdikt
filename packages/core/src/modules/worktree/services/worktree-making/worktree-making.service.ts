@@ -77,6 +77,7 @@ export class WorktreeMakingService {
       this.end(input.taskId);
       throw error;
     }
+    this.unwritten.delete(input.taskId);
     return this.made(input, { again: false });
   }
 

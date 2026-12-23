@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 
 const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//iu;
-const SCP_LIKE = /^(?:[^@/]+@)?([^:/]+):(?!\/)(.+)$/u;
+const SCP_LIKE = /^(?:[^@/]+@)?([^:/]+):(.+)$/u;
 const GIT_SUFFIX = /\.git$/u;
 
 @Injectable()

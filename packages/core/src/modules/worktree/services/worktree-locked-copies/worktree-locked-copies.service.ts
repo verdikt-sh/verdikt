@@ -1,5 +1,4 @@
 import { basename, dirname, join } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 
 import { Inject, Injectable } from "@nestjs/common";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -20,7 +19,7 @@ import { WorktreeLineService } from "@repo/core/modules/worktree/services/worktr
 
 export const LOCKED_COPIES_WAIT_MS = 10_000;
 
-const LATE = Symbol("late");
+const LATE: unique symbol = Symbol("late");
 
 export type LockedCopiesProvider = () => Promise<LockedCopiesFiles | null>;
 
@@ -77,23 +76,29 @@ export class WorktreeLockedCopiesService {
       });
   }
 
+  private async inTime(
+    reading: Promise<LockedCopiesFiles | null>,
+  ): Promise<LockedCopiesFiles | null> {
+    const late = Promise.withResolvers<typeof LATE>();
+    const timer = setTimeout(() => {
+      late.resolve(LATE);
+    }, LOCKED_COPIES_WAIT_MS);
+    const content = await Promise.race([reading, late.promise]).finally(() => {
+      clearTimeout(timer);
+    });
+    if (content === LATE) {
+      this.logger.warn("the locked copies took too long to read");
+      return null;
+    }
+    return content;
+  }
+
   public async writeAtCreation({
     worktreePath,
     reading,
     folder,
   }: WriteAtCreationInput): Promise<void> {
-    const stop = new AbortController();
-    const content = await Promise.race([
-      reading,
-      delay(LOCKED_COPIES_WAIT_MS, LATE, { signal: stop.signal }).catch(
-        () => null,
-      ),
-    ]);
-    stop.abort();
-    if (content === LATE) {
-      this.logger.warn("the locked copies took too long to read");
-      return;
-    }
+    const content = await this.inTime(reading);
     if (content === null) {
       this.logger.warn("the worktree starts without its locked copies");
       return;
@@ -138,7 +143,7 @@ export class WorktreeLockedCopiesService {
     lockedCopies,
     folder,
   }: RewriteLockedCopiesInput): Promise<LockedCopiesWritten | null> {
-    const content = await this.readSafely(lockedCopies);
+    const content = await this.inTime(this.readSafely(lockedCopies));
     return content === null ? null : this.write({ taskId, content, folder });
   }
 
@@ -163,12 +168,18 @@ export class WorktreeLockedCopiesService {
     });
   }
 
-  public folderOf(worktreePath: string, folder: string | null): string {
-    return join(
-      worktreePath,
-      LOCKED_COPIES_ROOT,
-      this.nameOf(worktreePath, folder),
-    );
+  public async folderOf(
+    taskId: string,
+    folder: string | null,
+  ): Promise<string | null> {
+    const worktreePath = await this.readyPath(taskId);
+    return worktreePath === null
+      ? null
+      : join(
+          worktreePath,
+          LOCKED_COPIES_ROOT,
+          this.nameOf(worktreePath, folder),
+        );
   }
 
   private nameOf(worktreePath: string, folder: string | null): string {

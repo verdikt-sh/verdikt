@@ -11,12 +11,12 @@ import {
   rm,
   writeFile,
 } from "node:fs/promises";
-import { basename, dirname, join, sep } from "node:path";
+import { dirname, join } from "node:path";
 
 import {
   ASIDE_SUFFIX,
   firstOfEachPath,
-  IGNORE_EVERYTHING,
+  isStagedDocument,
   KEPT_FILES,
   KEPT_MANIFEST,
   type KeptManifest,
@@ -25,9 +25,14 @@ import {
   keptTaskIdSchema,
   leftCopiesOf,
   STAGED_SUFFIX,
-  TASKS_IGNORE,
-  TASKS_PREFIX,
+  UNREAD_SUFFIX,
 } from "@repo/core/modules/worktree/adapters/worktree-disk/kept-documents.schema";
+import {
+  codeOf,
+  entryAt,
+  isInside,
+  PlacedDocumentsClient,
+} from "@repo/core/modules/worktree/adapters/worktree-disk/placed-documents.client";
 import type {
   KeepDocumentsInput,
   KeptDocumentReadInput,
@@ -35,24 +40,18 @@ import type {
   PutBackDocuments,
   PutBackDocumentsInput,
   PutBackFilesInput,
+  PutBackKeptDocuments,
   SkippedDocument,
   SkippedReason,
 } from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
 
 const REPLACED_CODES: ReadonlySet<unknown> = new Set(["ENOTEMPTY", "EEXIST"]);
 
+const ABSENT_CODES: ReadonlySet<unknown> = new Set(["ENOENT", "ENOTDIR"]);
+
 interface Collected {
   kept: Map<string, Uint8Array>;
   skipped: SkippedDocument[];
-}
-
-interface PlacedEntry {
-  path: string;
-  content: () => Promise<Uint8Array | string>;
-}
-
-function codeOf(error: unknown): unknown {
-  return error instanceof Error ? Reflect.get(error, "code") : null;
 }
 
 function readFailureOf(error: unknown): SkippedReason {
@@ -63,11 +62,9 @@ function readFailureOf(error: unknown): SkippedReason {
   return code === "ELOOP" ? "outside" : "unreadable";
 }
 
-function isInside(root: string, real: string): boolean {
-  return real === root || real.startsWith(root + sep);
-}
-
 export class KeptDocumentsClient {
+  private readonly placed = new PlacedDocumentsClient();
+
   public constructor(private readonly root: string) {}
 
   public async keep({
@@ -130,14 +127,23 @@ export class KeptDocumentsClient {
   public async putBack({
     worktree,
     taskId,
-  }: PutBackDocumentsInput): Promise<PutBackDocuments | null> {
+  }: PutBackDocumentsInput): Promise<PutBackKeptDocuments | null> {
     const target = this.targetOf(taskId);
     await this.recover(taskId);
-    const paths = await this.manifestOf(target);
+    let paths: string[] | null;
+    try {
+      paths = await this.manifestOf(target);
+    } catch {
+      return {
+        putBack: [],
+        alreadyThere: [],
+        failed: [{ path: KEPT_MANIFEST, reason: "unreadable" }],
+      };
+    }
     if (paths === null) {
       return null;
     }
-    return this.place(
+    return this.placed.place(
       await realpath(worktree),
       paths.map((path) => ({
         path,
@@ -146,39 +152,28 @@ export class KeptDocumentsClient {
     );
   }
 
+  public async setAside(taskId: string): Promise<string | null> {
+    const copy = await this.copyOf(taskId);
+    if (copy === null) {
+      return null;
+    }
+    const aside = join(this.root, `${taskId}.${randomUUID()}${UNREAD_SUFFIX}`);
+    await rename(copy, aside);
+    return aside;
+  }
+
   public async putBackFiles({
     worktree,
     files,
   }: PutBackFilesInput): Promise<PutBackDocuments> {
-    return this.place(
+    const { putBack, alreadyThere } = await this.placed.place(
       await realpath(worktree),
       firstOfEachPath(files).map(({ path, content }) => ({
         path,
         content: () => Promise.resolve(content),
       })),
     );
-  }
-
-  private async place(
-    root: string,
-    entries: readonly PlacedEntry[],
-  ): Promise<PutBackDocuments> {
-    if (entries.some(({ path }) => path.startsWith(TASKS_PREFIX))) {
-      await this.writeNew(root, {
-        path: TASKS_IGNORE,
-        content: () => Promise.resolve(IGNORE_EVERYTHING),
-      });
-    }
-    const placed: PutBackDocuments = { putBack: [], alreadyThere: [] };
-    for (const entry of entries) {
-      const written = await this.writeNew(root, entry);
-      if (written === "written" || written === "there") {
-        placed[written === "written" ? "putBack" : "alreadyThere"].push(
-          entry.path,
-        );
-      }
-    }
-    return placed;
+    return { putBack, alreadyThere };
   }
 
   private targetOf(taskId: string): string {
@@ -221,7 +216,7 @@ export class KeptDocumentsClient {
 
   private async copyOf(taskId: string): Promise<string | null> {
     const target = this.targetOf(taskId);
-    if ((await this.entryAt(target)) !== null) {
+    if ((await entryAt(target)) !== null) {
       return target;
     }
     const { old } = await this.leftOf(taskId);
@@ -266,11 +261,22 @@ export class KeptDocumentsClient {
     }
     const paths = keptPathsOf(text);
     for (const path of paths ?? []) {
-      if ((await this.entryAt(join(target, KEPT_FILES, path))) !== "file") {
+      if (!(await this.isKeptFile(join(target, KEPT_FILES, path)))) {
         return null;
       }
     }
     return paths;
+  }
+
+  private async isKeptFile(path: string): Promise<boolean> {
+    try {
+      return (await lstat(path)).isFile();
+    } catch (error) {
+      if (ABSENT_CODES.has(codeOf(error))) {
+        return false;
+      }
+      throw error;
+    }
   }
 
   private async collect(
@@ -305,7 +311,7 @@ export class KeptDocumentsClient {
     collected: Collected;
   }): Promise<void> {
     const full = join(root, path);
-    const entry = await this.entryAt(full);
+    const entry = await entryAt(full);
     if (entry === null) {
       collected.skipped.push({ path, reason: "missing" });
       return;
@@ -339,31 +345,18 @@ export class KeptDocumentsClient {
     path: string;
     collected: Collected;
   }): Promise<void> {
-    const names = await readdir(join(root, path)).catch(() => null);
-    if (names === null) {
+    const found = await readdir(join(root, path)).catch(() => null);
+    if (found === null) {
       collected.skipped.push({ path, reason: "unreadable" });
       return;
     }
+    const names = found.filter((name) => !isStagedDocument(name));
     if (names.length === 0) {
       collected.skipped.push({ path, reason: "missing" });
       return;
     }
     for (const name of names.toSorted()) {
       await this.collectAt({ root, path: `${path}/${name}`, collected });
-    }
-  }
-
-  private async entryAt(
-    path: string,
-  ): Promise<"file" | "folder" | "other" | null> {
-    try {
-      const stats = await lstat(path);
-      if (stats.isDirectory()) {
-        return "folder";
-      }
-      return stats.isFile() ? "file" : "other";
-    } catch {
-      return null;
     }
   }
 
@@ -395,57 +388,5 @@ export class KeptDocumentsClient {
     } catch (error) {
       return readFailureOf(error);
     }
-  }
-
-  private async writeNew(
-    root: string,
-    { path, content }: PlacedEntry,
-  ): Promise<"written" | "there" | "refused" | "failed"> {
-    try {
-      const parent = await this.parentInside(root, dirname(path));
-      if (parent === null) {
-        return "refused";
-      }
-      const file = join(parent, basename(path));
-      try {
-        await writeFile(file, await content(), { flag: "wx" });
-      } catch (error) {
-        if (codeOf(error) === "EEXIST") {
-          return "there";
-        }
-        throw error;
-      }
-      const real = await realpath(file).catch(() => null);
-      return real !== null && isInside(root, real) ? "written" : "refused";
-    } catch {
-      return "failed";
-    }
-  }
-
-  private async parentInside(
-    root: string,
-    folder: string,
-  ): Promise<string | null> {
-    let at = root;
-    for (const name of folder === "." ? [] : folder.split("/")) {
-      const next = join(at, name);
-      if ((await this.entryAt(next)) === null) {
-        await mkdir(next).catch((error: unknown) => {
-          if (codeOf(error) !== "EEXIST") {
-            throw error;
-          }
-        });
-      }
-      const real = await realpath(next).catch(() => null);
-      if (
-        real === null ||
-        !isInside(root, real) ||
-        (await this.entryAt(real)) !== "folder"
-      ) {
-        return null;
-      }
-      at = real;
-    }
-    return at;
   }
 }
