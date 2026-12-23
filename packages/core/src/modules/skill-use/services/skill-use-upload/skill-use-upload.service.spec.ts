@@ -109,6 +109,26 @@ describe("SkillUseUploadService", () => {
     return api.startBatches.flat().map((start) => start.id);
   }
 
+  function startsTaken(): string[] {
+    return api.startBatches
+      .filter((batch) => !batch.some(({ id }) => api.refusedIds.has(id)))
+      .flat()
+      .map(({ id }) => id);
+  }
+
+  function outageIs(outage: "failing" | "sessionEnded", on: boolean): void {
+    api[outage] = on;
+  }
+
+  function usesTaken(): Set<string> {
+    return new Set(
+      api.batches
+        .filter((batch) => !batch.some(({ id }) => api.refusedIds.has(id)))
+        .flat()
+        .map(({ id }) => id),
+    );
+  }
+
   function sent(): string[] {
     return api.batches.flat().map((use) => use.id);
   }
@@ -482,6 +502,264 @@ describe("SkillUseUploadService", () => {
 
     expect(sent()).toEqual([use.id]);
     expect(api.startBatches.at(-1)?.map(({ id }) => id)).toEqual([start.id]);
+    expect(await offset()).toBe(file.text().length);
+  });
+
+  it("sets aside, with a warning that names it, the one flow step start the server refuses, and sends the rest", async () => {
+    await script({ features: ["skill-uses", "flow-step-starts"] });
+    await connect();
+    const before = recordStart({ step: 0 });
+    const refused = recordStart();
+    const after = recordStart({ step: 0 });
+    const use = record();
+    api.refusedIds.add(refused.id);
+
+    await recorded();
+
+    expect(sent()).toEqual([use.id]);
+    expect(startsTaken().toSorted()).toEqual([before.id, after.id]);
+    expect(await offset()).toBe(file.text().length);
+    expect(bed.logger.entries).toContainEqual(
+      expect.objectContaining({
+        level: "warn",
+        fields: expect.objectContaining({ id: refused.id }),
+      }),
+    );
+    const next = record();
+    await recorded();
+    expect(sent()).toEqual([use.id, next.id]);
+  });
+
+  it("holds a refused flow step start back until the server takes another one, and goes on with the skill uses", async () => {
+    await script({ features: ["skill-uses", "flow-step-starts"] });
+    await connect();
+    const refused = recordStart();
+    const use = record();
+    api.refusedIds.add(refused.id);
+
+    await recorded();
+    const next = record();
+    await recorded();
+
+    expect(sent()).toEqual([use.id, next.id]);
+    expect(await offset()).toBeNull();
+
+    const taken = recordStart();
+    await recorded();
+
+    expect(startsTaken()).toContain(taken.id);
+    expect(await offset()).toBe(file.text().length);
+  });
+
+  it("sets aside the one skill use the server refuses, and sends the rest", async () => {
+    await connect();
+    const uses = Array.from({ length: 7 }, () => record());
+    const refused = uses[4]?.id ?? "";
+    api.refusedIds.add(refused);
+
+    await recorded();
+
+    const taken = api.batches
+      .filter((batch) => !batch.some(({ id }) => id === refused))
+      .flat()
+      .map(({ id }) => id);
+    expect(taken).toEqual(
+      uses.map(({ id }) => id).filter((id) => id !== refused),
+    );
+    expect(await offset()).toBe(file.text().length);
+  });
+
+  it("stops asking a server that refuses every line of a long batch, and keeps the offset", async () => {
+    await connect();
+    for (let index = 0; index < 500; index += 1) {
+      record();
+    }
+    api.refusing = true;
+
+    await recorded();
+
+    expect(api.batches.length).toBeLessThanOrEqual(64);
+    expect(await offset()).toBeNull();
+  });
+
+  it("loses no flow step start, recorded one by one, to a server that refuses them all", async () => {
+    await script({ features: ["skill-uses", "flow-step-starts"] });
+    await connect();
+    api.refusingStarts = true;
+    const uses: string[] = [];
+    const starts: string[] = [];
+    for (let index = 0; index < 10; index += 1) {
+      uses.push(record().id);
+      starts.push(recordStart().id);
+      await recorded();
+    }
+
+    expect(sent()).toEqual(uses);
+    expect((await offset()) ?? 0).toBeLessThan(file.text().length);
+
+    api.refusingStarts = false;
+    api.startBatches.length = 0;
+    await recorded();
+
+    expect(new Set(startsSent())).toEqual(new Set(starts));
+    expect(await offset()).toBe(file.text().length);
+  });
+
+  it("sends every skill use past flow step starts the server refuses, over more than a batch", async () => {
+    await script({ features: ["skill-uses", "flow-step-starts"] });
+    await connect();
+    api.refusingStarts = true;
+    recordStart();
+    recordStart();
+    const uses = Array.from({ length: 1100 }, () => record().id);
+
+    await recorded();
+
+    expect(sent()).toEqual(uses);
+    expect(await offset()).toBeNull();
+  });
+
+  it("asks once a round for lines that wait, whatever is recorded beside them", async () => {
+    await script({ features: ["skill-uses", "flow-step-starts"] });
+    await connect();
+    api.refusingStarts = true;
+    for (let index = 0; index < 20; index += 1) {
+      recordStart();
+    }
+    await recorded();
+    const asked = api.startBatches.length;
+
+    for (let index = 0; index < 5; index += 1) {
+      record();
+      await recorded();
+    }
+
+    expect(api.startBatches.length - asked).toBe(5);
+  });
+
+  it("sends a flow step start in the round where the skill uses before it reach the most requests", async () => {
+    await script({ features: ["skill-uses", "flow-step-starts"] });
+    await connect();
+    for (let index = 0; index < 200; index += 1) {
+      record();
+    }
+    const start = recordStart();
+    api.refusing = true;
+
+    await recorded();
+
+    expect(api.batches).toHaveLength(64);
+    expect(startsSent()).toEqual([start.id]);
+  });
+
+  it.each([
+    ["thirty at the head", (index: number) => index < 30],
+    ["every other line", (index: number) => index % 2 === 0],
+    [
+      "twenty at the head, then one in eight",
+      (index: number) => index < 20 || index % 8 === 0,
+    ],
+  ])(
+    "passes the lines the server refuses, %s, in rounds of at most 64 requests, and loses none it takes",
+    async (_name, refuses) => {
+      await connect();
+      const uses = Array.from({ length: 500 }, () => record());
+      const refused = uses.filter((_, index) => refuses(index));
+      for (const { id } of refused) {
+        api.refusedIds.add(id);
+      }
+
+      for (
+        let round = 0;
+        round < 60 && (await offset()) !== file.text().length;
+        round += 1
+      ) {
+        const asked = api.batches.length;
+        await recorded();
+        expect(api.batches.length - asked).toBeLessThanOrEqual(64);
+      }
+
+      expect(await offset()).toBe(file.text().length);
+      expect(usesTaken()).toEqual(
+        new Set(
+          uses.filter((use) => !refused.includes(use)).map(({ id }) => id),
+        ),
+      );
+      const named = bed.logger.entries.flatMap(({ message, fields }) =>
+        message === "a skill use the server refused stays here"
+          ? [String(fields?.id)]
+          : [],
+      );
+      expect(named).toEqual(refused.map(({ id }) => id));
+    },
+  );
+
+  it.each(["failing", "sessionEnded"] as const)(
+    "loses nothing when the server stops answering among refused lines (%s)",
+    async (outage) => {
+      await connect();
+      const uses = Array.from({ length: 100 }, () => record());
+      const refused = uses.slice(0, 70).map(({ id }) => id);
+      for (const id of refused) {
+        api.refusedIds.add(id);
+      }
+      await recorded();
+      outageIs(outage, true);
+      const asked = api.batches.length;
+
+      await recorded();
+
+      expect(api.batches).toHaveLength(asked + 1);
+      expect(await offset()).toBeNull();
+
+      outageIs(outage, false);
+      if (outage === "sessionEnded") {
+        await signIn();
+      }
+      await server.check(orgId);
+      for (let round = 0; round < 5; round += 1) {
+        await uploads.handle(new ServerCheckedEvent(orgId));
+      }
+
+      expect(await offset()).toBe(file.text().length);
+      expect(usesTaken()).toEqual(new Set(uses.slice(70).map(({ id }) => id)));
+    },
+  );
+
+  it("keeps the flow step starts of a round whose session ends on the skill uses, and sends them once signed in again", async () => {
+    await script({ features: ["skill-uses", "flow-step-starts"] });
+    await connect();
+    const use = record();
+    const start = recordStart();
+    outageIs("sessionEnded", true);
+
+    await recorded();
+
+    expect(await offset()).toBeNull();
+
+    outageIs("sessionEnded", false);
+    await signIn();
+    await uploads.handle(new ServerCheckedEvent(orgId));
+
+    expect(usesTaken()).toContain(use.id);
+    expect(startsSent()).toEqual([start.id]);
+    expect(await offset()).toBe(file.text().length);
+  });
+
+  it("asks again for every line that waits once the server runs another release", async () => {
+    await connect();
+    const uses = Array.from({ length: 5 }, () => record());
+    api.refusing = true;
+    await recorded();
+    api.refusing = false;
+    const first = uses[0]?.id ?? "";
+    api.refusedIds.add(first);
+    await script({ release: "0.2.0" });
+    await server.check(orgId);
+
+    await uploads.handle(new ServerCheckedEvent(orgId));
+
+    expect(usesTaken()).toEqual(new Set(uses.slice(1).map(({ id }) => id)));
     expect(await offset()).toBe(file.text().length);
   });
 });

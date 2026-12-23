@@ -2,6 +2,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import type { DocumentListChangeResponseDto } from "@repo/core/modules/document/document.service";
 import type { WorktreeFileListResponseDto } from "@repo/core/modules/document/queries/list-worktree-files/list-worktree-files.response.dto";
+import { TaskRunChangedEvent } from "@repo/core/modules/flow/domain/flow-run/task-run-changed.event";
 import { SessionFileWrittenEvent } from "@repo/core/modules/session/domain/session/session-file-written.event";
 import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/session/session-reply-ended.event";
 import { TaskService } from "@repo/core/modules/task/task.service";
@@ -625,6 +626,30 @@ describe("DocumentService and the end of a reply", () => {
     );
 
     expect(namesOf(await take(changes))).toEqual(["task.md", "plan.md"]);
+  });
+
+  it("reads the task folder again when a flow run of the task changes, so what a script step wrote is listed though no reply follows", async () => {
+    const changes = open();
+    expect(namesOf(await take(changes))).toEqual(["task.md"]);
+    writeFile(`${bed.taskFolderOf(SLUG)}/report.md`);
+
+    bed.events.publish(new TaskRunChangedEvent(TASK_ID));
+
+    expect(namesOf(await take(changes))).toEqual(["task.md", "report.md"]);
+  });
+
+  it("hands a changed flow run on to what shares the documents, though nobody looks at the task", async () => {
+    const rescan = vi.fn(() => Promise.resolve());
+    bed.documents.onTaskFolderSignal({
+      rescan,
+      turnOff: () => Promise.resolve(),
+    });
+
+    bed.events.publish(new TaskRunChangedEvent(TASK_ID));
+
+    await vi.waitFor(() => {
+      expect(rescan).toHaveBeenCalledExactlyOnceWith(TASK_ID);
+    });
   });
 
   it("reads nothing when a reply of a task turned off ends", async () => {
