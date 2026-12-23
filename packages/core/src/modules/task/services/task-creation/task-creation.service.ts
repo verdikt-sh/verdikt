@@ -39,8 +39,14 @@ import {
 import { TaskAggregate } from "@repo/core/modules/task/domain/task/task.aggregate";
 import { TaskMapper } from "@repo/core/modules/task/mappers/task.mapper";
 import {
+  TASK_LIST,
+  type TaskListPort,
+} from "@repo/core/modules/task/services/task-list/task-list.port";
+import {
   type LockedCopiesProvider,
   WorktreeService,
+  type WorktreeRetryPlan,
+  type WorktreeRetryRead,
   type WorktreeView,
 } from "@repo/core/modules/worktree/worktree.service";
 
@@ -82,6 +88,7 @@ export class TaskCreationService {
     private readonly clock: ClockService,
     private readonly flows: FlowService,
     private readonly sessions: SessionService,
+    @Inject(TASK_LIST) private readonly list: TaskListPort,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "task" });
@@ -147,17 +154,16 @@ export class TaskCreationService {
         branch,
       }),
     });
-    await this.tasks.save(task);
-    await this.flows.flowChangeAsked({
-      flowId: props.flowId,
-      taskId: task.id,
-      sessionId: session.id,
-    });
-    const worktree = await this.worktrees.onCheckout({
-      taskId: task.id,
-      repoId: repo.id,
-      repoRoot: repo.root,
+    const worktree = await this.onCheckout(task, {
+      repo,
       branch,
+      record: () =>
+        this.flows.flowChangeAsked({
+          flowId: props.flowId,
+          before: target.before,
+          taskId: task.id,
+          sessionId: session.id,
+        }),
     });
     return this.finished(started, {
       repo,
@@ -197,18 +203,16 @@ export class TaskCreationService {
         branch,
       }),
     });
-    await this.tasks.save(task);
-    const worktree = await this.worktrees.onCheckout({
-      taskId: task.id,
-      repoId: repo.id,
-      repoRoot: repo.root,
+    const worktree = await this.onCheckout(task, {
+      repo,
       branch,
-    });
-    await this.flows.newFlowAsked({
-      target,
-      request: props.request,
-      taskId: task.id,
-      sessionId: session.id,
+      record: () =>
+        this.flows.newFlowAsked({
+          target,
+          request: props.request,
+          taskId: task.id,
+          sessionId: session.id,
+        }),
     });
     const created = await this.finished(started, {
       repo,
@@ -217,6 +221,83 @@ export class TaskCreationService {
       flowStep: null,
     });
     return { ...created, flowId: target.id };
+  }
+
+  public async retryWorktree(taskId: string): Promise<void> {
+    const { branch } = await this.worktrees.retry(taskId, (read) =>
+      this.retryPlanOf(taskId, read),
+    );
+    if (branch === null) {
+      return;
+    }
+    try {
+      await this.list.keepBranch(taskId, branch);
+    } catch (error) {
+      this.logger.error("the branch of a task could not be kept", {
+        err: error,
+      });
+    }
+  }
+
+  private async retryPlanOf(
+    taskId: string,
+    { repoId, neverMade }: WorktreeRetryRead,
+  ): Promise<WorktreeRetryPlan> {
+    const task = await this.tasks.getById(taskId);
+    if (task === null || task.isArchived()) {
+      throw new ArgumentInvalidException("no live task has this id");
+    }
+    if (neverMade && !(await this.flows.editTaskIds()).has(taskId)) {
+      throw new ArgumentInvalidException("no worktree of this task failed");
+    }
+    const repo =
+      repoId === null
+        ? await this.repos.onlyMatching({
+            remote: task.repoRemote,
+            name: task.repoName,
+          })
+        : await this.repos.get(repoId);
+    if (repo === null) {
+      throw new ArgumentInvalidException("no one repo is this task's");
+    }
+    const place = { taskId, repoId: repo.id, repoRoot: repo.root };
+    if (neverMade) {
+      const branch = await this.repos.currentBranch(repo);
+      return { kind: "checkout", input: { ...place, branch } };
+    }
+    const prompt = await this.sessions.firstPromptOf(taskId);
+    return {
+      kind: "worktree",
+      input: {
+        ...place,
+        repoName: repo.name,
+        title: task.title,
+        prompt: prompt ?? task.title,
+      },
+    };
+  }
+
+  private onCheckout(
+    task: TaskAggregate,
+    {
+      repo,
+      branch,
+      record,
+    }: { repo: RepoView; branch: string | null; record: () => Promise<void> },
+  ): Promise<WorktreeView> {
+    return this.worktrees.onCheckout(
+      { taskId: task.id, repoId: repo.id, repoRoot: repo.root, branch },
+      async () => {
+        await this.tasks.save(task);
+        try {
+          await record();
+        } catch (error) {
+          this.logger.error("the flow a new task edits could not be recorded", {
+            err: error,
+          });
+        }
+      },
+    );
   }
 
   private async started({

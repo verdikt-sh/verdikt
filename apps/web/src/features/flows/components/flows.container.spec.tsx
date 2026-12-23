@@ -19,7 +19,7 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -445,7 +445,11 @@ it("marks a flow written in Verdikt New until its first launch, in place of its 
         ? {
             ...group,
             flows: [
-              { ...SHIP_ENTRY, isNew: true, local: { files: 1, only: true } },
+              {
+                ...SHIP_ENTRY,
+                isNew: true,
+                local: { files: 1, only: true, branch: "feat/ship" },
+              },
             ],
           }
         : group,
@@ -669,7 +673,12 @@ it("marks a flow only the working tree has as a local draft, in the list and on 
         repoPath: ROOT,
         label: "platform",
         path: ".verdikt/flows/",
-        flows: [{ ...SHIP_ENTRY, local: { files: 1, only: true } }],
+        flows: [
+          {
+            ...SHIP_ENTRY,
+            local: { files: 1, only: true, branch: "feat/ship" },
+          },
+        ],
       },
     ],
   });
@@ -682,7 +691,10 @@ it("marks a flow only the working tree has as a local draft, in the list and on 
 });
 
 it("marks a local draft on its page", async () => {
-  host.get.mockResolvedValue({ ...SHIP, local: { files: 1, only: true } });
+  host.get.mockResolvedValue({
+    ...SHIP,
+    local: { files: 1, only: true, branch: "feat/ship" },
+  });
   renderAt(detailOf(SHIP_ID));
 
   await screen.findByRole("heading", { level: 1, name: "/ship" });
@@ -691,7 +703,7 @@ it("marks a local draft on its page", async () => {
 
 const LOCAL_SHIP: FlowDetail = {
   ...SHIP,
-  local: { files: 2, only: false },
+  local: { files: 2, only: false, branch: "feat/ship" },
   localChanges: {
     files: [
       {
@@ -755,7 +767,7 @@ it("discards a flow's local changes once the dialog is confirmed", async () => {
 it("offers no discard for a local draft, which the base ref lacks", async () => {
   host.get.mockResolvedValue({
     ...LOCAL_SHIP,
-    local: { files: 2, only: true },
+    local: { files: 2, only: true, branch: "feat/ship" },
   });
   renderAt(detailOf(SHIP_ID));
 
@@ -804,6 +816,27 @@ it("asks Claude to change a project flow in a new task on the checkout, and open
       `/tasks/${input?.id ?? ""}/sessions/${input?.session.id ?? ""}`,
     );
   });
+});
+
+it("asks for one change when the button is clicked twice at once", async () => {
+  host.changeFlow.mockReturnValue(new Promise(() => undefined));
+  renderAt(detailOf(SHIP_ID));
+  const field = await screen.findByLabelText("What to change in /ship");
+  const ask = screen.getByRole("button", { name: "Ask Claude" });
+  await userEvent.type(field, "Add a judge step");
+  await vi.waitFor(() => {
+    expect(ask).toBeEnabled();
+  });
+
+  act(() => {
+    ask.click();
+    ask.click();
+  });
+
+  await vi.waitFor(() => {
+    expect(host.changeFlow).toHaveBeenCalled();
+  });
+  expect(host.changeFlow).toHaveBeenCalledTimes(1);
 });
 
 it("offers no change to an organisation flow", async () => {

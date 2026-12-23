@@ -120,6 +120,7 @@ import {
   toTaskList,
   toTaskUncommitted,
   toTurnTaskCommand,
+  toRetryWorktreeCommand,
   toUnpinTaskCommand,
 } from "@repo/host/rpc/mappers/task.mapper";
 import {
@@ -230,6 +231,11 @@ export const hostRouter = os.router({
     ),
     unpin: os.task.unpin.handler(async ({ context, input }) =>
       toTaskDone(await context.commandBus.execute(toUnpinTaskCommand(input))),
+    ),
+    retryWorktree: os.task.retryWorktree.handler(async ({ context, input }) =>
+      toTaskDone(
+        await context.commandBus.execute(toRetryWorktreeCommand(input)),
+      ),
     ),
     moveToOrganisation: os.task.moveToOrganisation.handler(
       async ({ context, input }) =>

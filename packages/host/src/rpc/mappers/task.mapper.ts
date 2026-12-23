@@ -27,6 +27,7 @@ import { NewFlowCommand } from "@repo/core/modules/task/commands/new-flow/new-fl
 import type { NewFlowTaskResponseDto } from "@repo/core/modules/task/commands/new-flow/new-flow.response.dto";
 import { PinTaskCommand } from "@repo/core/modules/task/commands/pin-task/pin-task.command";
 import { RenameTaskCommand } from "@repo/core/modules/task/commands/rename-task/rename-task.command";
+import { RetryWorktreeCommand } from "@repo/core/modules/task/commands/retry-worktree/retry-worktree.command";
 import { TurnTaskCommand } from "@repo/core/modules/task/commands/turn-task/turn-task.command";
 import { UnpinTaskCommand } from "@repo/core/modules/task/commands/unpin-task/unpin-task.command";
 import { ListArchivedQuery } from "@repo/core/modules/task/queries/list-archived/list-archived.query";
@@ -61,6 +62,7 @@ import type {
   RestoreRunSnapshot,
   RestoreTaskInput,
   RestoreWorktreeInput,
+  RetryWorktreeInput,
   RestoredTask,
   Session,
   Task,
@@ -417,6 +419,12 @@ export function toWorktreePresence(
           }
         : null,
   };
+}
+
+export function toRetryWorktreeCommand(
+  input: RetryWorktreeInput,
+): RetryWorktreeCommand {
+  return new RetryWorktreeCommand({ taskId: input.taskId });
 }
 
 export function toRestoreWorktreeCommand(

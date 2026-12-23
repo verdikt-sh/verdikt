@@ -4,6 +4,7 @@ import { useAgentLaunchBlock } from "~/api/claude-code.queries";
 import { useMissingWorktree } from "~/api/worktree-presence.queries";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { Stage } from "~/components/ui/stage";
+import { WorktreeFailed } from "~/components/worktree-failed";
 import { useRestoreRun } from "~/features/task-work/api/restore.queries";
 import { useScriptRun } from "~/features/task-work/api/script.queries";
 import { LaunchBar } from "~/features/task-work/components/launch-bar";
@@ -20,9 +21,9 @@ import {
   useScriptActions,
 } from "~/features/task-work/hooks/use-script-actions";
 import { useRestore } from "~/hooks/use-restore";
+import { useRetryWorktree } from "~/hooks/use-retry-worktree";
 import { MESSAGES } from "~/lib/messages";
 import { asksAgain, replayedBranch } from "~/lib/missing-worktree";
-import { worktreeFailureMessage } from "~/lib/worktree-failure";
 
 const LAUNCH: ScriptName = "launch";
 
@@ -44,6 +45,7 @@ export function WorkSwitch({ task, off, ready, session }: WorkSwitchProps) {
   const restoreRun = useRestoreRun(task.id);
   const blockReason = useAgentLaunchBlock();
   const restore = useRestore();
+  const worktreeRetry = useRetryWorktree(task);
   const restoring = restoreRun.data?.run ?? null;
   const missing = useMissingWorktree(task);
   const missingWork = missing && (
@@ -91,10 +93,9 @@ export function WorkSwitch({ task, off, ready, session }: WorkSwitchProps) {
     return <WorkLine>{MESSAGES["WORKTREE.CREATING"].text}</WorkLine>;
   }
   if (worktree.status === "failed") {
-    const message = MESSAGES[worktreeFailureMessage(worktree.failure)];
     return (
       <WorkLine>
-        <span role="alert">{message.text}</span>
+        <WorktreeFailed failure={worktree.failure} {...worktreeRetry} />
       </WorkLine>
     );
   }

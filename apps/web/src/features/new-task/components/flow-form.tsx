@@ -38,6 +38,7 @@ import {
   launchFromOf,
   launchProblemOf,
   localNoteOf,
+  localSourceOf,
 } from "~/lib/flow-launch-from";
 import { stepCountOf } from "~/lib/flow-node";
 import { messageOf } from "~/lib/messages";
@@ -313,7 +314,7 @@ function LoadedForm({
           aria-disabled={starting ? true : undefined}
         >
           {from === "local" && hasLocalCopy(flow)
-            ? "Launch local copy"
+            ? `Launch from ${localSourceOf(flow.local)}`
             : "Launch"}
           <ShortcutHint id="confirm" tone="on-primary" className="ml-0.5" />
         </Button>

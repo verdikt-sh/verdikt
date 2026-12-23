@@ -106,6 +106,37 @@ export class WorktreeRemovalService {
     });
   }
 
+  public async clearFailedTry({
+    taskId,
+    repoRoot,
+  }: Pick<RemoveWorktreeInput, "taskId" | "repoRoot">): Promise<void> {
+    try {
+      const failed = await this.worktrees.getById(taskId);
+      if (failed?.kind !== "worktree" || failed.isReady()) {
+        return;
+      }
+      const { path } = failed;
+      const real = await this.disk.realPath(path);
+      const left = (await this.git.worktrees(repoRoot))?.some(
+        (entry) =>
+          (entry.path === path || entry.path === real) &&
+          entry.locked === this.guard.lockReason(taskId),
+      );
+      if (left === true) {
+        await this.removeInLine({
+          taskId,
+          repoRoot,
+          path,
+          discardUncommitted: true,
+        });
+      }
+    } catch (error) {
+      this.logger.warn("the folder of a failed worktree could not be removed", {
+        err: error,
+      });
+    }
+  }
+
   public async folderOf(taskId: string): Promise<FolderPresence> {
     const worktree = await this.worktrees.getById(taskId);
     if (worktree === null || !worktree.isReady()) {

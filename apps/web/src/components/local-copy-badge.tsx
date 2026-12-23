@@ -16,7 +16,7 @@ export function LocalCopyBadge({ local }: { local: LocalCopy | null }) {
   ) : (
     <Badge
       variant="caution"
-      title="This working tree differs from the base ref: New task runs the base unless you pick Local."
+      title="This working tree differs from the base ref: New task runs the base unless you pick the branch of your checkout."
     >
       local changes
     </Badge>

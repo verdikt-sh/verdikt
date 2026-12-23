@@ -162,21 +162,32 @@ export class RepoService implements OnApplicationBootstrap {
     return { id: repo.id, root: repo.root, name: repo.name };
   }
 
-  public async matching({
+  public async matching(identity: RepoIdentity): Promise<RepoView | null> {
+    return (await this.allMatching(identity))[0] ?? null;
+  }
+
+  public async onlyMatching(identity: RepoIdentity): Promise<RepoView | null> {
+    const [repo, ...others] = await this.allMatching(identity);
+    return repo === undefined || others.length > 0 ? null : repo;
+  }
+
+  private async allMatching({
     remote,
     name,
-  }: RepoIdentity): Promise<RepoView | null> {
+  }: RepoIdentity): Promise<RepoView[]> {
     const repos = await this.all();
     if (remote !== null) {
       const remotes = await Promise.all(
         repos.map((repo) => this.remoteOf(repo).catch(() => null)),
       );
-      const byRemote = repos.find((_repo, index) => remotes[index] === remote);
-      if (byRemote !== undefined) {
+      const byRemote = repos.filter(
+        (_repo, index) => remotes[index] === remote,
+      );
+      if (byRemote.length > 0) {
         return byRemote;
       }
     }
-    return repos.find((repo) => repo.name === name) ?? null;
+    return repos.filter((repo) => repo.name === name);
   }
 
   public async all(): Promise<RepoView[]> {

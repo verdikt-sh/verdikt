@@ -11,6 +11,7 @@ const FAILURE_MESSAGES: Readonly<Record<WorktreeFailure, MessageCode>> = {
   "git-missing": "GIT.MISSING",
   "git-too-old": "GIT.TOO_OLD",
   interrupted: "WORKTREE.INTERRUPTED",
+  "never-made": "WORKTREE.NEVER_MADE",
   unknown: "WORKTREE.NOT_CREATED",
 };
 

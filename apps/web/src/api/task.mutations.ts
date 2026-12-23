@@ -5,6 +5,7 @@ import type {
   RestoredTask,
   RestoreTaskInput,
   RestoreWorktreeInput,
+  RetryWorktreeInput,
   TaskList,
   TurnTaskInput,
 } from "@repo/sdk";
@@ -225,6 +226,21 @@ export function useRestoreWorktree() {
       });
       void invalidatePresence(queryClient, taskId);
     },
+  });
+}
+
+export function useRetryWorktree() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: orpc.task.retryWorktree.mutationKey(),
+    mutationFn: ({ taskId }: RetryWorktreeInput) =>
+      orpc.task.retryWorktree.call({ taskId }),
+    onSuccess: (_done, { taskId }) => {
+      forgetScriptRuns(queryClient, taskId);
+      void invalidatePresence(queryClient, taskId);
+    },
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: taskListQuery().queryKey }),
   });
 }
 

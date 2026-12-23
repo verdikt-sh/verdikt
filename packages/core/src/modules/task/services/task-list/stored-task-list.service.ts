@@ -2,6 +2,7 @@ import type { EventBus } from "@nestjs/cqrs";
 import { KeyedQueue } from "@repo/core/libs/async/keyed-queue";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import type { ClockService } from "@repo/core/modules/clock/clock.service";
+import type { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import type { SessionService } from "@repo/core/modules/session/session.service";
 import type { PickedUpTaskRepositoryPort } from "@repo/core/modules/task/database/picked-up-task/picked-up-task.repository.port";
@@ -35,7 +36,11 @@ import type {
 } from "@repo/core/modules/task/services/task-list/task-list.port";
 import type { TaskPickUpService } from "@repo/core/modules/task/services/task-pick-up/task-pick-up.service";
 import type { PickUpInput } from "@repo/core/modules/task/services/task-pick-up/task-pick-up.types";
-import type { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
+import {
+  LEFT_WITHOUT_CHECKOUT,
+  type WorktreeService,
+  type WorktreeView,
+} from "@repo/core/modules/worktree/worktree.service";
 
 export class StoredTaskListService implements TaskListPort {
   readonly #mapper = new TaskMapper();
@@ -52,6 +57,7 @@ export class StoredTaskListService implements TaskListPort {
     private readonly pickedUp: PickedUpTaskRepositoryPort,
     private readonly pickUps: TaskPickUpService,
     private readonly preferences: PreferenceService,
+    private readonly flows: FlowService,
   ) {}
 
   public async list(): Promise<TaskResponseDto[]> {
@@ -74,7 +80,7 @@ export class StoredTaskListService implements TaskListPort {
       ...pickedUp.map((task) => task.taskId),
     ];
     const [worktrees, sessions, attached] = await Promise.all([
-      this.worktrees.forTasks(taskIds),
+      this.worktreesOf(taskIds),
       this.sessions.forTasks(taskIds),
       this.preferences.attachedOrganisations(),
     ]);
@@ -103,6 +109,24 @@ export class StoredTaskListService implements TaskListPort {
         ),
       ),
     ];
+  }
+
+  private async worktreesOf(
+    taskIds: readonly string[],
+  ): Promise<Map<string, WorktreeView>> {
+    const views = await this.worktrees.forTasks(taskIds);
+    const neverMade = [...views].filter(
+      ([, { failure }]) => failure === "never-made",
+    );
+    if (neverMade.length > 0) {
+      const editTaskIds = await this.flows.editTaskIds();
+      for (const [taskId] of neverMade) {
+        if (editTaskIds.has(taskId)) {
+          views.set(taskId, LEFT_WITHOUT_CHECKOUT);
+        }
+      }
+    }
+    return views;
   }
 
   public async archived(): Promise<ListArchivedResponseDto> {
@@ -186,6 +210,13 @@ export class StoredTaskListService implements TaskListPort {
 
   public async unpin(taskId: string): Promise<void> {
     await this.change(taskId, (task, at) => task.unpin(at));
+  }
+
+  public async keepBranch(taskId: string, branch: string): Promise<void> {
+    await this.change(taskId, (task, at) => {
+      task.onBranch(branch, at);
+      return true;
+    });
   }
 
   public archive(taskId: string, archive: TaskArchive): Promise<boolean> {

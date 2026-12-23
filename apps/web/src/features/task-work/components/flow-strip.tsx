@@ -52,7 +52,7 @@ import {
   stepLabel,
   upcomingStepOf,
 } from "~/lib/flow-entries";
-import { runSourceOf } from "~/lib/flow-launch-from";
+import { shortSourceOf } from "~/lib/flow-launch-from";
 import { formatCount } from "~/lib/format";
 import { notifyFailure } from "~/lib/notify";
 import {
@@ -142,7 +142,7 @@ export function FlowStrip({
           <SubStepHeading run={run} phase={phase} />
           {run.source !== null && (
             <span className="shrink-0 font-mono text-note-muted">
-              {runSourceOf(run.source)}
+              {shortSourceOf(run.source)}
             </span>
           )}
         </span>

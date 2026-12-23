@@ -10,6 +10,7 @@ import { PageSection } from "~/components/app-shell/page";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { Textarea } from "~/components/ui/textarea";
+import { useInFlight } from "~/hooks/use-in-flight";
 import { startChoiceOf } from "~/lib/choices";
 import { notifyFailure } from "~/lib/notify";
 
@@ -21,16 +22,16 @@ export function ChangeFlowCard({ flow }: { flow: FlowDetail }) {
   const preferences = usePreferences();
   const models = useClaudeModels();
   const change = useChangeFlow();
+  const { inFlight, begin, end } = useInFlight();
   const [request, setRequest] = useState("");
   if (flow.level !== "project") {
     return null;
   }
   const choice = startChoiceOf(preferences.data, models.data);
-  const ready =
-    request.trim() !== "" && choice?.offered === true && !change.isPending;
+  const ready = request.trim() !== "" && choice?.offered === true && !inFlight;
 
   const ask = (): void => {
-    if (!ready) {
+    if (!ready || !begin()) {
       return;
     }
     const id = createUuidV7();
@@ -58,6 +59,7 @@ export function ChangeFlowCard({ flow }: { flow: FlowDetail }) {
           });
         },
         onError: (error) => {
+          end();
           notifyFailure(error, "TASK.NOT_CREATED");
         },
       },

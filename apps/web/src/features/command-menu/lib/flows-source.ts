@@ -6,7 +6,11 @@ import {
   type MenuContext,
   type Source,
 } from "~/features/command-menu/lib/sources";
-import { filesDiffer, hasLocalCopy } from "~/lib/flow-launch-from";
+import {
+  filesDiffer,
+  hasLocalCopy,
+  localSourceOf,
+} from "~/lib/flow-launch-from";
 import type { Candidate } from "~/lib/match";
 
 type FlowLaunch = { flow: FlowSummary; from: LaunchFrom };
@@ -14,7 +18,9 @@ type FlowLaunch = { flow: FlowSummary; from: LaunchFrom };
 const NO_FLOWS: readonly FlowLaunch[] = [];
 
 function nameOf({ flow, from }: FlowLaunch): string {
-  return from === "local" ? `${flow.token} · local` : flow.token;
+  return from === "local" && flow.local !== null
+    ? `${flow.token} · ${localSourceOf(flow.local)}`
+    : flow.token;
 }
 
 function flowCandidate(launch: FlowLaunch): Candidate {
@@ -37,7 +43,7 @@ function endOf({ flow, from }: FlowLaunch): string | null {
     return flow.problem;
   }
   return from === "local" && flow.local !== null
-    ? `Local · ${filesDiffer(flow.local.files)}`
+    ? filesDiffer(flow.local.files)
     : null;
 }
 

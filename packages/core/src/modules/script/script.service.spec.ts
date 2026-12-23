@@ -104,12 +104,15 @@ describe("ScriptService", () => {
     bed = await bootScripts();
     bed.scripts.write(bed.launchOf(SCRIPT_TEST_ROOT), LAUNCH);
     const [repo] = await bed.module.get(RepoService).all();
-    await bed.module.get(WorktreeService).onCheckout({
-      taskId: scriptTaskId(1),
-      repoId: repo?.id ?? "",
-      repoRoot: SCRIPT_TEST_ROOT,
-      branch: "main",
-    });
+    await bed.module.get(WorktreeService).onCheckout(
+      {
+        taskId: scriptTaskId(1),
+        repoId: repo?.id ?? "",
+        repoRoot: SCRIPT_TEST_ROOT,
+        branch: "main",
+      },
+      () => Promise.resolve(),
+    );
     await settled(1, ["absent"]);
 
     const view = await bed.service.run(scriptTaskId(1), "launch");
@@ -122,12 +125,15 @@ describe("ScriptService", () => {
     bed = await bootScripts();
     bed.scripts.write(bed.launchOf(SCRIPT_TEST_ROOT), LAUNCH);
     const [repo] = await bed.module.get(RepoService).all();
-    await bed.module.get(WorktreeService).onCheckout({
-      taskId: scriptTaskId(1),
-      repoId: repo?.id ?? "",
-      repoRoot: SCRIPT_TEST_ROOT,
-      branch: "main",
-    });
+    await bed.module.get(WorktreeService).onCheckout(
+      {
+        taskId: scriptTaskId(1),
+        repoId: repo?.id ?? "",
+        repoRoot: SCRIPT_TEST_ROOT,
+        branch: "main",
+      },
+      () => Promise.resolve(),
+    );
 
     await settled(1, ["absent"]);
 

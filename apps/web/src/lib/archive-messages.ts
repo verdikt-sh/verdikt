@@ -16,6 +16,7 @@ export type ArchiveCode =
   | "RESTORE.TASK"
   | "RESTORE.WORKTREE"
   | "RESTORE.NEW_WORKTREE"
+  | "WORKTREE.NEVER_MADE"
   | "WORKTREE.MISSING"
   | "WORKTREE.MISSING_STATE"
   | "WORKTREE.MISSING_NOTE"
@@ -89,6 +90,9 @@ export const ARCHIVE_MESSAGES = {
     text: "Starting from {base}",
     detail:
       "A new worktree at the same path. The documents and the conversation are kept.",
+  },
+  "WORKTREE.NEVER_MADE": {
+    text: "Verdikt stopped before it made the worktree of this task. Archive it and start a new one.",
   },
   "WORKTREE.MISSING": {
     text: "The worktree of this task is missing",

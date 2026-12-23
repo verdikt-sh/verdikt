@@ -346,7 +346,7 @@ it("previews a flow card on a click, and continues to its form only on ↵", asy
   expect(view.search()).toMatchObject({ flow: SHIP_ID });
 });
 
-const LOCAL = { files: 2, only: false };
+const LOCAL = { files: 2, only: false, branch: "feat/ship" };
 const LOCAL_SHIP: FlowDetail = {
   ...SHIP,
   local: LOCAL,
@@ -362,7 +362,7 @@ const LOCAL_SHIP: FlowDetail = {
   },
 };
 
-it("runs a flow from its base ref unless Local is picked, then continues to launch its working-tree copy", async () => {
+it("runs a flow from its base ref unless the checkout's branch is picked, then continues to launch its working-tree copy", async () => {
   const view = openNewTask({
     flows: [{ ...SHIP_SUMMARY, local: LOCAL }],
     detail: LOCAL_SHIP,
@@ -379,7 +379,7 @@ it("runs a flow from its base ref unless Local is picked, then continues to laun
   ).toBeVisible();
 
   fireEvent.click(
-    within(runFrom).getByRole("button", { name: /^Local · 2 files differ/u }),
+    within(runFrom).getByRole("button", { name: "feat/ship · 2 files differ" }),
   );
   expect(
     screen.getByText(
@@ -387,7 +387,9 @@ it("runs a flow from its base ref unless Local is picked, then continues to laun
     ),
   ).toBeVisible();
   fireEvent.click(
-    screen.getByRole("link", { name: /^Continue with local \/ship/u }),
+    screen.getByRole("link", {
+      name: /^Continue with \/ship from feat\/ship/u,
+    }),
   );
 
   const form = await screen.findByRole("form", { name: "Inputs of /ship" });
@@ -396,7 +398,7 @@ it("runs a flow from its base ref unless Local is picked, then continues to laun
     target: { value: "Fix the login" },
   });
   fireEvent.click(
-    within(form).getByRole("button", { name: /^Launch local copy/u }),
+    within(form).getByRole("button", { name: /^Launch from feat\/ship/u }),
   );
 
   await vi.waitFor(() => {

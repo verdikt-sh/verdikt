@@ -38,10 +38,12 @@ export interface FlowChangeTarget {
   name: string;
   file: string;
   scripts: string[];
+  before: string | null;
 }
 
 export interface FlowChangeAsked {
   flowId: string;
+  before: string | null;
   taskId: string;
   sessionId: string;
 }
@@ -100,6 +102,7 @@ export class FlowChangesService {
       repoId: repo.id,
       name: file.flow.ref.name,
       file: file.path,
+      before: await this.localChanges.workingTreeText(file.root, file.path),
       scripts: this.copies.scriptsRunBy(
         file.flow.definition,
         file.flow.ref.level,
@@ -107,25 +110,14 @@ export class FlowChangesService {
     };
   }
 
-  public async asked({
-    flowId,
-    taskId,
-    sessionId,
-  }: FlowChangeAsked): Promise<void> {
-    const file = await this.fileOf(flowId);
-    const before =
-      file === null
-        ? null
-        : await this.localChanges.workingTreeText(file.root, file.path);
+  public async asked(change: FlowChangeAsked): Promise<void> {
     await this.records.save(
-      FlowChangeAggregate.of({
-        flowId,
-        before,
-        taskId,
-        sessionId,
-        at: this.clock.now(),
-      }),
+      FlowChangeAggregate.of({ ...change, at: this.clock.now() }),
     );
+  }
+
+  public async askedTaskIds(): Promise<string[]> {
+    return (await this.records.findAll()).map(({ taskId }) => taskId);
   }
 
   public async of(flowId: string): Promise<FlowChangesResponseDto | null> {

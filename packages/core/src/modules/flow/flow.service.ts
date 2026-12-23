@@ -258,6 +258,12 @@ export class FlowService implements OnApplicationBootstrap {
     return this.flowChanges.asked(input);
   }
 
+  public async editTaskIds(): Promise<ReadonlySet<string>> {
+    const asked = [this.flowChanges, this.newFlows];
+    const ids = await Promise.all(asked.map((each) => each.askedTaskIds()));
+    return new Set(ids.flat());
+  }
+
   public stepAddition(): StepAddition {
     return this.expansion.addition();
   }

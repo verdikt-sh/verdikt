@@ -9,6 +9,7 @@ export const WORKTREE_FAILURES = [
   "git-missing",
   "git-too-old",
   "interrupted",
+  "never-made",
   "unknown",
 ] as const;
 

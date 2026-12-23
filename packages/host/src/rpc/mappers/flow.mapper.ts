@@ -131,7 +131,11 @@ export function toFlowList(list: ListFlowsResponseDto): FlowList {
       local:
         flow.local === null
           ? null
-          : { files: flow.local.files, only: flow.local.only },
+          : {
+              files: flow.local.files,
+              only: flow.local.only,
+              branch: flow.local.branch,
+            },
     })),
   };
 }
@@ -251,7 +255,11 @@ export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
         local:
           flow.local === null
             ? null
-            : { files: flow.local.files, only: flow.local.only },
+            : {
+                files: flow.local.files,
+                only: flow.local.only,
+                branch: flow.local.branch,
+              },
         isNew: flow.isNew,
       })),
     })),
@@ -343,7 +351,11 @@ export function toFlowDetailRead(
     local:
       flow.local === null
         ? null
-        : { files: flow.local.files, only: flow.local.only },
+        : {
+            files: flow.local.files,
+            only: flow.local.only,
+            branch: flow.local.branch,
+          },
     source: flow.source === null ? null : { ...flow.source },
     localChanges:
       flow.localChanges === null ? null : toLocalChanges(flow.localChanges),

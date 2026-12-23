@@ -847,8 +847,14 @@ it("offers a flow whose working tree differs from its base twice, the base first
   const context: MenuContext = {
     ...TASKS_ONLY,
     flows: [
-      { ...flowSummary("ship"), local: { files: 2, only: false } },
-      { ...flowSummary("spike"), local: { files: 1, only: true } },
+      {
+        ...flowSummary("ship"),
+        local: { files: 2, only: false, branch: "feat/ship" },
+      },
+      {
+        ...flowSummary("spike"),
+        local: { files: 1, only: true, branch: "feat/ship" },
+      },
     ],
   };
 
@@ -861,7 +867,7 @@ it("offers a flow whose working tree differs from its base twice, the base first
     ]),
   ).toEqual([
     ["/ship", null],
-    ["/ship · local", "Local · 2 files differ"],
+    ["/ship · feat/ship", "2 files differ"],
     ["/spike", null],
   ]);
 

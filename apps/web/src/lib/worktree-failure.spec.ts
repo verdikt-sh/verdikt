@@ -9,6 +9,7 @@ it.each([
   ["path-taken", "WORKTREE.PATH_TAKEN"],
   ["timed-out", "WORKTREE.TIMED_OUT"],
   ["interrupted", "WORKTREE.INTERRUPTED"],
+  ["never-made", "WORKTREE.NEVER_MADE"],
   ["git-missing", "GIT.MISSING"],
   ["git-too-old", "GIT.TOO_OLD"],
   ["unknown", "WORKTREE.NOT_CREATED"],

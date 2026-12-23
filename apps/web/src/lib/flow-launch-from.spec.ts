@@ -8,7 +8,7 @@ import {
   launchProblemOf,
   localNoteOf,
   offersLocal,
-  runSourceOf,
+  localSourceOf,
   shortSourceOf,
 } from "~/lib/flow-launch-from";
 
@@ -17,20 +17,26 @@ const BASE = {
   ref: "origin/main",
   commit: "a1b2c3d4e5",
 } as const;
-const CHANGED = { files: 2, only: false };
+const CHANGED = { files: 2, only: false, branch: "feat/ship" };
 
 it("offers Local only for a flow at its base whose working tree differs", () => {
   expect(offersLocal({ local: CHANGED, source: BASE })).toBe(true);
   expect(offersLocal({ local: null, source: BASE })).toBe(false);
-  expect(offersLocal({ local: { files: 1, only: true }, source: null })).toBe(
-    false,
-  );
+  expect(
+    offersLocal({
+      local: { files: 1, only: true, branch: "feat/ship" },
+      source: null,
+    }),
+  ).toBe(false);
 });
 
 it("runs a flow only the working tree has from there, and otherwise what was chosen", () => {
-  expect(launchFromOf({ local: { files: 1, only: true } }, "base")).toBe(
-    "local",
-  );
+  expect(
+    launchFromOf(
+      { local: { files: 1, only: true, branch: "feat/ship" } },
+      "base",
+    ),
+  ).toBe("local");
   expect(launchFromOf({ local: CHANGED }, "base")).toBe("base");
   expect(launchFromOf({ local: CHANGED }, "local")).toBe("local");
 });
@@ -52,10 +58,10 @@ it("tells why the version launched cannot start, the local copy's own reason whe
 });
 
 it("names the version on the button and the files a local launch takes", () => {
-  expect(continueLabelOf({ token: "/ship" }, "local")).toBe(
-    "Continue with local /ship",
+  expect(continueLabelOf({ token: "/ship", local: CHANGED }, "local")).toBe(
+    "Continue with /ship from feat/ship",
   );
-  expect(continueLabelOf({ token: "/ship" }, "base")).toBe(
+  expect(continueLabelOf({ token: "/ship", local: CHANGED }, "base")).toBe(
     "Continue with /ship",
   );
   const flow: Pick<FlowDetail, "token" | "local" | "localChanges"> = {
@@ -83,7 +89,11 @@ it("shortens the base commit and counts the files that differ", () => {
   expect(filesDiffer(2)).toBe("2 files differ");
 });
 
-it("names a run's source by its base ref and commit, or local", () => {
-  expect(runSourceOf(BASE)).toBe("origin/main · a1b2c3d");
-  expect(runSourceOf({ kind: "working-tree" })).toBe("local");
+it("names a source read from no base ref the working tree", () => {
+  expect(shortSourceOf({ kind: "working-tree" })).toBe("working tree");
+});
+
+it("names a local copy by the branch of the checkout, or the working tree on none", () => {
+  expect(localSourceOf(CHANGED)).toBe("feat/ship");
+  expect(localSourceOf({ ...CHANGED, branch: null })).toBe("working tree");
 });

@@ -71,6 +71,10 @@ export class ArchiveRunService implements BeforeApplicationShutdown {
 
   private async finish(input: CleanSteps): Promise<ArchiveOutcome> {
     const { run } = input;
+    await this.worktrees.whenMade(run.taskId, this.shutdown.signal);
+    if (this.shutdown.signal.aborted) {
+      return "failed";
+    }
     let result: StepsResult;
     try {
       result = await this.steps(input);

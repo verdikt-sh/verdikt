@@ -40,7 +40,11 @@ describe("the project flows of a repo read at its base ref", () => {
 
   beforeEach(async () => {
     bed = await bootFlows();
-    bed.git.addRepository({ root: FLOW_BED_ROOT, originHead: "origin/main" });
+    bed.git.addRepository({
+      root: FLOW_BED_ROOT,
+      originHead: "origin/main",
+      current: "feat/ship",
+    });
     bed.git.commitBase({
       root: FLOW_BED_ROOT,
       commit: BASE_COMMIT,
@@ -91,14 +95,18 @@ describe("the project flows of a repo read at its base ref", () => {
 
     await expect(offered()).resolves.toEqual([
       { name: "ship", launchable: true, local: null },
-      { name: "tidy", launchable: true, local: { files: 1, only: true } },
+      {
+        name: "tidy",
+        launchable: true,
+        local: { files: 1, only: true, branch: "feat/ship" },
+      },
     ]);
     await expect(
       bed.queries.execute(
         new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:tidy` }),
       ),
     ).resolves.toMatchObject({
-      local: { files: 1, only: true },
+      local: { files: 1, only: true, branch: "feat/ship" },
       source: { kind: "working-tree" },
       localChanges: {
         files: [{ path: ".verdikt/flows/tidy.yaml", change: "new" }],
@@ -117,7 +125,11 @@ describe("the project flows of a repo read at its base ref", () => {
     const { groups } = await bed.queries.execute(new ListFlowGroupsQuery());
 
     expect(groups.flatMap((group) => group.flows)).toMatchObject([
-      { name: "ship", description: null, local: { files: 1, only: false } },
+      {
+        name: "ship",
+        description: null,
+        local: { files: 1, only: false, branch: "feat/ship" },
+      },
     ]);
     await expect(
       bed.queries.execute(
@@ -199,7 +211,11 @@ describe("the project flows of a repo read at its base ref", () => {
     const id = `project:${FLOW_BED_ROOT}:build`;
 
     await expect(offered()).resolves.toEqual([
-      { name: "build", launchable: true, local: { files: 1, only: false } },
+      {
+        name: "build",
+        launchable: true,
+        local: { files: 1, only: false, branch: "feat/ship" },
+      },
     ]);
     await expect(
       bed.commands.execute(new DiscardLocalCommand({ id })),
@@ -316,7 +332,11 @@ describe("fetching the base ref of a repo", () => {
 
   beforeEach(async () => {
     bed = await bootFlows();
-    bed.git.addRepository({ root: FLOW_BED_ROOT, originHead: "origin/main" });
+    bed.git.addRepository({
+      root: FLOW_BED_ROOT,
+      originHead: "origin/main",
+      current: "feat/ship",
+    });
   });
 
   afterEach(async () => {

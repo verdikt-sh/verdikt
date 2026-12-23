@@ -137,7 +137,10 @@ export class WorktreeCreationService {
       title: input.title,
       taken: {
         branches: facts.branches,
-        folders: await this.takenFolders(folder, facts.entries),
+        folders: await this.takenFolders(folder, {
+          entries: facts.entries,
+          but: input.taskId,
+        }),
       },
     });
     const path = join(folder, slug);
@@ -205,7 +208,7 @@ export class WorktreeCreationService {
 
   private async takenFolders(
     folder: string,
-    entries: GitWorktreeEntry[],
+    { entries, but }: { entries: GitWorktreeEntry[]; but: string },
   ): Promise<string[]> {
     const [onDisk, known, real] = await Promise.all([
       this.disk.folders(folder),
@@ -216,7 +219,9 @@ export class WorktreeCreationService {
       folder,
       real,
       onDisk,
-      kept: known.map((worktree) => worktree.path),
+      kept: known
+        .filter((worktree) => worktree.taskId !== but)
+        .map((worktree) => worktree.path),
       held: entries.filter(({ main }) => !main).map(({ path }) => path),
     });
   }

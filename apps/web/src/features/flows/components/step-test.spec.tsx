@@ -264,7 +264,7 @@ it("tests a script step at once from its card, then shows its live log and what 
   });
   const card = await screen.findByRole("region", { name: "Test notify" });
   expect(card).toHaveTextContent("Running");
-  expect(card).toHaveTextContent("Local · runs for real, as in a run");
+  expect(card).toHaveTextContent("working tree · runs for real, as in a run");
   expect(within(card).getByRole("log")).toHaveTextContent(
     "token •••• SLACK_BOT_TOKEN",
   );

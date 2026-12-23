@@ -38,7 +38,7 @@ function fromLineOf(from: StepTestFrom): string {
     from.kind === "run"
       ? `Input from the last run · ${formatDayTime(new Date(from.at).getTime())}`
       : "Input from an example";
-  return `${input} · Local · runs for real, as in a run`;
+  return `${input} · working tree · runs for real, as in a run`;
 }
 
 function endLineOf(test: StepTest): string {

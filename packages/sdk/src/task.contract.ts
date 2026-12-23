@@ -26,6 +26,7 @@ export const worktreeFailureSchema = z.enum([
   "git-missing",
   "git-too-old",
   "interrupted",
+  "never-made",
   "unknown",
 ]);
 
@@ -274,6 +275,10 @@ export const worktreePresenceSchema = z.strictObject({
     .nullable(),
 });
 
+export const retryWorktreeInputSchema = z.object({
+  taskId: z.uuid(),
+});
+
 export const taskContract = {
   list: oc.output(taskListSchema),
   archived: oc.output(archivedListSchema),
@@ -303,6 +308,7 @@ export const taskContract = {
   restoreWorktree: oc
     .input(restoreWorktreeInputSchema)
     .output(restoredTaskSchema),
+  retryWorktree: oc.input(retryWorktreeInputSchema).output(taskDoneSchema),
   watchRunning: oc.output(eventIterator(taskRunningChangesSchema)),
 };
 
@@ -344,5 +350,6 @@ export type RestoreRun = z.infer<typeof restoreRunSchema>;
 export type RestoredTask = z.infer<typeof restoredTaskSchema>;
 export type RestoreRunSnapshot = z.infer<typeof restoreRunSnapshotSchema>;
 export type RestoreWorktreeInput = z.infer<typeof restoreWorktreeInputSchema>;
+export type RetryWorktreeInput = z.infer<typeof retryWorktreeInputSchema>;
 export type WorktreePresence = z.infer<typeof worktreePresenceSchema>;
 export type RestoreOutcome = z.infer<typeof restoreOutcomeSchema>;
