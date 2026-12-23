@@ -236,6 +236,21 @@ describe("SessionTitleService", () => {
     expect((await stored()).title).toBe("/plan Fix the login page");
   });
 
+  it("keeps a command sent with no text as its own title, and asks no short one", async () => {
+    await create({ ...NEW_SESSION, prompt: " /t11-mcp\n" });
+
+    expect(claudeCode.asked).toEqual([]);
+    expect((await stored()).title).toBe("/t11-mcp");
+  });
+
+  it("asks a short title for a command sent with text", async () => {
+    await create({ ...NEW_SESSION, prompt: "/fix the login page" });
+
+    await vi.waitFor(() => {
+      expect(claudeCode.asked).toHaveLength(1);
+    });
+  });
+
   it("keeps the first line when Claude Code gives no title, and asks no second time", async () => {
     await create();
     printed.resolve(null);

@@ -15,6 +15,8 @@ import type {
 
 const TITLE_LENGTH = 120;
 
+const BARE_COMMAND = /^\/\S+$/u;
+
 function titleOf(prompt: string): string {
   const firstLine = prompt.split("\n").find((line) => line.trim() !== "");
   return Array.from((firstLine ?? "").trim())
@@ -190,7 +192,9 @@ export class SessionAggregate extends Entity<SessionProps> {
   }
 
   public asksShortTitle(): boolean {
-    return this.props.stepIndex === null || this.props.stepIndex === 0;
+    const titlesTask =
+      this.props.stepIndex === null || this.props.stepIndex === 0;
+    return titlesTask && !BARE_COMMAND.test(this.props.prompt.trim());
   }
 
   public get model(): string {
