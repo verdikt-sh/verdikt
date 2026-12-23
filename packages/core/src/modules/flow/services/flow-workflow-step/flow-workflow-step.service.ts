@@ -9,7 +9,9 @@ import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/f
 import { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import { WORKFLOW_OUTPUT } from "@repo/core/modules/flow/domain/flow/workflow-step.types";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
+import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import type { ScriptStepEndInput } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
+import { FlowStepFailureService } from "@repo/core/modules/flow/services/flow-step-failure/flow-step-failure.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { WorkflowRunStartedEvent } from "@repo/core/modules/session/domain/session/workflow-run-started.event";
@@ -36,6 +38,8 @@ export class FlowWorkflowStepService implements IEventHandler<WorkflowRunStarted
     private readonly sessions: SessionService,
     private readonly trust: TrustService,
     private readonly workflowSteps: WorkflowStepDomainService,
+    private readonly queue: FlowRunQueueService,
+    private readonly failures: FlowStepFailureService,
     private readonly clock: ClockService,
     logging: LoggingService,
   ) {
@@ -47,20 +51,32 @@ export class FlowWorkflowStepService implements IEventHandler<WorkflowRunStarted
     runId,
   }: WorkflowRunStartedEvent): Promise<void> {
     try {
-      const run = await this.runs.bySessionId(sessionId);
-      const seq = run?.runs().stepOf(sessionId)?.seq ?? null;
-      if (
-        run !== null &&
-        seq !== null &&
-        run.workflowRunStarted({ seq, runId, at: this.clock.now() })
-      ) {
-        await this.runs.save(run);
+      const found = await this.runs.bySessionId(sessionId);
+      if (found !== null) {
+        await this.queue.queued(found.id, () => this.kept(sessionId, runId));
       }
     } catch (error) {
-      this.logger.error("the run a workflow step started was not kept", {
+      await this.failures.failedIn({
         sessionId,
+        reason: "The workflow run this step started could not be followed.",
         err: error,
       });
+    }
+  }
+
+  private async kept(sessionId: string, workflowRunId: string): Promise<void> {
+    const run = await this.runs.bySessionId(sessionId);
+    const seq = run?.runs().stepOf(sessionId)?.seq ?? null;
+    if (
+      run !== null &&
+      seq !== null &&
+      run.workflowRunStarted({
+        seq,
+        runId: workflowRunId,
+        at: this.clock.now(),
+      })
+    ) {
+      await this.runs.save(run);
     }
   }
 
@@ -130,7 +146,13 @@ export class FlowWorkflowStepService implements IEventHandler<WorkflowRunStarted
         seq,
         reason: refusal,
       });
-      return { runId: run.id, seq, status: "failed", outputs: {} };
+      return {
+        runId: run.id,
+        seq,
+        status: "failed",
+        outputs: {},
+        failure: refusal,
+      };
     }
     return {
       runId: run.id,

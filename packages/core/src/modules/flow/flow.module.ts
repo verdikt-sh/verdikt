@@ -87,6 +87,7 @@ import { FlowNewService } from "@repo/core/modules/flow/services/flow-new/flow-n
 import { FlowPlaceService } from "@repo/core/modules/flow/services/flow-place/flow-place.service";
 import { FlowRunAgainService } from "@repo/core/modules/flow/services/flow-run-again/flow-run-again.service";
 import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
+import { FlowRunKeyService } from "@repo/core/modules/flow/services/flow-run-key/flow-run-key.service";
 import { FlowRunLaneNoticeService } from "@repo/core/modules/flow/services/flow-run-lane-notice/flow-run-lane-notice.service";
 import { FlowRunLaneViewService } from "@repo/core/modules/flow/services/flow-run-lane-view/flow-run-lane-view.service";
 import { FlowRunMergeViewService } from "@repo/core/modules/flow/services/flow-run-merge-view/flow-run-merge-view.service";
@@ -101,6 +102,7 @@ import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-scr
 import { FlowSessionStartService } from "@repo/core/modules/flow/services/flow-session-start/flow-session-start.service";
 import { FlowStartCheckService } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
 import { FlowStepAnswerService } from "@repo/core/modules/flow/services/flow-step-answer/flow-step-answer.service";
+import { FlowStepFailureService } from "@repo/core/modules/flow/services/flow-step-failure/flow-step-failure.service";
 import { FlowStepHandoverService } from "@repo/core/modules/flow/services/flow-step-handover/flow-step-handover.service";
 import { FlowStepOutputService } from "@repo/core/modules/flow/services/flow-step-output/flow-step-output.service";
 import { FlowStepSkillService } from "@repo/core/modules/flow/services/flow-step-skill/flow-step-skill.service";
@@ -185,6 +187,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FlowStartCheckService,
     FlowRunRecoveryService,
     FlowRunQueueService,
+    FlowStepFailureService,
     FlowBudgetService,
     FlowRunReadService,
     FlowRunViewService,
@@ -199,6 +202,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FlowStepAnswerService,
     FlowRunControlService,
     FlowRunAgainService,
+    FlowRunKeyService,
     RunAgainDomainService,
     FlowSuggestService,
     FlowFolderWatchService,

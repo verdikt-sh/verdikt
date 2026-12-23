@@ -8,6 +8,7 @@ import {
   type FlowDb,
 } from "@repo/core/modules/flow/database/flow.tables";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { FlowRunStaleException } from "@repo/core/modules/flow/domain/flow-run/flow-run.exceptions";
 import { FlowRunUnreadableException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import {
   type FlowRef,
@@ -174,18 +175,28 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
             .where("seq", "=", step.seq)
             .execute();
         }
-        await trx
+        const { numInsertedOrUpdatedRows } = await trx
           .insertInto("flow_run")
           .values(run)
           .onConflict((conflict) =>
-            conflict.column("id").doUpdateSet((update) => ({
-              status: update.ref("excluded.status"),
-              ended_at: update.ref("excluded.ended_at"),
-              paused_at: update.ref("excluded.paused_at"),
-              updated_at: update.ref("excluded.updated_at"),
-            })),
+            conflict
+              .column("id")
+              .doUpdateSet((update) => ({
+                status: update.ref("excluded.status"),
+                ended_at: update.ref("excluded.ended_at"),
+                paused_at: update.ref("excluded.paused_at"),
+                updated_at: update.ref("excluded.updated_at"),
+                version: update.ref("excluded.version"),
+              }))
+              .where("flow_run.version", "=", run.version - 1),
           )
-          .execute();
+          .executeTakeFirst();
+        if (numInsertedOrUpdatedRows === 0n) {
+          throw new FlowRunStaleException(
+            "this flow run was saved since it was read",
+            { metadata: { runId: run.id } },
+          );
+        }
         if (steps.length > 0) {
           await trx
             .insertInto("flow_run_step")
@@ -204,6 +215,7 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
                 status: update.ref("excluded.status"),
                 rerun_at: update.ref("excluded.rerun_at"),
                 ended_at: update.ref("excluded.ended_at"),
+                skipped_at: update.ref("excluded.skipped_at"),
               })),
             )
             .execute();

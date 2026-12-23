@@ -1,4 +1,5 @@
 import type { TableColumns } from "@repo/db/table-columns/table-columns";
+import type { Generated } from "kysely";
 
 export const FLOW_RUN_STATUSES = [
   "running",
@@ -29,6 +30,7 @@ export interface FlowRunTable {
   parent_seq: number | null;
   created_at: Date;
   updated_at: Date;
+  version: Generated<number>;
 }
 
 export const FLOW_RUN_COLUMNS = {
@@ -48,4 +50,5 @@ export const FLOW_RUN_COLUMNS = {
   parent_seq: { kind: "number", nullable: true, optional: true },
   created_at: { kind: "timestamp", nullable: false, optional: false },
   updated_at: { kind: "timestamp", nullable: false, optional: false },
+  version: { kind: "number", nullable: false, optional: true },
 } as const satisfies TableColumns<FlowRunTable>;

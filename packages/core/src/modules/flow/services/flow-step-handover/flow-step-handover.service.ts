@@ -87,6 +87,19 @@ export class FlowStepHandoverService {
     return false;
   }
 
+  public async workStarted(sessionId: string, seq: number): Promise<boolean> {
+    const run = await this.runs.bySessionId(sessionId);
+    if (
+      run?.runs().stepOf(sessionId)?.seq !== seq ||
+      !run.workStarted({ seq, at: this.clock.now() })
+    ) {
+      return false;
+    }
+    await this.runs.save(run);
+    this.notice.changed(sessionId);
+    return true;
+  }
+
   private async settled(
     run: FlowRunAggregate,
     {

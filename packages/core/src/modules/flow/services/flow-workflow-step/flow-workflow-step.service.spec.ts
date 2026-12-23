@@ -1,11 +1,17 @@
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import {
+  FLOW_RUN_REPOSITORY,
+  type FlowRunRepositoryPort,
+} from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
+import {
   FLOW_DB,
   type FlowDb,
 } from "@repo/core/modules/flow/database/flow.tables";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetFlowRunQuery } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query";
 import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
+import { FlowWorkflowStepService } from "@repo/core/modules/flow/services/flow-workflow-step/flow-workflow-step.service";
+import { WorkflowRunStartedEvent } from "@repo/core/modules/session/domain/session/workflow-run-started.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import {
@@ -158,6 +164,29 @@ describe("FlowWorkflowStepService, through FlowService", () => {
       status: "running",
       workflow_run_id: RUN,
     });
+  });
+
+  it("leaves a run stopped while its Workflow call was being kept canceled", async () => {
+    await launch("/shipped add a button");
+    const runId = (await runOf())?.runId ?? "";
+    const control = bed.module.get(FlowRunControlService);
+
+    const runs = bed.module.get<symbol, FlowRunRepositoryPort>(
+      FLOW_RUN_REPOSITORY,
+    );
+    const read = runs.bySessionId.bind(runs);
+    vi.spyOn(runs, "bySessionId").mockImplementationOnce(async (sessionId) => {
+      const run = await read(sessionId);
+      await control.stop(runId);
+      return run;
+    });
+
+    await bed.module
+      .get(FlowWorkflowStepService)
+      .handle(new WorkflowRunStartedEvent(SESSION_ID, RUN));
+
+    await expect(runOf()).resolves.toMatchObject({ status: "canceled" });
+    expect((await rowsOf()).map(({ status }) => status)).toEqual(["canceled"]);
   });
 
   it("takes the workflow's result for the step's result output, and starts the step after it", async () => {
@@ -410,11 +439,10 @@ describe("FlowWorkflowStepService, through FlowService", () => {
           ),
         );
 
-      await expect(
-        bed.module.get(FlowService).rerunStep({ runId, seq: 0 }),
-      ).rejects.toThrow("the conversation a step goes on from");
+      await bed.module.get(FlowService).rerunStep({ runId, seq: 0 });
 
       expect(startStep).toHaveBeenCalledTimes(1);
+      expect((await rowsOf()).map(({ status }) => status)).toEqual(["failed"]);
     });
 
     it("fails the retried step, without a session, when its workflow is no longer approved", async () => {

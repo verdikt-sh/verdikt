@@ -147,8 +147,12 @@ The route stop of a flow run whose current step failed: the run waits, not faile
 _Avoid_: failed run, crash
 
 **Step failure**:
-Why a step run failed, in words the user reads.
+Why a step run failed, in words the user reads (ADR-0240).
 _Avoid_: error message, failure reason
+
+**Run version**:
+The number of times a flow run was saved (ADR-0240).
+_Avoid_: save count, lock number
 
 **Needs stop**:
 The route stop of a flow run whose next step reads a step output of a step that was skipped, so it does not start (ADR-0216).
@@ -327,7 +331,7 @@ The word a step ends with, the button the user picks on an ask step, or the vari
 _Avoid_: verdict, decision, result
 
 **Skipped**:
-Said of a step its flow run passed over (ADR-0208), or one the user skipped; a skipped step run is stored as canceled while its run is not.
+Said of a step its flow run passed over (ADR-0208), or one the user skipped, whose step run ends canceled with the date it was skipped (ADR-0240).
 _Avoid_: bypassed, omitted, not taken
 
 **Loop limit**:

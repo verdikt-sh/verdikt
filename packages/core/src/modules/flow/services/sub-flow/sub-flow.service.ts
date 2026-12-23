@@ -12,6 +12,7 @@ import { ChildRunDueEvent } from "@repo/core/modules/flow/domain/flow-run/child-
 import { ChildRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/child-run-ended.event";
 import { FlowRunStoppedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-stopped.event";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import type { StepOutputs } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import type {
   FlowSnapshot,
   ItemValue,
@@ -23,6 +24,7 @@ import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
+import { FlowStepFailureService } from "@repo/core/modules/flow/services/flow-step-failure/flow-step-failure.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 
@@ -30,8 +32,14 @@ type SubFlowEvent = ChildRunDueEvent | ChildRunEndedEvent | FlowRunStoppedEvent;
 
 interface EndedChild {
   seq: number;
-  child: FlowRunAggregate | null;
+  status: "success" | "failed" | "canceled";
+  failure: string | null;
+  outputs: StepOutputs;
 }
+
+type ChildSnapshot =
+  | { kind: "ready"; snapshot: FlowSnapshot }
+  | { kind: "refused"; reason: string };
 
 interface DueChild {
   seq: number;
@@ -49,6 +57,7 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
     private readonly control: FlowRunControlService,
     private readonly notice: FlowRunNoticeService,
     private readonly queue: FlowRunQueueService,
+    private readonly failures: FlowStepFailureService,
     private readonly inputs: FlowInputDomainService,
     private readonly subFlows: SubFlowDomainService,
     private readonly clock: ClockService,
@@ -57,10 +66,29 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
     this.logger = logging.child({ context: "flow" });
   }
 
-  public handle(event: SubFlowEvent): void {
-    this.handled(event).catch((error: unknown) => {
-      this.logger.error("a sub-flow did not move on", { err: error });
-    });
+  public async handle(event: SubFlowEvent): Promise<void> {
+    if (event instanceof FlowRunStoppedEvent) {
+      await this.stopped(event.props.runId);
+      return;
+    }
+    const at =
+      event instanceof ChildRunDueEvent
+        ? { runId: event.props.runId, seq: event.props.seq }
+        : event.props.parent;
+    try {
+      await (event instanceof ChildRunDueEvent
+        ? this.due(event.props)
+        : this.childOver(event.props));
+    } catch (error) {
+      await this.failures.failed({
+        ...at,
+        reason:
+          event instanceof ChildRunDueEvent
+            ? "The sub-flow of this step could not start."
+            : "The end of the sub-flow of this step could not be handled.",
+        err: error,
+      });
+    }
   }
 
   public async resumedOnFlowStep(run: FlowRunAggregate): Promise<void> {
@@ -73,37 +101,45 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
     }
   }
 
-  private async handled(event: SubFlowEvent): Promise<void> {
-    if (event instanceof ChildRunDueEvent) {
-      const { runId, seq, item } = event.props;
-      await this.queue.queued(runId, async () => {
-        const run = await this.runs.getById(runId);
-        if (run !== null) {
-          await this.caughtUp(run, { seq, item });
-        }
+  private due({ runId, seq, item }: ChildRunDueEvent["props"]): Promise<void> {
+    return this.queue.queued(runId, async () => {
+      const run = await this.runs.getById(runId);
+      if (run !== null) {
+        await this.caughtUp(run, { seq, item });
+      }
+    });
+  }
+
+  private childOver({
+    runId,
+    parent,
+  }: ChildRunEndedEvent["props"]): Promise<void> {
+    return this.queue.queued(parent.runId, async () => {
+      const [run, child] = await Promise.all([
+        this.runs.getById(parent.runId),
+        this.runs.getById(runId),
+      ]);
+      if (
+        run !== null &&
+        child !== null &&
+        (await this.childOf(run, parent.seq))?.id === child.id
+      ) {
+        await this.ended(run, this.endOf(parent.seq, child));
+      }
+    });
+  }
+
+  private async stopped(runId: string): Promise<void> {
+    try {
+      const children = await this.runs.childrenOf([runId]);
+      for (const child of children.filter((one) => !one.isOver())) {
+        await this.control.stop(child.id);
+      }
+    } catch (error) {
+      this.logger.error("the sub-flow of a stopped run could not be stopped", {
+        runId,
+        err: error,
       });
-      return;
-    }
-    if (event instanceof ChildRunEndedEvent) {
-      const { runId, parent } = event.props;
-      await this.queue.queued(parent.runId, async () => {
-        const [run, child] = await Promise.all([
-          this.runs.getById(parent.runId),
-          this.runs.getById(runId),
-        ]);
-        if (
-          run !== null &&
-          child !== null &&
-          (await this.childOf(run, parent.seq))?.id === child.id
-        ) {
-          await this.ended(run, { seq: parent.seq, child });
-        }
-      });
-      return;
-    }
-    const children = await this.runs.childrenOf([event.props.runId]);
-    for (const child of children.filter((one) => !one.isOver())) {
-      await this.control.stop(child.id);
     }
   }
 
@@ -115,7 +151,7 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
     if (child === null) {
       await this.started(run, due);
     } else if (child.isOver()) {
-      await this.ended(run, { seq: due.seq, child });
+      await this.ended(run, this.endOf(due.seq, child));
     }
   }
 
@@ -138,9 +174,14 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
       return;
     }
     const at = this.clock.now();
-    const snapshot = this.snapshotOf(run, { step, seq, item });
-    if (snapshot === null) {
-      await this.ended(run, { seq, child: null });
+    const made = this.snapshotOf(run, { step, seq, item });
+    if (made.kind === "refused") {
+      await this.ended(run, {
+        seq,
+        status: "failed",
+        failure: made.reason,
+        outputs: {},
+      });
       return;
     }
     const child = FlowRunAggregate.start({
@@ -149,22 +190,24 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
       sessionId: randomUUID(),
       ref: step.flow.ref,
       source: step.flow.source,
-      snapshot,
+      snapshot: made.snapshot,
       parent: { runId: run.id, seq },
       at,
     });
-    await this.runs.save(child);
-    const head = child.currentStep();
-    if (head !== null) {
-      await this.scriptSteps.opened(child, { from: null, next: head, at });
-    }
-    this.notice.runChanged(child);
+    await this.queue.queued(child.id, async () => {
+      await this.runs.save(child);
+      const head = child.currentStep();
+      if (head !== null) {
+        await this.scriptSteps.opened(child, { from: null, next: head, at });
+      }
+      this.notice.runChanged(child);
+    });
   }
 
   private snapshotOf(
     run: FlowRunAggregate,
     { step, seq, item }: DueChild & { step: SnapshotFlowStep },
-  ): FlowSnapshot | null {
+  ): ChildSnapshot {
     const argument = this.subFlows.argumentOf(step, {
       snapshot: run.snapshot,
       values: {
@@ -186,30 +229,54 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
         seq,
         reason: binding.reason,
       });
-      return null;
+      return { kind: "refused", reason: binding.reason };
     }
     return {
-      name: step.flow.ref.name,
-      argument: argument.given,
-      argumentSecret: binding.argumentSecret,
-      inputs: binding.values,
-      steps: step.flow.steps,
-      launch: run.snapshot.launch,
-      skills: run.snapshot.skills,
+      kind: "ready",
+      snapshot: {
+        name: step.flow.ref.name,
+        argument: argument.given,
+        argumentSecret: binding.argumentSecret,
+        inputs: binding.values,
+        steps: step.flow.steps,
+        launch: run.snapshot.launch,
+        skills: run.snapshot.skills,
+      },
     };
+  }
+
+  private endOf(seq: number, child: FlowRunAggregate): EndedChild {
+    const outputs = child.runs().lastOutputs();
+    const { name } = child.snapshot;
+    if (child.status === "success") {
+      return { seq, status: "success", failure: null, outputs };
+    }
+    return child.status === "canceled"
+      ? {
+          seq,
+          status: "canceled",
+          failure: `The sub-flow "${name}" was stopped.`,
+          outputs,
+        }
+      : {
+          seq,
+          status: "failed",
+          failure: `The sub-flow "${name}" failed.`,
+          outputs,
+        };
   }
 
   private async ended(
     run: FlowRunAggregate,
-    { seq, child }: EndedChild,
+    { seq, status, failure, outputs }: EndedChild,
   ): Promise<void> {
-    const status = child?.status ?? "failed";
     const at = this.clock.now();
     const from = run.runs().sessionIds().at(-1) ?? null;
     const end = run.childEnded({
       seq,
-      status: status === "success" || status === "canceled" ? status : "failed",
-      outputs: child?.runs().lastOutputs() ?? {},
+      status,
+      failure,
+      outputs,
       nextSessionId: randomUUID(),
       at,
     });

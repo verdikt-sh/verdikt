@@ -15,6 +15,7 @@ import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/f
 import { FlowStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-started.event";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
+import { FlowStepFailureService } from "@repo/core/modules/flow/services/flow-step-failure/flow-step-failure.service";
 import { FlowVariantStepService } from "@repo/core/modules/flow/services/flow-variant-step/flow-variant-step.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -24,6 +25,11 @@ import { SessionService } from "@repo/core/modules/session/session.service";
 type Heard = FlowStepStartedEvent | SessionTokensReachedEvent;
 
 const MINUTE = 60_000;
+
+const BUDGET_UNWATCHED = "The budget of this step could not be watched.";
+
+const BUDGET_NOT_APPLIED =
+  "This step reached its budget, which could not be applied.";
 
 @EventsHandler(FlowStepStartedEvent, SessionTokensReachedEvent)
 @Injectable()
@@ -39,6 +45,7 @@ export class FlowBudgetService
     private readonly variantSteps: FlowVariantStepService,
     private readonly queue: FlowRunQueueService,
     private readonly sessions: SessionService,
+    private readonly failures: FlowStepFailureService,
     private readonly clock: ClockService,
     logging: LoggingService,
   ) {
@@ -48,7 +55,9 @@ export class FlowBudgetService
   public async onApplicationBootstrap(): Promise<void> {
     try {
       for (const run of await this.runs.unfinished()) {
-        await this.armed(run, run.currentStep()?.seq ?? 0);
+        for (const seq of run.liveSeqs()) {
+          await this.armed(run, seq);
+        }
       }
     } catch (error) {
       this.logger.error("the budgets of the running variants stay unwatched", {
@@ -70,7 +79,18 @@ export class FlowBudgetService
         ? this.started(event.props)
         : this.tokensReached(event.props.sessionId));
     } catch (error) {
-      this.logger.error("a variant goes on past its budget", { err: error });
+      await (event instanceof FlowStepStartedEvent
+        ? this.failures.stopped({
+            runId: event.props.runId,
+            seq: event.props.seq,
+            reason: BUDGET_UNWATCHED,
+            err: error,
+          })
+        : this.failures.failedIn({
+            sessionId: event.props.sessionId,
+            reason: BUDGET_NOT_APPLIED,
+            err: error,
+          }));
     }
   }
 
@@ -88,7 +108,7 @@ export class FlowBudgetService
     const run = await this.runs.bySessionId(sessionId);
     const seq = run?.runs().stepOf(sessionId)?.seq ?? null;
     if (run !== null && seq !== null) {
-      await this.reached(run.id, seq);
+      await this.applied(run.id, seq);
     }
   }
 
@@ -125,15 +145,22 @@ export class FlowBudgetService
       key,
       this.clock.timer(at, () => {
         this.timers.delete(key);
-        this.reached(runId, seq).catch((error: unknown) => {
-          this.logger.error("a variant goes on past its budget", {
-            runId,
-            seq,
-            err: error,
-          });
-        });
+        void this.applied(runId, seq);
       }),
     );
+  }
+
+  private async applied(runId: string, seq: number): Promise<void> {
+    try {
+      await this.reached(runId, seq);
+    } catch (error) {
+      await this.failures.stopped({
+        runId,
+        seq,
+        reason: BUDGET_NOT_APPLIED,
+        err: error,
+      });
+    }
   }
 
   private reached(runId: string, seq: number): Promise<void> {

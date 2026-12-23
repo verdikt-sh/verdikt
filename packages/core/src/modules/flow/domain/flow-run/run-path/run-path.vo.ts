@@ -41,6 +41,7 @@ export interface PlayedStep {
   status: RunStatus;
   outputs: Readonly<Record<string, string>>;
   ended: boolean;
+  skipped: boolean;
 }
 
 export interface RunPathProps {
@@ -167,11 +168,12 @@ export class RunPathVO extends ValueObject<RunPathProps> {
         ? [step.variants, ...(step.judge === null ? [] : [step.judge.step])]
         : []),
     ]);
+    const { runStatus } = this.props;
     return [...read].filter((stepId) => {
       const last = this.plays().findLast(
         (one) => one.stepId === stepId && one.seq < seq,
       );
-      return last !== undefined && this.isSkipped(last);
+      return last?.status === "canceled" && runStatus !== "canceled";
     });
   }
 
@@ -215,7 +217,7 @@ export class RunPathVO extends ValueObject<RunPathProps> {
     return this.props.steps.map(({ id }, index): StepStatus => {
       const played = this.plays().findLast((step) => step.stepId === id);
       if (played !== undefined) {
-        return this.isSkipped(played) ? "skipped" : played.status;
+        return played.skipped ? "skipped" : played.status;
       }
       const passed = at !== null && index < at;
       return passed || runStatus === "success" ? "skipped" : null;
@@ -267,10 +269,6 @@ export class RunPathVO extends ValueObject<RunPathProps> {
 
   protected validate(): void {
     return undefined;
-  }
-
-  private isSkipped(play: PlayedStep): boolean {
-    return play.status === "canceled" && this.props.runStatus !== "canceled";
   }
 
   private plays(): PlayedStep[] {

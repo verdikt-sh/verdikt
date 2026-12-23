@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import type {
   ItemValue,
@@ -81,7 +82,7 @@ export class FlowRunRowService {
                 : this.references.labelOf(step.item.value),
             },
       variants: this.variantsOf({ run, lanes }, step.seq),
-      keepFailure: run.keepsVariantStep(step.seq) ? step.failure : null,
+      keepFailure: this.failureOf(run, step),
       lane: lanes.laneOf(run, step),
       workspace: run.workspaceAt(step.seq),
       ...this.merges.viewsOf(run, {
@@ -89,6 +90,14 @@ export class FlowRunRowService {
         doesOf: (next) => this.resolution.doesOf(next),
       }),
     };
+  }
+
+  private failureOf(run: FlowRunAggregate, step: StepRunEntity): string | null {
+    const last = run.steps.findLast(({ stepId }) => stepId === step.stepId);
+    return run.keepsVariantStep(step.seq) ||
+      (last === step && run.variantListAt(step.seq) === null)
+      ? step.failure
+      : null;
   }
 
   private variantsOf(

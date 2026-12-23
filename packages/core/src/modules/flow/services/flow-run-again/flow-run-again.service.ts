@@ -27,7 +27,9 @@ import type {
   AgainLaunch,
   RunAgainView,
 } from "@repo/core/modules/flow/services/flow-run-again/flow-run-again.types";
+import { FlowRunKeyService } from "@repo/core/modules/flow/services/flow-run-key/flow-run-key.service";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
+import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
 import { FlowStartCheckService } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
 import type { ExpandInput } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
@@ -50,6 +52,8 @@ export class FlowRunAgainService {
     private readonly catalog: FlowCatalogService,
     private readonly startCheck: FlowStartCheckService,
     private readonly agents: StepAgentDomainService,
+    private readonly queue: FlowRunQueueService,
+    private readonly keys: FlowRunKeyService,
   ) {}
 
   public async earlier(runId: string): Promise<FlowRunAggregate> {
@@ -137,23 +141,28 @@ export class FlowRunAgainService {
     await this.startCheck.check(launch);
     const { snapshot, start } = this.planOf(run, { flow: launch.flow, ab });
     const at = run.startsAgainAt(this.clock.now());
-    const next = FlowRunAggregate.startAgain({
-      id: uuidV7(at),
-      taskId: run.taskId,
-      key: await this.keyOf(run.taskId),
-      sessionId: randomUUID(),
-      ref: launch.ref,
-      source: launch.source,
-      snapshot,
-      at,
-      ...start,
+    const next = await this.queue.startsIn(run.taskId, async () => {
+      const again = FlowRunAggregate.startAgain({
+        id: uuidV7(at),
+        taskId: run.taskId,
+        key: await this.keys.next(run.taskId),
+        sessionId: randomUUID(),
+        ref: launch.ref,
+        source: launch.source,
+        snapshot,
+        at,
+        ...start,
+      });
+      await this.runs.save(again);
+      return again;
     });
-    await this.runs.save(next);
-    const current = next.currentStep();
-    if (current !== null && !next.isOver()) {
-      await this.scriptSteps.opened(next, { from: null, next: current, at });
-    }
-    this.notice.runChanged(next);
+    await this.queue.queued(next.id, async () => {
+      const current = next.currentStep();
+      if (current !== null && !next.isOver()) {
+        await this.scriptSteps.opened(next, { from: null, next: current, at });
+      }
+      this.notice.runChanged(next);
+    });
     const last = next.currentStep();
     return last === null ? null : next.runs().targetAt(last.seq);
   }
@@ -182,9 +191,5 @@ export class FlowRunAgainService {
   private async nextNumberOf(run: FlowRunAggregate): Promise<number> {
     const runs = await this.runs.ofTasks([run.taskId]);
     return run.nextNumberIn(runs);
-  }
-
-  private async keyOf(taskId: string): Promise<string> {
-    return `r${String((await this.runs.ofTasks([taskId])).length + 1)}`;
   }
 }
