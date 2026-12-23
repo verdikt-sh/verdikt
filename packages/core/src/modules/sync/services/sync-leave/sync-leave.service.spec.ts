@@ -433,6 +433,53 @@ describe("SyncLeaveService", () => {
     ).resolves.toEqual([]);
   });
 
+  it("stays detached when a run under way saves after the leave started, and the leave is cut short", async () => {
+    await inNorthwindAndContoso();
+    await bed.engine.wake(NORTHWIND_ID);
+    const pushStarted = Promise.withResolvers<undefined>();
+    const sessionForgotten = Promise.withResolvers<undefined>();
+    const push = bed.server.pushMutations.bind(bed.server);
+    vi.spyOn(bed.server, "pushMutations").mockImplementationOnce(
+      async (input) => {
+        const answer = await push(input);
+        pushStarted.resolve(undefined);
+        await sessionForgotten.promise;
+        return answer;
+      },
+    );
+    const forget = bed.server.disconnect.bind(bed.server);
+    vi.spyOn(bed.server, "disconnect").mockImplementationOnce(async (orgId) => {
+      await forget(orgId);
+      sessionForgotten.resolve(undefined);
+    });
+    vi.spyOn(
+      bed.module.get(TeamService),
+      "leaveOrganisation",
+    ).mockRejectedValueOnce(new Error("the app quit"));
+    await comments
+      .insertInto("comment_outbox")
+      .values({
+        org_id: NORTHWIND_ID,
+        kind: "comment",
+        row_id: COMMENT_ID,
+        revision: 2,
+      })
+      .execute();
+    const run = bed.engine.wake(NORTHWIND_ID);
+    await pushStarted.promise;
+
+    await expect(disconnect()).rejects.toThrow("the app quit");
+    await run;
+
+    await expect(
+      sync
+        .selectFrom("sync_organisation")
+        .select(["org_id", "attached"])
+        .where("leaving_at", "is not", null)
+        .execute(),
+    ).resolves.toEqual([{ org_id: NORTHWIND_ID, attached: false }]);
+  });
+
   it("leaves each module as it was when its part of the leave runs again", async () => {
     await inNorthwindAndContoso();
     await theirsIn(NORTHWIND_ID);

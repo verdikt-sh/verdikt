@@ -8,7 +8,6 @@ import {
 } from "@repo/core/modules/sync/database/sync.tables";
 import { SyncOrganisationAggregate } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.aggregate";
 import { SyncOrganisationMapper } from "@repo/core/modules/sync/mappers/sync-organisation.mapper";
-import { sql } from "kysely";
 
 @Injectable()
 export class SyncOrganisationRepository implements SyncOrganisationRepositoryPort {
@@ -116,21 +115,24 @@ export class SyncOrganisationRepository implements SyncOrganisationRepositoryPor
         .insertInto("sync_organisation")
         .values(rows)
         .onConflict((conflict) =>
-          conflict.columns(["org_id", "owner"]).doUpdateSet((update) => ({
-            client_id: update.ref("excluded.client_id"),
-            attached: update.ref("excluded.attached"),
-            stage: update.ref("excluded.stage"),
-            upload_phase: update.ref("excluded.upload_phase"),
-            upload_updated_at: update.ref("excluded.upload_updated_at"),
-            upload_id: update.ref("excluded.upload_id"),
-            upload_json: update.ref("excluded.upload_json"),
-            last_mutation_id: update.ref("excluded.last_mutation_id"),
-            cursor: update.ref("excluded.cursor"),
-            last_synced_at: update.ref("excluded.last_synced_at"),
-            detached_at: update.ref("excluded.detached_at"),
-            leaving_at: sql<Date | null>`coalesce(sync_organisation.leaving_at, excluded.leaving_at)`,
-            updated_at: update.ref("excluded.updated_at"),
-          })),
+          conflict
+            .columns(["org_id", "owner"])
+            .doUpdateSet((update) => ({
+              client_id: update.ref("excluded.client_id"),
+              attached: update.ref("excluded.attached"),
+              stage: update.ref("excluded.stage"),
+              upload_phase: update.ref("excluded.upload_phase"),
+              upload_updated_at: update.ref("excluded.upload_updated_at"),
+              upload_id: update.ref("excluded.upload_id"),
+              upload_json: update.ref("excluded.upload_json"),
+              last_mutation_id: update.ref("excluded.last_mutation_id"),
+              cursor: update.ref("excluded.cursor"),
+              last_synced_at: update.ref("excluded.last_synced_at"),
+              detached_at: update.ref("excluded.detached_at"),
+              leaving_at: update.ref("excluded.leaving_at"),
+              updated_at: update.ref("excluded.updated_at"),
+            }))
+            .where("sync_organisation.leaving_at", "is", null),
         )
         .execute();
     });
