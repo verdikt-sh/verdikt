@@ -42,6 +42,10 @@ const FLOWS = [
     text: "version: 2\nsteps:\n  - run: ./scripts/check.sh\n    confirm: true\n",
   },
   {
+    name: "checked",
+    text: "version: 2\nsteps:\n  - run: ./scripts/check.sh\n  - ask: Which scope?\n",
+  },
+  {
     name: "ship",
     text: "steps:\n  - skill: implement\n  - run: ./scripts/check.sh\n",
   },
@@ -151,6 +155,31 @@ describe("a flow step answered on a task that is off", () => {
 
     await expect(tasks.stateOf(TASK_ID)).resolves.toBe("on");
     expect(scripts.map(({ props }) => props.seq)).toEqual([0]);
+  });
+
+  it("turns the task on when a step of a paused run is retried, and the step runs", async () => {
+    const runId = await launched("/checked add a button");
+    const control = bed.module.get(FlowRunControlService);
+    await control.pause(runId);
+    await bed.module.get(FlowRunRecoveryService).recovered(runId);
+    await tasks.turnOff(TASK_ID);
+
+    await bed.module.get(FlowStepOutputService).rerun({ runId, seq: 0 });
+
+    await expect(tasks.stateOf(TASK_ID)).resolves.toBe("on");
+    expect(scripts.map(({ props }) => props.seq)).toEqual([0, 0]);
+  });
+
+  it("leaves the task off when a step of a paused run is skipped", async () => {
+    const runId = await launched("/checked add a button");
+    const control = bed.module.get(FlowRunControlService);
+    await control.pause(runId);
+    await bed.module.get(FlowRunRecoveryService).recovered(runId);
+    await tasks.turnOff(TASK_ID);
+
+    await control.skip({ runId, seq: 0 });
+
+    await expect(tasks.stateOf(TASK_ID)).resolves.toBe("off");
   });
 
   it("asks nothing again when the task turned on by its answer opens", async () => {

@@ -1,3 +1,5 @@
+import { setTimeout as delay } from "node:timers/promises";
+
 import { ofType } from "@nestjs/cqrs";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { ProcessService } from "@repo/core/modules/process/process.service";
@@ -6,6 +8,8 @@ import { CONVERSATION_STORE_PORT } from "@repo/core/modules/session/adapters/con
 import { InMemoryConversationStoreAdapter } from "@repo/core/modules/session/adapters/conversation-store/in-memory-conversation-store.adapter";
 import { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
 import { HOOK_RECEIVER_PORT } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
+import type { InMemoryTranscriptAdapter } from "@repo/core/modules/session/adapters/transcript/in-memory-transcript.adapter";
+import { TRANSCRIPT_PORT } from "@repo/core/modules/session/adapters/transcript/transcript.port";
 import {
   SESSION_REPOSITORY,
   type SessionRepositoryPort,
@@ -41,6 +45,7 @@ import {
   NO_CLAUDE,
   type TaskCreationBed,
 } from "@repo/core/test-utils/task-creation-testing";
+import { firstValueFrom } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK = "0190a3c2-7b1e-7c00-8000-000000000001";
@@ -1602,6 +1607,40 @@ describe("SessionService", () => {
           ),
         ]);
       });
+    });
+
+    it("closes the claude of a session only once its last reply is in the conversation", async () => {
+      const file = "/home/.claude/projects/x.jsonl";
+      const transcript = bed.module.get<symbol, InMemoryTranscriptAdapter>(
+        TRANSCRIPT_PORT,
+      );
+      transcript.append(
+        file,
+        `${JSON.stringify({ type: "user", message: { content: "Go." } })}\n`,
+      );
+      const { args } = await sessions.startOf(FIRST);
+      token = (await sessions.startOf(FIRST)).env.VERDIKT_HOOK_TOKEN ?? "";
+      await runClaude(FIRST);
+      const ended = firstValueFrom(
+        bed.events.pipe(ofType(SessionReplyEndedEvent)),
+      );
+      deliver("Stop", {
+        session_id: args[1],
+        transcript_path: file,
+        last_assistant_message: "All done.",
+      });
+      await ended;
+
+      const closed = sessions.turn(FIRST, "off").then(() => "closed");
+      await expect(Promise.race([closed, delay(150, "open")])).resolves.toBe(
+        "open",
+      );
+      transcript.append(
+        file,
+        `${JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: "All done." }] } })}\n`,
+      );
+
+      await expect(closed).resolves.toBe("closed");
     });
 
     it("announces the end of a reply with the conversation the prompt just moved to", async () => {

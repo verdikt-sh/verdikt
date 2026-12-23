@@ -11,6 +11,7 @@ A **Retry** wrote over the step it retried: the log, the exit code and the dates
 - [ADR-0211](0211-a-foreach-step-plays-one-item-run-after-the-other-under-its-step-run.md), "The step's outputs are the list of its items' outputs": a failed item no longer fails a foreach step that a `choose:` step reads.
 - [ADR-0216](0216-a-failed-step-stops-its-flow-run-which-the-user-retries-skips-restarts-pauses-or-stops.md), "A failed step stops its run; the run does not fail" and "At start-up, a step found running with no process is Interrupted": where Skip goes, a failed variant, and Continue.
 - [ADR-0224](0224-variants-of-a-choose-run-one-after-another-from-one-start-snapshot-and-keep-merges-the-winner.md), "After each variant, whatever its end, its changes are set aside and the worktree goes back to the start": the next variant plays after a failed one too.
+- [ADR-0228](0228-a-sub-flow-is-frozen-with-its-parent-and-runs-as-a-child-run.md), "Each pass or item runs as a child run linked to its step": a sub-flow played as a variant no longer holds on a failed step, its run ends failed.
 
 **A step run holds its attempts.** Retry stays the same step run at the same round, with the same `VERDIKT_STEP_RUN_ID`, and opens a new attempt. `flow_run_step` holds the current one and `flow_step_attempt` those before it, each with its session, status, exit code, signal, reason and dates. A step script run is keyed by its run, its `seq` and its attempt, and hangs from its step run. The page numbers rounds and attempts together, `Run 1`, `Run 2`, because a user counts plays, not kinds of plays. An attempt played before this change keeps its log, and says that how it ended was not kept when the database did not hold it.
 
@@ -21,6 +22,8 @@ A **Retry** wrote over the step it retried: the log, the exit code and the dates
 **An interrupted agent step can continue.** Continue reopens the session of the step in the conversation it had, in the same attempt; Retry opens a new one. It is not offered for Codex, whose step is one command that nobody can answer, nor for a script. When the conversation is gone, the step fails with that reason and Retry starts over. A Retry cut before its session was created reads as interrupted, with the earlier attempts kept.
 
 **A script keeps its log while it runs.** The log is written every second, and once more, as interrupted, when the host quits. A crash loses at most the last second.
+
+**The last reply of an agent is in its conversation.** Claude Code reports the end of a reply a moment before it writes that reply in its conversation file, so a step that goes on by itself could close the session first. Turning a session off waits, 5 seconds at most, until the file holds it.
 
 **A launch the app stopped in leaves nothing.** A launch saves the flow run, then the session, then the task, each through its own module, so no transaction covers the three. At start-up, before anything is recovered, the runs and the never started sessions of a task that was never kept are deleted, and a task kept without its worktree reads as interrupted, with its retry.
 

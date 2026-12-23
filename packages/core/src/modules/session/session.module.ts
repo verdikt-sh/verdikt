@@ -78,6 +78,11 @@ import {
 } from "@repo/core/modules/session/services/session-event-log/session-event-log.config";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
 import { SessionHooksService } from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
+import {
+  DEFAULT_LAST_REPLY_TIMINGS,
+  LAST_REPLY_TIMINGS,
+} from "@repo/core/modules/session/services/session-last-reply/session-last-reply.config";
+import { SessionLastReplyService } from "@repo/core/modules/session/services/session-last-reply/session-last-reply.service";
 import { SessionLaunchService } from "@repo/core/modules/session/services/session-launch/session-launch.service";
 import { SessionPluginsService } from "@repo/core/modules/session/services/session-plugins/session-plugins.service";
 import { SessionProgramService } from "@repo/core/modules/session/services/session-program/session-program.service";
@@ -119,6 +124,10 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     {
       provide: STATUS_REPORT_TIMINGS,
       useValue: DEFAULT_STATUS_REPORT_TIMINGS,
+    },
+    {
+      provide: LAST_REPLY_TIMINGS,
+      useValue: DEFAULT_LAST_REPLY_TIMINGS,
     },
     {
       provide: REPLY_FINISH_TIMINGS,
@@ -205,6 +214,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionViewService,
     SessionStatusReportService,
     SessionReplyFinishService,
+    SessionLastReplyService,
     SessionUsageService,
     SessionHooksService,
     SessionWorkflowRunService,
