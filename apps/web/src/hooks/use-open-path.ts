@@ -8,6 +8,7 @@ import { useShowInReader } from "~/hooks/use-show-in-reader";
 import { hostPlatform, orpc } from "~/lib/host";
 import { notify, notifyFailure } from "~/lib/notify";
 import { describeMenu } from "~/lib/open-in-menu";
+import { everyTask } from "~/lib/task-cache";
 
 export type PathTarget = {
   path: string;
@@ -102,20 +103,27 @@ export function pathInWorktree(path: string, root: string): string | null {
 }
 
 export function useOpenPath(taskId: string): OpenPath {
-  const root =
-    useTaskList().data?.tasks.find(({ id }) => id === taskId)?.worktree.path ??
-    null;
+  const list = useTaskList().data;
+  const task = (list === undefined ? [] : everyTask(list)).find(
+    ({ id }) => id === taskId,
+  );
+  const hasReader = list?.tasks.some(({ id }) => id === taskId) ?? true;
+  const root = task?.worktree.path ?? null;
   const editor = useOpenInEditor(taskId);
   const show = useShowInReader();
   const queryClient = useQueryClient();
   return {
     root,
-    actionOf: () => SHOWS_IN_READER,
+    actionOf: () => (hasReader ? SHOWS_IN_READER : undefined),
     open: (target) => {
       const path =
         root === null ? target.path : pathInWorktree(target.path, root);
       if (path === null) {
         notify("OPEN_IN.FILE_NOT_FOUND", { path: target.path });
+        return;
+      }
+      if (!hasReader) {
+        editor.open(path);
         return;
       }
       void queryClient

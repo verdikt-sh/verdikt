@@ -446,7 +446,7 @@ export class FlowScriptStepService {
     }
     const item = run.stepAt(seq)?.item?.value ?? null;
     const { skill } = this.overrides.applied(step, item);
-    const place = await this.worktrees.placeOf(run.taskId);
+    const place = await this.worktrees.repoPlaceOf(run.taskId);
     const leaving =
       place === null ? null : await this.skills.leavingOf(skill, place);
     return leaving === null ? null : LEFT_SKILL[leaving](skill);

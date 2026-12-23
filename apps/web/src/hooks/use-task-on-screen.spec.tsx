@@ -55,6 +55,7 @@ const LIST: TaskList = {
     task(PICKED, { memberName: "Léa Moreau", memberTaskState: "on" }),
     task(MINE, null),
   ],
+  flowConversations: [],
 };
 
 function Probe() {

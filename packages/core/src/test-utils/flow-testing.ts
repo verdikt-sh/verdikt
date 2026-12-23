@@ -4,17 +4,21 @@ import {
   type FakeScriptEntry,
 } from "@repo/core/modules/flow/adapters/flow-disk/fake-flow-disk.adapter";
 import { FLOW_DISK_PORT } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
+import { DeleteFlowCommand } from "@repo/core/modules/flow/commands/delete-flow/delete-flow.command";
 import type { FlowStart } from "@repo/core/modules/flow/flow.service";
 import { GetFlowChangesQuery } from "@repo/core/modules/flow/queries/get-flow-changes/get-flow-changes.query";
 import type { FlowChangesResponseDto } from "@repo/core/modules/flow/queries/get-flow-changes/get-flow-changes.response.dto";
-import { GetNewFlowQuery } from "@repo/core/modules/flow/queries/get-new-flow/get-new-flow.query";
-import type { NewFlowResponseDto } from "@repo/core/modules/flow/queries/get-new-flow/get-new-flow.response.dto";
+import { DisconnectRepoCommand } from "@repo/core/modules/repo/commands/disconnect-repo/disconnect-repo.command";
 import { CONVERSATION_STORE_PORT } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
 import { InMemoryConversationStoreAdapter } from "@repo/core/modules/session/adapters/conversation-store/in-memory-conversation-store.adapter";
 import { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
-import { HOOK_RECEIVER_PORT } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
+import {
+  type FlowCheckVerdict,
+  HOOK_RECEIVER_PORT,
+} from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import { FakeWorkflowRunAdapter } from "@repo/core/modules/session/adapters/workflow-run/fake-workflow-run.adapter";
 import { WORKFLOW_RUN_PORT } from "@repo/core/modules/session/adapters/workflow-run/workflow-run.port";
+import { SessionHooksService } from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
 import { CLAUDE_PLUGINS_PORT } from "@repo/core/modules/skill/adapters/claude-plugins/claude-plugins.port";
 import { InMemoryClaudePluginsAdapter } from "@repo/core/modules/skill/adapters/claude-plugins/in-memory-claude-plugins.adapter";
 import { InMemorySkillDiskAdapter } from "@repo/core/modules/skill/adapters/skill-disk/in-memory-skill-disk.adapter";
@@ -27,12 +31,20 @@ import {
   ChangeFlowCommand,
   type ChangeFlowProps,
 } from "@repo/core/modules/task/commands/change-flow/change-flow.command";
+import type { FlowConversationTaskResponseDto } from "@repo/core/modules/task/commands/change-flow/change-flow.response.dto";
 import {
   CreateTaskCommand,
   type CreateTaskProps,
 } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import type { CreateTaskResponseDto } from "@repo/core/modules/task/commands/create-task/create-task.response.dto";
+import {
+  NewFlowCommand,
+  type NewFlowProps,
+} from "@repo/core/modules/task/commands/new-flow/new-flow.command";
+import { ListArchivedQuery } from "@repo/core/modules/task/queries/list-archived/list-archived.query";
+import type { ListArchivedResponseDto } from "@repo/core/modules/task/queries/list-archived/list-archived.response.dto";
 import { ListTasksQuery } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query";
+import type { ListTasksResponseDto } from "@repo/core/modules/task/queries/list-tasks/list-tasks.response.dto";
 import { CoreVariantModule } from "@repo/core/modules/variant/variant.module";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import type { PluginBedOptions } from "@repo/core/test-utils/organisation-plugin-testing";
@@ -119,25 +131,65 @@ export async function taskTitles(bed: FlowBed): Promise<string[]> {
   return tasks.map((task) => task.title);
 }
 
-export function newFlowOf(
+export async function flowConversationsOf(
   bed: FlowBed,
-  id: string,
-): Promise<NewFlowResponseDto | null> {
-  return bed.queries.execute(new GetNewFlowQuery({ id }));
+): Promise<ListTasksResponseDto["flowConversations"]> {
+  const { flowConversations } = await bed.queries.execute(new ListTasksQuery());
+  return flowConversations;
 }
 
 export function flowChangesOf(
   bed: FlowBed,
-  id: string,
+  { id, taskId = null }: { id: string; taskId?: string | null },
 ): Promise<FlowChangesResponseDto | null> {
-  return bed.queries.execute(new GetFlowChangesQuery({ id }));
+  return bed.queries.execute(new GetFlowChangesQuery({ id, taskId }));
 }
 
 export function changeFlow(
   bed: FlowBed,
   props: ChangeFlowProps,
-): Promise<CreateTaskResponseDto> {
+): Promise<FlowConversationTaskResponseDto> {
   return bed.commands.execute(new ChangeFlowCommand(props));
+}
+
+export function writeNewFlow(
+  bed: FlowBed,
+  props: NewFlowProps,
+): Promise<FlowConversationTaskResponseDto> {
+  return bed.commands.execute(new NewFlowCommand(props));
+}
+
+export function deleteFlow(bed: FlowBed, id: string): Promise<void> {
+  return bed.commands.execute(new DeleteFlowCommand({ id }));
+}
+
+export function archivedOf(bed: FlowBed): Promise<ListArchivedResponseDto> {
+  return bed.queries.execute(new ListArchivedQuery());
+}
+
+export async function askFlowCheckFrom(
+  bed: FlowBed,
+  {
+    taskId,
+    sessionId,
+    name,
+  }: { taskId: string; sessionId: string; name: string },
+): Promise<FlowCheckVerdict | null> {
+  const hooks = await bed.module.get(SessionHooksService).open(sessionId, {
+    taskId,
+    stepIndex: null,
+    model: null,
+    effort: null,
+    claudeCodeVersion: null,
+  });
+  return bed.receiver.askFlowCheck({
+    token: hooks?.env.VERDIKT_HOOK_TOKEN ?? "",
+    name,
+  });
+}
+
+export async function disconnectBedRepo(bed: FlowBed): Promise<void> {
+  await bed.commands.execute(new DisconnectRepoCommand({ repoId: bed.repoId }));
 }
 
 export function addFlowSession(

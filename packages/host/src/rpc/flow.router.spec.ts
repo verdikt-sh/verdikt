@@ -956,7 +956,10 @@ describe("the flow routes", () => {
       },
     });
 
-    const changes = await client.flow.changes({ id: `project:${ROOT}:ship` });
+    const changes = await client.flow.changes({
+      id: `project:${ROOT}:ship`,
+      taskId: null,
+    });
 
     expect(changes).toEqual({
       baseRef: "origin/main",
@@ -967,11 +970,11 @@ describe("the flow routes", () => {
         ],
         count: { added: 1, changed: 0, removed: 0, linksChanged: 0 },
       }),
-      lastChange: null,
+      sinceRequest: null,
     });
     await expect(
-      client.flow.changes({ id: "personal::solo" }),
-    ).resolves.toBeNull();
+      client.flow.changes({ id: "personal::solo", taskId: null }),
+    ).resolves.toEqual({ baseRef: null, base: null, sinceRequest: null });
   });
 
   it("asks for a fetch of the organisation plugin and answers at once", async () => {

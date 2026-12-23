@@ -227,7 +227,7 @@ function openStep(list: TaskList, seq = 1) {
 
 it("reads a script step that failed: its title and round, its log with how it ended, and a bar with nothing to answer", async () => {
   host.step.mockResolvedValue(stepRun({}));
-  openStep({ tasks: [task()] });
+  openStep({ tasks: [task()], flowConversations: [] });
 
   const log = await screen.findByRole("log", {
     name: "./scripts/check.sh log",
@@ -260,7 +260,7 @@ it("reads a script step played again in a later round, whose place in the run is
     taskId: TASK_ID,
   });
   host.step.mockResolvedValue(stepRun({ seq: 4 }));
-  openStep({ tasks: [task()] }, 4);
+  openStep({ tasks: [task()], flowConversations: [] }, 4);
 
   expect(
     await screen.findByRole("log", { name: "./scripts/check.sh log" }),
@@ -287,7 +287,7 @@ it("shows what changed in a script that changed after the run started, and says 
       },
     }),
   );
-  openStep({ tasks: [task()] });
+  openStep({ tasks: [task()], flowConversations: [] });
 
   expect(
     await screen.findByText(
@@ -309,7 +309,7 @@ it("says a step that is still running is running, and follows its log", async ()
       startedAt: new Date().toISOString(),
     }),
   );
-  openStep({ tasks: [task()] });
+  openStep({ tasks: [task()], flowConversations: [] });
 
   expect(await screen.findByText(/^running · \d+s$/u)).toBeInTheDocument();
   expect(screen.getByRole("img", { name: "Working" })).toBeInTheDocument();
@@ -323,7 +323,7 @@ it("says a step that is still running is running, and follows its log", async ()
 it("says the step could not be loaded when the host fails to read it, rather than that nothing is there", async () => {
   host.runStep.mockRejectedValue(new Error("the host is gone"));
   host.step.mockResolvedValue(stepRun({}));
-  openStep({ tasks: [task()] });
+  openStep({ tasks: [task()], flowConversations: [] });
 
   expect(
     await screen.findByText("This step could not be loaded."),
@@ -335,7 +335,7 @@ it("says the step could not be loaded when the host fails to read it, rather tha
 
 it("says the script of the step could not be loaded when the host fails to read it", async () => {
   host.step.mockRejectedValue(new Error("the host is gone"));
-  openStep({ tasks: [task()] });
+  openStep({ tasks: [task()], flowConversations: [] });
 
   expect(
     await screen.findByText("This step could not be loaded."),
@@ -371,7 +371,7 @@ it("shows a suspended ask step with its question above, and says the run waits f
     seq: 1,
     taskId: TASK_ID,
   });
-  openStep({ tasks: [task()] });
+  openStep({ tasks: [task()], flowConversations: [] });
 
   expect(
     await screen.findByRole("form", { name: "Answer the step" }),
@@ -415,7 +415,7 @@ it("says the run waits for a variant under the choice card, and nothing of an ap
     seq: 1,
     taskId: TASK_ID,
   });
-  openStep({ tasks: [task()] });
+  openStep({ tasks: [task()], flowConversations: [] });
 
   expect(
     await screen.findByText(
@@ -455,7 +455,7 @@ it("shows a choose step already answered with who kept which variant, rather tha
     seq: 1,
     taskId: TASK_ID,
   });
-  openStep({ tasks: [task()] });
+  openStep({ tasks: [task()], flowConversations: [] });
 
   expect(await screen.findByLabelText("Answered")).toHaveTextContent(
     "Kept fancy",
@@ -478,7 +478,7 @@ it("shows a script step waiting for approval without reading a script run it has
     seq: 1,
     taskId: TASK_ID,
   });
-  openStep({ tasks: [task()] });
+  openStep({ tasks: [task()], flowConversations: [] });
 
   expect(
     await screen.findByRole("group", { name: "Approve the step" }),
@@ -504,7 +504,7 @@ it("says a script step rejected before it ran ended its run, rather than loading
     taskId: TASK_ID,
   });
   host.step.mockResolvedValue(null);
-  openStep({ tasks: [task()] });
+  openStep({ tasks: [task()], flowConversations: [] });
 
   expect(
     await screen.findByText("This step ended its run before it ran."),
@@ -568,7 +568,7 @@ it("shows what is left of a variant that was not kept, rather than its step", as
       }),
     ),
   });
-  openStep({ tasks: [task()] });
+  openStep({ tasks: [task()], flowConversations: [] });
 
   expect(
     await screen.findByRole("heading", { name: "terse · not kept" }),
@@ -630,7 +630,7 @@ it("shows the join block of a merge step that joins every part, from the merge i
       },
     ],
   });
-  openStep({ tasks: [task()] });
+  openStep({ tasks: [task()], flowConversations: [] });
 
   expect(await screen.findByText("api merged into the task")).toBeVisible();
   expect(screen.getByText("Then tests runs")).toBeVisible();
@@ -762,7 +762,7 @@ it("takes a flow step to the sub-step its sub-flow is on, rather than a page tha
       }),
     ],
   });
-  openStep({ tasks: [task()] });
+  openStep({ tasks: [task()], flowConversations: [] });
 
   expect(await screen.findByText("Session review-session")).toBeInTheDocument();
   expect(screen.queryByText(/not found/iu)).not.toBeInTheDocument();
@@ -776,7 +776,7 @@ it("shows a flow step whose sub-flow has not started with its name and says it h
     taskId: TASK_ID,
   });
   host.taskRuns.mockResolvedValue({ runs: [taskRunWithChild(null)] });
-  openStep({ tasks: [task()] });
+  openStep({ tasks: [task()], flowConversations: [] });
 
   expect(
     await screen.findByText("The sub-flow has not started yet."),
@@ -797,7 +797,7 @@ it("says a flow step with foreach: runs its sub-flow once per item, rather than 
   host.taskRuns.mockResolvedValue({
     runs: [{ ...taskRunWithChild(null), steps: [] }],
   });
-  openStep({ tasks: [task()] });
+  openStep({ tasks: [task()], flowConversations: [] });
 
   expect(
     await screen.findByText(
@@ -858,7 +858,7 @@ it("takes a foreach step to the item that failed, rather than saying the step di
       },
     ],
   });
-  openStep({ tasks: [task()] });
+  openStep({ tasks: [task()], flowConversations: [] });
 
   expect(await screen.findByText("Session failed-item")).toBeInTheDocument();
 });
@@ -878,7 +878,7 @@ it("takes a foreach step whose items went well to the last one played", async ()
       },
     ],
   });
-  openStep({ tasks: [task()] });
+  openStep({ tasks: [task()], flowConversations: [] });
 
   expect(await screen.findByText("Session item-1")).toBeInTheDocument();
 });
@@ -907,7 +907,7 @@ it("says an item refused before its session has none to open, with Retry above, 
     taskId: TASK_ID,
   });
   host.taskRuns.mockResolvedValue({ runs: [] });
-  openStep({ tasks: [task()] });
+  openStep({ tasks: [task()], flowConversations: [] });
 
   expect(
     await screen.findByText("This step has no session to open."),

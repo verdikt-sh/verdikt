@@ -249,6 +249,7 @@ async function openNewSession({
       task({ id: TASK_ID, state, title: "Fix the login" }),
       task({ id: OTHER_TASK_ID, state: "on", title: "Dark mode" }),
     ],
+    flowConversations: [],
   });
   queryClient.setQueryData<RepoList>(repoListQuery().queryKey, {
     repos: [PLATFORM, WIDGET],
@@ -739,7 +740,10 @@ it("goes back to the task with Esc while the prompt is empty", async () => {
 
 it("says the task is not found when it is not in the list", async () => {
   const queryClient = new QueryClient();
-  queryClient.setQueryData<TaskList>(taskListQuery().queryKey, { tasks: [] });
+  queryClient.setQueryData<TaskList>(taskListQuery().queryKey, {
+    tasks: [],
+    flowConversations: [],
+  });
   const router = routerAt(() => <Outlet />, TASK_ID);
   render(
     <QueryClientProvider client={queryClient}>

@@ -8,6 +8,7 @@ import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { PageSection } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
+import { FixWithClaude } from "~/features/flows/components/fix-with-claude";
 import { FlowDefaults } from "~/features/flows/components/flow-defaults";
 import { FlowHeading } from "~/features/flows/components/flow-heading";
 import { FlowInputs } from "~/features/flows/components/flow-inputs";
@@ -72,7 +73,14 @@ function FlowReader({ flow }: { flow: FlowDetail }) {
           <FlowSteps flow={flow} models={models} />
         </>
       ) : (
-        <FlowProblem problem={flow.problemDetail} />
+        <FlowProblem
+          problem={flow.problemDetail}
+          fix={
+            flow.level === "organisation" ? null : (
+              <FixWithClaude flowId={flow.id} problem={flow.problemDetail} />
+            )
+          }
+        />
       )}
     </div>
   );
@@ -90,7 +98,7 @@ export function FlowDetailContainer() {
       className="flex h-full min-w-0 flex-1 flex-col overflow-y-auto bg-background"
     >
       <HeaderPortal slot="title">
-        <FlowsBreadcrumb name={flow?.name ?? null} />
+        <FlowsBreadcrumb here={flow?.name ?? null} />
       </HeaderPortal>
       {flow !== null && (
         <HeaderPortal slot="actions">

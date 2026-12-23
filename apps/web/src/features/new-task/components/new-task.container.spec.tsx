@@ -235,7 +235,10 @@ async function openNewTask({
   if (flows !== null) {
     queryClient.setQueryData(flowListQuery(PLATFORM.id).queryKey, flows);
   }
-  queryClient.setQueryData<TaskList>(taskListQuery().queryKey, { tasks: [] });
+  queryClient.setQueryData<TaskList>(taskListQuery().queryKey, {
+    tasks: [],
+    flowConversations: [],
+  });
   const rootRoute = createRootRoute({
     component: () => (
       <TooltipProvider>

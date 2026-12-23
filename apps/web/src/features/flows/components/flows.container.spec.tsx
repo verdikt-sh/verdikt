@@ -1,4 +1,5 @@
 import type {
+  AddedRepo,
   ClaudeModels,
   FlowDetail,
   FlowEntry,
@@ -6,6 +7,7 @@ import type {
   FlowOpened,
   LocalDiscarded,
   OpenInList,
+  RepoList,
 } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -35,6 +37,10 @@ const host = vi.hoisted(() => ({
   open: vi.fn<(input: { id: string }) => Promise<FlowOpened>>(),
   refresh: vi.fn<() => Promise<null>>(),
   discardLocal: vi.fn<(input: { id: string }) => Promise<LocalDiscarded>>(),
+  remove: vi.fn<(input: { id: string }) => Promise<null>>(),
+  repos: vi.fn<() => Promise<RepoList>>(),
+  addRepo: vi.fn<() => Promise<AddedRepo>>(),
+  disconnect: vi.fn<(input: { repoId: string }) => Promise<null>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -45,6 +51,12 @@ vi.mock("~/lib/host", async () => {
       get: (input) => host.get(input),
       open: (input) => host.open(input),
       discardLocal: (input) => host.discardLocal(input),
+      delete: (input) => host.remove(input),
+    },
+    repo: {
+      list: () => host.repos(),
+      add: () => host.addRepo(),
+      disconnect: (input) => host.disconnect(input),
     },
     claudeCode: { models: () => Promise.resolve(MODELS) },
     openIn: { list: () => Promise.resolve(OPEN_IN) },
@@ -178,6 +190,7 @@ const SHIP: FlowDetail = {
   path: ".verdikt/flows/ship.yaml",
   defaults: { model: null, effort: "high", permissions: "default" },
   problemDetail: null,
+  deletable: false,
   localChanges: null,
   inputs: [],
   steps: [
@@ -300,7 +313,21 @@ const INPUTS: FlowDetail["inputs"] = [
   },
 ];
 
+const PLATFORM = {
+  id: "0190a4c0-0000-7000-8000-0000000000aa",
+  name: "platform",
+  firstName: "ada",
+  root: ROOT,
+};
+
 beforeEach(() => {
+  host.repos.mockReset();
+  host.repos.mockResolvedValue({ repos: [PLATFORM] });
+  host.addRepo.mockReset();
+  host.disconnect.mockReset();
+  host.disconnect.mockResolvedValue(null);
+  host.remove.mockReset();
+  host.remove.mockResolvedValue(null);
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
   host.refresh.mockReset();
   host.refresh.mockResolvedValue(null);
@@ -410,7 +437,9 @@ it("lists the flows grouped by place, with the path of each group, the chain of 
   expect(rowOf(personal, "/solo")).toHaveTextContent(
     /^\/soloStep 1 calls \/deploy, a skill this repo does not have\.deploy$/u,
   );
-  expect(screen.getByRole("banner")).toHaveTextContent("Flows2New flow");
+  expect(screen.getByRole("banner")).toHaveTextContent(
+    "Flows2Add repositoryNew flow",
+  );
 });
 
 it("marks a flow written in Verdikt New until its first launch, in place of its local draft badge", async () => {
@@ -463,35 +492,6 @@ it("says one input in the singular", async () => {
   expect(rowOf(platform, "/ship")).toHaveTextContent(/1 input$/u);
 });
 
-it("starts a new task with a flow from the New task its row shows, the flow already chosen", async () => {
-  const user = userEvent.setup();
-  const view = renderAt("/flows");
-
-  const platform = await screen.findByRole("region", { name: /^platform/u });
-  await user.click(within(platform).getByRole("link", { name: "New task" }));
-
-  await vi.waitFor(() => {
-    expect(view.pathname()).toBe("/new-task");
-  });
-  expect(view.search()).toEqual({ flow: SHIP_ID });
-});
-
-it("shows no New task on the row of a flow that cannot start", async () => {
-  renderAt("/flows");
-
-  const personal = await screen.findByRole("region", { name: /^Personal/u });
-  expect(
-    within(personal).queryByRole("link", { name: "New task" }),
-  ).not.toBeInTheDocument();
-});
-
-it("says there is no flow yet when no place has one", async () => {
-  host.groups.mockResolvedValue({ groups: [] });
-  renderAt("/flows");
-
-  expect(await screen.findByText(/^No flow yet\./u)).toBeInTheDocument();
-});
-
 it("offers no way to write a flow from the list", async () => {
   renderAt("/flows");
 
@@ -541,12 +541,12 @@ it("lists the inputs a flow asks at launch, with their types and whether each is
       .getAllByRole("listitem")
       .map((item) => item.textContent),
   ).toEqual([
-    "goalpromptrequired",
-    "issue[url, text]optional",
-    "basebranchdefault main",
+    "goalLong textRequired",
+    "issueLink or TextOptional",
+    "baseBranchDefault main",
   ]);
   expect(screen.getByRole("region", { name: /^Inputs/u })).toHaveTextContent(
-    /^Inputs3/u,
+    /^InputsAsked when you launch it/u,
   );
 });
 
@@ -677,6 +677,7 @@ it("marks a local draft on its page", async () => {
 const LOCAL_SHIP: FlowDetail = {
   ...SHIP,
   local: { files: 2, only: false, branch: "feat/ship" },
+  deletable: false,
   localChanges: {
     files: [
       {
@@ -754,18 +755,6 @@ it("shows no local changes for a flow its working tree does not change", async (
   expect(
     screen.queryByRole("region", { name: "Local changes" }),
   ).not.toBeInTheDocument();
-});
-
-it("leaves the change of a flow to Edit this flow, and says nothing of the commit it was read at", async () => {
-  renderAt(detailOf(SHIP_ID));
-
-  expect(
-    await screen.findByRole("link", { name: "Edit this flow" }),
-  ).toBeVisible();
-  expect(
-    screen.queryByRole("button", { name: "Ask Claude" }),
-  ).not.toBeInTheDocument();
-  expect(screen.queryByText(/a1b2c3d/u)).not.toBeInTheDocument();
 });
 
 it("offers no change to an organisation flow", async () => {
@@ -951,49 +940,6 @@ it("shows an organisation flow read-only, opened in the editor and never edited 
   expect(screen.queryByText("Edit on GitHub")).not.toBeInTheDocument();
 });
 
-it("opens a flow in the editor from the right click on its row, after starting a new task with it", async () => {
-  renderAt("/flows");
-
-  const platform = await screen.findByRole("region", { name: /^platform/u });
-  const menu = await vi.waitFor(() => {
-    fireEvent.contextMenu(rowOf(platform, "/ship"));
-    return screen.getByRole("menu");
-  });
-  await vi.waitFor(() => {
-    expect(
-      within(menu)
-        .getAllByRole("menuitem")
-        .map((item) => item.textContent),
-    ).toEqual(["New task with /ship", "Open in editor"]);
-  });
-
-  fireEvent.click(
-    within(menu).getByRole("menuitem", { name: "Open in editor" }),
-  );
-
-  await vi.waitFor(() => {
-    expect(host.open).toHaveBeenCalledWith({ id: SHIP_ID });
-  });
-});
-
-it("starts a new task with a flow from the right click on its row, the flow already chosen", async () => {
-  const view = renderAt("/flows");
-
-  const platform = await screen.findByRole("region", { name: /^platform/u });
-  const menu = await vi.waitFor(() => {
-    fireEvent.contextMenu(rowOf(platform, "/ship"));
-    return screen.getByRole("menu");
-  });
-  fireEvent.click(
-    within(menu).getByRole("menuitem", { name: "New task with /ship" }),
-  );
-
-  await vi.waitFor(() => {
-    expect(view.pathname()).toBe("/new-task");
-  });
-  expect(view.search()).toEqual({ flow: SHIP_ID });
-});
-
 it("offers no new task with a flow that cannot start", async () => {
   renderAt("/flows");
 
@@ -1009,28 +955,203 @@ it("offers no new task with a flow that cannot start", async () => {
   ).toEqual(["Open in editor"]);
 });
 
-it("opens a flow in the editor from the … of its page", async () => {
-  renderAt(detailOf(SHIP_ID));
+function groupOf(label: string): FlowGroups["groups"][number] {
+  return {
+    kind: "project",
+    repoPath: label === "platform" ? ROOT : `/code/${label}`,
+    label,
+    path: ".verdikt/flows/",
+    flows: [],
+  };
+}
 
-  fireEvent.pointerDown(
-    await screen.findByRole("button", { name: "More actions" }),
-    { button: 0, ctrlKey: false },
-  );
+it("offers no New task anywhere, neither on a row nor in its menu", async () => {
+  renderAt("/flows");
 
-  const menu = await screen.findByRole("menu");
+  const platform = await screen.findByRole("region", { name: /^platform/u });
   await vi.waitFor(() => {
-    expect(
-      within(menu)
-        .getAllByRole("menuitem")
-        .map((item) => item.textContent),
-    ).toEqual(["New task with /ship", "Open in editor"]);
+    fireEvent.contextMenu(rowOf(platform, "/ship"));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
   });
+  expect(
+    (await screen.findAllByRole("menuitem")).map((item) => item.textContent),
+  ).toEqual(["Open in editor"]);
+  expect(screen.queryByText(/New task/u)).not.toBeInTheDocument();
+});
 
-  fireEvent.click(
-    within(menu).getByRole("menuitem", { name: "Open in editor" }),
+it("opens a flow in the editor from the right click on its row", async () => {
+  const user = userEvent.setup();
+  renderAt("/flows");
+  const platform = await screen.findByRole("region", { name: /^platform/u });
+
+  await vi.waitFor(() => {
+    fireEvent.contextMenu(rowOf(platform, "/ship"));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+  });
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Open in editor" }),
   );
 
   await vi.waitFor(() => {
     expect(host.open).toHaveBeenCalledWith({ id: SHIP_ID });
   });
+});
+
+it("offers only the editor in the … of a flow that is committed", async () => {
+  const user = userEvent.setup();
+  renderAt(detailOf(SHIP_ID));
+
+  await user.click(await screen.findByRole("button", { name: "More actions" }));
+
+  expect(
+    (await screen.findAllByRole("menuitem")).map((item) => item.textContent),
+  ).toEqual(["Open in editor"]);
+});
+
+it("deletes a flow once it is confirmed, and goes back to the flows", async () => {
+  const user = userEvent.setup();
+  host.get.mockResolvedValue({ ...SHIP, deletable: true });
+  const view = renderAt(detailOf(SHIP_ID));
+
+  await user.click(await screen.findByRole("button", { name: "More actions" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+  const dialog = await screen.findByRole("dialog", { name: "Delete /ship?" });
+  expect(dialog).toHaveTextContent(
+    "Its file and the scripts only it runs are deleted. The conversation that wrote it is archived. This can't be undone.",
+  );
+  expect(host.remove).not.toHaveBeenCalled();
+  await user.click(within(dialog).getByRole("button", { name: /^Delete/u }));
+
+  await vi.waitFor(() => {
+    expect(host.remove).toHaveBeenCalledWith({ id: SHIP_ID });
+  });
+  await vi.waitFor(() => {
+    expect(view.pathname()).toBe("/flows");
+  });
+});
+
+it("lists a connected repository without a flow, with a link to write the first one there", async () => {
+  const user = userEvent.setup();
+  host.groups.mockResolvedValue({ groups: [groupOf("platform")] });
+  const view = renderAt("/flows");
+
+  const platform = await screen.findByRole("region", { name: /^platform/u });
+  await vi.waitFor(() => {
+    expect(platform).toHaveTextContent("No flow yet. Write the first one");
+  });
+  await user.click(
+    within(platform).getByRole("link", { name: "Write the first one" }),
+  );
+
+  await vi.waitFor(() => {
+    expect(view.pathname()).toBe("/flows/new");
+  });
+  expect(view.search()).toEqual({ repo: PLATFORM.id });
+});
+
+it("offers to add a repository when nothing is there, and lists it once added", async () => {
+  const user = userEvent.setup();
+  host.groups.mockResolvedValue({ groups: [] });
+  host.repos.mockResolvedValue({ repos: [] });
+  host.addRepo.mockResolvedValue(PLATFORM);
+  renderAt("/flows");
+
+  expect(await screen.findByText("No repository connected")).toBeVisible();
+  expect(
+    screen.getByText("Flows live in a repository. Add one to get started."),
+  ).toBeVisible();
+  host.groups.mockResolvedValue(GROUPS);
+  host.repos.mockResolvedValue({ repos: [PLATFORM] });
+  await user.click(
+    within(screen.getByRole("main")).getByRole("button", {
+      name: "Add repository",
+    }),
+  );
+
+  expect(
+    await screen.findByRole("region", { name: /^platform/u }),
+  ).toBeVisible();
+});
+
+it("starts a flow in a repository from its menu", async () => {
+  const user = userEvent.setup();
+  const view = renderAt("/flows");
+
+  await user.click(
+    await screen.findByRole("button", { name: "Actions of platform" }),
+  );
+  await user.click(
+    await screen.findByRole("menuitem", { name: "New flow here" }),
+  );
+
+  await vi.waitFor(() => {
+    expect(view.pathname()).toBe("/flows/new");
+  });
+  expect(view.search()).toEqual({ repo: PLATFORM.id });
+});
+
+it("disconnects a repository from its menu, and leaves Add repository in the header", async () => {
+  const user = userEvent.setup();
+  renderAt("/flows");
+
+  await user.click(
+    await screen.findByRole("button", { name: "Actions of platform" }),
+  );
+  const personal = GROUPS.groups.filter(({ kind }) => kind === "personal");
+  host.groups.mockResolvedValue({ groups: personal });
+  host.repos.mockResolvedValue({ repos: [] });
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Disconnect repository" }),
+  );
+
+  expect(host.disconnect).toHaveBeenCalledWith({ repoId: PLATFORM.id });
+  await vi.waitFor(() => {
+    expect(
+      screen.queryByRole("region", { name: /^platform/u }),
+    ).not.toBeInTheDocument();
+  });
+  expect(screen.getByRole("region", { name: /^Personal/u })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Add repository" })).toBeVisible();
+});
+
+it("shows an input with its label, its name, its choices and its description", async () => {
+  const [goal] = INPUTS;
+  if (goal === undefined) throw new Error("no input");
+  host.get.mockResolvedValue({
+    ...SHIP,
+    inputs: [
+      {
+        ...goal,
+        name: "size",
+        label: "How big",
+        types: ["choice"],
+        options: ["small", "large"],
+        description: "Large takes the whole module.",
+        default: "small",
+      },
+    ],
+  });
+  renderAt(detailOf(SHIP_ID));
+
+  const inputs = await screen.findByRole("list", { name: "Inputs" });
+  expect(within(inputs).getByRole("listitem")).toHaveTextContent(
+    "How bigsizeOne of small, largeLarge takes the whole module.Default small",
+  );
+});
+
+it("folds a long description behind Show more", async () => {
+  const user = userEvent.setup();
+  vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(200);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(40);
+  renderAt(detailOf(SHIP_ID));
+
+  const description = await screen.findByText("Research then build.");
+  expect(description).toHaveClass("line-clamp-2");
+  const [more] = screen.getAllByRole("button", { name: "Show more" });
+  if (more === undefined) throw new Error("no Show more");
+  await user.click(more);
+
+  expect(description).not.toHaveClass("line-clamp-2");
+  expect(screen.getByRole("button", { name: "Show less" })).toBeVisible();
+  vi.restoreAllMocks();
 });

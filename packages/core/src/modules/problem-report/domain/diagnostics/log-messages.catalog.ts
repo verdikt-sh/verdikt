@@ -1,4 +1,5 @@
 export const LOG_MESSAGES: ReadonlySet<string> = new Set([
+  "the conversation that wrote a deleted flow could not be archived",
   "the session of a flow step could not be created",
   "a flow step did not start",
   "the session of a flow step ended before the step",
@@ -327,7 +328,6 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the failure of a restore could not be written",
   "the files of a repo's base ref could not be read",
   "the files of a worktree could not be listed",
-  "the flow a new task edits could not be recorded",
   "the flow folders could not be watched",
   "the folder dialog failed",
   "the folder of a task could not be watched",

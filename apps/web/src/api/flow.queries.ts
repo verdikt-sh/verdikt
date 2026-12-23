@@ -1,4 +1,5 @@
 import type {
+  FlowChangesInput,
   FlowChangesRead,
   FlowDetail,
   FlowGroup,
@@ -6,7 +7,6 @@ import type {
   FlowRunStepRead,
   FlowSummary,
   LaunchFrom,
-  NewFlow,
   RunAgainView,
   StepsOfRunRead,
   StepTarget,
@@ -36,7 +36,6 @@ import {
   flowRunQuery,
   flowRunStepQuery,
   flowSuggestQuery,
-  newFlowQuery,
   runAgainQuery,
   stepsOfRunQuery,
   taskListQuery,
@@ -97,27 +96,14 @@ export function useFlow(id: string | null): {
   };
 }
 
-export function useFlowChanges(id: string): {
+export function useFlowChanges(input: FlowChangesInput): {
   changes: FlowChangesRead;
   loading: boolean;
   failed: boolean;
 } {
-  const query = useQuery(flowChangesQuery(id));
+  const query = useQuery(flowChangesQuery(input));
   return {
     changes: query.data ?? null,
-    loading: query.isPending,
-    failed: query.isError,
-  };
-}
-
-export function useNewFlow(id: string): {
-  newFlow: NewFlow | null;
-  loading: boolean;
-  failed: boolean;
-} {
-  const query = useQuery(newFlowQuery(id));
-  return {
-    newFlow: query.data ?? null,
     loading: query.isPending,
     failed: query.isError,
   };

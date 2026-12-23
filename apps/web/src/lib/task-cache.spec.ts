@@ -52,7 +52,10 @@ function idsOf(list: TaskList): string[] {
   return list.tasks.map(({ id }) => id);
 }
 
-const BEFORE: TaskList = { tasks: [task("t1"), task("t2"), task("t3")] };
+const BEFORE: TaskList = {
+  tasks: [task("t1"), task("t2"), task("t3")],
+  flowConversations: [],
+};
 
 it("takes an archived task out of the list, and leaves the list alone for an unknown one", () => {
   expect(idsOf(withoutTask(BEFORE, "t2"))).toEqual(["t1", "t3"]);
@@ -60,7 +63,10 @@ it("takes an archived task out of the list, and leaves the list alone for an unk
 });
 
 it("puts a refused archive's task back where it was, keeping what changed since", () => {
-  const since: TaskList = { tasks: [task("t0"), task("t1"), task("t3")] };
+  const since: TaskList = {
+    tasks: [task("t0"), task("t1"), task("t3")],
+    flowConversations: [],
+  };
 
   expect(idsOf(withTaskBack(since, { taskId: "t2", before: BEFORE }))).toEqual([
     "t0",
@@ -94,6 +100,7 @@ const WITH_SESSIONS: TaskList = {
     { ...task("t1"), sessions: [session("s1"), session("s2"), session("s3")] },
     { ...task("t2"), sessions: [session("s4")] },
   ],
+  flowConversations: [],
 };
 
 it("takes an archived session out of its task, and keeps the task and its other sessions", () => {
@@ -120,6 +127,7 @@ it("puts a refused archive's session back where it was, keeping what changed sin
       },
       { ...task("t2"), sessions: [session("s4")] },
     ],
+    flowConversations: [],
   };
 
   expect(
@@ -156,6 +164,7 @@ it("puts a restored session back under its task, newest id first, and leaves the
       { ...task("t1"), sessions: [session("s3"), session("s1")] },
       { ...task("t2"), sessions: [session("s4")] },
     ],
+    flowConversations: [],
   };
   const restored = { ...session("s2"), state: "off" as const };
 

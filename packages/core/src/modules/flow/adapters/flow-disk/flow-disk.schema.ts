@@ -64,7 +64,7 @@ const flowSchema = z.strictObject({
   steps: z.array(stepSchema).nullable().default(null),
 });
 
-const FLOW_KEYS: readonly string[] = flowSchema.keyof().options;
+export const FLOW_KEYS: readonly string[] = flowSchema.keyof().options;
 
 type Path = readonly PropertyKey[];
 

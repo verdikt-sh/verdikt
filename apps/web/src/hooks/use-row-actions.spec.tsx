@@ -209,6 +209,7 @@ beforeEach(() => {
   });
   queryClient.setQueryData(taskListQuery().queryKey, {
     tasks: [task("on", "on")],
+    flowConversations: [],
   });
 });
 
@@ -319,7 +320,10 @@ it("puts a picked-up task down on the host and takes it out of the list", async 
     ...task("on", "on"),
     pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" },
   };
-  queryClient.setQueryData(taskListQuery().queryKey, { tasks: [picked] });
+  queryClient.setQueryData(taskListQuery().queryKey, {
+    tasks: [picked],
+    flowConversations: [],
+  });
 
   let ran: Run = { kind: "refused" };
   act(() => {

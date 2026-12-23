@@ -48,6 +48,7 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
           reports.push(report);
         },
         onDiagnostics: () => Promise.resolve("all is well"),
+        onFlowCheck: () => Promise.resolve(null),
         onOutput: ({ text }) =>
           Promise.resolve(
             text.startsWith("branch=")
@@ -308,6 +309,7 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
       onFriction: () => ({ accepted: true, refusal: null }),
       onDiagnostics: () => Promise.resolve(null),
       onOutput: () => Promise.resolve(null),
+      onFlowCheck: () => Promise.resolve(null),
     });
     expect(again).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/u);
   });

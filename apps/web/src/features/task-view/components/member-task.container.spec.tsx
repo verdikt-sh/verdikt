@@ -78,13 +78,14 @@ vi.mock("~/lib/host", async () => {
     sync: { mode: () => Promise.resolve({ mode: host.mode }) },
     claudeCode: { find: () => Promise.resolve(host.claudeCode) },
     task: {
-      list: () => Promise.resolve({ tasks: host.tasks }),
+      list: () => Promise.resolve({ tasks: host.tasks, flowConversations: [] }),
       create: () => Promise.resolve({}),
     },
     repo: {
       list: () => host.reposListed.then(() => ({ repos: host.repos })),
       add: () => host.addRepo(),
     },
+    flow: {},
     team: {
       pickUp: (input: unknown) => host.pickUp(input),
       pickUpRepo: (input: { taskId: string }) => host.pickUpRepo(input),

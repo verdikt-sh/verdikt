@@ -21,7 +21,11 @@ import type {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { orpc } from "~/lib/host";
-import { flowRunQuery, taskListQuery } from "~/lib/host-queries";
+import {
+  flowRunQuery,
+  taskListQuery,
+  invalidateArchived,
+} from "~/lib/host-queries";
 
 export function useNextStep() {
   const queryClient = useQueryClient();
@@ -323,13 +327,17 @@ export function useCreateFlowFile() {
   });
 }
 
-export function useDiscardNewFlow() {
+export function useDeleteFlow() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationKey: orpc.flow.discardNew.mutationKey(),
-    mutationFn: (input: FlowIdInput) => orpc.flow.discardNew.call(input),
+    mutationKey: orpc.flow.delete.mutationKey(),
+    mutationFn: (input: FlowIdInput) => orpc.flow.delete.call(input),
     onSettled: async () => {
-      await queryClient.invalidateQueries({ queryKey: orpc.flow.key() });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: orpc.flow.key() }),
+        queryClient.invalidateQueries({ queryKey: taskListQuery().queryKey }),
+        invalidateArchived(queryClient),
+      ]);
     },
   });
 }

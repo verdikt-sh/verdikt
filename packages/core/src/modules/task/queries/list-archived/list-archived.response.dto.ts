@@ -1,6 +1,7 @@
 export interface ArchivedTask {
   id: string;
   title: string;
+  flowName: string | null;
   repoName: string;
   sessionCount: number;
   documentCount: number | null;
@@ -16,7 +17,17 @@ export interface ArchivedSession {
   archivedAt: Date;
 }
 
+export interface ArchivedFlowConversation {
+  id: string;
+  flowId: string;
+  flowName: string;
+  request: string;
+  place: string;
+  archivedAt: Date;
+}
+
 export interface ListArchivedResponseDto {
   tasks: ArchivedTask[];
+  flowConversations: ArchivedFlowConversation[];
   sessions: ArchivedSession[];
 }

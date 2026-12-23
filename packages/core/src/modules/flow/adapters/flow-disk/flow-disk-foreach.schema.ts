@@ -13,6 +13,60 @@ export const keepSchema = z
   .nullable()
   .default(null);
 
+const FOREACH_EMPTY = "a foreach: list is not empty";
+
+const FOREACH_KIND_PROBLEM = "a foreach: list is text or a list";
+
+const FOREACH_ITEM_PROBLEM = "a foreach: item is text or a set of fields";
+
+const foreachItem = z.union([
+  z.string().trim().min(1),
+  z.number(),
+  z.boolean(),
+  z.record(z.string(), z.json()),
+]);
+
+function writtenList(
+  items: readonly unknown[],
+  context: z.RefinementCtx,
+): string {
+  const read = items.map((item) => foreachItem.safeParse(item));
+  const refused = read.findIndex(({ success }) => !success);
+  if (refused !== -1) {
+    context.addIssue({
+      code: "custom",
+      message: FOREACH_ITEM_PROBLEM,
+      path: [refused],
+    });
+  }
+  return JSON.stringify(read.map(({ data }) => data));
+}
+
+const foreachList = z
+  .unknown()
+  .transform((written, context): string | null => {
+    if (written === null) {
+      return null;
+    }
+    const empty =
+      typeof written === "string"
+        ? written.trim() === ""
+        : Array.isArray(written) && written.length === 0;
+    if (empty) {
+      context.addIssue({ code: "custom", message: FOREACH_EMPTY });
+      return z.NEVER;
+    }
+    if (typeof written === "string") {
+      return written.trim();
+    }
+    if (Array.isArray(written)) {
+      return writtenList(written, context);
+    }
+    context.addIssue({ code: "custom", message: FOREACH_KIND_PROBLEM });
+    return z.NEVER;
+  })
+  .default(null);
+
 export const foreachSchema = {
   keep: keepSchema,
   budget: budgetSchema.nullable().default(null),
@@ -29,12 +83,7 @@ export const foreachSchema = {
       "state: is a list of paths",
     )
     .default([]),
-  foreach: z
-    .string()
-    .trim()
-    .min(1, "a foreach: list is not empty")
-    .nullable()
-    .default(null),
+  foreach: foreachList,
   max_parallel: z.number("max_parallel: is a number").nullable().default(null),
   workspace: z
     .enum(STEP_WORKSPACES, "workspace: is shared or own")

@@ -108,7 +108,7 @@ describe("ScriptService", () => {
       {
         taskId: scriptTaskId(1),
         repoId: repo?.id ?? "",
-        repoRoot: SCRIPT_TEST_ROOT,
+        folder: SCRIPT_TEST_ROOT,
         branch: "main",
       },
       () => Promise.resolve(),
@@ -129,7 +129,7 @@ describe("ScriptService", () => {
       {
         taskId: scriptTaskId(1),
         repoId: repo?.id ?? "",
-        repoRoot: SCRIPT_TEST_ROOT,
+        folder: SCRIPT_TEST_ROOT,
         branch: "main",
       },
       () => Promise.resolve(),

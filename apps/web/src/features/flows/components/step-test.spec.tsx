@@ -157,6 +157,7 @@ const SHIP: FlowDetail = {
   path: ".verdikt/flows/ship.yaml",
   defaults: { model: null, effort: null, permissions: null },
   problemDetail: null,
+  deletable: false,
   localChanges: null,
   inputs: [],
   steps: [
@@ -220,7 +221,7 @@ function renderAt(path: string): void {
   const editRoute = createRoute({
     getParentRoute: () => appRoute,
     path: "/flows/$flowId/edit",
-    component: FlowEditContainer,
+    component: () => <FlowEditContainer conversation={null} />,
   }).update({ id: "/flows/$flowId_/edit" } as never);
   const router = createRouter({
     routeTree: rootRoute.addChildren([
@@ -363,7 +364,7 @@ it("tests a script step from the right panel of Edit this flow, never a removed 
       ],
       count: { added: 0, changed: 1, removed: 1, linksChanged: 0 },
     },
-    lastChange: null,
+    sinceRequest: null,
   });
   renderAt(`${DETAIL}/edit`);
 

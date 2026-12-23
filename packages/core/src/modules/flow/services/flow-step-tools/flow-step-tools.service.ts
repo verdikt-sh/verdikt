@@ -107,7 +107,7 @@ export class FlowStepToolsService
     sessionId: string;
     servers: readonly McpServer[];
   }): Promise<SessionToolGrant | null> {
-    const place = await this.worktrees.placeOf(run.taskId);
+    const place = await this.worktrees.repoPlaceOf(run.taskId);
     if (place === null) {
       throw new ScriptWorktreeNotReadyException(
         "a step's MCP servers wait for its worktree",

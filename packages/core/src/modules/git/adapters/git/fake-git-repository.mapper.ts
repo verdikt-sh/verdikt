@@ -1,4 +1,7 @@
-import type { FakeCommitInput } from "@repo/core/modules/git/adapters/git/fake-git-tree.mapper";
+import type {
+  FakeCommitInput,
+  FakeTree,
+} from "@repo/core/modules/git/adapters/git/fake-git-tree.mapper";
 import type {
   AddWorktreeInput,
   GitBranchPlace,
@@ -42,6 +45,7 @@ export interface FakeRepository {
   worktrees: RegisteredWorktree[];
   base: FakeCommit | null;
   fetched: FakeCommit | null;
+  head: FakeTree | null;
 }
 
 export type FakeCommit = Omit<FakeCommitInput, "root">;
@@ -62,6 +66,7 @@ export function fakeRepositoryOf(
     worktrees: [],
     base: null,
     fetched: null,
+    head: null,
   };
 }
 
@@ -214,4 +219,13 @@ export function detachedIn(
     files: [],
   });
   return repository !== null;
+}
+
+export function change(
+  repository: FakeRepository | undefined,
+  values: Partial<Pick<FakeRepository, "base" | "fetched" | "head">>,
+): void {
+  if (repository !== undefined) {
+    Object.assign(repository, values);
+  }
 }

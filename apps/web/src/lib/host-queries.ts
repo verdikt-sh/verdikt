@@ -1,4 +1,5 @@
 import type {
+  FlowChangesInput,
   LaunchFrom,
   MemberDocumentPathInput,
   RefreshOutputInput,
@@ -396,12 +397,8 @@ export function stepTestQuery(target: StepTestTarget) {
   });
 }
 
-export function flowChangesQuery(id: string) {
-  return orpc.flow.changes.queryOptions({ input: { id } });
-}
-
-export function newFlowQuery(id: string) {
-  return orpc.flow.newFlow.queryOptions({ input: { id } });
+export function flowChangesQuery(input: FlowChangesInput) {
+  return orpc.flow.changes.queryOptions({ input });
 }
 
 export function flowSuggestQuery(input: SuggestInput | null) {

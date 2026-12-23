@@ -31,6 +31,9 @@ const FRICTION_PATH = "/friction";
 const DIAGNOSTICS_PATH = "/diagnostics";
 const OUTPUT_PATH = "/output";
 const ANSWER_PATH = "/answer";
+const FLOW_CHECK_PATH = "/flow-check";
+
+export const FLOW_CHECK_BODY_LIMIT_BYTES = 1024;
 
 export const ANSWER_BODY_LIMIT_BYTES = 16 * 1024;
 
@@ -87,6 +90,27 @@ function bodyOf(chunks: readonly Buffer[]): unknown {
   } catch {
     return null;
   }
+}
+
+function textOf(
+  request: IncomingMessage,
+  limitBytes: number,
+): Promise<string | null> {
+  const chunks: Buffer[] = [];
+  let bytes = 0;
+  request.on("data", (chunk: Buffer) => {
+    bytes += chunk.length;
+    if (bytes <= limitBytes) {
+      chunks.push(chunk);
+    }
+  });
+  return new Promise((resolve) => {
+    request.on("end", () => {
+      resolve(
+        bytes > limitBytes ? null : Buffer.concat(chunks).toString("utf8"),
+      );
+    });
+  });
 }
 
 export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
@@ -177,6 +201,10 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
       this.receiveOutput(request, response);
       return;
     }
+    if (request.url === FLOW_CHECK_PATH) {
+      this.receiveFlowCheck(request, response);
+      return;
+    }
     if (request.url === ANSWER_PATH) {
       this.receiveAnswer(request, response);
       return;
@@ -219,26 +247,15 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
       request.resume();
       return;
     }
-    const chunks: Buffer[] = [];
-    let bytes = 0;
-    request.on("data", (chunk: Buffer) => {
-      bytes += chunk.length;
-      if (bytes <= FRICTION_BODY_LIMIT_BYTES) {
-        chunks.push(chunk);
-      }
-    });
-    request.on("end", () => {
+    void textOf(request, FRICTION_BODY_LIMIT_BYTES).then((text) => {
       const handlers = this.handlers;
-      if (bytes > FRICTION_BODY_LIMIT_BYTES || handlers === null) {
+      if (text === null || handlers === null) {
         response
           .writeHead(handlers === null ? 403 : 413, { "content-length": "0" })
           .end();
         return;
       }
-      const verdict = handlers.onFriction({
-        token,
-        text: Buffer.concat(chunks).toString("utf8"),
-      });
+      const verdict = handlers.onFriction({ token, text });
       if (verdict.accepted) {
         response.writeHead(204).end();
         return;
@@ -277,6 +294,40 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
       .end(text);
   }
 
+  private receiveFlowCheck(
+    request: IncomingMessage,
+    response: ServerResponse,
+  ): void {
+    const token = this.sessionTokenOf(request, TEXT_TYPE);
+    if (typeof token === "number") {
+      request.resume();
+      response.writeHead(token, { "content-length": "0" }).end();
+      return;
+    }
+    void textOf(request, FLOW_CHECK_BODY_LIMIT_BYTES).then((text) => {
+      if (text === null) {
+        response.writeHead(413, { "content-length": "0" }).end();
+        return;
+      }
+      const check = this.handlers?.onFlowCheck({ token, name: text });
+      void (check ?? Promise.resolve(null)).then(
+        (verdict) => {
+          if (verdict === null) {
+            response.writeHead(403, { "content-length": "0" }).end();
+            return;
+          }
+          this.answer(response, {
+            status: verdict.passed ? 200 : 422,
+            message: verdict.text,
+          });
+        },
+        () => {
+          response.writeHead(500, { "content-length": "0" }).end();
+        },
+      );
+    });
+  }
+
   private receiveOutput(
     request: IncomingMessage,
     response: ServerResponse,
@@ -288,23 +339,14 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
       return;
     }
     const channel = this.tokens.get(token)?.channel?.onOutput ?? null;
-    const chunks: Buffer[] = [];
-    let bytes = 0;
-    request.on("data", (chunk: Buffer) => {
-      bytes += chunk.length;
-      if (bytes <= OUTPUT_BODY_LIMIT_BYTES) {
-        chunks.push(chunk);
-      }
-    });
-    request.on("end", () => {
-      if (bytes > OUTPUT_BODY_LIMIT_BYTES) {
+    void textOf(request, OUTPUT_BODY_LIMIT_BYTES).then((text) => {
+      if (text === null) {
         this.answer(response, {
           status: OUTPUT_REFUSAL_STATUS["too-large"],
           message: STEP_OUTPUT_TOO_LARGE,
         });
         return;
       }
-      const text = Buffer.concat(chunks).toString("utf8");
       void this.verdictOf({ token, text }, channel).then(
         (verdict) => {
           this.answerOutput(response, verdict);
@@ -334,20 +376,12 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
         .end();
       return;
     }
-    const chunks: Buffer[] = [];
-    let bytes = 0;
-    request.on("data", (chunk: Buffer) => {
-      bytes += chunk.length;
-      if (bytes <= ANSWER_BODY_LIMIT_BYTES) {
-        chunks.push(chunk);
-      }
-    });
-    request.on("end", () => {
-      if (bytes > ANSWER_BODY_LIMIT_BYTES) {
+    void textOf(request, ANSWER_BODY_LIMIT_BYTES).then((text) => {
+      if (text === null) {
         this.answer(response, { status: 413, message: ANSWER_TOO_LARGE });
         return;
       }
-      void onAnswer(Buffer.concat(chunks).toString("utf8")).then(
+      void onAnswer(text).then(
         (verdict) => {
           if (verdict.accepted) {
             response.writeHead(204).end();

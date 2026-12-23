@@ -63,6 +63,7 @@ function list(
         state: taskState,
       },
     ],
+    flowConversations: [],
   };
 }
 

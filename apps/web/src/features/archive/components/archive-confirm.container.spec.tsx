@@ -121,7 +121,7 @@ async function mount() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  const list: TaskList = { tasks: [TASK] };
+  const list: TaskList = { tasks: [TASK], flowConversations: [] };
   queryClient.setQueryData(taskListQuery().queryKey, list);
   const router = createRouter({
     routeTree: createRootRoute({ component: Screen }),

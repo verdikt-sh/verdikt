@@ -82,21 +82,10 @@ export const newFlowLevelSchema = z.enum(["project", "personal"]);
 export const flowNameSchema = z.string().trim().min(1).max(64);
 
 export const createFlowFileInputSchema = z.object({
-  repoId: z.uuid(),
+  repoId: z.uuid().nullable(),
   level: newFlowLevelSchema,
   name: flowNameSchema,
 });
-
-export const newFlowSchema = z.strictObject({
-  id: z.string(),
-  name: z.string(),
-  path: z.string(),
-  request: z.string().nullable(),
-  taskId: z.string().nullable(),
-  sessionId: z.string().nullable(),
-});
-
-export const newFlowReadSchema = newFlowSchema.nullable();
 
 export const filledInputsSchema = z
   .record(z.string().min(1), z.string().max(PROMPT_MAX_LENGTH))
@@ -201,8 +190,6 @@ export type LocalCopy = z.infer<typeof localCopySchema>;
 export type LocalDiscarded = z.infer<typeof localDiscardedSchema>;
 export type LocalFile = z.infer<typeof localFileSchema>;
 export type NewFlowLevel = z.infer<typeof newFlowLevelSchema>;
-export type NewFlowRead = z.infer<typeof newFlowReadSchema>;
-export type NewFlow = z.infer<typeof newFlowSchema>;
 export type PrepareFlowInput = z.infer<typeof prepareFlowInputSchema>;
 export type AbAgain = z.infer<typeof abAgainSchema>;
 export type AbAgainView = z.infer<typeof abAgainViewSchema>;

@@ -20,7 +20,7 @@ export class AddSessionCommandHandler implements ICommandHandler<AddSessionComma
   ) {}
 
   public async execute({ props }: AddSessionCommand): Promise<FlowStart> {
-    const place = await this.worktrees.placeOf(props.taskId);
+    const place = await this.worktrees.repoPlaceOf(props.taskId);
     const launch =
       place === null
         ? null

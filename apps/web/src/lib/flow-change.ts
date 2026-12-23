@@ -1,6 +1,13 @@
-import type { ChangedStep, FlowComparison, FlowDetail } from "@repo/sdk";
+import type {
+  ChangedStep,
+  FlowChangesRead,
+  FlowComparison,
+  FlowDetail,
+  FlowProblemDetail,
+  FlowStep,
+} from "@repo/sdk";
 
-import { STEP } from "~/lib/flow-node";
+import { STEP, stepCountOf } from "~/lib/flow-node";
 import { formatCount, formatCounted, type Noun } from "~/lib/format";
 
 const LINK: Noun = { one: "link changed", other: "links changed" };
@@ -20,6 +27,8 @@ export const CHANGE_TONES = {
 } as const satisfies Record<ChangedStep["change"], string>;
 
 export type ChangeTone = (typeof CHANGE_TONES)[ChangedStep["change"]];
+
+export type FlowShown = { line: string; comparison: FlowComparison };
 
 export function baseRefLabel(flow: FlowDetail): string {
   return flow.source?.kind === "base" ? flow.source.ref : "the base ref";
@@ -47,4 +56,41 @@ export function countLineOf({ count }: FlowComparison): string {
 
 export function isDimmed(step: ChangedStep): boolean {
   return step.change === "same" && !step.linkChanged;
+}
+
+export function hasChange({ steps }: FlowComparison): boolean {
+  return steps.some((step) => !isDimmed(step));
+}
+
+function unchanged(steps: readonly FlowStep[]): FlowComparison {
+  return {
+    steps: steps.map((step) => ({
+      ...step,
+      change: "same",
+      linkChanged: false,
+      next: step.next.map((edge) => ({ ...edge, change: "same" })),
+      diff: { lines: [], added: 0, removed: 0 },
+    })),
+    count: { added: 0, changed: 0, removed: 0, linksChanged: 0 },
+  };
+}
+
+export function flowShownOf(
+  flow: FlowDetail,
+  changes: FlowChangesRead,
+): FlowShown {
+  const comparison =
+    changes?.sinceRequest ?? changes?.base ?? unchanged(flow.steps);
+  return {
+    comparison,
+    line: hasChange(comparison)
+      ? countLineOf(comparison)
+      : stepCountOf(comparison.steps.length),
+  };
+}
+
+export function workingProblemOf(flow: FlowDetail): FlowProblemDetail | null {
+  return flow.localChanges === null
+    ? flow.problemDetail
+    : flow.localChanges.problemDetail;
 }

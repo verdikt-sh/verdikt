@@ -64,13 +64,13 @@ export class ScriptViewService {
   ): Promise<ScriptRunResponseDto> {
     const place = await this.placeOf(taskId);
     const [repo, port] = await Promise.all([
-      this.repos.get(place.repoId),
+      place.repoId === null ? null : this.repos.get(place.repoId),
       this.ports.find(taskId),
     ]);
     const head = {
       taskId,
       script,
-      repoName: repo.name,
+      repoName: repo?.name ?? this.disk.shown(place.path),
       worktree: this.disk.shown(place.path),
       file: this.interpreters.pathOf(script),
       port: port?.base ?? null,
@@ -90,7 +90,7 @@ export class ScriptViewService {
     const log = run?.log ?? { lines: [], dropped: 0 };
     return {
       ...head,
-      state: await this.stateOf({ run, place, root: repo.root }),
+      state: await this.stateOf({ run, place, root: repo?.root ?? place.path }),
       lines: log.lines,
       dropped: log.dropped,
       next: log.dropped + log.lines.length,

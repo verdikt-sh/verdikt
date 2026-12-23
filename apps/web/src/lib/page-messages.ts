@@ -8,6 +8,7 @@ import {
   type ProblemReportCode,
 } from "~/lib/problem-report-messages";
 import { READER_MESSAGES, type ReaderCode } from "~/lib/reader-messages";
+import { REPO_MESSAGES, type RepoCode } from "~/lib/repo-messages";
 import { SYNC_MESSAGES, type SyncCode } from "~/lib/sync-messages";
 
 export type Message = { text: string; detail?: string; action?: string };
@@ -17,6 +18,7 @@ export type PageCode =
   | FlowRunCode
   | ReaderCode
   | ProblemReportCode
+  | RepoCode
   | SyncCode
   | "HOST.STARTING_SLOWLY"
   | "HOST.RECONNECTING"
@@ -36,9 +38,6 @@ export type PageCode =
   | "TASK.SESSION_FAILED_NAME"
   | "TASK.TURNED_OFF"
   | "TASK.TURNING_ON"
-  | "REPO.NOT_ADDED"
-  | "REPOS.LOADING"
-  | "REPOS.NOT_LOADED"
   | "PREFERENCES.LOADING"
   | "PREFERENCES.NOT_LOADED"
   | "WORKTREE.CREATING"
@@ -238,12 +237,6 @@ export const PAGE_MESSAGES = {
     text: "Task turned off. Worktree and branch are kept.",
   },
   "TASK.TURNING_ON": { text: "Turning on…" },
-  "REPO.NOT_ADDED": { text: "The repository could not be added." },
-  "REPOS.LOADING": { text: "Loading repositories…" },
-  "REPOS.NOT_LOADED": {
-    text: "Repositories could not be loaded",
-    action: "Try again",
-  },
   "PREFERENCES.LOADING": { text: "Loading…" },
   "PREFERENCES.NOT_LOADED": {
     text: "Could not be loaded",
@@ -496,5 +489,6 @@ export const PAGE_MESSAGES = {
   ...FLOW_RUN_MESSAGES,
   ...READER_MESSAGES,
   ...PROBLEM_REPORT_MESSAGES,
+  ...REPO_MESSAGES,
   ...SYNC_MESSAGES,
 } as const satisfies Record<PageCode, Message>;

@@ -144,6 +144,7 @@ describe("archiving a task over the host router", () => {
     ).rejects.toMatchObject({ code: CORE_EXCEPTION_CODES.ARGUMENT_INVALID });
     await expect(client.task.archived()).resolves.toEqual({
       tasks: [],
+      flowConversations: [],
       sessions: [],
     });
   });

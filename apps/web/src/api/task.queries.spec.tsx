@@ -89,7 +89,10 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 it("reads the tasks once, and sets no timer while no worktree is being made", async () => {
-  host.list.mockResolvedValue({ tasks: [task("a", READY), task("b", FAILED)] });
+  host.list.mockResolvedValue({
+    tasks: [task("a", READY), task("b", FAILED)],
+    flowConversations: [],
+  });
   const { result } = renderHook(() => useTaskList(), { wrapper });
 
   await vi.waitFor(() => {
@@ -102,12 +105,14 @@ it("reads the tasks once, and sets no timer while no worktree is being made", as
 
 it("reads the tasks again every second while a worktree a reload left behind is being made, and stops once it is not", async () => {
   const answers: TaskList[] = [
-    { tasks: [task("a", CREATING)] },
-    { tasks: [task("a", CREATING)] },
-    { tasks: [task("a", READY)] },
+    { tasks: [task("a", CREATING)], flowConversations: [] },
+    { tasks: [task("a", CREATING)], flowConversations: [] },
+    { tasks: [task("a", READY)], flowConversations: [] },
   ];
   host.list.mockImplementation(() =>
-    Promise.resolve(answers.shift() ?? { tasks: [task("a", READY)] }),
+    Promise.resolve(
+      answers.shift() ?? { tasks: [task("a", READY)], flowConversations: [] },
+    ),
   );
   renderHook(() => useTaskList(), { wrapper });
 
@@ -117,14 +122,17 @@ it("reads the tasks again every second while a worktree a reload left behind is 
 });
 
 it("does not read the tasks again while the page itself is creating one", async () => {
-  host.list.mockResolvedValue({ tasks: [] });
+  host.list.mockResolvedValue({ tasks: [], flowConversations: [] });
   host.create.mockReturnValue(new Promise(() => undefined));
   const { result } = renderHook(
     () => ({ list: useTaskList(), create: useCreateTask() }),
     { wrapper },
   );
   await vi.waitFor(() => {
-    expect(result.current.list.data).toEqual({ tasks: [] });
+    expect(result.current.list.data).toEqual({
+      tasks: [],
+      flowConversations: [],
+    });
   });
 
   act(() => {
@@ -156,7 +164,7 @@ it("does not read the tasks again while the page itself is creating one", async 
 });
 
 it("reads the tasks again every second while asked to, and stops once no longer asked", async () => {
-  host.list.mockResolvedValue({ tasks: [] });
+  host.list.mockResolvedValue({ tasks: [], flowConversations: [] });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -175,7 +183,7 @@ it("reads the tasks again every second while asked to, and stops once no longer 
     },
   );
   await vi.waitFor(() => {
-    expect(result.current.data).toEqual({ tasks: [] });
+    expect(result.current.data).toEqual({ tasks: [], flowConversations: [] });
   });
   expect(host.list).toHaveBeenCalledOnce();
 
@@ -192,7 +200,10 @@ it("reads the tasks again every second while asked to, and stops once no longer 
 });
 
 it("lets a screen that opens read the tasks already read, without asking the host again", async () => {
-  host.list.mockResolvedValue({ tasks: [task("a", READY)] });
+  host.list.mockResolvedValue({
+    tasks: [task("a", READY)],
+    flowConversations: [],
+  });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -216,7 +227,10 @@ it("lets a screen that opens read the tasks already read, without asking the hos
 });
 
 it("still reads the tasks again when they are marked out of date", async () => {
-  host.list.mockResolvedValue({ tasks: [task("a", READY)] });
+  host.list.mockResolvedValue({
+    tasks: [task("a", READY)],
+    flowConversations: [],
+  });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -236,7 +250,10 @@ it("still reads the tasks again when they are marked out of date", async () => {
 });
 
 it("reads the tasks on the way into the app only while they are not read yet or marked out of date", async () => {
-  host.list.mockResolvedValue({ tasks: [task("a", READY)] });
+  host.list.mockResolvedValue({
+    tasks: [task("a", READY)],
+    flowConversations: [],
+  });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });

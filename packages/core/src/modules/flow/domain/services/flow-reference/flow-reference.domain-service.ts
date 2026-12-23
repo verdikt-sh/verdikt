@@ -7,6 +7,7 @@ import type {
   SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { VariantValues } from "@repo/core/modules/flow/domain/flow/variant.types";
+import { ItemListVO } from "@repo/core/modules/flow/domain/item-list/item-list.vo";
 import type {
   OutputPart,
   VariantPart,
@@ -44,10 +45,6 @@ const ITEM_EXPRESSION = /^item(?:\.(?<field>[A-Za-z_][A-Za-z0-9_]*))?$/u;
 const ITEM_LABEL_FIELD = "label";
 
 const DATA_CLOSE = /<\/output/giu;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function added(data: OutputData[], one: OutputData): void {
   if (!data.some((known) => known.step === one.step && known.key === one.key)) {
@@ -104,7 +101,13 @@ export class FlowReferenceDomainService {
   }
 
   public listed(text: string, values: ListValues): ItemValue[] {
-    const resolved = text.replace(REFERENCE, (written, expression: string) => {
+    return new ItemListVO({ text })
+      .filledWith((written) => this.listTextOf(written, values))
+      .items();
+  }
+
+  private listTextOf(text: string, values: ListValues): string {
+    return text.replace(REFERENCE, (written, expression: string) => {
       const ref = this.parsed(expression.trim());
       if (ref === null || ref.kind === "item" || ref.kind === "variant") {
         return written;
@@ -118,7 +121,6 @@ export class FlowReferenceDomainService {
       }
       return values.outputs[ref.step]?.outputs[ref.key] ?? "";
     });
-    return this.itemsOf(resolved);
   }
 
   private itemText(item: ItemValue, field: string | null): string {
@@ -343,31 +345,7 @@ export class FlowReferenceDomainService {
   }
 
   public itemsOf(text: string): ItemValue[] {
-    const listed = this.jsonList(text);
-    if (listed !== null) {
-      return listed.map((one): ItemValue => {
-        if (typeof one === "string") {
-          return one;
-        }
-        return isRecord(one) ? one : JSON.stringify(one);
-      });
-    }
-    return text
-      .split(/\r?\n/u)
-      .map((line) => line.trim())
-      .filter((line) => line !== "");
-  }
-
-  private jsonList(text: string): unknown[] | null {
-    if (!text.trim().startsWith("[")) {
-      return null;
-    }
-    try {
-      const parsed: unknown = JSON.parse(text);
-      return Array.isArray(parsed) ? parsed : null;
-    } catch {
-      return null;
-    }
+    return new ItemListVO({ text }).items();
   }
 
   private parsed(expression: string): Reference | null {

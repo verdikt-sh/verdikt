@@ -398,6 +398,7 @@ function renderSidebar(probe?: ReactNode, path = "/") {
 it("says a refused move was not saved, with no action", async () => {
   host.list.mockResolvedValue({
     tasks: [task(FIRST, "First"), task(SECOND, "Second")],
+    flowConversations: [],
   });
   host.move.mockRejectedValue(new Error("refused"));
   renderSidebar();
@@ -415,7 +416,10 @@ it("says a refused move was not saved, with no action", async () => {
 });
 
 it("renames the session the tree asks for, and ends the rename", async () => {
-  host.list.mockResolvedValue({ tasks: [task(FIRST, "First")] });
+  host.list.mockResolvedValue({
+    tasks: [task(FIRST, "First")],
+    flowConversations: [],
+  });
   host.rename.mockResolvedValue(null);
   renderSidebar();
 
@@ -439,7 +443,10 @@ it("renames the session the tree asks for, and ends the rename", async () => {
 });
 
 it("says a refused rename was not saved", async () => {
-  host.list.mockResolvedValue({ tasks: [task(FIRST, "First")] });
+  host.list.mockResolvedValue({
+    tasks: [task(FIRST, "First")],
+    flowConversations: [],
+  });
   host.rename.mockRejectedValue(new Error("refused"));
   renderSidebar();
 
@@ -453,7 +460,10 @@ it("says a refused rename was not saved", async () => {
 });
 
 it("asks for the wake of the session the tree wakes", async () => {
-  host.list.mockResolvedValue({ tasks: [task(FIRST, "First")] });
+  host.list.mockResolvedValue({
+    tasks: [task(FIRST, "First")],
+    flowConversations: [],
+  });
   renderSidebar();
 
   fireEvent.click(
@@ -464,7 +474,10 @@ it("asks for the wake of the session the tree wakes", async () => {
 });
 
 it("opens the session the tree asks for with Enter, and asks for its wake", async () => {
-  host.list.mockResolvedValue({ tasks: [task(FIRST, "First")] });
+  host.list.mockResolvedValue({
+    tasks: [task(FIRST, "First")],
+    flowConversations: [],
+  });
   const view = renderSidebar();
 
   fireEvent.click(
@@ -495,6 +508,7 @@ it("drops the wake asked for a session once another row is selected", async () =
       { ...task(FIRST, "First"), sessions: [OFF_SESSION] },
       task(SECOND, "Second"),
     ],
+    flowConversations: [],
   });
   renderSidebar(undefined, `/tasks/${FIRST}/sessions/${SESSION}`);
   fireEvent.click(
@@ -514,6 +528,7 @@ it("drops the wake asked for a session once another row is selected", async () =
 it("keeps the wake asked for the session that stays selected", async () => {
   host.list.mockResolvedValue({
     tasks: [{ ...task(FIRST, "First"), sessions: [OFF_SESSION] }],
+    flowConversations: [],
   });
   renderSidebar(undefined, `/tasks/${FIRST}/sessions/${SESSION}`);
   await vi.waitFor(() => {
@@ -529,7 +544,10 @@ it("keeps the wake asked for the session that stays selected", async () => {
 });
 
 it("asks for no wake when a session is only selected by the route", async () => {
-  host.list.mockResolvedValue({ tasks: [task(FIRST, "First")] });
+  host.list.mockResolvedValue({
+    tasks: [task(FIRST, "First")],
+    flowConversations: [],
+  });
   renderSidebar(undefined, `/tasks/${FIRST}/sessions/${SESSION}`);
 
   expect(
@@ -541,6 +559,7 @@ it("asks for no wake when a session is only selected by the route", async () => 
 it("selects the row of the task whose work is open", async () => {
   host.list.mockResolvedValue({
     tasks: [task(FIRST, "First"), task(SECOND, "Second")],
+    flowConversations: [],
   });
   renderSidebar(undefined, `/tasks/${SECOND}/work`);
 
@@ -570,6 +589,7 @@ function ArrowDownToTheSecondTask() {
 it("selects the open task again when it is opened again after the keyboard moved away from it", async () => {
   host.list.mockResolvedValue({
     tasks: [task(FIRST, "First"), task(SECOND, "Second")],
+    flowConversations: [],
   });
   const view = renderSidebar(
     <ArrowDownToTheSecondTask />,
@@ -600,6 +620,7 @@ it("selects the row of the session that is open", async () => {
   const sessionId = "0190a4c0-0000-7000-9000-000000000002";
   host.list.mockResolvedValue({
     tasks: [task(FIRST, "First"), task(SECOND, "Second")],
+    flowConversations: [],
   });
   renderSidebar(undefined, `/tasks/${SECOND}/sessions/${sessionId}`);
 
@@ -611,6 +632,7 @@ it("selects the row of the session that is open", async () => {
 it("selects no row once the open session is left for New task", async () => {
   host.list.mockResolvedValue({
     tasks: [task(FIRST, "First"), task(SECOND, "Second")],
+    flowConversations: [],
   });
   const view = renderSidebar(undefined, `/tasks/${FIRST}/sessions/${SESSION}`);
   expect(
@@ -630,6 +652,7 @@ it("selects and unfolds no row on a member's task, which is not one of mine", as
   const theirs = "0190a4c0-0000-7000-8000-0000000000f1";
   host.list.mockResolvedValue({
     tasks: [{ ...task(FIRST, "First"), sessions: [session(SESSION)] }],
+    flowConversations: [],
   });
   const view = renderSidebar(undefined, `/tasks/${FIRST}/sessions/${SESSION}`);
   expect(
@@ -655,6 +678,7 @@ it("unfolds the task of a session the route opens from elsewhere, as a restore d
   const restored = "0190a4c0-0000-7000-8000-000000000003";
   host.list.mockResolvedValue({
     tasks: [{ ...task(restored, "Restored"), sessions: [session(SESSION)] }],
+    flowConversations: [],
   });
   const view = renderSidebar(undefined, "/new-task");
   await vi.waitFor(() => {
@@ -704,6 +728,7 @@ it.each([
   async (_, search) => {
     host.list.mockResolvedValue({
       tasks: [{ ...task(FIRST, "First"), sessions: [session(SESSION)] }],
+      flowConversations: [],
     });
     const view = renderSidebar(
       <FoldTheFirstTask />,
@@ -824,6 +849,7 @@ it("unfolds the flow: step the user folded when the route opens one of its sub-s
         sessions: [session(SESSION), session(OTHER_SESSION)],
       },
     ],
+    flowConversations: [],
   });
   host.taskRuns.mockResolvedValue({ runs: [runOverWithSubStep()] });
   const view = renderSidebar(<FoldTheFlowStep />, `/tasks/${FIRST}/work`);
@@ -854,6 +880,7 @@ it("unfolds the flow: step the user folded when the route opens one of its sub-s
 it("unfolds the task of an open New session and highlights no row, as the mockup does", async () => {
   host.list.mockResolvedValue({
     tasks: [task(FIRST, "First"), task(SECOND, "Second")],
+    flowConversations: [],
   });
   renderSidebar(undefined, `/tasks/${SECOND}/new-session`);
 
@@ -875,6 +902,7 @@ it.each([
   async (_screen, path) => {
     host.list.mockResolvedValue({
       tasks: [task(FIRST, "First"), task(SECOND, "Second")],
+      flowConversations: [],
     });
     const view = renderSidebar(undefined, path);
 
@@ -895,6 +923,7 @@ it.each([
 it("replaces the history entry when a task view is already open", async () => {
   host.list.mockResolvedValue({
     tasks: [task(FIRST, "First"), task(SECOND, "Second")],
+    flowConversations: [],
   });
   const view = renderSidebar(undefined, `/tasks/${FIRST}`);
 
@@ -914,6 +943,7 @@ it("opens the view of the task the arrows reach even when it was last on a sessi
       task(FIRST, "First"),
       { ...task(SECOND, "Second"), sessions: [session(OTHER_SESSION)] },
     ],
+    flowConversations: [],
   });
   rememberLastSession(SECOND, OTHER_SESSION);
   try {
@@ -941,7 +971,7 @@ it("says in a line that the tasks could not be loaded", async () => {
 });
 
 it("greys New task out and shows the notice when Claude Code is not installed", async () => {
-  host.list.mockResolvedValue({ tasks: [] });
+  host.list.mockResolvedValue({ tasks: [], flowConversations: [] });
   host.find.mockResolvedValue({ installation: null });
   renderSidebar();
 
@@ -956,7 +986,7 @@ it("greys New task out and shows the notice when Claude Code is not installed", 
 });
 
 it("greys nothing out while the search has not answered", async () => {
-  host.list.mockResolvedValue({ tasks: [] });
+  host.list.mockResolvedValue({ tasks: [], flowConversations: [] });
   renderSidebar();
 
   await vi.waitFor(() => {
@@ -970,7 +1000,7 @@ it("greys nothing out while the search has not answered", async () => {
 });
 
 it("greys nothing out when Claude Code is installed", async () => {
-  host.list.mockResolvedValue({ tasks: [] });
+  host.list.mockResolvedValue({ tasks: [], flowConversations: [] });
   host.find.mockResolvedValue({
     installation: { path: "/opt/homebrew/bin/claude", version: "2.4.1" },
   });
@@ -987,7 +1017,7 @@ it("greys nothing out when Claude Code is installed", async () => {
 });
 
 it("tells of a newer release once the host has found one", async () => {
-  host.list.mockResolvedValue({ tasks: [] });
+  host.list.mockResolvedValue({ tasks: [], flowConversations: [] });
   host.newer.mockResolvedValue({
     version: "0.3.0",
     url: "https://github.com/verdikt-sh/verdikt/releases/tag/v0.3.0",
@@ -998,7 +1028,7 @@ it("tells of a newer release once the host has found one", async () => {
 });
 
 it("tells of no release while none is newer", async () => {
-  host.list.mockResolvedValue({ tasks: [] });
+  host.list.mockResolvedValue({ tasks: [], flowConversations: [] });
   renderSidebar();
 
   await vi.waitFor(() => {
@@ -1009,7 +1039,7 @@ it("tells of no release while none is newer", async () => {
 });
 
 it("offers Board as a link in an organisation", async () => {
-  host.list.mockResolvedValue({ tasks: [] });
+  host.list.mockResolvedValue({ tasks: [], flowConversations: [] });
   inNorthwind();
   renderSidebar();
 
@@ -1020,7 +1050,10 @@ it("offers Board as a link in an organisation", async () => {
 });
 
 it("leaves Board out of Personal, even with an organisation connected", async () => {
-  host.list.mockResolvedValue({ tasks: [task(FIRST, "First")] });
+  host.list.mockResolvedValue({
+    tasks: [task(FIRST, "First")],
+    flowConversations: [],
+  });
   inPersonalWithNorthwind();
   renderSidebar();
 
@@ -1036,6 +1069,7 @@ it("lists only the tasks of the space shown", async () => {
       task(FIRST, "First"),
       { ...task(SECOND, "Second"), orgId: NORTHWIND },
     ],
+    flowConversations: [],
   });
   inNorthwind();
   renderSidebar();
@@ -1047,7 +1081,7 @@ it("lists only the tasks of the space shown", async () => {
 });
 
 it("puts the foot it is given at the bottom of the sidebar", async () => {
-  host.list.mockResolvedValue({ tasks: [] });
+  host.list.mockResolvedValue({ tasks: [], flowConversations: [] });
   renderSidebar();
 
   expect(await screen.findByText("Northwind footer")).toBeInTheDocument();
@@ -1061,7 +1095,10 @@ async function openTheSessionMenu() {
 }
 
 it("offers to move a Personal task to the organisation connected, from its menu", async () => {
-  host.list.mockResolvedValue({ tasks: [task(FIRST, "First")] });
+  host.list.mockResolvedValue({
+    tasks: [task(FIRST, "First")],
+    flowConversations: [],
+  });
   inPersonalWithNorthwind();
   host.moveToOrganisation.mockReturnValue(new Promise(() => undefined));
   renderSidebar();
@@ -1087,7 +1124,10 @@ async function openTheMenu() {
 }
 
 it("shows the menu of the first right-click as soon as its code is in, without the wait React puts on revealing suspended content", async () => {
-  host.list.mockResolvedValue({ tasks: [task(FIRST, "First")] });
+  host.list.mockResolvedValue({
+    tasks: [task(FIRST, "First")],
+    flowConversations: [],
+  });
   renderSidebar();
   fireEvent.click(
     await screen.findByRole("button", { name: "Right-click the first task" }),
@@ -1102,6 +1142,7 @@ it("shows the menu of the first right-click as soon as its code is in, without t
 it("opens the menu of the row the tree aims at, without selecting it", async () => {
   host.list.mockResolvedValue({
     tasks: [task(FIRST, "First"), task(SECOND, "Second")],
+    flowConversations: [],
   });
   renderSidebar(undefined, `/tasks/${SECOND}`);
 
@@ -1132,6 +1173,7 @@ it("offers to turn off or put down a picked-up task from its row", async () => {
         pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" },
       },
     ],
+    flowConversations: [],
   });
   renderSidebar();
   fireEvent.click(
@@ -1150,6 +1192,7 @@ it("offers to turn off or put down a picked-up task from its row", async () => {
 it("turns the task the menu aims at off, where the user is", async () => {
   host.list.mockResolvedValue({
     tasks: [task(FIRST, "First"), task(SECOND, "Second")],
+    flowConversations: [],
   });
   host.turnTask.mockResolvedValue(null);
   const view = renderSidebar(undefined, `/tasks/${SECOND}`);
@@ -1169,6 +1212,7 @@ it("turns the task the menu aims at off, where the user is", async () => {
 it("marks every comment of the task the menu aims at read, once it has unread ones", async () => {
   host.list.mockResolvedValue({
     tasks: [task(FIRST, "First"), task(SECOND, "Second")],
+    flowConversations: [],
   });
   host.listUnread.mockResolvedValue({
     threads: [
@@ -1205,6 +1249,7 @@ it("marks every comment of the task the menu aims at read, once it has unread on
 it("pins the task the menu aims at, where the user is", async () => {
   host.list.mockResolvedValue({
     tasks: [task(FIRST, "First"), task(SECOND, "Second")],
+    flowConversations: [],
   });
   host.pinTask.mockResolvedValue(null);
   const view = renderSidebar(undefined, `/tasks/${SECOND}`);
@@ -1221,6 +1266,7 @@ it("pins the task the menu aims at, where the user is", async () => {
 it("greys the menu's Turn on out when Claude Code is not installed, as the task header does", async () => {
   host.list.mockResolvedValue({
     tasks: [{ ...task(FIRST, "First"), state: "off" }],
+    flowConversations: [],
   });
   host.find.mockResolvedValue({ installation: null });
   renderSidebar();
@@ -1235,7 +1281,10 @@ it("greys the menu's Turn on out when Claude Code is not installed, as the task 
 });
 
 it("opens the rename field of the row the menu's Rename aims at", async () => {
-  host.list.mockResolvedValue({ tasks: [task(FIRST, "First")] });
+  host.list.mockResolvedValue({
+    tasks: [task(FIRST, "First")],
+    flowConversations: [],
+  });
   renderSidebar();
   await openTheMenu();
 
@@ -1251,7 +1300,10 @@ it("opens the rename field of the row the menu's Rename aims at", async () => {
 });
 
 it("renames the task the tree asks for, and says when it was not saved", async () => {
-  host.list.mockResolvedValue({ tasks: [task(FIRST, "First")] });
+  host.list.mockResolvedValue({
+    tasks: [task(FIRST, "First")],
+    flowConversations: [],
+  });
   host.renameTask.mockRejectedValue(new Error("refused"));
   renderSidebar();
 
@@ -1275,6 +1327,7 @@ it.each(["idle", "working", "needs-input", "failed"] as const)(
   async (status) => {
     host.list.mockResolvedValue({
       tasks: [firstTaskWith(session(SESSION, { status }))],
+      flowConversations: [],
     });
     renderSidebar();
 
@@ -1291,6 +1344,7 @@ it.each(["idle", "working", "needs-input", "failed"] as const)(
 it("marks unread, on U, a session that is off", async () => {
   host.list.mockResolvedValue({
     tasks: [firstTaskWith(session(SESSION, { state: "off" }))],
+    flowConversations: [],
   });
   renderSidebar();
 
@@ -1311,6 +1365,7 @@ it("marks nothing on U on a task, even when the page shows one of its sessions",
         session(OTHER_SESSION),
       ),
     ],
+    flowConversations: [],
   });
   renderSidebar(undefined, `/tasks/${FIRST}/sessions/${OTHER_SESSION}`);
 
@@ -1328,6 +1383,7 @@ it("marks nothing on U on a task, even when the page shows one of its sessions",
 it("marks nothing on U where Mark as unread is greyed out, or on a row with no session", async () => {
   host.list.mockResolvedValue({
     tasks: [firstTaskWith(session(SESSION, { status: "unread" }))],
+    flowConversations: [],
   });
   renderSidebar();
 
@@ -1350,6 +1406,7 @@ it("marks nothing on U where Mark as unread is greyed out, or on a row with no s
 it("reads the status the session shows, a working session marked unread included, not the one the list was loaded with", async () => {
   host.list.mockResolvedValue({
     tasks: [firstTaskWith(session(SESSION))],
+    flowConversations: [],
   });
   const statuses = renderHook(() => useSessionStatusActions()).result.current;
   act(() => {
@@ -1375,6 +1432,7 @@ it("reads the status the session shows, a working session marked unread included
 it("says a refused Mark as unread was not saved", async () => {
   host.list.mockResolvedValue({
     tasks: [firstTaskWith(session(SESSION))],
+    flowConversations: [],
   });
   host.markUnread.mockRejectedValue(new Error("refused"));
   renderSidebar();
@@ -1391,6 +1449,7 @@ it("says a refused Mark as unread was not saved", async () => {
 it("marks unread on U in the menu what U on the tree would, then closes the menu", async () => {
   host.list.mockResolvedValue({
     tasks: [firstTaskWith(session(SESSION))],
+    flowConversations: [],
   });
   renderSidebar();
   const menu = await openTheSessionMenu();
@@ -1411,6 +1470,7 @@ it("marks unread on U in the menu what U on the tree would, then closes the menu
 it("keeps the menu open on U where Mark as unread is greyed out, and marks nothing", async () => {
   host.list.mockResolvedValue({
     tasks: [firstTaskWith(session(SESSION, { status: "unread" }))],
+    flowConversations: [],
   });
   renderSidebar();
   const menu = await openTheSessionMenu();
@@ -1427,6 +1487,7 @@ it("keeps the menu open on U where Mark as unread is greyed out, and marks nothi
 it("reads no worktree's presence to show the tasks", async () => {
   host.list.mockResolvedValue({
     tasks: [task(FIRST, "First"), task(SECOND, "Second")],
+    flowConversations: [],
   });
   renderSidebar(undefined, `/tasks/${FIRST}/`);
 
@@ -1479,7 +1540,10 @@ function runAtItsWorkflow(): TaskRun {
 }
 
 it("lists the phases of a running workflow step under its session, and opens a phase with ?phase=", async () => {
-  host.list.mockResolvedValue({ tasks: [firstTaskWith(session(SESSION))] });
+  host.list.mockResolvedValue({
+    tasks: [firstTaskWith(session(SESSION))],
+    flowConversations: [],
+  });
   host.taskRuns.mockResolvedValue({ runs: [runAtItsWorkflow()] });
   host.workflowPhases.mockResolvedValue({
     phases: [
@@ -1533,7 +1597,10 @@ function FoldTheWorkflowSession() {
 }
 
 it("unfolds the workflow session the user folded when the route opens one of its phases", async () => {
-  host.list.mockResolvedValue({ tasks: [firstTaskWith(session(SESSION))] });
+  host.list.mockResolvedValue({
+    tasks: [firstTaskWith(session(SESSION))],
+    flowConversations: [],
+  });
   host.taskRuns.mockResolvedValue({ runs: [runAtItsWorkflow()] });
   host.workflowPhases.mockResolvedValue({
     phases: [{ index: 0, title: "Explore", status: "running", agents: [] }],

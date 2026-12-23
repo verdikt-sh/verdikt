@@ -15,7 +15,9 @@ vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   return {
     orpc: createTanstackQueryUtils({
-      task: { list: () => Promise.resolve({ tasks: [] }) },
+      task: {
+        list: () => Promise.resolve({ tasks: [], flowConversations: [] }),
+      },
     } as never),
   };
 });

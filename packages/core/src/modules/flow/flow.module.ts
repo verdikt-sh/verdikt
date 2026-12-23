@@ -12,8 +12,8 @@ import { FsFlowDiskAdapter } from "@repo/core/modules/flow/adapters/flow-disk/fs
 import { AnswerStepCommandHandler } from "@repo/core/modules/flow/commands/answer-step/answer-step.command-handler";
 import { ApproveStepCommandHandler } from "@repo/core/modules/flow/commands/approve-step/approve-step.command-handler";
 import { CreateFlowFileCommandHandler } from "@repo/core/modules/flow/commands/create-flow-file/create-flow-file.command-handler";
+import { DeleteFlowCommandHandler } from "@repo/core/modules/flow/commands/delete-flow/delete-flow.command-handler";
 import { DiscardLocalCommandHandler } from "@repo/core/modules/flow/commands/discard-local/discard-local.command-handler";
-import { DiscardNewFlowCommandHandler } from "@repo/core/modules/flow/commands/discard-new-flow/discard-new-flow.command-handler";
 import { EnterStepOutputCommandHandler } from "@repo/core/modules/flow/commands/enter-step-output/enter-step-output.command-handler";
 import { LeaveLaneOutCommandHandler } from "@repo/core/modules/flow/commands/leave-lane-out/leave-lane-out.command-handler";
 import { NextStepCommandHandler } from "@repo/core/modules/flow/commands/next-step/next-step.command-handler";
@@ -31,8 +31,8 @@ import { StopRunCommandHandler } from "@repo/core/modules/flow/commands/stop-run
 import { TrustFlowScriptsCommandHandler } from "@repo/core/modules/flow/commands/trust-flow-scripts/trust-flow-scripts.command-handler";
 import { TrustStepCommandHandler } from "@repo/core/modules/flow/commands/trust-step/trust-step.command-handler";
 import { TrustSuggestScriptCommandHandler } from "@repo/core/modules/flow/commands/trust-suggest-script/trust-suggest-script.command-handler";
-import { FlowChangeRepository } from "@repo/core/modules/flow/database/flow-change/flow-change.repository";
-import { FLOW_CHANGE_REPOSITORY } from "@repo/core/modules/flow/database/flow-change/flow-change.repository.port";
+import { FlowConversationRepository } from "@repo/core/modules/flow/database/flow-conversation/flow-conversation.repository";
+import { FLOW_CONVERSATION_REPOSITORY } from "@repo/core/modules/flow/database/flow-conversation/flow-conversation.repository.port";
 import { FlowRunRepository } from "@repo/core/modules/flow/database/flow-run/flow-run.repository";
 import { FLOW_RUN_REPOSITORY } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import { FLOW_DB } from "@repo/core/modules/flow/database/flow.tables";
@@ -65,7 +65,6 @@ import { GetFlowRunStepQueryHandler } from "@repo/core/modules/flow/queries/get-
 import { GetFlowRunQueryHandler } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query-handler";
 import { GetFlowSignInQueryHandler } from "@repo/core/modules/flow/queries/get-flow-sign-in/get-flow-sign-in.query-handler";
 import { GetFlowQueryHandler } from "@repo/core/modules/flow/queries/get-flow/get-flow.query-handler";
-import { GetNewFlowQueryHandler } from "@repo/core/modules/flow/queries/get-new-flow/get-new-flow.query-handler";
 import { GetRunAgainQueryHandler } from "@repo/core/modules/flow/queries/get-run-again/get-run-again.query-handler";
 import { GetStepsOfRunQueryHandler } from "@repo/core/modules/flow/queries/get-steps-of-run/get-steps-of-run.query-handler";
 import { GetWorkflowPhasesQueryHandler } from "@repo/core/modules/flow/queries/get-workflow-phases/get-workflow-phases.query-handler";
@@ -78,6 +77,10 @@ import { PrepareStepQueryHandler } from "@repo/core/modules/flow/queries/prepare
 import { FlowBudgetService } from "@repo/core/modules/flow/services/flow-budget/flow-budget.service";
 import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { FlowChangesService } from "@repo/core/modules/flow/services/flow-changes/flow-changes.service";
+import { FlowCheckService } from "@repo/core/modules/flow/services/flow-check/flow-check.service";
+import { FlowCommitService } from "@repo/core/modules/flow/services/flow-commit/flow-commit.service";
+import { FlowConversationsService } from "@repo/core/modules/flow/services/flow-conversations/flow-conversations.service";
+import { FlowDeletionService } from "@repo/core/modules/flow/services/flow-deletion/flow-deletion.service";
 import { FlowDetailService } from "@repo/core/modules/flow/services/flow-detail/flow-detail.service";
 import { FlowEntryService } from "@repo/core/modules/flow/services/flow-entry/flow-entry.service";
 import { FlowFolderReadService } from "@repo/core/modules/flow/services/flow-folder-read/flow-folder-read.service";
@@ -154,7 +157,10 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     CoreDatabaseModule.provideTables(FLOW_DB),
     { provide: FLOW_RUN_REPOSITORY, useClass: FlowRunRepository },
     { provide: NEW_FLOW_REPOSITORY, useClass: NewFlowRepository },
-    { provide: FLOW_CHANGE_REPOSITORY, useClass: FlowChangeRepository },
+    {
+      provide: FLOW_CONVERSATION_REPOSITORY,
+      useClass: FlowConversationRepository,
+    },
     {
       provide: FLOW_DISK_PORT,
       useFactory: (
@@ -228,6 +234,10 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FlowLocalChangesService,
     FlowNewService,
     FlowNewPlaceService,
+    FlowConversationsService,
+    FlowCommitService,
+    FlowDeletionService,
+    FlowCheckService,
     FlowChangesService,
     FlowStepTestService,
     FlowStepHandoverService,
@@ -260,10 +270,9 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     OpenFlowCommandHandler,
     DiscardLocalCommandHandler,
     CreateFlowFileCommandHandler,
-    DiscardNewFlowCommandHandler,
+    DeleteFlowCommandHandler,
     ListFlowGroupsQueryHandler,
     GetFlowQueryHandler,
-    GetNewFlowQueryHandler,
     GetFlowChangesQueryHandler,
     PrepareFlowQueryHandler,
     PrepareStepQueryHandler,

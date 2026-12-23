@@ -12,7 +12,7 @@ import {
 export class ListTasksQueryHandler implements IQueryHandler<ListTasksQuery> {
   public constructor(@Inject(TASK_LIST) private readonly tasks: TaskListPort) {}
 
-  public async execute(_query: ListTasksQuery): Promise<ListTasksResponseDto> {
-    return { tasks: await this.tasks.list() };
+  public execute(_query: ListTasksQuery): Promise<ListTasksResponseDto> {
+    return this.tasks.list();
   }
 }

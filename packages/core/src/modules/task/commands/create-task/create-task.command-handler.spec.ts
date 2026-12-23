@@ -403,6 +403,7 @@ describe("CreateTaskCommandHandler", () => {
     ).rejects.toBeInstanceOf(RepoGoneException);
     await expect(bed.queries.execute(new ListTasksQuery())).resolves.toEqual({
       tasks: [],
+      flowConversations: [],
     });
   });
 

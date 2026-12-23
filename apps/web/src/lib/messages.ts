@@ -340,6 +340,10 @@ const EXCEPTION_MESSAGES = {
     detail:
       "Git could not put every file back as it is on the base branch. Look at the files, then try again.",
   },
+  "FLOW.NOT_DELETED": {
+    text: "This flow cannot be deleted here",
+    detail: "It is committed: delete its file in the repository.",
+  },
   "FLOW.NAME_REFUSED": {
     text: "A flow cannot have this name",
     detail:

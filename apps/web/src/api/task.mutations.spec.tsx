@@ -55,6 +55,7 @@ function task(id: string, pinned: boolean): Task {
 
 const LIST: TaskList = {
   tasks: [task(FIRST_ID, true), task(SECOND_ID, false), task(THIRD_ID, false)],
+  flowConversations: [],
 };
 
 function wrapper({ children }: { children: ReactNode }) {

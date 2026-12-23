@@ -39,12 +39,18 @@ describe("the Archived page's search in the URL", () => {
   it("reads the query from aq", async () => {
     const router = await openAt("/archived?aq=rate");
 
-    expect(searchOf(router)).toEqual({ aq: "rate" });
+    expect(searchOf(router)).toEqual({ aq: "rate", show: "all" });
   });
 
   it("is an empty query without aq, and for a value that is not text", async () => {
-    expect(searchOf(await openAt("/archived"))).toEqual({ aq: "" });
-    expect(searchOf(await openAt("/archived?aq=12"))).toEqual({ aq: "" });
+    expect(searchOf(await openAt("/archived"))).toEqual({
+      aq: "",
+      show: "all",
+    });
+    expect(searchOf(await openAt("/archived?aq=12"))).toEqual({
+      aq: "",
+      show: "all",
+    });
   });
 
   it("never writes an empty query into the URL", async () => {
@@ -52,11 +58,22 @@ describe("the Archived page's search in the URL", () => {
 
     await router.navigate({
       to: "/archived",
-      search: { aq: "" },
+      search: { aq: "", show: "all" },
       replace: true,
     });
 
     expect(router.state.location.href).toBe("/archived");
+  });
+
+  it("reads the section the filter names, and all of them for anything else", async () => {
+    expect(searchOf(await openAt("/archived?show=runs"))).toEqual({
+      aq: "",
+      show: "runs",
+    });
+    expect(searchOf(await openAt("/archived?show=others"))).toEqual({
+      aq: "",
+      show: "all",
+    });
   });
 
   it("is not kept by another screen", async () => {

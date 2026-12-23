@@ -100,7 +100,7 @@ beforeEach(() => {
 });
 
 it("opens the member task on the Board in place of a session of a task put down", async () => {
-  host.list.mockResolvedValue({ tasks: [] });
+  host.list.mockResolvedValue({ tasks: [], flowConversations: [] });
 
   await expect(open(`/tasks/${TASK}/sessions/${SESSION}`)).resolves.toBe(
     `/board/tasks/${TASK}`,
@@ -108,7 +108,7 @@ it("opens the member task on the Board in place of a session of a task put down"
 });
 
 it("opens the session of a task still picked up, without asking for the member task", async () => {
-  host.list.mockResolvedValue({ tasks: [PICKED_UP] });
+  host.list.mockResolvedValue({ tasks: [PICKED_UP], flowConversations: [] });
 
   await expect(open(`/tasks/${TASK}/sessions/${SESSION}`)).resolves.toBe(
     `/tasks/${TASK}/sessions/${SESSION}`,
@@ -117,7 +117,7 @@ it("opens the session of a task still picked up, without asking for the member t
 });
 
 it("stays on the session of a task that is neither listed nor a member task", async () => {
-  host.list.mockResolvedValue({ tasks: [] });
+  host.list.mockResolvedValue({ tasks: [], flowConversations: [] });
   host.memberTask.mockResolvedValue(null);
 
   await expect(open(`/tasks/${TASK}/sessions/${SESSION}`)).resolves.toBe(
@@ -180,6 +180,7 @@ it("sends the new session page of a picked-up task its member archived or remove
           pickedUp: { memberName: "Léa Moreau", memberTaskState },
         },
       ],
+      flowConversations: [],
     });
 
     await expect(openNewSession()).resolves.toBe(`/tasks/${TASK}`);
@@ -187,13 +188,13 @@ it("sends the new session page of a picked-up task its member archived or remove
 });
 
 it("opens the new session page of a task picked up and still going", async () => {
-  host.list.mockResolvedValue({ tasks: [PICKED_UP] });
+  host.list.mockResolvedValue({ tasks: [PICKED_UP], flowConversations: [] });
 
   await expect(openNewSession()).resolves.toBe(`/tasks/${TASK}/new-session`);
 });
 
 it("sends the new session page of a task put down to the member task", async () => {
-  host.list.mockResolvedValue({ tasks: [] });
+  host.list.mockResolvedValue({ tasks: [], flowConversations: [] });
 
   await expect(openNewSession()).resolves.toBe(`/board/tasks/${TASK}`);
 });

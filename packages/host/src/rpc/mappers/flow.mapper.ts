@@ -1,8 +1,8 @@
 import { CreateFlowFileCommand } from "@repo/core/modules/flow/commands/create-flow-file/create-flow-file.command";
 import type { CreateFlowFileResponseDto } from "@repo/core/modules/flow/commands/create-flow-file/create-flow-file.response.dto";
+import { DeleteFlowCommand } from "@repo/core/modules/flow/commands/delete-flow/delete-flow.command";
 import { DiscardLocalCommand } from "@repo/core/modules/flow/commands/discard-local/discard-local.command";
 import type { DiscardLocalResponseDto } from "@repo/core/modules/flow/commands/discard-local/discard-local.response.dto";
-import { DiscardNewFlowCommand } from "@repo/core/modules/flow/commands/discard-new-flow/discard-new-flow.command";
 import { NextStepCommand } from "@repo/core/modules/flow/commands/next-step/next-step.command";
 import { OneMoreRoundCommand } from "@repo/core/modules/flow/commands/one-more-round/one-more-round.command";
 import { OpenFlowCommand } from "@repo/core/modules/flow/commands/open-flow/open-flow.command";
@@ -21,8 +21,6 @@ import type {
   FlowDetailResponseDto,
   LocalChangesResponseDto,
 } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
-import { GetNewFlowQuery } from "@repo/core/modules/flow/queries/get-new-flow/get-new-flow.query";
-import type { NewFlowResponseDto } from "@repo/core/modules/flow/queries/get-new-flow/get-new-flow.response.dto";
 import { ListFlowGroupsQuery } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.query";
 import type { ListFlowGroupsResponseDto } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.response.dto";
 import { ListFlowsQuery } from "@repo/core/modules/flow/queries/list-flows/list-flows.query";
@@ -51,7 +49,7 @@ import { toScriptDiff } from "@repo/host/rpc/mappers/script.mapper";
 import type {
   CreateFlowFileInput,
   FlowFileCreated,
-  NewFlowRead,
+  FlowDone,
   FlowDefaults,
   FlowDetailRead,
   FlowGroups,
@@ -181,26 +179,12 @@ export function toFlowFileCreated(
   return { id: created.id, opened: toFlowOpened(created.opened) };
 }
 
-export function toGetNewFlowQuery(input: FlowIdInput): GetNewFlowQuery {
-  return new GetNewFlowQuery({ id: input.id });
+export function toDeleteFlowCommand(input: FlowIdInput): DeleteFlowCommand {
+  return new DeleteFlowCommand({ id: input.id });
 }
 
-export function toNewFlowRead(flow: NewFlowResponseDto | null): NewFlowRead {
-  if (flow === null) return null;
-  return {
-    id: flow.id,
-    name: flow.name,
-    path: flow.path,
-    request: flow.request,
-    taskId: flow.taskId,
-    sessionId: flow.sessionId,
-  };
-}
-
-export function toDiscardNewFlowCommand(
-  input: FlowIdInput,
-): DiscardNewFlowCommand {
-  return new DiscardNewFlowCommand({ id: input.id });
+export function toFlowDone(_done: void): FlowDone {
+  return null;
 }
 
 export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
@@ -330,6 +314,7 @@ export function toFlowDetailRead(
     source: flow.source === null ? null : { ...flow.source },
     localChanges:
       flow.localChanges === null ? null : toLocalChanges(flow.localChanges),
+    deletable: flow.deletable,
     label: flow.label,
     path: flow.path,
     defaults: toFlowDefaults(flow.defaults),

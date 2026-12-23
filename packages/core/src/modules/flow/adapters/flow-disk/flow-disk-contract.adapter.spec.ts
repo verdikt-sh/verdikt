@@ -1244,6 +1244,64 @@ describe.each([
     );
   });
 
+  it("reads a foreach: written as a YAML list, of texts and of objects, and refuses an empty one or an empty item", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "list",
+        text: afterPlan([
+          "  - skill: upgrade",
+          "    foreach: [api, 2]",
+          "  - skill: upgrade",
+          "    foreach:",
+          "      - label: careful",
+          "        model: opus",
+          "        budget: { minutes: 30 }",
+          "      - label: terse",
+          "        args: Say ${{ steps.plan.outputs.packages }}",
+        ]),
+      },
+      {
+        name: "empty",
+        text: afterPlan(["  - skill: upgrade", "    foreach: []"]),
+      },
+      {
+        name: "hole",
+        text: afterPlan(["  - skill: upgrade", "    foreach:", "      -"]),
+      },
+    ]);
+
+    const files = await disk.port.files(flows);
+    const list = files.find(({ name }) => name === "list");
+
+    expect(list?.problem).toBeNull();
+    expect(
+      list?.definition?.steps.map((step) =>
+        step.kind === "skill" ? step.foreach : null,
+      ),
+    ).toEqual([
+      null,
+      '["api",2]',
+      '[{"label":"careful","model":"opus","budget":{"minutes":30}},{"label":"terse","args":"Say ${{ steps.plan.outputs.packages }}"}]',
+    ]);
+    expect(
+      files
+        .filter(({ name }) => name !== "list")
+        .map(({ name, problem }) => [name, problem?.reason]),
+    ).toEqual(
+      expect.arrayContaining([
+        [
+          "empty",
+          "The flow is not valid at steps.1.foreach: a foreach: list is not empty.",
+        ],
+        [
+          "hole",
+          "The flow is not valid at steps.1.foreach.0: a foreach: item is text or a set of fields.",
+        ],
+      ]),
+    );
+  });
+
   it("reads the workspace: of a foreach: step, shared by default, merge: winner on a choose:, and refuses own without foreach:, with max_parallel: or with a session that goes on", async () => {
     const flows = join(disk.root, "flows");
     await disk.write(flows, [

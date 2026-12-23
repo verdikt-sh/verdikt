@@ -13,6 +13,7 @@ import {
   type FolderPickerPort,
 } from "@repo/core/modules/repo/adapters/folder-picker/folder-picker.port";
 import { AddRepoCommandHandler } from "@repo/core/modules/repo/commands/add-repo/add-repo.command-handler";
+import { DisconnectRepoCommandHandler } from "@repo/core/modules/repo/commands/disconnect-repo/disconnect-repo.command-handler";
 import { OpenAgentFileCommandHandler } from "@repo/core/modules/repo/commands/open-agent-file/open-agent-file.command-handler";
 import { REPO_DB } from "@repo/core/modules/repo/database/repo.tables";
 import { RepoRepository } from "@repo/core/modules/repo/database/repo/repo.repository";
@@ -48,6 +49,7 @@ export class CoreRepoModule {
         RepoRemoteDomainService,
         RepoService,
         AddRepoCommandHandler,
+        DisconnectRepoCommandHandler,
         ListReposQueryHandler,
         ListAgentFilesQueryHandler,
         OpenAgentFileCommandHandler,

@@ -57,6 +57,7 @@ function renderBanner(orgId: string | null, name: string) {
   const task = { id: TASK_ID, orgId } as Task;
   client.setQueryData<TaskList>(queries.taskListQuery().queryKey, {
     tasks: [task],
+    flowConversations: [],
   });
   render(
     <QueryClientProvider client={client}>

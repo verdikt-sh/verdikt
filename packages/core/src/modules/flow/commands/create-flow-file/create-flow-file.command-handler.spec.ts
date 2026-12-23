@@ -3,7 +3,7 @@ import {
   FlowNameRefusedException,
   FlowNameTakenException,
 } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
-import { GetNewFlowQuery } from "@repo/core/modules/flow/queries/get-new-flow/get-new-flow.query";
+import { ListFlowGroupsQuery } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.query";
 import {
   bootFlows,
   FAKE_HOME,
@@ -36,6 +36,13 @@ describe("CreateFlowFileCommand", () => {
     );
   }
 
+  async function newNames(): Promise<string[]> {
+    const { groups } = await bed.queries.execute(new ListFlowGroupsQuery());
+    return groups.flatMap(({ flows }) =>
+      flows.filter(({ isNew }) => isNew).map(({ name }) => name),
+    );
+  }
+
   it("writes an empty personal flow file, opens it in the editor and keeps it as a new flow", async () => {
     await expect(create("personal", "triage")).resolves.toEqual({
       id: "personal::triage",
@@ -51,16 +58,19 @@ describe("CreateFlowFileCommand", () => {
     expect(fakeOpenInOf(bed.module).launcher.plans[0]?.args).toEqual([
       `${PERSONAL_FLOWS}/triage.yaml`,
     ]);
+    await expect(newNames()).resolves.toEqual(["triage"]);
+  });
+
+  it("writes an empty personal flow file with no repository", async () => {
     await expect(
-      bed.queries.execute(new GetNewFlowQuery({ id: "personal::triage" })),
-    ).resolves.toEqual({
-      id: "personal::triage",
-      name: "triage",
-      path: "~/.verdikt/flows/triage.yaml",
-      request: null,
-      taskId: null,
-      sessionId: null,
-    });
+      bed.commands.execute(
+        new CreateFlowFileCommand({
+          repoId: null,
+          level: "personal",
+          name: "triage",
+        }),
+      ),
+    ).resolves.toMatchObject({ id: "personal::triage" });
   });
 
   it("writes an empty project flow file in the repo's flows folder", async () => {
@@ -91,10 +101,6 @@ describe("CreateFlowFileCommand", () => {
     await expect(bed.flowDisk.files(PROJECT_FLOWS)).resolves.toEqual([
       expect.objectContaining({ name: "ship", problem: null }),
     ]);
-    await expect(
-      bed.queries.execute(
-        new GetNewFlowQuery({ id: `project:${FLOW_BED_ROOT}:ship` }),
-      ),
-    ).resolves.toBeNull();
+    await expect(newNames()).resolves.toEqual([]);
   });
 });

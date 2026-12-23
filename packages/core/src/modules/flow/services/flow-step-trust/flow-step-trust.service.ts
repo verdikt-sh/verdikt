@@ -12,13 +12,13 @@ import {
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
 import type { McpServer } from "@repo/core/modules/mcp-server/mcp-server.service";
 import {
-  type WorktreePlace,
+  type RepoPlace,
   WorktreeService,
 } from "@repo/core/modules/worktree/worktree.service";
 
 export interface StepServers {
   servers: readonly McpServer[];
-  place: WorktreePlace;
+  place: RepoPlace;
 }
 
 @Injectable()
@@ -70,7 +70,7 @@ export class FlowStepTrustService {
     const snapshot =
       run === null || step === null ? null : run.path().snapshotStep(step.seq);
     const place =
-      run === null ? null : await this.worktrees.placeOf(run.taskId);
+      run === null ? null : await this.worktrees.repoPlaceOf(run.taskId);
     if (run === null || place === null || snapshot?.kind !== "skill") {
       throw new ArgumentInvalidException(
         "no step of a flow with a worktree ready runs in this session",

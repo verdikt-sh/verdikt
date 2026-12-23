@@ -159,7 +159,14 @@ export class FlowFolderReadService {
     skills,
     flow,
   }: FlowSkillsInput): Promise<Skill[]> {
-    if (!flow.draft || repoPath === null) {
+    return flow.draft ? this.workingTreeSkillsOf({ repoPath, skills }) : skills;
+  }
+
+  public async workingTreeSkillsOf({
+    repoPath,
+    skills,
+  }: Omit<FlowSkillsInput, "flow">): Promise<Skill[]> {
+    if (repoPath === null) {
       return skills;
     }
     return this.skills.unique([

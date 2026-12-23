@@ -11,6 +11,9 @@ import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logg
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { hookFactsOf } from "@repo/core/modules/session/adapters/hook-receiver/hook-body.mapper";
 import {
+  type CheckFlow,
+  type FlowCheckArrival,
+  type FlowCheckVerdict,
   type FrictionArrival,
   type FrictionVerdict,
   HOOK_RECEIVER_PORT,
@@ -68,6 +71,7 @@ export interface StepOutputSink {
 }
 
 export interface HookAnswersInput {
+  flowCheck?: CheckFlow;
   diagnostics?: AnswerDiagnostics;
   outputs?: StepOutputSink;
 }
@@ -111,6 +115,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
   private readonly sessionOfToken = new Map<string, string>();
   private answerDiagnostics: AnswerDiagnostics | null = null;
   private outputSink: StepOutputSink | null = null;
+  private checkFlow: CheckFlow | null = null;
 
   public constructor(
     @Inject(HOOK_RECEIVER_PORT) private readonly receiver: HookReceiverPort,
@@ -142,6 +147,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
         onFriction: (arrival) => this.reported(arrival),
         onDiagnostics: (token) => this.diagnosticsOf(token),
         onOutput: (arrival) => this.outputOf(arrival),
+        onFlowCheck: (arrival) => this.flowCheckOf(arrival),
       });
     } catch (error) {
       this.logger.warn("the hook receiver could not listen", { err: error });
@@ -176,7 +182,12 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     };
   }
 
-  public answerHooksWith({ diagnostics, outputs }: HookAnswersInput): void {
+  public answerHooksWith({
+    diagnostics,
+    outputs,
+    flowCheck,
+  }: HookAnswersInput): void {
+    this.checkFlow = flowCheck ?? this.checkFlow;
     this.answerDiagnostics = diagnostics ?? this.answerDiagnostics;
     this.outputSink = outputs ?? this.outputSink;
   }
@@ -215,6 +226,15 @@ export class SessionHooksService implements BeforeApplicationShutdown {
       );
       throw error;
     }
+  }
+
+  private async flowCheckOf(
+    arrival: FlowCheckArrival,
+  ): Promise<FlowCheckVerdict | null> {
+    const sessionId = this.sessionOfToken.get(arrival.token) ?? null;
+    return sessionId === null || this.checkFlow === null
+      ? null
+      : this.checkFlow(sessionId, arrival.name);
   }
 
   private async outputOf({

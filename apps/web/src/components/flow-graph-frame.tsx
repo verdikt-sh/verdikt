@@ -11,9 +11,12 @@ import type { FlowGraph, GraphFrame } from "~/lib/flow-graph";
 import { hostPlatform } from "~/lib/host";
 import { commandKeyOn } from "~/lib/shortcut-keys";
 
+export type FlowGraphLayout = "framed" | "filled";
+
 type FlowGraphFrameProps = {
   graph: FlowGraph;
   focusOnShow: boolean;
+  layout?: FlowGraphLayout;
   children: ReactNode;
 };
 
@@ -47,6 +50,7 @@ export function GraphFrameBox({
 export function FlowGraphFrame({
   graph,
   focusOnShow,
+  layout = "framed",
   children,
 }: FlowGraphFrameProps) {
   const canvas = useRef<HTMLDivElement>(null);
@@ -68,15 +72,28 @@ export function FlowGraphFrame({
     <div
       role="group"
       aria-label="Flow graph"
-      className="flex h-105 min-w-0 flex-1 flex-col"
+      data-layout={layout}
+      className="relative flex h-105 min-w-0 flex-1 flex-col data-[layout=filled]:h-full"
     >
-      <div className="flex items-center justify-between gap-2 border-b px-2 py-1">
-        <ReadOnlyBadge />
-        <p className="hidden text-detail-muted sm:block">
-          {`Drag to move · ${commandKeyOn(hostPlatform)} + scroll to zoom`}
-        </p>
-        <ZoomControls zoom={zoom} level={level} />
-      </div>
+      {layout === "framed" ? (
+        <div className="flex items-center justify-between gap-2 border-b px-2 py-1">
+          <ReadOnlyBadge />
+          <p className="hidden text-detail-muted sm:block">
+            {`Drag to move · ${commandKeyOn(hostPlatform)} + scroll to zoom`}
+          </p>
+          <ZoomControls zoom={zoom} level={level} />
+        </div>
+      ) : (
+        <Card
+          size="snippet"
+          edge="border"
+          className="absolute right-2 bottom-2 z-10"
+        >
+          <div className="p-1">
+            <ZoomControls zoom={zoom} level={level} />
+          </div>
+        </Card>
+      )}
       <div
         ref={canvas}
         tabIndex={-1}

@@ -369,11 +369,12 @@ export class RestoreRunService implements BeforeApplicationShutdown {
 
   private async repoRootOf(taskId: string): Promise<string | null> {
     const place = await this.worktrees.placeOf(taskId);
-    if (place === null) {
-      return null;
+    const repoId = place?.repoId ?? null;
+    if (repoId === null) {
+      return place?.path ?? null;
     }
     try {
-      return (await this.repos.get(place.repoId)).root;
+      return (await this.repos.get(repoId)).root;
     } catch (error) {
       if (error instanceof RepoGoneException) {
         return null;

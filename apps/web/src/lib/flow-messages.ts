@@ -2,7 +2,6 @@ import type { Message } from "~/lib/page-messages";
 
 export type FlowCode =
   | "FLOWS.NOT_LOADED"
-  | "FLOWS.EMPTY"
   | "FLOW_START.QUESTION"
   | "FLOW_STEP.NOT_TRUSTED"
   | "FLOW_START.SIGN_IN_UNAVAILABLE"
@@ -10,13 +9,14 @@ export type FlowCode =
   | "FLOW.CHANGES_NOT_LOADED"
   | "FLOW.NO_CHANGES"
   | "FLOW.CHANGE_UNREADABLE"
-  | "FLOW.NO_BASE_REF";
+  | "FLOW.NO_BASE_REF"
+  | "FLOW.READ_ONLY"
+  | "FLOW_CONVERSATION.LOST"
+  | "FLOW_CONVERSATION.ARCHIVED"
+  | "FLOW_CONVERSATION.NOT_ARCHIVED";
 
 export const FLOW_MESSAGES = {
   "FLOWS.NOT_LOADED": { text: "Your flows could not be loaded." },
-  "FLOWS.EMPTY": {
-    text: "No flow yet. Write one in .verdikt/flows/ of a repo or of your home folder.",
-  },
   "FLOW_START.QUESTION": {
     text: "Each script runs as you, with the network.",
   },
@@ -43,5 +43,21 @@ export const FLOW_MESSAGES = {
   },
   "FLOW.NO_BASE_REF": {
     text: "This repo has no base ref to compare the flow with.",
+  },
+  "FLOW.READ_ONLY": {
+    text: "A flow of the organisation is read-only here.",
+  },
+  "FLOW_CONVERSATION.LOST": {
+    text: "This conversation is no longer on this computer.",
+  },
+  "FLOW_CONVERSATION.ARCHIVED": {
+    text: "Conversation archived",
+    detail: "{flow} · {request}",
+    action: "Undo",
+  },
+  "FLOW_CONVERSATION.NOT_ARCHIVED": {
+    text: "Couldn't archive the conversation",
+    detail: "{flow} · try again in a moment.",
+    action: "Try again",
   },
 } as const satisfies Record<FlowCode, Message>;

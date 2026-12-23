@@ -50,8 +50,8 @@ export class WorktreePresenceService {
     ]);
     const path = place?.path ?? "";
     const name = views.get(taskId)?.branch ?? "";
-    const repoRoot =
-      place === null ? null : await this.repoRootOf(place.repoId);
+    const repoId = place?.repoId ?? null;
+    const repoRoot = repoId === null ? null : await this.repoRootOf(repoId);
     const branch =
       repoRoot === null
         ? null

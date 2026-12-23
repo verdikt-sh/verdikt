@@ -90,6 +90,7 @@ const TASK_LIST: TaskList = {
       state: "on",
     },
   ],
+  flowConversations: [],
 };
 
 function fakeHandle(terminalId: string): FakeHandle {

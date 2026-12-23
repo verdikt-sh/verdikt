@@ -21,15 +21,8 @@ export interface FlowComparisonResponseDto {
   count: ChangeCount;
 }
 
-export interface LastFlowChangeResponseDto {
-  taskId: string;
-  sessionId: string;
-  askedAt: Date;
-  comparison: FlowComparisonResponseDto | null;
-}
-
 export interface FlowChangesResponseDto {
   baseRef: string | null;
   base: FlowComparisonResponseDto | null;
-  lastChange: LastFlowChangeResponseDto | null;
+  sinceRequest: FlowComparisonResponseDto | null;
 }

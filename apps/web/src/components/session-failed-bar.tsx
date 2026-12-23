@@ -13,7 +13,7 @@ import { SESSION_STATUS_LOOK } from "~/lib/session-status";
 
 type SessionFailedBarProps = {
   cause: string;
-  taskId: string;
+  taskId: string | null;
   action?: string;
   retry: string;
   disabledReason: string | null;
@@ -43,10 +43,12 @@ export function SessionFailedBar({
       title={cause}
       aside={
         <>
-          <NewConversationLink
-            taskId={taskId}
-            disabledReason={disabledReason}
-          />
+          {taskId !== null && (
+            <NewConversationLink
+              taskId={taskId}
+              disabledReason={disabledReason}
+            />
+          )}
           <Tooltip>
             <TooltipTrigger asChild>
               <Button

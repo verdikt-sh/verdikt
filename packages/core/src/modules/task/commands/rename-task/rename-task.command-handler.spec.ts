@@ -49,7 +49,7 @@ describe("RenameTaskCommandHandler", () => {
       );
 
       await expect(titleOf(ID)).resolves.toBe(
-        `Fix the login on Safari${"!".repeat(97)}`,
+        `Fix the login on Safari${"!".repeat(96)}…`,
       );
     });
 

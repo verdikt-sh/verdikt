@@ -19,6 +19,7 @@ import {
   type RepoRepositoryPort,
 } from "@repo/core/modules/repo/database/repo/repo.repository.port";
 import { RepoBaseMovedEvent } from "@repo/core/modules/repo/domain/repo/repo-base-moved.event";
+import type { RepoAggregate } from "@repo/core/modules/repo/domain/repo/repo.aggregate";
 import { RepoGoneException } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
 import { RepoRemoteDomainService } from "@repo/core/modules/repo/domain/services/repo-remote/repo-remote.domain-service";
 
@@ -54,6 +55,10 @@ export interface RepoBaseFile {
 
 export const BASE_FETCH_INTERVAL_MS = 5 * 60 * 1000;
 
+function viewOf({ id, root, name }: RepoAggregate): RepoView {
+  return { id, root, name };
+}
+
 @Injectable()
 export class RepoService implements OnApplicationBootstrap {
   private readonly fetchedAt = new Map<string, number>();
@@ -87,6 +92,22 @@ export class RepoService implements OnApplicationBootstrap {
       "the files of a repo's base ref could not be read",
       () => this.git.treeFiles(input),
     );
+  }
+
+  public async committedFiles({
+    root,
+    folder,
+  }: Pick<RepoBaseFilesInput, "root" | "folder">): Promise<
+    ReadonlySet<string>
+  > {
+    const files = await this.baseFiles({
+      root,
+      folder,
+      commit: "HEAD",
+      keep: () => true,
+      maxBytes: 0,
+    });
+    return new Set((files ?? []).map(({ path }) => path));
   }
 
   public baseFile(input: GitCommitFileInput): Promise<GitTreeBlob | null> {
@@ -159,7 +180,7 @@ export class RepoService implements OnApplicationBootstrap {
         metadata: { id },
       });
     }
-    return { id: repo.id, root: repo.root, name: repo.name };
+    return viewOf(repo);
   }
 
   public async matching(identity: RepoIdentity): Promise<RepoView | null> {
@@ -192,11 +213,12 @@ export class RepoService implements OnApplicationBootstrap {
 
   public async all(): Promise<RepoView[]> {
     const repos = await this.repos.findAll();
-    return repos.map((repo) => ({
-      id: repo.id,
-      root: repo.root,
-      name: repo.name,
-    }));
+    return repos.filter((repo) => repo.isConnected()).map(viewOf);
+  }
+
+  public async atRoot(root: string): Promise<RepoView | null> {
+    const repo = await this.repos.findByRoot(root);
+    return repo === null ? null : viewOf(repo);
   }
 
   private async unlessGitFails<T>(

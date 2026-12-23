@@ -12,9 +12,6 @@ export class NewFlowMapper implements PersistenceMapper<
       flowId: row.flow_id,
       name: row.name,
       path: row.path,
-      request: row.request,
-      taskId: row.task_id,
-      sessionId: row.session_id,
       at: row.created_at,
     });
   }
@@ -24,9 +21,6 @@ export class NewFlowMapper implements PersistenceMapper<
       flow_id: flow.flowId,
       name: flow.name,
       path: flow.path,
-      request: flow.request,
-      task_id: flow.taskId,
-      session_id: flow.sessionId,
       created_at: flow.createdAt,
     };
   }

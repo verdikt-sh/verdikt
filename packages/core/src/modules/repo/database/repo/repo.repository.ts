@@ -58,6 +58,7 @@ export class RepoRepository implements RepoRepositoryPort {
         .onConflict((conflict) =>
           conflict.column("id").doUpdateSet((update) => ({
             name: update.ref("excluded.name"),
+            disconnected_at: update.ref("excluded.disconnected_at"),
             updated_at: update.ref("excluded.updated_at"),
           })),
         )

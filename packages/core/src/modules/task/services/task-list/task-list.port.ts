@@ -7,6 +7,7 @@ import type {
 import type { TaskState } from "@repo/core/modules/task/domain/task/task.types";
 import type { TaskResponseDto } from "@repo/core/modules/task/mappers/task.response.dto";
 import type { ListArchivedResponseDto } from "@repo/core/modules/task/queries/list-archived/list-archived.response.dto";
+import type { ListTasksResponseDto } from "@repo/core/modules/task/queries/list-tasks/list-tasks.response.dto";
 import type { PickUpInput } from "@repo/core/modules/task/services/task-pick-up/task-pick-up.types";
 
 export const TASK_LIST = Symbol("TASK_LIST");
@@ -27,7 +28,7 @@ export interface TaskTurn {
 }
 
 export interface TaskListPort {
-  list(): Promise<TaskResponseDto[]>;
+  list(): Promise<ListTasksResponseDto>;
   archived(): Promise<ListArchivedResponseDto>;
   move(move: TaskMove): Promise<void>;
   rename(rename: TaskRename): Promise<void>;

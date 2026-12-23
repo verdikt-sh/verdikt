@@ -7,6 +7,7 @@ import { readSessionWorking } from "~/hooks/use-session-statuses";
 import { answerQuit, onQuitRequest } from "~/lib/host";
 import { taskListQuery } from "~/lib/host-queries";
 import { loadedCode, loadedComponent } from "~/lib/loaded-code";
+import { everyTask } from "~/lib/task-cache";
 
 const QuitConfirmDialog = loadedComponent(
   loadedCode(
@@ -33,10 +34,11 @@ export function QuitConfirmContainer() {
     () =>
       onQuitRequest((subject) => {
         const list = queryClient.getQueryData(taskListQuery().queryKey);
-        const found = (list?.tasks ?? []).flatMap((task) =>
-          task.sessions
-            .filter((session) => readSessionWorking(session))
-            .map((session) => session.id),
+        const found = (list === undefined ? [] : everyTask(list)).flatMap(
+          (task) =>
+            task.sessions
+              .filter((session) => readSessionWorking(session))
+              .map((session) => session.id),
         );
         if (found.length === 0) {
           answerQuit("quit");
@@ -68,7 +70,8 @@ function QuitQuestion({
   working: readonly string[];
   onAnswer: (answer: QuitDecision) => void;
 }) {
-  const tasks = useTaskList().data?.tasks ?? [];
+  const { data: list } = useTaskList();
+  const tasks = list === undefined ? [] : everyTask(list);
   const sessions = tasks.flatMap((task) =>
     task.sessions
       .filter((session) => working.includes(session.id))

@@ -102,7 +102,7 @@ export class FlowRunAgainService {
     run: FlowRunAggregate,
     { from, goal }: AgainExpand,
   ): Promise<ExpandInput> {
-    const place = await this.worktrees.placeOf(run.taskId);
+    const place = await this.worktrees.repoPlaceOf(run.taskId);
     if (place === null) {
       throw new ArgumentInvalidException(
         "the task of this flow run has no worktree ready",

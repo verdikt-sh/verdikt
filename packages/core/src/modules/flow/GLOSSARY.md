@@ -379,12 +379,16 @@ The files of a project flow in the repo's working tree that differ from the same
 _Avoid_: local version, modified flow
 
 **New flow**:
-A flow written in Verdikt, by Claude in a checkout task or opened empty in the editor, recorded from its creation until its first launch or its discard (ADR-0219).
+A flow asked for in Verdikt, written by Claude in a flow conversation or opened empty in the editor, recorded from its creation until its first launch or its deletion, so its name is taken before its file exists (ADR-0219, ADR-0247).
 _Avoid_: draft, created flow, fresh flow
 
-**Flow change**:
-The last Change this flow asked of a project flow, with the flow file as it stood just before (ADR-0220).
-_Avoid_: revision, change request
+**Flow conversation**:
+A conversation with Claude that writes or changes one flow, with its request, its session and the flow file as it stood just before. A flow has as many as were opened, none replaces another, and each can be archived and restored (ADR-0247).
+_Avoid_: flow change, edit session, revision, change request
+
+**Flow check**:
+The reading Verdikt does of a flow file for the Claude of a flow conversation, through `verdikt flow check`: it passes, or it names the first flow problem with its line (ADR-0247).
+_Avoid_: flow validation, flow lint
 
 **Step change**:
 How one step of a flow differs between two versions of its file, in what it does or in where it leads (ADR-0220).

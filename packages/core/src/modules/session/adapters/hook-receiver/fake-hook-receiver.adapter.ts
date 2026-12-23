@@ -1,4 +1,6 @@
 import {
+  type FlowCheckArrival,
+  type FlowCheckVerdict,
   type FrictionArrival,
   type FrictionVerdict,
   type HookHandlers,
@@ -87,6 +89,15 @@ export class FakeHookReceiverAdapter implements HookReceiverPort {
       return null;
     }
     return this.handlers.onDiagnostics(token);
+  }
+
+  public async askFlowCheck(
+    arrival: FlowCheckArrival,
+  ): Promise<FlowCheckVerdict | null> {
+    if (!this.numbers.has(arrival.token) || this.handlers === null) {
+      return null;
+    }
+    return this.handlers.onFlowCheck(arrival);
   }
 
   public deliverOutput({ token, text }: FakeOutputArrival): FakeOutputAnswer {

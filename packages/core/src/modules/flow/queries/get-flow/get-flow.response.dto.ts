@@ -89,6 +89,7 @@ export interface LocalChangesResponseDto {
 export interface FlowDetailResponseDto extends FlowSummaryResponseDto {
   source: FlowSourceResponseDto | null;
   localChanges: LocalChangesResponseDto | null;
+  deletable: boolean;
   label: string;
   path: string;
   defaults: FlowDefaults;

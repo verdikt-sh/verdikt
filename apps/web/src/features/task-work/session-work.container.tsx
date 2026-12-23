@@ -16,23 +16,20 @@ import { TaskOpenIn } from "~/components/app-shell/task-open-in";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { NewConversationLink } from "~/components/new-conversation-link";
 import { SessionFailedBar } from "~/components/session-failed-bar";
+import { SessionOffBar } from "~/components/session-off-bar";
 import { WakingBar } from "~/components/waking-bar";
 import { ConversationNotFound } from "~/features/task-work/components/conversation-not-found";
 import { FlowStrip } from "~/features/task-work/components/flow-strip";
 import { PhaseAgents } from "~/features/task-work/components/phase-agents";
 import { SessionEndedBar } from "~/features/task-work/components/session-ended-bar";
-import { SessionOffBar } from "~/features/task-work/components/session-off-bar";
 import { SessionTitle } from "~/features/task-work/components/session-title";
 import {
   WorkLine,
   WorkSwitch,
 } from "~/features/task-work/components/work-switch";
-import {
-  useWakeAsked,
-  type WakeAnswer,
-} from "~/features/task-work/hooks/use-wake-asked";
 import { useSessionsFailed } from "~/hooks/use-session-statuses";
 import { useSessionWaking } from "~/hooks/use-session-waking";
+import { useWakeAsked, type WakeAnswer } from "~/hooks/use-wake-asked";
 import { MESSAGES } from "~/lib/messages";
 import { pickedUpEndingOf, type PickedUpEnding } from "~/lib/picked-up-task";
 

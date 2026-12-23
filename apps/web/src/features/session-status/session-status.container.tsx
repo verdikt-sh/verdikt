@@ -1,4 +1,4 @@
-import { useLocation, useParams } from "@tanstack/react-router";
+import { useLocation } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 
 import { useViewSession } from "~/api/session-status.mutations";
@@ -10,6 +10,7 @@ import {
   readSessionStatusEpoch,
   useSessionStatusActions,
 } from "~/hooks/use-session-statuses";
+import { useShownSessionId } from "~/hooks/use-shown-flow-conversation";
 import { useWindowFocused } from "~/hooks/use-window-focused";
 
 const LANDING = "/";
@@ -21,10 +22,7 @@ function isDue(opening: string | null, sessionId: string | null): boolean {
 export function SessionStatusContainer() {
   useSessionStatusFeed();
   useSessionTitleFeed();
-  const shown = useParams({
-    strict: false,
-    select: (params) => params.sessionId ?? null,
-  });
+  const shown = useShownSessionId();
   const pathname = useLocation({ select: (location) => location.pathname });
   const focused = useWindowFocused();
   const viewed = focused ? shown : null;

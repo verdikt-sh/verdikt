@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import { ArchivedEmpty } from "~/features/archived/components/archived-empty";
 
 it("says nothing is archived yet, and how to archive a task", () => {
-  render(<ArchivedEmpty query="" />);
+  render(<ArchivedEmpty query="" filtered={false} />);
 
   expect(screen.getByText("Nothing archived")).toBeInTheDocument();
   expect(
@@ -15,14 +15,14 @@ it("says nothing is archived yet, and how to archive a task", () => {
 });
 
 it("says what the search found nothing for, and what it covers", () => {
-  render(<ArchivedEmpty query="zzgl" />);
+  render(<ArchivedEmpty query="zzgl" filtered={false} />);
 
   expect(
     screen.getByText("Nothing archived matches “zzgl”"),
   ).toBeInTheDocument();
   expect(
     screen.getByText(
-      "The search covers the names of archived tasks and sessions.",
+      "The search covers the names of archived tasks, flow conversations and sessions.",
     ),
   ).toBeInTheDocument();
 });

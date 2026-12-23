@@ -193,7 +193,7 @@ export class ArchiveRunService implements BeforeApplicationShutdown {
   }
 
   private async repoRootOf(taskId: string): Promise<string | StepsResult> {
-    const place = await this.worktrees.placeOf(taskId);
+    const place = await this.worktrees.repoPlaceOf(taskId);
     if (place === null) {
       return { kind: "done" };
     }

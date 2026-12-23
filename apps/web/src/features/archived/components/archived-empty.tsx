@@ -2,7 +2,9 @@ import { Search } from "lucide-react";
 
 import { Stage } from "~/components/ui/stage";
 
-export function ArchivedEmpty({ query }: { query: string }) {
+type ArchivedEmptyProps = { query: string; filtered: boolean };
+
+export function ArchivedEmpty({ query, filtered }: ArchivedEmptyProps) {
   const searching = query.trim() !== "";
 
   return (
@@ -12,11 +14,13 @@ export function ArchivedEmpty({ query }: { query: string }) {
         <div className="mt-3 text-item-title">
           {searching
             ? `Nothing archived matches “${query.trim()}”`
-            : "Nothing archived"}
+            : filtered
+              ? "Nothing archived here"
+              : "Nothing archived"}
         </div>
         <p className="mt-1 max-w-[340px] text-row-muted">
           {searching
-            ? "The search covers the names of archived tasks and sessions."
+            ? "The search covers the names of archived tasks, flow conversations and sessions."
             : "Archive a task from its “…” menu or a right-click. Its documents and its branch are kept."}
         </p>
       </div>

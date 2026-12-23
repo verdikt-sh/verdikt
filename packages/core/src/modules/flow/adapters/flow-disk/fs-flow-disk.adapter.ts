@@ -107,6 +107,19 @@ export class FsFlowDiskAdapter implements FlowDiskPort {
     }
   }
 
+  public async makeFolder(path: string): Promise<boolean> {
+    try {
+      await mkdir(path, { recursive: true });
+      return true;
+    } catch (error) {
+      this.warn("the folder of the flows could not be created", {
+        path,
+        error,
+      });
+      return false;
+    }
+  }
+
   public async createFile({ place, path }: ScriptAtInput): Promise<boolean> {
     const at = join(place, path);
     try {

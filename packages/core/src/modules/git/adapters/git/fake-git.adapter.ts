@@ -2,6 +2,7 @@ import { join } from "node:path";
 
 import { FakeGitCommits } from "@repo/core/modules/git/adapters/git/fake-git-commit.mapper";
 import {
+  change,
   detachedIn,
   type FakeGitRepositoryInput,
   type FakeRepository,
@@ -92,17 +93,15 @@ export class FakeGitAdapter implements GitPort {
   }
 
   public commitBase({ root, commit, tree }: FakeCommitInput): void {
-    const repository = this.repositories.get(root);
-    if (repository !== undefined) {
-      repository.base = { commit, tree };
-    }
+    change(this.repositories.get(root), { base: { commit, tree } });
+  }
+
+  public commitHead({ root, tree }: Omit<FakeCommitInput, "commit">): void {
+    change(this.repositories.get(root), { head: tree });
   }
 
   public pushToOrigin({ root, commit, tree }: FakeCommitInput): void {
-    const repository = this.repositories.get(root);
-    if (repository !== undefined) {
-      repository.fetched = { commit, tree };
-    }
+    change(this.repositories.get(root), { fetched: { commit, tree } });
   }
 
   public fetchesOf(root: string): number {

@@ -82,3 +82,15 @@ export function useSpaceOfTask(taskId: string | null): Space | undefined {
     select: (list) => list.tasks.find((task) => task.id === taskId)?.orgId,
   }).data;
 }
+
+export function useKnownConversationSession(
+  taskId: string | null,
+): string | null {
+  const { data } = useQuery({
+    ...taskListQuery(),
+    enabled: false,
+    select: (list) =>
+      list.flowConversations.find(({ task }) => task.id === taskId)?.sessionId,
+  });
+  return data ?? null;
+}

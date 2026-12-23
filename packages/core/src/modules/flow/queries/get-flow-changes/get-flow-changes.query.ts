@@ -3,6 +3,7 @@ import type { FlowChangesResponseDto } from "@repo/core/modules/flow/queries/get
 
 export interface GetFlowChangesProps {
   id: string;
+  taskId: string | null;
 }
 
 export class GetFlowChangesQuery extends Query<FlowChangesResponseDto | null> {

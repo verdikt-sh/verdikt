@@ -1,7 +1,7 @@
 import type { FlowEntry, FlowGroup } from "@repo/sdk";
 import { expect, it } from "vitest";
 
-import { newFlowNameProblem } from "~/lib/new-flow-name";
+import { flowsOfPlace, newFlowNameProblem } from "~/lib/new-flow-name";
 
 const PROJECT = { level: "project", root: "/code/platform" } as const;
 
@@ -26,12 +26,12 @@ function groupOf({
 }
 
 function problemOf(name: string, level: "project" | "personal") {
-  return newFlowNameProblem({ ...PROJECT, level, name, groups: GROUPS });
+  return newFlowNameProblem(name, flowsOfPlace(GROUPS, { ...PROJECT, level }));
 }
 
 it("takes a free name a file can have, and says nothing while it is empty", () => {
   for (const name of ["", "  ", "release-notes", "ship_2.fast"]) {
-    expect(newFlowNameProblem({ ...PROJECT, name, groups: GROUPS })).toBeNull();
+    expect(problemOf(name, "project")).toBeNull();
   }
 });
 
@@ -44,9 +44,7 @@ it("refuses a name no flow file can have", () => {
     "-ship",
     "x".repeat(65),
   ]) {
-    expect(newFlowNameProblem({ ...PROJECT, name, groups: GROUPS })).toBe(
-      "FLOW.NAME_REFUSED",
-    );
+    expect(problemOf(name, "project")).toBe("FLOW.NAME_REFUSED");
   }
 });
 
@@ -59,7 +57,19 @@ it("says a name is taken only where the flow would be saved", () => {
 });
 
 it("leaves the host to check a name while the flows are not read", () => {
+  expect(newFlowNameProblem("ship", flowsOfPlace(null, PROJECT))).toBeNull();
+});
+
+it("gives the flows of the place alone, and none where nothing is written", () => {
+  expect(flowsOfPlace(GROUPS, PROJECT).map(({ name }) => name)).toEqual([
+    "ship",
+  ]);
   expect(
-    newFlowNameProblem({ ...PROJECT, name: "ship", groups: null }),
-  ).toBeNull();
+    flowsOfPlace(GROUPS, { level: "personal", root: null }).map(
+      ({ name }) => name,
+    ),
+  ).toEqual(["tidy"]);
+  expect(
+    flowsOfPlace(GROUPS, { level: "project", root: "/code/empty" }),
+  ).toEqual([]);
 });

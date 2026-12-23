@@ -15,6 +15,7 @@ const TASK: ArchivedTask = {
   id: "0190a4c0-0000-7000-8000-000000000001",
   title: "Rate card export",
   repoName: "platform",
+  flowName: null,
   sessionCount: 2,
   documentCount: 4,
   archivedAt: "2026-11-12T12:00:00.000Z",
@@ -51,7 +52,7 @@ describe("ArchivedRow", () => {
     show(
       <ArchivedRow
         restore={RESTORE}
-        row={{ kind: "task", task: TASK, nameMarks: [] }}
+        row={{ kind: "task", task: TASK, nameMarks: [], contextMarks: [] }}
       />,
     );
 
@@ -68,8 +69,9 @@ describe("ArchivedRow", () => {
         restore={RESTORE}
         row={{
           kind: "task",
-          task: { ...TASK, sessionCount: 1, documentCount: 1 },
+          task: { ...TASK, flowName: null, sessionCount: 1, documentCount: 1 },
           nameMarks: [],
+          contextMarks: [],
         }}
       />,
     );
@@ -87,6 +89,7 @@ describe("ArchivedRow", () => {
           kind: "task",
           task: { ...TASK, documentCount: null },
           nameMarks: [],
+          contextMarks: [],
         }}
       />,
     );
@@ -100,7 +103,12 @@ describe("ArchivedRow", () => {
     show(
       <ArchivedRow
         restore={RESTORE}
-        row={{ kind: "task", task: TASK, nameMarks: [[0, 4]] }}
+        row={{
+          kind: "task",
+          task: TASK,
+          nameMarks: [[0, 4]],
+          contextMarks: [],
+        }}
       />,
     );
 
@@ -133,7 +141,7 @@ describe("ArchivedRow", () => {
     show(
       <ArchivedRow
         restore={{ blockReason: null, onRestore }}
-        row={{ kind: "task", task: TASK, nameMarks: [] }}
+        row={{ kind: "task", task: TASK, nameMarks: [], contextMarks: [] }}
       />,
     );
     const button = screen.getByRole("button", { name: "Restore" });
@@ -150,6 +158,7 @@ describe("ArchivedRow", () => {
       kind: "task",
       task: TASK,
       nameMarks: [],
+      contextMarks: [],
     });
   });
 
@@ -158,7 +167,7 @@ describe("ArchivedRow", () => {
     show(
       <ArchivedRow
         restore={{ blockReason: NO_CLAUDE, onRestore }}
-        row={{ kind: "task", task: TASK, nameMarks: [] }}
+        row={{ kind: "task", task: TASK, nameMarks: [], contextMarks: [] }}
       />,
     );
     const button = screen.getByRole("button", { name: "Restore" });

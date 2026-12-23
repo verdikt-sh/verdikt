@@ -210,6 +210,7 @@ function openPanel(
 ) {
   queryClient.setQueryData(taskListQuery().queryKey, {
     tasks: [MY_TASK, PICKED_UP_TASK],
+    flowConversations: [],
   });
   queryClient.setQueryData(serverQuery().queryKey, serverState());
   queryClient.setQueryData(

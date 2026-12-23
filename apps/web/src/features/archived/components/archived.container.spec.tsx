@@ -69,6 +69,7 @@ const ARCHIVED: ArchivedList = {
       id: "0190a4c0-0000-7000-8000-000000000001",
       title: "Rate card export",
       repoName: "platform",
+      flowName: null,
       sessionCount: 2,
       documentCount: 4,
       archivedAt: "2026-11-12T12:00:00.000Z",
@@ -77,6 +78,7 @@ const ARCHIVED: ArchivedList = {
       id: "0190a4c0-0000-7000-8000-000000000002",
       title: "Fix login redirect loop",
       repoName: "widget",
+      flowName: null,
       sessionCount: 1,
       documentCount: 3,
       archivedAt: "2026-11-08T12:00:00.000Z",
@@ -92,6 +94,7 @@ const ARCHIVED: ArchivedList = {
       archivedAt: "2026-11-14T12:00:00.000Z",
     },
   ],
+  flowConversations: [],
 };
 
 beforeEach(() => {
@@ -255,7 +258,11 @@ describe("ArchivedContainer", () => {
   });
 
   it("says nothing is archived when there is nothing", async () => {
-    host.archived.mockResolvedValue({ tasks: [], sessions: [] });
+    host.archived.mockResolvedValue({
+      tasks: [],
+      sessions: [],
+      flowConversations: [],
+    });
     renderAt("/archived");
 
     expect(await screen.findByText("Nothing archived")).toBeInTheDocument();

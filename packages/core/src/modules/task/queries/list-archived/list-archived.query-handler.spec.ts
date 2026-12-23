@@ -102,6 +102,7 @@ describe("ListArchivedQueryHandler", () => {
         {
           id: NEWER,
           title: "Rotate the webhook secret",
+          flowName: null,
           repoName: "platform",
           sessionCount: 2,
           documentCount: null,
@@ -110,6 +111,7 @@ describe("ListArchivedQueryHandler", () => {
         {
           id: OLDER,
           title: "Export the rate card",
+          flowName: null,
           repoName: "platform",
           sessionCount: 1,
           documentCount: null,
@@ -134,7 +136,7 @@ describe("ListArchivedQueryHandler", () => {
 
       await expect(
         bed.queries.execute(new ListArchivedQuery()),
-      ).resolves.toEqual({ tasks: [], sessions: [] });
+      ).resolves.toEqual({ tasks: [], flowConversations: [], sessions: [] });
     });
   });
 });

@@ -1,5 +1,6 @@
 import type { FlowProblemDetail, ProblemPlace, SourceLine } from "@repo/sdk";
 import { CircleAlert } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { PageSection } from "~/components/app-shell/page";
 import { Card } from "~/components/ui/card";
@@ -96,7 +97,13 @@ function Where({
   ));
 }
 
-export function FlowProblem({ problem }: { problem: FlowProblemDetail }) {
+export function FlowProblem({
+  problem,
+  fix = null,
+}: {
+  problem: FlowProblemDetail;
+  fix?: ReactNode;
+}) {
   const [file = ""] = problem.files;
   return (
     <PageSection title="Problem">
@@ -116,9 +123,12 @@ export function FlowProblem({ problem }: { problem: FlowProblemDetail }) {
         {problem.place !== null && (
           <Excerpt file={file} place={problem.place} />
         )}
-        <p className="border-t border-destructive/20 px-3 py-2 text-note-muted">
-          {problem.files.length > 1 ? DELETE_ONE : FIX_THE_FILE}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-destructive/20 px-3 py-2">
+          <p className="text-note-muted">
+            {problem.files.length > 1 ? DELETE_ONE : FIX_THE_FILE}
+          </p>
+          {fix}
+        </div>
       </Card>
     </PageSection>
   );

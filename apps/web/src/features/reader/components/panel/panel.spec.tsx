@@ -212,7 +212,10 @@ function openPanel(query = "", task: Task = TASK) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  queryClient.setQueryData(taskListQuery().queryKey, { tasks: [task] });
+  queryClient.setQueryData(taskListQuery().queryKey, {
+    tasks: [task],
+    flowConversations: [],
+  });
   queryClient.setQueryDefaults(["document"], { staleTime: Infinity });
   const rootRoute = createRootRoute({
     component: () => (

@@ -7,8 +7,14 @@ import type {
   Task,
 } from "@repo/sdk";
 import type { ShortcutId } from "@repo/sdk/electron-bridge";
+import type { ArchivedFlowConversation } from "@repo/sdk/task";
 import type { NavigateOptions, RegisteredRouter } from "@tanstack/react-router";
-import { Folder, type LucideIcon, SquareTerminal } from "lucide-react";
+import {
+  Folder,
+  type LucideIcon,
+  SquareTerminal,
+  Workflow,
+} from "lucide-react";
 
 import type { SpaceChoices } from "~/features/command-menu/lib/switch-source";
 import type { CopyChoice } from "~/hooks/use-document-copy";
@@ -97,6 +103,7 @@ type PlaceRow = TaskRow | SessionRow;
 
 type ArchivedRow =
   | { kind: "task"; task: ArchivedTask }
+  | { kind: "conversation"; conversation: ArchivedFlowConversation }
   | { kind: "session"; session: ArchivedSession };
 
 type RowsOfTask = {
@@ -109,6 +116,12 @@ type TaskSources = {
   sessions: Source<SessionRow>;
   byTaskId: ReadonlyMap<string, RowsOfTask>;
 };
+
+const ARCHIVED_ICONS = {
+  task: Folder,
+  conversation: Workflow,
+  session: SquareTerminal,
+} as const satisfies Record<ArchivedRow["kind"], LucideIcon>;
 
 const RECENT_SHOWN = 4;
 
@@ -376,6 +389,10 @@ function archivedRowsOf(archived: ArchivedList): readonly ArchivedRow[] {
   }
   const rows: readonly ArchivedRow[] = [
     ...archived.tasks.map((task) => ({ kind: "task" as const, task })),
+    ...archived.flowConversations.map((conversation) => ({
+      kind: "conversation" as const,
+      conversation,
+    })),
     ...archived.sessions.map((session) => ({
       kind: "session" as const,
       session,
@@ -386,15 +403,32 @@ function archivedRowsOf(archived: ArchivedList): readonly ArchivedRow[] {
 }
 
 function archivedCandidate(row: ArchivedRow): Candidate {
-  return row.kind === "task"
-    ? { name: row.task.title, context: null }
-    : { name: row.session.title, context: row.session.taskTitle };
+  switch (row.kind) {
+    case "task":
+      return { name: row.task.title, context: null };
+    case "conversation":
+      return {
+        name: row.conversation.request,
+        context: `/${row.conversation.flowName}`,
+      };
+    case "session":
+      return { name: row.session.title, context: row.session.taskTitle };
+  }
+}
+
+function archivedOf(row: ArchivedRow): { id: string; archivedAt: string } {
+  switch (row.kind) {
+    case "task":
+      return row.task;
+    case "conversation":
+      return row.conversation;
+    case "session":
+      return row.session;
+  }
 }
 
 function archivedActivity(row: ArchivedRow): number {
-  return Date.parse(
-    row.kind === "task" ? row.task.archivedAt : row.session.archivedAt,
-  );
+  return Date.parse(archivedOf(row).archivedAt);
 }
 
 function presentArchived({
@@ -402,19 +436,16 @@ function presentArchived({
   nameMarks,
   contextMarks,
 }: Hit<ArchivedRow>): MenuItem {
-  const { id, title } = row.kind === "task" ? row.task : row.session;
+  const { name, context } = archivedCandidate(row);
   return {
-    id: `archived:${row.kind}:${id}`,
-    icon: row.kind === "task" ? Folder : SquareTerminal,
-    name: { text: title, marks: nameMarks },
-    context:
-      row.kind === "task"
-        ? null
-        : { text: row.session.taskTitle, marks: contextMarks },
+    id: `archived:${row.kind}:${archivedOf(row).id}`,
+    icon: ARCHIVED_ICONS[row.kind],
+    name: { text: name, marks: nameMarks },
+    context: context === null ? null : { text: context, marks: contextMarks },
     end: { kind: "note", text: "Archived" },
     disabled: false,
     faded: true,
-    run: ({ go }) => go({ to: "/archived", search: { aq: title } }),
+    run: ({ go }) => go({ to: "/archived", search: { aq: name } }),
   };
 }
 

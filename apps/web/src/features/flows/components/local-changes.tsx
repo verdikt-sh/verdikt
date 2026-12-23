@@ -2,7 +2,6 @@ import type { FlowDetail, LocalChanges, LocalFile } from "@repo/sdk";
 import { useState } from "react";
 
 import { useDiscardLocal } from "~/api/flow.mutations";
-import { useFlowChanges } from "~/api/flow.queries";
 import { PageSection } from "~/components/app-shell/page";
 import { ConfirmDialog } from "~/components/confirm-dialog";
 import { ScriptLines } from "~/components/script-lines";
@@ -12,14 +11,12 @@ import {
   SegmentedControl,
   SegmentedControlItem,
 } from "~/components/ui/segmented-control";
+import { FixWithClaude } from "~/features/flows/components/fix-with-claude";
 import {
-  ComparisonGraph,
+  BaseComparison,
   FlowChangesState,
-  OpenSessionLink,
 } from "~/features/flows/components/flow-changes";
 import { FlowProblem } from "~/features/flows/components/flow-problem";
-import { useNow } from "~/hooks/use-now";
-import { formatAgo } from "~/lib/date-format";
 import { baseRefLabel } from "~/lib/flow-change";
 import { hasLocalCopy } from "~/lib/flow-launch-from";
 import { stepCountOf } from "~/lib/flow-node";
@@ -107,32 +104,13 @@ function ChangesGraph({ flow }: { flow: FlowDetail }) {
   return (
     <div className="px-4 pb-3">
       <FlowChangesState flowId={flow.id}>
-        {(changes) => (
-          <ComparisonGraph flowId={flow.id} changes={changes} side="base" />
-        )}
+        {(changes) => <BaseComparison flowId={flow.id} changes={changes} />}
       </FlowChangesState>
     </div>
   );
 }
 
-function LastChangeLine({ flowId }: { flowId: string }) {
-  const now = useNow().getTime();
-  const last = useFlowChanges(flowId).changes?.lastChange ?? null;
-  if (last === null) {
-    return null;
-  }
-  return (
-    <>
-      <p className="mr-auto text-note-muted">
-        From the last Change this flow ·{" "}
-        {formatAgo(now - Date.parse(last.askedAt))}
-      </p>
-      <OpenSessionLink last={last} />
-    </>
-  );
-}
-
-export function DiscardLocalButton({
+function DiscardLocalButton({
   flow,
   label,
 }: {
@@ -228,7 +206,6 @@ export function LocalChangesCard({ flow }: { flow: FlowDetail }) {
           shown !== undefined && <FileDiff file={shown} />
         )}
         <div className="flex flex-wrap items-center justify-end gap-2 px-4 py-3">
-          <LastChangeLine flowId={flow.id} />
           {hasLocalCopy(flow) && (
             <DiscardLocalButton flow={flow} label="Discard local changes" />
           )}
@@ -236,7 +213,12 @@ export function LocalChangesCard({ flow }: { flow: FlowDetail }) {
       </Card>
       {changes.problemDetail !== null && (
         <div className="mt-4">
-          <FlowProblem problem={changes.problemDetail} />
+          <FlowProblem
+            problem={changes.problemDetail}
+            fix={
+              <FixWithClaude flowId={flow.id} problem={changes.problemDetail} />
+            }
+          />
         </div>
       )}
     </PageSection>

@@ -52,7 +52,10 @@ async function renderOnceIdle(): Promise<void> {
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
   const queryClient = new QueryClient();
-  queryClient.setQueryData(taskListQuery().queryKey, { tasks: [] });
+  queryClient.setQueryData(taskListQuery().queryKey, {
+    tasks: [],
+    flowConversations: [],
+  });
   render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

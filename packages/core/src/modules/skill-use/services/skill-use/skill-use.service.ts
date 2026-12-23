@@ -134,7 +134,7 @@ export class SkillUseService implements IEventHandler<Heard> {
   }
 
   private async repoOf(taskId: string): Promise<RepoOf | null> {
-    const place = await this.worktrees.placeOf(taskId);
+    const place = await this.worktrees.repoPlaceOf(taskId);
     if (place === null) {
       return null;
     }

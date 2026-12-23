@@ -11,7 +11,6 @@ import {
   listedItemSchema,
   localCopySchema,
   localDiscardedSchema,
-  newFlowReadSchema,
   prepareFlowInputSchema,
   runAgainInputSchema,
   runAgainTargetSchema,
@@ -56,7 +55,7 @@ import {
   flowChangesReadSchema,
   type flowChangesSchema,
   type flowStepEdgeSchema,
-  type lastFlowChangeSchema,
+  flowChangesInputSchema,
   flowStepSchema,
 } from "./flow-step.js";
 import { startSignInSchema } from "./mcp-server.contract.js";
@@ -290,6 +289,7 @@ export const flowInputSchema = z.strictObject({
 export const flowDetailSchema = flowSummarySchema.extend({
   source: flowSourceSchema.nullable(),
   localChanges: localChangesSchema.nullable(),
+  deletable: z.boolean(),
   label: z.string(),
   path: z.string(),
   defaults: flowDefaultsSchema,
@@ -345,6 +345,8 @@ export const flowTrustedSchema = z.strictObject({
   trusted: z.number().int().nonnegative(),
 });
 
+export const flowDoneSchema = z.null();
+
 export const flowContract = {
   list: oc.input(listFlowsInputSchema).output(flowListSchema),
   run: oc.input(flowRunInputSchema).output(flowRunReadSchema),
@@ -379,9 +381,8 @@ export const flowContract = {
   prepare: oc.input(prepareFlowInputSchema).output(startCheckSchema),
   discardLocal: oc.input(flowIdInputSchema).output(localDiscardedSchema),
   createFile: oc.input(createFlowFileInputSchema).output(flowFileCreatedSchema),
-  newFlow: oc.input(flowIdInputSchema).output(newFlowReadSchema),
-  changes: oc.input(flowIdInputSchema).output(flowChangesReadSchema),
-  discardNew: oc.input(flowIdInputSchema).output(localDiscardedSchema),
+  changes: oc.input(flowChangesInputSchema).output(flowChangesReadSchema),
+  delete: oc.input(flowIdInputSchema).output(flowDoneSchema),
   trust: oc.input(trustFlowInputSchema).output(flowTrustedSchema),
   suggest: oc.input(suggestInputSchema).output(flowSuggestedSchema),
   trustSuggest: oc.input(trustSuggestInputSchema).output(suggestTrustedSchema),
@@ -462,6 +463,7 @@ export type StepRerun = z.infer<typeof stepRerunSchema>;
 export type FlowChanges = z.infer<typeof flowChangesSchema>;
 export type FlowChangesRead = z.infer<typeof flowChangesReadSchema>;
 export type FlowComparison = z.infer<typeof flowComparisonSchema>;
-export type LastFlowChange = z.infer<typeof lastFlowChangeSchema>;
+export type FlowChangesInput = z.infer<typeof flowChangesInputSchema>;
+export type FlowDone = z.infer<typeof flowDoneSchema>;
 export type ChangedStep = z.infer<typeof changedStepSchema>;
 export type ChangedEdge = z.infer<typeof changedEdgeSchema>;

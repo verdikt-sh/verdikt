@@ -336,7 +336,7 @@ export class ArchiveService implements OnApplicationBootstrap {
   }
 
   private async repoRootOf(taskId: string): Promise<string | null> {
-    const place = await this.worktrees.placeOf(taskId);
+    const place = await this.worktrees.repoPlaceOf(taskId);
     if (place === null) {
       return null;
     }

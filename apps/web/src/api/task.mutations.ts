@@ -56,11 +56,10 @@ export function useCreateTask() {
           session,
         }),
       apply: (list: TaskList, task) => ({
+        ...list,
         tasks: [creatingTask(task), ...list.tasks],
       }),
-      revert: (list, { input }) => ({
-        tasks: list.tasks.filter((task) => task.id !== input.id),
-      }),
+      revert: (list, { input }) => withoutTask(list, input.id),
     }),
   );
 }

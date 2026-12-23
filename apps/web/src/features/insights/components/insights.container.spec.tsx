@@ -283,7 +283,13 @@ const EVERYTHING: InsightsFrictionsInput = {
   search: "",
 };
 
-const NO_LOAD = { tasks: [], repos: [], byVersion: [], byCommit: [] };
+const NO_LOAD = {
+  tasks: [],
+  repos: [],
+  byVersion: [],
+  byCommit: [],
+  flowConversations: [],
+};
 
 const LOAD: InsightsLoad = {
   sharing: [
@@ -780,7 +786,11 @@ it("says one conversation per task in the singular, and nothing without a task",
     await screen.findByText("1 conversation per task"),
   ).toBeInTheDocument();
 
-  host.conversations.mockResolvedValue({ ...CONVERSATIONS, tasks: 0 });
+  host.conversations.mockResolvedValue({
+    ...CONVERSATIONS,
+    tasks: 0,
+    flowConversations: [],
+  });
   await choose(/^Period/, "Last year");
 
   await waitFor(() => {

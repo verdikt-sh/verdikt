@@ -125,6 +125,7 @@ function taskList(sessions: readonly string[]): TaskList {
         state: "open",
       },
     ],
+    flowConversations: [],
   } as unknown as TaskList;
 }
 
@@ -530,7 +531,10 @@ it("closes a comment's banner when its task is archived or deleted", async () =>
   );
 
   act(() => {
-    queryClient.setQueryData(taskListQuery().queryKey, { tasks: [] });
+    queryClient.setQueryData(taskListQuery().queryKey, {
+      tasks: [],
+      flowConversations: [],
+    });
   });
 
   await vi.waitFor(() => {
@@ -623,6 +627,7 @@ it("opens a session in the space of its task", async () => {
   const list = taskList([SESSION]);
   queryClient.setQueryData(taskListQuery().queryKey, {
     tasks: list.tasks.map((task) => ({ ...task, orgId: NORTHWIND })),
+    flowConversations: [],
   });
   arrive(notification({ title: "Reply" }));
 

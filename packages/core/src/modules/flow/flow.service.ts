@@ -9,6 +9,7 @@ import {
   FLOW_RUN_REPOSITORY,
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
+import type { FlowTarget } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.types";
 import type {
   FlowLaunch,
   FrozenScript,
@@ -27,16 +28,15 @@ import {
   type LaunchableFlows,
   type WatchCatalogOptions,
 } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
+import { FlowChangesService } from "@repo/core/modules/flow/services/flow-changes/flow-changes.service";
 import {
-  type FlowChangeAsked,
-  FlowChangesService,
-  type FlowChangeTarget,
-} from "@repo/core/modules/flow/services/flow-changes/flow-changes.service";
+  type FlowConversationStart,
+  type FlowConversationView,
+  FlowConversationsService,
+} from "@repo/core/modules/flow/services/flow-conversations/flow-conversations.service";
 import { FlowLaunchService } from "@repo/core/modules/flow/services/flow-launch/flow-launch.service";
 import {
-  type NewFlowAsked,
   FlowNewService,
-  type NewFlowTarget,
   type NewFlowTargetInput,
 } from "@repo/core/modules/flow/services/flow-new/flow-new.service";
 import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
@@ -119,6 +119,7 @@ import {
   SessionService,
 } from "@repo/core/modules/session/session.service";
 
+export { FLOW_FORMAT } from "@repo/core/modules/flow/domain/flow/flow-format.catalog";
 export { LANE_GONE } from "@repo/core/modules/flow/domain/flow/lane-failure.catalog";
 export type {
   KeepRule,
@@ -129,6 +130,12 @@ export type {
   VariantSetAside,
   VariantsReady,
 } from "@repo/core/modules/flow/domain/flow/variant.types";
+export type { FlowConversationPurpose } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.aggregate";
+export type {
+  FlowCopySource,
+  FlowTarget,
+} from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.types";
+export type { FlowConversationView } from "@repo/core/modules/flow/services/flow-conversations/flow-conversations.service";
 export type { VariantOutcomeInput } from "@repo/core/modules/flow/services/flow-variant-step/flow-variant-step.service";
 export type {
   Flow,
@@ -212,6 +219,7 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly answers: FlowStepAnswerService,
     private readonly newFlows: FlowNewService,
     private readonly flowChanges: FlowChangesService,
+    private readonly flowConversations: FlowConversationsService,
     private readonly stepTests: FlowStepTestService,
     private readonly handover: FlowStepHandoverService,
     private readonly sessionStarts: FlowSessionStartService,
@@ -251,26 +259,32 @@ export class FlowService implements OnApplicationBootstrap {
     return this.catalog.launchable(repoId, "base");
   }
 
-  public changeTargetOf(id: string): Promise<FlowChangeTarget> {
+  public changeTargetOf(id: string): Promise<FlowTarget> {
     return this.flowChanges.targetOf(id);
   }
 
-  public newTargetOf(input: NewFlowTargetInput): Promise<NewFlowTarget> {
+  public newTargetOf(input: NewFlowTargetInput): Promise<FlowTarget> {
     return this.newFlows.targetOf(input);
   }
 
-  public newFlowAsked(input: NewFlowAsked): Promise<void> {
-    return this.newFlows.asked(input);
+  public conversationFolderReady(target: FlowTarget): Promise<void> {
+    return this.flowConversations.folderReady(target);
   }
 
-  public flowChangeAsked(input: FlowChangeAsked): Promise<void> {
-    return this.flowChanges.asked(input);
+  public conversationStarted(start: FlowConversationStart): Promise<void> {
+    return this.flowConversations.started(start);
   }
 
-  public async editTaskIds(): Promise<ReadonlySet<string>> {
-    const asked = [this.flowChanges, this.newFlows];
-    const ids = await Promise.all(asked.map((each) => each.askedTaskIds()));
-    return new Set(ids.flat());
+  public personalFolder(): string {
+    return this.flowConversations.personalFolder();
+  }
+
+  public conversations(): Promise<FlowConversationView[]> {
+    return this.flowConversations.all();
+  }
+
+  public conversationOf(taskId: string): Promise<FlowConversationView | null> {
+    return this.flowConversations.of(taskId);
   }
 
   public stepAddition(): StepAddition {
@@ -318,6 +332,12 @@ export class FlowService implements OnApplicationBootstrap {
 
   public run(sessionId: string): Promise<FlowRunView | null> {
     return this.reads.run(sessionId);
+  }
+
+  public flowNamesOf(
+    taskIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    return this.reads.flowNamesOf(taskIds);
   }
 
   public taskRuns(taskIds: readonly string[]): Promise<TaskRunView[]> {

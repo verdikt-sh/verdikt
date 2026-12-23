@@ -107,7 +107,10 @@ describe("the repos and the real tasks over the host router", () => {
 
   it("lists no repo and no task at first", async () => {
     await expect(client.repo.list()).resolves.toEqual({ repos: [] });
-    await expect(client.task.list()).resolves.toEqual({ tasks: [] });
+    await expect(client.task.list()).resolves.toEqual({
+      tasks: [],
+      flowConversations: [],
+    });
   });
 
   it("adds the repo of the folder picked, and lists it afterwards", async () => {
@@ -178,7 +181,10 @@ describe("the repos and the real tasks over the host router", () => {
       },
       state: "on",
     });
-    await expect(client.task.list()).resolves.toEqual({ tasks: [task] });
+    await expect(client.task.list()).resolves.toEqual({
+      tasks: [task],
+      flowConversations: [],
+    });
   });
 
   it("renames a task in a repo, by the rule of a task's title, and keeps its branch", async () => {
@@ -201,6 +207,7 @@ describe("the repos and the real tasks over the host router", () => {
 
     await expect(client.task.list()).resolves.toEqual({
       tasks: [{ ...task, title: "Fix the login on Safari" }],
+      flowConversations: [],
     });
   });
 
@@ -218,10 +225,14 @@ describe("the repos and the real tasks over the host router", () => {
     await expect(client.task.pin({ taskId: TASK_ID })).resolves.toBeNull();
     await expect(client.task.list()).resolves.toEqual({
       tasks: [{ ...task, pinned: true }],
+      flowConversations: [],
     });
 
     await expect(client.task.unpin({ taskId: TASK_ID })).resolves.toBeNull();
-    await expect(client.task.list()).resolves.toEqual({ tasks: [task] });
+    await expect(client.task.list()).resolves.toEqual({
+      tasks: [task],
+      flowConversations: [],
+    });
 
     const unknown = await safe(
       client.task.pin({ taskId: "0190a3c2-7b1e-7c00-8000-0000000000ff" }),
@@ -249,6 +260,7 @@ describe("the repos and the real tasks over the host router", () => {
     }));
     await expect(client.task.list()).resolves.toEqual({
       tasks: [{ ...task, state: "off", sessions: sessionsOff }],
+      flowConversations: [],
     });
 
     await expect(
@@ -256,6 +268,7 @@ describe("the repos and the real tasks over the host router", () => {
     ).resolves.toBeNull();
     await expect(client.task.list()).resolves.toEqual({
       tasks: [{ ...task, sessions: sessionsOff }],
+      flowConversations: [],
     });
   });
 
@@ -312,7 +325,10 @@ describe("the repos and the real tasks over the host router", () => {
     expect(asError(notV7.error).code).toBe("BAD_REQUEST");
     expect(asError(blank.error).code).toBe("BAD_REQUEST");
     expect(asError(gone.error).code).toBe("REPO.GONE");
-    await expect(client.task.list()).resolves.toEqual({ tasks: [] });
+    await expect(client.task.list()).resolves.toEqual({
+      tasks: [],
+      flowConversations: [],
+    });
   });
 
   it("lists the documents of a task, the most recently written first, its initial prompt among them", async () => {
