@@ -6,9 +6,16 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
-import { Toaster as Sonner, toast } from "sonner";
+import { Toaster as Sonner, toast, useSonner } from "sonner";
 
 import { Button } from "~/components/ui/button";
+import { useClearPlace } from "~/hooks/use-clear-place";
+
+const EDGE_PX = 16;
+
+const PEEK_PX = 14;
+
+const VISIBLE_TOASTS = 3;
 
 const ICONS = {
   success: <CircleCheck className="size-4 text-success" />,
@@ -21,11 +28,36 @@ const ICONS = {
   close: <X className="size-3" />,
 };
 
+function readToasts() {
+  const list = document.querySelector<HTMLElement>("[data-sonner-toaster]");
+  const front = list?.querySelector<HTMLElement>('[data-front="true"]');
+  if (list === null || front === null || front === undefined) {
+    return null;
+  }
+  const behind = list.querySelectorAll('[data-visible="true"]').length - 1;
+  return {
+    element: list,
+    size: {
+      width: front.offsetWidth,
+      height: front.offsetHeight + Math.max(0, behind) * PEEK_PX,
+    },
+    held: front.dataset.expanded === "true",
+  };
+}
+
 function Toaster() {
+  const { toasts } = useSonner();
+  const { x, y } = useClearPlace({
+    shown: toasts.length > 0,
+    corner: "bottom-right",
+    edge: EDGE_PX,
+    read: readToasts,
+  });
   return (
     <Sonner
       position="bottom-right"
-      offset={16}
+      offset={{ bottom: EDGE_PX + y, right: EDGE_PX + x }}
+      visibleToasts={VISIBLE_TOASTS}
       duration={6000}
       theme="light"
       hotkey={[]}

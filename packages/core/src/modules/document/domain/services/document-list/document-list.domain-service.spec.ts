@@ -61,6 +61,38 @@ describe("DocumentListDomainService", () => {
       });
     });
 
+    it.each([
+      {
+        table: "a table with its outer pipes",
+        source:
+          "# Stores\n\nWe compared two.\n\n| # | Store | **Cost** |\n|---|:-----|-----:|\n| 1 | [Redis](https://redis.io) | 3 \\| 4 |\n| 2 | Memory | |\n\nMemory wins.",
+        excerpt:
+          "We compared two. # · Store · Cost · 1 · Redis · 3 | 4 · 2 · Memory Memory wins.",
+      },
+      {
+        table: "a table without its outer pipes",
+        source: "# Stores\r\nStore | Cost\r\n--- | ---\r\nRedis | 3",
+        excerpt: "Store · Cost · Redis · 3",
+      },
+      {
+        table: "a quoted table",
+        source: "# Stores\n> | Store |\n> |---|\n> | Redis |",
+        excerpt: "Store · Redis",
+      },
+      {
+        table: "a pipe outside a table",
+        source: "# Stores\nRun `ls | wc` first.",
+        excerpt: "Run ls | wc first.",
+      },
+      {
+        table: "a table in a code block",
+        source: "# Stores\n```\n| a |\n|---|\n```\nAfter",
+        excerpt: "After",
+      },
+    ])("reads the cells of $table as text", ({ source, excerpt }) => {
+      expect(read("notes.md", source)).toEqual({ title: "Stores", excerpt });
+    });
+
     it("is titled by its file name when it has no heading, and its excerpt starts at the top", () => {
       expect(read("notes.md", "Just a thought,\nover two lines.")).toEqual({
         title: "notes.md",
