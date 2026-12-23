@@ -27,6 +27,7 @@ import {
 import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const COMMIT = "abc1234def5678abc1234def5678abc1234def56";
 const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
 const CHECK = "#!/bin/sh\nexit 0\n";
 const SHIP = "#!/bin/sh\necho ship\n";
@@ -99,10 +100,11 @@ describe("FlowRunAgainService", () => {
 
   async function shipped(
     end: "success" | "failed" = "success",
+    from: "base" | "local" = "base",
   ): Promise<string> {
     await createFlowTask(bed, {
       inputs: null,
-      from: "base",
+      from,
       orgId: null,
       id: TASK_ID,
       prompt: "/shipped",
@@ -337,6 +339,33 @@ describe("FlowRunAgainService", () => {
     });
     expect(scriptSteps[2]?.props.script.path).toBe("scripts/tag.sh");
     await expect(inWorktree("scripts/tag.sh")).resolves.toBe(SHIP_FIXED);
+  });
+
+  it("compares with the version the earlier run came from until another is asked", async () => {
+    bed.git.addRepository({ root: FLOW_BED_ROOT, originHead: "origin/main" });
+    bed.git.commitBase({
+      root: FLOW_BED_ROOT,
+      commit: COMMIT,
+      tree: {
+        ".verdikt/flows/shipped.yaml": SHIPPED,
+        "scripts/check.sh": CHECK,
+        "scripts/ship.sh": SHIP,
+      },
+    });
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "shipped", text: `${SHIPPED}# mine\n` },
+    ]);
+    const local = await shipped("success", "local");
+
+    const compared = async (from: "base" | "local" | null) => {
+      const view = await bed.queries.execute(
+        new GetRunAgainQuery({ runId: local, from }),
+      );
+      return [view.from, view.source?.kind];
+    };
+
+    await expect(compared(null)).resolves.toEqual(["local", "working-tree"]);
+    await expect(compared("base")).resolves.toEqual(["base", "base"]);
   });
 
   it("refuses a run again whose script the task's branch holds as a link, saying why", async () => {

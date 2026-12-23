@@ -16,12 +16,13 @@ export class GetRunAgainQueryHandler implements IQueryHandler<GetRunAgainQuery> 
   ) {}
 
   public async execute({
-    props: { runId, from },
+    props: { runId, from: asked },
   }: GetRunAgainQuery): Promise<GetRunAgainResult> {
     const run = await this.again.earlier(runId);
+    const from = this.again.fromOf(run, asked);
     const launch = await this.flows.expand(
       await this.again.expandOf(run, { from, goal: null }),
     );
-    return this.again.view(run, launch);
+    return this.again.view(run, { launch, from });
   }
 }

@@ -15,16 +15,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog";
+import { formatCount } from "~/lib/format";
 import { messageOf } from "~/lib/messages";
 import {
   againNoteOf,
   againSummaryOf,
+  comparedWithOf,
   launchRefusalOf,
   runNumberLabel,
 } from "~/lib/run-again";
 
 export const WORKTREE_STAYS =
-  "The worktree stays as it is: kept steps are not redone, and the other scripts run as the branch of this task has them.";
+  "The worktree stays as it is, and kept steps are not redone. A script you changed in this task keeps your change.";
 
 type RunAgainDialogProps = {
   runId: string;
@@ -47,7 +49,7 @@ export function RunAgainDialog({
       ? document.activeElement
       : null,
   );
-  const [from, setFrom] = useState<LaunchFrom>("base");
+  const [from, setFrom] = useState<LaunchFrom | null>(null);
   const { view } = useRunAgainView(runId, from);
   const refusal = startRefusalOf(view, earlier);
   return (
@@ -79,11 +81,7 @@ export function RunAgainDialog({
         <DialogBody>
           <div className="flex flex-col gap-4">
             {view === null ? null : (
-              <AgainRunFrom
-                flowId={view.flowId}
-                from={from}
-                onChange={setFrom}
-              />
+              <AgainComparedWith view={view} from={from} onChange={setFrom} />
             )}
             {view === null ? null : (
               <ol aria-label="Steps of run" className="flex flex-col">
@@ -126,7 +124,7 @@ export function RunAgainDialog({
             aria-disabled={starting ? true : undefined}
             onClick={() => {
               if (view !== null && refusal === null && !starting) {
-                onStart(from);
+                onStart(from ?? view.from);
               }
             }}
           >
@@ -145,23 +143,36 @@ function startRefusalOf(
   if (view === null) return null;
   const refusal = launchRefusalOf(view);
   if (refusal !== null) return refusal;
-  return view.unchanged
-    ? messageOf("FLOW.RUN_AGAIN_UNCHANGED", { run: runNumberLabel(earlier) })
-        .text
-    : null;
+  if (!view.unchanged) return null;
+  return view.rows.some(
+    ({ reason }) => reason === "changed" || reason === "new",
+  )
+    ? messageOf("FLOW.RUN_AGAIN_NOT_REACHED", {
+        run: `Run ${formatCount(earlier)}`,
+      }).text
+    : messageOf("FLOW.RUN_AGAIN_UNCHANGED", { run: runNumberLabel(earlier) })
+        .text;
 }
 
-export function AgainRunFrom({
-  flowId,
+export function AgainComparedWith({
+  view,
   from,
   onChange,
 }: {
-  flowId: string;
-  from: LaunchFrom;
+  view: RunAgainView;
+  from: LaunchFrom | null;
   onChange: (from: LaunchFrom) => void;
 }) {
-  const { flow } = useFlow(flowId);
-  return flow === null ? null : (
-    <RunFrom flow={flow} from={from} onChange={onChange} />
+  const { flow } = useFlow(view.flowId);
+  if (view.flowGone) return null;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p className="text-note-muted">
+        Compared with <span className="font-mono">{comparedWithOf(view)}</span>
+      </p>
+      {flow === null ? null : (
+        <RunFrom flow={flow} from={from ?? view.from} onChange={onChange} />
+      )}
+    </div>
   );
 }

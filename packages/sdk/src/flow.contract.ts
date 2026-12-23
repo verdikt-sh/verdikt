@@ -13,8 +13,9 @@ import {
   localDiscardedSchema,
   newFlowReadSchema,
   prepareFlowInputSchema,
+  flowLevelSchema,
   runAgainInputSchema,
-  runAgainTargetSchema,
+  runAgainPreviewSchema,
   runAgainViewSchema,
 } from "./flow-local.js";
 import {
@@ -70,8 +71,6 @@ import {
   taskOutputSchema,
   trustSuggestInputSchema,
 } from "./script.contract.js";
-
-export const flowLevelSchema = z.enum(["organisation", "project", "personal"]);
 
 export const flowPermissionSchema = z.enum([
   "default",
@@ -363,7 +362,7 @@ export const flowContract = {
   restartRun: oc.input(restartRunInputSchema).output(stepRerunSchema),
   pauseRun: oc.input(runInputSchema).output(stepHandledSchema),
   resumeRun: oc.input(runInputSchema).output(stepRerunSchema),
-  runAgainView: oc.input(runAgainTargetSchema).output(runAgainViewSchema),
+  runAgainView: oc.input(runAgainPreviewSchema).output(runAgainViewSchema),
   runAgain: oc.input(runAgainInputSchema).output(stepRerunSchema),
   prepareAgain: oc.input(runAgainInputSchema).output(startCheckSchema),
   trustAgain: oc.input(trustRunAgainInputSchema).output(flowTrustedSchema),

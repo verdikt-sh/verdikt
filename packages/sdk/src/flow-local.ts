@@ -41,7 +41,11 @@ export const flowSourceSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("working-tree") }),
 ]);
 
-export const launchFromSchema = z.enum(["base", "local"]).default("base");
+export const flowLevelSchema = z.enum(["organisation", "project", "personal"]);
+
+const flowVersionSchema = z.enum(["base", "local"]);
+
+export const launchFromSchema = flowVersionSchema.default("base");
 
 export const localCopySchema = z.strictObject({
   files: z.number().int().positive(),
@@ -115,9 +119,14 @@ export const prepareFlowInputSchema = z.object({
   taskId: z.uuid().nullable().default(null),
 });
 
-export const runAgainTargetSchema = z.object({
+const runAgainTargetSchema = z.object({
   runId: z.string().min(1),
   from: launchFromSchema,
+});
+
+export const runAgainPreviewSchema = z.object({
+  runId: z.string().min(1),
+  from: flowVersionSchema.nullable().default(null),
 });
 
 const itemValueSchema = z.union([
@@ -180,6 +189,9 @@ export const runAgainViewSchema = z.strictObject({
   flowId: z.string(),
   flowName: z.string(),
   number: z.number().int().positive(),
+  from: flowVersionSchema,
+  level: flowLevelSchema,
+  source: flowSourceSchema.nullable(),
   commitBefore: z.string().nullable(),
   commitAfter: z.string().nullable(),
   refused: z.string().nullable(),
@@ -208,7 +220,7 @@ export type AbAgain = z.infer<typeof abAgainSchema>;
 export type AbAgainView = z.infer<typeof abAgainViewSchema>;
 export type CheckedVariant = z.infer<typeof checkedVariantSchema>;
 export type RunAgainInput = z.infer<typeof runAgainInputSchema>;
-export type RunAgainTarget = z.infer<typeof runAgainTargetSchema>;
+export type RunAgainPreview = z.infer<typeof runAgainPreviewSchema>;
 export type RunAgainView = z.infer<typeof runAgainViewSchema>;
 export type ProblemPlace = z.infer<typeof problemPlaceSchema>;
 export type SourceLine = z.infer<typeof sourceLineSchema>;

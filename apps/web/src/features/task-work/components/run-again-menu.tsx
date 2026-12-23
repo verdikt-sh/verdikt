@@ -12,7 +12,7 @@ export function RunAgainItems({
   runId: string;
   onPick: (kind: "ab" | "modified") => void;
 }) {
-  const { view } = useRunAgainView(runId, "base");
+  const { view } = useRunAgainView(runId, null);
   return (
     <>
       {view?.ab ? (

@@ -7,12 +7,12 @@ import {
 import { PrepareFlowQuery } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query";
 import type {
   RunAgainInput,
-  RunAgainTarget,
+  RunAgainPreview,
   RunAgainView,
   TrustRunAgainInput,
 } from "@repo/sdk";
 
-export function toGetRunAgainQuery(input: RunAgainTarget): GetRunAgainQuery {
+export function toGetRunAgainQuery(input: RunAgainPreview): GetRunAgainQuery {
   return new GetRunAgainQuery({ runId: input.runId, from: input.from });
 }
 
@@ -22,6 +22,9 @@ export function toRunAgainView(read: GetRunAgainResult): RunAgainView {
     flowId: read.flowId,
     flowName: read.flowName,
     number: read.number,
+    from: read.from,
+    level: read.level,
+    source: read.source,
     commitBefore: read.commitBefore,
     commitAfter: read.commitAfter,
     refused: read.refused,

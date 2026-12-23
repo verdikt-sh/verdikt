@@ -12,6 +12,7 @@ import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-r
 import { FlowNotFoundException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type {
   FlowLaunch,
+  FlowLaunchFrom,
   FlowSnapshot,
   FlowSource,
   SnapshotSkillStep,
@@ -91,6 +92,13 @@ export class FlowRunAgainService {
     return run;
   }
 
+  public fromOf(
+    run: FlowRunAggregate,
+    asked: FlowLaunchFrom | null,
+  ): FlowLaunchFrom {
+    return asked ?? (run.source?.kind === "working-tree" ? "local" : "base");
+  }
+
   public async startOf(target: FlowStartTarget): Promise<ExpandInput> {
     return "runId" in target
       ? this.expandOf(await this.earlier(target.runId), {
@@ -138,7 +146,7 @@ export class FlowRunAgainService {
 
   public async view(
     run: FlowRunAggregate,
-    launch: FlowLaunch | null,
+    { launch, from }: { launch: FlowLaunch | null; from: FlowLaunchFrom },
   ): Promise<RunAgainView> {
     const target = this.again.abOf(run);
     const plan = launch === null ? null : this.again.modified(run, launch.flow);
@@ -147,6 +155,9 @@ export class FlowRunAgainService {
       flowId: this.catalog.idOf(run.ref),
       flowName: run.snapshot.name,
       number: await this.nextNumberOf(run),
+      from,
+      level: run.ref.level,
+      source: launch?.source ?? null,
       commitBefore: commitOf(run.source),
       commitAfter: launch === null ? null : commitOf(launch.source),
       refused: launch === null ? null : refusalOf(launch),

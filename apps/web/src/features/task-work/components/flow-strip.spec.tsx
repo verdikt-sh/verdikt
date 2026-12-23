@@ -139,7 +139,7 @@ const host = vi.hoisted(() => ({
     vi.fn<
       (input: {
         runId: string;
-        from?: string | undefined;
+        from?: string | null | undefined;
       }) => Promise<RunAgainView>
     >(),
   prepare: vi.fn<(input: unknown) => Promise<StartCheck>>(),
@@ -1899,6 +1899,9 @@ const AGAIN: RunAgainView = {
   flowId: "project:/code:ship",
   flowName: "ship",
   number: 2,
+  from: "base",
+  level: "project",
+  source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5" },
   commitBefore: "a1b2c3d",
   commitAfter: "a1b2c3d",
   refused: null,
@@ -2108,8 +2111,17 @@ it("shows which steps a run again keeps and runs again, and starts it from the b
     "reviewruns againcomes after a step that runs again",
   ]);
   expect(
-    within(dialog).getByText(/The worktree stays as it is/u),
+    within(dialog).getByText(
+      "The worktree stays as it is, and kept steps are not redone. A script you changed in this task keeps your change.",
+    ),
   ).toBeInTheDocument();
+  expect(host.runAgainView).toHaveBeenCalledWith({
+    runId: "run-1",
+    from: null,
+  });
+  expect(within(dialog).getByText(/^Compared with/u)).toHaveTextContent(
+    "Compared with origin/main · a1b2c3d",
+  );
   fireEvent.click(within(dialog).getByRole("button", { name: "Start run 2" }));
 
   await vi.waitFor(() => {
@@ -2290,7 +2302,11 @@ it("goes back to the steps of the run again when its script is not trusted", asy
 it("offers no start when nothing changed since the earlier run", async () => {
   host.run.mockResolvedValue(overRun());
   listsOverRun();
-  host.runAgainView.mockResolvedValue({ ...AGAIN, unchanged: true });
+  host.runAgainView.mockResolvedValue({
+    ...AGAIN,
+    unchanged: true,
+    rows: [{ stepId: "research", kept: true, reason: "unchanged" }],
+  });
   renderStrip();
   await openMenu();
   fireEvent.click(

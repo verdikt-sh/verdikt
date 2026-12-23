@@ -319,7 +319,7 @@ export function taskRunsQuery(taskIds: readonly string[]) {
   });
 }
 
-export function runAgainQuery(runId: string, from: LaunchFrom) {
+export function runAgainQuery(runId: string, from: LaunchFrom | null) {
   const input = { runId, from };
   return queryOptions({
     queryKey: orpc.flow.runAgainView.queryKey({ input }),

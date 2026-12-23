@@ -153,7 +153,7 @@ export function useFlowRunStep({
 
 export function useRunAgainView(
   runId: string,
-  from: LaunchFrom,
+  from: LaunchFrom | null,
 ): { view: RunAgainView | null; failed: boolean } {
   const query = useQuery({
     ...runAgainQuery(runId, from),

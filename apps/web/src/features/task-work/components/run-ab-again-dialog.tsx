@@ -1,4 +1,4 @@
-import type { AbAgain, AbAgainView, LaunchFrom } from "@repo/sdk";
+import type { AbAgain, AbAgainView, LaunchFrom, RunAgainView } from "@repo/sdk";
 import { useRef, useState } from "react";
 
 import { useRunAgainView } from "~/api/flow.queries";
@@ -24,7 +24,7 @@ import {
 } from "~/components/ui/select";
 import { VariantTable } from "~/components/variant-table";
 import {
-  AgainRunFrom,
+  AgainComparedWith,
   WORKTREE_STAYS,
 } from "~/features/task-work/components/run-again-dialog";
 import { useVariantRows } from "~/hooks/use-variant-rows";
@@ -62,7 +62,7 @@ export function RunAbAgainDialog({
       ? document.activeElement
       : null,
   );
-  const [from, setFrom] = useState<LaunchFrom>("base");
+  const [from, setFrom] = useState<LaunchFrom | null>(null);
   const { view } = useRunAgainView(runId, from);
   const ab = view?.ab ?? null;
   return (
@@ -105,15 +105,15 @@ export function RunAbAgainDialog({
             key={ab.stepId}
             ab={ab}
             earlier={earlier}
+            view={view}
             from={from}
-            flowId={view.flowId}
             sameCommit={view.commitBefore === view.commitAfter}
             refused={launchRefusalOf(view)}
             starting={starting}
             cancel={cancel}
             onFrom={setFrom}
             onStart={(chosen) => {
-              onStart(from, chosen);
+              onStart(from ?? view.from, chosen);
             }}
           />
         )}
@@ -134,8 +134,8 @@ export function RunAbAgainDialog({
 function AbForm({
   ab,
   earlier,
+  view,
   from,
-  flowId,
   sameCommit,
   refused,
   starting,
@@ -145,8 +145,8 @@ function AbForm({
 }: {
   ab: AbAgainView;
   earlier: number;
-  from: LaunchFrom;
-  flowId: string;
+  view: RunAgainView;
+  from: LaunchFrom | null;
   sameCommit: boolean;
   refused: string | null;
   starting: boolean;
@@ -166,7 +166,7 @@ function AbForm({
     <>
       <DialogBody>
         <div className="flex flex-col gap-4">
-          <AgainRunFrom flowId={flowId} from={from} onChange={onFrom} />
+          <AgainComparedWith view={view} from={from} onChange={onFrom} />
           {ab.goal === "" ? null : (
             <Field>
               <FieldLabel htmlFor="ab-again-goal">Goal</FieldLabel>
