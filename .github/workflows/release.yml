@@ -106,9 +106,11 @@ jobs:
         # copies the native modules pnpm installed for the machine it runs on.
         # A Debian package names x64 amd64.
         target:
+          # macos-14, the standard arm64 runner, since no macos-15 arm64
+          # runner was handed out on 2026-12-23.
           - platform: macOS
             arch: arm64
-            runner: macos-15
+            runner: macos-14
             downloads: Verdikt-*-arm64.dmg Verdikt-*-arm64.zip
           - platform: macOS
             arch: x64
