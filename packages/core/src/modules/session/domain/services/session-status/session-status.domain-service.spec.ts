@@ -37,6 +37,7 @@ function fresh(status: SessionStatus = "idle"): LiveStatus {
     pending: [],
     tools: [],
     endAnnounced: false,
+    starting: false,
   };
 }
 
@@ -575,12 +576,41 @@ describe("SessionStatusDomainService", () => {
         pending: [{ toolUseId: null, agentId: null }],
         tools: [tool("a")],
         endAnnounced: true,
+        starting: false,
       };
 
-      expect(replay([{ kind: "started" }], failed)).toEqual(fresh());
+      expect(replay([{ kind: "started" }], failed)).toEqual({
+        ...fresh(),
+        starting: true,
+      });
       expect(statusAfter([{ kind: "started" }], fresh("unread"))).toBe(
         "unread",
       );
+    });
+  });
+
+  describe("a claude that has not started yet", () => {
+    it("needs input while it is blocked, and is idle once it went on", () => {
+      expect(statusAfter([{ kind: "started" }, { kind: "blocked" }])).toBe(
+        "needs-input",
+      );
+      expect(
+        statusAfter([
+          { kind: "started" },
+          { kind: "blocked" },
+          { kind: "went-on" },
+        ]),
+      ).toBe("idle");
+    });
+
+    it("is one no more once a hook reported, whatever it says next", () => {
+      expect(
+        statusAfter([
+          { kind: "started" },
+          report("UserPromptSubmit"),
+          { kind: "blocked" },
+        ]),
+      ).toBe("working");
     });
   });
 
