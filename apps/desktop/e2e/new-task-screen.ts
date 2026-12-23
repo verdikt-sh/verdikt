@@ -65,7 +65,7 @@ export function prompt(page: Page): Locator {
 }
 
 export function continueWithoutFlow(page: Page): Locator {
-  return page.getByRole("button", { name: /^Continue without a flow/u });
+  return page.getByRole("link", { name: /^Continue without a flow/u });
 }
 
 export function flowOption(page: Page, name: string): Locator {

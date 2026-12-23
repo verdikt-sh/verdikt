@@ -5,9 +5,8 @@ import { type ReactNode, useId, useState } from "react";
 import { useClaudeModels } from "~/api/claude-code.queries";
 import { FlowGraphFrame } from "~/components/flow-graph-frame";
 import { PlacedBox } from "~/components/placed-box";
-import { Button, buttonVariants } from "~/components/ui/button";
+import { Button } from "~/components/ui/button";
 import type { FormValues } from "~/features/new-task/lib/flow-form";
-import { cn } from "~/lib/cn";
 import { flowGraph } from "~/lib/flow-graph";
 import {
   routesOf,
@@ -166,42 +165,83 @@ function StepsList({ flow, values = NO_VALUES }: Omit<FlowStepsProps, "view">) {
   );
 }
 
-function StepsGraph({ steps }: { steps: readonly FlowStep[] }) {
+function StepBox({
+  step,
+  picked,
+  onPick,
+}: {
+  step: FlowStep;
+  picked: boolean;
+  onPick: () => void;
+}) {
+  return (
+    <Button
+      variant="graph-box"
+      size="graph-node"
+      data-step={step.id}
+      aria-pressed={picked}
+      onClick={onPick}
+    >
+      <span className="min-w-0 truncate font-mono text-item">
+        {stepNameOf(step)}
+      </span>
+      <span className="truncate text-detail-muted">
+        {STEP_KINDS[step.kind]}
+      </span>
+    </Button>
+  );
+}
+
+function StepsGraph({
+  flow: { steps, defaults },
+}: Pick<FlowStepsProps, "flow">) {
+  const id = useId();
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const picked = steps.find((step) => step.id === pickedId) ?? null;
   const graph = flowGraph(
-    steps.map(({ id, next }) => ({
-      id,
+    steps.map(({ id: stepId, next }) => ({
+      id: stepId,
       next: next.map((edge) => ({ ...edge, taken: false })),
     })),
   );
   return (
-    <FlowGraphFrame graph={graph} focusOnShow={false} look="bare">
-      {graph.nodes.map((box, index) => {
-        const step = steps[index];
-        return step === undefined ? null : (
-          <PlacedBox key={box.id} box={box}>
-            <span
-              data-step={step.id}
-              className={cn(
-                buttonVariants({ variant: "graph-box", size: "graph-node" }),
-              )}
-            >
-              <span className="min-w-0 truncate font-mono text-item">
-                {stepNameOf(step)}
-              </span>
-              <span className="truncate text-detail-muted">
-                {STEP_KINDS[step.kind]}
-              </span>
-            </span>
-          </PlacedBox>
-        );
-      })}
-    </FlowGraphFrame>
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="min-h-0 flex-1">
+        <FlowGraphFrame graph={graph} focusOnShow={false} look="bare">
+          {graph.nodes.map((box, index) => {
+            const step = steps[index];
+            return step === undefined ? null : (
+              <PlacedBox key={box.id} box={box}>
+                <StepBox
+                  step={step}
+                  picked={step.id === pickedId}
+                  onPick={() => {
+                    setPickedId(step.id === pickedId ? null : step.id);
+                  }}
+                />
+              </PlacedBox>
+            );
+          })}
+        </FlowGraphFrame>
+      </div>
+      {picked !== null && (
+        <section
+          aria-label={`Step ${stepNameOf(picked)}`}
+          className="max-h-2/5 shrink-0 overflow-y-auto border-t"
+        >
+          <p className="truncate pt-3 pl-9.5 font-mono text-item">
+            {stepNameOf(picked)}
+          </p>
+          <StepDetail id={id} step={picked} defaults={defaults} />
+        </section>
+      )}
+    </div>
   );
 }
 
 export function FlowSteps({ flow, view, ...props }: FlowStepsProps) {
   return view === "graph" ? (
-    <StepsGraph steps={flow.steps} />
+    <StepsGraph flow={flow} />
   ) : (
     <StepsList flow={flow} {...props} />
   );

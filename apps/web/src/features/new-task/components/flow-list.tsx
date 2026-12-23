@@ -25,7 +25,7 @@ import type { FlowPick } from "~/features/new-task/hooks/use-flow-pick";
 import { usePickKeys } from "~/features/new-task/hooks/use-pick-keys";
 import { stepCountOf } from "~/lib/flow-node";
 import { MESSAGES } from "~/lib/messages";
-import { NO_FLOW, NO_FLOW_NAME } from "~/lib/new-task-search";
+import { NO_FLOW, NO_FLOW_NAME, NO_FLOW_SUMMARY } from "~/lib/new-task-search";
 
 function FlowOption({
   id,
@@ -153,9 +153,7 @@ export function FlowList({ list }: { list: FlowPick }) {
             }}
           >
             <span className="text-item">{NO_FLOW_NAME}</span>
-            <span className="truncate text-note-muted">
-              A plain session with Claude.
-            </span>
+            <span className="truncate text-note-muted">{NO_FLOW_SUMMARY}</span>
           </PickListOption>
         )}
         {flows.length > 0 && (

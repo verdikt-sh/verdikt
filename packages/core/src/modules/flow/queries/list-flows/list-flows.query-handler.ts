@@ -28,7 +28,7 @@ export class ListFlowsQueryHandler implements IQueryHandler<ListFlowsQuery> {
           level: ref.level,
           repoPath: ref.repoPath,
           stepCount: definition?.steps.length ?? 0,
-          onCheckout: definition?.task === false,
+          onCheckout: definition?.onCheckout === true,
           launchable: problem === null,
           problem:
             problem === null ? null : new FlowProblemVO(problem).summary(),

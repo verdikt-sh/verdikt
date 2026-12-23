@@ -1,9 +1,10 @@
 import type { FlowDetail, FlowSummary, LaunchFrom } from "@repo/sdk";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useState } from "react";
 
 import { useFlow } from "~/api/flow.queries";
 import { useFlowStart } from "~/features/new-task/hooks/use-flow-start";
 import { useFlowsFrom } from "~/features/new-task/hooks/use-flows-from";
+import { useHeldPress } from "~/features/new-task/hooks/use-held-press";
 import { NO_FILL } from "~/features/new-task/stores/flow-fills";
 import { launchFromOf, launchProblemOf } from "~/lib/flow-launch-from";
 import { filteredFlows } from "~/lib/flows-from";
@@ -31,7 +32,9 @@ export type FlowPick = {
   picked: string | null;
   choose: (row: string) => void;
   move: (by: number) => void;
+  repo: string;
   open: () => void;
+  remember: () => void;
   launch: () => void;
 };
 
@@ -59,28 +62,6 @@ function pickedOf(
   return loading
     ? null
     : (rows.find((row) => row !== NO_FLOW) ?? rows[0] ?? null);
-}
-
-function useOnceRead(
-  { row, loading }: { row: string | null; loading: boolean },
-  act: () => void,
-): { hold: () => void; drop: () => void } {
-  const [held, setHeld] = useState<string | null>(null);
-  const due = held !== null && held === row && !loading;
-  const actOnHeld = useEffectEvent(act);
-  useEffect(() => {
-    if (due) {
-      actOnHeld();
-    }
-  }, [due]);
-  return {
-    hold: () => {
-      setHeld(row);
-    },
-    drop: () => {
-      setHeld(null);
-    },
-  };
 }
 
 function isBlocked(flow: FlowDetail | null, from: LaunchFrom): boolean {
@@ -119,13 +100,18 @@ export function useFlowPick({ pick, starting, onOpen, onLaunch }: Picking): {
   const picked = pickedOf(rows, { wanted, loading: read.loading });
   const summary = flows.find(({ id }) => id === picked) ?? null;
   const { detail, from, onFrom } = usePreviewed(summary);
-  const { startOf } = useFlowStart(summary?.id ?? "");
+  const { startOf, loading } = useFlowStart(summary?.id ?? "");
+  const repo = read.chosen.repo?.id ?? "";
   const blocked = isBlocked(detail.flow, from);
+
+  const remember = (): void => {
+    read.choose(read.from);
+  };
 
   const open = (): void => {
     if (picked !== null && !blocked) {
-      read.choose(read.from);
-      onOpen({ id: picked, from, repo: read.chosen.repo?.id ?? "" });
+      remember();
+      onOpen({ id: picked, from, repo });
     }
   };
 
@@ -138,17 +124,15 @@ export function useFlowPick({ pick, starting, onOpen, onLaunch }: Picking): {
     if (start === null) {
       open();
     } else if (!starting) {
-      read.choose(read.from);
+      remember();
       onLaunch(start);
     }
   };
 
-  const press = useOnceRead({ row: picked, loading: detail.loading }, launch);
-
-  const want = (row: string): void => {
-    press.drop();
-    setWanted(row);
-  };
+  const pressLaunch = useHeldPress(
+    { on: picked, loading: detail.loading || loading },
+    launch,
+  );
 
   return {
     list: {
@@ -157,22 +141,24 @@ export function useFlowPick({ pick, starting, onOpen, onLaunch }: Picking): {
       type: (text) => {
         setTyped(text);
         if (text.trim() !== "") {
-          want(filteredFlows(read.flows, text)[0]?.id ?? "");
+          setWanted(filteredFlows(read.flows, text)[0]?.id ?? "");
         }
       },
       flows,
       rows,
       picked,
-      choose: want,
+      choose: setWanted,
       move: (by) => {
         const at = picked === null ? -1 : rows.indexOf(picked);
         const next = rows[Math.min(Math.max(at + by, 0), rows.length - 1)];
         if (next !== undefined) {
-          want(next);
+          setWanted(next);
         }
       },
+      repo,
       open,
-      launch: detail.loading ? press.hold : launch,
+      remember,
+      launch: pressLaunch,
     },
     previewed: summary === null ? null : { summary, detail, from, onFrom },
   };

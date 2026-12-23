@@ -39,7 +39,7 @@ const SHIP: FlowDefinition = {
   effort: null,
   permissions: null,
   keep: null,
-  task: true,
+  onCheckout: false,
   requires: [],
   steps: [
     {
@@ -973,6 +973,7 @@ describe("FlowExpansionDomainService", () => {
       taskTitle: null,
       permissionMode: "accept-edits",
       requires: [],
+      onCheckout: false,
       flow: {
         name: "ship",
         skills: ["implement"],

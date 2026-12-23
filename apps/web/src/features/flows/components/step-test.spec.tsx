@@ -318,6 +318,14 @@ it("opens and closes the panel with Test, running nothing", async () => {
   expect(host.testStep).not.toHaveBeenCalled();
 });
 
+it("says that a test could not be read, and lets it be tried again", async () => {
+  host.prepare.mockRejectedValue(new Error("offline"));
+  await openTest();
+
+  expect(await screen.findByText("This test could not start.")).toBeVisible();
+  expect(screen.getByRole("button", { name: /^Run test/u })).toBeEnabled();
+});
+
 it("closes the panel on Esc, then leaves the page on the next one", async () => {
   const card = await openTest();
 

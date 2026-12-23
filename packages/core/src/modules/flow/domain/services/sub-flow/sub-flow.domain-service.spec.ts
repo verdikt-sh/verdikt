@@ -92,7 +92,7 @@ function flowOf(
     effort: null,
     permissions: null,
     keep: null,
-    task: true,
+    onCheckout: false,
     inputs: [],
     requires: [],
     steps,

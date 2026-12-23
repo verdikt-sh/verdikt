@@ -1,7 +1,10 @@
 import type { FlowDetail, LaunchFrom } from "@repo/sdk";
+import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 
 import { ErrorLine } from "~/components/error-line";
 import { RunFrom } from "~/components/run-from";
+import { RunsWhere } from "~/components/runs-where";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
 import { Kbd } from "~/components/ui/kbd";
@@ -39,47 +42,86 @@ type FlowChoiceProps = {
   onLaunch: (start: NewTask) => void;
 };
 
-type Actions = { starting: boolean; onOpen: () => void; onLaunch: () => void };
+type Opening = {
+  to: OpenedFlow;
+  onOpen: () => void;
+};
+
+type Launching = { starting: boolean; onLaunch: () => void };
+
+function ContinueLink({
+  opening: { to, onOpen },
+  children,
+}: {
+  opening: Opening;
+  children: ReactNode;
+}) {
+  return (
+    <Button size="sm" className="ml-auto max-w-full min-w-0 shrink-0" asChild>
+      <Link
+        to="/new-task"
+        search={{ flow: to.id, from: to.from, repo: to.repo }}
+        onClick={onOpen}
+      >
+        <span className="truncate">{children}</span>
+        <Kbd tone="on-primary">↵</Kbd>
+      </Link>
+    </Button>
+  );
+}
 
 function PickedAction({
   flow,
-  from,
-  actions: { starting, onOpen, onLaunch },
+  opening,
+  launching: { starting, onLaunch },
 }: {
   flow: FlowDetail;
-  from: LaunchFrom;
-  actions: Actions;
+  opening: Opening;
+  launching: Launching;
 }) {
+  const { from } = opening.to;
   const problem = launchProblemOf(flow, from);
-  const direct = launchesFromList(flow);
+  if (problem !== null) {
+    return (
+      <>
+        <ErrorLine id="flow-launch-problem" text={problem} />
+        <Button
+          size="sm"
+          className="ml-auto max-w-full min-w-0 shrink-0"
+          disabled
+        >
+          <span className="truncate">{continueLabelOf(flow, from)}</span>
+        </Button>
+      </>
+    );
+  }
+  if (!launchesFromList(flow)) {
+    return (
+      <>
+        <AsksFor flow={flow} />
+        <ContinueLink opening={opening}>
+          {continueLabelOf(flow, from)}
+        </ContinueLink>
+      </>
+    );
+  }
   return (
     <>
-      {problem === null ? (
-        <AsksFor flow={flow} />
-      ) : (
-        <ErrorLine id="flow-launch-problem" text={problem} />
-      )}
+      {flow.onCheckout ? <RunsWhere onCheckout /> : <AsksFor flow={flow} />}
       <Button
         size="sm"
-        className="ml-auto max-w-full min-w-0 shrink-0"
-        disabled={problem !== null}
+        className="ml-auto shrink-0"
         aria-disabled={starting ? true : undefined}
-        onClick={direct ? onLaunch : onOpen}
+        onClick={onLaunch}
       >
-        <span className="truncate">
-          {direct ? "Launch" : continueLabelOf(flow, from)}
-        </span>
-        {direct ? (
-          <ShortcutHint id="confirm" tone="on-primary" className="ml-0.5" />
-        ) : (
-          <Kbd tone="on-primary">↵</Kbd>
-        )}
+        Launch
+        <ShortcutHint id="confirm" tone="on-primary" className="ml-0.5" />
       </Button>
     </>
   );
 }
 
-function NoFlowPane({ onOpen }: { onOpen: () => void }) {
+function NoFlowPane({ opening }: { opening: Opening }) {
   return (
     <LaunchPane
       label="Preview"
@@ -89,10 +131,7 @@ function NoFlowPane({ onOpen }: { onOpen: () => void }) {
         </PaneHeader>
       }
       footer={
-        <Button size="sm" className="ml-auto" onClick={onOpen}>
-          Continue without a flow
-          <Kbd tone="on-primary">↵</Kbd>
-        </Button>
+        <ContinueLink opening={opening}>Continue without a flow</ContinueLink>
       }
     >
       {null}
@@ -108,19 +147,27 @@ function FlowPreview({
     onFrom,
   },
   shown,
-  actions,
+  opening,
+  launching,
 }: {
   previewed: PreviewedFlow;
   shown: ShownView;
-  actions: Actions;
+  opening: Opening;
+  launching: Launching;
 }) {
   return (
     <LaunchPane
       label="Preview"
       header={<FlowPaneHeader flow={flow ?? summary} shown={shown} />}
       footer={
-        flow !== null && (
-          <PickedAction flow={flow} from={from} actions={actions} />
+        flow === null ? (
+          loading && (
+            <ContinueLink opening={opening}>
+              {continueLabelOf(summary, from)}
+            </ContinueLink>
+          )
+        ) : (
+          <PickedAction flow={flow} opening={opening} launching={launching} />
         )
       }
     >
@@ -147,6 +194,10 @@ export function FlowChoice({
 }: FlowChoiceProps) {
   const { list, previewed } = useFlowPick({ pick, starting, onOpen, onLaunch });
   useConfirm(list.launch, list.picked !== null);
+  const openingOf = (id: string, from: LaunchFrom): Opening => ({
+    to: { id, from, repo: list.repo },
+    onOpen: list.remember,
+  });
   return (
     <LaunchFrame
       split="list"
@@ -158,10 +209,13 @@ export function FlowChoice({
         <FlowPreview
           previewed={previewed}
           shown={shown}
-          actions={{ starting, onOpen: list.open, onLaunch: list.launch }}
+          opening={openingOf(previewed.summary.id, previewed.from)}
+          launching={{ starting, onLaunch: list.launch }}
         />
       )}
-      {list.picked === NO_FLOW && <NoFlowPane onOpen={list.open} />}
+      {list.picked === NO_FLOW && (
+        <NoFlowPane opening={openingOf(NO_FLOW, "base")} />
+      )}
       {list.picked === null && <div className="min-h-0 min-w-0" />}
     </LaunchFrame>
   );

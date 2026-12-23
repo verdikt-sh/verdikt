@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { LAUNCH_TEXT } from "@repo/core/modules/flow/domain/flow/flow.catalog";
+import { LAUNCH_TEXT_PLACEHOLDER } from "@repo/core/modules/flow/domain/flow/flow.catalog";
 import type {
   FlowInput,
   ItemValue,
@@ -75,9 +75,9 @@ function argsOf(step: Step): string | null {
 function takesLaunchText(step: Step): boolean {
   switch (step.kind) {
     case "skill":
-      return step.args?.includes(LAUNCH_TEXT) ?? true;
+      return step.args?.includes(LAUNCH_TEXT_PLACEHOLDER) ?? true;
     case "workflow":
-      return step.args?.includes(LAUNCH_TEXT) ?? false;
+      return step.args?.includes(LAUNCH_TEXT_PLACEHOLDER) ?? false;
     case "flow":
       return step.argument === null;
     case "script":

@@ -48,7 +48,7 @@ type StartPreferences = Pick<
   "model" | "effort" | "permissionMode" | "fastMode"
 >;
 
-type StartChoice = StartPreferences & { offered: boolean };
+export type StartChoice = StartPreferences & { offered: boolean };
 
 const DEFAULT_IN_CLAUDE_CODE = "Default in Claude Code";
 

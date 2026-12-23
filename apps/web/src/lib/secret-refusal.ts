@@ -1,6 +1,8 @@
 import type { SecretRefusal, SecretSet } from "@repo/sdk";
 
-import type { MessageCode } from "~/lib/messages";
+import { formatCount } from "~/lib/format";
+import { type MessageCode, messageOf } from "~/lib/messages";
+import { THIS_DEVICE } from "~/lib/secret-place";
 
 export type SecretNotSet = {
   state: Exclude<SecretSet["state"], "set">;
@@ -26,8 +28,16 @@ export function notSetOf(result: SecretSet): SecretNotSet | null {
     : { state: result.state, refusal: result.refusal };
 }
 
-export function notSetCodeOf(result: SecretNotSet): MessageCode {
+function notSetCodeOf(result: SecretNotSet): MessageCode {
   return result.refusal === null
     ? NOT_SET[result.state]
     : REFUSALS[result.refusal];
+}
+
+export function notSetTextOf(result: SecretNotSet, shortest: number): string {
+  return messageOf(notSetCodeOf(result), {
+    shortest: formatCount(shortest),
+    device: THIS_DEVICE.device,
+    keyring: THIS_DEVICE.keyring,
+  }).text;
 }

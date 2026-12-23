@@ -1,6 +1,7 @@
 export type ArchiveCode =
   | "ARCHIVED.NOT_LOADED"
   | "TASK.ARCHIVED"
+  | "TASK.CHECKOUT_ARCHIVED"
   | "TASK.ARCHIVE_INCOMPLETE"
   | "TASK.CHECKOUT_ARCHIVE_INCOMPLETE"
   | "TASK.NOT_ARCHIVED"
@@ -15,6 +16,7 @@ export type ArchiveCode =
   | "RESTORE.LOCKED_BY_OTHER"
   | "RESTORE.INTERRUPTED"
   | "RESTORE.UNKNOWN"
+  | "RESTORE.CHECKOUT_UNKNOWN"
   | "RESTORE.TASK"
   | "RESTORE.CHECKOUT_TASK"
   | "RESTORE.WORKTREE"
@@ -36,6 +38,11 @@ export const ARCHIVE_MESSAGES = {
   "TASK.ARCHIVED": {
     text: "Task archived",
     detail: "{title} · the branch is kept",
+    action: "Undo",
+  },
+  "TASK.CHECKOUT_ARCHIVED": {
+    text: "Task archived",
+    detail: "{title} · your checkout is kept as it is",
     action: "Undo",
   },
   "TASK.ARCHIVE_INCOMPLETE": {
@@ -87,6 +94,7 @@ export const ARCHIVE_MESSAGES = {
     text: "Verdikt stopped before this step finished.",
   },
   "RESTORE.UNKNOWN": { text: "Git refused to recreate the worktree." },
+  "RESTORE.CHECKOUT_UNKNOWN": { text: "This step could not finish." },
   "RESTORE.TASK": {
     text: "Restoring the task",
     detail:

@@ -326,6 +326,13 @@ function openNewTask({
   );
   return {
     leave: unmount,
+    readFlows: (read: FlowSummary[]) => {
+      act(() => {
+        queryClient.setQueryData(flowListQuery(PLATFORM.id).queryKey, {
+          flows: read,
+        });
+      });
+    },
     readShip: (read: FlowDetail) => {
       act(() => {
         queryClient.setQueryData(flowQuery(SHIP_ID).queryKey, read);
@@ -362,7 +369,7 @@ it("shows only No flow when the source has no flow, and stays on the list", asyn
   const list = await screen.findByRole("listbox", { name: "Flows" });
   expect(within(list).getAllByRole("option")).toHaveLength(1);
   expect(
-    await screen.findByRole("button", { name: /^Continue without a flow/u }),
+    await screen.findByRole("link", { name: /^Continue without a flow/u }),
   ).toBeVisible();
 });
 
@@ -437,7 +444,7 @@ it("comes back from No flow to the list on Esc, No flow picked and the prompt ke
 
 it("comes back from a flow to the list on Esc while typing, the flow picked and its values kept", async () => {
   openNewTask();
-  await screen.findByRole("button", { name: /^Continue with \/ship/u });
+  await screen.findByRole("link", { name: /^Continue with \/ship/u });
   fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
   const goal = await screen.findByLabelText(/^Goal/u);
   expect(goal).toHaveFocus();
@@ -527,6 +534,116 @@ it("forgets a ⌘↵ that came before the flow was read once another row is pick
   expect(host.prepare).not.toHaveBeenCalled();
 });
 
+it("says that a flow launched from the list runs in the checkout", async () => {
+  openNewTask({ detail: { ...READY_SHIP, onCheckout: true } });
+
+  expect(await screen.findByRole("button", { name: /^Launch/u })).toBeVisible();
+  expect(
+    screen.getByText("Runs in your checkout, with no worktree."),
+  ).toBeVisible();
+});
+
+it("keeps the action in its place while the flow is read, and opens the form from it", async () => {
+  const view = openNewTask({ detail: null });
+
+  fireEvent.click(
+    await screen.findByRole("link", { name: /^Continue with \/ship/u }),
+  );
+
+  await vi.waitFor(() => {
+    expect(view.search()).toMatchObject({ flow: SHIP_ID });
+  });
+});
+
+it("holds a ⌘↵ of the form until the flows of the repository are read", async () => {
+  const view = openNewTask({
+    loading: true,
+    detail: READY_SHIP,
+    at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}`,
+  });
+  await screen.findByText("Ready to launch");
+
+  pressConfirm();
+  expect(host.prepare).not.toHaveBeenCalled();
+  view.readFlows([SHIP_SUMMARY]);
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledOnce();
+  });
+});
+
+it("puts the cursor on the picked option of a first field that is a choice", async () => {
+  const [goal] = SHIP.inputs;
+  if (goal === undefined) {
+    throw new Error("SHIP has no input");
+  }
+  openNewTask({
+    detail: {
+      ...SHIP,
+      inputs: [
+        {
+          ...goal,
+          types: ["choice"],
+          options: ["low", "high"],
+          default: "high",
+        },
+      ],
+    },
+    at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}`,
+  });
+
+  expect(await screen.findByRole("radio", { name: "high" })).toHaveFocus();
+});
+
+it("starts nothing once the form was left with Esc while the launch was being checked", async () => {
+  const prepared = Promise.withResolvers<unknown>();
+  host.prepare.mockReturnValue(prepared.promise);
+  await openShip();
+  const goal = screen.getByLabelText(/^Goal/u);
+  fireEvent.change(goal, { target: { value: "Fix the login" } });
+  pressConfirm();
+  await vi.waitFor(() => {
+    expect(host.prepare).toHaveBeenCalled();
+  });
+
+  fireEvent.keyDown(goal, { key: "Escape", code: "Escape" });
+  await screen.findByRole("listbox", { name: "Flows" });
+  await act(async () => {
+    prepared.resolve({
+      refused: null,
+      missing: [],
+      secrets: [],
+      signIns: [],
+      questions: [],
+    });
+    await prepared.promise;
+  });
+
+  expect(host.create).not.toHaveBeenCalled();
+  expect(screen.getByRole("listbox", { name: "Flows" })).toBeVisible();
+});
+
+it("shows what a step does when it is clicked, in the list and in the graph", async () => {
+  openNewTask({
+    detail: {
+      ...READY_SHIP,
+      steps: READY_SHIP.steps.map((step) => ({
+        ...step,
+        args: `Do ${step.id}`,
+      })),
+    },
+  });
+  const steps = within(await screen.findByRole("region", { name: "Preview" }));
+
+  fireEvent.click(steps.getByRole("button", { name: /plan/u }));
+  expect(steps.getAllByText("Do plan").length).toBeGreaterThan(1);
+
+  fireEvent.click(steps.getByRole("button", { name: "Graph" }));
+  expect(steps.queryByText("Do build")).not.toBeInTheDocument();
+  fireEvent.click(steps.getByRole("button", { name: /build/u }));
+  expect(steps.getByText("Do build")).toBeVisible();
+});
+
 it("opens a flow that asks for nothing on ↵, ready to launch with the focus on Launch", async () => {
   openNewTask({ detail: READY_SHIP });
   await screen.findByRole("button", { name: /^Launch/u });
@@ -540,7 +657,7 @@ it("opens a flow that asks for nothing on ↵, ready to launch with the focus on
 
 it("sends a flow that asks for text to its form on ⌘↵ in the list", async () => {
   openNewTask({ detail: TEXT_SHIP });
-  await screen.findByRole("button", { name: /^Continue with \/ship/u });
+  await screen.findByRole("link", { name: /^Continue with \/ship/u });
 
   pressConfirm();
 
@@ -573,7 +690,7 @@ it("previews the flow picked and continues to its form", async () => {
   });
 
   fireEvent.click(
-    await screen.findByRole("button", { name: /^Continue with \/ship/u }),
+    await screen.findByRole("link", { name: /^Continue with \/ship/u }),
   );
 
   expect(
@@ -588,7 +705,7 @@ it("previews a flow card on a click, and continues to its form only on ↵", asy
   fireEvent.click(await screen.findByRole("option", { name: /^\/ship/u }));
 
   expect(
-    await screen.findByRole("button", { name: /^Continue with \/ship/u }),
+    await screen.findByRole("link", { name: /^Continue with \/ship/u }),
   ).toBeVisible();
   expect(view.search()).toMatchObject({ flow: "" });
 
@@ -629,7 +746,7 @@ it("runs a flow from its base ref unless the checkout's branch is picked, then c
   });
   expect(base).toHaveAttribute("aria-current", "page");
   expect(
-    screen.getByRole("button", { name: /^Continue with \/ship/u }),
+    screen.getByRole("link", { name: /^Continue with \/ship/u }),
   ).toBeVisible();
 
   fireEvent.click(
@@ -641,7 +758,7 @@ it("runs a flow from its base ref unless the checkout's branch is picked, then c
     ),
   ).toBeVisible();
   fireEvent.click(
-    screen.getByRole("button", {
+    screen.getByRole("link", {
       name: /^Continue with \/ship from feat\/ship/u,
     }),
   );
@@ -1008,7 +1125,7 @@ it("keeps the repository of a flow in the prompt, from All flows to No flow and 
   await backToAllFlows();
   fireEvent.click(screen.getByRole("option", { name: /^No flow/u }));
   fireEvent.click(
-    await screen.findByRole("button", { name: /^Continue without a flow/u }),
+    await screen.findByRole("link", { name: /^Continue without a flow/u }),
   );
 
   expect(
@@ -1055,14 +1172,14 @@ it.each([
     "its button",
     async () => {
       fireEvent.click(
-        await screen.findByRole("button", { name: /^Continue with \/ship/u }),
+        await screen.findByRole("link", { name: /^Continue with \/ship/u }),
       );
     },
   ],
   [
     "↵",
     async () => {
-      await screen.findByRole("button", { name: /^Continue with \/ship/u });
+      await screen.findByRole("link", { name: /^Continue with \/ship/u });
       fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
     },
   ],
@@ -1106,7 +1223,7 @@ it("lists the flows of the repository a picked flow lives in, whichever reposito
   });
 
   expect(
-    await screen.findByRole("button", { name: /^Continue with \/ship/u }),
+    await screen.findByRole("link", { name: /^Continue with \/ship/u }),
   ).toBeVisible();
   expect(
     screen.getByRole("button", { name: "Flows from: platform" }),

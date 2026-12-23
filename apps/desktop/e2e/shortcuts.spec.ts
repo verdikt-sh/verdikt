@@ -31,7 +31,7 @@ import {
 } from "./key-events.js";
 import { LINUX_TAG, withApp } from "./launch-app.js";
 import { mockupTaskId, mockupTasks } from "./mockup-tasks.js";
-import { heading, NEW_TASK_URL } from "./new-task-screen.js";
+import { flowOption, heading, prompt } from "./new-task-screen.js";
 import type { ScriptRepo } from "./script-tasks.js";
 import { sessionRow } from "./session-screen.js";
 import {
@@ -477,10 +477,10 @@ const ACTIONS: Record<WithTarget, (scene: Scene) => Promise<void>> = {
     await expect(scene.page).toHaveURL(SETTINGS_PAGE);
   },
   close: async ({ app, page }) => {
-    await page.goto(`${APP_URL}new-task`);
-    await expect(heading(page)).toBeVisible();
+    await page.goto(`${APP_URL}new-task?flow=none`);
+    await expect(prompt(page)).toBeFocused();
     await sendKeys(app, ESCAPE);
-    await expect(page).not.toHaveURL(NEW_TASK_URL);
+    await expect(flowOption(page, "No flow")).toBeVisible();
   },
   confirm: async ({ app, page }) => {
     await page.goto(`${APP_URL}settings/editor`);

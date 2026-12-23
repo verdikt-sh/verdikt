@@ -64,7 +64,7 @@ const buttonVariants = cva(
         "graph-node":
           "border-border bg-card text-left font-normal hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60 active:not-aria-[haspopup]:translate-y-0 aria-pressed:ring-2 aria-pressed:ring-ring/60 aria-[current=step]:border-2 aria-[current=step]:border-foreground data-[reached=false]:border-dashed data-[reached=false]:text-muted-foreground data-[tone=success]:border-success/60 data-[tone=warning]:border-warning/60 data-[tone=destructive]:border-destructive/60 data-[change=removed]:border-dashed data-[dimmed=true]:not-aria-pressed:opacity-50",
         "graph-box":
-          "border-foreground/25 bg-muted text-left font-normal text-foreground",
+          "border-foreground/25 bg-muted text-left font-normal text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 active:not-aria-[haspopup]:translate-y-0 aria-pressed:ring-2 aria-pressed:ring-ring/60",
         "output-chip":
           "border-border bg-card font-normal text-foreground hover:bg-muted aria-expanded:bg-muted active:not-aria-[haspopup]:translate-y-0",
         cover:

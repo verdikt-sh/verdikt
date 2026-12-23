@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import { createGitRepo, git } from "./git-repo.js";
 import { withApp } from "./launch-app.js";
@@ -61,6 +61,20 @@ function repoWithScriptFlow(name: string, flow: readonly string[]): string {
   return repo;
 }
 
+function placeOfPanel(page: Page) {
+  return page.evaluate(() => {
+    const panel = document.querySelector("main [data-slot=card]");
+    if (panel === null) {
+      throw new Error("The panel is not on screen.");
+    }
+    const { x, y, width, height } = panel.getBoundingClientRect();
+    const scrolls = [document.documentElement, panel.closest("main")].some(
+      (area) => area !== null && area.scrollHeight > area.clientHeight,
+    );
+    return { x, y, width, height, scrolls };
+  });
+}
+
 test("New task lists the flows of the repository, opens one with ↵, and asks only for the inputs the flow declares", async () => {
   const repo = repoWithShipFlow();
   await withApp(
@@ -84,7 +98,7 @@ test("New task lists the flows of the repository, opens one with ↵, and asks o
       await expect(continueWithoutFlow(page)).toBeVisible();
       await page.keyboard.press("ArrowDown");
       await expect(
-        page.getByRole("button", { name: /^Continue with \/ship-feature/u }),
+        page.getByRole("link", { name: /^Continue with \/ship-feature/u }),
       ).toBeVisible();
       await page.keyboard.press("Enter");
       const form = page.getByRole("form", { name: "Inputs of /ship-feature" });
@@ -103,6 +117,63 @@ test("New task lists the flows of the repository, opens one with ↵, and asks o
 
       await page.keyboard.press("ControlOrMeta+Enter");
       await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}\/sessions\//u);
+    },
+    { env: fakeClaude() },
+  );
+});
+
+test("the panel keeps its place and the page never scrolls, from the list of 36 flows to a form and to No flow, in a large and a small window", async () => {
+  const repo = repoWithShipFlow();
+  for (let at = 1; at < 36; at += 1) {
+    writeFileSync(
+      join(repo, ".verdikt", "flows", `z${String(at)}.yaml`),
+      `description: ${"A long line of text. ".repeat(12)}\n${SHIP.slice(SHIP.indexOf("inputs:"))}\n`,
+    );
+  }
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, repo);
+      for (const [width, height] of [
+        [1440, 900],
+        [720, 480],
+      ] as const) {
+        await app.evaluate(
+          ({ BrowserWindow }, size) => {
+            BrowserWindow.getAllWindows()[0]?.setContentSize(
+              size.width,
+              size.height,
+            );
+          },
+          { width, height },
+        );
+        await expect
+          .poll(() => page.evaluate(() => window.innerWidth))
+          .toBe(width);
+        await pressNewTask(app);
+        await expect(flowOption(page, "/ship-feature")).toBeVisible();
+        const place = await placeOfPanel(page);
+        expect(place.scrolls).toBe(false);
+
+        await page.keyboard.press("ArrowUp");
+        for (let down = 0; down < 36; down += 1) {
+          await page.keyboard.press("ArrowDown");
+        }
+        await expect(flowOption(page, "/z9")).toBeInViewport();
+        expect(await placeOfPanel(page)).toEqual(place);
+
+        await page.keyboard.press("Enter");
+        await expect(page.getByLabel(/^Issue/u)).toBeFocused();
+        expect(await placeOfPanel(page)).toEqual(place);
+
+        await page.keyboard.press("Escape");
+        await flowOption(page, "No flow").click();
+        await page.keyboard.press("Enter");
+        await expect(prompt(page)).toBeFocused();
+        expect(await placeOfPanel(page)).toEqual(place);
+      }
     },
     { env: fakeClaude() },
   );

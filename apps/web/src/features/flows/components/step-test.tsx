@@ -9,6 +9,7 @@ import { Link } from "@tanstack/react-router";
 import { FastForward, X } from "lucide-react";
 import { useId, useState } from "react";
 
+import { ErrorLine } from "~/components/error-line";
 import { FlowScriptsTrustDialog } from "~/components/flow-scripts-trust-dialog";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -252,8 +253,17 @@ export function StepTestPanel({
   onClose,
   className,
 }: StepTestTarget & { onClose: () => void; className?: string }) {
-  const { test, prepared, needsYou, starting, asked, run, trust, cancel } =
-    useStepTestRun({ flowId, stepId });
+  const {
+    test,
+    prepared,
+    notPrepared,
+    needsYou,
+    starting,
+    asked,
+    run,
+    trust,
+    cancel,
+  } = useStepTestRun({ flowId, stepId });
   const [values, setValues] = useState<Record<string, string>>({});
   const close = (): void => {
     onClose();
@@ -300,6 +310,12 @@ export function StepTestPanel({
               }}
             />
           )}
+          {given === null && notPrepared && (
+            <ErrorLine
+              id="step-test-not-prepared"
+              text={MESSAGES["STEP_TEST.NOT_STARTED"].text}
+            />
+          )}
           {needsYou ? (
             <ReviewBox />
           ) : (
@@ -308,7 +324,7 @@ export function StepTestPanel({
           <div className="flex justify-end">
             <Button
               size="sm"
-              disabled={given === null}
+              disabled={given === null && !notPrepared}
               aria-disabled={starting ? true : undefined}
               onClick={() => {
                 run({

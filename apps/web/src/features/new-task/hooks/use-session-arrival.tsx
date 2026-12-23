@@ -1,6 +1,6 @@
 import type { PrepareFlowInput, StartCheck, StepTarget } from "@repo/sdk";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import {
   useFlowSignInSettled,
@@ -46,6 +46,13 @@ export function useSessionArrival(): Arrive {
   const [starting, setStarting] = useState(false);
   const shown = useRef<Asked | null>(null);
   const underWay = useRef<SessionArrival | null>(null);
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
   const setAsked = (next: Asked | null): void => {
     shown.current = next;
     setAskedState(next);
@@ -117,6 +124,10 @@ export function useSessionArrival(): Arrive {
     flow: PrepareFlowInput,
   ): Promise<void> => {
     const check = await prepare.mutateAsync(flow);
+    if (left.current) {
+      arrival.refused.restore();
+      return;
+    }
     if (startsWithQuestion(check)) {
       setAsked({ check, arrival });
       return;

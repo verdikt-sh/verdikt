@@ -5,10 +5,9 @@ import { useSetSecret } from "~/api/secret.mutations";
 import { useShortestSecret } from "~/api/secret.queries";
 import { formatCount } from "~/lib/format";
 import { messageOf } from "~/lib/messages";
-import { THIS_DEVICE } from "~/lib/secret-place";
 import {
-  notSetCodeOf,
   notSetOf,
+  notSetTextOf,
   type SecretNotSet,
 } from "~/lib/secret-refusal";
 
@@ -33,16 +32,6 @@ export function useSecretEntry(asked: readonly StartSecret[]): SecretEntry {
 
   const valueOf = (name: string): string => values[name] ?? "";
 
-  const textOf = (result: SecretNotSet): string =>
-    messageOf(
-      result.refusal === "short" ? "SECRET.TOO_SHORT" : notSetCodeOf(result),
-      {
-        shortest: formatCount(shortest),
-        device: THIS_DEVICE.device,
-        keyring: THIS_DEVICE.keyring,
-      },
-    ).text;
-
   const setOne = async (name: string): Promise<SecretNotSet | null> => {
     try {
       return notSetOf(
@@ -56,13 +45,15 @@ export function useSecretEntry(asked: readonly StartSecret[]): SecretEntry {
   const setAll = async (): Promise<ByName> => {
     const short = asked.filter(({ name }) => valueOf(name).length < shortest);
     if (short.length > 0) {
-      const text = textOf({ state: "refused", refusal: "short" });
+      const text = messageOf("SECRET.TOO_SHORT", {
+        shortest: formatCount(shortest),
+      }).text;
       return Object.fromEntries(short.map(({ name }) => [name, text]));
     }
     for (const { name } of asked) {
       const notSet = await setOne(name);
       if (notSet !== null) {
-        return { [name]: textOf(notSet) };
+        return { [name]: notSetTextOf(notSet, shortest) };
       }
     }
     return {};

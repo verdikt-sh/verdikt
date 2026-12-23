@@ -24,6 +24,6 @@ export const PERSONAL_LABEL = "Personal";
 
 export const ORGANISATION_FLOWS_FOLDER = "flows";
 
-export const LAUNCH_TEXT = "$ARGUMENTS";
+export const LAUNCH_TEXT_PLACEHOLDER = "$ARGUMENTS";
 
 export const FLOW_TOKEN = /^\/(?<name>\S+)(?:\s+(?<argument>[\s\S]*))?$/u;

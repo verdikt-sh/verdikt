@@ -283,7 +283,7 @@ export interface FlowDefaults {
 export interface FlowDefinition extends FlowDefaults {
   version: FlowVersion;
   keep: KeepRule | null;
-  task: boolean;
+  onCheckout: boolean;
   description: string | null;
   title: string | null;
   inputs: FlowInput[];

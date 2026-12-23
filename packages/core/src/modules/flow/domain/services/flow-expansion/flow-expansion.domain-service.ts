@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import {
   FLOW_TOKEN,
-  LAUNCH_TEXT,
+  LAUNCH_TEXT_PLACEHOLDER,
   STEP_DONE_INSTRUCTION,
 } from "@repo/core/modules/flow/domain/flow/flow.catalog";
 import type {
@@ -142,7 +142,7 @@ export class FlowExpansionDomainService {
       ),
       taskTitle: this.taskTitleOf(definition.title, values),
       permissionMode,
-      onCheckout: !definition.task,
+      onCheckout: definition.onCheckout,
       requires: definition.requires,
       refused: binding.kind === "refused" ? binding.reason : null,
     };
@@ -416,7 +416,7 @@ export class FlowExpansionDomainService {
     return args
       .replace(ARGUMENTS_PLACEHOLDER, (placeholder: string) => {
         if (argument !== "") {
-          return placeholder.replace(LAUNCH_TEXT, () => argument);
+          return placeholder.replace(LAUNCH_TEXT_PLACEHOLDER, () => argument);
         }
         return BETWEEN_WORDS.test(placeholder) ? " " : "";
       })

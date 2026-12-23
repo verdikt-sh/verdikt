@@ -18,6 +18,7 @@ vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
     claudeCode: { models: () => new Promise(() => undefined) },
+    flow: { groups: () => new Promise(() => undefined) },
     preference: { get: () => new Promise(() => undefined) },
     repo: { list: () => new Promise(() => undefined) },
     task: {

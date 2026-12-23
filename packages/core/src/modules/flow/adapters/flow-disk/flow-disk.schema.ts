@@ -119,13 +119,13 @@ interface Placing {
 }
 
 function definitionOf(
-  parsed: z.infer<typeof flowSchema>,
+  { task, ...parsed }: z.infer<typeof flowSchema>,
   { document, source }: Placing,
 ): FlowDefinition {
   const steps = (parsed.steps ?? []).map((step, index) =>
     placedStep(step, { index, document, source }),
   );
-  return { ...parsed, steps };
+  return { ...parsed, onCheckout: !task, steps };
 }
 
 function sourceLines(text: string): string[] {

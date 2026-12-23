@@ -1,5 +1,4 @@
 import type { Effort } from "@repo/sdk";
-import { createUuidV7 } from "@repo/sdk/uuid-v7";
 import { useEffect, useRef } from "react";
 
 import { useClaudeModels } from "~/api/claude-code.queries";
@@ -35,6 +34,7 @@ import { useDraft, useDraftActions } from "~/features/new-task/stores/draft";
 import { useConfirm } from "~/hooks/use-confirm";
 import { startChoiceOf, withEffort } from "~/lib/choices";
 import { pathOfFile } from "~/lib/dropped-file";
+import { newTaskOf } from "~/lib/new-task";
 import { NO_FLOW_NAME, PLAIN_SESSION } from "~/lib/new-task-search";
 import { notify, notifySaveRefused } from "~/lib/notify";
 import type { NewTask } from "~/lib/task-cache";
@@ -84,22 +84,10 @@ export function PromptForm({
       return;
     }
     onLaunch(
-      {
-        id: createUuidV7(),
-        prompt,
-        inputs: null,
-        from: "base",
-        repoId: repo.id,
-        repoName: repo.name,
-        orgId: preferences.data?.currentOrganisation ?? null,
-        session: {
-          id: createUuidV7(),
-          model: choice.model,
-          effort: choice.effort,
-          permissionMode: choice.permissionMode,
-          fastMode: choice.fastMode,
-        },
-      },
+      newTaskOf(
+        { prompt, inputs: null, from: "base" },
+        { repo, choice, orgId: preferences.data?.currentOrganisation ?? null },
+      ),
       mayStartAFlow(prompt, flows),
     );
   };

@@ -160,7 +160,7 @@ describe.each([
           effort: null,
           permissions: "auto",
           inputs: [],
-          task: true,
+          onCheckout: false,
           requires: [],
           keep: null,
           steps: [
@@ -256,7 +256,7 @@ describe.each([
     ]);
 
     await expect(disk.port.files(flows)).resolves.toMatchObject([
-      { name: "here", definition: { task: false }, problem: null },
+      { name: "here", definition: { onCheckout: true }, problem: null },
       {
         name: "maybe",
         definition: null,
@@ -884,7 +884,7 @@ describe.each([
           effort: null,
           permissions: null,
           inputs: [],
-          task: true,
+          onCheckout: false,
           requires: [],
           keep: null,
           steps: [],

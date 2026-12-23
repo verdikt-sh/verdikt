@@ -10,6 +10,7 @@ import { startsWithQuestion } from "~/lib/start-check";
 type StepTestRun = {
   test: StepTest | null;
   prepared: StepTestPrepared | null;
+  notPrepared: boolean;
   needsYou: boolean;
   starting: boolean;
   asked: StepTestPrepared["check"] | null;
@@ -59,6 +60,7 @@ export function useStepTestRun(target: StepTestTarget): StepTestRun {
   return {
     test,
     prepared: read.data ?? null,
+    notPrepared: !read.isPending && (read.data ?? null) === null,
     needsYou:
       test?.status !== "running" &&
       (refusedTrust(test) || (read.data?.check.questions.length ?? 0) > 0),

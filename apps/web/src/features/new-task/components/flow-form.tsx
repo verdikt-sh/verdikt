@@ -27,6 +27,7 @@ import { RepositoryMenu } from "~/features/new-task/components/repository-menu";
 import { useAddRepository } from "~/features/new-task/hooks/use-add-repository";
 import { useChooseRepo } from "~/features/new-task/hooks/use-choose-repo";
 import { useFlowStart } from "~/features/new-task/hooks/use-flow-start";
+import { useHeldPress } from "~/features/new-task/hooks/use-held-press";
 import type { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
 import { isTooLong, PROMPT_LIMIT } from "~/features/new-task/lib/composer";
 import {
@@ -49,6 +50,9 @@ import {
 import { launchAskOf } from "~/lib/launch-ask";
 import { messageOf } from "~/lib/messages";
 import type { NewTask } from "~/lib/task-cache";
+
+const FIRST_CONTROL =
+  "input:not([tabindex='-1']), textarea, [role=radio], button:not([tabindex='-1'])";
 
 type FlowFormProps = {
   flow: FlowDetail;
@@ -120,8 +124,11 @@ function textErrorOf(flow: FlowDetail, text: string): string | null {
 function firstControlIn(
   area: HTMLElement | null,
 ): HTMLElement | null | undefined {
-  return area?.querySelector<HTMLElement>(
-    "input, textarea, button:not([tabindex='-1'])",
+  const first = area?.querySelector<HTMLElement>(FIRST_CONTROL);
+  return (
+    first
+      ?.closest("[role=radiogroup]")
+      ?.querySelector<HTMLElement>("[role=radio][aria-checked=true]") ?? first
   );
 }
 
@@ -155,7 +162,7 @@ export function FlowForm({
 }: FlowFormProps) {
   const from = launchFromOf(flow, chosenFrom);
   const note = localNoteOf(flow, from);
-  const { chosen, offered, startOf } = useFlowStart(flow.id);
+  const { chosen, offered, loading, startOf } = useFlowStart(flow.id);
   const kept = useFlowFill(flow.id);
   const { change } = useFlowFillActions();
   const fill = {
@@ -179,7 +186,7 @@ export function FlowForm({
   );
   const problem = launchProblemOf(flow, from) ?? repoProblemOf(flow, chosen);
 
-  const attempt = (): void => {
+  const launch = (): void => {
     setTried(true);
     if (wrong !== undefined) {
       focusField(idOf(wrong.name));
@@ -190,13 +197,15 @@ export function FlowForm({
       return;
     }
     const start =
-      problem === null && !starting && !chosen.flows.loading
-        ? startOf(flow, { from, fill })
-        : null;
+      problem === null && !starting ? startOf(flow, { from, fill }) : null;
     if (start !== null) {
       onLaunch(start);
     }
   };
+  const attempt = useHeldPress(
+    { on: flow.id, loading: loading || chosen.flows.loading },
+    launch,
+  );
   useConfirm(attempt, true);
 
   return (
@@ -253,8 +262,8 @@ export function FlowForm({
                 idOf={idOf}
                 onChange={(input, value) => {
                   change(flow.id, {
-                    ...fill,
-                    values: { ...fill.values, [input]: value },
+                    ...kept,
+                    values: { ...kept.values, [input]: value },
                   });
                 }}
               />
@@ -266,7 +275,7 @@ export function FlowForm({
                 value={fill.text}
                 error={tried ? (textError ?? undefined) : undefined}
                 onChange={(text) => {
-                  change(flow.id, { ...fill, text });
+                  change(flow.id, { ...kept, text });
                 }}
               />
             )}

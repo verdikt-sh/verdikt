@@ -65,7 +65,7 @@ export class FlowEntryService {
       inputCount: inputs.length,
       chain: steps.map(stepLabelOf),
       extension: new FlowFileNameVO({ file }).extension() ?? ".yaml",
-      onCheckout: definition?.task === false,
+      onCheckout: definition?.onCheckout === true,
       launchable: problem === null,
       problem: problem === null ? null : new FlowProblemVO(problem).summary(),
       local,

@@ -1,4 +1,4 @@
-import { LAUNCH_TEXT } from "@repo/core/modules/flow/domain/flow/flow.catalog";
+import { LAUNCH_TEXT_PLACEHOLDER } from "@repo/core/modules/flow/domain/flow/flow.catalog";
 import type {
   FlowDefinition,
   FlowProblem,
@@ -14,8 +14,8 @@ function unreadIn(title: string): string | null {
   const rest = references
     .referencesOf(title)
     .reduce((text, { written }) => text.replace(written, () => ""), title);
-  if (rest.includes(LAUNCH_TEXT)) {
-    return LAUNCH_TEXT;
+  if (rest.includes(LAUNCH_TEXT_PLACEHOLDER)) {
+    return LAUNCH_TEXT_PLACEHOLDER;
   }
   const start = rest.indexOf(REFERENCE_START);
   return start === -1 ? null : rest.slice(start).trim();

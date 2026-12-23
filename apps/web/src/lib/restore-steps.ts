@@ -34,7 +34,10 @@ const NEW_WORKTREE = {
   done: "New worktree created",
 } as const;
 
-const CHECKOUT_ORDER: readonly RestoreStep[] = ["worktree", "resume"];
+const CHECKOUT_STEPS: ReadonlySet<RestoreStep> = new Set([
+  "worktree",
+  "resume",
+]);
 
 const CHECKOUT_LABELS = {
   now: "Going back to your checkout",
@@ -56,11 +59,17 @@ const CAUSES: Readonly<Record<RestoreFailureCause, MessageCode>> = {
   unknown: "RESTORE.UNKNOWN",
 };
 
+const CHECKOUT_CAUSES: typeof CAUSES = {
+  ...CAUSES,
+  "timed-out": "RESTORE.CHECKOUT_UNKNOWN",
+  unknown: "RESTORE.CHECKOUT_UNKNOWN",
+};
+
 const PLURAL = new Intl.PluralRules("en");
 
 export function restoreStepLabel(
   step: RestoreStep,
-  onCheckout = false,
+  onCheckout: boolean,
 ): string {
   return onCheckout && step === "worktree"
     ? CHECKOUT_LABELS.now
@@ -170,12 +179,19 @@ export function restoreStepsOf(
   run: RestoreRun,
   {
     sessionTitle,
-    onCheckout = false,
-  }: { sessionTitle: string | null; onCheckout?: boolean },
+    onCheckout,
+  }: { sessionTitle: string | null; onCheckout: boolean },
 ): RestoreStepView[] {
   const current = ORDER.indexOf(run.step);
   const failure = run.failure;
-  return (onCheckout ? CHECKOUT_ORDER : ORDER).map((step) => {
+  const causes = onCheckout ? CHECKOUT_CAUSES : CAUSES;
+  const steps = ORDER.filter(
+    (step) =>
+      !onCheckout ||
+      CHECKOUT_STEPS.has(step) ||
+      (failure !== null && step === run.step),
+  );
+  return steps.map((step) => {
     const state = stateOf(ORDER.indexOf(step), {
       current,
       failed: failure !== null,
@@ -184,7 +200,7 @@ export function restoreStepsOf(
       state === "failed" && failure !== null
         ? [
             prose(
-              messageOf(CAUSES[failure.cause], { path: failure.detail ?? "" })
+              messageOf(causes[failure.cause], { path: failure.detail ?? "" })
                 .text,
             ),
           ]

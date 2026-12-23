@@ -30,9 +30,9 @@ import {
 import { useConfirmDialog } from "~/hooks/use-confirm";
 import { formatCount } from "~/lib/format";
 import { messageOf } from "~/lib/messages";
-import { flowListText, THIS_DEVICE } from "~/lib/secret-place";
+import { flowListText } from "~/lib/secret-place";
 import {
-  notSetCodeOf,
+  notSetTextOf,
   notSetOf,
   type SecretNotSet,
 } from "~/lib/secret-refusal";
@@ -55,14 +55,6 @@ const EVERY_FLOW: Scope = {
   label: "Every flow",
   flows: null,
 };
-
-function textOf(result: SecretNotSet, shortest: number): string {
-  return messageOf(notSetCodeOf(result), {
-    shortest: formatCount(shortest),
-    device: THIS_DEVICE.device,
-    keyring: THIS_DEVICE.keyring,
-  }).text;
-}
 
 function onlyFor(flows: string[]): Scope {
   return {
@@ -207,7 +199,10 @@ export function SecretDialog({
               </Select>
             </Field>
             {refused === null ? null : (
-              <ErrorLine id="secret-refused" text={textOf(refused, shortest)} />
+              <ErrorLine
+                id="secret-refused"
+                text={notSetTextOf(refused, shortest)}
+              />
             )}
             <p className="text-note-muted">
               {keptWhere}{" "}

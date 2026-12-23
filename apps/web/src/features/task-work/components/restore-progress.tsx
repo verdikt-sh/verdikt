@@ -10,7 +10,7 @@ import type { RestoreStepState, RestoreStepView } from "~/lib/restore-steps";
 type RestoreProgressProps = {
   variant: RestoreRun["kind"];
   base: string | null;
-  onCheckout?: boolean;
+  onCheckout: boolean;
   steps: RestoreStepView[];
   log?: ReactNode;
   actions?: ReactNode;
@@ -97,7 +97,7 @@ function Mark({ state }: { state: RestoreStepState }) {
 export function RestoreProgress({
   variant,
   base,
-  onCheckout = false,
+  onCheckout,
   steps,
   log = null,
   actions = null,

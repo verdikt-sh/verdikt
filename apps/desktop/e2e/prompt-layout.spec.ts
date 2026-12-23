@@ -19,15 +19,18 @@ type Layout = {
   promptScrolls: boolean;
 };
 
-function layoutOf(page: Page): Promise<Layout> {
-  return page.evaluate(() => {
-    const group = document.querySelector("[data-variant=prompt]");
+const NEW_TASK = "main [data-slot=card]";
+const NEW_SESSION = "[data-variant=prompt]";
+
+function layoutOf(page: Page, block: string): Promise<Layout> {
+  return page.evaluate((under) => {
+    const group = document.querySelector(under);
     const top = group?.parentElement?.querySelector("h1") ?? null;
     const field = document.querySelector("textarea");
     let scroller = top?.parentElement ?? null;
     while (
       scroller !== null &&
-      getComputedStyle(scroller).overflowY !== "auto"
+      !["auto", "hidden"].includes(getComputedStyle(scroller).overflowY)
     ) {
       scroller = scroller.parentElement;
     }
@@ -35,18 +38,18 @@ function layoutOf(page: Page): Promise<Layout> {
       throw new Error("The heading, the prompt or the page is not on screen.");
     }
     const view = scroller.getBoundingClientRect();
-    const block = {
+    const shown = {
       top: top.getBoundingClientRect().top,
       bottom: group.getBoundingClientRect().bottom,
     };
     return {
       offCentre: Math.abs(
-        (block.top + block.bottom) / 2 - (view.top + view.bottom) / 2,
+        (shown.top + shown.bottom) / 2 - (view.top + view.bottom) / 2,
       ),
       pageScrolls: scroller.scrollHeight > scroller.clientHeight,
       promptScrolls: field.scrollHeight > field.clientHeight,
     };
-  });
+  }, block);
 }
 
 function mirrorFollowsPrompt(page: Page): Promise<boolean> {
@@ -62,14 +65,19 @@ function mirrorFollowsPrompt(page: Page): Promise<boolean> {
   });
 }
 
-async function expectCentredAndCapped(page: Page): Promise<void> {
-  expect((await layoutOf(page)).offCentre).toBeLessThan(CENTRE_TOLERANCE);
+async function expectCentredAndCapped(
+  page: Page,
+  block: string,
+): Promise<void> {
+  expect((await layoutOf(page, block)).offCentre).toBeLessThan(
+    CENTRE_TOLERANCE,
+  );
 
   await prompt(page).fill(LONG_PROMPT);
   await prompt(page).press("ControlOrMeta+End");
 
   await expect
-    .poll(async () => layoutOf(page))
+    .poll(async () => layoutOf(page, block))
     .toMatchObject({ pageScrolls: false, promptScrolls: true });
   await expect(page.getByRole("button", { name: /^Launch/u })).toBeInViewport();
   await expect.poll(async () => mirrorFollowsPrompt(page)).toBe(true);
@@ -84,13 +92,13 @@ test("New task and New session centre the title and the prompt, and a long promp
 
       await openNewTask(app, page);
       await expect(heading(page)).toBeVisible();
-      await expectCentredAndCapped(page);
+      await expectCentredAndCapped(page, NEW_TASK);
 
       await page.goto(`${APP_URL}tasks/${mockupTaskId(0)}/new-session`);
       await expect(
         page.getByRole("heading", { level: 1, name: "New session" }).first(),
       ).toBeVisible();
-      await expectCentredAndCapped(page);
+      await expectCentredAndCapped(page, NEW_SESSION);
     },
     { env: fakeClaude(), seed: MOCKUP_TASKS },
   );
