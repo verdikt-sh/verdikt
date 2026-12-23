@@ -12,6 +12,7 @@ import {
   type GitFilesRestoreInput,
   GitService,
   type GitTreeBlob,
+  type GitTreeFile,
 } from "@repo/core/modules/git/git.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -48,10 +49,7 @@ export interface RepoBaseFilesInput {
   maxBytes: number;
 }
 
-export interface RepoBaseFile {
-  path: string;
-  text: string;
-}
+export type RepoBaseFile = GitTreeFile;
 
 export interface RepoForkInput {
   root: string;

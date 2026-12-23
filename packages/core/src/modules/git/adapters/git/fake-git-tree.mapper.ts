@@ -41,9 +41,12 @@ export function filesIn(
           : [visit.shownAs, inside].filter((part) => part !== "").join("/");
       if (typeof entry === "string") {
         if (keep(shown)) {
+          const bytes = Buffer.from(entry);
           found.push({
             path: shown,
-            text: Buffer.from(entry).subarray(0, maxBytes).toString("utf8"),
+            text: bytes.subarray(0, maxBytes).toString("utf8"),
+            bytes: new Uint8Array(bytes),
+            executable: false,
           });
         }
         continue;

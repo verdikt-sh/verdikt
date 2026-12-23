@@ -38,6 +38,7 @@ import { FlowStartCheckService } from "@repo/core/modules/flow/services/flow-sta
 import type { ExpandInput } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
 import { TaskScriptsService } from "@repo/core/modules/flow/services/task-scripts/task-scripts.service";
 import { AGENT_DEFAULT_MODEL } from "@repo/core/modules/session/session.service";
+import { SkillService } from "@repo/core/modules/skill/skill.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 function commitOf(source: FlowSource | null): string | null {
@@ -73,6 +74,7 @@ export class FlowRunAgainService {
     private readonly queue: FlowRunQueueService,
     private readonly keys: FlowRunKeyService,
     private readonly taskScripts: TaskScriptsService,
+    private readonly skills: SkillService,
   ) {}
 
   public async earlier(runId: string): Promise<FlowRunAggregate> {
@@ -179,7 +181,10 @@ export class FlowRunAgainService {
     }
     await this.startCheck.check(launch);
     const { snapshot, start } = this.planOf(run, { flow: launch.flow, ab });
-    await this.taskScripts.bring(run.taskId, snapshot);
+    await Promise.all([
+      this.taskScripts.bring(run.taskId, snapshot),
+      this.skills.keepVersions(launch.skills),
+    ]);
     const at = run.startsAgainAt(this.clock.now());
     const next = await this.queue.startsIn(run.taskId, async () => {
       const again = FlowRunAggregate.startAgain({

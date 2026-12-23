@@ -634,11 +634,16 @@ describe.each([
       maxBytes: 5,
     });
 
-    expect(skills?.toSorted((a, b) => a.path.localeCompare(b.path))).toEqual([
-      { path: "plan/SKILL.md", text: "plan" },
+    expect(
+      skills?.toSorted((a, b) => a.path.localeCompare(b.path)),
+    ).toMatchObject([
+      { path: "plan/SKILL.md", text: "plan", executable: false },
       { path: "review/SKILL.md", text: "review" },
     ]);
-    expect(flows).toEqual([{ path: "ship.yaml", text: "steps" }]);
+    expect(flows).toMatchObject([{ path: "ship.yaml", text: "steps" }]);
+    expect(decoded(flows?.[0]?.bytes)).toBe(
+      BASE_TREE[".verdikt/flows/ship.yaml"],
+    );
     await expect(
       world.port.treeFiles({ ...read, folder: ".missing", keep: () => true }),
     ).resolves.toEqual([]);
@@ -709,7 +714,7 @@ describe.each([
         keep: () => true,
         maxBytes: 1024,
       }),
-    ).resolves.toEqual([{ path: "ship.yaml", text: "steps: []\n" }]);
+    ).resolves.toMatchObject([{ path: "ship.yaml", text: "steps: []\n" }]);
   });
 
   it("lists the local branches", async () => {

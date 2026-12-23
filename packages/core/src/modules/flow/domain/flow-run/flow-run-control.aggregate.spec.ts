@@ -66,6 +66,7 @@ function snapshotOf(steps: SnapshotStep[]): FlowSnapshot {
     launch: null,
     skills: null,
     brought: [],
+    skillVersions: [],
   };
 }
 

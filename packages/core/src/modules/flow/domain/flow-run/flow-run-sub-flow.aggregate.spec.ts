@@ -45,6 +45,7 @@ function flowStep(id: string, foreach: string | null = null): SnapshotStep {
       ref: { level: "project", repoPath: "/code/platform", name: id },
       source: { kind: "working-tree" },
       inputs: [],
+      skillVersions: [],
       requires: [],
       steps: [script("tag")],
     },
@@ -67,6 +68,7 @@ function snapshotOf(steps: SnapshotStep[]): FlowSnapshot {
     launch: null,
     skills: null,
     brought: [],
+    skillVersions: [],
   };
 }
 

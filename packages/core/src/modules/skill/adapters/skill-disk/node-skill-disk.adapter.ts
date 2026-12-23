@@ -1,12 +1,22 @@
-import { open, readdir } from "node:fs/promises";
+import { open, readdir, readFile, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import {
   SKILL_FILE_MAX_BYTES,
   type SkillDiskPort,
+  type SkillFolderInput,
 } from "@repo/core/modules/skill/adapters/skill-disk/skill-disk.port";
+import {
+  isLeftOut,
+  SKILL_FOLDER_MAX_BYTES,
+  SKILL_FOLDER_MAX_FILES,
+} from "@repo/core/modules/skill/domain/services/skill-version/skill-version.domain-service";
+import type {
+  SkillFolderFile,
+  SkillFolderRead,
+} from "@repo/core/modules/skill/domain/skill/skill-version.types";
 import type { SkillFile } from "@repo/core/modules/skill/domain/skill/skill.types";
 
 const SKILL_FILE = "SKILL.md";
@@ -18,7 +28,7 @@ function codeOf(error: unknown): string | null {
   return typeof code === "string" ? code : null;
 }
 
-function isNotThere(error: unknown): boolean {
+export function isNotThere(error: unknown): boolean {
   const code = codeOf(error);
   return code !== null && NOT_THERE.has(code);
 }
@@ -34,6 +44,18 @@ async function readStart(path: string): Promise<string> {
   }
 }
 
+const OWNER_RUNS = 0o100;
+
+interface FolderVisit {
+  at: string;
+  shownAs: string;
+  above: readonly string[];
+}
+
+function isInside(folder: string, path: string): boolean {
+  return path === folder || path.startsWith(`${folder}${sep}`);
+}
+
 export class NodeSkillDiskAdapter implements SkillDiskPort {
   public constructor(private readonly logger: Pick<LoggerPort, "warn">) {}
 
@@ -47,6 +69,67 @@ export class NodeSkillDiskAdapter implements SkillDiskPort {
       folders.map((folder) => this.fileOf(join(skillsFolder, folder), folder)),
     );
     return read.filter((file) => file !== null);
+  }
+
+  public async folder({
+    path,
+    linksWithin,
+  }: SkillFolderInput): Promise<SkillFolderRead> {
+    try {
+      const top = await realpath(path);
+      const allowed =
+        linksWithin === null ? null : [top, await realpath(linksWithin)];
+      const files: SkillFolderFile[] = [];
+      let size = 0;
+      const visits: FolderVisit[] = [{ at: top, shownAs: "", above: [] }];
+      for (let visit = visits.shift(); visit; visit = visits.shift()) {
+        const { at, shownAs, above } = visit;
+        for (const name of (await readdir(at)).toSorted()) {
+          const real = isLeftOut(name) ? null : await this.realOf(at, name);
+          if (
+            real === null ||
+            real === at ||
+            above.includes(real) ||
+            allowed?.some((folder) => isInside(folder, real)) === false
+          ) {
+            continue;
+          }
+          const shown = shownAs === "" ? name : `${shownAs}/${name}`;
+          const info = await stat(real);
+          if (info.isDirectory()) {
+            visits.push({ at: real, shownAs: shown, above: [...above, at] });
+          } else if (info.isFile()) {
+            size += info.size;
+            if (
+              size > SKILL_FOLDER_MAX_BYTES ||
+              files.length === SKILL_FOLDER_MAX_FILES
+            ) {
+              return { kind: "too-big" };
+            }
+            files.push({
+              path: shown,
+              bytes: new Uint8Array(await readFile(real)),
+              executable: Math.floor(info.mode / OWNER_RUNS) % 2 === 1,
+            });
+          }
+        }
+      }
+      return { kind: "files", files };
+    } catch (error) {
+      this.warn("skill folder unreadable", { path, error });
+      return { kind: "unreadable" };
+    }
+  }
+
+  private async realOf(at: string, name: string): Promise<string | null> {
+    try {
+      return await realpath(join(at, name));
+    } catch (error) {
+      if (isNotThere(error)) {
+        return null;
+      }
+      throw error;
+    }
   }
 
   private async entriesOf(skillsFolder: string): Promise<string[]> {

@@ -1,0 +1,268 @@
+import { NextStepCommand } from "@repo/core/modules/flow/commands/next-step/next-step.command";
+import { StopRunCommand } from "@repo/core/modules/flow/commands/stop-run/stop-run.command";
+import {
+  FLOW_RUN_REPOSITORY,
+  type FlowRunRepositoryPort,
+} from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
+import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { GetRunAgainQuery } from "@repo/core/modules/flow/queries/get-run-again/get-run-again.query";
+import { PrepareFlowQuery } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query";
+import { RunSkillsService } from "@repo/core/modules/flow/services/run-skills/run-skills.service";
+import { SessionService } from "@repo/core/modules/session/session.service";
+import { SkillService } from "@repo/core/modules/skill/skill.service";
+import {
+  addFlowSession,
+  bootFlows,
+  createFlowTask,
+  FAKE_HOME,
+  type FakeTree,
+  FLOW_BED_ROOT,
+  type FlowBed,
+} from "@repo/core/test-utils/flow-testing";
+import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
+const SESSION_ID = firstSessionOf(TASK_ID).id;
+const ADDED_ID = "0190a3c2-7b1e-7c00-9000-0000000000a2";
+const FLOWS = `${FLOW_BED_ROOT}/.verdikt/flows`;
+const PROJECT_SKILLS = `${FLOW_BED_ROOT}/.claude/skills`;
+const PERSONAL_SKILLS = "/fake/home/.claude/skills";
+const COMMIT = "abc1234def5678abc1234def5678abc1234def56";
+const PAIR = "steps:\n  - skill: judge\n  - skill: judge\n";
+const PLUGIN_DIR = /--plugin-dir (?<folder>\/fake\/run-skills\/\S+)/u;
+const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
+const CHOICES = {
+  model: "opus",
+  effort: "high",
+  permissionMode: "ask",
+  fastMode: false,
+} as const;
+
+describe("the skills a flow run freezes", () => {
+  let bed: FlowBed;
+
+  beforeEach(async () => {
+    bed = await bootFlows();
+    bed.flowDisk.put(FLOWS, [{ name: "pair", text: PAIR }]);
+    skillIs(PROJECT_SKILLS, "launched");
+  });
+
+  afterEach(async () => {
+    await bed.module.close();
+  });
+
+  function skillIs(folder: string, text: string): void {
+    bed.skillDisk.put(folder, [{ folder: "judge", text }]);
+  }
+
+  function onBase(tree: FakeTree): void {
+    bed.git.addRepository({ root: FLOW_BED_ROOT, originHead: "origin/main" });
+    bed.git.commitBase({ root: FLOW_BED_ROOT, commit: COMMIT, tree });
+  }
+
+  async function launched(
+    prompt = "/pair the login",
+    from: "base" | "local" = "base",
+  ): Promise<void> {
+    await createFlowTask(bed, {
+      id: TASK_ID,
+      orgId: null,
+      prompt,
+      from,
+      inputs: null,
+      session: firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),
+    });
+    await vi.waitFor(async () => {
+      await expect(runOf(SESSION_ID)).resolves.not.toBeNull();
+    });
+  }
+
+  function runOf(sessionId: string): Promise<FlowRunAggregate | null> {
+    return bed.module
+      .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+      .bySessionId(sessionId);
+  }
+
+  async function startOf(
+    sessionId: string,
+  ): Promise<{ prompt: string; skill: string | null; folder: string }> {
+    let args: string[] = [];
+    await bed.module.get(SessionService).start({ sessionId }, (start) => {
+      args = start.args;
+      return Promise.resolve(null);
+    });
+    const folder = PLUGIN_DIR.exec(args.join(" "))?.groups?.folder ?? "";
+    return {
+      prompt: args.at(-1) ?? "",
+      skill: bed.skillStore.fileIn(folder, "skills/judge/SKILL.md"),
+      folder,
+    };
+  }
+
+  async function secondStep(): Promise<string> {
+    await bed.commands.execute(
+      new NextStepCommand({ sessionId: SESSION_ID, fromStep: 0 }),
+    );
+    return (await runOf(SESSION_ID))?.stepAt(1)?.sessionId ?? "";
+  }
+
+  it("runs every step with the skill of the launch, though it is edited meanwhile, and takes its plugin away at the end", async () => {
+    await launched();
+    const first = await startOf(SESSION_ID);
+    skillIs(PROJECT_SKILLS, "edited");
+
+    const second = await startOf(await secondStep());
+
+    expect(first).toMatchObject({
+      prompt: "/verdikt-flow:judge the login",
+      skill: "launched",
+    });
+    expect(second).toEqual(first);
+    const run = await runOf(SESSION_ID);
+    expect(run?.snapshot.skillVersions).toEqual([
+      {
+        skill: "judge",
+        level: "project",
+        digest: expect.stringMatching(/^[0-9a-f]{64}$/u),
+      },
+    ]);
+    await bed.commands.execute(new StopRunCommand({ runId: run?.id ?? "" }));
+    await vi.waitFor(() => {
+      expect(bed.skillStore.openPlugins()).toEqual([]);
+    });
+  });
+
+  it("gives a flow of the repo the skill of the repo, though a personal one has its name", async () => {
+    skillIs(PERSONAL_SKILLS, "personal");
+
+    await launched();
+
+    await expect(startOf(SESSION_ID)).resolves.toMatchObject({
+      skill: "launched",
+    });
+  });
+
+  it("gives a personal flow the personal skill, though the repo has one of its name", async () => {
+    skillIs(PERSONAL_SKILLS, "personal");
+    bed.flowDisk.put(`${FAKE_HOME}/.verdikt/flows`, [
+      { name: "mine", text: PAIR },
+    ]);
+
+    await launched("/mine the login");
+
+    await expect(startOf(SESSION_ID)).resolves.toMatchObject({
+      skill: "personal",
+    });
+  });
+
+  it.each([
+    { from: "base", skill: "of the base" },
+    { from: "local", skill: "launched" },
+  ] as const)(
+    "gives the $from version of a flow the skill beside it",
+    async ({ from, skill }) => {
+      onBase({
+        ".verdikt/flows/pair.yaml": `${PAIR}# base\n`,
+        ".claude/skills/judge/SKILL.md": "of the base",
+      });
+
+      await launched("/pair the login", from);
+
+      await expect(startOf(SESSION_ID)).resolves.toMatchObject({ skill });
+    },
+  );
+
+  it("gives a sub-flow the skills its parent froze for it", async () => {
+    bed.flowDisk.put(FLOWS, [
+      { name: "pair", text: PAIR },
+      { name: "both", text: "steps:\n  - skill: judge\n  - flow: pair\n" },
+    ]);
+    await launched("/both the login");
+    skillIs(PROJECT_SKILLS, "edited");
+    await secondStep();
+
+    await vi.waitFor(async () => {
+      const parent = await runOf(SESSION_ID);
+      const [child] = await bed.module
+        .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+        .childrenOf([parent?.id ?? ""]);
+      await expect(
+        startOf(child?.currentStep()?.sessionId ?? ""),
+      ).resolves.toMatchObject({ skill: "launched" });
+    });
+  });
+
+  it("keeps one copy of a version two runs share, until no run needs it", async () => {
+    await launched();
+    await addFlowSession(bed, {
+      ...CHOICES,
+      id: ADDED_ID,
+      taskId: TASK_ID,
+      prompt: "/pair the logout",
+    });
+    await vi.waitFor(async () => {
+      await expect(runOf(ADDED_ID)).resolves.not.toBeNull();
+    });
+    const cleaned = async () => {
+      bed.clock.set(new Date(Date.now() + TWO_DAYS_MS));
+      await bed.module.get(RunSkillsService).forgetUnused();
+      return bed.skillStore.digests();
+    };
+    expect(bed.skillStore.digests()).toHaveLength(1);
+    await expect(cleaned()).resolves.toHaveLength(1);
+
+    const runs = bed.module.get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY);
+    for (const sessionId of [SESSION_ID, ADDED_ID]) {
+      const run = await runOf(sessionId);
+      if (run !== null) {
+        await runs.delete(run);
+      }
+    }
+
+    await expect(cleaned()).resolves.toEqual([]);
+  });
+
+  it("runs a step again when its skill changed since the earlier run", async () => {
+    await launched();
+    const runId = (await runOf(SESSION_ID))?.id ?? "";
+    const second = await secondStep();
+    await bed.commands.execute(
+      new NextStepCommand({ sessionId: second, fromStep: 1 }),
+    );
+    await bed.commands.execute(new StopRunCommand({ runId }));
+    const reasons = async () => {
+      const view = await bed.queries.execute(
+        new GetRunAgainQuery({ runId, from: null }),
+      );
+      return view.rows.map(({ reason }) => reason);
+    };
+
+    await expect(reasons()).resolves.toEqual(["unchanged", "unfinished"]);
+    skillIs(PROJECT_SKILLS, "edited");
+
+    await expect(reasons()).resolves.toEqual(["changed", "changed"]);
+  });
+
+  it("refuses a launch whose skill it cannot keep, saying why", async () => {
+    vi.spyOn(bed.module.get(SkillService), "frozen").mockResolvedValue({
+      skills: [],
+      unread: [{ skill: "judge", reason: "too-big" }],
+    });
+
+    const check = await bed.queries.execute(
+      new PrepareFlowQuery({
+        repoId: bed.repoId,
+        prompt: "/pair the login",
+        choices: CHOICES,
+        inputs: null,
+        from: "base",
+        taskId: null,
+      }),
+    );
+
+    expect(check.refused).toBe(
+      "Verdikt cannot keep the skill /judge for this run: its folder is over 64 MB or 5,000 files.",
+    );
+  });
+});

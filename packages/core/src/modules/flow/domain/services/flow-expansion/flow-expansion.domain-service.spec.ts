@@ -201,6 +201,7 @@ function promptOf(args: string | null, argument: string): string {
     launch: null,
     skills: null,
     brought: [],
+    skillVersions: [],
   }).prompt;
 }
 
@@ -768,6 +769,7 @@ describe("FlowExpansionDomainService", () => {
           launch: null,
           skills: null,
           brought: [],
+          skillVersions: [],
         },
         {
           variants: {},
@@ -978,6 +980,7 @@ describe("FlowExpansionDomainService", () => {
         name: "ship",
         skills: ["implement"],
         brought: [],
+        skillVersions: [],
         argument: "add a button\nto the toolbar",
         argumentSecret: false,
         inputs: [],
@@ -1140,6 +1143,7 @@ describe("FlowExpansionDomainService", () => {
         launch: null,
         skills: null,
         brought: [],
+        skillVersions: [],
       }),
     ).toEqual({
       seq: 0,
@@ -1199,6 +1203,7 @@ describe("FlowExpansionDomainService", () => {
       launch: null,
       skills: null,
       brought: [],
+      skillVersions: [],
     });
 
     expect(start.instruction).toBe(
@@ -1378,6 +1383,7 @@ describe("FlowExpansionDomainService, what a suspended step shows", () => {
     launch: null,
     skills: null,
     brought: [],
+    skillVersions: [],
     steps: [
       {
         kind: "ask",
@@ -1484,6 +1490,7 @@ describe("FlowExpansionDomainService, the secrets of a sub-flow", () => {
     launch: null,
     skills: null,
     brought: [],
+    skillVersions: [],
     steps: [
       {
         kind: "flow",
@@ -1493,6 +1500,7 @@ describe("FlowExpansionDomainService, the secrets of a sub-flow", () => {
           ref: { level: "personal", repoPath: null, name: "final" },
           source: null,
           inputs: [],
+          skillVersions: [],
           requires: [],
           steps: [
             {
@@ -1564,6 +1572,7 @@ describe("FlowExpansionDomainService, the secrets of a sub-flow", () => {
       launch: null,
       skills: null,
       brought: [],
+      skillVersions: [],
       steps: [
         {
           kind: "skill",

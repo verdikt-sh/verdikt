@@ -41,7 +41,7 @@ export class FlowLaunchService {
     if (flow === null || origin === undefined || origin === null) {
       return this.refuseFilledInputs(inputs);
     }
-    const { steps, unread, brought } = await this.freeze.frozenOf({
+    const { steps, unread, brought, skills } = await this.freeze.frozenOf({
       ...listed,
       flow,
       origin,
@@ -65,7 +65,9 @@ export class FlowLaunchService {
     });
     return {
       ...launch,
-      flow: { ...launch.flow, brought },
+      flow: { ...launch.flow, brought, skillVersions: skills.versions },
+      refused: launch.refused ?? skills.refusal,
+      skills: skills.frozen,
       source: origin.source,
       serverScripts: servers.scripts,
       unread: [...unread, ...servers.unread],

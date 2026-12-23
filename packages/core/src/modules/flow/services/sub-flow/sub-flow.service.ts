@@ -254,6 +254,7 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
         launch: run.snapshot.launch,
         skills: run.snapshot.skills,
         brought: [],
+        skillVersions: step.flow.skillVersions,
       },
     };
   }

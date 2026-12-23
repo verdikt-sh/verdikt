@@ -109,7 +109,6 @@ describe.each([
   it.each([
     { why: "main", head: null, branches: ["fix", "main", "master"] },
     { why: "master", head: null, branches: ["fix", "master"] },
-    { why: "the one branch", head: null, branches: ["trunk"] },
     { why: "main", head: "gone", branches: ["fix", "main"] },
     { why: "origin/HEAD", head: "fix", branches: ["fix", "main"] },
   ])(
@@ -120,7 +119,7 @@ describe.each([
       const named =
         head === "fix"
           ? "origin/fix"
-          : `origin/${["main", "master", "trunk"].find((name) => branches.includes(name)) ?? ""}`;
+          : `origin/${["main", "master"].find((name) => branches.includes(name)) ?? ""}`;
 
       const base = await world.port.baseRef(at);
 
@@ -131,7 +130,7 @@ describe.each([
     },
   );
 
-  it.each([{ branches: [] }, { branches: ["fix", "try"] }])(
+  it.each([{ branches: [] }, { branches: ["fix"] }])(
     "takes none of $branches, and starts from the current branch",
     async ({ branches }) => {
       world = await create({ head: null, branches });

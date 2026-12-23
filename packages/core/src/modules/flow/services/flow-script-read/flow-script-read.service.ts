@@ -11,9 +11,9 @@ import {
   type FlowDiskPort,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import type { BroughtScript } from "@repo/core/modules/flow/domain/flow/brought-script.types";
+import type { FlowOrigin } from "@repo/core/modules/flow/domain/flow/flow-origin.types";
 import type {
   Flow,
-  FlowOrigin,
   FrozenScript,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { UnreadScript } from "@repo/core/modules/flow/domain/flow/unread-script.types";

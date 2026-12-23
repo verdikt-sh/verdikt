@@ -1,3 +1,5 @@
+import { dirname, join } from "node:path";
+
 import { Module } from "@nestjs/common";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -14,9 +16,18 @@ import {
   SKILL_DISK_PORT,
   type SkillDiskPort,
 } from "@repo/core/modules/skill/adapters/skill-disk/skill-disk.port";
+import { InMemorySkillStoreAdapter } from "@repo/core/modules/skill/adapters/skill-store/in-memory-skill-store.adapter";
+import { NodeSkillStoreAdapter } from "@repo/core/modules/skill/adapters/skill-store/node-skill-store.adapter";
+import {
+  SKILL_STORE_PORT,
+  type SkillStorePort,
+} from "@repo/core/modules/skill/adapters/skill-store/skill-store.port";
 import { SkillCatalogDomainService } from "@repo/core/modules/skill/domain/services/skill-catalog/skill-catalog.domain-service";
 import { SkillLevelDomainService } from "@repo/core/modules/skill/domain/services/skill-level/skill-level.domain-service";
+import { SkillVersionDomainService } from "@repo/core/modules/skill/domain/services/skill-version/skill-version.domain-service";
 import { ListSkillsQueryHandler } from "@repo/core/modules/skill/queries/list-skills/list-skills.query-handler";
+import { SkillFilesService } from "@repo/core/modules/skill/services/skill-files/skill-files.service";
+import { SkillVersionService } from "@repo/core/modules/skill/services/skill-version/skill-version.service";
 import { SkillService } from "@repo/core/modules/skill/skill.service";
 
 @Module({
@@ -44,6 +55,23 @@ import { SkillService } from "@repo/core/modules/skill/skill.service";
           : new NodeClaudePluginsAdapter(logging.child({ context: "skill" })),
       inject: [CoreConfigService, LoggingService],
     },
+    {
+      provide: SKILL_STORE_PORT,
+      useFactory: (config: CoreConfigService): SkillStorePort => {
+        if (config.getAdapterMode() === "fake") {
+          return new InMemorySkillStoreAdapter();
+        }
+        const data = dirname(config.getSqlitePath());
+        return new NodeSkillStoreAdapter({
+          versions: join(data, "skill-versions"),
+          plugins: join(data, "run-skills"),
+        });
+      },
+      inject: [CoreConfigService],
+    },
+    SkillFilesService,
+    SkillVersionService,
+    SkillVersionDomainService,
     SkillCatalogDomainService,
     SkillLevelDomainService,
     SkillService,

@@ -3,22 +3,24 @@ import { join } from "node:path";
 import { Inject, Injectable } from "@nestjs/common";
 import { OrganisationPluginService } from "@repo/core/modules/organisation-plugin/organisation-plugin.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
-import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 import {
   CLAUDE_PLUGINS_PORT,
   type ClaudePluginsPort,
 } from "@repo/core/modules/skill/adapters/claude-plugins/claude-plugins.port";
 import {
   SKILL_DISK_PORT,
-  SKILL_FILE_MAX_BYTES,
   type SkillDiskPort,
 } from "@repo/core/modules/skill/adapters/skill-disk/skill-disk.port";
 import {
-  type OrganisationSkillFiles,
   SkillCatalogDomainService,
   type SkillSource,
 } from "@repo/core/modules/skill/domain/services/skill-catalog/skill-catalog.domain-service";
 import { SkillLevelDomainService } from "@repo/core/modules/skill/domain/services/skill-level/skill-level.domain-service";
+import type { FrozenSkillsPlugin } from "@repo/core/modules/skill/domain/skill/frozen-skill.catalog";
+import type {
+  FrozenSkill,
+  FrozenSkills,
+} from "@repo/core/modules/skill/domain/skill/skill-version.types";
 import type {
   InstalledClaudePlugin,
   OrganisationPluginFacts,
@@ -26,7 +28,27 @@ import type {
   SkillFile,
   SkillLevel,
 } from "@repo/core/modules/skill/domain/skill/skill.types";
+import {
+  PROJECT_SKILLS,
+  type ProjectSkillsInput,
+  SKILL_FILE,
+  SkillFilesService,
+} from "@repo/core/modules/skill/services/skill-files/skill-files.service";
+import {
+  type FreezeSkillsInput,
+  type OpenSkillsInput,
+  SkillVersionService,
+} from "@repo/core/modules/skill/services/skill-version/skill-version.service";
 
+export type { FrozenSkillsPlugin, ProjectSkillsInput };
+
+export type {
+  FrozenSkill,
+  FrozenSkills,
+  SkillShelf,
+  SkillVersion,
+  UnreadSkill,
+} from "@repo/core/modules/skill/domain/skill/skill-version.types";
 export type {
   Skill,
   SkillLevel,
@@ -34,16 +56,7 @@ export type {
 
 export { SKILL_LEVELS } from "@repo/core/modules/skill/domain/skill/skill.types";
 
-const CLAUDE_FOLDER = ".claude";
-const SKILLS_FOLDER = "skills";
-const SKILL_FILE = "SKILL.md";
 const NAMESPACE_SEPARATOR = ":";
-const PROJECT_SKILLS = `${CLAUDE_FOLDER}/${SKILLS_FOLDER}`;
-
-export interface ProjectSkillsInput {
-  root: string;
-  commit: string | null;
-}
 
 export interface SkillPlace {
   path: string;
@@ -52,17 +65,13 @@ export interface SkillPlace {
 
 export type SkillLeaving = "plugin" | "skill";
 
-function isSkillFile(path: string): boolean {
-  const parts = path.split("/");
-  return parts.length === 2 && parts[0] !== "" && parts[1] === SKILL_FILE;
-}
-
 @Injectable()
 export class SkillService {
   public constructor(
     @Inject(SKILL_DISK_PORT) private readonly disk: SkillDiskPort,
     private readonly repos: RepoService,
-    private readonly shellEnvironment: ShellEnvironmentService,
+    private readonly files: SkillFilesService,
+    private readonly versions: SkillVersionService,
     private readonly catalog: SkillCatalogDomainService,
     private readonly plugins: OrganisationPluginService,
     private readonly levels: SkillLevelDomainService,
@@ -97,11 +106,10 @@ export class SkillService {
 
   public async list(repoId: string): Promise<Skill[]> {
     const { root } = await this.repos.get(repoId);
-    await this.shellEnvironment.whenUsable();
     const [project, personal, organisation] = await Promise.all([
-      this.projectFilesAtBase(root),
-      this.disk.files(join(this.configFolder(), SKILLS_FOLDER)),
-      this.organisationFiles(),
+      this.files.projectAtBase(root),
+      this.files.personal(),
+      this.files.organisation(),
     ]);
     return this.catalog.listed({ project, personal, organisation });
   }
@@ -111,7 +119,7 @@ export class SkillService {
     commit,
   }: ProjectSkillsInput): Promise<Skill[]> {
     return this.catalog.listed({
-      project: await this.projectFiles({ root, commit }),
+      project: await this.files.project({ root, commit }),
       personal: [],
       organisation: null,
     });
@@ -121,13 +129,11 @@ export class SkillService {
     name: string,
     workTree: string | null,
   ): Promise<string | null> {
-    await this.shellEnvironment.whenUsable();
-    const plugin = await this.plugins.currentFolder();
+    const plugin = await this.files.organisationFolder();
     const roots: Record<SkillSource, string | null> = {
-      project:
-        workTree === null ? null : join(workTree, CLAUDE_FOLDER, SKILLS_FOLDER),
-      personal: join(this.configFolder(), SKILLS_FOLDER),
-      organisation: plugin === null ? null : join(plugin.path, SKILLS_FOLDER),
+      project: workTree === null ? null : join(workTree, PROJECT_SKILLS),
+      personal: await this.files.personalFolder(),
+      organisation: plugin?.folder ?? null,
     };
     const filesAt = async (root: string | null): Promise<SkillFile[]> =>
       root === null ? [] : this.disk.files(root);
@@ -153,6 +159,34 @@ export class SkillService {
       : join(root, place.folder, SKILL_FILE);
   }
 
+  public frozen(input: FreezeSkillsInput): Promise<FrozenSkills> {
+    return this.versions.frozen(input);
+  }
+
+  public keepVersions(skills: readonly FrozenSkill[]): Promise<void> {
+    return this.versions.keep(skills);
+  }
+
+  public openVersions(input: OpenSkillsInput): Promise<FrozenSkillsPlugin> {
+    return this.versions.openPlugin(input);
+  }
+
+  public versionFile(plugin: FrozenSkillsPlugin, skill: string): string | null {
+    return this.versions.fileIn(plugin, skill);
+  }
+
+  public closeVersions(id: string): Promise<void> {
+    return this.versions.closePlugin(id);
+  }
+
+  public keepOpenVersions(ids: ReadonlySet<string>): Promise<void> {
+    return this.versions.keepPlugins(ids);
+  }
+
+  public keepOnlyVersions(digests: ReadonlySet<string>): Promise<void> {
+    return this.versions.keepOnly(digests);
+  }
+
   public unique(skills: readonly Skill[]): Skill[] {
     const byName = new Map(skills.map((skill) => [skill.name, skill]));
     return [...byName.values()].toSorted((a, b) =>
@@ -161,10 +195,9 @@ export class SkillService {
   }
 
   public async personal(): Promise<Skill[]> {
-    await this.shellEnvironment.whenUsable();
     return this.catalog.listed({
       project: [],
-      personal: await this.disk.files(join(this.configFolder(), SKILLS_FOLDER)),
+      personal: await this.files.personal(),
       organisation: null,
     });
   }
@@ -206,18 +239,8 @@ export class SkillService {
     return this.catalog.listed({
       project: [],
       personal: [],
-      organisation: await this.organisationFiles(),
+      organisation: await this.files.organisation(),
     });
-  }
-
-  private async organisationFiles(): Promise<OrganisationSkillFiles | null> {
-    const plugin = await this.plugins.currentFolder();
-    return plugin === null
-      ? null
-      : {
-          namespace: plugin.namespace,
-          files: await this.disk.files(join(plugin.path, SKILLS_FOLDER)),
-        };
   }
 
   private async projectAtBase(root: string): Promise<Skill[]> {
@@ -225,41 +248,13 @@ export class SkillService {
     return this.projectAt({ root, commit: base?.commit ?? null });
   }
 
-  private async projectFilesAtBase(root: string): Promise<SkillFile[]> {
-    const base = await this.repos.base({ root });
-    return this.projectFiles({ root, commit: base?.commit ?? null });
-  }
-
-  private async projectFiles({
-    root,
-    commit,
-  }: ProjectSkillsInput): Promise<SkillFile[]> {
-    const atBase =
-      commit === null
-        ? null
-        : await this.repos.baseFiles({
-            root,
-            commit,
-            folder: PROJECT_SKILLS,
-            keep: isSkillFile,
-            maxBytes: SKILL_FILE_MAX_BYTES,
-          });
-    if (atBase === null) {
-      return this.disk.files(join(root, CLAUDE_FOLDER, SKILLS_FOLDER));
-    }
-    return atBase.map(({ path, text }) => ({
-      folder: path.slice(0, path.indexOf("/")),
-      text,
-    }));
-  }
-
   private async organisationFacts(): Promise<OrganisationPluginFacts | null> {
-    const plugin = await this.plugins.currentFolder();
+    const plugin = await this.files.organisationFolder();
     if (plugin === null) {
       return null;
     }
     const skills = this.catalog.listed({
-      project: await this.disk.files(join(plugin.path, SKILLS_FOLDER)),
+      project: await this.disk.files(plugin.folder),
       personal: [],
       organisation: null,
     });
@@ -271,15 +266,6 @@ export class SkillService {
   }
 
   private async installedPlugins(): Promise<readonly InstalledClaudePlugin[]> {
-    await this.shellEnvironment.whenUsable();
-    return this.claudePlugins.installed(this.configFolder());
-  }
-
-  private configFolder(): string {
-    const configured =
-      this.shellEnvironment.agentEnvironment({}).CLAUDE_CONFIG_DIR ?? null;
-    return configured === null || configured === ""
-      ? join(this.disk.home(), CLAUDE_FOLDER)
-      : configured;
+    return this.claudePlugins.installed(await this.files.configFolder());
   }
 }

@@ -43,6 +43,7 @@ export function flowSnapshotJson(
         skills: null,
         argumentSecret: false,
         brought: [],
+        skillVersions: [],
         steps: snapshot.steps.map((step, index) => ({
           ...step,
           kind: "skill" as const,

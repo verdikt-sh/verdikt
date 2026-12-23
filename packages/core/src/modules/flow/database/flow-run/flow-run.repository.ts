@@ -236,6 +236,28 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
     this.events.publishAll(ends);
   }
 
+  public async recordedAfter({
+    id,
+    count,
+  }: {
+    id: string;
+    count: number;
+  }): Promise<FlowRunAggregate[]> {
+    const rows = await this.db
+      .selectFrom("flow_run")
+      .selectAll()
+      .where("id", ">", id)
+      .orderBy("id")
+      .limit(count)
+      .execute();
+    return (await this.read(rows)).map((run) => {
+      if (run instanceof FlowRunUnreadableException) {
+        throw run;
+      }
+      return run;
+    });
+  }
+
   public async hideStoredSecrets(): Promise<void> {
     const rows = await this.db
       .selectFrom("flow_run")

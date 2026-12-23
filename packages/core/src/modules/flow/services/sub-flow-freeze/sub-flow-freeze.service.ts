@@ -1,9 +1,9 @@
 import { Injectable } from "@nestjs/common";
 import type { BroughtScript } from "@repo/core/modules/flow/domain/flow/brought-script.types";
+import type { FlowOrigin } from "@repo/core/modules/flow/domain/flow/flow-origin.types";
 import type {
   Flow,
   FlowChoices,
-  FlowOrigin,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type {
   FrozenFlow,
@@ -17,6 +17,10 @@ import {
 import { SubFlowDomainService } from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
 import { FlowEntryService } from "@repo/core/modules/flow/services/flow-entry/flow-entry.service";
 import { FlowScriptReadService } from "@repo/core/modules/flow/services/flow-script-read/flow-script-read.service";
+import {
+  type FlowSkills,
+  SkillFreezeService,
+} from "@repo/core/modules/flow/services/skill-freeze/skill-freeze.service";
 import {
   type TaskScripts,
   TaskScriptsService,
@@ -41,12 +45,14 @@ interface CalleeFreezeInput {
 
 interface FrozenCallee {
   flow: FrozenFlow;
+  skills: FlowSkills;
   unread: UnreadScript[];
   brought: BroughtScript[];
 }
 
 export interface FrozenLaunch {
   steps: SnapshotStepsInput;
+  skills: FlowSkills;
   unread: UnreadScript[];
   brought: BroughtScript[];
 }
@@ -59,6 +65,7 @@ export class SubFlowFreezeService {
     private readonly subFlows: SubFlowDomainService,
     private readonly entries: FlowEntryService,
     private readonly taskScripts: TaskScriptsService,
+    private readonly skills: SkillFreezeService,
   ) {}
 
   public async frozenOf({
@@ -70,7 +77,11 @@ export class SubFlowFreezeService {
     taskId,
   }: SubFlowFreezeInput): Promise<FrozenLaunch> {
     const task = taskId === null ? null : await this.taskScripts.of(taskId);
-    const own = await this.scripts.frozen({ flow, origin, task });
+    const [own, ownSkills] = await Promise.all([
+      this.scripts.frozen({ flow, origin, task }),
+      this.skills.frozenOf({ flow, origin }),
+    ]);
+    const skills = { ...ownSkills };
     const brought = new Map(own.brought.map((one) => [one.path, one]));
     const unread = new Map(own.unread.map((one) => [one.path, one]));
     const frozen = new Map<string, FrozenFlow>();
@@ -91,6 +102,8 @@ export class SubFlowFreezeService {
           task,
         });
         frozen.set(step.flow, called.flow);
+        skills.frozen = [...skills.frozen, ...called.skills.frozen];
+        skills.refusal ??= called.skills.refusal;
         for (const one of called.brought) {
           brought.set(one.path, one);
         }
@@ -106,6 +119,7 @@ export class SubFlowFreezeService {
         servers: this.serversOf(origin),
         subFlows: frozen,
       },
+      skills,
       unread: [...unread.values()],
       brought: [...brought.values()],
     };
@@ -118,11 +132,10 @@ export class SubFlowFreezeService {
     task,
   }: CalleeFreezeInput): Promise<FrozenCallee> {
     const definition = callee.definition;
-    const { scripts, unread, brought } = await this.scripts.frozen({
-      flow: callee,
-      origin,
-      task,
-    });
+    const [{ scripts, unread, brought }, skills] = await Promise.all([
+      this.scripts.frozen({ flow: callee, origin, task }),
+      this.skills.frozenOf({ flow: callee, origin }),
+    ]);
     const steps =
       definition === null
         ? []
@@ -144,7 +157,9 @@ export class SubFlowFreezeService {
         inputs: definition?.inputs ?? [],
         requires: definition?.requires ?? [],
         steps,
+        skillVersions: skills.versions,
       },
+      skills,
       unread,
       brought,
     };

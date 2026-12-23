@@ -17,16 +17,17 @@ import type {
   FlowWorkflowStep,
   SnapshotWorkflowStep,
 } from "@repo/core/modules/flow/domain/flow/workflow-step.types";
-import type {
-  McpDeclarations,
-  McpServer,
-} from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
+import type { McpServer } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
 import type { AgentName } from "@repo/core/modules/session/domain/session/agent.catalog";
 import type {
   SessionEffort,
   SessionPermissionMode,
   StepConversation,
 } from "@repo/core/modules/session/domain/session/session.types";
+import type {
+  FrozenSkill,
+  SkillVersion,
+} from "@repo/core/modules/skill/domain/skill/skill-version.types";
 import {
   SKILL_LEVELS,
   type SkillLevel,
@@ -456,6 +457,7 @@ export interface FlowSnapshot {
   launch: FlowSnapshotLaunch | null;
   skills: string[] | null;
   brought: BroughtScript[];
+  skillVersions: SkillVersion[];
 }
 
 export interface StepStart {
@@ -473,13 +475,6 @@ export type FlowSource =
   | { kind: "base"; ref: string; commit: string }
   | { kind: "working-tree" };
 
-export interface FlowOrigin {
-  source: FlowSource | null;
-  dir: string;
-  servers: McpDeclarations;
-  skills: string[];
-}
-
 export interface FlowLaunch {
   flow: FlowSnapshot;
   ref: FlowRef;
@@ -491,6 +486,7 @@ export interface FlowLaunch {
   requires: string[];
   refused: string | null;
   serverScripts: FrozenScript[];
+  skills: FrozenSkill[];
   unread: UnreadScript[];
 }
 

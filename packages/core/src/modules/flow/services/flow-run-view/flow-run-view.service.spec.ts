@@ -137,6 +137,7 @@ function looped(source: FlowSource): FlowRunAggregate {
       launch: null,
       skills: null,
       brought: [],
+      skillVersions: [],
     },
     at: LAUNCHED,
   });
@@ -182,6 +183,7 @@ function launchedWith(hosts: InputValue): FlowRunAggregate {
       launch: null,
       skills: null,
       brought: [],
+      skillVersions: [],
     },
     at: LAUNCHED,
   });
@@ -330,6 +332,7 @@ describe("FlowRunViewService", () => {
         inputs: [],
         skills: null,
         brought: [],
+        skillVersions: [],
         steps: [
           skill("build", "new"),
           { ...skill("review", "new"), agent: "codex" },
@@ -420,6 +423,7 @@ describe("FlowRunViewService", () => {
         launch: null,
         skills: null,
         brought: [],
+        skillVersions: [],
       },
       at: LAUNCHED,
     });
@@ -497,6 +501,7 @@ describe("FlowRunViewService", () => {
           launch: null,
           skills: null,
           brought: [],
+          skillVersions: [],
         },
         at: LAUNCHED,
       });
@@ -715,6 +720,7 @@ describe("FlowRunViewService, a suspended step", () => {
         launch: null,
         skills: null,
         brought: [],
+        skillVersions: [],
       },
       at: LAUNCHED,
     });
@@ -787,6 +793,7 @@ function launched(
       launch: null,
       skills: null,
       brought: [],
+      skillVersions: [],
     },
     at: LAUNCHED,
   });
@@ -1089,6 +1096,7 @@ describe("FlowRunViewService, a flow: step", () => {
       ref: { level: "project", repoPath: "/code/platform", name: "final" },
       source: { kind: "working-tree" },
       inputs: [],
+      skillVersions: [],
       requires: [],
       steps: [skill("open-pr", "new"), skill("tell", "new")],
     },
@@ -1126,6 +1134,7 @@ describe("FlowRunViewService, a flow: step", () => {
         launch: null,
         skills: null,
         brought: [],
+        skillVersions: [],
       },
       at: LAUNCHED,
     });
@@ -1155,6 +1164,7 @@ describe("FlowRunViewService, a flow: step", () => {
         launch: null,
         skills: null,
         brought: [],
+        skillVersions: [],
       },
       at,
     });

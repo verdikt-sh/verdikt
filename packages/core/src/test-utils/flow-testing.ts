@@ -19,6 +19,8 @@ import { CLAUDE_PLUGINS_PORT } from "@repo/core/modules/skill/adapters/claude-pl
 import { InMemoryClaudePluginsAdapter } from "@repo/core/modules/skill/adapters/claude-plugins/in-memory-claude-plugins.adapter";
 import { InMemorySkillDiskAdapter } from "@repo/core/modules/skill/adapters/skill-disk/in-memory-skill-disk.adapter";
 import { SKILL_DISK_PORT } from "@repo/core/modules/skill/adapters/skill-disk/skill-disk.port";
+import { InMemorySkillStoreAdapter } from "@repo/core/modules/skill/adapters/skill-store/in-memory-skill-store.adapter";
+import { SKILL_STORE_PORT } from "@repo/core/modules/skill/adapters/skill-store/skill-store.port";
 import {
   AddSessionCommand,
   type AddSessionProps,
@@ -52,6 +54,7 @@ export const FLOW_BED_ROOT = "/code/platform";
 export interface FlowBed extends TaskCreationBed {
   flowDisk: FakeFlowDiskAdapter;
   skillDisk: InMemorySkillDiskAdapter;
+  skillStore: InMemorySkillStoreAdapter;
   claudePlugins: InMemoryClaudePluginsAdapter;
   receiver: FakeHookReceiverAdapter;
   workflowRuns: FakeWorkflowRunAdapter;
@@ -69,6 +72,7 @@ export async function bootFlows(
 ): Promise<FlowBed> {
   const flowDisk = new FakeFlowDiskAdapter();
   const skillDisk = new InMemorySkillDiskAdapter();
+  const skillStore = new InMemorySkillStoreAdapter();
   const claudePlugins = new InMemoryClaudePluginsAdapter();
   const receiver = new FakeHookReceiverAdapter();
   const workflowRuns = new FakeWorkflowRunAdapter();
@@ -78,6 +82,7 @@ export async function bootFlows(
     overrides: [
       { provide: FLOW_DISK_PORT, useValue: flowDisk },
       { provide: SKILL_DISK_PORT, useValue: skillDisk },
+      { provide: SKILL_STORE_PORT, useValue: skillStore },
       { provide: CLAUDE_PLUGINS_PORT, useValue: claudePlugins },
       { provide: HOOK_RECEIVER_PORT, useValue: receiver },
       { provide: WORKFLOW_RUN_PORT, useValue: workflowRuns },
@@ -89,6 +94,7 @@ export async function bootFlows(
     ...bed,
     flowDisk,
     skillDisk,
+    skillStore,
     claudePlugins,
     receiver,
     workflowRuns,

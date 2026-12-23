@@ -7,10 +7,10 @@ import {
   FLOW_DISK_PORT,
   type FlowDiskPort,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
+import type { FlowOrigin } from "@repo/core/modules/flow/domain/flow/flow-origin.types";
 import type {
   Flow,
   FlowLevel,
-  FlowOrigin,
   FlowRef,
   FlowLaunchFrom,
   FlowSource,
@@ -180,6 +180,12 @@ export class FlowCatalogService implements IEventHandler<
                 skills: (await this.reader.skillsOf({ ...place, flow })).map(
                   (skill) => skill.name,
                 ),
+                shelves: this.placesService.shelvesOf(place, {
+                  draft: flow.draft,
+                  repo:
+                    places.find((candidate) => candidate.repoPath !== null) ??
+                    null,
+                }),
               },
             ]),
           ),

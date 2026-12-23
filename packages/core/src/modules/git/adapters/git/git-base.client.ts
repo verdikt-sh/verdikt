@@ -36,14 +36,12 @@ export class GitBaseClient {
     if (found !== null) {
       return found;
     }
-    const main =
-      mainBranchOf(
-        await this.originBranches(
-          input,
-          MAIN_BRANCHES.map((name) => `${ORIGIN}/${name}`),
-        ),
-      ) ??
-      mainBranchOf(await this.originBranches(input, ["--count=3", ORIGIN]));
+    const main = mainBranchOf(
+      await this.originBranches(
+        input,
+        MAIN_BRANCHES.map((name) => `${ORIGIN}/${name}`),
+      ),
+    );
     return main === null ? null : this.refAt(input, `${ORIGIN}/${main}`);
   }
 
@@ -126,8 +124,8 @@ export class GitBaseClient {
       args: ["for-each-ref", "--format=%(refname)", ...patterns],
       cwd: root,
     });
-    return (succeeded(ran) ? lines(ran) : [])
-      .filter((ref) => ref !== ORIGIN_HEAD)
-      .map((ref) => ref.slice(ORIGIN.length + 1));
+    return (succeeded(ran) ? lines(ran) : []).map((ref) =>
+      ref.slice(ORIGIN.length + 1),
+    );
   }
 }

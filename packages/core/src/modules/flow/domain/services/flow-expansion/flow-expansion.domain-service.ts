@@ -68,7 +68,7 @@ export interface FlowExpansionInput
 
 export type ExpandedLaunch = Omit<
   FlowLaunch,
-  "source" | "serverScripts" | "unread"
+  "source" | "serverScripts" | "skills" | "unread"
 >;
 
 @Injectable()
@@ -131,6 +131,7 @@ export class FlowExpansionDomainService {
       },
       skills: [...skills],
       brought: [],
+      skillVersions: [],
     };
     return {
       flow: snapshot,

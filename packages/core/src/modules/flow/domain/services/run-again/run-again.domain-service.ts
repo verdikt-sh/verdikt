@@ -21,10 +21,11 @@ import type {
   AgainStart,
   ModifiedPlan,
 } from "@repo/core/modules/flow/domain/services/run-again/run-again.types";
+import type { SkillVersion } from "@repo/core/modules/skill/domain/skill/skill-version.types";
 
 function definitionOf(step: SnapshotStep): string {
   return JSON.stringify(step, (key, value: unknown) => {
-    if (key === "root" || key === "source") {
+    if (key === "root" || key === "source" || key === "skillVersions") {
       return undefined;
     }
     if (value === null || typeof value !== "object" || Array.isArray(value)) {
@@ -36,6 +37,24 @@ function definitionOf(step: SnapshotStep): string {
       ),
     );
   });
+}
+
+function digestOf(
+  versions: readonly SkillVersion[],
+  skill: string,
+): string | null {
+  return versions.find((version) => version.skill === skill)?.digest ?? null;
+}
+
+interface VersionPair {
+  before: readonly SkillVersion[];
+  after: readonly SkillVersion[];
+}
+
+function sameSkill({ before, after }: VersionPair, skill: string): boolean {
+  const one = digestOf(before, skill);
+  const other = digestOf(after, skill);
+  return one === null || other === null || one === other;
 }
 
 interface Compared {
@@ -76,7 +95,7 @@ export class RunAgainDomainService {
           reason:
             step.id === conversation
               ? "conversation"
-              : this.rowReason(run, step),
+              : this.rowReason({ run, next }, step),
         };
       }),
       start,
@@ -230,7 +249,7 @@ export class RunAgainDomainService {
       before === undefined ||
       after === undefined ||
       last === undefined ||
-      definitionOf(before) !== definitionOf(after)
+      !this.isSame({ run, next }, { before, after })
     ) {
       return [];
     }
@@ -244,19 +263,48 @@ export class RunAgainDomainService {
     if (
       before === undefined ||
       after === undefined ||
-      definitionOf(before) !== definitionOf(after)
+      !this.isSame({ run, next }, { before, after })
     ) {
       return "changed";
     }
     return play.isIn("success") ? "unchanged" : "unfinished";
   }
 
-  private rowReason(run: FlowRunAggregate, step: SnapshotStep): AgainReason {
+  private isSame(
+    { run, next }: Compared,
+    { before, after }: { before: SnapshotStep; after: SnapshotStep },
+  ): boolean {
+    if (definitionOf(before) !== definitionOf(after)) {
+      return false;
+    }
+    if (before.kind === "flow" && after.kind === "flow") {
+      return before.flow.steps.every(
+        (step) =>
+          step.kind !== "skill" ||
+          sameSkill(
+            {
+              before: before.flow.skillVersions,
+              after: after.flow.skillVersions,
+            },
+            step.skill,
+          ),
+      );
+    }
+    return (
+      before.kind !== "skill" ||
+      sameSkill(
+        { before: run.snapshot.skillVersions, after: next.skillVersions },
+        before.skill,
+      )
+    );
+  }
+
+  private rowReason({ run, next }: Compared, step: SnapshotStep): AgainReason {
     const before = run.snapshot.steps.find(({ id }) => id === step.id);
     if (before === undefined) {
       return "new";
     }
-    if (definitionOf(before) !== definitionOf(step)) {
+    if (!this.isSame({ run, next }, { before, after: step })) {
       return "changed";
     }
     const last = this.playsOf(run).findLast(({ stepId }) => stepId === step.id);

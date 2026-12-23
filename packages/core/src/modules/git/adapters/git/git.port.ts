@@ -106,6 +106,8 @@ export interface GitTreeFilesInput extends GitRepositoryInput {
 export interface GitTreeFile {
   path: string;
   text: string;
+  bytes: Uint8Array;
+  executable: boolean;
 }
 
 export interface GitTreeFileInput extends GitRepositoryInput {

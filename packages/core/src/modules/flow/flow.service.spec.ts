@@ -36,6 +36,7 @@ import { CoreScriptModule } from "@repo/core/modules/script/script.module";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { SessionTokensReachedEvent } from "@repo/core/modules/session/domain/session/session-tokens-reached.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { SkillService } from "@repo/core/modules/skill/skill.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import { LaneWorktreeReadyEvent } from "@repo/core/modules/worktree/domain/lane-worktree/lane-worktree-ready.event";
 import { LaneWorktreeRemovedEvent } from "@repo/core/modules/worktree/domain/lane-worktree/lane-worktree-removed.event";
@@ -514,7 +515,10 @@ describe("FlowService", () => {
     expect(listed?.title).toBe("/research add a button");
     const first = await started();
     expect(first.slice(2, 4)).toEqual(["--model", "haiku"]);
-    expect(first.slice(-2)).toEqual(["--", "/research add a button"]);
+    expect(first.slice(-2)).toEqual([
+      "--",
+      "/verdikt-flow:research add a button",
+    ]);
     expect(first.join(" ")).toContain("<verdikt-step-done/>");
   });
 
@@ -543,7 +547,10 @@ describe("FlowService", () => {
     expect(step[0]).toBe("--session-id");
     expect(step).not.toContain("--resume");
     expect(step.slice(2, 6)).toEqual(["--model", "sonnet", "--effort", "max"]);
-    expect(step.slice(-2)).toEqual(["--", "/implement add a button"]);
+    expect(step.slice(-2)).toEqual([
+      "--",
+      "/verdikt-flow:implement add a button",
+    ]);
   });
 
   it("starts a step that reuses in a new session going on with the conversation of the step before, and a step that forks in a copy of it", async () => {
@@ -719,15 +726,15 @@ describe("FlowService", () => {
       await expect(runOf()).resolves.not.toBeNull();
     });
     const careful = (await started()).join(" ");
-    expect(careful).toContain("/implement");
+    expect(careful).toContain("/verdikt-flow:implement");
     expect(careful).toContain("opus");
 
     replyEnds(DONE_REPLY);
     const terseId = await handedOver();
     const terse = (await started(terseId)).join(" ");
-    expect(terse).toContain("/review");
+    expect(terse).toContain("/verdikt-flow:review");
     expect(terse).toContain("haiku");
-    expect(terse).not.toContain("/implement");
+    expect(terse).not.toContain("/verdikt-flow:implement");
 
     replyEnds(DONE_REPLY);
     await vi.waitFor(async () => {
@@ -765,7 +772,7 @@ describe("FlowService", () => {
     });
     const last = await started(third);
     expect(last[0]).toBe("--session-id");
-    expect(last.slice(-2)).toEqual(["--", "/review add a button"]);
+    expect(last.slice(-2)).toEqual(["--", "/verdikt-flow:review add a button"]);
     await expect(sessionsOfTask()).resolves.toHaveLength(3);
   });
 
@@ -857,7 +864,10 @@ describe("FlowService", () => {
     });
     await next(0);
     const step = await started(await nextSessionOf());
-    expect(step.slice(-2)).toEqual(["--", "/implement add a button"]);
+    expect(step.slice(-2)).toEqual([
+      "--",
+      "/verdikt-flow:implement add a button",
+    ]);
   });
 
   it("starts each step with its own args, the flow's text only where $ARGUMENTS stands or where a step has no args", async () => {
@@ -883,12 +893,12 @@ describe("FlowService", () => {
     const first = await started();
     expect(first.slice(-2)).toEqual([
       "--",
-      "/rpi create-research-questions. TECH-1234 add X",
+      "/verdikt-flow:rpi create-research-questions. TECH-1234 add X",
     ]);
     replyEnds(DONE_REPLY);
     const second = await handedOver();
     const step = await started(second);
-    expect(step.slice(-2)).toEqual(["--", "/rpi create-research"]);
+    expect(step.slice(-2)).toEqual(["--", "/verdikt-flow:rpi create-research"]);
   });
 
   it("stays on a goes-on step whose reply ends without the marker", async () => {
@@ -993,7 +1003,10 @@ describe("FlowService", () => {
       done: true,
     });
     const step = await started(nextId);
-    expect(step.slice(-2)).toEqual(["--", "/implement add a button"]);
+    expect(step.slice(-2)).toEqual([
+      "--",
+      "/verdikt-flow:implement add a button",
+    ]);
   });
 
   it("is done on its last step, where starting the next step changes nothing", async () => {
@@ -2125,7 +2138,10 @@ describe("FlowService", () => {
       .rerunStep({ runId: run?.id ?? "", seq: 1 });
     expect(again).toEqual({ kind: "session", sessionId: expect.any(String) });
     const step = await started(await nextSessionOf());
-    expect(step.slice(-2)).toEqual(["--", "/implement add a button"]);
+    expect(step.slice(-2)).toEqual([
+      "--",
+      "/verdikt-flow:implement add a button",
+    ]);
   });
 
   it("fails the step whose session ends before it replied, and says how it ended", async () => {
@@ -2538,7 +2554,10 @@ describe("FlowService", () => {
       ).resolves.toMatchObject({ flowName: "pair", stepIndex: 0 });
     });
     const first = await sessions.startOf(ADDED_ID);
-    expect(first.args.slice(-2)).toEqual(["--", "/research the logout"]);
+    expect(first.args.slice(-2)).toEqual([
+      "--",
+      "/verdikt-flow:research the logout",
+    ]);
   });
 
   it("records the run before it creates the session, so a run that cannot be recorded leaves no session", async () => {
@@ -2770,7 +2789,10 @@ describe("FlowService with the organisation plugin", () => {
     });
 
     expect(args.join(" ")).toContain(`--plugin-dir ${PLUGIN_CLONE}`);
-    expect(args.slice(-2)).toEqual(["--", "/northwind:review the login"]);
+    expect(args.slice(-2)).toEqual([
+      "--",
+      "/verdikt-flow:northwind--review the login",
+    ]);
   });
 
   async function launched(prompt: string): Promise<void> {
@@ -2819,7 +2841,24 @@ describe("FlowService with the organisation plugin", () => {
     expect(step?.status).toBe("running");
   });
 
-  it("fails, saying why, a step whose skill left with the organisation, and starts it on Retry once connected again", async () => {
+  function beforeSkillsWereFrozen(): void {
+    vi.spyOn(bed.module.get(SkillService), "frozen").mockResolvedValue({
+      skills: [],
+      unread: [],
+    });
+  }
+
+  it("goes on with the organisation skill the run froze once disconnected from it", async () => {
+    await launched("/pair the login");
+    pluginServerOf(bed.module).signedIn = false;
+
+    const { step } = await secondStep();
+
+    expect(step?.status).toBe("running");
+  });
+
+  it("fails, saying why, a step of an older run whose skill left with the organisation, and starts it on Retry once connected again", async () => {
+    beforeSkillsWereFrozen();
     await launched("/pair the login");
     const server = pluginServerOf(bed.module);
     server.signedIn = false;
@@ -2841,6 +2880,7 @@ describe("FlowService with the organisation plugin", () => {
   });
 
   it("turns off the session of a step that reuses a conversation when its Retry can't open, so the next Retry goes on with that conversation", async () => {
+    beforeSkillsWereFrozen();
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
       {
         name: "together",

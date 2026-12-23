@@ -402,6 +402,7 @@ describe("FlowRunAgainService", () => {
         inputs: [],
         skills: null,
         brought: [],
+        skillVersions: [],
         steps: [
           skillStep("draft", { agent: "codex", model: "default" }),
           skillStep("build", { agent: null, model: "sonnet" }),

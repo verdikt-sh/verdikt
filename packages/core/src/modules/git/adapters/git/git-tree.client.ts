@@ -4,6 +4,7 @@ import { succeeded } from "@repo/core/modules/git/adapters/git/git-output.mapper
 import {
   blobsOf,
   insideOf,
+  isExecutableEntry,
   isFileEntry,
   isLinkEntry,
   linkedPathOf,
@@ -35,6 +36,7 @@ interface TreeVisit {
 
 interface FoundFile {
   path: string;
+  executable: boolean;
   object: string;
 }
 
@@ -71,10 +73,10 @@ export class GitTreeClient {
     if (blobs === null) {
       return null;
     }
-    return found.map((file) => ({
-      path: file.path,
-      text: textOf(blobs.get(file.object) ?? new Uint8Array(), input.maxBytes),
-    }));
+    return found.map(({ path, object, executable }) => {
+      const bytes = blobs.get(object) ?? new Uint8Array();
+      return { path, text: textOf(bytes, input.maxBytes), bytes, executable };
+    });
   }
 
   public async file(input: GitTreeFileInput): Promise<GitTreeBlob | null> {
@@ -137,7 +139,11 @@ export class GitTreeClient {
     return {
       files: entries
         .filter((entry) => isFileEntry(entry) && input.keep(entry.shown))
-        .map((entry) => ({ path: entry.shown, object: entry.object })),
+        .map((entry) => ({
+          path: entry.shown,
+          object: entry.object,
+          executable: isExecutableEntry(entry),
+        })),
       links: linked.flatMap((entry) => {
         const target = linkedPathOf(
           entry.path,

@@ -3,6 +3,7 @@ import type {
   SkillCall,
   SkillCallFacts,
 } from "@repo/core/modules/session/domain/session/session.types";
+import { skillOfCall } from "@repo/core/modules/skill/domain/skill/frozen-skill.catalog";
 
 const SKILL_EXPANSION = "slash_command";
 
@@ -34,7 +35,7 @@ export class SkillCallDomainService {
     if (event === "PreToolUse") {
       return skillCall.toolSkill === null || skillCall.toolSkill === ""
         ? null
-        : { skill: skillCall.toolSkill, caller: "agent" };
+        : { skill: skillOfCall(skillCall.toolSkill), caller: "agent" };
     }
     if (
       event !== "UserPromptExpansion" ||
@@ -46,7 +47,7 @@ export class SkillCallDomainService {
       return null;
     }
     return {
-      skill: skillCall.commandName,
+      skill: skillOfCall(skillCall.commandName),
       caller: this.isStepPrompt(promptId, step) ? "flow" : "person",
     };
   }

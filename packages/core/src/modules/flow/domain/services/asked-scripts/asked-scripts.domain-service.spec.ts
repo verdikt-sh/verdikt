@@ -81,6 +81,7 @@ describe("AskedScriptsDomainService", () => {
           ref: { level: "project", repoPath: "/repo", name: "final" },
           source: { kind: "working-tree" },
           inputs: [],
+          skillVersions: [],
           requires: [],
           steps: [
             scriptStep({

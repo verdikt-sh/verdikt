@@ -4,6 +4,7 @@ import {
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
+import { RunSkillsService } from "@repo/core/modules/flow/services/run-skills/run-skills.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { SkillService } from "@repo/core/modules/skill/skill.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
@@ -16,6 +17,7 @@ export class FlowStepSkillService implements OnModuleInit {
     private readonly skills: SkillService,
     private readonly worktrees: WorktreeService,
     private readonly overrides: ItemOverrideDomainService,
+    private readonly runSkills: RunSkillsService,
   ) {}
 
   public onModuleInit(): void {
@@ -36,6 +38,10 @@ export class FlowStepSkillService implements OnModuleInit {
       snapshot,
       step.item?.value ?? null,
     );
+    const frozen = await this.runSkills.fileOf(run, skill);
+    if (frozen !== null) {
+      return frozen;
+    }
     const place = run.isLaneAt(step.seq)
       ? await this.worktrees.laneAt({
           taskId: run.taskId,

@@ -24,6 +24,7 @@ import {
   SessionService,
   type SessionView,
 } from "@repo/core/modules/session/session.service";
+import { SkillService } from "@repo/core/modules/skill/skill.service";
 
 @Injectable()
 export class FlowSessionStartService {
@@ -41,6 +42,7 @@ export class FlowSessionStartService {
     private readonly queue: FlowRunQueueService,
     private readonly keys: FlowRunKeyService,
     private readonly taskScripts: TaskScriptsService,
+    private readonly skills: SkillService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -59,7 +61,10 @@ export class FlowSessionStartService {
         },
       );
     }
-    await this.taskScripts.bring(session.taskId, launch.flow);
+    await Promise.all([
+      this.taskScripts.bring(session.taskId, launch.flow),
+      this.skills.keepVersions(launch.skills),
+    ]);
     const run = await this.queue.startsIn(session.taskId, () =>
       this.recorded(session, launch),
     );

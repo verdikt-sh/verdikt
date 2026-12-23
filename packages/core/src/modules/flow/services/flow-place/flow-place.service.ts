@@ -30,6 +30,7 @@ import {
 import {
   type Skill,
   SkillService,
+  type SkillShelf,
 } from "@repo/core/modules/skill/skill.service";
 
 export interface Place {
@@ -48,6 +49,10 @@ export interface Place {
 interface PlacePlugin {
   namespace: string;
   repository: string;
+}
+
+function projectShelf(root: string, commit: string | null): SkillShelf {
+  return { level: "project", root, commit };
 }
 
 @Injectable()
@@ -75,6 +80,31 @@ export class FlowPlaceService {
       ],
     };
     return [flows, servers, ...(await this.refTargetsOf(place))];
+  }
+
+  public shelvesOf(
+    { level, repoPath, base }: Place,
+    { draft, repo }: { draft: boolean; repo: Place | null },
+  ): SkillShelf[] {
+    if (level === "personal") {
+      const root = repo?.repoPath ?? null;
+      return [
+        { level: "personal" },
+        { level: "organisation" },
+        ...(root === null
+          ? []
+          : [projectShelf(root, repo?.base?.commit ?? null)]),
+      ];
+    }
+    return [
+      ...(repoPath === null || (!draft && base !== null)
+        ? []
+        : [projectShelf(repoPath, null)]),
+      ...(repoPath === null || base === null
+        ? []
+        : [projectShelf(repoPath, base.commit)]),
+      { level: "organisation" },
+    ];
   }
 
   private async refTargetsOf({
@@ -170,9 +200,9 @@ export class FlowPlaceService {
         heading: PERSONAL_FLOWS_SHOWN,
         shown: PERSONAL_FLOWS_SHOWN,
         skills: this.skills.unique([
-          ...personal,
-          ...organisation,
           ...byRepo.flat(),
+          ...organisation,
+          ...personal,
         ]),
         servers: this.mcp.merged([organisationServers, ...serversByRepo]),
         plugin: null,

@@ -122,6 +122,8 @@ import { FlowSuggestService } from "@repo/core/modules/flow/services/flow-sugges
 import { FlowSummaryWaitService } from "@repo/core/modules/flow/services/flow-summary-wait/flow-summary-wait.service";
 import { FlowVariantStepService } from "@repo/core/modules/flow/services/flow-variant-step/flow-variant-step.service";
 import { FlowWorkflowStepService } from "@repo/core/modules/flow/services/flow-workflow-step/flow-workflow-step.service";
+import { RunSkillsService } from "@repo/core/modules/flow/services/run-skills/run-skills.service";
+import { SkillFreezeService } from "@repo/core/modules/flow/services/skill-freeze/skill-freeze.service";
 import { StepAdvanceService } from "@repo/core/modules/flow/services/step-advance/step-advance.service";
 import { StepWorkService } from "@repo/core/modules/flow/services/step-work/step-work.service";
 import { SubFlowFreezeService } from "@repo/core/modules/flow/services/sub-flow-freeze/sub-flow-freeze.service";
@@ -186,6 +188,8 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     SubFlowDomainService,
     SubFlowFreezeService,
     TaskScriptsService,
+    SkillFreezeService,
+    RunSkillsService,
     SubFlowService,
     SubFlowViewService,
     AskedScriptsDomainService,

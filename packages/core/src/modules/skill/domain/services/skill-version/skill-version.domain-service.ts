@@ -1,0 +1,45 @@
+import { createHash } from "node:crypto";
+
+import { Injectable } from "@nestjs/common";
+import type {
+  SkillFolderFile,
+  SkillFolderRead,
+} from "@repo/core/modules/skill/domain/skill/skill-version.types";
+
+export const SKILL_FOLDER_MAX_BYTES = 64 * 1024 * 1024;
+export const SKILL_FOLDER_MAX_FILES = 5000;
+
+const LEFT_OUT = new Set([".git", ".DS_Store"]);
+
+function byPath(a: SkillFolderFile, b: SkillFolderFile): number {
+  if (a.path === b.path) {
+    return 0;
+  }
+  return a.path < b.path ? -1 : 1;
+}
+
+export function isLeftOut(name: string): boolean {
+  return LEFT_OUT.has(name);
+}
+
+@Injectable()
+export class SkillVersionDomainService {
+  public digestOf(files: readonly SkillFolderFile[]): string {
+    const hash = createHash("sha256");
+    for (const { path, bytes, executable } of files.toSorted(byPath)) {
+      hash.update(`${JSON.stringify([path, executable, bytes.byteLength])}\n`);
+      hash.update(bytes);
+    }
+    return hash.digest("hex");
+  }
+
+  public bounded(files: readonly SkillFolderFile[]): SkillFolderRead {
+    const kept = files.filter(
+      ({ path }) => !path.split("/").some((name) => isLeftOut(name)),
+    );
+    const size = kept.reduce((sum, { bytes }) => sum + bytes.byteLength, 0);
+    return kept.length > SKILL_FOLDER_MAX_FILES || size > SKILL_FOLDER_MAX_BYTES
+      ? { kind: "too-big" }
+      : { kind: "files", files: kept };
+  }
+}

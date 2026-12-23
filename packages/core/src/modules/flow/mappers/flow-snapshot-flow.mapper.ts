@@ -34,6 +34,16 @@ const flowInputSchema: z.ZodType<FlowInput> = z.object({
   secret: z.boolean(),
 });
 
+const skillVersionsSchema = z
+  .array(
+    z.object({
+      skill: z.string(),
+      level: z.enum(FLOW_LEVELS),
+      digest: z.string(),
+    }),
+  )
+  .default([]);
+
 type FlowStepOf<Step> = Omit<SnapshotFlowStep, "flow"> & {
   flow: Omit<FrozenFlow, "steps"> & { steps: Step[] };
 };
@@ -63,6 +73,7 @@ function snapshotFlowStepSchemaOf<Step>(
       inputs: z.array(flowInputSchema),
       requires: z.array(z.string()),
       steps: z.array(frozenStepSchema),
+      skillVersions: skillVersionsSchema,
     }),
     argument: z.string().nullable(),
     transition: z.literal("goes-on"),
@@ -89,4 +100,5 @@ export const flowSnapshotSchema: z.ZodType<FlowSnapshot> = z.object({
   brought: z
     .array(z.object({ path: z.string(), fingerprint: z.string() }))
     .default([]),
+  skillVersions: skillVersionsSchema,
 });
