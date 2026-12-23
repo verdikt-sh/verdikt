@@ -4,11 +4,17 @@
 # GitHub pre-release, then has release.yml fill it with the Verdikt Beta
 # downloads. Promoting it is merging the release pull request, as for any
 # release. docs/releasing.md says when to cut one. It runs only once the repository
-# is public (ADR-0116).
+# is public (ADR-0116). `force` skips its checks, for a main whose CI cannot
+# finish (ADR-0246).
 name: Beta
 
 on:
   workflow_dispatch:
+    inputs:
+      force:
+        description: "Skip the checks: cut the beta even off main, or before ci-ok passed on the commit. The release notes say so."
+        type: boolean
+        default: false
 
 concurrency:
   group: beta
@@ -34,7 +40,13 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - name: Check the run is on main, and main's CI passed
+        env:
+          FORCE: ${{ inputs.force }}
         run: |
+          if [ "$FORCE" = "true" ]; then
+            echo "::warning title=Checks skipped::force is set: the beta is cut from $GITHUB_REF at $GITHUB_SHA without checking that it is main, nor that ci-ok passed on it."
+            exit 0
+          fi
           if [ "$GITHUB_REF" != "refs/heads/main" ]; then
             echo "::error::A beta is cut from main only: run this workflow on main."
             exit 1
@@ -67,12 +79,18 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
           PR: ${{ steps.version.outputs.pr }}
+          FORCE: ${{ inputs.force }}
         run: |
           last="$(gh api "repos/$GH_REPO/git/matching-refs/tags/v$VERSION-beta." --jq '.[].ref' \
             | sed -n "s|^refs/tags/v$VERSION-beta\.\([0-9][0-9]*\)$|\1|p" | sort -n | tail -n 1)"
           tag="v$VERSION-beta.$(( ${last:-0} + 1 ))"
           {
-            echo "Beta of $VERSION, cut from \`$GITHUB_SHA\` on main. It installs as Verdikt Beta, next to Verdikt, with its own data, and tells of the next beta or stable release."
+            if [ "$FORCE" = "true" ]; then
+              echo "> [!WARNING]"
+              echo "> This beta was cut by hand with \`force\`, from \`$GITHUB_REF_NAME\`, without checking that main's CI passed on its commit."
+              echo
+            fi
+            echo "Beta of $VERSION, cut from \`$GITHUB_SHA\` on $GITHUB_REF_NAME. It installs as Verdikt Beta, next to Verdikt, with its own data, and tells of the next beta or stable release."
             echo
             echo "What it changes since the last release is in the release pull request, #$PR."
           } > notes.md

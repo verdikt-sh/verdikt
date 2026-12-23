@@ -10,12 +10,14 @@ Verdikt ships one version for the whole repository (ADR-0117). A version goes ou
 
 ## Cut a beta
 
-1. Merge what the beta should hold into `main`, and wait for `ci-ok` to pass on `main`'s last commit: the workflow refuses a commit whose `ci-ok` has not passed. The release pull request must be open.
+1. Merge what the beta should hold into `main`, and wait for `ci-ok` to pass on `main`'s last commit: the workflow refuses a commit whose `ci-ok` has not passed, unless you force it (below). The release pull request must be open.
 2. Start the **Beta** workflow on `main`, from the Actions tab or with:
 
    ```sh
    gh workflow run beta.yml --ref main
    ```
+
+   When `main`'s CI cannot finish, for instance when no macOS runner comes, and you still want the beta, start it with `force` (the **force** box in the Actions tab, or `-f force=true`). It skips both checks, that the run is on `main` and that `ci-ok` passed, warns in the run which ones it skipped, and opens the pre-release's notes with a warning that the beta was cut without main's CI passing (ADR-0246). The release pull request must still be open. Run off `main`, its jobs that read the `release` environment are refused, since only `main` and the `v*` tags may deploy to it.
 
 3. It tags `main`'s commit `vX.Y.Z-beta.N`, publishes it as a pre-release whose notes point at the release pull request, then builds Verdikt Beta for macOS and Linux, each arch, and uploads the dmgs, zips, debs and `SHA256SUMS.txt`, with the install steps in the notes. It takes about as long as a stable release's builds.
 4. Install Verdikt Beta from the pre-release's page. It sits next to Verdikt, with its own data, and its sidebar tells of the next beta or stable release, whichever is higher. A beta build already installed tells of the new beta within a day, once its downloads are up.
@@ -49,6 +51,7 @@ Keep the `.p12`: an app signed with another certificate cannot update the instal
 ## When something goes wrong
 
 - **The workflow says no release pull request is open.** Nothing releasable was merged since the last release: there is nothing to beta.
+- **`ci-ok` never finishes on `main`.** When its runners do not come and you still want the beta, start the **Beta** workflow with `force`: see [Cut a beta](#cut-a-beta).
 - **A beta was cut from the wrong commit.** Delete its pre-release and tag (`gh release delete vX.Y.Z-beta.N --cleanup-tag`), then cut the next one. Its number is not reused unless it was the highest.
 - **A release lacks downloads.** Start the **Release** workflow by hand with its tag: it uploads them again over the old ones.
 - **The release stops on the signing secrets.** The `release` environment holds some of them only: set the missing ones, or remove them all, then fill the release again by hand.
