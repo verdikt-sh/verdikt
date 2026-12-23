@@ -45,6 +45,7 @@ const host = vi.hoisted(() => ({
   listRepos: vi.fn<() => Promise<unknown>>(),
   getPreferences: vi.fn<() => Promise<unknown>>(),
   setPreference: vi.fn<(input: unknown) => Promise<unknown>>(),
+  listFlows: vi.fn<() => Promise<unknown>>(),
   listSkills: vi.fn<(input: unknown) => Promise<unknown>>(),
   findClaudeCode: vi.fn<() => Promise<unknown>>(),
   listModels: vi.fn<() => Promise<unknown>>(),
@@ -70,6 +71,7 @@ vi.mock("~/lib/host", async () => {
     },
     script: { get: () => host.getScript() },
     flow: {
+      list: () => host.listFlows(),
       prepare: (input: unknown) => host.prepare(input),
       trust: (input: unknown) => host.trust(input),
     },
@@ -195,6 +197,7 @@ beforeEach(() => {
   host.listRepos.mockReturnValue(new Promise(() => undefined));
   host.getPreferences.mockReturnValue(new Promise(() => undefined));
   host.setPreference.mockResolvedValue(null);
+  host.listFlows.mockReturnValue(new Promise(() => undefined));
   host.listSkills.mockReturnValue(new Promise(() => undefined));
   host.findClaudeCode.mockReturnValue(new Promise(() => undefined));
   host.listModels.mockReturnValue(new Promise(() => undefined));
@@ -218,7 +221,7 @@ type Opening = {
   preferences?: Preferences;
   models?: ClaudeModels | null;
   at?: string;
-  flows?: FlowSummary[];
+  flows?: FlowSummary[] | null;
   runs?: TaskRun[];
 };
 
@@ -247,7 +250,9 @@ async function openNewSession({
     queryClient.setQueryData(claudeModelsQuery().queryKey, models);
   }
   queryClient.setQueryData(skillListQuery(WIDGET.id).queryKey, SKILLS);
-  queryClient.setQueryData(flowListQuery(WIDGET.id).queryKey, { flows });
+  if (flows !== null) {
+    queryClient.setQueryData(flowListQuery(WIDGET.id).queryKey, { flows });
+  }
   queryClient.setQueryData(taskRunsQuery([at]).queryKey, { runs });
   const router = routerAt(
     () => (
@@ -768,4 +773,80 @@ it("asks the host about a flow before it adds it, and opens its first script ste
   await vi.waitFor(() => {
     expect(pathname()).toBe(`/tasks/${TASK_ID}/runs/run-1/steps/0`);
   });
+});
+
+const CHECK_QUESTION = {
+  level: "project",
+  root: "/code/widget",
+  script: "scripts/check.sh",
+  reason: "new",
+  fingerprint: "abc",
+  content: "#!/bin/sh\nexit 0\n",
+  diff: null,
+} as const;
+
+it.each([
+  ["still loads", () => new Promise(() => undefined)],
+  ["did not load", () => Promise.reject(new Error("lost"))],
+])(
+  "asks about the scripts of a flow typed while the flow list %s, instead of a refused start",
+  async (_state, listed) => {
+    host.listFlows.mockImplementation(listed);
+    host.prepare.mockResolvedValue({
+      refused: null,
+      missing: [],
+      secrets: [],
+      signIns: [],
+      questions: [CHECK_QUESTION],
+    });
+    const { prompt } = await openNewSession({ flows: null });
+    fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+    pressConfirm();
+
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
+      "Run the script of this flow?",
+    );
+    expect(host.createSession).not.toHaveBeenCalled();
+  },
+);
+
+it("starts a skill typed while the flow list still loads, once the host says it is no flow", async () => {
+  host.listFlows.mockReturnValue(new Promise(() => undefined));
+  host.createSession.mockImplementation((input) =>
+    Promise.resolve({ ...(input as object), flowStep: null }),
+  );
+  const { prompt, pathname } = await openNewSession({ flows: null });
+  fireEvent.change(prompt, { target: { value: "/tdd the logout" } });
+  pressConfirm();
+
+  await vi.waitFor(() => {
+    expect(pathname()).toMatch(/\/sessions\//u);
+  });
+  expect(host.prepare).toHaveBeenCalledOnce();
+  expect(host.createSession).toHaveBeenCalledOnce();
+});
+
+it("opens the session of a plain prompt at once while the flow list still loads", async () => {
+  host.listFlows.mockReturnValue(new Promise(() => undefined));
+  host.createSession.mockReturnValue(new Promise(() => undefined));
+  const { prompt, pathname } = await openNewSession({ flows: null });
+  fireEvent.change(prompt, { target: { value: "Fix the logout" } });
+  pressConfirm();
+
+  await vi.waitFor(() => {
+    expect(pathname()).toMatch(/\/sessions\//u);
+  });
+  expect(host.prepare).not.toHaveBeenCalled();
+});
+
+it("opens the session of a skill at once, asking the host nothing, once the flow list loaded", async () => {
+  host.createSession.mockReturnValue(new Promise(() => undefined));
+  const { prompt, pathname } = await openNewSession({ flows: [CHECKED] });
+  fireEvent.change(prompt, { target: { value: "/tdd the logout" } });
+  pressConfirm();
+
+  await vi.waitFor(() => {
+    expect(pathname()).toMatch(/\/sessions\//u);
+  });
+  expect(host.prepare).not.toHaveBeenCalled();
 });

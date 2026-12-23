@@ -34,7 +34,7 @@ import {
   TOO_LONG,
   typedIn,
 } from "~/features/new-task/lib/composer";
-import { startsAFlow } from "~/features/new-task/lib/skill-tokens";
+import { mayStartAFlow } from "~/features/new-task/lib/skill-tokens";
 import {
   useSessionDraft,
   useSessionDraftActions,
@@ -115,7 +115,7 @@ function NewSessionForm() {
     arrive({
       at: { taskId, sessionId },
       flow:
-        repo !== null && startsAFlow(prompt, flows.flows)
+        repo !== null && mayStartAFlow(prompt, flows)
           ? {
               repoId: repo.id,
               prompt,

@@ -53,6 +53,15 @@ export function launchFromOf(
   return isLocalDraft(flow) ? "local" : chosen;
 }
 
+export function launchProblemOf(
+  flow: Pick<FlowDetail, "local" | "localChanges" | "problem">,
+  from: LaunchFrom,
+): string | null {
+  return from === "local" && hasLocalCopy(flow) && flow.localChanges !== null
+    ? flow.localChanges.problem
+    : flow.problem;
+}
+
 export function continueLabelOf(
   flow: Pick<FlowDetail, "token">,
   from: LaunchFrom,

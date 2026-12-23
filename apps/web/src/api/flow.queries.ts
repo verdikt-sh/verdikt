@@ -58,6 +58,7 @@ const NO_STEP: WorkflowStepShown = { runId: "", seq: 0, running: false };
 
 export function useFlows(repoId: string | null): {
   flows: FlowSummary[];
+  listed: boolean;
   loading: boolean;
   failed: boolean;
   reread: () => void;
@@ -65,6 +66,7 @@ export function useFlows(repoId: string | null): {
   const query = useQuery({ ...flowListQuery(repoId), retryOnMount: false });
   return {
     flows: query.data?.flows ?? [],
+    listed: query.data !== undefined,
     loading: repoId !== null && query.isPending,
     failed: query.isError,
     reread: () => {
@@ -83,15 +85,15 @@ export function useFlowGroups(): {
   return { groups: query.data?.groups ?? null, failed: query.isError };
 }
 
-export function useFlow(id: string): {
+export function useFlow(id: string | null): {
   flow: FlowDetail | null;
   loading: boolean;
   failed: boolean;
 } {
-  const query = useQuery(flowQuery(id));
+  const query = useQuery({ ...flowQuery(id ?? ""), enabled: id !== null });
   return {
     flow: query.data ?? null,
-    loading: query.isPending,
+    loading: id !== null && query.isPending,
     failed: query.isError,
   };
 }

@@ -442,7 +442,7 @@ it("asks once about the scripts of a flow, then approves them, creates the task 
   );
 });
 
-it("opens the first step of a flow the host started though the flow list had not loaded it yet", async () => {
+it("opens the first step of a flow the host started though the loaded flow list does not name it yet", async () => {
   host.create.mockImplementation((input) =>
     Promise.resolve({
       ...(input as object),
@@ -455,6 +455,60 @@ it("opens the first step of a flow the host started though the flow list had not
 
   await vi.waitFor(() => {
     expect(pathname()).toMatch(/\/runs\/run-1\/steps\/0$/u);
+  });
+  expect(host.prepare).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["still loads", () => new Promise(() => undefined)],
+  ["did not load", () => Promise.reject(new Error("lost"))],
+])(
+  "asks about the scripts of a flow typed while the flow list %s, instead of a refused start",
+  async (_state, listed) => {
+    host.listFlows.mockImplementation(listed);
+    host.prepare.mockResolvedValue({
+      refused: null,
+      missing: [],
+      secrets: [],
+      signIns: [],
+      questions: [CHECK_QUESTION],
+    });
+    const { prompt } = await openNewTask({ search: "?flow=none" });
+    fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+    fireEvent.click(launchButton());
+
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
+      "Run the script of this flow?",
+    );
+    expect(host.create).not.toHaveBeenCalled();
+  },
+);
+
+it("starts a skill typed while the flow list still loads, once the host says it is no flow", async () => {
+  host.listFlows.mockReturnValue(new Promise(() => undefined));
+  host.create.mockImplementation((input) =>
+    Promise.resolve({ ...(input as object), flowStep: null }),
+  );
+  const { prompt, pathname } = await openNewTask({ search: "?flow=none" });
+  fireEvent.change(prompt, { target: { value: "/tdd the logout" } });
+  fireEvent.click(launchButton());
+
+  await vi.waitFor(() => {
+    expect(pathname()).toMatch(/\/sessions\//u);
+  });
+  expect(host.prepare).toHaveBeenCalledOnce();
+  expect(host.create).toHaveBeenCalledOnce();
+});
+
+it("opens the session of a plain prompt at once while the flow list still loads", async () => {
+  host.listFlows.mockReturnValue(new Promise(() => undefined));
+  host.create.mockReturnValue(new Promise(() => undefined));
+  const { prompt, pathname } = await openNewTask({ search: "?flow=none" });
+  fireEvent.change(prompt, { target: { value: "Fix the logout" } });
+  fireEvent.click(launchButton());
+
+  await vi.waitFor(() => {
+    expect(pathname()).toMatch(/\/sessions\//u);
   });
   expect(host.prepare).not.toHaveBeenCalled();
 });

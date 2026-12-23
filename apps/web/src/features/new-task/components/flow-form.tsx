@@ -2,7 +2,7 @@ import type { FlowDetail, FlowInput, LaunchFrom } from "@repo/sdk";
 import { createUuidV7 } from "@repo/sdk/uuid-v7";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Info } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { useClaudeModels } from "~/api/claude-code.queries";
 import { useTrustSuggest } from "~/api/flow.mutations";
@@ -27,6 +27,7 @@ import {
   type FormValues,
   initialValuesOf,
   missingOf,
+  refusedOf,
 } from "~/features/new-task/lib/flow-form";
 import { useChosenRepo } from "~/hooks/use-chosen-repo";
 import { useClose } from "~/hooks/use-close";
@@ -35,6 +36,7 @@ import { startChoiceOf } from "~/lib/choices";
 import {
   hasLocalCopy,
   launchFromOf,
+  launchProblemOf,
   localNoteOf,
 } from "~/lib/flow-launch-from";
 import { stepCountOf } from "~/lib/flow-node";
@@ -45,6 +47,7 @@ import type { NewTask } from "~/lib/task-cache";
 type FlowFormProps = {
   id: string;
   from: LaunchFrom;
+  starting: boolean;
   onLaunch: (start: NewTask) => void;
   onClose: () => void;
 };
@@ -52,6 +55,7 @@ type FlowFormProps = {
 type LoadedFormProps = Omit<FlowFormProps, "id"> & { flow: FlowDetail };
 
 function SuggestedInputRow({
+  id,
   repoId,
   flow,
   input,
@@ -59,6 +63,7 @@ function SuggestedInputRow({
   error,
   onChange,
 }: {
+  id: string;
   repoId: string | null;
   flow: FlowDetail;
   input: FlowInput;
@@ -76,6 +81,7 @@ function SuggestedInputRow({
   const trust = useTrustSuggest();
   return (
     <FlowInputRow
+      id={id}
       input={input}
       value={value}
       onChange={onChange}
@@ -148,9 +154,17 @@ function RepositoryLine({ flow }: { flow: FlowDetail }) {
   );
 }
 
+function focusField(id: string): void {
+  const field = document.getElementById(id);
+  const target =
+    field?.querySelector<HTMLElement>("input, textarea, button") ?? field;
+  target?.focus();
+}
+
 function LoadedForm({
   flow,
   from: chosenFrom,
+  starting,
   onLaunch,
   onClose,
 }: LoadedFormProps) {
@@ -161,18 +175,28 @@ function LoadedForm({
   const models = useClaudeModels();
   const [values, setValues] = useState<FormValues>(() => initialValuesOf(flow));
   const [tried, setTried] = useState(false);
+  const formId = useId();
+  const fieldIdOf = (input: string): string => `${formId}-${input}`;
+  const refused = refusedOf(flow.inputs, values);
   const missing = missingOf(flow, values);
-  const complete = Object.keys(missing).length === 0;
+  const problem = launchProblemOf(flow, from);
+  const incomplete =
+    flow.inputs.find(({ name }) => name in refused || name in missing)?.name ??
+    null;
   const choice = startChoiceOf(preferences.data, models.data);
   const ready =
-    flow.launchable &&
+    problem === null &&
     repo !== null &&
     offeredIn(flow, chosen) &&
     choice?.offered === true;
 
   const attempt = (): void => {
     setTried(true);
-    if (!ready || !complete) {
+    if (incomplete !== null) {
+      focusField(fieldIdOf(incomplete));
+      return;
+    }
+    if (!ready || starting) {
       return;
     }
     onLaunch({
@@ -249,11 +273,14 @@ function LoadedForm({
           {flow.inputs.map((input) => (
             <SuggestedInputRow
               key={input.name}
+              id={fieldIdOf(input.name)}
               repoId={repo?.id ?? null}
               flow={flow}
               input={input}
               value={values[input.name] ?? ""}
-              error={tried ? missing[input.name] : undefined}
+              error={
+                refused[input.name] ?? (tried ? missing[input.name] : undefined)
+              }
               onChange={(value) => {
                 setValues((current) => ({ ...current, [input.name]: value }));
               }}
@@ -262,6 +289,9 @@ function LoadedForm({
         </FieldGroup>
       )}
       <RepositoryLine flow={flow} />
+      {problem !== null && (
+        <ErrorLine id="flow-launch-problem" text={problem} />
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
         <p className="flex items-center gap-1.5 text-note-muted">
           <Info aria-hidden="true" className="size-3.5 shrink-0" />
@@ -276,7 +306,12 @@ function LoadedForm({
             </Link>
           </span>
         </p>
-        <Button type="submit" size="sm" disabled={!ready || !complete}>
+        <Button
+          type="submit"
+          size="sm"
+          disabled={!ready || incomplete !== null}
+          aria-disabled={starting ? true : undefined}
+        >
           {from === "local" && hasLocalCopy(flow)
             ? "Launch local copy"
             : "Launch"}
@@ -293,7 +328,13 @@ function LoadedForm({
   );
 }
 
-export function FlowForm({ id, from, onLaunch, onClose }: FlowFormProps) {
+export function FlowForm({
+  id,
+  from,
+  starting,
+  onLaunch,
+  onClose,
+}: FlowFormProps) {
   const { flow, loading, failed } = useFlow(id);
   if (flow === null) {
     return loading ? null : <FlowNotLoaded failed={failed} />;
@@ -303,6 +344,7 @@ export function FlowForm({ id, from, onLaunch, onClose }: FlowFormProps) {
       key={flow.id}
       flow={flow}
       from={from}
+      starting={starting}
       onLaunch={onLaunch}
       onClose={onClose}
     />

@@ -28,7 +28,7 @@ import {
   skillListQuery,
   taskListQuery,
 } from "~/lib/host-queries";
-import { validateNewTaskSearch } from "~/lib/new-task-search";
+import { NO_FLOW, validateNewTaskSearch } from "~/lib/new-task-search";
 
 const host = vi.hoisted(() => ({
   create: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -482,6 +482,210 @@ it("keeps Launch disabled while a required input is empty, says what it misses o
       inputs: { goal: "Fix the login" },
     }),
   );
+});
+
+const [GOAL] = SHIP.inputs;
+
+function withInput(
+  overrides: Partial<FlowDetail["inputs"][number]>,
+): FlowDetail {
+  if (GOAL === undefined) throw new Error("no goal");
+  return { ...SHIP, inputs: [{ ...GOAL, ...overrides }] };
+}
+
+async function openShip(detail: FlowDetail = SHIP): Promise<HTMLElement> {
+  openNewTask({ at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}`, detail });
+  return screen.findByRole("form", { name: "Inputs of /ship" });
+}
+
+it("keeps the prompt of a second flow sent while the first one still starts", async () => {
+  host.prepare.mockReturnValue(new Promise(() => undefined));
+  openNewTask({ at: `/new-task?flow=${NO_FLOW}` });
+  const prompt = await screen.findByRole("textbox");
+  fireEvent.change(prompt, { target: { value: "/ship the login" } });
+  pressConfirm();
+  expect(prompt).toHaveValue("");
+  await vi.waitFor(() => {
+    expect(host.prepare).toHaveBeenCalledOnce();
+  });
+
+  fireEvent.change(prompt, { target: { value: "/ship the footer" } });
+  pressConfirm();
+
+  expect(host.prepare).toHaveBeenCalledOnce();
+  expect(prompt).toHaveValue("/ship the footer");
+});
+
+it("does not continue on ↵ with a local copy that cannot start", async () => {
+  const { localChanges } = LOCAL_SHIP;
+  if (localChanges === null) throw new Error("no local copy");
+  const view = openNewTask({
+    flows: [{ ...SHIP_SUMMARY, local: LOCAL }],
+    detail: {
+      ...LOCAL_SHIP,
+      localChanges: { ...localChanges, problem: "Step 2 is broken." },
+    },
+    at: `/new-task?pick=${encodeURIComponent(SHIP_ID)}`,
+  });
+  const runFrom = await screen.findByRole("group", { name: "Run from" });
+  const [, local] = within(runFrom).getAllByRole("button");
+  if (local === undefined) throw new Error("no local copy to pick");
+  fireEvent.click(local);
+  expect(await screen.findByText("Step 2 is broken.")).toBeVisible();
+
+  fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+
+  expect(screen.queryByRole("form")).not.toBeInTheDocument();
+  expect(view.search()).toMatchObject({ flow: "" });
+});
+
+it("starts one task when Launch is clicked twice", async () => {
+  const prepared = Promise.withResolvers<unknown>();
+  host.prepare.mockReturnValue(prepared.promise);
+  const form = await openShip();
+  fireEvent.change(screen.getByLabelText(/^Goal/u), {
+    target: { value: "Fix the login" },
+  });
+  const launch = within(form).getByRole("button", { name: /^Launch/u });
+
+  fireEvent.click(launch);
+  fireEvent.click(launch);
+  prepared.resolve({
+    refused: null,
+    missing: [],
+    secrets: [],
+    signIns: [],
+    questions: [],
+  });
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalled();
+  });
+  expect(host.prepare).toHaveBeenCalledOnce();
+  expect(host.create).toHaveBeenCalledOnce();
+});
+
+it("launches again after a launch that was refused", async () => {
+  host.prepare.mockRejectedValueOnce(new Error("offline"));
+  const form = await openShip();
+  fireEvent.change(screen.getByLabelText(/^Goal/u), {
+    target: { value: "Fix the login" },
+  });
+  const launch = within(form).getByRole("button", { name: /^Launch/u });
+
+  fireEvent.click(launch);
+  await vi.waitFor(() => {
+    expect(launch).not.toHaveAttribute("aria-disabled");
+  });
+  fireEvent.click(launch);
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledOnce();
+  });
+});
+
+it("launches again once the start question was canceled, and never behind it", async () => {
+  host.prepare.mockResolvedValue({
+    flow: "ship",
+    refused: null,
+    missing: ["jq"],
+    secrets: [],
+    signIns: [],
+    questions: [],
+  });
+  await openShip();
+  fireEvent.change(screen.getByLabelText(/^Goal/u), {
+    target: { value: "Fix the login" },
+  });
+
+  pressConfirm();
+  const cancel = await screen.findByRole("button", { name: "Cancel" });
+  pressConfirm();
+  expect(host.prepare).toHaveBeenCalledOnce();
+
+  fireEvent.click(cancel);
+  pressConfirm();
+
+  expect(
+    await screen.findByRole("button", { name: "Cancel" }),
+  ).toBeInTheDocument();
+  expect(host.prepare).toHaveBeenCalledTimes(2);
+});
+
+it("puts the cursor in the input ⌘↵ found empty", async () => {
+  await openShip();
+
+  pressConfirm();
+
+  expect(await screen.findByText("/ship needs its Goal.")).toBeVisible();
+  expect(screen.getByLabelText(/^Goal/u)).toHaveFocus();
+});
+
+it("says the bounds of a number under its field while it is typed, and keeps Launch disabled", async () => {
+  const form = await openShip(
+    withInput({ label: "Rounds", types: ["number"], max: 5 }),
+  );
+
+  fireEvent.change(screen.getByLabelText(/^Rounds/u), {
+    target: { value: "6" },
+  });
+
+  expect(screen.getByLabelText(/^Rounds/u)).toHaveAccessibleDescription(
+    "5 at most.",
+  );
+  expect(within(form).getByRole("button", { name: /^Launch/u })).toBeDisabled();
+});
+
+it("launches with the variant typed in the new row and not added yet", async () => {
+  const form = await openShip(
+    withInput({
+      name: "variants",
+      types: ["list"],
+      required: false,
+      items: [{ value: "careful", label: "careful", budget: null }],
+    }),
+  );
+  fireEvent.click(screen.getByRole("checkbox", { name: "Run careful" }));
+  expect(screen.getByText("Check at least one variant.")).toBeVisible();
+
+  fireEvent.click(screen.getByRole("button", { name: "Add a variant" }));
+  const typed = screen.getByRole("textbox", { name: "New variant value" });
+  expect(typed).toHaveFocus();
+  fireEvent.change(typed, { target: { value: "deep" } });
+  fireEvent.click(within(form).getByRole("button", { name: /^Launch/u }));
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledWith(
+      expect.objectContaining({ inputs: { variants: '["deep"]' } }),
+    );
+  });
+});
+
+it("goes back to Add a variant once a variant is added", async () => {
+  await openShip(
+    withInput({
+      name: "variants",
+      types: ["list"],
+      required: false,
+      items: [{ value: "careful", label: "careful", budget: null }],
+    }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Add a variant" }));
+  const typed = screen.getByRole("textbox", { name: "New variant value" });
+  fireEvent.change(typed, { target: { value: "deep" } });
+
+  fireEvent.keyDown(typed, { key: "Enter" });
+
+  expect(screen.getByRole("button", { name: "Add a variant" })).toHaveFocus();
+});
+
+it("says beside Launch why a flow cannot start", async () => {
+  const problem =
+    "Step 2 has workspace: own, but no later step joins its lanes.";
+  const form = await openShip({ ...SHIP, launchable: false, problem });
+
+  expect(within(form).getByRole("alert")).toHaveTextContent(problem);
+  expect(within(form).getByRole("button", { name: /^Launch/u })).toBeDisabled();
 });
 
 it("launches nothing with a flow the chosen repository does not have, and says so", async () => {

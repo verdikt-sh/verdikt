@@ -2067,6 +2067,30 @@ describe.each([
     ]);
   });
 
+  it.each([
+    ["flow", "/final"],
+    ["workflow", "audit"],
+  ])(
+    "refuses workspace: own on a %s: step at its own line, and says why",
+    (kind, name) => {
+      const problem = disk.port.parsed({
+        file: "ship.yaml",
+        text: afterPlan([
+          `  - ${kind}: ${name}`,
+          "    id: parts",
+          "    foreach: api web",
+          "    workspace: own",
+          "  - merge: all",
+        ]),
+      })?.problem;
+
+      expect(problem).toMatchObject({
+        reason: `The flow is not valid at steps.1.workspace: a ${kind}: step plays its items one after the other in the task's worktree, so it takes no workspace:.`,
+        place: { line: 6 },
+      });
+    },
+  );
+
   it("reports a flow: step out of shape: an empty name, a key of another kind, beside skill:, a max_parallel: other than 1, an unknown key", () => {
     const reasons = Object.fromEntries(
       Object.entries({

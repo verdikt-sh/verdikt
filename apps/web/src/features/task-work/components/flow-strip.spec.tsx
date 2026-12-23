@@ -1892,7 +1892,7 @@ it("offers no start when nothing changed since the earlier run", async () => {
   ).toBeDisabled();
 });
 
-it("runs another A/B with only the checked variants, keeping the results of the others", async () => {
+it("runs another A/B with only the checked variants and the one typed but not added, keeping the results of the others", async () => {
   host.run.mockResolvedValue(overRun());
   listsOverRun();
   host.runAgainView.mockResolvedValue({
@@ -1932,7 +1932,14 @@ it("runs another A/B with only the checked variants, keeping the results of the 
     within(dialog).getByRole("checkbox", { name: "Run careful" }),
   );
   fireEvent.click(
-    within(dialog).getByRole("button", { name: "Launch 1 variant" }),
+    within(dialog).getByRole("button", { name: "Add a variant" }),
+  );
+  fireEvent.change(
+    within(dialog).getByRole("textbox", { name: "New variant label" }),
+    { target: { value: "deep" } },
+  );
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Launch 2 variants" }),
   );
 
   await vi.waitFor(() => {
@@ -1945,6 +1952,7 @@ it("runs another A/B with only the checked variants, keeping the results of the 
         variants: [
           { value: { label: "careful" }, checked: true },
           { value: { label: "fast" }, checked: false },
+          { value: { label: "deep" }, checked: true },
         ],
       },
     });

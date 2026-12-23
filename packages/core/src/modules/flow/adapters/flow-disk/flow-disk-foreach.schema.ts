@@ -48,7 +48,7 @@ const MAX_PARALLEL_PROBLEM =
 
 const MAX_PARALLEL_ALONE_PROBLEM = "max_parallel: goes with a foreach: list";
 
-const WORKSPACE_KEY = "workspace";
+export const WORKSPACE_KEY = "workspace";
 
 const OWN_ALONE_PROBLEM =
   "workspace: own gives each item of a foreach: list its own worktree, so it goes with a foreach: list";
@@ -58,6 +58,10 @@ const OWN_PARALLEL_PROBLEM =
 
 const OWN_SESSION_PROBLEM =
   "workspace: own starts each item in a new worktree, so its session: is new";
+
+export function noWorkspaceProblem(kind: "flow" | "workflow"): string {
+  return `a ${kind}: step plays its items one after the other in the task's worktree, so it takes no workspace:`;
+}
 
 export interface ForeachKeys {
   foreach: string | null;

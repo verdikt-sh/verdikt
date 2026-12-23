@@ -37,14 +37,20 @@ const OUTPUT_MESSAGES = {
 export type FlowFormCode =
   | "FLOW_FORM.MISSING"
   | "FLOW_FORM.NO_VARIANT"
+  | "FLOW_FORM.AT_MOST"
+  | "FLOW_FORM.AT_LEAST"
+  | "FLOW_FORM.TOO_LONG"
   | "FLOW_FORM.OTHER_REPO"
   | "FLOW_SUGGEST.FAILED"
   | OutputCode;
 
 export const FLOW_FORM_MESSAGES = {
   "FLOW_FORM.MISSING": { text: "{flow} needs its {input}." },
-  "FLOW_FORM.NO_VARIANT": {
-    text: "{flow} has no variant to run. Check at least one.",
+  "FLOW_FORM.NO_VARIANT": { text: "Check at least one variant." },
+  "FLOW_FORM.AT_MOST": { text: "{max} at most." },
+  "FLOW_FORM.AT_LEAST": { text: "{min} at least." },
+  "FLOW_FORM.TOO_LONG": {
+    text: "{limit} characters at most. Put the rest in a file.",
   },
   "FLOW_FORM.OTHER_REPO": {
     text: "{flow} is not in {repo}. Choose the repository it lives in.",

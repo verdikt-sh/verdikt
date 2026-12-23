@@ -27,6 +27,7 @@ import {
   AgainRunFrom,
   WORKTREE_STAYS,
 } from "~/features/task-work/components/run-again-dialog";
+import { useVariantRows } from "~/hooks/use-variant-rows";
 import { formatCount } from "~/lib/format";
 import { messageOf } from "~/lib/messages";
 import {
@@ -35,11 +36,7 @@ import {
   launchLabelOf,
   launchRefusalOf,
   runNumberLabel,
-  type VariantRow,
-  variantColumnsOf,
   variantRowsOf,
-  toggledRows,
-  addedRows,
 } from "~/lib/run-again";
 
 type RunAbAgainDialogProps = {
@@ -159,9 +156,11 @@ function AbForm({
 }) {
   const [goal, setGoal] = useState(ab.goal);
   const [start, setStart] = useState(ab.stepId);
-  const [rows, setRows] = useState<VariantRow[]>(() => variantRowsOf(ab));
-  const columns = variantColumnsOf(ab.variants);
-  const checked = rows.filter((row) => row.checked).length;
+  const { launched, table } = useVariantRows({
+    start: () => variantRowsOf(ab),
+    budget: null,
+  });
+  const checked = launched.filter((row) => row.checked).length;
   const offered = checked > 0 && refused === null;
   return (
     <>
@@ -199,8 +198,7 @@ function AbForm({
             </span>
           </div>
           <VariantTable
-            columns={columns}
-            rows={rows}
+            {...table}
             heading={null}
             note={
               <>
@@ -209,18 +207,10 @@ function AbForm({
               </>
             }
             earlier={earlier}
-            onToggle={(at) => {
-              setRows((all) => toggledRows(all, at));
-            }}
-            onAdd={(cells) => {
-              setRows((all) =>
-                addedRows(all, { columns, cells, budget: null }),
-              );
-            }}
           />
           <p role="status" className="text-muted-foreground">
             {abSummaryOf({
-              rows,
+              rows: launched,
               earlier,
               stepId: ab.stepId,
               sameCommit,
@@ -250,7 +240,7 @@ function AbForm({
               onStart({
                 from: start,
                 goal: goal.trim() === ab.goal.trim() ? ab.goal : goal,
-                variants: checkedVariantsOf(rows),
+                variants: checkedVariantsOf(launched),
               });
             }
           }}

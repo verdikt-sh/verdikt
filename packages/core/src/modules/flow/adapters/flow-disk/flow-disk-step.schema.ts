@@ -6,6 +6,8 @@ import {
 import {
   foreachPicked,
   foreachSchema,
+  noWorkspaceProblem,
+  WORKSPACE_KEY,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-foreach.schema";
 import {
   MERGE_KEY,
@@ -91,7 +93,8 @@ const mergeStepSchema = z.strictObject({
 const flowStepSchema = z.strictObject({
   id: stepIdSchema.nullable().default(null),
   flow: z.string().trim(),
-  ...foreachSchema,
+  foreach: foreachSchema.foreach,
+  max_parallel: foreachSchema.max_parallel,
   ...routeSchema,
 });
 
@@ -303,6 +306,9 @@ function flowKeyProblem(raw: Record<string, unknown>): {
   ) {
     return { key: FLOW_KEY, problem: ONE_KIND_PROBLEM };
   }
+  if (WORKSPACE_KEY in raw) {
+    return { key: WORKSPACE_KEY, problem: noWorkspaceProblem("flow") };
+  }
   const other = Object.keys(raw).find(
     (key) => STEP_KEYS.includes(key) && !FLOW_STEP_KEYS.includes(key),
   );
@@ -329,7 +335,10 @@ function flowStepOf(
     addIssueOf(context, parsed.error.issues[0]);
     return z.NEVER;
   }
-  const { id, flow, foreach, ...keys } = foreachPicked(parsed.data, context);
+  const { id, flow, foreach, ...keys } = foreachPicked(
+    { ...parsed.data, workspace: "shared" },
+    context,
+  );
   const groups = FLOW_TOKEN.exec(
     flow.startsWith("/") ? flow : `/${flow}`,
   )?.groups;

@@ -154,3 +154,47 @@ it("gives each variant its own budget in a column when they differ, without the 
       .map((row) => within(row).getAllByRole("cell")[3]?.textContent),
   ).toEqual(["30 min", "no budget"]);
 });
+
+it("wraps a long text on several lines, takes a pasted line break as a space, and sends the form on ↵", () => {
+  const onChange = vi.fn<(value: string) => void>();
+  const onSubmit = vi.fn<(event: { preventDefault: () => void }) => void>(
+    (event) => {
+      event.preventDefault();
+    },
+  );
+  render(
+    <form onSubmit={onSubmit}>
+      <FlowInputRow
+        input={{ ...listInput(null), name: "goal", types: ["text"] }}
+        value=""
+        onChange={onChange}
+        error={undefined}
+        suggestions={[]}
+        onAsk={() => {}}
+        note={null}
+      />
+    </form>,
+  );
+  const goal = screen.getByLabelText(/^goal/u);
+  expect(goal.tagName).toBe("TEXTAREA");
+
+  fireEvent.change(goal, { target: { value: "one\ntwo" } });
+  fireEvent.keyDown(goal, { key: "Enter" });
+
+  expect(onChange).toHaveBeenLastCalledWith("one two");
+  expect(onSubmit).toHaveBeenCalledOnce();
+});
+
+it("adds the variant typed on ↵ instead of launching", () => {
+  const onChange = rowed(
+    listInput([{ value: "careful", label: "careful", budget: null }]),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Add a variant" }));
+  const typed = screen.getByRole("textbox", { name: "New variant value" });
+  fireEvent.change(typed, { target: { value: "deep" } });
+  fireEvent.keyDown(typed, { key: "Enter" });
+
+  expect(screen.getByRole("checkbox", { name: "Run deep" })).toBeChecked();
+  expect(onChange).toHaveBeenLastCalledWith('["careful","deep"]');
+});
