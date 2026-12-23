@@ -6,7 +6,7 @@ import { useFlowRunStep } from "~/api/flow.queries";
 import { FlowGraphFrame, GraphFrameBox } from "~/components/flow-graph-frame";
 import { PlacedBox } from "~/components/placed-box";
 import { RestartRunDialog } from "~/components/restart-run-dialog";
-import { StatusGlyph } from "~/components/status-glyph";
+import { RunGlyph } from "~/components/run-glyph";
 import { Button, buttonVariants } from "~/components/ui/button";
 import {
   ContextMenu,
@@ -16,10 +16,11 @@ import {
 } from "~/components/ui/context-menu";
 import type { SubFlowSteps } from "~/features/task-view/lib/sub-flow-graph";
 import { useRestartFrom } from "~/hooks/use-restart-from";
+import { cn } from "~/lib/cn";
 import type { FlowGraph, GraphFrame, GraphNode } from "~/lib/flow-graph";
 import { nextText, nodeTitle } from "~/lib/flow-node";
 import { restartOffered } from "~/lib/run-control";
-import { statusLook } from "~/lib/run-status";
+import { failureClass, statusLook } from "~/lib/run-status";
 import { stepLink } from "~/lib/step-link";
 import { stepLines, type StepLine } from "~/lib/step-runs";
 
@@ -63,6 +64,10 @@ function subtitleOf(
 ): string {
   if (joins) return step.does === MERGE_STEP ? KEEPS_ALL : KEEPS_ONE;
   return [line.state, line.note].filter((part) => part !== null).join(" · ");
+}
+
+function subtitleClass({ look }: StepLine): string {
+  return cn("truncate text-detail-muted", failureClass(look));
 }
 
 function lastSessionOf(line: StepLine): StepTarget | null {
@@ -163,7 +168,7 @@ function StepNode({
           }}
         >
           <span className="flex min-w-0 items-center gap-1.5">
-            <StatusGlyph status={statusLook(line.status).glyph} />
+            <RunGlyph look={line.look} />
             <span className="min-w-0 truncate font-mono text-item">
               {nodeTitle(step)}
             </span>
@@ -173,7 +178,7 @@ function StepNode({
               </span>
             )}
           </span>
-          <span className="truncate text-detail-muted">
+          <span className={subtitleClass(line)}>
             {subtitleOf({ line, step }, joins)}
           </span>
         </Button>
@@ -197,12 +202,12 @@ function SubStepNode({
   const body = (
     <>
       <span className="flex min-w-0 items-center gap-1.5">
-        <StatusGlyph status={statusLook(line.status).glyph} />
+        <RunGlyph look={line.look} />
         <span className="min-w-0 truncate font-mono text-item">
           {nodeTitle(step)}
         </span>
       </span>
-      <span className="truncate text-detail-muted">
+      <span className={subtitleClass(line)}>
         {subtitleOf({ line, step }, false)}
       </span>
     </>
@@ -242,7 +247,7 @@ function SubFlowNodes({
   frame: GraphFrame;
   subFlow: SubFlowSteps;
 }) {
-  const lines = stepLines(subFlow.steps, []);
+  const lines = stepLines({ run: subFlow.steps, scripts: [], runSteps: [] });
   const current = statusLook(subFlow.sub.status).over
     ? null
     : subFlow.sub.stepIndex;

@@ -45,6 +45,8 @@ function childOf(runId: string, flowName: string): SubFlowRun {
     runId,
     flowName,
     status: "running",
+    stop: null,
+    paused: false,
     stepIndex: 0,
     stepCount: 1,
     steps: [
@@ -94,15 +96,15 @@ function runStep(stepRun: StepRun, sub: SubFlowRun | null): TaskRunStep {
   return { ...rest, sub };
 }
 
-function renderList(runSteps: readonly TaskRunStep[]) {
+function renderList(runSteps: readonly TaskRunStep[], steps = STEPS) {
   const rootRoute = createRootRoute({
     component: () => (
       <StepRunList
         taskId={TASK_ID}
         runId="run-1"
         runSteps={runSteps}
-        steps={STEPS}
-        lines={stepLines(STEPS, [])}
+        steps={steps}
+        lines={stepLines({ run: steps, scripts: [], runSteps })}
         current={0}
         now={NOW}
       />
@@ -134,4 +136,39 @@ it("lists the sub-steps of each item of a flow: step under the item's own row", 
     screen.queryByRole("list", { name: "Sub-steps of try · terse" }),
   ).not.toBeInTheDocument();
   expect(screen.getByText("flow /careful")).toBeVisible();
+});
+
+it("shows a variant that failed in red with its glyph, and leaves the one beside it plain", async () => {
+  const listed = {
+    skill: null,
+    model: null,
+    kept: null,
+    dir: null,
+    documents: null,
+    budget: null,
+    budgetReached: false,
+    failure: null,
+    worktree: null,
+  };
+  const variants = [
+    { ...listed, label: "careful", rank: 1, seq: 0, status: "failed" as const },
+    { ...listed, label: "terse", rank: 2, seq: 1, status: "success" as const },
+  ];
+  const steps: StepsOfRun = {
+    ...STEPS,
+    steps: STEPS.steps.map((step) => ({
+      ...step,
+      stepRuns: step.stepRuns.map((stepRun) => ({ ...stepRun, variants })),
+    })),
+  };
+  renderList([], steps);
+
+  const failed = await screen.findByRole("link", { name: /careful/u });
+  expect(within(failed).getByText("Failed")).toHaveClass("text-destructive");
+  expect(within(failed).getByRole("img", { name: "Failed" })).toBeVisible();
+  const beside = screen.getByRole("link", { name: /terse/u });
+  expect(within(beside).getByText("changes set aside")).not.toHaveClass(
+    "text-destructive",
+  );
+  expect(within(beside).queryByRole("img")).not.toBeInTheDocument();
 });

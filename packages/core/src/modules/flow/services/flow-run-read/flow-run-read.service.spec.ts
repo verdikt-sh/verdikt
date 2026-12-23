@@ -111,6 +111,8 @@ describe("FlowRunReadService", () => {
           runId: childId,
           flowName: "final",
           status: "running",
+          stop: null,
+          paused: false,
           stepIndex: 0,
           stepCount: 2,
           steps: [

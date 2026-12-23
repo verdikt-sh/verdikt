@@ -307,8 +307,12 @@ export class StepRunEntity extends Entity<StepRunProps> {
     return this.props.rerunAt;
   }
 
+  public get lastStartedAt(): Date {
+    return this.rerunAt ?? this.startedAt;
+  }
+
   public rerunAfter(at: Date): boolean {
-    return (this.rerunAt ?? this.startedAt).getTime() > at.getTime();
+    return this.lastStartedAt.getTime() > at.getTime();
   }
 
   public get endedAt(): Date | null {

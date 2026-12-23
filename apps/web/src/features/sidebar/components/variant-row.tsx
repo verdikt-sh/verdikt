@@ -29,6 +29,7 @@ const ASIDE =
   "shrink-0 text-label text-muted-foreground group-data-dim/row:opacity-65";
 
 export function VariantsRow({ row, selected }: VariantsRowProps) {
+  const attention = useRowAttention(row.attention);
   return (
     <div
       id={`row-${row.key}`}
@@ -46,6 +47,7 @@ export function VariantsRow({ row, selected }: VariantsRowProps) {
       <span className="size-4 shrink-0" />
       <span className={cn(LABEL, "flex-1")}>{row.label}</span>{" "}
       {row.aside !== null && <span className={ASIDE}>{row.aside}</span>}
+      <AttentionMarks attention={attention} />
     </div>
   );
 }

@@ -495,6 +495,8 @@ it("shows what is left of a variant that was not kept, rather than its step", as
         keptFrom: null,
         numbered: false,
         status: "success",
+        stop: null,
+        paused: false,
         stepIndex: 1,
         stepCount: 2,
         outputs: [],
@@ -558,6 +560,8 @@ it("shows the join block of a merge step that joins every part, from the merge i
         keptFrom: null,
         numbered: false,
         status: "running",
+        stop: null,
+        paused: false,
         stepIndex: 2,
         stepCount: 3,
         outputs: [],
@@ -627,6 +631,8 @@ function taskRunWithChild(sub: TaskRun["steps"][number]["sub"]): TaskRun {
     keptFrom: null,
     numbered: false,
     status: "running",
+    stop: null,
+    paused: false,
     stepIndex: 1,
     stepCount: 3,
     steps: [
@@ -668,6 +674,8 @@ it("takes a flow step to the sub-step its sub-flow is on, rather than a page tha
         runId: CHILD_RUN_ID,
         flowName: "final",
         status: "running",
+        stop: null,
+        paused: false,
         stepIndex: 1,
         stepCount: 2,
         steps: [
@@ -758,4 +766,110 @@ it("says a flow step with foreach: runs its sub-flow once per item, rather than 
   expect(
     screen.queryByText("This step did not run its sub-flow in this run."),
   ).not.toBeInTheDocument();
+});
+
+function itemRun(
+  index: number,
+  over: Pick<TaskRun["steps"][number], "status" | "target">,
+): TaskRun["steps"][number] {
+  return {
+    seq: index + 2,
+    stepId: "test",
+    round: 0,
+    looped: false,
+    item: { index, count: 3, label: `item ${String(index)}` },
+    lane: null,
+    workspace: "shared",
+    merge: null,
+    join: null,
+    resolving: null,
+    variants: null,
+    keepFailure: null,
+    kept: false,
+    agent: null,
+    workflow: null,
+    sub: null,
+    ...over,
+  };
+}
+
+it("takes a foreach step to the item that failed, rather than saying the step did not run", async () => {
+  host.runStep.mockResolvedValue({
+    run: { ...RUN, status: "waiting" },
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  host.taskRuns.mockResolvedValue({
+    runs: [
+      {
+        ...taskRunWithChild(null),
+        status: "waiting",
+        steps: [
+          itemRun(0, {
+            status: "failed",
+            target: { kind: "session", sessionId: "failed-item" },
+          }),
+          itemRun(1, {
+            status: "success",
+            target: { kind: "session", sessionId: "last-item" },
+          }),
+        ],
+      },
+    ],
+  });
+  openStep({ tasks: [task()] });
+
+  expect(await screen.findByText("Session failed-item")).toBeInTheDocument();
+});
+
+it("takes a foreach step whose items went well to the last one played", async () => {
+  host.runStep.mockResolvedValue({ run: RUN, seq: 1, taskId: TASK_ID });
+  host.taskRuns.mockResolvedValue({
+    runs: [
+      {
+        ...taskRunWithChild(null),
+        steps: [0, 1].map((index) =>
+          itemRun(index, {
+            status: "success",
+            target: { kind: "session", sessionId: `item-${String(index)}` },
+          }),
+        ),
+      },
+    ],
+  });
+  openStep({ tasks: [task()] });
+
+  expect(await screen.findByText("Session item-1")).toBeInTheDocument();
+});
+
+it("says an item refused before its session has none to open, with Retry above, rather than a page that is not found", async () => {
+  host.runStep.mockResolvedValue({
+    run: {
+      ...RUN,
+      status: "waiting",
+      stop: { kind: "failed" },
+      steps: RUN.steps.map((step, index) =>
+        index === 1
+          ? {
+              kind: "skill",
+              skill: "upgrade",
+              args: null,
+              prompt: "/upgrade",
+              transition: "goes-on",
+              status: "failed",
+              round: 0,
+            }
+          : step,
+      ),
+    },
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  host.taskRuns.mockResolvedValue({ runs: [] });
+  openStep({ tasks: [task()] });
+
+  expect(
+    await screen.findByText("This step has no session to open."),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
 });

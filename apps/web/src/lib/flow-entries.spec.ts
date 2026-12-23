@@ -53,6 +53,8 @@ function taskRun(overrides: Partial<TaskRun> = {}): TaskRun {
     keptFrom: null,
     numbered: false,
     status: "running",
+    stop: null,
+    paused: false,
     stepIndex: 1,
     stepCount: 3,
     outputs: [],

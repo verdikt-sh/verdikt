@@ -1164,6 +1164,8 @@ describe("FlowRunViewService, a flow: step", () => {
           runId: "run-2",
           flowName: "final",
           status: "running",
+          stop: null,
+          paused: false,
           stepIndex: 0,
           stepCount: 2,
           steps: [
@@ -1191,6 +1193,43 @@ describe("FlowRunViewService, a flow: step", () => {
         },
       },
     ]);
+  });
+
+  it("says whether the child run of a flow: step, or the run itself, is paused", () => {
+    const run = parentRun(FINAL);
+    const child = childOf({ id: "run-2", seq: 1 }, LATER);
+    const shown = () => {
+      const node = view.node(run, { runs: [run], children: [child] });
+      return { run: node.paused, sub: node.steps[1]?.sub?.paused };
+    };
+
+    expect(shown()).toEqual({ run: false, sub: false });
+    child.pause(ENDED);
+    expect(shown()).toEqual({ run: false, sub: true });
+    run.pause(ENDED);
+    expect(shown()).toEqual({ run: true, sub: true });
+  });
+
+  it("says why the child run of a flow: step, or the run itself, waits", () => {
+    const run = parentRun(FINAL);
+    const child = childOf({ id: "run-2", seq: 1 }, LATER);
+    const shown = () => {
+      const node = view.node(run, { runs: [run], children: [child] });
+      return { run: node.stop, sub: node.steps[1]?.sub?.stop };
+    };
+
+    expect(shown()).toEqual({ run: null, sub: null });
+    child.pause(ENDED);
+    child.advance({ fromSeq: 0, nextSessionId: null, at: ENDED });
+    expect(shown()).toEqual({ run: null, sub: { kind: "paused" } });
+    run.childEnded({
+      seq: 1,
+      status: "failed",
+      nextSessionId: null,
+      outputs: {},
+      at: ENDED,
+    });
+    expect(shown().run).toEqual({ kind: "failed" });
   });
 
   it("describes the last child run of the step once it is over, and none for a step whose child has not started", () => {
@@ -1224,6 +1263,23 @@ describe("FlowRunViewService, a flow: step", () => {
     expect(subOf(run, [again, failed])[1]?.sub).toMatchObject({
       runId: "run-3",
       status: "running",
+    });
+  });
+
+  it("counts a step run again from its last start, not from its first one", () => {
+    const run = parentRun(FINAL);
+    run.childEnded({
+      seq: 1,
+      status: "failed",
+      nextSessionId: null,
+      outputs: {},
+      at: ENDED,
+    });
+    run.rerun({ seq: 1, sessionId: null, at: AGAIN });
+
+    expect(view.steps(run).steps[1]?.stepRuns[0]).toMatchObject({
+      startedAt: AGAIN.toISOString(),
+      endedAt: null,
     });
   });
 

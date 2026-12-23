@@ -22,6 +22,7 @@ import { WorkLine } from "~/features/task-work/components/work-switch";
 import { stepScriptEnding } from "~/features/task-work/lib/script-end";
 import { runStepTitleOf } from "~/lib/flow-step";
 import { formatCount } from "~/lib/format";
+import { itemPlayedAt } from "~/lib/item-runs";
 import { MESSAGES } from "~/lib/messages";
 import { statusLook } from "~/lib/run-status";
 import { stepLink } from "~/lib/step-link";
@@ -119,6 +120,10 @@ export function StepWorkContainer() {
       </>
     );
   }
+  const item = itemPlayedAt(runs, { runId: params.runId, seq });
+  if (item !== null) {
+    return <Navigate {...stepLink(params.taskId, item)} replace />;
+  }
   const run = read.step?.run;
   const step = run?.steps[run.stepIndex];
   if (task === undefined || run === undefined || step === undefined) {
@@ -198,7 +203,16 @@ function RunStepWork({
     );
   }
   if (step.kind !== "script") {
-    return <NotFound />;
+    return (
+      <StepNotice
+        taskId={task.id}
+        taskTitle={task.title}
+        runId={runId}
+        seq={seq}
+        step={step}
+        message={MESSAGES["FLOW_STEP.NO_SESSION"].text}
+      />
+    );
   }
   return (
     <StepWork

@@ -139,6 +139,8 @@ function runOf(steps: TaskRunStep[], runId = "run-1"): TaskRun {
     keptFrom: null,
     numbered: false,
     status: "running",
+    stop: null,
+    paused: false,
     stepIndex: steps.length - 1,
     stepCount: 4,
     outputs: [],

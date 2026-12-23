@@ -332,6 +332,8 @@ export const subFlowRunSchema = z.strictObject({
   runId: z.string(),
   flowName: z.string(),
   status: runStatusSchema,
+  stop: routeStopSchema.nullable(),
+  paused: z.boolean(),
   stepIndex: z.number().int().nonnegative(),
   stepCount: z.number().int().nonnegative(),
   steps: z.array(subStepSchema),

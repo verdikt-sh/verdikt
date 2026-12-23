@@ -12,6 +12,7 @@ function run(overrides: Partial<ActivityRun> = {}): ActivityRun {
     flowName: "ship",
     personal: false,
     status: "running",
+    failedStop: false,
     currentSeq: 6,
     stepIndex: 5,
     stepCount: 8,
@@ -61,6 +62,18 @@ describe("the activity of a task", () => {
       failed: 1,
       unread: 2,
     });
+  });
+
+  it("says a run that waits on its failed step failed, and any other run that waits is waiting", () => {
+    const shown = [true, false].map(
+      (failedStop) =>
+        rule.of({
+          runs: [run({ status: "waiting", failedStop })],
+          sessions: [],
+        }).flow?.status,
+    );
+
+    expect(shown).toEqual(["failed", "waiting"]);
   });
 
   it("has no flow when the task never ran one, and no step when its run has none current, a finished run counting every step done", () => {

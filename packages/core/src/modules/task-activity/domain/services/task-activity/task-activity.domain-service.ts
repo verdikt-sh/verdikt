@@ -43,7 +43,7 @@ export class TaskActivityDomainService {
     return {
       name: run.flowName,
       personal: run.personal,
-      status: run.status,
+      status: run.failedStop ? "failed" : run.status,
       step: current?.stepId ?? null,
       round: current?.round ?? 0,
       index: run.status === "success" ? run.stepCount : run.stepIndex,

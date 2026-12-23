@@ -3,7 +3,7 @@ import type { ListTaskRunsResponseDto } from "@repo/core/modules/flow/queries/li
 import type { AgentName as CoreAgentName } from "@repo/core/modules/session/session.service";
 import { toChoiceSuspension } from "@repo/host/rpc/mappers/flow-run-step.mapper";
 import { toStepsOfRun } from "@repo/host/rpc/mappers/flow-steps-of-run.mapper";
-import { toTaskRuns } from "@repo/host/rpc/mappers/flow.mapper";
+import { toTaskRuns } from "@repo/host/rpc/mappers/flow-task-runs.mapper";
 import type { AgentName } from "@repo/sdk";
 import { expect, expectTypeOf, it } from "vitest";
 
@@ -47,6 +47,8 @@ it("gives a task's run the task's agent, and each step run its own, none for a s
         keptFrom: null,
         numbered: false,
         status: "running",
+        stop: null,
+        paused: false,
         stepIndex: 1,
         stepCount: 3,
         steps: [stepRun(0, "claude"), stepRun(1, "codex"), stepRun(2, null)],

@@ -1,6 +1,7 @@
 import type { TaskRun } from "@repo/sdk";
 
 import { cn } from "~/lib/cn";
+import { runLook } from "~/lib/run-look";
 import { stepPlace } from "~/lib/run-status";
 
 function segmentTone(run: TaskRun, index: number): string {
@@ -8,7 +9,7 @@ function segmentTone(run: TaskRun, index: number): string {
     return "bg-muted-foreground/60";
   }
   if (index > run.stepIndex) return "bg-muted-foreground/25";
-  return run.status === "failed" || run.status === "interrupted"
+  return runLook(run).current === "danger"
     ? "bg-destructive"
     : "bg-muted-foreground/60";
 }

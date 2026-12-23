@@ -15,6 +15,7 @@ function runOf(view: TaskRunView): ActivityRun {
     flowName: view.flowName,
     personal: view.level === "personal",
     status: view.status,
+    failedStop: view.stop?.kind === "failed",
     currentSeq: view.currentSeq,
     stepIndex: view.stepIndex,
     stepCount: view.stepCount,

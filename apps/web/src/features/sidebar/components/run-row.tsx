@@ -1,11 +1,13 @@
 import { ArrowRightLeft, ChevronRight } from "lucide-react";
 
+import { RunGlyph } from "~/components/run-glyph";
 import {
   AttentionMarks,
   useRowAttention,
 } from "~/features/sidebar/components/attention-marks";
 import type { TreeRow } from "~/features/sidebar/lib/tree-rows";
 import { runNumberLabel } from "~/lib/run-again";
+import { runLook } from "~/lib/run-look";
 import { stepPlace } from "~/lib/run-status";
 
 type RunRowProps = {
@@ -17,6 +19,7 @@ type RunRowProps = {
 export function RunRow({ row, selected, drop }: RunRowProps) {
   const name = `/${row.run.flowName}`;
   const place = stepPlace(row.run.stepIndex, row.run.stepCount);
+  const look = runLook(row.run);
   const attention = useRowAttention(row.attention);
   return (
     <div
@@ -46,6 +49,7 @@ export function RunRow({ row, selected, drop }: RunRowProps) {
       <span className="min-w-0 flex-1 truncate pl-0.5 group-data-dim/row:opacity-65">
         <span className="sr-only">Flow</span> {name}
       </span>{" "}
+      {look.glyph === "paused" && <RunGlyph look={look} />}
       <span className="shrink-0 text-label text-muted-foreground tabular-nums">
         {row.numbered ? `${runNumberLabel(row.run.number)} · ` : null}
         {place}

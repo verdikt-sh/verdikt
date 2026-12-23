@@ -27,10 +27,7 @@ import { ListFlowGroupsQuery } from "@repo/core/modules/flow/queries/list-flow-g
 import type { ListFlowGroupsResponseDto } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.response.dto";
 import { ListFlowsQuery } from "@repo/core/modules/flow/queries/list-flows/list-flows.query";
 import type { ListFlowsResponseDto } from "@repo/core/modules/flow/queries/list-flows/list-flows.response.dto";
-import { ListTaskRunsQuery } from "@repo/core/modules/flow/queries/list-task-runs/list-task-runs.query";
-import type { ListTaskRunsResponseDto } from "@repo/core/modules/flow/queries/list-task-runs/list-task-runs.response.dto";
 import { PrepareFlowQuery } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query";
-import { toTaskOutput } from "@repo/host/rpc/mappers/flow-output.mapper";
 import {
   toAnswerStepCommand,
   toApproveStepCommand,
@@ -50,7 +47,6 @@ import {
   toSessionTarget,
   toStepRunTarget,
 } from "@repo/host/rpc/mappers/flow-steps-of-run.mapper";
-import { toTaskRunStep } from "@repo/host/rpc/mappers/flow-sub-flow.mapper";
 import { toScriptDiff } from "@repo/host/rpc/mappers/script.mapper";
 import type {
   CreateFlowFileInput,
@@ -76,8 +72,6 @@ import type {
   LocalChanges,
   LocalDiscarded,
   NextStepInput,
-  TaskRuns,
-  TaskRunsInput,
 } from "@repo/sdk";
 
 export function toListFlowsQuery(input: ListFlowsInput): ListFlowsQuery {
@@ -136,29 +130,6 @@ export function toFlowList(list: ListFlowsResponseDto): FlowList {
               only: flow.local.only,
               branch: flow.local.branch,
             },
-    })),
-  };
-}
-
-export function toListTaskRunsQuery(input: TaskRunsInput): ListTaskRunsQuery {
-  return new ListTaskRunsQuery({ taskIds: input.taskIds });
-}
-
-export function toTaskRuns(read: ListTaskRunsResponseDto): TaskRuns {
-  return {
-    runs: read.runs.map((run) => ({
-      taskId: run.taskId,
-      runId: run.runId,
-      flowName: run.flowName,
-      number: run.number,
-      keptFrom: run.keptFrom,
-      numbered: run.numbered,
-      status: run.status,
-      stepIndex: run.stepIndex,
-      stepCount: run.stepCount,
-      steps: run.steps.map(toTaskRunStep),
-      outputs: run.outputs.map(toTaskOutput),
-      agent: run.agent,
     })),
   };
 }
@@ -492,6 +463,11 @@ export {
   toEnterStepOutputCommand,
   toStepHandled,
 } from "@repo/host/rpc/mappers/flow-output.mapper";
+
+export {
+  toListTaskRunsQuery,
+  toTaskRuns,
+} from "@repo/host/rpc/mappers/flow-task-runs.mapper";
 
 export {
   toAnswerStepCommand,

@@ -14,6 +14,8 @@ function child(runId: string): SubFlowRun {
     runId,
     flowName: "final",
     status: "success",
+    stop: null,
+    paused: false,
     stepIndex: 1,
     stepCount: 2,
     steps: [],

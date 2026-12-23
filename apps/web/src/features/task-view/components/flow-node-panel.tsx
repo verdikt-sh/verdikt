@@ -2,12 +2,13 @@ import { Link } from "@tanstack/react-router";
 import { Lock, SquareTerminal } from "lucide-react";
 
 import { OutputChip } from "~/components/app-shell/output-chips";
-import { StatusGlyph } from "~/components/status-glyph";
+import { RunGlyph } from "~/components/run-glyph";
 import { Button } from "~/components/ui/button";
 import { formatAge } from "~/lib/age";
+import { cn } from "~/lib/cn";
 import { formatCount } from "~/lib/format";
 import { type OutputChipEntry, outputEntryKey } from "~/lib/output-chips";
-import { statusLook } from "~/lib/run-status";
+import { failureClass } from "~/lib/run-status";
 import { stepLink } from "~/lib/step-link";
 import type { StepLine, StepRunLine } from "~/lib/step-runs";
 
@@ -30,7 +31,7 @@ function RunRow({
   return (
     <li className="flex h-10 items-center gap-2 border-t px-3 text-item">
       <span className="flex size-3.5 shrink-0 items-center justify-center">
-        <StatusGlyph status={statusLook(stepRun.status).glyph} />
+        <RunGlyph look={stepRun.look} />
       </span>
       <span className="shrink-0 truncate font-mono">{stepRun.label}</span>
       <span className="min-w-0 flex-1 truncate text-detail-muted">
@@ -90,8 +91,8 @@ export function FlowNodePanel({
           <span>{log ? "Log" : "Session"}</span>
         </p>
         <p className="flex items-center gap-1.5 text-item">
-          <StatusGlyph status={statusLook(line.status).glyph} />
-          <span>{line.state}</span>
+          <RunGlyph look={line.look} />
+          <span className={cn(failureClass(line.look))}>{line.state}</span>
         </p>
       </div>
       <OutputsSection outputs={outputs} />

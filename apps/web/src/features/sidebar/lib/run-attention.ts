@@ -35,11 +35,11 @@ export function scopeIn(
 }
 
 function stoppedOn(step: SubStep): boolean {
+  const variant = step.variants?.find(({ seq }) => seq === step.seq);
   return (
     step.status === "failed" ||
-    (step.variants ?? []).some(
-      (variant) => variant.budgetReached || variant.status === "failed",
-    )
+    variant?.budgetReached === true ||
+    variant?.status === "failed"
   );
 }
 
@@ -75,6 +75,10 @@ export function attentionOf(
   steps: readonly AttentionStep[],
 ): RunAttention {
   return summed(steps.map((step) => stepAttention(step, scope)));
+}
+
+export function groupAttention(parts: readonly RunAttention[]): RunAttention {
+  return { ...NO_ATTENTION, failed: summed(parts).failed };
 }
 
 export function runsAttention(

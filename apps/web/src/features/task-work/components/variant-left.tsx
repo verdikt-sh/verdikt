@@ -5,7 +5,8 @@ import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { WorkTitle } from "~/components/work-title";
 import { VariantLeftView } from "~/features/task-work/components/variant-left-view";
 import { useNow } from "~/hooks/use-now";
-import { type LeftVariant, variantDotOf } from "~/lib/step-runs";
+import type { LeftVariant } from "~/lib/step-runs";
+import { variantDotOf } from "~/lib/step-variants";
 
 function transcriptOf(task: Task, { target }: LeftVariant) {
   const session =

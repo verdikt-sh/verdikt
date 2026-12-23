@@ -43,12 +43,12 @@ function stack(tabs: readonly string[], doc: string) {
 it("keeps the page of a tab alive once it was shown, behind another tab", async () => {
   const view = render(stack(["a.html", "b.html", "notes.md"], "a.html"));
   expect(await screen.findByText("a.html live")).toBeInTheDocument();
-  expect(screen.getByText("b.html asleep")).toBeInTheDocument();
+  expect(await screen.findByText("b.html asleep")).toBeInTheDocument();
 
   view.rerender(stack(["a.html", "b.html", "notes.md"], "notes.md"));
 
   expect(screen.getByText("a.html live")).toBeInTheDocument();
-  expect(screen.getByText("notes.md asleep")).toBeInTheDocument();
+  expect(await screen.findByText("notes.md asleep")).toBeInTheDocument();
 });
 
 it("moves no reader in the page when the tabs change places, since a moved frame loads again", async () => {

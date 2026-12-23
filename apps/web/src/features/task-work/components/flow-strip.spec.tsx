@@ -8,6 +8,7 @@ import type {
   StartCheck,
   StepsOfRun,
   StepTarget,
+  SubFlowRun,
 } from "@repo/sdk";
 import type { ShortcutFired } from "@repo/sdk/electron-bridge";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -41,6 +42,23 @@ const NOTHING_ASKED: StartCheck = {
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 const SESSION_ID = "0190a4c0-0000-7000-9000-000000000001";
 const NEXT_ID = "0190a4c0-0000-7000-9000-000000000002";
+
+const PLAYED = {
+  round: 0,
+  looped: false,
+  kept: false,
+  item: null,
+  lane: null,
+  workspace: "shared" as const,
+  merge: null,
+  join: null,
+  resolving: null,
+  agent: null,
+  keepFailure: null,
+  workflow: null,
+  variants: null,
+  status: "running" as const,
+};
 
 const host = vi.hoisted(() => ({
   stepsOfRun: vi.fn<(input: { runId: string }) => Promise<StepsOfRun | null>>(),
@@ -913,7 +931,9 @@ it("shows the step without its round, and the state of each step, skipped ones t
   await vi.waitFor(() => {
     expect(steps).toHaveTextContent("1. /research: round 3 of 4");
   });
-  expect(stepLines(RESEARCH_ROUNDS, [])[0]?.state).toBe("round 3 of 4");
+  expect(
+    stepLines({ run: RESEARCH_ROUNDS, scripts: [], runSteps: [] })[0]?.state,
+  ).toBe("round 3 of 4");
   expect(steps).toHaveTextContent("2. /implement: Skipped");
   expect(steps).toHaveTextContent("3. /review: Not reached");
 });
@@ -1681,6 +1701,21 @@ it("keeps Retry and Skip on a step that failed while its flow was pausing, and o
   ).not.toBeInTheDocument();
 });
 
+it.each<[string, Partial<FlowRun>]>([
+  ["at its limit", { stop: { kind: "limit", max: 1, target: "implement" } }],
+  ["on a missing output", { stop: null, missing: ["pr_url"] }],
+])("says a flow paused %s is paused", async (_, over) => {
+  host.runStep.mockResolvedValue({
+    run: heldScriptRun({ ...over, paused: true }),
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  expect(await screen.findByText("The flow is paused")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Resume" })).toBeVisible();
+});
+
 it("pauses the flow from its menu, then says it is paused and resumes it", async () => {
   host.run.mockResolvedValue(runAt({ stepIndex: 0 }));
   host.pauseRun.mockResolvedValue({ handled: true });
@@ -1823,6 +1858,8 @@ function listsOverRun(): void {
         keptFrom: null,
         numbered: false,
         status: "success",
+        stop: null,
+        paused: false,
         stepIndex: 2,
         stepCount: 3,
         steps: [],
@@ -1831,6 +1868,127 @@ function listsOverRun(): void {
     ],
   });
 }
+
+function listsRunWithChild(over: Partial<SubFlowRun>): void {
+  host.taskRuns.mockResolvedValue({
+    runs: [
+      {
+        agent: "claude",
+        taskId: TASK_ID,
+        runId: "run-1",
+        flowName: "ship",
+        number: 1,
+        keptFrom: null,
+        numbered: false,
+        status: "running",
+        stop: null,
+        paused: false,
+        stepIndex: 1,
+        stepCount: 3,
+        steps: [
+          {
+            ...PLAYED,
+            seq: 1,
+            stepId: "final",
+            target: { kind: "step", runId: "run-1", seq: 1 },
+            sub: {
+              runId: "child",
+              flowName: "final",
+              status: "waiting",
+              stop: null,
+              paused: false,
+              stepIndex: 0,
+              stepCount: 1,
+              steps: [
+                {
+                  ...PLAYED,
+                  seq: 0,
+                  stepId: "tell",
+                  status: "success",
+                  target: { kind: "step", runId: "child", seq: 0 },
+                },
+              ],
+              ...over,
+            },
+          },
+        ],
+        outputs: [],
+      },
+    ],
+  });
+}
+
+it("says on the other steps of the run that its sub-flow is paused, and resumes the sub-flow", async () => {
+  host.run.mockResolvedValue(runAt({ stepIndex: 0 }));
+  host.resumeRun.mockResolvedValue({ target: null });
+  listsRunWithChild({ stop: { kind: "paused" }, paused: true });
+  renderStrip();
+
+  expect(
+    await screen.findByText("The sub-flow /final is paused"),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+
+  await vi.waitFor(() => {
+    expect(host.resumeRun).toHaveBeenCalledExactlyOnceWith({ runId: "child" });
+  });
+});
+
+it("says in the steps of the run what the sub-flow of a step waits for", async () => {
+  host.run.mockResolvedValue(runAt({ stepIndex: 0 }));
+  host.stepsOfRun.mockResolvedValue({
+    startedAt: "2026-12-18T10:00:00.000Z",
+    base: null,
+    steps: [
+      {
+        agent: null,
+        id: "research",
+        does: "/final",
+        next: [],
+        status: "running",
+        session: null,
+        max: null,
+        stepRuns: [
+          {
+            ...PLAYED,
+            seq: 1,
+            stepId: "research",
+            target: { kind: "step", runId: "run-1", seq: 1 },
+            outputs: [],
+            answer: null,
+            startedAt: "2026-12-18T10:00:00.000Z",
+            endedAt: null,
+          },
+        ],
+      },
+    ],
+  });
+  listsRunWithChild({ stop: { kind: "paused" }, paused: true });
+  renderStrip();
+
+  const position = await screen.findByText(/Step 1 of 3/u);
+  act(() => {
+    position.focus();
+  });
+  const steps = await screen.findByRole("list", { name: "Steps of the run" });
+  await vi.waitFor(() => {
+    expect(steps).toHaveTextContent("1. /research: Sub-flow paused");
+  });
+});
+
+it("says on the other steps of the run that its sub-flow waits for a decision, and links to the sub-step", async () => {
+  host.run.mockResolvedValue(runAt({ stepIndex: 0 }));
+  listsRunWithChild({ status: "interrupted" });
+  renderStrip();
+
+  expect(
+    await screen.findByText("The sub-flow /final waits for a decision"),
+  ).toBeVisible();
+  expect(screen.getByRole("link", { name: "Open sub-step" })).toHaveAttribute(
+    "href",
+    `/tasks/${TASK_ID}/runs/child/steps/0`,
+  );
+});
 
 async function openMenu(): Promise<void> {
   fireEvent.pointerDown(
@@ -2261,6 +2419,8 @@ function listsVariantsDoneAndAChoice(): void {
         keptFrom: null,
         numbered: false,
         status: "suspended",
+        stop: null,
+        paused: false,
         stepIndex: 1,
         stepCount: 3,
         outputs: [],

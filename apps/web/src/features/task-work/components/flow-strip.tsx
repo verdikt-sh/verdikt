@@ -4,7 +4,7 @@ import { Ellipsis, FastForward, Lock, Workflow } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { usePauseRun } from "~/api/flow.mutations";
-import { useFlowRunAt, useStepsOfRun } from "~/api/flow.queries";
+import { useFlowRunAt, useStepsOfRun, useTaskRuns } from "~/api/flow.queries";
 import { FlowEntryItems } from "~/components/flow-entry-items";
 import { RestartRunDialog } from "~/components/restart-run-dialog";
 import { Badge } from "~/components/ui/badge";
@@ -37,6 +37,7 @@ import {
   SubStepHeading,
 } from "~/features/task-work/components/sub-step-heading";
 import { SuspendedStepBanner } from "~/features/task-work/components/suspended-step-banner";
+import { WaitingSubFlowBanner } from "~/features/task-work/components/waiting-sub-flow-banner";
 import { useFollowsTheNextStep } from "~/features/task-work/hooks/use-follows-the-next-step";
 import { useAdvanceFlow } from "~/hooks/use-advance-flow";
 import { useRestartFrom } from "~/hooks/use-restart-from";
@@ -66,7 +67,7 @@ import {
   stopOffered,
 } from "~/lib/run-control";
 import { stepLink } from "~/lib/step-link";
-import { stepState } from "~/lib/step-runs";
+import { stepLines, stepState } from "~/lib/step-runs";
 import { graphLink } from "~/lib/task-view-search";
 import type { PhaseShown } from "~/lib/workflow-status";
 
@@ -170,6 +171,7 @@ export function FlowStrip({
         />
       </section>
       <HeldStepBanner taskId={taskId} run={run} />
+      <WaitingSubFlowBanner taskId={taskId} runId={run.runId} />
       <LaneBar runId={run.runId} seq={run.seq} />
     </>
   );
@@ -365,7 +367,7 @@ function FlowProgress({
   onNext: () => void;
 }) {
   const next = upcomingStepOf(run);
-  const position = <StepPosition run={run} />;
+  const position = <StepPosition taskId={taskId} run={run} />;
   const goesOn = run.steps[run.stepIndex]?.transition === "goes-on";
   if (run.status === "failed" || retryOffered(run)) {
     return (
@@ -421,8 +423,13 @@ function FlowProgress({
   );
 }
 
-function StepPosition({ run }: { run: FlowRun }) {
+function StepPosition({ taskId, run }: { taskId: string; run: FlowRun }) {
   const { steps } = useStepsOfRun(run.runId);
+  const shown = useTaskRuns([taskId]).find(({ runId }) => runId === run.runId);
+  const lines =
+    steps === null
+      ? []
+      : stepLines({ run: steps, scripts: [], runSteps: shown?.steps ?? [] });
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -435,10 +442,8 @@ function StepPosition({ run }: { run: FlowRun }) {
           {run.steps.map((step, index) => (
             <li key={`${String(index)}-${stepLabel(step)}`}>
               {formatCount(index + 1)}. {stepLabel(step)}:{" "}
-              {stepState(
-                { status: step.status, max: steps?.steps[index]?.max ?? null },
-                step,
-              )}
+              {lines[index]?.state ??
+                stepState({ status: step.status, max: null }, step)}
             </li>
           ))}
         </ol>

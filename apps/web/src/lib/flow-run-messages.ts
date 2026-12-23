@@ -18,11 +18,19 @@ export type FlowRunCode =
   | "FLOW.STEP_NOT_REJECTED"
   | "FLOW.LANE_NOT_LEFT_OUT"
   | "FLOW.STEP_FAILED"
-  | "FLOW.STEP_FAILED_NAME";
+  | "FLOW.STEP_FAILED_NAME"
+  | "FLOW.PAUSED_NAME"
+  | "FLOW.PAUSING_NAME"
+  | "FLOW.SUB_FLOW_DECIDES_NAME"
+  | "FLOW.SUB_FLOW_STATE_NAME";
 
 export const FLOW_RUN_MESSAGES = {
   "FLOW.STEP_FAILED": { text: "A flow step failed or stopped at its budget" },
   "FLOW.STEP_FAILED_NAME": { text: "Step failed" },
+  "FLOW.PAUSED_NAME": { text: "Paused" },
+  "FLOW.PAUSING_NAME": { text: "Pausing" },
+  "FLOW.SUB_FLOW_DECIDES_NAME": { text: "Sub-flow waits for a decision" },
+  "FLOW.SUB_FLOW_STATE_NAME": { text: "Sub-flow {state}" },
   "FLOW.STEP_NOT_STARTED": { text: "The next step could not start." },
   "FLOW.STEP_NOT_RERUN": { text: "The step could not run again." },
   "FLOW.ROUND_NOT_STARTED": { text: "One more round could not start." },
