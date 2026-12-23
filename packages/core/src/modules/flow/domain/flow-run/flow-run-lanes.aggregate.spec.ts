@@ -181,6 +181,15 @@ function statuses(run: FlowRunAggregate) {
 }
 
 describe("FlowRunAggregate, the own lanes of a foreach: step", () => {
+  it("keeps each lane of the step it plays under way, one that ended included, and only the step before it past", () => {
+    const run = draftsStarted();
+    ended(run, { seq: 2 });
+
+    expect(run.isPast("s-plan")).toBe(true);
+    expect(run.isPast("s-api")).toBe(false);
+    expect(run.isPast("s-web")).toBe(false);
+  });
+
   it("starts every lane at once from the start snapshot, each a live step run", () => {
     const run = launched(PARTS, PICK, SHIP);
 

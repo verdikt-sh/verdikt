@@ -52,12 +52,22 @@ const PLACES = {
   Record<StartQuestion["reason"], string>
 >;
 
-export function unfoundSecrets({ secrets }: StartCheck): StartSecret[] {
+function unfoundSecrets({ secrets }: StartCheck): StartSecret[] {
   return secrets.filter(({ ready }) => !ready);
 }
 
-export function unsignedServers({ signIns }: StartCheck): StartSignIn[] {
+function unsignedServers({ signIns }: StartCheck): StartSignIn[] {
   return signIns.filter(({ signedIn }) => !signedIn);
+}
+
+export function startsWithQuestion(check: StartCheck): boolean {
+  return (
+    check.refused !== null ||
+    check.missing.length > 0 ||
+    unfoundSecrets(check).length > 0 ||
+    unsignedServers(check).length > 0 ||
+    check.questions.length > 0
+  );
 }
 
 function flowLabel(flow: string | null): string {

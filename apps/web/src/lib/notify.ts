@@ -1,5 +1,9 @@
 import type { ReportedFailure } from "@repo/sdk";
-import { exceptionCodeOf, failedRequestOf } from "@repo/sdk/exception-codes";
+import {
+  exceptionCodeOf,
+  exceptionDataOf,
+  failedRequestOf,
+} from "@repo/sdk/exception-codes";
 
 import type { showNotice, Toaster } from "~/components/ui/sonner";
 import {
@@ -57,8 +61,19 @@ export function notifyFailure(error: unknown, fallback: FailureFallback): void {
   const shown = exceptionCodeOf(error) ?? code;
   const failure = failureNotice(error, shown);
   show(({ showNotice }) =>
-    showNotice({ ...noticeOf(shown, values), ...failure }),
+    showNotice({
+      ...noticeOf(shown, { ...values, ...valuesOf(error) }),
+      ...failure,
+    }),
   );
+}
+
+function valuesOf(error: unknown): MessageValues {
+  const { scripts } = exceptionDataOf(error, "FLOW_START.SCRIPT_GONE") ??
+    exceptionDataOf(error, "FLOW_START.SCRIPT_UNREADABLE") ?? { scripts: [] };
+  return {
+    scripts: scripts.length === 0 ? "a file of this flow" : scripts.join(", "),
+  };
 }
 
 export function notifyFixedFailure(error: unknown, code: MessageCode): void {

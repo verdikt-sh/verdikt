@@ -5,6 +5,7 @@ import {
   FLOW_FORM_MESSAGES,
   type FlowFormCode,
 } from "~/lib/flow-form-messages";
+import { FLOW_MESSAGES, type FlowCode } from "~/lib/flow-messages";
 import {
   FLOW_STEP_MESSAGES,
   type FlowStepCode,
@@ -86,48 +87,6 @@ const STORAGE_MESSAGES = {
   },
   "STORAGE.CHANGED_MEANWHILE": {
     text: "Someone changed this setting meanwhile.",
-  },
-} as const;
-
-type FlowCode =
-  | "FLOWS.NOT_LOADED"
-  | "FLOWS.EMPTY"
-  | "FLOW_START.QUESTION"
-  | "FLOW_START.SIGN_IN_UNAVAILABLE"
-  | "FLOW_START.SIGN_IN_NOT_OPENED"
-  | "FLOW.CHANGES_NOT_LOADED"
-  | "FLOW.NO_CHANGES"
-  | "FLOW.CHANGE_UNREADABLE"
-  | "FLOW.NO_BASE_REF";
-
-const FLOW_MESSAGES = {
-  "FLOWS.NOT_LOADED": { text: "Your flows could not be loaded." },
-  "FLOWS.EMPTY": {
-    text: "No flow yet. Write one in .verdikt/flows/ of a repo or of your home folder.",
-  },
-  "FLOW_START.QUESTION": {
-    text: "Each script runs as you, with the network.",
-  },
-  "FLOW_START.SIGN_IN_UNAVAILABLE": {
-    text: "Verdikt cannot keep a sign-in on this device",
-    detail:
-      "Sign-ins are kept where your secrets are: unlock it in Settings › Secrets, then sign in again.",
-  },
-  "FLOW_START.SIGN_IN_NOT_OPENED": {
-    text: "The sign-in page could not be opened",
-    detail: "Try again in a moment.",
-  },
-  "FLOW.CHANGES_NOT_LOADED": {
-    text: "What changed in this flow could not be loaded.",
-  },
-  "FLOW.NO_CHANGES": {
-    text: "Only a flow of a repo has changes to compare.",
-  },
-  "FLOW.CHANGE_UNREADABLE": {
-    text: "One version of the flow file does not read: there is no graph to compare.",
-  },
-  "FLOW.NO_BASE_REF": {
-    text: "This repo has no base ref to compare the flow with.",
   },
 } as const;
 
@@ -386,6 +345,15 @@ const EXCEPTION_MESSAGES = {
   "FLOW_START.NOT_TRUSTED": {
     text: "A script of this flow is not approved",
     detail: "Start the flow again to read it and approve it.",
+  },
+  "FLOW_START.SCRIPT_GONE": {
+    text: "The task's branch does not have {scripts}",
+    detail: "Bring it in from the base branch, then start the flow again.",
+  },
+  "FLOW_START.SCRIPT_UNREADABLE": {
+    text: "Verdikt cannot read {scripts}",
+    detail:
+      "A script is a regular UTF-8 file of at most 256 KiB, and a file an MCP server runs one of at most 128 MiB. Fix it, then start the flow again.",
   },
   "FLOW_START.MISSING": {
     text: "A command this flow requires is missing",

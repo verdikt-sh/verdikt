@@ -18,6 +18,7 @@ const REFUSALS = [
   "SESSION.CONVERSATION_NOT_FOUND",
   "SESSION.RUNS_ONCE",
   "CLAUDE_CODE.MODEL_NOT_LISTED",
+  "FLOW_START.NOT_TRUSTED",
 ] as const;
 
 type Refusal = (typeof REFUSALS)[number];

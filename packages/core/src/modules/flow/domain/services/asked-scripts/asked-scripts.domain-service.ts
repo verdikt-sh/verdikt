@@ -16,11 +16,11 @@ function isAsked(script: FrozenScript): script is AskedScript {
 @Injectable()
 export class AskedScriptsDomainService {
   public scriptsOf(steps: readonly SnapshotStep[]): AskedScript[] {
-    const scripts = new Map<string, AskedScript>();
-    for (const step of steps.flatMap((played) =>
-      played.kind === "flow" ? [played, ...played.flow.steps] : [played],
-    )) {
-      const frozen = [
+    const played = steps.flatMap((step) =>
+      step.kind === "flow" ? [step, ...step.flow.steps] : [step],
+    );
+    return this.unique(
+      played.flatMap((step) => [
         ...(step.kind === "script" || step.kind === "workflow"
           ? [step.script]
           : []),
@@ -28,11 +28,17 @@ export class AskedScriptsDomainService {
         ...(step.outputs ?? []).flatMap(({ refresh }) =>
           refresh === null ? [] : [refresh],
         ),
-      ];
-      for (const script of frozen.filter(isAsked)) {
-        scripts.set(`${script.root}\n${script.path}`, script);
-      }
-    }
-    return [...scripts.values()];
+      ]),
+    );
+  }
+
+  public unique(scripts: readonly FrozenScript[]): AskedScript[] {
+    return [
+      ...new Map(
+        scripts
+          .filter(isAsked)
+          .map((script) => [`${script.root}\n${script.path}`, script]),
+      ).values(),
+    ];
   }
 }

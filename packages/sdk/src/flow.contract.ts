@@ -322,6 +322,14 @@ export const trustFlowInputSchema = prepareFlowInputSchema.extend({
   questions: z.array(startQuestionSchema),
 });
 
+export const trustRunAgainInputSchema = runAgainInputSchema.extend({
+  questions: z.array(startQuestionSchema),
+});
+
+export const trustStepInputSchema = flowRunInputSchema.extend({
+  questions: z.array(startQuestionSchema),
+});
+
 export const stepHandledSchema = z.strictObject({
   handled: z.boolean(),
 });
@@ -354,6 +362,10 @@ export const flowContract = {
   resumeRun: oc.input(runInputSchema).output(stepRerunSchema),
   runAgainView: oc.input(runAgainTargetSchema).output(runAgainViewSchema),
   runAgain: oc.input(runAgainInputSchema).output(stepRerunSchema),
+  prepareAgain: oc.input(runAgainInputSchema).output(startCheckSchema),
+  trustAgain: oc.input(trustRunAgainInputSchema).output(flowTrustedSchema),
+  prepareStep: oc.input(flowRunInputSchema).output(startCheckSchema),
+  trustStep: oc.input(trustStepInputSchema).output(flowTrustedSchema),
   stopRun: oc.input(runInputSchema).output(stepHandledSchema),
   leaveLaneOut: oc.input(leaveLaneOutInputSchema).output(stepHandledSchema),
   watchRuns: oc.output(eventIterator(flowRunChangeSchema)),
@@ -438,6 +450,8 @@ export type FlowCatalogChange = z.infer<typeof flowCatalogChangeSchema>;
 export type StartQuestion = z.infer<typeof startQuestionSchema>;
 export type StartCheck = z.infer<typeof startCheckSchema>;
 export type TrustFlowInput = z.infer<typeof trustFlowInputSchema>;
+export type TrustRunAgainInput = z.infer<typeof trustRunAgainInputSchema>;
+export type TrustStepInput = z.infer<typeof trustStepInputSchema>;
 export type FlowTrusted = z.infer<typeof flowTrustedSchema>;
 export type StepHandled = z.infer<typeof stepHandledSchema>;
 export type StepRerun = z.infer<typeof stepRerunSchema>;

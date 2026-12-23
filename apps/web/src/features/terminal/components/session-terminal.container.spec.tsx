@@ -9,7 +9,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { taskListQuery } from "~/lib/host-queries";
@@ -21,6 +21,8 @@ const host = vi.hoisted(() => ({
   find: vi.fn<() => Promise<unknown>>(),
   openInList: vi.fn<() => Promise<unknown>>(),
   lastScreen: vi.fn<(input: unknown) => Promise<unknown>>(),
+  prepareStep: vi.fn<(input: unknown) => Promise<unknown>>(),
+  trustStep: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -32,6 +34,10 @@ vi.mock("~/lib/host", async () => {
       create: () => host.list(),
       lastScreen: (input: unknown) => host.lastScreen(input),
     },
+    flow: {
+      prepareStep: (input: unknown) => host.prepareStep(input),
+      trustStep: (input: unknown) => host.trustStep(input),
+    },
     claudeCode: { find: () => host.find() },
     openIn: {
       list: () => host.openInList(),
@@ -41,6 +47,7 @@ vi.mock("~/lib/host", async () => {
   return {
     openHostTerminal: (options: unknown) => host.open(options),
     attachHostTerminal: (terminalId: string) => host.attach(terminalId),
+    hostPlatform: () => "darwin",
     hostConnectionStatus: () => "connected",
     onHostConnectionChange: () => () => undefined,
     orpc: createTanstackQueryUtils(client as never),
@@ -606,6 +613,51 @@ it("bars a session the host refused to open with the cause, above its last scree
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 
   expect(await screen.findByText("terminal")).toBeInTheDocument();
+});
+
+it("asks to approve what an MCP server of a flow step runs when the host refused it, then starts the step", async () => {
+  const question = {
+    level: "project" as const,
+    root: "/code/platform",
+    script: "tools/issues.mjs",
+    reason: "changed" as const,
+    fingerprint: "f".repeat(64),
+    content: "two\n",
+    diff: null,
+  };
+  host.open.mockRejectedValueOnce(
+    new ORPCError("FLOW_START.NOT_TRUSTED", {
+      message: "FLOW_START.NOT_TRUSTED",
+    }),
+  );
+  host.open.mockResolvedValueOnce(fakeHandle("t2"));
+  host.prepareStep.mockResolvedValue({
+    flow: "issues",
+    refused: null,
+    missing: [],
+    secrets: [],
+    signIns: [],
+    questions: [question],
+  });
+  host.trustStep.mockResolvedValue({ trusted: 1 });
+  await openSessionRoute("on");
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "An MCP server of this step runs something you have not approved.",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Review and start" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText("tools/issues.mjs")).toBeInTheDocument();
+  expect(host.open).toHaveBeenCalledOnce();
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: /^Trust and start/u }),
+  );
+
+  expect(await screen.findByText("terminal")).toBeInTheDocument();
+  expect(host.trustStep).toHaveBeenCalledExactlyOnceWith({
+    sessionId: SESSION_ID,
+    questions: [question],
+  });
 });
 
 it("shows the last screen the host kept of a Codex step that already ran, says it runs once, and offers nothing that would start it again", async () => {

@@ -1,11 +1,19 @@
+import { createHash } from "node:crypto";
 import { constants, type Stats } from "node:fs";
 import { type FileHandle, lstat, open, realpath } from "node:fs/promises";
-import { isAbsolute, join, normalize, sep } from "node:path";
+import { isAbsolute, join, normalize, relative, sep } from "node:path";
 
 export const SCRIPT_MAX_BYTES = 256 * 1024;
 
+export const DIGEST_MAX_BYTES = 128 * 1024 * 1024;
+
 const READ_TIMEOUT_MS = 5000;
-const MISSING_CODES: ReadonlySet<unknown> = new Set(["ENOENT", "ENOTDIR"]);
+const DIGEST_TIMEOUT_MS = 30_000;
+const MISSING_CODES: ReadonlySet<unknown> = new Set([
+  "ENOENT",
+  "ENOTDIR",
+  "ENAMETOOLONG",
+]);
 const LINK_CODES: ReadonlySet<unknown> = new Set(["ELOOP", "EMLINK"]);
 const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
@@ -16,9 +24,16 @@ interface RootedScriptPath {
 
 type ScriptPresence = "file" | "link" | "missing" | "other" | "unreadable";
 
-type ScriptFileRead =
-  | { kind: "file"; bytes: Uint8Array }
-  | { kind: "link" | "missing" | "other" | "too-big" | "unreadable" };
+interface NoScriptBytes {
+  kind: "link" | "missing" | "other" | "too-big" | "unreadable";
+}
+
+type ScriptFileRead = { kind: "file"; bytes: Uint8Array } | NoScriptBytes;
+
+export type ScriptText =
+  | { kind: "file"; content: string }
+  | NoScriptBytes
+  | { kind: "not-text" };
 
 type Walk =
   | { kind: "inside"; full: string; segments: string[] }
@@ -165,5 +180,76 @@ export function strictUtf8(bytes: Uint8Array): string | null {
     return STRICT_UTF8.decode(bytes);
   } catch {
     return null;
+  }
+}
+
+export function scriptTextOf(read: ScriptFileRead): ScriptText {
+  if (read.kind !== "file") {
+    return read;
+  }
+  const content = strictUtf8(read.bytes);
+  return content === null ? { kind: "not-text" } : { kind: "file", content };
+}
+
+export type FileDigest =
+  | { kind: "digest"; target: string | null; sha256: string }
+  | { kind: "missing" | "other" | "unreadable" };
+
+async function sha256Of(handle: FileHandle): Promise<string | null> {
+  const hash = createHash("sha256");
+  let length = 0;
+  const chunks: AsyncIterable<Buffer> = handle.createReadStream({
+    autoClose: false,
+    signal: AbortSignal.timeout(DIGEST_TIMEOUT_MS),
+  });
+  for await (const bytes of chunks) {
+    length += bytes.length;
+    if (length > DIGEST_MAX_BYTES) {
+      return null;
+    }
+    hash.update(bytes);
+  }
+  return hash.digest("hex");
+}
+
+async function digestAt(
+  real: string,
+  target: string | null,
+): Promise<FileDigest> {
+  const handle = await open(
+    real,
+    constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+  );
+  try {
+    if (!(await handle.stat()).isFile()) {
+      return { kind: "other" };
+    }
+    const sha256 = await sha256Of(handle);
+    return sha256 === null
+      ? { kind: "unreadable" }
+      : { kind: "digest", target, sha256 };
+  } finally {
+    await handle.close();
+  }
+}
+
+export async function fileDigestAt({
+  root,
+  path,
+}: RootedScriptPath): Promise<FileDigest> {
+  const segments = segmentsBelow(path);
+  if (segments === null) {
+    return { kind: "other" };
+  }
+  try {
+    const [real, realRoot] = await Promise.all([
+      realpath(join(root, ...segments)),
+      realpath(root),
+    ]);
+    const below = relative(realRoot, real);
+    const target = segmentsBelow(below) === null ? real : below;
+    return await digestAt(real, target === join(...segments) ? null : target);
+  } catch (error) {
+    return { kind: failedKind(error) === "missing" ? "missing" : "unreadable" };
   }
 }

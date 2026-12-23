@@ -1,0 +1,27 @@
+---
+status: accepted
+---
+
+# 0235 — The files a local MCP server runs are trusted like scripts
+
+The start question asks the user to trust the command, args and secret names of each local MCP server ([ADR-0222](0222-a-skill-step-reaches-its-mcp-servers-through-a-loopback-gateway-behind-a-step-token.md)). For a server whose code is in the repo, such as `node ./tools/issues.mjs`, that text never changes while the code does: a new version ran with the server's secrets and nobody was asked.
+
+**The server approval holds the command and the code it names.** The text the user approves is the command, the args and the secret names, then each file of the repo the command or the args name, under its path. One text, kept under the server's name in its declarations file, so a change of the command or of any of its files asks again about that server, with the diff. An organisation server starts in the task's worktree too, so a path it names is a file of that repo.
+
+**A path counts when it stays inside the worktree**: the value of `--option=path` or `-r./path`, and each word of a shell line or a code text (`bash -c "node server"`), included. A path that names no file, with an extension or not, stands for what an interpreter loads for it: `.js`, `.node`, `.ts`, `index.js`, `index.ts` or `__main__.py`. An absolute path inside the repo's checkout runs the checkout's file, not the worktree's, and is listed under its absolute path.
+
+**An option keeps its data files to itself.** The value of `--option=path` counts only when it ends like code (`.js`, `.py`, `.sh`…) or has no extension, as a program does: a server writes its log or its store there, and would be asked about at each step. Verdikt cannot tell such a file when it stands as an argument of its own (`--storage ./memory.json`), so that one counts; written `--storage=./memory.json` it does not. A configuration file given with `=` is therefore not followed either.
+
+**A file that cannot be shown is named in the same text, with its SHA-256.** It is listed under `not shown:` with its reason: over 256 KiB, not UTF-8 text, or reached through a symbolic link, then with the file the link ends at. Its bytes are part of what is approved, so a change asks again, and an organisation server approved in one repo is asked about in another whose file differs. A file nothing can hash, because it cannot be read or is over 128 MiB, refuses the start and is named; the server never starts on it. A link of the repo's base is listed without its hash, since git holds only its target: the step asks about it once, in the worktree.
+
+**An environment file is named, and never shown, stored or hashed.** It is the value of `--env-file` or `--env-file-if-exists`, or a file named `.env*` or `*.env`. The hash of a short secret can be guessed, and a keyed one needs a key of its own to keep, so a change of that file is not asked about, and the text says so. The command itself, and a file that ends like code, are followed whatever they are called.
+
+**The files are read where the server will run.** The start question reads them in the task's worktree when it exists ([ADR-0234](0234-a-flow-started-in-a-task-freezes-the-scripts-its-branch-holds.md)), and at the repo's base otherwise, never in the folder of the declarations file or in a checkout with changes of its own: the text approved at launch is the one the step computes again.
+
+**The step checks the approval again, and asks.** When a skill step opens, the approval of each of its servers is read again in the worktree. If one has no approved version, whether a file changed, was written since the launch or is gone, or the approval was taken back, the session does not start and offers **Review and start**: the start question for that step, with its content or diff, and the step starts once it is trusted. The step grant then checks each server once more, right before its process starts, and leaves out one whose code changed in between. What stays open is the instant between that read and the one the interpreter does. The check reads the trusted versions rather than bytes frozen in the flow snapshot, so an approval is enough. A server whose file is built in the worktree is therefore asked about at its first step, then only when the build changes.
+
+**A step the run has gone on from opens without the servers that are not approved.** Its conversation is there to be read again, and nothing has to be decided for that. A step the run still stands on, held, failed or waiting, and a lane of the step the run plays, is asked about instead: work in it goes on with the run.
+
+**What this does not see.** The content of an environment file, which can carry `NODE_OPTIONS`; a file these files import, the entry a folder's `package.json` names, a module named with `python -m`, a script of `npm run`, a path a shell line builds or reaches after a `cd`, and a file outside the repo are not asked about: the command alone vouches for them. A file the launch does not find is not mentioned either; the step asks about it if it is there by then.
+
+Set aside: a trusted version for each file, beside the command's own, which asks several questions about one server and lets a file approved for one server vouch for another; following imports, which needs a reader per language; a hash of the environment files, for the reason above; trusting the whole tree of the repo, which would ask again at every commit; leaving a changed server out of a running step without a word, which gives an agent fewer tools than its step says.

@@ -24,7 +24,11 @@ export interface FlowTextInput {
   extension?: FlowFileExtension;
 }
 
-export type FakeScriptEntry = string | { link: string } | { folder: true };
+export type FakeScriptEntry =
+  | string
+  | { link: string }
+  | { folder: true }
+  | { unreadable: true };
 
 export class FakeFlowDiskAdapter implements FlowDiskPort {
   private readonly folders = new Map<string, Map<string, FlowTextInput>>();
@@ -85,6 +89,9 @@ export class FakeFlowDiskAdapter implements FlowDiskPort {
 
   public readScript(input: ScriptAtInput): Promise<ScriptBytes> {
     const entry = this.entryAt(input);
+    if (typeof entry === "object" && entry !== null && "unreadable" in entry) {
+      return Promise.resolve({ kind: "unreadable" });
+    }
     if (typeof entry !== "string") {
       return this.scriptAt(input).then(({ kind }) => ({
         kind: kind === "file" ? "other" : kind,

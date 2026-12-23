@@ -111,6 +111,7 @@ export const prepareFlowInputSchema = z.object({
   effort: effortSchema,
   permissionMode: permissionModeSchema,
   fastMode: z.boolean(),
+  taskId: z.uuid().nullable().default(null),
 });
 
 export const runAgainTargetSchema = z.object({

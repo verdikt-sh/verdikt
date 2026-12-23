@@ -7,6 +7,8 @@ import {
 import {
   FlowCommandsMissingException,
   FlowInputsRefusedException,
+  FlowScriptGoneException,
+  FlowScriptUnreadableException,
   FlowScriptsNotTrustedException,
   FlowSecretsUnavailableException,
   FlowSignInMissingException,
@@ -16,6 +18,7 @@ import type {
   SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
+import type { UnreadScript } from "@repo/core/modules/flow/domain/flow/unread-script.types";
 import {
   type AskedLevel,
   type AskedScript,
@@ -58,7 +61,6 @@ export interface StartSignInInput {
 }
 
 type RemoteServer = Extract<McpServer, { kind: "remote" }>;
-type LocalServer = Extract<McpServer, { kind: "local" }>;
 
 export interface StartCheck {
   flow: string | null;
@@ -86,6 +88,9 @@ export class FlowStartCheckService {
   ) {}
 
   public async prepare(launch: FlowLaunch | null): Promise<StartCheck> {
+    if (launch !== null) {
+      this.refuseUnread(launch.unread);
+    }
     if (launch === null) {
       return {
         flow: null,
@@ -104,9 +109,7 @@ export class FlowStartCheckService {
         ),
         ...this.agentsOf(launch),
       ]),
-      this.askedOf(launch).then((asked) =>
-        Promise.all(asked.map((script) => this.questionOf(script))),
-      ),
+      this.questionsOf(this.askedOf(launch)),
       this.flowSecrets.lookup({
         flow: launch.flow.name,
         names: this.secretsOf(launch),
@@ -123,7 +126,7 @@ export class FlowStartCheckService {
       flow: launch.flow.name,
       refused: launch.refused,
       missing,
-      questions: questions.filter((question) => question !== null),
+      questions,
       secrets,
       signIns,
     };
@@ -137,9 +140,25 @@ export class FlowStartCheckService {
     return this.mcp.signInSettled(this.remoteNamed({ launch, server }).url);
   }
 
-  public async trust({ launch, questions }: StartTrustInput): Promise<number> {
+  public trust({ launch, questions }: StartTrustInput): Promise<number> {
+    return this.approve(this.askedOf(launch), questions);
+  }
+
+  public async questionsOf(
+    scripts: readonly AskedScript[],
+  ): Promise<StartQuestion[]> {
+    const questions = await Promise.all(
+      scripts.map((script) => this.questionOf(script)),
+    );
+    return questions.filter((question) => question !== null);
+  }
+
+  public async approve(
+    scripts: readonly AskedScript[],
+    questions: readonly StartQuestion[],
+  ): Promise<number> {
     const approved = await Promise.all(
-      (await this.askedOf(launch))
+      scripts
         .filter((script) =>
           questions.some(
             (question) =>
@@ -193,6 +212,22 @@ export class FlowStartCheckService {
     }
   }
 
+  public refuseUnread(unread: readonly UnreadScript[]): void {
+    if (unread.length === 0) {
+      return;
+    }
+    const metadata = { scripts: unread.map(({ path }) => path) };
+    throw unread.some(({ missing }) => missing)
+      ? new FlowScriptGoneException(
+          "the task's branch does not have a script of the flow",
+          { metadata },
+        )
+      : new FlowScriptUnreadableException(
+          "a file the flow runs cannot be read",
+          { metadata },
+        );
+  }
+
   private playedOf(launch: FlowLaunch): SnapshotStep[] {
     return launch.flow.steps.flatMap((step) =>
       step.kind === "flow" ? [step, ...step.flow.steps] : [step],
@@ -205,31 +240,11 @@ export class FlowStartCheckService {
     );
   }
 
-  private async askedOf(launch: FlowLaunch): Promise<AskedScript[]> {
-    const servers = new Map<string, LocalServer>();
-    for (const step of this.playedOf(launch)) {
-      for (const server of step.kind === "skill" ? step.mcp : []) {
-        if (server.kind === "local") {
-          servers.set(`${server.root}\n${server.file}\n${server.name}`, server);
-        }
-      }
-    }
-    const commands = await Promise.all(
-      [...servers.values()].map(async (server): Promise<AskedScript> => {
-        const { script, content } = await this.mcp.approvalOf(
-          server,
-          server.root,
-        );
-        return {
-          level: server.origin,
-          root: server.root,
-          path: script,
-          content,
-          fingerprint: this.trusts.fingerprintOf(content),
-        };
-      }),
-    );
-    return [...this.asked.scriptsOf(launch.flow.steps), ...commands];
+  private askedOf(launch: FlowLaunch): AskedScript[] {
+    return this.asked.unique([
+      ...this.asked.scriptsOf(launch.flow.steps),
+      ...launch.serverScripts,
+    ]);
   }
 
   private secretsOf(launch: FlowLaunch): string[] {

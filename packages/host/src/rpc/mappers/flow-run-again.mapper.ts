@@ -1,9 +1,16 @@
 import { RunFlowAgainCommand } from "@repo/core/modules/flow/commands/run-flow-again/run-flow-again.command";
+import { TrustFlowScriptsCommand } from "@repo/core/modules/flow/commands/trust-flow-scripts/trust-flow-scripts.command";
 import {
   GetRunAgainQuery,
   type GetRunAgainResult,
 } from "@repo/core/modules/flow/queries/get-run-again/get-run-again.query";
-import type { RunAgainInput, RunAgainTarget, RunAgainView } from "@repo/sdk";
+import { PrepareFlowQuery } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query";
+import type {
+  RunAgainInput,
+  RunAgainTarget,
+  RunAgainView,
+  TrustRunAgainInput,
+} from "@repo/sdk";
 
 export function toGetRunAgainQuery(input: RunAgainTarget): GetRunAgainQuery {
   return new GetRunAgainQuery({ runId: input.runId, from: input.from });
@@ -59,5 +66,22 @@ export function toRunFlowAgainCommand(
               checked: variant.checked,
             })),
           },
+  });
+}
+
+export function toPrepareRunAgainQuery(input: RunAgainInput): PrepareFlowQuery {
+  return new PrepareFlowQuery({
+    runId: input.runId,
+    from: input.from,
+    ab: input.ab,
+  });
+}
+
+export function toTrustRunAgainCommand(
+  input: TrustRunAgainInput,
+): TrustFlowScriptsCommand {
+  return new TrustFlowScriptsCommand({
+    start: { runId: input.runId, from: input.from, ab: input.ab },
+    questions: input.questions,
   });
 }

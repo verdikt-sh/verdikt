@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { Injectable } from "@nestjs/common";
 import type {
   FlowDefinition,
@@ -33,6 +35,14 @@ type RuledStep =
 const OUTSIDE_SLUG = /[^a-z0-9._-]+/gu;
 
 const SLUG_EDGES = /^[-.]+|[-.]+$/gu;
+
+const DOTS_IN_A_ROW = /\.{2,}/gu;
+
+const LOCK_ENDING = /\.lock$/u;
+
+const SLUG_MAX_LENGTH = 64;
+
+const SLUG_FINGERPRINT_LENGTH = 12;
 
 const MARKS = /\p{Mn}/gu;
 
@@ -103,12 +113,26 @@ export class VariantStepDomainService {
   }
 
   public slugOf(label: string): string {
-    return label
+    const slug = label
       .normalize("NFKD")
       .replace(MARKS, "")
       .toLowerCase()
       .replace(OUTSIDE_SLUG, "-")
+      .replace(DOTS_IN_A_ROW, ".")
+      .replace(SLUG_EDGES, "")
+      .replace(LOCK_ENDING, "-lock");
+    return slug.length <= SLUG_MAX_LENGTH ? slug : this.shortened(slug);
+  }
+
+  private shortened(slug: string): string {
+    const start = slug
+      .slice(0, SLUG_MAX_LENGTH - SLUG_FINGERPRINT_LENGTH - 1)
       .replace(SLUG_EDGES, "");
+    const fingerprint = createHash("sha256")
+      .update(slug)
+      .digest("hex")
+      .slice(0, SLUG_FINGERPRINT_LENGTH);
+    return `${start}-${fingerprint}`;
   }
 
   private reasonOf({

@@ -175,7 +175,7 @@ Ending a flow run as canceled at the user's request, with its unfinished step ru
 _Avoid_: kill, abort
 
 **Run again**:
-A new flow run, in the same task, of a flow run that is over and is not a child run, frozen from the flow as it reads today, made of kept steps and the steps after them (ADR-0223, ADR-0228).
+A new flow run, in the same task, of a flow run that is over and is not a child run, frozen from the flow as it reads today and the scripts the task's branch holds, made of kept steps and the steps after them (ADR-0223, ADR-0228, ADR-0234).
 _Avoid_: run it twice, clone the run
 
 **Another A/B**:
@@ -207,7 +207,7 @@ The script a declared step output names by its `refresh:` to tell what its value
 _Avoid_: status script, poller, watcher
 
 **Frozen script**:
-The script of a script step, or the refresh script of a declared step output, as it was when its flow run began, the only version that may run for it (ADR-0204, ADR-0214).
+The script of a script step, or the refresh script of a declared step output, as it was when its flow run began, in the task's worktree when the task was there before the run, the only version that may run for it (ADR-0204, ADR-0214, ADR-0234).
 _Avoid_: script snapshot, pinned script, cached script
 
 **Requires**:
@@ -215,7 +215,7 @@ The commands a flow needs on the user's machine before it may start, the command
 _Avoid_: dependencies, prerequisites, needs
 
 **Start question**:
-The single question the start of a flow asks before anything is created, about the scripts and local MCP server commands the user does not trust yet, the commands it requires, the step secrets that are missing and the remote MCP servers not signed in yet (ADR-0205, ADR-0222).
+The single question the start of a flow asks before anything is created, about the scripts and the server approvals the user does not trust yet, the commands it requires, the step secrets that are missing and the remote MCP servers not signed in yet; a step whose MCP servers run something not trusted by then asks it again for itself (ADR-0205, ADR-0222, ADR-0235).
 _Avoid_: trust prompt, launch check, preflight
 
 **Step args**:

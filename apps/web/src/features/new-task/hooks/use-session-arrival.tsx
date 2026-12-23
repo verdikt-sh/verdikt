@@ -10,8 +10,7 @@ import {
 } from "~/api/flow.mutations";
 import {
   FlowScriptsTrustDialog,
-  unfoundSecrets,
-  unsignedServers,
+  startsWithQuestion,
 } from "~/components/flow-scripts-trust-dialog";
 import type { MessageCode } from "~/lib/messages";
 import { notify, notifyFailure } from "~/lib/notify";
@@ -31,16 +30,6 @@ type Arrive = {
   starting: boolean;
   dialog: ReactNode;
 };
-
-function startsWithQuestion(check: StartCheck): boolean {
-  return (
-    check.refused !== null ||
-    check.missing.length > 0 ||
-    unfoundSecrets(check).length > 0 ||
-    unsignedServers(check).length > 0 ||
-    check.questions.length > 0
-  );
-}
 
 function failed({ refused }: SessionArrival, error: unknown): void {
   refused.restore();

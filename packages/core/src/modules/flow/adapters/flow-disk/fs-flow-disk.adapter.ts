@@ -90,15 +90,8 @@ export class FsFlowDiskAdapter implements FlowDiskPort {
     };
   }
 
-  public async readScript({
-    place,
-    path,
-  }: ScriptAtInput): Promise<ScriptBytes> {
-    const read = await readScriptFile({ root: place, path });
-    if (read.kind === "file") {
-      return read;
-    }
-    return { kind: readableKindOf(read.kind) };
+  public readScript({ place, path }: ScriptAtInput): Promise<ScriptBytes> {
+    return readScriptFile({ root: place, path });
   }
 
   public async removeFile({ place, path }: ScriptAtInput): Promise<boolean> {

@@ -1,7 +1,7 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { prepareFlowInputSchema } from "./flow-local.js";
+import { prepareFlowInputSchema, runAgainInputSchema } from "./flow-local.js";
 
 export const startSignInSchema = z.strictObject({
   server: z.string(),
@@ -10,6 +10,10 @@ export const startSignInSchema = z.strictObject({
 });
 
 export const signInServerInputSchema = prepareFlowInputSchema.extend({
+  server: z.string().min(1).max(128),
+});
+
+export const signInServerAgainInputSchema = runAgainInputSchema.extend({
   server: z.string().min(1).max(128),
 });
 
@@ -27,9 +31,18 @@ export const mcpServerContract = {
   signInSettled: oc
     .input(signInServerInputSchema)
     .output(serverSignInSettledSchema),
+  signInAgain: oc
+    .input(signInServerAgainInputSchema)
+    .output(serverSignInSchema),
+  signInSettledAgain: oc
+    .input(signInServerAgainInputSchema)
+    .output(serverSignInSettledSchema),
 };
 
 export type StartSignIn = z.infer<typeof startSignInSchema>;
 export type SignInServerInput = z.infer<typeof signInServerInputSchema>;
+export type SignInServerAgainInput = z.infer<
+  typeof signInServerAgainInputSchema
+>;
 export type ServerSignIn = z.infer<typeof serverSignInSchema>;
 export type ServerSignInSettled = z.infer<typeof serverSignInSettledSchema>;

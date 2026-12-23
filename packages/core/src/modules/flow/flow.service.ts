@@ -8,7 +8,6 @@ import {
   FLOW_RUN_REPOSITORY,
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
-import { FlowNotFoundException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type {
   FlowLaunch,
   FrozenScript,
@@ -35,6 +34,7 @@ import {
   FlowChangesService,
   type FlowChangeTarget,
 } from "@repo/core/modules/flow/services/flow-changes/flow-changes.service";
+import { FlowLaunchService } from "@repo/core/modules/flow/services/flow-launch/flow-launch.service";
 import {
   type NewFlowAsked,
   FlowNewService,
@@ -106,7 +106,6 @@ import {
   FlowVariantStepService,
   type VariantOutcomeInput,
 } from "@repo/core/modules/flow/services/flow-variant-step/flow-variant-step.service";
-import { SubFlowFreezeService } from "@repo/core/modules/flow/services/sub-flow-freeze/sub-flow-freeze.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
@@ -194,7 +193,7 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly notice: FlowRunNoticeService,
     private readonly catalog: FlowCatalogService,
     private readonly recovery: FlowRunRecoveryService,
-    private readonly freeze: SubFlowFreezeService,
+    private readonly launches: FlowLaunchService,
     private readonly scriptSteps: FlowScriptStepService,
     private readonly startCheck: FlowStartCheckService,
     private readonly queue: FlowRunQueueService,
@@ -267,33 +266,8 @@ export class FlowService implements OnApplicationBootstrap {
     return this.stepTests.planOf(target);
   }
 
-  public async expand({
-    repoId,
-    prompt,
-    choices,
-    inputs,
-    from,
-  }: ExpandInput): Promise<FlowLaunch | null> {
-    if (!prompt.trimStart().startsWith("/")) {
-      return this.refuseFilledInputs(inputs);
-    }
-    const listed = await this.catalog.launchable(repoId, from);
-    const flow = this.expansion.chosen({ prompt, flows: listed.flows });
-    const origin =
-      flow === null ? null : listed.origins.get(this.catalog.idOf(flow.ref));
-    if (flow === null || origin === undefined || origin === null) {
-      return this.refuseFilledInputs(inputs);
-    }
-    const launch = this.expansion.expanded({
-      prompt,
-      flows: listed.flows,
-      filled: inputs,
-      skills: origin.skills,
-      ...(await this.freeze.frozenOf({ ...listed, flow, origin, choices })),
-    });
-    return launch === null
-      ? this.refuseFilledInputs(inputs)
-      : { ...launch, source: origin.source };
+  public expand(input: ExpandInput): Promise<FlowLaunch | null> {
+    return this.launches.expand(input);
   }
 
   public async prepare(input: ExpandInput): Promise<StartCheck> {
@@ -483,14 +457,5 @@ export class FlowService implements OnApplicationBootstrap {
 
   private queued<T>(runId: string, work: () => Promise<T>): Promise<T> {
     return this.queue.queued(runId, work);
-  }
-
-  private refuseFilledInputs(inputs: ExpandInput["inputs"]): null {
-    if (inputs !== null) {
-      throw new FlowNotFoundException(
-        "the flow these inputs fill cannot be launched in this repository",
-      );
-    }
-    return null;
   }
 }

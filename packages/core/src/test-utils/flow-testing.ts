@@ -1,5 +1,8 @@
 import type { INestApplicationContext } from "@nestjs/common";
-import { FakeFlowDiskAdapter } from "@repo/core/modules/flow/adapters/flow-disk/fake-flow-disk.adapter";
+import {
+  FakeFlowDiskAdapter,
+  type FakeScriptEntry,
+} from "@repo/core/modules/flow/adapters/flow-disk/fake-flow-disk.adapter";
 import { FLOW_DISK_PORT } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import type { FlowStart } from "@repo/core/modules/flow/flow.service";
 import { GetFlowChangesQuery } from "@repo/core/modules/flow/queries/get-flow-changes/get-flow-changes.query";
@@ -31,12 +34,14 @@ import {
 import type { CreateTaskResponseDto } from "@repo/core/modules/task/commands/create-task/create-task.response.dto";
 import { ListTasksQuery } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query";
 import { CoreVariantModule } from "@repo/core/modules/variant/variant.module";
+import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import type { PluginBedOptions } from "@repo/core/test-utils/organisation-plugin-testing";
 import {
   bootTaskCreation,
   type TaskCreationBed,
   type TaskCreationBedOptions,
 } from "@repo/core/test-utils/task-creation-testing";
+import { vi } from "vitest";
 
 export { FAKE_HOME } from "@repo/core/modules/flow/adapters/flow-disk/fake-flow-disk.adapter";
 export type { FakeTree } from "@repo/core/modules/git/adapters/git/fake-git-tree.mapper";
@@ -149,4 +154,23 @@ export function keepConversationFile(
     throw new TypeError("the flow bed keeps no conversation in memory");
   }
   store.write(file.path, file.content);
+}
+
+export interface BranchScripts {
+  taskId: string;
+  scripts: Readonly<Record<string, FakeScriptEntry>>;
+}
+
+export async function putOnBranch(
+  bed: FlowBed,
+  { taskId, scripts }: BranchScripts,
+): Promise<void> {
+  const place = await vi.waitFor(async () => {
+    const ready = await bed.module.get(WorktreeService).placeOf(taskId);
+    if (ready === null) {
+      throw new Error("the worktree of the task is not ready");
+    }
+    return ready;
+  });
+  bed.flowDisk.putScripts(place.path, scripts);
 }

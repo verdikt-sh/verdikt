@@ -30,6 +30,7 @@ import {
   FAKE_HOME,
   FLOW_BED_ROOT,
   type FlowBed,
+  putOnBranch,
   taskTitles,
 } from "@repo/core/test-utils/flow-testing";
 import { PLUGIN_CLONE } from "@repo/core/test-utils/organisation-plugin-testing";
@@ -103,6 +104,7 @@ describe("FlowStartCheckService, through FlowService", () => {
     return flows.prepare({
       inputs: null,
       from: "base",
+      taskId: null,
       repoId: bed.repoId,
       prompt,
       choices: CHOICES,
@@ -321,6 +323,7 @@ steps:
       flows.trust({
         inputs: null,
         from: "base",
+        taskId: null,
         repoId: bed.repoId,
         prompt: "/checked",
         choices: CHOICES,
@@ -348,6 +351,7 @@ steps:
       flows.trust({
         inputs: null,
         from: "base",
+        taskId: null,
         repoId: bed.repoId,
         prompt: "/checked",
         choices: CHOICES,
@@ -362,6 +366,7 @@ steps:
     await flows.trust({
       inputs: null,
       from: "base",
+      taskId: null,
       repoId: bed.repoId,
       prompt: "/checked",
       choices: CHOICES,
@@ -394,10 +399,15 @@ steps:
       prompt: "plain",
       session: firstSessionOf(TASK_ID),
     });
+    await putOnBranch(bed, {
+      taskId: TASK_ID,
+      scripts: { "scripts/check.sh": CHECK },
+    });
     const { questions } = await prepared("/checked");
     await flows.trust({
       inputs: null,
       from: "base",
+      taskId: null,
       repoId: bed.repoId,
       prompt: "/checked",
       choices: CHOICES,
@@ -489,6 +499,7 @@ steps:
 
     await expect(
       flows.prepare({
+        taskId: null,
         repoId: bed.repoId,
         prompt: "/asking",
         inputs: { issue: "" },
@@ -624,6 +635,7 @@ steps:
     await flows.trust({
       inputs: null,
       from: "base",
+      taskId: null,
       repoId: bed.repoId,
       prompt: "/checked",
       choices: CHOICES,
@@ -632,6 +644,7 @@ steps:
     const launch = await flows.expand({
       inputs: null,
       from: "base",
+      taskId: null,
       repoId: bed.repoId,
       prompt: "/checked",
       choices: { ...CHOICES, fastMode: true },

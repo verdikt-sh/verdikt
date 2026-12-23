@@ -121,6 +121,7 @@ function NewSessionForm() {
               prompt,
               inputs: null,
               from: "base",
+              taskId,
               ...started,
             }
           : null,

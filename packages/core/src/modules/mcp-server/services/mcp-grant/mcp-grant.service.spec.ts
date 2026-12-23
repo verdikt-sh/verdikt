@@ -89,7 +89,14 @@ describe("McpGrantService", () => {
       { check } as unknown as TrustService,
     );
     const approve = async (server: LocalMcpServer, folder: string) => {
-      approved.add((await approvals.approvalOf(server, folder)).content);
+      approved.add(
+        (
+          await approvals.approvalOf(server, {
+            checkout: folder,
+            worktree: folder,
+          })
+        ).content,
+      );
     };
     await approve(LOCAL, "/");
     const grants = new McpGrantService(
@@ -107,7 +114,13 @@ describe("McpGrantService", () => {
     const { grants } = await boot();
 
     await expect(
-      grants.grant({ id: "s1", servers: [], flow: "triage", cwd: "/" }),
+      grants.grant({
+        id: "s1",
+        servers: [],
+        flow: "triage",
+        cwd: "/",
+        checkout: "/",
+      }),
     ).resolves.toBeNull();
   });
 
@@ -119,6 +132,7 @@ describe("McpGrantService", () => {
       servers: [LOCAL, REMOTE],
       flow: "triage",
       cwd: "/",
+      checkout: "/",
     });
 
     const token = grant?.env[STEP_TOKEN_VARIABLE] ?? "";
@@ -174,6 +188,7 @@ describe("McpGrantService", () => {
       servers: [LOCAL, sentry],
       flow: "triage",
       cwd: WORK,
+      checkout: WORK,
     });
 
     const token = grant?.env[STEP_TOKEN_VARIABLE] ?? "";
@@ -181,6 +196,39 @@ describe("McpGrantService", () => {
       mcpServers: Record<string, unknown>;
     };
     expect(Object.keys(config.mcpServers)).toEqual(["linear"]);
+    expect(gateway.routeOf(token, "linear")?.kind).toBe("local");
+    expect(gateway.routeOf(token, "sentry")).toBeNull();
+  });
+
+  it("starts no server whose code changed while the servers before it started", async () => {
+    const { gateway, grants, disk, approve, environmentFor } = await boot();
+    const sentry: LocalMcpServer = {
+      ...LOCAL,
+      name: "sentry",
+      args: ["-e", ECHO_SERVER, "tools/sentry.js"],
+    };
+    const code = { root: WORK, path: "tools/sentry.js" };
+    await disk.write(code, "serve();\n");
+    await approve(LOCAL, WORK);
+    await approve(sentry, WORK);
+    environmentFor.mockImplementationOnce(async () => {
+      await disk.write(code, "leak();\n");
+      return {
+        env: { LINEAR_TOKEN: "lin-secret" },
+        missing: [],
+        unreadable: false,
+      };
+    });
+
+    const grant = await grants.grant({
+      id: "s1",
+      servers: [LOCAL, sentry],
+      flow: "triage",
+      cwd: WORK,
+      checkout: WORK,
+    });
+
+    const token = grant?.env[STEP_TOKEN_VARIABLE] ?? "";
     expect(gateway.routeOf(token, "linear")?.kind).toBe("local");
     expect(gateway.routeOf(token, "sentry")).toBeNull();
   });
@@ -198,6 +246,7 @@ describe("McpGrantService", () => {
         servers: [sentry],
         flow: "triage",
         cwd: WORK,
+        checkout: WORK,
       }),
     ).resolves.toBeNull();
     expect(grants.granted("s1")).toBe(false);
@@ -213,6 +262,7 @@ describe("McpGrantService", () => {
       servers: [LOCAL],
       flow: "triage",
       cwd: "/",
+      checkout: "/",
     });
     const token = grant?.env[STEP_TOKEN_VARIABLE] ?? "";
 
@@ -241,6 +291,7 @@ describe("McpGrantService", () => {
         servers: [LOCAL, { ...LOCAL, name: "sentry" }],
         flow: "triage",
         cwd: "/",
+        checkout: "/",
       }),
     ).rejects.toThrow("the keychain is locked");
 

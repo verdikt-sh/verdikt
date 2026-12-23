@@ -1,6 +1,11 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
-import { SCRIPT_MAX_BYTES, strictUtf8 } from "@repo/core/libs/fs/script-file";
+import {
+  SCRIPT_MAX_BYTES,
+  type ScriptText,
+  scriptTextOf,
+  strictUtf8,
+} from "@repo/core/libs/fs/script-file";
 import {
   FLOW_DISK_PORT,
   type FlowDiskPort,
@@ -10,17 +15,24 @@ import type {
   FlowOrigin,
   FrozenScript,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { UnreadScript } from "@repo/core/modules/flow/domain/flow/unread-script.types";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 
-export interface FrozenScriptsInput {
+export interface FrozenScriptInput {
   flow: Flow;
   origin: Pick<FlowOrigin, "source" | "dir">;
+  path: string;
 }
 
-export interface FrozenScriptInput extends FrozenScriptsInput {
-  path: string;
+export interface FrozenScriptsInput extends Omit<FrozenScriptInput, "path"> {
+  worktree: string | null;
+}
+
+export interface FrozenScripts {
+  scripts: Map<string, FrozenScript>;
+  unread: UnreadScript[];
 }
 
 @Injectable()
@@ -35,24 +47,48 @@ export class FlowScriptReadService {
   public async frozen({
     flow,
     origin,
-  }: FrozenScriptsInput): Promise<Map<string, FrozenScript>> {
-    const paths = this.copies.scriptsRunBy(flow.definition, flow.ref.level);
-    return new Map(
-      await Promise.all(
-        paths.map(async (path): Promise<[string, FrozenScript]> => [
-          path,
-          await this.one({ flow, origin, path }),
-        ]),
-      ),
+    worktree,
+  }: FrozenScriptsInput): Promise<FrozenScripts> {
+    const { definition, ref } = flow;
+    const copied = new Set(this.copies.workflowsRunBy(definition, ref.level));
+    const place = ref.level === "project" ? worktree : null;
+    const unread: UnreadScript[] = [];
+    const scripts = await Promise.all(
+      this.copies
+        .scriptsRunBy(definition, ref.level)
+        .map(async (path): Promise<[string, FrozenScript]> => {
+          if (place !== null && !copied.has(path)) {
+            const text = await this.textIn(place, path);
+            if (text.kind === "file") {
+              return [
+                path,
+                this.frozenAs({ flow, origin, path }, text.content),
+              ];
+            }
+            unread.push({ path, missing: text.kind === "missing" });
+          }
+          return [path, await this.one({ flow, origin, path })];
+        }),
+    );
+    return { scripts: new Map(scripts), unread };
+  }
+
+  public async one(input: FrozenScriptInput): Promise<FrozenScript> {
+    const { origin, path } = input;
+    return this.frozenAs(
+      input,
+      this.textOf(path, await this.bytesOf(origin, path)),
     );
   }
 
-  public async one({
-    flow,
-    origin,
-    path,
-  }: FrozenScriptInput): Promise<FrozenScript> {
-    const content = this.textOf(path, await this.bytesOf(origin, path));
+  private async textIn(place: string, path: string): Promise<ScriptText> {
+    return scriptTextOf(await this.disk.readScript({ place, path }));
+  }
+
+  private frozenAs(
+    { flow, origin, path }: FrozenScriptInput,
+    content: string,
+  ): FrozenScript {
     return {
       level: flow.ref.level,
       root: flow.ref.repoPath ?? origin.dir,
@@ -63,7 +99,7 @@ export class FlowScriptReadService {
   }
 
   private async bytesOf(
-    { source, dir }: FrozenScriptsInput["origin"],
+    { source, dir }: FrozenScriptInput["origin"],
     path: string,
   ): Promise<Uint8Array | null> {
     if (source?.kind === "base") {

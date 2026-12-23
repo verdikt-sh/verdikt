@@ -75,6 +75,8 @@ export const EXCEPTION_CODES = [
   "TASK.PICKED_UP_WORKTREE_NOT_READY",
   "FLOW.NOT_FOUND",
   "FLOW_START.NOT_TRUSTED",
+  "FLOW_START.SCRIPT_GONE",
+  "FLOW_START.SCRIPT_UNREADABLE",
   "FLOW_START.MISSING",
   "FLOW_START.REFUSED",
   "FLOW_START.SECRETS",
@@ -117,15 +119,27 @@ const otherMemberSchema = z.object({
 
 export type OtherMemberData = z.infer<typeof otherMemberSchema>;
 
-const EXCEPTION_DATA_SCHEMAS = {
+const flowScriptsSchema = z.object({ scripts: z.array(z.string()) });
+
+type FlowScriptsData = z.infer<typeof flowScriptsSchema>;
+
+interface DataByCode {
+  "SERVER.OTHER_MEMBER": OtherMemberData;
+  "FLOW_START.SCRIPT_GONE": FlowScriptsData;
+  "FLOW_START.SCRIPT_UNREADABLE": FlowScriptsData;
+}
+
+const EXCEPTION_DATA_SCHEMAS: {
+  readonly [C in keyof DataByCode]: z.ZodType<DataByCode[C]>;
+} = {
   "SERVER.OTHER_MEMBER": otherMemberSchema,
-} as const satisfies Partial<Record<ExceptionCode, z.ZodType>>;
+  "FLOW_START.SCRIPT_GONE": flowScriptsSchema,
+  "FLOW_START.SCRIPT_UNREADABLE": flowScriptsSchema,
+};
 
-export type ExceptionCodeWithData = keyof typeof EXCEPTION_DATA_SCHEMAS;
+export type ExceptionCodeWithData = ExceptionCode & keyof DataByCode;
 
-export type ExceptionData<C extends ExceptionCodeWithData> = z.infer<
-  (typeof EXCEPTION_DATA_SCHEMAS)[C]
->;
+export type ExceptionData<C extends ExceptionCodeWithData> = DataByCode[C];
 
 export function exceptionDataOf<C extends ExceptionCodeWithData>(
   error: unknown,

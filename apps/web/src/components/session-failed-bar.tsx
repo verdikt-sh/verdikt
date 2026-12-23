@@ -14,6 +14,7 @@ import { SESSION_STATUS_LOOK } from "~/lib/session-status";
 type SessionFailedBarProps = {
   cause: string;
   taskId: string;
+  action?: string;
   retry: string;
   disabledReason: string | null;
   retrying: boolean;
@@ -23,6 +24,7 @@ type SessionFailedBarProps = {
 export function SessionFailedBar({
   cause,
   taskId,
+  action = "Retry",
   retry,
   disabledReason,
   retrying,
@@ -58,7 +60,7 @@ export function SessionFailedBar({
                 }}
               >
                 <RotateCw aria-hidden="true" />
-                Retry
+                {action}
               </Button>
             </TooltipTrigger>
             <TooltipContent>{disabledReason ?? retry}</TooltipContent>
