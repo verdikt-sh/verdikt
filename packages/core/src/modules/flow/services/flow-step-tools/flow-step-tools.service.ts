@@ -148,7 +148,7 @@ export class FlowStepToolsService
         });
         return null;
       }
-      void this.failures.failedIn({ sessionId, reason, err });
+      await this.failures.failedIn({ sessionId, reason, err });
       throw err instanceof Error
         ? err
         : new FlowSecretsUnavailableException(

@@ -1,6 +1,7 @@
 import { MessageChannel } from "node:worker_threads";
 
 import { FlowScriptsNotTrustedException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
+import { McpServerService } from "@repo/core/modules/mcp-server/mcp-server.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import { PtyService } from "@repo/core/modules/pty/pty.service";
 import { ScriptWorktreeNotReadyException } from "@repo/core/modules/script/domain/script-run/script-run.exceptions";
@@ -17,6 +18,7 @@ import {
   createFlowTask,
   FLOW_BED_ROOT,
 } from "@repo/core/test-utils/flow-testing";
+import { fakeMcpOf } from "@repo/core/test-utils/mcp-testing";
 import {
   fakeScriptsOf,
   SCRIPT_TEST_WORKTREES,
@@ -52,6 +54,14 @@ const GATED = `steps:
   - skill: implement
     confirm: true
 `;
+const TOOLED = `steps:
+  - skill: research
+    mcp: [linear]
+`;
+const SERVERS = `servers:
+  linear:
+    command: linear-mcp
+`;
 const FAILED = "The session of this step could not start";
 const TURNED_OFF = "Its session was turned off before the step ended.";
 const STILL_OPEN =
@@ -75,7 +85,12 @@ describe("StepTerminalService", () => {
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
       { name: "pair", text: FLOW },
       { name: "gated", text: GATED },
+      { name: "tooled", text: TOOLED },
     ]);
+    await fakeMcpOf(bed.module).disk.write(
+      { root: FLOW_BED_ROOT, path: ".verdikt/mcp.yaml" },
+      SERVERS,
+    );
   });
 
   afterEach(async () => {
@@ -308,6 +323,38 @@ describe("StepTerminalService", () => {
     await vi.waitFor(async () => {
       await expect(bed.failureOf(SESSION_ID, 0)).resolves.toBe(`${FAILED}.`);
     });
+  });
+
+  it("fails the step whose MCP server cannot start with the reason of the server", async () => {
+    const reason =
+      "The MCP server linear did not start: Verdikt could not find LINEAR_TOKEN.";
+    vi.spyOn(
+      bed.module.get(McpServerService, { strict: false }),
+      "grant",
+    ).mockResolvedValue({ kind: "failed", reason, err: null });
+
+    const tooled = {
+      repoId: bed.repoId,
+      taskId: null,
+      inputs: null,
+      from: "base",
+      prompt: "/tooled add a button",
+      choices: {
+        model: "opus",
+        effort: "high",
+        permissionMode: "accept-edits",
+        fastMode: false,
+      },
+    } as const;
+    const { questions } = await bed.flows.prepare(tooled);
+    await bed.flows.trust({ ...tooled, questions });
+
+    await createTask(tooled.prompt);
+
+    await vi.waitFor(async () => {
+      await expect(bed.failureOf(SESSION_ID, 0)).resolves.toBe(reason);
+    });
+    expect(bed.ptys.spawned).toEqual([]);
   });
 
   it("keeps waiting the step whose MCP server is not approved, and starts it in the page once it is", async () => {
