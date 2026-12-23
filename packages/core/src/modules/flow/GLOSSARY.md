@@ -14,6 +14,10 @@ _Avoid_: pipeline, chain, recipe
 The `/<name>` a prompt begins with to start a flow, `/<namespace>:<name>` for an organisation flow.
 _Avoid_: flow command, slash name
 
+**Flow title**:
+The title a flow gives the task that starts on it, text and the flow inputs it reads, in its `title:`.
+_Avoid_: task name, title template
+
 **Flow defaults**:
 The model, effort and permissions a flow sets for every step; a step's own model or effort wins over them, and they win over the choices of the New task bar.
 _Avoid_: flow settings, base settings

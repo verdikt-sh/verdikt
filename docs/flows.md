@@ -112,6 +112,16 @@ The types are `prompt`, `text`, `number` (with `min:` and `max:`, which the New 
 
 A value holds 100,000 characters at most. The text after `/<name>` fills the first input; the others take their default. A required input with no value, or a value of none of its types, refuses the start with its reason, `/ship needs its issue: type it after /ship.`, and keeps your prompt. The task is titled `/<name>` and the first input's value, `/ship https://github.com/acme/api/issues/482`, or `/<name>` alone when that input is secret.
 
+### The title of the task
+
+`title:`, at the top level of the flow, titles the task that starts on it:
+
+```yaml
+title: "Fix #${{ inputs.issue }} on ${{ inputs.base }}"
+```
+
+Put it in quotes: YAML reads what follows ` #` as a comment, so `title: Fix #${{ inputs.issue }}` without them is just `Fix`. It takes text and `${{ inputs.<name> }}`, nothing else, since the task is titled before any step runs. Any other reference, `$ARGUMENTS`, an input the flow lacks or a secret one keeps the flow listed with its problem, at the line of `title:`. An input with no value is left out, and a title with nothing left in it falls back to the one above. The title is one line, cut at 120 characters; when a task of the sidebar already has it, a number is added, `Fix #482 on main (2)`; archived tasks do not count. Claude is asked for no short title, which would replace it. A flow added to a task that exists, or called by a `flow:` step, leaves the task's title as it is.
+
 ### References
 
 In a step's `args`, `${{ inputs.<name> }}` stands for an input's value, `${{ inputs.<name>.type }}` for the type it was read as, and `${{ steps.<id>.outputs.<key> }}` for an output of an earlier step (see [Step outputs](#step-outputs)). An output is not pasted into the prompt: the reference becomes `[steps.<id>.outputs.<key>]`, and the value follows the prompt in a labelled `<output step="<id>" key="<key>">` block, as data a script wrote, not instructions. A reference to an input the flow lacks, to a step that is not before this one, or to an output that step does not declare keeps the flow listed with its problem, such as `Step 2 reads ${{ inputs.isue }}, but the flow has no input "isue".` A `run:` path takes no reference: a script reads its inputs on stdin.

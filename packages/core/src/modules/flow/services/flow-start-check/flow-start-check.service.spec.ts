@@ -18,6 +18,7 @@ import {
   type FlowStart,
 } from "@repo/core/modules/flow/flow.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { TaskService } from "@repo/core/modules/task/task.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import {
   FakeShellEnvironmentAdapter,
@@ -38,6 +39,9 @@ import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
+const SECOND_ID = "0190a3c2-7b1e-7c00-8000-000000000002";
+const MEMBER_TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000004";
+const THIRD_ID = "0190a3c2-7b1e-7c00-8000-000000000003";
 const CHECK = "#!/bin/sh\nexit 0\n";
 const CHECK_BEFORE = "#!/bin/sh\nexit 1\n";
 
@@ -99,6 +103,17 @@ describe("FlowStartCheckService, through FlowService", () => {
   afterEach(async () => {
     await bed.module.close();
   });
+
+  async function startAsking(id: string, prompt = "/asking NW-482") {
+    await createFlowTask(bed, {
+      orgId: null,
+      id,
+      prompt,
+      inputs: null,
+      from: "base",
+      session: firstSessionOf(id),
+    });
+  }
 
   function prepared(prompt: string) {
     return flows.prepare({
@@ -517,6 +532,110 @@ steps:
     });
 
     await expect(taskTitles(bed)).resolves.toEqual(["/asking NW-482"]);
+  });
+
+  it("titles the task by the title: of the flow with the inputs it reads, numbers it when a task already has that title, and leaves out an input with no value", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      {
+        name: "asking",
+        text: ASKING.replace(
+          "steps:",
+          'title: "Fix ${{ inputs.issue }} for ${{ inputs.team }}"\nsteps:',
+        ).replace("inputs:", "inputs:\n  team: { type: text }"),
+      },
+    ]);
+    const start = async (id: string, inputs: Record<string, string>) => {
+      await createFlowTask(bed, {
+        orgId: null,
+        id,
+        prompt: "/asking",
+        inputs,
+        from: "base",
+        session: firstSessionOf(id),
+      });
+    };
+
+    await start(TASK_ID, { issue: "NW-482", team: "core" });
+    await start(SECOND_ID, { issue: "NW-482", team: "core" });
+    await start(THIRD_ID, { issue: "NW-483" });
+
+    await expect(taskTitles(bed)).resolves.toEqual([
+      "Fix NW-483 for",
+      "Fix NW-482 for core (2)",
+      "Fix NW-482 for core",
+    ]);
+  });
+
+  describe("a flow with a title:", () => {
+    beforeEach(() => {
+      bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+        { name: "asking", text: `title: Fix \${{ inputs.issue }}\n${ASKING}` },
+        {
+          name: "plain",
+          text: `title: /plain \${{ inputs.issue }}\n${ASKING}`,
+        },
+      ]);
+    });
+
+    it("asks for no short title, which would replace a title: that reads like the default one", async () => {
+      bed.claudeCode.answerPrints(
+        Promise.resolve({ kind: "answered", text: "Rate limits" }),
+      );
+      await startAsking(TASK_ID, "/plain NW-482");
+      await startAsking(SECOND_ID);
+
+      expect(bed.claudeCode.asked).toEqual([]);
+      await expect(taskTitles(bed)).resolves.toEqual([
+        "Fix NW-482",
+        "/plain NW-482",
+      ]);
+    });
+
+    it("numbers the titles of two tasks started at once", async () => {
+      await Promise.all([startAsking(TASK_ID), startAsking(SECOND_ID)]);
+
+      expect((await taskTitles(bed)).toSorted()).toEqual([
+        "Fix NW-482",
+        "Fix NW-482 (2)",
+      ]);
+    });
+
+    it("starts the next task after one that could not start", async () => {
+      await startAsking(TASK_ID);
+
+      await expect(startAsking(TASK_ID)).rejects.toThrow(
+        "a task already has this id",
+      );
+      await startAsking(SECOND_ID);
+
+      await expect(taskTitles(bed)).resolves.toEqual([
+        "Fix NW-482 (2)",
+        "Fix NW-482",
+      ]);
+    });
+
+    it("counts the title of a picked-up task the list shows, and not the one of an archived task", async () => {
+      const tasks = bed.module.get(TaskService);
+      await startAsking(TASK_ID);
+      await tasks.archive(TASK_ID, { documents: 0 });
+      await startAsking(SECOND_ID);
+      await expect(taskTitles(bed)).resolves.toEqual(["Fix NW-482"]);
+
+      await tasks.pickUp({
+        taskId: MEMBER_TASK_ID,
+        repoId: bed.repoId,
+        orgId: "0190a3c2-7b1e-7c00-8000-0000000000bb",
+        memberId: "0190a3c2-7b1e-7c00-8000-0000000000cc",
+        memberName: "Grace",
+        title: "Fix NW-483",
+        taskFolder: null,
+        memberTaskState: "on",
+        lockedCopies: () => Promise.resolve(null),
+      });
+      await startAsking(THIRD_ID, "/asking NW-483");
+
+      await expect(taskTitles(bed)).resolves.toContain("Fix NW-483 (2)");
+    });
   });
 
   it("refuses inputs filled by name for a flow the repository cannot launch, instead of starting a plain session", async () => {

@@ -232,7 +232,7 @@ export class SessionService implements OnApplicationBootstrap {
       await this.conversations.prepareStep(created, step);
     }
     await this.sessions.save(created);
-    this.titles.ask(created).catch((error: unknown) => {
+    this.titles.ask(created, session.taskTitled).catch((error: unknown) => {
       this.logger.warn("the short title of a session could not be written", {
         sessionId: created.id,
         err: error,

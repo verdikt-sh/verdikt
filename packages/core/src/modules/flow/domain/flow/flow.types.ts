@@ -284,6 +284,7 @@ export interface FlowDefinition extends FlowDefaults {
   version: FlowVersion;
   keep: KeepRule | null;
   description: string | null;
+  title: string | null;
   inputs: FlowInput[];
   requires: string[];
   steps: Step[];
@@ -483,6 +484,7 @@ export interface FlowLaunch {
   source: FlowSource | null;
   argument: string;
   title: string;
+  taskTitle: string | null;
   permissionMode: SessionPermissionMode;
   requires: string[];
   refused: string | null;
