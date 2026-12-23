@@ -4,6 +4,7 @@ import { z } from "zod";
 export const notificationKindSchema = z.enum([
   "reply-finished",
   "needs-you",
+  "step-failed",
   "comment",
   "storage",
 ]);
@@ -52,6 +53,17 @@ export const notificationSchema = z.strictObject({
   sound: z.boolean(),
 });
 
+export const notificationScopeSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("notification"), id: z.string().min(1) }),
+  z.strictObject({ kind: z.literal("session"), sessionId: z.string().min(1) }),
+  z.strictObject({
+    kind: z.literal("failed-steps"),
+    runId: z.string().min(1),
+  }),
+  z.strictObject({ kind: z.literal("run"), runId: z.string().min(1) }),
+  z.strictObject({ kind: z.literal("task"), taskId: z.string().min(1) }),
+]);
+
 export const notificationPermissionSchema = z.enum([
   "unknown",
   "allowed",
@@ -85,6 +97,7 @@ export type StorageNotificationTarget = z.infer<
 >;
 export type NotificationTarget = z.infer<typeof notificationTargetSchema>;
 export type Notification = z.infer<typeof notificationSchema>;
+export type NotificationScope = z.infer<typeof notificationScopeSchema>;
 export type NotificationPermission = z.infer<
   typeof notificationPermissionSchema
 >;

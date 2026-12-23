@@ -182,6 +182,7 @@ test("Notifications starts with every kind and the sound on, and keeps a switche
     for (const name of [
       "A session finished answering",
       "A session needs you",
+      "A flow fails or finishes",
       "Someone comments",
       "Play a sound",
     ]) {

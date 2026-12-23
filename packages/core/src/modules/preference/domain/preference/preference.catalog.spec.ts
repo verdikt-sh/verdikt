@@ -23,6 +23,7 @@ describe("PREFERENCE_CATALOG", () => {
       "fastMode",
       "notifyReplyFinished",
       "notifyNeedsYou",
+      "notifyFlows",
       "notifyComments",
       "notifyStorage",
       "notificationSound",
@@ -39,6 +40,7 @@ describe("PREFERENCE_CATALOG", () => {
     expect(PREFERENCE_CATALOG.firstLaunch.defaultValue).toBe("pending");
     expect(PREFERENCE_CATALOG.notifyReplyFinished.defaultValue).toBe(true);
     expect(PREFERENCE_CATALOG.notifyNeedsYou.defaultValue).toBe(true);
+    expect(PREFERENCE_CATALOG.notifyFlows.defaultValue).toBe(true);
     expect(PREFERENCE_CATALOG.notifyComments.defaultValue).toBe(true);
     expect(PREFERENCE_CATALOG.notifyStorage.defaultValue).toBe(true);
     expect(PREFERENCE_CATALOG.notificationSound.defaultValue).toBe(true);

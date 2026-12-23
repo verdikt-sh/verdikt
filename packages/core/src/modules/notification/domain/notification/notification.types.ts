@@ -13,10 +13,17 @@ export type NotificationTarget =
 
 export interface Notification {
   id: string;
-  kind: "reply-finished" | "needs-you" | "comment" | "storage";
+  kind: "reply-finished" | "needs-you" | "step-failed" | "comment" | "storage";
   title: string;
   subtitle: string;
   body: string;
   target: NotificationTarget;
   sound: boolean;
 }
+
+export type NotificationScope =
+  | { kind: "notification"; id: string }
+  | { kind: "session"; sessionId: string }
+  | { kind: "failed-steps"; runId: string }
+  | { kind: "run"; runId: string }
+  | { kind: "task"; taskId: string };

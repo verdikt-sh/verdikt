@@ -3,6 +3,7 @@ import type { NotificationTarget } from "./notification.contract.js";
 export type {
   Notification,
   NotificationPermission,
+  NotificationScope,
   NotificationTarget,
 } from "./notification.contract.js";
 export type { UpdateBlock } from "./release.contract.js";

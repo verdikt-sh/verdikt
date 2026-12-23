@@ -82,7 +82,7 @@ const SILENT_NOTIFIER: NotifierDelegates = {
   notify: () => Promise.resolve(),
   test: () => Promise.resolve("unknown"),
   openSystemSettings: () => Promise.resolve(),
-  clearSession: () => Promise.resolve(),
+  clear: () => Promise.resolve(),
   permission: () => "unknown",
 };
 

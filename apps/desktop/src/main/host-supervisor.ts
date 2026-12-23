@@ -5,7 +5,7 @@ import {
   HOST_FATAL_REASON,
   HOST_FOLDER_PICKED,
   HOST_MIGRATING,
-  HOST_CLEAR_SESSION_NOTIFICATIONS,
+  HOST_CLEAR_NOTIFICATIONS,
   HOST_NOTIFICATION_PERMISSION,
   HOST_NOTIFICATION_TESTED,
   HOST_NOTIFY,
@@ -36,6 +36,7 @@ import {
 import type {
   Notification,
   NotificationPermission,
+  NotificationScope,
 } from "@repo/sdk/electron-bridge";
 import type { MessagePortMain } from "electron";
 
@@ -106,7 +107,7 @@ export class HostSupervisor {
   private readonly notifyListeners = listeners<Notification>();
   private readonly testNotificationListeners = listeners<string>();
   private readonly notificationSettingsListeners = listeners();
-  private readonly clearSessionListeners = listeners<string>();
+  private readonly clearNotificationsListeners = listeners<NotificationScope>();
   private readonly lostListeners = listeners();
   private readonly restartReadyListeners = listeners();
   private readonly exitListeners = listeners();
@@ -194,10 +195,10 @@ export class HostSupervisor {
     this.notificationSettingsListeners.add(listener);
   }
 
-  public onClearSessionNotifications(
-    listener: (sessionId: string) => void,
+  public onClearNotifications(
+    listener: (scope: NotificationScope) => void,
   ): void {
-    this.clearSessionListeners.add(listener);
+    this.clearNotificationsListeners.add(listener);
   }
 
   public notificationTested(
@@ -307,8 +308,8 @@ export class HostSupervisor {
       this.notificationSettingsListeners.fire();
       return;
     }
-    if (message.type === HOST_CLEAR_SESSION_NOTIFICATIONS) {
-      this.clearSessionListeners.fire(message.sessionId);
+    if (message.type === HOST_CLEAR_NOTIFICATIONS) {
+      this.clearNotificationsListeners.fire(message.scope);
       return;
     }
     const spawnToReadyMs = control.ready();

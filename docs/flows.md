@@ -326,7 +326,7 @@ Each next step starts a new session of the task, with a fresh conversation and i
 
 ## When a step fails
 
-A step that fails stops the flow: the step shows in red with its log and, in the task view, the reason it could not go on, and the task shows `Step 2 failed` with **Retry** and **Skip**. Nothing goes on by itself: no step is retried, and there is no way to carry on past a failure without saying so.
+A step that fails stops the flow: the step shows in red with its log and, in the task view, the reason it could not go on, and the task shows `Step 2 failed` with **Retry** and **Skip**. Nothing goes on by itself: no step is retried, and there is no way to carry on past a failure without saying so. A notification says a step failed, and another that a run finished or failed: **A flow fails or finishes**, in the notification settings, turns both off. The one of a failed step leaves the system once the run goes on, with **Retry** or **Skip**, or ends; if the step fails again, a new one shows. **Stop** clears what the steps of the run told, and leaves the notifications of its sessions that are still open. Turning the task off, or archiving it, clears those of its steps and of its sessions, and a task that is off tells nothing.
 
 - **Retry** plays the step again, as the same step run and round. A script gets the same `VERDIKT_STEP_RUN_ID`, so it can tell it already ran and avoid acting twice.
 - **Skip** ends the step as skipped, with no outputs, and goes on to the step below it in the file; skipping the last step ends the run. A later step that reads an output of a skipped step does not start: the task shows `Step 4 needs the outputs of open-pr, which did not run`, with **Skip**.
@@ -404,7 +404,7 @@ steps:
     confirm: true # shows what it will run, and runs only once approved
 ```
 
-When the run reaches the step, it is suspended: the task shows the question and its fields in a banner above the flow strip, the sidebar counts the step among those that need you, and a notification says `Has a question` (behind **A session needs you** in the notification settings). A field is text unless it says `type: choice` with its `options:`; `required: true` marks the field with `*` and keeps the buttons off until it is filled; a button that is off says which fields to fill first. The keys of `next:` are the buttons, and the one you pick is the step's answer, which chooses where the run goes; without `next:`, the step has one button, **Continue**, and the run goes on below. An `ask:` step takes only `id:`, `fields:`, `notify:`, `next:` and `max:`, and no field is named `outcome`.
+When the run reaches the step, it is suspended: the task shows the question and its fields in a banner above the flow strip, the sidebar counts the step among those that need you, and a notification says `Has a question` (behind **A session needs you** in the notification settings). The notification leaves the system once the question is answered, from the app or by a script, once the flow is stopped, and once the task is turned off or archived. When the session of a variant asks, its notification names the variant, `Has a question · careful`. A field is text unless it says `type: choice` with its `options:`; `required: true` marks the field with `*` and keeps the buttons off until it is filled; a button that is off says which fields to fill first. The keys of `next:` are the buttons, and the one you pick is the step's answer, which chooses where the run goes; without `next:`, the step has one button, **Continue**, and the run goes on below. An `ask:` step takes only `id:`, `fields:`, `notify:`, `next:` and `max:`, and no field is named `outcome`.
 
 The answer is recorded with the step run: a later step reads a field as `${{ steps.review.answer.reviewer }}` and the button picked as `${{ steps.review.answer.outcome }}`; a field left empty is not recorded. A step right after an `ask:` step has no conversation to go on from, so it cannot say `session: reuse` or `fork`.
 
@@ -498,7 +498,7 @@ steps:
     tokens: 400000
 ```
 
-When a variant reaches its budget, it is stopped: its session is turned off, or its script ended. It ends without its required outputs, is set aside like the others, and the run goes on with the next variant. The run records a `budget-reached` event, and a notification, **Budget reached · careful**, opens the variant. The budget is a limit, never a measure: Verdikt shows what you set, `30 min, 400k tokens`, and never what a variant spent.
+When a variant reaches its budget, it is stopped: its session is turned off, or its script ended. It ends without its required outputs, is set aside like the others, and the run goes on with the next variant. The run records a `budget-reached` event, and a notification, **Budget reached · careful**, opens the variant (behind **A session needs you** too). The budget is a limit, never a measure: Verdikt shows what you set, `30 min, 400k tokens`, and never what a variant spent.
 
 ### Launch and follow the variants
 

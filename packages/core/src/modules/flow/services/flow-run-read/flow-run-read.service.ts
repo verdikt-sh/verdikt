@@ -10,6 +10,8 @@ import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-vi
 import type {
   FlowRunStepRead,
   FlowRunView,
+  FlowStepOf,
+  PlayedStep,
   RunStepInput,
   StepsOfRunView,
   TaskRunView,
@@ -70,6 +72,36 @@ export class FlowRunReadService {
     return run.parent() === null ? [] : this.labelsUp(run, seq);
   }
 
+  public async waitsOnFailedStep(runId: string): Promise<boolean> {
+    const run = await this.runs.getById(runId);
+    return (
+      run?.status === "waiting" && run.currentPlay()?.isIn("failed") === true
+    );
+  }
+
+  public async stepOf(
+    sessionId: string,
+    seq: number,
+  ): Promise<FlowStepOf | null> {
+    const run = await this.runs.bySessionId(sessionId);
+    return run === null ? null : this.views.stepOf(run, seq);
+  }
+
+  public async movedOnFrom(sessionId: string): Promise<boolean> {
+    const run = await this.runs.bySessionId(sessionId);
+    return run?.movedOnFrom(sessionId) === true;
+  }
+
+  public async itemLabelOf(played: PlayedStep): Promise<string | null> {
+    if (!("sessionId" in played)) {
+      const run = await this.runs.getById(played.runId);
+      return run === null ? null : this.itemLabelUp(run, played.seq);
+    }
+    const run = await this.runs.bySessionId(played.sessionId);
+    const seq = run?.runs().stepOf(played.sessionId)?.seq ?? null;
+    return run === null || seq === null ? null : this.itemLabelUp(run, seq);
+  }
+
   public async viewOf(
     run: FlowRunAggregate,
     seq: number,
@@ -77,6 +109,21 @@ export class FlowRunReadService {
     const runId = run.parent()?.runId ?? null;
     const parent = runId === null ? null : await this.runs.getById(runId);
     return this.views.of(run, { seq, parent });
+  }
+
+  private async itemLabelUp(
+    run: FlowRunAggregate,
+    seq: number,
+  ): Promise<string | null> {
+    const item = run.stepAt(seq)?.item ?? null;
+    if (item !== null) {
+      return this.references.labelOf(item.value);
+    }
+    const parent = run.parent();
+    const top = parent === null ? null : await this.runs.getById(parent.runId);
+    return top === null || parent === null
+      ? null
+      : this.itemLabelUp(top, parent.seq);
   }
 
   private async labelsUp(

@@ -22,6 +22,7 @@ const host = vi.hoisted(() => ({
     fastMode: false,
     notifyReplyFinished: true,
     notifyNeedsYou: true,
+    notifyFlows: true,
     notifyComments: false,
     notifyStorage: true,
     notificationSound: true,
@@ -93,6 +94,23 @@ it("saves a switched kind", async () => {
   await vi.waitFor(() => {
     expect(host.set).toHaveBeenCalledWith({
       name: "notifyNeedsYou",
+      value: false,
+    });
+  });
+});
+
+it("saves whether a flow that fails or finishes is told", async () => {
+  renderNotifications();
+
+  const flows = await screen.findByRole("switch", {
+    name: "A flow fails or finishes",
+  });
+  expect(flows).toBeChecked();
+  fireEvent.click(flows);
+
+  await vi.waitFor(() => {
+    expect(host.set).toHaveBeenCalledWith({
+      name: "notifyFlows",
       value: false,
     });
   });

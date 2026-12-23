@@ -32,6 +32,7 @@ export interface ReplyFinishedText {
   sessionId: string;
   task: string;
   session: string;
+  variant: string | null;
   lastMessage: string | null;
   sound: boolean;
 }
@@ -42,6 +43,7 @@ export interface InputNeededText {
   sessionId: string;
   task: string;
   session: string;
+  variant: string | null;
   ask: "permission" | "answer";
   request: string;
   sound: boolean;
@@ -68,6 +70,7 @@ export interface BudgetReachedText extends StepText {
 
 export interface StepFailedText extends StepText {
   step: string;
+  item: string | null;
   failure: string | null;
 }
 
@@ -180,6 +183,10 @@ function whatHappens({
     : `${happens} · ${inTask(task)}`;
 }
 
+function naming(happens: string, played: string | null): string {
+  return played === null ? happens : `${happens} · ${flatten(played)}`;
+}
+
 function documentOf(path: string): string {
   return path.split("/").findLast((part) => part !== "") ?? path;
 }
@@ -193,7 +200,7 @@ export class NotificationTextDomainService {
       kind: "reply-finished",
       title: text.session,
       subtitle: whatHappens({
-        happens: "Finished",
+        happens: naming("Finished", text.variant),
         task: text.task,
         session: text.session,
       }),
@@ -213,10 +220,12 @@ export class NotificationTextDomainService {
       kind: "needs-you",
       title: text.session,
       subtitle: whatHappens({
-        happens:
+        happens: naming(
           text.ask === "permission"
             ? "Needs your permission"
             : "Has a question",
+          text.variant,
+        ),
         task: text.task,
         session: text.session,
       }),
@@ -234,10 +243,14 @@ export class NotificationTextDomainService {
     };
   }
 
+  public suspendedId({ runId, seq }: Pick<StepText, "runId" | "seq">): string {
+    return `needs-you:${runId}:${seq}`;
+  }
+
   public stepSuspended(text: StepSuspendedText): Notification {
     const flow = titleOf(text);
     return {
-      id: `needs-you:${text.runId}:${text.seq}`,
+      id: this.suspendedId(text),
       kind: "needs-you",
       title: flow,
       subtitle: whatHappens({
@@ -268,7 +281,7 @@ export class NotificationTextDomainService {
       kind: "needs-you",
       title: flow,
       subtitle: whatHappens({
-        happens: `Budget reached · ${flatten(text.label)}`,
+        happens: naming("Budget reached", text.label),
         task: text.task,
         session: flow,
       }),
@@ -288,10 +301,13 @@ export class NotificationTextDomainService {
     const failure = flatten(text.failure ?? "");
     return {
       id: `step-failed:${text.runId}:${text.seq}`,
-      kind: "needs-you",
+      kind: "step-failed",
       title: flow,
       subtitle: whatHappens({
-        happens: `Failed · ${flatten(text.step)}`,
+        happens: naming(
+          `Failed · ${flatten(text.step)}`,
+          text.trail.length > 0 ? null : text.item,
+        ),
         task: text.task,
         session: flow,
       }),

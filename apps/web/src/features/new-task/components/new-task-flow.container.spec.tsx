@@ -77,6 +77,7 @@ const PREFERENCES: Preferences = {
   fastMode: false,
   notifyReplyFinished: true,
   notifyNeedsYou: true,
+  notifyFlows: true,
   notifyComments: true,
   notifyStorage: true,
   notificationSound: true,

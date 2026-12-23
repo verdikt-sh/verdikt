@@ -10,7 +10,7 @@ import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import type { Notification } from "@repo/core/modules/notification/domain/notification/notification.types";
 import {
   NotificationTextDomainService,
-  type StepText,
+  type StepFailedText,
 } from "@repo/core/modules/notification/domain/services/notification-text/notification-text.domain-service";
 import { NotificationDeliveryService } from "@repo/core/modules/notification/services/notification-delivery/notification-delivery.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
@@ -43,19 +43,29 @@ export class StepNotificationService implements IEventHandler<StepEvent> {
     this.logger = logging.child({ context: "notification" });
   }
 
-  public async handle(event: StepEvent): Promise<void> {
+  public handle(event: StepEvent): Promise<void> {
+    return this.delivery.inOrder(event.props.runId, () => this.told(event));
+  }
+
+  private async told(event: StepEvent): Promise<void> {
     const { props } = event;
+    if (event instanceof FlowStepFailedEvent) {
+      await this.delivery.clear({ kind: "failed-steps", runId: props.runId });
+    }
     try {
       if (!(await this.preferences.get(preferenceOf(event)))) {
         return;
       }
-      const [task, trail, sound] = await Promise.all([
+      const [task, trail, item, sound] = await Promise.all([
         this.tasks.titleOf(props.taskId),
         this.flows.trailOf(props),
+        event instanceof FlowStepFailedEvent
+          ? this.flows.itemLabelOf(props)
+          : null,
         this.delivery.sound(),
       ]);
       await this.delivery.deliver(
-        this.textOf(event, { task: task ?? "", trail, sound }),
+        this.textOf(event, { task: task ?? "", trail, item, sound }),
       );
     } catch (error) {
       this.logger.error("a step notification could not be prepared", {
@@ -68,7 +78,7 @@ export class StepNotificationService implements IEventHandler<StepEvent> {
 
   private textOf(
     event: StepEvent,
-    named: Pick<StepText, "task" | "trail" | "sound">,
+    named: Pick<StepFailedText, "task" | "trail" | "item" | "sound">,
   ): Notification {
     if (event instanceof FlowBudgetReachedEvent) {
       return this.texts.budgetReached({ ...event.props, ...named });
@@ -83,10 +93,9 @@ export class StepNotificationService implements IEventHandler<StepEvent> {
   }
 }
 
-function preferenceOf(
-  event: StepEvent,
-): "notifyNeedsYou" | "notifyReplyFinished" {
-  return event instanceof FlowRunEndedEvent && event.props.status === "success"
-    ? "notifyReplyFinished"
+function preferenceOf(event: StepEvent): "notifyNeedsYou" | "notifyFlows" {
+  return event instanceof FlowStepFailedEvent ||
+    event instanceof FlowRunEndedEvent
+    ? "notifyFlows"
     : "notifyNeedsYou";
 }

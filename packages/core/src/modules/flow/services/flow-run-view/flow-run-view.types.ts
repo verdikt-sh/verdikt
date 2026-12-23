@@ -364,6 +364,8 @@ export interface RunStepInput {
   seq: number;
 }
 
+export type PlayedStep = RunStepInput | { sessionId: string };
+
 export type LanedRun = { run: FlowRunAggregate; lanes: RunLanes };
 
 export interface NodeInput {

@@ -363,8 +363,8 @@ function start(): void {
       supervisor.notificationTested(requestId, permission);
     });
   });
-  supervisor.onClearSessionNotifications((sessionId) => {
-    notifier.clearSession(sessionId);
+  supervisor.onClearNotifications((scope) => {
+    notifier.clear(scope);
   });
   supervisor.onOpenNotificationSettings(() => {
     void notifier.openSystemSettings().catch((error: unknown) => {

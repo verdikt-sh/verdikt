@@ -27,6 +27,7 @@ function finished(
     sessionId: SESSION,
     ...names,
     lastMessage,
+    variant: null,
     sound: true,
   });
 }
@@ -173,6 +174,7 @@ describe("NotificationTextDomainService", () => {
         sessionId: SESSION,
         task: "Fix the login",
         session: "Fix the login",
+        variant: null,
         ask,
         request,
         sound: true,
@@ -203,6 +205,7 @@ describe("NotificationTextDomainService", () => {
         sessionId: SESSION,
         task: "",
         session: "Fix the login",
+        variant: null,
         ask: "permission",
         request: "Bash: ls src/*/index.ts lib/*/x_y_ `a`",
         sound: true,
@@ -218,6 +221,7 @@ describe("NotificationTextDomainService", () => {
         sessionId: SESSION,
         task: "Auth rework",
         session: "Fix the login",
+        variant: null,
         ask: "permission",
         request: "Bash: pnpm test",
         sound: true,

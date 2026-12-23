@@ -24,6 +24,7 @@ import { GetNotificationPermissionQueryHandler } from "@repo/core/modules/notifi
 import { CommentNotificationService } from "@repo/core/modules/notification/services/comment-notification/comment-notification.service";
 import { NotificationDeliveryService } from "@repo/core/modules/notification/services/notification-delivery/notification-delivery.service";
 import { SessionNotificationService } from "@repo/core/modules/notification/services/session-notification/session-notification.service";
+import { StepClearanceService } from "@repo/core/modules/notification/services/step-clearance/step-clearance.service";
 import { StepNotificationService } from "@repo/core/modules/notification/services/step-notification/step-notification.service";
 import {
   SAY_STORAGE_ALERT,
@@ -78,6 +79,7 @@ export class CoreNotificationModule {
         NotificationDeliveryService,
         SessionNotificationService,
         StepNotificationService,
+        StepClearanceService,
         CommentNotificationService,
         StorageNotificationService,
         NotificationService,
