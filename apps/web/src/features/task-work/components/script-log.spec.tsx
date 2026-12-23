@@ -15,7 +15,7 @@ function run(over: Partial<ScriptRun>): ScriptRun {
     worktree: "~/Verdikt/worktrees/platform/fix-the-login",
     file: ".verdikt/launch.sh",
     port: 4310,
-    state: { status: "running", question: null, end: null },
+    state: { status: "running", question: null, runningSince: null, end: null },
     lines: [],
     dropped: 0,
     next: 0,
@@ -104,6 +104,7 @@ it("turns red, after a failure, the last lines the script wrote to stderr and ho
           state: {
             status: "failed",
             question: null,
+            runningSince: null,
             end: {
               failure: "exit",
               exitCode: 1,

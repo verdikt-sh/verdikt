@@ -31,6 +31,7 @@ import {
 } from "@repo/core/modules/script/domain/step-script-run/step-script-run.types";
 import { FrozenScriptGateService } from "@repo/core/modules/script/services/frozen-script-gate/frozen-script-gate.service";
 import { LanePlaceService } from "@repo/core/modules/script/services/lane-place/lane-place.service";
+import { LiveScriptService } from "@repo/core/modules/script/services/live-script/live-script.service";
 import { ScriptProgressService } from "@repo/core/modules/script/services/script-progress/script-progress.service";
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
 import { StepContractService } from "@repo/core/modules/script/services/step-contract/step-contract.service";
@@ -115,6 +116,7 @@ export class StepScriptService
     private readonly environments: WorktreeEnvironmentDomainService,
     private readonly watch: ScriptWatchService,
     private readonly progress: ScriptProgressService,
+    private readonly running: LiveScriptService,
     private readonly places: StepPlaceService,
     private readonly clock: ClockService,
     private readonly secrets: FlowSecretService,
@@ -409,10 +411,17 @@ export class StepScriptService
         this.watch.take(run.id, piece);
       },
     });
+    this.running.started({
+      id: run.id,
+      taskId: step.taskId,
+      script: step.script.path,
+    });
     if (this.watch.stopped(run.id)) {
       await this.processes.reap(started.id);
     }
-    const exit = await started.exited;
+    const exit = await started.exited.finally(() => {
+      this.running.ended(run.id);
+    });
     return {
       ending: stepScriptEndingOf({
         stopped: this.watch.stopped(run.id),

@@ -23,6 +23,7 @@ import { StepScriptRunAggregate } from "@repo/core/modules/script/domain/step-sc
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import type { StepScriptRunResponseDto } from "@repo/core/modules/script/script.service";
 import { FrozenScriptGateService } from "@repo/core/modules/script/services/frozen-script-gate/frozen-script-gate.service";
+import { LiveScriptService } from "@repo/core/modules/script/services/live-script/live-script.service";
 import { ScriptProgressService } from "@repo/core/modules/script/services/script-progress/script-progress.service";
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
 import { StepScriptViewService } from "@repo/core/modules/script/services/step-script/step-script-view.service";
@@ -189,9 +190,23 @@ describe("StepScriptService", () => {
     await spawned();
     bed.processes.write(FIRST_PID, { stream: "out", text: "all green\n" });
     const running = await view();
+    const live = bed.module.get(LiveScriptService).watchLive({});
+    const listed = await live.next();
     bed.processes.exit(FIRST_PID, { code: 0, signal: null, error: null });
     const step = await settled();
 
+    expect(listed.value).toEqual({
+      scripts: [
+        {
+          id: expect.any(String),
+          taskId: scriptTaskId(1),
+          script: script.path,
+        },
+      ],
+    });
+    await expect(live.next()).resolves.toMatchObject({
+      value: { scripts: [] },
+    });
     expect(running).toMatchObject({
       status: "running",
       log: { lines: [{ n: 0, stream: "out", text: "all green" }] },

@@ -23,7 +23,10 @@ import type {
   TrustQuestionResponseDto,
 } from "@repo/core/modules/script/mappers/script-run.response.dto";
 import type { ScriptName } from "@repo/core/modules/script/script.config";
-import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
+import {
+  type LiveRunStatus,
+  ScriptWatchService,
+} from "@repo/core/modules/script/services/script-watch/script-watch.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import {
   type WorktreePlace,
@@ -80,7 +83,7 @@ export class ScriptViewService {
     if (live !== null) {
       return {
         ...head,
-        state: { status: live.status, question: null, end: null },
+        state: await this.liveStateOf(key, live.status),
         lines: live.lines,
         dropped: live.dropped,
         next: live.next,
@@ -119,12 +122,12 @@ export class ScriptViewService {
         };
         return;
       }
-      const state: ScriptRunStateResponseDto | null =
-        live.status === shown
-          ? null
-          : { status: live.status, question: null, end: null };
+      const statusChanged = live.status !== shown;
       shown = live.status;
       cursor = live.next;
+      const state = statusChanged
+        ? await this.liveStateOf(key, live.status)
+        : null;
       if (state !== null || live.lines.length > 0) {
         const port = state === null ? null : await this.ports.find(taskId);
         yield {
@@ -154,6 +157,19 @@ export class ScriptViewService {
     return this.watch.unwrittenOf(key) ?? (await this.runs.getById(key));
   }
 
+  private async liveStateOf(
+    key: string,
+    status: LiveRunStatus,
+  ): Promise<ScriptRunStateResponseDto> {
+    const run = status === "running" ? await this.knownRunOf(key) : null;
+    return {
+      status,
+      question: null,
+      runningSince: run?.startedAt?.toISOString() ?? null,
+      end: null,
+    };
+  }
+
   private async stateOf({
     run,
     place,
@@ -164,13 +180,18 @@ export class ScriptViewService {
     root: string;
   }): Promise<ScriptRunStateResponseDto> {
     if (run === null) {
-      return { status: "idle", question: null, end: null };
+      return { status: "idle", question: null, runningSince: null, end: null };
     }
     const question =
       run.status === "waiting"
         ? await this.questionOf({ place, root, script: run.script })
         : null;
-    return { status: run.status, question, end: this.endOf(run) };
+    return {
+      status: run.status,
+      question,
+      runningSince: null,
+      end: this.endOf(run),
+    };
   }
 
   private endOf(run: ScriptRunAggregate): ScriptRunEndResponseDto | null {

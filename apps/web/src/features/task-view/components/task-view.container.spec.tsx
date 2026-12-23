@@ -1515,7 +1515,7 @@ it("forgets what it knew of the task's scripts once the host turned it off, and 
     worktree: "~/Verdikt/worktrees/platform/fix-the-login",
     file: ".verdikt/launch.sh",
     port: 4300,
-    state: { status: "passed", question: null, end: null },
+    state: { status: "passed", question: null, runningSince: null, end: null },
     lines: [],
     dropped: 0,
     next: 0,

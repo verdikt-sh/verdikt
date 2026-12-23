@@ -32,6 +32,7 @@ vi.mock("~/lib/host", async () => {
       run: () => new Promise(() => undefined),
       trust: (input: unknown) => host.trust(input),
       decline: (input: unknown) => host.decline(input),
+      stop: () => Promise.resolve(null),
     },
   };
   return {
@@ -78,7 +79,13 @@ function teardown(state: Partial<ScriptRun["state"]>): ScriptRun {
     worktree: "~/Verdikt/worktrees/platform/fix-the-login",
     file: ".verdikt/teardown.sh",
     port: 4300,
-    state: { status: "waiting", question: QUESTION, end: null, ...state },
+    state: {
+      status: "waiting",
+      question: QUESTION,
+      runningSince: null,
+      end: null,
+      ...state,
+    },
     lines: [],
     dropped: 0,
     next: 0,

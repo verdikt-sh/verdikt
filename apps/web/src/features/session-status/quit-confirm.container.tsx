@@ -1,12 +1,15 @@
+import type { LiveScript } from "@repo/sdk";
 import type { QuitDecision, QuitSubject } from "@repo/sdk/electron-bridge";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { useTaskList } from "~/api/task.queries";
+import { readLiveScripts } from "~/hooks/use-live-scripts";
 import { readSessionWorking } from "~/hooks/use-session-statuses";
 import { answerQuit, onQuitRequest } from "~/lib/host";
 import { taskListQuery } from "~/lib/host-queries";
 import { loadedCode, loadedComponent } from "~/lib/loaded-code";
+import { fileNameOf } from "~/lib/script-file";
 
 const QuitConfirmDialog = loadedComponent(
   loadedCode(
@@ -27,6 +30,7 @@ export function QuitConfirmContainer() {
   const [question, setQuestion] = useState<{
     subject: QuitSubject;
     working: readonly string[];
+    running: readonly LiveScript[];
   } | null>(null);
 
   useEffect(
@@ -38,11 +42,12 @@ export function QuitConfirmContainer() {
             .filter((session) => readSessionWorking(session))
             .map((session) => session.id),
         );
-        if (found.length === 0) {
+        const running = readLiveScripts();
+        if (found.length === 0 && running.length === 0) {
           answerQuit("quit");
           return;
         }
-        setQuestion({ subject, working: found });
+        setQuestion({ subject, working: found, running });
       }),
     [queryClient],
   );
@@ -62,10 +67,12 @@ export function QuitConfirmContainer() {
 function QuitQuestion({
   subject,
   working,
+  running,
   onAnswer,
 }: {
   subject: QuitSubject;
   working: readonly string[];
+  running: readonly LiveScript[];
   onAnswer: (answer: QuitDecision) => void;
 }) {
   const tasks = useTaskList().data?.tasks ?? [];
@@ -78,10 +85,16 @@ function QuitQuestion({
         taskTitle: task.title,
       })),
   );
+  const scripts = running.map((script) => ({
+    id: script.id,
+    name: fileNameOf(script.script),
+    taskTitle: tasks.find((task) => task.id === script.taskId)?.title ?? "",
+  }));
   return (
     <QuitConfirmDialog
       subject={subject}
       sessions={sessions}
+      scripts={scripts}
       onShown={sayAsking}
       onKeep={() => {
         onAnswer("keep");

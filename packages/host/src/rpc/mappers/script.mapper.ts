@@ -6,6 +6,7 @@ import type {
 } from "@repo/core/modules/script/commands/refresh-step-output/refresh-step-output.response.dto";
 import { RevokeTrustCommand } from "@repo/core/modules/script/commands/revoke-trust/revoke-trust.command";
 import { RunScriptCommand } from "@repo/core/modules/script/commands/run-script/run-script.command";
+import { StopScriptCommand } from "@repo/core/modules/script/commands/stop-script/stop-script.command";
 import { TestStepCommand } from "@repo/core/modules/script/commands/test-step/test-step.command";
 import type { TestStepResponseDto } from "@repo/core/modules/script/commands/test-step/test-step.response.dto";
 import { TrustScriptCommand } from "@repo/core/modules/script/commands/trust-script/trust-script.command";
@@ -94,6 +95,13 @@ export function toDeclineScriptCommand(
   });
 }
 
+export function toStopScriptCommand(input: ScriptInput): StopScriptCommand {
+  return new StopScriptCommand({
+    taskId: input.taskId,
+    script: input.script,
+  });
+}
+
 export function toScriptRun(run: GetScriptRunResponseDto): ScriptRun {
   return {
     taskId: run.taskId,
@@ -103,6 +111,7 @@ export function toScriptRun(run: GetScriptRunResponseDto): ScriptRun {
     file: run.file,
     port: run.port,
     state: {
+      runningSince: run.state.runningSince,
       status: run.state.status,
       question:
         run.state.question === null

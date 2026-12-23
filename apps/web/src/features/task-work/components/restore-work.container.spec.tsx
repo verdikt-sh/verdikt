@@ -67,6 +67,7 @@ vi.mock("~/lib/host", async () => {
       run: () => new Promise(() => undefined),
       trust: () => new Promise(() => undefined),
       decline: () => new Promise(() => undefined),
+      stop: () => Promise.resolve(null),
     },
   };
   return {
@@ -117,7 +118,13 @@ function scriptRun(state: Partial<ScriptRun["state"]>): ScriptRun {
     worktree: PATH,
     file: ".verdikt/launch.sh",
     port: 4310,
-    state: { status: "passed", question: null, end: null, ...state },
+    state: {
+      status: "passed",
+      question: null,
+      runningSince: null,
+      end: null,
+      ...state,
+    },
     lines: [],
     dropped: 0,
     next: 0,

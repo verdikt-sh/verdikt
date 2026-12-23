@@ -35,7 +35,7 @@ function run(over: Partial<ScriptRun>): ScriptRun {
     worktree: "~/Verdikt/worktrees/platform/fix-the-login",
     file: ".verdikt/launch.sh",
     port: 4310,
-    state: { status: "running", question: null, end: null },
+    state: { status: "running", question: null, runningSince: null, end: null },
     lines: [],
     dropped: 0,
     next: 0,
@@ -86,6 +86,7 @@ it("reads the run once, then writes what changes into it, keeping the last 5000 
         state: {
           status: "passed",
           question: null,
+          runningSince: null,
           end: null,
         },
         port: null,
@@ -119,20 +120,35 @@ it("takes the port a change brings, and keeps the one it knows otherwise", async
   host.get.mockResolvedValue(
     run({
       port: null,
-      state: { status: "starting", question: null, end: null },
+      state: {
+        status: "starting",
+        question: null,
+        runningSince: null,
+        end: null,
+      },
     }),
   );
   host.watchRun.mockResolvedValue(
     changes(
       {
-        state: { status: "running", question: null, end: null },
+        state: {
+          status: "running",
+          question: null,
+          runningSince: null,
+          end: null,
+        },
         port: 4310,
         lines: [],
         dropped: 0,
         next: 0,
       },
       {
-        state: { status: "passed", question: null, end: null },
+        state: {
+          status: "passed",
+          question: null,
+          runningSince: null,
+          end: null,
+        },
         port: null,
         lines: [],
         dropped: 0,
@@ -157,7 +173,12 @@ it("reads the run again, and follows it from there, when its stream breaks", asy
     .mockResolvedValueOnce(run({ lines: lines(0, 3), next: 3 }));
   host.watchRun.mockRejectedValueOnce(new Error("lost")).mockResolvedValueOnce(
     changes({
-      state: { status: "passed", question: null, end: null },
+      state: {
+        status: "passed",
+        question: null,
+        runningSince: null,
+        end: null,
+      },
       port: null,
       lines: lines(3, 1),
       dropped: 0,
@@ -185,7 +206,14 @@ it("reads the run again, and follows it from there, when its stream breaks", asy
 
 it("follows nothing for a run that is not under way", async () => {
   host.get.mockResolvedValue(
-    run({ state: { status: "declined", question: null, end: null } }),
+    run({
+      state: {
+        status: "declined",
+        question: null,
+        runningSince: null,
+        end: null,
+      },
+    }),
   );
 
   const { result } = renderHook(() => useScriptRun(TASK_ID, "launch"), {
@@ -219,7 +247,14 @@ it("reads the run once when the screen showing it gives way to another while the
     wrapper: shared,
   });
   read.resolve(
-    run({ state: { status: "waiting", question: null, end: null } }),
+    run({
+      state: {
+        status: "waiting",
+        question: null,
+        runningSince: null,
+        end: null,
+      },
+    }),
   );
 
   await vi.waitFor(() => {

@@ -15,6 +15,7 @@ import {
   type ScriptRunRepositoryPort,
 } from "@repo/core/modules/script/database/script-run/script-run.repository.port";
 import {
+  type ScriptFailure,
   ScriptRunAggregate,
   scriptRunIdOf,
 } from "@repo/core/modules/script/domain/script-run/script-run.aggregate";
@@ -31,6 +32,11 @@ import {
   type LaunchWait,
   LaunchWaitService,
 } from "@repo/core/modules/script/services/launch-wait/launch-wait.service";
+import {
+  LiveScriptService,
+  type LiveScripts,
+  type WatchLiveOptions,
+} from "@repo/core/modules/script/services/live-script/live-script.service";
 import { ScriptRunnerService } from "@repo/core/modules/script/services/script-runner/script-runner.service";
 import {
   ScriptRunningService,
@@ -133,6 +139,7 @@ export class ScriptService implements IEventHandler<
     private readonly launches: LaunchWaitService,
     private readonly teardowns: TeardownWaitService,
     private readonly running: ScriptRunningService,
+    private readonly live: LiveScriptService,
     private readonly steps: StepScriptViewService,
     private readonly tests: StepTestService,
     private readonly shells: ShellPlaceService,
@@ -236,6 +243,16 @@ export class ScriptService implements IEventHandler<
     return this.runner.stop(taskId);
   }
 
+  public async stopped({
+    taskId,
+    script,
+  }: ScriptInput): Promise<ScriptRunResponseDto> {
+    if (this.watch.status(scriptRunIdOf(taskId, script)) === "running") {
+      await this.runner.stop(taskId);
+    }
+    return this.views.view(taskId, script);
+  }
+
   public teardownEnded(
     taskId: string,
     wait: { signal: AbortSignal },
@@ -259,6 +276,10 @@ export class ScriptService implements IEventHandler<
     options: WatchRunningOptions,
   ): AsyncGenerator<TaskRunningChanges> {
     return this.running.changes(options);
+  }
+
+  public watchLive(options: WatchLiveOptions): AsyncGenerator<LiveScripts> {
+    return this.live.watchLive(options);
   }
 
   public launchEnded(taskId: string, wait: LaunchWait): Promise<LaunchEnd> {
@@ -378,14 +399,7 @@ export class ScriptService implements IEventHandler<
     }
     try {
       const run = await this.runOf(input);
-      run.fail({
-        failure: "prepare",
-        exitCode: null,
-        signal: null,
-        pathSeen: null,
-        log: null,
-        at: this.clock.now(),
-      });
+      this.fail(run, "prepare");
       await this.save(run);
     } catch (error) {
       this.logger.error("a script that could not be prepared was not kept", {
@@ -400,14 +414,7 @@ export class ScriptService implements IEventHandler<
     if (!this.watch.stopped(run.id)) {
       return false;
     }
-    run.fail({
-      failure: "stopped",
-      exitCode: null,
-      signal: null,
-      pathSeen: null,
-      log: null,
-      at: this.clock.now(),
-    });
+    this.fail(run, "stopped");
     await this.save(run);
     this.watch.end(run.id);
     return true;
@@ -419,19 +426,22 @@ export class ScriptService implements IEventHandler<
   }
 
   private close(run: ScriptRunAggregate, absent: boolean): void {
-    const at = this.clock.now();
     if (absent) {
-      run.miss(at);
+      run.miss(this.clock.now());
     } else {
-      run.fail({
-        failure: "unreadable",
-        exitCode: null,
-        signal: null,
-        pathSeen: null,
-        log: null,
-        at,
-      });
+      this.fail(run, "unreadable");
     }
+  }
+
+  private fail(run: ScriptRunAggregate, failure: ScriptFailure): void {
+    run.fail({
+      failure,
+      exitCode: null,
+      signal: null,
+      pathSeen: null,
+      log: null,
+      at: this.clock.now(),
+    });
   }
 
   private async runWaiting({

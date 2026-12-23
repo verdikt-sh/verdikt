@@ -192,7 +192,12 @@ describe("ScriptService", () => {
       worktree: "~/Verdikt/worktrees/platform/fix-the-login",
       file: ".verdikt/launch.sh",
       port: null,
-      state: { status: "absent", question: null, end: null },
+      state: {
+        status: "absent",
+        question: null,
+        runningSince: null,
+        end: null,
+      },
       lines: [],
     });
     expect(bed.processes.spawned).toEqual([]);
@@ -213,6 +218,7 @@ describe("ScriptService", () => {
         content: LAUNCH,
         diff: null,
       },
+      runningSince: null,
       end: null,
     });
     expect(view.port).toBeNull();
@@ -342,6 +348,7 @@ describe("ScriptService", () => {
     expect(declined.state).toEqual({
       status: "declined",
       question: null,
+      runningSince: null,
       end: null,
     });
     expect(again.state.status).toBe("waiting");
@@ -792,7 +799,12 @@ describe("ScriptService", () => {
     const done = await changes.next();
 
     expect(first.value).toEqual({
-      state: { status: "running", question: null, end: null },
+      state: {
+        status: "running",
+        question: null,
+        runningSince: "2026-01-01T00:00:00.000Z",
+        end: null,
+      },
       port: 4300,
       lines: [{ n: 1, stream: "out", text: "two" }],
       dropped: 0,
@@ -811,6 +823,67 @@ describe("ScriptService", () => {
       next: 3,
     });
     expect(done.done).toBe(true);
+  });
+
+  it("never cuts a launch by itself, says since when it runs, and stops it when asked", async () => {
+    bed = await bootScripts();
+    bed.scripts.write(bed.launchOf(WORKTREE), LAUNCH);
+    const asked = await startTask();
+    const live = bed.service.watchLive({});
+    await expect(live.next()).resolves.toMatchObject({
+      value: { scripts: [] },
+    });
+    await bed.service.approve({
+      taskId: scriptTaskId(1),
+      script: "launch",
+      fingerprint: asked.state.question?.fingerprint ?? "",
+    });
+    const started = bed.clock.now().toISOString();
+    bed.clock.advance(3 * 60 * 60_000);
+
+    const running = await bed.views.view(scriptTaskId(1), "launch");
+    const listed = await live.next();
+    const stopped = await bed.service.stopped({
+      taskId: scriptTaskId(1),
+      script: "launch",
+    });
+    const after = await live.next();
+
+    expect(bed.processes.spawned[0]).not.toHaveProperty("timeoutMs");
+    expect(running.state).toMatchObject({
+      status: "running",
+      runningSince: started,
+    });
+    expect(listed.value).toEqual({
+      scripts: [
+        {
+          id: expect.any(String),
+          taskId: scriptTaskId(1),
+          script: ".verdikt/launch.sh",
+        },
+      ],
+    });
+    expect(stopped.state).toMatchObject({
+      status: "failed",
+      runningSince: null,
+      end: { failure: "stopped" },
+    });
+    expect(after.value).toEqual({ scripts: [] });
+  });
+
+  it("stops nothing when the script asked for is not running", async () => {
+    bed = await bootScripts();
+    bed.scripts.write(bed.launchOf(WORKTREE), LAUNCH);
+    await startTask();
+    const other = vi.spyOn(bed.module.get(ProcessService), "reapOwner");
+
+    const asked = await bed.service.stopped({
+      taskId: scriptTaskId(1),
+      script: "launch",
+    });
+
+    expect(asked.state.status).toBe("waiting");
+    expect(other).not.toHaveBeenCalled();
   });
 
   it("fails launch as not prepared, logs why and does not throw, when it cannot run on a ready worktree", async () => {
@@ -1004,6 +1077,7 @@ describe("ScriptService", () => {
         expect(stopped.state).toMatchObject({
           status: "failed",
           question: null,
+          runningSince: null,
           end: { failure: "stopped", exitCode: null, signal: null },
         });
         expect(stopped.port).toBeNull();
@@ -1136,7 +1210,12 @@ describe("ScriptService", () => {
 
       const view = await bed.service.run(scriptTaskId(1), "teardown");
 
-      expect(view.state).toEqual({ status: "idle", question: null, end: null });
+      expect(view.state).toEqual({
+        status: "idle",
+        question: null,
+        runningSince: null,
+        end: null,
+      });
       expect(bed.processes.spawned).toEqual([]);
     });
   });

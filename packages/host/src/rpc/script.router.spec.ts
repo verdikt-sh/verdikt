@@ -258,6 +258,7 @@ describe("the scripts of a task over the host router", () => {
           content: LAUNCH,
           diff: null,
         },
+        runningSince: null,
         end: null,
       },
       lines: [],
@@ -301,7 +302,12 @@ describe("the scripts of a task over the host router", () => {
 
     expect(running.state.status).toBe("running");
     expect(seen.at(0)).toEqual({
-      state: { status: "running", question: null, end: null },
+      state: {
+        status: "running",
+        question: null,
+        runningSince: expect.any(String),
+        end: null,
+      },
       port: 4300,
       lines: [],
       dropped: 0,

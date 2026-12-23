@@ -65,6 +65,7 @@ export const scriptRunEndSchema = z.strictObject({
 export const scriptRunStateSchema = z.strictObject({
   status: scriptRunStatusSchema,
   question: trustQuestionSchema.nullable(),
+  runningSince: z.string().nullable(),
   end: scriptRunEndSchema.nullable(),
 });
 
@@ -87,6 +88,16 @@ export const scriptRunChangeSchema = z.strictObject({
   lines: z.array(scriptLogLineSchema),
   dropped: z.number().int(),
   next: z.number().int(),
+});
+
+export const liveScriptSchema = z.strictObject({
+  id: z.string(),
+  taskId: z.string(),
+  script: z.string(),
+});
+
+export const liveScriptsSchema = z.strictObject({
+  scripts: z.array(liveScriptSchema),
 });
 
 export const scriptInputSchema = z.object({
@@ -387,6 +398,8 @@ export const scriptContract = {
   run: oc.input(scriptInputSchema).output(scriptRunSchema),
   trust: oc.input(trustScriptInputSchema).output(scriptRunSchema),
   decline: oc.input(scriptInputSchema).output(scriptRunSchema),
+  stop: oc.input(scriptInputSchema).output(scriptRunSchema),
+  watchLive: oc.output(eventIterator(liveScriptsSchema)),
   trusted: oc.output(trustedReposSchema),
   revoke: oc.input(revokeTrustInputSchema).output(scriptDoneSchema),
   step: oc.input(stepScriptInputSchema).output(stepScriptReadSchema),
@@ -415,6 +428,8 @@ export type ScriptRunEnd = z.infer<typeof scriptRunEndSchema>;
 export type ScriptRunState = z.infer<typeof scriptRunStateSchema>;
 export type ScriptRun = z.infer<typeof scriptRunSchema>;
 export type ScriptRunChange = z.infer<typeof scriptRunChangeSchema>;
+export type LiveScript = z.infer<typeof liveScriptSchema>;
+export type LiveScripts = z.infer<typeof liveScriptsSchema>;
 export type ScriptInput = z.infer<typeof scriptInputSchema>;
 export type WatchScriptRunInput = z.infer<typeof watchScriptRunInputSchema>;
 export type TrustScriptInput = z.infer<typeof trustScriptInputSchema>;

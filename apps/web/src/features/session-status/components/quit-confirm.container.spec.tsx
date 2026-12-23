@@ -13,6 +13,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { resetStores } from "~/__tests__/resettable-stores";
 import { QuitConfirmContainer } from "~/features/session-status/quit-confirm.container";
+import { useLiveScriptActions } from "~/hooks/use-live-scripts";
 import { useSessionStatusActions } from "~/hooks/use-session-statuses";
 import { taskListQuery } from "~/lib/host-queries";
 
@@ -121,6 +122,24 @@ it("answers quit at once when no session is working, and shows nothing", () => {
 
   expect(host.answers).toEqual(["quit"]);
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("asks when only a script runs, and names it with its task", async () => {
+  show({ tasks: [task(1, [session(1, "idle")])] });
+  const actions = renderHook(() => useLiveScriptActions()).result.current;
+  act(() => {
+    actions.replace([
+      { id: "run/0/0", taskId: task(1, []).id, script: "scripts/slow.sh" },
+    ]);
+  });
+
+  requestQuit();
+
+  const dialog = await screen.findByRole("dialog", { name: "Quit Verdikt" });
+  expect(host.answers).toEqual(["asking"]);
+  expect(dialog).toHaveTextContent("Quit while 1 script is running?");
+  expect(dialog).toHaveTextContent("slow.shTask 1");
+  expect(dialog).not.toHaveTextContent("scripts/slow.sh");
 });
 
 it("answers quit at once before the task list is known", () => {

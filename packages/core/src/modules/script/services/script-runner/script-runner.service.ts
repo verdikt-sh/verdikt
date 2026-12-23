@@ -21,6 +21,7 @@ import {
 import { CommandNotFoundDomainService } from "@repo/core/modules/script/domain/services/command-not-found/command-not-found.domain-service";
 import { ScriptInterpreterDomainService } from "@repo/core/modules/script/domain/services/script-interpreter/script-interpreter.domain-service";
 import { SCRIPT_NAMES } from "@repo/core/modules/script/script.config";
+import { LiveScriptService } from "@repo/core/modules/script/services/live-script/live-script.service";
 import { ScriptProgressService } from "@repo/core/modules/script/services/script-progress/script-progress.service";
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
 import type { TrustedWorkspace } from "@repo/core/modules/trust/trust.service";
@@ -62,6 +63,7 @@ export class ScriptRunnerService implements OnModuleInit {
     private readonly notFound: CommandNotFoundDomainService,
     private readonly watch: ScriptWatchService,
     private readonly progress: ScriptProgressService,
+    private readonly live: LiveScriptService,
     @Inject(SCRIPT_RUN_REPOSITORY)
     private readonly runs: ScriptRunRepositoryPort,
     private readonly clock: ClockService,
@@ -131,6 +133,13 @@ export class ScriptRunnerService implements OnModuleInit {
     await this.runs.save(run);
     this.watch.written(run.id);
     this.watch.run(run.id);
+    if (run.script === "launch") {
+      this.live.started({
+        id: run.id,
+        taskId: run.taskId,
+        script: this.interpreters.pathOf(run.script),
+      });
+    }
     this.progress.keep(run.id, {
       progressed: async (log) => {
         run.progresses({ log, at: this.clock.now() });
@@ -189,6 +198,7 @@ export class ScriptRunnerService implements OnModuleInit {
     run: ScriptRunAggregate,
     exit: ScriptEnd,
   ): Promise<void> {
+    this.live.ended(run.id);
     if (this.progress.isQuitting()) {
       this.watch.end(run.id);
       return;
@@ -216,6 +226,7 @@ export class ScriptRunnerService implements OnModuleInit {
   }
 
   private async endUnread(run: ScriptRunAggregate): Promise<void> {
+    this.live.ended(run.id);
     await this.progress.forget(run.id);
     run.fail({
       failure: "exit",
