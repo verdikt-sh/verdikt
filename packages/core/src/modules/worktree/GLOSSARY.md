@@ -9,7 +9,7 @@ The folder of its own in which one task works on a repo, on the task's own branc
 _Avoid_: clone, sandbox, copy
 
 **Checkout worktree**:
-The worktree of a checkout task: the repo's own folder, on the branch it is on, which the checkout tasks of that repo share (ADR-0218, ADR-0236).
+The worktree of a checkout task: the repo's own folder, on the branch it is on, which the checkout tasks of that repo share, or `~/.verdikt`, with no repo and no branch, for a personal flow (ADR-0218, ADR-0236, ADR-0247).
 _Avoid_: root worktree, main worktree
 
 **Lane worktree**:
