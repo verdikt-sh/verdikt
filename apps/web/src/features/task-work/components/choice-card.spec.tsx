@@ -75,7 +75,7 @@ function variant(over: Partial<Variant> & { label: string }): Variant {
   return {
     kind: "skill",
     agent: "claude",
-    minutes: 3,
+    durationMs: 180_000,
     rank: null,
     score: null,
     why: [],
@@ -249,8 +249,18 @@ it("says a variant stopped by its budget reached it, with no elapsed time", asyn
   });
   const card = await show(
     choiceOf([
-      variant({ label: "terse", kind: "script", agent: null, minutes: 2 }),
-      variant({ label: "full", kind: "script", agent: null, minutes: 5 }),
+      variant({
+        label: "terse",
+        kind: "script",
+        agent: null,
+        durationMs: 120_000,
+      }),
+      variant({
+        label: "full",
+        kind: "script",
+        agent: null,
+        durationMs: 42_000,
+      }),
     ]),
   );
 
@@ -258,5 +268,5 @@ it("says a variant stopped by its budget reached it, with no elapsed time", asyn
     expect(card).toHaveTextContent("terseScript · budget reached");
   });
   expect(card).not.toHaveTextContent("2m");
-  expect(card).toHaveTextContent("fullScript · 5m");
+  expect(card).toHaveTextContent("fullScript · 42s");
 });

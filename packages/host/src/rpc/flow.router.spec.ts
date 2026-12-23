@@ -308,7 +308,7 @@ describe("the flow routes", () => {
       client.flow.stepsOfRun({ runId: ended.runId }),
     ).resolves.toEqual({
       startedAt: expect.any(String),
-      base: null,
+      source: { kind: "working-tree" },
       steps: [
         {
           id: "research",

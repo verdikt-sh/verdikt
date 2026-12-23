@@ -49,6 +49,11 @@ export class FlowRunReadService {
     return { run: await this.viewOf(run, seq), seq, taskId: run.taskId };
   }
 
+  public async playedInLane({ runId, seq }: RunStepInput): Promise<boolean> {
+    const run = await this.runs.getById(runId);
+    return run?.isLaneAt(seq) ?? false;
+  }
+
   public async trailOf({ runId, seq }: RunStepInput): Promise<string[]> {
     const run = await this.runs.getById(runId);
     if (run === null) {

@@ -31,6 +31,8 @@ import { SessionService } from "@repo/core/modules/session/session.service";
 
 export const CONFIRM_CHOICES = ["approve", "reject"] as const;
 
+const MINUTE_MS = 60_000;
+
 export interface FlowRunChange {
   sessionId: string | null;
   stepStartWaiting: boolean;
@@ -383,10 +385,13 @@ export class FlowRunNoticeService {
             agent: _agent,
             flow: _flow,
             stepCount: _stepCount,
+            durationMs,
             ...variant
           }) => ({
             ...plainVariant(variant.label),
             ...variant,
+            minutes:
+              durationMs === null ? null : Math.ceil(durationMs / MINUTE_MS),
           }),
         ),
       };

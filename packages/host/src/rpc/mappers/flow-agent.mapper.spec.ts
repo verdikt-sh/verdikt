@@ -71,7 +71,7 @@ it("gives a task's run the task's agent, and each step run its own, none for a s
 it("gives each step of a run's flow and each of its step runs its agent", () => {
   const read: StepsOfRunResponseDto = {
     startedAt: "2026-12-01T10:00:00.000Z",
-    base: null,
+    source: null,
     steps: [
       {
         id: "review",
@@ -121,7 +121,7 @@ it("gives each variant of a choice the agent that played it, and none for a scri
   const variant = {
     flow: null,
     stepCount: null,
-    minutes: 7,
+    durationMs: 420_000,
     rank: null,
     score: null,
     why: [],
@@ -158,7 +158,7 @@ it("writes the sub-flow and the step count of a flow variant of a choice", () =>
         agent: null,
         flow: "ship-careful",
         stepCount: 4,
-        minutes: 19,
+        durationMs: 1_140_000,
         rank: 1,
         score: 0.86,
         why: [],
@@ -178,7 +178,7 @@ it("writes the sub-flow and the step count of a flow variant of a choice", () =>
       agent: null,
       flow: "ship-careful",
       stepCount: 4,
-      minutes: 19,
+      durationMs: 1_140_000,
       rank: 1,
       score: 0.86,
       why: [],

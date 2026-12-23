@@ -1,4 +1,10 @@
-import type { StepRun, StepsOfRun, SubFlowRun, TaskRunStep } from "@repo/sdk";
+import type {
+  StepRun,
+  StepsOfRun,
+  StepWithRuns,
+  SubFlowRun,
+  TaskRunStep,
+} from "@repo/sdk";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -75,7 +81,7 @@ function childOf(runId: string, flowName: string): SubFlowRun {
 
 const STEPS: StepsOfRun = {
   startedAt: "2026-12-18T10:15:00.000Z",
-  base: null,
+  source: null,
   steps: [
     {
       agent: null,
@@ -138,6 +144,93 @@ it("lists the sub-steps of each item of a flow: step under the item's own row", 
   expect(screen.getByText("flow /careful")).toBeVisible();
 });
 
+function stepOf(over: Partial<StepWithRuns>): StepWithRuns {
+  return {
+    agent: null,
+    id: "try",
+    does: "scripts/try.sh",
+    next: [],
+    status: "success",
+    session: null,
+    max: null,
+    stepRuns: [],
+    ...over,
+  };
+}
+
+function openedBy(name: RegExp): string | null {
+  return screen.getByRole("link", { name }).getAttribute("href");
+}
+
+it("opens a step from its row: the run that failed, else the last one, and links nothing to a step not reached", async () => {
+  const [first, last] = [itemRun(0, "a"), itemRun(1, "b")];
+  renderList([], {
+    ...STEPS,
+    steps: [
+      stepOf({
+        id: "build",
+        status: "failed",
+        stepRuns: [
+          { ...first, status: "failed" },
+          { ...last, status: "success" },
+        ],
+      }),
+      stepOf({
+        id: "check",
+        stepRuns: [
+          { ...first, seq: 2, status: "failed", item: null },
+          {
+            ...last,
+            seq: 3,
+            status: "success",
+            item: null,
+            target: { kind: "session", sessionId: "s-check" },
+          },
+        ],
+      }),
+      stepOf({ id: "ship", status: null }),
+    ],
+  });
+
+  await screen.findByRole("list", { name: "Steps" });
+  expect(openedBy(/^1.*build/u)).toBe(`/tasks/${TASK_ID}/runs/run-1/steps/0`);
+  expect(openedBy(/^2.*check/u)).toBe(`/tasks/${TASK_ID}/sessions/s-check`);
+  expect(screen.queryByRole("link", { name: /ship/u })).not.toBeInTheDocument();
+});
+
+it("opens the variant that was kept from the row of its step", async () => {
+  const variants = ["careful", "terse"].map((label, index) => ({
+    label,
+    rank: index + 1,
+    status: "success" as const,
+    kept: index === 0 ? ("kept" as const) : ("not-kept" as const),
+    skill: null,
+    model: null,
+    dir: null,
+    documents: null,
+    seq: index,
+    budget: null,
+    budgetReached: false,
+    failure: null,
+    worktree: null,
+  }));
+  renderList([], {
+    ...STEPS,
+    steps: [
+      stepOf({
+        stepRuns: variants.map(({ label, seq }) => ({
+          ...itemRun(seq, label),
+          status: "success" as const,
+          variants,
+        })),
+      }),
+    ],
+  });
+
+  await screen.findByRole("list", { name: "Steps" });
+  expect(openedBy(/^1.*try/u)).toBe(`/tasks/${TASK_ID}/runs/run-1/steps/0`);
+});
+
 it("shows a variant that failed in red with its glyph, and leaves the one beside it plain", async () => {
   const listed = {
     skill: null,
@@ -171,4 +264,60 @@ it("shows a variant that failed in red with its glyph, and leaves the one beside
     "text-destructive",
   );
   expect(within(beside).queryByRole("img")).not.toBeInTheDocument();
+});
+
+const ENDED = "Its session ended before the step did (exit code 1).";
+
+function oneStep(over: Partial<StepRun>): StepsOfRun {
+  const stepRun = { ...itemRun(0, "careful"), item: null, ...over };
+  return {
+    ...STEPS,
+    steps: STEPS.steps.map((step) => ({
+      ...step,
+      status: stepRun.status,
+      stepRuns: [stepRun],
+    })),
+  };
+}
+
+it("says once, under a failed step, why it could not go on", async () => {
+  renderList([], oneStep({ status: "failed", keepFailure: ENDED }));
+
+  expect(await screen.findByText("Failed")).toHaveClass("text-destructive");
+  expect(screen.getAllByText(ENDED)).toHaveLength(1);
+});
+
+it("no longer gives the reason of a failed step once it is skipped", async () => {
+  renderList([], oneStep({ status: "canceled", keepFailure: ENDED }));
+
+  expect(await screen.findByText("try")).toBeVisible();
+  expect(screen.queryByText(ENDED)).not.toBeInTheDocument();
+});
+
+it("says under a failed sub-step why it could not go on", async () => {
+  const steps = oneStep({ status: "waiting" });
+  const [stepRun] = steps.steps[0]?.stepRuns ?? [];
+  if (stepRun === undefined) throw new Error("no step run");
+  const child = childOf("child-careful", "careful");
+  renderList(
+    [
+      runStep(stepRun, {
+        ...child,
+        status: "waiting",
+        stop: { kind: "failed" },
+        steps: child.steps.map((sub) => ({
+          ...sub,
+          status: "failed",
+          keepFailure: ENDED,
+        })),
+      }),
+    ],
+    steps,
+  );
+
+  const subSteps = await screen.findByRole("list", {
+    name: "Sub-steps of try",
+  });
+  expect(within(subSteps).getByText(ENDED)).toBeVisible();
+  expect(screen.getAllByText(ENDED)).toHaveLength(1);
 });

@@ -160,8 +160,8 @@ export class RunAgainDomainService {
           value,
           from: found.id,
           outputs: found.outputs,
-          startedAt: found.startedAt,
-          endedAt: found.endedAt ?? found.startedAt,
+          startedAt: found.lastStartedAt,
+          endedAt: found.endedAt ?? found.lastStartedAt,
         });
       }
     }

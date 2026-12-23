@@ -210,7 +210,7 @@ export function toChoiceSuspension(
       agent: variant.agent,
       flow: variant.flow,
       stepCount: variant.stepCount,
-      minutes: variant.minutes,
+      durationMs: variant.durationMs,
       rank: variant.rank,
       score: variant.score,
       why: [...variant.why],

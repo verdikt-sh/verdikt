@@ -27,9 +27,9 @@ vi.mock("~/api/variant.queries", async (importOriginal) => ({
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 const STEP = ".verdikt/runs/ship-1/pick";
-const VARIANT: Pick<ChoiceVariant, "kind" | "minutes" | "score" | "why"> = {
+const VARIANT: Pick<ChoiceVariant, "kind" | "durationMs" | "score" | "why"> = {
   kind: "skill",
-  minutes: null,
+  durationMs: null,
   score: null,
   why: [],
 };

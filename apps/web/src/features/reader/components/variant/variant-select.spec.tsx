@@ -12,13 +12,13 @@ const STEP = ".verdikt/runs/ship-1/pick";
 const PLAN = `${STEP}/careful/plan.md`;
 const VARIANT: Pick<
   ChoiceVariant,
-  "kind" | "agent" | "minutes" | "score" | "why" | "flow" | "stepCount"
+  "kind" | "agent" | "durationMs" | "score" | "why" | "flow" | "stepCount"
 > = {
   kind: "skill",
   agent: "claude",
   flow: null,
   stepCount: null,
-  minutes: null,
+  durationMs: null,
   score: null,
   why: [],
 };

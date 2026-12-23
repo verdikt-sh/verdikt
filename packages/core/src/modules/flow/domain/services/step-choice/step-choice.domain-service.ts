@@ -10,7 +10,7 @@ export interface Variant {
   agent: AgentName | null;
   flow: string | null;
   stepCount: number | null;
-  minutes: number | null;
+  durationMs: number | null;
   outputs: Readonly<Record<string, string>>;
 }
 

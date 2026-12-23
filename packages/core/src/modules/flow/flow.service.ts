@@ -333,6 +333,10 @@ export class FlowService implements OnApplicationBootstrap {
     return this.reads.runStep(input);
   }
 
+  public playedInLane(input: RunStepInput): Promise<boolean> {
+    return this.reads.playedInLane(input);
+  }
+
   public trailOf(input: RunStepInput): Promise<string[]> {
     return this.reads.trailOf(input);
   }

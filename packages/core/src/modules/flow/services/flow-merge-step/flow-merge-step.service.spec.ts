@@ -134,6 +134,7 @@ describe("FlowMergeStepService", () => {
       conversation: { kind: "new" },
       environment: {},
     });
+    expect(start?.prompt.split("\n")[0]).toBe("Resolve the conflicts of docs");
     expect(start?.prompt).toContain('the lane "docs" conflicts');
     expect(start?.prompt).toContain("- docs/api.md\n- README.md");
     expect(start?.prompt).toContain("2 conflicts");
@@ -158,7 +159,9 @@ describe("FlowMergeStepService", () => {
       { checked: [], commit: "c9", failure: null },
     );
 
-    expect(service.startOf(run, 4)?.prompt).toContain("`git diff c0`");
+    const prompt = service.startOf(run, 4)?.prompt;
+    expect(prompt?.split("\n")[0]).toBe("Review the merge");
+    expect(prompt).toContain("`git diff c0`");
   });
 
   it("starts nothing for a step that is no resolve agent", () => {

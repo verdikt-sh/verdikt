@@ -23,6 +23,7 @@ import { formatSessions, sessionsOf } from "~/lib/run-sessions";
 import { type RunLook, statusLook } from "~/lib/run-status";
 import {
   joinOf,
+  lastRoundOf,
   type RunVariant,
   variantCountOf,
   type VariantLine,
@@ -206,11 +207,18 @@ export function variantPartAt(
   return playsAVariant(after) ? "parent" : null;
 }
 
+export function failureOf({
+  status,
+  keepFailure,
+}: Pick<SubStep, "status" | "keepFailure">): string | null {
+  return status === "canceled" ? null : keepFailure;
+}
+
 function keepFailureOf(step: StepWithRuns): string | null {
-  return (
-    step.stepRuns.find((stepRun) => stepRun.keepFailure !== null)
-      ?.keepFailure ?? null
+  const failed = lastRoundOf(step).find(
+    (stepRun) => failureOf(stepRun) !== null,
   );
+  return failed?.keepFailure ?? null;
 }
 
 function pillOf(step: StepWithRuns): string | null {

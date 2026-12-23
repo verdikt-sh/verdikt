@@ -7,7 +7,7 @@ import type {
 } from "@repo/sdk";
 import { useNavigate } from "@tanstack/react-router";
 import { MessageSquare, ShieldQuestion } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import {
   useAnswerStep,
@@ -35,6 +35,7 @@ import {
   ChoiceCard,
   NotifyLine,
 } from "~/features/task-work/components/choice-card";
+import { messageText } from "~/lib/message-text";
 import { notifyFailure } from "~/lib/notify";
 import { stepLink } from "~/lib/step-link";
 
@@ -88,9 +89,54 @@ function SuspendedBadge() {
   return <Badge variant="hint">Suspended</Badge>;
 }
 
+function labelOf(field: AskField): string {
+  return field.label ?? field.name;
+}
+
 function placeholderOf(field: AskField): string {
-  const label = field.label ?? field.name;
-  return field.required ? label : `${label} (optional)`;
+  return `${labelOf(field)} ${field.required ? "*" : "(optional)"}`;
+}
+
+function AnswerButton({
+  label,
+  reason,
+  pending,
+  onSend,
+}: {
+  label: string;
+  reason: string | null;
+  pending: boolean;
+  onSend: () => void;
+}) {
+  const reasonId = useId();
+  return (
+    <>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            size="xs"
+            variant="outline"
+            type="button"
+            disabled={pending}
+            aria-disabled={reason === null ? undefined : true}
+            aria-describedby={reason === null ? undefined : reasonId}
+            aria-busy={pending ? true : undefined}
+            onClick={() => {
+              if (reason === null) onSend();
+            }}
+          >
+            {label}
+          </Button>
+        </TooltipTrigger>
+        {reason !== null && <TooltipContent>{reason}</TooltipContent>}
+      </Tooltip>
+      {reason !== null && (
+        <span id={reasonId} className="sr-only">
+          {reason}
+        </span>
+      )}
+    </>
+  );
 }
 
 function AskBanner({
@@ -104,9 +150,15 @@ function AskBanner({
 }) {
   const [filled, setFilled] = useState<Filled>({});
   const answer = useAnswerStep();
-  const complete = ask.fields.every(
-    (field) => !field.required || (filled[field.name] ?? "").trim() !== "",
+  const missing = ask.fields.filter(
+    (field) => field.required && (filled[field.name] ?? "").trim() === "",
   );
+  const reason =
+    missing.length === 0
+      ? null
+      : messageText("FLOW_STEP.FILL_FIRST", {
+          fields: missing.map(labelOf).join(", "),
+        });
   const send = (picked: string) => {
     const fields = Object.fromEntries(
       Object.entries(filled)
@@ -134,7 +186,7 @@ function AskBanner({
       onSubmit={(event) => {
         event.preventDefault();
         const [only] = ask.buttons;
-        if (ask.buttons.length === 1 && only !== undefined && complete) {
+        if (ask.buttons.length === 1 && only !== undefined && reason === null) {
           send(only);
         }
       }}
@@ -160,19 +212,15 @@ function AskBanner({
       ))}
       <div className="flex shrink-0 items-center gap-1.5">
         {ask.buttons.map((button) => (
-          <Button
+          <AnswerButton
             key={button}
-            size="xs"
-            variant="outline"
-            type="button"
-            disabled={!complete || answer.isPending}
-            aria-busy={answer.isPending ? true : undefined}
-            onClick={() => {
+            label={ask.continues ? CONTINUE_LABEL : button}
+            reason={reason}
+            pending={answer.isPending}
+            onSend={() => {
               send(button);
             }}
-          >
-            {ask.continues ? CONTINUE_LABEL : button}
-          </Button>
+          />
         ))}
       </div>
     </form>
@@ -188,11 +236,16 @@ function FieldInput({
   value: string;
   onChange: (value: string) => void;
 }) {
-  const label = field.label ?? field.name;
+  const label = labelOf(field);
   if (field.type === "choice") {
     return (
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger size="sm" aria-label={label} className="max-w-48">
+        <SelectTrigger
+          size="sm"
+          aria-label={label}
+          aria-required={field.required || undefined}
+          className="max-w-48"
+        >
           <SelectValue placeholder={placeholderOf(field)} />
         </SelectTrigger>
         <SelectContent position="popper" align="start">
@@ -208,6 +261,7 @@ function FieldInput({
   return (
     <Input
       aria-label={label}
+      aria-required={field.required || undefined}
       placeholder={placeholderOf(field)}
       className="h-7 w-64 min-w-24 shrink"
       value={value}

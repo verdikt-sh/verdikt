@@ -95,7 +95,7 @@ export class FlowRunViewService {
     const statuses = run.path().statuses();
     return {
       startedAt: run.startedAt.toISOString(),
-      base: run.source?.kind === "base" ? run.source.ref : null,
+      source: run.source,
       steps: run.snapshot.steps.map((step, index): StepWithRunsView => ({
         id: step.id,
         does: this.resolution.doesOf(step),
@@ -319,7 +319,7 @@ export class FlowRunViewService {
             agent,
             flow,
             stepCount,
-            minutes,
+            durationMs,
             rank,
             score,
             why,
@@ -329,7 +329,7 @@ export class FlowRunViewService {
             agent: isSessionStepKind(kind) ? this.agents.agentOf(agent) : null,
             flow,
             stepCount,
-            minutes,
+            durationMs,
             rank,
             score,
             why,

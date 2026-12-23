@@ -384,6 +384,46 @@ it("shows a suspended ask step with its question above, and says the run waits f
   expect(host.step).not.toHaveBeenCalled();
 });
 
+it("says the run waits for a variant under the choice card, and nothing of an approval", async () => {
+  host.runStep.mockResolvedValue({
+    run: {
+      ...RUN,
+      status: "suspended",
+      steps: RUN.steps.map((step, index) =>
+        index === 1
+          ? {
+              kind: "choose",
+              id: "pick",
+              question: "Which build goes on?",
+              transition: "goes-on",
+              status: "suspended",
+              round: 0,
+            }
+          : step,
+      ),
+      suspension: {
+        kind: "choice",
+        question: "Which build goes on?",
+        variants: [],
+        suggested: null,
+        reasons: [],
+        variantStep: true,
+        notify: null,
+      },
+    },
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  openStep({ tasks: [task()] });
+
+  expect(
+    await screen.findByText(
+      "The run waits for you to choose a variant before it goes on.",
+    ),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/approve/u)).not.toBeInTheDocument();
+});
+
 it("shows a choose step already answered with who kept which variant, rather than a page that is not found", async () => {
   host.runStep.mockResolvedValue({
     run: {

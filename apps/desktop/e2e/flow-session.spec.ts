@@ -937,7 +937,7 @@ test("the page of a task shows its run folded, unfolds into its steps with the r
     await page.keyboard.press("ArrowRight");
     await expect(unfold).toHaveAttribute("aria-expanded", "true");
     const steps = line.getByRole("list", { name: "Steps", exact: true });
-    await expect(line).toContainText("local version");
+    await expect(line).not.toContainText("working tree");
     await expect(steps.getByRole("listitem")).toHaveCount(3);
     await expect(steps).toContainText("Skipped");
     await expect(steps).toContainText("2 runs");

@@ -1,4 +1,5 @@
 import type {
+  StepRun,
   StepTarget,
   StepWithRuns,
   SubFlowRun,
@@ -34,8 +35,15 @@ const PART: Noun = { one: "part", other: "parts" };
 
 const BUDGET_REACHED = messageOf("FLOW_STEP.BUDGET_REACHED").text;
 
+export function lastRoundOf({
+  stepRuns,
+}: Pick<StepWithRuns, "stepRuns">): readonly StepRun[] {
+  const round = stepRuns.at(-1)?.round;
+  return stepRuns.filter((stepRun) => stepRun.round === round);
+}
+
 export function variantsOf(step: StepWithRuns): readonly RunVariant[] | null {
-  return step.stepRuns.at(0)?.variants ?? null;
+  return lastRoundOf(step).at(0)?.variants ?? null;
 }
 
 export function variantMarkOf(
@@ -127,7 +135,7 @@ export function variantLines(
 }
 
 export function joinOf(step: StepWithRuns): Join {
-  return step.stepRuns.at(0)?.join ?? null;
+  return lastRoundOf(step).at(0)?.join ?? null;
 }
 
 export function variantPlaying(step: StepWithRuns): string | null {
