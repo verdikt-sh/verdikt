@@ -81,7 +81,10 @@ function stepsOf(merge: RunMerge): JoinStep[] {
         ...steps,
         {
           title: `Then ${merge.next.id} runs`,
-          detail: `${merge.next.does}, the flow's next step`,
+          detail:
+            merge.next.does === merge.next.id
+              ? "the flow's next step"
+              : `${merge.next.does}, the flow's next step`,
         },
       ];
 }

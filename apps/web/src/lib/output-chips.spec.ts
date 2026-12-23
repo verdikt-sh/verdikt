@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   outputLabel,
   outputLink,
+  outputText,
   shownOutputsByTask,
   shownOutputsOf,
   stepOutputsOf,
@@ -69,10 +70,47 @@ describe("outputLabel", () => {
     ).toBe("Fixed it");
   });
 
+  it.each([
+    {
+      value: '[{"label":"a"},{"label":"b"},{"label":"c"}]',
+      label: "runs · 3 items",
+    },
+    { value: "[ 1 ]\n", label: "runs · 1 item" },
+    { value: "[]", label: "runs · 0 items" },
+    { value: '{"score":0.9,"why":"clear"}', label: "runs · 2 fields" },
+    { value: "[draft] first", label: "[draft] first" },
+    { value: "42", label: "42" },
+  ])(
+    "names a JSON output by its key and how much it holds: $label",
+    ({ value, label }) => {
+      expect(outputLabel(output({ key: "runs", value }))).toBe(label);
+    },
+  );
+
+  it("keeps the count of a JSON output whose key is long", () => {
+    expect(
+      outputLabel(output({ key: "k".repeat(60), value: "[1,2]" })),
+    ).toMatch(/^k+… · 2 items$/u);
+  });
+
   it("cuts a long text with an ellipsis", () => {
     expect(
       outputLabel(output({ key: "notes", value: "a".repeat(60) })),
     ).toHaveLength(32);
+  });
+});
+
+describe("outputText", () => {
+  it("lays a JSON value out over lines, and leaves any other text as it is", () => {
+    expect(outputText(output({ key: "runs", value: '[{"a":1}]' }))).toBe(
+      '[\n  {\n    "a": 1\n  }\n]',
+    );
+    expect(
+      outputText(output({ key: "notes", value: "[draft] one\ntwo" })),
+    ).toBe("[draft] one\ntwo");
+    expect(
+      outputText(output({ key: "file", type: "file", value: "[id]" })),
+    ).toBe("[id]");
   });
 });
 

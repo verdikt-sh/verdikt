@@ -15,6 +15,8 @@ type AttentionStep = SubStep & { sub?: SubFlowRun | null };
 type AttentionScope = {
   sessions: readonly Session[];
   on: boolean;
+  stop: TaskRun["stop"];
+  steps: readonly SubStep[];
 };
 
 export const NO_ATTENTION: RunAttention = {
@@ -31,15 +33,37 @@ export function scopeIn(
   { sessions, on }: AttentionScope,
   sub: SubFlowRun,
 ): AttentionScope {
-  return { sessions, on: on && runIsOn(sub) };
+  return {
+    sessions,
+    on: on && runIsOn(sub),
+    stop: sub.stop,
+    steps: sub.steps,
+  };
 }
 
-function stoppedOn(step: SubStep): boolean {
-  const variant = step.variants?.find(({ seq }) => seq === step.seq);
+function playedBeside(step: SubStep, other: SubStep): boolean {
   return (
-    step.status === "failed" ||
-    variant?.budgetReached === true ||
-    variant?.status === "failed"
+    other.stepId === step.stepId &&
+    other.round === step.round &&
+    (step.item !== null || step.variants !== null)
+  );
+}
+
+function wentPast(step: SubStep, steps: readonly SubStep[]): boolean {
+  return steps.some(
+    (other) => other.seq > step.seq && !playedBeside(step, other),
+  );
+}
+
+function stoppedOn(step: SubStep, { stop, steps }: AttentionScope): boolean {
+  if (wentPast(step, steps)) return false;
+  const variant = step.variants?.find(({ seq }) => seq === step.seq);
+  if (variant === undefined) return step.status === "failed";
+  return (
+    stop?.kind === "failed" &&
+    (step.status === "failed" ||
+      variant.budgetReached ||
+      variant.status === "failed")
   );
 }
 
@@ -60,7 +84,7 @@ function stepAttention(
   const { target, sub } = step;
   const own: RunAttention = {
     steps: step.status === "suspended" ? 1 : 0,
-    failed: on && stoppedOn(step),
+    failed: on && stoppedOn(step, scope),
     sessions:
       target.kind === "session"
         ? sessions.filter(({ id }) => id === target.sessionId)
@@ -82,11 +106,11 @@ export function groupAttention(parts: readonly RunAttention[]): RunAttention {
 }
 
 export function runsAttention(
-  runs: readonly Pick<TaskRun, "steps" | "status">[],
+  runs: readonly Pick<TaskRun, "steps" | "status" | "stop">[],
 ): StepsAttention {
   const { steps, failed } = summed(
     runs.map((run) =>
-      attentionOf({ sessions: [], on: runIsOn(run) }, run.steps),
+      attentionOf({ ...run, sessions: [], on: runIsOn(run) }, run.steps),
     ),
   );
   return { steps, failed };

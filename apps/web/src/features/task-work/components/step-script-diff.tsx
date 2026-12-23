@@ -1,6 +1,7 @@
 import type { ScriptDiff } from "@repo/sdk";
 
 import { ScriptLines } from "~/components/script-lines";
+import { Card } from "~/components/ui/card";
 import { messageOf } from "~/lib/messages";
 
 export function StepScriptDiff({
@@ -18,7 +19,9 @@ export function StepScriptDiff({
       <p className="text-destructive">
         {messageOf("FLOW_STEP.CHANGED", { path: `./${path}` }).text}
       </p>
-      <ScriptLines label={`./${path} changes`} content="" diff={diff} />
+      <Card tone="code" size="list" className="min-h-0">
+        <ScriptLines label={`./${path} changes`} content="" diff={diff} />
+      </Card>
     </section>
   );
 }

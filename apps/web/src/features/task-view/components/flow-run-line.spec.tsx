@@ -284,6 +284,24 @@ it("arrives folded, naming the flow, its current step and its place", async () =
   expect(screen.queryByRole("list", { name: "Steps" })).not.toBeInTheDocument();
 });
 
+it("says Answer on the button of a step that waits for an answer", async () => {
+  renderLine({
+    ...RUN,
+    status: "suspended",
+    steps: RUN.steps.map((step) =>
+      step.seq === 2 ? { ...step, status: "suspended" } : step,
+    ),
+  });
+
+  expect(await screen.findByRole("link", { name: "Answer" })).toHaveAttribute(
+    "href",
+    `/tasks/${TASK_ID}/runs/run-1/steps/2`,
+  );
+  expect(
+    screen.queryByRole("link", { name: "Open step" }),
+  ).not.toBeInTheDocument();
+});
+
 it("unfolds with a click and with →, and folds back with ←", async () => {
   renderLine();
   const button = await line();

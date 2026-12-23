@@ -18,6 +18,7 @@ import {
   PopoverContent,
 } from "~/components/ui/popover";
 import { useCopied } from "~/hooks/use-copied";
+import { useFold } from "~/hooks/use-fold";
 import { useNow } from "~/hooks/use-now";
 import { formatAge } from "~/lib/age";
 import { writeClipboard } from "~/lib/clipboard";
@@ -32,6 +33,7 @@ import {
   type OutputChipEntry,
   outputLabel,
   outputLink,
+  outputText,
 } from "~/lib/output-chips";
 
 const HOVER_OPEN_MS = 300;
@@ -180,6 +182,37 @@ function CopyValue({ value }: { value: string }) {
   );
 }
 
+function OutputText({ name, text }: { name: string; text: string }) {
+  const { setElement, unfolded, overflows, toggle } = useFold();
+  return (
+    <>
+      <pre
+        ref={setElement}
+        role={unfolded ? "region" : undefined}
+        aria-label={unfolded ? name : undefined}
+        tabIndex={unfolded ? 0 : undefined}
+        className={cn(
+          "font-mono text-detail-muted wrap-anywhere whitespace-pre-wrap",
+          unfolded ? "max-h-60 overflow-y-auto" : "line-clamp-6",
+        )}
+      >
+        {text}
+      </pre>
+      {overflows && (
+        <Button
+          variant="ghost"
+          size="xs"
+          aria-expanded={unfolded}
+          onClick={toggle}
+          className="-ml-2 self-start"
+        >
+          {unfolded ? "Show less" : "Show more"}
+        </Button>
+      )}
+    </>
+  );
+}
+
 function OutputDetail({
   entry,
   shown,
@@ -205,7 +238,7 @@ function OutputDetail({
             <Checks checks={shown.state.checks} />
           </p>
         )}
-        <p className="font-mono text-detail-muted break-all">{output.value}</p>
+        <OutputText name={output.key} text={outputText(output)} />
       </div>
       {shown.state !== null && shown.state.rows.length > 0 && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t pt-2 text-detail">

@@ -12,22 +12,15 @@ import { useState } from "react";
 import { useAnswerStep } from "~/api/flow.mutations";
 import { useTaskRuns } from "~/api/flow.queries";
 import { useVariantChanges } from "~/api/variant.queries";
+import { StopRunDialog } from "~/components/app-shell/stop-run-dialog";
 import { ChangeCounts } from "~/components/change-counts";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "~/components/ui/card";
 import { Label } from "~/components/ui/label";
 import { Progress } from "~/components/ui/progress";
 import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
 import { VariantDot } from "~/components/variant-dot";
-import { StopRunDialog } from "~/features/task-work/components/stop-run-dialog";
+import { StepCard } from "~/features/task-work/components/step-card";
 import { useShowInReader } from "~/hooks/use-show-in-reader";
 import { agentLabel } from "~/lib/agent";
 import { formatDayTime } from "~/lib/date-format";
@@ -157,59 +150,15 @@ export function ChoiceCard({
     );
   };
   return (
-    <div className="flex shrink-0 justify-center border-b px-4 py-6">
-      <Card
-        role="group"
-        aria-label="Choose a variant"
-        lift="raised"
-        className="w-full max-w-xl"
-      >
-        <CardHeader>
-          <CardTitle>
-            <span className="flex items-center gap-2">
-              <ListChecks aria-hidden="true" className="size-4 text-warning" />
-              {choice.question ?? DEFAULT_QUESTION}
-            </span>
-          </CardTitle>
-          <CardDescription>
-            {`Step ${stepId} of /${run.flowName}, run ${formatCount(run.round + 1)}`}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <RadioGroup
-            aria-label="Variants"
-            value={picked ?? ""}
-            onValueChange={setPicked}
-          >
-            {choice.variants.map((variant, index) => (
-              <VariantRow
-                key={variant.label}
-                taskId={taskId}
-                variant={variant}
-                look={{
-                  colour: colours[index] ?? null,
-                  suggested: variant.label === choice.suggested,
-                  budgetReached: reached.has(variant.label),
-                }}
-              />
-            ))}
-          </RadioGroup>
-          {choice.variantStep ? (
-            <p className="text-muted-foreground">
-              {keepingNoteOf(run.steps[run.stepIndex + 1] ?? null)}
-            </p>
-          ) : null}
-          {choice.reasons.length > 0 ? (
-            <ul aria-label="Why" className="text-muted-foreground">
-              {choice.reasons.map((reason) => (
-                <li key={reason}>{reason}</li>
-              ))}
-            </ul>
-          ) : null}
-        </CardContent>
-        <CardFooter className="flex flex-wrap items-center gap-2">
-          <NotifyLine choice={choice} />
-          <div className="ml-auto flex items-center gap-1.5">
+    <>
+      <StepCard
+        label="Choose a variant"
+        icon={ListChecks}
+        title={choice.question ?? DEFAULT_QUESTION}
+        description={`Step ${stepId} of /${run.flowName}, run ${formatCount(run.round + 1)}`}
+        notify={<NotifyLine choice={choice} />}
+        buttons={
+          <>
             <Button
               size="sm"
               variant="ghost"
@@ -231,9 +180,40 @@ export function ChoiceCard({
             >
               {picked === null ? "Keep" : `Keep ${picked}`}
             </Button>
-          </div>
-        </CardFooter>
-      </Card>
+          </>
+        }
+      >
+        <RadioGroup
+          aria-label="Variants"
+          value={picked ?? ""}
+          onValueChange={setPicked}
+        >
+          {choice.variants.map((variant, index) => (
+            <VariantRow
+              key={variant.label}
+              taskId={taskId}
+              variant={variant}
+              look={{
+                colour: colours[index] ?? null,
+                suggested: variant.label === choice.suggested,
+                budgetReached: reached.has(variant.label),
+              }}
+            />
+          ))}
+        </RadioGroup>
+        {choice.variantStep ? (
+          <p className="text-muted-foreground">
+            {keepingNoteOf(run.steps[run.stepIndex + 1] ?? null)}
+          </p>
+        ) : null}
+        {choice.reasons.length > 0 ? (
+          <ul aria-label="Why" className="text-muted-foreground">
+            {choice.reasons.map((reason) => (
+              <li key={reason}>{reason}</li>
+            ))}
+          </ul>
+        ) : null}
+      </StepCard>
       {stopping ? (
         <StopRunDialog
           taskId={taskId}
@@ -243,7 +223,7 @@ export function ChoiceCard({
           }}
         />
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -291,7 +271,7 @@ function VariantRow({
         className="mt-0.5"
       />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center gap-2">
           {colour === null ? null : <VariantDot colour={colour} />}
           <Label htmlFor={id}>{name}</Label>
           <span className="text-muted-foreground">
@@ -311,20 +291,20 @@ function VariantRow({
               Changes
             </Button>
           )}
-          {changes === null ? null : (
-            <span className="ml-auto">
-              <Changed changes={changes} />
-            </span>
-          )}
-          {variant.score === null ? null : (
-            <span className="flex w-32 items-center gap-2">
-              <Progress
-                value={filledOf(variant.score)}
-                aria-label={`Score of ${variant.label}`}
-              />
-              <span className="tabular-nums text-muted-foreground">
-                {formatScore(variant.score)}
-              </span>
+          {changes === null && variant.score === null ? null : (
+            <span className="ml-auto flex items-center gap-3">
+              {changes === null ? null : <Changed changes={changes} />}
+              {variant.score === null ? null : (
+                <span className="flex w-24 items-center gap-2">
+                  <Progress
+                    value={filledOf(variant.score)}
+                    aria-label={`Score of ${variant.label}`}
+                  />
+                  <span className="tabular-nums text-muted-foreground">
+                    {formatScore(variant.score)}
+                  </span>
+                </span>
+              )}
             </span>
           )}
         </span>

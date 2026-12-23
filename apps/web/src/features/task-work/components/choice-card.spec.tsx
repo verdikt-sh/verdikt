@@ -159,7 +159,6 @@ function taskRunOf(variants: RunVariant[]): TaskRun {
 
 function changesOf(over: Partial<VariantChanges>): VariantChanges {
   return {
-    ref: null,
     added: 0,
     removed: 0,
     files: [],

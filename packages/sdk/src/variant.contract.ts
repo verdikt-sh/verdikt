@@ -39,7 +39,6 @@ export const variantArtifactSchema = z.strictObject({
 });
 
 export const variantChangesSchema = z.strictObject({
-  ref: z.string().nullable(),
   added: z.number().int(),
   removed: z.number().int(),
   files: z.array(variantChangedFileSchema),

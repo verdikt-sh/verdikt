@@ -241,7 +241,7 @@ describe("the next step", () => {
     expect(nextStepOffered(flowRun({ done: true }))).toBe(false);
   });
 
-  it("reads a skill with its arguments, and a script by its path", () => {
+  it("reads a skill with its arguments, and a script by its name", () => {
     expect(
       stepLabel({
         kind: "skill",
@@ -263,7 +263,7 @@ describe("the next step", () => {
         status: null,
         round: 0,
       }),
-    ).toBe("./scripts/lint.sh");
+    ).toBe("lint");
   });
 });
 

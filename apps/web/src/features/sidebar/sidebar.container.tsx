@@ -6,7 +6,7 @@ import {
   useRouter,
   useSearch,
 } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent } from "react";
 
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
 import { useUnreadCommentsByTask } from "~/api/comment.queries";
@@ -19,18 +19,20 @@ import { useMissingWorktrees } from "~/api/worktree-presence.queries";
 import { useMoveTask } from "~/features/sidebar/api/task.mutations";
 import { ClaudeCodeMissingNotice } from "~/features/sidebar/components/claude-code-missing-notice";
 import { NewerReleaseNotice } from "~/features/sidebar/components/newer-release-notice";
+import { SidebarMenus } from "~/features/sidebar/components/sidebar-menus";
 import { SidebarNav } from "~/features/sidebar/components/sidebar-nav";
 import { TaskTree } from "~/features/sidebar/components/task-tree";
+import { phasesShown, withPhaseRows } from "~/features/sidebar/lib/phase-rows";
 import {
   heldRowKey,
   phaseRowKey,
   runRowHolding,
+  runAt,
   stepRowHolding,
   sessionRowKey,
   stepRowKey,
   taskRowKey,
 } from "~/features/sidebar/lib/row-keys";
-import { phasesShown, withPhaseRows } from "~/features/sidebar/lib/run-rows";
 import {
   targetOf,
   taskIsOpen,
@@ -48,17 +50,15 @@ import {
   useSidebarActions,
 } from "~/features/sidebar/stores/sidebar";
 import { useShownSpace } from "~/hooks/use-current-organisation";
-import { type FlowSubject, useFlowEntries } from "~/hooks/use-flow-entries";
-import { useMoveToOrganisation } from "~/hooks/use-move-to-organisation";
 import { useRunRowAction } from "~/hooks/use-row-actions";
 import { openSessionAgain } from "~/hooks/use-session-statuses";
 import { useOwnTaskId } from "~/hooks/use-task-on-screen";
 import { inSpace } from "~/lib/in-space";
-import { loadedCode, loadedComponent } from "~/lib/loaded-code";
 import { MESSAGES } from "~/lib/messages";
 import { notifySaveRefused } from "~/lib/notify";
-import { type RowTarget, rowActions, rowContextOf } from "~/lib/row-actions";
+import { rowActions, rowContextOf } from "~/lib/row-actions";
 import { askWake, keepWakeOf } from "~/lib/session-wake";
+import { graphLink } from "~/lib/task-view-search";
 import { focusTerminalOf } from "~/lib/terminal-focus";
 
 type OpenPlace = {
@@ -70,26 +70,6 @@ type OpenPlace = {
 };
 
 type SidebarContainerProps = { footer: ReactNode };
-
-const RowMenu = loadedComponent(
-  loadedCode(
-    () =>
-      import("~/features/sidebar/components/row-menu").then(
-        (module) => module.RowMenu,
-      ),
-    "row menu",
-  ),
-);
-
-function flowSubjectOf(target: RowTarget | null): FlowSubject | null {
-  if (target === null) {
-    return null;
-  }
-  return {
-    taskId: target.task.id,
-    sessionId: target.kind === "session" ? target.session.id : null,
-  };
-}
 
 function openRowOf({ taskId, sessionId, phase, step, newSession }: OpenPlace) {
   if (taskId === null) return null;
@@ -158,7 +138,6 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
   const selected = useSelectedRow();
   const menu = useRowMenu();
   const actions = useSidebarActions();
-  const [menuAsked, setMenuAsked] = useState(false);
   const agentLaunchBlock = useAgentLaunchBlock();
   const newerRelease = useNewerRelease();
   const navigate = useNavigate();
@@ -282,9 +261,6 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
 
   const targetAt = (key: string) =>
     tasks === undefined ? null : targetOf(tasks, key);
-  const menuTarget = menu === null ? null : targetAt(menu.key);
-  const moves = useMoveToOrganisation();
-  const flowEntries = useFlowEntries(flowSubjectOf(menuTarget), runs);
 
   const markUnread = (key: string): void => {
     const target = targetAt(key);
@@ -355,12 +331,15 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
             });
           }}
           onMarkUnread={markUnread}
+          onRunOpen={(taskId) => {
+            void navigate(graphLink(taskId, null));
+          }}
           onMenu={(point) => {
             const target = targetAt(point.key);
-            if (target === null || rowActions(target, rowContext).length === 0)
-              return;
-            setMenuAsked(true);
-            actions.openMenu(point);
+            const offered =
+              runAt(runs, point.key) !== null ||
+              (target !== null && rowActions(target, rowContext).length > 0);
+            if (offered) actions.openMenu(point);
           }}
           onOpen={(taskId) => {
             void navigate({
@@ -384,25 +363,12 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
           </p>
         )
       )}
-      {menuAsked && (
-        <RowMenu
-          menu={menu}
-          target={menuTarget}
-          actions={
-            menuTarget === null ? [] : rowActions(menuTarget, rowContext)
-          }
-          onRun={runRowAction}
-          onClose={actions.closeMenu}
-          moveTargets={
-            menuTarget === null ? [] : moves.targetsOf(menuTarget.task)
-          }
-          onMoveToOrganisation={(task, target) => {
-            moves.move(task.id, target);
-          }}
-          flowEntries={flowEntries.entries}
-          onFlowEntry={flowEntries.run}
-        />
-      )}
+      <SidebarMenus
+        targetAt={targetAt}
+        runs={runs}
+        rowContext={rowContext}
+        onRun={runRowAction}
+      />
       <div className="mt-auto flex shrink-0 flex-col">
         {newerRelease !== null && <NewerReleaseNotice release={newerRelease} />}
         {agentLaunchBlock !== null && <ClaudeCodeMissingNotice />}

@@ -13,13 +13,16 @@ import { stepPlace } from "~/lib/run-status";
 type RunRowProps = {
   row: Extract<TreeRow, { kind: "run" }>;
   selected: boolean;
+  menu: boolean;
   drop: "bottom" | null;
 };
 
-export function RunRow({ row, selected, drop }: RunRowProps) {
+export function RunRow({ row, selected, menu, drop }: RunRowProps) {
   const name = `/${row.run.flowName}`;
-  const place = stepPlace(row.run.stepIndex, row.run.stepCount);
   const look = runLook(row.run);
+  const place = look.over
+    ? look.label.toLowerCase()
+    : stepPlace(row.run.stepIndex, row.run.stepCount);
   const attention = useRowAttention(row.attention);
   return (
     <div
@@ -31,12 +34,14 @@ export function RunRow({ row, selected, drop }: RunRowProps) {
       aria-posinset={row.posInSet}
       aria-expanded={row.expanded}
       aria-selected={selected}
+      data-menu={menu || undefined}
       data-dim={row.taskOff || undefined}
       data-drop-after={drop === "bottom" || undefined}
-      className="group/row relative flex h-full cursor-pointer items-center gap-1 rounded-md pr-2 pl-4 text-row select-none hover:bg-sidebar-accent/60 aria-selected:bg-sidebar-accent aria-selected:text-sidebar-accent-foreground data-drop-after:after:absolute data-drop-after:after:inset-x-1 data-drop-after:after:-bottom-px data-drop-after:after:h-0.5 data-drop-after:after:rounded-full data-drop-after:after:bg-ring"
+      className="group/row relative flex h-full cursor-pointer items-center gap-1 rounded-md pr-2 pl-4 text-row select-none hover:bg-sidebar-accent/60 data-menu:bg-sidebar-accent/60 aria-selected:bg-sidebar-accent aria-selected:text-sidebar-accent-foreground data-drop-after:after:absolute data-drop-after:after:inset-x-1 data-drop-after:after:-bottom-px data-drop-after:after:h-0.5 data-drop-after:after:rounded-full data-drop-after:after:bg-ring"
     >
       <span
         data-chevron
+        data-testid="chevron"
         aria-hidden="true"
         className="relative z-10 flex size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground"
       >

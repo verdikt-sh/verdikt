@@ -13,8 +13,8 @@ import { expect, it, vi } from "vitest";
 import type { SessionRename } from "~/api/session-title.mutations";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { TaskTree } from "~/features/sidebar/components/task-tree";
+import { withPhaseRows } from "~/features/sidebar/lib/phase-rows";
 import { sessionRowKey, taskRowKey } from "~/features/sidebar/lib/row-keys";
-import { withPhaseRows } from "~/features/sidebar/lib/run-rows";
 import { toTreeRows } from "~/features/sidebar/lib/tree-rows";
 import type { RowMenuPoint } from "~/features/sidebar/stores/sidebar";
 
@@ -34,6 +34,7 @@ type TreeProps = {
   onTaskRename: (rename: RenameTaskInput) => void;
   onMenu: (point: RowMenuPoint) => void;
   onMarkUnread: (key: string) => void;
+  onRunOpen: (taskId: string) => void;
   onStepOpen: (place: StepPlace) => void;
   onPhaseOpen: (place: PhasePlace) => void;
   renamingAtStart: string | null;
@@ -118,6 +119,7 @@ function Tree({
   onTaskRename,
   onMenu,
   onMarkUnread,
+  onRunOpen,
   onStepOpen,
   onPhaseOpen,
   renamingAtStart,
@@ -153,6 +155,7 @@ function Tree({
       onSessionWake={onSessionWake}
       onSessionOpen={onSessionOpen}
       onSessionOpenAgain={onSessionOpenAgain}
+      onRunOpen={onRunOpen}
       onStepOpen={onStepOpen}
       onPhaseOpen={onPhaseOpen}
       onNavigate={(move) => {
@@ -189,6 +192,7 @@ async function renderTree(
   const onTaskRename = vi.fn<(rename: RenameTaskInput) => void>();
   const onMenu = vi.fn<(point: RowMenuPoint) => void>();
   const onMarkUnread = vi.fn<(key: string) => void>();
+  const onRunOpen = vi.fn<(taskId: string) => void>();
   const onStepOpen = vi.fn<(place: StepPlace) => void>();
   const onPhaseOpen = vi.fn<(place: PhasePlace) => void>();
   const rootRoute = createRootRoute({
@@ -205,6 +209,7 @@ async function renderTree(
           onTaskRename={onTaskRename}
           onMenu={onMenu}
           onMarkUnread={onMarkUnread}
+          onRunOpen={onRunOpen}
           onStepOpen={onStepOpen}
           onPhaseOpen={onPhaseOpen}
           renamingAtStart={renamingAtStart}
@@ -236,6 +241,7 @@ async function renderTree(
     onTaskRename,
     onMenu,
     onMarkUnread,
+    onRunOpen,
     onStepOpen,
     onPhaseOpen,
     tree,
@@ -397,8 +403,8 @@ it("nests the variants of a step under its line, and opens a variant that was no
   expect(group).toHaveAttribute("aria-level", "3");
   expect(within(group).getByText("careful kept")).toBeVisible();
   expect(
-    within(group).getByRole("img", { name: "Step failed" }),
-  ).toBeInTheDocument();
+    within(group).queryByRole("img", { name: "Step failed" }),
+  ).not.toBeInTheDocument();
   const kept = screen.getByRole("treeitem", {
     name: "careful, try-careful worktree, kept",
   });
@@ -425,6 +431,49 @@ it("nests the variants of a step under its line, and opens a variant that was no
     runId: RUN,
     seq: 1,
   });
+});
+
+it("folds a flow with its chevron alone, and opens the task on its name, with a click or Enter", async () => {
+  withRoomForRows();
+  const { onRunOpen, onMenu, tree } = await renderTree(null, [subFlowRun()]);
+  fireEvent.keyDown(tree, { key: "ArrowDown" });
+  fireEvent.keyDown(tree, { key: "ArrowRight" });
+  const flow = screen.getByRole("treeitem", { name: /^Flow \/ship/u });
+  const chevron = within(flow).getByTestId("chevron");
+
+  fireEvent.click(chevron);
+  expect(flow).toHaveAttribute("aria-expanded", "false");
+  expect(onRunOpen).not.toHaveBeenCalled();
+  fireEvent.click(chevron);
+  expect(flow).toHaveAttribute("aria-expanded", "true");
+
+  fireEvent.click(within(flow).getByText("/ship"));
+  expect(flow).toHaveAttribute("aria-expanded", "true");
+  expect(onRunOpen).toHaveBeenCalledExactlyOnceWith(FIRST);
+  fireEvent.keyDown(tree, { key: "Enter" });
+  expect(onRunOpen).toHaveBeenCalledTimes(2);
+
+  fireEvent.contextMenu(flow, { clientX: 12, clientY: 34 });
+  expect(onMenu).toHaveBeenCalledExactlyOnceWith({
+    key: `run:${FIRST}/${RUN}`,
+    x: 12,
+    y: 34,
+  });
+});
+
+it.each([
+  ["success", "done"],
+  ["canceled", "canceled"],
+  ["running", "step 1 of 1"],
+] as const)("says where a %s flow is: %s", async (status, place) => {
+  withRoomForRows();
+  const { tree } = await renderTree(null, [{ ...subFlowRun(), status }]);
+  fireEvent.keyDown(tree, { key: "ArrowDown" });
+  fireEvent.keyDown(tree, { key: "ArrowRight" });
+
+  expect(
+    screen.getByRole("treeitem", { name: `Flow /ship ${place}` }),
+  ).toBeInTheDocument();
 });
 
 function subFlowRun(): TaskRun {

@@ -3,8 +3,8 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { Ellipsis, FastForward, Lock, Workflow } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
-import { usePauseRun } from "~/api/flow.mutations";
 import { useFlowRunAt, useStepsOfRun, useTaskRuns } from "~/api/flow.queries";
+import { StopRunDialog } from "~/components/app-shell/stop-run-dialog";
 import { FlowEntryItems } from "~/components/flow-entry-items";
 import { RestartRunDialog } from "~/components/restart-run-dialog";
 import { Badge } from "~/components/ui/badge";
@@ -31,15 +31,15 @@ import {
   RunAgainDialogs,
   RunAgainItems,
 } from "~/features/task-work/components/run-again-menu";
-import { StopRunDialog } from "~/features/task-work/components/stop-run-dialog";
 import {
   stepCountOf,
   SubStepHeading,
 } from "~/features/task-work/components/sub-step-heading";
-import { SuspendedStepBanner } from "~/features/task-work/components/suspended-step-banner";
+import { SuspendedStep } from "~/features/task-work/components/suspended-step";
 import { WaitingSubFlowBanner } from "~/features/task-work/components/waiting-sub-flow-banner";
 import { useFollowsTheNextStep } from "~/features/task-work/hooks/use-follows-the-next-step";
 import { useAdvanceFlow } from "~/hooks/use-advance-flow";
+import { usePauseFlow } from "~/hooks/use-pause-flow";
 import { useRestartFrom } from "~/hooks/use-restart-from";
 import { useResumeFlow } from "~/hooks/use-resume-flow";
 import { useRunAgainFrom } from "~/hooks/use-run-again-from";
@@ -55,7 +55,6 @@ import {
 } from "~/lib/flow-entries";
 import { shortSourceOf } from "~/lib/flow-launch-from";
 import { formatCount } from "~/lib/format";
-import { notifyFailure } from "~/lib/notify";
 import {
   againOffered,
   pauseOffered,
@@ -66,6 +65,7 @@ import {
   stepName,
   stopOffered,
 } from "~/lib/run-control";
+import { statusLook } from "~/lib/run-status";
 import { stepLink } from "~/lib/step-link";
 import { stepLines, stepState } from "~/lib/step-runs";
 import { graphLink } from "~/lib/task-view-search";
@@ -133,7 +133,7 @@ export function FlowStrip({
   const current = run.steps[run.stepIndex];
   return (
     <>
-      <SuspendedStepBanner taskId={taskId} run={run} />
+      <SuspendedStep taskId={taskId} run={run} />
       <section
         aria-label="Flow"
         className="flex h-header-row shrink-0 items-center gap-3 border-b px-4 text-row"
@@ -191,7 +191,7 @@ function FlowRunMenu({
   const [restartAt, setRestartAt] = useState<number | null>(null);
   const restartFrom = useRestartFrom(taskId);
   const [stopping, setStopping] = useState(false);
-  const pause = usePauseRun();
+  const pause = usePauseFlow();
   const resumeFlow = useResumeFlow(taskId);
   const played = restartOffered(run.status) ? playedSteps(run) : [];
   const [again, setAgain] = useState<"ab" | "modified" | null>(null);
@@ -220,16 +220,7 @@ function FlowRunMenu({
           {pauseOffered(run) ? (
             <DropdownMenuItem
               onSelect={() => {
-                void pause.mutateAsync({ runId: run.runId }).then(
-                  ({ handled }) => {
-                    if (!handled) {
-                      notifyFailure(null, "FLOW.RUN_NOT_PAUSED");
-                    }
-                  },
-                  (error: unknown) => {
-                    notifyFailure(error, "FLOW.RUN_NOT_PAUSED");
-                  },
-                );
+                pause(run.runId);
               }}
             >
               Pause flow
@@ -369,17 +360,19 @@ function FlowProgress({
 }) {
   const next = upcomingStepOf(run);
   const position = <StepPosition taskId={taskId} run={run} />;
-  const goesOn = run.steps[run.stepIndex]?.transition === "goes-on";
+  const current = run.steps[run.stepIndex];
+  const goesOn =
+    current?.transition === "goes-on" &&
+    current.status === "running" &&
+    !run.paused;
   if (run.status === "failed" || retryOffered(run)) {
-    return (
-      <>
-        {position}
-        {goesOn ? <GoesOnByItself /> : null}
-      </>
-    );
+    return position;
   }
   if (run.done && run.suspension === null) {
-    return <span className="shrink-0 text-muted-foreground">Done</span>;
+    const { label } = statusLook(
+      run.status === "canceled" ? "canceled" : "success",
+    );
+    return <span className="shrink-0 text-muted-foreground">{label}</span>;
   }
   if (run.stop !== null || run.suspension !== null) {
     return position;

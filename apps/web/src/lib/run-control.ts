@@ -18,32 +18,36 @@ export type RestartPlan = {
   confirm: string;
 };
 
+type RunControlled = Pick<FlowRun, "status" | "stop" | "paused"> & {
+  parent?: FlowRun["parent"];
+};
+
 function isOver(status: RunStatus): boolean {
   return statusLook(status).over;
 }
 
-export function retryOffered(flow: FlowRun): boolean {
+export function retryOffered(flow: RunControlled): boolean {
   return flow.stop?.kind === "failed" || flow.status === "interrupted";
 }
 
-export function skipOffered(flow: FlowRun): boolean {
+export function skipOffered(flow: RunControlled): boolean {
   return retryOffered(flow) || flow.stop?.kind === "needs";
 }
 
-export function pauseOffered(flow: FlowRun): boolean {
+export function pauseOffered(flow: RunControlled): boolean {
   return !isOver(flow.status) && !flow.paused && !skipOffered(flow);
 }
 
-export function resumeOffered(flow: FlowRun): boolean {
+export function resumeOffered(flow: RunControlled): boolean {
   return flow.paused;
 }
 
-export function stopOffered(flow: FlowRun): boolean {
+export function stopOffered(flow: RunControlled): boolean {
   return !isOver(flow.status);
 }
 
-export function againOffered(flow: FlowRun): boolean {
-  return isOver(flow.status) && flow.parent === null;
+export function againOffered(flow: RunControlled): boolean {
+  return isOver(flow.status) && (flow.parent ?? null) === null;
 }
 
 export function restartOffered(status: RunStatus): boolean {
@@ -60,7 +64,7 @@ export function playedSteps(
 
 export function stepName(step: FlowRunStep): string {
   if (step.kind === "workflow") {
-    return step.workflow;
+    return `workflow ${step.workflow}`;
   }
   return step.kind === "skill" ? step.skill : step.id;
 }

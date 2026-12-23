@@ -374,7 +374,9 @@ export function FlowRunLine({
         )}
         {summary.open !== null && (
           <Button asChild variant="outline" size="sm">
-            <Link {...stepLink(taskId, summary.open)}>Open step</Link>
+            <Link {...stepLink(taskId, summary.open)}>
+              {summary.answers ? "Answer" : "Open step"}
+            </Link>
           </Button>
         )}
       </div>

@@ -59,14 +59,8 @@ export function flowStepLabel(step: string, flowName: string): string {
 }
 
 export function stepLabel(step: FlowRunStep): string {
-  if (step.kind === "script") {
-    return `./${step.path}`;
-  }
-  if (step.kind === "ask") {
-    return step.question;
-  }
-  if (step.kind === "choose") {
-    return step.question ?? step.id;
+  if (step.kind === "script" || step.kind === "ask" || step.kind === "choose") {
+    return step.id;
   }
   if (step.kind === "merge") {
     return MERGE_ALL_PARTS;

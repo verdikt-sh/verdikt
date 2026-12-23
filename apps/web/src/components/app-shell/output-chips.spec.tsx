@@ -56,6 +56,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -151,6 +152,45 @@ it("shows an output without refresh: as its value, never asking for a state", ()
     "notes: Fixed it",
   );
   expect(host.refreshOutput).not.toHaveBeenCalled();
+});
+
+it("shows six lines of a long JSON output, laid out, then all of it to scroll", async () => {
+  const user = userEvent.setup();
+  vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(400);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(96);
+  const chips = showChips([
+    entry("runs", {
+      type: "text",
+      value: '[{"a":1},{"a":2}]',
+      refresh: null,
+    }),
+  ]);
+
+  await user.click(
+    within(chips).getByRole("button", { name: /runs · 2 items$/u }),
+  );
+  const detail = await screen.findByRole("dialog");
+  const text = within(detail).getByText(/"a": 1/u);
+  expect(text).toHaveClass("line-clamp-6");
+
+  await user.click(within(detail).getByRole("button", { name: "Show more" }));
+  expect(within(detail).getByRole("region", { name: "runs" })).toHaveClass(
+    "overflow-y-auto",
+  );
+  expect(
+    within(detail).getByRole("button", { name: "Show less" }),
+  ).toBeVisible();
+});
+
+it("offers no Show more on an output that fits", async () => {
+  const chips = showChips([
+    entry("notes", { type: "text", value: "Ready", refresh: null }),
+  ]);
+  await userEvent.setup().click(within(chips).getByRole("button"));
+  const detail = await screen.findByRole("dialog");
+  expect(
+    within(detail).queryByRole("button", { name: "Show more" }),
+  ).not.toBeInTheDocument();
 });
 
 it("folds the outputs past the limit behind a +N button", async () => {

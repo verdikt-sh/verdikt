@@ -969,6 +969,59 @@ describe("FlowResolutionDomainService", () => {
     );
   });
 
+  it("names a script, a question and a choice by their step, and a workflow by its name", () => {
+    const frozen = {
+      level: "project" as const,
+      path: "scripts/check.sh",
+      root: "/repo/.verdikt",
+      fingerprint: "h1",
+      content: "exit 0",
+    };
+    const shared = {
+      transition: "goes-on" as const,
+      foreach: null,
+      route: null,
+      notify: null,
+    };
+
+    expect(
+      [
+        {
+          ...shared,
+          kind: "script" as const,
+          id: "check",
+          script: frozen,
+          confirm: false,
+          variantStep: null,
+          timeoutMs: 600_000,
+          outputs: null,
+          secrets: [],
+        },
+        {
+          ...shared,
+          kind: "ask" as const,
+          id: "review",
+          question: "Good?",
+          fields: [],
+          outputs: null,
+        },
+        {
+          ...shared,
+          kind: "workflow" as const,
+          id: "deep",
+          workflow: "ship-deep",
+          script: frozen,
+          args: null,
+          agent: null,
+          model: "opus",
+          effort: "medium" as const,
+          variantStep: null,
+          outputs: [],
+        },
+      ].map((step) => resolution.doesOf(step)),
+    ).toEqual(["check", "review", "workflow ship-deep"]);
+  });
+
   describe("the MCP servers a skill step gets", () => {
     const linear: McpServer = {
       kind: "remote",

@@ -172,8 +172,15 @@ export class FlowResolutionDomainService {
   ) {}
 
   public doesOf(step: SnapshotStep): string {
-    return step.kind === "script"
-      ? step.script.path
+    if (
+      step.kind === "script" ||
+      step.kind === "ask" ||
+      step.kind === "choose"
+    ) {
+      return step.id;
+    }
+    return step.kind === "workflow"
+      ? `workflow ${step.workflow}`
       : this.snapshotLabelOf(step);
   }
 

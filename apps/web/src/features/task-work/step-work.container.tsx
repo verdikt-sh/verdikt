@@ -29,6 +29,7 @@ import { stepLink } from "~/lib/step-link";
 import { leftVariantAt, mergeAt, variantPartAt } from "~/lib/step-runs";
 
 type ScriptStep = Extract<FlowRunStep, { kind: "script" }>;
+type NeverRan = "FLOW_STEP.STOPPED" | "FLOW_STEP.NEVER_RAN";
 type SubFlowStep = Extract<FlowRunStep, { kind: "flow" }>;
 
 const SUSPENDED_MESSAGES = {
@@ -135,6 +136,7 @@ export function StepWorkContainer() {
   if (task === undefined || run === undefined || step === undefined) {
     return <NotFound />;
   }
+  const neverAnswered = step.status === "canceled" && run.answer === null;
   if (
     run.suspension !== null ||
     step.kind === "ask" ||
@@ -147,7 +149,11 @@ export function StepWorkContainer() {
         runId={params.runId}
         seq={seq}
         step={step}
-        message={suspendedMessageOf(run.suspension)}
+        message={
+          neverAnswered
+            ? MESSAGES["FLOW_STEP.STOPPED"].text
+            : suspendedMessageOf(run.suspension)
+        }
       />
     );
   }
@@ -158,6 +164,7 @@ export function StepWorkContainer() {
       seq={seq}
       step={step}
       merge={mergeAt(runs, { runId: params.runId, seq })}
+      neverAnswered={neverAnswered}
     />
   );
 }
@@ -168,12 +175,14 @@ function RunStepWork({
   seq,
   step,
   merge,
+  neverAnswered,
 }: {
   task: { id: string; title: string };
   runId: string;
   seq: number;
   step: FlowRunStep;
   merge: ReturnType<typeof mergeAt>;
+  neverAnswered: boolean;
 }) {
   if (step.kind === "flow") {
     return (
@@ -227,6 +236,7 @@ function RunStepWork({
       runId={runId}
       seq={seq}
       step={step}
+      neverRan={neverAnswered ? "FLOW_STEP.STOPPED" : "FLOW_STEP.NEVER_RAN"}
     />
   );
 }
@@ -237,12 +247,14 @@ function StepWork({
   runId,
   seq,
   step,
+  neverRan,
 }: {
   taskId: string;
   taskTitle: string;
   runId: string;
   seq: number;
   step: ScriptStep;
+  neverRan: NeverRan;
 }) {
   const { script, loading, failed } = useStepScriptRun(runId, seq);
   return (
@@ -264,7 +276,9 @@ function StepWork({
           script={script}
           loading={loading}
           failed={failed}
-          neverRan={step.status !== null && step.status !== "running"}
+          neverRan={
+            step.status === null || step.status === "running" ? null : neverRan
+          }
         />
       </section>
     </>
@@ -365,7 +379,7 @@ function StepScriptBody({
   script: StepScriptRun | null;
   loading: boolean;
   failed: boolean;
-  neverRan: boolean;
+  neverRan: NeverRan | null;
 }) {
   if (script !== null) {
     return <StepScriptArea script={script} />;
@@ -373,8 +387,8 @@ function StepScriptBody({
   if (failed) {
     return <WorkLine>{MESSAGES["FLOW_STEP.NOT_LOADED"].text}</WorkLine>;
   }
-  return !loading && neverRan ? (
-    <WorkLine>{MESSAGES["FLOW_STEP.NEVER_RAN"].text}</WorkLine>
+  return !loading && neverRan !== null ? (
+    <WorkLine>{MESSAGES[neverRan].text}</WorkLine>
   ) : (
     <LoadingIndicator />
   );

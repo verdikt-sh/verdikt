@@ -88,7 +88,7 @@ export const FLOW_STEP_MESSAGES = {
   "FLOW_STEP.INTERRUPTED": {
     text: "Verdikt stopped while this step ran.",
   },
-  "FLOW_STEP.STOPPED": { text: "Stopped when the task turned off." },
+  "FLOW_STEP.STOPPED": { text: "Stopped before it ended." },
   "FLOW_STEP.BUDGET": {
     text: "Stopped when this variant reached its budget; the run went on.",
   },
@@ -125,10 +125,10 @@ export const FLOW_STEP_MESSAGES = {
     text: "The other runs of this step could not be loaded.",
   },
   "FLOW_STEP.LIMIT_ONCE": {
-    text: "Went back to {target} 1 time, as many as its max: allows",
+    text: "Went back to {target} 1 time, the most this flow allows",
   },
   "FLOW_STEP.LIMIT": {
-    text: "Went back to {target} {max} times, as many as its max: allows",
+    text: "Went back to {target} {max} times, the most this flow allows",
   },
   "FLOW_STEP.NO_ANSWER": { text: "Step {step} gave no answer" },
   "FLOW_STEP.UNLISTED_ANSWER": {

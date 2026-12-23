@@ -43,6 +43,7 @@ type TaskTreeProps = {
   onSessionWake: (place: SessionPlace) => void;
   onSessionOpen: (place: SessionPlace) => void;
   onSessionOpenAgain: (sessionId: string) => void;
+  onRunOpen: (taskId: string) => void;
   onStepOpen: (place: StepPlace) => void;
   onPhaseOpen: (place: PhasePlace) => void;
   onOpen: (taskId: string) => void;
@@ -85,9 +86,10 @@ function keepFocusOnMenuPress(event: React.MouseEvent<HTMLDivElement>): void {
 
 function folds(
   row: TreeRow,
-): row is Extract<TreeRow, { kind: "step" | "session" }> {
+): row is Extract<TreeRow, { kind: "run" | "step" | "session" }> {
   return (
-    (row.kind === "step" || row.kind === "session") && row.expanded !== null
+    row.kind === "run" ||
+    ((row.kind === "step" || row.kind === "session") && row.expanded !== null)
   );
 }
 
@@ -112,6 +114,7 @@ export function TaskTree({
   onSessionWake,
   onSessionOpen,
   onSessionOpenAgain,
+  onRunOpen,
   onStepOpen,
   onPhaseOpen,
   onOpen,
@@ -179,8 +182,9 @@ export function TaskTree({
       row.kind === "new-session"
     ) {
       onNavigate({ selected: row.key, expand: null, collapse: null });
-    } else if (row.kind === "run" && row.expanded) {
-      onNavigate(toggleTask(row, { selected: active, rows }));
+    } else if (row.kind === "run") {
+      onNavigate({ selected: row.key, expand: null, collapse: null });
+      onRunOpen(row.taskId);
     } else if (onChevron(event.target)) {
       onNavigate(toggleTask(row, { selected: active, rows }));
     } else {
@@ -198,7 +202,8 @@ export function TaskTree({
     if (inField(event.target)) return;
     event.preventDefault();
     const row = rowAt(event.target);
-    if (row?.kind !== "task" && row?.kind !== "session") return;
+    if (row?.kind !== "task" && row?.kind !== "session" && row?.kind !== "run")
+      return;
     onMenu({ key: row.key, x: event.clientX, y: event.clientY });
   };
 
@@ -230,7 +235,7 @@ export function TaskTree({
         return;
       }
       if (row?.kind === "run") {
-        onNavigate(toggleTask(row, { selected: active, rows }));
+        onRunOpen(row.taskId);
         return;
       }
       if (row?.kind === "step") {
@@ -361,6 +366,7 @@ export function TaskTree({
           <RunRow
             row={row}
             selected={row.key === active}
+            menu={row.key === menu}
             drop={edge === "bottom" ? edge : null}
           />
         );

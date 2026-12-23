@@ -491,6 +491,46 @@ it("shows a script step waiting for approval without reading a script run it has
   expect(host.step).not.toHaveBeenCalled();
 });
 
+it.each([
+  ["a script waiting for approval", null],
+  [
+    "a question",
+    {
+      kind: "ask" as const,
+      id: "ask",
+      question: "Ship it?",
+      transition: "goes-on" as const,
+      status: "canceled" as const,
+      round: 0,
+    },
+  ],
+])(
+  "says %s stopped before it ended when its flow is stopped by hand",
+  async (_name, asked) => {
+    host.runStep.mockResolvedValue({
+      run: {
+        ...RUN,
+        status: "canceled",
+        done: true,
+        steps: RUN.steps.map((step, index) =>
+          index === 1 ? (asked ?? { ...step, status: "canceled" }) : step,
+        ),
+      },
+      seq: 1,
+      taskId: TASK_ID,
+    });
+    host.step.mockResolvedValue(null);
+    openStep({ tasks: [task()] });
+
+    expect(
+      await screen.findByText("Stopped before it ended."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Flow" })).toHaveTextContent(
+      "Canceled",
+    );
+  },
+);
+
 it("says a script step rejected before it ran ended its run, rather than loading a script run that never comes", async () => {
   host.runStep.mockResolvedValue({
     run: {
@@ -499,6 +539,15 @@ it("says a script step rejected before it ran ended its run, rather than loading
       steps: RUN.steps.map((step, index) =>
         index === 1 ? { ...step, status: "canceled" } : step,
       ),
+      answer: {
+        kind: "person",
+        by: null,
+        via: null,
+        note: null,
+        script: null,
+        choice: "rejected",
+        at: "2026-12-19T10:00:00.000Z",
+      },
     },
     seq: 1,
     taskId: TASK_ID,

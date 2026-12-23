@@ -1454,7 +1454,7 @@ describe("FlowService", () => {
         { lane: "api", outcome: "merged", paths: [], hunks: 0 },
         { lane: "web", outcome: "merged", paths: [], hunks: 0 },
       ],
-      next: { id: "check", does: "scripts/try.sh" },
+      next: { id: "check", does: "check" },
       failure: null,
       resolve: { model: "sonnet", effort: "medium", always: false },
       agent: null,

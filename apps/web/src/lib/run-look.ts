@@ -80,6 +80,12 @@ export function runLook(run: RunShown): RunLook {
   return waiting?.look ?? statusLook(run.status);
 }
 
+export function resumableRunOf(
+  run: RunShown & Pick<TaskRun, "runId">,
+): string | null {
+  return pausedRunOf(run) ?? (run.paused ? run.runId : null);
+}
+
 export function pausedRunOf(
   run: RunShown & Pick<TaskRun, "runId">,
 ): string | null {

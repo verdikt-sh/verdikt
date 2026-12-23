@@ -8,6 +8,7 @@ import type {
 } from "@repo/sdk";
 import { describe, expect, it } from "vitest";
 
+import { phasesShown, withPhaseRows } from "~/features/sidebar/lib/phase-rows";
 import {
   phaseRowKey,
   runRowHolding,
@@ -17,7 +18,6 @@ import {
   stepRowKey,
   taskRowKey,
 } from "~/features/sidebar/lib/row-keys";
-import { phasesShown, withPhaseRows } from "~/features/sidebar/lib/run-rows";
 import {
   moveSelection,
   toggleTask,
@@ -547,6 +547,13 @@ function waitingSub(status: TaskRunStep["status"] = "suspended") {
   };
 }
 
+function rowsWith(steps: TaskRunStep[]) {
+  return toTreeRows([flowTask], {
+    expanded: new Set(),
+    runs: [run(null, { steps })],
+  });
+}
+
 function attentionAt(rows: readonly TreeRow[], key: string) {
   const row = rowOf(rows, key);
   if (row?.kind === "task") return row.steps;
@@ -627,7 +634,27 @@ describe("a step that needs you deep in a run", () => {
     expect(attentionAt(over, RUN)).toMatchObject({ failed: false });
   });
 
-  it("marks a variant stopped at its budget like a failure", () => {
+  it("marks nothing for a failure the run went past", () => {
+    const check = {
+      ...finalStep(null),
+      stepId: "check",
+      status: "failed" as const,
+    };
+    const fix = {
+      ...finalStep(null),
+      seq: check.seq + 1,
+      stepId: "fix",
+      status: "running" as const,
+    };
+    expect(attentionAt(rowsWith([check]), "task:f")).toMatchObject({
+      failed: true,
+    });
+    expect(attentionAt(rowsWith([check, fix]), "task:f")).toMatchObject({
+      failed: false,
+    });
+  });
+
+  it("marks a variant stopped at its budget like a failure, once its run stands still on it", () => {
     const step = {
       ...finalStep(null),
       stepId: "try",
@@ -635,16 +662,19 @@ describe("a step that needs you deep in a run", () => {
     };
     const [, row] = toTreeRows([flowTask], {
       expanded: new Set(),
-      runs: [run(null, { steps: [step] })],
+      runs: [run(null, { steps: [step], stop: { kind: "failed" } })],
     });
 
     expect(row).toMatchObject({ steps: { failed: true } });
   });
 
-  it("marks the variant that failed or reached its budget and the line of its step, never the variants beside it", () => {
+  it("marks the variant that failed or reached its budget and the line of its step once the run stands still on them, never the variants beside it nor one set aside", () => {
     const deep = { ...careful, label: "deep", rank: 2, seq: 2 };
     const terse = { ...careful, label: "terse", rank: 3, seq: 3 };
-    const marksOf = (over: Partial<typeof deep>) => {
+    const marksOf = (
+      over: Partial<typeof deep>,
+      stop: TaskRun["stop"] = { kind: "failed" },
+    ) => {
       const variants = [careful, { ...deep, ...over }, terse];
       const steps = [1, 2, 3].map((seq) => ({
         ...finalStep(null),
@@ -653,7 +683,10 @@ describe("a step that needs you deep in a run", () => {
         target: { kind: "step" as const, runId: "r", seq },
         variants,
       }));
-      return toTreeRows([flowTask], { expanded, runs: [run(null, { steps })] })
+      return toTreeRows([flowTask], {
+        expanded,
+        runs: [run(null, { steps, stop })],
+      })
         .filter((row) => row.kind === "variants" || row.kind === "variant")
         .map(({ label, attention }) => ({ label, failed: attention.failed }));
     };
@@ -667,6 +700,9 @@ describe("a step that needs you deep in a run", () => {
     expect(marksOf({ budgetReached: true })).toEqual(marked);
     expect(marksOf({ status: "failed" })).toEqual(marked);
     expect(marksOf({}).filter(({ failed }) => failed)).toEqual([]);
+    expect(
+      marksOf({ status: "failed" }, null).filter(({ failed }) => failed),
+    ).toEqual([]);
   });
 
   it("marks the line of a step none of whose variants could start", () => {
