@@ -78,9 +78,11 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         rollUp(NINE, "a"),
         rollUpOf({ hour: TEN, subjectId: "a", minutes: 20 }),
       ]);
-      expect(await rollUps.findLatest()).toEqual(
+      expect(await rollUps.findLatestBefore(ELEVEN)).toEqual(
         rollUpOf({ hour: TEN, subjectId: "a", minutes: 20 }),
       );
+      expect(await rollUps.findLatestBefore(TEN)).toEqual(rollUp(NINE, "a"));
+      expect(await rollUps.findLatestBefore(NINE)).toBeNull();
       expect(await rollUps.getById(rollUp(NINE, "a").id)).toEqual(
         rollUp(NINE, "a"),
       );

@@ -93,4 +93,37 @@ describe("SecretChannel", () => {
     await expect(channel.decrypt("c2VhbGVk")).resolves.toBeNull();
     expect(sent).toHaveLength(1);
   });
+
+  it("leaves no timer behind once answered or once the parent is lost, and keeps no process alive for one", async () => {
+    const waits = vi.spyOn(globalThis, "setTimeout");
+    const answered = channel.encrypt("a");
+    const lost = channel.encrypt("b");
+    const timers = waits.mock.results.map(
+      ({ value }) => value as NodeJS.Timeout,
+    );
+    expect(timers.map((timer) => timer.hasRef())).toEqual([false, false]);
+
+    answer(0, "sealed");
+    expect(vi.getTimerCount()).toBe(1);
+    channel.parentLost();
+
+    expect(vi.getTimerCount()).toBe(0);
+    await expect(answered).resolves.toBe("sealed");
+    await expect(lost).resolves.toBeNull();
+    waits.mockRestore();
+  });
+
+  it("reports an answer that comes after its time was up, or after the parent was lost", async () => {
+    const late = channel.encrypt("a");
+    await vi.advanceTimersByTimeAsync(1000);
+    answer(0, "sealed");
+    await expect(late).resolves.toBeNull();
+
+    const lost = channel.encrypt("b");
+    channel.parentLost();
+    answer(1, "sealed");
+    await expect(lost).resolves.toBeNull();
+
+    expect(unknown).toBe(2);
+  });
 });

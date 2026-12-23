@@ -211,4 +211,42 @@ describe("a synced row, from the pushed arguments to the pulled change", () => {
       row: { ...commentArgs, owner: OWNER },
     });
   });
+
+  it("writes a document as its row and gives it back as the same arguments with its owner", () => {
+    const args = {
+      ...synced,
+      id: "01970000-0000-7000-8000-000000000004",
+      taskId: TASK_ID,
+      path: ".verdikt/tasks/a/plan.md",
+      contentHash: "a".repeat(64),
+      size: 10,
+    };
+    const row = {
+      ...syncedRow,
+      id: args.id,
+      sync_seq: "10",
+      task_id: TASK_ID,
+      path: args.path,
+      content_hash: args.contentHash,
+      size: 10,
+    };
+
+    expect(written("document.save", args)).toEqual({
+      table: "document",
+      ...row,
+      sync_seq: undefined,
+    });
+    expect(
+      rows.toChange({
+        table: "document",
+        row: { ...row, pruned_through: null },
+      }),
+    ).toEqual({ seq: 10, table: "document", row: { ...args, owner: OWNER } });
+  });
+
+  it("writes no remote for a task an older app saves without one", () => {
+    const { repoRemote: _repoRemote, ...older } = taskArgs;
+
+    expect(written("task.save", older)).toMatchObject({ repo_remote: null });
+  });
 });

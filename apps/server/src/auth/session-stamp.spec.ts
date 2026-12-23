@@ -46,6 +46,14 @@ describe("SessionStamp", () => {
       "a captured version that is not a number",
       new Headers({ [CREDENTIAL_VERSION_HEADER]: "two" }),
     ],
+    [
+      "a captured version that only starts as a number",
+      new Headers({ [CREDENTIAL_VERSION_HEADER]: "3, 4" }),
+    ],
+    [
+      "a captured version that only ends as a number",
+      new Headers({ [CREDENTIAL_VERSION_HEADER]: "-3" }),
+    ],
     ["no request headers", null],
   ])("opens no session for %s", (_name, headers) => {
     expect(stamp.of(headers)).toBeNull();

@@ -5,7 +5,7 @@ import {
   LOAD_APP_ROOT,
   type LoadBed,
 } from "@repo/core/test-utils/load-testing";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const START = 1000;
 const SAMPLE_MS = 10_000;
@@ -82,6 +82,7 @@ describe("LoadSamplerService", () => {
         },
       ],
       sessionTask: new Map([["session-a", TASK]]),
+      lanes: [],
       appRootPid: LOAD_APP_ROOT,
     };
     for (const pid of [LOAD_APP_ROOT, 101, 200, 300]) {
@@ -363,5 +364,23 @@ describe("LoadSamplerService", () => {
         }),
       ).toEqual([{ cpu: 50, memoryBytes: 30 * MIB }]);
     });
+  });
+
+  it("samples by itself every ten seconds, until the app quits", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      bed.sampler.onApplicationBootstrap();
+      const reads = bed.snapshots.reads;
+
+      await vi.advanceTimersByTimeAsync(SAMPLE_MS);
+      await bed.sampler.settled();
+      expect(bed.snapshots.reads).toBe(reads + 1);
+
+      await bed.sampler.onApplicationShutdown();
+      await vi.advanceTimersByTimeAsync(SAMPLE_MS);
+      expect(bed.snapshots.reads).toBe(reads + 1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

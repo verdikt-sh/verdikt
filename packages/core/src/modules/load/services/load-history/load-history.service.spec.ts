@@ -6,13 +6,14 @@ import {
   type LoadBed,
 } from "@repo/core/test-utils/load-testing";
 import { sql } from "kysely";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const START = 1000;
 const SAMPLE_MS = 10_000;
 const NS_PER_MS = 1_000_000;
 const MIB = 1024 * 1024;
 const DAY_MS = 86_400_000;
+const FLUSH_MS = 60_000;
 
 const SNAPSHOT: ProcessSnapshot = {
   rows: [
@@ -37,6 +38,10 @@ function figures(cpuMedian: number, cpuPeak: number) {
     memory_median: 10 * MIB,
     memory_peak: 20 * MIB,
   };
+}
+
+function aMinutePasses(): Promise<unknown> {
+  return vi.advanceTimersByTimeAsync(FLUSH_MS);
 }
 
 describe.runIf(testDatabaseKind() === "sqlite")("LoadHistoryService", () => {
@@ -64,6 +69,15 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadHistoryService", () => {
       ])
       .orderBy("minute")
       .execute();
+  }
+
+  async function samplesWritten(): Promise<number[]> {
+    return (await minutes()).map((row) => row.samples);
+  }
+
+  async function samplesAMinuteLater(): Promise<number[]> {
+    await aMinutePasses();
+    return samplesWritten();
   }
 
   beforeEach(async () => {
@@ -365,6 +379,39 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadHistoryService", () => {
     ).toEqual([{ hour: new Date("2026-05-04T09:00:00.000Z"), minutes: 1 }]);
   });
 
+  it("goes on rolling up the hours once a clock set a day ahead is set right", async () => {
+    await tick(0.1);
+    bed.clock.set(new Date("2026-05-05T09:00:00.000Z"));
+    await tick(0.1);
+    await tick(0.1);
+    await bed.history.flush();
+    bed.clock.set(new Date("2026-05-05T10:00:05.000Z"));
+    await bed.history.flush();
+
+    bed.clock.set(new Date("2026-05-04T09:10:00.000Z"));
+    await tick(0.2);
+    await tick(0.2);
+    await bed.history.flush();
+    bed.clock.set(new Date("2026-05-04T10:00:05.000Z"));
+    await tick(0.2);
+    await tick(0.2);
+    await bed.history.flush();
+    bed.clock.set(new Date("2026-05-04T11:00:05.000Z"));
+    await bed.history.flush();
+
+    expect(
+      await bed.db
+        .selectFrom("load_hour")
+        .select(["hour", "minutes"])
+        .orderBy("hour")
+        .execute(),
+    ).toEqual([
+      { hour: new Date("2026-05-04T09:00:00.000Z"), minutes: 1 },
+      { hour: new Date("2026-05-04T10:00:00.000Z"), minutes: 1 },
+      { hour: new Date("2026-05-05T09:00:00.000Z"), minutes: 1 },
+    ]);
+  });
+
   it("adds a sample that comes after its minute was written and forgotten", async () => {
     await tick(0.1);
     await tick(0.3);
@@ -387,5 +434,67 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadHistoryService", () => {
         memory_median: 64 * MIB,
       },
     ]);
+  });
+
+  describe("while the app runs", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      bed.history.onApplicationBootstrap();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("writes what it holds every minute", async () => {
+      await tick(0.1);
+      await aMinutePasses();
+      await expect.poll(samplesWritten).toEqual([1]);
+      await tick(0.2);
+
+      await expect.poll(samplesAMinuteLater).toEqual([2]);
+    });
+
+    it("starts no write while one is under way, and writes again at the next minute", async () => {
+      const release = bed.usage.hold();
+      const under = tick(0.1);
+      await aMinutePasses();
+      await aMinutePasses();
+
+      expect(bed.context.refreshes).toBe(1);
+
+      release();
+      await under;
+      await expect.poll(samplesWritten).toEqual([1]);
+      await tick(0.2);
+      await expect.poll(samplesAMinuteLater).toEqual([2]);
+    });
+
+    it("logs a write the table refused, and writes at the next minute", async () => {
+      await tick(0.1);
+      await sql`create trigger refuse_minute before insert on load_minute begin select raise(abort, 'disk I/O error'); end`.execute(
+        bed.db,
+      );
+      await aMinutePasses();
+      await expect
+        .poll(() => bed.logger.messages("warn"))
+        .toEqual(["the load history could not be written"]);
+      await sql`drop trigger refuse_minute`.execute(bed.db);
+
+      await expect.poll(samplesAMinuteLater).toEqual([1]);
+    });
+
+    it("waits for the write under way when the app quits, and starts no other", async () => {
+      const release = bed.usage.hold();
+      const under = tick(0.1);
+      await aMinutePasses();
+      const quitting = bed.history.beforeApplicationShutdown();
+      release();
+      await Promise.all([under, quitting]);
+
+      expect(await samplesWritten()).toEqual([1]);
+      await aMinutePasses();
+      expect(bed.context.refreshes).toBe(1);
+    });
   });
 });

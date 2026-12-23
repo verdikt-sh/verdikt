@@ -342,6 +342,11 @@ describe("FrictionService sending frictions to the organisation's server", () =>
     await bed.settle();
 
     expect(bed.api.batches.map((batch) => batch.length)).toEqual([100]);
+
+    await bed.server.disconnect(connected ?? "");
+    await bed.connect("alex@northwind.dev");
+
+    expect(new Set(bed.sent()).size).toBe(150);
   });
 
   it("sends nothing twice after the app restarts", async () => {

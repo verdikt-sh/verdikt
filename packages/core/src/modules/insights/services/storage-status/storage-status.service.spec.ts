@@ -18,7 +18,7 @@ import {
   CONNECTED_ORGANISATION_ID as ORG,
   StubCipher,
 } from "@repo/core/test-utils/server-testing";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ALERT = {
   subject: "conversations",
@@ -180,6 +180,32 @@ describe("StorageStatusService", () => {
     await statuses.handle(CHECKED);
 
     await expect(shown()).resolves.toMatchObject([{ runningOut: true }]);
+  });
+
+  it("shows the last status asked for, even when an earlier read answers late", async () => {
+    await booted.service.connect(CONNECT_INPUT);
+    const call = booted.service.callInsights.bind(booted.service);
+    const late = Promise.withResolvers<null>();
+    vi.spyOn(booted.service, "callInsights").mockImplementationOnce(
+      async (asked) => {
+        const answer = await call(asked);
+        await late.promise;
+        return answer;
+      },
+    );
+    const earlier = statuses.handle(CHECKED);
+    await expect
+      .poll(() => vi.mocked(booted.service.callInsights).mock.results)
+      .toHaveLength(1);
+    await script({ alerts: [] });
+
+    const later = statuses.handle(CHECKED);
+    setTimeout(() => {
+      late.resolve(null);
+    }, 50);
+    await Promise.all([earlier, later]);
+
+    await expect(shown()).resolves.toMatchObject([{ runningOut: false }]);
   });
 
   it("forgets an organisation once it is disconnected", async () => {

@@ -112,4 +112,42 @@ describe("NotificationChannel", () => {
       { type: HOST_TEST_NOTIFICATION, requestId: "request-1" },
     ]);
   });
+
+  it("matches each test to its own answer, out of order, and takes the last permission told", async () => {
+    const first = channel.test();
+    const second = channel.test();
+
+    channel.tested("request-2", "blocked");
+    channel.tested("request-1", "allowed");
+    channel.tested("request-1", "blocked");
+
+    await expect(second).resolves.toBe("blocked");
+    await expect(first).resolves.toBe("allowed");
+    expect(channel.permission()).toBe("blocked");
+  });
+
+  it("answers later tests with the permission known when the parent was lost, and opens no settings", async () => {
+    channel.permissionChanged("allowed");
+    channel.parentLost();
+    channel.parentLost();
+
+    await expect(channel.test()).resolves.toBe("allowed");
+    await channel.openSystemSettings();
+    expect(sent).toEqual([]);
+  });
+
+  it("mints a request id of its own when it is given none", () => {
+    const own = new NotificationChannel({
+      send: (message) => {
+        sent.push(message);
+      },
+    });
+
+    void own.test();
+    void own.test();
+
+    const ids = sent.map((message) => Reflect.get(message, "requestId"));
+    expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/u);
+    expect(new Set(ids).size).toBe(2);
+  });
 });

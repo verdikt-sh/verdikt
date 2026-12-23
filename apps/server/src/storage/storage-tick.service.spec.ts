@@ -288,4 +288,67 @@ describe("StorageTickService", () => {
     expect(saved).toHaveLength(1);
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it("never starts its rounds when it is stopped while it measures for the first time", async () => {
+    const measured = Promise.withResolvers<{ bytes: number; count: number }>();
+    const kind = kindOf("documents", []);
+    kind.measure.mockReturnValueOnce(measured.promise);
+    const pruneAll = vi.fn(() => Promise.resolve());
+    const tick = tickOf({ kinds: [kind], pruneAll });
+    const started = tick.start();
+    await vi.advanceTimersByTimeAsync(0);
+
+    const stopped = tick.beforeApplicationShutdown();
+    measured.resolve({ bytes: 1, count: 1 });
+    await Promise.all([started, stopped]);
+
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(HOUR_MS);
+    expect(pruneAll).not.toHaveBeenCalled();
+  });
+
+  it("stops twice, and before it ever started, without harm", async () => {
+    const tick = tickOf();
+
+    await tick.beforeApplicationShutdown();
+    await tick.start();
+    await tick.beforeApplicationShutdown();
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("says a size moved when a kind that could not be measured is measured again", async () => {
+    const kind = kindOf("documents", [10]);
+    kind.measure
+      .mockRejectedValueOnce(new Error("busy"))
+      .mockResolvedValueOnce({ bytes: 10, count: 1 })
+      .mockResolvedValueOnce({ bytes: 12, count: 1 });
+    await tickOf({ kinds: [kind] }).start();
+
+    await vi.advanceTimersByTimeAsync(2 * HOUR_MS);
+    expect(published).toEqual([]);
+
+    await vi.advanceTimersByTimeAsync(HOUR_MS);
+    expect(published).toEqual([new StorageChangedEvent("org-1")]);
+  });
+
+  it("stops its rounds at the shutdown, and waits for the measure one of them is in", async () => {
+    const kind = kindOf("documents", [1]);
+    const measured = Promise.withResolvers<{ bytes: number; count: number }>();
+    kind.measure.mockReturnValueOnce(measured.promise);
+    const tick = tickOf({ kinds: [kind] });
+    await tick.start();
+    await vi.advanceTimersByTimeAsync(HOUR_MS);
+    const stopped = vi.fn();
+
+    void tick.beforeApplicationShutdown().then(stopped);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(stopped).not.toHaveBeenCalled();
+
+    measured.resolve({ bytes: 2, count: 1 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stopped).toHaveBeenCalledOnce();
+    expect(saved.map(({ bytes }) => bytes)).toEqual([1, 2]);
+  });
 });

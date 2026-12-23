@@ -13,7 +13,7 @@ The task, repo or Verdikt itself that a process's load is counted for, with the 
 _Avoid_: bucket, category, owner
 
 **Part**:
-The side of a task a share of its load comes from: its sessions, its scripts, its containers, the other processes working in its worktree, or the whole of it.
+The side of a task a share of its load comes from: its sessions, its scripts, its containers, the other processes working in its worktree or its lane worktrees, or the whole of it.
 _Avoid_: kind, type, component
 
 **Usage**:

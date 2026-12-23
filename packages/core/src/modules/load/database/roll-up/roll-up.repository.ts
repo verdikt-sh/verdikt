@@ -43,10 +43,11 @@ export class RollUpRepository implements RollUpRepositoryPort {
     return row === undefined ? null : this.#mapper.toDomain(row);
   }
 
-  public async findLatest(): Promise<RollUpAggregate | null> {
+  public async findLatestBefore(before: Date): Promise<RollUpAggregate | null> {
     const row = await this.db
       .selectFrom("load_hour")
       .selectAll()
+      .where("hour", "<", before)
       .orderBy("hour", "desc")
       .limit(1)
       .executeTakeFirst();

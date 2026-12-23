@@ -11,7 +11,7 @@ export interface RollUpsAfter {
 export const ROLL_UP_REPOSITORY = Symbol("ROLL_UP_REPOSITORY");
 
 export interface RollUpRepositoryPort extends RepositoryPort<RollUpAggregate> {
-  findLatest(): Promise<RollUpAggregate | null>;
+  findLatestBefore(before: Date): Promise<RollUpAggregate | null>;
   findAfter(query: RollUpsAfter): Promise<RollUpAggregate[]>;
   deleteBefore(before: Date): Promise<void>;
 }

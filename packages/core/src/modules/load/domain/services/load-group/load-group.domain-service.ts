@@ -54,8 +54,11 @@ export interface LoadTask {
   ports: LoadPortRange | null;
 }
 
+export type LoadLane = Pick<LoadTask, "taskId" | "worktreePath" | "ports">;
+
 export interface LoadContext {
   tasks: LoadTask[];
+  lanes: readonly LoadLane[];
   sessionTask: ReadonlyMap<string, string>;
   appRootPid: number;
 }
@@ -115,8 +118,8 @@ function inside(path: string, folder: string): boolean {
   return path === folder || path.startsWith(`${folder}/`);
 }
 
-function byLongestPath(tasks: readonly LoadTask[]): LoadTask[] {
-  return tasks.toSorted(
+function byLongestPath({ tasks, lanes }: LoadContext): LoadLane[] {
+  return [...tasks, ...lanes].toSorted(
     (left, right) => right.worktreePath.length - left.worktreePath.length,
   );
 }
@@ -141,7 +144,7 @@ export class LoadGroupDomainService {
     containers,
     context,
   }: ContainerGroupsInput): Map<string, LoadGroupKey> {
-    const byPath = byLongestPath(context.tasks);
+    const byPath = byLongestPath(context);
     const groups = new Map<string, LoadGroupKey>();
     for (const container of containers) {
       const paths = pathsOf(container);
@@ -149,7 +152,7 @@ export class LoadGroupDomainService {
         byPath.find(({ worktreePath }) =>
           paths.some((path) => inside(path, worktreePath)),
         ) ??
-        context.tasks.find(
+        byPath.find(
           ({ ports }) =>
             ports !== null &&
             container.publicPorts.some(
@@ -172,7 +175,7 @@ export class LoadGroupDomainService {
   }: AttributeInput<Row>): Map<number, LoadGroupKey> {
     const rows = new Map(snapshot.rows.map((row) => [row.pid, row]));
     const claims = this.claims({ snapshot, rows, context });
-    const byPath = byLongestPath(context.tasks);
+    const byPath = byLongestPath(context);
     const running = new Set(containers.map((container) => container.id));
     const inContainer = (row: Row): boolean => {
       const id = running.size === 0 ? null : containerOf(row);

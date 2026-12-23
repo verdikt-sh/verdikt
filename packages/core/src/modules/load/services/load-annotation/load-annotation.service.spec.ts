@@ -43,6 +43,7 @@ describe("LoadAnnotationService", () => {
         ["session-a", TASK],
         ["session-b", TASK],
       ]),
+      lanes: [],
       appRootPid: LOAD_APP_ROOT,
     };
   }

@@ -142,6 +142,13 @@ describe("PreferenceService", () => {
     },
   );
 
+  it("does not take a database that fails for a preference never set", async () => {
+    await sql`drop table preference`.execute(db);
+
+    await expect(preferences.get("theme")).rejects.toThrow(/no such table/u);
+    expect(logger.messages("error")).toEqual([]);
+  });
+
   it("announces every write, a return to the default included", async () => {
     const announced: string[] = [];
     module
@@ -222,6 +229,45 @@ describe("PreferenceService", () => {
       await expect(
         preferences.writeIdentity(LATER, CONTOSO.orgId),
       ).resolves.toEqual(CONTOSO);
+    });
+
+    it("names the attached organisations, once each, until they are detached", async () => {
+      await expect(preferences.attachedOrganisations()).resolves.toEqual(
+        new Set(),
+      );
+      await Promise.all([
+        preferences.attachOrganisation(NORTHWIND),
+        preferences.attachOrganisation(CONTOSO),
+        preferences.attachOrganisation(NORTHWIND),
+      ]);
+      await expect(preferences.attachedOrganisations()).resolves.toEqual(
+        new Set([NORTHWIND.orgId, CONTOSO.orgId]),
+      );
+
+      await Promise.all([
+        preferences.detachOrganisation(NORTHWIND.orgId),
+        preferences.detachOrganisation(NORTHWIND.orgId),
+      ]);
+
+      await expect(preferences.attachedOrganisations()).resolves.toEqual(
+        new Set([CONTOSO.orgId]),
+      );
+    });
+
+    it("attaches the next organisation after a write that failed", async () => {
+      await sql`create trigger refuse_preference before insert on preference begin select raise(abort, 'refused'); end`.execute(
+        db,
+      );
+      await expect(preferences.attachOrganisation(NORTHWIND)).rejects.toThrow(
+        /refused/u,
+      );
+      await sql`drop trigger refuse_preference`.execute(db);
+
+      await preferences.attachOrganisation(CONTOSO);
+
+      await expect(preferences.attachedOrganisations()).resolves.toEqual(
+        new Set([CONTOSO.orgId]),
+      );
     });
 
     it("writes under the local identity for an organisation not attached, or detached", async () => {

@@ -31,6 +31,7 @@ const CONTEXT: LoadContext = {
     },
   ],
   sessionTask: new Map([["session-a", "task-a"]]),
+  lanes: [],
   appRootPid: APP_ROOT,
 };
 
@@ -60,12 +61,18 @@ function attribute(input: {
   cwds?: Record<number, string>;
   cgroups?: Record<number, string>;
   containers?: LoadContainer[];
+  tasks?: LoadContext["tasks"];
+  lanes?: LoadContext["lanes"];
 }): Map<number, LoadGroupKey> {
   const cwds = input.cwds ?? {};
   const cgroups = input.cgroups ?? {};
   return new LoadGroupDomainService().attribute({
     snapshot: { rows: input.rows, owned: input.owned ?? [] },
-    context: CONTEXT,
+    context: {
+      ...CONTEXT,
+      tasks: input.tasks ?? CONTEXT.tasks,
+      lanes: input.lanes ?? CONTEXT.lanes,
+    },
     cwdOf: (process) => cwds[process.pid] ?? null,
     containerOf: (process) => cgroups[process.pid] ?? null,
     containers: input.containers ?? [],
@@ -287,6 +294,94 @@ describe("LoadGroupDomainService", () => {
     expect(groups.get(200)).toEqual(APP);
   });
 
+  it("leaves out a member of a tree that ended since, and still counts the others", () => {
+    const groups = attribute({
+      rows: [row(200)],
+      owned: [owned({ kind: "session", id: "session-a" }, [199, 200])],
+    });
+
+    expect(groups).toEqual(new Map([[200, task("task-a", "session")]]));
+  });
+
+  it("does not record the script of a task that is no longer on", () => {
+    const groups = attribute({
+      rows: [row(300)],
+      owned: [owned({ kind: "worktree", id: "task-gone" }, [300])],
+      cwds: { 300: "/work/a" },
+    });
+
+    expect(groups).toEqual(new Map());
+  });
+
+  it.each([
+    ["terminal", { kind: "terminal", id: "terminal-1" }],
+    ["git call", { kind: "git", id: "git-1" }],
+  ] as const)(
+    "counts a process of both a session's tree and a %s's for the session, whichever is listed first",
+    (_, other) => {
+      const session = owned({ kind: "session", id: "session-a" }, [200]);
+
+      for (const trees of [
+        [session, owned(other, [200])],
+        [owned(other, [200]), session],
+      ]) {
+        expect(attribute({ rows: [row(200)], owned: trees })).toEqual(
+          new Map([[200, task("task-a", "session")]]),
+        );
+      }
+    },
+  );
+
+  it("counts a process of both a terminal's tree and a git call's by where it works, whichever is listed first", () => {
+    const terminal = owned({ kind: "terminal", id: "terminal-1" }, [200]);
+    const git = owned({ kind: "git", id: "git-1" }, [200]);
+
+    for (const trees of [
+      [terminal, git],
+      [git, terminal],
+    ]) {
+      expect(
+        attribute({ rows: [row(200)], owned: trees, cwds: { 200: "/work/a" } }),
+      ).toEqual(new Map([[200, task("task-a", "other")]]));
+    }
+  });
+
+  it("gives a process to the task of the innermost worktree it works in, whichever task comes first", () => {
+    const [outer] = CONTEXT.tasks;
+    if (outer === undefined) {
+      throw new Error("the context has no task");
+    }
+    const inner = {
+      ...outer,
+      taskId: "task-inner",
+      worktreePath: "/work/a/.worktrees/inner",
+    };
+
+    for (const tasks of [
+      [outer, inner],
+      [inner, outer],
+    ]) {
+      expect(
+        attribute({
+          rows: [row(400), row(401)],
+          cwds: { 400: "/work/a/.worktrees/inner/src", 401: "/work/a/src" },
+          tasks,
+        }),
+      ).toEqual(
+        new Map([
+          [400, task("task-inner", "other")],
+          [401, task("task-a", "other")],
+        ]),
+      );
+    }
+  });
+
+  it("does not record processes whose parents go round in a circle, as the system's first one, its own parent", () => {
+    expect(attribute({ rows: [row(0, 0), row(2, 3), row(3, 2)] })).toEqual(
+      new Map(),
+    );
+  });
+
   describe("a process of a container, on Linux", () => {
     it("is left to its container's measure when its cgroup names a running container", () => {
       const groups = attribute({
@@ -382,5 +477,22 @@ describe("LoadGroupDomainService", () => {
         new Map([["c-both", task("task-b", "container")]]),
       );
     });
+  });
+
+  it("gives a process of a lane worktree to the task the lane belongs to", () => {
+    const groups = attribute({
+      rows: [row(200, APP_ROOT), row(APP_ROOT)],
+      owned: [owned({ kind: "lane-worktree", id: "lane-api" }, [200])],
+      cwds: { 200: "/work/a.lanes/0190a3c2/parts-api/web" },
+      lanes: [
+        {
+          taskId: "task-a",
+          worktreePath: "/work/a.lanes/0190a3c2/parts-api",
+          ports: { base: 4320, size: 10 },
+        },
+      ],
+    });
+
+    expect(groups.get(200)).toEqual(task("task-a", "other"));
   });
 });

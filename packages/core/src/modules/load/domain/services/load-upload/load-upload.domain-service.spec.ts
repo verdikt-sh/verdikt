@@ -77,6 +77,10 @@ function note(
   });
 }
 
+function commitNote(iso: string, value: string): AnnotationAggregate {
+  return note(new Date(iso), { kind: "commit", value, taskId: TASK });
+}
+
 function machineNote(at: Date, machine: typeof MACHINE): AnnotationAggregate {
   notes += 1;
   return AnnotationAggregate.writeMachine({ id: `note-${notes}`, at, machine });
@@ -221,6 +225,46 @@ describe("LoadUploadDomainService", () => {
     expect(JSON.stringify(row)).not.toContain("acme-invoice");
   });
 
+  it("names only the last commit before the hour, whatever order the annotations come in, one made as it starts, and none made as it ends", () => {
+    const annotations = [
+      commitNote("2026-12-07T12:00:00.000Z", "eee555"),
+      commitNote("2026-12-07T11:40:00.000Z", "ddd444"),
+      commitNote("2026-12-07T11:00:00.000Z", "ccc333"),
+      commitNote("2026-12-07T10:59:59.999Z", "bbb222"),
+      commitNote("2026-12-07T09:00:00.000Z", "aaa111"),
+    ];
+
+    for (const given of [annotations, annotations.toReversed()]) {
+      const [row] = rowsOf({
+        hours: [hourOf({})],
+        annotations: given,
+        repos: REPOS,
+        taskRepos: TASK_REPOS,
+        machine: MACHINE,
+      });
+
+      expect(row?.commits).toEqual(["bbb222", "ccc333", "ddd444"]);
+    }
+  });
+
+  it("names each flow of an hour, and the last machine written before it ended", () => {
+    const [row] = rowsOf({
+      hours: [hourOf({})],
+      annotations: [
+        machineNote(AFTER, { ...MACHINE, chip: "later" }),
+        machineNote(DURING, { ...MACHINE, osVersion: "v".repeat(300) }),
+        machineNote(BEFORE, { ...MACHINE, chip: "earlier" }),
+        note(DURING, { kind: "flow", value: "fix, ship", taskId: TASK }),
+      ],
+      repos: REPOS,
+      taskRepos: TASK_REPOS,
+      machine: { ...MACHINE, chip: "now" },
+    });
+
+    expect(row?.flows).toEqual(["fix", "ship"]);
+    expect(row?.machine).toEqual({ ...MACHINE, osVersion: "v".repeat(100) });
+  });
+
   it("leaves out of a repo's hour the tasks of the repo without load that hour", () => {
     const [row] = rowsOf({
       hours: [
@@ -302,6 +346,7 @@ describe("LoadUploadDomainService", () => {
         hourOf({ subject: "repo", subjectId: "local", part: "all" }),
         hourOf({ subject: "repo", subjectId: "windows", part: "all" }),
         hourOf({ subject: "repo", subjectId: "drive", part: "all" }),
+        hourOf({ subject: "repo", subjectId: "scoped", part: "all" }),
       ],
       annotations: [],
       repos: new Map([
@@ -309,6 +354,7 @@ describe("LoadUploadDomainService", () => {
         ["local", { name: "notes", remote: "/Users/someone/notes.git" }],
         ["windows", { name: "win", remote: "c/\\Users\\me\\repo" }],
         ["drive", { name: "drive", remote: "d/projects/repo" }],
+        ["scoped", { name: "ui", remote: "git.acme.dev/web@next/ui" }],
       ]),
       taskRepos: new Map(),
       machine: MACHINE,
@@ -319,6 +365,7 @@ describe("LoadUploadDomainService", () => {
       ["notes", null],
       ["win", null],
       ["drive", null],
+      ["ui", "git.acme.dev/web@next/ui"],
     ]);
   });
 

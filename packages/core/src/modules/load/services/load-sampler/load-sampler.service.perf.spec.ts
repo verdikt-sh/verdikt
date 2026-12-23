@@ -26,6 +26,7 @@ it(`samples ${String(ROWS)} processes and ${String(TASKS)} containers, the CPU t
         `task-${String(at)}`,
       ]),
     ),
+    lanes: [],
     appRootPid: LOAD_APP_ROOT,
   };
   bed.snapshots.current = {

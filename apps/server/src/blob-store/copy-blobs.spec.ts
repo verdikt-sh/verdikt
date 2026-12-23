@@ -42,6 +42,40 @@ class GarblingStore extends InMemoryBlobStoreAdapter {
   }
 }
 
+class GarblingOnceStore extends InMemoryBlobStoreAdapter {
+  #garbles = true;
+
+  public override put({ key, bytes }: BlobInput): Promise<void> {
+    const kept = this.#garbles ? bytesOf("garbled") : bytes;
+    this.#garbles = false;
+    return super.put({ key, bytes: kept });
+  }
+}
+
+class UnreadableOnceStore extends InMemoryBlobStoreAdapter {
+  #readable = false;
+
+  public override get(key: string): Promise<Uint8Array | null> {
+    if (this.#readable) {
+      return super.get(key);
+    }
+    this.#readable = true;
+    return Promise.reject(new Error("the bucket said 503"));
+  }
+}
+
+class StuckGarblingStore extends GarblingStore {
+  public override delete(): Promise<void> {
+    return Promise.reject(new Error("the bucket said 403"));
+  }
+}
+
+class ForgettingStore extends InMemoryBlobStoreAdapter {
+  public override get(): Promise<Uint8Array | null> {
+    return Promise.resolve(null);
+  }
+}
+
 describe("BlobCopy", () => {
   it("copies every blob the blob store it copies into lacks, with the same bytes", async () => {
     const source = await storeWith({
@@ -105,6 +139,89 @@ describe("BlobCopy", () => {
         },
       ],
     });
+  });
+
+  it.each([
+    ["read back with other bytes", () => new GarblingOnceStore()],
+    ["could not be read back", () => new UnreadableOnceStore()],
+  ])(
+    "copies again, on the next run, a blob it %s, rather than skip it as kept",
+    async (_name, open) => {
+      const from = await storeWith({ [DOCUMENT]: "# Plan" });
+      const to = open();
+      const first = await new BlobCopy({ from, to }).run();
+      expect(first).toMatchObject({ copied: 0, failed: [{ key: DOCUMENT }] });
+
+      const second = await new BlobCopy({ from, to }).run();
+
+      expect(second).toEqual({ copied: 1, skipped: 0, failed: [] });
+      await expect(to.get(DOCUMENT)).resolves.toEqual(bytesOf("# Plan"));
+    },
+  );
+
+  it("says so when it cannot remove the blob it could not check, which the next run would skip", async () => {
+    const from = await storeWith({ [DOCUMENT]: "# Plan" });
+
+    const { failed } = await new BlobCopy({
+      from,
+      to: new StuckGarblingStore(),
+    }).run();
+
+    expect(failed).toEqual([
+      {
+        key: DOCUMENT,
+        reason:
+          "the blob store it copies into gives back bytes whose hash differs; remove this blob from it before the next run, since it could not be removed: the bucket said 403",
+      },
+    ]);
+  });
+
+  it("goes on from where a copy cut half-way stopped, and ends with every blob", async () => {
+    const from = await storeWith({
+      [DOCUMENT]: "# Plan",
+      [CHUNK]: "a chunk",
+      [OTHER_DOCUMENT]: "# Notes",
+    });
+    const to = new InMemoryBlobStoreAdapter();
+    await expect(
+      new BlobCopy({ from, to }).run(({ key }) => {
+        if (key === CHUNK) {
+          throw new Error("cut");
+        }
+      }),
+    ).rejects.toThrow("cut");
+    expect(to.keys()).toEqual([DOCUMENT, CHUNK]);
+
+    const report = await new BlobCopy({ from, to }).run();
+
+    expect(report).toEqual({ copied: 1, skipped: 2, failed: [] });
+    expect(to.keys()).toEqual(from.keys());
+  });
+
+  it("counts a blob as failed when either blob store no longer keeps it", async () => {
+    const listed = new ForgettingStore();
+    await listed.put({ key: DOCUMENT, bytes: bytesOf("# Plan") });
+    const target = new InMemoryBlobStoreAdapter();
+
+    const gone = await new BlobCopy({ from: listed, to: target }).run();
+    const lost = await new BlobCopy({
+      from: await storeWith({ [DOCUMENT]: "# Plan" }),
+      to: new ForgettingStore(),
+    }).run();
+
+    expect(gone.failed).toEqual([
+      {
+        key: DOCUMENT,
+        reason: "the blob store it copies from no longer keeps it",
+      },
+    ]);
+    expect(target.keys()).toEqual([]);
+    expect(lost.failed).toEqual([
+      {
+        key: DOCUMENT,
+        reason: "the blob store it copies into lost it once written",
+      },
+    ]);
   });
 
   it("leaves the blob store it copies from as it was", async () => {

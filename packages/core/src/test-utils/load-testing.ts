@@ -61,6 +61,7 @@ export class FakeLoadContext {
   public current: LoadContext = {
     tasks: [],
     sessionTask: new Map(),
+    lanes: [],
     appRootPid: LOAD_APP_ROOT,
   };
 

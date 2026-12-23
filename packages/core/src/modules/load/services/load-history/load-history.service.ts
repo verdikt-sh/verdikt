@@ -183,7 +183,7 @@ export class LoadHistoryService
   }
 
   private async rollUp(currentHour: Date): Promise<void> {
-    const latest = await this.hours.findLatest();
+    const latest = await this.hours.findLatestBefore(currentHour);
     const from =
       latest === null
         ? new Date(currentHour.getTime() - this.retention.minuteDays * DAY_MS)

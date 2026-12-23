@@ -36,4 +36,20 @@ describe("RateLimiter", () => {
 
     expect(limits.take("10.0.0.1")).toBeNull();
   });
+
+  it("keeps holding back an address over its limit while a thousand others come", () => {
+    const { clock, limiter: limits } = limiter();
+    clock.now = 100_000;
+    limits.take("10.0.0.1");
+    limits.take("10.0.0.1");
+    for (let address = 0; address < 1000; address += 1) {
+      limits.take(`other-${String(address)}`);
+    }
+
+    expect(limits.take("10.0.0.1")).toBe(60);
+    clock.now = 159_999;
+    expect(limits.take("10.0.0.1")).toBe(1);
+    clock.now = 160_000;
+    expect(limits.take("10.0.0.1")).toBeNull();
+  });
 });
