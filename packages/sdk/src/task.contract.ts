@@ -184,6 +184,7 @@ export const uncommittedSchema = z.discriminatedUnion("kind", [
 
 export const taskUncommittedSchema = z.strictObject({
   uncommitted: uncommittedSchema,
+  teardown: z.boolean(),
 });
 
 export const taskDoneSchema = z.null();
@@ -215,6 +216,7 @@ export const restoreFailureCauseSchema = z.enum([
   "git-missing",
   "git-too-old",
   "timed-out",
+  "uncommitted-not-put-back",
   "interrupted",
   "unknown",
 ]);

@@ -118,7 +118,7 @@ async function startTask(
   return taskId;
 }
 
-test("archiving a task from its row says how many files will be lost, runs teardown, keeps its documents and its branch, deletes only its worktree, and shows the next task", async () => {
+test("archiving a task from its row says how many files are kept, runs teardown, keeps its documents and its branch, deletes only its worktree, and shows the next task", async () => {
   test.setTimeout(ARCHIVES_A_TASK);
   const marker = test.info().outputPath("torn-down");
   const userData = test.info().outputPath("user-data");
@@ -170,7 +170,7 @@ test("archiving a task from its row says how many files will be lost, runs teard
 
     const dialog = await openFromRow(page, ARCHIVED);
     await expect(dialog.getByRole("paragraph")).toHaveText(
-      /is kept\. \d+ uncommitted files will be lost\.$/u,
+      /is kept\. \d+ uncommitted files are kept, and come back if you restore the task\.$/u,
     );
     await expect(dialog.getByRole("list")).toHaveCount(0);
     await expect(dialog).not.toContainText("Restore it from Archived");

@@ -64,6 +64,15 @@ export function useUncommitted(
   return query.isError ? NOT_LISTED : query.data;
 }
 
+export function useHasTeardown(taskId: string, ready: boolean): boolean {
+  const query = useQuery({
+    ...uncommittedQuery(taskId),
+    enabled: ready,
+    select: ({ teardown }) => teardown,
+  });
+  return ready && (query.data ?? false);
+}
+
 export function useIsPickedUpTask(taskId: string | null): boolean | null {
   return (
     useQuery({

@@ -228,6 +228,41 @@ describe.each([
       ]);
     });
 
+    it("snapshots the same files when it starts from the index of the worktree, and leaves that index as it was", async () => {
+      const repo = await repository({
+        "same.txt": "same\n",
+        "changed.txt": "one\n",
+        "gone.txt": "x\n",
+        ".gitignore": "*.log\n",
+      });
+      const head = (await world.port.head(repo)) ?? "";
+      await world.write(repo.root, { "changed.txt": "two\n" });
+      await world.write(repo.root, { "new.txt": "new\n" });
+      await world.write(repo.root, { "noise.log": "noise\n" });
+      await world.remove(repo.root, "gone.txt");
+
+      const commit = await world.port.snapshot({
+        ...repo,
+        parent: head,
+        message: "verdikt snapshot",
+        whole: { ignored: [] },
+        fromIndex: true,
+      });
+
+      expect(world.staged(repo.root)).toEqual([]);
+      expect(
+        await world.port.changesBetween({
+          ...repo,
+          from: head,
+          to: commit ?? "",
+        }),
+      ).toEqual([
+        { path: "changed.txt", change: "modified", added: 1, removed: 1 },
+        { path: "gone.txt", change: "deleted", added: 0, removed: 1 },
+        { path: "new.txt", change: "added", added: 1, removed: 0 },
+      ]);
+    });
+
     it("lists what was added, modified and deleted between two commits, with their line counts", async () => {
       const repo = await repository({ "a.txt": "a\nb\n", "gone.txt": "x\n" });
       const start = await snapshotOf(repo);

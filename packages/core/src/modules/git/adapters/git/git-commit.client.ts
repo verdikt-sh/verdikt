@@ -1,6 +1,14 @@
-import { lstat, mkdtemp, rm, rmdir } from "node:fs/promises";
+import {
+  copyFile,
+  lstat,
+  mkdtemp,
+  rm,
+  rmdir,
+  stat,
+  utimes,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import { isMissing } from "@repo/core/libs/fs/fs-errors";
 import {
@@ -84,8 +92,11 @@ export class GitCommitClient {
   public async snapshot(input: GitSnapshotInput): Promise<string | null> {
     const folder = await mkdtemp(join(tmpdir(), "verdikt-index-"));
     try {
-      const env = { GIT_INDEX_FILE: join(folder, "index") };
-      const tree = await this.treeOf(input, env);
+      const index = join(folder, "index");
+      const env = { GIT_INDEX_FILE: index };
+      const known =
+        input.fromIndex === true && (await this.copiedIndex(input, index));
+      const tree = await this.treeOf(input, { env, known });
       if (
         tree === null ||
         (input.whole !== undefined &&
@@ -281,12 +292,34 @@ export class GitCommitClient {
     return succeeded(ran) ? text(ran.output) : null;
   }
 
+  private async copiedIndex(
+    repo: GitRepositoryInput,
+    index: string,
+  ): Promise<boolean> {
+    const found = await this.write(repo, ["rev-parse", "--git-path", "index"]);
+    if (!succeeded(found)) {
+      return false;
+    }
+    const from = resolve(repo.root, text(found.output));
+    try {
+      const { atime, mtimeMs } = await stat(from);
+      await copyFile(from, index);
+      await utimes(index, atime, Math.floor(mtimeMs / 1000));
+      return true;
+    } catch (error) {
+      if (isMissing(error)) {
+        return false;
+      }
+      throw error;
+    }
+  }
+
   private async treeOf(
     input: GitSnapshotInput,
-    env: Record<string, string>,
+    { env, known }: { env: Record<string, string>; known: boolean },
   ): Promise<string | null> {
     const read = await this.write(input, {
-      args: ["read-tree", input.parent],
+      args: ["read-tree", ...(known ? ["--reset"] : []), input.parent],
       env,
     });
     if (!succeeded(read)) {

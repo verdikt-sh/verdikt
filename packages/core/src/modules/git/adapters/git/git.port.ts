@@ -128,6 +128,7 @@ export interface GitSnapshotInput extends GitRepositoryInput {
   parent: string;
   message: string;
   whole?: { ignored: readonly string[] };
+  fromIndex?: boolean;
 }
 
 export interface GitSetRefInput extends GitRepositoryInput {

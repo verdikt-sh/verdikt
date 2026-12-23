@@ -90,6 +90,7 @@ import {
   type WorktreeRemoval,
   WorktreeRemovalService,
 } from "@repo/core/modules/worktree/services/worktree-removal/worktree-removal.service";
+import { WorktreeUncommittedService } from "@repo/core/modules/worktree/services/worktree-uncommitted/worktree-uncommitted.service";
 import type { WorktreeView } from "@repo/core/modules/worktree/services/worktree-view/worktree-view.service";
 import { WorktreeWaitService } from "@repo/core/modules/worktree/services/worktree-wait/worktree-wait.service";
 
@@ -179,6 +180,7 @@ export class WorktreeService implements OnApplicationBootstrap {
     private readonly removal: WorktreeRemovalService,
     private readonly recreation: WorktreeRecreationService,
     private readonly documents: WorktreeDocumentsService,
+    private readonly uncommitted: WorktreeUncommittedService,
     private readonly lockedCopies: WorktreeLockedCopiesService,
     private readonly waits: WorktreeWaitService,
     private readonly lanes: LaneWorktreeService,
@@ -311,6 +313,14 @@ export class WorktreeService implements OnApplicationBootstrap {
 
   public uncommittedOf(taskId: string): Promise<GitUncommitted | null> {
     return this.removal.uncommittedOf(taskId);
+  }
+
+  public keepUncommitted(taskId: string): Promise<boolean> {
+    return this.uncommitted.keep(taskId);
+  }
+
+  public putBackUncommitted(taskId: string): Promise<boolean> {
+    return this.uncommitted.putBack(taskId);
   }
 
   public recreate(input: RecreateWorktreeInput): Promise<WorktreeRecreation> {

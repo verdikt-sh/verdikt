@@ -11,6 +11,7 @@ export type ArchiveCode =
   | "RESTORE.BRANCH_ELSEWHERE"
   | "RESTORE.BRANCH_MISSING"
   | "RESTORE.LOCKED_BY_OTHER"
+  | "RESTORE.UNCOMMITTED_NOT_PUT_BACK"
   | "RESTORE.INTERRUPTED"
   | "RESTORE.UNKNOWN"
   | "RESTORE.TASK"
@@ -71,6 +72,9 @@ export const ARCHIVE_MESSAGES = {
   },
   "RESTORE.LOCKED_BY_OTHER": {
     text: "Another Git process holds the repository.",
+  },
+  "RESTORE.UNCOMMITTED_NOT_PUT_BACK": {
+    text: "Its uncommitted files could not be put back. They are still kept.",
   },
   "RESTORE.INTERRUPTED": {
     text: "Verdikt stopped before this step finished.",

@@ -137,6 +137,9 @@ export class ArchiveRunService implements BeforeApplicationShutdown {
       if (!(await this.keptEveryDocument(run.taskId))) {
         return { kind: "failed", failure: "documents" };
       }
+      if (!(await this.worktrees.keepUncommitted(run.taskId))) {
+        return { kind: "failed", failure: "uncommitted" };
+      }
       if (this.shutdown.signal.aborted) {
         return { kind: "stopped" };
       }

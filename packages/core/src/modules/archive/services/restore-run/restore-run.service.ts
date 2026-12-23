@@ -283,7 +283,13 @@ export class RestoreRunService implements BeforeApplicationShutdown {
       repoRoot,
       branch,
     });
-    return failureOf(recreation, kept?.branch ?? "");
+    const failure = failureOf(recreation, kept?.branch ?? "");
+    if (failure !== null) {
+      return failure;
+    }
+    return (await this.worktrees.putBackUncommitted(taskId))
+      ? null
+      : { cause: "uncommitted-not-put-back", detail: null };
   }
 
   private async putBackDocuments(taskId: string): Promise<number | null> {

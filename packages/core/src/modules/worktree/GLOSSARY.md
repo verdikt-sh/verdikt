@@ -61,8 +61,12 @@ A task's worktree taken off the disk and out of git's books (ADR-0088).
 _Avoid_: deletion, cleanup, prune
 
 **Loss inventory**:
-The uncommitted files a removal would lose, with the lines each adds and removes (ADR-0088). A checkout worktree has none: its folder is the repo's and is never removed.
+The uncommitted files a removal would take off the disk, with the lines each adds and removes (ADR-0088). A checkout worktree has none: its folder is the repo's and is never removed.
 _Avoid_: dirty files, diff, changes
+
+**Uncommitted copy**:
+The uncommitted files of an archived task's worktree, new and deleted ones included but not the ignored ones, kept as a commit under `refs/verdikt/archived/<task>` from its archive until its restore (ADR-0247).
+_Avoid_: stash, backup, autosave
 
 **Recreation**:
 A task's worktree brought back at its same path, locked for its task: one Verdikt removed at archive (ADR-0088), or one whose folder went missing outside Verdikt, on its kept branch or on a new branch from the base when that branch is gone too (ADR-0092). It is the worktree's step of the user's restore, not the whole of it.

@@ -470,6 +470,7 @@ export function toTaskUncommitted(
             total: listed.uncommitted.total,
           }
         : { kind: listed.uncommitted.kind },
+    teardown: listed.teardown,
   };
 }
 

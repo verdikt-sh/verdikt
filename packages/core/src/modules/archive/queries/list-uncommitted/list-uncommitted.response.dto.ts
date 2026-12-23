@@ -13,4 +13,5 @@ export type Uncommitted =
 
 export interface ListUncommittedResponseDto {
   uncommitted: Uncommitted;
+  teardown: boolean;
 }

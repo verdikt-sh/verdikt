@@ -243,6 +243,18 @@ export class ScriptService implements IEventHandler<
     return this.teardowns.ended(taskId, wait);
   }
 
+  public async isThere({ taskId, script }: ScriptInput): Promise<boolean> {
+    const place = await this.worktrees.placeOf(taskId);
+    if (place === null || !(await this.worktrees.ownsFolder(taskId))) {
+      return false;
+    }
+    const file = await this.disk.read({
+      worktree: place.path,
+      path: this.interpreters.pathOf(script),
+    });
+    return file.kind !== "absent";
+  }
+
   public shellPlace(input: ShellPlaceInput): Promise<ShellPlace> {
     return this.shells.placeOf(input);
   }

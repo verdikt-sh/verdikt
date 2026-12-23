@@ -45,6 +45,7 @@ const CAUSES: Readonly<Record<RestoreFailureCause, MessageCode>> = {
   "git-missing": "GIT.MISSING",
   "git-too-old": "GIT.TOO_OLD",
   "timed-out": "WORKTREE.TIMED_OUT",
+  "uncommitted-not-put-back": "RESTORE.UNCOMMITTED_NOT_PUT_BACK",
   interrupted: "RESTORE.INTERRUPTED",
   unknown: "RESTORE.UNKNOWN",
 };
