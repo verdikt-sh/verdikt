@@ -1,5 +1,6 @@
 import type {
   McpAdmission,
+  McpAdmissionInput,
   McpGatewayPort,
   McpRoute,
 } from "@repo/core/modules/mcp-server/adapters/mcp-gateway/mcp-gateway.port";
@@ -10,7 +11,7 @@ export class FakeMcpGatewayAdapter implements McpGatewayPort {
   private readonly admitted = new Map<string, ReadonlyMap<string, McpRoute>>();
   private admissions = 0;
 
-  public admit(routes: ReadonlyMap<string, McpRoute>): Promise<McpAdmission> {
+  public admit({ routes }: McpAdmissionInput): Promise<McpAdmission> {
     this.admissions += 1;
     const token = `fake-step-token-${String(this.admissions)}`;
     this.admitted.set(token, routes);

@@ -15,6 +15,10 @@ export class InMemorySecretFileAdapter implements SecretFilePort {
     return Promise.resolve(this.text);
   }
 
+  public replace(text: string): Promise<void> {
+    return this.write(text);
+  }
+
   public write(text: string): Promise<void> {
     this.text = text;
     return Promise.resolve();

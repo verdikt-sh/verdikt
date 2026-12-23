@@ -11,6 +11,7 @@ import type {
   FlowRunStepRead,
   FlowRunView,
   RunStepInput,
+  StepsOfRunView,
   TaskRunView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
 
@@ -28,6 +29,13 @@ export class FlowRunReadService {
     const children = await this.runs.childrenOf(runs.map(({ id }) => id));
     const lanes = await this.laneViews.ofTasks(taskIds);
     return runs.map((run) => this.views.node(run, { runs, children, lanes }));
+  }
+
+  public async stepsOfRun(runId: string): Promise<StepsOfRunView | null> {
+    const run = await this.runs.getById(runId);
+    return run === null
+      ? null
+      : this.views.steps(run, await this.laneViews.ofTasks([run.taskId]));
   }
 
   public async run(sessionId: string): Promise<FlowRunView | null> {

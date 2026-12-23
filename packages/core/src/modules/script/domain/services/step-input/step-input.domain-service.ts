@@ -39,7 +39,7 @@ export class StepInputDomainService {
     runAgain: SecretsLineFor,
   ): string {
     if (unreadable) {
-      return `Verdikt could not read the secrets kept on this device: unlock the keychain or check Settings › Secrets, then run the ${runAgain} again.\n`;
+      return `Verdikt could not read the secrets kept on this device: unlock the keychain, or enter them again in Settings › Secrets, then run the ${runAgain} again.\n`;
     }
     const listed = missing.join(", ");
     const noun = missing.length === 1 ? "the secret" : "the secrets";

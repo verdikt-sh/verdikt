@@ -18,6 +18,7 @@ import {
   SESSION_REPOSITORY,
   type SessionRepositoryPort,
 } from "@repo/core/modules/session/database/session/session.repository.port";
+import { ConversationChainDomainService } from "@repo/core/modules/session/domain/services/conversation-chain/conversation-chain.domain-service";
 import { ConversationFileDomainService } from "@repo/core/modules/session/domain/services/conversation-file/conversation-file.domain-service";
 import { ConversationKeptEvent } from "@repo/core/modules/session/domain/session/conversation-kept.event";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
@@ -70,6 +71,7 @@ export class SessionConversationService {
     @Inject(SESSION_REPOSITORY)
     private readonly sessions: SessionRepositoryPort,
     private readonly files: ConversationFileDomainService,
+    private readonly chain: ConversationChainDomainService,
     private readonly writer: SessionWriteService,
     private readonly shellEnvironment: ShellEnvironmentService,
     private readonly clock: ClockService,
@@ -117,10 +119,17 @@ export class SessionConversationService {
 
   public async conversationsOf(taskId: string): Promise<SessionConversation[]> {
     const sessions = await this.sessions.findEveryByTasks([taskId]);
-    return sessions.flatMap(({ id, conversationId, conversationFile }) =>
-      conversationFile === null
+    return sessions.flatMap((session) =>
+      session.conversationFile === null
         ? []
-        : [{ sessionId: id, conversationId, file: conversationFile }],
+        : [
+            {
+              sessionId: session.id,
+              conversationId: session.conversationId,
+              file: session.conversationFile,
+              begunAt: this.chain.begunAt(session, sessions),
+            },
+          ],
     );
   }
 

@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreFlowSecretModule } from "@repo/core/modules/flow-secret/flow-secret.module";
+import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { FakeMcpAuthorizationAdapter } from "@repo/core/modules/mcp-server/adapters/mcp-authorization/fake-mcp-authorization.adapter";
 import {
   MCP_AUTHORIZATION_PORT,
@@ -52,11 +53,14 @@ import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
     },
     {
       provide: MCP_GATEWAY_PORT,
-      useFactory: (config: CoreConfigService): McpGatewayPort =>
+      useFactory: (
+        config: CoreConfigService,
+        logging: LoggingService,
+      ): McpGatewayPort =>
         config.getAdapterMode() === "fake"
           ? new FakeMcpGatewayAdapter()
-          : new NodeHttpMcpGatewayAdapter(),
-      inject: [CoreConfigService],
+          : new NodeHttpMcpGatewayAdapter(logging),
+      inject: [CoreConfigService, LoggingService],
     },
     {
       provide: MCP_AUTHORIZATION_PORT,

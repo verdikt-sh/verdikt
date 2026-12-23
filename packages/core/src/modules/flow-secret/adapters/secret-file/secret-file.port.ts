@@ -4,4 +4,5 @@ export interface SecretFilePort {
   location(): string;
   read(): Promise<string | null>;
   write(text: string): Promise<void>;
+  replace(text: string): Promise<void>;
 }

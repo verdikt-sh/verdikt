@@ -24,6 +24,7 @@ const DETAILS_JSON = versionedJson(
   z.object({
     secrets: z.array(detailsSchema),
     retired: z.array(z.string()).max(MAX_RETIRED_VALUES),
+    startedAgainAt: dateSchema.nullable().default(null),
   }),
 );
 
@@ -31,8 +32,11 @@ const SHELF_JSON = versionedJson(
   z.object({
     secrets: z.array(detailsSchema.extend({ value: z.string() })),
     retired: z.array(z.string()).max(MAX_RETIRED_VALUES),
+    startedAgainAt: dateSchema.nullable().default(null),
   }),
 );
+
+type ShelfDetails = ReturnType<typeof DETAILS_JSON.parse>;
 
 const FILE_HEADER = [
   "# Verdikt flow secrets, in plain text, readable by you only (0600).",
@@ -77,13 +81,13 @@ export class SecretShelfTextService {
         value: secret.value,
       })),
       retired: shelf.retired,
+      startedAgainAt: shelf.startedAgainAt,
     });
   }
 
   public fromKeychain(text: string): SecretShelf | null {
     try {
-      const { secrets, retired } = SHELF_JSON.parse(text);
-      return { secrets, retired };
+      return SHELF_JSON.parse(text);
     } catch {
       return null;
     }
@@ -93,6 +97,7 @@ export class SecretShelfTextService {
     const details = DETAILS_JSON.stringify({
       secrets: shelf.secrets.map(storedDetails),
       retired: shelf.retired,
+      startedAgainAt: shelf.startedAgainAt,
     });
     const lines = shelf.secrets.map(
       ({ name, value }) => `${name}=${JSON.stringify(value)}`,
@@ -105,9 +110,10 @@ export class SecretShelfTextService {
   public fromFile(text: string, at: Date): SecretShelf | null {
     const lines = text.split(/\r?\n/u);
     const values = new Map<string, string>();
-    let details: { secrets: SecretDetails[]; retired: string[] } = {
+    let details: ShelfDetails = {
       secrets: [],
       retired: [],
+      startedAgainAt: null,
     };
     for (const line of lines) {
       if (line.startsWith(DETAILS_PREFIX)) {
@@ -137,6 +143,7 @@ export class SecretShelfTextService {
         };
       }),
       retired: details.retired,
+      startedAgainAt: details.startedAgainAt,
     };
   }
 }

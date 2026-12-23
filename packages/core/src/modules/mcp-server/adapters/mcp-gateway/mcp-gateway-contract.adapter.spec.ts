@@ -4,6 +4,7 @@ import type {
   McpRoute,
 } from "@repo/core/modules/mcp-server/adapters/mcp-gateway/mcp-gateway.port";
 import { NodeHttpMcpGatewayAdapter } from "@repo/core/modules/mcp-server/adapters/mcp-gateway/node-http-mcp-gateway.adapter";
+import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
 import { afterEach, describe, expect, it } from "vitest";
 
 const LIST = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" });
@@ -18,6 +19,8 @@ const ROUTES = new Map<string, McpRoute>([
     },
   ],
 ]);
+
+const ADMITTED = { runId: "run-1", sessionId: "s1", routes: ROUTES };
 
 interface Asked {
   gateway: McpGatewayPort;
@@ -35,7 +38,7 @@ interface Contender {
 const CONTENDERS: Contender[] = [
   {
     name: "NodeHttpMcpGatewayAdapter",
-    make: () => new NodeHttpMcpGatewayAdapter(),
+    make: () => new NodeHttpMcpGatewayAdapter(new FakeLoggerAdapter()),
     ask: async ({ url, token, server }) => {
       const answer = await fetch(`${url}/mcp/${server}`, {
         method: "POST",
@@ -81,8 +84,8 @@ describe.each(CONTENDERS)("McpGatewayPort contract: $name", ({ make, ask }) => {
 
   it("admits on the loopback address only, with a new token each time", async () => {
     const port = opened();
-    const first = await port.admit(ROUTES);
-    const second = await port.admit(ROUTES);
+    const first = await port.admit(ADMITTED);
+    const second = await port.admit(ADMITTED);
 
     expect(new URL(first.url).hostname).toBe("127.0.0.1");
     expect(first.token).not.toBe(second.token);
@@ -90,7 +93,7 @@ describe.each(CONTENDERS)("McpGatewayPort contract: $name", ({ make, ask }) => {
 
   it("lets an admitted token reach the servers it was given, and no other", async () => {
     const port = opened();
-    const { url, token } = await port.admit(ROUTES);
+    const { url, token } = await port.admit(ADMITTED);
 
     await expect(
       ask({ gateway: port, url, token, server: "files" }),
@@ -105,8 +108,8 @@ describe.each(CONTENDERS)("McpGatewayPort contract: $name", ({ make, ask }) => {
 
   it("lets a token reach nothing once revoked, and leaves the other tokens in", async () => {
     const port = opened();
-    const first = await port.admit(ROUTES);
-    const second = await port.admit(ROUTES);
+    const first = await port.admit(ADMITTED);
+    const second = await port.admit(ADMITTED);
 
     await first.revoke();
 

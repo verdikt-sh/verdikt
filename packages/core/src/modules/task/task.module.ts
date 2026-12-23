@@ -34,6 +34,7 @@ import { GetSessionAdditionsQueryHandler } from "@repo/core/modules/task/queries
 import { ListArchivedQueryHandler } from "@repo/core/modules/task/queries/list-archived/list-archived.query-handler";
 import { ListTasksQueryHandler } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query-handler";
 import { TaskCreationService } from "@repo/core/modules/task/services/task-creation/task-creation.service";
+import { TaskFlowTurnService } from "@repo/core/modules/task/services/task-flow-turn/task-flow-turn.service";
 import { StoredTaskListService } from "@repo/core/modules/task/services/task-list/stored-task-list.service";
 import {
   TASK_LIST,
@@ -120,6 +121,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
     PinTaskCommandHandler,
     UnpinTaskCommandHandler,
     TaskSessionTurnService,
+    TaskFlowTurnService,
     TaskSessionTitleService,
   ],
   exports: [TaskService],

@@ -58,7 +58,10 @@ describe("SecretShelfDomainService", () => {
     });
     expect(
       replaced === null ? null : shelves.forget(replaced, "SLACK_BOT_TOKEN"),
-    ).toEqual({ secrets: [], retired: ["xoxb-new-value", "xoxb-old-value"] });
+    ).toMatchObject({
+      secrets: [],
+      retired: ["xoxb-new-value", "xoxb-old-value"],
+    });
   });
 
   it("gives a secret to the flows it is limited to only", () => {

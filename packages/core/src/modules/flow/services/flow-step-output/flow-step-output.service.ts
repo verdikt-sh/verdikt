@@ -30,8 +30,18 @@ export interface EnterOutputInput extends StepRunInput {
   value: string;
 }
 
+export interface FlowTasks {
+  turnOn(taskId: string): Promise<void>;
+}
+
+const ALWAYS_ON: FlowTasks = {
+  turnOn: () => Promise.resolve(),
+};
+
 @Injectable()
 export class FlowStepOutputService implements OnModuleInit {
+  private tasks: FlowTasks = ALWAYS_ON;
+
   public constructor(
     @Inject(FLOW_RUN_REPOSITORY) private readonly runs: FlowRunRepositoryPort,
     private readonly sessions: SessionService,
@@ -49,6 +59,10 @@ export class FlowStepOutputService implements OnModuleInit {
         record: (sessionId, output) => this.recorded(sessionId, output),
       },
     });
+  }
+
+  public turnTasksWith(tasks: FlowTasks): void {
+    this.tasks = tasks;
   }
 
   public async entered({
@@ -85,6 +99,7 @@ export class FlowStepOutputService implements OnModuleInit {
       if (run === null || step === null) {
         return null;
       }
+      await this.tasks.turnOn(run.taskId);
       await this.runs.save(run);
       if (from !== null) {
         this.notice.changed(from);

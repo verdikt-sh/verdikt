@@ -4,7 +4,10 @@ export type ConversationUploadState =
   | "too-large"
   | "missing";
 
-export type ConversationUploadRefusal = "hash-mismatch" | "conflict";
+export type ConversationUploadRefusal =
+  | "hash-mismatch"
+  | "conflict"
+  | "secrets-lost";
 
 export interface ConversationUploadOwner {
   orgId: string;

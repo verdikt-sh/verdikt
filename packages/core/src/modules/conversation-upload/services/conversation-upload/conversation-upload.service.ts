@@ -398,15 +398,16 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
     }
     const tail = this.follow.tailBefore(end);
     const span = { start, end, tailStart: tail.start };
-    const chunk = await this.masked.read(upload.file, span);
+    const chunk = await this.masked.read(upload, span);
     if (chunk === "secrets-unreadable") {
       return "stop";
     }
-    if (chunk === "changed") {
-      this.logger.info("a conversation file changed while it was read", {
-        conversationId: upload.conversationId,
-      });
-      return chunk;
+    if (chunk === "secrets-lost") {
+      await this.change(upload, (at) => upload.refuse(chunk, at));
+      return "settled";
+    }
+    if (chunk === "changed" || chunk === "undated") {
+      return "changed";
     }
     const answer = await this.answerTo(upload, { start, raw: chunk.raw });
     if (answer === "stored") {

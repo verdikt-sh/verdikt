@@ -20,6 +20,11 @@ export interface FlowSecret {
 export interface SecretShelf {
   secrets: FlowSecret[];
   retired: string[];
+  startedAgainAt: Date | null;
 }
 
-export const EMPTY_SHELF: SecretShelf = { secrets: [], retired: [] };
+export const EMPTY_SHELF: SecretShelf = {
+  secrets: [],
+  retired: [],
+  startedAgainAt: null,
+};

@@ -19,6 +19,7 @@ import {
   RUN_INPUTS_FILE_PORT,
 } from "@repo/core/modules/flow-secret/services/flow-run-inputs/flow-run-inputs.service";
 import { SecretMaskService } from "@repo/core/modules/flow-secret/services/secret-mask/secret-mask.service";
+import { SecretShelfKeepService } from "@repo/core/modules/flow-secret/services/secret-shelf-keep/secret-shelf-keep.service";
 import { SecretShelfTextService } from "@repo/core/modules/flow-secret/services/secret-shelf-text/secret-shelf-text.service";
 
 const SECRETS_FILE = ["verdikt", "secrets.env"] as const;
@@ -51,6 +52,7 @@ const RUN_INPUTS_FILE = ["verdikt", "flow-run-inputs.json"] as const;
     SecretMaskDomainService,
     SecretShelfDomainService,
     SecretShelfTextService,
+    SecretShelfKeepService,
     SecretMaskService,
     FlowSecretService,
     FlowRunInputsService,

@@ -41,7 +41,6 @@ import {
   type NewFlowTarget,
   type NewFlowTargetInput,
 } from "@repo/core/modules/flow/services/flow-new/flow-new.service";
-import { FlowRunLaneViewService } from "@repo/core/modules/flow/services/flow-run-lane-view/flow-run-lane-view.service";
 import {
   type FlowRunChange,
   FlowRunNoticeService,
@@ -91,6 +90,7 @@ import { FlowStepHandoverService } from "@repo/core/modules/flow/services/flow-s
 import {
   type EnterOutputInput,
   FlowStepOutputService,
+  type FlowTasks,
 } from "@repo/core/modules/flow/services/flow-step-output/flow-step-output.service";
 import {
   FlowStepTestService,
@@ -200,7 +200,6 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly stepOutputs: FlowStepOutputService,
     private readonly suggesters: FlowSuggestService,
     private readonly views: FlowRunViewService,
-    private readonly laneViews: FlowRunLaneViewService,
     private readonly reads: FlowRunReadService,
     private readonly answers: FlowStepAnswerService,
     private readonly newFlows: FlowNewService,
@@ -315,11 +314,8 @@ export class FlowService implements OnApplicationBootstrap {
     return this.reads.taskRuns(taskIds);
   }
 
-  public async stepsOfRun(runId: string): Promise<StepsOfRunView | null> {
-    const run = await this.runs.getById(runId);
-    return run === null
-      ? null
-      : this.views.steps(run, await this.laneViews.ofTasks([run.taskId]));
+  public stepsOfRun(runId: string): Promise<StepsOfRunView | null> {
+    return this.reads.stepsOfRun(runId);
   }
 
   public async refresher(
@@ -339,6 +335,10 @@ export class FlowService implements OnApplicationBootstrap {
 
   public enterOutput(input: EnterOutputInput): Promise<boolean> {
     return this.stepOutputs.entered(input);
+  }
+
+  public turnTasksWith(tasks: FlowTasks): void {
+    this.stepOutputs.turnTasksWith(tasks);
   }
 
   public rerunStep(input: RunStepInput): Promise<StepTarget | null> {

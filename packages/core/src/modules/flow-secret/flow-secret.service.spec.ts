@@ -1,4 +1,5 @@
 import type { TestingModule } from "@nestjs/testing";
+import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import {
   SECRET_FILE_PORT,
@@ -10,6 +11,7 @@ import {
   FlowSecretService,
 } from "@repo/core/modules/flow-secret/flow-secret.service";
 import { SecretMaskService } from "@repo/core/modules/flow-secret/services/secret-mask/secret-mask.service";
+import type { SecretRead } from "@repo/core/modules/secret-store/adapters/secret-store/secret-store.port";
 import { CoreShellEnvironmentModule } from "@repo/core/modules/shell-environment/shell-environment.module";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
@@ -20,13 +22,36 @@ import {
   SECRET_STORE_PORT,
   SHELL_ENVIRONMENT_PORT,
 } from "@repo/core/test-utils/fake-adapters";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, type MockInstance, vi } from "vitest";
 
 const TOKEN = "xoxb-planted-token-value";
 const NO_KEYRING = new InMemorySecretStoreAdapter({
   encrypt: () => Promise.resolve(null),
   decrypt: () => Promise.resolve(null),
 });
+
+function rekeyed(): {
+  store: InMemorySecretStoreAdapter;
+  replaced: MockInstance<InMemorySecretStoreAdapter["replace"]>;
+} {
+  const store = new InMemorySecretStoreAdapter({
+    encrypt: (value) => Promise.resolve(`new:${value}`),
+    decrypt: (cipher) =>
+      Promise.resolve(cipher.startsWith("new:") ? cipher.slice(4) : null),
+  });
+  const read = vi
+    .spyOn(store, "read")
+    .mockResolvedValue({ state: "unreadable" });
+  const replace = store.replace.bind(store);
+  const replaced = vi
+    .spyOn(store, "replace")
+    .mockImplementation(async (name, write) => {
+      const done = await replace(name, write);
+      read.mockRestore();
+      return done;
+    });
+  return { store, replaced };
+}
 
 describe("FlowSecretService", () => {
   let module: TestingModule;
@@ -226,6 +251,143 @@ describe("FlowSecretService", () => {
     await expect(
       secrets.set({ name: "SLACK_BOT_TOKEN", value: TOKEN, flows: null }),
     ).resolves.toEqual({ state: "unreadable" });
+    await expect(secrets.overview()).resolves.toMatchObject({
+      unreadable: true,
+      place: null,
+    });
+  });
+
+  it("starts a new shelf with a secret entered again, once the keychain works but cannot decrypt the old one", async () => {
+    const { store, replaced } = rekeyed();
+    const secrets = await boot({ store });
+
+    await expect(secrets.overview()).resolves.toMatchObject({
+      unreadable: true,
+      place: "keychain",
+      secrets: [],
+    });
+    await expect(
+      secrets.set({ name: "slack", value: TOKEN, flows: null }),
+    ).resolves.toEqual({ state: "refused", reason: "name" });
+    expect(replaced).not.toHaveBeenCalled();
+    await expect(
+      secrets.set({ name: "SLACK_BOT_TOKEN", value: TOKEN, flows: null }),
+    ).resolves.toEqual({ state: "set" });
+
+    expect(replaced).toHaveBeenCalledTimes(1);
+    await expect(secrets.overview()).resolves.toMatchObject({
+      unreadable: false,
+      place: "keychain",
+      secrets: [{ name: "SLACK_BOT_TOKEN" }],
+    });
+    await expect(
+      secrets.environmentFor({ flow: "ship", names: ["SLACK_BOT_TOKEN"] }),
+    ).resolves.toEqual({
+      env: { SLACK_BOT_TOKEN: TOKEN },
+      missing: [],
+      unreadable: false,
+    });
+  });
+
+  it("remembers when the new shelf started, through later changes", async () => {
+    const secrets = await boot({ store: rekeyed().store });
+    const at = module.get(ClockService).now();
+
+    await secrets.set({ name: "FIRST_TOKEN", value: TOKEN, flows: null });
+    await secrets.set({ name: "OTHER_TOKEN", value: `${TOKEN}2`, flows: null });
+    await secrets.forget("FIRST_TOKEN");
+
+    await expect(secrets.byteMask()).resolves.toMatchObject({ since: at });
+  });
+
+  it("stays unreadable when the new shelf cannot be written", async () => {
+    const { store, replaced } = rekeyed();
+    replaced.mockResolvedValue(false);
+    const secrets = await boot({ store });
+
+    await expect(
+      secrets.set({ name: "SLACK_BOT_TOKEN", value: TOKEN, flows: null }),
+    ).resolves.toEqual({ state: "unwritable" });
+
+    await expect(secrets.byteMask()).resolves.toBeNull();
+    await expect(secrets.overview()).resolves.toMatchObject({
+      unreadable: true,
+    });
+  });
+
+  it("does not let a read that began before a change take the masks back", async () => {
+    const { store, replaced } = rekeyed();
+    const secrets = await boot({ store });
+    const slow = Promise.withResolvers<SecretRead>();
+    const early: Promise<unknown>[] = [];
+    replaced.mockImplementation(() => {
+      vi.mocked(store.read).mockReturnValueOnce(slow.promise);
+      early.push(secrets.overview());
+      return Promise.resolve(true);
+    });
+
+    await secrets.set({ name: "SLACK_BOT_TOKEN", value: TOKEN, flows: null });
+    slow.resolve({ state: "absent" });
+    await Promise.all(early);
+
+    expect(early).toHaveLength(1);
+    expect(secrets.maskText(`echo ${TOKEN}`)).not.toContain(TOKEN);
+    await expect(secrets.overview()).resolves.toMatchObject({
+      secrets: [{ name: "SLACK_BOT_TOKEN" }],
+    });
+  });
+
+  it("offers the secrets file on a Linux whose keyring is gone, and leaves the old secrets in the store", async () => {
+    const gone = new InMemorySecretStoreAdapter({
+      encrypt: () => Promise.resolve(null),
+      decrypt: () => Promise.resolve(null),
+    });
+    vi.spyOn(gone, "read").mockResolvedValue({ state: "unreadable" });
+    const replaced = vi.spyOn(gone, "replace");
+    const secrets = await boot({ store: gone });
+    const at = module.get(ClockService).now();
+    const platform = vi.spyOn(module.get(CoreConfigService), "getHostPlatform");
+
+    platform.mockReturnValue("darwin");
+    await expect(secrets.overview()).resolves.toMatchObject({
+      fileOffered: false,
+    });
+    await expect(secrets.keepInFile()).resolves.toBe(false);
+    platform.mockReturnValue("linux");
+    await expect(secrets.overview()).resolves.toMatchObject({
+      unreadable: true,
+      place: null,
+      fileOffered: true,
+    });
+    await expect(secrets.keepInFile()).resolves.toBe(true);
+
+    await expect(secrets.overview()).resolves.toMatchObject({
+      unreadable: false,
+      place: "file",
+      fileOffered: false,
+    });
+    await expect(secrets.byteMask()).resolves.toMatchObject({ since: at });
+    expect(replaced).not.toHaveBeenCalled();
+  });
+
+  it("replaces a secrets file it cannot understand when a secret is entered again", async () => {
+    const secrets = await boot();
+    const file = module.get<symbol, SecretFilePort>(SECRET_FILE_PORT, {
+      strict: false,
+    });
+    await file.write("# verdikt {broken\nSLACK_BOT_TOKEN=xoxb-old-value\n");
+    const replaced = vi.spyOn(file, "replace");
+
+    await expect(secrets.overview()).resolves.toMatchObject({
+      unreadable: true,
+      place: "file",
+    });
+    await expect(
+      secrets.set({ name: "SLACK_BOT_TOKEN", value: TOKEN, flows: null }),
+    ).resolves.toEqual({ state: "set" });
+
+    expect(replaced).toHaveBeenCalledTimes(1);
+    await expect(file.read()).resolves.toContain(TOKEN);
   });
 
   it("reads the secrets it keeps again once the keychain lets it", async () => {

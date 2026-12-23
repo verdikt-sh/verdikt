@@ -73,6 +73,7 @@ function textOf(result: NotSet, shortest: number): string {
   return messageOf(code, {
     shortest: formatCount(shortest),
     device: THIS_DEVICE.device,
+    keyring: THIS_DEVICE.keyring,
   }).text;
 }
 

@@ -272,3 +272,59 @@ it("says when the secrets it keeps cannot be read, what to do, and reads them ag
   expect(await screen.findByText("SLACK_BOT_TOKEN")).toBeInTheDocument();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
+
+it("only reads again, and lets nothing be entered, while the keychain may still give the secrets back", async () => {
+  host.list.mockResolvedValue({
+    ...KEPT,
+    place: null,
+    unreadable: true,
+    kept: [],
+  });
+  openSecrets();
+
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(
+    "Verdikt never writes over secrets it could not read.",
+  );
+  expect(
+    within(alert)
+      .getAllByRole("button")
+      .map((button) => button.textContent),
+  ).toEqual(["Read again"]);
+  expect(
+    screen.queryByRole("button", { name: "Add a secret" }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+});
+
+it("offers the plain-text file when the keyring that encrypted the secrets is gone", async () => {
+  host.list.mockResolvedValue({ ...NO_KEYRING, unreadable: true });
+  host.keepInFile.mockResolvedValue({ kept: true });
+  openSecrets();
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Verdikt could not read the secrets it keeps",
+  );
+  expect(screen.getByRole("status")).toHaveTextContent(
+    `What ${THIS_DEVICE.keyring} encrypted stays where it is.`,
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Keep them in the file" }),
+  );
+
+  await vi.waitFor(() => {
+    expect(host.keepInFile).toHaveBeenCalledTimes(1);
+  });
+});
+
+it("lets a secret be entered again, from the alert, when the ones it keeps stay unreadable", async () => {
+  host.list.mockResolvedValue({ ...KEPT, unreadable: true, kept: [] });
+  openSecrets();
+
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(
+    /enter again the ones your flows need.+Conversations begun before then stay on this device/u,
+  );
+  fireEvent.click(within(alert).getByRole("button", { name: "Enter again" }));
+  expect(await screen.findByRole("dialog")).toBeInTheDocument();
+});

@@ -194,6 +194,35 @@ describe.each([
     cipher.answers = true;
     await expect(store.read("server-session")).resolves.toEqual(KEPT);
   });
+
+  it("replaces a secret with the next one, and leaves the others alone", async () => {
+    const { store } = create();
+    await store.write("flow:secrets", kept("lost"));
+    await store.write("server-session", kept(SESSION));
+
+    await expect(store.replace("flow:secrets", kept("again"))).resolves.toBe(
+      true,
+    );
+
+    await expect(store.read("flow:secrets")).resolves.toEqual({
+      state: "kept",
+      value: "again",
+    });
+    await expect(store.read("server-session")).resolves.toEqual(KEPT);
+  });
+
+  it("still keeps the old secret when the keychain does not encrypt the next one", async () => {
+    const { store, cipher } = create();
+    await store.write("server-session", kept(SESSION));
+    cipher.answers = false;
+
+    await expect(store.replace("server-session", kept("again"))).resolves.toBe(
+      false,
+    );
+
+    cipher.answers = true;
+    await expect(store.read("server-session")).resolves.toEqual(KEPT);
+  });
 });
 
 function path(): string {
@@ -272,6 +301,23 @@ describe("EncryptedFileSecretStoreAdapter", () => {
     await store.read("server-session");
 
     expect(await readdir(directory)).toEqual([]);
+  });
+
+  it("sets each secret it replaces aside in the file, still encrypted, over no earlier one", async () => {
+    const { store, cipher } = onDisk();
+    await store.write("flow:secrets", kept("first"));
+
+    await store.replace("flow:secrets", kept("second"));
+    await store.replace("flow:secrets", kept("third"));
+
+    expect(JSON.parse(await readFile(path(), "utf8"))).toEqual({
+      version: 1,
+      secrets: {
+        "flow:secrets": await cipher.encrypt("third"),
+        "flow:secrets.unreadable": await cipher.encrypt("first"),
+        "flow:secrets.unreadable-2": await cipher.encrypt("second"),
+      },
+    });
   });
 
   it("removes the file once it keeps no secret", async () => {

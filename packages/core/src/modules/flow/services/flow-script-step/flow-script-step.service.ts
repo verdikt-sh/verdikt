@@ -32,6 +32,10 @@ import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { SessionConversationNotFoundException } from "@repo/core/modules/session/domain/session/session.exceptions";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import {
+  type SkillLeaving,
+  SkillService,
+} from "@repo/core/modules/skill/skill.service";
+import {
   type LanePlace,
   WorktreeService,
 } from "@repo/core/modules/worktree/worktree.service";
@@ -76,6 +80,13 @@ interface SessionOfInput extends Pick<OpenInput, "from" | "next"> {
 
 const SESSION_NOT_CREATED = "The session of this step could not be created.";
 
+const LEFT_SKILL: Record<SkillLeaving, (skill: string) => string> = {
+  plugin: (skill) =>
+    `This step calls /${skill}, a skill of the organisation plugin this device does not have now. Connect to the organisation, then retry the step.`,
+  skill: (skill) =>
+    `This step calls /${skill}, which the organisation plugin no longer has. Put the skill back in the plugin, then retry the step.`,
+};
+
 const WORKFLOW_NOT_APPROVED = "The workflow of this step is not approved.";
 
 @Injectable()
@@ -92,6 +103,7 @@ export class FlowScriptStepService {
     private readonly mergeSteps: FlowMergeStepService,
     private readonly clock: ClockService,
     private readonly workflowSteps: FlowWorkflowStepService,
+    private readonly skills: SkillService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -357,6 +369,11 @@ export class FlowScriptStepService {
     open: SessionOpenInput,
   ): Promise<void> {
     const { from, sessionId, seq } = open;
+    const reason = await this.leftSkillAt(run, seq);
+    if (reason !== null) {
+      await this.startFailed(run, { seq, reason, at: this.clock.now() });
+      return;
+    }
     const lane = await this.laneAt(run, seq);
     const start = await this.stepStartOf(run, { seq, resume: open.resume });
     if (start === null) {
@@ -396,6 +413,22 @@ export class FlowScriptStepService {
       },
       step,
     );
+  }
+
+  private async leftSkillAt(
+    run: FlowRunAggregate,
+    seq: number,
+  ): Promise<string | null> {
+    const step = run.path().snapshotStep(seq);
+    if (step?.kind !== "skill") {
+      return null;
+    }
+    const item = run.stepAt(seq)?.item?.value ?? null;
+    const { skill } = this.overrides.applied(step, item);
+    const place = await this.worktrees.placeOf(run.taskId);
+    const leaving =
+      place === null ? null : await this.skills.leavingOf(skill, place);
+    return leaving === null ? null : LEFT_SKILL[leaving](skill);
   }
 
   private async laneAt(

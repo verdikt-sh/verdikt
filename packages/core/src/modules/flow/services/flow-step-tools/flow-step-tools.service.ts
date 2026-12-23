@@ -5,26 +5,35 @@ import {
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import { FlowRunChangedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-changed.event";
-import { FlowScriptsNotTrustedException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
+import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import {
+  FlowScriptsNotTrustedException,
+  FlowSecretsUnavailableException,
+} from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import {
   OVER_RUN_STATUSES,
   type RunStatus,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { FlowStepFailureService } from "@repo/core/modules/flow/services/flow-step-failure/flow-step-failure.service";
 import { FlowStepTrustService } from "@repo/core/modules/flow/services/flow-step-trust/flow-step-trust.service";
 import { FlowWorkflowStepService } from "@repo/core/modules/flow/services/flow-workflow-step/flow-workflow-step.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-import { McpServerService } from "@repo/core/modules/mcp-server/mcp-server.service";
+import {
+  type McpServer,
+  McpServerService,
+} from "@repo/core/modules/mcp-server/mcp-server.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
+import { ScriptWorktreeNotReadyException } from "@repo/core/modules/script/domain/script-run/script-run.exceptions";
+import { SessionOffException } from "@repo/core/modules/session/domain/session/session.exceptions";
 import {
   SessionService,
   type SessionToolGrant,
 } from "@repo/core/modules/session/session.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
-const ENDED: ReadonlySet<RunStatus> = new Set([
-  ...OVER_RUN_STATUSES,
-  "interrupted",
-]);
+const OVER: ReadonlySet<RunStatus> = new Set(OVER_RUN_STATUSES);
+
+const ENDED: ReadonlySet<RunStatus> = new Set([...OVER, "interrupted"]);
 
 @Injectable()
 @EventsHandler(FlowRunChangedEvent)
@@ -39,6 +48,7 @@ export class FlowStepToolsService
     private readonly repos: RepoService,
     private readonly workflowSteps: FlowWorkflowStepService,
     private readonly trust: FlowStepTrustService,
+    private readonly failures: FlowStepFailureService,
     private readonly logging: LoggingService,
   ) {}
 
@@ -53,10 +63,19 @@ export class FlowStepToolsService
     if (!this.mcp.granted(sessionId)) {
       return;
     }
-    const run = await this.runs.bySessionId(sessionId);
-    const status = run?.runs().stepOf(sessionId)?.status ?? null;
-    if (status === null || ENDED.has(status)) {
-      await this.mcp.revoke(sessionId);
+    let runId: string | null = null;
+    try {
+      const run = await this.runs.bySessionId(sessionId);
+      runId = run?.id ?? null;
+      const status = run?.runs().stepOf(sessionId)?.status ?? null;
+      if (status === null || ENDED.has(status)) {
+        await this.mcp.revoke(sessionId);
+      }
+    } catch (error) {
+      this.logging.error(
+        "the tools of a step that ended could not be taken back",
+        { context: "flow-step-tools", runId, sessionId, err: error },
+      );
     }
   }
 
@@ -76,17 +95,29 @@ export class FlowStepToolsService
     if (snapshot?.kind !== "skill" || snapshot.mcp.length === 0) {
       return null;
     }
+    return this.grantedTo({ run, sessionId, servers: snapshot.mcp });
+  }
+
+  private async grantedTo({
+    run,
+    sessionId,
+    servers,
+  }: {
+    run: FlowRunAggregate;
+    sessionId: string;
+    servers: readonly McpServer[];
+  }): Promise<SessionToolGrant | null> {
     const place = await this.worktrees.placeOf(run.taskId);
     if (place === null) {
-      this.logging.warn("a step's MCP servers wait for its worktree", {
-        context: "flow-step-tools",
-        sessionId,
-      });
-      return null;
+      throw new ScriptWorktreeNotReadyException(
+        "a step's MCP servers wait for its worktree",
+        { metadata: { runId: run.id, sessionId } },
+      );
     }
-    const untrusted = run.isPast(sessionId)
+    const past = run.isPast(sessionId);
+    const untrusted = past
       ? []
-      : await this.trust.untrustedOf({ servers: snapshot.mcp, place });
+      : await this.trust.untrustedOf({ servers, place });
     if (untrusted.length > 0) {
       throw new FlowScriptsNotTrustedException(
         "what an MCP server of the step runs is not the version approved",
@@ -96,11 +127,48 @@ export class FlowStepToolsService
     const { root } = await this.repos.get(place.repoId);
     const grant = await this.mcp.grant({
       id: sessionId,
-      servers: snapshot.mcp,
+      runId: run.id,
+      servers,
       flow: run.snapshot.name,
       cwd: place.path,
       checkout: root,
     });
-    return grant === null ? null : { ...grant, workflowScript: null };
+    if (grant.kind === "none") {
+      return null;
+    }
+    if (grant.kind === "failed") {
+      const { reason, err } = grant;
+      if (past) {
+        this.logging.warn("a step that ended opens without its MCP servers", {
+          context: "flow-step-tools",
+          runId: run.id,
+          sessionId,
+          reason,
+          err,
+        });
+        return null;
+      }
+      void this.failures.failedIn({ sessionId, reason, err });
+      throw err instanceof Error
+        ? err
+        : new FlowSecretsUnavailableException(
+            "an MCP server of the step has no secret",
+            { metadata: { runId: run.id, sessionId } },
+          );
+    }
+    if (grant.kind === "closed" || (!past && (await this.isOver(sessionId)))) {
+      await this.mcp.revoke(sessionId);
+      throw new SessionOffException(
+        "the step ended while its MCP servers started",
+        { metadata: { runId: run.id, sessionId } },
+      );
+    }
+    return { config: grant.config, env: grant.env, workflowScript: null };
+  }
+
+  private async isOver(sessionId: string): Promise<boolean> {
+    const run = await this.runs.bySessionId(sessionId);
+    const status = run?.runs().stepOf(sessionId)?.status ?? null;
+    return status === null || OVER.has(status);
   }
 }

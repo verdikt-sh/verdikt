@@ -49,6 +49,10 @@ export class InMemorySecretStoreAdapter implements SecretStorePort {
     return Promise.resolve();
   }
 
+  public replace(name: SecretName, write: SecretWrite): Promise<boolean> {
+    return this.write(name, write);
+  }
+
   public async canKeep(): Promise<boolean> {
     const sealed = await this.cipher.encrypt(PROBE);
     return sealed !== null && (await this.cipher.decrypt(sealed)) === PROBE;

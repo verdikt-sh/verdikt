@@ -18,6 +18,8 @@ const FILE_VERSION = 1;
 
 const PROBE = "verdikt-keychain-probe";
 
+const ASIDE = ".unreadable";
+
 const fileSchema = z.object({
   version: z.literal(FILE_VERSION),
   secrets: z.record(z.string(), z.string()),
@@ -29,6 +31,14 @@ export interface EncryptedFileSecretStoreOptions {
   path: string;
   cipher: SecretCipher;
   logger: Pick<LoggerPort, "warn">;
+}
+
+function asideIn(secrets: Secrets, name: SecretName): string {
+  let aside = `${name}${ASIDE}`;
+  for (let copy = 2; aside in secrets; copy += 1) {
+    aside = `${name}${ASIDE}-${String(copy)}`;
+  }
+  return aside;
 }
 
 function isMissingFile(error: unknown): boolean {
@@ -52,18 +62,22 @@ export class EncryptedFileSecretStoreAdapter implements SecretStorePort {
     return value === null ? UNREADABLE : { state: "kept", value };
   }
 
-  public async write(
-    name: SecretName,
-    { value, signal }: SecretWrite,
-  ): Promise<boolean> {
-    const cipher = await Promise.race([
-      this.options.cipher.encrypt(value),
-      once(signal, "abort").then(() => null),
-    ]);
-    if (cipher === null) {
-      return false;
-    }
-    return this.update((secrets) => ({ ...secrets, [name]: cipher }), signal);
+  public write(name: SecretName, write: SecretWrite): Promise<boolean> {
+    return this.keep(write, (secrets, cipher) => ({
+      ...secrets,
+      [name]: cipher,
+    }));
+  }
+
+  public replace(name: SecretName, write: SecretWrite): Promise<boolean> {
+    return this.keep(write, (secrets, cipher) => {
+      const replaced = secrets[name] ?? null;
+      return {
+        ...secrets,
+        ...(replaced === null ? {} : { [asideIn(secrets, name)]: replaced }),
+        [name]: cipher,
+      };
+    });
   }
 
   public async forget(name: SecretName): Promise<void> {
@@ -80,6 +94,19 @@ export class EncryptedFileSecretStoreAdapter implements SecretStorePort {
     const { cipher } = this.options;
     const sealed = await cipher.encrypt(PROBE);
     return sealed !== null && (await cipher.decrypt(sealed)) === PROBE;
+  }
+
+  private async keep(
+    { value, signal }: SecretWrite,
+    change: (secrets: Secrets, cipher: string) => Secrets,
+  ): Promise<boolean> {
+    const cipher = await Promise.race([
+      this.options.cipher.encrypt(value),
+      once(signal, "abort").then(() => null),
+    ]);
+    return cipher === null
+      ? false
+      : this.update((secrets) => change(secrets, cipher), signal);
   }
 
   private update(
@@ -104,7 +131,7 @@ export class EncryptedFileSecretStoreAdapter implements SecretStorePort {
       text = await readFile(this.options.path, "utf8");
     } catch (error) {
       if (!isMissingFile(error)) {
-        await this.setAside("the secrets file could not be read");
+        await this.fileSetAside("the secrets file could not be read");
       }
       return null;
     }
@@ -114,10 +141,10 @@ export class EncryptedFileSecretStoreAdapter implements SecretStorePort {
         return parsed.data.secrets;
       }
     } catch {
-      await this.setAside("the secrets file is not JSON");
+      await this.fileSetAside("the secrets file is not JSON");
       return null;
     }
-    await this.setAside("the secrets file has an unknown shape");
+    await this.fileSetAside("the secrets file has an unknown shape");
     return null;
   }
 
@@ -137,10 +164,10 @@ export class EncryptedFileSecretStoreAdapter implements SecretStorePort {
     await rename(temporary, path);
   }
 
-  private async setAside(reason: string): Promise<void> {
+  private async fileSetAside(reason: string): Promise<void> {
     this.options.logger.warn(reason, { file: "secrets.json" });
     try {
-      await rename(this.options.path, `${this.options.path}.unreadable`);
+      await rename(this.options.path, `${this.options.path}${ASIDE}`);
     } catch {
       return;
     }

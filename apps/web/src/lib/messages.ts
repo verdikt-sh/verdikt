@@ -19,6 +19,7 @@ import {
   PAGE_MESSAGES,
   type PageCode,
 } from "~/lib/page-messages";
+import { SECRET_MESSAGES, type SecretCode } from "~/lib/secret-messages";
 import { SESSION_EXCEPTION_MESSAGES } from "~/lib/session-messages";
 import {
   STEP_TEST_MESSAGES,
@@ -106,54 +107,6 @@ const DIAGNOSTICS_MESSAGES = {
     text: "Couldn't copy the diagnostics",
     detail: "Try again in a moment.",
   },
-} as const;
-
-type SecretCode =
-  | "SECRET.NAME"
-  | "SECRET.SHORT"
-  | "SECRET.FLOWS"
-  | "SECRET.NOT_SAVED"
-  | "SECRET.NO_PLACE"
-  | "SECRET.NO_KEYRING"
-  | "SECRET.FILE_OFFERED"
-  | "SECRET.UNREADABLE"
-  | "SECRET.UNREADABLE_NOT_SAVED"
-  | "SECRET.NOT_LOADED";
-
-const SECRET_MESSAGES = {
-  "SECRET.NAME": {
-    text: "A name holds capital letters, digits and _, and does not start with a digit.",
-  },
-  "SECRET.SHORT": {
-    text: "Shorter than {shortest} characters is refused: it could not be masked.",
-  },
-  "SECRET.FLOWS": {
-    text: "That flow is not one of yours anymore: pick another.",
-  },
-  "SECRET.NOT_SAVED": { text: "Verdikt could not save it on {device}." },
-  "SECRET.NO_PLACE": {
-    text: "Verdikt has nowhere to keep a secret on {device}.",
-  },
-  "SECRET.NO_KEYRING": {
-    text: "No keyring on {device}",
-    detail:
-      "Verdikt keeps no secret here. Your flows can still read the ones your shell sets.",
-  },
-  "SECRET.FILE_OFFERED": {
-    text: "No keyring on {device}",
-    detail:
-      "Secrets go to {file}, in plain text, readable by you only (0600). Anyone who can log in as you, or reads a backup of that folder, can read them. A secret input typed when a flow starts is kept the same way in flow-run-inputs.json, next to it, as long as its run exists.",
-  },
-  "SECRET.UNREADABLE": {
-    text: "Verdikt could not read the secrets it keeps",
-    detail:
-      "A flow that needs one says so before launch and does not start. Unlock your keychain, or allow Verdikt when it asks, then read them again. Verdikt never writes over secrets it could not read.",
-    action: "Read again",
-  },
-  "SECRET.UNREADABLE_NOT_SAVED": {
-    text: "Verdikt could not read the secrets it keeps, so it saved nothing.",
-  },
-  "SECRET.NOT_LOADED": { text: "Your secrets could not be loaded." },
 } as const;
 
 export type MessageCode =

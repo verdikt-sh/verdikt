@@ -1,0 +1,17 @@
+---
+status: accepted
+---
+
+# 0245 — A flow secret of a lost shelf is entered again on a new shelf
+
+This partly replaces [ADR-0209](0209-flow-secrets-stay-on-the-device-and-are-masked-wherever-a-script-text-leaves.md), at its sentence "Verdikt saves nothing over it", said of a shelf the keychain cannot read; the rest of ADR-0209 stands. That rule treats every unreadable shelf as a temporary failure, as [ADR-0172](0172-a-session-the-keychain-cannot-read-keeps-the-organisation-attached.md) does for a session. But a keychain that was reset, or a device restored from another one, never decrypts the old shelf again, and a secrets file edited by hand may no longer parse. The user then had no way out: no flow that names a secret started, no conversation upload left, and Settings › Secrets refused every new value.
+
+**A shelf is lost when the keychain works and still cannot decrypt it.** `SecretStoreService.isLost` first has the keychain encrypt and decrypt a probe, then reads the shelf again; only a refusal that comes after the probe passed, within 2 s, counts. A keychain that is locked, silent or slow never makes a shelf lost: Verdikt still saves nothing over it and asks the user to unlock it. A shelf that decrypts but does not parse, and a secrets file that cannot be read or does not parse, are lost too, since asking again would not read them.
+
+**Entering a secret again starts a new shelf.** Nothing happens until the user saves a secret. One write then keeps the new shelf and sets the lost one aside, so a write that fails leaves the lost shelf as it was: its cipher stays in `secrets.json` under `flow:secrets.unreadable`, and a secrets file stays beside the new one as `secrets.env.unreadable`. A shelf already set aside is never written over; the next one takes `.unreadable-2`, and so on. The new shelf holds the one secret entered, so the others must be entered again, which Settings › Secrets says. The run secret inputs, kept apart from the shelf under `flow:run-inputs`, are left as they are.
+
+**A Linux whose keyring is gone keeps its new shelf in the secrets file.** The probe never passes there, so the shelf is never known as lost. Settings › Secrets offers the secrets file beside the unreadable shelf, wherever the file is allowed, and the user's agreement starts the new shelf in it. The old cipher stays under `flow:secrets`, untouched.
+
+**A conversation begun before the new shelf is never uploaded.** Verdikt does not know the retired values of the old shelf, so it can no longer mask them, and what reaches the server cannot be taken back. The new shelf keeps the instant it started, and before each chunk the conversation upload compares it with the earliest of the session, of the sessions it goes on from, of the upload and of the first line of the conversation file. A conversation begun before is refused for good and stays on this device; one whose file does not say yet waits. A conversation begun after is sent, masked with the new shelf only.
+
+Set aside: deleting the lost shelf, which would destroy what a restored keychain could read; starting the new shelf by itself, which would hide from the user that their secrets are gone; a button that empties the shelf first, one more step for the same end; sending the held conversations masked with the new shelf, which would leave old values in clear; holding only what was written before the new shelf, since a conversation repeats what it said.

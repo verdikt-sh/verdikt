@@ -10,6 +10,12 @@ export type McpRoute =
   | { kind: "local"; exchange: McpExchange }
   | { kind: "remote"; url: string; bearer: McpBearer };
 
+export interface McpAdmissionInput {
+  runId: string;
+  sessionId: string;
+  routes: ReadonlyMap<string, McpRoute>;
+}
+
 export interface McpAdmission {
   url: string;
   token: string;
@@ -17,5 +23,5 @@ export interface McpAdmission {
 }
 
 export interface McpGatewayPort {
-  admit(routes: ReadonlyMap<string, McpRoute>): Promise<McpAdmission>;
+  admit(input: McpAdmissionInput): Promise<McpAdmission>;
 }

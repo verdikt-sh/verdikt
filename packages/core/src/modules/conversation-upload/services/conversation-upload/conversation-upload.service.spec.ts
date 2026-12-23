@@ -18,6 +18,7 @@ import {
   bytesOf,
   LOCKED_CIPHER,
   MIB,
+  REKEYED_CIPHER,
   UPLOAD_CONVERSATION,
   UPLOAD_FILE,
   UPLOAD_SESSION,
@@ -72,6 +73,12 @@ async function uploadIn(bed: UploadBed, orgId: string): Promise<void> {
 
 async function orgIdsOf(bed: UploadBed): Promise<string[]> {
   return (await bed.rows()).map(({ orgId }) => orgId);
+}
+
+function writtenAt(at: Date, text: string): Uint8Array {
+  return Buffer.from(
+    `${JSON.stringify({ timestamp: at.toISOString(), text })}\n`,
+  );
 }
 
 describe("ConversationUploadService", () => {
@@ -216,6 +223,105 @@ describe("ConversationUploadService", () => {
       expect(await bed.rows()).toMatchObject([
         { offset: 0, state: "following" },
       ]);
+    });
+
+    describe("once a new secret shelf replaced a lost one", () => {
+      const NEW_SHELF = "SLACK_BOT_TOKEN";
+
+      async function withoutShelf(): Promise<UploadBed> {
+        const first = await connected();
+        await first.module.get(FlowSecretService).set({
+          name: NEW_SHELF,
+          value: PLANTED,
+          flows: null,
+        });
+        await first.module.close();
+        beds = beds.filter((bed) => bed !== first);
+        const bed = await boot({ cipher: REKEYED_CIPHER });
+        await bed.connect();
+        return bed;
+      }
+
+      async function enteredAgain(bed: UploadBed): Promise<void> {
+        bed.clock.advance(1000);
+        await expect(
+          bed.module.get(FlowSecretService).set({
+            name: NEW_SHELF,
+            value: `${PLANTED}-new`,
+            flows: null,
+          }),
+        ).resolves.toEqual({ state: "set" });
+        bed.clock.advance(1000);
+      }
+
+      it("never sends the conversation it held meanwhile, nor what is added to it later", async () => {
+        const bed = await withoutShelf();
+        const file = "/conversations/held.jsonl";
+        const conversationId = await bed.converse({
+          taskId: UPLOAD_TASK,
+          file,
+        });
+        bed.files.write(file, writtenAt(bed.clock.now(), PLANTED));
+        await bed.kept(file, conversationId);
+        expect(bed.api.chunks).toEqual([]);
+
+        await enteredAgain(bed);
+        await bed.settle();
+        bed.files.append(file, writtenAt(bed.clock.now(), "later"));
+        await bed.kept(file, conversationId);
+
+        expect(bed.api.chunks).toEqual([]);
+        expect(await bed.rows()).toMatchObject([
+          { state: "refused", refusal: "secrets-lost", offset: 0 },
+        ]);
+      });
+
+      it("never sends a conversation that goes on from one begun before, though first kept after", async () => {
+        const bed = await withoutShelf();
+        const file = "/conversations/fork.jsonl";
+        const before = bed.clock.now();
+        await enteredAgain(bed);
+        const taskId = "0190a3c2-7b1e-7c00-8000-0000000000d2";
+        await bed.task(taskId, CONNECTED_ORGANISATION_ID);
+        const conversationId = await bed.converse({ taskId, file });
+        bed.files.write(file, writtenAt(before, PLANTED));
+
+        await bed.keptOn({ taskId, file, conversationId });
+
+        expect(bed.api.chunks).toEqual([]);
+        expect(await bed.rows()).toMatchObject([{ state: "refused" }]);
+      });
+
+      it("holds a conversation whose file does not say yet when it began, then sends it", async () => {
+        const bed = await withoutShelf();
+        await enteredAgain(bed);
+        const taskId = "0190a3c2-7b1e-7c00-8000-0000000000d2";
+        await bed.task(taskId, CONNECTED_ORGANISATION_ID);
+        const file = "/conversations/undated.jsonl";
+        const conversationId = await bed.converse({ taskId, file });
+        bed.files.write(file, Buffer.from('{"type":"summary"}\n'));
+        await bed.keptOn({ taskId, file, conversationId });
+        expect(bed.api.chunks).toEqual([]);
+
+        bed.files.append(file, writtenAt(bed.clock.now(), "hello"));
+        await bed.keptOn({ taskId, file, conversationId });
+
+        expect(bed.api.chunks.map(({ start }) => start)).toEqual([0, 19]);
+      });
+
+      it("sends a conversation begun after", async () => {
+        const bed = await withoutShelf();
+        await enteredAgain(bed);
+        const taskId = "0190a3c2-7b1e-7c00-8000-0000000000d2";
+        await bed.task(taskId, CONNECTED_ORGANISATION_ID);
+        const file = "/conversations/new.jsonl";
+        const conversationId = await bed.converse({ taskId, file });
+        bed.files.write(file, writtenAt(bed.clock.now(), "hello"));
+
+        await bed.keptOn({ taskId, file, conversationId });
+
+        expect(bed.api.chunks).toHaveLength(1);
+      });
     });
 
     it("sends the first conversation kept right after connecting, without waiting for a check", async () => {

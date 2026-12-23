@@ -29,7 +29,7 @@ A flow secret the declaration of a local MCP server names, handed to its environ
 _Avoid_: server env, server credential
 
 **Step grant**:
-The MCP servers one skill step may use, open from the moment the step starts until it ends, when its local servers stop and its step token stops working.
+The MCP servers one skill step may use, open from the moment the step starts until it ends.
 _Avoid_: MCP session
 
 **Step token**:
