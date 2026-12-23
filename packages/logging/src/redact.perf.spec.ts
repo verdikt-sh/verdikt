@@ -28,6 +28,12 @@ describe("redactText on hostile input", () => {
     ["a key that never ends", `-----BEGIN PRIVATE KEY-----${fill("a")}`],
     ["a key full of dashes", `-----BEGIN PRIVATE KEY-----${fill("a-")}`],
     ["spaces", " "],
+    ["repeated JWT starts after an underscore", "_eyJ"],
+    ["terminal colours", "\u001b[31m"],
+    ["a terminal colour that never ends", `\u001b[${fill("1;")}`],
+    ["repeated keys in a query", "?key=a"],
+    ["repeated reset links", "/reset/"],
+    ["encoded slashes", "%2F"],
   ])("masks %s, its time recorded", (form, unit) => {
     const text = fill(unit);
 

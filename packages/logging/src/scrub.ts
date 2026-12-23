@@ -1,4 +1,4 @@
-import { REDACTED, redactText } from "@repo/logging/redact";
+import { linkTokenOf, REDACTED, redactText } from "@repo/logging/redact";
 
 export type HiddenKind =
   | "secret"
@@ -83,7 +83,14 @@ const WORD_OR_ADDRESS = new RegExp(
   "giu",
 );
 
+const ENCODED_ADDRESS = new RegExp(
+  String.raw`(?:(?<![\p{L}\p{N}._+%-])|(?<=%(?!2B)[\dA-F]{2}))(?<user>(?:[\p{L}\p{N}._+-]|%2B)+)%40(?!${VERSION_OR_TAG})(?:${DOMAIN_LABEL}\.)+\p{L}{2,63}(?![\p{L}\p{N}_])`,
+  "giu",
+);
+
 const GIT_USER = "git";
+
+const INVITATION_TOKEN = linkTokenOf("invite");
 
 const HOME = String.raw`(?:~[\w.-]*|\$HOME|\$\{HOME\})`;
 
@@ -161,7 +168,7 @@ export function scrub(
 ): Scrubbed {
   const hidden = newHiddenList();
   const composed = text.normalize("NFC");
-  const redacted = redactText(composed);
+  const redacted = redactText(composed.replaceAll(INVITATION_TOKEN, REDACTED));
   if (count(redacted, REDACTED) > count(composed, REDACTED)) {
     hidden.add("secret", null);
   }
@@ -174,6 +181,11 @@ export function scrub(
       const address = ofGit ? match : (match.split(":", 1)[0] ?? match);
       hidden.add(ofGit ? "remote" : "email", address);
       return `${LABELS[ofGit ? "remote" : "email"]}${match.slice(address.length)}`;
+    })
+    .replaceAll(ENCODED_ADDRESS, (match, user: string) => {
+      const label = user === GIT_USER ? "remote" : "email";
+      hidden.add(label, match);
+      return LABELS[label];
     })
     .replaceAll(PATH_OF[kind], (match) => {
       const path = kind === "words" ? pathOf(match) : match;
