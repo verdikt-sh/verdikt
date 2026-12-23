@@ -20,6 +20,7 @@ import {
   heading,
   menuButton,
   NEW_TASK_URL,
+  newTaskLink,
   openNewTask,
   outsideAnyRepo,
   pressWithCommand,
@@ -236,6 +237,7 @@ test("⌘N shows New task from a task with no host call on its path while the re
             "preference.get",
             "claudeCode.find",
             "claudeCode.models",
+            "flow.groups",
             "skill.list",
             "flow.list",
             "document.list",
@@ -310,7 +312,7 @@ test("a known skill is marked in the prompt, a path or an unknown name is not, a
       await expect(skillMarks(page)).toHaveText(["/create-plan"]);
 
       await page.reload();
-      await expect(page.getByRole("link", { name: "New task" })).toBeVisible();
+      await expect(newTaskLink(page)).toBeVisible();
       await openNewTask(app, page);
       await expect(prompt(page)).toHaveValue(DRAFT);
       await expect(skillMarks(page)).toHaveText(["/create-plan"]);

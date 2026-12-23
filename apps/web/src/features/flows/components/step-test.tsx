@@ -92,18 +92,18 @@ function TestLog({ test }: { test: StepTest }) {
     return null;
   }
   return (
-    <ol
+    <div
       role="log"
       aria-label={`${test.stepId} test log`}
       className="max-h-64 overflow-auto rounded-md bg-code py-2 font-mono text-detail"
     >
       {test.log.dropped > 0 && (
-        <li className="px-3 text-muted-foreground">
+        <p className="px-3 text-muted-foreground">
           {`… ${String(test.log.dropped)} earlier lines`}
-        </li>
+        </p>
       )}
       {test.log.lines.map((line) => (
-        <li
+        <p
           key={line.n}
           className={cn(
             "px-3 whitespace-pre-wrap",
@@ -113,9 +113,9 @@ function TestLog({ test }: { test: StepTest }) {
           )}
         >
           {line.text || " "}
-        </li>
+        </p>
       ))}
-    </ol>
+    </div>
   );
 }
 

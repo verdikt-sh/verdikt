@@ -84,11 +84,17 @@ export function menuButton(page: Page, label: string): Locator {
   return page.getByRole("button", { name: new RegExp(`^${label}: `, "u") });
 }
 
+export function newTaskLink(page: Page): Locator {
+  return page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "New task" });
+}
+
 export async function openNewTask(
   app: ElectronApplication,
   page: Page,
 ): Promise<void> {
-  await expect(page.getByRole("link", { name: "New task" })).toBeVisible();
+  await expect(newTaskLink(page)).toBeVisible();
   await pressNewTask(app);
   await expect(heading(page)).toBeVisible();
   await flowOption(page, "No flow").click();

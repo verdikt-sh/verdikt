@@ -184,7 +184,7 @@ test("a flow with task: false runs in the checkout with no worktree, says so in 
 
       await row.getByRole("link").first().click({ button: "right" });
       await page.getByRole("menuitem", { name: "Archive" }).click();
-      const archive = page.getByRole("alertdialog");
+      const archive = page.getByRole("dialog");
       await expect(archive).toContainText("are kept as they are");
       await expect(archive).not.toContainText("worktree");
       await page.keyboard.press("ControlOrMeta+Enter");

@@ -14,6 +14,7 @@ import {
   heading,
   menuButton,
   NEW_TASK_URL,
+  newTaskLink,
   openNewTask,
   outsideAnyRepo,
   pressNewTask,
@@ -119,6 +120,7 @@ test("⌘N shows New task from a task, with its four menus, with no host call on
             "preference.get",
             "claudeCode.find",
             "claudeCode.models",
+            "flow.groups",
             "document.list",
             "comment.countOpen",
             "openIn.list",
@@ -298,7 +300,7 @@ test("a half-typed draft comes back after Settings, after a reload and after a r
       await expect(prompt(page)).toHaveValue(DRAFT);
 
       await page.reload();
-      await expect(page.getByRole("link", { name: "New task" })).toBeVisible();
+      await expect(newTaskLink(page)).toBeVisible();
       await openNewTask(app, page);
       await expect(prompt(page)).toHaveValue(DRAFT);
     },

@@ -1,6 +1,5 @@
 import type { FlowDetail, LaunchFrom } from "@repo/sdk";
 
-import { HeaderTitle } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
 import { RunFrom } from "~/components/run-from";
 import { ShortcutHint } from "~/components/shortcut-hint";
@@ -151,7 +150,7 @@ export function FlowChoice({
   return (
     <LaunchFrame
       split="list"
-      breadcrumb={<HeaderTitle tone="current">New task</HeaderTitle>}
+      breadcrumb={<span className="truncate text-item-title">New task</span>}
       intro="Pick a flow, or start a plain session."
     >
       <FlowList list={list} />

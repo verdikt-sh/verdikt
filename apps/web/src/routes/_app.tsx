@@ -19,6 +19,7 @@ import { chosenRepoOf } from "~/lib/chosen-repo";
 import { guardFirstLaunch } from "~/lib/first-launch";
 import {
   claudeModelsQuery,
+  flowGroupsQuery,
   flowListQuery,
   preferencesQuery,
   repoListQuery,
@@ -103,6 +104,7 @@ export const Route = createFileRoute("/_app")({
       .query({ ...taskListQuery(), staleTime: Infinity })
       .catch(() => null);
     void context.queryClient.query(claudeModelsQuery()).catch(() => null);
+    void context.queryClient.query(flowGroupsQuery()).catch(() => null);
     void Promise.all([
       context.queryClient.query(repoListQuery()),
       context.queryClient.query(preferencesQuery()),

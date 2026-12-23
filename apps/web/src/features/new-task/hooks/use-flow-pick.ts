@@ -1,5 +1,5 @@
 import type { FlowDetail, FlowSummary, LaunchFrom } from "@repo/sdk";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import { useFlow } from "~/api/flow.queries";
 import { useFlowStart } from "~/features/new-task/hooks/use-flow-start";
@@ -59,6 +59,28 @@ function pickedOf(
   return loading
     ? null
     : (rows.find((row) => row !== NO_FLOW) ?? rows[0] ?? null);
+}
+
+function useOnceRead(
+  { row, loading }: { row: string | null; loading: boolean },
+  act: () => void,
+): { hold: () => void; drop: () => void } {
+  const [held, setHeld] = useState<string | null>(null);
+  const due = held !== null && held === row && !loading;
+  const actOnHeld = useEffectEvent(act);
+  useEffect(() => {
+    if (due) {
+      actOnHeld();
+    }
+  }, [due]);
+  return {
+    hold: () => {
+      setHeld(row);
+    },
+    drop: () => {
+      setHeld(null);
+    },
+  };
 }
 
 function isBlocked(flow: FlowDetail | null, from: LaunchFrom): boolean {
@@ -121,6 +143,13 @@ export function useFlowPick({ pick, starting, onOpen, onLaunch }: Picking): {
     }
   };
 
+  const press = useOnceRead({ row: picked, loading: detail.loading }, launch);
+
+  const want = (row: string): void => {
+    press.drop();
+    setWanted(row);
+  };
+
   return {
     list: {
       read,
@@ -128,22 +157,22 @@ export function useFlowPick({ pick, starting, onOpen, onLaunch }: Picking): {
       type: (text) => {
         setTyped(text);
         if (text.trim() !== "") {
-          setWanted(filteredFlows(read.flows, text)[0]?.id ?? "");
+          want(filteredFlows(read.flows, text)[0]?.id ?? "");
         }
       },
       flows,
       rows,
       picked,
-      choose: setWanted,
+      choose: want,
       move: (by) => {
         const at = picked === null ? -1 : rows.indexOf(picked);
         const next = rows[Math.min(Math.max(at + by, 0), rows.length - 1)];
         if (next !== undefined) {
-          setWanted(next);
+          want(next);
         }
       },
       open,
-      launch,
+      launch: detail.loading ? press.hold : launch,
     },
     previewed: summary === null ? null : { summary, detail, from, onFrom },
   };

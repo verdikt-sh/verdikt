@@ -237,7 +237,7 @@ function openNewTask({
   lastRepo?: string | null;
   repos?: Repo[];
   at?: string;
-  detail?: FlowDetail;
+  detail?: FlowDetail | null;
 } = {}) {
   const { clear } = renderHook(useFlowFillActions).result.current;
   act(() => {
@@ -279,7 +279,9 @@ function openNewTask({
     ],
   });
   queryClient.setQueryData(flowListQuery(WIDGET.id).queryKey, { flows: [] });
-  queryClient.setQueryData(flowQuery(SHIP_ID).queryKey, detail);
+  if (detail !== null) {
+    queryClient.setQueryData(flowQuery(SHIP_ID).queryKey, detail);
+  }
   queryClient.setQueryData(flowQuery(MY_SHIP_ID).queryKey, MY_SHIP);
   queryClient.setQueryData(taskListQuery().queryKey, { tasks: [] });
   const rootRoute = createRootRoute({
@@ -324,6 +326,11 @@ function openNewTask({
   );
   return {
     leave: unmount,
+    readShip: (read: FlowDetail) => {
+      act(() => {
+        queryClient.setQueryData(flowQuery(SHIP_ID).queryKey, read);
+      });
+    },
     search: () => router.state.location.search,
     path: () => router.state.location.pathname,
   };
@@ -490,6 +497,34 @@ it("launches a project flow that asks for nothing straight from the list with �
       expect.objectContaining({ prompt: "/ship", repoId: PLATFORM.id }),
     );
   });
+});
+
+it("launches once, as soon as the flow is read, when ⌘↵ came first", async () => {
+  const view = openNewTask({ detail: null });
+  await screen.findByRole("option", { name: /^\/ship/u });
+
+  pressConfirm();
+  pressConfirm();
+  expect(view.search()).toMatchObject({ flow: "" });
+  view.readShip(READY_SHIP);
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledOnce();
+  });
+});
+
+it("forgets a ⌘↵ that came before the flow was read once another row is picked", async () => {
+  const view = openNewTask({ detail: null });
+  const ship = await screen.findByRole("option", { name: /^\/ship/u });
+  pressConfirm();
+
+  fireEvent.click(screen.getByRole("option", { name: /^No flow/u }));
+  fireEvent.click(ship);
+  view.readShip(READY_SHIP);
+
+  expect(await screen.findByRole("button", { name: /^Launch/u })).toBeVisible();
+  expect(host.create).not.toHaveBeenCalled();
+  expect(host.prepare).not.toHaveBeenCalled();
 });
 
 it("opens a flow that asks for nothing on ↵, ready to launch with the focus on Launch", async () => {
