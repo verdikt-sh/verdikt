@@ -32,7 +32,7 @@ import type { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
 import { isTooLong, PROMPT_LIMIT } from "~/features/new-task/lib/composer";
 import {
   initialValuesOf,
-  missingOf,
+  unmetOf,
   refusedOf,
 } from "~/features/new-task/lib/flow-form";
 import {
@@ -180,10 +180,10 @@ export function FlowForm({
 
   const ask = launchAskOf(flow);
   const refused = refusedOf(flow.inputs, fill.values);
-  const missing = missingOf(flow, fill.values);
+  const unmet = unmetOf(flow, fill.values);
   const textError = ask === "text" ? textErrorOf(flow, fill.text) : null;
   const wrong = flow.inputs.find(
-    ({ name }) => name in refused || name in missing,
+    ({ name }) => name in refused || name in unmet,
   );
   const problem = launchProblemOf(flow, from) ?? repoProblemOf(flow, chosen);
 
@@ -241,7 +241,7 @@ export function FlowForm({
                 <ShortcutHint
                   id="confirm"
                   tone="on-primary"
-                  className="ml-0.5"
+                  className="ml-0.5 hidden @2xl/launch:inline-flex"
                 />
               </Button>
             </>
@@ -262,7 +262,7 @@ export function FlowForm({
                 flow={flow}
                 repoId={chosen.repo?.id ?? null}
                 values={fill.values}
-                errors={tried ? { ...missing, ...refused } : refused}
+                errors={tried ? { ...unmet, ...refused } : refused}
                 idOf={idOf}
                 onChange={(input, value) => {
                   change(flow.id, {
@@ -307,7 +307,7 @@ export function FlowForm({
           </>
         }
       >
-        <FlowSteps flow={flow} view={shown.view} values={fill.values} />
+        <FlowSteps flow={flow} view={shown.view} />
       </LaunchPane>
     </>
   );

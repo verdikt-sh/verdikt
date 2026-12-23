@@ -249,16 +249,6 @@ export function listValueOf(rows: readonly VariantRow[]): string {
   );
 }
 
-export function listCountOf(value: string): number {
-  if (value === "") return 0;
-  const listed: unknown = JSON.parse(value);
-  return Array.isArray(listed) ? listed.length : 0;
-}
-
-export function variantStepLineOf(count: number): string {
-  return `the ${formatCounted(count, VARIANT)} below, one after another, each from the same start`;
-}
-
 export function abSummaryOf({
   rows,
   earlier,

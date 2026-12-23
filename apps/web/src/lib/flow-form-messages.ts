@@ -43,6 +43,8 @@ export type FlowFormCode =
   | "FLOW_FORM.OTHER_REPO"
   | "FLOW_FORM.REPLACED"
   | "FLOW_FORM.TEXT_MISSING"
+  | "FLOW_FORM.PROMPT_MISSING"
+  | "FLOW_FORM.NOT_URL"
   | "FLOW_SUGGEST.UNTRUSTED"
   | "FLOW_SUGGEST.FAILED"
   | OutputCode;
@@ -60,6 +62,10 @@ export const FLOW_FORM_MESSAGES = {
   },
   "FLOW_FORM.REPLACED": { text: "Your personal {flow} replaces it." },
   "FLOW_FORM.TEXT_MISSING": { text: "Say what {flow} should work on." },
+  "FLOW_FORM.PROMPT_MISSING": { text: "Say what you want first." },
+  "FLOW_FORM.NOT_URL": {
+    text: "A web address, such as https://example.com.",
+  },
   "FLOW_SUGGEST.UNTRUSTED": {
     text: "Values are proposed once you approve the scripts of this flow.",
   },

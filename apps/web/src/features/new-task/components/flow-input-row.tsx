@@ -61,7 +61,7 @@ type SharedProps = {
   "aria-required": true | undefined;
 };
 
-function ChoiceControl({ input, value, onChange, id }: ControlProps) {
+function ChoiceControl({ input, value, onChange, id, invalid }: ControlProps) {
   if (input.many) {
     const picked = new Set(pickedOf(value));
     return (
@@ -73,6 +73,7 @@ function ChoiceControl({ input, value, onChange, id }: ControlProps) {
             variant="choice-card"
             size="sm"
             aria-pressed={picked.has(option)}
+            aria-invalid={invalid || undefined}
             onClick={() => {
               onChange(toggled({ value, option, options: input.options }));
             }}

@@ -1006,6 +1006,42 @@ it("launches again after a launch that was refused", async () => {
   });
 });
 
+it("gives the focus back to the field once the start question is closed", async () => {
+  host.prepare.mockResolvedValue({
+    flow: "ship",
+    refused: null,
+    missing: ["jq"],
+    secrets: [],
+    signIns: [],
+    questions: [],
+  });
+  await openShip();
+  const goal = screen.getByLabelText(/^Goal/u);
+  fireEvent.change(goal, { target: { value: "Fix the login" } });
+  pressConfirm();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+
+  await vi.waitFor(() => {
+    expect(goal).toHaveFocus();
+  });
+});
+
+it("says on the prompt of No flow that it is empty once launched, until something is typed", async () => {
+  openNewTask({ at: "/new-task?flow=none" });
+  const field = await screen.findByRole("textbox", { name: "Prompt" });
+  fireEvent.change(field, { target: { value: " " } });
+
+  pressConfirm();
+
+  expect(await screen.findByText("Say what you want first.")).toBeVisible();
+  expect(field).toHaveAccessibleDescription("Say what you want first.");
+  expect(field).toBeInvalid();
+  fireEvent.change(field, { target: { value: "Dark mode" } });
+  expect(field).toBeValid();
+  fireEvent.change(field, { target: { value: "" } });
+});
+
 it("launches again once the start question was canceled, and never behind it", async () => {
   host.prepare.mockResolvedValue({
     flow: "ship",

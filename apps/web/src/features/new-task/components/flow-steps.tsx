@@ -6,7 +6,6 @@ import { useClaudeModels } from "~/api/claude-code.queries";
 import { FlowGraphFrame } from "~/components/flow-graph-frame";
 import { PlacedBox } from "~/components/placed-box";
 import { Button } from "~/components/ui/button";
-import type { FormValues } from "~/features/new-task/lib/flow-form";
 import { flowGraph } from "~/lib/flow-graph";
 import {
   routesOf,
@@ -18,10 +17,7 @@ import {
   withShownReferences,
 } from "~/lib/flow-step";
 import type { FlowView } from "~/lib/flow-view-storage";
-import { listCountOf, variantStepLineOf } from "~/lib/run-again";
 import { stepSettingsOf } from "~/lib/step-settings";
-
-const NO_VALUES: FormValues = {};
 
 const DOES = {
   skill: "Prompt",
@@ -37,17 +33,13 @@ const DOES = {
 type FlowStepsProps = {
   flow: Pick<FlowDetail, "steps" | "defaults">;
   view: FlowView;
-  values?: FormValues;
 };
 
 type Side = "top" | "bottom";
 
 type StepProps = { step: FlowStep; defaults: FlowDetail["defaults"] };
 
-function summaryOf(step: FlowStep, values: FormValues): string | null {
-  if (step.variantStep) {
-    return variantStepLineOf(listCountOf(values[step.listInput ?? ""] ?? ""));
-  }
+function summaryOf(step: FlowStep): string | null {
   const text = stepSubjectOf(step);
   return text === null ? null : withShownReferences(text);
 }
@@ -146,7 +138,7 @@ function StepRow({
   );
 }
 
-function StepsList({ flow, values = NO_VALUES }: Omit<FlowStepsProps, "view">) {
+function StepsList({ flow }: Pick<FlowStepsProps, "flow">) {
   const [openId, setOpenId] = useState<string | null>(null);
   return (
     <ol aria-label="Steps" className="flex flex-col p-2">
@@ -156,7 +148,7 @@ function StepsList({ flow, values = NO_VALUES }: Omit<FlowStepsProps, "view">) {
           step={step}
           index={index}
           defaults={flow.defaults}
-          summary={summaryOf(step, values)}
+          summary={summaryOf(step)}
           open={openId === step.id}
           onToggle={() => {
             setOpenId(openId === step.id ? null : step.id);
@@ -259,10 +251,10 @@ function StepsGraph({
   );
 }
 
-export function FlowSteps({ flow, view, ...props }: FlowStepsProps) {
+export function FlowSteps({ flow, view }: FlowStepsProps) {
   return view === "graph" ? (
     <StepsGraph flow={flow} />
   ) : (
-    <StepsList flow={flow} {...props} />
+    <StepsList flow={flow} />
   );
 }

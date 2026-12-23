@@ -38,6 +38,8 @@ const CONTROLS = {
 
 const SWITCH_OFF = "false";
 
+const WEB_ADDRESS = /^https?:\/\/\S+$/iu;
+
 export function controlOf(input: FlowInput): FormControl {
   const [type] = input.types;
   if (input.types.includes("prompt")) {
@@ -100,16 +102,26 @@ function reasonsOf(
   );
 }
 
-export function missingOf(
+function isWebAddress(value: string): boolean {
+  return WEB_ADDRESS.test(value) && URL.canParse(value);
+}
+
+export function unmetOf(
   { token, inputs }: Pick<FlowDetail, "token" | "inputs">,
   values: FormValues,
 ): FormValues {
-  return reasonsOf(inputs, (input) =>
-    asksValue(input) && valueOf(values, input) === ""
-      ? messageOf("FLOW_FORM.MISSING", { flow: token, input: labelOf(input) })
-          .text
-      : null,
-  );
+  return reasonsOf(inputs, (input) => {
+    const value = valueOf(values, input);
+    if (value === "") {
+      return asksValue(input)
+        ? messageOf("FLOW_FORM.MISSING", { flow: token, input: labelOf(input) })
+            .text
+        : null;
+    }
+    return controlOf(input) === "url" && !isWebAddress(value)
+      ? messageOf("FLOW_FORM.NOT_URL").text
+      : null;
+  });
 }
 
 function boundsReasonOf(

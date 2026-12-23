@@ -136,13 +136,15 @@ export function LaunchTextField({
           onChange(event.target.value);
         }}
       />
-      <FieldDescription id={`${id}-about`}>
-        A ticket, a link or a few words. Goes to{" "}
-        <span className="font-mono">
-          {[...new Set(textStepsOf(flow).map(stepTitleOf))].join(", ")}
-        </span>
-        .
-      </FieldDescription>
+      <div>
+        <FieldDescription id={`${id}-about`}>
+          A ticket, a link or a few words. Goes to{" "}
+          <span className="font-mono">
+            {[...new Set(textStepsOf(flow).map(stepTitleOf))].join(", ")}
+          </span>
+          .
+        </FieldDescription>
+      </div>
       <FieldError id={`${id}-error`}>{error}</FieldError>
     </Field>
   );

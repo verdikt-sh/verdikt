@@ -1,9 +1,10 @@
 import type { Effort } from "@repo/sdk";
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { useClaudeModels } from "~/api/claude-code.queries";
 import { useSavePreference } from "~/api/preference.mutations";
 import { useSkills } from "~/api/skill.queries";
+import { ErrorLine } from "~/components/error-line";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
 import { PaneHeader } from "~/features/new-task/components/flow-pane-header";
@@ -34,6 +35,7 @@ import { useDraft, useDraftActions } from "~/features/new-task/stores/draft";
 import { useConfirm } from "~/hooks/use-confirm";
 import { startChoiceOf, withEffort } from "~/lib/choices";
 import { pathOfFile } from "~/lib/dropped-file";
+import { MESSAGES } from "~/lib/messages";
 import { newTaskOf } from "~/lib/new-task";
 import { NO_FLOW_NAME, PLAIN_SESSION } from "~/lib/new-task-search";
 import { notify, notifySaveRefused } from "~/lib/notify";
@@ -58,6 +60,9 @@ export function PromptForm({
   const prompt = useDraft();
   const draft = useDraftActions();
   const field = useRef<HTMLTextAreaElement>(null);
+  const errorId = useId();
+  const [tried, setTried] = useState(false);
+  const missing = tried && prompt.trim() === "";
   const { repos, preferences, lastRepo, repo, flows } = useTaskRepo();
   const models = useClaudeModels();
   const chooseRepo = useChooseRepo();
@@ -80,9 +85,11 @@ export function PromptForm({
       repo === null ||
       choice?.offered !== true
     ) {
+      setTried(true);
       field.current?.focus();
       return;
     }
+    setTried(false);
     onLaunch(
       newTaskOf(
         { prompt, inputs: null, from: "base" },
@@ -111,28 +118,45 @@ export function PromptForm({
             </div>
             <Button size="sm" onClick={launch}>
               Launch
-              <ShortcutHint id="confirm" tone="on-primary" className="ml-0.5" />
+              <ShortcutHint
+                id="confirm"
+                tone="on-primary"
+                className="ml-0.5 hidden @2xl/launch:inline-flex"
+              />
             </Button>
           </>
         }
       >
-        <PromptField
-          ref={field}
-          size="fill"
-          value={prompt}
-          onChange={draft.change}
-          skills={skills.skills}
-          flows={flows.flows}
-          onListOpen={() => {
-            skills.reread();
-            flows.reread();
-          }}
-          pathOfFile={pathOfFile}
-          onNoPath={() => {
-            notify("DROP.NO_PATH");
-          }}
-          placeholder={PROMPT_PLACEHOLDER}
-        />
+        <div className="flex h-full flex-col">
+          <div className="min-h-0 flex-1">
+            <PromptField
+              ref={field}
+              size="fill"
+              errorId={missing ? errorId : null}
+              value={prompt}
+              onChange={draft.change}
+              skills={skills.skills}
+              flows={flows.flows}
+              onListOpen={() => {
+                skills.reread();
+                flows.reread();
+              }}
+              pathOfFile={pathOfFile}
+              onNoPath={() => {
+                notify("DROP.NO_PATH");
+              }}
+              placeholder={PROMPT_PLACEHOLDER}
+            />
+          </div>
+          {missing && (
+            <div className="px-4 pb-3">
+              <ErrorLine
+                id={errorId}
+                text={MESSAGES["FLOW_FORM.PROMPT_MISSING"].text}
+              />
+            </div>
+          )}
+        </div>
       </LaunchPane>
       <LaunchPane
         label="Settings of the session"

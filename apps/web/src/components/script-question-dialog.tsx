@@ -1,5 +1,5 @@
 import { ShieldQuestion } from "lucide-react";
-import { type ReactNode, type RefObject, useRef } from "react";
+import { type ReactNode, type RefObject, useRef, useState } from "react";
 
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
@@ -30,6 +30,11 @@ export function ScriptQuestionDialog({
   initialFocus,
 }: ScriptQuestionDialogProps) {
   const safeButton = useRef<HTMLButtonElement>(null);
+  const [opener] = useState(() =>
+    document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null,
+  );
   useConfirmDialog(trust?.onClick ?? safe.onClick, trust !== null);
   return (
     <Dialog
@@ -41,6 +46,7 @@ export function ScriptQuestionDialog({
       <DialogContent
         size="script"
         showCloseButton={false}
+        returnFocusTo={opener}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           (initialFocus?.current ?? safeButton.current)?.focus();
