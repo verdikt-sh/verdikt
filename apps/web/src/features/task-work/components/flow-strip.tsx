@@ -145,7 +145,10 @@ export function FlowStrip({
         aria-label="Flow"
         className="flex h-header-row shrink-0 items-center gap-3 border-b px-4 text-row"
       >
-        <Workflow aria-hidden="true" className="size-4 text-muted-foreground" />
+        <Workflow
+          aria-hidden="true"
+          className="size-4 shrink-0 text-muted-foreground"
+        />
         <span className="flex min-w-48 flex-1 items-baseline gap-2">
           <SubStepHeading run={run} phase={phase} />
           {run.source !== null && (
@@ -393,9 +396,16 @@ function FlowProgress({
       <>
         {position}
         <WithPrompt step={next}>
-          <Button asChild size="sm" variant="outline">
+          <Button
+            asChild
+            size="sm"
+            variant="outline"
+            className="min-w-0 shrink"
+          >
             <NextLink taskId={taskId} target={run.next}>
-              Open step {formatCount(run.upcoming + 1)}: {stepLabel(next)}
+              <span className="truncate">
+                Open step {formatCount(run.upcoming + 1)}: {stepLabel(next)}
+              </span>
             </NextLink>
           </Button>
         </WithPrompt>

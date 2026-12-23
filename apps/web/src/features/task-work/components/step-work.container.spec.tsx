@@ -1,5 +1,6 @@
 import type {
   FlowRun,
+  ScriptRun,
   StepScriptRun,
   StepsOfRun,
   Task,
@@ -16,7 +17,7 @@ import {
   RouterProvider,
   useParams,
 } from "@tanstack/react-router";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
@@ -35,6 +36,8 @@ const host = vi.hoisted(() => ({
   stepsOfRun: vi.fn<(input: unknown) => Promise<unknown>>(),
   watchStep: vi.fn<(input: unknown) => Promise<AsyncIterable<unknown>>>(),
   documents: vi.fn<(input: unknown) => Promise<unknown>>(),
+  launch: vi.fn<(input: unknown) => Promise<unknown>>(),
+  stopLaunch: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -49,6 +52,9 @@ vi.mock("~/lib/host", async () => {
     script: {
       step: (input: unknown) => host.step(input),
       watchStep: (input: unknown) => host.watchStep(input),
+      get: (input: unknown) => host.launch(input),
+      stop: (input: unknown) => host.stopLaunch(input),
+      watchRun: () => Promise.resolve(noChange()),
     },
     openIn: {
       list: () => Promise.resolve({ items: [], detected: true }),
@@ -410,6 +416,52 @@ it("says a step that is still running is running, and follows its log", async ()
     expect(host.watchStep).toHaveBeenCalledWith(
       expect.objectContaining({ runId: RUN_ID, seq: 1, after: 1 }),
     );
+  });
+});
+
+it("says on a step that waits for a launch.sh of more than ten minutes that it is still running, and stops it", async () => {
+  const runningSince = new Date(Date.now() - 11 * 60_000).toISOString();
+  const launch = {
+    taskId: TASK_ID,
+    script: "launch",
+    repoName: "platform",
+    worktree: "~/Verdikt/worktrees/platform/rate-limiting",
+    file: ".verdikt/launch.sh",
+    port: 4312,
+    state: { status: "running", question: null, end: null, runningSince },
+    lines: [],
+    dropped: 0,
+    next: 0,
+  } satisfies ScriptRun;
+  const [first, , last] = RUN.steps;
+  host.runStep.mockResolvedValue({
+    run: {
+      ...RUN,
+      status: "running",
+      steps: [first, { ...RUN.steps[1], status: "running" }, last],
+    },
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  host.step.mockResolvedValue(
+    stepRun({ status: "running", ending: null, exitCode: null, endedAt: null }),
+  );
+  host.launch.mockResolvedValue(launch);
+  host.stopLaunch.mockResolvedValue(launch);
+
+  openStep({ tasks: [task()] });
+
+  expect(
+    await screen.findByText(
+      "launch.sh is still running, after more than 10 minutes.",
+    ),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Stop it" }));
+  await vi.waitFor(() => {
+    expect(host.stopLaunch).toHaveBeenCalledWith({
+      taskId: TASK_ID,
+      script: "launch",
+    });
   });
 });
 

@@ -18,6 +18,7 @@ import { WorkTitle } from "~/components/work-title";
 import { useStepScriptRun } from "~/features/task-work/api/script.queries";
 import { FlowStrip } from "~/features/task-work/components/flow-strip";
 import { JoinBlock } from "~/features/task-work/components/join-block";
+import { LongLaunchBar } from "~/features/task-work/components/long-launch-bar";
 import { MergeHeldBanner } from "~/features/task-work/components/merge-held-banner";
 import { ScriptLog } from "~/features/task-work/components/script-log";
 import { StepLogBar } from "~/features/task-work/components/step-log-bar";
@@ -284,6 +285,9 @@ function StepWork({
           failed={failed}
           neverRan={step.status !== null && step.status !== "running"}
         />
+        {step.status === "running" && attempt === null ? (
+          <LongLaunchBar taskId={taskId} />
+        ) : null}
       </section>
     </>
   );

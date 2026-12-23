@@ -336,7 +336,7 @@ function VariantRow({
             <span className="ml-auto flex items-center gap-2">
               {changes === null ? null : <Changed changes={changes} />}
               {variant.score === null ? null : (
-                <span className="flex w-32 items-center gap-2">
+                <span className="flex w-24 items-center gap-2">
                   <Progress
                     value={filledOf(variant.score)}
                     aria-label={`Score of ${variant.label}`}
