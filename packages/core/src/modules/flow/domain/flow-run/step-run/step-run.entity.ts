@@ -1,4 +1,5 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
+import type { SessionExitInput } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
 import type { PlayedStep } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
 import type {
   AttemptExit,
@@ -427,8 +428,13 @@ export class StepRunEntity extends Entity<StepRunProps> {
     this.touch(at);
   }
 
-  public exits(exit: AttemptExit, at: Date): void {
-    this.props.exit = exit;
+  public exits({ sessionId, exit, at }: SessionExitInput): void {
+    if (this.props.sessionId === sessionId) {
+      this.props.exit = exit;
+    }
+    this.props.earlier = this.props.earlier.map((attempt) =>
+      attempt.sessionId === sessionId ? { ...attempt, exit } : attempt,
+    );
     this.touch(at);
   }
 
@@ -470,6 +476,11 @@ export class StepRunEntity extends Entity<StepRunProps> {
 
   public skips(at: Date): void {
     this.props.skippedAt = at;
+    this.touch(at);
+  }
+
+  public leadsTo(target: string, at: Date): void {
+    this.props.skippedTo = target;
     this.touch(at);
   }
 

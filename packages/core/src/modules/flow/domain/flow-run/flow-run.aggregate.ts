@@ -27,6 +27,7 @@ import type {
   ScriptEndInput,
   SessionExitInput,
   SkipInput,
+  SkipPlace,
   StepFailInput,
   StartAgainInput,
   StartFlowRunInput,
@@ -519,7 +520,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
         at,
       });
     }
-    const passed = failed ? null : this.path().skipTo(play.seq, null);
+    const passed = failed ? null : this.path().skipTo(play.seq, play.skippedTo);
     if (passed !== null) {
       return this.skipsPlay({ play, to: passed, nextSessionId, at });
     }
@@ -1312,6 +1313,11 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       : this.goesOn({ current, status: "success", nextSessionId, at });
   }
 
+  public losesSessionAt(seq: number, at: Date): void {
+    this.stepAt(seq)?.losesSession(at);
+    this.touch(at);
+  }
+
   public startFailed({ seq, reason, at }: StepFailInput): boolean {
     const current = this.unfinishedAt(seq);
     if (current === null) {
@@ -1387,6 +1393,24 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     current.runsWorkflow(runId, at);
     this.touch(at);
     return true;
+  }
+
+  public hasFailedStep(): boolean {
+    return !this.isOver() && this.path().stop()?.kind === "failed";
+  }
+
+  public givesUp(at: Date): boolean {
+    if (!this.hasFailedStep()) {
+      return false;
+    }
+    this.closes("failed", at);
+    return true;
+  }
+
+  public isVariantAt(seq: number): boolean {
+    const step = this.stepAt(seq);
+    const play = step === null ? null : this.runs().parentOf(step);
+    return play !== null && this.isChosenFrom(play);
   }
 
   public waitsOnChild(seq: number): boolean {
@@ -1582,11 +1606,11 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
   }
 
   public exited({ sessionId, exit, at }: SessionExitInput): boolean {
-    const step = this.runs().stepOf(sessionId);
-    if (step === null) {
+    const step = this.props.steps.find((one) => one.plays(sessionId));
+    if (step === undefined) {
       return false;
     }
-    step.exits(exit, at);
+    step.exits({ sessionId, exit, at });
     this.touch(at);
     return true;
   }
@@ -1627,12 +1651,21 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       return null;
     }
     const play = this.runs().parentOf(current) ?? current;
-    if (seq !== play.seq && this.isUnendedVariant(current, play)) {
+    const place = this.skipPlaceOf(current, { play, seq });
+    if (place === "ended-variant") {
+      return null;
+    }
+    if (place === "variant") {
       return this.skipsVariant({ variant: current, play, at });
     }
     const target = this.path().skipTo(play.seq, to);
     if (target === null) {
       return null;
+    }
+    if (place === "last-variant") {
+      const gone = this.skipsVariant({ variant: current, play, at });
+      play.leadsTo(target, at);
+      return gone;
     }
     const unfinished = this.lanesOf(play).filter(
       (lane) => lane.endedAt === null,
@@ -1646,15 +1679,17 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     return this.skipsPlay({ play, to: target, nextSessionId, at });
   }
 
-  public skipTargetsAt(seq: number): SkipTarget[] {
+  public skipTargetsAt(seq: number): SkipTarget[] | null {
     const current = this.laneOrCurrentAt(seq);
     if (current === null || !this.isSkippable()) {
       return [];
     }
     const play = this.runs().parentOf(current) ?? current;
-    return seq !== play.seq && this.isUnendedVariant(current, play)
-      ? []
-      : this.path().skipTargets(play.seq);
+    const place = this.skipPlaceOf(current, { play, seq });
+    if (place === "ended-variant") {
+      return null;
+    }
+    return place === "variant" ? [] : this.path().skipTargets(play.seq);
   }
 
   private isSkippable(): boolean {
@@ -1666,12 +1701,25 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     );
   }
 
-  private isUnendedVariant(step: StepRunEntity, play: StepRunEntity): boolean {
-    return (
-      play.endedAt === null &&
-      step.endedAt === null &&
-      this.variantStepAt(play.seq) !== null
-    );
+  private skipPlaceOf(
+    step: StepRunEntity,
+    { play, seq }: { play: StepRunEntity; seq: number },
+  ): SkipPlace {
+    if (
+      seq === play.seq ||
+      play.endedAt !== null ||
+      this.variantStepAt(play.seq) === null
+    ) {
+      return "step";
+    }
+    if (step.endedAt !== null) {
+      return "ended-variant";
+    }
+    const others = this.variantsOf(play).filter((one) => one.seq !== step.seq);
+    const last =
+      others.length + 1 === play.items?.length &&
+      others.every((one) => one.skippedAt !== null);
+    return last ? "last-variant" : "variant";
   }
 
   private skipsVariant({

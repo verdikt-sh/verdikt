@@ -26,7 +26,7 @@ import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/servic
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import {
   type Choice,
-  type SetAside,
+  type RuledOut,
   StepChoiceDomainService,
   type VariantKind,
   type JudgePick,
@@ -66,7 +66,7 @@ const overrides = new ItemOverrideDomainService(
   new StepAgentDomainService(),
 );
 
-function setAsideOf(variant: StepRunEntity): SetAside | null {
+function ruledOutOf(variant: StepRunEntity): RuledOut | null {
   if (variant.isIn("failed")) {
     return "failed";
   }
@@ -291,7 +291,7 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
           : [
               {
                 label: references.labelOf(one.item.value),
-                setAside: setAsideOf(one),
+                ruledOut: ruledOutOf(one),
                 kind,
                 agent:
                   played?.kind === "skill"

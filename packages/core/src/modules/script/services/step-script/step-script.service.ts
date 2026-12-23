@@ -226,6 +226,7 @@ export class StepScriptService
           run.progresses({ log, at: this.clock.now() });
           await this.runs.save(run);
         },
+        stillRuns: () => this.runs.stillRuns(run.id, this.clock.now()),
         interrupted: async (log) => {
           this.interrupted(run, { log, at: this.clock.now() });
           await this.runs.save(run);

@@ -247,8 +247,9 @@ export class ScriptService implements IEventHandler<
     taskId,
     script,
   }: ScriptInput): Promise<ScriptRunResponseDto> {
-    if (this.watch.status(scriptRunIdOf(taskId, script)) === "running") {
-      await this.runner.stop(taskId);
+    const id = scriptRunIdOf(taskId, script);
+    if (this.watch.status(id) !== null) {
+      await this.runner.stopScript(id);
     }
     return this.views.view(taskId, script);
   }

@@ -146,7 +146,7 @@ it("titles a tab of a variant by its file and its variant, dotted with the varia
     | "why"
     | "flow"
     | "stepCount"
-    | "setAside"
+    | "ruledOut"
   > = {
     kind: "skill",
     agent: "claude",
@@ -155,7 +155,7 @@ it("titles a tab of a variant by its file and its variant, dotted with the varia
     durationMs: null,
     score: null,
     why: [],
-    setAside: null,
+    ruledOut: null,
   };
   await bar(null, {
     tabs: [`${step}/careful/`, `${step}/terse/plan.md`, `${step}/gone/plan.md`],

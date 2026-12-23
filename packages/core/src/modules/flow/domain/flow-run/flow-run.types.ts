@@ -227,6 +227,8 @@ export interface StepStartInput {
   at: Date;
 }
 
+export type SkipPlace = "step" | "variant" | "last-variant" | "ended-variant";
+
 export interface SessionExitInput {
   sessionId: string;
   exit: AttemptExit;

@@ -224,7 +224,7 @@ describe("FlowRunAggregate, a variant step", () => {
     expect(run.stepAt(0)?.status).toBe("success");
     expect(run.status).toBe("suspended");
     expect(
-      run.choiceAt(3)?.variants.map(({ label, setAside: why }) => [label, why]),
+      run.choiceAt(3)?.variants.map(({ label, ruledOut: why }) => [label, why]),
     ).toStrictEqual([
       ["careful", null],
       ["terse", "failed"],
@@ -286,7 +286,7 @@ describe("FlowRunAggregate, a variant step", () => {
 
     expect(run.currentStep()?.stepId).toBe("pick");
     expect(
-      run.choiceAt(3)?.variants.map(({ label, setAside: why }) => [label, why]),
+      run.choiceAt(3)?.variants.map(({ label, ruledOut: why }) => [label, why]),
     ).toStrictEqual([
       ["careful", "skipped"],
       ["terse", null],
@@ -313,6 +313,42 @@ describe("FlowRunAggregate, a variant step", () => {
 
     expect(run.stepAt(0)?.skippedAt).toStrictEqual(LATER);
     expect(run.path().stop()).toStrictEqual({ kind: "needs", steps: ["try"] });
+  });
+
+  it("asks where to go before the last of its variants is skipped, when its next: depends on its answer", () => {
+    const run = launched(
+      {
+        ...TRY,
+        route: {
+          max: null,
+          answer: null,
+          next: {
+            kind: "table",
+            edges: [
+              { answer: "ok", to: { kind: "step", id: "pick" } },
+              { answer: "failed", to: { kind: "step", id: "ship" } },
+            ],
+          },
+        },
+      },
+      PICK,
+      SHIP,
+    );
+    ready(run);
+    run.interrupt(LATER);
+    expect(run.skipTargetsAt(1)).toEqual([]);
+    skipped(run, 1);
+    setAside(run, 1);
+    run.interrupt(LATER);
+
+    expect(run.skipTargetsAt(2)?.map(({ to }) => to)).toEqual(["pick", "ship"]);
+    expect(skipped(run, 2)).toBeNull();
+
+    run.skip({ seq: 2, to: "ship", nextSessionId: null, at: LATER });
+    setAside(run, 2);
+
+    expect(run.stepAt(0)?.skippedAt).toStrictEqual(LATER);
+    expect(run.currentStep()?.stepId).toBe("ship");
   });
 
   it("fails the step, held, when the start snapshot cannot be taken, and asks for it again on Retry", () => {

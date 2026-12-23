@@ -170,6 +170,16 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await expect(runs.save(step(0, 99))).rejects.toThrow(/FOREIGN KEY/u);
     });
 
+    it("moves the date of a running attempt without writing its log again", async () => {
+      await runs.save(step(0));
+
+      await runs.stillRuns(step(0).id, ENDED);
+
+      const stored = await runs.getById(step(0).id);
+      expect(stored?.updatedAt).toEqual(ENDED);
+      expect(stored?.log).toEqual(step(0).log);
+    });
+
     it("deletes a step script run", async () => {
       await runs.save(step(0));
 

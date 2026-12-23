@@ -38,6 +38,7 @@ const host = vi.hoisted(() => ({
   documents: vi.fn<(input: unknown) => Promise<unknown>>(),
   launch: vi.fn<(input: unknown) => Promise<unknown>>(),
   stopLaunch: vi.fn<(input: unknown) => Promise<unknown>>(),
+  runLaunch: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -54,6 +55,7 @@ vi.mock("~/lib/host", async () => {
       watchStep: (input: unknown) => host.watchStep(input),
       get: (input: unknown) => host.launch(input),
       stop: (input: unknown) => host.stopLaunch(input),
+      run: (input: unknown) => host.runLaunch(input),
       watchRun: () => Promise.resolve(noChange()),
     },
     openIn: {
@@ -419,8 +421,7 @@ it("says a step that is still running is running, and follows its log", async ()
   });
 });
 
-it("says on a step that waits for a launch.sh of more than ten minutes that it is still running, and stops it", async () => {
-  const runningSince = new Date(Date.now() - 11 * 60_000).toISOString();
+function openWaitingStep(state: ScriptRun["state"]): void {
   const launch = {
     taskId: TASK_ID,
     script: "launch",
@@ -428,7 +429,7 @@ it("says on a step that waits for a launch.sh of more than ten minutes that it i
     worktree: "~/Verdikt/worktrees/platform/rate-limiting",
     file: ".verdikt/launch.sh",
     port: 4312,
-    state: { status: "running", question: null, end: null, runningSince },
+    state,
     lines: [],
     dropped: 0,
     next: 0,
@@ -448,8 +449,17 @@ it("says on a step that waits for a launch.sh of more than ten minutes that it i
   );
   host.launch.mockResolvedValue(launch);
   host.stopLaunch.mockResolvedValue(launch);
-
+  host.runLaunch.mockResolvedValue(launch);
   openStep({ tasks: [task()] });
+}
+
+it("says on a step that waits for a launch.sh of more than ten minutes that it is still running, and stops it", async () => {
+  openWaitingStep({
+    status: "running",
+    question: null,
+    end: null,
+    runningSince: new Date(Date.now() - 11 * 60_000).toISOString(),
+  });
 
   expect(
     await screen.findByText(
@@ -462,6 +472,32 @@ it("says on a step that waits for a launch.sh of more than ten minutes that it i
       taskId: TASK_ID,
       script: "launch",
     });
+  });
+});
+
+it("says on a step that waits for a launch.sh that failed or was stopped why it has not started, and runs it again", async () => {
+  openWaitingStep({
+    status: "failed",
+    question: null,
+    end: {
+      failure: "stopped",
+      exitCode: null,
+      signal: "SIGTERM",
+      startedAt: "2026-09-10T10:00:00.000Z",
+      endedAt: "2026-09-10T10:11:00.000Z",
+      pathSeen: null,
+    },
+    runningSince: null,
+  });
+
+  expect(
+    await screen.findByText("launch failed, so this step has not started."),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Run again" }));
+  await vi.waitFor(() => {
+    expect(host.runLaunch).toHaveBeenCalledWith(
+      expect.objectContaining({ taskId: TASK_ID, script: "launch" }),
+    );
   });
 });
 

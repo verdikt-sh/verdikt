@@ -1300,7 +1300,7 @@ const CHOICE = {
       score: 0.82,
       why: ["Smallest diff"],
       dir: null,
-      setAside: null,
+      ruledOut: null,
     },
     {
       agent: "claude",
@@ -1313,7 +1313,7 @@ const CHOICE = {
       score: 0.4,
       why: [],
       dir: null,
-      setAside: null,
+      ruledOut: null,
     },
   ],
   suggested: "careful",
@@ -1692,6 +1692,20 @@ it("asks where the flow goes when what follows a skipped step depends on its ans
       to: "fix",
     });
   });
+});
+
+it("offers no Skip on a variant that ended while the others were cut", async () => {
+  host.runStep.mockResolvedValue({
+    run: heldScriptRun({ status: "interrupted", skipTo: null }),
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  expect(await screen.findByRole("button", { name: "Retry" })).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: "Skip" }),
+  ).not.toBeInTheDocument();
 });
 
 it("offers Continue first on an interrupted agent step, which goes on in its own session", async () => {

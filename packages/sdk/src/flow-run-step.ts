@@ -142,7 +142,7 @@ const variantSchema = z.strictObject({
   score: z.number().nullable(),
   why: z.array(z.string()),
   dir: z.string().nullable(),
-  setAside: z.enum(["failed", "skipped"]).nullable(),
+  ruledOut: z.enum(["failed", "skipped"]).nullable(),
 });
 
 export const budgetSchema = z.strictObject({

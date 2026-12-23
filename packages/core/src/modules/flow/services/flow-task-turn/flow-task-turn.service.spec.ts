@@ -1,4 +1,8 @@
 import { ofType } from "@nestjs/cqrs";
+import {
+  FLOW_RUN_REPOSITORY,
+  type FlowRunRepositoryPort,
+} from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import { IN_APP_ANSWERER } from "@repo/core/modules/flow/domain/flow/answerer.types";
 import {
@@ -8,6 +12,7 @@ import {
 import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
 import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
 import { FlowStepAnswerService } from "@repo/core/modules/flow/services/flow-step-answer/flow-step-answer.service";
+import { FlowStepOutputService } from "@repo/core/modules/flow/services/flow-step-output/flow-step-output.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
@@ -165,6 +170,49 @@ describe("a flow step answered on a task that is off", () => {
     expect(session?.isOn()).toBe(true);
     expect(session?.started).toBe(true);
     expect(session?.pendingPrompt).toMatch(/Continue where you left off/u);
+  });
+
+  it("fails the step with its reason when its conversation is gone, so that Retry starts over", async () => {
+    const runId = await launched("/ship add a button");
+    const sessionId = await interrupted(runId);
+    vi.spyOn(
+      bed.module.get(SessionService),
+      "continueStep",
+    ).mockRejectedValueOnce(new Error("the conversation is gone"));
+
+    await bed.module.get(FlowRunControlService).continue({ runId, seq: 0 });
+
+    const view = await bed.module.get(FlowService).runStep({ runId, seq: 0 });
+    expect(view?.run.stop).toEqual({ kind: "failed" });
+    await expect(storedSession(bed, sessionId)).resolves.not.toBeNull();
+    await expect(
+      bed.module.get(FlowStepOutputService).rerun({ runId, seq: 0 }),
+    ).resolves.toMatchObject({ kind: "session" });
+  });
+
+  it("keeps the earlier attempt when the app stopped before the session of a Retry was created", async () => {
+    const runId = await launched("/ship add a button");
+    const sessionId = await interrupted(runId);
+    const runs = bed.module.get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY);
+    const run = await runs.getById(runId);
+    run?.rerun({
+      seq: 0,
+      sessionId: "0190a3c2-7b1e-7c00-8000-0000000000aa",
+      at: new Date(),
+    });
+    await runs.save(run ?? []);
+
+    await bed.module.get(FlowRunRecoveryService).recovered(runId);
+
+    const kept = await runs.getById(runId);
+    expect(kept?.stepAt(0)?.earlier).toMatchObject([
+      { sessionId, status: "interrupted" },
+    ]);
+    const view = await bed.module.get(FlowService).runStep({ runId, seq: 0 });
+    expect(view?.run).toMatchObject({
+      status: "interrupted",
+      continues: false,
+    });
   });
 
   it("offers Continue on an interrupted agent step only", async () => {

@@ -128,7 +128,7 @@ it("gives each variant of a choice the agent that played it, and none for a scri
     score: null,
     why: [],
     dir: null,
-    setAside: null,
+    ruledOut: null,
   };
 
   const choice = toChoiceSuspension({
@@ -166,7 +166,7 @@ it("writes the sub-flow and the step count of a flow variant of a choice", () =>
         score: 0.86,
         why: [],
         dir: ".verdikt/runs/r1/try/careful",
-        setAside: null,
+        ruledOut: null,
       },
     ],
     suggested: "careful",
@@ -187,7 +187,7 @@ it("writes the sub-flow and the step count of a flow variant of a choice", () =>
       score: 0.86,
       why: [],
       dir: ".verdikt/runs/r1/try/careful",
-      setAside: null,
+      ruledOut: null,
     },
   ]);
 });

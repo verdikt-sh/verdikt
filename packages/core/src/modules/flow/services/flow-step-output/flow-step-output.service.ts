@@ -91,8 +91,8 @@ export class FlowStepOutputService implements OnModuleInit {
       }
       const lanes = run.runningLanes();
       const opened = lanes.length > 0 ? lanes : [step];
-      const replays = run.variantRequest()?.kind === "starting";
-      for (const next of replays ? [] : opened) {
+      const isStartingVariants = run.variantRequest()?.kind === "starting";
+      for (const next of isStartingVariants ? [] : opened) {
         await this.scriptSteps.opened(run, { from, next, at });
         const sessionId = earlier.get(next.seq) ?? null;
         if (sessionId !== null && next.sessionId === null) {
@@ -100,7 +100,7 @@ export class FlowStepOutputService implements OnModuleInit {
         }
       }
       this.notice.runChanged(run);
-      return run.runs().targetAt(replays ? step.seq : seq);
+      return run.runs().targetAt(isStartingVariants ? step.seq : seq);
     });
   }
 

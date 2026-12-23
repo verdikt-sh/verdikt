@@ -14,11 +14,15 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import { useConfirm } from "~/hooks/use-confirm";
-import { formatCount } from "~/lib/number-format";
+import { formatCounted, type Noun, pluralOf } from "~/lib/format";
 
 const LISTED = 5;
 
-const PLURAL = new Intl.PluralRules("en");
+const AGENT: Noun = { one: "agent", other: "agents" };
+
+const SCRIPT: Noun = { one: "script", other: "scripts" };
+
+const BE: Noun = { one: "is", other: "are" };
 
 const WORDING: Record<
   QuitSubject,
@@ -59,21 +63,17 @@ type QuitConfirmDialogProps = {
   onQuit: () => void;
 };
 
-function countOf(count: number, name: string): string {
-  return `${formatCount(count)} ${name}${PLURAL.select(count) === "one" ? "" : "s"}`;
-}
-
 function titleOf(
   ask: string,
   { agents, scripts }: { agents: number; scripts: number },
 ): string {
-  const be = PLURAL.select(agents + scripts) === "one" ? "is" : "are";
+  const be = pluralOf(agents + scripts, BE);
   if (scripts === 0) {
-    return `${ask} while ${countOf(agents, "agent")} ${be} working?`;
+    return `${ask} while ${formatCounted(agents, AGENT)} ${be} working?`;
   }
   const running = [
-    ...(agents === 0 ? [] : [countOf(agents, "agent")]),
-    countOf(scripts, "script"),
+    ...(agents === 0 ? [] : [formatCounted(agents, AGENT)]),
+    formatCounted(scripts, SCRIPT),
   ].join(" and ");
   return `${ask} while ${running} ${be} running?`;
 }

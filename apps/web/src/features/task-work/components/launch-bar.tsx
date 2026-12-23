@@ -11,6 +11,7 @@ import { scriptFileName } from "~/lib/script-file";
 
 type LaunchBarProps = {
   run: ScriptRun;
+  failure?: "SCRIPT.LAUNCH_FAILED_STEP";
   onRunAgain: () => void;
   onStop: () => void;
   stopping: boolean;
@@ -19,6 +20,7 @@ type LaunchBarProps = {
 
 export function LaunchBar({
   run,
+  failure,
   onRunAgain,
   onStop,
   stopping,
@@ -50,7 +52,7 @@ export function LaunchBar({
       />
     );
   }
-  const failed = MESSAGES[scriptMessages(run.script).failed];
+  const failed = MESSAGES[failure ?? scriptMessages(run.script).failed];
   return (
     <Banner
       tone="destructive"

@@ -64,7 +64,7 @@ export function playedAttempts(step: StepWithRuns): PlayedAttempt[] {
   });
 }
 
-export function runNumberAt(
+export function attemptNumberAt(
   steps: StepsOfRun | null,
   { seq, attempt }: { seq: number; attempt: number | null },
 ): number | null {

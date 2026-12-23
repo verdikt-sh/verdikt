@@ -392,6 +392,24 @@ describe("FlowRunAggregate, the attempts of a step", () => {
     ]);
   });
 
+  it("gives its exit to the attempt whose session ended after a Retry", () => {
+    const run = launched(skill("plan"), skill("ship"));
+    run.interrupt(HANDED);
+    run.rerun({ seq: 0, sessionId: "session-1", at: LATER });
+
+    run.exited({
+      sessionId: "session-0",
+      exit: { code: 143, signal: null },
+      at: LATER,
+    });
+
+    expect(run.stepAt(0)?.earlier[0]?.exit).toEqual({
+      code: 143,
+      signal: null,
+    });
+    expect(run.stepAt(0)?.exit).toBeNull();
+  });
+
   it("knows the session of an earlier attempt, which no longer plays the step", () => {
     const run = launched(skill("plan"), skill("ship"));
     run.interrupt(HANDED);

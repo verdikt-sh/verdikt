@@ -56,6 +56,7 @@ function scriptExitOf(exit: ProcessExit): ScriptExit {
 @Injectable()
 export class ScriptRunnerService implements OnModuleInit {
   private readonly logger: LoggerPort;
+  private readonly processIds = new Map<string, string>();
 
   public constructor(
     private readonly processes: ProcessService,
@@ -117,6 +118,15 @@ export class ScriptRunnerService implements OnModuleInit {
     await Promise.all(ends);
   }
 
+  public async stopScript(id: string): Promise<void> {
+    const ended = this.watch.stop(id);
+    const processId = this.processIds.get(id);
+    if (processId !== undefined) {
+      await this.processes.reap(processId);
+    }
+    await ended;
+  }
+
   public async launch(
     trusted: TrustedWorkspace,
     { run, worktree, environment }: LaunchScriptInput,
@@ -145,6 +155,7 @@ export class ScriptRunnerService implements OnModuleInit {
         run.progresses({ log, at: this.clock.now() });
         await this.runs.save(run);
       },
+      stillRuns: () => this.runs.stillRuns(run.id, this.clock.now()),
       interrupted: async (log) => {
         this.interrupted(run, { log, at: this.clock.now() });
         await this.runs.save(run);
@@ -162,6 +173,7 @@ export class ScriptRunnerService implements OnModuleInit {
           this.watch.take(run.id, piece);
         },
       });
+      this.processIds.set(run.id, started.id);
       if (this.watch.stopped(run.id)) {
         this.processes.reap(started.id).catch((error: unknown) => {
           this.logger.error(
@@ -199,6 +211,7 @@ export class ScriptRunnerService implements OnModuleInit {
     exit: ScriptEnd,
   ): Promise<void> {
     this.live.ended(run.id);
+    this.processIds.delete(run.id);
     if (this.progress.isQuitting()) {
       this.watch.end(run.id);
       return;
@@ -227,6 +240,7 @@ export class ScriptRunnerService implements OnModuleInit {
 
   private async endUnread(run: ScriptRunAggregate): Promise<void> {
     this.live.ended(run.id);
+    this.processIds.delete(run.id);
     await this.progress.forget(run.id);
     run.fail({
       failure: "exit",

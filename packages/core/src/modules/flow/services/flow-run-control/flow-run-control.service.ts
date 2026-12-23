@@ -78,8 +78,8 @@ export class FlowRunControlService {
         return null;
       }
       await this.turns.turnedOnFor(run);
-      await this.scriptSteps.continued(run, steps);
       await this.runs.save(run);
+      await this.scriptSteps.continued(run, steps);
       this.notice.runChanged(run);
       return run.runs().targetAt(seq);
     });
@@ -232,9 +232,7 @@ export class FlowRunControlService {
       if (gone === null) {
         return null;
       }
-      if (run.status === "running") {
-        await this.turns.turnedOnFor(run);
-      }
+      await this.turns.turnedOnFor(run);
       await this.runs.save(run);
       if (
         askedSeq !== null &&

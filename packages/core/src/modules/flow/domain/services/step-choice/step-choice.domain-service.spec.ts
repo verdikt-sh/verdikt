@@ -9,7 +9,7 @@ const choices = new StepChoiceDomainService();
 const VARIANTS: Variant[] = [
   {
     label: "A",
-    setAside: null,
+    ruledOut: null,
     kind: "skill",
     agent: "claude",
     flow: null,
@@ -19,7 +19,7 @@ const VARIANTS: Variant[] = [
   },
   {
     label: "B",
-    setAside: null,
+    ruledOut: null,
     kind: "skill",
     agent: "claude",
     flow: null,
@@ -29,7 +29,7 @@ const VARIANTS: Variant[] = [
   },
   {
     label: "C",
-    setAside: null,
+    ruledOut: null,
     kind: "skill",
     agent: "claude",
     flow: null,

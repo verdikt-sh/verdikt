@@ -4,11 +4,11 @@ import type { AgentName } from "@repo/core/modules/session/domain/session/agent.
 
 export type VariantKind = "skill" | "script" | "flow" | "workflow";
 
-export type SetAside = "failed" | "skipped";
+export type RuledOut = "failed" | "skipped";
 
 export interface Variant {
   label: string;
-  setAside: SetAside | null;
+  ruledOut: RuledOut | null;
   kind: VariantKind;
   agent: AgentName | null;
   flow: string | null;
@@ -107,7 +107,7 @@ export class StepChoiceDomainService {
     return {
       variants: [...ranked, ...rest],
       suggested:
-        ranked.find(({ setAside }) => setAside === null)?.label ?? null,
+        ranked.find(({ ruledOut }) => ruledOut === null)?.label ?? null,
       reasons: linesOf(pick?.reasons ?? null),
     };
   }
@@ -117,7 +117,7 @@ export class StepChoiceDomainService {
     label: string,
   ): Record<string, string> | null {
     const variant = choice.variants.find(
-      (one) => one.label === label && one.setAside === null,
+      (one) => one.label === label && one.ruledOut === null,
     );
     return variant === undefined
       ? null

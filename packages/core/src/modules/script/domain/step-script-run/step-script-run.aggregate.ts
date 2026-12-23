@@ -156,17 +156,11 @@ export class StepScriptRunAggregate extends Entity<StepScriptRunProps> {
     return this.props.endedAt;
   }
 
-  public progresses({
-    log,
-    at,
-  }: {
-    log: StepScriptLog | null;
-    at: Date;
-  }): void {
+  public progresses({ log, at }: { log: StepScriptLog; at: Date }): void {
     if (this.props.status !== "running") {
       return;
     }
-    this.props.log = log ?? this.props.log;
+    this.props.log = log;
     this.touch(at);
   }
 

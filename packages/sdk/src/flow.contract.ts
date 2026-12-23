@@ -161,7 +161,7 @@ export const flowRunSchema = z.strictObject({
   next: stepTargetSchema.nullable(),
   parent: runParentSchema.nullable(),
   continues: z.boolean(),
-  skipTo: z.array(skipTargetSchema),
+  skipTo: z.array(skipTargetSchema).nullable(),
 });
 
 export const runStopSchema = flowRunSchema.pick({ stop: true });

@@ -59,8 +59,8 @@ export class FlowStepAnswerService {
       suspension.kind === "ask"
         ? suspension.buttons
         : suspension.kind === "choice"
-          ? suspension.variants.flatMap(({ label, setAside }) =>
-              setAside === null ? [label] : [],
+          ? suspension.variants.flatMap(({ label, ruledOut }) =>
+              ruledOut === null ? [label] : [],
             )
           : CONFIRM_CHOICES;
     if (!choices.includes(choice)) {

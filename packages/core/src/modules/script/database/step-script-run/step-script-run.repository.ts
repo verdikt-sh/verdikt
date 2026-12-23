@@ -108,6 +108,22 @@ export class StepScriptRunRepository implements StepScriptRunRepositoryPort {
     });
   }
 
+  public async stillRuns(id: AggregateID, at: Date): Promise<void> {
+    const { runId, seq, attempt } = stepScriptRunKeyOf(id);
+    await this.db
+      .transaction()
+      .execute(async (trx) =>
+        trx
+          .updateTable("step_script_run")
+          .set({ updated_at: at })
+          .where("run_id", "=", runId)
+          .where("seq", "=", seq)
+          .where("attempt", "=", attempt)
+          .where("status", "=", "running")
+          .execute(),
+      );
+  }
+
   public async delete(run: StepScriptRunAggregate): Promise<boolean> {
     const result = await this.db
       .transaction()

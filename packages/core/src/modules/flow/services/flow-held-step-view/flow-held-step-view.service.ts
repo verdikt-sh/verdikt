@@ -25,16 +25,17 @@ export class FlowHeldStepViewService {
   ): Pick<FlowRunView, "continues" | "skipTo"> {
     return {
       continues: this.isContinuable(run, seq),
-      skipTo: run.skipTargetsAt(seq).map(({ to, answers }) => {
-        const index = run.snapshot.steps.findIndex(({ id }) => id === to);
-        const step = run.snapshot.steps[index] ?? null;
-        return {
-          to,
-          does: step === null ? null : this.resolution.doesOf(step),
-          stepIndex: step === null ? null : index,
-          answers,
-        };
-      }),
+      skipTo:
+        run.skipTargetsAt(seq)?.map(({ to, answers }) => {
+          const index = run.snapshot.steps.findIndex(({ id }) => id === to);
+          const step = run.snapshot.steps[index] ?? null;
+          return {
+            to,
+            does: step === null ? null : this.resolution.doesOf(step),
+            stepIndex: step === null ? null : index,
+            answers,
+          };
+        }) ?? null,
     };
   }
 

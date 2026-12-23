@@ -25,7 +25,7 @@ import type {
   StepWorkspace,
 } from "@repo/core/modules/flow/domain/flow/variant.types";
 import type {
-  SetAside,
+  RuledOut,
   VariantKind,
 } from "@repo/core/modules/flow/domain/services/step-choice/step-choice.domain-service";
 import type {
@@ -141,7 +141,7 @@ export interface VariantView {
   score: number | null;
   why: string[];
   dir: string | null;
-  setAside: SetAside | null;
+  ruledOut: RuledOut | null;
 }
 
 export interface ChoiceSuspensionView {
@@ -193,7 +193,7 @@ export interface FlowRunView {
   next: StepTarget | null;
   parent: RunParentView | null;
   continues: boolean;
-  skipTo: SkipTargetView[];
+  skipTo: SkipTargetView[] | null;
 }
 
 export interface SkipTargetView {

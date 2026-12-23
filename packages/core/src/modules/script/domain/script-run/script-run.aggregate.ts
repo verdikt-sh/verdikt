@@ -155,11 +155,11 @@ export class ScriptRunAggregate extends Entity<ScriptRunProps> {
     this.props.startedAt = at;
   }
 
-  public progresses({ log, at }: { log: ScriptLog | null; at: Date }): void {
+  public progresses({ log, at }: { log: ScriptLog; at: Date }): void {
     if (this.props.status !== "running") {
       return;
     }
-    this.props.log = log ?? this.props.log;
+    this.props.log = log;
     this.touch(at);
   }
 

@@ -42,17 +42,18 @@ import {
 } from "~/lib/format";
 import { messageOf } from "~/lib/messages";
 import { notifyFailure } from "~/lib/notify";
+import { failureClass, statusLook } from "~/lib/run-status";
 import { type VariantColour, variantColoursOf } from "~/lib/variant-colour";
 
 const DEFAULT_QUESTION = "Which one goes on?";
 
 const SUMMARY_FILES = 3;
 
-const SET_ASIDE = {
+const RULED_OUT = {
   failed: "FLOW_STEP.VARIANT_FAILED",
   skipped: "FLOW_STEP.VARIANT_SKIPPED",
 } as const satisfies Record<
-  NonNullable<ChoiceSuspension["variants"][number]["setAside"]>,
+  NonNullable<ChoiceSuspension["variants"][number]["ruledOut"]>,
   string
 >;
 
@@ -290,13 +291,13 @@ function VariantRow({
       ? variant.label
       : `#${formatCount(variant.rank)} ${variant.label}`;
   const id = `variant-${variant.label}`;
-  const { setAside } = variant;
+  const { ruledOut } = variant;
   return (
     <div className="flex items-start gap-3 rounded-lg border p-3 has-data-[state=checked]:border-ring">
       <RadioGroupItem
         id={id}
         value={variant.label}
-        disabled={setAside !== null}
+        disabled={ruledOut !== null}
         aria-label={variant.label}
         className="mt-0.5"
       />
@@ -307,15 +308,13 @@ function VariantRow({
           <span className="text-muted-foreground">
             {playedOf(variant, budgetReached)}
           </span>
-          {setAside === null ? null : (
+          {ruledOut === null ? null : (
             <span
               className={
-                setAside === "failed"
-                  ? "text-destructive"
-                  : "text-muted-foreground"
+                failureClass(statusLook(ruledOut)) ?? "text-muted-foreground"
               }
             >
-              {messageOf(SET_ASIDE[setAside]).text}
+              {messageOf(RULED_OUT[ruledOut]).text}
             </span>
           )}
           {suggested ? <Badge variant="tag">suggested</Badge> : null}

@@ -1222,16 +1222,13 @@ describe("StepScriptService", () => {
     await spawned();
     bed.processes.write(FIRST_PID, { stream: "out", text: "Second 1 of 30\n" });
 
-    await vi.waitFor(
-      async () => {
-        const stored = await runs.getById(`${RUN_ID}/1/0`);
-        expect(stored).toMatchObject({
-          status: "running",
-          log: { lines: [{ n: 0, stream: "out", text: "Second 1 of 30" }] },
-        });
-      },
-      { timeout: 5000 },
-    );
+    await vi.waitFor(async () => {
+      const stored = await runs.getById(`${RUN_ID}/1/0`);
+      expect(stored).toMatchObject({
+        status: "running",
+        log: { lines: [{ n: 0, stream: "out", text: "Second 1 of 30" }] },
+      });
+    });
   });
 
   it("ends a script the app stops with as interrupted, with its log, and leaves its step to the next start", async () => {

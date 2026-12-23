@@ -61,11 +61,11 @@ The `PATH` a script ran with, shown to the user when a command it needed was not
 _Avoid_: search path, environment dump
 
 **Stop**:
-To end at once every process a task's worktree owns, the script under way included, which fails as stopped.
+To end at once a script under way, or every process a task's worktree owns, the script under way included; the script fails as stopped.
 _Avoid_: kill, abort, cancel
 
 **Live script**:
-A `launch` or a step's script under way, which quitting Verdikt would cut, as the page counts them before it lets the app quit.
+A `launch` or a step's script under way, which quitting Verdikt would cut.
 _Avoid_: running job, background script
 
 **Held run**:

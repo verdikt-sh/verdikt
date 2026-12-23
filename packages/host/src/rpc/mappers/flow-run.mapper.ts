@@ -25,7 +25,7 @@ function toSkipTarget({
   does,
   stepIndex,
   answers,
-}: FlowRunResponseDto["skipTo"][number]): SkipTarget {
+}: NonNullable<FlowRunResponseDto["skipTo"]>[number]): SkipTarget {
   return { to, does, stepIndex, answers };
 }
 
@@ -75,7 +75,7 @@ export function toFlowRun(run: FlowRunResponseDto): FlowRun {
           : toStepRunTarget(run.next),
     parent: run.parent === null ? null : toRunParent(run.parent),
     continues: run.continues,
-    skipTo: run.skipTo.map(toSkipTarget),
+    skipTo: run.skipTo?.map(toSkipTarget) ?? null,
   };
 }
 
@@ -114,6 +114,6 @@ export function toFlowRunRead(run: FlowRunResponseDto | null): FlowRunRead {
           : toStepRunTarget(run.next),
     parent: run.parent === null ? null : toRunParent(run.parent),
     continues: run.continues,
-    skipTo: run.skipTo.map(toSkipTarget),
+    skipTo: run.skipTo?.map(toSkipTarget) ?? null,
   };
 }

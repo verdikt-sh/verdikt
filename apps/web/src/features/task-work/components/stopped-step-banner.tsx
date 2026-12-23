@@ -60,7 +60,7 @@ export function StoppedStepBanner({
   run: FlowRun;
 }) {
   const [asked, setAsked] = useState(false);
-  const resumeStep = useContinueStep();
+  const continueStep = useContinueStep();
   const rerunAction = useRerunAction(taskId, run);
   const skip = useSkipStep();
   const navigate = useNavigate();
@@ -70,6 +70,7 @@ export function StoppedStepBanner({
     }
   };
   const step = formatCount(run.stepIndex + 1);
+  const targets = run.skipTo ?? [];
   const skipTo = (to: string | null) => {
     void skip.mutateAsync({ runId: run.runId, seq: run.seq, to }).then(
       ({ target }) => {
@@ -85,7 +86,7 @@ export function StoppedStepBanner({
     label: "Skip",
     busy: skip.isPending,
     onClick: () => {
-      if (run.skipTo.length > 1) {
+      if (targets.length > 1) {
         setAsked(true);
         return;
       }
@@ -94,9 +95,9 @@ export function StoppedStepBanner({
   };
   const continueAction = {
     label: "Continue",
-    busy: resumeStep.isPending,
+    busy: continueStep.isPending,
     onClick: () => {
-      void resumeStep.mutateAsync({ runId: run.runId, seq: run.seq }).then(
+      void continueStep.mutateAsync({ runId: run.runId, seq: run.seq }).then(
         ({ target }) => {
           goTo(target);
         },
@@ -110,7 +111,7 @@ export function StoppedStepBanner({
     return (
       <SkipQuestion
         step={step}
-        targets={run.skipTo}
+        targets={targets}
         busy={skip.isPending}
         onPick={skipTo}
         onCancel={() => {
@@ -138,7 +139,7 @@ export function StoppedStepBanner({
         actions={[
           ...(run.continues ? [continueAction] : []),
           { ...rerunAction, label: "Retry" },
-          skipAction,
+          ...(run.skipTo === null ? [] : [skipAction]),
         ]}
       />
     );

@@ -82,7 +82,7 @@ function variant(over: Partial<Variant> & { label: string }): Variant {
     score: null,
     why: [],
     dir: `${STEP}/${over.label}`,
-    setAside: null,
+    ruledOut: null,
     flow: null,
     stepCount: null,
     ...over,
@@ -279,8 +279,8 @@ it("shows a variant that failed as set aside, and lets no one pick it", async ()
   const card = await show(
     choiceOf([
       variant({ label: "terse", rank: 1 }),
-      variant({ label: "broken", rank: 2, score: 0, setAside: "failed" }),
-      variant({ label: "late", rank: 3, setAside: "skipped" }),
+      variant({ label: "broken", rank: 2, score: 0, ruledOut: "failed" }),
+      variant({ label: "late", rank: 3, ruledOut: "skipped" }),
     ]),
   );
 

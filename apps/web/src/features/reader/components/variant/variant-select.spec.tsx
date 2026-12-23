@@ -19,7 +19,7 @@ const VARIANT: Pick<
   | "why"
   | "flow"
   | "stepCount"
-  | "setAside"
+  | "ruledOut"
 > = {
   kind: "skill",
   agent: "claude",
@@ -28,7 +28,7 @@ const VARIANT: Pick<
   durationMs: null,
   score: null,
   why: [],
-  setAside: null,
+  ruledOut: null,
 };
 
 const variants = vi.hoisted(() => {

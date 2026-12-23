@@ -889,6 +889,47 @@ steps:
       });
     });
 
+    it("rules out the variant whose sub-flow has a failed step, and plays the next one", async () => {
+      await createFlowTask(bed, {
+        inputs: null,
+        from: "base",
+        orgId: null,
+        id: TASK_ID,
+        prompt: "/ship-compare",
+        session: firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),
+      });
+      const first = await scriptStarted("scripts/tag.sh");
+      await flows.scriptStepEnded({
+        runId: first.runId,
+        seq: 0,
+        status: "failed",
+        outputs: {},
+      });
+
+      const second = await scriptStarted("scripts/tag.sh", 2);
+      await flows.scriptStepEnded({
+        runId: second.runId,
+        seq: 0,
+        status: "success",
+        outputs: { tag: "terse-tag" },
+      });
+
+      const parentId = (await runsOf())[0]?.id ?? "";
+      await vi.waitFor(async () => {
+        const run = await flows.runStep({ runId: parentId, seq: 3 });
+        expect(run?.run.suspension).toMatchObject({
+          kind: "choice",
+          variants: [
+            { label: "careful", ruledOut: "failed" },
+            { label: "terse", ruledOut: null },
+          ],
+        });
+      });
+      await expect(runsOf()).resolves.toContainEqual(
+        expect.objectContaining({ id: first.runId, status: "failed" }),
+      );
+    });
+
     it("runs another A/B with the variants checked again only, keeping the others", async () => {
       const parentId = await compared();
       await bed.module.get(FlowStepAnswerService).answered({

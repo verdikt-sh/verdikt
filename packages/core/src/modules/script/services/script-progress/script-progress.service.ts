@@ -7,7 +7,8 @@ import { ScriptWatchService } from "@repo/core/modules/script/services/script-wa
 export const SCRIPT_PROGRESS_MS = 1000;
 
 export interface ScriptKeeper {
-  progressed: (log: ScriptLog | null) => Promise<void>;
+  progressed: (log: ScriptLog) => Promise<void>;
+  stillRuns: () => Promise<void>;
   interrupted: (log: ScriptLog) => Promise<void>;
 }
 
@@ -77,7 +78,12 @@ export class ScriptProgressService implements OnModuleDestroy {
     const log = live.next > script.kept ? live.log : null;
     script.kept = live.next;
     script.saving = script.saving.then(() =>
-      this.logged(key, script.keeper.progressed(log)),
+      this.logged(
+        key,
+        log === null
+          ? script.keeper.stillRuns()
+          : script.keeper.progressed(log),
+      ),
     );
   }
 

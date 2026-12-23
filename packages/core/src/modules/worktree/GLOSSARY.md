@@ -81,7 +81,7 @@ Why a worktree could not be made, as one of a closed set of reasons kept with th
 _Avoid_: error, crash
 
 **Interrupted**:
-The worktree failure of a worktree whose host stopped while it was being made.
+The worktree failure of a worktree whose host stopped before it was made.
 _Avoid_: aborted, cancelled
 
 **Place**:

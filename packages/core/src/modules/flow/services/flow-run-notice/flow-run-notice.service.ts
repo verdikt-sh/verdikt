@@ -3,6 +3,7 @@ import { EventBus } from "@nestjs/cqrs";
 import { leftOf } from "@repo/core/libs/async/versioned-stream";
 import { ChildRunDueEvent } from "@repo/core/modules/flow/domain/flow-run/child-run-due.event";
 import { ChildRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/child-run-ended.event";
+import { ChildStepFailedEvent } from "@repo/core/modules/flow/domain/flow-run/child-step-failed.event";
 import { FlowAskClosedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-ask-closed.event";
 import {
   FlowAskOpenedEvent,
@@ -315,6 +316,9 @@ export class FlowRunNoticeService {
     if (parent !== null && run.isOver()) {
       this.events.publish(new ChildRunEndedEvent({ runId: run.id, parent }));
     }
+    if (parent !== null && run.hasFailedStep()) {
+      this.events.publish(new ChildStepFailedEvent({ runId: run.id, parent }));
+    }
     const sessionIds = run.runs().sessionIds();
     for (const sessionId of sessionIds) {
       this.changed(sessionId);
@@ -390,14 +394,14 @@ export class FlowRunNoticeService {
         question: suspension.question,
         variants: suspension.variants.flatMap(
           ({
-            setAside,
+            ruledOut,
             agent: _agent,
             flow: _flow,
             stepCount: _stepCount,
             durationMs,
             ...variant
           }) =>
-            setAside === null
+            ruledOut === null
               ? [
                   {
                     ...plainVariant(variant.label),

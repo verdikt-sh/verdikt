@@ -325,7 +325,7 @@ export class FlowRunViewService {
             rank,
             score,
             why,
-            setAside,
+            ruledOut,
           }) => ({
             label,
             kind,
@@ -337,7 +337,7 @@ export class FlowRunViewService {
             score,
             why,
             dir: ran.find((one) => one.label === label)?.dir ?? null,
-            setAside,
+            ruledOut,
           }),
         ),
         suggested: choice?.suggested ?? null,

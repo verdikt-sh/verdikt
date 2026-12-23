@@ -18,9 +18,9 @@ import { WorkTitle } from "~/components/work-title";
 import { useStepScriptRun } from "~/features/task-work/api/script.queries";
 import { FlowStrip } from "~/features/task-work/components/flow-strip";
 import { JoinBlock } from "~/features/task-work/components/join-block";
-import { LongLaunchBar } from "~/features/task-work/components/long-launch-bar";
 import { MergeHeldBanner } from "~/features/task-work/components/merge-held-banner";
 import { ScriptLog } from "~/features/task-work/components/script-log";
+import { StepLaunchBar } from "~/features/task-work/components/step-launch-bar";
 import { StepLogBar } from "~/features/task-work/components/step-log-bar";
 import { StepScriptDiff } from "~/features/task-work/components/step-script-diff";
 import { VariantLeft } from "~/features/task-work/components/variant-left";
@@ -31,7 +31,7 @@ import { formatCount } from "~/lib/format";
 import { itemPlayedAt } from "~/lib/item-runs";
 import { MESSAGES } from "~/lib/messages";
 import { statusLook } from "~/lib/run-status";
-import { runNumberAt } from "~/lib/step-attempts";
+import { attemptNumberAt } from "~/lib/step-attempts";
 import { stepLink } from "~/lib/step-link";
 import { leftVariantAt, mergeAt, variantPartAt } from "~/lib/step-runs";
 
@@ -268,7 +268,9 @@ function StepWork({
       <StepHeader taskId={taskId} taskTitle={taskTitle}>
         <HeaderTitle>
           {step.id}
-          {script === null ? null : runOf(runNumberAt(steps, { seq, attempt }))}
+          {script === null
+            ? null
+            : runOf(attemptNumberAt(steps, { seq, attempt }))}
         </HeaderTitle>
         <StatusGlyph status={glyphOf(script)} />
       </StepHeader>
@@ -286,7 +288,7 @@ function StepWork({
           neverRan={step.status !== null && step.status !== "running"}
         />
         {step.status === "running" && attempt === null ? (
-          <LongLaunchBar taskId={taskId} />
+          <StepLaunchBar taskId={taskId} />
         ) : null}
       </section>
     </>

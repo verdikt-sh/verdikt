@@ -270,7 +270,7 @@ describe("FlowRunAggregate, the own lanes of a foreach: step", () => {
     expect(run.stepAt(0)?.status).toBe("success");
     expect(run.currentStep()?.stepId).toBe("pick");
     expect(
-      run.choiceAt(4)?.variants.map(({ label, setAside: why }) => [label, why]),
+      run.choiceAt(4)?.variants.map(({ label, ruledOut: why }) => [label, why]),
     ).toEqual([
       ["api", "failed"],
       ["web", null],
@@ -278,7 +278,7 @@ describe("FlowRunAggregate, the own lanes of a foreach: step", () => {
     ]);
   });
 
-  it("fails the step, held, when every lane of a choose step failed, and replays them all on Retry", () => {
+  it("fails the step, held, when every lane of a choose step failed, and reruns them all on Retry", () => {
     const run = launched(PARTS, PICK, SHIP);
     ready(run);
     for (const seq of [1, 2, 3]) {
@@ -294,7 +294,7 @@ describe("FlowRunAggregate, the own lanes of a foreach: step", () => {
     expect(run.runningLanes().map(({ seq }) => seq)).toEqual([1, 2, 3]);
   });
 
-  it("lets the other lanes of a merge finish when one fails, then fails the step, held, and replays only the failed lane on Retry", () => {
+  it("lets the other lanes of a merge finish when one fails, then fails the step, held, and reruns only the failed lane on Retry", () => {
     const run = launched(PARTS, JOIN, SHIP);
     ready(run);
 
@@ -436,11 +436,24 @@ describe("FlowRunAggregate, the own lanes of a foreach: step", () => {
     expect(run.variantPhase()).toStrictEqual({ kind: "setting-aside", seq: 0 });
     setAside(run, 0);
     expect(run.currentStep()?.stepId).toBe("pick");
-    expect(run.choiceAt(4)?.variants.map(({ setAside: why }) => why)).toEqual([
+    expect(run.choiceAt(4)?.variants.map(({ ruledOut: why }) => why)).toEqual([
       null,
       "skipped",
       "skipped",
     ]);
+  });
+
+  it("skips nothing from a lane that ended, and leaves the others to go on", () => {
+    const run = launched(PARTS, PICK, SHIP);
+    ready(run);
+    ended(run, { seq: 1 });
+    run.interrupt(LATER);
+
+    expect(run.skipTargetsAt(1)).toBeNull();
+    expect(run.skip({ seq: 1, nextSessionId: null, at: LATER })).toBeNull();
+
+    expect(run.stepAt(0)?.endedAt).toBeNull();
+    expect(run.stepAt(2)?.status).toBe("interrupted");
   });
 
   it("fails a step whose referenced list gives more than 6 lanes before any worktree is made", () => {

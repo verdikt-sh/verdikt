@@ -30,6 +30,11 @@ export const SCRIPT_MESSAGES = {
     detail: SCRIPT_FAILED_DETAIL,
     action: "Run again",
   },
+  "SCRIPT.LAUNCH_FAILED_STEP": {
+    text: "launch failed, so this step has not started.",
+    detail: SCRIPT_FAILED_DETAIL,
+    action: "Run again",
+  },
   "SCRIPT.TEARDOWN_FAILED": {
     text: "teardown failed.",
     detail: SCRIPT_FAILED_DETAIL,
