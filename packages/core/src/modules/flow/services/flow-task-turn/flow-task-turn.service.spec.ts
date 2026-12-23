@@ -34,6 +34,10 @@ const FLOWS = [
     text: "version: 2\nsteps:\n  - ask: Which scope?\n  - run: ./scripts/check.sh\n",
   },
   {
+    name: "asked-twice",
+    text: "version: 2\nsteps:\n  - ask: Which scope?\n  - ask: Which reviewer?\n",
+  },
+  {
     name: "approved",
     text: "version: 2\nsteps:\n  - run: ./scripts/check.sh\n    confirm: true\n",
   },
@@ -120,6 +124,21 @@ describe("a flow step answered on a task that is off", () => {
 
     await expect(tasks.stateOf(TASK_ID)).resolves.toBe("on");
     expect(scripts.map(({ props }) => props.seq)).toEqual([1]);
+  });
+
+  it("turns the task on when the answer leads to another question", async () => {
+    const runId = await launched("/asked-twice add a button");
+    await tasks.turnOff(TASK_ID);
+
+    await bed.module.get(FlowStepAnswerService).answered({
+      runId,
+      seq: 0,
+      answer: "ok",
+      fields: {},
+      answerer: IN_APP_ANSWERER,
+    });
+
+    await expect(tasks.stateOf(TASK_ID)).resolves.toBe("on");
   });
 
   it("turns the task on when its step is approved, and the step runs", async () => {

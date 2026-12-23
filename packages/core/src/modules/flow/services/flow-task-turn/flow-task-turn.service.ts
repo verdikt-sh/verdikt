@@ -18,7 +18,7 @@ export class FlowTaskTurnService {
   }
 
   public async turnedOnFor(run: FlowRunAggregate): Promise<void> {
-    if (run.status === "running") {
+    if (!run.isOver() && !run.isPaused()) {
       await this.tasks.turnOn(run.taskId);
     }
   }
