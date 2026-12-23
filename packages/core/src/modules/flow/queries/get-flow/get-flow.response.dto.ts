@@ -26,8 +26,6 @@ export interface FlowStepResponseDto {
   effort: SessionEffort | null;
   problem: string | null;
   place: ProblemPlace | null;
-  variantStep: boolean;
-  listInput: string | null;
 }
 
 export interface ListedItemResponseDto {

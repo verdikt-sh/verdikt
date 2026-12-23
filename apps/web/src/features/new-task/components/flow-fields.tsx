@@ -38,6 +38,7 @@ function SuggestedInputRow({
   value,
   error,
   onChange,
+  onEdited,
 }: {
   id: string;
   repoId: string | null;
@@ -46,6 +47,7 @@ function SuggestedInputRow({
   value: string;
   error: string | undefined;
   onChange: (value: string) => void;
+  onEdited: () => void;
 }) {
   const { answer, ask } = useInputSuggestions({
     repoId,
@@ -63,6 +65,7 @@ function SuggestedInputRow({
       error={error}
       suggestions={answer?.kind === "suggestions" ? answer.suggestions : []}
       onAsk={ask}
+      onEdited={onEdited}
       note={<SuggestNote answer={answer} />}
     />
   );
@@ -75,6 +78,7 @@ export function FlowFields({
   errors,
   idOf,
   onChange,
+  onEdited,
 }: {
   flow: FlowDetail;
   repoId: string | null;
@@ -82,6 +86,7 @@ export function FlowFields({
   errors: Readonly<Record<string, string | undefined>>;
   idOf: (input: string) => string;
   onChange: (input: string, value: string) => void;
+  onEdited: () => void;
 }) {
   return (
     <FieldGroup>
@@ -94,6 +99,7 @@ export function FlowFields({
           input={input}
           value={values[input.name] ?? ""}
           error={errors[input.name]}
+          onEdited={onEdited}
           onChange={(value) => {
             onChange(input.name, value);
           }}

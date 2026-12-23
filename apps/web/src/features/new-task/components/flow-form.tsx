@@ -31,7 +31,6 @@ import { useHeldPress } from "~/features/new-task/hooks/use-held-press";
 import type { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
 import { isTooLong, PROMPT_LIMIT } from "~/features/new-task/lib/composer";
 import {
-  type FormValues,
   initialValuesOf,
   unmetOf,
   refusedOf,
@@ -180,7 +179,7 @@ export function FlowForm({
     values: { ...initialValuesOf(flow), ...kept.values },
   };
   const [tried, setTried] = useState(false);
-  const [unreadable, setUnreadable] = useState<FormValues>({});
+  const [unfinished, setUnfinished] = useState<readonly string[]>([]);
   const formId = useId();
   const idOf = (input: string): string => `${formId}-${input}`;
   const textId = `${formId}:text`;
@@ -189,6 +188,9 @@ export function FlowForm({
   useFirstFocus({ fields, launch: launchButton });
 
   const ask = launchAskOf(flow);
+  const unfinishedErrors = Object.fromEntries(
+    unfinished.map((name) => [name, messageOf("FLOW_FORM.UNREADABLE").text]),
+  );
   const refused = refusedOf(flow.inputs, fill.values);
   const unmet = unmetOf(flow, fill.values);
   const textError = ask === "text" ? textErrorOf(flow, fill.text) : null;
@@ -197,20 +199,27 @@ export function FlowForm({
   );
   const problem = launchProblemOf(flow, from) ?? repoProblemOf(flow, chosen);
 
+  const unreadNames = (): string[] =>
+    flow.inputs
+      .map(({ name }) => name)
+      .filter((name) => isUnreadable(idOf(name)));
+
+  const forgetFinished = (): void => {
+    const unread = unreadNames();
+    setUnfinished((current) =>
+      current.length === 0
+        ? current
+        : current.filter((name) => unread.includes(name)),
+    );
+  };
+
   const launch = (): void => {
     setTried(true);
-    const unread = flow.inputs.filter(({ name }) => isUnreadable(idOf(name)));
-    setUnreadable(
-      Object.fromEntries(
-        unread.map(({ name }) => [
-          name,
-          messageOf("FLOW_FORM.UNREADABLE").text,
-        ]),
-      ),
-    );
+    const unread = unreadNames();
+    setUnfinished(unread);
     const [firstUnread] = unread;
     if (firstUnread !== undefined) {
-      focusField(idOf(firstUnread.name));
+      focusField(idOf(firstUnread));
       return;
     }
     if (wrong !== undefined) {
@@ -287,11 +296,14 @@ export function FlowForm({
                 repoId={chosen.repo?.id ?? null}
                 values={fill.values}
                 errors={
-                  tried ? { ...unmet, ...refused, ...unreadable } : refused
+                  tried
+                    ? { ...unmet, ...refused, ...unfinishedErrors }
+                    : refused
                 }
                 idOf={idOf}
+                onEdited={forgetFinished}
                 onChange={(input, value) => {
-                  setUnreadable({});
+                  forgetFinished();
                   change(flow.id, {
                     ...kept,
                     values: { ...kept.values, [input]: value },

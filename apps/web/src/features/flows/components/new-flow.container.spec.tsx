@@ -184,9 +184,7 @@ const RELEASE_NOTES: FlowDetail = {
           { number: 2, text: "  - skill: collect", mark: null },
         ],
       },
-      variantStep: false,
       takesLaunchText: false,
-      listInput: null,
     },
     {
       id: "draft",
@@ -200,9 +198,7 @@ const RELEASE_NOTES: FlowDetail = {
       effort: null,
       problem: null,
       place: null,
-      variantStep: false,
       takesLaunchText: false,
-      listInput: null,
     },
   ],
 };

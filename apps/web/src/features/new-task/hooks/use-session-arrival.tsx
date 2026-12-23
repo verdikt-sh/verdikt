@@ -91,9 +91,19 @@ export function useSessionArrival(): Arrive {
     });
   };
 
-  const sendThenOpen = async ({ at, send }: SessionArrival): Promise<void> => {
-    const { flowStep } = await send();
-    await openLanding({ at, flowStep, replace: false });
+  const sendThenOpen = async ({
+    at,
+    send,
+    refused,
+  }: SessionArrival): Promise<void> => {
+    const sent = await send().catch((error: unknown) => {
+      refused.restore();
+      notifyFailure(error, refused.code);
+      return null;
+    });
+    if (sent !== null) {
+      await openLanding({ at, flowStep: sent.flowStep, replace: false });
+    }
   };
 
   const openThenSend = ({ at, send, refused }: SessionArrival): void => {
@@ -191,7 +201,11 @@ export function useSessionArrival(): Arrive {
       await settle.mutateAsync(at);
     }
     const check = await prepare.mutateAsync(arrival.flow);
-    if (left.current || shown.current?.arrival !== arrival) {
+    if (shown.current?.arrival !== arrival) {
+      return;
+    }
+    if (left.current) {
+      arrival.refused.restore();
       return;
     }
     if (startsWithQuestion(check)) {
@@ -233,6 +247,10 @@ export function useSessionArrival(): Arrive {
             setSigningIn(server);
             signedIn(asked, server)
               .catch((error: unknown) => {
+                if (left.current) {
+                  asked.arrival.refused.restore();
+                  return;
+                }
                 notifyFailure(error, "FLOW_START.SIGN_IN_NOT_OPENED");
               })
               .finally(() => {

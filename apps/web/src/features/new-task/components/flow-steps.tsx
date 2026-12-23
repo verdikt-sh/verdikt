@@ -33,6 +33,7 @@ const DOES = {
 type FlowStepsProps = {
   flow: Pick<FlowDetail, "steps" | "defaults">;
   view: FlowView;
+  besideList?: boolean;
 };
 
 type Side = "top" | "bottom";
@@ -199,7 +200,8 @@ function StepBox({
 
 function StepsGraph({
   flow: { steps, defaults },
-}: Pick<FlowStepsProps, "flow">) {
+  besideList,
+}: Pick<FlowStepsProps, "flow"> & { besideList: boolean }) {
   const id = useId();
   const area = useRef<HTMLDivElement>(null);
   const [opened, setOpened] = useState<{ id: string; side: Side } | null>(null);
@@ -212,7 +214,12 @@ function StepsGraph({
   );
   return (
     <div ref={area} className="relative h-full">
-      <FlowGraphFrame graph={graph} focusOnShow={false} look="bare">
+      <FlowGraphFrame
+        graph={graph}
+        focusOnShow={false}
+        look="bare"
+        besideList={besideList}
+      >
         {graph.nodes.map((box, index) => {
           const step = steps[index];
           return step === undefined ? null : (
@@ -251,9 +258,9 @@ function StepsGraph({
   );
 }
 
-export function FlowSteps({ flow, view }: FlowStepsProps) {
+export function FlowSteps({ flow, view, besideList = false }: FlowStepsProps) {
   return view === "graph" ? (
-    <StepsGraph flow={flow} />
+    <StepsGraph flow={flow} besideList={besideList} />
   ) : (
     <StepsList flow={flow} />
   );

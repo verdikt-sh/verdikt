@@ -197,9 +197,7 @@ const SHIP: FlowDetail = {
       effort: null,
       problem: null,
       place: null,
-      variantStep: false,
       takesLaunchText: false,
-      listInput: null,
     },
     {
       id: "implement",
@@ -213,9 +211,7 @@ const SHIP: FlowDetail = {
       effort: "medium",
       problem: null,
       place: null,
-      variantStep: false,
       takesLaunchText: false,
-      listInput: null,
     },
   ],
 };
@@ -246,9 +242,7 @@ const ORGANISATION_SHIP: FlowDetail = {
       effort: null,
       problem: null,
       place: null,
-      variantStep: false,
       takesLaunchText: false,
-      listInput: null,
     },
   ],
 };

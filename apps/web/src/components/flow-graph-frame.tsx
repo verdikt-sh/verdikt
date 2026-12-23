@@ -16,6 +16,7 @@ type FlowGraphFrameProps = {
   graph: FlowGraph;
   focusOnShow: boolean;
   look?: "framed" | "bare";
+  besideList?: boolean;
   children: ReactNode;
 };
 
@@ -63,6 +64,7 @@ export function FlowGraphFrame({
   graph,
   focusOnShow,
   look = "framed",
+  besideList = false,
   children,
 }: FlowGraphFrameProps) {
   const bare = look === "bare";
@@ -77,6 +79,7 @@ export function FlowGraphFrame({
       wheel: bare ? "pans" : "zooms-with-a-modifier",
       largestFit: LARGEST_FIT,
       opensAt: bare ? openingOf(graph) : undefined,
+      besideList,
     },
   );
   useEffect(() => {

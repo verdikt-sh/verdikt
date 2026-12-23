@@ -31,8 +31,6 @@ export function toFlowStep(
     effort: step.effort,
     problem: step.problem,
     place: step.place === null ? null : toProblemPlace(step.place),
-    variantStep: step.variantStep,
-    listInput: step.listInput,
   };
 }
 

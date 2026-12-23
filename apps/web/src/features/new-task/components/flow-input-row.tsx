@@ -44,6 +44,7 @@ type FlowInputRowProps = {
   error: string | undefined;
   suggestions: readonly { value: string; label: string }[];
   onAsk: () => void;
+  onEdited?: (() => void) | undefined;
   note: ReactNode;
 };
 
@@ -167,6 +168,7 @@ function LineControl({
   input,
   suggestions,
   onAsk,
+  onEdited,
   onChange,
   shared,
 }: ControlProps & { shared: SharedProps }) {
@@ -184,6 +186,8 @@ function LineControl({
         autoComplete="off"
         spellCheck={controlOf(input) === "text"}
         onFocus={onAsk}
+        onKeyUp={onEdited}
+        onBlur={onEdited}
         onChange={(event) => {
           onChange(event.target.value);
         }}

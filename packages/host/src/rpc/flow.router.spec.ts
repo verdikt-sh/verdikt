@@ -848,9 +848,7 @@ describe("the flow routes", () => {
             transition: "waits",
             model: null,
             effort: null,
-            variantStep: false,
             takesLaunchText: true,
-            listInput: null,
             problem: "Step 1 calls /deploy, a skill this repo does not have.",
             place: {
               line: 2,

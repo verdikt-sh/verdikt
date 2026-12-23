@@ -167,9 +167,7 @@ const SHIP: FlowDetail = {
       effort: null,
       problem: null,
       place: null,
-      variantStep: false,
       takesLaunchText: false,
-      listInput: null,
     },
     {
       id: "build",
@@ -183,9 +181,7 @@ const SHIP: FlowDetail = {
       effort: null,
       problem: null,
       place: null,
-      variantStep: false,
       takesLaunchText: false,
-      listInput: null,
     },
   ],
 };
@@ -639,6 +635,51 @@ it("says on the field that a value the browser cannot read is not finished, and 
   ).toBeVisible();
   expect(field).toHaveFocus();
   expect(host.prepare).not.toHaveBeenCalled();
+});
+
+it("takes back that a value is not finished once it is emptied, though its text never changed", async () => {
+  const [goal] = SHIP.inputs;
+  if (goal === undefined) {
+    throw new Error("SHIP has no input");
+  }
+  openNewTask({
+    detail: {
+      ...SHIP,
+      inputs: [{ ...goal, types: ["date"], required: false }],
+    },
+    at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}`,
+  });
+  const field = await screen.findByLabelText(/^Goal/u);
+  const validity = { badInput: true };
+  Object.defineProperty(field, "validity", { value: validity });
+  pressConfirm();
+  await screen.findByText("Finish this value, or empty it.");
+
+  fireEvent.keyUp(field, { key: "Backspace" });
+  expect(screen.getByText("Finish this value, or empty it.")).toBeVisible();
+  validity.badInput = false;
+  fireEvent.keyUp(field, { key: "Backspace" });
+
+  expect(
+    screen.queryByText("Finish this value, or empty it."),
+  ).not.toBeInTheDocument();
+});
+
+it("moves the graph of the form with the up and down keys, no list being there to take them", async () => {
+  await openShip();
+  const steps = within(
+    screen.getByRole("region", { name: "Steps of the flow" }),
+  );
+  fireEvent.click(steps.getByRole("button", { name: "Graph" }));
+
+  const free = fireEvent.keyDown(
+    steps.getByRole("button", { name: /build/u }),
+    {
+      key: "ArrowDown",
+    },
+  );
+
+  expect(free).toBe(false);
 });
 
 it("puts the cursor on the picked option of a first field that is a choice", async () => {

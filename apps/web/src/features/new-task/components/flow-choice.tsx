@@ -178,7 +178,7 @@ function FlowPreview({
           <div className="px-4 pt-3 empty:hidden">
             <RunFrom flow={flow} from={from} onChange={onFrom} />
           </div>
-          <FlowSteps key={flow.id} flow={flow} view={shown.view} />
+          <FlowSteps key={flow.id} flow={flow} view={shown.view} besideList />
         </div>
       )}
     </LaunchPane>

@@ -602,6 +602,69 @@ it("opens the sign-in page of an MCP server a flow uses, then creates the task o
   );
 });
 
+it("gives the prompt back when the screen is left while a server signs in", async () => {
+  const linear = { server: "linear", url: "https://mcp.linear.app/mcp" };
+  const checkOf = (signedIn: boolean) => ({
+    refused: null,
+    missing: [],
+    secrets: [],
+    signIns: [{ ...linear, signedIn }],
+    questions: [],
+  });
+  const settled = Promise.withResolvers<unknown>();
+  host.prepare
+    .mockResolvedValueOnce(checkOf(false))
+    .mockResolvedValueOnce(checkOf(true));
+  host.signIn.mockResolvedValue({ state: "opened", url: "https://a.example" });
+  host.signInSettled.mockReturnValue(settled.promise);
+  vi.spyOn(window, "open").mockReturnValue(null);
+  const { prompt, leave } = await openNewTask({ flows: { flows: [CHECKED] } });
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+  fireEvent.click(launchButton());
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Sign in to linear" }),
+  );
+  await vi.waitFor(() => {
+    expect(host.signInSettled).toHaveBeenCalledOnce();
+  });
+
+  leave();
+  settled.resolve({ signedIn: true });
+
+  await vi.waitFor(() => {
+    expect(localStorage.getItem("verdikt:new-task-draft")).toBe(
+      "/checked the logout",
+    );
+  });
+  expect(host.create).not.toHaveBeenCalled();
+});
+
+it("says a flow could not be launched even once the screen was left while it was sent", async () => {
+  const sent = Promise.withResolvers<unknown>();
+  host.prepare.mockResolvedValue({
+    refused: null,
+    missing: [],
+    secrets: [],
+    signIns: [],
+    questions: [],
+  });
+  host.create.mockReturnValue(sent.promise);
+  const { prompt } = await openNewTask({ flows: { flows: [CHECKED] } });
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+  fireEvent.click(launchButton());
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledOnce();
+  });
+
+  pressEscape(prompt);
+  await screen.findByRole("listbox", { name: "Flows" });
+  sent.reject(new ORPCError("REPO.GONE", { message: "REPO.GONE" }));
+
+  expect(
+    await screen.findByText("Verdikt no longer knows that repository."),
+  ).toBeInTheDocument();
+});
+
 it("says it needs Claude Code in place of its form when Claude Code is missing, and launches nothing", async () => {
   host.findClaudeCode.mockResolvedValue({ installation: null });
   const { prompt } = await openNewTask();

@@ -29,6 +29,7 @@ type ZoomPanOptions = {
   wheel?: Wheel | undefined;
   largestFit?: number | undefined;
   opensAt?: Opening | undefined;
+  besideList?: boolean | undefined;
 };
 
 type Opening = { readable: number; start: Point };
@@ -204,7 +205,11 @@ function dragOf(elements: Elements, zoom: Controller): () => void {
 
 function listen(
   elements: Elements,
-  { zoom, wheelZooms }: { zoom: Controller; wheelZooms: Wheel },
+  {
+    zoom,
+    wheelZooms,
+    besideList,
+  }: { zoom: Controller; wheelZooms: Wheel; besideList: boolean },
 ): () => void {
   const { canvas, keys } = elements;
   const wheel = (event: WheelEvent) => {
@@ -231,7 +236,7 @@ function listen(
     zoom.refit();
   };
   const key = (event: KeyboardEvent) => {
-    if (wheelZooms === "pans" && LIST_KEYS.has(event.key)) return;
+    if (besideList && LIST_KEYS.has(event.key)) return;
     const action = keyAction(event);
     if (action === null) return;
     event.preventDefault();
@@ -256,7 +261,14 @@ function listen(
 
 export function useZoomPan(
   targets: ZoomPanTargets,
-  { drawing, enabled, wheel = "zooms", largestFit, opensAt }: ZoomPanOptions,
+  {
+    drawing,
+    enabled,
+    wheel = "zooms",
+    largestFit,
+    opensAt,
+    besideList = false,
+  }: ZoomPanOptions,
 ): ZoomPan {
   const { canvas, layer, keys, level } = targets;
   const controller = useRef<Controller | null>(null);
@@ -282,7 +294,7 @@ export function useZoomPan(
           : { readable, start: { x: startX, y: startY } },
     });
     controller.current = zoom;
-    const stop = listen(elements, { zoom, wheelZooms: wheel });
+    const stop = listen(elements, { zoom, wheelZooms: wheel, besideList });
     return () => {
       stop();
       controller.current = null;
@@ -296,6 +308,7 @@ export function useZoomPan(
     startX,
     startY,
     wheel,
+    besideList,
     canvas,
     layer,
     keys,

@@ -294,17 +294,6 @@ describe("GetFlowQuery", () => {
       },
       { name: "goal", items: null, budget: null },
     ]);
-    expect(
-      flow?.steps.map(({ id, variantStep, listInput }) => ({
-        id,
-        variantStep,
-        listInput,
-      })),
-    ).toEqual([
-      { id: "try", variantStep: true, listInput: "variants" },
-      { id: "pick", variantStep: false, listInput: null },
-      { id: "review", variantStep: false, listInput: "notes" },
-    ]);
   });
 
   it("tells which steps take the text the flow is launched with", async () => {
