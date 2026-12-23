@@ -317,10 +317,10 @@ async function addStepStart(orgId: string, at = NOW): Promise<void> {
       at,
       flow: "ship",
       flow_level: "organisation",
-      run: "run-1",
+      flow_run: "run-1",
       task_id: "task-1",
-      step: 0,
-      steps: 2,
+      flow_step: 0,
+      flow_steps: 2,
       repo: null,
       created_at: NOW,
     })

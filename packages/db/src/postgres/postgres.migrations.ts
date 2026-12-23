@@ -27,6 +27,7 @@ import * as createStorageAlert from "@repo/db/postgres/migrations/0025-create-st
 import * as createLoadSharing from "@repo/db/postgres/migrations/0026-create-load-sharing";
 import * as createFlowStepStart from "@repo/db/postgres/migrations/0027-create-flow-step-start";
 import * as createTaskActivity from "@repo/db/postgres/migrations/0028-create-task-activity";
+import * as nameFlowStepStartAsSkillUse from "@repo/db/postgres/migrations/0029-name-flow-step-start-as-skill-use";
 
 export const postgresMigrations: Migrations = {
   "0001-create-auth-tables": createAuthTables,
@@ -57,4 +58,5 @@ export const postgresMigrations: Migrations = {
   "0026-create-load-sharing": createLoadSharing,
   "0027-create-flow-step-start": createFlowStepStart,
   "0028-create-task-activity": createTaskActivity,
+  "0029-name-flow-step-start-as-skill-use": nameFlowStepStartAsSkillUse,
 };

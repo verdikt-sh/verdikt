@@ -103,10 +103,10 @@ async function addStepStarts(
         at: NOW,
         flow: "ship",
         flow_level: "project",
-        run: "run-1",
+        flow_run: "run-1",
         task_id: "task-1",
-        step: 0,
-        steps: 3,
+        flow_step: 0,
+        flow_steps: 3,
         repo: null,
         created_at: NOW,
         ...start,
@@ -305,11 +305,11 @@ describe("GetSkillInsightsQueryHandler", () => {
   it("counts a run from the steps its app said it started, finished once its last flow step started, even with no skill used", async () => {
     await addStepStarts(
       { at: new Date("2026-12-09T09:00:00.000Z") },
-      { at: new Date("2026-12-09T10:00:00.000Z"), step: 1, repo: "shop" },
-      { at: new Date("2026-12-09T11:00:00.000Z"), step: 2, repo: "shop" },
-      { run: "run-2", member_id: SAM, task_id: "task-2", repo: "shop" },
-      { run: "run-3", task_id: "task-3", repo: "billing" },
-      { run: "run-4", flow_level: "organisation", repo: "shop" },
+      { at: new Date("2026-12-09T10:00:00.000Z"), flow_step: 1, repo: "shop" },
+      { at: new Date("2026-12-09T11:00:00.000Z"), flow_step: 2, repo: "shop" },
+      { flow_run: "run-2", member_id: SAM, task_id: "task-2", repo: "shop" },
+      { flow_run: "run-3", task_id: "task-3", repo: "billing" },
+      { flow_run: "run-4", flow_level: "organisation", repo: "shop" },
     );
     await addUses(step(1, { flow_run: "run-2", task_id: "task-2" }));
 
