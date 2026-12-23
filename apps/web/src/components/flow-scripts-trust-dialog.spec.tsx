@@ -314,6 +314,18 @@ it("asks for a missing secret in place, hidden and focused, then saves it and st
   ).toBeInTheDocument();
 });
 
+it("says that a secret kept for other flows opens to every flow once saved", async () => {
+  await open({
+    ...NEEDS_TOKEN,
+    secrets: [{ name: "PLAYGROUND_TOKEN", found: "limited", ready: false }],
+  });
+
+  expect(screen.getByRole("dialog")).toHaveTextContent(
+    MESSAGES["SECRET.OPENED"].text,
+  );
+  expect(screen.getByLabelText("PLAYGROUND_TOKEN")).toHaveFocus();
+});
+
 it("refuses a short secret on its field and starts nothing", async () => {
   const { onTrust } = await open(NEEDS_TOKEN);
   const field = screen.getByLabelText("PLAYGROUND_TOKEN");

@@ -305,6 +305,18 @@ function renderAt(path: string): void {
   );
 }
 
+it("says on the page of a flow with task: false that it runs in the checkout", async () => {
+  const flow = await host.get({ id: SHIP_ID });
+  host.get.mockResolvedValue(
+    flow === null ? null : { ...flow, onCheckout: true },
+  );
+  renderAt(DETAIL);
+
+  expect(
+    await screen.findByText("Runs in your checkout, with no worktree."),
+  ).toBeVisible();
+});
+
 it("opens and closes the panel with Test, running nothing", async () => {
   const card = await openTest();
   expect(card).toHaveTextContent("Input from an example");

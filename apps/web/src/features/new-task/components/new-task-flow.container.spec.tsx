@@ -197,6 +197,14 @@ const MY_SHIP_SUMMARY: FlowSummary = {
   level: "personal",
   repoPath: null,
 };
+const ORG_SHIP_SUMMARY: FlowSummary = {
+  ...SHIP_SUMMARY,
+  id: "organisation::northwind:ship",
+  token: "/northwind:ship",
+  name: "northwind:ship",
+  level: "organisation",
+  repoPath: null,
+};
 const MY_SHIP: FlowDetail = {
   ...SHIP,
   ...MY_SHIP_SUMMARY,
@@ -231,7 +239,9 @@ function openNewTask({
   at = "/new-task",
   detail = SHIP,
   loading = false,
+  shared = [],
 }: {
+  shared?: FlowSummary[];
   loading?: boolean;
   flows?: FlowSummary[];
   lastRepo?: string | null;
@@ -261,6 +271,23 @@ function openNewTask({
   }
   queryClient.setQueryData(flowGroupsQuery().queryKey, {
     groups: [
+      ...(shared.length === 0
+        ? []
+        : [
+            {
+              kind: "organisation" as const,
+              repoPath: null,
+              label: "Northwind",
+              path: "northwind/flows",
+              flows: shared.map((flow) => ({
+                ...flow,
+                inputCount: 0,
+                chain: ["plan"],
+                extension: ".yaml" as const,
+                isNew: false,
+              })),
+            },
+          ]),
       {
         kind: "personal",
         repoPath: null,
@@ -1165,6 +1192,20 @@ it("lists the flows of Personal once chosen, with the filter ready for the keys,
   expect(
     await screen.findByRole("button", { name: "Flows from: Personal" }),
   ).toBeVisible();
+});
+
+it("offers the flows the organisation shares as a source, lists them alone, and leaves them out when it shares none", async () => {
+  openNewTask({ shared: [ORG_SHIP_SUMMARY] });
+  await screen.findByRole("option", { name: /^\/ship/u });
+
+  await chooseFrom(
+    /^Northwind.*Shared by your organisation, for any repository/u,
+  );
+
+  expect(
+    await screen.findByRole("option", { name: /^\/northwind:ship/u }),
+  ).toHaveAttribute("aria-selected", "true");
+  expect(screen.getAllByRole("option")).toHaveLength(2);
 });
 
 it.each([
