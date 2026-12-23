@@ -46,6 +46,8 @@ export function useSessionArrival(): Arrive {
     left.current = false;
     return () => {
       left.current = true;
+      shown.current?.arrival.refused.restore();
+      shown.current = null;
     };
   }, []);
   const setAsked = (next: Asked | null): void => {
@@ -204,10 +206,6 @@ export function useSessionArrival(): Arrive {
     if (shown.current?.arrival !== arrival) {
       return;
     }
-    if (left.current) {
-      arrival.refused.restore();
-      return;
-    }
     if (startsWithQuestion(check)) {
       setAsked({ check, arrival });
       return;
@@ -247,11 +245,9 @@ export function useSessionArrival(): Arrive {
             setSigningIn(server);
             signedIn(asked, server)
               .catch((error: unknown) => {
-                if (left.current) {
-                  asked.arrival.refused.restore();
-                  return;
+                if (!left.current) {
+                  notifyFailure(error, "FLOW_START.SIGN_IN_NOT_OPENED");
                 }
-                notifyFailure(error, "FLOW_START.SIGN_IN_NOT_OPENED");
               })
               .finally(() => {
                 setSigningIn(null);

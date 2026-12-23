@@ -629,13 +629,14 @@ it("gives the prompt back when the screen is left while a server signs in", asyn
   });
 
   leave();
-  settled.resolve({ signedIn: true });
-
-  await vi.waitFor(() => {
-    expect(localStorage.getItem("verdikt:new-task-draft")).toBe(
-      "/checked the logout",
-    );
+  expect(localStorage.getItem("verdikt:new-task-draft")).toBe(
+    "/checked the logout",
+  );
+  await act(async () => {
+    settled.resolve({ signedIn: true });
+    await settled.promise;
   });
+
   expect(host.create).not.toHaveBeenCalled();
 });
 
