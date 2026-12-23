@@ -4,6 +4,8 @@ status: accepted
 
 # 0113 — The last screen of a session is kept
 
+[ADR-0249](0249-a-session-shows-its-conversation-however-it-was-stopped.md) also takes the screen while the program runs, keeps the one a program left as it exited, and shows the end of the conversation of a session with no screen.
+
 A session that is off shows its last screen dimmed above the bar that says it is off. That screen lived only in the page's memory: the xterms the page keeps, at most 8, and the PTY process's screen, which is let go of once its program ends. After a relaunch of the app, or once the page let go of its xterm, a session that is off showed an empty area above its bar.
 
 **The PTY process hands over the visible rows when the program ends.** A start that asks for it (`onLastScreen`, only a session's `claude`) has the PTY process wait until its screen has parsed the last output, take the visible rows, never the history, and post them to the host as `last-screen` before it says the program exited. The screen is let go of only once they are handed over, even when the page let go of it first. A task's shell asks for nothing and keeps nothing.

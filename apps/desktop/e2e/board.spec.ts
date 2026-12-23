@@ -57,8 +57,8 @@ async function openColleagueDocument(page: Page): Promise<void> {
   ).toBeVisible();
 }
 
-function pickUpCard(page: Page): Locator {
-  return memberTask(page).getByRole("region", { name: /^Pick up .+ task$/u });
+function sessionsColumn(page: Page): Locator {
+  return memberTask(page).getByRole("region", { name: "Sessions" });
 }
 
 function withTeam(
@@ -136,7 +136,7 @@ for (const { script, says } of [
   });
 }
 
-test("a colleague's card opens their task read only, with no session and no terminal", async () => {
+test("a colleague's card opens their task read only, with a column for my sessions and no terminal", async () => {
   const server = scripted();
   await withTeam(server, async (page) => {
     await openColleagueTask(page);
@@ -144,8 +144,7 @@ test("a colleague's card opens their task read only, with no session and no term
     const task = memberTask(page);
     await expect(task.getByText("Read only", { exact: true })).toBeVisible();
     await expect(task.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(pickUpCard(page).getByRole("button")).toHaveCount(2);
-    await expect(task.getByRole("button")).toHaveCount(2);
+    await expect(sessionsColumn(page).getByRole("listitem")).toHaveCount(0);
     await expect(sessionTerminal(page)).toHaveCount(0);
     await expect(selectedTaskRows(page)).toHaveCount(0);
 
@@ -194,9 +193,9 @@ test("a colleague's document opens in the reader read only, in the panel and in 
       .boundingBox();
     expect(layout?.y).toBeLessThan((title?.y ?? 0) + (title?.height ?? 0));
 
-    await expectLayoutUncovered(memberTask(page), pickUpCard(page));
+    await expectLayoutUncovered(memberTask(page), sessionsColumn(page));
     await atWideWindow(page, () =>
-      expectLayoutUncovered(memberTask(page), pickUpCard(page)),
+      expectLayoutUncovered(memberTask(page), sessionsColumn(page)),
     );
 
     const panel = taskPanel(page);

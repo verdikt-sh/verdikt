@@ -2,7 +2,7 @@
 
 Capability: runs a live program in a pseudo-terminal.
 
-`PtyService` starts and stops a program in a PTY through the `process` module, which owns and reaps it, and connects the host to the PTY process (ADR-0010). The PTY process runs `pty.runner.ts`, which keeps each PTY's screen and talks to the page on the terminal port it is given (ADR-0009, ADR-0012); a PTY may start with no port, its screen kept until one is attached (ADR-0242). For a PTY whose start asks for it, the PTY process also answers the program's status probe and passes the host each status report it reads in the output (ADR-0060). For a PTY whose start asks for it, the PTY process hands the host the last screen once its screen parsed the program's last output, before it says the program exited, and lets go of the screen only after (ADR-0113).
+`PtyService` starts and stops a program in a PTY through the `process` module, which owns and reaps it, and connects the host to the PTY process (ADR-0010). The PTY process runs `pty.runner.ts`, which keeps each PTY's screen and talks to the page on the terminal port it is given (ADR-0009, ADR-0012); a PTY may start with no port, its screen kept until one is attached (ADR-0242). For a PTY whose start asks for it, the PTY process also answers the program's status probe and passes the host each status report it reads in the output (ADR-0060). For a PTY whose start asks for it, the PTY process hands the host the last screen once its screen parsed the program's last output, before it says the program exited, and lets go of the screen only after (ADR-0113), and hands it over while the program runs too, once its output is quiet (ADR-0249).
 
 ## Language
 
@@ -19,7 +19,7 @@ What a PTY shows right now, history and the mouse and cursor modes its program s
 _Avoid_: buffer, terminal state, framebuffer
 
 **Last screen**:
-The visible rows of a PTY's screen once it parsed its program's last output, history left out.
+The visible rows of a PTY's screen once it parsed its program's latest output, history left out, or those of the alternate screen the program left as it exited.
 _Avoid_: final snapshot, screenshot
 
 **Status report**:

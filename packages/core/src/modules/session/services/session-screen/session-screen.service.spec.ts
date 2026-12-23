@@ -1,4 +1,10 @@
+import { InMemoryTranscriptAdapter } from "@repo/core/modules/session/adapters/transcript/in-memory-transcript.adapter";
+import { TRANSCRIPT_PORT } from "@repo/core/modules/session/adapters/transcript/transcript.port";
 import { SESSION_SCREEN_REPOSITORY } from "@repo/core/modules/session/database/session-screen/session-screen.repository.port";
+import {
+  SESSION_REPOSITORY,
+  type SessionRepositoryPort,
+} from "@repo/core/modules/session/database/session/session.repository.port";
 import {
   type NewSession,
   SessionService,
@@ -17,6 +23,7 @@ const SECOND = "0190a3c2-7b1e-7c00-9000-000000000002";
 const THIRD = "0190a3c2-7b1e-7c00-9000-000000000003";
 const UNKNOWN = "0190a3c2-7b1e-7c00-9000-0000000000ff";
 const MAX_CHARS = 256 * 1024;
+const FILE = "/home/ada/.claude/projects/app/conversation.jsonl";
 
 function newSession(input: Partial<NewSession> = {}): NewSession {
   return {
@@ -109,6 +116,60 @@ describe("SessionService keeping the last screen of a session", () => {
     await expect(sessions.lastScreen(FIRST)).resolves.toBeNull();
     await expect(sessions.lastScreen(SECOND)).resolves.toBeNull();
     await expect(sessions.lastScreen(THIRD)).resolves.toBe("three");
+  });
+
+  async function converse(): Promise<void> {
+    const transcript = bed.module.get<InMemoryTranscriptAdapter>(
+      TRANSCRIPT_PORT,
+      { strict: false },
+    );
+    for (const [type, content] of [
+      ["user", "Fix the login"],
+      ["assistant", "Done."],
+    ]) {
+      transcript.append(
+        FILE,
+        `${JSON.stringify({ type, message: { content } })}\n`,
+      );
+    }
+    const stored = bed.module.get<SessionRepositoryPort>(SESSION_REPOSITORY);
+    const session = await stored.getById(FIRST);
+    if (session === null) throw new Error("the session was not created");
+    session.locate(FILE, bed.clock.now());
+    await stored.save(session);
+  }
+
+  it("shows the end of the conversation of a session whose last screen was never kept, and its last screen once there is one", async () => {
+    await boot();
+    await sessions.create(newSession());
+    await converse();
+
+    await expect(sessions.lastScreen(FIRST)).resolves.toBe(
+      "\u001B[1m❯ Fix the login\u001B[0m\r\n\r\n⏺ Done.\u001B[0m",
+    );
+    await sessions.keepScreen(FIRST, "the screen");
+    await expect(sessions.lastScreen(FIRST)).resolves.toBe("the screen");
+  });
+
+  it("shows nothing for a session whose conversation cannot be read, and logs why", async () => {
+    await boot([
+      {
+        provide: TRANSCRIPT_PORT,
+        useValue: {
+          linesFrom: () => Promise.resolve([]),
+          lastLines: () => Promise.reject(new Error("no access")),
+          append: () => undefined,
+        },
+      },
+    ]);
+    await sessions.create(newSession());
+    await converse();
+
+    await expect(sessions.lastScreen(FIRST)).resolves.toBeNull();
+
+    expect(bed.logger.messages("warn")).toContain(
+      "the conversation of a session could not be shown",
+    );
   });
 
   it("never throws when a screen cannot be kept, and logs why", async () => {

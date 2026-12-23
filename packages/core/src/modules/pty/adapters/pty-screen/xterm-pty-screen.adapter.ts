@@ -20,6 +20,8 @@ const DEFAULT_BACKGROUND = 0;
 const SGR_MOUSE = 1006;
 const SGR_PIXEL_MOUSE = 1016;
 const SHOW_CURSOR = 25;
+const ALTERNATE_SCREENS: ReadonlySet<number> = new Set([47, 1047, 1049]);
+const ENTER_ALTERNATE = "\u001B[?1049h\u001B[H";
 
 type KeptModes = {
   sgrMouse: boolean;
@@ -33,6 +35,12 @@ const RESET_MODES: KeptModes = {
   hiddenCursor: false,
 };
 
+function switchesScreen(params: readonly (number | number[])[]): boolean {
+  return params.some(
+    (mode) => typeof mode === "number" && ALTERNATE_SCREENS.has(mode),
+  );
+}
+
 function freshScreenBelow(rows: number): string {
   const up = rows > 1 ? `\u001B[${String(rows - 1)}A` : "";
   return `\u001B[0m${"\r\n".repeat(rows)}${up}`;
@@ -44,6 +52,7 @@ class XtermPtyScreen implements PtyScreen {
     new SerializeAddon();
   private disposed = false;
   private modes: KeptModes = { ...RESET_MODES };
+  private left: string | null = null;
 
   public constructor(size: PtySize) {
     this.terminal = new Terminal({
@@ -56,6 +65,7 @@ class XtermPtyScreen implements PtyScreen {
     this.terminal.loadAddon(new Unicode11Addon());
     this.terminal.unicode.activeVersion = "11";
     this.keepModes();
+    this.keepAlternateLeft();
   }
 
   public write(text: string, parsed: () => void): void {
@@ -106,11 +116,22 @@ class XtermPtyScreen implements PtyScreen {
     yield start === 0 ? rest : `${freshScreenBelow(rows)}${rest}`;
   }
 
-  public last(): string {
+  public last(): string | null {
     if (this.isDisposed()) {
-      return "";
+      return null;
     }
-    return this.serializer.serialize({ scrollback: 0, excludeModes: true });
+    const { active } = this.terminal.buffer;
+    if (this.isBlank(active)) {
+      return active.type === "normal" ? this.left : null;
+    }
+    if (active.type === "alternate") {
+      return this.alternate();
+    }
+    const shown = this.serializer.serialize({
+      scrollback: 0,
+      excludeModes: true,
+    });
+    return this.left === null ? shown : `${this.left}\r\n${shown}`;
   }
 
   public dispose(): void {
@@ -138,6 +159,47 @@ class XtermPtyScreen implements PtyScreen {
     parser.registerCsiHandler({ prefix: "?", final: "l" }, set(false));
     parser.registerCsiHandler({ intermediates: "!", final: "p" }, reset);
     parser.registerEscHandler({ final: "c" }, reset);
+  }
+
+  private keepAlternateLeft(): void {
+    const { parser, buffer } = this.terminal;
+    parser.registerCsiHandler({ prefix: "?", final: "h" }, (params) => {
+      if (switchesScreen(params)) this.left = null;
+      return false;
+    });
+    parser.registerCsiHandler({ prefix: "?", final: "l" }, (params) => {
+      const { active } = buffer;
+      if (
+        switchesScreen(params) &&
+        active.type === "alternate" &&
+        !this.isBlank(active)
+      ) {
+        const below = this.terminal.rows - 1 - active.cursorY;
+        const toBottom = below > 0 ? `\u001B[${String(below)}B` : "";
+        this.left = `${this.alternate()}\u001B[0m${toBottom}`;
+      }
+      return false;
+    });
+  }
+
+  private alternate(): string {
+    const whole = this.serializer.serialize({
+      scrollback: 0,
+      excludeModes: true,
+    });
+    return whole.slice(
+      whole.lastIndexOf(ENTER_ALTERNATE) + ENTER_ALTERNATE.length,
+    );
+  }
+
+  private isBlank(buffer: Terminal["buffer"]["active"]): boolean {
+    for (let row = 0; row < this.terminal.rows; row += 1) {
+      const line = buffer.getLine(buffer.baseY + row);
+      if ((line?.translateToString(true) ?? "").trim() !== "") {
+        return false;
+      }
+    }
+    return true;
   }
 
   private keptModes(): string {

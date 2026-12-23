@@ -10,6 +10,10 @@ import {
   type FakePty,
   FakePtyAdapter,
 } from "@repo/core/modules/pty/adapters/pty/fake-pty.adapter";
+import {
+  LAST_SCREEN_AT_LATEST_MS,
+  LAST_SCREEN_QUIET_MS,
+} from "@repo/core/modules/pty/services/pty-runner/pty-last-screen.service";
 import { PtyRunnerService } from "@repo/core/modules/pty/services/pty-runner/pty-runner.service";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,6 +23,12 @@ const EXIT = { code: 0, signal: null, error: null };
 function settle(): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, 20);
+  });
+}
+
+function immediately(): Promise<void> {
+  return new Promise((resolve) => {
+    setImmediate(resolve);
   });
 }
 
@@ -125,6 +135,68 @@ describe("PtyRunnerService handing over the last screen of a program", () => {
 
     await expect(spawned.exited).resolves.toEqual(EXIT);
     expect(screensHanded).toEqual(["printed during the snapshot"]);
+  });
+
+  it("hands over the screen of a program that still runs once it is quiet, so it outlives a brutal stop, and not again while nothing changed", async () => {
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "performance"],
+    });
+    try {
+      const handed: string[] = [];
+      const { pty } = open((last) => {
+        handed.push(last);
+      });
+      pty.emit("thinking");
+      vi.advanceTimersByTime(LAST_SCREEN_QUIET_MS - 1);
+      pty.emit(" harder");
+      vi.advanceTimersByTime(LAST_SCREEN_QUIET_MS - 1);
+      await immediately();
+      expect(handed).toEqual([]);
+
+      vi.advanceTimersByTime(1);
+      await immediately();
+      expect(handed).toEqual(["thinking harder"]);
+
+      pty.emit("");
+      vi.advanceTimersByTime(LAST_SCREEN_AT_LATEST_MS);
+      await immediately();
+      expect(handed).toEqual(["thinking harder"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("hands over the screen of a program that never goes quiet at regular times", async () => {
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "performance"],
+    });
+    try {
+      const handed: string[] = [];
+      const { pty } = open((last) => {
+        handed.push(last);
+      });
+      for (let at = 0; at < LAST_SCREEN_AT_LATEST_MS; at += 100) {
+        pty.emit(".");
+        vi.advanceTimersByTime(100);
+      }
+      await immediately();
+
+      expect(handed).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("hands over nothing for a program that showed nothing, so the screen kept before stays", async () => {
+    const handed: string[] = [];
+    const { pty, spawned } = open((last) => {
+      handed.push(last);
+    });
+
+    pty.exit(EXIT);
+
+    await expect(spawned.exited).resolves.toEqual(EXIT);
+    expect(handed).toEqual([]);
   });
 
   it("hands over nothing, and says the exit at once, when no one asked for the last screen", async () => {

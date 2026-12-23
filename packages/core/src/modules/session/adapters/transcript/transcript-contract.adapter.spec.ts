@@ -84,4 +84,25 @@ describe.each([
     expect(rest).toEqual([{ text: '{"b":2}', end: 16 }]);
     expect(last).toEqual([{ text: '{"c":3}', end: 24 }]);
   });
+
+  it("reads the last whole lines of a transcript within a size, and none of one not written yet", async () => {
+    const { transcript, file, append } = await bed();
+    await expect(transcript.lastLines({ file, maxBytes: 16 })).resolves.toEqual(
+      [],
+    );
+    await append('{"a":1}\n{"b":2}\n{"c":3}\n');
+
+    await expect(
+      transcript.lastLines({ file, maxBytes: 100 }),
+    ).resolves.toEqual(['{"a":1}', '{"b":2}', '{"c":3}']);
+    await expect(transcript.lastLines({ file, maxBytes: 16 })).resolves.toEqual(
+      ['{"b":2}', '{"c":3}'],
+    );
+    await expect(transcript.lastLines({ file, maxBytes: 15 })).resolves.toEqual(
+      ['{"c":3}'],
+    );
+    await expect(transcript.lastLines({ file, maxBytes: 3 })).resolves.toEqual(
+      [],
+    );
+  });
 });

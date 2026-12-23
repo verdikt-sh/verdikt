@@ -326,6 +326,7 @@ export class PtyRunnerService {
       this.apply(this.flows.enqueue(output, text));
     }
     this.apply(this.flows.screenWaiting(output, output.unparsed));
+    output.last?.changed();
   }
 
   private toScreen(output: PageOutput, text: string): void {
