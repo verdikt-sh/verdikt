@@ -5,6 +5,11 @@ import {
 } from "@repo/core/modules/flow/adapters/flow-disk/fake-flow-disk.adapter";
 import { FLOW_DISK_PORT } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import { DeleteFlowCommand } from "@repo/core/modules/flow/commands/delete-flow/delete-flow.command";
+import {
+  FLOW_CONVERSATION_REPOSITORY,
+  type FlowConversationRepositoryPort,
+} from "@repo/core/modules/flow/database/flow-conversation/flow-conversation.repository.port";
+import { FlowConversationAggregate } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.aggregate";
 import type { FlowStart } from "@repo/core/modules/flow/flow.service";
 import { GetFlowChangesQuery } from "@repo/core/modules/flow/queries/get-flow-changes/get-flow-changes.query";
 import type { FlowChangesResponseDto } from "@repo/core/modules/flow/queries/get-flow-changes/get-flow-changes.response.dto";
@@ -186,6 +191,31 @@ export async function askFlowCheckFrom(
     token: hooks?.env.VERDIKT_HOOK_TOKEN ?? "",
     name,
   });
+}
+
+export async function recordFlowConversation(
+  module: INestApplicationContext,
+  taskId: string,
+): Promise<void> {
+  await module
+    .get<symbol, FlowConversationRepositoryPort>(FLOW_CONVERSATION_REPOSITORY, {
+      strict: false,
+    })
+    .save(
+      FlowConversationAggregate.of({
+        taskId,
+        sessionId: taskId,
+        flowId: `project:${FLOW_BED_ROOT}:ship`,
+        flowName: "ship",
+        level: "project",
+        path: ".verdikt/flows/ship.yaml",
+        request: "Add a review",
+        purpose: "change",
+        before: null,
+        writtenAt: null,
+        at: new Date("2026-11-14T10:00:00.000Z"),
+      }),
+    );
 }
 
 export async function disconnectBedRepo(bed: FlowBed): Promise<void> {

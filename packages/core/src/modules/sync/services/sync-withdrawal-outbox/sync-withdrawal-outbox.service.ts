@@ -1,0 +1,165 @@
+import { Inject, Injectable } from "@nestjs/common";
+import type {
+  SyncOutbox,
+  SyncOutboxEntry,
+  SyncRow,
+  SyncWriter,
+} from "@repo/core/libs/sync/sync-outbox";
+import { ServerService } from "@repo/core/modules/server/server.service";
+import {
+  SYNC_DB,
+  type SyncDb,
+} from "@repo/core/modules/sync/database/sync.tables";
+import { TASK_ACTIVITY_FEATURE } from "@repo/server-contract/protocol";
+import {
+  SYNC_MUTATION_NAMES,
+  type SyncMutationName,
+} from "@repo/server-contract/sync.contract";
+import { z } from "zod";
+
+const WITHDRAWN_REVISION = 0;
+
+const ROW_JSON = z
+  .string()
+  .transform((text): unknown => JSON.parse(text))
+  .pipe(z.looseObject({ id: z.string(), updatedAt: z.string() }));
+
+export interface WithdrawnRows {
+  name: SyncMutationName;
+  rows: readonly SyncRow[];
+  at: Date;
+}
+
+@Injectable()
+export class SyncWithdrawalOutboxService {
+  public constructor(
+    @Inject(SYNC_DB) private readonly db: SyncDb,
+    private readonly server: ServerService,
+  ) {}
+
+  public async keep(
+    { orgId, owner }: SyncWriter,
+    { name, rows, at }: WithdrawnRows,
+  ): Promise<void> {
+    if (rows.length === 0) {
+      return;
+    }
+    await this.db
+      .insertInto("sync_withdrawal")
+      .values(
+        rows.map((row) => ({
+          org_id: orgId,
+          name,
+          row_id: row.id,
+          owner,
+          args_json: JSON.stringify(row),
+          created_at: at,
+        })),
+      )
+      .onConflict((conflict) =>
+        conflict.columns(["org_id", "name", "row_id"]).doNothing(),
+      )
+      .execute();
+  }
+
+  public async forget(orgId: string): Promise<void> {
+    await this.db
+      .deleteFrom("sync_withdrawal")
+      .where("org_id", "=", orgId)
+      .execute();
+  }
+
+  public before(outbox: SyncOutbox): SyncOutbox {
+    const { name } = outbox;
+    return {
+      name,
+      open: (orgId) => outbox.open(orgId),
+      close: (orgId) => outbox.close(orgId),
+      uploadPage: (input) => outbox.uploadPage(input),
+      uploadCount: (scope) => outbox.uploadCount(scope),
+      waiting: async (writer) =>
+        (await this.waiting(writer, name)) + (await outbox.waiting(writer)),
+      outboxPage: async (writer, limit) => {
+        const withdrawn = await this.page(writer, { name, limit });
+        return withdrawn.length > 0
+          ? withdrawn
+          : outbox.outboxPage(writer, limit);
+      },
+      acknowledge: async (writer, sent) => {
+        const kept = sent.filter(
+          ({ revision }) => revision !== WITHDRAWN_REVISION,
+        );
+        if (kept.length < sent.length) {
+          await this.sent(writer, { name, ids: sent.map(({ id }) => id) });
+        }
+        await outbox.acknowledge(writer, kept);
+      },
+      drop: async (writer, ids) => {
+        await this.sent(writer, { name, ids });
+        await outbox.drop(writer, ids);
+      },
+    };
+  }
+
+  private async page(
+    writer: SyncWriter,
+    { name, limit }: { name: SyncMutationName; limit: number },
+  ): Promise<SyncOutboxEntry[]> {
+    if (!this.taken(writer.orgId, name)) {
+      return [];
+    }
+    const rows = await this.of(writer, name)
+      .select("args_json")
+      .orderBy("row_id")
+      .limit(limit)
+      .execute();
+    return rows.map(({ args_json: text }) => ({
+      args: ROW_JSON.parse(text),
+      revision: WITHDRAWN_REVISION,
+    }));
+  }
+
+  private async waiting(
+    writer: SyncWriter,
+    name: SyncMutationName,
+  ): Promise<number> {
+    if (!this.taken(writer.orgId, name)) {
+      return 0;
+    }
+    const row = await this.of(writer, name)
+      .select((eb) => eb.fn.countAll<number | string>().as("waiting"))
+      .executeTakeFirstOrThrow();
+    return Number(row.waiting);
+  }
+
+  private async sent(
+    { orgId, owner }: SyncWriter,
+    { name, ids }: { name: SyncMutationName; ids: readonly string[] },
+  ): Promise<void> {
+    if (ids.length === 0) {
+      return;
+    }
+    await this.db
+      .deleteFrom("sync_withdrawal")
+      .where("org_id", "=", orgId)
+      .where("owner", "=", owner)
+      .where("name", "=", name)
+      .where("row_id", "in", ids)
+      .execute();
+  }
+
+  private taken(orgId: string, name: SyncMutationName): boolean {
+    return (
+      name !== SYNC_MUTATION_NAMES.TASK_ACTIVITY_SAVE ||
+      this.server.offers(orgId, TASK_ACTIVITY_FEATURE)
+    );
+  }
+
+  private of({ orgId, owner }: SyncWriter, name: SyncMutationName) {
+    return this.db
+      .selectFrom("sync_withdrawal")
+      .where("org_id", "=", orgId)
+      .where("owner", "=", owner)
+      .where("name", "=", name);
+  }
+}

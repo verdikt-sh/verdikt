@@ -38,6 +38,8 @@ import { SyncRunnersService } from "@repo/core/modules/sync/services/sync-runner
 import { FakeSyncSessionService } from "@repo/core/modules/sync/services/sync-session/fake-sync-session.service";
 import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
 import { SyncStatusService } from "@repo/core/modules/sync/services/sync-status/sync-status.service";
+import { SyncWithdrawalOutboxService } from "@repo/core/modules/sync/services/sync-withdrawal-outbox/sync-withdrawal-outbox.service";
+import { SyncWithdrawalService } from "@repo/core/modules/sync/services/sync-withdrawal/sync-withdrawal.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { CoreTaskActivityModule } from "@repo/core/modules/task-activity/task-activity.module";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
@@ -108,6 +110,8 @@ export class CoreSyncModule {
         SyncPushPageDomainService,
         SyncProgressService,
         SyncStatusService,
+        SyncWithdrawalOutboxService,
+        SyncWithdrawalService,
         SyncService,
         GetSyncStatusQueryHandler,
         SyncAnnouncementService,

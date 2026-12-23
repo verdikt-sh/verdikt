@@ -12,6 +12,7 @@ import type { CreateTaskProps } from "@repo/core/modules/task/commands/create-ta
 import {
   TASK_REPOSITORY,
   type TaskRepositoryPort,
+  type TaskReturn,
 } from "@repo/core/modules/task/database/task/task.repository.port";
 import type {
   TaskAggregate,
@@ -30,6 +31,7 @@ import {
   type TaskListPort,
 } from "@repo/core/modules/task/services/task-list/task-list.port";
 import {
+  type OwnedTask,
   TaskOrganisationService,
   type TaskOrganisationMoveInput,
 } from "@repo/core/modules/task/services/task-organisation/task-organisation.service";
@@ -225,7 +227,15 @@ export class TaskService implements OnApplicationBootstrap {
 
   public async leaveOrganisation(orgId: string, to: TaskOwner): Promise<void> {
     await this.pickUps.leaveOrganisation(orgId);
-    await this.organisations.returnToPersonal(orgId, to);
+    await this.organisations.returnToPersonal({ orgId, taskIds: null, to });
+  }
+
+  public returnToPersonal(input: TaskReturn): Promise<void> {
+    return this.organisations.returnToPersonal(input);
+  }
+
+  public flowConversationOwners(): Promise<OwnedTask[]> {
+    return this.organisations.flowConversationOwners();
   }
 
   public syncOutboxes(): readonly SyncOutbox[] {

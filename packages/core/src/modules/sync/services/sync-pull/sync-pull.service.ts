@@ -141,7 +141,9 @@ export class SyncPullService {
       ),
     });
     const here = new Set(
-      (await this.tasks.shareable()).map(({ taskId }) => taskId),
+      (await this.tasks.owners())
+        .filter(({ orgId }) => orgId === identity.orgId)
+        .map(({ taskId }) => taskId),
     );
     const tasks = rowsOf(mine, "task").filter((row) => {
       if (typeof row.id === "string" && !here.has(row.id)) {

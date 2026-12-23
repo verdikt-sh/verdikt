@@ -129,6 +129,22 @@ export class TaskActivityRepository implements TaskActivityRepositoryPort {
     return result.numUpdatedRows > 0n;
   }
 
+  public async forgetTasks(taskIds: readonly string[]): Promise<void> {
+    if (taskIds.length === 0) {
+      return;
+    }
+    await this.db.transaction().execute(async (trx) => {
+      await trx
+        .deleteFrom("task_activity_outbox")
+        .where("task_id", "in", taskIds)
+        .execute();
+      await trx
+        .deleteFrom("task_activity")
+        .where("id", "in", taskIds)
+        .execute();
+    });
+  }
+
   public async forgetOrganisation(orgId: string): Promise<void> {
     await this.db.transaction().execute(async (trx) => {
       await trx

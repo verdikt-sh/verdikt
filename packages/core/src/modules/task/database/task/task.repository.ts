@@ -190,13 +190,26 @@ export class TaskRepository implements TaskRepositoryPort {
     this.announce([task.id]);
   }
 
-  public async returnToPersonal({ orgId, to }: TaskReturn): Promise<void> {
+  public async returnToPersonal({
+    orgId,
+    taskIds,
+    to,
+  }: TaskReturn): Promise<void> {
     const returned = await this.db.transaction().execute(async (trx) => {
-      await trx.deleteFrom("task_outbox").where("org_id", "=", orgId).execute();
+      await trx
+        .deleteFrom("task_outbox")
+        .where("org_id", "=", orgId)
+        .$if(taskIds !== null, (query) =>
+          query.where("task_id", "in", ["", ...(taskIds ?? [])]),
+        )
+        .execute();
       return trx
         .updateTable("task")
         .set({ org_id: to.orgId, owner: to.owner })
         .where("org_id", "=", orgId)
+        .$if(taskIds !== null, (query) =>
+          query.where("id", "in", ["", ...(taskIds ?? [])]),
+        )
         .returning("id")
         .execute();
     });

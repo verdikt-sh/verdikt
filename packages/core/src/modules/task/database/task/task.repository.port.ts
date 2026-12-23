@@ -15,5 +15,6 @@ export interface TaskRepositoryPort extends RepositoryPort<TaskAggregate> {
 
 export interface TaskReturn {
   orgId: string;
+  taskIds: readonly string[] | null;
   to: TaskOwnership;
 }
