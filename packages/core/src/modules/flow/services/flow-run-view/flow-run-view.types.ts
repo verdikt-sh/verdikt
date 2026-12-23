@@ -155,6 +155,11 @@ export type SuspensionView =
   | ApprovalSuspensionView
   | ChoiceSuspensionView;
 
+export interface OpenAskView {
+  askId: string;
+  question: string;
+}
+
 export interface RecordedAnswerView {
   kind: AnswererKind;
   by: string | null;

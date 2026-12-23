@@ -25,6 +25,7 @@ import { FlowVariantKeepRequestedEvent } from "@repo/core/modules/flow/domain/fl
 import { FlowVariantsStartingEvent } from "@repo/core/modules/flow/domain/flow-run/flow-variants-starting.event";
 import { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import { TaskRunChangedEvent } from "@repo/core/modules/flow/domain/flow-run/task-run-changed.event";
+import { suspensionQuestionOf } from "@repo/core/modules/flow/mappers/suspension-question.mapper";
 import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
 import type { SuspensionView } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -331,13 +332,7 @@ export class FlowRunNoticeService {
         seq,
         flow: run.snapshot.name,
         waitsFor: suspension.kind === "approval" ? "approval" : "answer",
-        text:
-          suspension.kind === "ask"
-            ? suspension.question
-            : suspension.kind === "choice"
-              ? (suspension.question ??
-                suspension.variants.map(({ label }) => label).join(", "))
-              : suspension.payload,
+        text: suspensionQuestionOf(suspension),
       }),
     );
     this.askOpened(run, { seq, suspension });

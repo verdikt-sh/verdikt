@@ -54,6 +54,7 @@ import type {
   FlowRunStepRead,
   FlowRunView,
   FlowStepOf,
+  OpenAskView,
   OutputRefresher,
   PlayedStep,
   RunStepInput,
@@ -148,6 +149,7 @@ export type {
   FlowRunStepView,
   FlowRunView,
   FlowStepOf,
+  OpenAskView,
   OutputRefresher,
   TaskRunStepView,
   TaskRunView,
@@ -315,15 +317,18 @@ export class FlowService implements OnApplicationBootstrap {
     return this.reads.taskRuns(taskIds);
   }
 
+  public openAsks(taskId: string): Promise<OpenAskView[]> {
+    return this.reads.openAsks(taskId);
+  }
+
   public stepsOfRun(runId: string): Promise<StepsOfRunView | null> {
     return this.reads.stepsOfRun(runId);
   }
 
-  public async refresher(
+  public refresher(
     input: RunStepInput & { key: string },
   ): Promise<OutputRefresher | null> {
-    const run = await this.runs.getById(input.runId);
-    return run === null ? null : this.views.refresher(run, input);
+    return this.reads.refresher(input);
   }
 
   public runStep(input: RunStepInput): Promise<FlowRunStepRead | null> {

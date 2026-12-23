@@ -1,6 +1,14 @@
 # Flows
 
-A flow runs Claude Code skills one after another, one per step, each in a new session of the same task. You start it by typing its token, `/<name>`, in the New task bar, followed by the text of the flow: each step receives it, unless the step names its own text with `args`.
+A flow plays its steps in one task, one after another unless a step says [where it goes](#where-a-step-goes). Most steps call a skill, which Claude or [another agent](#the-agent-of-a-step) runs in a session of its own. The others are:
+
+- [`run:`](#a-script-step), which runs a script of the repo;
+- [`ask:`](#ask-or-wait-for-your-approval), which asks you a question;
+- [`choose:`](#choose-a-variant), which keeps one of several variants of a step, and `merge:`, which brings all their work together;
+- [`flow:`](#run-another-flow-flow), which runs another flow;
+- [`workflow:`](#run-a-claude-code-workflow-workflow), which runs a Claude Code workflow.
+
+You start a flow by typing its token, `/<name>`, in the New task bar, followed by the text of the flow: each skill step receives it, unless the step names its own text with `args`.
 
 ## Where a flow lives
 
@@ -44,11 +52,11 @@ steps:
     args: focus on $ARGUMENTS # the step's own text; $ARGUMENTS stands for the flow's text
 ```
 
-Every step names a skill the repo offers: a project skill, one of yours, or an organisation skill as `<namespace>:<skill>`. A flow whose step names a missing skill stays listed in the Flows tab with its problem, and cannot start.
+A `skill:` step names a skill the repo offers: a project skill, one of yours, or an organisation skill as `<namespace>:<skill>`. A flow whose step names a missing skill stays listed in the Flows tab with its problem, and cannot start.
 
 ## What a step receives
 
-A step starts with `/<skill>` followed by its text:
+A skill step starts with `/<skill>` followed by its text:
 
 - without `args`, the text of the flow, as typed after `/<name>`;
 - with `args`, that text instead. Each `$ARGUMENTS` in it is replaced by the text of the flow, so `args: focus on $ARGUMENTS` started with `/ship add rate limiting` gives `/code-review focus on add rate limiting`. When the flow was started with no text, each `$ARGUMENTS` is dropped with the spaces around it.
@@ -87,6 +95,69 @@ A variant names its own agent with an `agent` field on its item, beside `skill`,
 The task view shows the agent of each session step, and the sidebar names it after a step whose agent is not the task's, as `implement · Codex`.
 
 A Codex step runs `codex exec` once, in the step's terminal, with nobody to answer it: it reads the `SKILL.md` of its skill, which Verdikt finds when the step starts (in the organisation plugin, your personal skills, then the task's worktree), does the step, and ends with its reply and a value for each output the step declares. Once it exits, the outputs are recorded as if the step had posted them, and the reply ends the step like Claude's: the step goes on when it carries the done marker, and waits otherwise. A Codex step that fails, or whose skill has no `SKILL.md`, waits; retry it to run it again, since it does not start twice.
+
+## The conversation of a step
+
+Each skill step has its own session in the task. `session:` says which conversation that session starts with:
+
+```yaml
+steps:
+  - skill: code-review
+  - skill: fix-review
+    session: reuse # goes on in the conversation of the review
+  - skill: write-tests
+    session: fork # goes on from a copy of it
+  - skill: summary # session: new, the default: a fresh conversation
+```
+
+- `new`, the default: a fresh conversation. The step knows nothing of what the earlier ones said.
+- `reuse`: the same conversation goes on. The step has read all that was said in it, and adds to it.
+- `fork`: the step starts from a copy of the conversation, and what it adds stays in its copy: the earlier conversation does not change.
+
+`reuse` and `fork` go on from the step that ran right before in the run, which, with [`next:`](#where-a-step-goes), is not always the one above it in the file. That step's session turns off when the new one starts. The model and effort stay the step's own.
+
+The flow stays listed with its problem, and cannot start, when a `reuse` or `fork` step has no conversation to go on from:
+
+- it is the first step, `Step 1 has session: reuse, but no step runs before it to go on from.`;
+- a step other than a `skill:` one may run right before it, `Step 3 has session: fork, but step 2, a run: step, may run right before it and has no conversation.`;
+- its agent cannot go on from a conversation, or is not the agent of the step before (see [The agent of a step](#the-agent-of-a-step)).
+
+Only a `skill:` step takes `session:`. With [`foreach:`](#one-step-for-each-item), every item goes on from the step before the `foreach:` step, not from the item before; items that play in [their own worktrees](#lanes-in-their-own-worktree) take neither `reuse` nor `fork`.
+
+## MCP servers
+
+`mcp:` gives the agent of a skill step the tools of the MCP servers it names, for that step only:
+
+```yaml
+steps:
+  - skill: triage
+    mcp: [linear, sentry]
+  - skill: implement # gets neither
+```
+
+The servers are declared once, by name, in `.verdikt/mcp.yaml` of the repo:
+
+```yaml
+servers:
+  linear:
+    url: https://mcp.linear.app/mcp # a remote server, you sign in to it
+  sentry:
+    command: npx # a local server, started on your machine
+    args: ["-y", "@sentry/mcp-server"]
+    secrets: [SENTRY_ACCESS_TOKEN]
+```
+
+A server has a `url:` or a `command:`, not both. A `url:` is `https://`, or `http://` on this machine only, and takes no `args:` nor `secrets:`. A name holds letters, digits, `-` and `_`, 64 at most. The organisation's plugin repository declares its own in an `mcp.yaml` at its root: a project flow may name the servers of both files, the repo's winning when they share a name, and an organisation flow only the organisation's. A project flow reads the repo's file at the base commit, like the flow itself.
+
+[The question at Start](#the-question-at-start), before anything runs, also covers these servers:
+
+- a local server's command is shown for you to trust like a script, and asked again once its command, `args:` or `secrets:` change;
+- a missing secret is named, as for a [script step](#secrets);
+- a remote server you are not signed in to has a **Sign in** button, which opens your browser. Verdikt waits up to five minutes for you to finish. The sign-in stays on this device, for the next starts too.
+
+The declarations are frozen with the run: editing an `mcp.yaml` does not change a run under way. A local server runs in the task's worktree while the step's session needs it, and stops with the step. The agent reaches every server through Verdikt, so it never gets a server's secrets or your sign-in.
+
+A step that names a server no file declares keeps the flow listed with its problem, `Step 1 gives the agent the MCP server jira, which neither .verdikt/mcp.yaml nor the organisation plugin's mcp.yaml declares.`, and it cannot start. Only a `skill:` step takes `mcp:`, and only Claude can use MCP servers for now.
 
 ## Inputs
 
@@ -322,7 +393,7 @@ An `own` step must be joined by exactly one later `choose:` or `merge: all` step
 - `then: waits`, the default: the session stops after the step's reply, and the next step starts when you click **Next step**.
 - `then: goes-on`: Claude is told to end its last reply of the step with a line holding exactly `<verdikt-step-done/>`, once the skill is done and nothing is left to ask you. The next step starts as soon as a reply ends with that line. If Claude asks you a question instead, the flow waits for your answer, and goes on after the reply that ends the step.
 
-Each next step starts a new session of the task, with a fresh conversation and its own model and effort: what a step must know of the earlier ones comes from the task's documents. The page opens the new session, and the session of an ended step links to it. Settings are frozen when the flow starts, so editing the file never changes a run under way.
+Each next skill step starts a new session of the task, with its own model and effort, and a fresh conversation unless its [`session:`](#the-conversation-of-a-step) says otherwise: what a step must know of the earlier ones then comes from the task's documents and the [step outputs](#step-outputs). The page opens the new session, and the session of an ended step links to it. Settings are frozen when the flow starts, so editing the file never changes a run under way.
 
 ## When a step fails
 
@@ -611,4 +682,4 @@ It reads the question on stdin, as JSON:
 "$VERDIKT_COMMAND" flow answer --ask "$VERDIKT_ASK_ID" --choice codex --by "@ana" --via "Slack #ship" --note "smaller diff"
 ```
 
-`--by`, `--via` and `--note` are optional; the task then reads `Kept codex, by @ana, through Slack #ship`. An answer to an ask already answered is refused, and so is a choice the step does not offer. Once the ask is answered, from the app or by the script, Verdikt stops the scripts still waiting (SIGTERM, then SIGKILL after 10 seconds); the script that answered has 10 seconds to exit before it is stopped the same way. Turning the task off stops them all. A script that exits with a non-zero code shows **Notify failed** on the card, and the question stays open in the app.
+`--by`, `--via` and `--note` are optional; the task then reads `Kept codex, by @ana, through Slack #ship`. An answer to an ask already answered is refused, and so is a choice the step does not offer; an `--ask` that names no question open in the task gets `This question does not exist.`, with the id and the first line of every question open in the task. A script only answers the question it was started for: naming another open one is refused too. Once the ask is answered, from the app or by the script, Verdikt stops the scripts still waiting (SIGTERM, then SIGKILL after 10 seconds); the script that answered has 10 seconds to exit before it is stopped the same way. Turning the task off stops them all. A script that exits with a non-zero code shows **Notify failed** on the card, and the question stays open in the app.

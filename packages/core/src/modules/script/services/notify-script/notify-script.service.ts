@@ -4,7 +4,10 @@ import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.se
 import { FlowAskClosedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-ask-closed.event";
 import { FlowAskOpenedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-ask-opened.event";
 import { FlowRunStoppedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-stopped.event";
-import { FlowService } from "@repo/core/modules/flow/flow.service";
+import {
+  FlowService,
+  type OpenAskView,
+} from "@repo/core/modules/flow/flow.service";
 import {
   ProcessService,
   type StartedProcess,
@@ -26,6 +29,11 @@ export const ASK_ID_VARIABLE = "VERDIKT_ASK_ID";
 
 export const INVALID_ANSWER =
   "Send the answer as JSON with ask and choice, as verdikt flow answer does.";
+
+export const UNKNOWN_ASK = "This question does not exist.";
+
+export const OTHER_ASK =
+  "This script can only answer the question it was started for:";
 
 export const ANSWERED_ASK = "This ask is already answered.";
 
@@ -66,6 +74,16 @@ function parsed(text: string): unknown {
   } catch {
     return null;
   }
+}
+
+function unknownAsk(open: readonly OpenAskView[]): string {
+  if (open.length === 0) {
+    return `${UNKNOWN_ASK} No question is open.`;
+  }
+  const lines = open.map(({ askId, question }) =>
+    `  ${askId}  ${question.trim().split("\n")[0] ?? ""}`.trimEnd(),
+  );
+  return [`${UNKNOWN_ASK} Open questions:`, ...lines].join("\n");
 }
 
 @EventsHandler(
@@ -291,12 +309,20 @@ export class NotifyScriptService
   }
 
   private async answered(
-    { runId, seq, askId, script }: Ask,
+    ask: Ask,
     { live, text }: { live: LiveNotify; text: string },
   ): Promise<AnswerAcceptance> {
+    const { runId, seq, askId, script } = ask;
     const answer = answerSchema.safeParse(parsed(text));
-    if (!answer.success || answer.data.ask !== askId) {
+    if (!answer.success) {
       return { accepted: false, refusal: INVALID_ANSWER, reason: "invalid" };
+    }
+    if (answer.data.ask !== askId) {
+      const open = await this.flows.openAsks(ask.taskId);
+      const refusal = open.some((one) => one.askId === answer.data.ask)
+        ? `${OTHER_ASK} ${askId}`
+        : unknownAsk(open);
+      return { accepted: false, refusal, reason: "invalid" };
     }
     const { choice, by, via, note } = answer.data;
     live.answered = true;
