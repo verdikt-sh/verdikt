@@ -21,6 +21,8 @@ import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
 import { FlowStepAnswerService } from "@repo/core/modules/flow/services/flow-step-answer/flow-step-answer.service";
+import { FlowStepOutputService } from "@repo/core/modules/flow/services/flow-step-output/flow-step-output.service";
+import { TaskService } from "@repo/core/modules/task/task.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import {
   bootFlows,
@@ -928,6 +930,35 @@ steps:
       await expect(runsOf()).resolves.toContainEqual(
         expect.objectContaining({ id: first.runId, status: "failed" }),
       );
+    });
+
+    it("rules no variant out when the task turns off, and plays the interrupted one again on a Retry", async () => {
+      await createFlowTask(bed, {
+        inputs: null,
+        from: "base",
+        orgId: null,
+        id: TASK_ID,
+        prompt: "/ship-compare",
+        session: firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),
+      });
+      const first = await scriptStarted("scripts/tag.sh");
+      await bed.module.get(TaskService).turnOff(TASK_ID);
+
+      await flows.scriptStepEnded({
+        runId: first.runId,
+        seq: 0,
+        status: "error",
+        outputs: {},
+        stopped: true,
+      });
+
+      const interrupted = await flows.runStep({ runId: first.runId, seq: 0 });
+      expect(interrupted?.run.status).toBe("interrupted");
+      await bed.module
+        .get(FlowStepOutputService)
+        .rerun({ runId: first.runId, seq: 0 });
+      const again = await scriptStarted("scripts/tag.sh", 2);
+      expect(again.runId).toBe(first.runId);
     });
 
     it("runs another A/B with the variants checked again only, keeping the others", async () => {

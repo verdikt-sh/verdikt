@@ -190,3 +190,18 @@ export function storedSession(
     .get<symbol, SessionRepositoryPort>(SESSION_REPOSITORY)
     .getById(sessionId);
 }
+
+export async function conversationBegun(
+  bed: FlowBed,
+  sessionId: string,
+): Promise<void> {
+  const file = `/home/.claude/projects/${sessionId}.jsonl`;
+  bed.module
+    .get<symbol, InMemoryConversationStoreAdapter>(CONVERSATION_STORE_PORT)
+    .write(file, "{}\n");
+  const session = await storedSession(bed, sessionId);
+  session?.locate(file, new Date());
+  await bed.module
+    .get<symbol, SessionRepositoryPort>(SESSION_REPOSITORY)
+    .save(session ?? []);
+}

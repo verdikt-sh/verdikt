@@ -210,6 +210,7 @@ export function toStepScriptRun(
     attempt: run.attempt,
     script: run.script,
     status: run.status,
+    starting: run.starting,
     ending: run.ending,
     exitCode: run.exitCode,
     signal: run.signal,

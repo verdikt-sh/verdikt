@@ -3,10 +3,12 @@ import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/f
 
 export interface FlowTasks {
   turnOn(taskId: string): Promise<void>;
+  isOn(taskId: string): Promise<boolean>;
 }
 
 const ALWAYS_ON: FlowTasks = {
   turnOn: () => Promise.resolve(),
+  isOn: () => Promise.resolve(true),
 };
 
 @Injectable()
@@ -15,6 +17,10 @@ export class FlowTaskTurnService {
 
   public turnTasksWith(tasks: FlowTasks): void {
     this.tasks = tasks;
+  }
+
+  public isOn(taskId: string): Promise<boolean> {
+    return this.tasks.isOn(taskId);
   }
 
   public async turnedOnFor(run: FlowRunAggregate): Promise<void> {

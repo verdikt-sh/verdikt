@@ -117,6 +117,7 @@ function step(over: Partial<StepScriptRun>): StepScriptRun {
     attempt: 0,
     script: "scripts/check.sh",
     status: "failed",
+    starting: false,
     ending: "code",
     exitCode: 1,
     signal: null,

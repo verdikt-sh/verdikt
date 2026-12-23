@@ -70,7 +70,7 @@ export class FlowRunControlService {
   public continue({ runId, seq }: StepRunInput): Promise<StepTarget | null> {
     return this.queue.queued(runId, async () => {
       const run = await this.runs.getById(runId);
-      if (run === null || !this.held.isContinuable(run, seq)) {
+      if (run === null || !(await this.held.continues(run, seq))) {
         return null;
       }
       const steps = run.continues({ seq, at: this.clock.now() }) ?? [];

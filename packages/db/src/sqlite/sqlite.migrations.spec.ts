@@ -937,6 +937,21 @@ describe("the SQLite migrations, for the runs an older app wrote", () => {
       ])
       .execute();
     await db
+      .insertInto("flow_event")
+      .values(
+        [
+          { id: "e1", type: "step-result", status: "failed", at: AT },
+          { id: "e2", type: "step-result", status: "success", at: LATEST },
+        ].map(({ status, at, ...event }) => ({
+          ...event,
+          run_id: "run-1",
+          seq: 1,
+          payload_json: JSON.stringify({ status }),
+          created_at: at,
+        })),
+      )
+      .execute();
+    await db
       .insertInto("step_script_run")
       .values(
         [0, 1, 7].map((seq) => ({
@@ -986,9 +1001,11 @@ describe("the SQLite migrations, for the runs an older app wrote", () => {
     await expect(
       db
         .selectFrom("flow_step_attempt")
-        .select(["seq", "attempt", "status", "started_at"])
+        .select(["seq", "attempt", "status", "started_at", "ended_at"])
         .execute(),
-    ).resolves.toEqual([{ seq: 1, attempt: 0, status: null, started_at: AT }]);
+    ).resolves.toEqual([
+      { seq: 1, attempt: 0, status: "failed", started_at: AT, ended_at: AT },
+    ]);
     await expect(
       db
         .selectFrom("step_script_run")

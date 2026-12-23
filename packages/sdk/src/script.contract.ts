@@ -158,6 +158,7 @@ export const stepScriptRunSchema = z.strictObject({
   attempt: z.number().int().nonnegative(),
   script: z.string(),
   status: z.enum(["running", "success", "failed"]),
+  starting: z.boolean(),
   ending: stepScriptEndingSchema.nullable(),
   exitCode: z.number().int().nullable(),
   signal: z.string().nullable(),

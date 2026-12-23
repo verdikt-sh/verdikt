@@ -1,7 +1,7 @@
 import type { FlowRun, SkipTarget, StepTarget } from "@repo/sdk";
 import { useNavigate } from "@tanstack/react-router";
 import { CircleAlert, FastForward, TriangleAlert } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { useContinueStep, useSkipStep } from "~/api/flow.mutations";
 import { Banner } from "~/components/ui/banner";
@@ -11,10 +11,6 @@ import { messageText } from "~/lib/message-text";
 import { notifyFailure } from "~/lib/notify";
 import { retryOffered } from "~/lib/run-control";
 import { stepLink } from "~/lib/step-link";
-
-function focusFirstButton(node: HTMLElement | null): void {
-  node?.querySelector("button")?.focus();
-}
 
 function SkipQuestion({
   step,
@@ -29,8 +25,24 @@ function SkipQuestion({
   onPick: (to: string) => void;
   onCancel: () => void;
 }) {
+  const question = useRef<HTMLDivElement>(null);
+  const cancel = useEffectEvent(onCancel);
+  useEffect(() => {
+    const node = question.current;
+    node?.querySelector("button")?.focus();
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        cancel();
+      }
+    };
+    node?.addEventListener("keydown", onKeyDown);
+    return () => {
+      node?.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
   return (
-    <div ref={focusFirstButton}>
+    <div ref={question}>
       <Banner
         tone="warning"
         fit="wrap"

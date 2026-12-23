@@ -10,6 +10,7 @@ import type {
   StepAttemptView,
   StepRunView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
+import { SessionService } from "@repo/core/modules/session/session.service";
 
 @Injectable()
 export class FlowHeldStepViewService {
@@ -17,6 +18,7 @@ export class FlowHeldStepViewService {
     private readonly resolution: FlowResolutionDomainService,
     private readonly agents: StepAgentDomainService,
     private readonly rows: FlowRunRowService,
+    private readonly sessions: SessionService,
   ) {}
 
   public viewOf(
@@ -39,7 +41,19 @@ export class FlowHeldStepViewService {
     };
   }
 
-  public isContinuable(run: FlowRunAggregate, seq: number): boolean {
+  public async continues(run: FlowRunAggregate, seq: number): Promise<boolean> {
+    if (!this.isContinuable(run, seq)) {
+      return false;
+    }
+    for (const { sessionId } of run.interruptedSessionsAt(seq)) {
+      if (sessionId === null || !(await this.sessions.canContinue(sessionId))) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private isContinuable(run: FlowRunAggregate, seq: number): boolean {
     const steps = run.interruptedSessionsAt(seq);
     return (
       steps.length > 0 &&

@@ -200,6 +200,7 @@ function stepRun(over: Partial<StepScriptRun>): StepScriptRun {
     attempt: 0,
     script: "scripts/check.sh",
     status: "failed",
+    starting: false,
     ending: "code",
     exitCode: 1,
     signal: null,
@@ -421,7 +422,10 @@ it("says a step that is still running is running, and follows its log", async ()
   });
 });
 
-function openWaitingStep(state: ScriptRun["state"]): void {
+function openWaitingStep(
+  state: ScriptRun["state"],
+  { starting }: { starting: boolean } = { starting: true },
+): void {
   const launch = {
     taskId: TASK_ID,
     script: "launch",
@@ -445,7 +449,13 @@ function openWaitingStep(state: ScriptRun["state"]): void {
     taskId: TASK_ID,
   });
   host.step.mockResolvedValue(
-    stepRun({ status: "running", ending: null, exitCode: null, endedAt: null }),
+    stepRun({
+      status: "running",
+      starting,
+      ending: null,
+      exitCode: null,
+      endedAt: null,
+    }),
   );
   host.launch.mockResolvedValue(launch);
   host.stopLaunch.mockResolvedValue(launch);
@@ -499,6 +509,33 @@ it("says on a step that waits for a launch.sh that failed or was stopped why it 
       expect.objectContaining({ taskId: TASK_ID, script: "launch" }),
     );
   });
+});
+
+it("says nothing of a launch.sh that failed on a step whose script already runs", async () => {
+  openWaitingStep(
+    {
+      status: "failed",
+      question: null,
+      end: {
+        failure: "exit",
+        exitCode: 1,
+        signal: null,
+        startedAt: "2026-09-10T10:00:00.000Z",
+        endedAt: "2026-09-10T10:11:00.000Z",
+        pathSeen: null,
+      },
+      runningSince: null,
+    },
+    { starting: false },
+  );
+
+  await vi.waitFor(() => {
+    expect(host.launch).toHaveBeenCalled();
+  });
+  expect(await screen.findByLabelText("Step")).toBeInTheDocument();
+  expect(
+    screen.queryByText("launch failed, so this step has not started."),
+  ).not.toBeInTheDocument();
 });
 
 it("says the step could not be loaded when the host fails to read it, rather than that nothing is there", async () => {
@@ -670,6 +707,16 @@ it("shows a script step waiting for approval without reading a script run it has
     ),
   ).toBeInTheDocument();
   expect(host.step).not.toHaveBeenCalled();
+});
+
+it("says the log of an earlier run was not kept when there is none", async () => {
+  host.runStep.mockResolvedValue({ run: RUN, seq: 1, taskId: TASK_ID });
+  host.step.mockResolvedValue(null);
+  openStep({ tasks: [task()] }, "1?attempt=0");
+
+  expect(
+    await screen.findByText("The log of this run was not kept."),
+  ).toBeInTheDocument();
 });
 
 it("says a script step rejected before it ran ended its run, rather than loading a script run that never comes", async () => {

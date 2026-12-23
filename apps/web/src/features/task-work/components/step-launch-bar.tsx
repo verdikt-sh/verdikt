@@ -4,13 +4,19 @@ import { useScriptActions } from "~/features/task-work/hooks/use-script-actions"
 import { isLongLaunch } from "~/features/task-work/lib/long-launch";
 import { useNow } from "~/hooks/use-now";
 
-export function StepLaunchBar({ taskId }: { taskId: string }) {
+export function StepLaunchBar({
+  taskId,
+  starting,
+}: {
+  taskId: string;
+  starting: boolean;
+}) {
   const { data: run } = useScriptRun(taskId, "launch");
   const actions = useScriptActions(taskId, "launch");
   const now = useNow();
   if (
     run === undefined ||
-    (run.state.status !== "failed" && !isLongLaunch(run, now))
+    !(isLongLaunch(run, now) || (starting && run.state.status === "failed"))
   ) {
     return null;
   }

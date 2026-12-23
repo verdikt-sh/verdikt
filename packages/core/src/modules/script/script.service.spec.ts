@@ -992,6 +992,65 @@ describe("ScriptService", () => {
       await expect(shellPlaceOf(1)).rejects.toMatchObject(refused);
     });
 
+    it("stops the launch the user asks to stop, and leaves the terminals of its worktree alone", async () => {
+      bed = await bootScripts();
+      bed.scripts.write(bed.launchOf(WORKTREE), LAUNCH);
+      await startTask(1, "Fix the login");
+      await trustLaunch(1);
+      const processes = bed.module.get(ProcessService);
+      const shell = await processes.start({
+        owner: { kind: "worktree", id: scriptTaskId(1) },
+        command: "zsh",
+        args: ["-l"],
+        cwd: WORKTREE,
+      });
+      let shellEnded = false;
+      void shell.exited.then(() => {
+        shellEnded = true;
+      });
+
+      const stopped = await bed.service.stopped({
+        taskId: scriptTaskId(1),
+        script: "launch",
+      });
+
+      expect(stopped.state).toMatchObject({
+        status: "failed",
+        end: { failure: "stopped" },
+      });
+      expect(shellEnded).toBe(false);
+    });
+
+    it("stops a launch asked to stop while its process was still starting", async () => {
+      bed = await bootScripts();
+      bed.scripts.write(bed.launchOf(WORKTREE), LAUNCH);
+      await startTask(1, "Fix the login");
+      const spawnFollowing = bed.processes.spawnFollowing.bind(bed.processes);
+      const gate = Promise.withResolvers<void>();
+      const held = Promise.withResolvers<void>();
+      vi.spyOn(bed.processes, "spawnFollowing").mockImplementationOnce(
+        async (input) => {
+          held.resolve();
+          await gate.promise;
+          return spawnFollowing(input);
+        },
+      );
+      const trusting = trustLaunch(1);
+      await held.promise;
+
+      const stopping = bed.service.stopped({
+        taskId: scriptTaskId(1),
+        script: "launch",
+      });
+      gate.resolve();
+      const [stopped] = await Promise.all([stopping, trusting]);
+
+      expect(stopped.state).toMatchObject({
+        status: "failed",
+        end: { failure: "stopped" },
+      });
+    });
+
     type HeldStep = "read" | "trust";
 
     function holdOnce(step: HeldStep): {

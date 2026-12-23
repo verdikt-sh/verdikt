@@ -7,6 +7,7 @@ import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/f
 import { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { suspensionQuestionOf } from "@repo/core/modules/flow/mappers/suspension-question.mapper";
+import { FlowHeldStepViewService } from "@repo/core/modules/flow/services/flow-held-step-view/flow-held-step-view.service";
 import { FlowRunLaneViewService } from "@repo/core/modules/flow/services/flow-run-lane-view/flow-run-lane-view.service";
 import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
 import type {
@@ -30,6 +31,7 @@ export class FlowRunReadService {
     private readonly views: FlowRunViewService,
     private readonly laneViews: FlowRunLaneViewService,
     private readonly references: FlowReferenceDomainService,
+    private readonly held: FlowHeldStepViewService,
   ) {}
 
   public async taskRuns(taskIds: readonly string[]): Promise<TaskRunView[]> {
@@ -152,7 +154,11 @@ export class FlowRunReadService {
   ): Promise<FlowRunView> {
     const runId = run.parent()?.runId ?? null;
     const parent = runId === null ? null : await this.runs.getById(runId);
-    return this.views.of(run, { seq, parent });
+    const view = this.views.of(run, { seq, parent });
+    return {
+      ...view,
+      continues: view.continues && (await this.held.continues(run, seq)),
+    };
   }
 
   private async itemLabelUp(

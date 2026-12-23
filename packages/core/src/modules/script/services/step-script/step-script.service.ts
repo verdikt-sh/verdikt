@@ -482,6 +482,7 @@ export class StepScriptService
         seq,
         status: failure === null ? run.result() : "error",
         outputs,
+        ...(run.ending === "stopped" ? { stopped: true } : {}),
         ...(failure === null ? {} : { failure }),
       })
       .catch((error: unknown) =>

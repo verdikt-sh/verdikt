@@ -66,6 +66,16 @@ function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
   };
 }
 
+function interruptedRun(status: "interrupted" | "success"): FlowRun {
+  const run = flowRun({ status: "interrupted" });
+  return {
+    ...run,
+    steps: run.steps.map((step, index) =>
+      index === run.stepIndex ? { ...step, status } : step,
+    ),
+  };
+}
+
 describe("the controls of a run", () => {
   it("runs again a run that is over, but never a child run: its parent's flow: step runs it again", () => {
     expect(againOffered(flowRun({ status: "success" }))).toBe(true);
@@ -86,7 +96,8 @@ describe("the controls of a run", () => {
 
   it("retries and skips a failed or interrupted step, and only skips one that needs a skipped step", () => {
     expect(retryOffered(flowRun({ stop: { kind: "failed" } }))).toBe(true);
-    expect(retryOffered(flowRun({ status: "interrupted" }))).toBe(true);
+    expect(retryOffered(interruptedRun("interrupted"))).toBe(true);
+    expect(retryOffered(interruptedRun("success"))).toBe(false);
     expect(retryOffered(flowRun())).toBe(false);
     const needs = flowRun({ stop: { kind: "needs", steps: ["tests"] } });
     expect(retryOffered(needs)).toBe(false);

@@ -328,6 +328,10 @@ export class SessionService implements OnApplicationBootstrap {
     });
   }
 
+  public canContinue(sessionId: string): Promise<boolean> {
+    return this.conversations.continuable(sessionId);
+  }
+
   public limitTokens(sessionId: string, tokens: number): void {
     this.usage.limit(sessionId, tokens);
   }

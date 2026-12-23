@@ -22,7 +22,10 @@ export class TaskFlowTurnService implements OnModuleInit {
   ) {}
 
   public onModuleInit(): void {
-    this.flows.turnTasksWith({ turnOn: (taskId) => this.turnOn(taskId) });
+    this.flows.turnTasksWith({
+      turnOn: (taskId) => this.turnOn(taskId),
+      isOn: (taskId) => this.isOn(taskId),
+    });
   }
 
   private async turnOn(taskId: string): Promise<void> {

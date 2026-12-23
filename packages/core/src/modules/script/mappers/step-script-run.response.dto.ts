@@ -20,6 +20,7 @@ export interface StepScriptRunResponseDto {
   attempt: number;
   script: string;
   status: StepScriptRunStatus;
+  starting: boolean;
   ending: StepScriptEnding | null;
   exitCode: number | null;
   signal: string | null;

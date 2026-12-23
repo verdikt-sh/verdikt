@@ -18,6 +18,7 @@ import { TaskService } from "@repo/core/modules/task/task.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import {
   bootFlows,
+  conversationBegun,
   createFlowTask,
   FLOW_BED_ROOT,
   type FlowBed,
@@ -44,6 +45,10 @@ const FLOWS = [
   {
     name: "checked",
     text: "version: 2\nsteps:\n  - run: ./scripts/check.sh\n  - ask: Which scope?\n",
+  },
+  {
+    name: "compared",
+    text: "steps:\n  - run: ./scripts/check.sh\n  - skill: implement\n    id: try\n    foreach: |\n      left\n      right\n  - choose: ${{ steps.try.outputs }}\n    id: pick\n    ask: Which one goes on?\n",
   },
   {
     name: "ship",
@@ -102,13 +107,28 @@ describe("a flow step answered on a task that is off", () => {
     return run?.steps.map(({ status }) => status) ?? [];
   }
 
-  async function interrupted(runId: string): Promise<string> {
+  async function variantSession(): Promise<string> {
+    const [run] = await bed.module.get(FlowService).taskRuns([TASK_ID]);
+    const target = run?.steps.at(-1)?.target;
+    if (target?.kind !== "session") {
+      throw new Error("the variant has no session yet");
+    }
+    return target.sessionId;
+  }
+
+  async function interrupted(
+    runId: string,
+    { talked }: { talked: boolean } = { talked: true },
+  ): Promise<string> {
     const [run] = await bed.module.get(FlowService).taskRuns([TASK_ID]);
     const target = run?.steps[0]?.target;
     const sessionId = target?.kind === "session" ? target.sessionId : "";
     await bed.module
       .get(SessionService)
       .start({ sessionId }, () => Promise.resolve(null));
+    if (talked) {
+      await conversationBegun(bed, sessionId);
+    }
     await bed.module.get(FlowRunRecoveryService).recovered(runId);
     await tasks.turnOff(TASK_ID);
     return sessionId;
@@ -180,6 +200,27 @@ describe("a flow step answered on a task that is off", () => {
     await control.skip({ runId, seq: 0 });
 
     await expect(tasks.stateOf(TASK_ID)).resolves.toBe("off");
+  });
+
+  it("interrupts the variant its task turns off, ruling none out, and fails one whose session alone is turned off", async () => {
+    const runId = await launched("/compared add a button");
+    const flows = bed.module.get(FlowService);
+    await flows.scriptStepEnded({
+      runId,
+      seq: 0,
+      status: "success",
+      outputs: {},
+    });
+    const sessionId = await vi.waitFor(() => variantSession());
+    await tasks.turnOff(TASK_ID);
+
+    await flows.sessionTurnedOff(sessionId);
+
+    await expect(statusesOf()).resolves.toEqual(["success", "interrupted"]);
+    await bed.module.get(FlowStepOutputService).rerun({ runId, seq: 2 });
+    await expect(tasks.stateOf(TASK_ID)).resolves.toBe("on");
+    await flows.sessionTurnedOff(await variantSession());
+    expect((await statusesOf())[1]).toBe("failed");
   });
 
   it("asks nothing again when the task turned on by its answer opens", async () => {
@@ -261,6 +302,23 @@ describe("a flow step answered on a task that is off", () => {
       status: "interrupted",
       continues: false,
     });
+  });
+
+  it("offers no Continue when the agent stopped before its conversation began, and Retry starts one", async () => {
+    const runId = await launched("/ship add a button");
+    await interrupted(runId, { talked: false });
+
+    const view = await bed.module.get(FlowService).runStep({ runId, seq: 0 });
+    expect(view?.run).toMatchObject({
+      status: "interrupted",
+      continues: false,
+    });
+    await expect(
+      bed.module.get(FlowRunControlService).continue({ runId, seq: 0 }),
+    ).resolves.toBeNull();
+    await expect(
+      bed.module.get(FlowStepOutputService).rerun({ runId, seq: 0 }),
+    ).resolves.toMatchObject({ kind: "session" });
   });
 
   it("offers Continue on an interrupted agent step only", async () => {

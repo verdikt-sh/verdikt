@@ -285,14 +285,23 @@ function StepWork({
           script={script}
           loading={loading}
           failed={failed}
-          neverRan={step.status !== null && step.status !== "running"}
+          missing={missingOf(step, attempt)}
         />
         {step.status === "running" && attempt === null ? (
-          <StepLaunchBar taskId={taskId} />
+          <StepLaunchBar taskId={taskId} starting={script?.starting === true} />
         ) : null}
       </section>
     </>
   );
+}
+
+function missingOf(step: ScriptStep, attempt: number | null): string | null {
+  if (attempt !== null) {
+    return MESSAGES["FLOW_STEP.LOG_NOT_KEPT"].text;
+  }
+  return step.status === null || step.status === "running"
+    ? null
+    : MESSAGES["FLOW_STEP.NEVER_RAN"].text;
 }
 
 function suspendedMessageOf(suspension: Suspension | null): string {
@@ -384,12 +393,12 @@ function StepScriptBody({
   script,
   loading,
   failed,
-  neverRan,
+  missing,
 }: {
   script: StepScriptRun | null;
   loading: boolean;
   failed: boolean;
-  neverRan: boolean;
+  missing: string | null;
 }) {
   if (script !== null) {
     return <StepScriptArea script={script} />;
@@ -397,10 +406,10 @@ function StepScriptBody({
   if (failed) {
     return <WorkLine>{MESSAGES["FLOW_STEP.NOT_LOADED"].text}</WorkLine>;
   }
-  return !loading && neverRan ? (
-    <WorkLine>{MESSAGES["FLOW_STEP.NEVER_RAN"].text}</WorkLine>
-  ) : (
+  return loading || missing === null ? (
     <LoadingIndicator />
+  ) : (
+    <WorkLine>{missing}</WorkLine>
   );
 }
 

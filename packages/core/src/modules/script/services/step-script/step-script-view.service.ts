@@ -80,10 +80,14 @@ export class StepScriptViewService {
       const changed = this.watch.changed(run.id);
       const live = this.watch.lines(run.id, cursor) !== null;
       const view = await this.viewOf(run, cursor);
-      if (view.id !== shown || view.log.lines.length > 0 || !live) {
+      if (
+        `${view.id} ${String(view.starting)}` !== shown ||
+        view.log.lines.length > 0 ||
+        !live
+      ) {
         yield view;
       }
-      shown = view.id;
+      shown = `${view.id} ${String(view.starting)}`;
       cursor = view.log.next;
       if (run.status !== "running" || (!live && missed)) {
         return;
@@ -138,6 +142,7 @@ export class StepScriptViewService {
       attempt: run.attempt,
       script: run.script,
       status: run.status,
+      starting: live?.status === "starting",
       ending: run.ending,
       exitCode: run.exitCode,
       signal: run.signal,

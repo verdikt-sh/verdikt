@@ -2,7 +2,7 @@ import { type Kysely, sql } from "kysely";
 
 export const acknowledged = {
   destructive:
-    "each table is first copied whole into its new form, in the same transaction, and the runner kept a VACUUM INTO copy of the database before migrating (ADR-0002); what goes is a copy of what stays elsewhere (the task and the round of a script run, the creation date of a flow run), the script runs of a step taken back, which nothing could show any more, and `flow_event`, which no code ever read (ADR-0247).",
+    "each table is first copied whole into its new form, in the same transaction, and the runner kept a VACUUM INTO copy of the database before migrating (ADR-0002); what goes is a copy of what stays elsewhere (the task and the round of a script run, the creation date of a flow run), the script runs of a step taken back, which nothing could show any more, and `flow_event`, which no code ever read, once it has said how the attempt before the last Retry ended (ADR-0247).",
   rawSql:
     "kysely's schema builder has no STRICT option, and `strict` is a fixed SQLite keyword that every SQLite since 3.37 reads the same way; the CHECKs list the statuses, the levels and the script endings as literals, and the JSON functions that split `flow_ref` are built into every SQLite since 3.38.",
 };
@@ -185,10 +185,21 @@ async function createAttempts(db: Kysely<any>): Promise<void> {
     .modifyEnd(sql`strict`)
     .execute();
   await sql`
-    insert into flow_step_attempt (run_id, seq, attempt, started_at)
-    select run_id, seq, 0, started_at
+    insert into flow_step_attempt (
+      run_id, seq, attempt, status, started_at, ended_at
+    )
+    select
+      step.run_id, step.seq, 0, json_extract(result.payload_json, '$.status'),
+      step.started_at, result.created_at
     from flow_run_step as step
-    where rerun_at is not null
+    left join flow_event as result on result.id = (
+      select max(id) from flow_event
+      where flow_event.run_id = step.run_id
+        and flow_event.seq = step.seq
+        and flow_event.type = 'step-result'
+        and flow_event.created_at <= step.rerun_at
+    )
+    where step.rerun_at is not null
       and exists (select 1 from flow_run where flow_run.id = step.run_id)
   `.execute(db);
 }

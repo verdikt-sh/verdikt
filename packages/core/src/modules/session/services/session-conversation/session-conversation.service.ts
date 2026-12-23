@@ -237,6 +237,17 @@ export class SessionConversationService {
     return true;
   }
 
+  public async continuable(sessionId: string): Promise<boolean> {
+    const session = await this.sessions.getById(sessionId);
+    if (session === null) {
+      return false;
+    }
+    return (
+      !session.started ||
+      (session.conversationFile !== null && (await this.ready(session)))
+    );
+  }
+
   public isMissing(sessionId: string): boolean {
     return this.missing.has(sessionId);
   }

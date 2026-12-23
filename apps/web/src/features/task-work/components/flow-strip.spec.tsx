@@ -1610,7 +1610,14 @@ function heldScriptRun(over: Partial<FlowRun>): FlowRun {
     status: "waiting",
     steps: run.steps.map((step, index) => ({
       ...step,
-      status: (["success", "failed", null] as const)[index] ?? null,
+      status:
+        (
+          [
+            "success",
+            over.status === "interrupted" ? "interrupted" : "failed",
+            null,
+          ] as const
+        )[index] ?? null,
     })),
     upcoming: null,
     ...over,
@@ -1681,6 +1688,11 @@ it("asks where the flow goes when what follows a skipped step depends on its ans
   expect(screen.getByRole("button", { name: "End the run" })).toBeVisible();
   expect(screen.getByRole("button", { name: "fix" })).toHaveFocus();
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Step 2 failed");
+  fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+  fireEvent.keyDown(await screen.findByRole("button", { name: "fix" }), {
+    key: "Escape",
+  });
   expect(await screen.findByRole("alert")).toHaveTextContent("Step 2 failed");
   fireEvent.click(screen.getByRole("button", { name: "Skip" }));
   fireEvent.click(await screen.findByRole("button", { name: "fix" }));

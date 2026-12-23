@@ -26,6 +26,7 @@ import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
 import { FlowStepFailureService } from "@repo/core/modules/flow/services/flow-step-failure/flow-step-failure.service";
+import { FlowVariantTurnOffService } from "@repo/core/modules/flow/services/flow-variant-turn-off/flow-variant-turn-off.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 
@@ -71,6 +72,7 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
     private readonly inputs: FlowInputDomainService,
     private readonly subFlows: SubFlowDomainService,
     private readonly clock: ClockService,
+    private readonly turnOffs: FlowVariantTurnOffService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -174,26 +176,9 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
       await this.started(run, due);
     } else if (child.isOver()) {
       await this.wentOver(run, { seq: due.seq, child });
-    } else if (await this.playsVariant(run, due.seq)) {
+    } else if (await this.turnOffs.playsVariant(run, due.seq)) {
       await this.gaveUp(child.id);
     }
-  }
-
-  private async playsVariant(
-    run: FlowRunAggregate,
-    seq: number,
-  ): Promise<boolean> {
-    if (run.isVariantAt(seq)) {
-      return true;
-    }
-    const parent = run.parent();
-    const above =
-      parent === null ? null : await this.runs.getById(parent.runId);
-    return (
-      parent !== null &&
-      above !== null &&
-      (await this.playsVariant(above, parent.seq))
-    );
   }
 
   private gaveUp(runId: string): Promise<void> {

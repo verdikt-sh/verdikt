@@ -211,6 +211,7 @@ describe("the scripts of a task over the host router", () => {
       attempt: 0,
       script: "scripts/check.sh",
       status: "success",
+      starting: false,
       ending: "code",
       exitCode: 0,
       signal: null,
