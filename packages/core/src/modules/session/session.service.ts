@@ -244,6 +244,19 @@ export class SessionService implements OnApplicationBootstrap {
     return this.prompts.firstPromptOf(taskId);
   }
 
+  public async unstartedTaskIds(): Promise<string[]> {
+    return (await this.sessions.findNeverStarted()).map(({ taskId }) => taskId);
+  }
+
+  public async forgetUnstarted(taskId: string): Promise<void> {
+    const unstarted = await this.sessions.findNeverStarted();
+    for (const session of unstarted) {
+      if (session.taskId === taskId) {
+        await this.sessions.delete(session);
+      }
+    }
+  }
+
   public async titleOf(sessionId: string): Promise<string | null> {
     return (await this.sessions.getById(sessionId))?.title ?? null;
   }

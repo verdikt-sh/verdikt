@@ -50,6 +50,16 @@ export class FlowRunRecoveryService {
     }
   }
 
+  public async unfinishedTaskIds(): Promise<string[]> {
+    return (await this.runs.unfinished()).map(({ taskId }) => taskId);
+  }
+
+  public async forgetRunsOf(taskId: string): Promise<void> {
+    for (const run of await this.runs.ofTasks([taskId])) {
+      await this.runs.delete(run);
+    }
+  }
+
   public async recovered(runId: string): Promise<void> {
     try {
       const failed = await this.queue.queued(runId, () => this.pickedUp(runId));
@@ -71,6 +81,10 @@ export class FlowRunRecoveryService {
       return [];
     }
     try {
+      if (await this.neverLaunched(run)) {
+        await this.runs.delete(run);
+        return [];
+      }
       if (await this.subFlows.stoppedWithParent(run)) {
         return [];
       }
@@ -85,6 +99,17 @@ export class FlowRunRecoveryService {
         err: error,
       }));
     }
+  }
+
+  private async neverLaunched(run: FlowRunAggregate): Promise<boolean> {
+    const [head, ...rest] = run.steps;
+    const sessionId = head?.sessionId ?? null;
+    return (
+      run.parent() === null &&
+      sessionId !== null &&
+      rest.length === 0 &&
+      (await this.sessions.titleOf(sessionId)) === null
+    );
   }
 
   private async askedAgain(runId: string): Promise<void> {

@@ -2313,6 +2313,22 @@ describe("FlowService", () => {
     );
   });
 
+  it("keeps no run whose first session was never created before the app stopped", async () => {
+    const cut = new Error("the app stopped here");
+    vi.spyOn(bed.module.get(SessionService), "create").mockRejectedValue(cut);
+    const repository =
+      bed.module.get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY);
+    vi.spyOn(repository, "delete").mockRejectedValueOnce(cut);
+    await expect(launch("/ship add a button")).rejects.toThrow(
+      "the app stopped here",
+    );
+    await expect(repository.findAll()).resolves.toHaveLength(1);
+
+    await bed.module.get(FlowService).onApplicationBootstrap();
+
+    await expect(repository.findAll()).resolves.toEqual([]);
+  });
+
   it("fails the step it could not pick up at start-up, with a reason the run shows", async () => {
     await launch("/ship add a button");
     vi.spyOn(

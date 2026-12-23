@@ -87,6 +87,27 @@ describe("VariantViewService", () => {
     });
   });
 
+  it("counts none of the task's documents among the files a variant changed", async () => {
+    const folder = variants.documents.slice(variants.worktree.length + 1);
+    variants.bed.git
+      .filesOf(variants.worktree)
+      .set(`${folder}/task.md`, "# Task\n");
+    await variants.play(TERSE, {
+      file: "terse.ts",
+      text: "t\n",
+      plan: "terse plan\n",
+    });
+
+    const changes = await view.changes({
+      taskId: TASK_ID,
+      dir: dirOf("terse"),
+    });
+
+    expect(changes).toMatchObject({ added: 1, removed: 0 });
+    expect(changes?.files.map(({ path }) => path)).toEqual(["terse.ts"]);
+    expect(changes?.artifacts.map(({ name }) => name)).toEqual(["plan.md"]);
+  });
+
   it("lists no artifact for a variant that wrote none and left the documents as they were", async () => {
     await variants.play(TERSE, {
       file: "terse.ts",

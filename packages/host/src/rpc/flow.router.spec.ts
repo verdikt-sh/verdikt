@@ -205,6 +205,8 @@ describe("the flow routes", () => {
       missing: [],
       answer: null,
       parent: null,
+      continues: false,
+      skipTo: [],
     });
     const ended = await client.flow.next({ sessionId: SESSION, fromStep: 0 });
     expect(ended).toEqual(
@@ -327,6 +329,18 @@ describe("the flow routes", () => {
               round: 0,
               looped: false,
               earlierSessionIds: [],
+              attempts: [
+                {
+                  attempt: 0,
+                  status: "success",
+                  sessionId: SESSION,
+                  exitCode: null,
+                  signal: null,
+                  failure: null,
+                  startedAt: expect.any(String),
+                  endedAt: expect.any(String),
+                },
+              ],
               kept: false,
               status: "success",
               target: { kind: "session", sessionId: SESSION },

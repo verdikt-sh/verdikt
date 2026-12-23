@@ -502,6 +502,14 @@ export class FlowService implements OnApplicationBootstrap {
     );
   }
 
+  public unfinishedTaskIds(): Promise<string[]> {
+    return this.recovery.unfinishedTaskIds();
+  }
+
+  public forgetRunsOf(taskId: string): Promise<void> {
+    return this.recovery.forgetRunsOf(taskId);
+  }
+
   public watchRuns(options: WatchRunsOptions): AsyncGenerator<FlowRunChange> {
     return this.notice.watch(options);
   }

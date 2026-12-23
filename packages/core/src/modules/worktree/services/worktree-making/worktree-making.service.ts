@@ -28,6 +28,7 @@ import { WorktreeLineService } from "@repo/core/modules/worktree/services/worktr
 import { WorktreeRemovalService } from "@repo/core/modules/worktree/services/worktree-removal/worktree-removal.service";
 import {
   BEING_MADE,
+  CUT_BEFORE_MAKING,
   NEVER_STARTED,
   NOT_WRITTEN_DOWN,
   type WorktreeView,
@@ -48,7 +49,7 @@ export type WorktreeRetryPlan =
 export class WorktreeMakingService {
   private readonly logger: LoggerPort;
   private readonly making = new Map<string, PromiseWithResolvers<void>>();
-  private readonly unwritten = new Set<string>();
+  private readonly unwritten = new Map<string, WorktreeView>();
 
   public constructor(
     @Inject(WORKTREE_REPOSITORY)
@@ -109,6 +110,10 @@ export class WorktreeMakingService {
     }
     this.unwritten.delete(taskId);
     return this.made(plan.input, { again: true });
+  }
+
+  public cutBeforeMaking(taskId: string): void {
+    this.unwritten.set(taskId, CUT_BEFORE_MAKING);
   }
 
   public async whenMade(taskId: string, signal: AbortSignal): Promise<void> {
@@ -192,7 +197,7 @@ export class WorktreeMakingService {
         this.logger.error("a worktree could not be written down", {
           err: error,
         });
-        this.unwritten.add(input.taskId);
+        this.unwritten.set(input.taskId, NOT_WRITTEN_DOWN);
         return NOT_WRITTEN_DOWN;
       })
       .then((view) => {
@@ -219,8 +224,9 @@ export class WorktreeMakingService {
     taskId: string,
     worktree: WorktreeAggregate | undefined,
   ): WorktreeView | null {
-    if (this.unwritten.has(taskId)) {
-      return NOT_WRITTEN_DOWN;
+    const unwritten = this.unwritten.get(taskId);
+    if (unwritten !== undefined) {
+      return unwritten;
     }
     return worktree === undefined ? null : this.views.viewOf(worktree);
   }
