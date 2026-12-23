@@ -322,7 +322,10 @@ export function FlowRunLine({
   const pausedRun = pausedRunOf(run);
   const at = lastActiveAt(steps);
   return (
-    <section aria-label="Flow run" className="mt-6 rounded-lg border">
+    <section
+      aria-label="Flow run"
+      className="@container mt-6 rounded-lg border"
+    >
       <div className="flex h-12 items-center gap-2 pr-2">
         <Button
           variant="file-row"
@@ -336,7 +339,7 @@ export function FlowRunLine({
             if (event.key === "ArrowRight") setExpanded(true);
             if (event.key === "ArrowLeft") setExpanded(false);
           }}
-          className="group/run h-full min-w-0 flex-1"
+          className="group/run h-full min-w-0 flex-1 overflow-hidden"
         >
           <ChevronRight
             aria-hidden="true"
@@ -356,10 +359,13 @@ export function FlowRunLine({
           </span>
           {summary.place !== null && (
             <>
-              <span aria-hidden="true" className="text-detail-muted">
+              <span
+                aria-hidden="true"
+                className="hidden text-detail-muted @lg:inline"
+              >
                 ·
               </span>
-              <span className="shrink-0 text-detail-muted">
+              <span className="hidden shrink-0 text-detail-muted @lg:inline">
                 {summary.place}
               </span>
             </>

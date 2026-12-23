@@ -82,7 +82,7 @@ export function FlowNodePanel({
   return (
     <section
       aria-label={`Step ${line.id}`}
-      className="flex min-w-0 flex-col border-t md:w-80 md:shrink-0 md:border-t-0 md:border-l"
+      className="flex min-w-0 flex-col border-t @2xl:w-80 @2xl:shrink-0 @2xl:border-t-0 @2xl:border-l"
     >
       <div className="flex flex-col gap-1 p-3">
         <p className="truncate font-mono font-semibold text-item">{line.id}</p>
