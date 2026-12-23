@@ -209,9 +209,6 @@ test("a notification covers neither Retry nor Skip nor any other action of a ste
     await expect(retry).toBeVisible();
     const notification = page.getByRole("region", { name: "Notifications" });
     await expect(notification.getByText(TITLE).first()).toBeVisible();
-    await page.screenshot({
-      path: test.info().outputPath("notification.png"),
-    });
 
     expect(await actionsUnder(page)).toEqual([]);
   });

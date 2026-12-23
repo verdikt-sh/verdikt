@@ -1,5 +1,6 @@
 import {
   existsSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -347,5 +348,56 @@ test("a task archived then restored comes back without the panel it had", async 
     await showTaskView(page, ARCHIVED);
     await expect(page).toHaveURL(taskView(archived.taskId));
     await expect(tab(page, "plan.md")).toHaveCount(0);
+  });
+});
+
+test("a task archived then restored gets back its uncommitted files, changed, new and deleted, with nothing left in the user's branches", async () => {
+  test.setTimeout(ARCHIVES_A_TASK);
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    const archived = await createTask(app, page, ARCHIVED);
+    const { repo, worktree } = archived;
+    writeFileSync(join(worktree, "gone.txt"), "to delete\n");
+    writeFileSync(join(worktree, "changed.txt"), "before\n");
+    git(worktree, "add", "gone.txt", "changed.txt");
+    git(worktree, "commit", "-m", "two files");
+    const branches = git(repo, "branch", "--list");
+    rmSync(join(worktree, "gone.txt"));
+    writeFileSync(join(worktree, "changed.txt"), "after\n");
+    mkdirSync(join(worktree, "notes"));
+    writeFileSync(join(worktree, "notes", "new.txt"), "brand new\n");
+    const uncommitted = git(worktree, "status", "--porcelain", "-uall");
+
+    const dialog = await openFromRow(page, ARCHIVED);
+    await expect(dialog).toContainText(
+      "3 uncommitted files are kept, and come back if you restore the task.",
+    );
+    await expect(dialog).not.toContainText("teardown");
+    await dialog.getByRole("button", { name: /^Archive/u }).click();
+    await expect.poll(() => existsSync(worktree)).toBe(false);
+    expect(git(repo, "branch", "--list").replaceAll(/^[*+ ]+/gmu, "")).toBe(
+      branches.replaceAll(/^[*+ ]+/gmu, ""),
+    );
+    await page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: "Archived" })
+      .click();
+    await page
+      .getByRole("list", { name: "Archived" })
+      .getByRole("listitem")
+      .filter({ hasText: ARCHIVED })
+      .getByRole("button", { name: "Restore" })
+      .click();
+
+    await expect
+      .poll(() => existsSync(join(worktree, "notes", "new.txt")))
+      .toBe(true);
+    await expect
+      .poll(() => git(worktree, "status", "--porcelain", "-uall"))
+      .toBe(uncommitted);
+    expect(readFileSync(join(worktree, "changed.txt"), "utf8")).toBe("after\n");
+    expect(readFileSync(join(worktree, "notes", "new.txt"), "utf8")).toBe(
+      "brand new\n",
+    );
   });
 });
