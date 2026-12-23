@@ -34,7 +34,7 @@ type TreeProps = {
   onTaskRename: (rename: RenameTaskInput) => void;
   onMenu: (point: RowMenuPoint) => void;
   onMarkUnread: (key: string) => void;
-  onRunOpen: (taskId: string) => void;
+  onRunOpen: (run: TaskRun) => void;
   onStepOpen: (place: StepPlace) => void;
   onPhaseOpen: (place: PhasePlace) => void;
   renamingAtStart: string | null;
@@ -192,7 +192,7 @@ async function renderTree(
   const onTaskRename = vi.fn<(rename: RenameTaskInput) => void>();
   const onMenu = vi.fn<(point: RowMenuPoint) => void>();
   const onMarkUnread = vi.fn<(key: string) => void>();
-  const onRunOpen = vi.fn<(taskId: string) => void>();
+  const onRunOpen = vi.fn<(run: TaskRun) => void>();
   const onStepOpen = vi.fn<(place: StepPlace) => void>();
   const onPhaseOpen = vi.fn<(place: PhasePlace) => void>();
   const rootRoute = createRootRoute({
@@ -447,11 +447,15 @@ it("folds a flow with its chevron alone, and opens the task on its name, with a 
   fireEvent.click(chevron);
   expect(flow).toHaveAttribute("aria-expanded", "true");
 
-  fireEvent.click(within(flow).getByText("/ship"));
+  const name = within(flow).getByText("/ship");
+  expect(name).toHaveAttribute(
+    "href",
+    `/tasks/${FIRST}?rename=false&graph=true&run=${subFlowRun().runId}`,
+  );
+  fireEvent.click(name);
   expect(flow).toHaveAttribute("aria-expanded", "true");
-  expect(onRunOpen).toHaveBeenCalledExactlyOnceWith(FIRST);
   fireEvent.keyDown(tree, { key: "Enter" });
-  expect(onRunOpen).toHaveBeenCalledTimes(2);
+  expect(onRunOpen).toHaveBeenCalledExactlyOnceWith(subFlowRun());
 
   fireEvent.contextMenu(flow, { clientX: 12, clientY: 34 });
   expect(onMenu).toHaveBeenCalledExactlyOnceWith({

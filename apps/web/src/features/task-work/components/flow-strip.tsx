@@ -367,7 +367,7 @@ function FlowProgress({
   onNext: () => void;
 }) {
   const next = upcomingStepOf(run);
-  const position = <StepPosition taskId={taskId} run={run} />;
+  const position = <RunPlace taskId={taskId} run={run} />;
   const current = run.steps[run.stepIndex];
   const goesOn =
     current?.transition === "goes-on" &&
@@ -377,7 +377,7 @@ function FlowProgress({
     return position;
   }
   if (run.status === "canceled" && run.next === null) {
-    return <RunOver status="canceled" />;
+    return position;
   }
   if (run.done && run.suspension === null) {
     return <RunOver status="success" />;
@@ -390,9 +390,16 @@ function FlowProgress({
       <>
         {position}
         <WithPrompt step={next}>
-          <Button asChild size="sm" variant="outline">
+          <Button
+            asChild
+            size="sm"
+            variant="outline"
+            className="min-w-0 shrink"
+          >
             <NextLink taskId={taskId} target={run.next}>
-              Open step {formatCount(run.upcoming + 1)}: {stepLabel(next)}
+              <span className="truncate">
+                Open step {formatCount(run.upcoming + 1)}: {stepLabel(next)}
+              </span>
             </NextLink>
           </Button>
         </WithPrompt>
@@ -422,6 +429,14 @@ function FlowProgress({
         )
       ) : null}
     </>
+  );
+}
+
+function RunPlace({ taskId, run }: { taskId: string; run: FlowRun }) {
+  return run.status === "canceled" ? (
+    <RunOver status="canceled" />
+  ) : (
+    <StepPosition taskId={taskId} run={run} />
   );
 }
 

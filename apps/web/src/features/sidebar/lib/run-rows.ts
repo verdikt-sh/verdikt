@@ -29,8 +29,8 @@ import {
 import type { TreeRow, VariantOpen } from "~/features/sidebar/lib/tree-rows";
 import { type AgentLabel, agentLabel } from "~/lib/agent";
 import { agentLabelOf } from "~/lib/agent-label";
-import { flowStepLabel, MERGE_ALL_PARTS } from "~/lib/flow-entries";
 import { STEP } from "~/lib/flow-node";
+import { flowStepLabel, MERGE_ALL_PARTS } from "~/lib/flow-step";
 import { formatCounted } from "~/lib/format";
 import { LANE_OUTCOMES } from "~/lib/lanes";
 import { runNumberLabel } from "~/lib/run-again";

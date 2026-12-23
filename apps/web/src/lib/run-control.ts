@@ -1,6 +1,6 @@
 import type { FlowRun, FlowRunStep, RunStatus } from "@repo/sdk";
 
-import { runsInSession } from "~/lib/flow-step";
+import { runsInSession, runStepTitleOf } from "~/lib/flow-step";
 import { formatCount } from "~/lib/format";
 import { statusLook } from "~/lib/run-status";
 
@@ -18,9 +18,7 @@ export type RestartPlan = {
   confirm: string;
 };
 
-type RunControlled = Pick<FlowRun, "status" | "stop" | "paused"> & {
-  parent?: FlowRun["parent"];
-};
+type RunControlled = Pick<FlowRun, "status" | "stop" | "paused">;
 
 function isOver(status: RunStatus): boolean {
   return statusLook(status).over;
@@ -46,8 +44,10 @@ export function stopOffered(flow: RunControlled): boolean {
   return !isOver(flow.status);
 }
 
-export function againOffered(flow: RunControlled): boolean {
-  return isOver(flow.status) && (flow.parent ?? null) === null;
+export function againOffered(
+  flow: Pick<FlowRun, "status" | "parent">,
+): boolean {
+  return isOver(flow.status) && flow.parent === null;
 }
 
 export function restartOffered(status: RunStatus): boolean {
@@ -63,10 +63,7 @@ export function playedSteps(
 }
 
 export function stepName(step: FlowRunStep): string {
-  if (step.kind === "workflow") {
-    return `workflow ${step.workflow}`;
-  }
-  return step.kind === "skill" ? step.skill : step.id;
+  return step.kind === "workflow" ? runStepTitleOf(step) : step.id;
 }
 
 function noteOf(step: FlowRunStep, first: boolean): string {

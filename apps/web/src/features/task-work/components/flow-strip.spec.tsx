@@ -223,6 +223,7 @@ function runAt({
     steps: [
       {
         kind: "skill",
+        id: "research",
         skill: "research",
         args: null,
         prompt: "/research",
@@ -232,6 +233,7 @@ function runAt({
       },
       {
         kind: "skill",
+        id: "implement",
         skill: "implement",
         args: null,
         prompt: "/implement",
@@ -241,6 +243,7 @@ function runAt({
       },
       {
         kind: "skill",
+        id: "review",
         skill: "review",
         args: null,
         prompt: "/review",
@@ -526,6 +529,7 @@ function argsRun(): FlowRun {
     steps: [
       {
         kind: "skill",
+        id: "rpi",
         skill: "rpi",
         args: "create-research-questions flow: design-discussion. $ARGUMENTS",
         prompt:
@@ -536,6 +540,7 @@ function argsRun(): FlowRun {
       },
       {
         kind: "skill",
+        id: "rpi",
         skill: "rpi",
         args: "create-research-questions flow: design-discussion. $ARGUMENTS",
         prompt:
@@ -546,6 +551,7 @@ function argsRun(): FlowRun {
       },
       {
         kind: "skill",
+        id: "rpi",
         skill: "rpi",
         args: "create-research",
         prompt: "/rpi create-research",
@@ -627,6 +633,7 @@ function scriptRun(next: StepTarget | null): FlowRun {
     steps: [
       {
         kind: "skill",
+        id: "implement",
         skill: "implement",
         args: null,
         prompt: "/implement",
@@ -645,6 +652,7 @@ function scriptRun(next: StepTarget | null): FlowRun {
       },
       {
         kind: "skill",
+        id: "review",
         skill: "review",
         args: null,
         prompt: "/review",
@@ -697,6 +705,28 @@ it("does not say a step goes on by itself while its flow is paused", async () =>
   const strip = await screen.findByRole("region", { name: "Flow" });
   expect(strip).toHaveTextContent("Step 2 of 3");
   expect(strip).not.toHaveTextContent("Goes on by itself");
+});
+
+it("says Canceled at an earlier step of a flow stopped by hand, and still opens the step after it", async () => {
+  host.runStep.mockResolvedValue({
+    run: {
+      ...scriptRun(null),
+      status: "canceled",
+      done: false,
+      upcoming: 2,
+      next: { kind: "session", sessionId: NEXT_ID },
+    },
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  const strip = await screen.findByRole("region", { name: "Flow" });
+  expect(strip).toHaveTextContent("Canceled");
+  expect(strip).not.toHaveTextContent("Step 2 of 3");
+  expect(
+    within(strip).getByRole("link", { name: /^Open step 3: / }),
+  ).toBeInTheDocument();
 });
 
 it("says Canceled, not Done, for a flow stopped by hand", async () => {

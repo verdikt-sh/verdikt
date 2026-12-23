@@ -737,6 +737,7 @@ describe("runSummary", () => {
       text: "review · round 2 of 3",
       place: "Step 4 of 5",
       open: { kind: "session", sessionId: "s-review-2" },
+      answers: false,
     });
   });
 
@@ -766,7 +767,12 @@ describe("runSummary", () => {
         },
         LOOPED,
       ),
-    ).toEqual({ text: "Failed at plan", place: null, open: plan.target });
+    ).toEqual({
+      text: "Failed at plan",
+      place: null,
+      open: plan.target,
+      answers: false,
+    });
     expect(
       runSummary(
         {
@@ -780,6 +786,7 @@ describe("runSummary", () => {
       text: "plan · sub-flow waits for a decision",
       place: "Step 1 of 5",
       open: { kind: "step", runId: "child", seq: 0 },
+      answers: false,
     });
   });
 
@@ -814,6 +821,7 @@ describe("runSummary", () => {
       text: "Done",
       place: null,
       open: null,
+      answers: false,
     });
   });
 
@@ -824,6 +832,7 @@ describe("runSummary", () => {
       text: "Failed at tests",
       place: null,
       open: { kind: "step", runId: "run-1", seq: 5 },
+      answers: false,
     });
   });
 });

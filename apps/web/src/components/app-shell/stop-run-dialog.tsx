@@ -22,7 +22,7 @@ export function StopRunDialog({
   onClose,
 }: {
   taskId: string;
-  flow: Pick<FlowRun, "runId" | "flowName"> & { parent?: FlowRun["parent"] };
+  flow: Pick<FlowRun, "runId" | "flowName" | "parent">;
   onClose: () => void;
 }) {
   const cancel = useRef<HTMLButtonElement>(null);

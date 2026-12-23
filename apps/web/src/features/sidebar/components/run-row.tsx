@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { ArrowRightLeft, ChevronRight } from "lucide-react";
 
 import { RunGlyph } from "~/components/run-glyph";
@@ -9,6 +10,7 @@ import type { TreeRow } from "~/features/sidebar/lib/tree-rows";
 import { runNumberLabel } from "~/lib/run-again";
 import { runLook } from "~/lib/run-look";
 import { stepPlace } from "~/lib/run-status";
+import { runGraphLink } from "~/lib/task-view-search";
 
 type RunRowProps = {
   row: Extract<TreeRow, { kind: "run" }>;
@@ -51,9 +53,14 @@ export function RunRow({ row, selected, menu, drop }: RunRowProps) {
         aria-hidden="true"
         className="size-3.5 shrink-0 text-muted-foreground group-data-dim/row:opacity-65"
       />
-      <span className="min-w-0 flex-1 truncate pl-0.5 group-data-dim/row:opacity-65">
+      <Link
+        {...runGraphLink(row.run)}
+        tabIndex={-1}
+        draggable={false}
+        className="min-w-0 flex-1 cursor-pointer truncate pl-0.5 outline-none group-data-dim/row:opacity-65 after:absolute after:inset-0"
+      >
         <span className="sr-only">Flow</span> {name}
-      </span>{" "}
+      </Link>{" "}
       {look.glyph === "paused" && <RunGlyph look={look} />}
       <span className="shrink-0 text-label text-muted-foreground tabular-nums">
         {row.numbered ? `${runNumberLabel(row.run.number)} · ` : null}

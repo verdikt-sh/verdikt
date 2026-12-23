@@ -489,7 +489,7 @@ When the run reaches the step, it is suspended: the task shows the question and 
 
 The answer is recorded with the step run: a later step reads a field as `${{ steps.review.answer.reviewer }}` and the button picked as `${{ steps.review.answer.outcome }}`; a field left empty is not recorded. A step right after an `ask:` step has no conversation to go on from, so it cannot say `session: reuse` or `fork`.
 
-`confirm: true` on a skill or `run:` step suspends the run before the step starts: a card, `Run this step?`, shows the prompt the session will get, or the script it will run with the values it reads, and **Approve** starts it while **Reject** ends the run. A step with `confirm: true` has no `foreach:`.
+`confirm: true` on a skill or `run:` step suspends the run before the step starts: a card, `Run this step?`, shows the command the session will get, or the script it will run, with the values it reads: the flow's inputs, for a script, and the outputs of the earlier steps, and **Approve** starts it while **Reject** ends the run. A step with `confirm: true` has no `foreach:`.
 
 A suspended run stays suspended when you quit Verdikt and open it again, with no time limit; you answer from the task on this device.
 

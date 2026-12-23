@@ -6,8 +6,8 @@ import type {
   TaskRunStep,
 } from "@repo/sdk";
 
-import { flowStepLabel } from "~/lib/flow-entries";
 import type { FrameToLay } from "~/lib/flow-graph";
+import { flowStepLabel } from "~/lib/flow-step";
 import { runLook } from "~/lib/run-look";
 
 export type SubFlowSteps = { sub: SubFlowRun; steps: StepsOfRun };

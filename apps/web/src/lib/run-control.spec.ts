@@ -22,6 +22,7 @@ function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
     steps: [
       {
         kind: "skill",
+        id: "plan",
         skill: "plan",
         args: "the bug",
         prompt: "/plan the bug",
@@ -40,6 +41,7 @@ function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
       },
       {
         kind: "skill",
+        id: "review",
         skill: "review",
         args: null,
         prompt: "/review",

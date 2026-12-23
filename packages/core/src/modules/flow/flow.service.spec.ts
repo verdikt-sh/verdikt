@@ -469,6 +469,7 @@ describe("FlowService", () => {
         steps: [
           {
             kind: "skill",
+            id: "research",
             skill: "research",
             args: null,
             prompt: "/research add a button",
@@ -478,6 +479,7 @@ describe("FlowService", () => {
           },
           {
             kind: "skill",
+            id: "implement",
             skill: "implement",
             args: null,
             prompt: "/implement add a button",
@@ -487,6 +489,7 @@ describe("FlowService", () => {
           },
           {
             kind: "skill",
+            id: "review",
             skill: "review",
             args: null,
             prompt: "/review add a button",

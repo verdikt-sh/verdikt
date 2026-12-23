@@ -1,13 +1,16 @@
 import type { StepEdge, StepWithRuns } from "@repo/sdk";
 
+import { skillStepName } from "~/lib/flow-step";
 import { formatCounted, type Noun } from "~/lib/format";
 
 export const STEP: Noun = { one: "step", other: "steps" };
 
 export function nodeTitle(
-  step: Pick<StepWithRuns, "does" | "session">,
+  step: Pick<StepWithRuns, "id" | "does" | "session">,
 ): string {
-  return step.session === null ? step.does : `/${step.does}`;
+  return step.session === null
+    ? step.does
+    : skillStepName({ id: step.id, skill: step.does });
 }
 
 function edgeText(edge: StepEdge, first: boolean): string {

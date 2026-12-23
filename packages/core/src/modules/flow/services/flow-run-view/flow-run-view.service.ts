@@ -242,6 +242,7 @@ export class FlowRunViewService {
     if (step.kind === "skill") {
       return {
         kind: "skill",
+        id: step.id,
         skill: step.skill,
         prompt: this.expansion.promptOf(run.snapshot, start),
         transition: step.transition,

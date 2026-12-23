@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { isBareCommand } from "@repo/core/libs/text/bare-command";
 import {
   type Document,
   type DocumentHead,
@@ -15,7 +16,6 @@ const UNCLOSED_FRONT_MATTER = /^---[ \t]*\r?\n/;
 const FENCE = /^ {0,3}(?:```|~~~)/;
 const ATX_HEADING = /^ {0,3}#{1,6}(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
 const RULE = /^ {0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$/;
-const BARE_COMMAND = /^\/\S+$/;
 const LINE_MARKS =
   /^[ \t]*(?:>[ \t]?)*[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?/;
 const IMAGE = /!\[([^\]]*)\]\([^)]*\)/g;
@@ -59,7 +59,7 @@ export class DocumentListDomainService {
 
   public of(heads: readonly DocumentHead[]): Document[] {
     return heads
-      .filter((head) => !this.namesFlowAlone(head))
+      .filter((head) => !this.isCommandAlone(head))
       .map((head) => this.toDocument(head))
       .toSorted((one, other) => this.compare(one, other));
   }
@@ -75,8 +75,8 @@ export class DocumentListDomainService {
     };
   }
 
-  private namesFlowAlone({ initialPrompt, head }: DocumentHead): boolean {
-    return initialPrompt && BARE_COMMAND.test(head.trim());
+  private isCommandAlone({ initialPrompt, head }: DocumentHead): boolean {
+    return initialPrompt && isBareCommand(head);
   }
 
   private readingOfKind(

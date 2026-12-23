@@ -1,4 +1,4 @@
-import type { MoveTaskInput, RenameTaskInput } from "@repo/sdk";
+import type { MoveTaskInput, RenameTaskInput, TaskRun } from "@repo/sdk";
 import { Lock } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -43,7 +43,7 @@ type TaskTreeProps = {
   onSessionWake: (place: SessionPlace) => void;
   onSessionOpen: (place: SessionPlace) => void;
   onSessionOpenAgain: (sessionId: string) => void;
-  onRunOpen: (taskId: string) => void;
+  onRunOpen: (run: TaskRun) => void;
   onStepOpen: (place: StepPlace) => void;
   onPhaseOpen: (place: PhasePlace) => void;
   onOpen: (taskId: string) => void;
@@ -184,7 +184,6 @@ export function TaskTree({
       onNavigate({ selected: row.key, expand: null, collapse: null });
     } else if (row.kind === "run") {
       onNavigate({ selected: row.key, expand: null, collapse: null });
-      onRunOpen(row.taskId);
     } else if (onChevron(event.target)) {
       onNavigate(toggleTask(row, { selected: active, rows }));
     } else {
@@ -235,7 +234,7 @@ export function TaskTree({
         return;
       }
       if (row?.kind === "run") {
-        onRunOpen(row.taskId);
+        onRunOpen(row.run);
         return;
       }
       if (row?.kind === "step") {

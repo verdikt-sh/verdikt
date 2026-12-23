@@ -1641,6 +1641,7 @@ const FLOW_RUN: FlowRun = {
   steps: [
     {
       kind: "skill",
+      id: "plan",
       skill: "plan",
       args: null,
       prompt: "/plan",
@@ -1650,6 +1651,7 @@ const FLOW_RUN: FlowRun = {
     },
     {
       kind: "skill",
+      id: "open-pr",
       skill: "open-pr",
       args: null,
       prompt: "/open-pr",
@@ -1697,6 +1699,27 @@ it("adds the flow's next step and its graph to More actions, before Archive, and
   await vi.waitFor(() => {
     expect(
       within(line).getByRole("button", { name: /\/ship/u }),
+    ).toHaveAttribute("aria-expanded", "true");
+  });
+});
+
+it("shows the run its address names, unfolded on its graph, and the last one otherwise", async () => {
+  host.taskRuns.mockResolvedValue({
+    runs: [
+      { ...FLOW_TASK_RUN, flowName: "earlier" },
+      { ...FLOW_TASK_RUN, runId: "run-2", number: 2, flowName: "later" },
+    ],
+  });
+  host.flowRun.mockResolvedValue(FLOW_RUN);
+  openView(
+    { tasks: [task(READY)] },
+    { path: `${VIEW_PATH}?graph=true&run=${FLOW_TASK_RUN.runId}` },
+  );
+
+  const line = await screen.findByRole("region", { name: "Flow run" });
+  await vi.waitFor(() => {
+    expect(
+      within(line).getByRole("button", { name: /\/earlier/u }),
     ).toHaveAttribute("aria-expanded", "true");
   });
 });

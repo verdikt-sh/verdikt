@@ -176,6 +176,7 @@ describe("the flow routes", () => {
       steps: [
         {
           kind: "skill",
+          id: "research",
           skill: "research",
           args: null,
           prompt: "/research add a button",
@@ -185,6 +186,7 @@ describe("the flow routes", () => {
         },
         {
           kind: "skill",
+          id: "implement",
           skill: "implement",
           args: null,
           prompt: "/implement add a button",

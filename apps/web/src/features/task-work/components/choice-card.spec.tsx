@@ -42,6 +42,7 @@ const RUN: FlowRun = {
   steps: [
     {
       kind: "skill",
+      id: "plan",
       skill: "plan",
       args: null,
       prompt: "/plan",

@@ -1,4 +1,9 @@
-import type { FlowRunStep, StepScriptRun, Suspension } from "@repo/sdk";
+import type {
+  FlowRunStep,
+  StepScriptRun,
+  Suspension,
+  FlowRun,
+} from "@repo/sdk";
 import { Navigate, useParams } from "@tanstack/react-router";
 
 import { useFlowRunStep, useSubFlowOf, useTaskRuns } from "~/api/flow.queries";
@@ -152,7 +157,7 @@ export function StepWorkContainer() {
         message={
           neverAnswered
             ? MESSAGES["FLOW_STEP.STOPPED"].text
-            : suspendedMessageOf(run.suspension)
+            : suspendedMessageOf(run)
         }
       />
     );
@@ -225,7 +230,10 @@ function RunStepWork({
         runId={runId}
         seq={seq}
         step={step}
-        message={MESSAGES["FLOW_STEP.NO_SESSION"].text}
+        message={
+          MESSAGES[neverAnswered ? "FLOW_STEP.STOPPED" : "FLOW_STEP.NO_SESSION"]
+            .text
+        }
       />
     );
   }
@@ -285,9 +293,14 @@ function StepWork({
   );
 }
 
-function suspendedMessageOf(suspension: Suspension | null): string {
+function suspendedMessageOf({
+  suspension,
+  stop,
+}: Pick<FlowRun, "suspension" | "stop">): string {
   if (suspension === null) {
-    return MESSAGES["FLOW_STEP.ASKED"].text;
+    return MESSAGES[
+      stop?.kind === "needs" ? "FLOW_STEP.NOT_ASKED" : "FLOW_STEP.ASKED"
+    ].text;
   }
   return MESSAGES[SUSPENDED_MESSAGES[suspension.kind]].text;
 }

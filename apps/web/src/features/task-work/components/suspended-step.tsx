@@ -97,21 +97,19 @@ function shownLabelOf(field: AskField): string {
 function AnswerButton({
   label,
   primary,
-  submits,
   reason,
   pending,
   onSend,
 }: {
   label: string;
   primary: boolean;
-  submits: boolean;
   reason: string | null;
   pending: boolean;
-  onSend: () => void;
+  onSend: (() => void) | null;
 }) {
   const reasonId = useId();
   const variant = primary ? "default" : "outline";
-  const type = submits ? "submit" : "button";
+  const type = onSend === null ? "submit" : "button";
   return (
     <>
       <Tooltip>
@@ -125,7 +123,7 @@ function AnswerButton({
             aria-describedby={reason === null ? undefined : reasonId}
             aria-busy={pending ? true : undefined}
             onClick={() => {
-              if (reason === null && !submits) onSend();
+              if (reason === null) onSend?.();
             }}
           >
             {label}
@@ -153,6 +151,7 @@ function AskCard({
 }) {
   const [filled, setFilled] = useState<Filled>({});
   const answer = useAnswerStep();
+  const lone = ask.buttons.length === 1 ? (ask.buttons[0] ?? null) : null;
   const missing = ask.fields.filter(
     (field) => field.required && (filled[field.name] ?? "").trim() === "",
   );
@@ -188,10 +187,7 @@ function AskCard({
       className="contents"
       onSubmit={(event) => {
         event.preventDefault();
-        const [only] = ask.buttons;
-        if (ask.buttons.length === 1 && only !== undefined && reason === null) {
-          send(only);
-        }
+        if (lone !== null && reason === null) send(lone);
       }}
     >
       <StepCard
@@ -203,12 +199,15 @@ function AskCard({
             key={button}
             label={ask.continues ? CONTINUE_LABEL : button}
             primary={ask.continues}
-            submits={ask.buttons.length === 1}
             reason={reason}
             pending={answer.isPending}
-            onSend={() => {
-              send(button);
-            }}
+            onSend={
+              lone === null
+                ? () => {
+                    send(button);
+                  }
+                : null
+            }
           />
         ))}
       >

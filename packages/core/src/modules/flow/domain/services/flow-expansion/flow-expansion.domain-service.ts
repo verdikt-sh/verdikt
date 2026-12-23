@@ -31,6 +31,10 @@ import {
   type SnapshotStepsInput,
 } from "@repo/core/modules/flow/domain/services/snapshot-steps/snapshot-steps.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
+import {
+  givenIdOf,
+  workflowNameOf,
+} from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import type {
   SessionPermissionMode,
@@ -63,6 +67,7 @@ const DATA_INTRO =
 
 interface StepCommand {
   line: string;
+  inputs: readonly { name: string; value: string }[];
   data: readonly OutputData[];
   secret: (one: OutputData) => boolean;
 }
@@ -197,7 +202,7 @@ export class FlowExpansionDomainService {
     const step = this.skillStep(snapshot, at);
     return {
       seq,
-      title: null,
+      title: givenIdOf(step),
       prompt: this.promptOf(snapshot, at),
       agent: this.agents.agentOf(step.agent),
       model: step.model,
@@ -238,7 +243,7 @@ export class FlowExpansionDomainService {
           );
     return {
       seq,
-      title: `workflow ${step.workflow}`,
+      title: workflowNameOf(step),
       prompt: this.workflowSteps.instructionOf({
         workflow: step.workflow,
         copy,
@@ -303,11 +308,30 @@ export class FlowExpansionDomainService {
   }
 
   public payloadOf(snapshot: FlowSnapshot, at: StepAt): string {
-    const { line, data, secret } = this.confirmedOf(snapshot, at);
-    const values = data.map(
-      (one) => `${one.step}.${one.key}: ${secret(one) ? MASK : one.value}`,
-    );
+    const { line, inputs, data, secret } = this.confirmedOf(snapshot, at);
+    const values = [
+      ...inputs.map(({ name, value }) => `${name}: ${value}`),
+      ...data.map(
+        (one) => `${one.step}.${one.key}: ${secret(one) ? MASK : one.value}`,
+      ),
+    ];
     return values.length === 0 ? line : [line, "", ...values].join("\n");
+  }
+
+  private givenOf(snapshot: FlowSnapshot): { name: string; value: string }[] {
+    const given =
+      snapshot.inputs.length === 0
+        ? [
+            {
+              name: "arguments",
+              value: this.references.shownArgument(snapshot),
+            },
+          ]
+        : snapshot.inputs.map(({ name, value, secret }) => ({
+            name,
+            value: secret && value !== "" ? MASK : value,
+          }));
+    return given.filter(({ value }) => value !== "");
   }
 
   private confirmedOf(snapshot: FlowSnapshot, at: StepAt): StepCommand {
@@ -322,6 +346,7 @@ export class FlowExpansionDomainService {
     }
     return {
       line: `./${step.script.path}`,
+      inputs: this.givenOf(snapshot),
       data: Object.entries(at.outputs).flatMap(([id, { outputs }]) =>
         Object.entries(outputs).map(([key, value]) => ({
           step: id,
@@ -355,6 +380,7 @@ export class FlowExpansionDomainService {
     const secretOf = this.references.secretOf(step.id, snapshot);
     return {
       line: text === "" ? `/${step.skill}` : `/${step.skill} ${text}`,
+      inputs: [],
       data,
       secret: (one) => masked && secretOf(one),
     };

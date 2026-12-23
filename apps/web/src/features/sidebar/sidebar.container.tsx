@@ -58,7 +58,7 @@ import { MESSAGES } from "~/lib/messages";
 import { notifySaveRefused } from "~/lib/notify";
 import { rowActions, rowContextOf } from "~/lib/row-actions";
 import { askWake, keepWakeOf } from "~/lib/session-wake";
-import { graphLink } from "~/lib/task-view-search";
+import { runGraphLink } from "~/lib/task-view-search";
 import { focusTerminalOf } from "~/lib/terminal-focus";
 
 type OpenPlace = {
@@ -331,8 +331,8 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
             });
           }}
           onMarkUnread={markUnread}
-          onRunOpen={(taskId) => {
-            void navigate(graphLink(taskId, null));
+          onRunOpen={(run) => {
+            void navigate(runGraphLink(run));
           }}
           onMenu={(point) => {
             const target = targetAt(point.key);

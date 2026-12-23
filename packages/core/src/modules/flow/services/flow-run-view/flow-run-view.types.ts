@@ -33,6 +33,7 @@ import type { AgentName } from "@repo/core/modules/session/session.service";
 
 export interface FlowRunSkillStepView {
   kind: "skill";
+  id: string;
   skill: string;
   args: string | null;
   prompt: string;

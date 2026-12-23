@@ -1,5 +1,5 @@
 import type { TaskRun } from "@repo/sdk";
-import { useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import {
   CirclePause,
   CirclePlay,
@@ -22,7 +22,7 @@ import { useResumeFlow } from "~/hooks/use-resume-flow";
 import { useRunAgainFrom } from "~/hooks/use-run-again-from";
 import { againOffered, pauseOffered, stopOffered } from "~/lib/run-control";
 import { resumableRunOf } from "~/lib/run-look";
-import { graphLink } from "~/lib/task-view-search";
+import { runGraphLink } from "~/lib/task-view-search";
 
 type RunMenuProps = {
   point: RowMenuPoint | null;
@@ -32,7 +32,6 @@ type RunMenuProps = {
 
 export function RunMenu({ point, run, onClose }: RunMenuProps) {
   const [asked, setAsked] = useState<"stop" | "again" | null>(null);
-  const navigate = useNavigate();
   const pause = usePauseFlow();
   const resumeFlow = useResumeFlow(run.taskId);
   const runAgain = useRunAgainFrom(run.taskId);
@@ -43,13 +42,11 @@ export function RunMenu({ point, run, onClose }: RunMenuProps) {
   return (
     <>
       <MenuAtPoint point={point} onClose={onClose}>
-        <ContextMenuItem
-          onSelect={() => {
-            void navigate(graphLink(run.taskId, null));
-          }}
-        >
-          <Workflow aria-hidden="true" />
-          Open flow
+        <ContextMenuItem asChild>
+          <Link {...runGraphLink(run)}>
+            <Workflow aria-hidden="true" />
+            Open flow
+          </Link>
         </ContextMenuItem>
         {resumable === null && pauseOffered(run) ? (
           <ContextMenuItem
@@ -71,7 +68,7 @@ export function RunMenu({ point, run, onClose }: RunMenuProps) {
             Resume flow
           </ContextMenuItem>
         )}
-        {againOffered(run) ? (
+        {againOffered({ status: run.status, parent: null }) ? (
           <ContextMenuItem
             onSelect={() => {
               setAsked("again");
@@ -97,7 +94,11 @@ export function RunMenu({ point, run, onClose }: RunMenuProps) {
         ) : null}
       </MenuAtPoint>
       {asked === "stop" ? (
-        <StopRunDialog taskId={run.taskId} flow={run} onClose={closeDialog} />
+        <StopRunDialog
+          taskId={run.taskId}
+          flow={{ runId: run.runId, flowName: run.flowName, parent: null }}
+          onClose={closeDialog}
+        />
       ) : null}
       {asked === "again" ? (
         <RunAgainDialog

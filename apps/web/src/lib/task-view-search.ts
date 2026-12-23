@@ -18,9 +18,25 @@ export type TaskViewSearch = {
   rename: boolean;
   graph?: true;
   graphStep?: string;
+  run?: string;
 };
 
 export type GraphAsk = { step: string | null };
+
+export function runGraphLink({
+  taskId,
+  runId,
+}: {
+  taskId: string;
+  runId: string;
+}) {
+  const search: Omit<TaskViewSearch, "view"> = {
+    rename: false,
+    graph: true,
+    run: runId,
+  };
+  return linkOptions({ to: "/tasks/$taskId", params: { taskId }, search });
+}
 
 export function graphLink(taskId: string, step: string | null) {
   const search: Omit<TaskViewSearch, "view"> =
@@ -59,9 +75,12 @@ export function validateTaskViewSearch(
   search: Partial<TaskViewSearch> & SearchSchemaInput,
 ): TaskViewSearch {
   const rename = search.rename === true;
-  const graph = graphOf(search);
-  if (search.view === undefined) return { rename, ...graph };
-  return { view: parseDocumentView(search.view), rename, ...graph };
+  const asked = {
+    ...graphOf(search),
+    ...(typeof search.run === "string" ? { run: search.run } : {}),
+  };
+  if (search.view === undefined) return { rename, ...asked };
+  return { view: parseDocumentView(search.view), rename, ...asked };
 }
 
 export function documentViewOf(search: TaskViewSearch): DocumentView {

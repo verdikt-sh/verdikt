@@ -123,6 +123,7 @@ const SHIP_AT_FIRST_STEP = {
   steps: [
     {
       kind: "skill",
+      id: "research",
       skill: "research",
       args: null,
       prompt: "/research",
@@ -132,6 +133,7 @@ const SHIP_AT_FIRST_STEP = {
     },
     {
       kind: "skill",
+      id: "implement",
       skill: "implement",
       args: null,
       prompt: "/implement",

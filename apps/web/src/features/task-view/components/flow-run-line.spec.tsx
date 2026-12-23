@@ -708,6 +708,7 @@ const WAITING_FLOW: FlowRun = {
   steps: [
     {
       kind: "skill",
+      id: "build",
       skill: "build",
       args: null,
       prompt: "/build",
@@ -726,6 +727,7 @@ const WAITING_FLOW: FlowRun = {
     },
     {
       kind: "skill",
+      id: "ship",
       skill: "ship",
       args: null,
       prompt: "/ship",
@@ -1102,6 +1104,7 @@ const WITH_SUB_FLOW: StepsOfRun = {
           ...step,
           agent: null,
           does: "/final",
+          session: null,
           status: "running" as const,
           stepRuns: [
             {

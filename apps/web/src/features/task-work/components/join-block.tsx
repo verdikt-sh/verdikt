@@ -10,7 +10,7 @@ import {
 } from "~/components/ui/card";
 import { InlineCode } from "~/components/ui/inline-code";
 import { agentLabelOf } from "~/lib/agent-label";
-import { MERGE_ALL_PARTS } from "~/lib/flow-entries";
+import { MERGE_ALL_PARTS } from "~/lib/flow-step";
 import { formatCount, formatCounted, type Noun } from "~/lib/format";
 import { heldOnAgent, LANE_OUTCOMES, mergeFailureText } from "~/lib/lanes";
 

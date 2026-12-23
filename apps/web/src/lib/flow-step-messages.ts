@@ -24,6 +24,7 @@ export type FlowStepCode =
   | "FLOW_STEP.UNLISTED_ANSWER"
   | "FLOW_STEP.ASKS"
   | "FLOW_STEP.ASKED"
+  | "FLOW_STEP.NOT_ASKED"
   | "FLOW_STEP.CHOOSES"
   | "FLOW_STEP.FILL_FIRST"
   | "FLOW_STEP.AWAITS_APPROVAL"
@@ -107,6 +108,9 @@ export const FLOW_STEP_MESSAGES = {
     text: "The run waits for your answer to this question before it goes on.",
   },
   "FLOW_STEP.ASKED": { text: "This step asked a question; it is over." },
+  "FLOW_STEP.NOT_ASKED": {
+    text: "This step has not asked its question yet.",
+  },
   "FLOW_STEP.CHOOSES": {
     text: "The run waits for you to choose a variant before it goes on.",
   },

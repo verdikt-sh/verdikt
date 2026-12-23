@@ -64,6 +64,7 @@ const RUN = {
   steps: [
     {
       kind: "skill",
+      id: "implement",
       skill: "implement",
       args: null,
       prompt: "/implement",
@@ -82,6 +83,7 @@ const RUN = {
     },
     {
       kind: "skill",
+      id: "fix",
       skill: "fix",
       args: null,
       prompt: "/fix",
@@ -531,6 +533,56 @@ it.each([
   },
 );
 
+it("says a skill step waiting for approval stopped before it ended when its flow is stopped by hand", async () => {
+  host.runStep.mockResolvedValue({
+    run: {
+      ...RUN,
+      status: "canceled",
+      stepIndex: 0,
+      stop: null,
+      steps: RUN.steps.map((step, index) =>
+        index === 0 ? { ...step, status: "canceled" } : step,
+      ),
+    },
+    seq: 0,
+    taskId: TASK_ID,
+  });
+  openStep({ tasks: [task()] });
+
+  expect(
+    await screen.findByText("Stopped before it ended."),
+  ).toBeInTheDocument();
+});
+
+it("does not say a step asked when it waits for outputs it never got", async () => {
+  host.runStep.mockResolvedValue({
+    run: {
+      ...RUN,
+      status: "waiting",
+      stop: { kind: "needs", steps: ["implement"] },
+      steps: RUN.steps.map((step, index) =>
+        index === 1
+          ? {
+              kind: "ask",
+              id: "ask",
+              question: "Ship it?",
+              transition: "goes-on",
+              status: "waiting",
+              round: 0,
+            }
+          : step,
+      ),
+    },
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  openStep({ tasks: [task()] });
+
+  expect(
+    await screen.findByText("This step has not asked its question yet."),
+  ).toBeInTheDocument();
+});
+
 it("says a script step rejected before it ran ended its run, rather than loading a script run that never comes", async () => {
   host.runStep.mockResolvedValue({
     run: {
@@ -942,6 +994,7 @@ it("says an item refused before its session has none to open, with Retry above, 
         index === 1
           ? {
               kind: "skill",
+              id: "upgrade",
               skill: "upgrade",
               args: null,
               prompt: "/upgrade",
