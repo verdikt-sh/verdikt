@@ -302,6 +302,47 @@ describe("FlowRunAggregate, a variant step", () => {
     expect(run.path().stop()).toStrictEqual({ kind: "needs", steps: ["try"] });
   });
 
+  it("goes on with the variants that succeeded when a step stopped on one that failed is skipped", () => {
+    const run = launched(TRY, PICK, SHIP);
+    ready(run);
+    ended(run, { seq: 1 });
+    setAside(run, 1);
+    ended(run, { seq: 2, status: "failed" });
+    run.variantSetAside({
+      seq: 2,
+      outcome: { kind: "failed", reason: "git refused" },
+      nextSessionId: null,
+      at: LATER,
+    });
+    expect(run.stepAt(0)?.status).toBe("failed");
+
+    expect(run.skipTargetsAt(2)).toEqual([]);
+    skipped(run, 2);
+    setAside(run, 2);
+
+    expect(run.stepAt(0)).toMatchObject({ status: "success", skippedAt: null });
+    expect(run.stepAt(2)?.status).toBe("failed");
+    expect(run.currentStep()?.stepId).toBe("pick");
+  });
+
+  it("plays the variants left when a step stopped on its first one is skipped", () => {
+    const run = launched(TRY, PICK, SHIP);
+    ready(run);
+    ended(run, { seq: 1, status: "failed" });
+    run.variantSetAside({
+      seq: 1,
+      outcome: { kind: "failed", reason: "git refused" },
+      nextSessionId: null,
+      at: LATER,
+    });
+
+    skipped(run, 1);
+    setAside(run, 1);
+
+    expect(run.stepAt(0)?.status).toBe("running");
+    expect(run.currentStep()).toMatchObject({ seq: 2, status: "running" });
+  });
+
   it("passes the step as skipped when every variant was skipped", () => {
     const run = launched(TRY, PICK, SHIP);
     ready(run);

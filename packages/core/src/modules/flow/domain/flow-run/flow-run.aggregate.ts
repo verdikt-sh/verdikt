@@ -1658,6 +1658,11 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     if (place === "variant") {
       return this.skipsVariant({ variant: current, play, at });
     }
+    if (place === "stopped-play") {
+      play.becomes("running", at);
+      this.settles("running", at);
+      return { kind: "held" };
+    }
     const target = this.path().skipTo(play.seq, to);
     if (target === null) {
       return null;
@@ -1689,7 +1694,9 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     if (place === "ended-variant") {
       return null;
     }
-    return place === "variant" ? [] : this.path().skipTargets(play.seq);
+    return place === "step" || place === "last-variant"
+      ? this.path().skipTargets(play.seq)
+      : [];
   }
 
   private isSkippable(): boolean {
@@ -1705,12 +1712,11 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     step: StepRunEntity,
     { play, seq }: { play: StepRunEntity; seq: number },
   ): SkipPlace {
-    if (
-      seq === play.seq ||
-      play.endedAt !== null ||
-      this.variantStepAt(play.seq) === null
-    ) {
+    if (seq === play.seq || this.variantStepAt(play.seq) === null) {
       return "step";
+    }
+    if (play.endedAt !== null) {
+      return this.stoppedShort(play) ? "stopped-play" : "step";
     }
     if (step.endedAt !== null) {
       return "ended-variant";
@@ -1720,6 +1726,16 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       others.length + 1 === play.items?.length &&
       others.every((one) => one.skippedAt !== null);
     return last ? "last-variant" : "variant";
+  }
+
+  private stoppedShort(play: StepRunEntity): boolean {
+    const variants = this.variantsOf(play);
+    return (
+      play.isIn("failed") &&
+      this.isChosenFrom(play) &&
+      (variants.length < (play.items?.length ?? 0) ||
+        variants.some((one) => one.isIn("success")))
+    );
   }
 
   private skipsVariant({
