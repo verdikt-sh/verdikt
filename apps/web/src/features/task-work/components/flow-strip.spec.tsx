@@ -2683,7 +2683,22 @@ it("heads a sub-step with its parent flow and flow: step, and counts both", asyn
   expect(strip).toHaveTextContent("Step 4 of 4 · sub-step 2 of 3");
 });
 
-it("offers Retry and Skip of the step above on the sub-step of a sub-flow that failed its last variant", async () => {
+const PARENT_RUN = {
+  agent: "claude" as const,
+  taskId: TASK_ID,
+  runId: "run-parent",
+  flowName: "ship-compare",
+  number: 1,
+  keptFrom: null,
+  numbered: false,
+  status: "waiting" as const,
+  stop: { kind: "failed" as const },
+  paused: false,
+  stepIndex: 1,
+  stepCount: 3,
+};
+
+it("offers Retry and Skip of the step above on the sub-steps of every variant, once all of them failed", async () => {
   host.runStep.mockImplementation((input: unknown) => {
     const { runId } = input as { runId: string };
     return Promise.resolve({
@@ -2694,7 +2709,7 @@ it("offers Retry and Skip of the step above on the sub-step of a sub-flow that f
               ...heldScriptRun({ status: "failed" }),
               parent: {
                 runId: "run-parent",
-                seq: 2,
+                seq: 1,
                 flowName: "ship-compare",
                 stepId: "try",
                 stepIndex: 1,
@@ -2704,6 +2719,21 @@ it("offers Retry and Skip of the step above on the sub-step of a sub-flow that f
       seq: 1,
       taskId: TASK_ID,
     });
+  });
+  host.taskRuns.mockResolvedValue({
+    runs: [
+      {
+        ...PARENT_RUN,
+        outputs: [],
+        steps: [1, 2].map((seq) => ({
+          ...PLAYED,
+          seq,
+          stepId: "try",
+          target: { kind: "step" as const, runId: "run-parent", seq },
+          sub: null,
+        })),
+      },
+    ],
   });
   host.rerunStep.mockResolvedValue({ target: null });
   renderStrip({ kind: "step", runId: "run-1", seq: 1 });

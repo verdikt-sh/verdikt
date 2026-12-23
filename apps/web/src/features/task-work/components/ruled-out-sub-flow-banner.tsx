@@ -1,6 +1,6 @@
 import type { FlowRun } from "@repo/sdk";
 
-import { useFlowRunAt } from "~/api/flow.queries";
+import { useFlowRunAt, useTaskRuns } from "~/api/flow.queries";
 import { HeldStepBanner } from "~/features/task-work/components/held-step-banner";
 import { retryOffered } from "~/lib/run-control";
 
@@ -11,12 +11,17 @@ export function RuledOutSubFlowBanner({
   taskId: string;
   parent: NonNullable<FlowRun["parent"]>;
 }) {
+  const latest = useTaskRuns([taskId])
+    .find(({ runId }) => runId === parent.runId)
+    ?.steps.at(-1)?.seq;
   const { run } = useFlowRunAt({
     kind: "step",
     runId: parent.runId,
-    seq: parent.seq,
+    seq: latest ?? parent.seq,
   });
-  return run !== null && retryOffered(run) ? (
+  return run !== null &&
+    run.stepIndex === parent.stepIndex &&
+    retryOffered(run) ? (
     <HeldStepBanner taskId={taskId} run={run} />
   ) : null;
 }
