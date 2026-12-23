@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0241 — A Claude account is a Claude Code config folder
+# 0246 — A Claude account is a Claude Code config folder
 
 Claude Code keeps its sign-in, its settings and its history in one config folder, `~/.claude` with `~/.claude.json` beside it, or the folder `CLAUDE_CONFIG_DIR` names. To hold several Claude accounts on one device, Verdikt needs a place for each sign-in that never touches the user's own.
 
