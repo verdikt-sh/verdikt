@@ -104,6 +104,7 @@ export interface PreferenceValues {
   fastMode: boolean;
   notifyReplyFinished: boolean;
   notifyNeedsYou: boolean;
+  notifyFlows: boolean;
   notifyComments: boolean;
   notifyStorage: boolean;
   notificationSound: boolean;
@@ -168,6 +169,7 @@ export const PREFERENCE_CATALOG: PreferenceCatalog = {
   fastMode: new PreferenceDefinition(z.boolean(), false),
   notifyReplyFinished: new PreferenceDefinition(z.boolean(), true),
   notifyNeedsYou: new PreferenceDefinition(z.boolean(), true),
+  notifyFlows: new PreferenceDefinition(z.boolean(), true),
   notifyComments: new PreferenceDefinition(z.boolean(), true),
   notifyStorage: new PreferenceDefinition(z.boolean(), true),
   notificationSound: new PreferenceDefinition(z.boolean(), true),

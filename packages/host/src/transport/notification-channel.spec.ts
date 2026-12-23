@@ -1,6 +1,6 @@
 import {
   HOST_NOTIFY,
-  HOST_CLEAR_SESSION_NOTIFICATIONS,
+  HOST_CLEAR_NOTIFICATIONS,
   HOST_OPEN_NOTIFICATION_SETTINGS,
   HOST_TEST_NOTIFICATION,
   type HostToParentMessage,
@@ -87,13 +87,16 @@ describe("NotificationChannel", () => {
     expect(sent).toEqual([{ type: HOST_OPEN_NOTIFICATION_SETTINGS }]);
   });
 
-  it("asks the parent to clear the system notifications of a session, and sends nothing once it is lost", async () => {
-    await channel.clearSession("session-1");
+  it("asks the parent to clear the system notifications of a flow run, and sends nothing once it is lost", async () => {
+    await channel.clear({ kind: "run", runId: "run-1" });
     channel.parentLost();
-    await channel.clearSession("session-2");
+    await channel.clear({ kind: "run", runId: "run-2" });
 
     expect(sent).toEqual([
-      { type: HOST_CLEAR_SESSION_NOTIFICATIONS, sessionId: "session-1" },
+      {
+        type: HOST_CLEAR_NOTIFICATIONS,
+        scope: { kind: "run", runId: "run-1" },
+      },
     ]);
   });
 

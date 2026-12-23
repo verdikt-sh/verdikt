@@ -5,21 +5,28 @@ import { join } from "node:path";
 import { EventBus } from "@nestjs/cqrs";
 import type { CommentArrival } from "@repo/core/modules/comment/comment.service";
 import { CommentsPulledEvent } from "@repo/core/modules/comment/domain/comment-thread/comments-pulled.event";
+import { ChildRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/child-run-ended.event";
+import { FlowAskClosedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-ask-closed.event";
 import { FlowBudgetReachedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-budget-reached.event";
 import { FlowRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-ended.event";
+import { FlowRunStoppedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-stopped.event";
 import { FlowStepFailedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-failed.event";
+import { FlowStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-started.event";
 import { FlowStepSuspendedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-suspended.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { FakeNotifierAdapter } from "@repo/core/modules/notification/adapters/notifier/fake-notifier.adapter";
 import { STEP_FAILED_WITHOUT_REASON } from "@repo/core/modules/notification/domain/services/notification-text/notification-text.domain-service";
 import { CommentNotificationService } from "@repo/core/modules/notification/services/comment-notification/comment-notification.service";
 import { SessionNotificationService } from "@repo/core/modules/notification/services/session-notification/session-notification.service";
+import { StepClearanceService } from "@repo/core/modules/notification/services/step-clearance/step-clearance.service";
 import { StepNotificationService } from "@repo/core/modules/notification/services/step-notification/step-notification.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
 import { SessionReplyFinishedEvent } from "@repo/core/modules/session/domain/session/session-reply-finished.event";
 import { SessionViewedEvent } from "@repo/core/modules/session/domain/session/session-viewed.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
+import { TaskService } from "@repo/core/modules/task/task.service";
 import { documentTaskId } from "@repo/core/test-utils/document-testing";
 import {
   bootNotifications,
@@ -93,6 +100,7 @@ describe("the notifications", () => {
     name:
       | "notifyReplyFinished"
       | "notifyNeedsYou"
+      | "notifyFlows"
       | "notifyComments"
       | "notificationSound",
   ): Promise<void> {
@@ -101,6 +109,25 @@ describe("the notifications", () => {
 
   function turnOn(name: "notifyComments"): Promise<void> {
     return bed.module.get(PreferenceService).set(name, true);
+  }
+
+  function told(
+    event: Parameters<StepClearanceService["handle"]>[0],
+  ): Promise<void> {
+    return bed.module.get(StepClearanceService).handle(event);
+  }
+
+  function toldFailed(runId: string): Promise<void> {
+    return bed.module.get(StepNotificationService).handle(
+      new FlowStepFailedEvent({
+        runId,
+        taskId: documentTaskId(1),
+        seq: 3,
+        flow: "ship",
+        step: "deep",
+        failure: null,
+      }),
+    );
   }
 
   function pulled(
@@ -209,6 +236,29 @@ describe("the notifications", () => {
       expect(notifier.notified[0]?.id).toMatch(/^needs-you:/);
     });
 
+    it("names the variant a session plays, when it needs the user and when it finished", async () => {
+      vi.spyOn(bed.module.get(FlowService), "itemLabelOf").mockResolvedValue(
+        "careful",
+      );
+
+      await bed.module
+        .get(SessionNotificationService)
+        .handle(
+          new SessionInputNeededEvent(
+            documentTaskId(2),
+            SESSION_TWO,
+            "answer",
+            "Which branch?",
+          ),
+        );
+      await finished(SESSION_TWO);
+
+      expect(notifier.notified.map(({ subtitle }) => subtitle)).toEqual([
+        "Has a question · careful · in Fix the board",
+        "Finished · careful · in Fix the board",
+      ]);
+    });
+
     it("says nothing for a kind the user turned off, and still says the other", async () => {
       await turnOff("notifyReplyFinished");
 
@@ -257,7 +307,9 @@ describe("the notifications", () => {
         .get(SessionNotificationService)
         .handle(new SessionViewedEvent(SESSION_TWO));
 
-      expect(notifier.sessionsCleared).toEqual([SESSION_TWO]);
+      expect(notifier.cleared).toEqual([
+        { kind: "session", sessionId: SESSION_TWO },
+      ]);
       expect(notifier.notified).toEqual([]);
     });
 
@@ -400,7 +452,7 @@ describe("the notifications", () => {
       expect(notifier.notified).toEqual([
         {
           id: `step-failed:${RUN}:3`,
-          kind: "needs-you",
+          kind: "step-failed",
           title: "/ship",
           subtitle: "Failed · deep · in Ship the sync",
           body: "The script exited with 1.",
@@ -413,6 +465,21 @@ describe("the notifications", () => {
           sound: true,
         },
         expect.objectContaining({ body: STEP_FAILED_WITHOUT_REASON }),
+      ]);
+    });
+
+    it("names the item of a foreach step that failed, unless its trail already does", async () => {
+      const flows = bed.module.get(FlowService);
+      vi.spyOn(flows, "itemLabelOf").mockResolvedValue("api");
+      await stepFailed(null);
+      vi.spyOn(flows, "trailOf").mockResolvedValue(["api", "deep"]);
+      await stepFailed(null);
+
+      expect(
+        notifier.notified.map(({ title, subtitle }) => [title, subtitle]),
+      ).toEqual([
+        ["/ship", "Failed · deep · api · in Ship the sync"],
+        ["api › deep", "Failed · deep · in Ship the sync"],
       ]);
     });
 
@@ -442,16 +509,175 @@ describe("the notifications", () => {
       ]);
     });
 
-    it("follows the kind the user turned off", async () => {
-      await turnOff("notifyReplyFinished");
-
+    async function everyEnd(): Promise<void> {
       await runEnded("success");
       await runEnded("failed");
       await stepFailed(null);
+    }
 
-      expect(notifier.notified.map(({ subtitle }) => subtitle)).toEqual([
-        "Failed · in Ship the sync",
-        "Failed · deep · in Ship the sync",
+    it("says nothing of a step that failed or a run that ended once the user turned the flows off", async () => {
+      await turnOff("notifyFlows");
+
+      await everyEnd();
+
+      expect(notifier.notified).toEqual([]);
+    });
+
+    it("still says them when the user turned off what the sessions tell", async () => {
+      await turnOff("notifyReplyFinished");
+      await turnOff("notifyNeedsYou");
+
+      await everyEnd();
+
+      expect(notifier.notified).toHaveLength(3);
+    });
+  });
+
+  describe("what a flow no longer waits for", () => {
+    const RUN = "0190a3c2-7b1e-7c00-8000-0000000000e3";
+    const OTHER_RUN = "0190a3c2-7b1e-7c00-8000-0000000000e4";
+    const AT = new Date("2026-12-01T10:09:00.000Z");
+
+    function stepStarted(runId: string): Promise<void> {
+      return told(
+        new FlowStepStartedEvent({
+          runId,
+          taskId: documentTaskId(1),
+          seq: 4,
+          flow: "ship",
+          level: "project",
+          step: 1,
+          steps: 3,
+          at: AT,
+        }),
+      );
+    }
+
+    it("clears a question once it is answered, even with its notifications off", async () => {
+      await turnOff("notifyNeedsYou");
+
+      await told(
+        new FlowAskClosedEvent({ runId: RUN, seq: 2, askId: `${RUN}/2` }),
+      );
+
+      expect(notifier.cleared).toEqual([
+        { kind: "notification", id: `needs-you:${RUN}:2` },
+      ]);
+    });
+
+    it("clears the failed steps of a run once it goes on, and none of another run", async () => {
+      await stepStarted(RUN);
+
+      expect(notifier.cleared).toEqual([{ kind: "failed-steps", runId: RUN }]);
+    });
+
+    it("clears the failed steps of a run once it ends, a child run as any other", async () => {
+      await told(
+        new FlowRunEndedEvent({
+          runId: RUN,
+          taskId: documentTaskId(1),
+          seq: 3,
+          flow: "ship",
+          status: "success",
+          at: AT,
+        }),
+      );
+      await told(
+        new ChildRunEndedEvent({
+          runId: OTHER_RUN,
+          parent: { runId: RUN, seq: 1 },
+        }),
+      );
+
+      expect(notifier.cleared).toEqual([
+        { kind: "failed-steps", runId: RUN },
+        { kind: "failed-steps", runId: OTHER_RUN },
+      ]);
+    });
+
+    it("keeps the failed step a run waits on when its start was refused, though the step said it started", async () => {
+      vi.spyOn(
+        bed.module.get(FlowService),
+        "waitsOnFailedStep",
+      ).mockResolvedValue(true);
+
+      await stepStarted(RUN);
+
+      expect(notifier.cleared).toEqual([]);
+    });
+
+    it("tells a step that fails again, by letting go of its failure before", async () => {
+      await toldFailed(RUN);
+
+      expect(notifier.cleared).toEqual([{ kind: "failed-steps", runId: RUN }]);
+      expect(notifier.notified).toHaveLength(1);
+    });
+
+    it("clears a question after it showed, though it is answered while its notification is prepared", async () => {
+      const order: string[] = [];
+      const read = Promise.withResolvers<string[]>();
+      vi.spyOn(bed.module.get(FlowService), "trailOf").mockReturnValue(
+        read.promise,
+      );
+      vi.spyOn(notifier, "notify").mockImplementation(({ id }) => {
+        order.push(`shows ${id}`);
+        return Promise.resolve();
+      });
+      vi.spyOn(notifier, "clear").mockImplementation((scope) => {
+        order.push(`clears ${scope.kind === "notification" ? scope.id : ""}`);
+        return Promise.resolve();
+      });
+
+      const shown = bed.module.get(StepNotificationService).handle(
+        new FlowStepSuspendedEvent({
+          runId: RUN,
+          taskId: documentTaskId(1),
+          seq: 2,
+          flow: "ship",
+          waitsFor: "answer",
+          text: "Ship it?",
+        }),
+      );
+      const cleared = told(
+        new FlowAskClosedEvent({ runId: RUN, seq: 2, askId: `${RUN}/2` }),
+      );
+      read.resolve([]);
+      await Promise.all([shown, cleared]);
+
+      expect(order).toEqual([
+        `shows needs-you:${RUN}:2`,
+        `clears needs-you:${RUN}:2`,
+      ]);
+    });
+
+    it("tells nothing of a task turned off, even when it turns off while a notification is prepared", async () => {
+      await bed.createTask({ index: 1, title: "Ship the sync" });
+      const tasks = bed.module.get(TaskService);
+      const title = Promise.withResolvers<string | null>();
+      vi.spyOn(tasks, "titleOf").mockReturnValue(title.promise);
+
+      const failed = toldFailed(RUN);
+      await bed.turnTask({ index: 1, state: "off" });
+      title.resolve("Ship the sync");
+      await failed;
+
+      expect(notifier.notified).toEqual([]);
+    });
+
+    it("clears everything a run told once the user stops it", async () => {
+      await told(
+        new FlowRunStoppedEvent({ runId: RUN, taskId: documentTaskId(1) }),
+      );
+
+      expect(notifier.cleared).toEqual([{ kind: "run", runId: RUN }]);
+    });
+
+    it("clears what a task told once it is archived or turned off, not when it is turned on", async () => {
+      await told(new TaskStateChangedEvent(documentTaskId(1), "on"));
+      await told(new TaskStateChangedEvent(documentTaskId(1), "off"));
+
+      expect(notifier.cleared).toEqual([
+        { kind: "task", taskId: documentTaskId(1) },
       ]);
     });
   });

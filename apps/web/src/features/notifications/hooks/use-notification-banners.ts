@@ -5,6 +5,7 @@ const MAX_BANNERS = 3;
 
 const BANNER_RANK: Record<NotificationKind, number> = {
   "needs-you": 1,
+  "step-failed": 1,
   "reply-finished": 0,
   comment: 0,
   storage: 0,

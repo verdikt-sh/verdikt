@@ -1,6 +1,7 @@
 import type {
   Notification,
   NotificationPermission,
+  NotificationScope,
   NotifierPort,
 } from "@repo/core/modules/notification/adapters/notifier/notifier.port";
 
@@ -8,7 +9,7 @@ export interface NotifierDelegates {
   notify: (notification: Notification) => Promise<void>;
   test: () => Promise<NotificationPermission>;
   openSystemSettings: () => Promise<void>;
-  clearSession: (sessionId: string) => Promise<void>;
+  clear: (scope: NotificationScope) => Promise<void>;
   permission: () => NotificationPermission;
 }
 
@@ -27,8 +28,8 @@ export class DelegatedNotifierAdapter implements NotifierPort {
     await this.delegates.openSystemSettings();
   }
 
-  public async clearSession(sessionId: string): Promise<void> {
-    await this.delegates.clearSession(sessionId);
+  public async clear(scope: NotificationScope): Promise<void> {
+    await this.delegates.clear(scope);
   }
 
   public permission(): NotificationPermission {

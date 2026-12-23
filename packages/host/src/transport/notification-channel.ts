@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import {
-  HOST_CLEAR_SESSION_NOTIFICATIONS,
+  HOST_CLEAR_NOTIFICATIONS,
   HOST_NOTIFY,
   HOST_OPEN_NOTIFICATION_SETTINGS,
   HOST_TEST_NOTIFICATION,
@@ -10,6 +10,7 @@ import {
 import {
   type Notification,
   type NotificationPermission,
+  type NotificationScope,
   notificationSchema,
 } from "@repo/sdk/notification";
 
@@ -20,7 +21,7 @@ type NotificationMessage = Extract<
       | typeof HOST_NOTIFY
       | typeof HOST_TEST_NOTIFICATION
       | typeof HOST_OPEN_NOTIFICATION_SETTINGS
-      | typeof HOST_CLEAR_SESSION_NOTIFICATIONS;
+      | typeof HOST_CLEAR_NOTIFICATIONS;
   }
 >;
 
@@ -77,9 +78,9 @@ export class NotificationChannel {
     return Promise.resolve();
   }
 
-  public clearSession(sessionId: string): Promise<void> {
+  public clear(scope: NotificationScope): Promise<void> {
     if (!this.lost) {
-      this.send({ type: HOST_CLEAR_SESSION_NOTIFICATIONS, sessionId });
+      this.send({ type: HOST_CLEAR_NOTIFICATIONS, scope });
     }
     return Promise.resolve();
   }

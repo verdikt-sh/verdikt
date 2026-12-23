@@ -3,6 +3,7 @@ import { NOTIFICATION_MESSAGE } from "@repo/sdk/electron-bridge";
 import type {
   Notification,
   NotificationPermission,
+  NotificationScope,
   NotificationTarget,
 } from "@repo/sdk/electron-bridge";
 
@@ -38,7 +39,7 @@ export type ShownNotification = {
   close(): void;
 };
 
-type SessionShown = { shown: ShownNotification; kind: Notification["kind"] };
+type HeldNotification = Pick<Notification, "id" | "kind" | "target">;
 
 type NotifierWindow = {
   isFocused(): boolean;
@@ -67,8 +68,8 @@ export type NotifierOptions = {
 
 export class Notifier {
   private readonly holding = new Set<ShownNotification>();
-  private readonly seen = new Set<string>();
-  private readonly bySession = new Map<string, SessionShown>();
+  private readonly seen = new Map<string, HeldNotification>();
+  private readonly clearable = new Map<ShownNotification, HeldNotification>();
   private known: NotificationPermission;
   private lastSoundAt: number | null = null;
 
@@ -80,7 +81,7 @@ export class Notifier {
     if (this.seen.has(notification.id)) {
       return;
     }
-    this.remember(notification.id);
+    this.remember(notification);
     const window = this.options.window();
     if (
       window !== null &&
@@ -95,26 +96,38 @@ export class Notifier {
       return;
     }
     const { target } = notification;
-    if (target.kind !== "session") {
-      this.show(this.systemOptions(notification), target);
-      return;
+    if (target.kind === "session") {
+      const scope = { kind: "session", sessionId: target.sessionId } as const;
+      if (
+        this.within(scope).some(([, held]) =>
+          outranks(held.kind, notification.kind),
+        )
+      ) {
+        return;
+      }
+      this.close(scope);
     }
-    const held = this.bySession.get(target.sessionId) ?? null;
-    if (held !== null && outranks(held.kind, notification.kind)) {
-      return;
-    }
-    this.clearSession(target.sessionId);
     const shown = this.show(this.systemOptions(notification), target);
-    this.bySession.set(target.sessionId, { shown, kind: notification.kind });
+    if (target.kind === "session" || target.kind === "step") {
+      this.clearable.set(shown, notification);
+      dropOldest(this.clearable, HELD_NOTIFICATIONS);
+    }
   }
 
-  public clearSession(sessionId: string): void {
-    const held = this.bySession.get(sessionId) ?? null;
-    if (held === null) {
-      return;
+  public clear(scope: NotificationScope): void {
+    for (const [id, told] of this.seen) {
+      if (isWithin(told, scope)) {
+        this.seen.delete(id);
+      }
     }
-    this.forget(held.shown);
-    held.shown.close();
+    this.close(scope);
+  }
+
+  private close(scope: NotificationScope): void {
+    for (const [shown] of this.within(scope)) {
+      this.forget(shown);
+      shown.close();
+    }
   }
 
   public test(): Promise<NotificationPermission> {
@@ -171,11 +184,13 @@ export class Notifier {
 
   private forget(shown: ShownNotification): void {
     this.holding.delete(shown);
-    for (const [sessionId, held] of this.bySession) {
-      if (held.shown === shown) {
-        this.bySession.delete(sessionId);
-      }
-    }
+    this.clearable.delete(shown);
+  }
+
+  private within(
+    scope: NotificationScope,
+  ): [ShownNotification, HeldNotification][] {
+    return [...this.clearable].filter(([, held]) => isWithin(held, scope));
   }
 
   private show(
@@ -224,12 +239,7 @@ export class Notifier {
 
   private hold(shown: ShownNotification): void {
     this.holding.add(shown);
-    if (this.holding.size > HELD_NOTIFICATIONS) {
-      const oldest = this.holding.values().next().value;
-      if (oldest !== undefined) {
-        this.holding.delete(oldest);
-      }
-    }
+    dropOldest(this.holding, HELD_NOTIFICATIONS);
   }
 
   private learn(permission: NotificationPermission): void {
@@ -240,15 +250,46 @@ export class Notifier {
     this.options.permissionChanged(permission);
   }
 
-  private remember(id: string): void {
-    this.seen.add(id);
-    if (this.seen.size > REMEMBERED_IDS) {
-      const oldest = this.seen.values().next().value;
-      if (oldest !== undefined) {
-        this.seen.delete(oldest);
-      }
-    }
+  private remember({ id, kind, target }: Notification): void {
+    this.seen.set(id, { id, kind, target });
+    dropOldest(this.seen, REMEMBERED_IDS);
   }
+}
+
+function dropOldest<Key>(
+  held: Pick<Set<Key>, "size" | "keys" | "delete">,
+  most: number,
+): void {
+  if (held.size <= most) {
+    return;
+  }
+  for (const oldest of held.keys()) {
+    held.delete(oldest);
+    return;
+  }
+}
+
+function isWithin(
+  { id, kind, target }: HeldNotification,
+  scope: NotificationScope,
+): boolean {
+  if (scope.kind === "notification") {
+    return id === scope.id;
+  }
+  if (scope.kind === "session") {
+    return target.kind === "session" && target.sessionId === scope.sessionId;
+  }
+  if (scope.kind === "task") {
+    return (
+      (target.kind === "session" || target.kind === "step") &&
+      target.taskId === scope.taskId
+    );
+  }
+  return (
+    target.kind === "step" &&
+    target.runId === scope.runId &&
+    (scope.kind === "run" || kind === "step-failed")
+  );
 }
 
 function outranks(

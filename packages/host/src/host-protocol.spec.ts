@@ -1,5 +1,5 @@
 import {
-  HOST_CLEAR_SESSION_NOTIFICATIONS,
+  HOST_CLEAR_NOTIFICATIONS,
   HOST_CONNECT,
   HOST_FOLDER_PICKED,
   HOST_PICK_FOLDER,
@@ -70,18 +70,22 @@ describe("the host protocol", () => {
     );
   });
 
-  it("asks the parent to clear the notifications of a session, and of no session without one", () => {
+  it("asks the parent to clear the notifications of a session or a flow run, and of none it cannot name", () => {
     expect(
       isHostToParentMessage({
-        type: HOST_CLEAR_SESSION_NOTIFICATIONS,
-        sessionId: "session-1",
+        type: HOST_CLEAR_NOTIFICATIONS,
+        scope: { kind: "run", runId: "run-1" },
       }),
     ).toBe(true);
-    for (const sessionId of [undefined, "", 1]) {
+    for (const scope of [
+      undefined,
+      { kind: "run" },
+      { kind: "session", sessionId: "" },
+    ]) {
       expect(
         isHostToParentMessage({
-          type: HOST_CLEAR_SESSION_NOTIFICATIONS,
-          sessionId,
+          type: HOST_CLEAR_NOTIFICATIONS,
+          scope,
         }),
       ).toBe(false);
     }

@@ -17,6 +17,7 @@ interface SettableValues {
   fastMode: boolean;
   notifyReplyFinished: boolean;
   notifyNeedsYou: boolean;
+  notifyFlows: boolean;
   notifyComments: boolean;
   notifyStorage: boolean;
   notificationSound: boolean;

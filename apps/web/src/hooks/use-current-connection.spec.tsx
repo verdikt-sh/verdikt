@@ -43,6 +43,7 @@ vi.mock("~/lib/host", async () => {
           fastMode: false,
           notifyReplyFinished: true,
           notifyNeedsYou: true,
+          notifyFlows: true,
           notifyComments: true,
           notifyStorage: true,
           notificationSound: true,

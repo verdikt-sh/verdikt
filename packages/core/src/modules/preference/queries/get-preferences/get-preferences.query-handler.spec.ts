@@ -43,6 +43,7 @@ describe("GetPreferencesQueryHandler", () => {
       fastMode: false,
       notifyReplyFinished: true,
       notifyNeedsYou: true,
+      notifyFlows: true,
       notifyComments: true,
       notifyStorage: true,
       notificationSound: true,
@@ -64,6 +65,7 @@ describe("GetPreferencesQueryHandler", () => {
     await preferences.set("fastMode", true);
     await preferences.set("notifyReplyFinished", false);
     await preferences.set("notifyNeedsYou", false);
+    await preferences.set("notifyFlows", false);
     await preferences.set("notifyComments", false);
     await preferences.set("notifyStorage", false);
     await preferences.set("notificationSound", false);
@@ -83,6 +85,7 @@ describe("GetPreferencesQueryHandler", () => {
       fastMode: true,
       notifyReplyFinished: false,
       notifyNeedsYou: false,
+      notifyFlows: false,
       notifyComments: false,
       notifyStorage: false,
       notificationSound: false,

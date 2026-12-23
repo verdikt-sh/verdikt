@@ -55,6 +55,7 @@ import type {
   FlowRunView,
   FlowStepOf,
   OutputRefresher,
+  PlayedStep,
   RunStepInput,
   StepsOfRunView,
   TaskRunView,
@@ -337,6 +338,14 @@ export class FlowService implements OnApplicationBootstrap {
     return this.reads.trailOf(input);
   }
 
+  public waitsOnFailedStep(runId: string): Promise<boolean> {
+    return this.reads.waitsOnFailedStep(runId);
+  }
+
+  public itemLabelOf(played: PlayedStep): Promise<string | null> {
+    return this.reads.itemLabelOf(played);
+  }
+
   public enterOutput(input: EnterOutputInput): Promise<boolean> {
     return this.stepOutputs.entered(input);
   }
@@ -397,17 +406,12 @@ export class FlowService implements OnApplicationBootstrap {
     return this.queued(input.runId, () => this.variantSteps.merged(input));
   }
 
-  public async stepOf(
-    sessionId: string,
-    seq: number,
-  ): Promise<FlowStepOf | null> {
-    const run = await this.runs.bySessionId(sessionId);
-    return run === null ? null : this.views.stepOf(run, seq);
+  public stepOf(sessionId: string, seq: number): Promise<FlowStepOf | null> {
+    return this.reads.stepOf(sessionId, seq);
   }
 
-  public async movedOnFrom(sessionId: string): Promise<boolean> {
-    const run = await this.runs.bySessionId(sessionId);
-    return run?.movedOnFrom(sessionId) === true;
+  public movedOnFrom(sessionId: string): Promise<boolean> {
+    return this.reads.movedOnFrom(sessionId);
   }
 
   public async next({

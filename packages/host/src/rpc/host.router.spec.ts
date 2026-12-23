@@ -235,6 +235,7 @@ describe("host router over a message port", () => {
       fastMode: false,
       notifyReplyFinished: true,
       notifyNeedsYou: true,
+      notifyFlows: true,
       notifyComments: true,
       notifyStorage: true,
       notificationSound: true,

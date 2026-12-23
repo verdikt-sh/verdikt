@@ -6,6 +6,7 @@ import { FakeNotifierAdapter } from "@repo/core/modules/notification/adapters/no
 import type {
   Notification,
   NotificationPermission,
+  NotificationScope,
   NotifierPort,
 } from "@repo/core/modules/notification/adapters/notifier/notifier.port";
 import { describe, expect, it } from "vitest";
@@ -14,7 +15,7 @@ interface Notifier {
   port: NotifierPort;
   shown: () => readonly Notification[];
   settingsOpened: () => number;
-  sessionsCleared: () => readonly string[];
+  cleared: () => readonly NotificationScope[];
   willAnswerTest: (permission: NotificationPermission) => void;
 }
 
@@ -23,7 +24,7 @@ function delegated(): Notifier {
   let known: NotificationPermission = "unknown";
   let answer: NotificationPermission = "allowed";
   let opened = 0;
-  const cleared: string[] = [];
+  const cleared: NotificationScope[] = [];
   const delegates: NotifierDelegates = {
     notify: (notification) => {
       shown.push(notification);
@@ -37,8 +38,8 @@ function delegated(): Notifier {
       opened += 1;
       return Promise.resolve();
     },
-    clearSession: (sessionId) => {
-      cleared.push(sessionId);
+    clear: (scope) => {
+      cleared.push(scope);
       return Promise.resolve();
     },
     permission: () => known,
@@ -47,7 +48,7 @@ function delegated(): Notifier {
     port: new DelegatedNotifierAdapter(delegates),
     shown: () => shown,
     settingsOpened: () => opened,
-    sessionsCleared: () => cleared,
+    cleared: () => cleared,
     willAnswerTest: (permission) => {
       answer = permission;
     },
@@ -60,7 +61,7 @@ function fake(): Notifier {
     port,
     shown: () => port.notified,
     settingsOpened: () => port.settingsOpened,
-    sessionsCleared: () => port.sessionsCleared,
+    cleared: () => port.cleared,
     willAnswerTest: (permission) => port.answerTestWith(permission),
   };
 }
@@ -109,11 +110,17 @@ describe.each([
     expect(settingsOpened()).toBe(2);
   });
 
-  it("hands on each session whose notifications to clear", async () => {
-    const { port, sessionsCleared } = make();
+  it("hands on each scope whose notifications to clear", async () => {
+    const { port, cleared } = make();
+    const scopes: NotificationScope[] = [
+      { kind: "session", sessionId: "0190a3c2-7b1e-7c00-9000-000000000001" },
+      { kind: "notification", id: "needs-you:run:2" },
+    ];
 
-    await port.clearSession("0190a3c2-7b1e-7c00-9000-000000000001");
+    for (const scope of scopes) {
+      await port.clear(scope);
+    }
 
-    expect(sessionsCleared()).toEqual(["0190a3c2-7b1e-7c00-9000-000000000001"]);
+    expect(cleared()).toEqual(scopes);
   });
 });

@@ -28,6 +28,30 @@ const FINAL = `steps:
     id: tell
 `;
 
+const TRY = `version: 2
+steps:
+  - skill: implement
+    id: try
+    foreach: |
+      careful
+      terse
+  - choose: \${{ steps.try.outputs }}
+    id: pick
+    ask: Which one goes on?
+`;
+
+const EACH = `inputs:
+  variants:
+    type: list
+    default: |
+      careful
+      terse
+steps:
+  - flow: /final
+    id: try
+    foreach: \${{ inputs.variants }}
+`;
+
 describe("FlowRunReadService", () => {
   let bed: FlowBed;
   let reads: FlowRunReadService;
@@ -77,15 +101,19 @@ describe("FlowRunReadService", () => {
     return found;
   }
 
-  async function playingChild() {
+  async function launch(prompt: string): Promise<void> {
     await createFlowTask(bed, {
       inputs: null,
       from: "base",
       orgId: null,
       id: TASK_ID,
-      prompt: "/ship v2",
+      prompt,
       session: firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),
     });
+  }
+
+  async function playingChild() {
+    await launch("/ship v2");
     const parent = await scriptStarted("scripts/check.sh");
     await bed.module.get(FlowService).scriptStepEnded({
       runId: parent.runId,
@@ -163,5 +191,68 @@ describe("FlowRunReadService", () => {
     await expect(reads.trailOf({ runId: parentId, seq: 0 })).resolves.toEqual(
       [],
     );
+  });
+
+  it("names the variant a session plays", async () => {
+    bed.skillDisk.put(`${FLOW_BED_ROOT}/.claude/skills`, [
+      { folder: "implement", text: "" },
+    ]);
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "try", text: TRY },
+    ]);
+    await launch("/try v2");
+    const sessionId = await vi.waitFor(async () => {
+      const [run] = await reads.taskRuns([TASK_ID]);
+      const target = run?.steps.find(
+        ({ item }) => item?.label === "careful",
+      )?.target;
+      if (target?.kind !== "session") {
+        throw new Error("no session plays the first variant yet");
+      }
+      return target.sessionId;
+    });
+
+    await expect(reads.itemLabelOf({ sessionId })).resolves.toBe("careful");
+    await expect(
+      reads.itemLabelOf({ sessionId: "0190a3c2-7b1e-7c00-9000-0000000000ff" }),
+    ).resolves.toBeNull();
+  });
+
+  it("names the variant a step of a child run plays in", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "each", text: EACH },
+      { name: "final", text: FINAL },
+      { name: "ship", text: SHIP },
+    ]);
+    await launch("/each");
+    const { runId } = await scriptStarted("scripts/tag.sh");
+
+    await expect(reads.itemLabelOf({ runId, seq: 0 })).resolves.toBe("careful");
+  });
+
+  it("names no variant for a step that plays in none", async () => {
+    const { childId } = await playingChild();
+
+    await expect(
+      reads.itemLabelOf({ runId: childId, seq: 0 }),
+    ).resolves.toBeNull();
+  });
+
+  it("says a run waits on its failed step, until the step runs again", async () => {
+    await launch("/ship v2");
+    const { runId } = await scriptStarted("scripts/check.sh");
+    await expect(reads.waitsOnFailedStep(runId)).resolves.toBe(false);
+
+    const flows = bed.module.get(FlowService);
+    await flows.scriptStepEnded({
+      runId,
+      seq: 0,
+      status: "failed",
+      outputs: {},
+    });
+    await expect(reads.waitsOnFailedStep(runId)).resolves.toBe(true);
+
+    await flows.rerunStep({ runId, seq: 0 });
+    await expect(reads.waitsOnFailedStep(runId)).resolves.toBe(false);
   });
 });

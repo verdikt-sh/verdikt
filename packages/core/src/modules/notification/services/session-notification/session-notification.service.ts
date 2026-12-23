@@ -44,7 +44,10 @@ export class SessionNotificationService implements IEventHandler<
 
   public async handle(event: SessionCall | SessionViewedEvent): Promise<void> {
     if (event instanceof SessionViewedEvent) {
-      await this.delivery.clearSession(event.sessionId);
+      await this.delivery.clear({
+        kind: "session",
+        sessionId: event.sessionId,
+      });
       return;
     }
     try {
@@ -68,9 +71,10 @@ export class SessionNotificationService implements IEventHandler<
     ) {
       return;
     }
-    const [session, task, sound] = await Promise.all([
+    const [session, task, variant, sound] = await Promise.all([
       this.sessions.titleOf(event.sessionId),
       this.tasks.titleOf(event.taskId),
+      this.flows.itemLabelOf({ sessionId: event.sessionId }),
       this.delivery.sound(),
     ]);
     const named = {
@@ -78,6 +82,7 @@ export class SessionNotificationService implements IEventHandler<
       sessionId: event.sessionId,
       task: task ?? "",
       session: session ?? UNTITLED_SESSION,
+      variant,
       sound,
     };
     const id = `${event.sessionId}:${uuidV7(this.clock.now())}`;

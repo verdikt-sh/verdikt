@@ -1,6 +1,7 @@
 import type {
   Notification,
   NotificationPermission,
+  NotificationScope,
   NotifierPort,
 } from "@repo/core/modules/notification/adapters/notifier/notifier.port";
 
@@ -9,7 +10,7 @@ export class FakeNotifierAdapter implements NotifierPort {
 
   public settingsOpened = 0;
 
-  public readonly sessionsCleared: string[] = [];
+  public readonly cleared: NotificationScope[] = [];
 
   private known: NotificationPermission = "unknown";
 
@@ -34,8 +35,8 @@ export class FakeNotifierAdapter implements NotifierPort {
     return Promise.resolve();
   }
 
-  public clearSession(sessionId: string): Promise<void> {
-    this.sessionsCleared.push(sessionId);
+  public clear(scope: NotificationScope): Promise<void> {
+    this.cleared.push(scope);
     return Promise.resolve();
   }
 

@@ -12,6 +12,7 @@ export const BANNER_DURATION_MS = 5000;
 const ACTION_LABELS: Record<NotificationKind, string> = {
   "reply-finished": "Open session",
   "needs-you": "Review",
+  "step-failed": "Review",
   comment: "Open thread",
   storage: "Open Storage",
 };

@@ -10,7 +10,7 @@ import {
   HOST_NOTIFICATION_PERMISSION,
   HOST_NOTIFICATION_TESTED,
   HOST_NOTIFY,
-  HOST_CLEAR_SESSION_NOTIFICATIONS,
+  HOST_CLEAR_NOTIFICATIONS,
   HOST_OPEN_NOTIFICATION_SETTINGS,
   HOST_PAGE_GONE,
   HOST_TEST_NOTIFICATION,
@@ -496,11 +496,9 @@ describe("HostSupervisor", () => {
     const shown: unknown[] = [];
     const tests: string[] = [];
     let settingsOpened = 0;
-    const cleared: string[] = [];
+    const cleared: unknown[] = [];
     const supervisor = supervisorWith({});
-    supervisor.onClearSessionNotifications((sessionId) =>
-      cleared.push(sessionId),
-    );
+    supervisor.onClearNotifications((scope) => cleared.push(scope));
     supervisor.onNotify((notification) => shown.push(notification));
     supervisor.onTestNotification((requestId) => tests.push(requestId));
     supervisor.onOpenNotificationSettings(() => {
@@ -528,8 +526,8 @@ describe("HostSupervisor", () => {
     });
     forked[0]?.emit("message", { type: HOST_OPEN_NOTIFICATION_SETTINGS });
     forked[0]?.emit("message", {
-      type: HOST_CLEAR_SESSION_NOTIFICATIONS,
-      sessionId: "0190a6e0-0000-7000-8000-000000000002",
+      type: HOST_CLEAR_NOTIFICATIONS,
+      scope: { kind: "run", runId: "0190a6e0-0000-7000-8000-000000000002" },
     });
     supervisor.notificationTested("t1", "allowed");
     supervisor.notificationPermission("blocked");
@@ -538,7 +536,9 @@ describe("HostSupervisor", () => {
     expect(shown).toEqual([notification]);
     expect(tests).toEqual(["t1"]);
     expect(settingsOpened).toBe(1);
-    expect(cleared).toEqual(["0190a6e0-0000-7000-8000-000000000002"]);
+    expect(cleared).toEqual([
+      { kind: "run", runId: "0190a6e0-0000-7000-8000-000000000002" },
+    ]);
     expect(forked[0]?.postMessage).toHaveBeenCalledWith(
       {
         type: HOST_NOTIFICATION_TESTED,

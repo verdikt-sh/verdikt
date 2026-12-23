@@ -1,6 +1,7 @@
 import type { NotificationKind } from "@repo/sdk/notification";
 import {
   CircleCheck,
+  CircleX,
   Database,
   type LucideIcon,
   MessageSquare,
@@ -13,6 +14,7 @@ export const NOTIFICATION_KIND_ICONS: Record<
 > = {
   "reply-finished": { glyph: CircleCheck, className: "text-success" },
   "needs-you": { glyph: Shield, className: "text-warning" },
+  "step-failed": { glyph: CircleX, className: "text-destructive" },
   comment: { glyph: MessageSquare, className: "text-info" },
   storage: { glyph: Database, className: "text-warning" },
 };

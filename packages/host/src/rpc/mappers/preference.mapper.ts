@@ -24,6 +24,7 @@ export function toPreferences(
     fastMode: preferences.fastMode,
     notifyReplyFinished: preferences.notifyReplyFinished,
     notifyNeedsYou: preferences.notifyNeedsYou,
+    notifyFlows: preferences.notifyFlows,
     notifyComments: preferences.notifyComments,
     notifyStorage: preferences.notifyStorage,
     notificationSound: preferences.notificationSound,

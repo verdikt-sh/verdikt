@@ -5,8 +5,10 @@ import type {
 import {
   type Notification,
   type NotificationPermission,
+  type NotificationScope,
   notificationPermissionSchema,
   notificationSchema,
+  notificationScopeSchema,
 } from "@repo/sdk/notification";
 
 export const HOST_CONNECT = "verdikt:host:connect";
@@ -29,8 +31,7 @@ export const HOST_NOTIFICATION_PERMISSION =
   "verdikt:host:notification-permission";
 export const HOST_OPEN_NOTIFICATION_SETTINGS =
   "verdikt:host:open-notification-settings";
-export const HOST_CLEAR_SESSION_NOTIFICATIONS =
-  "verdikt:host:clear-session-notifications";
+export const HOST_CLEAR_NOTIFICATIONS = "verdikt:host:clear-notifications";
 
 export const HOST_SERVICE = "host";
 
@@ -127,9 +128,9 @@ export type NotificationTestedMessage = {
   permission: NotificationPermission;
 };
 
-export type ClearSessionNotificationsMessage = {
-  type: typeof HOST_CLEAR_SESSION_NOTIFICATIONS;
-  sessionId: string;
+export type ClearNotificationsMessage = {
+  type: typeof HOST_CLEAR_NOTIFICATIONS;
+  scope: NotificationScope;
 };
 
 export type NotificationPermissionMessage = {
@@ -158,7 +159,7 @@ export type HostToParentMessage =
   | NotifyMessage
   | TestNotificationMessage
   | { type: typeof HOST_OPEN_NOTIFICATION_SETTINGS }
-  | ClearSessionNotificationsMessage;
+  | ClearNotificationsMessage;
 
 export function messageType(value: unknown): unknown {
   return typeof value === "object" && value !== null
@@ -243,9 +244,8 @@ export function isHostToParentMessage(
   if (type === HOST_TEST_NOTIFICATION) {
     return isRequestId(field(value, "requestId"));
   }
-  if (type === HOST_CLEAR_SESSION_NOTIFICATIONS) {
-    const sessionId = field(value, "sessionId");
-    return typeof sessionId === "string" && sessionId !== "";
+  if (type === HOST_CLEAR_NOTIFICATIONS) {
+    return notificationScopeSchema.safeParse(field(value, "scope")).success;
   }
   return (
     type === HOST_READY ||

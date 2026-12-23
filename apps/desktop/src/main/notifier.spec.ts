@@ -57,6 +57,10 @@ function notification(overrides: Partial<Notification> = {}): Notification {
   };
 }
 
+function closed(shown: readonly FakeShown[]): number[] {
+  return shown.map((one) => one.close.mock.calls.length);
+}
+
 type WindowState = { focused: boolean; visible: boolean; minimized: boolean };
 
 function setup(
@@ -408,14 +412,125 @@ describe("Notifier", () => {
       notifier.notify(
         notification({ id: "n2", target: sessionTarget(OTHER_SESSION_ID) }),
       );
-      notifier.clearSession(SESSION_ID);
-      notifier.clearSession(SESSION_ID);
+      notifier.clear({ kind: "session", sessionId: SESSION_ID });
+      notifier.clear({ kind: "session", sessionId: SESSION_ID });
       notifier.notify(notification({ id: "n3" }));
 
       expect(shown[0]?.close).toHaveBeenCalledOnce();
       expect(shown[1]?.close).not.toHaveBeenCalled();
       expect(shown).toHaveLength(3);
       expect(notifier.held()).toBe(2);
+    });
+  });
+
+  describe("what a flow no longer waits for", () => {
+    const RUN_ID = "0190a6e0-0000-7000-8000-000000000004";
+    const OTHER_TASK_ID = "0190a6e0-0000-7000-8000-000000000005";
+
+    function ofStep(
+      id: string,
+      { runId = RUN_ID, taskId = TASK_ID } = {},
+    ): Notification {
+      return notification({
+        id,
+        kind: "needs-you",
+        target: { kind: "step", taskId, runId, seq: 2 },
+      });
+    }
+
+    it("clears the one notification named, and no other of its step", () => {
+      const { notifier, shown } = setup();
+      notifier.notify(ofStep("needs-you:2"));
+      notifier.notify(ofStep("run-ended"));
+
+      notifier.clear({ kind: "notification", id: "needs-you:2" });
+
+      expect(closed(shown)).toEqual([1, 0]);
+      expect(notifier.held()).toBe(1);
+    });
+
+    function failure(seq: number, runId = RUN_ID): Notification {
+      return {
+        ...ofStep(`step-failed:${runId}:${seq}`, { runId }),
+        kind: "step-failed",
+      };
+    }
+
+    it("clears the failed steps of a run, and neither its other notifications nor another run's failures", () => {
+      const { notifier, shown } = setup();
+      notifier.notify(failure(2));
+      notifier.notify(ofStep("budget"));
+      notifier.notify(failure(2, OTHER_SESSION_ID));
+
+      notifier.clear({ kind: "failed-steps", runId: RUN_ID });
+
+      expect(closed(shown)).toEqual([1, 0, 0]);
+    });
+
+    it("shows a step that fails again after a retry, even when its first failure was already clicked away", () => {
+      const { notifier, shown } = setup();
+      notifier.notify(failure(2));
+      shown[0]?.emit("click");
+
+      notifier.clear({ kind: "failed-steps", runId: RUN_ID });
+      notifier.notify(failure(2));
+
+      expect(shown).toHaveLength(2);
+    });
+
+    it("never shows a comment twice, though its task was cleared", () => {
+      const { notifier, shown } = setup();
+      const comment = notification({
+        id: "comment",
+        kind: "comment",
+        target: commentTarget("t"),
+      });
+      notifier.notify(comment);
+
+      notifier.clear({ kind: "task", taskId: TASK_ID });
+      notifier.notify(comment);
+
+      expect(shown).toHaveLength(1);
+    });
+
+    it("lets go of the oldest it could clear, once it holds too many of them", () => {
+      const { notifier, shown } = setup();
+      for (let seq = 0; seq < 60; seq += 1) {
+        notifier.notify(failure(seq));
+      }
+
+      notifier.clear({ kind: "run", runId: RUN_ID });
+
+      expect(closed(shown).filter((times) => times === 1)).toHaveLength(50);
+    });
+
+    it("clears every notification of a run, and none of another run", () => {
+      const { notifier, shown } = setup();
+      notifier.notify(ofStep("question"));
+      notifier.notify(ofStep("budget"));
+      notifier.notify(ofStep("other", { runId: OTHER_SESSION_ID }));
+
+      notifier.clear({ kind: "run", runId: RUN_ID });
+
+      expect(closed(shown)).toEqual([1, 1, 0]);
+    });
+
+    it("clears what the steps and sessions of a task show, and keeps its comments and the other tasks", () => {
+      const { notifier, shown } = setup();
+      notifier.notify(ofStep("question"));
+      notifier.notify(notification({ id: "session" }));
+      notifier.notify(
+        notification({
+          id: "comment",
+          kind: "comment",
+          target: commentTarget("t"),
+        }),
+      );
+      notifier.notify(ofStep("other", { taskId: OTHER_TASK_ID }));
+
+      notifier.clear({ kind: "task", taskId: TASK_ID });
+
+      expect(closed(shown)).toEqual([1, 1, 0, 0]);
     });
   });
 

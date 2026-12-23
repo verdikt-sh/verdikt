@@ -1,3 +1,5 @@
+import { Workflow } from "lucide-react";
+
 import {
   useOpenNotificationSettings,
   useSendTestNotification,
@@ -17,26 +19,32 @@ import { notifyFailure, notifySaveRefused } from "~/lib/notify";
 const KIND_ROWS = [
   {
     name: "notifyReplyFinished",
-    kind: "reply-finished",
+    icon: NOTIFICATION_KIND_ICONS["reply-finished"],
     title: "A session finished answering",
     description: "Its agent is done and waits for your next prompt.",
   },
   {
     name: "notifyNeedsYou",
-    kind: "needs-you",
+    icon: NOTIFICATION_KIND_ICONS["needs-you"],
     title: "A session needs you",
     description:
-      "Its agent asks for a permission or an answer, or a flow step waits for your answer or approval.",
+      "Its agent asks for a permission or an answer, a flow step waits for your answer or approval, or a variant reached its budget.",
+  },
+  {
+    name: "notifyFlows",
+    icon: { glyph: Workflow, className: "text-muted-foreground" },
+    title: "A flow fails or finishes",
+    description: "One of its steps failed and waits for you, or its run ended.",
   },
   {
     name: "notifyComments",
-    kind: "comment",
+    icon: NOTIFICATION_KIND_ICONS.comment,
     title: "Someone comments",
     description: "On one of your documents, or in a thread you wrote in.",
   },
   {
     name: "notifyStorage",
-    kind: "storage",
+    icon: NOTIFICATION_KIND_ICONS.storage,
     title: "An organization runs out of storage",
     description: "One you own or administer, when it nears a limit.",
   },
@@ -111,7 +119,7 @@ export function NotificationsContainer({
                 key={row.name}
                 title={row.title}
                 description={row.description}
-                icon={NOTIFICATION_KIND_ICONS[row.kind]}
+                icon={row.icon}
                 checked={preferences.data[row.name]}
                 onCheckedChange={(value) => {
                   savePreference({ name: row.name, value });

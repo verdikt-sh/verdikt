@@ -231,7 +231,7 @@ async function main({
           notify: (notification) => notifications.notify(notification),
           test: () => notifications.test(),
           openSystemSettings: () => notifications.openSystemSettings(),
-          clearSession: (sessionId) => notifications.clearSession(sessionId),
+          clear: (scope) => notifications.clear(scope),
           permission: () => notifications.permission(),
         },
       }),
