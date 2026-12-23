@@ -41,6 +41,7 @@ function definition(...skills: string[]): FlowDefinition {
   return {
     version: 1,
     description: null,
+    title: null,
     model: null,
     effort: null,
     permissions: null,

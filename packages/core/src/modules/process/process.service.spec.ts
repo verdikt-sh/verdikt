@@ -725,6 +725,49 @@ describe("ProcessService", () => {
       port.unkillable.clear();
     });
 
+    it("closes a folder to new launches, but those of the owners set apart, until it is opened", async () => {
+      await boot();
+      const folders = [CWD];
+
+      await expect(
+        service.closeFolders({ folders, apart: ["git"] }),
+      ).resolves.toBe(true);
+      await expect(service.start(INPUT)).rejects.toThrow(
+        "a process cannot start in a folder that is being removed",
+      );
+      const owner = { kind: "git" as const, id: "git" };
+      const read = await service.start({ ...INPUT, owner });
+      await expect(
+        service.closeFolders({ folders, apart: ["git"] }),
+      ).resolves.toBe(true);
+      await expect(service.closeFolders({ folders, apart: [] })).resolves.toBe(
+        false,
+      );
+      await service.reap(read.id);
+      service.openFolders(folders);
+
+      const { id } = await service.start(INPUT);
+      await expect(
+        service.closeFolders({ folders, apart: ["git"] }),
+      ).resolves.toBe(false);
+      await service.reap(id);
+    });
+
+    it("looks again at what it could not confirm gone in a folder before it says the folder is held", async () => {
+      await boot();
+      const { id, pid } = await service.start(INPUT);
+      port.unkillable.add(pid);
+      await service.reap(id);
+      const closure = { folders: [CWD], apart: [] };
+
+      await expect(service.closeFolders(closure)).resolves.toBe(false);
+      port.unkillable.clear();
+      port.remove(pid);
+
+      await expect(service.closeFolders(closure)).resolves.toBe(true);
+      expect(registry.state?.processes).toEqual([]);
+    });
+
     it("says dead for an id it never knew", async () => {
       await boot();
 

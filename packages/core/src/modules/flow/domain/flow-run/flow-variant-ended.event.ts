@@ -12,6 +12,7 @@ export class FlowVariantEndedEvent {
       variantStep: VariantStep;
       start: string | null;
       place: VariantPlace;
+      playedAt: number;
     },
   ) {}
 }

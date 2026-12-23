@@ -38,7 +38,6 @@ type Start = () => Promise<TerminalHandle>;
 type TerminalActions = {
   open(place: string, start: Start): Promise<void>;
   openIfNone(place: string, start: Start): Promise<void>;
-  openWaiting(place: string, start: Start): Promise<void>;
   forgetEnding(place: string): void;
   restore(
     attach: (terminalId: string) => Promise<TerminalHandle>,
@@ -160,15 +159,7 @@ const useTerminalStore = create<TerminalState>()((set, get) => {
     }
   };
 
-  const launch = async ({
-    place,
-    start,
-    keepsRunning,
-  }: {
-    place: string;
-    start: Start;
-    keepsRunning: boolean;
-  }): Promise<void> => {
+  const open = async (place: string, start: Start): Promise<void> => {
     openingAt(place, true);
     endAt(place, undefined);
     try {
@@ -176,14 +167,9 @@ const useTerminalStore = create<TerminalState>()((set, get) => {
       openingAt(place, false);
     } catch (error) {
       openingAt(place, false);
-      if (!keepsRunning || !alreadyRunning(error)) {
-        endAt(place, refusalOf(error));
-      }
+      endAt(place, refusalOf(error));
     }
   };
-
-  const open = (place: string, start: Start): Promise<void> =>
-    launch({ place, start, keepsRunning: false });
 
   return {
     terminals: new Map(
@@ -204,11 +190,6 @@ const useTerminalStore = create<TerminalState>()((set, get) => {
           [...state.terminals.values()].some((entry) => entry.place === place);
         if (!held) {
           await open(place, start);
-        }
-      },
-      async openWaiting(place, start) {
-        if (!get().opening.has(place)) {
-          await launch({ place, start, keepsRunning: true });
         }
       },
       forgetEnding(place) {
@@ -239,10 +220,6 @@ function without(
 
 function isRefusal(code: ExceptionCode | null): code is Refusal {
   return REFUSALS.some((refusal) => refusal === code);
-}
-
-function alreadyRunning(error: unknown): boolean {
-  return exceptionCodeOf(error) === "SESSION.ALREADY_RUNNING";
 }
 
 function refusalOf(error: unknown): TerminalEnding {

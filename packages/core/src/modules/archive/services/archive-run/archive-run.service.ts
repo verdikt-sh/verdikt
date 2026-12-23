@@ -173,7 +173,13 @@ export class ArchiveRunService implements BeforeApplicationShutdown {
       return repoRoot;
     }
     const lanes = await this.worktrees.lanesOfTask(run.taskId);
-    await this.worktrees.removeLanes(lanes.map((lane) => lane.laneId));
+    await this.worktrees.removeLanes(
+      lanes.map((lane) => lane.laneId),
+      repoRoot,
+    );
+    if ((await this.worktrees.lanesOfTask(run.taskId)).length > 0) {
+      return { kind: "failed", failure: "lanes" };
+    }
     const removal = await this.worktrees.remove({
       taskId: run.taskId,
       repoRoot,

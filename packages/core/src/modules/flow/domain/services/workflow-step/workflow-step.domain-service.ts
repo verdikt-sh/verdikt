@@ -23,7 +23,6 @@ import {
   type WorkflowEndSeen,
   type WorkflowOutcome,
   type WorkflowResume,
-  type WorkflowResumeTarget,
   type WorkflowStepCheck,
 } from "@repo/core/modules/flow/domain/flow/workflow-step.types";
 import { FrozenStepDomainService } from "@repo/core/modules/flow/domain/services/frozen-step/frozen-step.domain-service";
@@ -191,21 +190,12 @@ export class WorkflowStepDomainService {
 
   public resumeOf(
     steps: readonly StepRunEntity[],
-    target: WorkflowResumeTarget,
+    restarted: string,
   ): WorkflowResume | null {
-    const earlier =
-      target.kind === "retry"
-        ? steps.find(({ seq }) => seq === target.seq)
-        : steps.findLast(
-            (step) =>
-              step.stepId === target.stepId &&
-              step.item === null &&
-              step.workflowRunId !== null &&
-              step.sessionId !== null,
-          );
-    const sessionId = earlier?.sessionId ?? null;
-    const runId = earlier?.workflowRunId ?? null;
-    return sessionId === null || runId === null ? null : { sessionId, runId };
+    const last = steps.findLast(
+      ({ stepId, item }) => stepId === restarted && item === null,
+    );
+    return last?.workflowRun ?? null;
   }
 
   public conversationOf(resume: WorkflowResume | null): StepConversation {
@@ -227,10 +217,10 @@ export class WorkflowStepDomainService {
       return { kind: "running" };
     }
     if (end.kind === "running") {
-      return { kind: "failed", reason: `${none}: it still runs.` };
+      return { kind: "late", reason: `${none}: it still runs.` };
     }
     if (end.kind === "unreadable") {
-      return { kind: "failed", reason: `${none}: ${end.reason}.` };
+      return { kind: "late", reason: `${none}: ${end.reason}.` };
     }
     return {
       kind: "failed",

@@ -51,7 +51,7 @@ interface PageOutput {
   onPortClosed: () => void;
   onReleased: () => void;
   refused: number;
-  port: TerminalPort;
+  port: TerminalPort | null;
   pty: Pty;
   screen: PtyScreen;
   exit: PtyExitFrame | null;
@@ -76,6 +76,12 @@ interface ServedChannel {
 
 function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function post({ port }: PageOutput, frame: unknown): void {
+  if (port !== null) {
+    postMessagePortMessage(port, frame);
+  }
 }
 
 export class PtyRunnerService {
@@ -122,7 +128,7 @@ export class PtyRunnerService {
       pty,
       screen,
       exit: null,
-      portOpen: true,
+      portOpen: terminalPort !== null,
       disposed: false,
       released: false,
       unparsed: 0,
@@ -131,7 +137,11 @@ export class PtyRunnerService {
       last: onLastScreen ? new PtyLastScreen(screen, onLastScreen) : null,
     };
     this.flows.open(output);
-    this.connect(output, terminalPort);
+    if (terminalPort === null) {
+      this.apply(this.flows.portClosed(output));
+    } else {
+      this.connect(output, terminalPort);
+    }
     pty.onData((text) => {
       followStatus?.follow(text);
       this.receive(output, text);
@@ -350,7 +360,7 @@ export class PtyRunnerService {
   private takeSnapshot(output: PageOutput): void {
     this.apply(this.flows.hide(output));
     output.snapshot.take(output.tail, (snapshot, held) => {
-      postMessagePortMessage(output.port, { snapshot });
+      post(output, { snapshot });
       this.apply(this.flows.show(output));
       this.resend(output, held);
     });
@@ -373,7 +383,7 @@ export class PtyRunnerService {
   private apply(steps: FlowStep<PageOutput>[]): void {
     for (const { key, chunk, producer, drained, released } of steps) {
       if (chunk !== "") {
-        postMessagePortMessage(key.port, chunk);
+        post(key, chunk);
       }
       if (producer === "pause") {
         key.pty.pause();
@@ -381,10 +391,10 @@ export class PtyRunnerService {
         key.pty.resume();
       }
       if (drained && key.exit !== null) {
-        postMessagePortMessage(key.port, key.exit);
+        post(key, key.exit);
       }
       if (released) {
-        key.port.close();
+        key.port?.close();
         this.release(key);
       }
     }
@@ -395,8 +405,9 @@ export class PtyRunnerService {
     { request, ports }: { request: PtySpawnRequest; ports: unknown[] },
   ): void {
     const { requestId, terminalId } = request;
-    const [terminalPort] = ports;
-    if (!isMessagePortEnd(terminalPort)) {
+    const [sent] = ports;
+    const terminalPort = isMessagePortEnd(sent) ? sent : null;
+    if (request.withPort && terminalPort === null) {
       reply({
         type: "spawn-failed",
         requestId,
@@ -434,7 +445,7 @@ export class PtyRunnerService {
         },
       );
     } catch (error) {
-      terminalPort.close();
+      terminalPort?.close();
       reply({ type: "spawn-failed", requestId, error: describeError(error) });
       return;
     }

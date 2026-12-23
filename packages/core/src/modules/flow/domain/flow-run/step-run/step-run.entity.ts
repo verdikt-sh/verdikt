@@ -10,6 +10,7 @@ import type {
   MergeReport,
   ResolveTarget,
 } from "@repo/core/modules/flow/domain/flow/merge.types";
+import type { WorkflowResume } from "@repo/core/modules/flow/domain/flow/workflow-step.types";
 
 export type StepOutputs = Readonly<Record<string, string>>;
 
@@ -49,7 +50,7 @@ export interface StepRunProps {
   outputs: StepOutputs;
   answer: RecordedAnswer | null;
   notifyFailedAt: Date | null;
-  workflowRunId: string | null;
+  workflowRun: WorkflowResume | null;
   startedAt: Date;
   rerunAt: Date | null;
   endedAt: Date | null;
@@ -112,7 +113,7 @@ export class StepRunEntity extends Entity<StepRunProps> {
         ...this.props,
         sessionId: null,
         notifyFailedAt: null,
-        workflowRunId: null,
+        workflowRun: null,
         keptFrom: this.id,
       },
       createdAt: this.createdAt,
@@ -137,7 +138,7 @@ export class StepRunEntity extends Entity<StepRunProps> {
         outputs: {},
         answer: null,
         notifyFailedAt: null,
-        workflowRunId: null,
+        workflowRun: null,
         startedAt: input.at,
         rerunAt: null,
         endedAt: null,
@@ -295,8 +296,13 @@ export class StepRunEntity extends Entity<StepRunProps> {
     return this.props.notifyFailedAt;
   }
 
+  public get workflowRun(): WorkflowResume | null {
+    return this.props.workflowRun;
+  }
+
   public get workflowRunId(): string | null {
-    return this.props.workflowRunId;
+    const { sessionId, workflowRun } = this.props;
+    return workflowRun?.sessionId === sessionId ? workflowRun.runId : null;
   }
 
   public get startedAt(): Date {
@@ -442,13 +448,19 @@ export class StepRunEntity extends Entity<StepRunProps> {
   }
 
   public runsWorkflow(runId: string, at: Date): void {
-    this.props.workflowRunId = runId;
+    const { sessionId } = this.props;
+    this.props.workflowRun = sessionId === null ? null : { sessionId, runId };
+    this.touch(at);
+  }
+
+  public resumesWorkflow(earlier: WorkflowResume, at: Date): void {
+    this.props.workflowRun = earlier;
     this.touch(at);
   }
 
   public reruns(sessionId: string | null, at: Date): void {
     this.props.rerunAt = at;
-    this.props.workflowRunId = null;
+    this.props.budgetReachedAt = null;
     this.resumes(sessionId, at);
   }
 

@@ -45,6 +45,7 @@ function lane(seq: number, taskId = TASK): LaneWorktreeAggregate {
     seq,
     name: `parts-${String(seq)}`,
     path: `/work/fix.lanes/run-1/parts-${String(seq)}`,
+    state: seq === 2 ? ["state.json"] : [],
     at: STARTED,
   });
 }
@@ -93,6 +94,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         "fatal: invalid reference",
         DONE,
       ]);
+      expect(found?.state).toEqual(["state.json"]);
       expect(found?.createdAt).toEqual(STARTED);
       await expect(lanes.getById("unknown")).resolves.toBeNull();
     });

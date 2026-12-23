@@ -4,7 +4,10 @@ import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.se
 import { FlowAskClosedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-ask-closed.event";
 import { FlowAskOpenedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-ask-opened.event";
 import { FlowRunStoppedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-stopped.event";
-import { FlowService } from "@repo/core/modules/flow/flow.service";
+import {
+  FlowService,
+  type OpenAskView,
+} from "@repo/core/modules/flow/flow.service";
 import {
   ProcessService,
   type StartedProcess,
@@ -14,6 +17,7 @@ import { FrozenScriptGateService } from "@repo/core/modules/script/services/froz
 import type { AnswerAcceptance } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
+import { TaskService } from "@repo/core/modules/task/task.service";
 import {
   WorktreeService,
   type WorktreeSettled,
@@ -26,6 +30,11 @@ export const ASK_ID_VARIABLE = "VERDIKT_ASK_ID";
 
 export const INVALID_ANSWER =
   "Send the answer as JSON with ask and choice, as verdikt flow answer does.";
+
+export const UNKNOWN_ASK = "This question does not exist.";
+
+export const OTHER_ASK =
+  "This script can only answer the question it was started for:";
 
 export const ANSWERED_ASK = "This ask is already answered.";
 
@@ -68,6 +77,16 @@ function parsed(text: string): unknown {
   }
 }
 
+function unknownAsk(open: readonly OpenAskView[]): string {
+  if (open.length === 0) {
+    return `${UNKNOWN_ASK} No question is open.`;
+  }
+  const lines = open.map(({ askId, question }) =>
+    `  ${askId}  ${question.trim().split("\n")[0] ?? ""}`.trimEnd(),
+  );
+  return [`${UNKNOWN_ASK} Open questions:`, ...lines].join("\n");
+}
+
 @EventsHandler(
   FlowAskOpenedEvent,
   FlowAskClosedEvent,
@@ -91,13 +110,17 @@ export class NotifyScriptService
     private readonly sessions: SessionService,
     private readonly processes: ProcessService,
     private readonly interpreters: ScriptInterpreterDomainService,
+    private readonly tasks: TaskService,
   ) {}
 
   public async handle(event: NotifyEvent): Promise<void> {
     if (event instanceof FlowAskOpenedEvent) {
-      const { runId, taskId } = event.props;
+      const { runId, taskId, askId } = event.props;
+      if (this.live.has(askId)) {
+        return;
+      }
       const live: LiveNotify = { runId, taskId, answered: false };
-      this.live.set(event.props.askId, live);
+      this.live.set(askId, live);
       await this.launched(event.props, live);
       return;
     }
@@ -108,6 +131,8 @@ export class NotifyScriptService
     if (event instanceof TaskStateChangedEvent) {
       if (event.state === "off") {
         await this.stopped(event.taskId);
+      } else {
+        await this.flows.openAsksAgain(event.taskId);
       }
       return;
     }
@@ -169,6 +194,10 @@ export class NotifyScriptService
     if (settled === null || !this.isLive(askId, live)) {
       return;
     }
+    if ((await this.tasks.stateOf(ask.taskId)) === "off") {
+      this.live.delete(askId);
+      return;
+    }
     if (settled.kind === "failed") {
       await this.failed(ask, live);
       return;
@@ -199,10 +228,10 @@ export class NotifyScriptService
       });
     } finally {
       channel.close();
-      this.processIds.delete(askId);
-      clearTimeout(this.lingering.get(askId));
-      this.lingering.delete(askId);
-      if (this.isLive(askId, live)) {
+      if ((this.live.get(askId) ?? live) === live) {
+        this.processIds.delete(askId);
+        clearTimeout(this.lingering.get(askId));
+        this.lingering.delete(askId);
         this.live.delete(askId);
       }
     }
@@ -291,12 +320,20 @@ export class NotifyScriptService
   }
 
   private async answered(
-    { runId, seq, askId, script }: Ask,
+    ask: Ask,
     { live, text }: { live: LiveNotify; text: string },
   ): Promise<AnswerAcceptance> {
+    const { runId, seq, askId, script } = ask;
     const answer = answerSchema.safeParse(parsed(text));
-    if (!answer.success || answer.data.ask !== askId) {
+    if (!answer.success) {
       return { accepted: false, refusal: INVALID_ANSWER, reason: "invalid" };
+    }
+    if (answer.data.ask !== askId) {
+      const open = await this.flows.openAsks(ask.taskId);
+      const refusal = open.some((one) => one.askId === answer.data.ask)
+        ? `${OTHER_ASK} ${askId}`
+        : unknownAsk(open);
+      return { accepted: false, refusal, reason: "invalid" };
     }
     const { choice, by, via, note } = answer.data;
     live.answered = true;

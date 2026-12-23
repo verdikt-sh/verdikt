@@ -63,6 +63,11 @@ import { StepOutputDomainService } from "@repo/core/modules/session/domain/servi
 import { WorkflowJournalDomainService } from "@repo/core/modules/session/domain/services/workflow-journal/workflow-journal.domain-service";
 import { GetAgentInstructionQueryHandler } from "@repo/core/modules/session/queries/get-agent-instruction/get-agent-instruction.query-handler";
 import { GetSessionScreenQueryHandler } from "@repo/core/modules/session/queries/get-session-screen/get-session-screen.query-handler";
+import {
+  CONVERSATION_QUEUE_TIMINGS,
+  DEFAULT_CONVERSATION_QUEUE_TIMINGS,
+} from "@repo/core/modules/session/services/conversation-queue/conversation-queue.config";
+import { ConversationQueueService } from "@repo/core/modules/session/services/conversation-queue/conversation-queue.service";
 import { SessionAgentService } from "@repo/core/modules/session/services/session-agent/session-agent.service";
 import { SessionCommandChannelService } from "@repo/core/modules/session/services/session-command-channel/session-command-channel.service";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
@@ -75,6 +80,7 @@ import { SessionEventLogService } from "@repo/core/modules/session/services/sess
 import { SessionHooksService } from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
 import { SessionLaunchService } from "@repo/core/modules/session/services/session-launch/session-launch.service";
 import { SessionPluginsService } from "@repo/core/modules/session/services/session-plugins/session-plugins.service";
+import { SessionProgramService } from "@repo/core/modules/session/services/session-program/session-program.service";
 import { SessionPromptService } from "@repo/core/modules/session/services/session-prompt/session-prompt.service";
 import {
   DEFAULT_REPLY_FINISH_TIMINGS,
@@ -117,6 +123,10 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     {
       provide: REPLY_FINISH_TIMINGS,
       useValue: DEFAULT_REPLY_FINISH_TIMINGS,
+    },
+    {
+      provide: CONVERSATION_QUEUE_TIMINGS,
+      useValue: DEFAULT_CONVERSATION_QUEUE_TIMINGS,
     },
     {
       provide: HOOK_RECEIVER_PORT,
@@ -189,6 +199,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionEventLogService,
     SessionStatusService,
     SessionConversationService,
+    ConversationQueueService,
     SessionTitleService,
     SessionPromptService,
     SessionViewService,
@@ -199,6 +210,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionWorkflowRunService,
     SessionCommandChannelService,
     SessionScreenService,
+    SessionProgramService,
     SessionService,
     CreateSessionCommandHandler,
     RenameSessionCommandHandler,

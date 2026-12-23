@@ -3,6 +3,7 @@ import { MessageChannel } from "node:worker_threads";
 
 import { postMessagePortMessage } from "@orpc/client/message-port";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import {
@@ -10,10 +11,8 @@ import {
   TerminalLimitReachedException,
 } from "@repo/core/modules/terminal/domain/terminal/terminal.exceptions";
 import { OFFERED_TERMINAL_PORT_TIMEOUT_MS } from "@repo/core/modules/terminal/services/offered-terminal-ports/offered-terminal-ports.service";
-import {
-  GONE_TERMINALS_REMEMBERED,
-  TerminalService,
-} from "@repo/core/modules/terminal/terminal.service";
+import { GONE_TERMINALS_REMEMBERED } from "@repo/core/modules/terminal/services/open-terminals/open-terminals.service";
+import type { TerminalService } from "@repo/core/modules/terminal/terminal.service";
 import {
   bootProcessService,
   type ProcessTestBed,
@@ -70,6 +69,7 @@ describe("TerminalService", () => {
       scripts: scripts.service,
       sessions: scripts.module.get(SessionService),
       tasks: scripts.module.get(TaskService),
+      flows: scripts.module.get(FlowService, { strict: false }),
       graceMs: GRACE_MS,
     });
   });
@@ -466,7 +466,8 @@ describe("TerminalService", () => {
     });
     expect(bed.logger.entries).toContainEqual({
       level: "info",
-      message: "page gone, closing every terminal",
+      message:
+        "page gone, closing every terminal but those of running flow steps",
       fields: { context: "terminal" },
     });
   });

@@ -115,6 +115,7 @@ export class FlowSessionStartService {
         {
           ...session,
           prompt: launch.title,
+          taskTitled: launch.taskTitle !== null,
           permissionMode: launch.permissionMode,
         },
         first,

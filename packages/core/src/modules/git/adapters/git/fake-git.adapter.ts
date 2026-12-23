@@ -12,7 +12,7 @@ import {
   type RegisteredWorktree,
   registeredIn,
   removalIn,
-  repositoryRootOf,
+  repositoryIn,
 } from "@repo/core/modules/git/adapters/git/fake-git-repository.mapper";
 import {
   type FakeCommitInput,
@@ -253,7 +253,7 @@ export class FakeGitAdapter implements GitPort {
   public worktrees({
     root,
   }: GitRepositoryInput): Promise<GitWorktreeEntry[] | null> {
-    const repository = this.repositories.get(root) ?? null;
+    const repository = repositoryIn(this.repositories, root);
     if (repository === null) {
       return Promise.resolve(null);
     }
@@ -268,7 +268,7 @@ export class FakeGitAdapter implements GitPort {
       .toSorted((left, right) => left.path.localeCompare(right.path));
     return Promise.resolve([
       {
-        path: root,
+        path: repository.root,
         branch: repository.current,
         main: true,
         locked: null,
@@ -476,7 +476,7 @@ export class FakeGitAdapter implements GitPort {
   }
 
   private repositoryOf(path: string): string | null {
-    return repositoryRootOf(this.repositories, path);
+    return repositoryIn(this.repositories, path)?.root ?? null;
   }
 
   private known(root: string, commit: string): boolean {

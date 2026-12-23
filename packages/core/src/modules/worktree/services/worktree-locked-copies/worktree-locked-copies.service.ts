@@ -133,6 +133,15 @@ export class WorktreeLockedCopiesService {
     });
   }
 
+  public async rewrite({
+    taskId,
+    lockedCopies,
+    folder,
+  }: RewriteLockedCopiesInput): Promise<LockedCopiesWritten | null> {
+    const content = await this.readSafely(lockedCopies);
+    return content === null ? null : this.write({ taskId, content, folder });
+  }
+
   public async leave({
     taskId,
     from,

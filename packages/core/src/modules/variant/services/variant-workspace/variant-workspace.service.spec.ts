@@ -137,6 +137,7 @@ describe("VariantWorkspaceService", () => {
         variantStep: variantStep(),
         start: variants.startCommit(),
         place: CAREFUL,
+        playedAt: 1,
       }),
     );
     await vi.waitFor(() => {
@@ -145,6 +146,148 @@ describe("VariantWorkspaceService", () => {
     await keep(CAREFUL);
 
     expect(bed.git.filesOf(worktree).get("careful.ts")).toBe("c\n");
+  });
+
+  it("finishes a reset the app stopped in the middle of, without rewriting the variant it had kept", async () => {
+    await start();
+    await play(CAREFUL, {
+      file: "careful.ts",
+      text: "c\n",
+      plan: "careful plan\n",
+    });
+    const git = bed.module.get(GitService);
+    const ref = `${REFS}/careful`;
+    const keptCommit = await git.commitOf({ root: worktree, revision: ref });
+    await git.setRef({
+      root: worktree,
+      ref: `${REFS}/start.reset.careful/1`,
+      commit: keptCommit ?? "",
+    });
+    bed.git.filesOf(worktree).set("half.ts", "half reset\n");
+
+    await play(CAREFUL, {
+      file: "app.ts",
+      text: "half reset\n",
+      plan: "half reset\n",
+    });
+
+    await expect(git.commitOf({ root: worktree, revision: ref })).resolves.toBe(
+      keptCommit,
+    );
+    expect([...bed.git.filesOf(worktree)]).toEqual([["app.ts", "start\n"]]);
+    expect(disk.read(`${documents}/plan.md`)).toBe("the plan\n");
+    expect(
+      disk.read(`${worktree}/.verdikt/runs/r1/try/careful/documents/plan.md`),
+    ).toBe("careful plan\n");
+    const [left = "", ...others] = bed.git
+      .refsOf(worktree)
+      .filter((one) => one.startsWith(`${REFS}/start.left.careful/`));
+    expect(others).toEqual([]);
+    expect(bed.git.refsOf(worktree)).toEqual([ref, `${REFS}/start`, left]);
+    const blob = await git.treeFile({
+      root: worktree,
+      commit: (await git.commitOf({ root: worktree, revision: left })) ?? "",
+      path: "half.ts",
+      maxBytes: 1024,
+    });
+    expect(new TextDecoder().decode(blob?.bytes ?? new Uint8Array())).toBe(
+      "half reset\n",
+    );
+  });
+
+  it("marks the worktree as being reset while it resets it, and keeps the mark when the reset fails, so nothing kept is written again", async () => {
+    await start();
+    const git = bed.module.get(GitService);
+    vi.spyOn(git, "resetHead").mockResolvedValueOnce(false);
+
+    await play(CAREFUL, { file: "c.ts", text: "c\n", plan: "p\n" });
+
+    expect(setAside).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        outcome: expect.objectContaining({ kind: "failed" }),
+      }),
+    );
+    expect(bed.git.refsOf(worktree)).toContain(`${REFS}/start.reset.careful/1`);
+    const ref = `${REFS}/careful`;
+    const keptCommit = await git.commitOf({ root: worktree, revision: ref });
+
+    await play(CAREFUL, { file: "half.ts", text: "half\n", plan: "half\n" });
+
+    await expect(git.commitOf({ root: worktree, revision: ref })).resolves.toBe(
+      keptCommit,
+    );
+    expect(bed.git.refsOf(worktree)).not.toContain(
+      `${REFS}/start.reset.careful/1`,
+    );
+  });
+
+  it("sets aside what a variant wrote when it ran again, whatever mark an earlier play left", async () => {
+    await start();
+    const git = bed.module.get(GitService);
+    vi.spyOn(git, "resetHead").mockResolvedValueOnce(false);
+    await play(CAREFUL, { file: "c.ts", text: "first\n", plan: "p\n" });
+    const firstCommit = await git.commitOf({
+      root: worktree,
+      revision: `${REFS}/careful`,
+    });
+
+    await play(CAREFUL, {
+      file: "c.ts",
+      text: "again\n",
+      plan: "p\n",
+      playedAt: 2,
+    });
+
+    await expect(
+      git.commitOf({ root: worktree, revision: `${REFS}/careful` }),
+    ).resolves.not.toBe(firstCommit);
+    expect(
+      disk.read(`${worktree}/.verdikt/runs/r1/try/careful/files/c.ts`),
+    ).toBe("again\n");
+    expect(bed.git.refsOf(worktree)).toEqual([
+      `${REFS}/careful`,
+      `${REFS}/start`,
+    ]);
+  });
+
+  it("says in the log, with the run, that the mark of a reset stays when git cannot delete it", async () => {
+    await start();
+    vi.spyOn(bed.module.get(GitService), "deleteRefs").mockResolvedValue(false);
+
+    await play(CAREFUL, { file: "c.ts", text: "c\n", plan: "p\n" });
+
+    expect(setAside).toHaveBeenLastCalledWith(
+      expect.objectContaining({ outcome: { kind: "set-aside" } }),
+    );
+    expect(bed.logger.entries).toContainEqual(
+      expect.objectContaining({
+        message: "the reset marker of a variant stayed",
+        fields: expect.objectContaining({ runId: RUN_ID }),
+      }),
+    );
+  });
+
+  it("fails the start of the variants when the worktree cannot be waited for, and logs the run", async () => {
+    vi.spyOn(bed.module.get(WorktreeService), "settled").mockRejectedValueOnce(
+      new Error("gone"),
+    );
+
+    await start();
+
+    expect(ready).toHaveBeenCalledWith({
+      runId: RUN_ID,
+      seq: 1,
+      outcome: {
+        kind: "failed",
+        reason: "The variant workspace could not be prepared.",
+      },
+    });
+    expect(bed.logger.entries).toContainEqual(
+      expect.objectContaining({
+        message: "a variant workspace step failed",
+        fields: expect.objectContaining({ runId: RUN_ID, seq: 1 }),
+      }),
+    );
   });
 
   it("keeps the winner: merges its changes, brings back its documents and state, and files the loser's away", async () => {

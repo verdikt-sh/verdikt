@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- the flow facade crossed 500 lines when the beta bundle joined openAsks (#497) to the lifecycle stack (#512); splitting the facade waits for its own design */
 import {
   Inject,
   Injectable,
@@ -19,10 +20,7 @@ import type {
   VariantSetAside,
   VariantsReady,
 } from "@repo/core/modules/flow/domain/flow/variant.types";
-import {
-  FlowExpansionDomainService,
-  type StepAddition,
-} from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
+import type { StepAddition } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { StepDoneMarkerVO } from "@repo/core/modules/flow/domain/step-done-marker/step-done-marker.vo";
 import {
   FlowCatalogService,
@@ -41,6 +39,7 @@ import {
   type NewFlowTarget,
   type NewFlowTargetInput,
 } from "@repo/core/modules/flow/services/flow-new/flow-new.service";
+import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
 import {
   type FlowRunChange,
   FlowRunNoticeService,
@@ -49,13 +48,19 @@ import {
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowRunReadService } from "@repo/core/modules/flow/services/flow-run-read/flow-run-read.service";
 import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
-import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
+import {
+  FlowRunStopService,
+  type ScriptStop,
+  type LaneSteps,
+} from "@repo/core/modules/flow/services/flow-run-stop/flow-run-stop.service";
 import type {
   FlowRunStepRead,
   FlowRunView,
   FlowStepOf,
+  OpenAskView,
   OutputRefresher,
   PlayedStep,
+  RunningStep,
   RunStepInput,
   StepsOfRunView,
   TaskRunView,
@@ -114,6 +119,7 @@ import {
   SessionService,
 } from "@repo/core/modules/session/session.service";
 
+export { LANE_GONE } from "@repo/core/modules/flow/domain/flow/lane-failure.catalog";
 export type {
   KeepRule,
   LaneFailure,
@@ -148,6 +154,7 @@ export type {
   FlowRunStepView,
   FlowRunView,
   FlowStepOf,
+  OpenAskView,
   OutputRefresher,
   TaskRunStepView,
   TaskRunView,
@@ -190,17 +197,17 @@ export class FlowService implements OnApplicationBootstrap {
   public constructor(
     @Inject(FLOW_RUN_REPOSITORY) private readonly runs: FlowRunRepositoryPort,
     private readonly sessions: SessionService,
-    private readonly expansion: FlowExpansionDomainService,
+    private readonly launches: FlowLaunchService,
     private readonly notice: FlowRunNoticeService,
     private readonly catalog: FlowCatalogService,
     private readonly recovery: FlowRunRecoveryService,
-    private readonly launches: FlowLaunchService,
     private readonly scriptSteps: FlowScriptStepService,
     private readonly startCheck: FlowStartCheckService,
     private readonly queue: FlowRunQueueService,
     private readonly stepOutputs: FlowStepOutputService,
     private readonly suggesters: FlowSuggestService,
-    private readonly views: FlowRunViewService,
+    private readonly control: FlowRunControlService,
+    private readonly stops: FlowRunStopService,
     private readonly reads: FlowRunReadService,
     private readonly answers: FlowStepAnswerService,
     private readonly newFlows: FlowNewService,
@@ -215,6 +222,14 @@ export class FlowService implements OnApplicationBootstrap {
     this.logger = logging.child({ context: "flow" });
   }
 
+  public endLaneSessions(lanes: LaneSteps): Promise<void> {
+    return this.stops.laneSessionsEnded(lanes);
+  }
+
+  public async isOver(runId: string): Promise<boolean> {
+    return (await this.runs.getById(runId))?.isOver() ?? true;
+  }
+
   public async onApplicationBootstrap(): Promise<void> {
     await this.runs.hideStoredSecrets().catch((error: unknown) => {
       this.logger.warn("the secret values of older flow runs stay stored", {
@@ -222,13 +237,7 @@ export class FlowService implements OnApplicationBootstrap {
       });
     });
     for (const runId of await this.recovery.unfinished()) {
-      const changed = await this.queued(runId, () =>
-        this.recovery.recovered(runId),
-      );
-      for (const sessionId of changed) {
-        this.notice.changed(sessionId);
-      }
-      await this.variantSteps.resent(runId);
+      await this.recovery.recovered(runId);
     }
   }
 
@@ -265,7 +274,7 @@ export class FlowService implements OnApplicationBootstrap {
   }
 
   public stepAddition(): StepAddition {
-    return this.expansion.addition();
+    return this.launches.addition();
   }
 
   public stepTestOf(target: StepTestTarget): Promise<StepTestPlan | null> {
@@ -315,15 +324,26 @@ export class FlowService implements OnApplicationBootstrap {
     return this.reads.taskRuns(taskIds);
   }
 
+  public openAsks(taskId: string): Promise<OpenAskView[]> {
+    return this.reads.openAsks(taskId);
+  }
+
   public stepsOfRun(runId: string): Promise<StepsOfRunView | null> {
     return this.reads.stepsOfRun(runId);
   }
 
-  public async refresher(
+  public refresher(
     input: RunStepInput & { key: string },
   ): Promise<OutputRefresher | null> {
-    const run = await this.runs.getById(input.runId);
-    return run === null ? null : this.views.refresher(run, input);
+    return this.reads.refresher(input);
+  }
+
+  public stopRunsOf(taskId: string): Promise<void> {
+    return this.control.stopRunsOf(taskId);
+  }
+
+  public stopsScriptsWith(stop: ScriptStop): void {
+    this.stops.stopsScriptsWith(stop);
   }
 
   public runStep(input: RunStepInput): Promise<FlowRunStepRead | null> {
@@ -370,6 +390,10 @@ export class FlowService implements OnApplicationBootstrap {
     return this.suggesters.trust(input);
   }
 
+  public openAsksAgain(taskId: string): Promise<void> {
+    return this.answers.openedAgain(taskId);
+  }
+
   public relayAnswer(input: RelayedAnswerInput): Promise<RelayOutcome> {
     return this.answers.relayed(input);
   }
@@ -386,9 +410,13 @@ export class FlowService implements OnApplicationBootstrap {
     return this.failures.failed(input);
   }
 
+  public sessionTurnedOff(sessionId: string): Promise<void> {
+    return this.failures.sessionEnded(sessionId, null);
+  }
+
   public variantsReady(
     input: VariantOutcomeInput<VariantsReady>,
-  ): Promise<void> {
+  ): Promise<boolean> {
     return this.queued(input.runId, () => this.variantSteps.ready(input));
   }
 
@@ -412,6 +440,10 @@ export class FlowService implements OnApplicationBootstrap {
 
   public movedOnFrom(sessionId: string): Promise<boolean> {
     return this.reads.movedOnFrom(sessionId);
+  }
+
+  public stepPlayedBy(sessionId: string): Promise<RunningStep | null> {
+    return this.reads.stepPlayedBy(sessionId);
   }
 
   public async next({

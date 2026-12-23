@@ -1,0 +1,140 @@
+import { homedir } from "node:os";
+
+import { Injectable } from "@nestjs/common";
+import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import { ExceptionBase } from "@repo/core/libs/exceptions/exception.base";
+import { EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
+import type { StartPtyInput } from "@repo/core/modules/pty/pty.service";
+import { ScriptService } from "@repo/core/modules/script/script.service";
+import { SessionService } from "@repo/core/modules/session/session.service";
+import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
+import { TaskService } from "@repo/core/modules/task/task.service";
+import type { OpenTerminalProps } from "@repo/core/modules/terminal/commands/open-terminal/open-terminal.command";
+import type { TerminalProgram } from "@repo/core/modules/terminal/terminal.config";
+
+export interface TerminalPlace extends Pick<
+  StartPtyInput,
+  | "owner"
+  | "command"
+  | "args"
+  | "cwd"
+  | "env"
+  | "onStatusReport"
+  | "onLastScreen"
+> {
+  taskId: string | null;
+}
+
+export interface PlacedTerminal extends Omit<
+  OpenTerminalProps,
+  "cols" | "rows"
+> {
+  signal: AbortSignal;
+  runId: string | null;
+}
+
+export interface PlaceRefusal {
+  expected: boolean;
+  error: unknown;
+}
+
+const PLACE_REFUSALS: ReadonlySet<string> = new Set([
+  EXCEPTION_CODES.TASK_OFF,
+  EXCEPTION_CODES.SCRIPT_LAUNCH_NOT_PASSED,
+]);
+
+const PROGRAM_ARGS: Readonly<Record<TerminalProgram, readonly string[]>> = {
+  claude: [],
+  shell: ["-l"],
+};
+
+@Injectable()
+export class TerminalPlaceService {
+  public constructor(
+    private readonly scripts: ScriptService,
+    private readonly sessions: SessionService,
+    private readonly tasks: TaskService,
+    private readonly shellEnvironment: ShellEnvironmentService,
+  ) {}
+
+  public async startIn<T>(
+    { signal, runId, ...input }: PlacedTerminal,
+    start: (place: TerminalPlace) => Promise<T>,
+  ): Promise<T> {
+    const { program, sessionId } = input;
+    if (sessionId === null) {
+      return start(await this.placeOf(input));
+    }
+    if (program !== "claude") {
+      throw new ArgumentInvalidException("a session runs only claude");
+    }
+    const request = { sessionId, folders: this.tasks, signal, runId };
+    return this.sessions.start(request, async (session) => {
+      const { cwd, env } = await this.scripts.shellPlace({
+        taskId: session.taskId,
+        laneId: session.laneId,
+      });
+      return start({
+        owner: { kind: "session", id: sessionId },
+        command: session.command,
+        args: session.args,
+        cwd,
+        env: { ...env, ...session.env },
+        onStatusReport: (report) => {
+          this.sessions.reported(sessionId, report);
+        },
+        onLastScreen: (screen) => {
+          void this.sessions.keepScreen(sessionId, screen);
+        },
+        taskId: session.taskId,
+      });
+    });
+  }
+
+  public async refusalOf(taskId: string): Promise<PlaceRefusal | null> {
+    try {
+      await this.scripts.shellPlace({ taskId, laneId: null });
+      return null;
+    } catch (error) {
+      return {
+        expected:
+          error instanceof ExceptionBase && PLACE_REFUSALS.has(error.code),
+        error,
+      };
+    }
+  }
+
+  private async placeOf(
+    input: Omit<PlacedTerminal, "signal" | "runId">,
+  ): Promise<TerminalPlace> {
+    const { program, taskId } = input;
+    const args = [...PROGRAM_ARGS[program]];
+    if (taskId === null) {
+      if (program === "shell") {
+        throw new ArgumentInvalidException(
+          "a shell opens only in the worktree of a task",
+        );
+      }
+      return {
+        owner: { kind: "terminal", id: input.terminalId },
+        command: program,
+        args,
+        cwd: input.cwd ?? homedir(),
+        taskId: null,
+      };
+    }
+    const { cwd, env } = await this.scripts.shellPlace({
+      taskId,
+      laneId: null,
+    });
+    return {
+      owner: { kind: "worktree", id: taskId },
+      command:
+        program === "shell" ? this.shellEnvironment.loginShell() : program,
+      args,
+      cwd,
+      env,
+      taskId,
+    };
+  }
+}

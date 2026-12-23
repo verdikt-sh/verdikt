@@ -31,6 +31,7 @@ import { CreateTaskCommand } from "@repo/core/modules/task/commands/create-task/
 import { ListArchivedQuery } from "@repo/core/modules/task/queries/list-archived/list-archived.query";
 import type { ArchivedTask } from "@repo/core/modules/task/queries/list-archived/list-archived.response.dto";
 import { ListTasksQuery } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query";
+import { bootFlows, type FlowBed } from "@repo/core/test-utils/flow-testing";
 import {
   bootScripts,
   reopenScripts,
@@ -103,6 +104,10 @@ export async function bootArchives({
     ...(dialect === undefined ? {} : { dialect }),
   });
   return { ...bed, ...archiveStepsOf(bed) };
+}
+
+export function bootFlowArchives(): Promise<FlowBed> {
+  return bootFlows({ imports: [CoreScriptModule, ...ARCHIVE_IMPORTS] });
 }
 
 export async function reopenArchives(

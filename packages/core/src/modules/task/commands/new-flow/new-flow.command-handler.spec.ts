@@ -115,6 +115,7 @@ describe("NewFlowCommand", () => {
     });
 
     const prompt = await firstPrompt();
+    expect(prompt).toContain(`title: "Fix #\${{ inputs.issue }}"`);
     expect(prompt).toContain(
       `Write it in ~/.verdikt/flows/release.yaml, at ${FAKE_HOME}/.verdikt/flows/release.yaml.`,
     );

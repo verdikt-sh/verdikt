@@ -1,4 +1,10 @@
-import type { SessionState } from "@repo/sdk";
+import type {
+  Session,
+  SessionState,
+  SessionStatus,
+  TerminalSize,
+} from "@repo/sdk";
+import type { TerminalHandle } from "@repo/sdk/terminal-channel";
 import { useParams } from "@tanstack/react-router";
 import { CircleCheck } from "lucide-react";
 import { useEffect, useRef } from "react";
@@ -15,8 +21,7 @@ import { KeptScreen } from "~/features/terminal/components/kept-screen";
 import { LoadedTerminalView } from "~/features/terminal/components/loaded-terminal-view";
 import { endingText } from "~/features/terminal/components/shell-ended";
 import { useStepTrust } from "~/features/terminal/hooks/use-step-trust";
-import { claudeOf } from "~/features/terminal/lib/claude-terminal";
-import { hasKeptXterm } from "~/features/terminal/lib/xterm-keep";
+import { hasKeptXterm, keptGrid } from "~/features/terminal/lib/xterm-keep";
 import {
   type TerminalEnding,
   useShownTerminalId,
@@ -31,19 +36,65 @@ import {
   readSessionWaking,
   useSessionWaking,
 } from "~/hooks/use-session-waking";
+import { openHostTerminal } from "~/lib/host";
 
 const LABEL = "Session";
 
 const CLAUDE_CODE_NEW_LINE = "\u001B\r";
+
+const FIRST_GRID: TerminalSize = { cols: 80, rows: 24 };
+
+function claudeOf(sessionId: string): () => Promise<TerminalHandle> {
+  return async () => {
+    try {
+      return await openHostTerminal({
+        program: "claude",
+        sessionId,
+        taskId: null,
+        cwd: null,
+        ...(keptGrid(sessionId) ?? FIRST_GRID),
+      });
+    } catch (error) {
+      endWaking(sessionId);
+      throw error;
+    }
+  };
+}
+
+function useRetryOnceRunning(
+  sessionId: string,
+  {
+    session,
+    ending,
+  }: { session: Session | undefined; ending: TerminalEnding | undefined },
+): void {
+  const actions = useTerminalActions();
+  const refusedAt = useRef<SessionStatus | undefined>(undefined);
+  const status = session?.state === "on" ? session.status : undefined;
+  const refused =
+    ending?.kind === "refused" && ending.code === "SESSION.ALREADY_RUNNING";
+
+  useEffect(() => {
+    if (!refused || status === undefined) {
+      return;
+    }
+    const before = refusedAt.current;
+    refusedAt.current = status;
+    if (before !== undefined && before !== status) {
+      void actions.open(sessionId, claudeOf(sessionId));
+    }
+  }, [actions, sessionId, status, refused]);
+}
 
 export function SessionTerminalContainer() {
   const { taskId, sessionId } = useParams({
     from: "/_app/tasks/$taskId/sessions/$sessionId",
   });
   const taskList = useTaskList();
-  const state: SessionState | undefined = taskList.data?.tasks
+  const session = taskList.data?.tasks
     .find((task) => task.id === taskId)
-    ?.sessions.find((session) => session.id === sessionId)?.state;
+    ?.sessions.find((one) => one.id === sessionId);
+  const state: SessionState | undefined = session?.state;
   const paths = useOpenPath(taskId);
   const shownId = useShownTerminalId(sessionId);
   const restoring = useTerminalRestoring(sessionId);
@@ -87,6 +138,8 @@ export function SessionTerminalContainer() {
       actions.forgetEnding(sessionId);
     }
   }, [actions, sessionId, endedWhileOff]);
+
+  useRetryOnceRunning(sessionId, { session, ending });
 
   const conversationGone =
     ending?.kind === "refused" &&

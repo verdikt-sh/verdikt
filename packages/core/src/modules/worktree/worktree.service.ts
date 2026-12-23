@@ -28,10 +28,10 @@ import type {
   LaneOutcome,
   LanePlace,
   LaneRequest,
-  LaneRun,
   LaneStep,
   LaneSteps,
   LaneTeardown,
+  RunIsOver,
 } from "@repo/core/modules/worktree/domain/lane-worktree/lane-worktree.types";
 import { BranchNameDomainService } from "@repo/core/modules/worktree/domain/services/branch-name/branch-name.domain-service";
 import {
@@ -371,15 +371,10 @@ export class WorktreeService implements OnApplicationBootstrap {
     return this.lockedCopies.leave(input);
   }
 
-  public async rewriteLockedCopies({
-    taskId,
-    lockedCopies,
-    folder,
-  }: RewriteLockedCopiesInput): Promise<LockedCopiesWritten | null> {
-    const content = await this.lockedCopies.readSafely(lockedCopies);
-    return content === null
-      ? null
-      : this.lockedCopies.write({ taskId, content, folder });
+  public rewriteLockedCopies(
+    input: RewriteLockedCopiesInput,
+  ): Promise<LockedCopiesWritten | null> {
+    return this.lockedCopies.rewrite(input);
   }
 
   public async lockedFolderOf(
@@ -407,16 +402,19 @@ export class WorktreeService implements OnApplicationBootstrap {
     return this.lanes.add(requests);
   }
 
-  public removeLanes(laneIds: readonly string[]): Promise<void> {
-    return this.lanes.remove(laneIds);
-  }
-
-  public removeLanesOfRun(run: LaneRun): Promise<void> {
-    return this.lanes.removeOfRun(run);
+  public removeLanes(
+    laneIds: readonly string[],
+    repoRoot: string | null = null,
+  ): Promise<void> {
+    return this.lanes.remove(laneIds, repoRoot);
   }
 
   public removeLanesOfSteps(steps: LaneSteps): Promise<void> {
     return this.lanes.removeOfSteps(steps);
+  }
+
+  public removeLanesLeft(isOver: RunIsOver): Promise<void> {
+    return this.lanes.removeLeft(isOver);
   }
 
   public lanesOfTask(taskId: string): Promise<LanePlace[]> {

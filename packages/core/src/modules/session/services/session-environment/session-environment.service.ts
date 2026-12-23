@@ -1,10 +1,19 @@
 import { Injectable } from "@nestjs/common";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import type { WorkflowScriptCopy } from "@repo/core/modules/session/domain/session/session.types";
+import { SessionWorkflowRunService } from "@repo/core/modules/session/services/session-workflow-run/session-workflow-run.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
 export interface SessionToolGrant {
   config: string | null;
   env: Record<string, string>;
+  workflowScript: WorkflowScriptCopy | null;
+}
+
+export interface SessionLaunchTools extends Omit<
+  SessionToolGrant,
+  "workflowScript"
+> {
   workflowScript: string | null;
 }
 
@@ -26,14 +35,26 @@ export class SessionEnvironmentService {
   public constructor(
     private readonly shellEnvironment: ShellEnvironmentService,
     private readonly logging: LoggingService,
+    private readonly workflowRuns: SessionWorkflowRunService,
   ) {}
 
   public toolsWith(tools: SessionTools): void {
     this.tools = tools;
   }
 
-  public toolsOf(sessionId: string): Promise<SessionToolGrant | null> {
-    return this.tools.open(sessionId);
+  public async toolsOf(sessionId: string): Promise<SessionLaunchTools | null> {
+    const grant = await this.tools.open(sessionId);
+    if (grant === null) {
+      return null;
+    }
+    const { workflowScript: script, ...tools } = grant;
+    return {
+      ...tools,
+      workflowScript:
+        script === null
+          ? null
+          : await this.workflowRuns.scriptOpened(sessionId, script),
+    };
   }
 
   public give(
@@ -46,6 +67,7 @@ export class SessionEnvironmentService {
 
   public forget(sessionId: string): void {
     this.given.delete(sessionId);
+    void this.workflowRuns.scriptClosed(sessionId);
     void this.tools.close(sessionId).catch((error: unknown) => {
       this.logging.warn("the tools of a session could not be closed", {
         context: "session",

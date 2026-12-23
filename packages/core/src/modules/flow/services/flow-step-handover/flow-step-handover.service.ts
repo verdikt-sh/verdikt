@@ -7,6 +7,7 @@ import {
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
+import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowRunReadService } from "@repo/core/modules/flow/services/flow-run-read/flow-run-read.service";
 import type { FlowRunView } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
@@ -14,7 +15,23 @@ import type {
   NextStepInput,
   ReplyEndedNowInput,
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
-import { FlowWorkflowStepService } from "@repo/core/modules/flow/services/flow-workflow-step/flow-workflow-step.service";
+import { FlowStepFailureService } from "@repo/core/modules/flow/services/flow-step-failure/flow-step-failure.service";
+import {
+  FlowSummaryWaitService,
+  type SummaryCheckTurn,
+} from "@repo/core/modules/flow/services/flow-summary-wait/flow-summary-wait.service";
+import {
+  FlowWorkflowStepService,
+  type WorkflowReplyEnd,
+} from "@repo/core/modules/flow/services/flow-workflow-step/flow-workflow-step.service";
+
+const SUMMARY_NOT_READ = "The end of its workflow could not be read.";
+
+interface SummaryCheck extends SummaryCheckTurn {
+  runId: string;
+  seq: number;
+  sessionId: string;
+}
 
 @Injectable()
 export class FlowStepHandoverService {
@@ -25,6 +42,9 @@ export class FlowStepHandoverService {
     private readonly clock: ClockService,
     private readonly notice: FlowRunNoticeService,
     private readonly workflowSteps: FlowWorkflowStepService,
+    private readonly waits: FlowSummaryWaitService,
+    private readonly queue: FlowRunQueueService,
+    private readonly failures: FlowStepFailureService,
   ) {}
 
   public async next({
@@ -57,18 +77,14 @@ export class FlowStepHandoverService {
       return false;
     }
     if (run.path().snapshotStep(emittedFor)?.kind === "workflow") {
-      const end = await this.workflowSteps.ended({
+      this.waits.over(sessionId);
+      return this.workflowReplyEnded({
         run,
         seq: emittedFor,
         sessionId,
         marker,
+        waited: false,
       });
-      if (end === null) {
-        await this.settled(run, { seq: emittedFor, sessionId, marker: false });
-        return false;
-      }
-      await this.scriptSteps.ended(end);
-      return true;
     }
     const goesOn =
       run.path().snapshotStep(emittedFor)?.transition === "goes-on";
@@ -88,6 +104,7 @@ export class FlowStepHandoverService {
   }
 
   public async workStarted(sessionId: string, seq: number): Promise<boolean> {
+    this.waits.over(sessionId);
     const run = await this.runs.bySessionId(sessionId);
     if (
       run?.runs().stepOf(sessionId)?.seq !== seq ||
@@ -98,6 +115,61 @@ export class FlowStepHandoverService {
     await this.runs.save(run);
     this.notice.changed(sessionId);
     return true;
+  }
+
+  private async workflowReplyEnded(reply: WorkflowReplyEnd): Promise<boolean> {
+    const { run, seq, sessionId } = reply;
+    const outcome = await this.workflowSteps.ended(reply);
+    if (outcome.kind === "running") {
+      await this.settled(run, { seq, sessionId, marker: false });
+      return false;
+    }
+    if (outcome.kind === "late") {
+      this.waits.checksLater(sessionId, (turn) =>
+        this.summaryChecked({ runId: run.id, seq, sessionId, ...turn }),
+      );
+      return true;
+    }
+    this.waits.over(sessionId);
+    await this.scriptSteps.ended(outcome.end);
+    return true;
+  }
+
+  private async summaryChecked({
+    runId,
+    seq,
+    sessionId,
+    token,
+    waited,
+  }: SummaryCheck): Promise<void> {
+    try {
+      await this.queue.queued(runId, async () => {
+        if (!this.waits.isCurrent(sessionId, token)) {
+          return;
+        }
+        const run = await this.runs.bySessionId(sessionId);
+        const step = run?.runs().stepOf(sessionId) ?? null;
+        if (run === null || step?.seq !== seq || step.endedAt !== null) {
+          this.waits.over(sessionId);
+          return;
+        }
+        await this.workflowReplyEnded({
+          run,
+          seq,
+          sessionId,
+          marker: true,
+          waited,
+        });
+      });
+    } catch (error) {
+      this.waits.over(sessionId);
+      await this.failures.failed({
+        runId,
+        seq,
+        reason: SUMMARY_NOT_READ,
+        err: error,
+      });
+    }
   }
 
   private async settled(

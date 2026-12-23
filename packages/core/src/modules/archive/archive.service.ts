@@ -29,6 +29,7 @@ import {
 import { WorktreePresenceService } from "@repo/core/modules/archive/services/worktree-presence/worktree-presence.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { RepoGoneException } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
@@ -61,6 +62,7 @@ export class ArchiveService implements OnApplicationBootstrap {
     private readonly restores: RestoreService,
     private readonly presence: WorktreePresenceService,
     private readonly tasks: TaskService,
+    private readonly flows: FlowService,
     private readonly sessions: SessionService,
     private readonly documents: DocumentService,
     private readonly worktrees: WorktreeService,
@@ -90,6 +92,7 @@ export class ArchiveService implements OnApplicationBootstrap {
       if (await this.tasks.isArchived(taskId)) {
         return;
       }
+      await this.stopFlowRuns(taskId);
       const documentCount = await this.documents.archivableCount(taskId);
       const run = ArchiveRunAggregate.start({
         taskId,
@@ -194,6 +197,20 @@ export class ArchiveService implements OnApplicationBootstrap {
     await this.ready;
     await this.#queue.run(taskId, () => Promise.resolve());
     return this.restores.settled(taskId);
+  }
+
+  private async stopFlowRuns(taskId: string): Promise<void> {
+    try {
+      await this.flows.stopRunsOf(taskId);
+    } catch (error) {
+      this.logger.error(
+        "the flow runs of an archived task could not be stopped",
+        {
+          taskId,
+          err: error,
+        },
+      );
+    }
   }
 
   private async archiveTask(

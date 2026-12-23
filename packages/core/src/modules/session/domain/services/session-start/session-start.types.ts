@@ -12,6 +12,8 @@ export interface LockedFolders {
 export interface SessionStartInput {
   sessionId: string;
   folders?: LockedFolders;
+  signal?: AbortSignal;
+  runId?: string | null;
 }
 
 export const NO_LOCKED_FOLDER: LockedFolders = {
@@ -34,4 +36,5 @@ export interface NewSession extends SessionChoices {
 
 export interface NewSessionInput extends NewSession {
   laneId?: string | null;
+  taskTitled?: boolean;
 }

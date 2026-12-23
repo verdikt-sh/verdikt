@@ -2,6 +2,7 @@ import { dirname, resolve } from "node:path";
 
 import { GitAddFailureClient } from "@repo/core/modules/git/adapters/git/git-add-failure.client";
 import { GitCommitClient } from "@repo/core/modules/git/adapters/git/git-commit.client";
+import { GitDetachedWorktreeClient } from "@repo/core/modules/git/adapters/git/git-detached-worktree.client";
 import {
   GitExecutableClient,
   MAX_BYTES,
@@ -86,6 +87,7 @@ function forceArgsOf(force: GitRemoveInput["force"]): string[] {
 
 export class CliGitAdapter implements GitPort {
   private readonly failures: GitAddFailureClient;
+  private readonly detached: GitDetachedWorktreeClient;
 
   private readonly changes: GitUncommittedClient;
 
@@ -104,6 +106,23 @@ export class CliGitAdapter implements GitPort {
         worktrees: (input) => this.worktrees(input),
         resolves: (input, revision) => this.resolves(input, revision),
       },
+      logger: options.logger,
+    });
+    this.detached = new GitDetachedWorktreeClient({
+      add: ({ git, root, path, commit }) =>
+        this.executable.launched(
+          this.executable.user({
+            invocation: {
+              git,
+              args: ["worktree", "add", "--detach", path, commit],
+              cwd: root,
+            },
+            timeoutMs: ADD_TIMEOUT_MS,
+          }),
+        ),
+      remove: (input) => this.removeWorktree(input),
+      setRef: (input) => this.setRef(input),
+      failures: this.failures,
       logger: options.logger,
     });
     this.changes = new GitUncommittedClient({
@@ -267,29 +286,10 @@ export class CliGitAdapter implements GitPort {
     }
   }
 
-  public async addDetachedWorktree({
-    git,
-    root,
-    path,
-    commit,
-  }: AddDetachedWorktreeInput): Promise<boolean> {
-    const ran = await this.executable.launched(
-      this.executable.user({
-        invocation: {
-          git,
-          args: ["worktree", "add", "--detach", path, commit],
-          cwd: root,
-        },
-        timeoutMs: ADD_TIMEOUT_MS,
-      }),
-    );
-    if (ran !== null && !succeeded(ran)) {
-      this.options.logger.warn("git worktree add --detach failed", {
-        code: ran.exit.code,
-        stderr: text(ran.stderr),
-      });
-    }
-    return ran !== null && succeeded(ran);
+  public addDetachedWorktree(
+    input: AddDetachedWorktreeInput,
+  ): Promise<boolean> {
+    return this.detached.add(input);
   }
 
   public async worktrees({

@@ -3,9 +3,8 @@ import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import { FlowBudgetReachedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-budget-reached.event";
-import { FlowRunStoppedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-stopped.event";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
-import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { LANE_GONE, FlowService } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
@@ -42,7 +41,6 @@ import {
 
 type StepEvent =
   | FlowScriptStepStartedEvent
-  | FlowRunStoppedEvent
   | FlowBudgetReachedEvent
   | TaskStateChangedEvent;
 
@@ -83,7 +81,6 @@ const NOT_RUN = {
 
 @EventsHandler(
   FlowScriptStepStartedEvent,
-  FlowRunStoppedEvent,
   FlowBudgetReachedEvent,
   TaskStateChangedEvent,
 )
@@ -122,6 +119,13 @@ export class StepScriptService
   }
 
   public async onModuleInit(): Promise<void> {
+    this.flows.stopsScriptsWith(async ({ runId, taskId, laneSeqs: seqs }) => {
+      const gone = await Promise.all([
+        this.stop(this.keysOf(taskId).filter((key) => key.startsWith(runId))),
+        this.lanes.close({ runId, taskId, seqs }),
+      ]);
+      return gone.every(Boolean);
+    });
     try {
       const left = await this.runs.findRunning();
       const at = this.clock.now();
@@ -155,13 +159,6 @@ export class StepScriptService
       await this.stop(keys);
       return;
     }
-    if (event instanceof FlowRunStoppedEvent) {
-      const { runId, taskId } = event.props;
-      await this.stop(
-        this.keysOf(taskId).filter((key) => key.startsWith(`${runId}/`)),
-      );
-      return;
-    }
     await this.started(event.props);
   }
 
@@ -171,15 +168,20 @@ export class StepScriptService
     );
   }
 
-  private async stop(keys: readonly string[]): Promise<void> {
-    await Promise.all(
-      keys.map(async (key) => {
-        this.places.leave(key);
-        const ended = this.watch.stop(key);
-        await this.processes.reapOwner({ kind: "flow-step", id: key });
+  private async stop(keys: readonly string[]): Promise<boolean> {
+    const gone = await Promise.all(
+      keys.map(async (id) => {
+        this.places.leave(id);
+        const ended = this.watch.stop(id);
+        const reaped = await this.processes.reapOwner({
+          kind: "flow-step",
+          id,
+        });
         await ended;
+        return !reaped.includes("unconfirmed");
       }),
     );
+    return gone.every(Boolean);
   }
 
   private async started(step: StepStart): Promise<void> {
@@ -200,6 +202,10 @@ export class StepScriptService
       const end = await this.ran(run, step);
       await this.ended(run, end);
     } catch (error) {
+      if (this.watch.stopped(run.id)) {
+        await this.ended(run, { ending: "stopped", ...NOT_RUN });
+        return;
+      }
       this.logger.error("a step script could not run", {
         runId: step.runId,
         seq: step.seq,
@@ -228,6 +234,9 @@ export class StepScriptService
       return { ending: "stopped", ...NOT_RUN };
     }
     const place = await this.lanes.placeFor(step, after.place);
+    if (place === null) {
+      return { ending: "code", ...NOT_RUN, failure: LANE_GONE };
+    }
     const refused = await this.refused(step, place);
     if (refused !== null) {
       return refused;

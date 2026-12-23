@@ -27,7 +27,7 @@ export interface StartPtyInput {
   args: string[];
   cwd: string;
   size: PtySize;
-  terminalPort: TerminalPort;
+  terminalPort: TerminalPort | null;
   onPortClosed: () => void;
   env?: Record<string, string>;
   onStatusReport?: ((report: PtyStatusReport) => void) | undefined;

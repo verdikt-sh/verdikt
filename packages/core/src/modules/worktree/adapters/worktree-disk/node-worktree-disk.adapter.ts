@@ -6,7 +6,6 @@ import {
   open,
   readdir,
   realpath,
-  rm,
   stat,
   unlink,
   writeFile,
@@ -28,6 +27,7 @@ import {
 } from "@repo/core/libs/fs/fs-errors";
 import { KeptDocumentsClient } from "@repo/core/modules/worktree/adapters/worktree-disk/kept-documents.client";
 import { IGNORE_EVERYTHING } from "@repo/core/modules/worktree/adapters/worktree-disk/kept-documents.schema";
+import { LaneFoldersClient } from "@repo/core/modules/worktree/adapters/worktree-disk/lane-folders.client";
 import { TaskFolderNamesClient } from "@repo/core/modules/worktree/adapters/worktree-disk/task-folder-names.client";
 import {
   type FolderPresence,
@@ -53,13 +53,10 @@ import {
   type WorktreeProbeInput,
   type WorktreeResolveInput,
 } from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
-import { LaneFolderDomainService } from "@repo/core/modules/worktree/domain/services/lane-folder/lane-folder.domain-service";
 import {
   type RemovalFacts,
   TASKS_FOLDER,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.types";
-
-const LANE_FOLDERS = new LaneFolderDomainService();
 
 const OPEN_INSIDE =
   constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
@@ -106,6 +103,7 @@ export interface NodeWorktreeDiskOptions {
 
 export class NodeWorktreeDiskAdapter implements WorktreeDiskPort {
   private readonly kept: KeptDocumentsClient;
+  private readonly lanes = new LaneFoldersClient(realOf);
 
   private readonly names = new TaskFolderNamesClient();
 
@@ -315,23 +313,12 @@ export class NodeWorktreeDiskAdapter implements WorktreeDiskPort {
     return entry === "missing" ? "missing" : "present";
   }
 
-  public async removeLaneFolder({
-    taskWorktree,
-    path,
-  }: LaneFolderInput): Promise<LaneFolderRemoval> {
-    const [realPath, realLanesFolder] = await Promise.all([
-      realOf(path),
-      realOf(LANE_FOLDERS.lanesFolderOf(taskWorktree)),
-    ]);
-    if (!LANE_FOLDERS.mayRemove({ path, realPath, realLanesFolder })) {
-      return "refused";
-    }
-    try {
-      await rm(path, { recursive: true, force: true });
-      return "removed";
-    } catch {
-      return "failed";
-    }
+  public removeLaneFolder(input: LaneFolderInput): Promise<LaneFolderRemoval> {
+    return this.lanes.remove(input);
+  }
+
+  public removeFolderIfEmpty(path: string): Promise<boolean> {
+    return this.lanes.removeIfEmpty(path);
   }
 
   public realPath(path: string): Promise<string | null> {

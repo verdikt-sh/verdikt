@@ -1,9 +1,11 @@
 import { join } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
+import { KeyedQueue } from "@repo/core/libs/async/keyed-queue";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
+  type FlowLaunch,
   FlowService,
   type StepTarget,
 } from "@repo/core/modules/flow/flow.service";
@@ -24,10 +26,15 @@ import type { CreateTaskResponseDto } from "@repo/core/modules/task/commands/cre
 import type { NewFlowProps } from "@repo/core/modules/task/commands/new-flow/new-flow.command";
 import type { NewFlowTaskResponseDto } from "@repo/core/modules/task/commands/new-flow/new-flow.response.dto";
 import {
+  PICKED_UP_TASK_REPOSITORY,
+  type PickedUpTaskRepositoryPort,
+} from "@repo/core/modules/task/database/picked-up-task/picked-up-task.repository.port";
+import {
   TASK_REPOSITORY,
   type TaskRepositoryPort,
 } from "@repo/core/modules/task/database/task/task.repository.port";
 import { TaskOrderDomainService } from "@repo/core/modules/task/domain/services/task-order/task-order.domain-service";
+import { TaskTitleDomainService } from "@repo/core/modules/task/domain/services/task-title/task-title.domain-service";
 import {
   flowChangePrompt,
   flowChangeTitle,
@@ -54,11 +61,19 @@ export interface CreateTaskOptions {
   lockedCopies?: LockedCopiesProvider;
 }
 
+interface TaskCreation {
+  props: CreateTaskProps;
+  options: CreateTaskOptions;
+  repo: RepoView;
+  launch: FlowLaunch | null;
+}
+
 interface TaskStart {
   id: string;
   orgId: string | null;
   repo: RepoView;
   title: string;
+  numbered: boolean;
 }
 
 interface StartedTask {
@@ -74,17 +89,23 @@ interface TaskFinish {
   flowStep: StepTarget | null;
 }
 
+const TITLING = "titling";
+
 @Injectable()
 export class TaskCreationService {
   readonly #mapper = new TaskMapper();
+  readonly #titling = new KeyedQueue();
   private readonly logger: LoggerPort;
 
   public constructor(
     @Inject(TASK_REPOSITORY) private readonly tasks: TaskRepositoryPort,
+    @Inject(PICKED_UP_TASK_REPOSITORY)
+    private readonly pickedUp: PickedUpTaskRepositoryPort,
     private readonly repos: RepoService,
     private readonly worktrees: WorktreeService,
     private readonly preferences: PreferenceService,
     private readonly taskOrder: TaskOrderDomainService,
+    private readonly taskTitles: TaskTitleDomainService,
     private readonly clock: ClockService,
     private readonly flows: FlowService,
     private readonly sessions: SessionService,
@@ -107,8 +128,34 @@ export class TaskCreationService {
       from: props.from,
       taskId: null,
     });
+    const creation = { props, options, repo, launch };
+    return (launch?.taskTitle ?? null) === null
+      ? this.createdFrom(creation, () => undefined)
+      : this.inTurn((saved) => this.createdFrom(creation, saved));
+  }
+
+  private async inTurn<T>(work: (saved: () => void) => Promise<T>): Promise<T> {
+    const { made } = await this.#titling.run(TITLING, async () => {
+      const saved = Promise.withResolvers<void>();
+      const running = work(saved.resolve);
+      await Promise.race([saved.promise, running]);
+      return { made: running };
+    });
+    return made;
+  }
+
+  private async createdFrom(
+    { props, options, repo, launch }: TaskCreation,
+    saved: () => void,
+  ): Promise<CreateTaskResponseDto> {
     const prompt = launch?.title ?? props.prompt;
-    const started = await this.started({ ...props, repo, title: prompt });
+    const flowTitle = launch?.taskTitle ?? null;
+    const started = await this.started({
+      ...props,
+      repo,
+      title: flowTitle ?? prompt,
+      numbered: flowTitle !== null,
+    });
     const { task } = started;
     const newSession = { ...props.session, taskId: task.id, prompt };
     const { session, flowStep } =
@@ -125,7 +172,10 @@ export class TaskCreationService {
         prompt,
         ...options,
       },
-      () => this.tasks.save(task),
+      async () => {
+        await this.tasks.save(task);
+        saved();
+      },
     );
     return this.finished(started, { repo, worktree, session, flowStep });
   }
@@ -140,6 +190,7 @@ export class TaskCreationService {
       ...props,
       repo,
       title: flowChangeTitle({ flow: target.name, request: props.request }),
+      numbered: false,
     });
     const { task } = started;
     const session = await this.sessions.create({
@@ -187,6 +238,7 @@ export class TaskCreationService {
       ...props,
       repo,
       title: flowNewTitle({ flow: name, request: props.request }),
+      numbered: false,
     });
     const { task } = started;
     const session = await this.sessions.create({
@@ -305,6 +357,7 @@ export class TaskCreationService {
     orgId,
     repo,
     title,
+    numbered,
   }: TaskStart): Promise<StartedTask> {
     const at = this.clock.now();
     const [ownership, attached, repoRemote] = await Promise.all([
@@ -315,10 +368,21 @@ export class TaskCreationService {
     if ((await this.tasks.getById(id)) !== null) {
       throw new ArgumentInvalidException("a task already has this id");
     }
-    const existing = await this.tasks.findAll();
+    const [existing, pickedUp] = await Promise.all([
+      this.tasks.findAll(),
+      numbered ? this.pickedUp.findAll() : [],
+    ]);
     const task = TaskAggregate.create({
       id,
-      prompt: title,
+      prompt: numbered
+        ? this.taskTitles.free(
+            title,
+            [
+              ...existing,
+              ...pickedUp.filter((known) => !known.isPutDown()),
+            ].map((known) => known.title),
+          )
+        : title,
       repoName: repo.name,
       repoRemote,
       position: this.taskOrder.top(

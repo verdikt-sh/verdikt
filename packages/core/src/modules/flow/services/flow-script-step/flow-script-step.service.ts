@@ -20,6 +20,7 @@ import type {
   StepStart,
   StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { LANE_GONE } from "@repo/core/modules/flow/domain/flow/lane-failure.catalog";
 import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
 import type { WorkflowResume } from "@repo/core/modules/flow/domain/flow/workflow-step.types";
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
@@ -71,11 +72,6 @@ export interface OpenInput {
   from: string | null;
   next: StepRunEntity;
   at: Date;
-  resume?: WorkflowResume | null;
-}
-
-interface SessionOfInput extends Pick<OpenInput, "from" | "next"> {
-  resume: WorkflowResume | null;
 }
 
 const SESSION_NOT_CREATED = "The session of this step could not be created.";
@@ -208,10 +204,14 @@ export class FlowScriptStepService {
     if (run.path().snapshotStep(seq)?.kind !== "workflow") {
       return this.expansion.startOf(run.snapshot, at);
     }
-    const copy = await this.workflowSteps.copyOf({ run, seq });
-    return copy === null
+    const script = await this.workflowSteps.scriptOf({ run, seq });
+    return script === null
       ? null
-      : this.expansion.workflowStartOf(run.snapshot, { ...at, copy, resume });
+      : this.expansion.workflowStartOf(run.snapshot, {
+          ...at,
+          copy: this.sessions.workflowScriptPathOf(script.stepRunId),
+          resume,
+        });
   }
 
   public refusalAt(run: FlowRunAggregate, seq: number): string | null {
@@ -238,13 +238,13 @@ export class FlowScriptStepService {
 
   public async opened(
     run: FlowRunAggregate,
-    { from, next, at, resume }: OpenInput,
+    { from, next, at }: OpenInput,
   ): Promise<void> {
     if (await this.refused(run, { seq: next.seq, at })) {
       return;
     }
     try {
-      await this.sessionOf(run, { from, next, resume: resume ?? null });
+      await this.sessionOf(run, { from, next });
     } catch (error) {
       this.logger.error("the session of a flow step could not be created", {
         runId: run.id,
@@ -265,12 +265,26 @@ export class FlowScriptStepService {
     this.notice.stepStarted(run, { step: next.seq, at });
   }
 
+  public async turnedOff(
+    run: FlowRunAggregate,
+    { seq, sessionId }: { seq: number; sessionId: string },
+  ): Promise<void> {
+    await this.sessions.turn(sessionId, "off").catch((error: unknown) => {
+      this.logger.warn("the session a flow step leaves stays on", {
+        runId: run.id,
+        seq,
+        sessionId,
+        err: error,
+      });
+    });
+  }
+
   public async resumed(
     run: FlowRunAggregate,
     { from, next }: Omit<OpenInput, "at">,
   ): Promise<void> {
     try {
-      await this.sessionOf(run, { from, next, resume: null });
+      await this.sessionOf(run, { from, next });
     } catch (error) {
       await this.suspendedAgain(run, next.seq);
       throw error;
@@ -281,13 +295,18 @@ export class FlowScriptStepService {
 
   private async sessionOf(
     run: FlowRunAggregate,
-    { from, next, resume }: SessionOfInput,
+    { from, next }: Omit<OpenInput, "at">,
   ): Promise<void> {
     const sessionId = next.sessionId;
     if (sessionId === null) {
       return;
     }
-    await this.sessionOpened(run, { from, sessionId, seq: next.seq, resume });
+    await this.sessionOpened(run, {
+      from,
+      sessionId,
+      seq: next.seq,
+      resume: next.workflowRun,
+    });
   }
 
   private async startFailed(
@@ -323,12 +342,7 @@ export class FlowScriptStepService {
   ): Promise<void> {
     await this.runs.save(run);
     if (run.stepAt(seq)?.endedAt !== null) {
-      await this.sessions.turn(from, "off").catch((error: unknown) => {
-        this.logger.warn("the session of a lane that ended stays on", {
-          sessionId: from,
-          err: error,
-        });
-      });
+      await this.turnedOff(run, { seq, sessionId: from });
     }
     this.notice.runChanged(run);
   }
@@ -369,12 +383,15 @@ export class FlowScriptStepService {
     open: SessionOpenInput,
   ): Promise<void> {
     const { from, sessionId, seq } = open;
-    const reason = await this.leftSkillAt(run, seq);
+    const lane = await this.laneAt(run, seq);
+    const reason =
+      lane === null && run.isLaneAt(seq)
+        ? LANE_GONE
+        : await this.leftSkillAt(run, seq);
     if (reason !== null) {
       await this.startFailed(run, { seq, reason, at: this.clock.now() });
       return;
     }
-    const lane = await this.laneAt(run, seq);
     const start = await this.stepStartOf(run, { seq, resume: open.resume });
     if (start === null) {
       await this.startFailed(run, {
@@ -383,6 +400,10 @@ export class FlowScriptStepService {
         at: this.clock.now(),
       });
       return;
+    }
+    const { conversation } = start;
+    if (conversation.kind === "reuse" && conversation.sessionId !== from) {
+      await this.turnedOff(run, { seq, sessionId: conversation.sessionId });
     }
     const step = {
       ...start,

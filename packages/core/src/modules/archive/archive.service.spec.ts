@@ -3,11 +3,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
+import { EventBus, ofType } from "@nestjs/cqrs";
+import { ArchiveTaskCommand } from "@repo/core/modules/archive/commands/archive-task/archive-task.command";
 import {
   ArchiveRunAggregate,
   type ArchiveStep,
 } from "@repo/core/modules/archive/domain/archive-run/archive-run.aggregate";
+import { AwaitArchiveQuery } from "@repo/core/modules/archive/queries/await-archive/await-archive.query";
+import { ArchiveRunService } from "@repo/core/modules/archive/services/archive-run/archive-run.service";
+import { FlowRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-ended.event";
+import { FlowStepFailedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-failed.event";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { PortService } from "@repo/core/modules/port/port.service";
+import { ProcessService } from "@repo/core/modules/process/process.service";
 import { RepoGoneException } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import type { ScriptName } from "@repo/core/modules/script/script.config";
@@ -21,28 +29,44 @@ import {
   type ArchiveReopenedBed,
   bootArchives,
   reopenArchives,
+  bootFlowArchives,
 } from "@repo/core/test-utils/archive-run-testing";
+import {
+  createFlowTask,
+  type FlowBed,
+} from "@repo/core/test-utils/flow-testing";
 import {
   fileDatabase,
   SCRIPT_TEST_WORKTREES,
   scriptTaskId,
+  seedFlowRun,
 } from "@repo/core/test-utils/script-testing";
 import {
   FAKE_GIT,
   FAKE_HEAD,
   firstSessionIdOf,
+  firstSessionOf,
   retryWorktree,
 } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const ROOT = "/code/platform";
 const TASK = scriptTaskId(1);
+const RUN_ID = "0190a3c2-7b1e-7c00-8000-00000000f10e";
 const SLUG = "fix-the-login";
 const WORKTREE = `${SCRIPT_TEST_WORKTREES}/${SLUG}`;
 const TEARDOWN = "#!/bin/sh\ndocker compose down\n";
 const FIRST_PID = 5000;
 const OUTSIDE = "docs/rate-limits.md";
 const TEARDOWN_MS = 200;
+const LANE = {
+  laneId: "lane-1",
+  taskId: TASK,
+  runId: RUN_ID,
+  seq: 2,
+  name: "try-a",
+  path: `${WORKTREE}.lanes/00000000f10e/try-a`,
+};
 const EXITED = { code: 0, signal: null, error: null };
 
 type ScriptView = Awaited<ReturnType<ArchiveBed["views"]["view"]>>;
@@ -129,6 +153,37 @@ describe("ArchiveService", () => {
   function worktreePaths(): string[] {
     return bed.git.worktreesOf(ROOT).map((worktree) => worktree.path);
   }
+
+  it("cancels the unfinished flow run of the task it archives, before its sessions turn off", async () => {
+    await boot();
+    await readyTask();
+    await seedFlowRun(bed.module, { runId: RUN_ID, taskId: TASK });
+    const flows = bed.module.get(FlowService);
+    const turnedOff = vi.spyOn(bed.module.get(TaskService), "archive");
+    const stopped = vi.spyOn(flows, "stopRunsOf");
+
+    await archive();
+
+    await expect(settled()).resolves.toEqual({ outcome: "done" });
+    const [run] = await flows.taskRuns([TASK]);
+    expect(run?.status).toBe("canceled");
+    expect(stopped.mock.invocationCallOrder[0]).toBeLessThan(
+      turnedOff.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  it("archives the task all the same when its flow run cannot be stopped", async () => {
+    await boot();
+    await readyTask();
+    vi.spyOn(bed.module.get(FlowService), "stopRunsOf").mockRejectedValue(
+      new Error("the database is locked"),
+    );
+
+    await archive();
+
+    await expect(settled()).resolves.toEqual({ outcome: "done" });
+    await expect(listedIds()).resolves.toEqual([]);
+  });
 
   it("writes its archive run before the task is archived, answers while teardown runs, then deletes the worktree and keeps the branch", async () => {
     await boot();
@@ -423,6 +478,37 @@ describe("ArchiveService", () => {
       await expect(listedIds()).resolves.toEqual([]);
     },
   );
+
+  it("keeps the worktree of the task while a lane of it stays, and removes both when it is asked again", async () => {
+    await boot();
+    await readyTask();
+    const worktrees = bed.module.get(WorktreeService);
+    vi.spyOn(worktrees, "lanesOfTask")
+      .mockResolvedValueOnce([LANE])
+      .mockResolvedValueOnce([LANE])
+      .mockResolvedValue([]);
+    const removed = vi.spyOn(worktrees, "remove");
+
+    await archive();
+
+    await expect(settled()).resolves.toMatchObject({ outcome: "failed" });
+    expect(removed).not.toHaveBeenCalled();
+    await expect(bed.runs.getById(TASK)).resolves.toMatchObject({
+      failure: "lanes",
+      step: "removal",
+    });
+
+    await bed.module.get(ArchiveRunService).resume(
+      (await bed.runs.getById(TASK)) ??
+        ArchiveRunAggregate.start({
+          taskId: TASK,
+          repoRoot: ROOT,
+          at: new Date(),
+        }),
+    );
+
+    expect(removed).toHaveBeenCalledTimes(1);
+  });
 
   it("fails on a worktree someone else locked, and leaves it", async () => {
     await boot();
@@ -1045,5 +1131,73 @@ describe("ArchiveService after a stop", () => {
       { taskId: TASK, step: "removal", failure: "locked-by-other" },
     ]);
     await expect(reopened.settled(1)).resolves.toEqual({ outcome: "failed" });
+  });
+});
+
+const SHIP = `steps:
+  - skill: implement
+  - skill: review
+`;
+
+describe("ArchiveService, on a task whose flow runs", () => {
+  let bed: FlowBed;
+
+  afterEach(async () => {
+    await bed.module.close();
+  });
+
+  it("archives a task whose flow runs without a word of a failed step or an ended run, though the claude of the step ends", async () => {
+    bed = await bootFlowArchives();
+    bed.skillDisk.put(`${ROOT}/.claude/skills`, [
+      { folder: "implement", text: "" },
+      { folder: "review", text: "" },
+    ]);
+    bed.flowDisk.put(`${ROOT}/.verdikt/flows`, [{ name: "ship", text: SHIP }]);
+    const told: object[] = [];
+    bed.module
+      .get(EventBus)
+      .pipe(ofType(FlowRunEndedEvent, FlowStepFailedEvent))
+      .subscribe((event) => told.push(event));
+    const flows = bed.module.get(FlowService);
+    const sessions = bed.module.get(SessionService);
+    await createFlowTask(bed, {
+      inputs: null,
+      from: "base",
+      orgId: null,
+      id: TASK,
+      prompt: "/ship add a button",
+      session: firstSessionOf(TASK, { model: "opus", effort: "high" }),
+    });
+    await vi.waitFor(async () => {
+      await expect(
+        bed.module.get(WorktreeService).placeOf(TASK),
+      ).resolves.not.toBeNull();
+    });
+    const claude = await sessions.start(
+      { sessionId: firstSessionIdOf(TASK) },
+      () =>
+        bed.module.get(ProcessService).start({
+          owner: { kind: "session", id: firstSessionIdOf(TASK) },
+          command: "claude",
+          args: [],
+          cwd: ROOT,
+          env: {},
+          afterExit: "reap",
+        }),
+    );
+    const ended = claude.exited.then((exit) =>
+      sessions.ended(firstSessionIdOf(TASK), exit),
+    );
+
+    await bed.commands.execute(new ArchiveTaskCommand({ taskId: TASK }));
+
+    await ended;
+    await expect(
+      bed.queries.execute(new AwaitArchiveQuery({ taskId: TASK })),
+    ).resolves.toEqual({ outcome: "done" });
+    expect(told).toEqual([]);
+    const [run] = await flows.taskRuns([TASK]);
+    expect(run?.status).toBe("canceled");
+    expect(run?.steps.map(({ status }) => status)).toEqual(["canceled"]);
   });
 });

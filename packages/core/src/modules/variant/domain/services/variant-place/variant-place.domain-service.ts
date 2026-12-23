@@ -70,6 +70,24 @@ export class VariantPlaceDomainService {
     return this.refOf(step, lane === null ? merge : `${merge}.${lane}`);
   }
 
+  public resetRefs(step: VariantStepPlace, slug: string): string {
+    return this.refOf(step, `${VARIANT_START_FOLDER}.reset.${slug}`);
+  }
+
+  public resetRef(
+    step: VariantStepPlace,
+    { slug, playedAt }: { slug: string; playedAt: number },
+  ): string {
+    return `${this.resetRefs(step, slug)}/${String(playedAt)}`;
+  }
+
+  public resetLeftRef(
+    step: VariantStepPlace,
+    { slug, commit }: { slug: string; commit: string },
+  ): string {
+    return `${this.refOf(step, `${VARIANT_START_FOLDER}.left.${slug}`)}/${commit}`;
+  }
+
   public startFolder(step: VariantStepPlace): string {
     return this.folderOf(step, VARIANT_START_FOLDER);
   }

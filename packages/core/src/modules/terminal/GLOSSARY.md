@@ -1,6 +1,6 @@
 # Terminal
 
-A terminal is how the user reads and talks to a program Verdikt runs for them, such as `claude` or a login shell. `TerminalService` opens, attaches, resizes and closes terminals, and `TerminalAggregate` holds one. The `pty` module starts and stops the program behind it. A task's terminal opens where and with what the script module says, once the task's launch has passed and only while the task is on; the place is asked again once the terminal has started, and a terminal whose task turned off meanwhile is closed. A session's terminal opens with what the session module says to start, in the place of its task, and turns its session off when its program ends, after passing its PTY's last screen for the session to keep (ADR-0113). Closing a session's terminal gives its session no exit, so it never fails, unless the close found its program already ended.
+A terminal is how the user reads and talks to a program Verdikt runs for them, such as `claude` or a login shell. `TerminalService` opens, attaches, resizes and closes terminals, and `TerminalAggregate` holds one. The `pty` module starts and stops the program behind it. A task's terminal opens where and with what the script module says, once the task's launch has passed and only while the task is on; the place is asked again once the terminal has started, and a terminal whose task turned off meanwhile is closed. A session's terminal opens with what the session module says to start, in the place of its task, and turns its session off when its program ends, after passing its PTY's last screen for the session to keep (ADR-0113). `StepTerminalService` starts the session of a flow step in a detached terminal, with no page, once the worktree of its task is ready and its launch has passed, and fails the step through `FlowService.stepFailed` when that session cannot start (ADR-0242). Closing a session's terminal gives its session no exit, so it never fails, unless the close found its program already ended.
 
 ## Language
 
@@ -37,15 +37,19 @@ The whole screen of a terminal, history and the mouse and cursor modes its progr
 _Avoid_: dump, screen dump, serialization
 
 **Detached terminal**:
-A terminal whose page went away without closing it, after a reload or a crash. Its program keeps running and the PTY process keeps its screen until a page attaches to it or its grace period ends; a program that ends meanwhile leaves its final screen until then.
+A terminal no page is attached to: its page went away without closing it, or the host started it for a flow step. Its program keeps running and the PTY process keeps its screen until a page attaches to it, takes it over, or its grace period ends (ADR-0013, ADR-0242).
 _Avoid_: orphan terminal, disconnected terminal, dangling terminal
 
 **Attach**:
 To give a terminal a new terminal port, replacing any it had, which it answers with a snapshot and then the live output, or, if its program ended while it was detached, with its final screen and its exit.
 _Avoid_: reconnect, reopen, rebind
 
+**Take over**:
+To give a page that opens a session the detached terminal its claude already runs in, under the id the page made, instead of starting a second claude (ADR-0242).
+_Avoid_: adopt, claim, steal
+
 **Grace period**:
-How long a detached terminal waits for a page to attach to it before its program is reaped.
+How long a detached terminal waits for a page before its program is reaped. The terminal of a session that plays a flow step has none until that step ends (ADR-0242).
 _Avoid_: linger time, keep-alive
 
 **Gone terminal**:

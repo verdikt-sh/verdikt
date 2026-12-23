@@ -149,6 +149,7 @@ describe("ScriptService", () => {
     const worktrees = bed.module.get(WorktreeService);
     const [lane] = await worktrees.addLanes([
       {
+        state: [],
         taskId: scriptTaskId(1),
         runId: "run-1",
         seq: 1,
@@ -257,6 +258,30 @@ describe("ScriptService", () => {
         { n: 1, stream: "err", text: "done" },
       ],
       next: 2,
+    });
+  });
+
+  it("ends a run whose end cannot be read, instead of leaving it running", async () => {
+    bed = await bootScripts();
+    bed.scripts.write(bed.launchOf(WORKTREE), LAUNCH);
+    const asked = await startTask();
+    vi.spyOn(
+      bed.module.get(ScriptWatchService),
+      "close",
+    ).mockImplementationOnce(() => {
+      throw new Error("the log is gone");
+    });
+
+    await bed.service.approve({
+      taskId: scriptTaskId(1),
+      script: "launch",
+      fingerprint: asked.state.question?.fingerprint ?? "",
+    });
+    await settled(1, ["running"]);
+    bed.processes.exit(FIRST_PID, { code: 0, signal: null, error: null });
+
+    await expect(settled(1, ["failed"])).resolves.toMatchObject({
+      state: { status: "failed", end: { failure: "exit", exitCode: null } },
     });
   });
 
@@ -563,6 +588,15 @@ describe("ScriptService", () => {
       failure: "spawn",
       exitCode: null,
     });
+    expect(bed.logger.entries).toContainEqual(
+      expect.objectContaining({
+        message: "a script could not be started",
+        fields: expect.objectContaining({
+          taskId: scriptTaskId(1),
+          script: "launch",
+        }),
+      }),
+    );
   });
 
   async function trustedRun(): Promise<void> {
@@ -987,8 +1021,23 @@ describe("ScriptService", () => {
       await held.promise;
 
       const stopping = bed.service.stop(scriptTaskId(1));
+      const processes = bed.module.get(ProcessService);
+      const reap = processes.reap.bind(processes);
+      vi.spyOn(processes, "reap").mockImplementationOnce(async (id) => {
+        await reap(id);
+        throw new Error("the tree could not be read");
+      });
       gate.resolve();
       await Promise.all([stopping, trusting]);
+      expect(bed.logger.entries).toContainEqual(
+        expect.objectContaining({
+          message: "a script stopped while it started was not killed",
+          fields: expect.objectContaining({
+            taskId: scriptTaskId(1),
+            script: "launch",
+          }),
+        }),
+      );
 
       const stopped = await bed.views.view(scriptTaskId(1), "launch");
       expect(stopped.state).toMatchObject({

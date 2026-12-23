@@ -1,9 +1,15 @@
-import { isAbsolute, relative, sep } from "node:path";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 import { Injectable } from "@nestjs/common";
 
+const LANE_REFS = "lanes";
+const LAST_LEFT = "last";
 const LANES_SUFFIX = ".lanes";
-const RUN_KEY_LENGTH = 8;
+const RUN_KEY_LENGTH = 12;
+const EARLIER_KEY_LENGTH = 8;
+const HEAD_LENGTH = 12;
+const DOCUMENTS = [".verdikt/tasks", ".verdikt/runs"];
+const GIT_LINK = "gitdir: ";
 const PARENT = "..";
 const SEGMENTS = /[\\/]/u;
 
@@ -11,6 +17,21 @@ export interface LaneFolderInput {
   taskWorktree: string;
   runId: string;
   name: string;
+}
+
+export interface MadeLaneInput {
+  path: string;
+  runId: string;
+  name: string;
+}
+
+export interface LaneRefsInput {
+  laneId: string;
+  taskId: string;
+}
+
+export interface LaneRefInput extends LaneRefsInput {
+  head: string;
 }
 
 export interface LaneFolderRemovalInput {
@@ -26,7 +47,43 @@ export class LaneFolderDomainService {
   }
 
   public laneFolderOf({ taskWorktree, runId, name }: LaneFolderInput): string {
-    return `${this.lanesFolderOf(taskWorktree)}/${runId.slice(0, RUN_KEY_LENGTH)}/${name}`;
+    return `${this.lanesFolderOf(taskWorktree)}/${runId.slice(-RUN_KEY_LENGTH)}/${name}`;
+  }
+
+  public isLaneFolder({ path, runId, name }: MadeLaneInput): boolean {
+    return (
+      isAbsolute(path) &&
+      !path.split(SEGMENTS).includes(PARENT) &&
+      [runId.slice(-RUN_KEY_LENGTH), runId.slice(0, EARLIER_KEY_LENGTH)].some(
+        (key) => path.endsWith(`${LANES_SUFFIX}/${key}/${name}`),
+      )
+    );
+  }
+
+  public foldersAbove(lane: MadeLaneInput): string[] {
+    if (!this.isLaneFolder(lane)) {
+      return [];
+    }
+    const run = dirname(lane.path);
+    return [run, dirname(run)];
+  }
+
+  public leftRefOf({ head, ...lane }: LaneRefInput): string {
+    return `${this.laneRefsOf(lane)}/${head.slice(0, HEAD_LENGTH)}`;
+  }
+
+  public lastLeftRefOf(lane: LaneRefsInput): string {
+    return `${this.laneRefsOf(lane)}/${LAST_LEFT}`;
+  }
+
+  public gitFolderOf(path: string, link: string): string | null {
+    return link.startsWith(GIT_LINK)
+      ? resolve(path, link.slice(GIT_LINK.length).trim())
+      : null;
+  }
+
+  public ignoredKeptOf(state: readonly string[]): string[] {
+    return [...DOCUMENTS, ...state];
   }
 
   public mayRemove({
@@ -49,5 +106,9 @@ export class LaneFolderDomainService {
       inside !== PARENT &&
       !inside.startsWith(`${PARENT}${sep}`)
     );
+  }
+
+  private laneRefsOf({ taskId, laneId }: LaneRefsInput): string {
+    return `refs/verdikt/runs/${taskId}/${LANE_REFS}/${laneId}`;
   }
 }

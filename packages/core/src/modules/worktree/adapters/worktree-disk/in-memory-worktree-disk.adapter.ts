@@ -306,6 +306,13 @@ export class InMemoryWorktreeDiskAdapter implements WorktreeDiskPort {
     return Promise.resolve(there ? "present" : "missing");
   }
 
+  public removeFolderIfEmpty(path: string): Promise<boolean> {
+    const holds = [...this.files.keys(), ...this.madeFolders].some((entry) =>
+      entry.startsWith(`${path}/`),
+    );
+    return Promise.resolve(!holds && this.madeFolders.delete(path));
+  }
+
   public removeLaneFolder({
     taskWorktree,
     path,

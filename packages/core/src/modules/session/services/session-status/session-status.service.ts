@@ -60,6 +60,10 @@ export class SessionStatusService {
     this.logger = logging.child({ context: "session" });
   }
 
+  public moved(): Promise<void> {
+    return this.wake.promise;
+  }
+
   public markedStatusOf(sessionId: string, stored: MarkedStatus): MarkedStatus {
     const { status, markedUnread } = this.lives.get(sessionId) ?? stored;
     return { status, markedUnread };

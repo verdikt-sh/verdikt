@@ -6,6 +6,7 @@ const LATER = new Date("2026-12-21T10:00:05.000Z");
 
 function lane(): LaneWorktreeAggregate {
   return LaneWorktreeAggregate.start({
+    state: [],
     id: "lane-1",
     taskId: "task-1",
     runId: "run-1",

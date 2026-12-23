@@ -37,6 +37,7 @@ export interface SessionTable {
   step_env_json: string | null;
   agent: string | null;
   archived_at: Date | null;
+  first_started_at: Date | null;
   last_active_at: Date;
   created_at: Date;
   updated_at: Date;
@@ -65,6 +66,7 @@ export const SESSION_COLUMNS = {
   lane_id: { kind: "text", nullable: true, optional: true },
   agent: { kind: "text", nullable: true, optional: true },
   archived_at: { kind: "timestamp", nullable: true, optional: true },
+  first_started_at: { kind: "timestamp", nullable: true, optional: true },
   last_active_at: { kind: "timestamp", nullable: false, optional: false },
   created_at: { kind: "timestamp", nullable: false, optional: false },
   updated_at: { kind: "timestamp", nullable: false, optional: false },

@@ -99,11 +99,26 @@ function eventsOf(run: FlowRunAggregate) {
 }
 
 describe("FlowRunAggregate, a variant at its budget", () => {
-  it("ends the running variant as a success without its outputs, records budget-reached, and plays the next one once set aside", () => {
+  it("keeps a script variant running until its script has ended, then ends it as a success without its outputs, and plays the next one once set aside", () => {
     const run = playing();
 
-    const gone = run.budgetReached({
+    const reached = run.budgetReached({
       seq: 1,
+      nextSessionId: null,
+      at: REACHED,
+    });
+
+    expect(reached.kind).toBe("held");
+    expect(run.stepAt(1)?.status).toBe("running");
+    expect(run.variantPhase()).toStrictEqual({ kind: "playing", seq: 0 });
+    expect(
+      run.budgetReached({ seq: 1, nextSessionId: null, at: LATER }).kind,
+    ).toBe("ignored");
+
+    const gone = run.scriptEnded({
+      seq: 1,
+      status: "failed",
+      outputs: {},
       nextSessionId: null,
       at: REACHED,
     });
@@ -126,6 +141,38 @@ describe("FlowRunAggregate, a variant at its budget", () => {
 
     expect(run.currentStep()?.item?.value).toBe("terse");
     expect(run.currentStep()?.budgetReachedAt).toBeNull();
+  });
+
+  it("fails a variant past its budget whose script could not run", () => {
+    const run = playing();
+    run.budgetReached({ seq: 1, nextSessionId: null, at: REACHED });
+
+    run.scriptEnded({
+      seq: 1,
+      status: "error",
+      failure: "The script of this step could not run.",
+      outputs: {},
+      nextSessionId: null,
+      at: REACHED,
+    });
+
+    expect(run.stepAt(1)).toMatchObject({
+      status: "failed",
+      failure: "The script of this step could not run.",
+    });
+  });
+
+  it("forgets the budget reached by a variant the app stopped before its script ended, once that variant runs again", () => {
+    const run = playing();
+    run.budgetReached({ seq: 1, nextSessionId: null, at: REACHED });
+    run.interrupt(REACHED);
+
+    run.rerun({ seq: 1, sessionId: null, laneSessionIds: [], at: REACHED });
+
+    expect(run.stepAt(1)).toMatchObject({
+      status: "running",
+      budgetReachedAt: null,
+    });
   });
 
   it("ignores a budget reached by a variant that already ended", () => {

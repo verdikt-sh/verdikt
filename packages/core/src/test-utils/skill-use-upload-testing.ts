@@ -30,6 +30,7 @@ import {
 import { SKILL_USE_DB } from "@repo/core/modules/skill-use/database/skill-use.tables";
 import { SkillUseLineDomainService } from "@repo/core/modules/skill-use/domain/services/skill-use-line/skill-use-line.domain-service";
 import { SkillUseSharingDomainService } from "@repo/core/modules/skill-use/domain/services/skill-use-sharing/skill-use-sharing.domain-service";
+import { SkillUseBatchService } from "@repo/core/modules/skill-use/services/skill-use-batch/skill-use-batch.service";
 import { SkillUseUploadService } from "@repo/core/modules/skill-use/services/skill-use-upload/skill-use-upload.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
@@ -68,7 +69,9 @@ export async function writeSkillUseScript(
 interface SkillUseSwitches {
   readonly batches: SharedSkillUse[][];
   readonly startBatches: SharedFlowStepStart[][];
+  readonly refusedIds: Set<string>;
   failing: boolean;
+  sessionEnded: boolean;
   refusing: boolean;
   refusingStarts: boolean;
   broken: Error | null;
@@ -97,11 +100,14 @@ class RecordingSkillUseShelf extends FakeSkillUseShelf {
     if (this.switches.broken !== null) {
       return Promise.reject(this.switches.broken);
     }
-    if (this.switches.refusing) {
-      return Promise.resolve(REFUSED);
+    if (this.switches.sessionEnded) {
+      return Promise.resolve({ ok: false, failure: "unauthorized" });
     }
-    return this.switches.failing
-      ? Promise.resolve({ ok: false, failure: "unreachable" })
+    if (this.switches.failing) {
+      return Promise.resolve({ ok: false, failure: "unreachable" });
+    }
+    return this.switches.refusing || this.refuses(uses)
+      ? Promise.resolve(REFUSED)
       : super.append(session, uses);
   }
 
@@ -110,9 +116,13 @@ class RecordingSkillUseShelf extends FakeSkillUseShelf {
     starts: readonly SharedFlowStepStart[],
   ): Promise<SkillUsesAnswer> {
     this.switches.startBatches.push([...starts]);
-    return this.switches.refusingStarts
+    return this.switches.refusingStarts || this.refuses(starts)
       ? Promise.resolve(REFUSED)
       : super.appendFlowStepStarts(session, starts);
+  }
+
+  private refuses(lines: readonly { id: string }[]): boolean {
+    return lines.some(({ id }) => this.switches.refusedIds.has(id));
   }
 }
 
@@ -122,7 +132,9 @@ export class SkillUseServer
 {
   public readonly batches: SharedSkillUse[][] = [];
   public readonly startBatches: SharedFlowStepStart[][] = [];
+  public readonly refusedIds = new Set<string>();
   public failing = false;
+  public sessionEnded = false;
   public refusing = false;
   public refusingStarts = false;
   public broken: Error | null = null;
@@ -184,6 +196,7 @@ export async function bootSkillUseUploads(
       { provide: SyncService, useValue: sync },
       SkillUseLineDomainService,
       SkillUseSharingDomainService,
+      SkillUseBatchService,
       SkillUseUploadService,
     ],
   })
