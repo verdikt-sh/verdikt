@@ -35,6 +35,7 @@ import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-q
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
 import { FlowStartCheckService } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
 import type { ExpandInput } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
+import { TaskScriptsService } from "@repo/core/modules/flow/services/task-scripts/task-scripts.service";
 import { AGENT_DEFAULT_MODEL } from "@repo/core/modules/session/session.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
@@ -70,6 +71,7 @@ export class FlowRunAgainService {
     private readonly agents: StepAgentDomainService,
     private readonly queue: FlowRunQueueService,
     private readonly keys: FlowRunKeyService,
+    private readonly taskScripts: TaskScriptsService,
   ) {}
 
   public async earlier(runId: string): Promise<FlowRunAggregate> {
@@ -166,6 +168,7 @@ export class FlowRunAgainService {
     }
     await this.startCheck.check(launch);
     const { snapshot, start } = this.planOf(run, { flow: launch.flow, ab });
+    await this.taskScripts.bring(run.taskId, snapshot);
     const at = run.startsAgainAt(this.clock.now());
     const next = await this.queue.startsIn(run.taskId, async () => {
       const again = FlowRunAggregate.startAgain({

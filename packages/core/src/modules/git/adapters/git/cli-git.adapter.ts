@@ -409,6 +409,10 @@ export class CliGitAdapter implements GitPort {
     return this.bases.baseRef(input);
   }
 
+  public mergeBase(input: GitBetweenInput): Promise<string | null> {
+    return this.bases.mergeBase(input);
+  }
+
   public remoteRefsFolder(input: GitRepositoryInput): Promise<string | null> {
     return this.bases.remoteRefsFolder(input);
   }

@@ -127,6 +127,7 @@ import { StepWorkService } from "@repo/core/modules/flow/services/step-work/step
 import { SubFlowFreezeService } from "@repo/core/modules/flow/services/sub-flow-freeze/sub-flow-freeze.service";
 import { SubFlowViewService } from "@repo/core/modules/flow/services/sub-flow-view/sub-flow-view.service";
 import { SubFlowService } from "@repo/core/modules/flow/services/sub-flow/sub-flow.service";
+import { TaskScriptsService } from "@repo/core/modules/flow/services/task-scripts/task-scripts.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { CoreMcpServerModule } from "@repo/core/modules/mcp-server/mcp-server.module";
 import { CoreOpenInModule } from "@repo/core/modules/open-in/open-in.module";
@@ -184,6 +185,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     VariantStepDomainService,
     SubFlowDomainService,
     SubFlowFreezeService,
+    TaskScriptsService,
     SubFlowService,
     SubFlowViewService,
     AskedScriptsDomainService,

@@ -108,6 +108,7 @@ function launched(
     steps,
     launch: null,
     skills: null,
+    brought: [],
   };
   const run = FlowRunAggregate.start({
     id: "run-1",

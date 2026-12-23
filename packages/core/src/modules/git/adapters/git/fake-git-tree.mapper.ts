@@ -75,7 +75,10 @@ export function blobIn(
 
 type FakeBases = ReadonlyMap<
   string,
-  { base: Omit<FakeCommitInput, "root"> | null }
+  {
+    base: Omit<FakeCommitInput, "root"> | null;
+    fork: Omit<FakeCommitInput, "root"> | null;
+  }
 >;
 
 function treeAt(
@@ -83,8 +86,15 @@ function treeAt(
   { root, commit }: { root: string; commit: string },
 ): FakeTree | null {
   const repository = repositories.get(root) ?? null;
-  const base = repository?.base ?? { commit: FAKE_HEAD, tree: {} };
-  return repository === null || base.commit !== commit ? null : base.tree;
+  if (repository === null) {
+    return null;
+  }
+  const { base, fork } = repository;
+  return (
+    [base, fork, { commit: FAKE_HEAD, tree: {} }].find(
+      (known) => known?.commit === commit,
+    )?.tree ?? null
+  );
 }
 
 export function filesAt(

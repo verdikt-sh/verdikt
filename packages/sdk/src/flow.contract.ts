@@ -94,6 +94,7 @@ export const flowSummarySchema = z.strictObject({
   launchable: z.boolean(),
   problem: z.string().nullable(),
   local: localCopySchema.nullable(),
+  deletedLocally: z.boolean(),
 });
 
 export const flowListSchema = z.strictObject({
@@ -230,7 +231,6 @@ export const flowEntrySchema = flowSummarySchema.extend({
   inputCount: z.number().int().nonnegative(),
   chain: z.array(z.string()),
   extension: flowFileExtensionSchema,
-  isNew: z.boolean(),
 });
 
 export const flowGroupSchema = z.strictObject({

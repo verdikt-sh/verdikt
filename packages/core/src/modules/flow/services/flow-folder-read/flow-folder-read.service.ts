@@ -41,9 +41,12 @@ export interface FlowsRead {
   flows: Flow[];
   base: RepoBase | null;
   locals: ReadonlyMap<string, CheckedOutLocalFlow>;
+  deleted: ReadonlySet<string>;
 }
 
 type ScriptChanges = ReadonlyMap<string, LocalFileChange["change"]>;
+
+const NONE_DELETED: ReadonlySet<string> = new Set();
 
 const NO_LOCALS: ReadonlyMap<string, CheckedOutLocalFlow> = new Map();
 
@@ -75,6 +78,10 @@ interface FlowServersInput {
 
 function isFlowFileAt(path: string): boolean {
   return !path.includes("/");
+}
+
+function nameOf({ name }: FlowFile): string {
+  return name;
 }
 
 export function flowDirOf({
@@ -118,6 +125,7 @@ export class FlowFolderReadService {
         }),
         base: null,
         locals: NO_LOCALS,
+        deleted: NONE_DELETED,
       };
     }
     const at = { root: input.repoPath, commit: atBase.base.commit };
@@ -151,7 +159,29 @@ export class FlowFolderReadService {
       flows,
       base: atBase.base,
       locals: await this.checkedOut({ root: input.repoPath, locals }),
+      deleted: await this.deletedFrom(workingTree, {
+        root: input.repoPath,
+        ...atBase,
+      }),
     };
+  }
+
+  private async deletedFrom(
+    workingTree: readonly FlowFile[],
+    { root, base, files }: { root: string; base: RepoBase; files: FlowFile[] },
+  ): Promise<ReadonlySet<string>> {
+    const kept = new Set(workingTree.map((file) => file.name));
+    const missing = files.filter((file) => !kept.has(file.name));
+    if (missing.length === 0) {
+      return NONE_DELETED;
+    }
+    const before = await Promise.all(
+      (await this.repos.forkCommits({ root, base })).map((commit) =>
+        this.filesAt({ root, commit }),
+      ),
+    );
+    const known = new Set(before.flatMap((at) => at ?? []).map(nameOf));
+    return new Set(missing.map(nameOf).filter((name) => known.has(name)));
   }
 
   public async skillsOf({
@@ -293,19 +323,24 @@ export class FlowFolderReadService {
     if (base === null || repoPath === null) {
       return null;
     }
+    const files = await this.filesAt({ root: repoPath, commit: base.commit });
+    return files === null ? null : { base, files };
+  }
+
+  private async filesAt(at: {
+    root: string;
+    commit: string;
+  }): Promise<FlowFile[] | null> {
     const read = await this.repos.baseFiles({
-      root: repoPath,
-      commit: base.commit,
+      ...at,
       folder: FLOWS_FOLDER,
       keep: isFlowFileAt,
       maxBytes: FLOW_FILE_MAX_BYTES,
     });
-    if (read === null) {
-      return null;
-    }
-    const files = read
-      .map(({ path, text }) => this.disk.parsed({ file: path, text }))
-      .filter((file) => file !== null);
-    return { base, files };
+    return (
+      read
+        ?.map(({ path, text }) => this.disk.parsed({ file: path, text }))
+        .filter((file) => file !== null) ?? null
+    );
   }
 }

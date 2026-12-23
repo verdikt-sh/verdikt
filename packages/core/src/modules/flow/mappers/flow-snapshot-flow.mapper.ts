@@ -86,4 +86,7 @@ export const flowSnapshotSchema: z.ZodType<FlowSnapshot> = z.object({
   ),
   skills: z.array(z.string()).nullable(),
   argumentSecret: z.boolean(),
+  brought: z
+    .array(z.object({ path: z.string(), fingerprint: z.string() }))
+    .default([]),
 });

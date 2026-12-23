@@ -8,6 +8,7 @@ import { GitMissingException } from "@repo/core/libs/exceptions/exception";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
   type GitCommitFileInput,
+  type GitCommitsInput,
   type GitFilesRestoreInput,
   GitService,
   type GitTreeBlob,
@@ -52,6 +53,16 @@ export interface RepoBaseFile {
   text: string;
 }
 
+export interface RepoForkInput {
+  root: string;
+  base: Pick<RepoBase, "commit">;
+}
+
+export interface RepoWorktreeInput {
+  root: string;
+  worktree: string;
+}
+
 export const BASE_FETCH_INTERVAL_MS = 5 * 60 * 1000;
 
 @Injectable()
@@ -80,6 +91,28 @@ export class RepoService implements OnApplicationBootstrap {
     return found === null
       ? null
       : { ref: found.name, commit: found.commit, refFile: found.refFile };
+  }
+
+  public async forkCommits({ root, base }: RepoForkInput): Promise<string[]> {
+    const head = await this.headOf(root);
+    const fork =
+      head === null
+        ? null
+        : await this.mergeBase({ root, from: head, to: base.commit });
+    return [...new Set([head, fork])].filter((commit) => commit !== null);
+  }
+
+  public async startOf({
+    root,
+    worktree,
+  }: RepoWorktreeInput): Promise<string | null> {
+    const [from, to] = await Promise.all([
+      this.headOf(worktree),
+      this.base({ root }).then((base) => base?.commit ?? this.headOf(root)),
+    ]);
+    return from === null || to === null
+      ? null
+      : this.mergeBase({ root, from, to });
   }
 
   public async remoteRefsFolder({
@@ -206,6 +239,20 @@ export class RepoService implements OnApplicationBootstrap {
       root: repo.root,
       name: repo.name,
     }));
+  }
+
+  private headOf(root: string): Promise<string | null> {
+    return this.unlessGitFails(
+      "the commit a checkout is on could not be read",
+      () => this.git.head(root),
+    );
+  }
+
+  private mergeBase(input: GitCommitsInput): Promise<string | null> {
+    return this.unlessGitFails(
+      "the commit two branches left each other at could not be read",
+      () => this.git.mergeBase(input),
+    );
   }
 
   private async unlessGitFails<T>(

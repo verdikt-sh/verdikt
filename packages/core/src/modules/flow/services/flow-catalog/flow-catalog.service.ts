@@ -51,6 +51,7 @@ interface Found {
 export interface FoundRead extends Found {
   base: RepoBase | null;
   locals: ReadonlyMap<string, CheckedOutLocalFlow>;
+  deleted: ReadonlySet<string>;
 }
 
 function sourceOf({
@@ -70,6 +71,7 @@ export interface LaunchableFlows {
   flows: Flow[];
   origins: ReadonlyMap<string, FlowOrigin>;
   locals: ReadonlyMap<string, CheckedOutLocalFlow>;
+  deleted: ReadonlySet<string>;
 }
 
 export interface LocalFlowAt {
@@ -122,22 +124,17 @@ export class FlowCatalogService implements IEventHandler<
     this.changed();
   }
 
-  public async groups(
-    newIds: ReadonlySet<string>,
-  ): Promise<FlowGroupResponseDto[]> {
+  public async groups(): Promise<FlowGroupResponseDto[]> {
     const reads = await this.readAll();
     const groups = reads.map(({ place, read }) => ({
       kind: place.level,
       repoPath: place.repoPath,
       label: place.label,
       path: place.heading,
-      flows: this.entries.entriesOf(
-        {
-          ...read,
-          flows: this.checked(read.flows, this.offeredAmong(place, reads)),
-        },
-        newIds,
-      ),
+      flows: this.entries.entriesOf({
+        ...read,
+        flows: this.checked(read.flows, this.offeredAmong(place, reads)),
+      }),
     }));
     return groups.filter((group) => group.flows.length > 0);
   }
@@ -155,10 +152,10 @@ export class FlowCatalogService implements IEventHandler<
     ]);
     const read = await Promise.all(
       places.map(async (place) => {
-        const { flows, base, locals } = await this.read(place);
+        const { flows, locals, ...rest } = await this.read(place);
         return {
+          ...rest,
           place,
-          base,
           locals,
           flows:
             from === "local"
@@ -194,6 +191,17 @@ export class FlowCatalogService implements IEventHandler<
             this.entries.idOf(local.flow.ref),
             local,
           ]),
+        ),
+      ),
+      deleted: new Set(
+        read.flatMap(({ place, deleted }) =>
+          [...deleted].map((name) =>
+            this.entries.idOf({
+              level: place.level,
+              repoPath: place.repoPath,
+              name,
+            }),
+          ),
         ),
       ),
     };
@@ -324,10 +332,7 @@ export class FlowCatalogService implements IEventHandler<
       extension: _extension,
       inputCount: _inputCount,
       ...summary
-    } = this.entries.entryOf(
-      flow,
-      this.entries.localCopyOf(flow, found.locals.get(flow.ref.name) ?? null),
-    );
+    } = this.entries.entryOf(flow, this.entries.onThisComputer(flow, found));
     const definition = flow.definition;
     const steps = this.details.stepsOf({
       steps: definition?.steps ?? [],
@@ -409,9 +414,9 @@ export class FlowCatalogService implements IEventHandler<
     if (place === undefined) {
       return null;
     }
-    const { flows, base, locals } = await this.read(place);
+    const { flows, ...read } = await this.read(place);
     const flow = flows.find((candidate) => candidate.ref.name === ref.name);
-    return flow === undefined ? null : { place, flow, base, locals };
+    return flow === undefined ? null : { ...read, place, flow };
   }
 
   public read(place: Place): Promise<FlowsRead> {

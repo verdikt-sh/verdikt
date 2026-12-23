@@ -5,7 +5,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useFlow } from "~/api/flow.queries";
 import { PageSection } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
-import { LocalCopyBadge } from "~/components/local-copy-badge";
+import { FlowVersionBadge } from "~/components/flow-version-badge";
 import { RunFrom } from "~/components/run-from";
 import { Button } from "~/components/ui/button";
 import {
@@ -76,7 +76,7 @@ function FlowCard({
           {flow.token}
         </span>
         <span className="ml-auto flex shrink-0 items-center gap-2 text-detail-muted">
-          <LocalCopyBadge local={flow.local} />
+          <FlowVersionBadge flow={flow} />
           {stepCountOf(flow.stepCount)}
         </span>
       </span>

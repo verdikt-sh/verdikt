@@ -8,7 +8,12 @@ export type PromptEdit = { text: string; caret: number };
 
 export type MenuFlow = Pick<
   FlowSummary,
-  "name" | "description" | "stepCount" | "launchable" | "local"
+  | "name"
+  | "description"
+  | "stepCount"
+  | "launchable"
+  | "local"
+  | "deletedLocally"
 >;
 
 export type MenuRow =
@@ -18,6 +23,7 @@ export type MenuRow =
       description: string | null;
       stepCount: number;
       local: LocalCopy | null;
+      deletedLocally: boolean;
     }
   | { kind: "skill"; name: string; description: string | null };
 
@@ -76,12 +82,13 @@ export function menuOf({
   const flowNames = new Set(launchable.map((flow) => flow.name));
   return [
     ...matching(launchable, token.typed).map(
-      ({ name, description, stepCount, local }): MenuRow => ({
+      ({ name, description, stepCount, local, deletedLocally }): MenuRow => ({
         kind: "flow",
         name,
         description,
         stepCount,
         local,
+        deletedLocally,
       }),
     ),
     ...matching(

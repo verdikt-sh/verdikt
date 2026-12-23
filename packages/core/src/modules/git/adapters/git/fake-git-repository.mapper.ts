@@ -46,6 +46,7 @@ export interface FakeRepository {
   remotes: Record<string, string[]>;
   worktrees: RegisteredWorktree[];
   base: FakeCommit | null;
+  fork: FakeCommit | null;
   fetched: FakeCommit | null;
 }
 
@@ -66,6 +67,7 @@ export function fakeRepositoryOf(
     remotes: input.remotes ?? {},
     worktrees: [],
     base: null,
+    fork: null,
     fetched: null,
   };
 }
@@ -232,6 +234,14 @@ export function repositoryIn(
 ): FakeRepository | null {
   const root = repositoryRootOf(repositories, path);
   return root === null ? null : (repositories.get(root) ?? null);
+}
+
+export function mergeBaseIn(
+  repositories: ReadonlyMap<string, FakeRepository>,
+  { root, to }: { root: string; to: string },
+): string | null {
+  const repository = repositoryIn(repositories, root);
+  return repository === null ? null : (repository.fork?.commit ?? to);
 }
 
 export function detachedIn(

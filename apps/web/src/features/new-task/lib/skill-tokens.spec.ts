@@ -196,6 +196,7 @@ describe("menuOf", () => {
     stepCount: 2,
     launchable: true,
     local: null,
+    deletedLocally: false,
   };
   const REVIEW_FLOW = {
     name: "code-review",
@@ -203,6 +204,7 @@ describe("menuOf", () => {
     stepCount: 3,
     launchable: true,
     local: { files: 1, only: true, branch: "feat/ship" },
+    deletedLocally: false,
   };
   const BROKEN = {
     name: "broken",
@@ -210,6 +212,7 @@ describe("menuOf", () => {
     stepCount: 1,
     launchable: false,
     local: null,
+    deletedLocally: false,
   };
   const FLOWS = [SHIP, REVIEW_FLOW, BROKEN];
 
@@ -223,6 +226,7 @@ describe("menuOf", () => {
         description: "Research then build.",
         stepCount: 2,
         local: null,
+        deletedLocally: false,
       },
       {
         kind: "flow",
@@ -230,6 +234,7 @@ describe("menuOf", () => {
         description: null,
         stepCount: 3,
         local: { files: 1, only: true, branch: "feat/ship" },
+        deletedLocally: false,
       },
       { kind: "skill", name: "create-plan", description: null },
       { kind: "skill", name: "research-codebase", description: null },
@@ -247,6 +252,7 @@ describe("menuOf", () => {
         description: null,
         stepCount: 3,
         local: { files: 1, only: true, branch: "feat/ship" },
+        deletedLocally: false,
       },
       { kind: "skill", name: "research-codebase", description: null },
       { kind: "skill", name: "create-plan", description: null },

@@ -14,6 +14,7 @@ import {
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
+  type BroughtFile,
   WORKTREE_DISK_PORT,
   type WorktreeDiskPort,
 } from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
@@ -28,6 +29,7 @@ import {
   WorktreeAggregate,
   type WorktreeFailure,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.aggregate";
+import { BroughtFilesService } from "@repo/core/modules/worktree/services/brought-files/brought-files.service";
 import {
   type LockedCopiesProvider,
   WorktreeLockedCopiesService,
@@ -40,6 +42,7 @@ export interface CreateWorktreeInput {
   repoName: string;
   title: string;
   prompt: string;
+  brought?: readonly BroughtFile[];
   lockedCopies?: LockedCopiesProvider;
   lockedFolder?: string | null;
 }
@@ -88,6 +91,7 @@ export class WorktreeCreationService {
     private readonly clock: ClockService,
     private readonly guard: WorktreeRemovalDomainService,
     private readonly lockedCopies: WorktreeLockedCopiesService,
+    private readonly brought: BroughtFilesService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "worktree" });
@@ -155,7 +159,8 @@ export class WorktreeCreationService {
     const failure =
       unread ??
       (await this.add({ input, branch, path, base: facts.base })) ??
-      (await this.writeTaskFile({ path, slug, prompt: input.prompt }));
+      (await this.writeTaskFile({ path, slug, prompt: input.prompt })) ??
+      (await this.bringFiles(path, input.brought ?? []));
     if (failure === null && shared !== null) {
       await this.lockedCopies.writeAtCreation({
         worktreePath: path,
@@ -266,6 +271,21 @@ export class WorktreeCreationService {
       return null;
     } catch (error) {
       this.logger.error("the task file could not be written", { err: error });
+      return "unknown";
+    }
+  }
+
+  private async bringFiles(
+    worktree: string,
+    files: readonly BroughtFile[],
+  ): Promise<WorktreeFailure | null> {
+    try {
+      await this.brought.bring(worktree, files);
+      return null;
+    } catch (error) {
+      this.logger.error("the scripts of a flow could not be brought", {
+        err: error,
+      });
       return "unknown";
     }
   }

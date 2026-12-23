@@ -156,10 +156,6 @@ export class FlowNewService {
         };
   }
 
-  public async ids(): Promise<ReadonlySet<string>> {
-    return new Set((await this.records.findAll()).map((record) => record.id));
-  }
-
   public async askedTaskIds(): Promise<string[]> {
     return (await this.records.findAll()).flatMap(({ taskId }) =>
       taskId === null ? [] : [taskId],

@@ -10,6 +10,7 @@ import { ListFlowsQuery } from "@repo/core/modules/flow/queries/list-flows/list-
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import {
   bootFlows,
+  FAKE_HEAD,
   type FakeTree,
   FLOW_BED_ROOT,
   type FlowBed,
@@ -305,6 +306,74 @@ describe("the project flows of a repo read at its base ref", () => {
       local: null,
       localChanges: null,
       source: { kind: "working-tree" },
+    });
+  });
+
+  it.each([
+    { why: "the commit the checkout is on", at: "head" },
+    { why: "the commit its branch left the base ref at", at: "fork" },
+  ])(
+    "says a flow of the base ref was deleted here once $why had it, and runs it still",
+    async ({ at }) => {
+      const had = {
+        root: FLOW_BED_ROOT,
+        commit: FAKE_HEAD,
+        tree: MERGED,
+      };
+      bed.git.forkAt(at === "head" ? had : { ...had, commit: "f".repeat(40) });
+
+      const { flows } = await bed.queries.execute(
+        new ListFlowsQuery({ repoId: bed.repoId }),
+      );
+
+      expect(flows).toMatchObject([
+        { name: "ship", launchable: true, local: null, deletedLocally: true },
+      ]);
+      await expect(
+        bed.queries.execute(
+          new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:ship` }),
+        ),
+      ).resolves.toMatchObject({ deletedLocally: true });
+    },
+  );
+
+  it("does not say deleted of a flow the checkout is only behind on, nor of one it still has", async () => {
+    bed.git.forkAt({ root: FLOW_BED_ROOT, commit: "f".repeat(40), tree: {} });
+    await expect(
+      bed.queries.execute(new ListFlowsQuery({ repoId: bed.repoId })),
+    ).resolves.toMatchObject({
+      flows: [{ name: "ship", deletedLocally: false }],
+    });
+
+    bed.git.forkAt({
+      root: FLOW_BED_ROOT,
+      commit: "f".repeat(40),
+      tree: MERGED,
+    });
+    bed.flowDisk.put(PROJECT_FLOWS, [{ name: "ship", text: SHIP }]);
+    await expect(
+      bed.queries.execute(new ListFlowsQuery({ repoId: bed.repoId })),
+    ).resolves.toMatchObject({
+      flows: [{ name: "ship", deletedLocally: false }],
+    });
+  });
+
+  it("names a script step of the list by its file alone, and a flow step without its slash", async () => {
+    bed.git.commitBase({
+      root: FLOW_BED_ROOT,
+      commit: BASE_COMMIT,
+      tree: {
+        ...MERGED,
+        ".verdikt/flows/release.yaml": `${BUILD}  - flow: ship\n`,
+        "scripts/build.sh": "echo",
+      },
+    });
+
+    const { groups } = await bed.queries.execute(new ListFlowGroupsQuery());
+
+    expect(groups[0]?.flows[0]).toMatchObject({
+      name: "release",
+      chain: ["build.sh", "ship"],
     });
   });
 

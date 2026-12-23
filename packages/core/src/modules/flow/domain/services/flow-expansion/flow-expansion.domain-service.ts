@@ -130,6 +130,7 @@ export class FlowExpansionDomainService {
         fastMode: choices.fastMode,
       },
       skills: [...skills],
+      brought: [],
     };
     return {
       flow: snapshot,

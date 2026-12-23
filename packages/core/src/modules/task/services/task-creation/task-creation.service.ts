@@ -170,6 +170,7 @@ export class TaskCreationService {
         repoName: repo.name,
         title: task.title,
         prompt,
+        brought: launch === null ? [] : this.flows.broughtIn(launch),
         ...options,
       },
       async () => {
@@ -325,6 +326,7 @@ export class TaskCreationService {
         repoName: repo.name,
         title: task.title,
         prompt: prompt ?? task.title,
+        brought: await this.flows.broughtOf(taskId),
       },
     };
   }

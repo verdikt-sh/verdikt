@@ -130,6 +130,7 @@ export function toFlowList(list: ListFlowsResponseDto): FlowList {
               only: flow.local.only,
               branch: flow.local.branch,
             },
+      deletedLocally: flow.deletedLocally,
     })),
   };
 }
@@ -231,7 +232,7 @@ export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
                 only: flow.local.only,
                 branch: flow.local.branch,
               },
-        isNew: flow.isNew,
+        deletedLocally: flow.deletedLocally,
       })),
     })),
   };
@@ -327,6 +328,7 @@ export function toFlowDetailRead(
             only: flow.local.only,
             branch: flow.local.branch,
           },
+    deletedLocally: flow.deletedLocally,
     source: flow.source === null ? null : { ...flow.source },
     localChanges:
       flow.localChanges === null ? null : toLocalChanges(flow.localChanges),

@@ -1,12 +1,19 @@
 import { createHash } from "node:crypto";
 import { constants, type Stats } from "node:fs";
-import { type FileHandle, lstat, open, realpath } from "node:fs/promises";
-import { isAbsolute, join, normalize, relative, sep } from "node:path";
+import {
+  type FileHandle,
+  lstat,
+  mkdir,
+  open,
+  realpath,
+} from "node:fs/promises";
+import { dirname, isAbsolute, join, normalize, relative, sep } from "node:path";
 
 export const SCRIPT_MAX_BYTES = 256 * 1024;
 
 export const DIGEST_MAX_BYTES = 128 * 1024 * 1024;
 
+const SCRIPT_MODE = 0o755;
 const READ_TIMEOUT_MS = 5000;
 const DIGEST_TIMEOUT_MS = 30_000;
 const MISSING_CODES: ReadonlySet<unknown> = new Set([
@@ -170,6 +177,33 @@ export async function readScriptFile(
     });
   } catch {
     return { kind: "unreadable" };
+  } finally {
+    await handle.close();
+  }
+}
+
+export async function writeScriptFile({
+  content,
+  ...at
+}: RootedScriptPath & { content: string }): Promise<void> {
+  const there = await scriptPresenceAt(at);
+  if (there !== "file" && there !== "missing") {
+    throw new Error("a script cannot be written there", {
+      cause: { path: at.path, presence: there },
+    });
+  }
+  const full = join(at.root, normalize(at.path));
+  await mkdir(dirname(full), { recursive: true });
+  const handle = await open(
+    full,
+    constants.O_WRONLY |
+      constants.O_CREAT |
+      constants.O_TRUNC |
+      constants.O_NOFOLLOW,
+    SCRIPT_MODE,
+  );
+  try {
+    await handle.writeFile(content);
   } finally {
     await handle.close();
   }

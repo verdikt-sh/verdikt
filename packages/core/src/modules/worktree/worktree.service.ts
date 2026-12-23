@@ -13,6 +13,7 @@ import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logg
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import type { LockedCopiesWritten } from "@repo/core/modules/worktree/adapters/locked-copies-disk/locked-copies-disk.port";
 import {
+  type BroughtFile,
   type FolderPresence,
   type KeptDocumentReadInput,
   type KeptDocuments,
@@ -43,6 +44,7 @@ import type {
   WorktreePlace,
   WorktreeSettled,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.types";
+import { BroughtFilesService } from "@repo/core/modules/worktree/services/brought-files/brought-files.service";
 import { LaneWorktreeService } from "@repo/core/modules/worktree/services/lane-worktree/lane-worktree.service";
 import {
   type CheckoutTaskInput,
@@ -94,6 +96,7 @@ import type { WorktreeView } from "@repo/core/modules/worktree/services/worktree
 import { WorktreeWaitService } from "@repo/core/modules/worktree/services/worktree-wait/worktree-wait.service";
 
 export type {
+  BroughtFile,
   FolderPresence,
   KeptDocumentReadInput,
   KeptDocuments,
@@ -182,6 +185,7 @@ export class WorktreeService implements OnApplicationBootstrap {
     private readonly lockedCopies: WorktreeLockedCopiesService,
     private readonly waits: WorktreeWaitService,
     private readonly lanes: LaneWorktreeService,
+    private readonly brought: BroughtFilesService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "worktree" });
@@ -212,6 +216,16 @@ export class WorktreeService implements OnApplicationBootstrap {
     keepTask: () => Promise<void>,
   ): Promise<WorktreeView> {
     return this.makings.create(input, keepTask);
+  }
+
+  public async bring(
+    taskId: string,
+    files: readonly BroughtFile[],
+  ): Promise<void> {
+    const worktree = await this.worktrees.getById(taskId);
+    if (worktree?.isReady() === true && worktree.ownsFolder()) {
+      await this.brought.bring(worktree.path, files);
+    }
   }
 
   public retry(

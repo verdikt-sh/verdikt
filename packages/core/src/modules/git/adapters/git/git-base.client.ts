@@ -12,6 +12,7 @@ import {
 import type { GitReadInvocation } from "@repo/core/modules/git/adapters/git/git-uncommitted.client";
 import type {
   GitBaseRef,
+  GitBetweenInput,
   GitRepositoryInput,
 } from "@repo/core/modules/git/adapters/git/git.port";
 import type { RunOutput } from "@repo/core/modules/process/process.service";
@@ -63,6 +64,20 @@ export class GitBaseClient {
       cwd: root,
     });
     return succeeded(ran) ? join(text(ran.output), ORIGIN) : null;
+  }
+
+  public async mergeBase({
+    git,
+    root,
+    from,
+    to,
+  }: GitBetweenInput): Promise<string | null> {
+    const ran = await this.reads.read({
+      git,
+      args: ["merge-base", from, to],
+      cwd: root,
+    });
+    return succeeded(ran) ? text(ran.output) : null;
   }
 
   private async pointedBy(

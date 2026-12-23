@@ -136,6 +136,7 @@ function looped(source: FlowSource): FlowRunAggregate {
       ],
       launch: null,
       skills: null,
+      brought: [],
     },
     at: LAUNCHED,
   });
@@ -180,6 +181,7 @@ function launchedWith(hosts: InputValue): FlowRunAggregate {
       steps: [UPGRADE],
       launch: null,
       skills: null,
+      brought: [],
     },
     at: LAUNCHED,
   });
@@ -327,6 +329,7 @@ describe("FlowRunViewService", () => {
         argumentSecret: false,
         inputs: [],
         skills: null,
+        brought: [],
         steps: [
           skill("build", "new"),
           { ...skill("review", "new"), agent: "codex" },
@@ -416,6 +419,7 @@ describe("FlowRunViewService", () => {
         steps: [skill("only", "new")],
         launch: null,
         skills: null,
+        brought: [],
       },
       at: LAUNCHED,
     });
@@ -492,6 +496,7 @@ describe("FlowRunViewService", () => {
           ],
           launch: null,
           skills: null,
+          brought: [],
         },
         at: LAUNCHED,
       });
@@ -709,6 +714,7 @@ describe("FlowRunViewService, a suspended step", () => {
         ],
         launch: null,
         skills: null,
+        brought: [],
       },
       at: LAUNCHED,
     });
@@ -780,6 +786,7 @@ function launched(
       steps,
       launch: null,
       skills: null,
+      brought: [],
     },
     at: LAUNCHED,
   });
@@ -1118,6 +1125,7 @@ describe("FlowRunViewService, a flow: step", () => {
         steps: [skill("build", "new"), final, skill("deploy", "new")],
         launch: null,
         skills: null,
+        brought: [],
       },
       at: LAUNCHED,
     });
@@ -1146,6 +1154,7 @@ describe("FlowRunViewService, a flow: step", () => {
         steps: [skill("open-pr", "new"), skill("tell", "new")],
         launch: null,
         skills: null,
+        brought: [],
       },
       at,
     });

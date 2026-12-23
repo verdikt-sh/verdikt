@@ -9,6 +9,7 @@ import {
   type FakeWorktree,
   failureOf,
   fakeRepositoryOf,
+  mergeBaseIn,
   originMainOf,
   placeOf,
   type RegisteredWorktree,
@@ -93,18 +94,16 @@ export class FakeGitAdapter implements GitPort {
     this.repositories.set(input.root, fakeRepositoryOf(input));
   }
 
-  public commitBase({ root, commit, tree }: FakeCommitInput): void {
-    const repository = this.repositories.get(root);
-    if (repository !== undefined) {
-      repository.base = { commit, tree };
-    }
+  public commitBase({ root, ...base }: FakeCommitInput): void {
+    this.change(root, { base });
   }
 
-  public pushToOrigin({ root, commit, tree }: FakeCommitInput): void {
-    const repository = this.repositories.get(root);
-    if (repository !== undefined) {
-      repository.fetched = { commit, tree };
-    }
+  public forkAt({ root, ...fork }: FakeCommitInput): void {
+    this.change(root, { fork });
+  }
+
+  public pushToOrigin({ root, ...fetched }: FakeCommitInput): void {
+    this.change(root, { fetched });
   }
 
   public fetchesOf(root: string): number {
@@ -135,12 +134,8 @@ export class FakeGitAdapter implements GitPort {
   }
 
   public dropBranch(root: string, branch: string): void {
-    const repository = this.repositories.get(root);
-    if (repository !== undefined) {
-      repository.branches = repository.branches.filter(
-        (name) => name !== branch,
-      );
-    }
+    const branches = this.repositories.get(root)?.branches ?? [];
+    this.change(root, { branches: branches.filter((name) => name !== branch) });
   }
 
   public locate(searchPath: string): Promise<string | null> {
@@ -191,9 +186,7 @@ export class FakeGitAdapter implements GitPort {
 
   public defaultBase({ root }: GitRepositoryInput): Promise<string | null> {
     const repository = this.repositories.get(root);
-    if (repository === undefined) {
-      return Promise.resolve(null);
-    }
+    if (!repository) return Promise.resolve(null);
     return Promise.resolve(
       originMainOf(repository) ??
         repository.current ??
@@ -333,8 +326,7 @@ export class FakeGitAdapter implements GitPort {
   }
 
   public headOf(path: string): string | null {
-    const known = this.repositoryOf(path) !== null;
-    return known ? (this.heads.get(path) ?? FAKE_HEAD) : null;
+    return this.repositoryOf(path) && (this.heads.get(path) ?? FAKE_HEAD);
   }
 
   public head({ root }: GitRepositoryInput): Promise<string | null> {
@@ -360,6 +352,10 @@ export class FakeGitAdapter implements GitPort {
   public baseRef({ root }: GitRepositoryInput): Promise<GitBaseRef | null> {
     const repository = this.repositories.get(root);
     return Promise.resolve(repository ? baseRefOf(repository) : null);
+  }
+
+  public mergeBase(input: GitBetweenInput): Promise<string | null> {
+    return Promise.resolve(mergeBaseIn(this.repositories, input));
   }
 
   public remoteRefsFolder({
@@ -476,6 +472,10 @@ export class FakeGitAdapter implements GitPort {
       );
     }
     return Promise.resolve(placeOf(repository, branch));
+  }
+
+  private change(root: string, changed: Partial<FakeRepository>): void {
+    Object.assign(this.repositories.get(root) ?? {}, changed);
   }
 
   private repositoryOf(path: string): string | null {

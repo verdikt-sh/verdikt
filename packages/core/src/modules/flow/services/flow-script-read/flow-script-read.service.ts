@@ -10,6 +10,7 @@ import {
   FLOW_DISK_PORT,
   type FlowDiskPort,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
+import type { BroughtScript } from "@repo/core/modules/flow/domain/flow/brought-script.types";
 import type {
   Flow,
   FlowOrigin,
@@ -17,6 +18,7 @@ import type {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { UnreadScript } from "@repo/core/modules/flow/domain/flow/unread-script.types";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
+import type { TaskScripts } from "@repo/core/modules/flow/services/task-scripts/task-scripts.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 
@@ -27,12 +29,19 @@ export interface FrozenScriptInput {
 }
 
 export interface FrozenScriptsInput extends Omit<FrozenScriptInput, "path"> {
-  worktree: string | null;
+  task: TaskScripts | null;
 }
 
 export interface FrozenScripts {
   scripts: Map<string, FrozenScript>;
   unread: UnreadScript[];
+  brought: BroughtScript[];
+}
+
+interface ProjectScriptRead {
+  script: FrozenScript;
+  unread: UnreadScript | null;
+  isBrought: boolean;
 }
 
 @Injectable()
@@ -47,30 +56,70 @@ export class FlowScriptReadService {
   public async frozen({
     flow,
     origin,
-    worktree,
+    task,
   }: FrozenScriptsInput): Promise<FrozenScripts> {
     const { definition, ref } = flow;
     const copied = new Set(this.copies.workflowsRunBy(definition, ref.level));
-    const place = ref.level === "project" ? worktree : null;
-    const unread: UnreadScript[] = [];
-    const scripts = await Promise.all(
-      this.copies
-        .scriptsRunBy(definition, ref.level)
-        .map(async (path): Promise<[string, FrozenScript]> => {
-          if (place !== null && !copied.has(path)) {
-            const text = await this.textIn(place, path);
-            if (text.kind === "file") {
-              return [
-                path,
-                this.frozenAs({ flow, origin, path }, text.content),
-              ];
-            }
-            unread.push({ path, missing: text.kind === "missing" });
-          }
-          return [path, await this.one({ flow, origin, path })];
-        }),
+    const found: FrozenScripts = {
+      scripts: new Map(),
+      unread: [],
+      brought: [],
+    };
+    const reads = await Promise.all(
+      this.copies.scriptsRunBy(definition, ref.level).map(async (path) => {
+        const at = { flow, origin, path };
+        return ref.level !== "project" || copied.has(path)
+          ? { script: await this.one(at), unread: null, isBrought: false }
+          : await this.inProject(at, task);
+      }),
     );
-    return { scripts: new Map(scripts), unread };
+    for (const { script, unread, isBrought } of reads) {
+      const { path, fingerprint } = script;
+      found.scripts.set(path, script);
+      if (unread !== null) {
+        found.unread.push(unread);
+      }
+      if (isBrought) {
+        found.brought.push({ path, fingerprint });
+      }
+    }
+    return found;
+  }
+
+  private async inProject(
+    at: FrozenScriptInput,
+    task: TaskScripts | null,
+  ): Promise<ProjectScriptRead> {
+    const { path, origin } = at;
+    if (task === null) {
+      const isBrought = origin.source?.kind === "working-tree";
+      return { script: await this.one(at), unread: null, isBrought };
+    }
+    const there = await this.textIn(task.worktree, path);
+    if (there.kind !== "file") {
+      const missing = there.kind === "missing";
+      const isBrought = missing && task.ownsWorktree;
+      return {
+        script: await this.one(at),
+        unread: isBrought ? null : { path, missing },
+        isBrought,
+      };
+    }
+    const held = this.frozenAs(at, there.content);
+    const script = (await this.newer(at, { held, task })) ?? held;
+    return { script, unread: null, isBrought: script !== held };
+  }
+
+  private async newer(
+    at: FrozenScriptInput,
+    { held, task }: { held: FrozenScript; task: TaskScripts },
+  ): Promise<FrozenScript | null> {
+    const bytes = await this.bytesOf(at.origin, at.path);
+    const content = bytes === null ? null : strictUtf8(bytes);
+    if (content === null || content === held.content) {
+      return null;
+    }
+    return (await task.isUntouched(held)) ? this.frozenAs(at, content) : null;
   }
 
   public async one(input: FrozenScriptInput): Promise<FrozenScript> {

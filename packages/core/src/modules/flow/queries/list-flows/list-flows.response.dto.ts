@@ -11,6 +11,7 @@ export interface FlowSummaryResponseDto {
   launchable: boolean;
   problem: string | null;
   local: LocalCopyResponseDto | null;
+  deletedLocally: boolean;
 }
 
 export interface LocalCopyResponseDto {

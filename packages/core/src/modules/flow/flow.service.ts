@@ -112,12 +112,14 @@ import {
   FlowVariantStepService,
   type VariantOutcomeInput,
 } from "@repo/core/modules/flow/services/flow-variant-step/flow-variant-step.service";
+import { TaskScriptsService } from "@repo/core/modules/flow/services/task-scripts/task-scripts.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
   type NewSession,
   SessionService,
 } from "@repo/core/modules/session/session.service";
+import type { BroughtFile } from "@repo/core/modules/worktree/worktree.service";
 
 export { LANE_GONE } from "@repo/core/modules/flow/domain/flow/lane-failure.catalog";
 export type {
@@ -217,6 +219,7 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly sessionStarts: FlowSessionStartService,
     private readonly variantSteps: FlowVariantStepService,
     private readonly failures: FlowStepFailureService,
+    private readonly taskScripts: TaskScriptsService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -307,6 +310,14 @@ export class FlowService implements OnApplicationBootstrap {
   public async trust({ questions, ...input }: TrustFlowInput): Promise<number> {
     const launch = await this.expand(input);
     return launch === null ? 0 : this.startCheck.trust({ launch, questions });
+  }
+
+  public broughtIn(launch: FlowLaunch): BroughtFile[] {
+    return this.taskScripts.filesIn(launch.flow);
+  }
+
+  public broughtOf(taskId: string): Promise<BroughtFile[]> {
+    return this.taskScripts.filesOf(taskId);
   }
 
   public createSession(

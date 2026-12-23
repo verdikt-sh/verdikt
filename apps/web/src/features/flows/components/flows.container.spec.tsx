@@ -104,7 +104,7 @@ const ORGANISATION_GROUP: FlowGroups["groups"][number] = {
       launchable: true,
       problem: null,
       local: null,
-      isNew: false,
+      deletedLocally: false,
     },
   ],
 };
@@ -123,7 +123,7 @@ const SHIP_ENTRY: FlowEntry = {
   launchable: true,
   problem: null,
   local: null,
-  isNew: false,
+  deletedLocally: false,
 };
 
 const GROUPS: FlowGroups = {
@@ -155,7 +155,7 @@ const GROUPS: FlowGroups = {
           launchable: false,
           problem: "Step 1 calls /deploy, a skill this repo does not have.",
           local: null,
-          isNew: false,
+          deletedLocally: false,
         },
       ],
     },
@@ -173,6 +173,7 @@ const SHIP: FlowDetail = {
   launchable: true,
   problem: null,
   local: null,
+  deletedLocally: false,
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5f60718" },
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
@@ -413,30 +414,48 @@ it("lists the flows grouped by place, with the path of each group, the chain of 
   expect(screen.getByRole("banner")).toHaveTextContent("Flows2New flow");
 });
 
-it("marks a flow written in Verdikt New until its first launch, in place of its local draft badge", async () => {
-  host.groups.mockResolvedValue({
-    groups: GROUPS.groups.map((group) =>
-      group.flows.includes(SHIP_ENTRY)
-        ? {
-            ...group,
-            flows: [
-              {
-                ...SHIP_ENTRY,
-                isNew: true,
-                local: { files: 1, only: true, branch: "feat/ship" },
-              },
-            ],
-          }
-        : group,
-    ),
-  });
-  renderAt("/flows");
+it.each([
+  {
+    badge: "New",
+    why: "Only on this computer: not on the main branch of the remote yet.",
+    flow: { local: { files: 1, only: true, branch: "feat/ship" } },
+  },
+  {
+    badge: "local changes",
+    why: "This working tree differs from the base ref: New task runs the base unless you pick the branch of your checkout.",
+    flow: { local: { files: 1, only: false, branch: "feat/ship" } },
+  },
+  {
+    badge: "Deleted locally",
+    why: "You deleted this flow on this computer. It is still on the main branch of the remote, and runs from there until you push.",
+    flow: { deletedLocally: true },
+  },
+])(
+  "marks a flow $badge in the list and on its page, and says why on hover",
+  async ({ badge, why, flow }) => {
+    host.groups.mockResolvedValue({
+      groups: GROUPS.groups.map((group) =>
+        group.flows.includes(SHIP_ENTRY)
+          ? { ...group, flows: [{ ...SHIP_ENTRY, ...flow }] }
+          : group,
+      ),
+    });
+    host.get.mockResolvedValue({ ...SHIP, ...flow });
+    renderAt("/flows");
+    const platform = await screen.findByRole("region", { name: /^platform/u });
+    expect(within(rowOf(platform, "/ship")).getByText(badge)).toHaveAttribute(
+      "title",
+      why,
+    );
 
-  const platform = await screen.findByRole("region", { name: /^platform/u });
-  const row = rowOf(platform, "/ship");
-  expect(within(row).getByText("New")).toBeInTheDocument();
-  expect(within(row).queryByText("Local draft")).not.toBeInTheDocument();
-});
+    await userEvent
+      .setup()
+      .click(within(platform).getByRole("link", { name: /^\/ship/u }));
+
+    await screen.findByRole("heading", { level: 1, name: "/ship" });
+    expect(screen.getByText(badge)).toHaveAttribute("title", why);
+  },
+);
 
 it("opens the New flow form from the header", async () => {
   const user = userEvent.setup();
@@ -638,45 +657,10 @@ it("marks a flow written in a .yml file, and shows the flow problem of each flow
   ).toHaveClass("text-destructive");
 });
 
-it("marks a flow only the working tree has as a local draft, in the list and on its page", async () => {
-  host.groups.mockResolvedValue({
-    groups: [
-      {
-        kind: "project",
-        repoPath: ROOT,
-        label: "platform",
-        path: ".verdikt/flows/",
-        flows: [
-          {
-            ...SHIP_ENTRY,
-            local: { files: 1, only: true, branch: "feat/ship" },
-          },
-        ],
-      },
-    ],
-  });
-  renderAt("/flows");
-
-  const platformRegion = await screen.findByRole("region", {
-    name: /^platform/u,
-  });
-  expect(rowOf(platformRegion, "/ship")).toHaveTextContent("/shipLocal draft");
-});
-
-it("marks a local draft on its page", async () => {
-  host.get.mockResolvedValue({
-    ...SHIP,
-    local: { files: 1, only: true, branch: "feat/ship" },
-  });
-  renderAt(detailOf(SHIP_ID));
-
-  await screen.findByRole("heading", { level: 1, name: "/ship" });
-  expect(screen.getByText("Local draft")).toBeInTheDocument();
-});
-
 const LOCAL_SHIP: FlowDetail = {
   ...SHIP,
   local: { files: 2, only: false, branch: "feat/ship" },
+  deletedLocally: false,
   localChanges: {
     files: [
       {
@@ -738,6 +722,7 @@ it("offers no discard for a local draft, which the base ref lacks", async () => 
   host.get.mockResolvedValue({
     ...LOCAL_SHIP,
     local: { files: 2, only: true, branch: "feat/ship" },
+    deletedLocally: false,
   });
   renderAt(detailOf(SHIP_ID));
 

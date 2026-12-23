@@ -36,6 +36,7 @@ function snapshotOf(...transitions: Transition[]): FlowSnapshot {
     })),
     launch: null,
     skills: null,
+    brought: [],
   };
 }
 

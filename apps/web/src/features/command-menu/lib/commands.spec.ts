@@ -816,6 +816,7 @@ function flowSummary(name: string, launchable = true): FlowSummary {
     launchable,
     problem: launchable ? null : "Its step 2 is missing",
     local: null,
+    deletedLocally: false,
   };
 }
 
@@ -860,10 +861,12 @@ it("offers a flow whose working tree differs from its base twice, the base first
       {
         ...flowSummary("ship"),
         local: { files: 2, only: false, branch: "feat/ship" },
+        deletedLocally: false,
       },
       {
         ...flowSummary("spike"),
         local: { files: 1, only: true, branch: "feat/ship" },
+        deletedLocally: false,
       },
     ],
   };

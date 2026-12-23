@@ -142,6 +142,16 @@ describe.each([
     },
   );
 
+  it("finds the commit two branches left each other at", async () => {
+    world = await create({ head: null, branches: ["main"] });
+    const at = { git: world.git, root: world.root };
+    const base = (await world.port.baseRef(at))?.commit ?? "";
+
+    await expect(
+      world.port.mergeBase({ ...at, from: base, to: base }),
+    ).resolves.toBe(base);
+  });
+
   it("says where the refs of the remote are kept", async () => {
     world = await create({ head: null, branches: [] });
 

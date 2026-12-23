@@ -16,6 +16,7 @@ import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-q
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
 import { FlowStartCheckService } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
 import type { FlowStart } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
+import { TaskScriptsService } from "@repo/core/modules/flow/services/task-scripts/task-scripts.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
@@ -39,6 +40,7 @@ export class FlowSessionStartService {
     private readonly newFlows: FlowNewService,
     private readonly queue: FlowRunQueueService,
     private readonly keys: FlowRunKeyService,
+    private readonly taskScripts: TaskScriptsService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -57,6 +59,7 @@ export class FlowSessionStartService {
         },
       );
     }
+    await this.taskScripts.bring(session.taskId, launch.flow);
     const run = await this.queue.startsIn(session.taskId, () =>
       this.recorded(session, launch),
     );

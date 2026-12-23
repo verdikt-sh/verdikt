@@ -121,6 +121,7 @@ function launched(always = false): FlowRunAggregate {
     steps: [PARTS, { ...MERGE, resolve: { ...MERGE.resolve, always } }, SHIP],
     launch: null,
     skills: null,
+    brought: [],
   };
   const run = FlowRunAggregate.start({
     id: "run-1",

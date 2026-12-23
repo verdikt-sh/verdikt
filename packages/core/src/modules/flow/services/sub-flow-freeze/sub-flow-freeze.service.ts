@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import type { BroughtScript } from "@repo/core/modules/flow/domain/flow/brought-script.types";
 import type {
   Flow,
   FlowChoices,
@@ -16,8 +17,11 @@ import {
 import { SubFlowDomainService } from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
 import { FlowEntryService } from "@repo/core/modules/flow/services/flow-entry/flow-entry.service";
 import { FlowScriptReadService } from "@repo/core/modules/flow/services/flow-script-read/flow-script-read.service";
+import {
+  type TaskScripts,
+  TaskScriptsService,
+} from "@repo/core/modules/flow/services/task-scripts/task-scripts.service";
 import type { McpServer } from "@repo/core/modules/mcp-server/mcp-server.service";
-import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 export interface SubFlowFreezeInput {
   flow: Flow;
@@ -32,12 +36,19 @@ interface CalleeFreezeInput {
   callee: Flow;
   origin: FlowOrigin;
   choices: FlowChoices;
-  worktree: string | null;
+  task: TaskScripts | null;
+}
+
+interface FrozenCallee {
+  flow: FrozenFlow;
+  unread: UnreadScript[];
+  brought: BroughtScript[];
 }
 
 export interface FrozenLaunch {
   steps: SnapshotStepsInput;
   unread: UnreadScript[];
+  brought: BroughtScript[];
 }
 
 @Injectable()
@@ -47,7 +58,7 @@ export class SubFlowFreezeService {
     private readonly snapshotSteps: SnapshotStepsDomainService,
     private readonly subFlows: SubFlowDomainService,
     private readonly entries: FlowEntryService,
-    private readonly worktrees: WorktreeService,
+    private readonly taskScripts: TaskScriptsService,
   ) {}
 
   public async frozenOf({
@@ -58,9 +69,9 @@ export class SubFlowFreezeService {
     choices,
     taskId,
   }: SubFlowFreezeInput): Promise<FrozenLaunch> {
-    const place = taskId === null ? null : await this.worktrees.placeOf(taskId);
-    const worktree = place?.path ?? null;
-    const own = await this.scripts.frozen({ flow, origin, worktree });
+    const task = taskId === null ? null : await this.taskScripts.of(taskId);
+    const own = await this.scripts.frozen({ flow, origin, task });
+    const brought = new Map(own.brought.map((one) => [one.path, one]));
     const unread = new Map(own.unread.map((one) => [one.path, one]));
     const frozen = new Map<string, FrozenFlow>();
     for (const step of flow.definition?.steps ?? []) {
@@ -77,9 +88,12 @@ export class SubFlowFreezeService {
           callee,
           origin: calleeOrigin,
           choices,
-          worktree,
+          task,
         });
         frozen.set(step.flow, called.flow);
+        for (const one of called.brought) {
+          brought.set(one.path, one);
+        }
         for (const one of called.unread) {
           unread.set(one.path, one);
         }
@@ -93,6 +107,7 @@ export class SubFlowFreezeService {
         subFlows: frozen,
       },
       unread: [...unread.values()],
+      brought: [...brought.values()],
     };
   }
 
@@ -100,13 +115,13 @@ export class SubFlowFreezeService {
     callee,
     origin,
     choices,
-    worktree,
-  }: CalleeFreezeInput): Promise<{ flow: FrozenFlow; unread: UnreadScript[] }> {
+    task,
+  }: CalleeFreezeInput): Promise<FrozenCallee> {
     const definition = callee.definition;
-    const { scripts, unread } = await this.scripts.frozen({
+    const { scripts, unread, brought } = await this.scripts.frozen({
       flow: callee,
       origin,
-      worktree,
+      task,
     });
     const steps =
       definition === null
@@ -131,6 +146,7 @@ export class SubFlowFreezeService {
         steps,
       },
       unread,
+      brought,
     };
   }
 

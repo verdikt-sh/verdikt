@@ -108,6 +108,7 @@ function run(
       ],
       launch: null,
       skills: null,
+      brought: [],
     },
     at,
   });
@@ -138,6 +139,7 @@ function secretRun(index: number): FlowRunAggregate {
       ],
       launch: null,
       skills: null,
+      brought: [],
     },
     at: AT,
   });
@@ -298,6 +300,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           ],
           launch: null,
           skills: null,
+          brought: [],
         },
         at: AT,
       });
@@ -359,6 +362,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           ],
           launch: null,
           skills: null,
+          brought: [],
         },
         at: AT,
       });

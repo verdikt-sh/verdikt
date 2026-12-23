@@ -116,6 +116,7 @@ const SHIP_SUMMARY: FlowSummary = {
   launchable: true,
   problem: null,
   local: null,
+  deletedLocally: false,
 };
 const SHIP: FlowDetail = {
   ...SHIP_SUMMARY,

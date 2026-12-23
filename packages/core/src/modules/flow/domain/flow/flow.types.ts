@@ -1,3 +1,4 @@
+import type { BroughtScript } from "@repo/core/modules/flow/domain/flow/brought-script.types";
 import type {
   MergeStep,
   SnapshotMergeStep,
@@ -454,6 +455,7 @@ export interface FlowSnapshot {
   steps: SnapshotStep[];
   launch: FlowSnapshotLaunch | null;
   skills: string[] | null;
+  brought: BroughtScript[];
 }
 
 export interface StepStart {

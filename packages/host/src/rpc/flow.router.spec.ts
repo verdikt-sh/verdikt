@@ -132,6 +132,7 @@ describe("the flow routes", () => {
           launchable: true,
           problem: null,
           local: null,
+          deletedLocally: false,
         },
         {
           id: "personal::solo",
@@ -144,6 +145,7 @@ describe("the flow routes", () => {
           launchable: false,
           problem: "Step 1 calls /deploy, a skill this repo does not have.",
           local: null,
+          deletedLocally: false,
         },
       ],
     });

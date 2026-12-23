@@ -152,6 +152,7 @@ const SHIP: FlowDetail = {
   launchable: true,
   problem: null,
   local: null,
+  deletedLocally: false,
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5f60718" },
   label: "platform",
   path: ".verdikt/flows/ship.yaml",

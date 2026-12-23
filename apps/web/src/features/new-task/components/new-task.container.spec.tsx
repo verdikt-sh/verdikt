@@ -362,6 +362,7 @@ it("warns that a local draft may be missing from the task's worktree, and still 
     launchable: true,
     problem: null,
     local: { files: 1, only: true, branch: "feat/ship" },
+    deletedLocally: false,
   } as const;
   host.create.mockReturnValue(new Promise(() => undefined));
   const { prompt } = await openNewTask({
@@ -392,6 +393,7 @@ const CHECKED = {
   launchable: true,
   problem: null,
   local: null,
+  deletedLocally: false,
 } as const;
 
 const CHECK_QUESTION = {

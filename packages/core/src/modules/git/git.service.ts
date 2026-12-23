@@ -175,6 +175,10 @@ export class GitService {
     return this.port.baseRef({ git: await this.probe(), root });
   }
 
+  public async mergeBase(input: GitCommitsInput): Promise<string | null> {
+    return this.port.mergeBase({ ...input, git: await this.probe() });
+  }
+
   public async remoteRefsFolder(root: string): Promise<string | null> {
     return this.port.remoteRefsFolder({ git: await this.probe(), root });
   }

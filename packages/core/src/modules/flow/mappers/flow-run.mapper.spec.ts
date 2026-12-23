@@ -145,6 +145,7 @@ const SAVED = JSON.stringify({
     inputs: [],
     launch: null,
     skills: null,
+    brought: [],
     steps: [BUILD],
   },
 });
@@ -232,6 +233,7 @@ describe("FlowRunMapper", () => {
       inputs: [],
       launch: null,
       skills: null,
+      brought: [],
       steps: [
         { ...BUILD, id: "implement", args: "scope $ARGUMENTS" },
         { ...BUILD, skill: "implement-2", id: "implement-2" },
@@ -494,6 +496,7 @@ describe("FlowRunMapper", () => {
         ],
         launch: { permissionMode: "accept-edits", fastMode: true },
         skills: null,
+        brought: [],
       },
       at: AT,
     });

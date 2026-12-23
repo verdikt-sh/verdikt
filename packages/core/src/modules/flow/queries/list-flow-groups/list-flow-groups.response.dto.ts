@@ -6,7 +6,6 @@ export interface FlowEntryResponseDto extends FlowSummaryResponseDto {
   inputCount: number;
   chain: string[];
   extension: FlowFileExtension;
-  isNew: boolean;
 }
 
 export interface FlowGroupResponseDto {

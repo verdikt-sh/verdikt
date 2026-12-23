@@ -4,6 +4,7 @@ import { StringDecoder } from "node:string_decoder";
 import { InMemoryKeptDocumentsClient } from "@repo/core/modules/worktree/adapters/worktree-disk/in-memory-kept-documents.client";
 import { IGNORE_EVERYTHING } from "@repo/core/modules/worktree/adapters/worktree-disk/kept-documents.schema";
 import {
+  type BringFileInput,
   type FolderPresence,
   INITIAL_PROMPT_FILE,
   type KeepDocumentsInput,
@@ -167,6 +168,18 @@ export class InMemoryWorktreeDiskAdapter implements WorktreeDiskPort {
       path: join(tasks, slug, INITIAL_PROMPT_FILE),
       content: prompt,
     });
+    return Promise.resolve();
+  }
+
+  public bringFile({ worktree, path, content }: BringFileInput): Promise<void> {
+    const at = join(worktree, path);
+    if (this.failWrites) {
+      return Promise.reject(new Error("the fake disk refuses to write"));
+    }
+    if (this.links.has(at) || this.hasFolder(at)) {
+      return Promise.reject(new Error("a script cannot be written there"));
+    }
+    this.writeFile({ path: at, content });
     return Promise.resolve();
   }
 

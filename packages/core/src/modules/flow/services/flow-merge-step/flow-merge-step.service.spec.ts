@@ -88,6 +88,7 @@ function mergingWith(resolve: ResolvePolicy, report: MergeReport) {
       ],
       launch: null,
       skills: null,
+      brought: [],
     },
     at: AT,
   });

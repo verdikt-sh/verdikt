@@ -1,9 +1,12 @@
+import { basename } from "node:path";
+
 import { Injectable } from "@nestjs/common";
 import { FlowFileNameVO } from "@repo/core/modules/flow/domain/flow-file-name/flow-file-name.vo";
 import { FlowProblemVO } from "@repo/core/modules/flow/domain/flow-problem/flow-problem.vo";
 import type {
   Flow,
   FlowRef,
+  Step,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { CheckedOutLocalFlow } from "@repo/core/modules/flow/domain/flow/local-flow.types";
 import { stepLabelOf } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
@@ -14,6 +17,23 @@ import type {
 import type { FlowEntryResponseDto } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.response.dto";
 
 const ORGANISATION_ID_PREFIX = "organisation::";
+
+type OnThisComputer = Pick<FlowEntryResponseDto, "local" | "deletedLocally">;
+
+interface FlowsOnThisComputer {
+  flows: readonly Flow[];
+  locals: ReadonlyMap<string, CheckedOutLocalFlow>;
+  deleted: ReadonlySet<string>;
+}
+
+const NOT_COMPARED: OnThisComputer = { local: null, deletedLocally: false };
+
+function chainLabelOf(step: Step): string {
+  if (step.kind === "script") {
+    return basename(step.path);
+  }
+  return step.kind === "flow" ? step.flow : stepLabelOf(step);
+}
 
 @Injectable()
 export class FlowEntryService {
@@ -49,8 +69,8 @@ export class FlowEntryService {
 
   public entryOf(
     { ref, file, definition, problem }: Flow,
-    local: FlowEntryResponseDto["local"],
-  ): Omit<FlowEntryResponseDto, "isNew"> {
+    { local, deletedLocally }: OnThisComputer,
+  ): FlowEntryResponseDto {
     const ofFile = problem !== null && new FlowProblemVO(problem).isOfFile();
     const steps = ofFile ? [] : (definition?.steps ?? []);
     const inputs = ofFile ? [] : (definition?.inputs ?? []);
@@ -63,11 +83,12 @@ export class FlowEntryService {
       repoPath: ref.repoPath,
       stepCount: steps.length,
       inputCount: inputs.length,
-      chain: steps.map(stepLabelOf),
+      chain: steps.map(chainLabelOf),
       extension: new FlowFileNameVO({ file }).extension() ?? ".yaml",
       launchable: problem === null,
       problem: problem === null ? null : new FlowProblemVO(problem).summary(),
       local,
+      deletedLocally,
     };
   }
 
@@ -93,29 +114,29 @@ export class FlowEntryService {
     };
   }
 
-  public entriesOf(
-    {
-      flows,
-      locals,
-    }: {
-      flows: readonly Flow[];
-      locals: ReadonlyMap<string, CheckedOutLocalFlow>;
-    },
-    newIds: ReadonlySet<string>,
-  ): FlowEntryResponseDto[] {
-    return flows.map((flow) => ({
-      ...this.entryOf(
-        flow,
-        this.localCopyOf(flow, locals.get(flow.ref.name) ?? null),
-      ),
-      isNew: newIds.has(this.idOf(flow.ref)),
-    }));
+  public entriesOf({
+    flows,
+    ...read
+  }: FlowsOnThisComputer): FlowEntryResponseDto[] {
+    return flows.map((flow) =>
+      this.entryOf(flow, this.onThisComputer(flow, read)),
+    );
+  }
+
+  public onThisComputer(
+    flow: Flow,
+    { locals, deleted }: Omit<FlowsOnThisComputer, "flows">,
+  ): OnThisComputer {
+    return {
+      local: this.localCopyOf(flow, locals.get(flow.ref.name) ?? null),
+      deletedLocally: deleted.has(flow.ref.name),
+    };
   }
 
   public localCheckOf(
     flow: Flow,
   ): Pick<LocalChangesResponseDto, "stepCount" | "problem" | "problemDetail"> {
-    const { stepCount, problem } = this.entryOf(flow, null);
+    const { stepCount, problem } = this.entryOf(flow, NOT_COMPARED);
     return { stepCount, problem, problemDetail: this.problemDetailOf(flow) };
   }
 }

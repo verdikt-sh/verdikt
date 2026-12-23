@@ -200,6 +200,7 @@ function promptOf(args: string | null, argument: string): string {
     ],
     launch: null,
     skills: null,
+    brought: [],
   }).prompt;
 }
 
@@ -766,6 +767,7 @@ describe("FlowExpansionDomainService", () => {
           steps: [],
           launch: null,
           skills: null,
+          brought: [],
         },
         {
           variants: {},
@@ -975,6 +977,7 @@ describe("FlowExpansionDomainService", () => {
       flow: {
         name: "ship",
         skills: ["implement"],
+        brought: [],
         argument: "add a button\nto the toolbar",
         argumentSecret: false,
         inputs: [],
@@ -1136,6 +1139,7 @@ describe("FlowExpansionDomainService", () => {
         ],
         launch: null,
         skills: null,
+        brought: [],
       }),
     ).toEqual({
       seq: 0,
@@ -1194,6 +1198,7 @@ describe("FlowExpansionDomainService", () => {
       ],
       launch: null,
       skills: null,
+      brought: [],
     });
 
     expect(start.instruction).toBe(
@@ -1372,6 +1377,7 @@ describe("FlowExpansionDomainService, what a suspended step shows", () => {
     inputs: [],
     launch: null,
     skills: null,
+    brought: [],
     steps: [
       {
         kind: "ask",
@@ -1477,6 +1483,7 @@ describe("FlowExpansionDomainService, the secrets of a sub-flow", () => {
     inputs: [],
     launch: null,
     skills: null,
+    brought: [],
     steps: [
       {
         kind: "flow",
@@ -1556,6 +1563,7 @@ describe("FlowExpansionDomainService, the secrets of a sub-flow", () => {
       ],
       launch: null,
       skills: null,
+      brought: [],
       steps: [
         {
           kind: "skill",
