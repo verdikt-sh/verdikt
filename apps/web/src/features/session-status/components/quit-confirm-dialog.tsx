@@ -174,10 +174,8 @@ function RunningRow({ name, taskTitle }: { name: string; taskTitle: string }) {
   return (
     <li className="flex h-9 items-center gap-2.5 border-b px-3 text-item last:border-b-0">
       <StatusGlyph status="working" />
-      <span className="min-w-0 shrink truncate">{name}</span>
-      <span className="min-w-0 shrink-3 truncate text-note-muted">
-        {taskTitle}
-      </span>
+      <span className="max-w-2/3 shrink-0 truncate">{name}</span>
+      <span className="min-w-0 truncate text-note-muted">{taskTitle}</span>
     </li>
   );
 }
