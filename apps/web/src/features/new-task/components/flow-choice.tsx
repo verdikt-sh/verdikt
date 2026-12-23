@@ -2,7 +2,7 @@ import type { FlowDetail, FlowSummary, LaunchFrom } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
-import { useFlow } from "~/api/flow.queries";
+import { useFlow, usePreloadedFlows } from "~/api/flow.queries";
 import { PageSection } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
 import { FlowVersionBadge } from "~/components/flow-version-badge";
@@ -189,6 +189,7 @@ export function FlowChoice({ repo, flows, pick, onContinue }: FlowChoiceProps) {
     from: "base",
   });
   const from = chosen.id === picked ? chosen.from : "base";
+  usePreloadedFlows(flows);
   const read = useFlow(picked === NO_FLOW ? null : picked);
   const continueOnEnter = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Enter" || event.nativeEvent.isComposing) {

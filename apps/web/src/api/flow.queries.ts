@@ -97,6 +97,29 @@ export function useFlow(id: string | null): {
   };
 }
 
+async function preloadFlows(
+  queryClient: QueryClient,
+  { flows, signal }: { flows: readonly FlowSummary[]; signal: AbortSignal },
+): Promise<void> {
+  for (const { id } of flows) {
+    if (signal.aborted) {
+      return;
+    }
+    await queryClient.query(flowQuery(id)).catch(() => null);
+  }
+}
+
+export function usePreloadedFlows(flows: readonly FlowSummary[]): void {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const stop = new AbortController();
+    void preloadFlows(queryClient, { flows, signal: stop.signal });
+    return () => {
+      stop.abort();
+    };
+  }, [flows, queryClient]);
+}
+
 export function useFlowChanges(id: string): {
   changes: FlowChangesRead;
   loading: boolean;

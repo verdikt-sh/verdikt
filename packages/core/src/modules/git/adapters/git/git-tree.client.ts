@@ -1,8 +1,10 @@
 import { posix } from "node:path";
 
+import { LruMap } from "@repo/core/libs/cache/lru-map";
 import { succeeded } from "@repo/core/modules/git/adapters/git/git-output.mapper";
 import {
   blobsOf,
+  type GitTreeEntry,
   insideOf,
   isExecutableEntry,
   isFileEntry,
@@ -43,6 +45,13 @@ interface FoundFile {
 const MAX_LINKS = 4;
 const LINK_MAX_BYTES = 4096;
 
+const FULL_HASH = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u;
+const LISTINGS_KEPT = 512;
+const BLOBS_KEPT_MAX_BYTES = 32 * 1024 * 1024;
+const BLOB_KEPT_MAX_BYTES = 1024 * 1024;
+
+type Listing = Promise<GitTreeEntry[] | null>;
+
 const encoder = new TextEncoder();
 
 function shownPath(shownAs: string, inside: string): string {
@@ -53,6 +62,9 @@ function shownPath(shownAs: string, inside: string): string {
 }
 
 export class GitTreeClient {
+  private readonly listings = new LruMap<Listing>(LISTINGS_KEPT);
+  private readonly blobs = new LruMap<Uint8Array>(BLOBS_KEPT_MAX_BYTES);
+
   public constructor(private readonly reads: GitTreeReads) {}
 
   public async files(input: GitTreeFilesInput): Promise<GitTreeFile[] | null> {
@@ -80,14 +92,8 @@ export class GitTreeClient {
   }
 
   public async file(input: GitTreeFileInput): Promise<GitTreeBlob | null> {
-    const ran = await this.reads.read({
-      git: input.git,
-      args: ["ls-tree", "-z", "--full-tree", input.commit, "--", input.path],
-      cwd: input.root,
-    });
-    const entry = succeeded(ran)
-      ? treeEntriesOf(ran.output).find((found) => found.path === input.path)
-      : undefined;
+    const listed = await this.listed(input, { path: input.path, flags: [] });
+    const entry = listed?.find((found) => found.path === input.path);
     if (entry === undefined) {
       return null;
     }
@@ -109,18 +115,11 @@ export class GitTreeClient {
     input: GitTreeFilesInput,
     { at, shownAs, links }: TreeVisit,
   ): Promise<{ files: FoundFile[]; links: TreeVisit[] } | null> {
-    const ran = await this.reads.read(
-      {
-        git: input.git,
-        args: ["ls-tree", "-r", "-z", "--full-tree", input.commit, "--", at],
-        cwd: input.root,
-      },
-      {},
-    );
-    if (!succeeded(ran)) {
+    const listed = await this.listed(input, { path: at, flags: ["-r"] });
+    if (listed === null) {
       return null;
     }
-    const entries = treeEntriesOf(ran.output).flatMap((entry) => {
+    const entries = listed.flatMap((entry) => {
       const inside = insideOf(at, entry.path);
       return inside === null
         ? []
@@ -156,18 +155,61 @@ export class GitTreeClient {
     };
   }
 
+  private async listed(
+    { git, root, commit }: GitRepositoryInput & { commit: string },
+    { path, flags }: { path: string; flags: readonly string[] },
+  ): Listing {
+    const args = [...flags, "-z", "--full-tree", commit, "--", path];
+    const key = [root, ...args].join("\0");
+    const listing =
+      this.listings.get(key) ??
+      this.reads
+        .read({ git, args: ["ls-tree", ...args], cwd: root })
+        .then((ran) => (succeeded(ran) ? treeEntriesOf(ran.output) : null));
+    if (!FULL_HASH.test(commit)) {
+      return listing;
+    }
+    this.listings.set(key, { value: listing, size: 1 });
+    const entries = await listing.catch((error: unknown) => {
+      this.listings.delete(key);
+      throw error;
+    });
+    if (entries === null) {
+      this.listings.delete(key);
+    }
+    return entries;
+  }
+
   private async objects(
     { git, root }: GitRepositoryInput,
     objects: readonly string[],
   ): Promise<Map<string, Uint8Array> | null> {
-    const wanted = [...new Set(objects)];
-    if (wanted.length === 0) {
-      return new Map();
+    const contents = new Map<string, Uint8Array>();
+    const missing = new Set<string>();
+    for (const object of objects) {
+      const kept = this.blobs.get(object);
+      if (kept === null) {
+        missing.add(object);
+      } else {
+        contents.set(object, kept);
+      }
+    }
+    if (missing.size === 0) {
+      return contents;
     }
     const ran = await this.reads.read(
       { git, args: ["cat-file", "--batch"], cwd: root },
-      { input: encoder.encode(`${wanted.join("\n")}\n`) },
+      { input: encoder.encode(`${[...missing].join("\n")}\n`) },
     );
-    return succeeded(ran) ? blobsOf(ran.output) : null;
+    if (!succeeded(ran)) {
+      return null;
+    }
+    for (const [object, bytes] of blobsOf(ran.output)) {
+      contents.set(object, bytes);
+      if (bytes.length <= BLOB_KEPT_MAX_BYTES) {
+        this.blobs.set(object, { value: bytes.slice(), size: bytes.length });
+      }
+    }
+    return contents;
   }
 }

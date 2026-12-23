@@ -219,10 +219,15 @@ export class FlowCatalogService implements IEventHandler<
 
   public async localOf(id: string): Promise<LocalFlowAt | null> {
     const found = await this.find(id);
-    if (found === null) {
-      return null;
-    }
-    const { place, base, locals, flow } = found;
+    return found === null ? null : this.localIn(found);
+  }
+
+  private localIn({
+    place,
+    base,
+    locals,
+    flow,
+  }: FoundRead): LocalFlowAt | null {
     const local = locals.get(flow.ref.name) ?? null;
     return local === null || base === null || place.repoPath === null
       ? null
@@ -244,8 +249,8 @@ export class FlowCatalogService implements IEventHandler<
     if (found === null) {
       return null;
     }
-    const local = await this.localOf(id);
-    const offered = await this.offeredBeside(found.place);
+    const local = this.localIn(found);
+    const offered = await this.offeredTo(found);
     return {
       ...this.detailOf({
         ...found,
@@ -381,8 +386,13 @@ export class FlowCatalogService implements IEventHandler<
     );
   }
 
-  private async offeredBeside(place: Place): Promise<Flow[]> {
-    return this.offeredAmong(place, await this.readAll());
+  private async offeredTo({ place, flow }: Found): Promise<Flow[]> {
+    const callsAnother = flow.definition?.steps.some(
+      (step) => step.kind === "flow",
+    );
+    return callsAnother === true
+      ? this.offeredAmong(place, await this.readAll())
+      : [];
   }
 
   private offeredAmong(place: Place, reads: readonly PlaceRead[]): Flow[] {
@@ -412,7 +422,7 @@ export class FlowCatalogService implements IEventHandler<
     if (ref === null) {
       return null;
     }
-    const places = await this.placesService.all();
+    const places = await this.placesFor(ref);
     const place = places.find(
       (candidate) =>
         candidate.level === ref.level && candidate.repoPath === ref.repoPath,
@@ -423,6 +433,17 @@ export class FlowCatalogService implements IEventHandler<
     const { flows, ...read } = await this.read(place);
     const flow = flows.find((candidate) => candidate.ref.name === ref.name);
     return flow === undefined ? null : { ...read, place, flow };
+  }
+
+  private async placesFor({ level, repoPath }: FlowRef): Promise<Place[]> {
+    const repos = await this.repos.all();
+    return this.placesService.ofRepos(
+      level === "project"
+        ? repos.filter((repo) => repo.root === repoPath)
+        : level === "organisation"
+          ? []
+          : repos,
+    );
   }
 
   public read(place: Place): Promise<FlowsRead> {

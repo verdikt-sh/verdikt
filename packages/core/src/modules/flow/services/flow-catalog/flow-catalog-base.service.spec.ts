@@ -87,6 +87,23 @@ describe("the project flows of a repo read at its base ref", () => {
     });
   });
 
+  it("opens a flow without reading the repos it is not in", async () => {
+    const other = await bed.addRepo({
+      root: "/work/other",
+      originHead: "origin/main",
+    });
+    const bases = vi.spyOn(bed.module.get(RepoService), "base");
+
+    await bed.queries.execute(
+      new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:ship` }),
+    );
+
+    expect(other.root).toBe("/work/other");
+    expect(bases.mock.calls).toEqual([
+      [expect.objectContaining({ root: FLOW_BED_ROOT })],
+    ]);
+  });
+
   it("shows a flow of the working tree the base ref lacks as a local draft that still starts, checked against the skills of both", async () => {
     bed.skillDisk.put(PROJECT_SKILLS, [{ folder: "polish", text: "" }]);
     bed.flowDisk.put(PROJECT_FLOWS, [
