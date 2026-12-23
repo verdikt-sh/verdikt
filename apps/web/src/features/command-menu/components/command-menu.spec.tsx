@@ -163,7 +163,12 @@ function task([id, title]: [string, string], sessions: Session[] = []): Task {
     sessions,
     repoName: "platform",
     branch: id === "t1" ? "verdikt/rate-limiting" : null,
-    worktree: { status: "ready", path: "/repos/platform", failure: null },
+    worktree: {
+      kind: "worktree",
+      status: "ready",
+      path: "/repos/platform",
+      failure: null,
+    },
     state: "on",
   };
 }

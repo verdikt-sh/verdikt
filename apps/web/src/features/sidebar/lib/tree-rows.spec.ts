@@ -46,7 +46,12 @@ function task(id: string, options: Partial<Task> = {}): Task {
     sessions: [session(`${id}1`)],
     repoName: "platform",
     branch: null,
-    worktree: { status: "ready", path: "/repos/platform", failure: null },
+    worktree: {
+      kind: "worktree",
+      status: "ready",
+      path: "/repos/platform",
+      failure: null,
+    },
     state: "on",
     ...options,
   };
@@ -838,7 +843,12 @@ describe("a task whose worktree failed", () => {
       [
         task("a", {
           sessions: [],
-          worktree: { status: "failed", path: null, failure: "base-missing" },
+          worktree: {
+            kind: "worktree",
+            status: "failed",
+            path: null,
+            failure: "base-missing",
+          },
         }),
       ],
       { expanded: new Set() },
@@ -850,7 +860,7 @@ describe("a task whose worktree failed", () => {
         [
           task("b", {
             sessions: [],
-            worktree: { status, path: null, failure: null },
+            worktree: { kind: "worktree", status, path: null, failure: null },
           }),
         ],
         { expanded: new Set() },

@@ -2,10 +2,12 @@ import { Injectable } from "@nestjs/common";
 import type {
   WorktreeAggregate,
   WorktreeFailure,
+  WorktreeKind,
   WorktreeStatus,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.aggregate";
 
 export interface WorktreeView {
+  kind: WorktreeKind;
   status: WorktreeStatus;
   path: string | null;
   branch: string | null;
@@ -13,12 +15,14 @@ export interface WorktreeView {
 }
 
 export const BEING_MADE: WorktreeView = {
+  kind: "worktree",
   status: "creating",
   path: null,
   branch: null,
   failure: null,
 };
 export const NEVER_STARTED: WorktreeView = {
+  kind: "worktree",
   status: "failed",
   path: null,
   branch: null,
@@ -26,9 +30,11 @@ export const NEVER_STARTED: WorktreeView = {
 };
 export const LEFT_WITHOUT_CHECKOUT: WorktreeView = {
   ...NEVER_STARTED,
+  kind: "checkout",
   failure: "interrupted",
 };
 export const NOT_WRITTEN_DOWN: WorktreeView = {
+  kind: "worktree",
   status: "failed",
   path: null,
   branch: null,
@@ -46,6 +52,7 @@ export class WorktreeViewService {
   public viewOf(worktree: WorktreeAggregate): WorktreeView {
     const ready = worktree.isReady();
     return {
+      kind: worktree.kind,
       status: worktree.status,
       path: ready ? worktree.path : null,
       branch: ready ? worktree.branch : null,

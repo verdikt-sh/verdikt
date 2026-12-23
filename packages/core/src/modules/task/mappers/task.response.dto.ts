@@ -5,6 +5,7 @@ import type {
 import type { TaskState } from "@repo/core/modules/task/domain/task/task.types";
 import type {
   WorktreeFailure,
+  WorktreeKind,
   WorktreeStatus,
 } from "@repo/core/modules/worktree/worktree.service";
 
@@ -19,6 +20,7 @@ export interface TaskSessionResponseDto {
 }
 
 export interface TaskWorktreeResponseDto {
+  kind: WorktreeKind;
   status: WorktreeStatus;
   path: string | null;
   failure: WorktreeFailure | null;

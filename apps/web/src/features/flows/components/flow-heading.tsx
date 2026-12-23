@@ -6,11 +6,6 @@ import { PageHeader } from "~/components/app-shell/page";
 import { LocalCopyBadge } from "~/components/local-copy-badge";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { useOpenFlowInEditor } from "~/features/flows/hooks/use-open-flow-in-editor";
-import {
-  filesCountOf,
-  hasLocalCopy,
-  shortSourceOf,
-} from "~/lib/flow-launch-from";
 
 function OpenInEditor({ id }: { id: string }) {
   const editor = useOpenFlowInEditor();
@@ -44,17 +39,6 @@ export function FlowHeading({ flow }: { flow: FlowDetail }) {
         <p className="font-mono text-note-muted">
           {flow.label} · {flow.path}
         </p>
-        {flow.source !== null && (
-          <p className="font-mono text-note-muted">
-            {shortSourceOf(flow.source)}
-            {hasLocalCopy(flow) && (
-              <span className="font-medium text-foreground">
-                {" "}
-                · local changes in {filesCountOf(flow.local.files)}
-              </span>
-            )}
-          </p>
-        )}
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <OpenInEditor id={flow.id} />

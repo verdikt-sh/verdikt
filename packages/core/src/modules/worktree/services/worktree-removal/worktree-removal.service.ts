@@ -147,7 +147,7 @@ export class WorktreeRemovalService {
 
   public async uncommittedOf(taskId: string): Promise<GitUncommitted | null> {
     const worktree = await this.worktrees.getById(taskId);
-    if (worktree === null || !worktree.isReady()) {
+    if (worktree === null || !worktree.ownsFolder()) {
       return null;
     }
     try {

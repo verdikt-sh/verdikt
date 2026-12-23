@@ -6,10 +6,12 @@ import { type ReactNode, useId, useState } from "react";
 
 import { useClaudeModels } from "~/api/claude-code.queries";
 import { useCreateFlowFile } from "~/api/flow.mutations";
+import { useFlowGroups, useFlows } from "~/api/flow.queries";
 import { usePreferences } from "~/api/preference.queries";
 import { useAskNewFlow } from "~/api/task.mutations";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { PageHeader } from "~/components/app-shell/page";
+import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { Button } from "~/components/ui/button";
 import { Card, CardTitle } from "~/components/ui/card";
@@ -36,6 +38,11 @@ import { useChosenRepo } from "~/hooks/use-chosen-repo";
 import { useInFlight } from "~/hooks/use-in-flight";
 import { useDefaultEditorName } from "~/hooks/use-open-path";
 import { startChoiceOf } from "~/lib/choices";
+import { MESSAGES } from "~/lib/messages";
+import {
+  newFlowNameProblem,
+  type NewFlowNameProblem,
+} from "~/lib/new-flow-name";
 import { notifyFailure } from "~/lib/notify";
 
 type StartFrom = "empty" | "copy";
@@ -73,6 +80,11 @@ function Row({
   );
 }
 
+function nameProblemText(problem: NewFlowNameProblem): string {
+  const { text, detail } = MESSAGES[problem];
+  return `${text}. ${detail}`;
+}
+
 function CopyPicker({
   flows,
   from,
@@ -101,13 +113,47 @@ function CopyPicker({
   );
 }
 
-function NewFlowForm({
+function RepositoryPicker({
+  repos,
   repo,
-  flows,
+  onRepo,
 }: {
+  repos: readonly Repo[];
   repo: Repo;
-  flows: readonly FlowSummary[];
+  onRepo: (id: string) => void;
 }) {
+  return (
+    <Select value={repo.id} onValueChange={onRepo}>
+      <SelectTrigger aria-label="Repository" size="sm">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent position="popper" align="start">
+        {repos.map(({ id, name }) => (
+          <SelectItem key={id} value={id}>
+            {name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+function whereWritten(level: NewFlowLevel, repoName: string): string {
+  return level === "personal"
+    ? `Claude writes the flow and its scripts in ~/.verdikt/flows/, for all your repositories, from a session in your checkout of ${repoName}. Then Verdikt checks the file. Nothing is pushed.`
+    : `Claude writes the flow and its scripts in your checkout of ${repoName}, on the branch it is on. Then Verdikt checks the file. Nothing is pushed.`;
+}
+
+function NewFlowForm({
+  repos,
+  initialRepo,
+}: {
+  repos: readonly Repo[];
+  initialRepo: Repo;
+}) {
+  const [repoId, setRepoId] = useState(initialRepo.id);
+  const repo = repos.find(({ id }) => id === repoId) ?? initialRepo;
+  const { flows } = useFlows(repo.id);
   const navigate = useNavigate();
   const preferences = usePreferences();
   const models = useClaudeModels();
@@ -120,14 +166,23 @@ function NewFlowForm({
   const [start, setStart] = useState<StartFrom>("empty");
   const [from, setFrom] = useState<string | null>(null);
   const [request, setRequest] = useState("");
-  const ids = { name: useId(), place: useId(), start: useId() };
+  const ids = {
+    name: useId(),
+    place: useId(),
+    start: useId(),
+    repo: useId(),
+    problem: useId(),
+  };
   const choice = startChoiceOf(preferences.data, models.data);
-  const named = name.trim() !== "";
-  const copied = start === "empty" ? null : from;
+  const { groups } = useFlowGroups();
+  const problem = newFlowNameProblem({ name, level, root: repo.root, groups });
+  const named = name.trim() !== "" && problem === null;
+  const copied =
+    start === "copy" && flows.some(({ id }) => id === from) ? from : null;
   const asking =
     named &&
     request.trim() !== "" &&
-    (start === "empty" || from !== null) &&
+    (start === "empty" || copied !== null) &&
     choice?.offered === true &&
     !inFlight;
 
@@ -195,6 +250,8 @@ function NewFlowForm({
             </InputGroupAddon>
             <InputGroupInput
               aria-labelledby={ids.name}
+              aria-invalid={problem !== null || undefined}
+              aria-describedby={problem === null ? undefined : ids.problem}
               placeholder="release-notes"
               value={name}
               maxLength={64}
@@ -204,6 +261,11 @@ function NewFlowForm({
             />
           </InputGroup>
         </Row>
+        {problem !== null && (
+          <div className="pl-28">
+            <ErrorLine id={ids.problem} text={nameProblemText(problem)} />
+          </div>
+        )}
         <Row label="Saved in" labelId={ids.place}>
           <SegmentedControl size="label" aria-labelledby={ids.place}>
             {PLACES.map((place) => (
@@ -221,6 +283,11 @@ function NewFlowForm({
             ))}
           </SegmentedControl>
         </Row>
+        {repos.length > 1 && (
+          <Row label="Repository" labelId={ids.repo}>
+            <RepositoryPicker repos={repos} repo={repo} onRepo={setRepoId} />
+          </Row>
+        )}
         <Row label="Start from" labelId={ids.start}>
           <SegmentedControl size="label" aria-labelledby={ids.start}>
             {STARTS.map((each) => (
@@ -237,7 +304,7 @@ function NewFlowForm({
             ))}
           </SegmentedControl>
           {start === "copy" && (
-            <CopyPicker flows={flows} from={from} onFrom={setFrom} />
+            <CopyPicker flows={flows} from={copied} onFrom={setFrom} />
           )}
         </Row>
       </div>
@@ -261,11 +328,7 @@ function NewFlowForm({
             }}
           />
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-note-muted">
-              Claude writes the flow and its scripts in your checkout of{" "}
-              {repo.name}, on the branch it is on, then Verdikt checks the file.
-              Nothing is pushed.
-            </p>
+            <p className="text-note-muted">{whereWritten(level, repo.name)}</p>
             <Button type="submit" size="sm" disabled={!asking}>
               Ask Claude
             </Button>
@@ -294,7 +357,7 @@ function NewFlowForm({
 }
 
 function NewFlowBody() {
-  const { repos, repo, flows } = useChosenRepo();
+  const { repos, repo } = useChosenRepo();
   if (repos.isPending) {
     return <LoadingIndicator />;
   }
@@ -305,7 +368,7 @@ function NewFlowBody() {
       </p>
     );
   }
-  return <NewFlowForm repo={repo} flows={flows.flows} />;
+  return <NewFlowForm repos={repos.data?.repos ?? [repo]} initialRepo={repo} />;
 }
 
 export function NewFlowContainer() {

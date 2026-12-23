@@ -283,7 +283,12 @@ function task(id: string, title: string) {
     sessions: [],
     repoName: "platform",
     branch: null,
-    worktree: { status: "ready", path: `/w/${id}`, failure: null },
+    worktree: {
+      kind: "worktree",
+      status: "ready",
+      path: `/w/${id}`,
+      failure: null,
+    },
     state: "on",
   };
 }

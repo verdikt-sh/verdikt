@@ -124,7 +124,12 @@ it("gives the root of the task's worktree, and none before the task list is read
   act(() => {
     queryClient.setQueryData(
       taskListQuery().queryKey,
-      listWith({ status: "ready", path: "/w/fix-login", failure: null }),
+      listWith({
+        kind: "worktree",
+        status: "ready",
+        path: "/w/fix-login",
+        failure: null,
+      }),
     );
   });
   await waitFor(() => {
@@ -134,7 +139,12 @@ it("gives the root of the task's worktree, and none before the task list is read
   act(() => {
     queryClient.setQueryData(
       taskListQuery().queryKey,
-      listWith({ status: "creating", path: null, failure: null }),
+      listWith({
+        kind: "worktree",
+        status: "creating",
+        path: null,
+        failure: null,
+      }),
     );
   });
   await waitFor(() => {
@@ -170,7 +180,12 @@ it("shows a text file of the task in the reader, at the line written after it", 
 
 it("shows a path written from the worktree's root, or through . and .., as the file it names", async () => {
   host.tasks.mockResolvedValue(
-    listWith({ status: "ready", path: "/w/fix-login", failure: null }),
+    listWith({
+      kind: "worktree",
+      status: "ready",
+      path: "/w/fix-login",
+      failure: null,
+    }),
   );
   const result = openPathOfTask();
   await waitFor(() => {
@@ -206,7 +221,12 @@ it("writes a path relative to the worktree, without . or ..", () => {
 
 it("says a path that leaves the worktree is not in this task, without asking the host", async () => {
   host.tasks.mockResolvedValue(
-    listWith({ status: "ready", path: "/w/fix-login", failure: null }),
+    listWith({
+      kind: "worktree",
+      status: "ready",
+      path: "/w/fix-login",
+      failure: null,
+    }),
   );
   const result = openPathOfTask();
   await waitFor(() => {

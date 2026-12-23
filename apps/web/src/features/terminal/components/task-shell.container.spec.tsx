@@ -81,7 +81,12 @@ const TASK_LIST: TaskList = {
       sessions: [],
       repoName: "platform",
       branch: null,
-      worktree: { status: "ready", path: "/w/fix-login", failure: null },
+      worktree: {
+        kind: "worktree",
+        status: "ready",
+        path: "/w/fix-login",
+        failure: null,
+      },
       state: "on",
     },
   ],

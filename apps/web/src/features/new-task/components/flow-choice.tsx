@@ -33,7 +33,7 @@ import { NO_FLOW } from "~/lib/new-task-search";
 type FlowLevel = FlowSummary["level"];
 
 type FlowChoiceProps = {
-  repoName: string;
+  repo: { id: string; name: string };
   flows: readonly FlowSummary[];
   pick: string;
   onContinue: (flowId: string, from: LaunchFrom) => void;
@@ -95,7 +95,15 @@ function FlowCard({
   );
 }
 
-function ContinueWith({ flow, from }: { flow: FlowDetail; from: LaunchFrom }) {
+function ContinueWith({
+  repoId,
+  flow,
+  from,
+}: {
+  repoId: string;
+  flow: FlowDetail;
+  from: LaunchFrom;
+}) {
   const label = (
     <>
       {continueLabelOf(flow, from)}
@@ -115,7 +123,7 @@ function ContinueWith({ flow, from }: { flow: FlowDetail; from: LaunchFrom }) {
   }
   return (
     <Button size="sm" asChild>
-      <Link to="/new-task" search={{ flow: flow.id, from }}>
+      <Link to="/new-task" search={{ flow: flow.id, from, repo: repoId }}>
         {label}
       </Link>
     </Button>
@@ -123,10 +131,12 @@ function ContinueWith({ flow, from }: { flow: FlowDetail; from: LaunchFrom }) {
 }
 
 function PickedFlow({
+  repoId,
   read: { flow, loading, failed },
   from,
   onFromChange,
 }: {
+  repoId: string;
   read: ReturnType<typeof useFlow>;
   from: LaunchFrom;
   onFromChange: (from: LaunchFrom) => void;
@@ -142,18 +152,22 @@ function PickedFlow({
       />
       <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
         <AsksFor flow={flow} />
-        <ContinueWith flow={flow} from={launchFromOf(flow, from)} />
+        <ContinueWith
+          repoId={repoId}
+          flow={flow}
+          from={launchFromOf(flow, from)}
+        />
       </div>
     </>
   );
 }
 
-function NoFlowPicked() {
+function NoFlowPicked({ repoId }: { repoId: string }) {
   return (
     <PageSection title="No flow" titleRole="heading">
       <p className="mb-3 text-body">{PLAIN_SESSION}</p>
       <Button size="sm" asChild>
-        <Link to="/new-task" search={{ flow: NO_FLOW }}>
+        <Link to="/new-task" search={{ flow: NO_FLOW, repo: repoId }}>
           Continue without a flow
           <Kbd tone="on-primary">↵</Kbd>
         </Link>
@@ -162,12 +176,7 @@ function NoFlowPicked() {
   );
 }
 
-export function FlowChoice({
-  repoName,
-  flows,
-  pick,
-  onContinue,
-}: FlowChoiceProps) {
+export function FlowChoice({ repo, flows, pick, onContinue }: FlowChoiceProps) {
   const filter = useRef<HTMLInputElement>(null);
   useEffect(() => {
     filter.current?.focus();
@@ -229,7 +238,7 @@ export function FlowChoice({
           {LEVELS.map((level) => {
             const shown = flows.filter((flow) => flow.level === level);
             return shown.length === 0 ? null : (
-              <CommandGroup key={level} heading={headingOf(level, repoName)}>
+              <CommandGroup key={level} heading={headingOf(level, repo.name)}>
                 <div className="flex flex-col gap-1.5">
                   {shown.map((flow) => (
                     <FlowCard key={flow.id} flow={flow} onPick={setPicked} />
@@ -246,9 +255,10 @@ export function FlowChoice({
         className="flex min-w-0 flex-col gap-4 rounded-xl border p-4"
       >
         {picked === NO_FLOW ? (
-          <NoFlowPicked />
+          <NoFlowPicked repoId={repo.id} />
         ) : (
           <PickedFlow
+            repoId={repo.id}
             read={read}
             from={from}
             onFromChange={(next) => {

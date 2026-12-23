@@ -164,6 +164,7 @@ const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 const BRANCH = "ada/fix-the-login";
 
 const READY: Task["worktree"] = {
+  kind: "worktree",
   status: "ready",
   path: "/Users/me/Verdikt/worktrees/platform/fix-the-login",
   failure: null,
@@ -582,7 +583,9 @@ it("keeps the cards of a flow task plain, with no location label, no plan chip a
 
 it("says the worktree is being created, with no branch yet", async () => {
   openView({
-    tasks: [task({ status: "creating", path: null, failure: null })],
+    tasks: [
+      task({ kind: "worktree", status: "creating", path: null, failure: null }),
+    ],
   });
 
   const view = await screen.findByRole("main", { name: "Task" });
@@ -593,7 +596,14 @@ it("says the worktree is being created, with no branch yet", async () => {
 
 it("says why the worktree could not be created", async () => {
   openView({
-    tasks: [task({ status: "failed", path: null, failure: "base-missing" })],
+    tasks: [
+      task({
+        kind: "worktree",
+        status: "failed",
+        path: null,
+        failure: "base-missing",
+      }),
+    ],
   });
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -605,7 +615,14 @@ it("tries the worktree again, saying so meanwhile, and shows it once made", asyn
   const made = Promise.withResolvers<null>();
   host.retryWorktree.mockReturnValue(made.promise);
   openView({
-    tasks: [task({ status: "failed", path: null, failure: "timed-out" })],
+    tasks: [
+      task({
+        kind: "worktree",
+        status: "failed",
+        path: null,
+        failure: "timed-out",
+      }),
+    ],
   });
 
   fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
@@ -907,7 +924,9 @@ it("shows the section loading, without a count, while the documents are being re
 
 it("asks for no document while the worktree is not ready", async () => {
   openView({
-    tasks: [task({ status: "creating", path: null, failure: null })],
+    tasks: [
+      task({ kind: "worktree", status: "creating", path: null, failure: null }),
+    ],
   });
 
   await screen.findByText("Creating the worktree…");
@@ -1106,8 +1125,14 @@ it("says a ready task is on, and offers to turn it off", async () => {
 });
 
 it.each([
-  ["is being created", { status: "creating", path: null, failure: null }],
-  ["failed", { status: "failed", path: null, failure: "base-missing" }],
+  [
+    "is being created",
+    { kind: "worktree", status: "creating", path: null, failure: null },
+  ],
+  [
+    "failed",
+    { kind: "worktree", status: "failed", path: null, failure: "base-missing" },
+  ],
 ] as const)(
   "offers nothing to turn while the worktree %s",
   async (_case, worktree) => {

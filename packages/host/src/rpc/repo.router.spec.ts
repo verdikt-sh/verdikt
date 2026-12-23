@@ -119,6 +119,7 @@ describe("the repos and the real tasks over the host router", () => {
       id: expect.any(String),
       name: "platform",
       firstName: "ada",
+      root: ROOT,
     });
     await expect(client.repo.list()).resolves.toEqual({ repos: [added] });
   });
@@ -170,6 +171,7 @@ describe("the repos and the real tasks over the host router", () => {
       repoName: "platform",
       branch: "ada/fix-the-login",
       worktree: {
+        kind: "worktree",
         status: "ready",
         path: "/fake/home/Verdikt/worktrees/platform/fix-the-login",
         failure: null,
@@ -271,6 +273,7 @@ describe("the repos and the real tasks over the host router", () => {
     });
 
     expect(task.worktree).toEqual({
+      kind: "worktree",
       status: "failed",
       path: null,
       failure: "repo-missing",

@@ -24,10 +24,6 @@ export function localSourceOf(local: LocalCopy): string {
   return local.branch ?? WORKING_TREE;
 }
 
-export function filesCountOf(count: number): string {
-  return formatCounted(count, FILE);
-}
-
 export function filesDiffer(count: number): string {
   return `${formatCounted(count, FILE)} ${pluralOf(count, DIFFER)}`;
 }

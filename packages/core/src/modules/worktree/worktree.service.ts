@@ -134,6 +134,7 @@ export type {
 export {
   WORKTREE_FAILURES,
   type WorktreeFailure,
+  type WorktreeKind,
   type WorktreeStatus,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.aggregate";
 export type {

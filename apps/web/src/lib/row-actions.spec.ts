@@ -88,7 +88,12 @@ function task(change: Partial<Task> = {}): Task {
     sessions: [session()],
     repoName: "platform",
     branch: null,
-    worktree: { status: "ready", path: "/repos/platform", failure: null },
+    worktree: {
+      kind: "worktree",
+      status: "ready",
+      path: "/repos/platform",
+      failure: null,
+    },
     state: "on",
     ...change,
   };
@@ -174,7 +179,12 @@ it("offers Turn off, not Turn on, for a task whose worktree is being created", (
         {
           kind: "task",
           task: task({
-            worktree: { status: "creating", path: null, failure: null },
+            worktree: {
+              kind: "worktree",
+              status: "creating",
+              path: null,
+              failure: null,
+            },
           }),
         },
         READY,
@@ -578,8 +588,18 @@ describe("in the command menu", () => {
 describe("Archive", () => {
   it("is offered last on a task whose worktree is ready or failed", () => {
     for (const worktree of [
-      { status: "ready" as const, path: "/w", failure: null },
-      { status: "failed" as const, path: null, failure: "unknown" as const },
+      {
+        kind: "worktree" as const,
+        status: "ready" as const,
+        path: "/w",
+        failure: null,
+      },
+      {
+        kind: "worktree" as const,
+        status: "failed" as const,
+        path: null,
+        failure: "unknown" as const,
+      },
     ]) {
       expect(
         rowActions({ kind: "task", task: task({ worktree }) }, READY).at(-1),
@@ -589,7 +609,12 @@ describe("Archive", () => {
 
   it("is not offered while the worktree is being created, on any surface", () => {
     const creating = task({
-      worktree: { status: "creating", path: null, failure: null },
+      worktree: {
+        kind: "worktree",
+        status: "creating",
+        path: null,
+        failure: null,
+      },
     });
 
     expect(canArchive(creating)).toBe(false);
@@ -604,8 +629,18 @@ describe("Archive", () => {
 
   it("is offered last on a session row as Archive session, even while the task's worktree is being created", () => {
     for (const worktree of [
-      { status: "ready" as const, path: "/w", failure: null },
-      { status: "creating" as const, path: null, failure: null },
+      {
+        kind: "worktree" as const,
+        status: "ready" as const,
+        path: "/w",
+        failure: null,
+      },
+      {
+        kind: "worktree" as const,
+        status: "creating" as const,
+        path: null,
+        failure: null,
+      },
     ]) {
       expect(
         rowActions(

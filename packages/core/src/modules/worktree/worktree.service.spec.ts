@@ -112,14 +112,33 @@ describe("WorktreeService", () => {
     expect([...states.keys()]).toEqual(ids);
     expect([...states.values()]).toEqual([
       {
+        kind: "worktree",
         status: "ready",
         path: `${WORKTREES}/fix-the-login`,
         branch: "ada/fix-the-login",
         failure: null,
       },
-      { status: "creating", path: null, branch: null, failure: null },
-      { status: "creating", path: null, branch: null, failure: null },
-      { status: "failed", path: null, branch: null, failure: "never-made" },
+      {
+        kind: "worktree",
+        status: "creating",
+        path: null,
+        branch: null,
+        failure: null,
+      },
+      {
+        kind: "worktree",
+        status: "creating",
+        path: null,
+        branch: null,
+        failure: null,
+      },
+      {
+        kind: "worktree",
+        status: "failed",
+        path: null,
+        branch: null,
+        failure: "never-made",
+      },
     ]);
     listed.resolve([]);
     await making;

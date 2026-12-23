@@ -10,6 +10,8 @@ import { NewTaskNote } from "~/features/new-task/components/new-task-note";
 import { PreferenceMenus } from "~/features/new-task/components/preference-menus";
 import { RepositoryMenu } from "~/features/new-task/components/repository-menu";
 import { useAddRepository } from "~/features/new-task/hooks/use-add-repository";
+import { useChooseRepo } from "~/features/new-task/hooks/use-choose-repo";
+import { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
 import {
   isTooLong,
   placeholderOf,
@@ -18,7 +20,6 @@ import {
   typedIn,
 } from "~/features/new-task/lib/composer";
 import { localDraftOf } from "~/features/new-task/lib/skill-tokens";
-import { useChosenRepo } from "~/hooks/use-chosen-repo";
 import { useClose } from "~/hooks/use-close";
 import { useConfirm } from "~/hooks/use-confirm";
 import { startChoiceOf, withEffort } from "~/lib/choices";
@@ -43,9 +44,10 @@ export function useComposer({
   onLaunch: (start: NewTask) => void;
   onClose: () => void;
 }): Composer {
-  const { repos, preferences, lastRepo, repo, flows } = useChosenRepo();
+  const { repos, preferences, lastRepo, repo, flows } = useTaskRepo();
   const models = useClaudeModels();
   const addRepository = useAddRepository();
+  const chooseRepo = useChooseRepo();
   const choose = useSavePreference(notifySaveRefused);
   const skills = useSkills(repo?.id ?? null);
   const tooLong = isTooLong(prompt);
@@ -100,9 +102,7 @@ export function useComposer({
           repos={repos}
           lastRepo={lastRepo}
           chosen={repo?.id ?? null}
-          onChoose={(value) => {
-            choose({ name: "lastRepo", value });
-          }}
+          onChoose={chooseRepo}
           onAdd={addRepository}
         />
         <PreferenceMenus

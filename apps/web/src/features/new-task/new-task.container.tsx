@@ -13,10 +13,10 @@ import { PromptBlock } from "~/features/new-task/components/prompt-block";
 import { PromptStage } from "~/features/new-task/components/prompt-stage";
 import { useComposer } from "~/features/new-task/hooks/use-composer";
 import { useSessionArrival } from "~/features/new-task/hooks/use-session-arrival";
+import { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
 import { typedIn } from "~/features/new-task/lib/composer";
 import { mayStartAFlow } from "~/features/new-task/lib/skill-tokens";
 import { useDraft, useDraftActions } from "~/features/new-task/stores/draft";
-import { useChosenRepo } from "~/hooks/use-chosen-repo";
 import { useClose } from "~/hooks/use-close";
 import { pathOfFile } from "~/lib/dropped-file";
 import { NO_FLOW } from "~/lib/new-task-search";
@@ -72,8 +72,14 @@ function useLaunch(back: () => void): Launch {
 }
 
 function NewTaskScreen() {
-  const { flow, pick, from } = useSearch({ from: "/_app/new-task" });
-  const { repo, flows } = useChosenRepo();
+  const {
+    flow,
+    pick,
+    from,
+    repo: named,
+  } = useSearch({ from: "/_app/new-task" });
+  const { repo, home, flows } = useTaskRepo(pick);
+  const repoId = home?.id ?? named;
   const offersFlows = repo !== null && flows.flows.length > 0;
   if (flow === "") {
     if (flows.loading) {
@@ -84,24 +90,24 @@ function NewTaskScreen() {
       );
     }
     if (offersFlows) {
-      return (
-        <ChoiceScreen repoName={repo.name} flows={flows.flows} pick={pick} />
-      );
+      return <ChoiceScreen repo={repo} flows={flows.flows} pick={pick} />;
     }
   }
   if (flow === "" || flow === NO_FLOW) {
-    return <NewTaskForm chip={offersFlows} settle={flow === ""} />;
+    return (
+      <NewTaskForm repoId={repoId} chip={offersFlows} settle={flow === ""} />
+    );
   }
-  return <FlowFormScreen id={flow} from={from} />;
+  return <FlowFormScreen repoId={repoId} id={flow} from={from} />;
 }
 
 function ChoiceScreen({
-  repoName,
+  repo,
   flows,
   pick,
 }: {
-  repoName: string;
-  flows: ReturnType<typeof useChosenRepo>["flows"]["flows"];
+  repo: { id: string; name: string };
+  flows: ReturnType<typeof useTaskRepo>["flows"]["flows"];
   pick: string;
 }) {
   const navigate = useNavigate();
@@ -122,21 +128,36 @@ function ChoiceScreen({
       }
     >
       <FlowChoice
-        repoName={repoName}
+        repo={repo}
         flows={flows}
         pick={pick}
         onContinue={(id, from) => {
-          void navigate({ to: "/new-task", search: { flow: id, from } });
+          void navigate({
+            to: "/new-task",
+            search: { flow: id, from, repo: repo.id },
+          });
         }}
       />
     </PromptStage>
   );
 }
 
-function FlowFormScreen({ id, from }: { id: string; from: LaunchFrom }) {
+function FlowFormScreen({
+  repoId,
+  id,
+  from,
+}: {
+  repoId: string;
+  id: string;
+  from: LaunchFrom;
+}) {
   const navigate = useNavigate();
   const { launch, starting, dialog } = useLaunch(() => {
-    void navigate({ to: "/new-task", search: { flow: id }, replace: true });
+    void navigate({
+      to: "/new-task",
+      search: { flow: id, repo: repoId },
+      replace: true,
+    });
   });
   return (
     <PromptStage header={null}>
@@ -156,41 +177,51 @@ function FlowFormScreen({ id, from }: { id: string; from: LaunchFrom }) {
   );
 }
 
-function NoFlowChip() {
+function NoFlowChip({ repoId }: { repoId: string }) {
   return (
     <p className="mb-2 flex items-center gap-2 text-note-muted">
       <span className="rounded-md border px-2 py-0.5 text-foreground">
         No flow
       </span>
       <Button variant="inline-link" size="inline" asChild>
-        <Link to="/new-task">Change</Link>
+        <Link to="/new-task" search={{ repo: repoId }}>
+          Change
+        </Link>
       </Button>
     </p>
   );
 }
 
-function useSettledOnNoFlow(settle: boolean): void {
+function useSettledOnNoFlow(settle: boolean, repoId: string): void {
   const navigate = useNavigate();
   useEffect(() => {
     if (settle) {
       void navigate({
         to: "/new-task",
-        search: { flow: NO_FLOW },
+        search: { flow: NO_FLOW, repo: repoId },
         replace: true,
       });
     }
-  }, [settle, navigate]);
+  }, [settle, repoId, navigate]);
 }
 
-function NewTaskForm({ chip, settle }: { chip: boolean; settle: boolean }) {
+function NewTaskForm({
+  repoId,
+  chip,
+  settle,
+}: {
+  repoId: string;
+  chip: boolean;
+  settle: boolean;
+}) {
   const navigate = useNavigate();
-  useSettledOnNoFlow(settle);
+  useSettledOnNoFlow(settle, repoId);
   const prompt = useDraft();
   const draft = useDraftActions();
   const { launch, dialog } = useLaunch(() => {
     void navigate({
       to: "/new-task",
-      search: { flow: NO_FLOW },
+      search: { flow: NO_FLOW, repo: repoId },
       replace: true,
     });
   });
@@ -213,7 +244,7 @@ function NewTaskForm({ chip, settle }: { chip: boolean; settle: boolean }) {
 
   return (
     <PromptStage header={<PageHeader scale="prompt" title={TITLE} />}>
-      {chip && <NoFlowChip />}
+      {chip && <NoFlowChip repoId={repoId} />}
       <PromptBlock
         prompt={prompt}
         onPromptChange={draft.change}

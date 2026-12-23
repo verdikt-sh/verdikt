@@ -41,6 +41,7 @@ export type FlowFormCode =
   | "FLOW_FORM.AT_LEAST"
   | "FLOW_FORM.TOO_LONG"
   | "FLOW_FORM.OTHER_REPO"
+  | "FLOW_FORM.REPLACED"
   | "FLOW_SUGGEST.FAILED"
   | OutputCode;
 
@@ -55,6 +56,7 @@ export const FLOW_FORM_MESSAGES = {
   "FLOW_FORM.OTHER_REPO": {
     text: "{flow} is not in {repo}. Choose the repository it lives in.",
   },
+  "FLOW_FORM.REPLACED": { text: "Your personal {flow} replaces it." },
   "FLOW_SUGGEST.FAILED": { text: "No suggestions: its script failed." },
   ...OUTPUT_MESSAGES,
 } as const satisfies Record<FlowFormCode, Message>;

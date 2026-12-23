@@ -71,7 +71,12 @@ function task(index: number, sessions: Session[]): Task {
     sessions,
     repoName: "platform",
     branch: null,
-    worktree: { status: "ready", path: "/repos/platform", failure: null },
+    worktree: {
+      kind: "worktree",
+      status: "ready",
+      path: "/repos/platform",
+      failure: null,
+    },
     state: "on",
   };
 }

@@ -66,6 +66,7 @@ vi.mock("~/lib/host", async () => {
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 
 const READY = {
+  kind: "worktree" as const,
   status: "ready" as const,
   path: "/Users/me/Verdikt/worktrees/platform/fix-the-login",
   failure: null,
@@ -187,7 +188,9 @@ it("heads the route with the task's title, which opens the task", async () => {
 
 it("says the worktree is being created", async () => {
   await openWork({
-    tasks: [task({ status: "creating", path: null, failure: null })],
+    tasks: [
+      task({ kind: "worktree", status: "creating", path: null, failure: null }),
+    ],
   });
 
   expect(screen.getByText("Creating the worktree…")).toBeInTheDocument();
@@ -438,7 +441,14 @@ it("says when the scripts could not be read", async () => {
 
 it("says why the worktree failed, and tries it again", async () => {
   await openWork({
-    tasks: [task({ status: "failed", path: null, failure: "base-missing" })],
+    tasks: [
+      task({
+        kind: "worktree",
+        status: "failed",
+        path: null,
+        failure: "base-missing",
+      }),
+    ],
   });
 
   expect(screen.getByRole("alert")).toHaveTextContent(
@@ -452,7 +462,14 @@ it("says why the worktree failed, and tries it again", async () => {
 
 it("offers no other try for a worktree that was never made", async () => {
   await openWork({
-    tasks: [task({ status: "failed", path: null, failure: "never-made" })],
+    tasks: [
+      task({
+        kind: "worktree",
+        status: "failed",
+        path: null,
+        failure: "never-made",
+      }),
+    ],
   });
 
   expect(screen.getByRole("alert")).toBeVisible();

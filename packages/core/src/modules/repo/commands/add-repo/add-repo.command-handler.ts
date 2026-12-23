@@ -55,6 +55,7 @@ export class AddRepoCommandHandler implements ICommandHandler<AddRepoCommand> {
       id: repo.id,
       name: repo.name,
       firstName: await this.worktrees.firstName(repo.root),
+      root: repo.root,
     };
   }
 }

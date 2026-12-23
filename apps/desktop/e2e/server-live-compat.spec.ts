@@ -37,7 +37,7 @@ const UPDATE_VERDIKT =
 const UPDATE_SERVER = "Northwind's server needs an update to 0.1.0 or later.";
 
 const LEFT_SETTINGS = new RegExp(
-  `^${APP_URL}(new-task(?:\\?flow=none)?|tasks/[^/]+)$`,
+  `^${APP_URL}(new-task(?:\\?flow=none(?:&repo=[0-9a-f-]{36})?)?|tasks/[^/]+)$`,
   "u",
 );
 

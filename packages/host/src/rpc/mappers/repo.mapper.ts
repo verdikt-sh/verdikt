@@ -24,6 +24,7 @@ export function toRepoList(list: ListReposResponseDto): RepoList {
       id: repo.id,
       name: repo.name,
       firstName: repo.firstName,
+      root: repo.root,
     })),
   };
 }
@@ -34,7 +35,12 @@ export function toAddRepoCommand(): AddRepoCommand {
 
 export function toAddedRepo(repo: AddRepoResponseDto | null): AddedRepo {
   if (repo === null) return null;
-  return { id: repo.id, name: repo.name, firstName: repo.firstName };
+  return {
+    id: repo.id,
+    name: repo.name,
+    firstName: repo.firstName,
+    root: repo.root,
+  };
 }
 
 export function toListAgentFilesQuery(

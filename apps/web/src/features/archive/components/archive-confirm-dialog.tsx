@@ -44,11 +44,33 @@ function lossOf(uncommitted: Uncommitted | undefined): string | null {
   return `${formatCount(total)} uncommitted ${total === 1 ? "file" : "files"} will be lost.`;
 }
 
+function CheckoutDescription({
+  task,
+}: Pick<ArchiveConfirmDialogProps, "task">) {
+  return (
+    <>
+      This task works in the folder of {task.repoName} itself. The folder,{" "}
+      {task.branch !== null && (
+        <>
+          its branch{" "}
+          <span className="font-mono text-code-line text-foreground">
+            {task.branch}
+          </span>{" "}
+        </>
+      )}
+      and its uncommitted files are kept as they are.
+    </>
+  );
+}
+
 function TaskDescription({
   task,
   documents,
   uncommitted,
 }: Pick<ArchiveConfirmDialogProps, "task" | "documents" | "uncommitted">) {
+  if (task.worktree.kind === "checkout") {
+    return <CheckoutDescription task={task} />;
+  }
   const loss = lossOf(uncommitted);
   return (
     <>

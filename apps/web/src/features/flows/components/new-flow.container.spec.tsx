@@ -2,11 +2,13 @@ import type {
   ClaudeModels,
   FlowDetail,
   FlowFileCreated,
+  FlowGroups,
   LocalDiscarded,
   NewFlow,
   NewFlowRead,
   OpenInList,
   Preferences,
+  RepoList,
   TaskList,
 } from "@repo/sdk";
 import type { NewFlowInput, NewFlowTask } from "@repo/sdk/task";
@@ -46,6 +48,8 @@ const host = vi.hoisted(() => ({
   get: vi.fn<(input: { id: string }) => Promise<FlowDetail | null>>(),
   discardNew: vi.fn<(input: { id: string }) => Promise<LocalDiscarded>>(),
   tasks: vi.fn<() => Promise<TaskList>>(),
+  groups: vi.fn<() => Promise<FlowGroups>>(),
+  repos: vi.fn<() => Promise<RepoList>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -53,6 +57,7 @@ vi.mock("~/lib/host", async () => {
   return fakeHost({
     flow: {
       list: () => Promise.resolve({ flows: [] }),
+      groups: () => host.groups(),
       createFile: (input) => host.createFile(input),
       newFlow: (input) => host.newFlow(input),
       get: (input) => host.get(input),
@@ -62,7 +67,7 @@ vi.mock("~/lib/host", async () => {
       newFlow: (input) => host.newFlowTask(input),
       list: () => host.tasks(),
     },
-    repo: { list: () => Promise.resolve({ repos: [PLATFORM] }) },
+    repo: { list: () => host.repos() },
     preference: { get: () => Promise.resolve(PREFERENCES) },
     claudeCode: { models: () => Promise.resolve(MODELS) },
     openIn: { list: () => Promise.resolve(OPEN_IN) },
@@ -73,6 +78,14 @@ const PLATFORM = {
   id: "0190a4c0-0000-7000-8000-0000000000aa",
   name: "platform",
   firstName: "ada",
+  root: "/code/platform",
+};
+
+const WIDGET = {
+  id: "0190a4c0-0000-7000-8000-0000000000bb",
+  name: "widget",
+  firstName: "ada",
+  root: "/code/widget",
 };
 
 const OPEN_IN: OpenInList = {
@@ -212,7 +225,12 @@ function tasksWith(status: "working" | "idle"): TaskList {
         ],
         repoName: "platform",
         branch: "main",
-        worktree: { status: "ready", path: "/code/platform", failure: null },
+        worktree: {
+          kind: "worktree",
+          status: "ready",
+          path: "/code/platform",
+          failure: null,
+        },
         state: "on",
       },
     ],
@@ -221,8 +239,12 @@ function tasksWith(status: "working" | "idle"): TaskList {
 
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
+  Element.prototype.scrollIntoView = vi.fn();
+  Element.prototype.hasPointerCapture = () => false;
   for (const call of Object.values(host)) call.mockReset();
   host.newFlow.mockResolvedValue(NEW_FLOW);
+  host.groups.mockResolvedValue({ groups: [] });
+  host.repos.mockResolvedValue({ repos: [PLATFORM] });
   host.get.mockResolvedValue(RELEASE_NOTES);
   host.tasks.mockResolvedValue(tasksWith("idle"));
 });
@@ -342,6 +364,119 @@ it("asks Claude for the flow with its name, place and request, then opens its Ne
       request: "Draft release notes.",
     }),
   );
+});
+
+const PLATFORM_FLOWS: FlowGroups = {
+  groups: [
+    {
+      kind: "project",
+      repoPath: "/code/platform",
+      label: "platform",
+      path: ".verdikt/flows",
+      flows: [
+        {
+          id: "project:/code/platform:ship",
+          token: "/ship",
+          name: "ship",
+          description: null,
+          level: "project",
+          repoPath: "/code/platform",
+          stepCount: 1,
+          inputCount: 0,
+          chain: ["review"],
+          extension: ".yaml",
+          launchable: true,
+          problem: null,
+          local: null,
+          isNew: false,
+        },
+      ],
+    },
+  ],
+};
+
+it("says as it is typed that a name is refused or taken, and asks nothing with it", async () => {
+  const user = userEvent.setup();
+  host.groups.mockResolvedValue(PLATFORM_FLOWS);
+  renderAt("/flows/new");
+  const ask = await screen.findByRole("button", { name: "Ask Claude" });
+  const empty = await screen.findByRole("button", {
+    name: "Open an empty file in Zed",
+  });
+  const name = screen.getByRole("textbox", { name: "Name" });
+  await user.type(
+    screen.getByRole("textbox", { name: "What the flow should do" }),
+    "Ship it.",
+  );
+
+  await user.type(name, "ship");
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "A flow already has this name here. Pick another name, or save it elsewhere.",
+  );
+  expect(name).toBeInvalid();
+  expect(name).toHaveAccessibleDescription(/already has this name/u);
+  expect(ask).toBeDisabled();
+  expect(empty).toBeDisabled();
+
+  await user.type(name, " it");
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "Use letters, digits, dots, dashes and underscores, starting with a letter or a digit.",
+  );
+  expect(ask).toBeDisabled();
+
+  await user.clear(name);
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+  await user.type(name, "ship-it");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(ask).toBeEnabled();
+  expect(empty).toBeEnabled();
+});
+
+it("frees a name taken in the repository once the flow is saved in Personal, and says where Claude writes it", async () => {
+  const user = userEvent.setup();
+  host.groups.mockResolvedValue(PLATFORM_FLOWS);
+  renderAt("/flows/new");
+  await user.type(await screen.findByRole("textbox", { name: "Name" }), "ship");
+  await screen.findByRole("alert");
+  expect(
+    screen.getByText(/in your checkout of platform, on the branch it is on/u),
+  ).toBeVisible();
+
+  await user.click(screen.getByRole("button", { name: /^Personal/u }));
+
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(
+    screen.getByText(
+      "Claude writes the flow and its scripts in ~/.verdikt/flows/, for all your repositories, from a session in your checkout of platform. Then Verdikt checks the file. Nothing is pushed.",
+    ),
+  ).toBeVisible();
+});
+
+it("lets the user choose the repository Claude works from", async () => {
+  const user = userEvent.setup();
+  host.repos.mockResolvedValue({ repos: [PLATFORM, WIDGET] });
+  host.newFlowTask.mockReturnValue(new Promise(() => undefined));
+  renderAt("/flows/new");
+  await user.type(
+    await screen.findByRole("textbox", { name: "Name" }),
+    "notes",
+  );
+  await user.click(screen.getByRole("button", { name: /^Personal/u }));
+  await user.type(
+    screen.getByRole("textbox", { name: "What the flow should do" }),
+    "Draft release notes.",
+  );
+
+  await user.click(screen.getByRole("combobox", { name: "Repository" }));
+  await user.click(await screen.findByRole("option", { name: "widget" }));
+  await user.click(screen.getByRole("button", { name: "Ask Claude" }));
+
+  await vi.waitFor(() => {
+    expect(host.newFlowTask).toHaveBeenCalledWith(
+      expect.objectContaining({ repoId: WIDGET.id, level: "personal" }),
+    );
+  });
 });
 
 it("asks Claude once when the button is clicked twice at once", async () => {

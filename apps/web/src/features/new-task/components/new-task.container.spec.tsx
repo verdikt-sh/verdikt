@@ -88,11 +88,13 @@ const PLATFORM = {
   id: "0190a4c0-0000-7000-8000-0000000000aa",
   name: "platform",
   firstName: "ada",
+  root: "/code/platform",
 };
 const WIDGET = {
   id: "0190a4c0-0000-7000-8000-0000000000bb",
   name: "widget",
   firstName: "ada",
+  root: "/code/widget",
 };
 const PREFERENCES: Preferences = {
   theme: "system",
@@ -699,7 +701,12 @@ it("launches with ⌘↵: the task is at the top of the list at once with its fi
       ],
       repoName: "platform",
       branch: null,
-      worktree: { status: "creating", path: null, failure: null },
+      worktree: {
+        kind: "worktree",
+        status: "creating",
+        path: null,
+        failure: null,
+      },
       state: "on",
     },
   ]);
@@ -835,6 +842,7 @@ it("adds a repository from the end of the menu, chooses it, and keeps it as the 
     id: "0190a4c0-0000-7000-8000-0000000000cc",
     name: "docs",
     firstName: "grace",
+    root: "/code/docs",
   };
   host.add.mockResolvedValue(docs);
   host.listRepos.mockResolvedValue({ repos: [docs, PLATFORM, WIDGET] });

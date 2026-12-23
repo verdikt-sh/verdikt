@@ -31,6 +31,7 @@ export const worktreeFailureSchema = z.enum([
 ]);
 
 export const worktreeSchema = z.strictObject({
+  kind: z.enum(["worktree", "checkout"]),
   status: worktreeStatusSchema,
   path: z.string().nullable(),
   failure: worktreeFailureSchema.nullable(),

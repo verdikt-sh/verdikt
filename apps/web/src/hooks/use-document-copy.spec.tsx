@@ -72,6 +72,7 @@ vi.mock("~/lib/host", async () => {
             {
               id: TASK_ID,
               worktree: {
+                kind: "worktree",
                 status: host.worktree === null ? "creating" : "ready",
                 path: host.worktree,
                 failure: null,

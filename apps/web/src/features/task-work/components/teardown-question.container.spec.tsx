@@ -61,6 +61,7 @@ function task(state: Task["state"]): Task {
     repoName: "platform",
     branch: "ada/fix-the-login",
     worktree: {
+      kind: "worktree",
       status: "ready",
       path: "/Users/me/Verdikt/worktrees/platform/fix-the-login",
       failure: null,
