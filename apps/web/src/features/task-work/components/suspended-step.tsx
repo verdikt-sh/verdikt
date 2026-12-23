@@ -97,18 +97,21 @@ function shownLabelOf(field: AskField): string {
 function AnswerButton({
   label,
   primary,
+  submits,
   reason,
   pending,
   onSend,
 }: {
   label: string;
   primary: boolean;
+  submits: boolean;
   reason: string | null;
   pending: boolean;
   onSend: () => void;
 }) {
   const reasonId = useId();
   const variant = primary ? "default" : "outline";
+  const type = submits ? "submit" : "button";
   return (
     <>
       <Tooltip>
@@ -116,13 +119,13 @@ function AnswerButton({
           <Button
             size="sm"
             variant={variant}
-            type="button"
+            type={type}
             disabled={pending}
             aria-disabled={reason === null ? undefined : true}
             aria-describedby={reason === null ? undefined : reasonId}
             aria-busy={pending ? true : undefined}
             onClick={() => {
-              if (reason === null) onSend();
+              if (reason === null && !submits) onSend();
             }}
           >
             {label}
@@ -200,6 +203,7 @@ function AskCard({
             key={button}
             label={ask.continues ? CONTINUE_LABEL : button}
             primary={ask.continues}
+            submits={ask.buttons.length === 1}
             reason={reason}
             pending={answer.isPending}
             onSend={() => {

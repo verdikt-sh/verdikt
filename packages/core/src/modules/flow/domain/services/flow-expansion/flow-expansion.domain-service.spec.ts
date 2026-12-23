@@ -1021,6 +1021,7 @@ describe("FlowExpansionDomainService", () => {
     });
     expect(startOf(launch)).toEqual({
       seq: 0,
+      title: null,
       prompt: "/research add a button\nto the toolbar",
       agent: "claude",
       model: "haiku",
@@ -1139,6 +1140,7 @@ describe("FlowExpansionDomainService", () => {
       }),
     ).toEqual({
       seq: 0,
+      title: null,
       prompt: "/implement x",
       agent: "claude",
       model: "opus",

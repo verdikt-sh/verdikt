@@ -21,6 +21,7 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
@@ -700,7 +701,7 @@ it("does not say a step goes on by itself while its flow is paused", async () =>
 
 it("says Canceled, not Done, for a flow stopped by hand", async () => {
   host.runStep.mockResolvedValue({
-    run: { ...scriptRun(null), status: "canceled", done: true },
+    run: { ...scriptRun(null), status: "canceled", done: false },
     seq: 1,
     taskId: TASK_ID,
   });
@@ -1243,6 +1244,41 @@ it("keeps the answer buttons off until every required field is filled, and shows
   expect(host.answerStep).toHaveBeenCalledWith(
     expect.objectContaining({ answer: "ok", fields: { scope: "auth" } }),
   );
+});
+
+it("sends the lone answer of a question of several fields with Enter, once", async () => {
+  host.answerStep.mockResolvedValue({ handled: true });
+  const field = {
+    type: "text" as const,
+    label: null,
+    required: true,
+    options: [],
+  };
+  renderSuspended({
+    kind: "ask",
+    question: "Which scope?",
+    fields: [
+      { ...field, name: "scope" },
+      { ...field, name: "reason" },
+    ],
+    buttons: ["ok"],
+    continues: true,
+    notify: null,
+  });
+  const user = userEvent.setup();
+
+  await user.type(await screen.findByLabelText("scope *"), "auth{Enter}");
+  expect(host.answerStep).not.toHaveBeenCalled();
+  await user.type(screen.getByLabelText("reason *"), "audit{Enter}");
+
+  await vi.waitFor(() => {
+    expect(host.answerStep).toHaveBeenCalledExactlyOnceWith({
+      runId: "run-1",
+      seq: 1,
+      answer: "ok",
+      fields: { scope: "auth", reason: "audit" },
+    });
+  });
 });
 
 it("shows what a step waiting for approval will send, and follows it to its session once approved", async () => {

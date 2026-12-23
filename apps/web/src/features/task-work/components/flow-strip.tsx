@@ -345,6 +345,14 @@ function GoesOnByItself() {
   );
 }
 
+function RunOver({ status }: { status: "canceled" | "success" }) {
+  return (
+    <span className="shrink-0 text-muted-foreground">
+      {statusLook(status).label}
+    </span>
+  );
+}
+
 function FlowProgress({
   taskId,
   run,
@@ -368,11 +376,11 @@ function FlowProgress({
   if (run.status === "failed" || retryOffered(run)) {
     return position;
   }
+  if (run.status === "canceled" && run.next === null) {
+    return <RunOver status="canceled" />;
+  }
   if (run.done && run.suspension === null) {
-    const { label } = statusLook(
-      run.status === "canceled" ? "canceled" : "success",
-    );
-    return <span className="shrink-0 text-muted-foreground">{label}</span>;
+    return <RunOver status="success" />;
   }
   if (run.stop !== null || run.suspension !== null) {
     return position;
