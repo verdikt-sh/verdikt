@@ -4,6 +4,8 @@ import {
   readFile,
   realpath,
   rm,
+  stat as statPath,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -20,7 +22,15 @@ import {
   bootRealProcessService,
   type RealProcessBed,
 } from "@repo/core/test-utils/process-testing";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "vitest";
 
 interface Disk {
   port: VariantDiskPort;
@@ -274,6 +284,58 @@ describe.each([
     expect(await disk.port.bytesOf(join(root, "careful/none.md"))).toBeNull();
     expect(await disk.port.statOf(join(root, "careful/none.md"))).toBeNull();
     expect(await disk.port.statOf(join(root, "careful"))).toBeNull();
+  });
+});
+
+describe("NodeVariantDiskAdapter replacing a folder", () => {
+  let disk: Disk;
+
+  beforeEach(async () => {
+    disk = await realDisk();
+    await disk.write(join(disk.root, "start/task.md"), "start\n");
+  });
+
+  afterEach(async () => {
+    await disk.close();
+  });
+
+  it("keeps the folder itself, so that what watches it goes on hearing its changes", async () => {
+    const folder = join(disk.root, "tasks/fix");
+    await disk.write(join(folder, "old/plan.md"), "old\n");
+    const before = await statPath(folder);
+
+    await expect(
+      disk.port.replace({ from: join(disk.root, "start"), to: folder }),
+    ).resolves.toBe(true);
+
+    expect((await statPath(folder)).ino).toBe(before.ino);
+    expect(await disk.port.files(folder)).toEqual(["task.md"]);
+    expect(await disk.port.exists(join(folder, "old"))).toBe(false);
+  });
+
+  it("replaces a link to a folder, and leaves what the link leads to", async () => {
+    const elsewhere = join(disk.root, "elsewhere");
+    await disk.write(join(elsewhere, "mine.md"), "mine\n");
+    const link = join(disk.root, "link");
+    await symlink(elsewhere, link);
+
+    await expect(
+      disk.port.replace({ from: join(disk.root, "start"), to: link }),
+    ).resolves.toBe(true);
+
+    expect(await disk.port.files(link)).toEqual(["task.md"]);
+    expect(await disk.port.files(elsewhere)).toEqual(["mine.md"]);
+  });
+
+  it("replaces a folder by a file", async () => {
+    const target = join(disk.root, "state");
+    await disk.write(join(target, "a.json"), "{}\n");
+
+    await expect(
+      disk.port.replace({ from: join(disk.root, "start/task.md"), to: target }),
+    ).resolves.toBe(true);
+
+    expect(await disk.read(target)).toBe("start\n");
   });
 });
 

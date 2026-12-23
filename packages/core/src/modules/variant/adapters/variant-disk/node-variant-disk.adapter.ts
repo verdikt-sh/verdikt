@@ -1,6 +1,7 @@
 import {
   copyFile,
   cp,
+  lstat,
   mkdir,
   readdir,
   readFile,
@@ -50,6 +51,23 @@ async function settled(work: () => Promise<unknown>): Promise<boolean> {
   }
 }
 
+async function isFolder(path: string): Promise<boolean> {
+  try {
+    return (await lstat(path)).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+async function emptyFolder(folder: string): Promise<void> {
+  const names = await readdir(folder);
+  await Promise.all(
+    names.map((name) =>
+      rm(join(folder, name), { recursive: true, force: true }),
+    ),
+  );
+}
+
 export class NodeVariantDiskAdapter implements VariantDiskPort {
   public constructor(private readonly processes: Pick<ProcessService, "run">) {}
 
@@ -62,9 +80,12 @@ export class NodeVariantDiskAdapter implements VariantDiskPort {
   }
 
   public async replace({ from, to }: VariantCopyInput): Promise<boolean> {
-    const removed = await this.remove(to);
-    if (!removed || !(await this.exists(from))) {
-      return removed;
+    const keepsFolder = (await isFolder(from)) && (await isFolder(to));
+    const cleared = keepsFolder
+      ? await settled(() => emptyFolder(to))
+      : await this.remove(to);
+    if (!cleared || !(await this.exists(from))) {
+      return cleared;
     }
     return settled(async () => {
       await mkdir(dirname(to), { recursive: true });
