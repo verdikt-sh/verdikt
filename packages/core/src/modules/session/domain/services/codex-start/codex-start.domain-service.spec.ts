@@ -37,6 +37,7 @@ function codexStep(
   session.prepareStep(
     {
       seq: 1,
+      title: null,
       prompt: "/review the login",
       model: choices.model ?? "gpt-6.2-sol",
       effort: choices.effort ?? "high",

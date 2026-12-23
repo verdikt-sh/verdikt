@@ -197,6 +197,7 @@ export class FlowExpansionDomainService {
     const step = this.skillStep(snapshot, at);
     return {
       seq,
+      title: null,
       prompt: this.promptOf(snapshot, at),
       agent: this.agents.agentOf(step.agent),
       model: step.model,
@@ -237,6 +238,7 @@ export class FlowExpansionDomainService {
           );
     return {
       seq,
+      title: `workflow ${step.workflow}`,
       prompt: this.workflowSteps.instructionOf({
         workflow: step.workflow,
         copy,

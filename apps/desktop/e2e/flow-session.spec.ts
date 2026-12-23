@@ -526,7 +526,7 @@ test("a flow goes from a skill step to a script step that exits 0, then to one t
     await expect(flowStrip(page)).toContainText("Step 1 of 3");
     await expect(
       flowStrip(page).getByRole("button", {
-        name: "Next step: ./scripts/check.sh",
+        name: "Next step: check",
       }),
     ).toBeVisible();
 
@@ -641,7 +641,7 @@ test("a version 2 flow follows the answer of a step past the step it skips, goes
       .getByRole("status")
       .filter({ has: page.getByRole("button", { name: "One more round" }) });
     await expect(limit).toContainText(
-      "Went back to build 1 time, as many as its max: allows",
+      "Went back to build 1 time, the most this flow allows",
     );
     await expect(page).toHaveURL(/\/tasks\/[\w-]+\/runs\/[\w-]+\/steps\/3$/u);
     await expect(flowStrip(page)).toContainText("Step 3 of 3");
@@ -653,8 +653,8 @@ test("a version 2 flow follows the answer of a step past the step it skips, goes
       .getByRole("button", { name: /^Step 3 of 3/u })
       .hover();
     const steps = page.getByRole("list", { name: "Steps of the run" });
-    await expect(steps).toContainText("2. ./scripts/lint.sh: Skipped");
-    await expect(steps).toContainText("3. ./scripts/test.sh: Failed");
+    await expect(steps).toContainText("2. lint: Skipped");
+    await expect(steps).toContainText("3. test: Failed");
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await expectNoAccessibilityViolations(page, { electron: true });
@@ -668,7 +668,7 @@ test("a version 2 flow follows the answer of a step past the step it skips, goes
     );
     await expect(flowStrip(page)).toContainText("Step 3 of 3");
     await expect(limit).toContainText(
-      "Went back to build 1 time, as many as its max: allows",
+      "Went back to build 1 time, the most this flow allows",
     );
     await flowStrip(page)
       .getByRole("button", { name: /^test · round 3$/u })
@@ -980,9 +980,9 @@ test("the run of a task shows as a read-only graph of the flow it started with, 
     await line.getByRole("button", { name: "Graph", exact: true }).click();
     const graph = line.getByRole("group", { name: "Flow graph" });
     await expect(graph).toContainText("Read only");
-    for (const script of ["build", "lint", "test"]) {
+    for (const step of ["build", "lint", "test"]) {
       await expect(
-        graph.getByRole("button", { name: new RegExp(`${script}\\.sh`, "u") }),
+        graph.getByRole("button", { name: new RegExp(`^${step}\\b`, "u") }),
       ).toBeVisible();
     }
     await expect(graph.locator("[data-step]")).toHaveCount(3);
@@ -991,7 +991,7 @@ test("the run of a task shows as a read-only graph of the flow it started with, 
       await expectNoAccessibilityViolations(page, { electron: true });
     }
 
-    await graph.getByRole("button", { name: /test\.sh/u }).click();
+    await graph.getByRole("button", { name: /^test\b/u }).click();
     const panel = line.getByRole("region", { name: "Step test" });
     await expect(panel).toContainText("Runs · 2");
     await expect(

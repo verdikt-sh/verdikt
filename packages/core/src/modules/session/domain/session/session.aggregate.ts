@@ -270,7 +270,7 @@ export class SessionAggregate extends Entity<SessionProps> {
   public prepareStep(step: StepStart, at: Date): void {
     this.props.stepIndex = step.seq;
     this.props.pendingPrompt = step.prompt;
-    this.props.title = titleOf(step.prompt);
+    this.props.title = step.title ?? titleOf(step.prompt);
     this.props.stepInstruction = step.instruction;
     this.props.stepEnvironment = step.environment;
     this.props.model = step.model;

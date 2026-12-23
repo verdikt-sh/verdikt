@@ -188,6 +188,7 @@ describe("SessionTitleService", () => {
   it("keeps the title of a session made for a flow's first step, and still announces the short title of its prompt to the task module", async () => {
     await create(NEW_SESSION, {
       seq: 0,
+      title: null,
       prompt: "/research Fix the login page",
       agent: "claude",
       model: "haiku",
@@ -221,6 +222,7 @@ describe("SessionTitleService", () => {
         { ...NEW_SESSION, prompt: "/plan Fix the login page" },
         {
           seq: 1,
+          title: null,
           prompt: "/plan Fix the login page",
           agent: "claude",
           model: "opus",

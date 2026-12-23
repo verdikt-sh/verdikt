@@ -231,6 +231,7 @@ describe("FlowWorkflowStepService, through FlowService", () => {
     const step = created.mock.calls[0]?.[1];
     const copy = /scriptPath "([^"]+)"/u.exec(step?.prompt ?? "")?.[1] ?? "";
     expect(bed.workflowRuns.scriptOf(copy)).toBe(WORKFLOW);
+    expect(step?.title).toBe("workflow ship-deep");
     expect(step?.prompt).toContain('args "deep add a button"');
     expect(step?.prompt).toContain("<verdikt-step-done/>");
   });

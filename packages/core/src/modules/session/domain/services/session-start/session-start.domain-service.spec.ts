@@ -533,6 +533,7 @@ describe("SessionStartDomainService", () => {
     } as const;
     const step = {
       seq: 1,
+      title: null,
       prompt: "/implement add a button",
       agent: "claude",
       model: "sonnet",

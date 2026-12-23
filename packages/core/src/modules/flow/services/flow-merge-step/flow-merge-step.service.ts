@@ -21,6 +21,7 @@ export class FlowMergeStepService {
     const review = target.kind === "review";
     return {
       seq,
+      title: null,
       prompt: review
         ? reviewPromptOf(run.mergeStartOf(seq))
         : resolvePromptOf(target),

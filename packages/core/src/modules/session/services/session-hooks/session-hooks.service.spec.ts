@@ -599,6 +599,7 @@ describe("SessionHooksService, with the real receiver", () => {
         sessionId: STEP_SESSION,
         step: {
           seq: 1,
+          title: null,
           prompt: "/review",
           agent: "claude",
           model: "sonnet",
@@ -792,6 +793,7 @@ describe("SessionHooksService, with the real receiver", () => {
         sessionId: STEP_SESSION,
         step: {
           seq: 1,
+          title: null,
           prompt: "/review",
           agent: "claude",
           model: "sonnet",

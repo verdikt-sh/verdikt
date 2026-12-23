@@ -483,7 +483,7 @@ it("heads the open phase of a workflow step with its place, and lists its agents
     within(screen.getByRole("region", { name: "Flow" })).getByText(
       /^\/ship-compare/,
     ),
-  ).toHaveTextContent("/ship-compare › ship-deep › Verify");
+  ).toHaveTextContent("/ship-compare › workflow ship-deep › Verify");
   expect(
     within(screen.getByRole("region", { name: "Phase agents" })).getByText(
       "check the tests",
