@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { chosenRepoOf, repoOfFlow } from "~/lib/chosen-repo";
+import { chosenRepoOf, keptRepoOf, repoOfFlow } from "~/lib/chosen-repo";
 
 const PLATFORM = {
   id: "0190a4c0-0000-7000-8000-0000000000aa",
@@ -17,6 +17,23 @@ it("chooses the first repo when none was used last, or the last one is gone", ()
   expect(
     chosenRepoOf([PLATFORM, WIDGET], "0190a4c0-0000-7000-8000-0000000000ff"),
   ).toBe(PLATFORM);
+});
+
+it("keeps no repo in place of one that was disconnected, and never another", () => {
+  const gone = "0190a4c0-0000-7000-8000-0000000000ff";
+
+  expect(
+    keptRepoOf([PLATFORM, WIDGET], { named: gone, lastRepo: WIDGET.id }),
+  ).toBeNull();
+  expect(
+    keptRepoOf([PLATFORM, WIDGET], { named: "", lastRepo: gone }),
+  ).toBeNull();
+  expect(
+    keptRepoOf([PLATFORM, WIDGET], { named: WIDGET.id, lastRepo: null }),
+  ).toBe(WIDGET);
+  expect(keptRepoOf([PLATFORM, WIDGET], { named: "", lastRepo: null })).toBe(
+    PLATFORM,
+  );
 });
 
 it("chooses no repo when there is none", () => {

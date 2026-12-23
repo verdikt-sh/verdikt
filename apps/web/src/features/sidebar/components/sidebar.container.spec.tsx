@@ -384,6 +384,10 @@ function renderSidebar(probe?: ReactNode, path = "/") {
         path: "/board/tasks/$taskId",
         staticData: { memberTask: true },
       }),
+      createRoute({
+        getParentRoute: () => rootRoute,
+        path: "/flows/$flowId/edit",
+      }),
     ]),
     history: createMemoryHistory({ initialEntries: [path] }),
   });
@@ -1638,4 +1642,82 @@ it("unfolds the workflow session the user folded when the route opens one of its
   expect(screen.getByRole("status", { name: "Rows" })).toHaveTextContent(
     explore,
   );
+});
+
+const TALK = "0190a4c0-0000-7000-8000-000000000003";
+const TALK_SESSION = "0190a4c0-0000-7000-9000-000000000003";
+const SHIP = "project:/code/platform:ship";
+
+function conversation(status = "idle") {
+  return {
+    task: {
+      ...task(TALK, "Change /ship"),
+      sessions: [session(TALK_SESSION, { status })],
+    },
+    sessionId: TALK_SESSION,
+    flowId: SHIP,
+    flowName: "ship",
+    level: "project",
+    path: ".verdikt/flows/ship.yaml",
+    request: "add a judge step",
+    purpose: "change",
+    written: true,
+    startedAt: "2026-12-01T10:00:00.000Z",
+  };
+}
+
+it("lists the flow conversations in their own section, out of the tasks, and folds it", async () => {
+  host.list.mockResolvedValue({
+    tasks: [task(FIRST, "First")],
+    flowConversations: [conversation()],
+  });
+  renderSidebar();
+
+  const section = await screen.findByRole("region", {
+    name: "Flow conversations",
+  });
+  expect(within(section).getByRole("link")).toHaveTextContent(
+    "/shipadd a judge step",
+  );
+  expect(screen.getByLabelText("Rows")).toHaveTextContent(`task:${FIRST}`);
+  expect(screen.getByLabelText("Rows")).not.toHaveTextContent(TALK);
+
+  const header = within(section).getByRole("button", {
+    name: /^Flow conversations/u,
+  });
+  fireEvent.click(header);
+  expect(header).toHaveAttribute("aria-expanded", "false");
+  expect(within(section).queryByRole("link")).not.toBeInTheDocument();
+});
+
+it("shows no section without a flow conversation", async () => {
+  host.list.mockResolvedValue({
+    tasks: [task(FIRST, "First")],
+    flowConversations: [],
+  });
+  renderSidebar();
+
+  await screen.findByLabelText("Rows");
+  expect(
+    screen.queryByRole("region", { name: "Flow conversations" }),
+  ).not.toBeInTheDocument();
+});
+
+it("marks a conversation with something new, and opens it on the page of its flow", async () => {
+  host.list.mockResolvedValue({
+    tasks: [task(FIRST, "First")],
+    flowConversations: [conversation("unread")],
+  });
+  renderSidebar();
+
+  const row = await screen.findByRole("link", { name: /\/ship/u });
+  expect(row).toHaveAttribute("data-bold", "true");
+  expect(within(row).getByRole("img")).toHaveAccessibleName(/unread|new/iu);
+  expect(row).toHaveAttribute(
+    "href",
+    `/flows/${encodeURIComponent(SHIP)}/edit?conversation=${TALK}`,
+  );
+  fireEvent.click(row);
+
+  expect(takeWake(TALK_SESSION)).toBe(true);
 });
