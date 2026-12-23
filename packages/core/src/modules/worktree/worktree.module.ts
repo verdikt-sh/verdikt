@@ -35,6 +35,7 @@ import { BranchNameDomainService } from "@repo/core/modules/worktree/domain/serv
 import { LaneFolderDomainService } from "@repo/core/modules/worktree/domain/services/lane-folder/lane-folder.domain-service";
 import { WorktreePathDomainService } from "@repo/core/modules/worktree/domain/services/worktree-path/worktree-path.domain-service";
 import { WorktreeRemovalDomainService } from "@repo/core/modules/worktree/domain/services/worktree-removal/worktree-removal.domain-service";
+import { LaneRemovalService } from "@repo/core/modules/worktree/services/lane-removal/lane-removal.service";
 import { LaneWorktreeService } from "@repo/core/modules/worktree/services/lane-worktree/lane-worktree.service";
 import { LockedCopiesPathService } from "@repo/core/modules/worktree/services/locked-copies-path/locked-copies-path.service";
 import { WorktreeCreationService } from "@repo/core/modules/worktree/services/worktree-creation/worktree-creation.service";
@@ -117,6 +118,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
     WorktreeLockedCopiesService,
     WorktreeViewService,
     WorktreeWaitService,
+    LaneRemovalService,
     LaneWorktreeService,
   ],
   exports: [WorktreeService],

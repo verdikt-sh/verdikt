@@ -10,9 +10,9 @@ import { ReadDocumentBytesQueryHandler } from "@repo/core/modules/document/queri
 import { ReadDocumentQueryHandler } from "@repo/core/modules/document/queries/read-document/read-document.query-handler";
 import { ReadWorktreeFileQueryHandler } from "@repo/core/modules/document/queries/read-worktree-file/read-worktree-file.query-handler";
 import { DocumentListService } from "@repo/core/modules/document/services/document-list/document-list.service";
-import { DocumentSessionService } from "@repo/core/modules/document/services/document-session/document-session.service";
 import { DocumentTurnService } from "@repo/core/modules/document/services/document-turn/document-turn.service";
 import { DocumentWatchService } from "@repo/core/modules/document/services/document-watch/document-watch.service";
+import { DocumentWorkService } from "@repo/core/modules/document/services/document-work/document-work.service";
 import { FileContentService } from "@repo/core/modules/document/services/file-content/file-content.service";
 import { TaskFolderSignalService } from "@repo/core/modules/document/services/task-folder-signal/task-folder-signal.service";
 import { WorktreeFileListService } from "@repo/core/modules/document/services/worktree-file-list/worktree-file-list.service";
@@ -30,7 +30,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     DocumentWatchService,
     WorktreeFileListService,
     DocumentTurnService,
-    DocumentSessionService,
+    DocumentWorkService,
     DocumentService,
     ListDocumentsQueryHandler,
     ReadDocumentQueryHandler,

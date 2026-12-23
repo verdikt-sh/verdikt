@@ -60,6 +60,7 @@ export interface FlowBed extends TaskCreationBed {
 export interface FlowBedOptions {
   plugin?: PluginBedOptions;
   imports?: NonNullable<TaskCreationBedOptions["imports"]>;
+  overrides?: NonNullable<TaskCreationBedOptions["overrides"]>;
 }
 
 export async function bootFlows(
@@ -79,6 +80,7 @@ export async function bootFlows(
       { provide: CLAUDE_PLUGINS_PORT, useValue: claudePlugins },
       { provide: HOOK_RECEIVER_PORT, useValue: receiver },
       { provide: WORKFLOW_RUN_PORT, useValue: workflowRuns },
+      ...(options.overrides ?? []),
     ],
   });
   const repo = await bed.addRepo({ root: FLOW_BED_ROOT, userName: "Ada" });

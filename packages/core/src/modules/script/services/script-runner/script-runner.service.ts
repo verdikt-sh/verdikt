@@ -138,9 +138,7 @@ export class ScriptRunnerService implements OnModuleInit {
         this.processes.reap(started.id).catch((error: unknown) => {
           this.logger.error(
             "a script stopped while it started was not killed",
-            {
-              err: error,
-            },
+            { taskId: run.taskId, script: run.script, err: error },
           );
         });
       }
@@ -152,12 +150,18 @@ export class ScriptRunnerService implements OnModuleInit {
         .then((exit) => this.finish(run, { ...scriptExitOf(exit), path }))
         .catch((error: unknown) => {
           this.logger.error("the end of a script could not be read", {
+            taskId: run.taskId,
+            script: run.script,
             err: error,
           });
-          this.watch.end(run.id);
+          return this.endUnread(run);
         });
     } catch (error) {
-      this.logger.warn("a script could not be started", { err: error });
+      this.logger.warn("a script could not be started", {
+        taskId: run.taskId,
+        script: run.script,
+        err: error,
+      });
       await this.finish(run, NOT_STARTED);
     }
   }
@@ -184,11 +188,29 @@ export class ScriptRunnerService implements OnModuleInit {
         at,
       });
     }
+    await this.kept(run);
+  }
+
+  private async endUnread(run: ScriptRunAggregate): Promise<void> {
+    run.fail({
+      failure: "exit",
+      exitCode: null,
+      signal: null,
+      pathSeen: null,
+      log: run.log,
+      at: this.clock.now(),
+    });
+    await this.kept(run);
+  }
+
+  private async kept(run: ScriptRunAggregate): Promise<void> {
     try {
       await this.runs.save(run);
       this.watch.written(run.id);
     } catch (error) {
       this.logger.error("the end of a script could not be kept", {
+        taskId: run.taskId,
+        script: run.script,
         err: error,
       });
       this.watch.keepUnwritten(run);

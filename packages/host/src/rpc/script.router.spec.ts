@@ -154,6 +154,7 @@ describe("the scripts of a task over the host router", () => {
         runKey: null,
         stepId: "check",
         variant: null,
+        lane: false,
         script: {
           level: "personal",
           root: PERSONAL,

@@ -111,6 +111,7 @@ export class SessionRepository implements SessionRepositoryPort {
             step_env_json: update.ref("excluded.step_env_json"),
             archived_at: update.ref("excluded.archived_at"),
             last_active_at: update.ref("excluded.last_active_at"),
+            first_started_at: update.ref("excluded.first_started_at"),
             updated_at: update.ref("excluded.updated_at"),
           })),
         )

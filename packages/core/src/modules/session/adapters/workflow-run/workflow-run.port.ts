@@ -16,15 +16,22 @@ export interface WorkflowRunOf {
   runId: string;
 }
 
+export interface WorkflowRunEndOf extends WorkflowRunOf {
+  since: Date;
+}
+
 export interface LatestWorkflowRunOf {
   conversation: ConversationPlace;
   scriptPath: string;
+  since: Date;
 }
 
 export interface WorkflowRunPort {
   scriptPathOf(stepRunId: string): string;
   placeScript(script: PlacedWorkflowScript): Promise<string>;
-  endOf(run: WorkflowRunOf): Promise<WorkflowEnd>;
+  removeScript(stepRunId: string): Promise<void>;
+  discardLeftovers(): Promise<void>;
+  endOf(run: WorkflowRunEndOf): Promise<WorkflowEnd>;
   latestRunOf(of: LatestWorkflowRunOf): Promise<string | null>;
   journalOf(run: WorkflowRunOf): Promise<WorkflowJournalLine[]>;
 }

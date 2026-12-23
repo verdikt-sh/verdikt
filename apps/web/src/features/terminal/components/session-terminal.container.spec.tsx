@@ -144,7 +144,10 @@ function fakeHandle(terminalId: string): FakeHandle {
   };
 }
 
-function listWith(state: Session["state"]): TaskList {
+function listWith(
+  state: Session["state"],
+  status: Session["status"] = "idle",
+): TaskList {
   return {
     tasks: [
       {
@@ -157,7 +160,7 @@ function listWith(state: Session["state"]): TaskList {
           {
             id: SESSION_ID,
             title: "Write the tests",
-            status: "idle",
+            status,
             markedUnread: false,
             state,
             lastActiveAt: "2026-11-16T10:00:00.000Z",
@@ -663,6 +666,36 @@ it("asks to approve what an MCP server of a flow step runs when the host refused
     sessionId: SESSION_ID,
     questions: [question],
   });
+});
+
+it("tries again a session refused as still running once its status changes, and once per change", async () => {
+  const refusal = new ORPCError("SESSION.ALREADY_RUNNING", {
+    message: "SESSION.ALREADY_RUNNING",
+  });
+  host.open.mockRejectedValueOnce(refusal);
+  host.open.mockRejectedValueOnce(refusal);
+  host.open.mockResolvedValueOnce(fakeHandle("t3"));
+  const queryClient = await openSessionRoute("on");
+  await screen.findByRole("alert");
+  expect(host.open).toHaveBeenCalledOnce();
+  const turns = async (status: Session["status"]): Promise<void> => {
+    await act(async () => {
+      queryClient.setQueryData(
+        taskListQuery().queryKey,
+        listWith("on", status),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+  };
+
+  await turns("working");
+  expect(host.open).toHaveBeenCalledTimes(2);
+  expect(screen.getByRole("alert")).toBeInTheDocument();
+
+  await turns("unread");
+
+  expect(await screen.findByText("terminal")).toBeInTheDocument();
+  expect(host.open).toHaveBeenCalledTimes(3);
 });
 
 it("shows the last screen the host kept of a Codex step that already ran, says it runs once, and offers nothing that would start it again", async () => {

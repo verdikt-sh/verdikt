@@ -71,6 +71,14 @@ export class FlowStepAnswerService {
     return taken ? "answered" : "closed";
   }
 
+  public async openedAgain(taskId: string): Promise<void> {
+    for (const run of await this.runs.unfinished()) {
+      if (run.taskId === taskId) {
+        this.notice.askOpenedAgain(run);
+      }
+    }
+  }
+
   public notifyFailed({ runId, seq }: StepRunInput): Promise<boolean> {
     return this.queue.queued(runId, async () => {
       const run = await this.runs.getById(runId);

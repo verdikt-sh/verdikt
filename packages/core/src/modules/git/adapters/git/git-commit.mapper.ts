@@ -12,6 +12,7 @@ const KINDS: Readonly<Record<string, GitChangeKind>> = {
 };
 
 const CONFLICT_EXIT = 1;
+const NESTED_REPOSITORY = "160000 ";
 
 const decoder = new TextDecoder();
 
@@ -21,6 +22,17 @@ function fieldsOf(output: Uint8Array): string[] {
 
 function countOf(printed: string): number | null {
   return /^\d+$/u.test(printed) ? Number(printed) : null;
+}
+
+export const WORKTREE_START = "refs/worktree/verdikt/start";
+
+export function nestedIn(tree: Uint8Array): string[] {
+  return fieldsOf(tree).flatMap((entry) => {
+    const [kind = "", path] = entry.split("\t");
+    return kind.startsWith(NESTED_REPOSITORY) && path !== undefined
+      ? [path]
+      : [];
+  });
 }
 
 export function changesOf({

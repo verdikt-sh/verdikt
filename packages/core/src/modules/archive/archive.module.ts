@@ -21,6 +21,7 @@ import { RestoreService } from "@repo/core/modules/archive/services/restore-run/
 import { WorktreePresenceService } from "@repo/core/modules/archive/services/worktree-presence/worktree-presence.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { CoreDocumentModule } from "@repo/core/modules/document/document.module";
+import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import { CorePortModule } from "@repo/core/modules/port/port.module";
 import { CoreScriptModule } from "@repo/core/modules/script/script.module";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
@@ -39,6 +40,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     CoreSessionModule,
     CoreTaskPanelModule,
     CoreVariantModule,
+    CoreFlowModule,
   ],
   providers: [
     CoreDatabaseModule.provideTables(ARCHIVE_DB),

@@ -24,6 +24,11 @@ export interface ProcessSnapshot {
   owned: OwnedProcesses[];
 }
 
+export interface FolderClosure {
+  folders: readonly string[];
+  apart: readonly ProcessOwner["kind"][];
+}
+
 export type AfterExit = "reap" | "keep";
 
 export interface StartProcessInput {

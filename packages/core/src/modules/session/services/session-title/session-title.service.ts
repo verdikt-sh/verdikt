@@ -79,8 +79,11 @@ export class SessionTitleService {
     this.logger = logging.child({ context: "session" });
   }
 
-  public async ask(session: SessionAggregate): Promise<void> {
-    if (!session.asksShortTitle()) {
+  public async ask(
+    session: SessionAggregate,
+    taskTitled = false,
+  ): Promise<void> {
+    if (taskTitled || !session.asksShortTitle()) {
       return;
     }
     const printed = await this.claudeCode.print({

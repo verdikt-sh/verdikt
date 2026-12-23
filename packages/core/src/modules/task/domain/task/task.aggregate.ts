@@ -8,10 +8,10 @@ import type { TaskState } from "@repo/core/modules/task/domain/task/task.types";
 
 const TITLE_LENGTH = 120;
 
-function titleOf(prompt: string): string {
+export function taskTitleOf(prompt: string, reserved = 0): string {
   const firstLine = prompt.split("\n").find((line) => line.trim() !== "");
   return Array.from((firstLine ?? "").trim())
-    .slice(0, TITLE_LENGTH)
+    .slice(0, TITLE_LENGTH - reserved)
     .join("")
     .trimEnd();
 }
@@ -68,7 +68,7 @@ export class TaskAggregate extends Entity<TaskProps> {
         orgId: input.ownership.orgId,
         owner: input.ownership.owner,
         visibility: "organization",
-        title: titleOf(input.prompt),
+        title: taskTitleOf(input.prompt),
         repoName: input.repoName,
         repoRemote: input.repoRemote,
         branch: null,
@@ -157,7 +157,7 @@ export class TaskAggregate extends Entity<TaskProps> {
   }
 
   public rename(title: string, at: Date): void {
-    const next = titleOf(title);
+    const next = taskTitleOf(title);
     if (next === "" || this.props.title === next) {
       return;
     }
@@ -169,7 +169,7 @@ export class TaskAggregate extends Entity<TaskProps> {
     title: string,
     { from, to }: TaskRetitling,
   ): string | null {
-    const next = titleOf(to);
+    const next = taskTitleOf(to);
     return title !== from || next === "" || next === from ? null : next;
   }
 

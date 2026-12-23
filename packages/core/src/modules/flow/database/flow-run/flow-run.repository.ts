@@ -212,6 +212,7 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
                 start_commit: update.ref("excluded.start_commit"),
                 merge_json: update.ref("excluded.merge_json"),
                 workflow_run_id: update.ref("excluded.workflow_run_id"),
+                workflow_session_id: update.ref("excluded.workflow_session_id"),
                 status: update.ref("excluded.status"),
                 rerun_at: update.ref("excluded.rerun_at"),
                 ended_at: update.ref("excluded.ended_at"),

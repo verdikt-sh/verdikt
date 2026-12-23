@@ -1,6 +1,7 @@
 import type { MessageChannel } from "node:worker_threads";
 
 import { ClockService } from "@repo/core/modules/clock/clock.service";
+import type { FlowService } from "@repo/core/modules/flow/flow.service";
 import { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import type { ProcessService } from "@repo/core/modules/process/process.service";
@@ -26,6 +27,8 @@ import type { SessionService } from "@repo/core/modules/session/session.service"
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 import type { TaskService } from "@repo/core/modules/task/task.service";
 import { OfferedTerminalPortsService } from "@repo/core/modules/terminal/services/offered-terminal-ports/offered-terminal-ports.service";
+import { OpenTerminalsService } from "@repo/core/modules/terminal/services/open-terminals/open-terminals.service";
+import { TerminalPlaceService } from "@repo/core/modules/terminal/services/terminal-place/terminal-place.service";
 import { CoreTerminalModule } from "@repo/core/modules/terminal/terminal.module";
 import { TerminalService } from "@repo/core/modules/terminal/terminal.service";
 import { FakeClockAdapter } from "@repo/core/test-utils/fake-adapters";
@@ -44,20 +47,27 @@ export function terminalServiceOf(
     scripts,
     sessions,
     tasks,
+    flows,
     graceMs,
   }: {
     scripts: ScriptService;
     sessions: SessionService;
     tasks: TaskService;
+    flows: FlowService;
     graceMs: number;
   },
 ): TerminalService {
   return new TerminalService(
+    new OpenTerminalsService(),
     bed.ptyService,
-    scripts,
+    new TerminalPlaceService(
+      scripts,
+      sessions,
+      tasks,
+      bed.module.get(ShellEnvironmentService),
+    ),
     sessions,
-    tasks,
-    bed.module.get(ShellEnvironmentService),
+    flows,
     new ClockService(new FakeClockAdapter()),
     new OfferedTerminalPortsService(),
     bed.module.get(LoggingService),

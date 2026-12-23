@@ -58,11 +58,8 @@ export interface WorkflowEndSeen {
 export type WorkflowOutcome =
   | { kind: "result"; value: string }
   | { kind: "failed"; reason: string }
+  | { kind: "late"; reason: string }
   | { kind: "running" };
-
-export type WorkflowResumeTarget =
-  | { kind: "retry"; seq: number }
-  | { kind: "restart"; stepId: string };
 
 export interface WorkflowResume {
   sessionId: string;

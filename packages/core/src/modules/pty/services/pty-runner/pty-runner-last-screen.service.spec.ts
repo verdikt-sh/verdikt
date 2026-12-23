@@ -169,6 +169,7 @@ describe("PtyRunnerService serving the last screen on the host's channel", () =>
         type: "spawn",
         requestId: "request-1",
         terminalId: "terminal-1",
+        withPort: true,
         spawn: {
           command: "claude",
           args: [],

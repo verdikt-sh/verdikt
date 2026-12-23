@@ -33,6 +33,7 @@ const TOOLBAR: FlowChoices = {
 const SHIP: FlowDefinition = {
   version: 1,
   description: null,
+  title: null,
   inputs: [],
   model: "opus",
   effort: null,
@@ -861,6 +862,53 @@ describe("FlowExpansionDomainService", () => {
     );
   });
 
+  it.each([
+    ["Ship ${{ inputs.note }} today", "Ship one two today"],
+    ["${{ inputs.team }}", null],
+    ["", null],
+  ])(
+    "titles the task of a flow by its title: %s on one line, as a flow with no title: when nothing is left of it",
+    (title, taskTitle) => {
+      const input = {
+        types: ["prompt" as const],
+        required: false,
+        default: null,
+        label: null,
+        description: null,
+        options: [],
+        many: false,
+        min: null,
+        max: null,
+        suggest: null,
+        strict: false,
+        secret: false,
+      };
+      expect(
+        expansion.expanded({
+          prompt: "/ship",
+          flows: [
+            flow("ship", {
+              definition: {
+                ...SHIP,
+                title,
+                inputs: [
+                  { name: "note", ...input },
+                  { name: "team", ...input },
+                ],
+              },
+            }),
+          ],
+          choices: TOOLBAR,
+          scripts: NO_SCRIPTS,
+          subFlows: new Map(),
+          servers: NO_SERVERS,
+          filled: { note: "one\n  two" },
+          skills: ["implement"],
+        }),
+      ).toMatchObject({ title: "/ship one\n  two", taskTitle });
+    },
+  );
+
   it("starts a flow whose first step is a script with no session step to open, carrying the commands the flow requires to its start", () => {
     const launch = expansion.expanded({
       prompt: "/ship",
@@ -921,6 +969,7 @@ describe("FlowExpansionDomainService", () => {
       argument: "add a button\nto the toolbar",
       refused: null,
       title: "add a button\nto the toolbar",
+      taskTitle: null,
       permissionMode: "accept-edits",
       requires: [],
       flow: {

@@ -35,6 +35,24 @@ export class OfferedTerminalPortsService {
     return offered.port;
   }
 
+  public kept(
+    port: TerminalPort,
+    onClosed: () => void,
+  ): () => TerminalPort | null {
+    let waiting: TerminalPort | null = port;
+    onMessagePortClose(port, () => {
+      if (waiting !== null) {
+        waiting = null;
+        onClosed();
+      }
+    });
+    return () => {
+      const handed = waiting;
+      waiting = null;
+      return handed;
+    };
+  }
+
   public closeAll(): void {
     for (const terminalId of this.offered.keys()) {
       this.take(terminalId)?.close();

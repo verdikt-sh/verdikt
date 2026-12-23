@@ -139,10 +139,25 @@ export class FlowExpansionDomainService {
         named,
         definition.inputs.length === 0 ? null : values,
       ),
+      taskTitle: this.taskTitleOf(definition.title, values),
       permissionMode,
       requires: definition.requires,
       refused: binding.kind === "refused" ? binding.reason : null,
     };
+  }
+
+  private taskTitleOf(
+    title: string | null,
+    inputs: FlowSnapshot["inputs"],
+  ): string | null {
+    const text = this.references
+      .inlined(title ?? "", {
+        values: { inputs, outputs: {}, round: 0, item: null, variants: {} },
+        secret: () => true,
+      })
+      .replace(/\s+/gu, " ")
+      .trim();
+    return text === "" ? null : text;
   }
 
   public firstStart(snapshot: FlowSnapshot): StepStart {

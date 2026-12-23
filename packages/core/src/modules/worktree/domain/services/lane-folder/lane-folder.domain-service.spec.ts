@@ -15,9 +15,35 @@ describe("LaneFolderDomainService", () => {
         runId: RUN,
         name: "parts-api",
       }),
-    ).toBe(`${LANES}/0190a3c2/parts-api`);
+    ).toBe(`${LANES}/000000000001/parts-api`);
     expect(folders.lanesFolderOf(TASK)).toBe(LANES);
   });
+
+  it.each(["000000000001", "0190a3c2"])(
+    "tells the exact folder of a lane from any other under the run's key %s, the present one or the earlier one, and names the folders that only hold lanes",
+    (key) => {
+      const lane = {
+        path: `${LANES}/${key}/parts-api`,
+        runId: RUN,
+        name: "parts-api",
+      };
+
+      expect(folders.isLaneFolder(lane)).toBe(true);
+      expect(folders.foldersAbove(lane)).toEqual([`${LANES}/${key}`, LANES]);
+      for (const path of [
+        TASK,
+        LANES,
+        `${LANES}/0190a3c2`,
+        `${LANES}/0190a3c2/parts-web`,
+        `${LANES}/ffffffff/parts-api`,
+        `/a/../fix.lanes/0190a3c2/parts-api`,
+        "fix.lanes/0190a3c2/parts-api",
+      ]) {
+        expect(folders.isLaneFolder({ ...lane, path })).toBe(false);
+        expect(folders.foldersAbove({ ...lane, path })).toEqual([]);
+      }
+    },
+  );
 
   it("lets a folder go only when it resolves strictly under the real lanes folder of its task", () => {
     const lane = `${LANES}/0190a3c2/parts-api`;

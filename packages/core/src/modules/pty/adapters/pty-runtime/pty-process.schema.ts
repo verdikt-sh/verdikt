@@ -10,6 +10,7 @@ export const hostToPtyProcessSchema = z.discriminatedUnion("type", [
     type: z.literal("spawn"),
     requestId: z.string(),
     terminalId: z.string(),
+    withPort: z.boolean(),
     spawn: z.object({
       command: z.string(),
       args: z.array(z.string()),

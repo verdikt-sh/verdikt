@@ -16,6 +16,7 @@ import { SKILL_USE_UPLOAD_REPOSITORY } from "@repo/core/modules/skill-use/databa
 import { SKILL_USE_DB } from "@repo/core/modules/skill-use/database/skill-use.tables";
 import { SkillUseLineDomainService } from "@repo/core/modules/skill-use/domain/services/skill-use-line/skill-use-line.domain-service";
 import { SkillUseSharingDomainService } from "@repo/core/modules/skill-use/domain/services/skill-use-sharing/skill-use-sharing.domain-service";
+import { SkillUseBatchService } from "@repo/core/modules/skill-use/services/skill-use-batch/skill-use-batch.service";
 import { SkillUseUploadService } from "@repo/core/modules/skill-use/services/skill-use-upload/skill-use-upload.service";
 import { SkillUseService } from "@repo/core/modules/skill-use/services/skill-use/skill-use.service";
 import { CoreSkillModule } from "@repo/core/modules/skill/skill.module";
@@ -50,6 +51,7 @@ export const SKILL_USE_FILE_NAME = "skill-uses.jsonl";
     },
     SkillUseLineDomainService,
     SkillUseSharingDomainService,
+    SkillUseBatchService,
     SkillUseService,
     SkillUseUploadService,
   ],

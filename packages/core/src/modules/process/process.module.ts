@@ -28,6 +28,7 @@ import {
   PROCESS_TIMINGS,
 } from "@repo/core/modules/process/services/process-launch/process-launch.config";
 import { ProcessLaunchService } from "@repo/core/modules/process/services/process-launch/process-launch.service";
+import { ProcessLeftoverService } from "@repo/core/modules/process/services/process-leftover/process-leftover.service";
 import { ProcessReaperService } from "@repo/core/modules/process/services/process-reaper/process-reaper.service";
 import { ProcessScanService } from "@repo/core/modules/process/services/process-scan/process-scan.service";
 import { ProcessWatchdogService } from "@repo/core/modules/process/services/process-watchdog/process-watchdog.service";
@@ -102,6 +103,7 @@ export class CoreProcessModule {
         ProcessScanService,
         ProcessCleanupService,
         ProcessLaunchService,
+        ProcessLeftoverService,
         ProcessWatchdogService,
         ProcessService,
       ],

@@ -44,7 +44,6 @@ import {
   workflowPhasesQuery,
 } from "~/lib/host-queries";
 import { subFlowAt } from "~/lib/step-runs";
-import { tellStepStartWaiting } from "~/lib/step-starts";
 import type { WorkflowStepShown } from "~/lib/workflow-status";
 
 type FlowRunAt = {
@@ -163,11 +162,17 @@ export function useRunAgainView(
   return { view: query.data ?? null, failed: query.isError };
 }
 
-export function useTaskRuns(taskIds: readonly string[]): readonly TaskRun[] {
+export function useTaskRunsRead(
+  taskIds: readonly string[],
+): readonly TaskRun[] | null {
   return (
     useQuery({ ...taskRunsQuery(taskIds), enabled: taskIds.length > 0 }).data
-      ?.runs ?? NO_RUNS
+      ?.runs ?? null
   );
+}
+
+export function useTaskRuns(taskIds: readonly string[]): readonly TaskRun[] {
+  return useTaskRunsRead(taskIds) ?? NO_RUNS;
 }
 
 export function useSubFlowOf({
@@ -277,7 +282,7 @@ async function follow(
     await queryClient.invalidateQueries({
       queryKey: taskListQuery().queryKey,
     });
-    const { sessionId, stepStartWaiting } = change.value;
+    const { sessionId } = change.value;
     if (sessionId !== null) {
       void queryClient.invalidateQueries({
         queryKey: flowRunQuery(sessionId).queryKey,
@@ -290,9 +295,6 @@ async function follow(
     });
     void queryClient.invalidateQueries({ queryKey: orpc.script.runs.key() });
     void queryClient.invalidateQueries({ queryKey: orpc.variant.key() });
-    if (sessionId !== null && stepStartWaiting) {
-      tellStepStartWaiting(sessionId);
-    }
   }
 }
 

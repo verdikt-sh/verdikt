@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
+import { KeyedQueue } from "@repo/core/libs/async/keyed-queue";
 import { FlowRunStoppedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-stopped.event";
 import { FlowVariantEndedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-variant-ended.event";
 import { FlowVariantKeepRequestedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-variant-keep-requested.event";
@@ -22,26 +23,38 @@ import { VariantPlaceDomainService } from "@repo/core/modules/variant/domain/ser
 import { LaneWorkspaceService } from "@repo/core/modules/variant/services/lane-workspace/lane-workspace.service";
 import { VariantArtifactsService } from "@repo/core/modules/variant/services/variant-artifacts/variant-artifacts.service";
 import {
+  type StepWork,
   VariantWorkFailed,
   VariantWorkService,
 } from "@repo/core/modules/variant/services/variant-work/variant-work.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import { VARIANT_START_FOLDER } from "@repo/sdk/variant-path";
 
-type VariantEvent =
+type StepEvent =
   | FlowVariantsStartingEvent
   | FlowVariantEndedEvent
-  | FlowVariantKeepRequestedEvent
-  | TaskStateChangedEvent
-  | FlowRunStoppedEvent;
+  | FlowVariantKeepRequestedEvent;
+
+type VariantEvent = StepEvent | TaskStateChangedEvent | FlowRunStoppedEvent;
 
 type VariantsStart = FlowVariantsStartingEvent["props"];
+
+interface StartReset {
+  runId: string;
+  slug: string;
+  now: string;
+  start: string;
+  head: string;
+}
 
 interface StartWait {
   taskId: string;
   runId: string;
   drop: AbortController;
 }
+
+const NOT_ANSWERED =
+  "The worktree of this step's variants could not be handled.";
 
 const NO_WORKTREE = {
   kind: "failed",
@@ -65,6 +78,7 @@ const TASK_OFF = {
 export class VariantWorkspaceService implements IEventHandler<VariantEvent> {
   private readonly logger: LoggerPort;
   private readonly waits = new Map<string, StartWait>();
+  private readonly starts = new KeyedQueue();
 
   public constructor(
     private readonly flows: FlowService,
@@ -92,16 +106,32 @@ export class VariantWorkspaceService implements IEventHandler<VariantEvent> {
       return;
     }
     const { runId, seq } = event.props;
+    try {
+      await this.answered(event);
+    } catch (error) {
+      await this.flows.stepFailed({
+        runId,
+        seq,
+        reason: NOT_ANSWERED,
+        err: error,
+      });
+    }
+  }
+
+  private async answered(event: StepEvent): Promise<void> {
+    const { runId, seq } = event.props;
     if (event instanceof FlowVariantsStartingEvent) {
       await this.starting(event.props);
     } else if (event instanceof FlowVariantEndedEvent) {
-      const outcome = await this.outcomeOf((): Promise<VariantSetAside> =>
-        this.setAside(event.props),
+      const outcome = await this.outcomeOf(
+        event.props,
+        (): Promise<VariantSetAside> => this.setAside(event.props),
       );
       await this.flows.variantSetAside({ runId, seq, outcome });
     } else {
-      const outcome = await this.outcomeOf((): Promise<VariantKept> =>
-        this.kept(event.props),
+      const outcome = await this.outcomeOf(
+        event.props,
+        (): Promise<VariantKept> => this.kept(event.props),
       );
       if (outcome.kind === "kept") {
         await this.lanes.kept(event.props);
@@ -129,14 +159,31 @@ export class VariantWorkspaceService implements IEventHandler<VariantEvent> {
     const wait = { taskId, runId, drop: new AbortController() };
     this.waits.set(key, wait);
     try {
-      const outcome = await this.readiness(props, wait);
-      if (outcome !== null) {
-        await this.flows.variantsReady({ runId, seq, outcome });
-      }
+      await this.starts.run(runId, () => this.startedOrCleared(props, wait));
     } finally {
       if (this.waits.get(key) === wait) {
         this.waits.delete(key);
       }
+    }
+  }
+
+  private async startedOrCleared(
+    props: VariantsStart,
+    wait: StartWait,
+  ): Promise<void> {
+    const { runId, seq } = props;
+    const outcome = await this.outcomeOf(props, () =>
+      this.readiness(props, wait),
+    );
+    if (outcome === null) {
+      return;
+    }
+    const taken = await this.flows.variantsReady({ runId, seq, outcome });
+    if (
+      props.variantStep.workspace === "own" &&
+      (!taken || outcome.kind === "failed")
+    ) {
+      await this.lanes.unused(props);
     }
   }
 
@@ -154,16 +201,13 @@ export class VariantWorkspaceService implements IEventHandler<VariantEvent> {
     if (settled.kind === "failed") {
       return NO_WORKTREE;
     }
-    const outcome = await this.outcomeOf((): Promise<VariantsReady> =>
-      this.started(props),
-    );
-    if (outcome.kind !== "failed") {
-      await this.artifacts.foldersMade({
-        worktree: settled.place.path,
-        taskId: props.taskId,
-        places: props.places,
-      });
-    }
+    const outcome = await this.started(props);
+    await this.artifacts.foldersMade({
+      worktree: settled.place.path,
+      taskId: props.taskId,
+      runId: props.runId,
+      places: props.places,
+    });
     return outcome;
   }
 
@@ -212,6 +256,36 @@ export class VariantWorkspaceService implements IEventHandler<VariantEvent> {
       parent: start,
       name: props.place.slug,
     });
+    const { slug } = props.place;
+    const marker = this.places.resetRef(work.step, {
+      slug,
+      playedAt: props.playedAt,
+    });
+    const reset = {
+      runId: props.runId,
+      slug,
+      now,
+      start,
+      head,
+    };
+    const marked = await this.git.commitOf({
+      root: worktree,
+      revision: marker,
+    });
+    if (marked !== null) {
+      const since = await this.work.changes(worktree, {
+        from: marked,
+        to: now,
+      });
+      if (since.length > 0) {
+        await this.work.reffed(worktree, {
+          ref: this.places.resetLeftRef(work.step, { slug, commit: now }),
+          commit: now,
+        });
+      }
+      await this.reset(work, reset);
+      return { kind: "set-aside" };
+    }
     const ref = this.places.refOf(work.step, props.place.slug);
     const kept = await this.git.commitOf({ root: worktree, revision: ref });
     const changed =
@@ -224,11 +298,28 @@ export class VariantWorkspaceService implements IEventHandler<VariantEvent> {
     const aside = await this.work.settled(() =>
       this.work.keptAside(work, { place: props.place, start, commit: now }),
     );
-    await this.work.backToStart(work, { now, start, head });
+    await this.work.reffed(worktree, { ref: marker, commit: now });
+    await this.reset(work, reset);
     if (aside !== null) {
       throw aside;
     }
     return { kind: "set-aside" };
+  }
+
+  private async reset(
+    work: StepWork,
+    { runId, slug, ...commits }: StartReset,
+  ): Promise<void> {
+    await this.work.backToStart(work, commits);
+    const prefix = this.places.resetRefs(work.step, slug);
+    if (
+      !(await this.git.deleteRefs({ root: work.workspace.worktree, prefix }))
+    ) {
+      this.logger.warn("the reset marker of a variant stayed", {
+        runId,
+        ref: prefix,
+      });
+    }
   }
 
   private async kept(
@@ -293,12 +384,13 @@ export class VariantWorkspaceService implements IEventHandler<VariantEvent> {
       this.places.folderOf(work.step, winner.slug),
     );
     for (const loser of props.losers) {
-      await this.work.setLoserAside(work, loser);
+      await this.work.setLoserAside(work, { runId: props.runId, loser });
     }
     return { kind: "kept" };
   }
 
   private async outcomeOf<Outcome>(
+    { runId, seq }: { runId: string; seq: number },
     work: () => Promise<Outcome>,
   ): Promise<Outcome | { kind: "failed"; reason: string }> {
     try {
@@ -307,7 +399,11 @@ export class VariantWorkspaceService implements IEventHandler<VariantEvent> {
       if (error instanceof VariantWorkFailed) {
         return { kind: "failed", reason: error.message };
       }
-      this.logger.warn("a variant workspace step failed", { err: error });
+      this.logger.warn("a variant workspace step failed", {
+        runId,
+        seq,
+        err: error,
+      });
       return {
         kind: "failed",
         reason: "The variant workspace could not be prepared.",

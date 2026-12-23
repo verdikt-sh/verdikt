@@ -69,6 +69,7 @@ function storedWith(flowSnapshot: string) {
         start_commit: null,
         merge_json: null,
         workflow_run_id: null,
+        workflow_session_id: null,
         skipped_at: null,
       },
     ],
@@ -829,6 +830,31 @@ describe("FlowRunMapper", () => {
       v: 1,
       value: { stepId: "implement", round: 0, sessionId: "session-0" },
     });
+  });
+});
+
+describe("FlowRunMapper, on the workflow run a step run keeps", () => {
+  it("gives it the session kept with it, or the step's own when the row was written before one was kept", () => {
+    const mapper = new FlowRunMapper(
+      new StepIdDomainService(),
+      new FlowReferenceDomainService(),
+    );
+    const row = storedWith(SAVED_BEFORE_IDS);
+    const keptBy = (workflow_session_id: string | null) =>
+      mapper.toDomain({
+        ...row,
+        steps: row.steps.map((step) => ({
+          ...step,
+          workflow_run_id: "wf_1",
+          workflow_session_id,
+        })),
+      }).steps[0]?.workflowRun;
+
+    expect(keptBy("session-9")).toEqual({
+      sessionId: "session-9",
+      runId: "wf_1",
+    });
+    expect(keptBy(null)).toEqual({ sessionId: "session-0", runId: "wf_1" });
   });
 });
 

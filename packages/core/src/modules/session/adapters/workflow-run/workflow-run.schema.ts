@@ -160,6 +160,22 @@ export function stepRunFolderOf(stepRunId: string): string {
   return stepRunId.replaceAll(/[^\w-]/gu, "_");
 }
 
+export interface SummaryWritten {
+  runId: string;
+  writtenAt: number;
+}
+
+export function latestSummaryOf(
+  written: readonly (SummaryWritten | null)[],
+): string | null {
+  return (
+    written
+      .filter((summary) => summary !== null)
+      .toSorted((one, other) => one.writtenAt - other.writtenAt)
+      .at(-1)?.runId ?? null
+  );
+}
+
 export function isRunOf(
   summary: WorkflowSummary,
   { scriptPath, bytes }: { scriptPath: string; bytes: string | null },

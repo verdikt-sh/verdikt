@@ -7,6 +7,7 @@ import {
   STEP_KIND_KEYS,
   stepSchema,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-step.schema";
+import { titleProblem } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-title.schema";
 import {
   FULL_REASON,
   INPUT_KEYS,
@@ -51,6 +52,7 @@ const flowSchema = z.strictObject({
     )
     .default(1),
   description: z.string().nullable().default(null),
+  title: z.string().trim().nullable().default(null),
   inputs: inputsSchema,
   model: z.string().trim().min(1).nullable().default(null),
   effort: z.enum(SESSION_EFFORTS).nullable().default(null),
@@ -310,9 +312,13 @@ export function flowFileOf(
     };
   }
   const definition = definitionOf(parsed.data, { document, source });
-  const problem = versionProblem(definition, (index) =>
-    spotOrNull(source, routeSpot(document, index)),
-  );
+  const problem =
+    titleProblem(definition, () =>
+      spotOrNull(source, nodeSpot(document, ["title"])),
+    ) ??
+    versionProblem(definition, (index) =>
+      spotOrNull(source, routeSpot(document, index)),
+    );
   return problem === null
     ? { name, file, definition, problem: null }
     : { name, file, definition: null, problem };

@@ -87,6 +87,7 @@ function flowOf(
   const definition: FlowDefinition = {
     version: 1,
     description,
+    title: null,
     model: null,
     effort: null,
     permissions: null,

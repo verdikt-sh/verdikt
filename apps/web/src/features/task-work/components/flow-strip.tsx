@@ -320,6 +320,7 @@ function FlowRunMenu({
       {runAgain.dialog}
       {stopping ? (
         <StopRunDialog
+          taskId={taskId}
           flow={run}
           onClose={() => {
             setStopping(false);

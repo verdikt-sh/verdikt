@@ -379,7 +379,7 @@ describe("RunAgainDomainService, a workflow step", () => {
       new WorkflowStepDomainService(
         new StepAgentDomainService(),
         new FrozenStepDomainService(),
-      ).resumeOf(again.steps, { kind: "restart", stepId: "deep" }),
+      ).resumeOf(again.steps, "deep"),
     ).toBeNull();
   });
 });

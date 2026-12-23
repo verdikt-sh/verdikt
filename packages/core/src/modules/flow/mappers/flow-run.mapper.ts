@@ -9,7 +9,6 @@ import type {
 } from "@repo/core/modules/flow/domain/flow-run/flow-event/flow-event.vo";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
-import { FlowRunUnreadableException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import {
   FLOW_LEVELS,
   type FlowRef,
@@ -28,6 +27,7 @@ import {
 } from "@repo/core/modules/flow/domain/services/run-secret/run-secret.domain-service";
 import type { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import {
+  columnOf,
   ITEM_JSON,
   ITEMS_JSON,
   KEPT_RESULTS_JSON,
@@ -35,6 +35,7 @@ import {
   RECORDED_ANSWER_JSON,
   STEP_INPUT_JSON,
   STEP_OUTPUTS_JSON,
+  workflowRunOf,
 } from "@repo/core/modules/flow/mappers/flow-run-step.mapper";
 import { flowSnapshotJson } from "@repo/core/modules/flow/mappers/flow-snapshot.mapper";
 import type { FlowEventTable } from "@repo/db/sqlite/tables/flow-event.table";
@@ -52,28 +53,6 @@ export interface HiddenFlowRun {
   stored: StoredFlowRun;
   secrets: RunSecretValue[];
   originals: Record<string, string>;
-}
-
-function columnOf<T>({
-  runId,
-  column,
-  read,
-}: {
-  runId: string;
-  column: string;
-  read: () => T;
-}): T {
-  try {
-    return read();
-  } catch (error) {
-    throw new FlowRunUnreadableException(
-      `the flow run ${runId} cannot be read: its ${column} does not parse`,
-      {
-        ...(error instanceof Error ? { cause: error } : {}),
-        metadata: { runId, column },
-      },
-    );
-  }
 }
 
 const FLOW_REF_JSON = versionedJson<FlowRef>(
@@ -387,7 +366,8 @@ export class FlowRunMapper implements PersistenceMapper<
         start_commit: step.startCommit,
         merge_json:
           step.merge === null ? null : MERGE_JSON.stringify(step.merge),
-        workflow_run_id: step.workflowRunId,
+        workflow_run_id: step.workflowRun?.runId ?? null,
+        workflow_session_id: step.workflowRun?.sessionId ?? null,
       })),
     };
   }
@@ -486,7 +466,7 @@ export class FlowRunMapper implements PersistenceMapper<
                 column: "flow_run_step.merge_json",
                 read: () => MERGE_JSON.parse(mergeJson),
               }),
-        workflowRunId: row.workflow_run_id ?? null,
+        workflowRun: workflowRunOf(row),
         startedAt: row.started_at,
         rerunAt: row.rerun_at ?? null,
         endedAt: row.ended_at,

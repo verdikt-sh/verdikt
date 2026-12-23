@@ -65,6 +65,7 @@ export interface SessionProps extends SessionChoices {
   laneId: string | null;
   agent: AgentName;
   lastActiveAt: Date;
+  firstStartedAt: Date | null;
   archivedAt: Date | null;
 }
 
@@ -108,6 +109,7 @@ export class SessionAggregate extends Entity<SessionProps> {
         permissionMode: input.permissionMode,
         fastMode: input.fastMode,
         lastActiveAt: input.at,
+        firstStartedAt: null,
         archivedAt: null,
       },
       createdAt: input.at,
@@ -211,6 +213,10 @@ export class SessionAggregate extends Entity<SessionProps> {
     return this.props.lastActiveAt;
   }
 
+  public get firstStartedAt(): Date | null {
+    return this.props.firstStartedAt;
+  }
+
   public get archivedAt(): Date | null {
     return this.props.archivedAt;
   }
@@ -251,6 +257,7 @@ export class SessionAggregate extends Entity<SessionProps> {
   }
 
   public start(at: Date): void {
+    this.props.firstStartedAt ??= this.props.started ? this.createdAt : at;
     this.props.started = true;
     this.props.lastActiveAt = at;
     this.touch(at);
@@ -279,13 +286,8 @@ export class SessionAggregate extends Entity<SessionProps> {
     this.touch(at);
   }
 
-  public waitsForStepStart(): boolean {
-    return (
-      this.isOn() &&
-      this.props.stepIndex !== null &&
-      this.props.pendingPrompt !== null &&
-      (this.props.started || this.props.stepIndex > 0)
-    );
+  public awaitsFirstStart(): boolean {
+    return this.props.stepIndex !== null && this.props.pendingPrompt !== null;
   }
 
   public consumePrompt(at: Date): boolean {

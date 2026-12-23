@@ -4,14 +4,19 @@ import {
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
+import { suspensionQuestionOf } from "@repo/core/modules/flow/mappers/suspension-question.mapper";
 import { FlowRunLaneViewService } from "@repo/core/modules/flow/services/flow-run-lane-view/flow-run-lane-view.service";
 import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
 import type {
   FlowRunStepRead,
   FlowRunView,
   FlowStepOf,
+  OpenAskView,
+  OutputRefresher,
   PlayedStep,
+  RunningStep,
   RunStepInput,
   StepsOfRunView,
   TaskRunView,
@@ -33,11 +38,36 @@ export class FlowRunReadService {
     return runs.map((run) => this.views.node(run, { runs, children, lanes }));
   }
 
+  public async openAsks(taskId: string): Promise<OpenAskView[]> {
+    const runs = await this.runs.ofTasks([taskId]);
+    const children = await this.runs.childrenOf(runs.map(({ id }) => id));
+    return [...runs, ...children].flatMap((run) =>
+      run.steps.flatMap(({ seq }) => {
+        const suspension = this.views.suspensionOf(run, seq);
+        return suspension === null
+          ? []
+          : [
+              {
+                askId: StepRunEntity.idOf(run.id, seq),
+                question: suspensionQuestionOf(suspension),
+              },
+            ];
+      }),
+    );
+  }
+
   public async stepsOfRun(runId: string): Promise<StepsOfRunView | null> {
     const run = await this.runs.getById(runId);
     return run === null
       ? null
       : this.views.steps(run, await this.laneViews.ofTasks([run.taskId]));
+  }
+
+  public async refresher(
+    input: RunStepInput & { key: string },
+  ): Promise<OutputRefresher | null> {
+    const run = await this.runs.getById(input.runId);
+    return run === null ? null : this.views.refresher(run, input);
   }
 
   public async run(sessionId: string): Promise<FlowRunView | null> {
@@ -90,6 +120,14 @@ export class FlowRunReadService {
   public async movedOnFrom(sessionId: string): Promise<boolean> {
     const run = await this.runs.bySessionId(sessionId);
     return run?.movedOnFrom(sessionId) === true;
+  }
+
+  public async stepPlayedBy(sessionId: string): Promise<RunningStep | null> {
+    const run = await this.runs.bySessionId(sessionId);
+    const step = run?.playedBy(sessionId) ?? null;
+    return run === null || step === null
+      ? null
+      : { runId: run.id, taskId: run.taskId, seq: step.seq };
   }
 
   public async itemLabelOf(played: PlayedStep): Promise<string | null> {

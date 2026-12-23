@@ -108,14 +108,14 @@ function spawnInput({
   args,
   onPortClosed = () => {},
 }: {
-  channel: MessageChannel;
+  channel: MessageChannel | null;
   command: string;
   args: string[];
   onPortClosed?: () => void;
 }) {
   return {
     terminalId: "terminal-1",
-    terminalPort: channel.port2,
+    terminalPort: channel?.port2 ?? null,
     command,
     args,
     cwd: tmpdir(),
@@ -251,6 +251,64 @@ describe.each([
       await vi.waitFor(() => {
         expect(portClosed).toHaveBeenCalledTimes(2);
       });
+    });
+
+    it("runs a program no page watches, whose first attach brings the screen it kept and the echo", async () => {
+      const portClosed = vi.fn();
+      const ptys = ptyPort();
+      const spawned = await runtimeOver(ptys).spawn({
+        ...spawnInput({
+          channel: null,
+          command: "/bin/sh",
+          args: ["-c", "echo early; exec /bin/cat"],
+          onPortClosed: portClosed,
+        }),
+      });
+      running.push({ ptys, spawned });
+      if (ptys instanceof FakePtyAdapter) {
+        ptys.spawned[0]?.emit("early");
+      }
+      const { page, channel } = connectPage();
+
+      spawned.attach(channel.port2);
+
+      await vi.waitFor(() => {
+        const [first, ...rest] = page.frames;
+        expect(`${JSON.stringify(first)}${rest.join("")}`).toContain("early");
+      });
+      page.send("after\r");
+      await vi.waitFor(() => {
+        expect(page.frames.slice(1).join("")).toContain("after");
+      });
+      expect(portClosed).not.toHaveBeenCalled();
+      channel.port1.close();
+      await vi.waitFor(() => {
+        expect(portClosed).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it("gives the final screen and the exit to the first attach of a program that ended with no page", async () => {
+      const ptys = ptyPort();
+      const spawned = await runtimeOver(ptys).spawn(
+        spawnInput({
+          channel: null,
+          command: "/bin/sh",
+          args: ["-c", "exit 3"],
+        }),
+      );
+      if (ptys instanceof FakePtyAdapter) {
+        ptys.spawned[0]?.exit({ code: 3, signal: null, error: null });
+      }
+      await expect(spawned.exited).resolves.toMatchObject({ code: 3 });
+      const { page, channel } = connectPage();
+
+      spawned.attach(channel.port2);
+
+      await vi.waitFor(() => {
+        expect(page.closed).toBe(true);
+      });
+      expect(page.frames.at(-1)).toEqual({ exit: { code: 3, signal: null } });
+      spawned.dispose();
     });
 
     it("rejects when the pty cannot be made, and the port ends closed once its owner closes it", async () => {

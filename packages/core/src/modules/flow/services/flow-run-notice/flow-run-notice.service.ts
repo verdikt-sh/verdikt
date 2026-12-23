@@ -25,9 +25,9 @@ import { FlowVariantKeepRequestedEvent } from "@repo/core/modules/flow/domain/fl
 import { FlowVariantsStartingEvent } from "@repo/core/modules/flow/domain/flow-run/flow-variants-starting.event";
 import { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import { TaskRunChangedEvent } from "@repo/core/modules/flow/domain/flow-run/task-run-changed.event";
+import { suspensionQuestionOf } from "@repo/core/modules/flow/mappers/suspension-question.mapper";
 import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
 import type { SuspensionView } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
-import { SessionService } from "@repo/core/modules/session/session.service";
 
 export const CONFIRM_CHOICES = ["approve", "reject"] as const;
 
@@ -35,7 +35,6 @@ const MINUTE_MS = 60_000;
 
 export interface FlowRunChange {
   sessionId: string | null;
-  stepStartWaiting: boolean;
 }
 
 export interface WatchRunsOptions {
@@ -63,7 +62,6 @@ export class FlowRunNoticeService {
   private readonly requested = new Map<string, string>();
 
   public constructor(
-    private readonly sessions: SessionService,
     private readonly events: EventBus,
     private readonly views: FlowRunViewService,
   ) {}
@@ -74,22 +72,22 @@ export class FlowRunNoticeService {
   }
 
   public runChanged(run: FlowRunAggregate): void {
-    this.events.publish(new TaskRunChangedEvent(run.taskId));
-    const parent = run.parent();
-    if (parent !== null && run.isOver()) {
-      this.events.publish(new ChildRunEndedEvent({ runId: run.id, parent }));
-    }
-    const sessionIds = run.runs().sessionIds();
-    for (const sessionId of sessionIds) {
-      this.changed(sessionId);
-    }
-    if (sessionIds.length === 0) {
-      this.noted(run.id, null);
-    }
-    this.variantRequested(run);
-    if (run.closesLanes()) {
+    this.runMoved(run);
+    this.lanesClosing(run);
+  }
+
+  public runStopped(run: FlowRunAggregate): void {
+    this.events.publish(
+      new FlowRunStoppedEvent({ runId: run.id, taskId: run.taskId }),
+    );
+    this.runMoved(run);
+  }
+
+  public lanesClosing(run: FlowRunAggregate): void {
+    const seqs = run.closingLanes();
+    if (seqs.length > 0) {
       this.events.publish(
-        new FlowLanesClosingEvent({ runId: run.id, taskId: run.taskId }),
+        new FlowLanesClosingEvent({ runId: run.id, taskId: run.taskId, seqs }),
       );
     }
   }
@@ -128,7 +126,7 @@ export class FlowRunNoticeService {
         }),
       );
     } else if (request.kind === "setting-aside") {
-      const { seq, variantStep, start, place } = request;
+      const { seq, variantStep, start, place, playedAt } = request;
       this.events.publish(
         new FlowVariantEndedEvent({
           runId,
@@ -137,6 +135,7 @@ export class FlowRunNoticeService {
           variantStep,
           start,
           place,
+          playedAt,
         }),
       );
     } else if (request.kind === "setting-aside-lanes") {
@@ -199,12 +198,6 @@ export class FlowRunNoticeService {
         }),
       );
     }
-  }
-
-  public stopped(run: FlowRunAggregate): void {
-    this.events.publish(
-      new FlowRunStoppedEvent({ runId: run.id, taskId: run.taskId }),
-    );
   }
 
   public askClosed(run: FlowRunAggregate, seq: number): void {
@@ -289,6 +282,7 @@ export class FlowRunNoticeService {
         runKey: run.key,
         stepId: started.id,
         variant: run.variantOf(seq),
+        lane: run.isLaneAt(seq),
       }),
     );
   }
@@ -308,15 +302,26 @@ export class FlowRunNoticeService {
         .map(({ sessionId }) => sessionId);
       shown = this.changes;
       for (const sessionId of fresh) {
-        yield {
-          sessionId,
-          stepStartWaiting:
-            sessionId !== null &&
-            (await this.sessions.waitsForStepStart(sessionId)),
-        };
+        yield { sessionId };
       }
       await Promise.race([woken, left]);
     }
+  }
+
+  private runMoved(run: FlowRunAggregate): void {
+    this.events.publish(new TaskRunChangedEvent(run.taskId));
+    const parent = run.parent();
+    if (parent !== null && run.isOver()) {
+      this.events.publish(new ChildRunEndedEvent({ runId: run.id, parent }));
+    }
+    const sessionIds = run.runs().sessionIds();
+    for (const sessionId of sessionIds) {
+      this.changed(sessionId);
+    }
+    if (sessionIds.length === 0) {
+      this.noted(run.id, null);
+    }
+    this.variantRequested(run);
   }
 
   private suspended(run: FlowRunAggregate, seq: number): void {
@@ -331,16 +336,18 @@ export class FlowRunNoticeService {
         seq,
         flow: run.snapshot.name,
         waitsFor: suspension.kind === "approval" ? "approval" : "answer",
-        text:
-          suspension.kind === "ask"
-            ? suspension.question
-            : suspension.kind === "choice"
-              ? (suspension.question ??
-                suspension.variants.map(({ label }) => label).join(", "))
-              : suspension.payload,
+        text: suspensionQuestionOf(suspension),
       }),
     );
     this.askOpened(run, { seq, suspension });
+  }
+
+  public askOpenedAgain(run: FlowRunAggregate): void {
+    const seq = run.currentStep()?.seq ?? null;
+    const suspension = seq === null ? null : this.views.suspensionOf(run, seq);
+    if (seq !== null && suspension !== null) {
+      this.askOpened(run, { seq, suspension });
+    }
   }
 
   private askOpened(

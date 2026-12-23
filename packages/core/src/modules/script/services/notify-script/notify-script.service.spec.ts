@@ -38,6 +38,7 @@ const ROOT = "/code/platform";
 const WORKTREE = `${SCRIPT_TEST_WORKTREES}/fix-the-login`;
 const RUN_ID = "0190a3c2-7b1e-7c00-8000-00000000f10e";
 const ASK_ID = `${RUN_ID}/3`;
+const OTHER_ASK_ID = "0190a3c2-7b1e-7c00-8000-00000000f10f/0";
 const FIRST_PID = 5000;
 const INPUT: NotifyAskInput = {
   ask: "choose",
@@ -172,14 +173,72 @@ describe("NotifyScriptService", () => {
     });
   });
 
-  it("refuses an answer for another ask, or for an ask already answered", async () => {
+  it("says a question it does not know does not exist, and lists every question open in its task", async () => {
+    await trusted();
+    const asks = vi.spyOn(bed.module.get(FlowService), "openAsks");
+    asks.mockResolvedValue([
+      { askId: ASK_ID, question: "Which one goes on?\nPick with care." },
+      { askId: OTHER_ASK_ID, question: "Which reviewer?" },
+    ]);
+    open();
+    const token = (await spawned()).VERDIKT_HOOK_TOKEN ?? "";
+    const unknown = {
+      ask: "other",
+      choice: "claude",
+      by: null,
+      via: null,
+      note: null,
+    };
+
+    await expect(answer(token, unknown)).resolves.toEqual({
+      accepted: false,
+      refusal: `This question does not exist. Open questions:\n  ${ASK_ID}  Which one goes on?\n  ${OTHER_ASK_ID}  Which reviewer?`,
+      reason: "invalid",
+    });
+    expect(asks).toHaveBeenCalledWith(scriptTaskId(1));
+
+    asks.mockResolvedValue([]);
+    await expect(answer(token, unknown)).resolves.toEqual({
+      accepted: false,
+      refusal: "This question does not exist. No question is open.",
+      reason: "invalid",
+    });
+    expect(relayed).not.toHaveBeenCalled();
+  });
+
+  it("refuses to answer another open question, and names the one it was started for", async () => {
+    await trusted();
+    vi.spyOn(bed.module.get(FlowService), "openAsks").mockResolvedValue([
+      { askId: ASK_ID, question: "Which one goes on?" },
+      { askId: OTHER_ASK_ID, question: "Which reviewer?" },
+    ]);
+    open();
+    const token = (await spawned()).VERDIKT_HOOK_TOKEN ?? "";
+
+    await expect(
+      answer(token, {
+        ask: OTHER_ASK_ID,
+        choice: "ana",
+        by: null,
+        via: null,
+        note: null,
+      }),
+    ).resolves.toEqual({
+      accepted: false,
+      refusal: `This script can only answer the question it was started for: ${ASK_ID}`,
+      reason: "invalid",
+    });
+    expect(relayed).not.toHaveBeenCalled();
+  });
+
+  it("refuses an answer it cannot read, or for an ask already answered", async () => {
     await trusted();
     open();
     const token = (await spawned()).VERDIKT_HOOK_TOKEN ?? "";
     relayed.mockResolvedValue("closed");
     const base = { choice: "claude", by: null, via: null, note: null };
 
-    await expect(answer(token, { ...base, ask: "other" })).resolves.toEqual({
+    await expect(answer(token, { ...base, choice: "" })).resolves.toEqual({
       accepted: false,
       refusal: INVALID_ANSWER,
       reason: "invalid",
@@ -327,6 +386,38 @@ describe("NotifyScriptService", () => {
         expect.objectContaining({ signal: "SIGTERM" }),
       );
     });
+  });
+
+  it("starts one script for an ask opened again while its script still runs", async () => {
+    await trusted();
+    open();
+    await spawned();
+
+    open();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(bed.processes.spawned).toHaveLength(1);
+  });
+
+  it("has the asks of a task opened again once the task is turned on", async () => {
+    const again = vi.spyOn(bed.module.get(FlowService), "openAsksAgain");
+
+    bed.events.publish(new TaskStateChangedEvent(scriptTaskId(1), "on"));
+
+    await vi.waitFor(() => {
+      expect(again).toHaveBeenCalledWith(scriptTaskId(1));
+    });
+  });
+
+  it("starts no script for the ask of a task that is off, and marks no notify failed", async () => {
+    await trusted();
+    await bed.turnTask({ index: 1, state: "off" });
+
+    open();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(bed.processes.spawned).toEqual([]);
+    expect(failed).not.toHaveBeenCalled();
   });
 
   it("never starts the script of an ask closed while it was being opened", async () => {

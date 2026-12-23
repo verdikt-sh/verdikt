@@ -5,6 +5,8 @@ import {
   open,
   readdir,
   readFile,
+  rm,
+  stat,
   writeFile,
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -14,12 +16,14 @@ import type {
   PlacedWorkflowScript,
   WorkflowEnd,
   WorkflowJournalLine,
+  WorkflowRunEndOf,
   WorkflowRunOf,
   WorkflowRunPort,
 } from "@repo/core/modules/session/adapters/workflow-run/workflow-run.port";
 import {
   isRunOf,
   journalLineOf,
+  latestSummaryOf,
   missingSummaryOf,
   runIdOfSummary,
   workflowEndOf,
@@ -41,6 +45,14 @@ export interface ClaudeWorkflowRunOptions {
 async function textOf(path: string): Promise<string | null> {
   try {
     return await readFile(path, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+async function writtenAtOf(path: string): Promise<Date | null> {
+  try {
+    return (await stat(path)).mtime;
   } catch {
     return null;
   }
@@ -75,13 +87,28 @@ export class ClaudeWorkflowRunAdapter implements WorkflowRunPort {
     return path;
   }
 
+  public async removeScript(stepRunId: string): Promise<void> {
+    await rm(dirname(this.scriptPathOf(stepRunId)), {
+      recursive: true,
+      force: true,
+    });
+  }
+
+  public async discardLeftovers(): Promise<void> {
+    await rm(this.options.root, { recursive: true, force: true });
+  }
+
   public async endOf({
     conversation,
     runId,
-  }: WorkflowRunOf): Promise<WorkflowEnd> {
+    since,
+  }: WorkflowRunEndOf): Promise<WorkflowEnd> {
     const path = workflowSummaryPathOf(conversation, runId);
     let text: string;
     try {
+      if ((await stat(path)).mtime < since) {
+        return missingSummaryOf(path);
+      }
       text = await readFile(path, "utf8");
     } catch (error) {
       return isMissing(error)
@@ -97,6 +124,7 @@ export class ClaudeWorkflowRunAdapter implements WorkflowRunPort {
   public async latestRunOf({
     conversation,
     scriptPath,
+    since,
   }: LatestWorkflowRunOf): Promise<string | null> {
     const folder = workflowsFolderOf(conversation);
     const bytes = await textOf(scriptPath);
@@ -109,14 +137,19 @@ export class ClaudeWorkflowRunAdapter implements WorkflowRunPort {
     const found = await Promise.all(
       files.map(async (file) => {
         const runId = runIdOfSummary(file);
-        const text = runId === null ? null : await textOf(join(folder, file));
+        const path = join(folder, file);
+        const writtenAt = runId === null ? null : await writtenAtOf(path);
+        if (runId === null || writtenAt === null || writtenAt < since) {
+          return null;
+        }
+        const text = await textOf(path);
         const summary = text === null ? null : workflowSummaryOf(text);
         return summary !== null && isRunOf(summary, { scriptPath, bytes })
-          ? runId
+          ? { runId, writtenAt: writtenAt.getTime() }
           : null;
       }),
     );
-    return found.findLast((runId) => runId !== null) ?? null;
+    return latestSummaryOf(found);
   }
 
   public async journalOf({

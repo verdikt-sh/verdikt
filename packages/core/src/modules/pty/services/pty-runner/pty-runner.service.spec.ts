@@ -164,6 +164,7 @@ function spawnRequest(requestId: string) {
     type: "spawn",
     requestId,
     terminalId: "terminal-1",
+    withPort: true,
     spawn: {
       command: "claude",
       args: [],

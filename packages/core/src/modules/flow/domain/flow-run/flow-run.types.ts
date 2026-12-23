@@ -21,6 +21,7 @@ import type {
   VariantStep,
   VariantPlace,
 } from "@repo/core/modules/flow/domain/flow/variant.types";
+import type { WorkflowResume } from "@repo/core/modules/flow/domain/flow/workflow-step.types";
 
 export interface RunParent {
   runId: string;
@@ -67,6 +68,7 @@ export type VariantRequest =
       variantStep: VariantStep;
       start: string | null;
       place: VariantPlace;
+      playedAt: number;
       places: VariantPlace[];
     }
   | {
@@ -151,7 +153,7 @@ export interface ScriptEndInput {
 
 export interface ChildEndInput {
   seq: number;
-  status: "success" | "failed" | "canceled";
+  status: "success" | "failed";
   failure?: string | null;
   nextSessionId: string | null;
   outputs: StepOutputs;
@@ -238,6 +240,7 @@ export interface SkipInput {
 export interface RestartInput {
   index: number;
   args: string | null;
+  workflowRun?: WorkflowResume | null;
   nextSessionId: string | null;
   at: Date;
 }

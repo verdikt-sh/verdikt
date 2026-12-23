@@ -166,7 +166,7 @@ describe("the flow routes", () => {
 
     await expect(changes.next()).resolves.toEqual({
       done: false,
-      value: { sessionId: SESSION, stepStartWaiting: false },
+      value: { sessionId: SESSION },
     });
     await expect(client.flow.run({ sessionId: SESSION })).resolves.toEqual({
       runId: expect.any(String),
@@ -219,11 +219,11 @@ describe("the flow routes", () => {
     const nextId = ended.next?.kind === "session" ? ended.next.sessionId : "";
     await expect(changes.next()).resolves.toEqual({
       done: false,
-      value: { sessionId: SESSION, stepStartWaiting: false },
+      value: { sessionId: SESSION },
     });
     await expect(changes.next()).resolves.toEqual({
       done: false,
-      value: { sessionId: nextId, stepStartWaiting: true },
+      value: { sessionId: nextId },
     });
     await expect(client.flow.run({ sessionId: nextId })).resolves.toEqual(
       expect.objectContaining({

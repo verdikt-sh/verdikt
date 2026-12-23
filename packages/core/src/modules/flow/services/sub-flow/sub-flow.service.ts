@@ -32,7 +32,7 @@ type SubFlowEvent = ChildRunDueEvent | ChildRunEndedEvent | FlowRunStoppedEvent;
 
 interface EndedChild {
   seq: number;
-  status: "success" | "failed" | "canceled";
+  status: "success" | "failed";
   failure: string | null;
   outputs: StepOutputs;
 }
@@ -101,6 +101,18 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
     }
   }
 
+  public async stoppedWithParent(run: FlowRunAggregate): Promise<boolean> {
+    const parent = run.parent();
+    if (
+      parent === null ||
+      (await this.runs.getById(parent.runId))?.status !== "canceled"
+    ) {
+      return false;
+    }
+    await this.control.stopInQueue(run);
+    return true;
+  }
+
   private due({ runId, seq, item }: ChildRunDueEvent["props"]): Promise<void> {
     return this.queue.queued(runId, async () => {
       const run = await this.runs.getById(runId);
@@ -121,10 +133,10 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
       ]);
       if (
         run !== null &&
-        child !== null &&
+        child?.isOver() === true &&
         (await this.childOf(run, parent.seq))?.id === child.id
       ) {
-        await this.ended(run, this.endOf(parent.seq, child));
+        await this.wentOver(run, { seq: parent.seq, child });
       }
     });
   }
@@ -151,7 +163,7 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
     if (child === null) {
       await this.started(run, due);
     } else if (child.isOver()) {
-      await this.ended(run, this.endOf(due.seq, child));
+      await this.wentOver(run, { seq: due.seq, child });
     }
   }
 
@@ -245,25 +257,28 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
     };
   }
 
-  private endOf(seq: number, child: FlowRunAggregate): EndedChild {
-    const outputs = child.runs().lastOutputs();
-    const { name } = child.snapshot;
-    if (child.status === "success") {
-      return { seq, status: "success", failure: null, outputs };
+  private async wentOver(
+    run: FlowRunAggregate,
+    { seq, child }: { seq: number; child: FlowRunAggregate },
+  ): Promise<void> {
+    if (child.status === "canceled") {
+      if (run.waitsOnChild(seq)) {
+        await this.control.stopInQueue(run);
+      }
+      return;
     }
-    return child.status === "canceled"
-      ? {
-          seq,
-          status: "canceled",
-          failure: `The sub-flow "${name}" was stopped.`,
-          outputs,
-        }
-      : {
-          seq,
-          status: "failed",
-          failure: `The sub-flow "${name}" failed.`,
-          outputs,
-        };
+    const outputs = child.runs().lastOutputs();
+    await this.ended(
+      run,
+      child.status === "success"
+        ? { seq, status: "success", failure: null, outputs }
+        : {
+            seq,
+            status: "failed",
+            failure: `The sub-flow "${child.snapshot.name}" failed.`,
+            outputs,
+          },
+    );
   }
 
   private async ended(

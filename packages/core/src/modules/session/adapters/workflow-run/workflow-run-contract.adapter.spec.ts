@@ -4,6 +4,7 @@ import {
   readFile,
   rm,
   stat,
+  utimes,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -20,6 +21,11 @@ const RUN = "wf_9c1d2e3f";
 const OTHER_RUN = "wf_0a1b2c3d";
 const THIRD_RUN = "wf_7e8f9a0b";
 const STEP_RUN = "0190a3c2-7b1e-7c00-9000-000000000001:2";
+const OTHER_STEP_RUN = "0190a3c2-7b1e-7c00-9000-000000000001:3";
+const EARLIER = new Date("2026-01-01T10:00:00.000Z");
+const SINCE = new Date("2026-01-01T11:00:00.000Z");
+const LATER = new Date("2026-01-01T12:00:00.000Z");
+const LAST = new Date("2026-01-01T13:00:00.000Z");
 const SCRIPT = 'export const meta = { name: "ship-deep" };\n';
 
 const COMPLETED_SUMMARY = {
@@ -34,6 +40,7 @@ interface Runs {
   port: WorkflowRunPort;
   projects: string;
   write: (path: string, content: string) => Promise<void>;
+  touch: (path: string, at: Date) => Promise<void>;
   scriptOf: (path: string) => Promise<string | null>;
   isReadOnly: (path: string) => Promise<boolean>;
   close: () => Promise<void>;
@@ -47,7 +54,9 @@ async function claudeRuns(): Promise<Runs> {
     write: async (path, content) => {
       await mkdir(dirname(path), { recursive: true });
       await writeFile(path, content);
+      await utimes(path, LATER, LATER);
     },
+    touch: (path, at) => utimes(path, at, at),
     scriptOf: async (path) => {
       try {
         return await readFile(path, "utf8");
@@ -67,6 +76,11 @@ function fakeRuns(): Promise<Runs> {
     projects: "/home/fake/.claude/projects",
     write: (path, content) => {
       port.write(path, content);
+      port.touch(path, LATER);
+      return Promise.resolve();
+    },
+    touch: (path, at) => {
+      port.touch(path, at);
       return Promise.resolve();
     },
     scriptOf: (path) => Promise.resolve(port.scriptOf(path)),
@@ -132,13 +146,13 @@ describe.each<[string, () => Promise<Runs>]>([
     );
 
     await expect(
-      runs.port.endOf({ conversation, runId: RUN }),
+      runs.port.endOf({ conversation, runId: RUN, since: SINCE }),
     ).resolves.toEqual({ kind: "completed", result: { pages: 3 } });
     await expect(
-      runs.port.endOf({ conversation, runId: OTHER_RUN }),
+      runs.port.endOf({ conversation, runId: OTHER_RUN, since: SINCE }),
     ).resolves.toEqual({ kind: "running" });
     await expect(
-      runs.port.endOf({ conversation, runId: THIRD_RUN }),
+      runs.port.endOf({ conversation, runId: THIRD_RUN, since: SINCE }),
     ).resolves.toEqual({ kind: "stopped", status: "failed" });
   });
 
@@ -146,8 +160,16 @@ describe.each<[string, () => Promise<Runs>]>([
     await opened();
     await runs.write(summaryPath(OTHER_RUN), "{ not json");
 
-    const missing = await runs.port.endOf({ conversation, runId: RUN });
-    const broken = await runs.port.endOf({ conversation, runId: OTHER_RUN });
+    const missing = await runs.port.endOf({
+      conversation,
+      runId: RUN,
+      since: SINCE,
+    });
+    const broken = await runs.port.endOf({
+      conversation,
+      runId: OTHER_RUN,
+      since: SINCE,
+    });
 
     expect(missing.kind === "unreadable" ? missing.reason : null).toContain(
       `${RUN}.json`,
@@ -245,14 +267,88 @@ describe.each<[string, () => Promise<Runs>]>([
     });
 
     await expect(
-      runs.port.latestRunOf({ conversation, scriptPath: path }),
+      runs.port.latestRunOf({ conversation, scriptPath: path, since: SINCE }),
     ).resolves.toBeNull();
     await runs.write(
       summaryPath(RUN),
       JSON.stringify({ ...COMPLETED_SUMMARY, script: SCRIPT }),
     );
     await expect(
-      runs.port.latestRunOf({ conversation, scriptPath: path }),
+      runs.port.latestRunOf({ conversation, scriptPath: path, since: SINCE }),
     ).resolves.toBe(RUN);
+  });
+
+  it("reads no end from a summary written before the time given, and finds no run by it", async () => {
+    await opened();
+    const path = await runs.port.placeScript({
+      stepRunId: STEP_RUN,
+      bytes: SCRIPT,
+    });
+    await runs.write(
+      summaryPath(RUN),
+      JSON.stringify({ ...COMPLETED_SUMMARY, scriptPath: path }),
+    );
+    await runs.touch(summaryPath(RUN), EARLIER);
+
+    await expect(
+      runs.port.endOf({ conversation, runId: RUN, since: SINCE }),
+    ).resolves.toMatchObject({ kind: "unreadable" });
+    await expect(
+      runs.port.latestRunOf({ conversation, scriptPath: path, since: SINCE }),
+    ).resolves.toBeNull();
+  });
+
+  it("finds the run whose summary was written last, whatever its id", async () => {
+    await opened();
+    const path = await runs.port.placeScript({
+      stepRunId: STEP_RUN,
+      bytes: SCRIPT,
+    });
+    const body = JSON.stringify({ ...COMPLETED_SUMMARY, scriptPath: path });
+    await runs.write(summaryPath(OTHER_RUN), body);
+    await runs.touch(summaryPath(OTHER_RUN), LAST);
+    await runs.write(summaryPath(RUN), body);
+
+    await expect(
+      runs.port.latestRunOf({ conversation, scriptPath: path, since: SINCE }),
+    ).resolves.toBe(OTHER_RUN);
+  });
+
+  it("removes the copy of one step run, leaves the others, and removes nothing twice", async () => {
+    await opened();
+    const path = await runs.port.placeScript({
+      stepRunId: STEP_RUN,
+      bytes: SCRIPT,
+    });
+    const other = await runs.port.placeScript({
+      stepRunId: OTHER_STEP_RUN,
+      bytes: SCRIPT,
+    });
+
+    await runs.port.removeScript(STEP_RUN);
+    await runs.port.removeScript(STEP_RUN);
+
+    await expect(runs.scriptOf(path)).resolves.toBeNull();
+    await expect(runs.scriptOf(other)).resolves.toBe(SCRIPT);
+    await expect(
+      runs.port.placeScript({ stepRunId: STEP_RUN, bytes: SCRIPT }),
+    ).resolves.toBe(path);
+    await expect(runs.scriptOf(path)).resolves.toBe(SCRIPT);
+  });
+
+  it("discards every copy left, and does nothing when none is", async () => {
+    await opened();
+    await runs.port.discardLeftovers();
+    const paths = await Promise.all(
+      [STEP_RUN, OTHER_STEP_RUN].map((stepRunId) =>
+        runs.port.placeScript({ stepRunId, bytes: SCRIPT }),
+      ),
+    );
+
+    await runs.port.discardLeftovers();
+
+    await expect(
+      Promise.all(paths.map((path) => runs.scriptOf(path))),
+    ).resolves.toEqual([null, null]);
   });
 });

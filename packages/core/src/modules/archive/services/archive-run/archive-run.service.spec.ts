@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import {
   access,
+  chmod,
   mkdir,
   mkdtemp,
   realpath,
@@ -85,7 +86,7 @@ describe("ArchiveRunService on this device's git and disk", () => {
     return path;
   }
 
-  it("deletes the worktree with its uncommitted file and its lane worktrees, keeps the documents and the branch, and leaves the other task's worktree", async () => {
+  it("deletes the worktree with its uncommitted file and its lane worktrees, even one whose folder cannot be deleted, keeps the documents and the branch, and leaves the other task's worktree", async () => {
     top = await realpath(await mkdtemp(join(tmpdir(), "verdikt-archive-")));
     const root = join(top, "platform");
     git(top, "init", "--quiet", "--initial-branch=main", root);
@@ -115,6 +116,7 @@ describe("ArchiveRunService on this device's git and disk", () => {
     });
     const [lane] = await bed.module.get(WorktreeService).addLanes([
       {
+        state: [],
         taskId: TASK,
         runId: "0190a3c2-7b1e-7c00-8000-0000000000a1",
         seq: 2,
@@ -123,15 +125,21 @@ describe("ArchiveRunService on this device's git and disk", () => {
       },
     ]);
     const lanePath = lane?.place.path ?? "";
+    const locked = join(lanePath, "locked");
+    await mkdir(locked);
+    await writeFile(join(locked, "root-owned.txt"), "docker\n");
+    await chmod(locked, 0o555);
     expect(lane?.failure).toBeNull();
 
     await bed.archive(1);
 
-    await expect(bed.settled(1)).resolves.toEqual({ outcome: "done" });
+    const { outcome } = await bed.settled(1);
+    await chmod(locked, 0o755);
+    expect(outcome).toBe("done");
     const worktrees = git(root, "worktree", "list", "--porcelain");
     expect(worktrees).not.toContain(archived);
     expect(worktrees).not.toContain(lanePath);
-    expect(await exists(lanePath)).toBe(false);
+    expect(await exists(join(lanePath, "README.md"))).toBe(false);
     expect(worktrees).toContain(other);
     expect(git(root, "branch", "--list")).toContain("ada/fix-the-login");
     expect(await exists(join(archived, "notes.txt"))).toBe(false);

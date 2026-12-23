@@ -202,7 +202,7 @@ describe("WorkflowStepDomainService", () => {
     });
   });
 
-  it("fails a finished workflow that stopped, that returned nothing, whose end can't be read or that still runs, saying why", () => {
+  it("fails a finished workflow that stopped or returned nothing, and finds late one whose end can't be read or that still runs, saying why", () => {
     expect([
       seen({ kind: "stopped", status: "failed" }),
       seen({ kind: "completed", result: null }),
@@ -216,12 +216,12 @@ describe("WorkflowStepDomainService", () => {
       },
       { kind: "failed", reason: "The workflow ship-deep returned no result." },
       {
-        kind: "failed",
+        kind: "late",
         reason:
           "The workflow ship-deep returned no result: its summary is not JSON.",
       },
       {
-        kind: "failed",
+        kind: "late",
         reason: "The workflow ship-deep returned no result: it still runs.",
       },
     ]);
@@ -235,23 +235,10 @@ describe("WorkflowStepDomainService", () => {
     ]).toEqual([{ kind: "running" }, { kind: "running" }, { kind: "running" }]);
   });
 
-  it("resumes, on a Retry, the conversation and the workflow run of the step run retried", () => {
+  it("resumes, on a Restart, the workflow run of the last play of the step alone", () => {
     const steps = [
       played({ seq: 0, stepId: "deep", sessionId: "s0", workflowRunId: "r0" }),
       played({ seq: 1, stepId: "deep", sessionId: "s1", workflowRunId: "r1" }),
-    ];
-
-    expect(workflowSteps.resumeOf(steps, { kind: "retry", seq: 0 })).toEqual({
-      sessionId: "s0",
-      runId: "r0",
-    });
-  });
-
-  it("resumes, on a Restart, the last step run of the step that started a workflow run", () => {
-    const steps = [
-      played({ seq: 0, stepId: "deep", sessionId: "s0", workflowRunId: "r0" }),
-      played({ seq: 1, stepId: "deep", sessionId: "s1", workflowRunId: "r1" }),
-      played({ seq: 2, stepId: "deep", sessionId: "s2", workflowRunId: null }),
       played({
         seq: 3,
         stepId: "review",
@@ -260,9 +247,24 @@ describe("WorkflowStepDomainService", () => {
       }),
     ];
 
+    expect(workflowSteps.resumeOf(steps, "deep")).toEqual({
+      sessionId: "s1",
+      runId: "r1",
+    });
     expect(
-      workflowSteps.resumeOf(steps, { kind: "restart", stepId: "deep" }),
-    ).toEqual({ sessionId: "s1", runId: "r1" });
+      workflowSteps.resumeOf(
+        [
+          ...steps,
+          played({
+            seq: 4,
+            stepId: "deep",
+            sessionId: "s4",
+            workflowRunId: null,
+          }),
+        ],
+        "deep",
+      ),
+    ).toBeNull();
   });
 
   it("resumes nothing when no step run of the step started a workflow run, or kept its session", () => {
@@ -272,11 +274,9 @@ describe("WorkflowStepDomainService", () => {
     ];
 
     expect([
-      workflowSteps.resumeOf(steps, { kind: "retry", seq: 0 }),
-      workflowSteps.resumeOf(steps, { kind: "restart", stepId: "deep" }),
-      workflowSteps.resumeOf(steps, { kind: "restart", stepId: "plan" }),
-      workflowSteps.resumeOf(steps, { kind: "retry", seq: 7 }),
-    ]).toEqual([null, null, null, null]);
+      workflowSteps.resumeOf(steps, "deep"),
+      workflowSteps.resumeOf(steps, "plan"),
+    ]).toEqual([null, null]);
   });
 
   it("asks Claude to resume the earlier workflow run, and to run it afresh if there is nothing to resume", () => {

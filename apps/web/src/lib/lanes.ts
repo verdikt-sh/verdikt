@@ -1,4 +1,4 @@
-import type { LaneMerge, RunMerge, StepWithRuns } from "@repo/sdk";
+import type { LaneMerge, RunMerge, StepWithRuns, TaskRun } from "@repo/sdk";
 
 import { messageText } from "~/lib/message-text";
 import type { MessageCode } from "~/lib/messages";
@@ -12,6 +12,12 @@ export const LANE_OUTCOMES = {
   conflict: "conflict",
   "left-out": "left out",
 } as const satisfies Record<LaneMerge["outcome"], string>;
+
+export const LANES_LOST =
+  "The lane worktrees are deleted, with their uncommitted work.";
+
+export const LANES_CLOSED =
+  "The lane worktrees are deleted; their uncommitted work is kept until the task is archived.";
 
 const MERGE_FAILURES = {
   conflict: "FLOW_STEP.MERGE_CONFLICT",
@@ -34,6 +40,14 @@ export function heldOnAgent(
 function laneDoes(step: StepWithRuns, skill: string | null): string {
   if (skill !== null) return `skill /${skill}`;
   return step.session === null ? step.does : `skill /${step.does}`;
+}
+
+export function hasLaneWorktrees({ steps }: Pick<TaskRun, "steps">): boolean {
+  return steps.some(({ lane, sub }) =>
+    [lane, ...(sub?.steps ?? []).map((step) => step.lane)].some(
+      (one) => (one?.worktree ?? null) !== null,
+    ),
+  );
 }
 
 export function lanesOf(step: StepWithRuns): StepLane[] {

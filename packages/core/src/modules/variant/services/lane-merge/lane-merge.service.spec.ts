@@ -448,7 +448,14 @@ describe("LaneMergeService", () => {
   it("removes only the lanes of the step it joins, and keeps the lanes of an own step no join reached yet", async () => {
     const start = await lanesEnded([{ files: { "api.ts": "api\n" } }]);
     const [outer] = await worktrees.addLanes([
-      { taskId: TASK_ID, runId: RUN_ID, seq: 0, name: "outer", commit: start },
+      {
+        state: [],
+        taskId: TASK_ID,
+        runId: RUN_ID,
+        seq: 0,
+        name: "outer",
+        commit: start,
+      },
     ]);
 
     await merged(start);
@@ -491,6 +498,12 @@ describe("LaneMergeService", () => {
       failure: "documents",
     });
     expect(taskFiles().get("api.ts")).toBe("api\n");
+    expect(variants.bed.logger.entries).toContainEqual(
+      expect.objectContaining({
+        message: "a document of a merged lane stayed in its lane",
+        fields: expect.objectContaining({ runId: RUN_ID, lane: "careful" }),
+      }),
+    );
   });
 
   it("still brings back the other documents when one cannot be copied, and reports the documents failure", async () => {
@@ -599,7 +612,7 @@ describe("LaneMergeService, on this device's git and disk", () => {
 
   async function lanesSetAside(writes: Record<string, string>[]) {
     const flows = bed.module.get(FlowService);
-    const ready = vi.spyOn(flows, "variantsReady").mockResolvedValue();
+    const ready = vi.spyOn(flows, "variantsReady").mockResolvedValue(true);
     const setAside = vi.spyOn(flows, "variantSetAside").mockResolvedValue();
     const merged = vi.spyOn(flows, "lanesMerged").mockResolvedValue();
     const worktrees = bed.module.get(WorktreeService);

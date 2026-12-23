@@ -57,7 +57,7 @@ export class FlowVariantStepService {
     this.logger = logging.child({ context: "flow" });
   }
 
-  public ready(input: VariantOutcomeInput<VariantsReady>): Promise<void> {
+  public ready(input: VariantOutcomeInput<VariantsReady>): Promise<boolean> {
     const { runId, seq, outcome } = input;
     if (outcome.kind === "failed") {
       this.logger.warn("a variant step stops on its worktree", {
@@ -69,12 +69,14 @@ export class FlowVariantStepService {
     return this.answered(input, (run, answer) => run.variantsReady(answer));
   }
 
-  public setAside(input: VariantOutcomeInput<VariantSetAside>): Promise<void> {
-    return this.answered(input, (run, answer) => run.variantSetAside(answer));
+  public async setAside(
+    input: VariantOutcomeInput<VariantSetAside>,
+  ): Promise<void> {
+    await this.answered(input, (run, answer) => run.variantSetAside(answer));
   }
 
-  public kept(input: VariantOutcomeInput<VariantKept>): Promise<void> {
-    return this.answered(input, (run, answer) => run.variantKept(answer));
+  public async kept(input: VariantOutcomeInput<VariantKept>): Promise<void> {
+    await this.answered(input, (run, answer) => run.variantKept(answer));
   }
 
   public async budgetReached({
@@ -93,7 +95,7 @@ export class FlowVariantStepService {
     if (end.kind === "ignored") {
       return;
     }
-    await this.turnedOff(step.sessionId);
+    await this.turnedOff(runId, step.sessionId);
     await this.runs.save(run);
     this.notice.budgetReached(run, {
       seq,
@@ -105,24 +107,17 @@ export class FlowVariantStepService {
     this.notice.runChanged(run);
   }
 
-  public merged(input: VariantOutcomeInput<MergeReport>): Promise<void> {
-    return this.answered(input, (run, answer) => run.lanesMerged(answer));
-  }
-
-  public async resent(runId: string): Promise<void> {
-    const run = await this.runs.getById(runId);
-    if (run !== null) {
-      this.notice.variantRequested(run);
-    }
+  public async merged(input: VariantOutcomeInput<MergeReport>): Promise<void> {
+    await this.answered(input, (run, answer) => run.lanesMerged(answer));
   }
 
   private async answered<Outcome>(
     { runId, seq, outcome }: VariantOutcomeInput<Outcome>,
     answer: Answer<Outcome>,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const run = await this.runs.getById(runId);
     if (run === null) {
-      return;
+      return false;
     }
     const at = this.clock.now();
     const from = run.sessionFrom() ?? null;
@@ -134,7 +129,7 @@ export class FlowVariantStepService {
       at,
     });
     if (end.kind === "ignored") {
-      return;
+      return false;
     }
     await this.runs.save(run);
     const opened = this.openedSteps(end);
@@ -142,6 +137,7 @@ export class FlowVariantStepService {
       await this.scriptSteps.opened(run, { from, next, at });
     }
     this.notice.runChanged(run);
+    return true;
   }
 
   private openedSteps(end: VariantAnswered): StepRunEntity[] {
@@ -151,12 +147,16 @@ export class FlowVariantStepService {
     return end.kind === "lanes" ? end.steps : [];
   }
 
-  private async turnedOff(sessionId: string | null): Promise<void> {
+  private async turnedOff(
+    runId: string,
+    sessionId: string | null,
+  ): Promise<void> {
     if (sessionId === null) {
       return;
     }
     await this.sessions.turn(sessionId, "off").catch((error: unknown) => {
       this.logger.warn("the session of a variant past its budget stays on", {
+        runId,
         sessionId,
         err: error,
       });

@@ -221,7 +221,7 @@ export class VariantWorkService {
 
   public async setLoserAside(
     work: StepWork,
-    loser: VariantPlace,
+    { runId, loser }: { runId: string; loser: VariantPlace },
   ): Promise<void> {
     const { worktree, taskFolder } = work.workspace;
     const folder = this.places.folderOf(work.step, loser.slug);
@@ -237,7 +237,10 @@ export class VariantWorkService {
     await this.disk.remove(this.places.filesOf(folder));
     const ref = this.places.refOf(work.step, loser.slug);
     if (!(await this.git.deleteRefs({ root: worktree, prefix: ref }))) {
-      this.logger.warn("the run ref of a variant set aside stayed", { ref });
+      this.logger.warn("the run ref of a variant set aside stayed", {
+        runId,
+        ref,
+      });
     }
   }
 }

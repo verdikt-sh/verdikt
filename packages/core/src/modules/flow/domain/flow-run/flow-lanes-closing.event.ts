@@ -3,6 +3,7 @@ export class FlowLanesClosingEvent {
     public readonly props: {
       runId: string;
       taskId: string;
+      seqs: readonly number[];
     },
   ) {}
 }

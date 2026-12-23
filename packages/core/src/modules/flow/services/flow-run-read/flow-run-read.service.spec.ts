@@ -4,6 +4,7 @@ import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { FlowRunReadService } from "@repo/core/modules/flow/services/flow-run-read/flow-run-read.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import {
+  addFlowSession,
   bootFlows,
   createFlowTask,
   FLOW_BED_ROOT,
@@ -254,5 +255,59 @@ describe("FlowRunReadService", () => {
 
     await flows.rerunStep({ runId, seq: 0 });
     await expect(reads.waitsOnFailedStep(runId)).resolves.toBe(false);
+  });
+
+  it("lists every question open in a task at once, those of a sub-flow and of another run included", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "review", text: "steps:\n  - ask: Ship it?\n" },
+      { name: "outer", text: "steps:\n  - flow: /inner\n" },
+      { name: "inner", text: "steps:\n  - ask: Which reviewer?\n" },
+    ]);
+    await createFlowTask(bed, {
+      inputs: null,
+      from: "base",
+      orgId: null,
+      id: TASK_ID,
+      prompt: "/review",
+      session: firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),
+    });
+    await addFlowSession(bed, {
+      id: "0190a3c2-7b1e-7c00-9000-0000000000a2",
+      taskId: TASK_ID,
+      prompt: "/outer",
+      model: "opus",
+      effort: "high",
+      permissionMode: "own",
+      fastMode: false,
+    });
+
+    const asks = await vi.waitFor(async () => {
+      const open = await reads.openAsks(TASK_ID);
+      expect(open).toHaveLength(2);
+      return open;
+    });
+    expect(asks.map(({ question }) => question)).toEqual([
+      "Ship it?",
+      "Which reviewer?",
+    ]);
+
+    const [first] = asks;
+    const runId = first?.askId.split("/")[0] ?? "";
+    await expect(
+      bed.module.get(FlowService).relayAnswer({
+        runId,
+        seq: 0,
+        choice: "ok",
+        answerer: {
+          kind: "script",
+          by: null,
+          via: null,
+          note: null,
+          script: "scripts/notify.sh",
+        },
+      }),
+    ).resolves.toBe("answered");
+
+    await expect(reads.openAsks(TASK_ID)).resolves.toEqual([asks[1]]);
   });
 });

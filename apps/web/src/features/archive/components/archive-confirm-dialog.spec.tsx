@@ -36,6 +36,7 @@ type Shown = {
   task?: Task;
   documents?: number | null;
   uncommitted?: Uncommitted | undefined;
+  unfinished?: { flows: string[]; lanes: boolean } | null;
 };
 
 function Screen({ shown, onConfirm }: { shown: Shown; onConfirm: () => void }) {
@@ -54,6 +55,11 @@ function Screen({ shown, onConfirm }: { shown: Shown; onConfirm: () => void }) {
           task={shown.task ?? TASK}
           documents={shown.documents ?? null}
           uncommitted={shown.uncommitted}
+          unfinished={
+            shown.unfinished === undefined
+              ? { flows: [], lanes: false }
+              : shown.unfinished
+          }
           onClose={() => {
             setOpen(false);
           }}
@@ -260,4 +266,37 @@ it.each([
   confirm();
 
   expect(onConfirm).toHaveBeenCalledOnce();
+});
+
+it.each([
+  [
+    { flows: ["ship"], lanes: false },
+    "The flow ship is not finished: it will be stopped, with its sessions.",
+  ],
+  [
+    { flows: ["ship", "plan"], lanes: false },
+    "The flows ship, plan are not finished: they will be stopped, with their sessions.",
+  ],
+  [
+    { flows: ["ship"], lanes: true },
+    "it will be stopped, with its sessions. The lane worktrees are deleted, with their uncommitted work.",
+  ],
+  [null, "A flow that is not finished will be stopped, with its sessions."],
+])("warns of the flows an archive stops: %j", (unfinished, text) => {
+  expect(openDialog({ unfinished }).dialog).toHaveTextContent(text);
+});
+
+it("warns of the flow an archive stops for a checkout task too", () => {
+  const { dialog } = openDialog({
+    task: { ...TASK, worktree: CHECKOUT },
+    unfinished: { flows: ["ship"], lanes: false },
+  });
+
+  expect(dialog).toHaveTextContent(
+    "are kept as they are. The flow ship is not finished: it will be stopped, with its sessions.",
+  );
+});
+
+it("says nothing of a flow when the task has none unfinished, nor of lanes when a flow has none", () => {
+  expect(openDialog().dialog).not.toHaveTextContent(/flow|lane/);
 });

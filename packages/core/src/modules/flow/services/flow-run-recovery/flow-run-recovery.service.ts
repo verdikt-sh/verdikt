@@ -6,10 +6,21 @@ import {
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
+import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
+import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
+import {
+  FlowStepFailureService,
+  type StepFailure,
+} from "@repo/core/modules/flow/services/flow-step-failure/flow-step-failure.service";
 import { SubFlowService } from "@repo/core/modules/flow/services/sub-flow/sub-flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
+
+const NOT_PICKED_UP =
+  "This step could not be picked up after Verdikt restarted.";
+
+const LANE_GONE = "This lane was no longer running after Verdikt restarted.";
 
 @Injectable()
 export class FlowRunRecoveryService {
@@ -20,6 +31,9 @@ export class FlowRunRecoveryService {
     private readonly sessions: SessionService,
     private readonly clock: ClockService,
     private readonly subFlows: SubFlowService,
+    private readonly queue: FlowRunQueueService,
+    private readonly notice: FlowRunNoticeService,
+    private readonly failures: FlowStepFailureService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -36,55 +50,57 @@ export class FlowRunRecoveryService {
     }
   }
 
-  public async recovered(runId: string): Promise<string[]> {
-    const run = await this.stored(runId);
-    if (run?.variantRequest() !== null) {
-      return [];
-    }
+  public async recovered(runId: string): Promise<void> {
     try {
-      await this.repaired(run);
-    } catch (error) {
-      this.logger.error(
-        "the steps handed over to no session stay handed over",
-        { runId: run.id, err: error },
-      );
-    }
-    try {
-      await this.subFlows.resumedOnFlowStep(run);
-    } catch (error) {
-      this.logger.error("a run waiting on its sub-flow stays waiting", {
-        runId: run.id,
-        err: error,
-      });
-    }
-    try {
-      return await this.interrupted(run);
-    } catch (error) {
-      this.logger.error("the runs whose claude is gone stay running", {
-        runId: run.id,
-        err: error,
-      });
-      return [];
-    }
-  }
-
-  private async stored(runId: string): Promise<FlowRunAggregate | null> {
-    try {
-      return await this.runs.getById(runId);
+      const failed = await this.queue.queued(runId, () => this.pickedUp(runId));
+      for (const failure of failed) {
+        await this.failures.failed(failure);
+      }
+      await this.askedAgain(runId);
     } catch (error) {
       this.logger.error("an unfinished run stays as the app left it", {
         runId,
         err: error,
       });
-      return null;
+    }
+  }
+
+  private async pickedUp(runId: string): Promise<StepFailure[]> {
+    const run = await this.runs.getById(runId);
+    if (run?.variantRequest() !== null) {
+      return [];
+    }
+    try {
+      if (await this.subFlows.stoppedWithParent(run)) {
+        return [];
+      }
+      await this.repaired(run);
+      await this.subFlows.resumedOnFlowStep(run);
+      return await this.interrupted(run);
+    } catch (error) {
+      return run.liveSeqs().map((seq) => ({
+        runId,
+        seq,
+        reason: NOT_PICKED_UP,
+        err: error,
+      }));
+    }
+  }
+
+  private async askedAgain(runId: string): Promise<void> {
+    const run = await this.runs.getById(runId);
+    if (run !== null) {
+      this.notice.variantRequested(run);
+      this.notice.askOpenedAgain(run);
     }
   }
 
   private async repaired(run: FlowRunAggregate): Promise<void> {
     const current = run.currentStep();
     if (
-      current !== null &&
+      current?.endedAt === null &&
       current.seq > 0 &&
+      !run.isLaneAt(current.seq) &&
       runsInSession(run.path().snapshotStep(current.seq)) &&
       (current.sessionId === null ||
         (await this.sessions.titleOf(current.sessionId)) === null)
@@ -95,21 +111,28 @@ export class FlowRunRecoveryService {
     }
   }
 
-  private async interrupted(run: FlowRunAggregate): Promise<string[]> {
-    const current = run.currentStep();
-    const sessionId = current?.sessionId ?? null;
-    const orphan =
-      current !== null &&
-      run.path().snapshotStep(current.seq)?.kind === "script";
-    if (
-      (sessionId === null && !orphan) ||
-      run.status !== "running" ||
-      (sessionId !== null && this.sessions.isLive(sessionId)) ||
-      !run.interrupt(this.clock.now())
-    ) {
+  private async interrupted(run: FlowRunAggregate): Promise<StepFailure[]> {
+    const live = run.liveSeqs();
+    const gone = live.filter((seq) => this.isGone(run, seq));
+    if (run.status !== "running" || gone.length === 0) {
       return [];
     }
-    await this.runs.save(run);
-    return sessionId === null ? run.runs().sessionIds() : [sessionId];
+    if (gone.length < live.length) {
+      return gone
+        .filter((seq) => run.stepAt(seq)?.isIn("running") === true)
+        .map((seq) => ({ runId: run.id, seq, reason: LANE_GONE, err: null }));
+    }
+    if (run.interrupt(this.clock.now())) {
+      await this.runs.save(run);
+      this.notice.runChanged(run);
+    }
+    return [];
+  }
+
+  private isGone(run: FlowRunAggregate, seq: number): boolean {
+    const sessionId = run.stepAt(seq)?.sessionId ?? null;
+    return sessionId === null
+      ? run.isLaneAt(seq) || run.path().snapshotStep(seq)?.kind === "script"
+      : !this.sessions.isLive(sessionId);
   }
 }

@@ -155,6 +155,7 @@ describe.each([
         definition: {
           version: 1,
           description: "From research to a reviewed change",
+          title: null,
           model: "opus",
           effort: null,
           permissions: "auto",
@@ -860,6 +861,7 @@ describe.each([
         definition: {
           version: 1,
           description: null,
+          title: null,
           model: null,
           effort: null,
           permissions: null,
@@ -2091,6 +2093,67 @@ describe.each([
       });
     },
   );
+
+  it("reads the title: of a flow, its text and the inputs it names, null when it has none", () => {
+    const plan = ["steps:", "  - skill: plan", ""];
+    const titled = [
+      'title: "Ship ${{ inputs.issue }}"',
+      "inputs:",
+      "  issue: { type: text }",
+      ...plan,
+    ].join("\n");
+
+    expect(
+      disk.port.parsed({ file: "ship.yaml", text: titled })?.definition?.title,
+    ).toBe("Ship ${{ inputs.issue }}");
+    expect(
+      disk.port.parsed({ file: "ship.yaml", text: plan.join("\n") })?.definition
+        ?.title,
+    ).toBeNull();
+  });
+
+  it.each([
+    [
+      "${{ inputs.isue }}",
+      'The title: reads ${{ inputs.isue }}, but the flow has no input "isue".',
+    ],
+    [
+      "${{ inputs.token }}",
+      "The title: reads ${{ inputs.token }}, but token is secret and a task's title is shown.",
+    ],
+    [
+      "${{ steps.plan.outputs.name }}",
+      "The title: reads ${{ steps.plan.outputs.name }}, but it takes only ${{ inputs.<name> }}: the task is titled before any step runs.",
+    ],
+    [
+      "${{ inputs.issue.type }}",
+      "The title: reads ${{ inputs.issue.type }}, but it takes only ${{ inputs.<name> }}: the task is titled before any step runs.",
+    ],
+    [
+      "${{ toJSON('}') }}",
+      "The title: reads ${{ toJSON('}') }}, but it takes only ${{ inputs.<name> }}: the task is titled before any step runs.",
+    ],
+    [
+      "$ARGUMENTS",
+      "The title: reads $ARGUMENTS, but it takes only ${{ inputs.<name> }}: the task is titled before any step runs.",
+    ],
+  ])("refuses a title: that reads %s, at its line", (reference, reason) => {
+    expect(
+      disk.port.parsed({
+        file: "ship.yaml",
+        text: [
+          "description: Ship an issue.",
+          `title: Ship ${reference}`,
+          "inputs:",
+          "  issue: { type: text }",
+          "  token: { type: text, secret: true }",
+          "steps:",
+          "  - skill: plan",
+          "",
+        ].join("\n"),
+      })?.problem,
+    ).toMatchObject({ reason, place: { line: 2 } });
+  });
 
   it("reports a flow: step out of shape: an empty name, a key of another kind, beside skill:, a max_parallel: other than 1, an unknown key", () => {
     const reasons = Object.fromEntries(
