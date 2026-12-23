@@ -6,25 +6,46 @@ export const NOTIFICATION_BODY_LIMIT = 180;
 export const REPLY_WITHOUT_MESSAGE =
   "The agent finished its reply without a message.";
 
+export const REQUEST_WITHOUT_DETAIL = "Open the session to answer it.";
+
+export const STEP_WITHOUT_DETAIL = "Open the step to answer it.";
+
 const ELLIPSIS = "…";
 const CODE_BLOCK = "[code]";
 const BULLET = "•";
 const WORD_CUT_SPAN = 40;
+const HALF_CHARACTER = /[\uD800-\uDBFF]$/u;
 
-const FENCE = /^\s*(?:`{3,}|~{3,})/u;
+const FENCE = /^(?<indent>\s*)(?<marks>`{3,}|~{3,})(?<rest>[\s\S]*)$/u;
+const DEEPEST_CLOSING_INDENT = 3;
+const TAB_WIDTH = 4;
 const QUOTE_MARKS = /^\s{0,3}(?:>\s?)+/u;
 const HEADING_MARKS = /^\s{0,3}#{1,6}(?:\s+|$)/u;
 const LIST_MARKER = /^\s*(?:[-*+]|\d{1,9}[.)])\s+/u;
-const CODE_SPAN = /(`+[^`]*?`+)/u;
+const LIST_MARKERS = /^(?:\s*(?:[-*+]|\d{1,9}[.)])\s+)+/u;
+const BACKTICKS = /`+/gu;
+const CODE_EDGE = "\uFFFF";
+const KEPT_CODE = /\uFFFF(\d+)\uFFFF/gu;
 const INLINE_RULES: readonly (readonly [RegExp, string])[] = [
-  [/!\[([^\]]*)\]\([^)]*\)/gu, "$1"],
-  [/\[([^\]]+)\]\([^)]*\)/gu, "$1"],
-  [/<((?:https?|mailto):[^>\s]+)>/gu, "$1"],
-  [/(\*\*|__)(?=\S)(.+?)(?<=\S)\1/gu, "$2"],
-  [/(?<![\w*])\*(?=[^\s*])([^*]+?)(?<=[^\s*])\*(?![\w*])/gu, "$1"],
-  [/(?<![\w_])_(?=[^\s_])([^_]+?)(?<=[^\s_])_(?![\w_])/gu, "$1"],
-  [/~~(?=\S)(.+?)(?<=\S)~~/gu, "$1"],
+  [/!\[([^[\]]*)\]\([^()]*(?:\([^()]*\)[^()]*)*\)/gu, "$1"],
+  [/\[([^[\]]+)\]\([^()]*(?:\([^()]*\)[^()]*)*\)/gu, "$1"],
+  [/<((?:https?|mailto):[^<>\s]+)>/gu, "$1"],
+  [/\*\*(?=[^\s*]|\*(?!\*))([^*]*(?:\*(?!\*)[^*]*)*)(?<=\S)\*\*/gu, "$1"],
+  [
+    /(?<![\p{L}\p{N}])__(?=[^\s_]|_(?!_))([^_]*(?:_(?!_)[^_]*)*)(?<=\S)__(?![\p{L}\p{N}])/gu,
+    "$1",
+  ],
+  [/(?<![\w*])\*(?=[^\s*])([^*]+)(?<=[^\s*])\*(?![\w*])/gu, "$1"],
+  [/(?<![\w_])_(?=[^\s_])([^_]+)(?<=[^\s_])_(?![\w_])/gu, "$1"],
+  [/~~(?=[^\s~]|~(?!~))([^~]*(?:~(?!~)[^~]*)*)(?<=\S)~~/gu, "$1"],
 ];
+
+interface OpenFence {
+  marks: string;
+  indent: number;
+  itemWidth: number;
+  isQuoted: boolean;
+}
 
 export interface ReplyFinishedText {
   id: string;
@@ -108,18 +129,43 @@ export interface StorageText {
   sound: boolean;
 }
 
-function inlinePlain(text: string): string {
-  return text
-    .split(CODE_SPAN)
-    .map((part, index) =>
-      index % 2 === 1
-        ? part.replaceAll(/^`+|`+$/gu, "")
-        : INLINE_RULES.reduce(
-            (plain, [rule, kept]) => plain.replaceAll(rule, kept),
-            part,
-          ),
-    )
-    .join("");
+function closingRuns(runs: readonly RegExpExecArray[]): (number | null)[] {
+  const nextOfLength = new Map<number, number>();
+  return runs
+    .map((_run, index) => runs.length - 1 - index)
+    .map((index) => {
+      const length = runs[index]?.[0].length ?? 0;
+      const closing = nextOfLength.get(length) ?? null;
+      nextOfLength.set(length, index);
+      return closing;
+    })
+    .toReversed();
+}
+
+function withCodeApart(text: string): { text: string; codes: string[] } {
+  const runs = [...text.matchAll(BACKTICKS)];
+  const closings = closingRuns(runs);
+  const codes: string[] = [];
+  let kept = "";
+  let end = 0;
+  for (const [index, run] of runs.entries()) {
+    const closing = runs[closings[index] ?? -1];
+    if (run.index < end || closing === undefined) {
+      continue;
+    }
+    kept += `${text.slice(end, run.index)}${CODE_EDGE}${String(codes.length)}${CODE_EDGE}`;
+    codes.push(text.slice(run.index + run[0].length, closing.index));
+    end = closing.index + closing[0].length;
+  }
+  return { text: `${kept}${text.slice(end)}`, codes };
+}
+
+function inlinePlain(markdown: string): string {
+  const { text, codes } = withCodeApart(markdown.replaceAll(CODE_EDGE, ""));
+  return INLINE_RULES.reduce(
+    (plain, [rule, kept]) => plain.replaceAll(rule, kept),
+    text,
+  ).replaceAll(KEPT_CODE, (_all, code: string) => codes[Number(code)] ?? "");
 }
 
 function linePlain(line: string): string {
@@ -130,20 +176,77 @@ function linePlain(line: string): string {
     : `${BULLET} ${inlinePlain(unquoted.slice(item[0].length))}`;
 }
 
-function plainTextOf(markdown: string): string {
-  const lines: string[] = [];
-  let inCode = false;
-  for (const line of markdown.split(/\r?\n/u)) {
-    if (FENCE.test(line)) {
-      if (!inCode) {
-        lines.push(CODE_BLOCK);
-      }
-      inCode = !inCode;
-    } else if (!inCode) {
-      lines.push(linePlain(line));
-    }
+function widthOf(text: string): number {
+  let width = 0;
+  for (const character of text) {
+    width += character === "\t" ? TAB_WIDTH - (width % TAB_WIDTH) : 1;
   }
-  return flatten(lines.join(" "));
+  return width;
+}
+
+function fenceOpenedBy(line: string): OpenFence | null {
+  const content = line.replace(QUOTE_MARKS, "");
+  const markers = LIST_MARKERS.exec(content)?.[0] ?? "";
+  const {
+    indent = "",
+    marks = "",
+    rest = "",
+  } = FENCE.exec(content.slice(markers.length))?.groups ?? {};
+  return marks === "" || (marks.startsWith("`") && rest.includes("`"))
+    ? null
+    : {
+        marks,
+        indent: widthOf(markers + indent),
+        itemWidth: widthOf(markers),
+        isQuoted: content.length < line.length,
+      };
+}
+
+function isLeft(fence: OpenFence, line: string): boolean {
+  const start = line.search(/\S/u);
+  if (fence.isQuoted) {
+    return !QUOTE_MARKS.test(line);
+  }
+  return start !== -1 && widthOf(line.slice(0, start)) < fence.itemWidth;
+}
+
+function isClosed(fence: OpenFence, line: string): boolean {
+  const content = fence.isQuoted ? line.replace(QUOTE_MARKS, "") : line;
+  const {
+    indent = "",
+    marks = "",
+    rest = "",
+  } = FENCE.exec(content)?.groups ?? {};
+  return (
+    marks.startsWith(fence.marks) &&
+    rest.trim() === "" &&
+    widthOf(indent) <= fence.indent + DEEPEST_CLOSING_INDENT
+  );
+}
+
+function shownBy(line: string, fence: OpenFence | null): string {
+  if (fence === null) {
+    return flatten(linePlain(line));
+  }
+  return fence.itemWidth === 0 ? CODE_BLOCK : `${BULLET} ${CODE_BLOCK}`;
+}
+
+function plainTextOf(markdown: string): string {
+  let plain = "";
+  let fence: OpenFence | null = null;
+  for (const line of markdown.split(/\r?\n/u)) {
+    if (plain.length > NOTIFICATION_BODY_LIMIT) {
+      break;
+    }
+    if (fence !== null && !isLeft(fence, line)) {
+      fence = isClosed(fence, line) ? null : fence;
+      continue;
+    }
+    fence = fenceOpenedBy(line);
+    const shown = line.trim() === "" ? "" : shownBy(line, fence);
+    plain += plain === "" || shown === "" ? shown : ` ${shown}`;
+  }
+  return plain;
 }
 
 function startOf(flat: string): string {
@@ -153,7 +256,7 @@ function startOf(flat: string): string {
   const room = NOTIFICATION_BODY_LIMIT - ELLIPSIS.length;
   const space = flat.lastIndexOf(" ", room);
   const cut = space > room - WORD_CUT_SPAN ? space : room;
-  return `${flat.slice(0, cut).trimEnd()}${ELLIPSIS}`;
+  return `${flat.slice(0, cut).replace(HALF_CHARACTER, "").trimEnd()}${ELLIPSIS}`;
 }
 
 function flatten(text: string): string {
@@ -216,6 +319,11 @@ export class NotificationTextDomainService {
   }
 
   public inputNeeded(text: InputNeededText): Notification {
+    const body = startOf(
+      text.ask === "permission"
+        ? flatten(text.request)
+        : plainTextOf(text.request),
+    );
     return {
       id: text.id,
       kind: "needs-you",
@@ -230,11 +338,7 @@ export class NotificationTextDomainService {
         task: text.task,
         session: text.session,
       }),
-      body: startOf(
-        text.ask === "permission"
-          ? flatten(text.request)
-          : plainTextOf(text.request),
-      ),
+      body: body === "" ? REQUEST_WITHOUT_DETAIL : body,
       target: {
         kind: "session",
         taskId: text.taskId,
@@ -250,6 +354,9 @@ export class NotificationTextDomainService {
 
   public stepSuspended(text: StepSuspendedText): Notification {
     const flow = titleOf(text);
+    const body = startOf(
+      text.waitsFor === "answer" ? plainTextOf(text.text) : flatten(text.text),
+    );
     return {
       id: this.suspendedId(text),
       kind: "needs-you",
@@ -260,11 +367,7 @@ export class NotificationTextDomainService {
         task: text.task,
         session: flow,
       }),
-      body: startOf(
-        text.waitsFor === "answer"
-          ? plainTextOf(text.text)
-          : flatten(text.text),
-      ),
+      body: body === "" ? STEP_WITHOUT_DETAIL : body,
       target: {
         kind: "step",
         taskId: text.taskId,

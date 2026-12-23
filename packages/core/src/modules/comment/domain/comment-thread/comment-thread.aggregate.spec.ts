@@ -255,6 +255,19 @@ describe("CommentThreadAggregate", () => {
     ).toThrow(CommentNotFoundException);
   });
 
+  it("is emptied once every comment it holds is deleted, and not while its comments are still to come", () => {
+    const thread = CommentThreadAggregate.open(opening());
+
+    expect([
+      new CommentThreadMapper().withComments(thread, []).emptied,
+      thread.emptied,
+    ]).toEqual([false, false]);
+
+    thread.deleteComment({ commentId: FIRST_ID, by: AUTHOR.owner, at: EDITED });
+
+    expect(thread.emptied).toBe(true);
+  });
+
   it("deletes the thread with its only comment", () => {
     const thread = reloaded(CommentThreadAggregate.open(opening()));
 

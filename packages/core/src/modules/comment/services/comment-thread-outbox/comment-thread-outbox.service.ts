@@ -169,7 +169,7 @@ export class CommentThreadOutboxService implements SyncOutbox<CommentThreadSaveA
         query.where("comment_thread.deleted_at", "is", null),
       )
       .$if(since !== null, (query) =>
-        query.where("comment_thread.updated_at", ">", since ?? new Date(0)),
+        query.where("comment_thread.updated_at", ">=", since ?? new Date(0)),
       );
   }
 }

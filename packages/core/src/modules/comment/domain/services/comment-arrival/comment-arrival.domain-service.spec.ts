@@ -275,6 +275,45 @@ describe("CommentArrivalDomainService", () => {
     ]);
   });
 
+  it("takes the comment written first as the one that opened the thread, whatever the order the server numbered them", () => {
+    expect(
+      arrivalsOf({
+        pulled: [
+          { comment: comment({ id: "c1", owner: ALAN, minute: 5 }), seq: 1 },
+          { comment: comment({ id: "c3", owner: GRACE, minute: 2 }), seq: 2 },
+          { comment: comment({ id: "c2", owner: GRACE, minute: 2 }), seq: 3 },
+        ],
+      }),
+    ).toEqual([
+      { commentId: "c1", isReply: true, iWroteInThread: false, seq: 1 },
+      { commentId: "c3", isReply: true, iWroteInThread: false, seq: 2 },
+      { commentId: "c2", isReply: false, iWroteInThread: false, seq: 3 },
+    ]);
+  });
+
+  it("takes a comment this device already has as the one that opened the thread, even deleted or pulled again", () => {
+    const first = comment({
+      id: "c1",
+      owner: GRACE,
+      minute: 1,
+      deletedAt: at(2),
+    });
+    const stored = thread(GRACE, { comments: [first] });
+
+    expect(
+      arrivalsOf({
+        thread: stored,
+        stored,
+        pulled: [
+          { comment: first, seq: 8 },
+          { comment: comment({ id: "c2", owner: ALAN, minute: 3 }), seq: 9 },
+        ],
+      }),
+    ).toEqual([
+      { commentId: "c2", isReply: true, iWroteInThread: false, seq: 9 },
+    ]);
+  });
+
   it("gives nothing for a deleted thread", () => {
     expect(
       arrivalsOf({

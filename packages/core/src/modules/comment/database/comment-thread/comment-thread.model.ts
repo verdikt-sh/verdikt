@@ -14,6 +14,7 @@ import {
   type OnConflictUpdateBuilder,
   type Selectable,
   type SelectQueryBuilder,
+  type SqlBool,
   sql,
 } from "kysely";
 
@@ -59,6 +60,32 @@ export function writtenBy(to: CommentWriter): (eb: ThreadRow) => ThreadWrite {
       .else(eb.ref("resolved_by"))
       .end(),
   });
+}
+
+export function leftBehind({
+  taskId,
+  orgId,
+  threadIds,
+}: {
+  taskId: string;
+  orgId: string;
+  threadIds: readonly string[];
+}): (eb: ExpressionBuilder<CommentTables, "comment">) => Expression<SqlBool> {
+  return (eb) =>
+    eb.or([
+      eb("thread_id", "in", threadIds),
+      eb.and([
+        eb("org_id", "<>", orgId),
+        eb(
+          "thread_id",
+          "in",
+          eb
+            .selectFrom("comment_thread")
+            .select("comment_thread.id")
+            .where("comment_thread.task_id", "=", taskId),
+        ),
+      ]),
+    ]);
 }
 
 export function bumpRevision(

@@ -7,8 +7,11 @@ import {
   COMMENT_THREAD_REPOSITORY,
   type CommentThreadRepositoryPort,
 } from "@repo/core/modules/comment/database/comment-thread/comment-thread.repository.port";
+import type { CommentThreadAggregate } from "@repo/core/modules/comment/domain/comment-thread/comment-thread.aggregate";
 import { CommentThreadMapper } from "@repo/core/modules/comment/mappers/comment-thread.mapper";
 import { CommentAuthorService } from "@repo/core/modules/comment/services/comment-author/comment-author.service";
+import { CommentOwnerService } from "@repo/core/modules/comment/services/comment-owner/comment-owner.service";
+import type { WriteIdentity } from "@repo/core/modules/preference/preference.service";
 
 @CommandHandler(ReplyToCommentThreadCommand)
 @Injectable()
@@ -19,24 +22,31 @@ export class ReplyToCommentThreadCommandHandler implements ICommandHandler<Reply
     @Inject(COMMENT_THREAD_REPOSITORY)
     private readonly threads: CommentThreadRepositoryPort,
     private readonly authors: CommentAuthorService,
+    private readonly owners: CommentOwnerService,
     private readonly clock: ClockService,
   ) {}
 
   public async execute({
     props,
   }: ReplyToCommentThreadCommand): Promise<ReplyToCommentThreadResponseDto> {
+    const { thread, writer } = await this.owners.write(() => this.write(props));
+    return this.#mapper.toResponse(thread, await this.authors.named(writer));
+  }
+
+  private async write(
+    props: ReplyToCommentThreadCommand["props"],
+  ): Promise<{ thread: CommentThreadAggregate; writer: WriteIdentity }> {
     const at = this.clock.now();
     const thread = await this.threads.getByIdOrThrow(props.threadId);
-    const naming = await this.authors.namingInThread({ at, thread });
-    thread.writtenIn(naming.author.orgId);
-    const { author } = naming;
+    const writer = await this.authors.writerInThread({ at, thread });
+    thread.writtenIn(writer.orgId);
     thread.reply({
       id: props.id,
       body: props.body,
-      author: { orgId: author.orgId, owner: author.id },
+      author: writer,
       at,
     });
     await this.threads.save(thread);
-    return this.#mapper.toResponse(thread, naming);
+    return { thread, writer };
   }
 }

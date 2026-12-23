@@ -6,6 +6,7 @@ import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logg
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import type { WriteIdentity } from "@repo/core/modules/preference/preference.service";
 import type {
+  PullResult,
   SyncChange,
   SyncTable,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
@@ -85,11 +86,7 @@ export class SyncPullService {
       }
       announced(answer.value.reached);
       this.storageAt(organisation.orgId, answer.value.storage);
-      replay =
-        (await this.apply(identity, {
-          changes: answer.value.changes,
-          reached: answer.value.reached,
-        })) || replay;
+      replay = (await this.apply(identity, answer.value)) || replay;
       organisation.pulled(answer.value.cursor, this.clock.now());
       await this.organisations.save(organisation);
       if (!answer.value.more) {
@@ -128,7 +125,11 @@ export class SyncPullService {
 
   private async apply(
     identity: WriteIdentity,
-    { changes, reached }: { changes: readonly SyncChange[]; reached: number },
+    {
+      changes,
+      reached,
+      cursor,
+    }: Pick<PullResult, "changes" | "reached" | "cursor">,
   ): Promise<boolean> {
     const mine = changes.filter(({ row }) => row.owner === identity.owner);
     const theirs = changes.filter(({ row }) => row.owner !== identity.owner);
@@ -176,6 +177,7 @@ export class SyncPullService {
       orgId: identity.orgId,
       owner: identity.owner,
       reached,
+      cursor,
       threads: rowsOf(changes, "comment_thread"),
       comments: changes
         .filter(({ table }) => table === "comment")

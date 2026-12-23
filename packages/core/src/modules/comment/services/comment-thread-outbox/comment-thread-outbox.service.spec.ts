@@ -15,12 +15,14 @@ import { CommentOutboxQueueService } from "@repo/core/modules/comment/services/c
 import { CommentOutboxService } from "@repo/core/modules/comment/services/comment-outbox/comment-outbox.service";
 import { CommentThreadOutboxService } from "@repo/core/modules/comment/services/comment-thread-outbox/comment-thread-outbox.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
 import { startDatabaseUnderTest } from "@repo/core/test-utils/database-under-test";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 @Module({
+  imports: [CorePreferenceModule],
   providers: [
     CoreDatabaseModule.provideTables(COMMENT_DB),
     { provide: COMMENT_THREAD_REPOSITORY, useClass: CommentThreadRepository },

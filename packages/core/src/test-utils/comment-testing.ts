@@ -36,7 +36,7 @@ export interface CommentThreadWriting {
   commentIds: readonly [string, ...string[]];
 }
 
-export interface CommentDeleting {
+export interface CommentPlace {
   threadId: string;
   commentId: string;
 }
@@ -121,7 +121,7 @@ export async function writeCommentThread(
 
 export async function replyInThread(
   commands: CommandBus,
-  { threadId, commentId }: { threadId: string; commentId: string },
+  { threadId, commentId }: CommentPlace,
 ): Promise<void> {
   await commands.execute(
     new ReplyToCommentThreadCommand({
@@ -141,7 +141,7 @@ export async function resolveThread(
 
 export async function deleteComment(
   commands: CommandBus,
-  { threadId, commentId }: CommentDeleting,
+  { threadId, commentId }: CommentPlace,
 ): Promise<void> {
   await commands.execute(new DeleteCommentCommand({ threadId, commentId }));
 }
@@ -174,6 +174,7 @@ export async function pullTheirThread(
     orgId,
     owner,
     reached: 0,
+    cursor: 0,
     threads: [
       {
         id: threadId,
@@ -228,6 +229,7 @@ export async function pullTheirComments(
     orgId,
     owner,
     reached: 0,
+    cursor: 0,
     threads: threads.map(({ threadId, taskId, path = "plan.md" }) => ({
       id: threadId,
       owner: `${owner}-colleague`,

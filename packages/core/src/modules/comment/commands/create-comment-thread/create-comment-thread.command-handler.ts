@@ -10,6 +10,8 @@ import {
 import { CommentThreadAggregate } from "@repo/core/modules/comment/domain/comment-thread/comment-thread.aggregate";
 import { CommentThreadMapper } from "@repo/core/modules/comment/mappers/comment-thread.mapper";
 import { CommentAuthorService } from "@repo/core/modules/comment/services/comment-author/comment-author.service";
+import { CommentOwnerService } from "@repo/core/modules/comment/services/comment-owner/comment-owner.service";
+import type { WriteIdentity } from "@repo/core/modules/preference/preference.service";
 
 @CommandHandler(CreateCommentThreadCommand)
 @Injectable()
@@ -20,28 +22,35 @@ export class CreateCommentThreadCommandHandler implements ICommandHandler<Create
     @Inject(COMMENT_THREAD_REPOSITORY)
     private readonly threads: CommentThreadRepositoryPort,
     private readonly authors: CommentAuthorService,
+    private readonly owners: CommentOwnerService,
     private readonly clock: ClockService,
   ) {}
 
   public async execute({
     props,
   }: CreateCommentThreadCommand): Promise<CreateCommentThreadResponseDto> {
+    const { thread, writer } = await this.owners.write(() => this.write(props));
+    return this.#mapper.toResponse(thread, await this.authors.named(writer));
+  }
+
+  private async write(
+    props: CreateCommentThreadCommand["props"],
+  ): Promise<{ thread: CommentThreadAggregate; writer: WriteIdentity }> {
     const at = this.clock.now();
-    const naming = await this.authors.namingOfTask({
+    const writer = await this.authors.writerOfTask({
       at,
       taskId: props.taskId,
     });
-    const { author } = naming;
     const known = await this.threads.getById(props.id);
     if (known !== null) {
-      return this.#mapper.toResponse(known, naming);
+      return { thread: known, writer };
     }
     const thread = CommentThreadAggregate.open({
       ...props,
-      author: { orgId: author.orgId, owner: author.id },
+      author: writer,
       at,
     });
     await this.threads.save(thread);
-    return this.#mapper.toResponse(thread, naming);
+    return { thread, writer };
   }
 }

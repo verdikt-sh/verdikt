@@ -3,6 +3,7 @@ import {
   COMMENT_DB,
   type CommentDb,
 } from "@repo/core/modules/comment/database/comment.tables";
+import { type Expression, expressionBuilder, type SqlBool, sql } from "kysely";
 
 export type OpenThreadCounts = ReadonlyMap<string, ReadonlyMap<string, number>>;
 
@@ -52,6 +53,36 @@ export class CommentCountService {
     return theirs?.task_id ?? null;
   }
 
+  private emptied(
+    threadId: "comment_thread.id" | "member_comment_thread.id",
+  ): Expression<SqlBool> {
+    const thread = sql.ref<string>(threadId);
+    const theirs = this.db
+      .selectFrom("member_comment")
+      .innerJoin(
+        "comment_outbox_target",
+        "comment_outbox_target.org_id",
+        "member_comment.org_id",
+      )
+      .select(["member_comment.thread_id", "member_comment.deleted_at"])
+      .where("member_comment.thread_id", "=", thread);
+    const held = this.db
+      .selectFrom("comment")
+      .select(["comment.thread_id", "comment.deleted_at"])
+      .where("comment.thread_id", "=", thread)
+      .unionAll(theirs)
+      .as("held");
+    return expressionBuilder<never>().exists(
+      this.db
+        .selectFrom(held)
+        .select("held.thread_id")
+        .groupBy("held.thread_id")
+        .having((eb) =>
+          eb(eb.fn.countAll(), "=", eb.fn.count("held.deleted_at")),
+        ),
+    );
+  }
+
   private myOpenThreads(
     taskIds: readonly string[] | null,
   ): Promise<OpenThreadRow[]> {
@@ -64,6 +95,7 @@ export class CommentCountService {
       ])
       .where("resolved_at", "is", null)
       .where("deleted_at", "is", null)
+      .where((eb) => eb.not(this.emptied("comment_thread.id")))
       .$if(taskIds !== null, (query) =>
         query.where("task_id", "in", taskIds ?? []),
       )
@@ -87,6 +119,7 @@ export class CommentCountService {
         eb.fn.countAll<number | string>().as("open"),
       ])
       .where("member_comment_thread.resolved_at", "is", null)
+      .where((eb) => eb.not(this.emptied("member_comment_thread.id")))
       .$if(taskIds !== null, (query) =>
         query.where("member_comment_thread.task_id", "in", taskIds ?? []),
       )

@@ -7,6 +7,7 @@ import {
   bumpRevision,
   byPathThenId,
   commentsIn,
+  leftBehind,
   liveThreadEntry,
   myThreadsMatching,
   replyEntry,
@@ -123,7 +124,9 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
         .where("id", "in", ["", ...threadRows.map(({ id }) => id)])
         .execute();
       const theirIds = new Set(held.map(({ id }) => id));
-      const resolutions = threadRows.filter(({ id }) => theirIds.has(id));
+      const resolutions = threadRows.filter(
+        ({ id, deleted_at }) => theirIds.has(id) && deleted_at === null,
+      );
       const mine = threadRows.filter(({ id }) => !theirIds.has(id));
       if (mine.length > 0) {
         const written = await trx
@@ -325,7 +328,7 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
         const comments = await trx
           .updateTable("comment")
           .set({ org_id: orgId, owner })
-          .where("thread_id", "in", ids)
+          .where(leftBehind({ taskId, orgId, threadIds: ids }))
           .returning("id")
           .execute();
         const target = await trx
@@ -455,7 +458,10 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
   ): Promise<CommentThreadAggregate[]> {
     const mine = await this.myThreads(filter);
     const theirs = await this.theirThreads(filter);
-    return this.withComments([...mine, ...theirs].toSorted(byPathThenId));
+    const threads = await this.withComments(
+      [...mine, ...theirs].toSorted(byPathThenId),
+    );
+    return threads.filter((thread) => !thread.emptied);
   }
 
   private myThreads(
