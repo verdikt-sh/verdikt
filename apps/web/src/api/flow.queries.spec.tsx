@@ -4,15 +4,23 @@ import { renderHook } from "@testing-library/react";
 import type { PropsWithChildren } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useFlow, usePreloadedFlows } from "~/api/flow.queries";
+import {
+  useFlow,
+  useFlowCatalogFeed,
+  usePreloadedFlows,
+} from "~/api/flow.queries";
+import { flowQuery } from "~/lib/host-queries";
 
 const host = vi.hoisted(() => ({
   get: vi.fn<(input: { id: string }) => Promise<FlowDetail>>(),
+  watchCatalog: vi.fn<() => Promise<AsyncGenerator<Record<string, never>>>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
-  return fakeHost({ flow: { get: host.get } });
+  return fakeHost({
+    flow: { get: host.get, watchCatalog: () => host.watchCatalog() as never },
+  });
 });
 
 let queryClient: QueryClient;
@@ -106,5 +114,45 @@ describe("usePreloadedFlows", () => {
     await Promise.resolve();
 
     expect(asked()).toEqual(["ship", "review"]);
+  });
+});
+
+describe("useFlowCatalogFeed", () => {
+  it("reads a flow again when the catalog changed while it was still being read ahead", async () => {
+    const change = Promise.withResolvers<Record<string, never>>();
+    host.watchCatalog.mockResolvedValue(
+      (async function* changes() {
+        yield await change.promise;
+        await new Promise(() => undefined);
+      })(),
+    );
+    const before = Promise.withResolvers<FlowDetail>();
+    host.get.mockReturnValueOnce(before.promise);
+    host.get.mockResolvedValue({ id: "ship", name: "after" } as FlowDetail);
+    const listed = flowsOf("ship");
+    renderHook(
+      () => {
+        useFlowCatalogFeed();
+        usePreloadedFlows(listed);
+      },
+      { wrapper },
+    );
+    await vi.waitFor(() => {
+      expect(asked()).toEqual(["ship"]);
+    });
+
+    change.resolve({});
+    await vi.waitFor(() => {
+      expect(
+        queryClient.getQueryState(flowQuery("ship").queryKey)?.fetchStatus,
+      ).toBe("idle");
+    });
+    before.resolve({ id: "ship", name: "before" } as FlowDetail);
+    await before.promise;
+
+    const { result } = renderHook(() => useFlow("ship"), { wrapper });
+    await vi.waitFor(() => {
+      expect(result.current.flow?.name).toBe("after");
+    });
   });
 });

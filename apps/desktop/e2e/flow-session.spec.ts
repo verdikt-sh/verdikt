@@ -406,7 +406,10 @@ test("a flow token starts its task named after the argument and its first step's
     const first = await nextClaudeStart(0);
     expect(first.args[0]).toBe("--session-id");
     expect(argumentAfter(first.args, "--model")).toBe("haiku");
-    expect(first.args.slice(-2)).toEqual(["--", `/research ${ARGUMENT}`]);
+    expect(first.args.slice(-2)).toEqual([
+      "--",
+      `/verdikt-flow:research ${ARGUMENT}`,
+    ]);
     await expect(
       page
         .getByRole("banner")
@@ -434,7 +437,10 @@ test("a flow token starts its task named after the argument and its first step's
     expect(second.args[1]).not.toBe(argumentAfter(first.args, "--session-id"));
     expect(second.args).not.toContain("--resume");
     expect(argumentAfter(second.args, "--model")).toBe("sonnet");
-    expect(second.args.slice(-2)).toEqual(["--", `/implement ${ARGUMENT}`]);
+    expect(second.args.slice(-2)).toEqual([
+      "--",
+      `/verdikt-flow:implement ${ARGUMENT}`,
+    ]);
     await expect(page).toHaveURL(
       new RegExp(`/tasks/${taskId}/sessions/(?!${sessionId})[\\w-]+$`, "u"),
     );
@@ -475,7 +481,10 @@ test("a flow token starts its task named after the argument and its first step's
     const third = await nextClaudeStart(2);
     expect(third.args[0]).toBe("--session-id");
     expect(third.args[1]).not.toBe(second.args[1]);
-    expect(third.args.slice(-2)).toEqual(["--", `/review ${ARGUMENT}`]);
+    expect(third.args.slice(-2)).toEqual([
+      "--",
+      `/verdikt-flow:review ${ARGUMENT}`,
+    ]);
     await expect(page).not.toHaveURL(secondUrl);
     await expect(flowStrip(page)).toContainText("Done");
     await expect(flowStrip(page).getByRole("button")).toHaveAccessibleName(
@@ -1078,7 +1087,10 @@ test("a Codex step runs codex exec once with the review skill, its answer's outp
       await expectTerminalText(page, "fake claude");
       await comeBackToTheApp(page);
       const first = await nextClaudeStart(0);
-      expect(first.args.slice(-2)).toEqual(["--", `/implement ${ARGUMENT}`]);
+      expect(first.args.slice(-2)).toEqual([
+        "--",
+        `/verdikt-flow:implement ${ARGUMENT}`,
+      ]);
 
       await focusTerminal(page);
       await endStepWithMarker(page, "The code is written.");
@@ -1088,7 +1100,7 @@ test("a Codex step runs codex exec once with the review skill, its answer's outp
       expect(review?.args).toContain("--output-schema");
       expect(review?.args).toContain("-o");
       expect(review?.args.at(-1)).toContain(
-        join(".claude", "skills", "review", "SKILL.md"),
+        join("skills", "review", "SKILL.md"),
       );
 
       const third = await nextClaudeStart(1);
@@ -1155,7 +1167,7 @@ test("a flow whose first step is a Codex step runs codex exec in the task's new 
       const [review] = codexRuns();
       expect(review?.cwd).not.toBe(platform.root);
       expect(review?.args.at(-1)).toContain(
-        join(".claude", "skills", "review", "SKILL.md"),
+        join("skills", "review", "SKILL.md"),
       );
     },
     { env },

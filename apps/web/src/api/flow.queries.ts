@@ -19,6 +19,7 @@ import type {
 import {
   keepPreviousData,
   type QueryClient,
+  type QueryKey,
   useQueries,
   useQuery,
   useQueryClient,
@@ -341,6 +342,14 @@ export function useFlowRunFeed(): void {
   }, [connection, queryClient]);
 }
 
+async function rereadEvenIfPreloading(
+  queryClient: QueryClient,
+  queryKey: QueryKey,
+): Promise<void> {
+  await queryClient.cancelQueries({ queryKey, type: "inactive" });
+  await queryClient.invalidateQueries({ queryKey });
+}
+
 function rereadCatalog(queryClient: QueryClient): void {
   for (const queryKey of [
     orpc.flow.groups.key(),
@@ -349,7 +358,7 @@ function rereadCatalog(queryClient: QueryClient): void {
     orpc.flow.list.key(),
     orpc.skill.list.key(),
   ]) {
-    void queryClient.invalidateQueries({ queryKey });
+    void rereadEvenIfPreloading(queryClient, queryKey);
   }
 }
 
