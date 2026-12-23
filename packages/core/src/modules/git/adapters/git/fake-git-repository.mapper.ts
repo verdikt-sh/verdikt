@@ -1,6 +1,11 @@
-import type { FakeCommitInput } from "@repo/core/modules/git/adapters/git/fake-git-tree.mapper";
+import {
+  FAKE_HEAD,
+  type FakeCommitInput,
+} from "@repo/core/modules/git/adapters/git/fake-git-tree.mapper";
+import { mainBranchOf } from "@repo/core/modules/git/adapters/git/git-tree.mapper";
 import type {
   AddWorktreeInput,
+  GitBaseRef,
   GitBranchPlace,
   GitFailure,
   GitRemoval,
@@ -81,10 +86,38 @@ export function placeOf(
   return holders === 1 ? "remote" : "ambiguous";
 }
 
+export function originMainOf({
+  originHead,
+  remotes,
+}: FakeRepository): string | null {
+  const origin = remotes.origin ?? [];
+  const pointed = originHead?.replace("origin/", "") ?? null;
+  if (
+    originHead !== null &&
+    (origin.length === 0 || (pointed !== null && origin.includes(pointed)))
+  ) {
+    return originHead;
+  }
+  const main = mainBranchOf(origin);
+  return main === null ? null : `origin/${main}`;
+}
+
+export function baseRefOf(repository: FakeRepository): GitBaseRef | null {
+  const name = originMainOf(repository);
+  return name === null
+    ? null
+    : {
+        name,
+        commit: repository.base?.commit ?? FAKE_HEAD,
+        refFile: `${repository.root}/.git/refs/remotes/${name}`,
+      };
+}
+
 function basesOf(repository: FakeRepository): string[] {
+  const main = originMainOf(repository);
   return [
     ...repository.branches,
-    ...(repository.originHead === null ? [] : [repository.originHead]),
+    ...(main === null ? [] : [main]),
     ...(repository.branches.length > 0 ? ["HEAD"] : []),
   ];
 }

@@ -295,10 +295,12 @@ export class FlowCatalogService implements IEventHandler<
       if (this.readers === 0) {
         return [];
       }
-      const targets = (await this.placesService.all()).flatMap((place) =>
-        this.placesService.watchTargetsOf(place),
+      const targets = await Promise.all(
+        (await this.placesService.all()).map((place) =>
+          this.placesService.watchTargetsOf(place),
+        ),
       );
-      return this.readers === 0 ? [] : targets;
+      return this.readers === 0 ? [] : targets.flat();
     });
   }
 

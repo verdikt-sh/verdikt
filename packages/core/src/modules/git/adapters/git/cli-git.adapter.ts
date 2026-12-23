@@ -1,6 +1,7 @@
 import { dirname, resolve } from "node:path";
 
 import { GitAddFailureClient } from "@repo/core/modules/git/adapters/git/git-add-failure.client";
+import { GitBaseClient } from "@repo/core/modules/git/adapters/git/git-base.client";
 import { GitCommitClient } from "@repo/core/modules/git/adapters/git/git-commit.client";
 import { GitDetachedWorktreeClient } from "@repo/core/modules/git/adapters/git/git-detached-worktree.client";
 import {
@@ -91,6 +92,7 @@ export class CliGitAdapter implements GitPort {
 
   private readonly changes: GitUncommittedClient;
 
+  private readonly bases: GitBaseClient;
   private readonly trees: GitTreeClient;
 
   private readonly executable: GitExecutableClient;
@@ -129,6 +131,9 @@ export class CliGitAdapter implements GitPort {
       filters: (invocation, timeoutMs) =>
         this.executable.filters(invocation, timeoutMs),
       read: (invocation, read) => this.executable.internal(invocation, read),
+    });
+    this.bases = new GitBaseClient({
+      read: (invocation) => this.executable.internal(invocation),
     });
     this.trees = new GitTreeClient({
       read: (invocation, read) =>
@@ -211,21 +216,11 @@ export class CliGitAdapter implements GitPort {
     return originUrlOf(await this.executable.internal({ git, args, cwd }));
   }
 
-  public async defaultBase({
-    git,
-    root,
-  }: GitRepositoryInput): Promise<string | null> {
-    for (const ref of ["refs/remotes/origin/HEAD", "HEAD"]) {
-      const ran = await this.executable.internal({
-        git,
-        args: ["symbolic-ref", "--quiet", "--short", ref],
-        cwd: root,
-      });
-      if (succeeded(ran)) {
-        return text(ran.output);
-      }
-    }
-    return (await this.resolves({ git, root }, "HEAD")) ? "HEAD" : null;
+  public async defaultBase(input: GitRepositoryInput): Promise<string | null> {
+    return (
+      (await this.bases.defaultBase(input)) ??
+      ((await this.resolves(input, "HEAD")) ? "HEAD" : null)
+    );
   }
 
   public async branches({ git, root }: GitRepositoryInput): Promise<string[]> {
@@ -411,7 +406,11 @@ export class CliGitAdapter implements GitPort {
   }
 
   public baseRef(input: GitRepositoryInput): Promise<GitBaseRef | null> {
-    return this.trees.baseRef(input);
+    return this.bases.baseRef(input);
+  }
+
+  public remoteRefsFolder(input: GitRepositoryInput): Promise<string | null> {
+    return this.bases.remoteRefsFolder(input);
   }
 
   public treeFiles(input: GitTreeFilesInput): Promise<GitTreeFile[] | null> {

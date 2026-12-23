@@ -1,10 +1,6 @@
-import { join, posix } from "node:path";
+import { posix } from "node:path";
 
-import {
-  lines,
-  succeeded,
-  text,
-} from "@repo/core/modules/git/adapters/git/git-output.mapper";
+import { succeeded } from "@repo/core/modules/git/adapters/git/git-output.mapper";
 import {
   blobsOf,
   insideOf,
@@ -16,7 +12,6 @@ import {
 } from "@repo/core/modules/git/adapters/git/git-tree.mapper";
 import type { GitReadInvocation } from "@repo/core/modules/git/adapters/git/git-uncommitted.client";
 import type {
-  GitBaseRef,
   GitRepositoryInput,
   GitTreeBlob,
   GitTreeFile,
@@ -43,8 +38,6 @@ interface FoundFile {
   object: string;
 }
 
-const BASE_HEAD = "refs/remotes/origin/HEAD";
-const REMOTES_PREFIX = "refs/remotes/";
 const MAX_LINKS = 4;
 const LINK_MAX_BYTES = 4096;
 
@@ -59,40 +52,6 @@ function shownPath(shownAs: string, inside: string): string {
 
 export class GitTreeClient {
   public constructor(private readonly reads: GitTreeReads) {}
-
-  public async baseRef({
-    git,
-    root,
-  }: GitRepositoryInput): Promise<GitBaseRef | null> {
-    const pointed = await this.reads.read({
-      git,
-      args: ["symbolic-ref", "--quiet", BASE_HEAD],
-      cwd: root,
-    });
-    const ref = succeeded(pointed) ? text(pointed.output) : "";
-    if (!ref.startsWith(REMOTES_PREFIX)) {
-      return null;
-    }
-    const ran = await this.reads.read({
-      git,
-      args: [
-        "rev-parse",
-        "--path-format=absolute",
-        "--git-common-dir",
-        `${ref}^{commit}`,
-      ],
-      cwd: root,
-    });
-    const [commonDir, commit] = succeeded(ran) ? lines(ran) : [];
-    if (commonDir === undefined || commit === undefined) {
-      return null;
-    }
-    return {
-      name: ref.slice(REMOTES_PREFIX.length),
-      commit,
-      refFile: join(commonDir, ref),
-    };
-  }
 
   public async files(input: GitTreeFilesInput): Promise<GitTreeFile[] | null> {
     const found: FoundFile[] = [];

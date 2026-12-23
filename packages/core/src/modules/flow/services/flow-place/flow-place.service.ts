@@ -60,26 +60,37 @@ export class FlowPlaceService {
     private readonly plugins: OrganisationPluginService,
   ) {}
 
-  public watchTargetsOf({ level, folder, base }: Place): FlowWatchTarget[] {
-    const flows: FlowWatchTarget = { folder, file: null };
-    const servers: FlowWatchTarget[] =
-      level === "personal"
-        ? []
-        : [
-            {
-              folder: dirname(folder),
-              file: basename(
-                level === "project" ? PROJECT_MCP_FILE : ORGANISATION_MCP_FILE,
-              ),
-            },
-          ];
-    return base === null
-      ? [flows, ...servers]
-      : [
-          flows,
-          ...servers,
-          { folder: dirname(base.refFile), file: basename(base.refFile) },
-        ];
+  public async watchTargetsOf(place: Place): Promise<FlowWatchTarget[]> {
+    const { level, folder } = place;
+    const flows: FlowWatchTarget = { folder, files: "flows" };
+    if (level === "personal") {
+      return [flows];
+    }
+    const servers: FlowWatchTarget = {
+      folder: dirname(folder),
+      files: [
+        basename(
+          level === "project" ? PROJECT_MCP_FILE : ORGANISATION_MCP_FILE,
+        ),
+      ],
+    };
+    return [flows, servers, ...(await this.refTargetsOf(place))];
+  }
+
+  private async refTargetsOf({
+    repoPath,
+    base,
+  }: Place): Promise<FlowWatchTarget[]> {
+    if (repoPath === null) {
+      return [];
+    }
+    if (base !== null) {
+      return [
+        { folder: dirname(base.refFile), files: [basename(base.refFile)] },
+      ];
+    }
+    const folder = await this.repos.remoteRefsFolder({ root: repoPath });
+    return folder === null ? [] : [{ folder, files: "any" }];
   }
 
   private async atBaseOf(root: string): Promise<{

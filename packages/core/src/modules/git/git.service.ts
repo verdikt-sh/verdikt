@@ -175,6 +175,10 @@ export class GitService {
     return this.port.baseRef({ git: await this.probe(), root });
   }
 
+  public async remoteRefsFolder(root: string): Promise<string | null> {
+    return this.port.remoteRefsFolder({ git: await this.probe(), root });
+  }
+
   public async treeFiles(
     input: GitCommitFilesInput,
   ): Promise<GitTreeFile[] | null> {

@@ -2,12 +2,14 @@ import { join } from "node:path";
 
 import { FakeGitCommits } from "@repo/core/modules/git/adapters/git/fake-git-commit.mapper";
 import {
+  baseRefOf,
   detachedIn,
   type FakeGitRepositoryInput,
   type FakeRepository,
   type FakeWorktree,
   failureOf,
   fakeRepositoryOf,
+  originMainOf,
   placeOf,
   type RegisteredWorktree,
   registeredIn,
@@ -188,12 +190,12 @@ export class FakeGitAdapter implements GitPort {
   }
 
   public defaultBase({ root }: GitRepositoryInput): Promise<string | null> {
-    const repository = this.repositories.get(root) ?? null;
-    if (repository === null) {
+    const repository = this.repositories.get(root);
+    if (repository === undefined) {
       return Promise.resolve(null);
     }
     return Promise.resolve(
-      repository.originHead ??
+      originMainOf(repository) ??
         repository.current ??
         (repository.branches.length > 0 ? "HEAD" : null),
     );
@@ -357,14 +359,15 @@ export class FakeGitAdapter implements GitPort {
 
   public baseRef({ root }: GitRepositoryInput): Promise<GitBaseRef | null> {
     const repository = this.repositories.get(root);
-    if (repository?.originHead === null || repository === undefined) {
-      return Promise.resolve(null);
-    }
-    return Promise.resolve({
-      name: repository.originHead,
-      commit: repository.base?.commit ?? FAKE_HEAD,
-      refFile: `${root}/.git/refs/remotes/${repository.originHead}`,
-    });
+    return Promise.resolve(repository ? baseRefOf(repository) : null);
+  }
+
+  public remoteRefsFolder({
+    root,
+  }: GitRepositoryInput): Promise<string | null> {
+    return Promise.resolve(
+      this.repositories.has(root) ? `${root}/.git/refs/remotes/origin` : null,
+    );
   }
 
   public treeFiles(input: GitTreeFilesInput): Promise<GitTreeFile[] | null> {
@@ -382,7 +385,7 @@ export class FakeGitAdapter implements GitPort {
 
   public fetch({ root }: GitRepositoryInput): Promise<boolean> {
     const repository = this.repositories.get(root);
-    if (repository?.originHead === null || repository === undefined) {
+    if (repository === undefined || originMainOf(repository) === null) {
       return Promise.resolve(false);
     }
     this.fetches.set(root, this.fetchesOf(root) + 1);
@@ -487,11 +490,8 @@ export class FakeGitAdapter implements GitPort {
   }
 
   private linked(root: string, path: string): RegisteredWorktree | null {
-    return (
-      this.repositories
-        .get(root)
-        ?.worktrees.find((worktree) => worktree.path === path) ?? null
-    );
+    const worktrees = this.repositories.get(root)?.worktrees ?? [];
+    return worktrees.find((worktree) => worktree.path === path) ?? null;
   }
 
   private registered(path: string): RegisteredWorktree | null {

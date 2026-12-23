@@ -200,6 +200,7 @@ export interface GitPort {
   currentBranch(input: GitRepositoryInput): Promise<string | null>;
   restoreFiles(input: GitRestoreInput): Promise<boolean>;
   baseRef(input: GitRepositoryInput): Promise<GitBaseRef | null>;
+  remoteRefsFolder(input: GitRepositoryInput): Promise<string | null>;
   treeFiles(input: GitTreeFilesInput): Promise<GitTreeFile[] | null>;
   treeFile(input: GitTreeFileInput): Promise<GitTreeBlob | null>;
   fetch(input: GitRepositoryInput): Promise<boolean>;

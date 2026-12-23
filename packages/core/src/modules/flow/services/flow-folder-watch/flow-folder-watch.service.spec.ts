@@ -16,7 +16,7 @@ const PERSONAL_FLOWS = "/home/ada/.verdikt/flows";
 const REMOTE_REFS = "/code/platform/.git/refs/remotes/origin";
 
 function flowsIn(...folders: string[]): FlowWatchTarget[] {
-  return folders.map((folder) => ({ folder, file: null }));
+  return folders.map((folder) => ({ folder, files: "flows" }));
 }
 
 describe("FlowFolderWatchService", () => {
@@ -57,13 +57,28 @@ describe("FlowFolderWatchService", () => {
   });
 
   it("watches one file of a folder when the plan names it, and tells who listens only when that file changes", async () => {
-    plan.mockResolvedValue([{ folder: REMOTE_REFS, file: "main" }]);
+    plan.mockResolvedValue([{ folder: REMOTE_REFS, files: ["main"] }]);
     await watches.follow(plan);
 
     watcher.write(`${REMOTE_REFS}/feature`);
     watcher.write(`${REMOTE_REFS}/main`);
 
     expect(told).toBe(1);
+  });
+
+  it("watches a folder again when the plan names other files of it", async () => {
+    plan.mockResolvedValue([{ folder: REMOTE_REFS, files: "any" }]);
+    await watches.follow(plan);
+    watcher.write(`${REMOTE_REFS}/feature`);
+    expect(told).toBe(1);
+
+    plan.mockResolvedValue([{ folder: REMOTE_REFS, files: ["main"] }]);
+    await watches.follow(plan);
+    watcher.write(`${REMOTE_REFS}/feature`);
+    watcher.write(`${REMOTE_REFS}/main`);
+
+    expect(watcher.watched).toEqual([REMOTE_REFS]);
+    expect(told).toBe(2);
   });
 
   it("tells who listens when a flow file of a watched folder changes", async () => {

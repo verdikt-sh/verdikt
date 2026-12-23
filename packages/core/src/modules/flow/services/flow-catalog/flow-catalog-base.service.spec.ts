@@ -325,6 +325,35 @@ describe("the project flows of a repo read at its base ref", () => {
     await expect(first).resolves.toEqual({ done: false, value: {} });
     stop.abort();
   });
+
+  it("finds the main branch a fetch brings while the catalog is watched, without origin/HEAD", async () => {
+    const noBase = { root: FLOW_BED_ROOT, originHead: null, current: "main" };
+    bed.git.addRepository(noBase);
+    const stop = new AbortController();
+    const changes = bed.module
+      .get(FlowService)
+      .watchCatalog({ signal: stop.signal });
+    const first = changes.next();
+    await vi.waitFor(() => {
+      expect(bed.watcher.watched).toContain(
+        `${FLOW_BED_ROOT}/.git/refs/remotes/origin`,
+      );
+    }, WAIT);
+
+    bed.git.addRepository({ ...noBase, remotes: { origin: ["fix", "main"] } });
+    bed.git.commitBase({
+      root: FLOW_BED_ROOT,
+      commit: BASE_COMMIT,
+      tree: MERGED,
+    });
+    bed.watcher.write(`${FLOW_BED_ROOT}/.git/refs/remotes/origin/main`);
+
+    await expect(first).resolves.toEqual({ done: false, value: {} });
+    await expect(offered()).resolves.toEqual([
+      { name: "ship", launchable: true, local: null },
+    ]);
+    stop.abort();
+  });
 });
 
 describe("fetching the base ref of a repo", () => {

@@ -82,6 +82,15 @@ export class RepoService implements OnApplicationBootstrap {
       : { ref: found.name, commit: found.commit, refFile: found.refFile };
   }
 
+  public async remoteRefsFolder({
+    root,
+  }: Pick<RepoView, "root">): Promise<string | null> {
+    return this.unlessGitFails(
+      "the folder of a repo's remote refs could not be found",
+      () => this.git.remoteRefsFolder(root),
+    );
+  }
+
   public baseFiles(input: RepoBaseFilesInput): Promise<RepoBaseFile[] | null> {
     return this.unlessGitFails(
       "the files of a repo's base ref could not be read",
