@@ -1124,7 +1124,7 @@ it("opens the menu of the row the tree aims at, without selecting it", async () 
   });
 });
 
-it("offers to turn off or put down a picked-up task from its row", async () => {
+it("offers to turn off or remove a picked-up task from its row", async () => {
   host.list.mockResolvedValue({
     tasks: [
       {
@@ -1144,7 +1144,7 @@ it("offers to turn off or put down a picked-up task from its row", async () => {
     within(menu)
       .getAllByRole("menuitem")
       .map((item) => item.textContent),
-  ).toEqual(["Turn off", "Mark comments as read", "Put down"]);
+  ).toEqual(["Turn off", "Mark comments as read", "Remove from sidebar"]);
 });
 
 it("turns the task the menu aims at off, where the user is", async () => {

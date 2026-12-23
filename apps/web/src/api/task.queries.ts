@@ -17,14 +17,17 @@ function hasCreatingWorktree(list: TaskList | undefined): boolean {
 }
 
 export function useTaskList() {
-  const creating = useIsMutating({
+  const created = useIsMutating({
     mutationKey: orpc.task.create.mutationKey(),
+  });
+  const pickedUp = useIsMutating({
+    mutationKey: orpc.team.pickUp.mutationKey(),
   });
   return useQuery({
     ...taskListQuery(),
     refetchOnMount: false,
     refetchInterval: (query) =>
-      creating === 0 && hasCreatingWorktree(query.state.data)
+      created + pickedUp === 0 && hasCreatingWorktree(query.state.data)
         ? REREAD_MS
         : false,
   });

@@ -1,5 +1,6 @@
 import type {
   ArchivedList,
+  CreateSessionInput,
   CreateTaskInput,
   PickUpInput,
   Session,
@@ -23,6 +24,21 @@ export type PickUp = PickUpInput & {
   repoName: string;
 };
 
+export function creatingSession({
+  id,
+  prompt,
+}: Pick<CreateSessionInput, "id" | "prompt">): Session {
+  return {
+    id,
+    title: taskTitleOf(prompt),
+    status: "idle",
+    markedUnread: false,
+    state: "on",
+    lastActiveAt: new Date().toISOString(),
+    conversationMissing: false,
+  };
+}
+
 export function creatingTask({
   id,
   orgId,
@@ -37,17 +53,7 @@ export function creatingTask({
     orgId,
     pinned: false,
     pickedUp: null,
-    sessions: [
-      {
-        id: session.id,
-        title,
-        status: "idle",
-        markedUnread: false,
-        state: "on",
-        lastActiveAt: new Date().toISOString(),
-        conversationMissing: false,
-      },
-    ],
+    sessions: [creatingSession({ id: session.id, prompt })],
     repoName,
     branch: null,
     worktree: {

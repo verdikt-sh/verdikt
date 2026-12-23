@@ -344,7 +344,12 @@ export function FlowRunLine({
           />
           <Workflow aria-hidden="true" className="size-3.5 shrink-0" />
           <span className="shrink-0 font-mono">/{run.flowName}</span>
-          <RunSegments run={run} />
+          <RunSegments
+            index={run.stepIndex}
+            count={run.stepCount}
+            done={run.status === "success"}
+            look={look}
+          />
           <RunGlyph look={look} />
           <span
             className={cn(

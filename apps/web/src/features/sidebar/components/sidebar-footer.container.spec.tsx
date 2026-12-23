@@ -56,6 +56,7 @@ vi.mock("~/lib/host", async () => {
       get: () => new Promise(() => undefined),
       set: (input: unknown) => host.setPreference(input),
     },
+    team: { pickUp: () => new Promise(() => undefined) },
     task: {
       list: () => new Promise(() => undefined),
       create: () => new Promise(() => undefined),

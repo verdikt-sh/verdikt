@@ -8,6 +8,10 @@ import {
   type ProblemReportCode,
 } from "~/lib/problem-report-messages";
 import { READER_MESSAGES, type ReaderCode } from "~/lib/reader-messages";
+import {
+  SESSION_NOTE_MESSAGES,
+  type SessionNoteCode,
+} from "~/lib/session-note-messages";
 import { SYNC_MESSAGES, type SyncCode } from "~/lib/sync-messages";
 
 export type Message = { text: string; detail?: string; action?: string };
@@ -17,6 +21,7 @@ export type PageCode =
   | FlowRunCode
   | ReaderCode
   | ProblemReportCode
+  | SessionNoteCode
   | SyncCode
   | "HOST.STARTING_SLOWLY"
   | "HOST.RECONNECTING"
@@ -120,8 +125,6 @@ export type PageCode =
   | "SHELL.ENDED"
   | "TASK.BRANCH_COPIED"
   | "TASK.BRANCH_NOT_COPIED"
-  | "TEAM.CLONE_COMMAND_COPIED"
-  | "TEAM.CLONE_COMMAND_NOT_COPIED"
   | "OPEN_IN.FILE_NOT_FOUND"
   | "DOCUMENTS.NOT_LOADED"
   | "SESSION.NOT_RESUMED"
@@ -437,11 +440,6 @@ export const PAGE_MESSAGES = {
   "SHELL.ENDED": { text: "The shell ended." },
   "TASK.BRANCH_COPIED": { text: "Branch name copied" },
   "TASK.BRANCH_NOT_COPIED": { text: "Couldn't copy the branch name" },
-  "TEAM.CLONE_COMMAND_COPIED": { text: "Clone command copied" },
-  "TEAM.CLONE_COMMAND_NOT_COPIED": {
-    text: "Couldn't copy the clone command",
-    detail: "Select it on the card and copy it yourself.",
-  },
   "OPEN_IN.FILE_NOT_FOUND": { text: "{path} is not in this task" },
   "DOCUMENTS.NOT_LOADED": { text: "Documents could not be loaded." },
   "SESSION.NOT_RESUMED": { text: "The session could not be resumed." },
@@ -496,5 +494,6 @@ export const PAGE_MESSAGES = {
   ...FLOW_RUN_MESSAGES,
   ...READER_MESSAGES,
   ...PROBLEM_REPORT_MESSAGES,
+  ...SESSION_NOTE_MESSAGES,
   ...SYNC_MESSAGES,
 } as const satisfies Record<PageCode, Message>;

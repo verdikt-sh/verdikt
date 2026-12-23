@@ -2,6 +2,7 @@ import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { PickUpMemberTaskCommand } from "@repo/core/modules/team/commands/pick-up-member-task/pick-up-member-task.command";
 import { PickUpRepoQuery } from "@repo/core/modules/team/queries/pick-up-repo/pick-up-repo.query";
 import {
   bootTeam,
@@ -46,6 +47,7 @@ describe("PickUpRepoQuery", () => {
 
     await expect(repoOf()).resolves.toEqual({
       repo: { id: byRemote.id, name: "platform" },
+      settled: false,
     });
   });
 
@@ -55,6 +57,7 @@ describe("PickUpRepoQuery", () => {
 
     await expect(repoOf()).resolves.toEqual({
       repo: { id: repo.id, name: "verdikt" },
+      settled: false,
     });
   });
 
@@ -62,12 +65,38 @@ describe("PickUpRepoQuery", () => {
     await bed.addRepo({ root: "/code/platform", originUrl: null });
     await pullTheirs(bed, { tasks: [theirTask(1)] });
 
-    await expect(repoOf()).resolves.toEqual({ repo: null });
+    await expect(repoOf()).resolves.toEqual({
+      repo: null,
+      settled: false,
+    });
   });
 
   it("gives no repository for a task no longer on this device", async () => {
     await bed.addRepo({ root: "/code/verdikt", originUrl: null });
 
-    await expect(repoOf(theirTaskId(9))).resolves.toEqual({ repo: null });
+    await expect(repoOf(theirTaskId(9))).resolves.toEqual({
+      repo: null,
+      settled: false,
+    });
+  });
+
+  it("gives the repository the worktree of the task was made in once there is one, whatever matches the task", async () => {
+    await bed.addRepo({ root: "/code/verdikt", originUrl: null });
+    const chosen = await bed.addRepo({
+      root: "/code/platform",
+      originUrl: null,
+    });
+    await pullTheirs(bed, { tasks: [theirTask(1)] });
+    await bed.commands.execute(
+      new PickUpMemberTaskCommand({
+        taskId: theirTaskId(1),
+        repoId: chosen.id,
+      }),
+    );
+
+    await expect(repoOf()).resolves.toEqual({
+      repo: { id: chosen.id, name: "platform" },
+      settled: true,
+    });
   });
 });

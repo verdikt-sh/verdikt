@@ -16,7 +16,7 @@ const ACTIVITY = {
 describe("CardDomainService", () => {
   const cards = new CardDomainService();
 
-  it("counts the documents and the open threads, dates the card by its latest document and carries the activity of its task", () => {
+  it("counts the documents, dates the card by its latest document and carries the activity of its task", () => {
     expect(
       cards.card({
         taskId: "task",
@@ -24,7 +24,6 @@ describe("CardDomainService", () => {
         title: "Their task",
         createdAt: CREATED,
         documentsUpdatedAt: [FIRST, LATER, FIRST],
-        openThreads: [2, 1],
         activity: ACTIVITY,
       }),
     ).toEqual({
@@ -32,7 +31,6 @@ describe("CardDomainService", () => {
       memberId: "grace",
       title: "Their task",
       documents: 3,
-      openComments: 3,
       changedAt: LATER,
       activity: ACTIVITY,
     });
@@ -46,9 +44,8 @@ describe("CardDomainService", () => {
         title: "Their task",
         createdAt: CREATED,
         documentsUpdatedAt: [],
-        openThreads: [],
         activity: null,
       }),
-    ).toMatchObject({ documents: 0, openComments: 0, changedAt: CREATED });
+    ).toMatchObject({ documents: 0, changedAt: CREATED });
   });
 });

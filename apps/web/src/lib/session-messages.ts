@@ -43,7 +43,7 @@ export const SESSION_EXCEPTION_MESSAGES = {
     text: "The worktree of this task is not ready yet.",
   },
   "SESSION.TASK_PUT_DOWN": {
-    text: "This task is put down. Pick it up again from the Board first.",
+    text: "This task is no longer in your sidebar. Start a new session on it from the Board.",
   },
   "SESSION.MEMBER_TASK_GONE": {
     text: "Its member archived or removed this task, so no session of it can start.",

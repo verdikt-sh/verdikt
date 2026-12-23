@@ -171,6 +171,7 @@ function view(documents: MemberDocument[]): NonNullable<MemberTaskView> {
       archivedAt: null,
     },
     member: { id: "lea", name: "Léa Moreau" },
+    activity: null,
     documents,
     next: 3,
   };

@@ -18,8 +18,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { BoardCard } from "~/features/board/components/board-card";
 import { useBoardWrites } from "~/features/board/stores/board";
-import { outputStateQuery, taskListQuery } from "~/lib/host-queries";
-import type { OutputChipEntry } from "~/lib/output-chips";
+import { taskListQuery } from "~/lib/host-queries";
 import { rememberLastSession } from "~/lib/task-panels";
 
 vi.mock("~/lib/host", async () =>
@@ -61,7 +60,6 @@ function card(changes: Partial<Card>): Card {
     memberId: "lea",
     title: "Fix the login redirect",
     documents: 3,
-    openComments: 0,
     activity: null,
     changedAt: "2026-11-25T11:56:00.000Z",
     ...changes,
@@ -82,18 +80,16 @@ function lay(laid: Card): void {
 async function renderCard({
   mine = false,
   taskId = "t-1",
-  outputs = [],
   queryClient = new QueryClient(),
 }: {
   mine?: boolean;
   taskId?: string;
-  outputs?: OutputChipEntry[];
   queryClient?: QueryClient;
 } = {}) {
   const rootRoute = createRootRoute({
     component: () => (
       <main aria-label="Board">
-        <BoardCard taskId={taskId} mine={mine} outputs={outputs} />
+        <BoardCard taskId={taskId} mine={mine} />
       </main>
     ),
   });
@@ -132,56 +128,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function prOutput(key: string): OutputChipEntry {
-  return {
-    runId: "run",
-    seq: 3,
-    stepId: "open-pr",
-    stepIndex: 2,
-    output: {
-      key,
-      value: "https://github.com/acme/app/pull/482",
-      type: "url",
-      refresh: "./scripts/pr-status.sh",
-      show: true,
-    },
-  };
-}
-
-it("shows two outputs of my task with their last known state, and counts the rest", async () => {
-  lay(card({}));
-  const queryClient = new QueryClient();
-  queryClient.setQueryData(
-    outputStateQuery({ runId: "run", seq: 3, key: "pr_url" }).queryKey,
-    {
-      answer: {
-        kind: "state",
-        state: {
-          label: "#482",
-          state: "Open",
-          tone: "ok",
-          checks: null,
-          rows: [],
-        },
-        at: "2026-11-25T11:59:40.000Z",
-      },
-    },
-  );
-  await renderCard({
-    mine: true,
-    queryClient,
-    outputs: [prOutput("pr_url"), prOutput("preview"), prOutput("docs")],
-  });
-
-  const link = screen.getByRole("link");
-  expect(link).toHaveTextContent("pr_url: #482Good: Open");
-  expect(link).toHaveTextContent("preview: github.com/acme/app/pull/482");
-  expect(
-    within(link).getByRole("img", { name: "1 more output" }),
-  ).toHaveTextContent("+1");
-  expect(link).not.toHaveTextContent("docs:");
-});
-
 it("shows the title, the documents and the age of a card", async () => {
   lay(card({}));
   await renderCard();
@@ -198,24 +144,6 @@ it("says document in the singular for one", async () => {
 
   expect(screen.getByRole("link")).toHaveTextContent("1 document");
   expect(screen.getByRole("link")).not.toHaveTextContent("1 documents");
-});
-
-it("shows open comments only when there are some", async () => {
-  lay(card({ openComments: 0 }));
-  await renderCard();
-
-  expect(
-    screen.queryByRole("img", { name: /open comment/u }),
-  ).not.toBeInTheDocument();
-});
-
-it("counts the open comments", async () => {
-  lay(card({ openComments: 2 }));
-  await renderCard();
-
-  expect(
-    screen.getByRole("img", { name: "2 open comments" }),
-  ).toHaveTextContent("2");
 });
 
 it("gives the day instead of the age from two days on", async () => {

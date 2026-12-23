@@ -1,5 +1,6 @@
 import type { Task } from "@repo/sdk";
 
+import { firstNameOf } from "~/lib/member-document";
 import { messageOf } from "~/lib/messages";
 
 export type PickedUpEnd = "archived" | "gone";
@@ -37,6 +38,18 @@ export function pickedUpEndingOf(
   return state === null || task.pickedUp === null
     ? null
     : { state, memberName: task.pickedUp.memberName };
+}
+
+export function memberTaskNoteOf(memberName: string): string {
+  return messageOf("SESSION.ON_MEMBER_TASK", {
+    firstName: firstNameOf(memberName),
+  }).text;
+}
+
+export function pickedUpNoteOf(task: Pick<Task, "pickedUp">): string | null {
+  return task.pickedUp === null
+    ? null
+    : memberTaskNoteOf(task.pickedUp.memberName);
 }
 
 export function endedNoteOf({ state, memberName }: PickedUpEnding): string {

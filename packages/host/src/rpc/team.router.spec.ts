@@ -195,7 +195,6 @@ describe("the team over the host router", () => {
       memberId: GRACE,
       title: "Their task",
       documents: 1,
-      openComments: 0,
       changedAt: EDITED,
       activity: null,
     });
@@ -210,6 +209,7 @@ describe("the team over the host router", () => {
         archivedAt: null,
       },
       member: { id: GRACE, name: "Grace" },
+      activity: null,
       documents: [
         {
           id: THEIR_DOCUMENT,
@@ -256,7 +256,6 @@ describe("the team over the host router", () => {
           memberId: GRACE,
           title: "Renamed",
           documents: 0,
-          openComments: 0,
           changedAt: CREATED,
           activity: null,
         },
@@ -518,13 +517,16 @@ describe("the team over the host router", () => {
 
     await expect(
       client.team.pickUpRepo({ taskId: THEIR_TASK }),
-    ).resolves.toEqual({ repo: null });
+    ).resolves.toEqual({ repo: null, settled: false });
 
     const repoId = await aRepo("/code/verdikt");
 
     await expect(
       client.team.pickUpRepo({ taskId: THEIR_TASK }),
-    ).resolves.toEqual({ repo: { id: repoId, name: "verdikt" } });
+    ).resolves.toEqual({
+      repo: { id: repoId, name: "verdikt" },
+      settled: false,
+    });
   });
 
   it("brings TEAM.PICK_UP_REPO_UNKNOWN to the page when no repository of this device matches the member task", async () => {

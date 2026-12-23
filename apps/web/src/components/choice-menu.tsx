@@ -30,6 +30,7 @@ type ChoiceMenuProps<Value extends string> = {
   extras?: readonly { label: string; onSelect: () => void }[];
   more?: { label: string; choices: readonly Choice<Value>[] };
   id?: string;
+  opened?: { open: boolean; onOpenChange: (open: boolean) => void };
 };
 
 function ChoiceItem<Value extends string>({
@@ -89,6 +90,7 @@ export function ChoiceMenu<Value extends string>({
   extras = [],
   more,
   id,
+  opened,
 }: ChoiceMenuProps<Value>) {
   const older = more?.choices ?? [];
   const listed =
@@ -103,8 +105,10 @@ export function ChoiceMenu<Value extends string>({
   return (
     <DropdownMenu
       modal={false}
+      {...(opened !== undefined && { open: opened.open })}
       onOpenChange={(next) => {
         open.current = next;
+        opened?.onOpenChange(next);
       }}
     >
       <DropdownMenuTrigger asChild>

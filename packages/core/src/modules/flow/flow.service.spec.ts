@@ -2541,6 +2541,30 @@ describe("FlowService", () => {
     expect(first.args.slice(-2)).toEqual(["--", "/research the logout"]);
   });
 
+  it("starts a flow from its token in a task whose worktree is still being made", async () => {
+    vi.spyOn(bed.git, "addWorktree").mockReturnValue(
+      new Promise(() => undefined),
+    );
+    void createTask("Fix the login");
+    await vi.waitFor(async () => {
+      await expect(
+        bed.module.get(WorktreeService).repoIdOf(TASK_ID),
+      ).resolves.not.toBeNull();
+    });
+
+    const added = await addFlowSession(bed, {
+      id: ADDED_ID,
+      taskId: TASK_ID,
+      prompt: "/pair the logout",
+      model: "opus",
+      effort: "high",
+      permissionMode: "own",
+      fastMode: false,
+    });
+
+    expect(added.session?.title).toBe("/research the logout");
+  });
+
   it("records the run before it creates the session, so a run that cannot be recorded leaves no session", async () => {
     vi.spyOn(bed.module.get(FLOW_RUN_REPOSITORY), "save").mockRejectedValueOnce(
       new Error("the run could not be saved"),

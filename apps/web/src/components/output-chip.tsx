@@ -9,7 +9,6 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { ExternalLink } from "~/components/ui/external-link";
 import {
@@ -145,20 +144,6 @@ function OutputChipFace({
         />
       )}
     </>
-  );
-}
-
-export function OutputChipStill({
-  entry,
-  answer,
-}: {
-  entry: OutputChipEntry;
-  answer: OutputRefreshAnswer | null;
-}) {
-  return (
-    <Badge variant="output">
-      <OutputChipFace entry={entry} answer={answer} />
-    </Badge>
   );
 }
 

@@ -191,7 +191,7 @@ it("puts Archive session last on a session row, after a separator, with an archi
   ).toContain('class="lucide lucide-archive"');
 });
 
-it("offers a picked-up task Turn off, then Put down after a separator", async () => {
+it("offers a picked-up task Turn off, then Remove from sidebar after a separator", async () => {
   renderMenu({
     menu: { key: "task:t", x: 40, y: 80 },
     target: {
@@ -207,14 +207,14 @@ it("offers a picked-up task Turn off, then Put down after a separator", async ()
   expect(itemNames()).toEqual([
     "Turn off",
     "Mark comments as read",
-    "Put down",
+    "Remove from sidebar",
   ]);
   expect(
     screen.getByRole("menuitem", { name: "Turn off" }),
   ).not.toHaveAttribute("aria-disabled");
   expect(within(menu).getAllByRole("separator")).toHaveLength(1);
   expect(
-    screen.getByRole("menuitem", { name: "Put down" }).innerHTML,
+    screen.getByRole("menuitem", { name: "Remove from sidebar" }).innerHTML,
   ).toContain("lucide-arrow-down-to-line");
 });
 

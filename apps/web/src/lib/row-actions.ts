@@ -49,7 +49,7 @@ export type RowPlace = Pick<
 
 const PUT_DOWN: RowAction = {
   id: "put-down",
-  label: "Put down",
+  label: "Remove from sidebar",
   shortcut: null,
   disabled: false,
   detail: null,

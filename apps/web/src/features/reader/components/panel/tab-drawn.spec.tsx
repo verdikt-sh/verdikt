@@ -140,6 +140,7 @@ function memberTab(path: string, kind: DocumentKind) {
       archivedAt: null,
     },
     member: { id: "grace", name: "Grace Hopper" },
+    activity: null,
     documents: [
       {
         id: `id-${path}`,

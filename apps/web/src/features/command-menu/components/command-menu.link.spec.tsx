@@ -77,6 +77,7 @@ vi.mock("~/lib/host", async () => {
     },
     document: { checkPaths: (input: unknown) => host.checkPaths(input) },
     team: {
+      pickUp: () => new Promise(() => undefined),
       task: (input: unknown) => host.task(input),
       putDown: never,
     },

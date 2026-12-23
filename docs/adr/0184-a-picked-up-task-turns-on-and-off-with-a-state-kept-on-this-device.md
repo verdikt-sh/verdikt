@@ -4,6 +4,8 @@ status: accepted
 
 # 0184 — A picked-up task turns on and off with a state kept on this device
 
+[ADR-0248](0248-a-session-on-a-member-task-picks-it-up-as-it-launches.md) renames "Put down" in the row menu "Remove from sidebar".
+
 [ADR-0193](0193-a-task-is-on-or-off-and-one-left-on-turns-off-at-start.md) replaces how a picked-up task left on reads: it turns off when Verdikt starts, reads On, Ready or Off, and its menus offer Turn on or Turn off, never Resume.
 
 [ADR-0144](0144-a-picked-up-task-shows-the-member-task-and-can-be-put-down.md) let "Turn off" on the row of a picked-up task turn off its sessions only, since "a picked-up task has no state of its own to turn on". Its processes went on running, `teardown` never ran, the page read "Off" with no "Turn on", and the only way back was a new session. A picked-up task is work I do on my own Mac, in my own worktree, with my own `launch` and `teardown`: it should turn on and off as a task of mine does. This ADR replaces that sentence of ADR-0144, amends [ADR-0133](0133-a-picked-up-task-keeps-its-id-and-locks-its-documents.md) where it says a session that turns on leaves a picked-up task as it is, since it "has no state of its own to write", and amends [ADR-0145](0145-a-picked-up-task-follows-the-state-of-its-member-task.md) where a member task restored by its member gives the picked-up task its state back; the rest of all three stays.

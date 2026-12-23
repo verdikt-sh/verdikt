@@ -110,6 +110,7 @@ vi.mock("~/lib/host", async () => {
     },
     sync: { mode: () => Promise.resolve({ mode: "organisation" }) },
     team: {
+      pickUp: () => new Promise(() => undefined),
       task: (input: unknown) => host.memberTask(input),
       watchTask: () => new Promise(() => undefined),
     },
@@ -1198,6 +1199,7 @@ const MEMBER_VIEW: NonNullable<MemberTaskView> = {
     archivedAt: null,
   },
   member: { id: "lea", name: "Léa Moreau" },
+  activity: null,
   documents: [
     memberDocument("plan.md", { title: "Plan", openComments: 4 }),
     memberDocument("task.md", { updatedAt: "2026-11-01T10:00:00.000Z" }),
