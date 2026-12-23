@@ -189,7 +189,7 @@ async function createAttempts(db: Kysely<any>): Promise<void> {
       run_id, seq, attempt, status, started_at, ended_at
     )
     select
-      step.run_id, step.seq, 0, json_extract(result.payload_json, '$.status'),
+      step.run_id, step.seq, 0, json_extract(result.payload_json, '$.value.status'),
       step.started_at, result.created_at
     from flow_run_step as step
     left join flow_event as result on result.id = (

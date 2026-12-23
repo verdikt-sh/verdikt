@@ -946,7 +946,7 @@ describe("the SQLite migrations, for the runs an older app wrote", () => {
           ...event,
           run_id: "run-1",
           seq: 1,
-          payload_json: JSON.stringify({ status }),
+          payload_json: JSON.stringify({ v: 1, value: { status } }),
           created_at: at,
         })),
       )
