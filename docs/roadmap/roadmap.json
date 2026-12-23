@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-17",
+  "updated": "2026-12-23",
   "version": "0.8.0",
   "tracks": [
     {
@@ -434,6 +434,10 @@
     {
       "name": "Sessions & tasks fixes",
       "issues": [201, 213, 260, 115]
+    },
+    {
+      "name": "Sync, server & terminal fixes",
+      "issues": [334, 335, 350, 351, 354]
     },
     {
       "name": "CI & tooling",
