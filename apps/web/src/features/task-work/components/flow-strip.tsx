@@ -66,6 +66,7 @@ import {
   stepName,
   stopOffered,
 } from "~/lib/run-control";
+import { isEarlierSession } from "~/lib/step-attempts";
 import { stepLink } from "~/lib/step-link";
 import { stepLines, stepState } from "~/lib/step-runs";
 import { graphLink } from "~/lib/task-view-search";
@@ -75,6 +76,7 @@ type FlowStripProps = {
   taskId: string;
   target: StepTarget;
   offersNextStep: boolean;
+  attempt?: number | null;
   phase?: PhaseShown | undefined;
 };
 
@@ -108,13 +110,18 @@ export function FlowStrip({
   taskId,
   target,
   offersNextStep,
+  attempt = null,
   phase,
 }: FlowStripProps) {
   const { run, next } = useFlowRunAt(target);
   const { advancing, advance } = useAdvanceFlow();
   const navigate = useNavigate();
-  useFollowsTheNextStep({ taskId, target, next });
-  const canAdvance = offersNextStep && target.kind === "session";
+  const runs = useTaskRuns([taskId]);
+  const earlier =
+    attempt !== null ||
+    (target.kind === "session" && isEarlierSession(runs, target.sessionId));
+  useFollowsTheNextStep({ taskId, target, next: earlier ? undefined : next });
+  const canAdvance = offersNextStep && !earlier && target.kind === "session";
   const entries = flowEntriesOf({ taskId, flow: run, canAdvance });
   const onNext = (): void => {
     if (run !== null && canAdvance && target.kind === "session") {
@@ -133,7 +140,7 @@ export function FlowStrip({
   const current = run.steps[run.stepIndex];
   return (
     <>
-      <SuspendedStepBanner taskId={taskId} run={run} />
+      {earlier ? null : <SuspendedStepBanner taskId={taskId} run={run} />}
       <section
         aria-label="Flow"
         className="flex h-header-row shrink-0 items-center gap-3 border-b px-4 text-row"
@@ -153,6 +160,8 @@ export function FlowStrip({
           runId={run.runId}
           seq={run.seq}
           round={run.round}
+          attempt={attempt}
+          sessionId={target.kind === "session" ? target.sessionId : null}
         />
         <FlowProgress
           taskId={taskId}
@@ -170,7 +179,7 @@ export function FlowStrip({
           }}
         />
       </section>
-      <HeldStepBanner taskId={taskId} run={run} />
+      {earlier ? null : <HeldStepBanner taskId={taskId} run={run} />}
       <WaitingSubFlowBanner taskId={taskId} runId={run.runId} />
       <LaneBar runId={run.runId} seq={run.seq} />
     </>
@@ -371,12 +380,7 @@ function FlowProgress({
   const position = <StepPosition taskId={taskId} run={run} />;
   const goesOn = run.steps[run.stepIndex]?.transition === "goes-on";
   if (run.status === "failed" || retryOffered(run)) {
-    return (
-      <>
-        {position}
-        {goesOn ? <GoesOnByItself /> : null}
-      </>
-    );
+    return position;
   }
   if (run.done && run.suspension === null) {
     return <span className="shrink-0 text-muted-foreground">Done</span>;

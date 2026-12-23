@@ -12,7 +12,7 @@ import { ChildRunDueEvent } from "@repo/core/modules/flow/domain/flow-run/child-
 import { ChildRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/child-run-ended.event";
 import { FlowRunStoppedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-stopped.event";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
-import type { StepOutputs } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
+import type { StepOutputs } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.types";
 import type {
   FlowSnapshot,
   ItemValue,

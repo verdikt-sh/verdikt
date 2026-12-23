@@ -984,6 +984,7 @@ it("offers the flow of the task on screen in its own group before Go to, and ope
             stepId: "plan",
             round: 0,
             looped: false,
+            earlierSessionIds: [],
             status: "running",
             target: { kind: "session", sessionId: "s1" },
             item: null,

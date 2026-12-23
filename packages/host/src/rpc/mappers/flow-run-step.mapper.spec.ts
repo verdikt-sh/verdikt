@@ -34,6 +34,7 @@ it("names the workflow a step run plays, and none for another step", () => {
     stepId: "deep",
     round: 0,
     looped: false,
+    earlierSessionIds: [],
     status: "running" as const,
     target: { kind: "session" as const, sessionId: "session-1" },
     item: null,

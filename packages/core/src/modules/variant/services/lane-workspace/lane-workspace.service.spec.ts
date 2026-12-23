@@ -399,6 +399,7 @@ describe("LaneWorkspaceService", () => {
     await worktrees.addLanes([
       {
         state: [],
+        parentSeq: 0,
         taskId: TASK_ID,
         runId: "another-run",
         seq: 2,
@@ -463,6 +464,7 @@ describe("LaneWorkspaceService", () => {
     const [since] = await worktrees.addLanes([
       {
         state: [],
+        parentSeq: 0,
         taskId: TASK_ID,
         runId: RUN_ID,
         seq: 7,

@@ -6,12 +6,13 @@ import {
   FLOW_RUN_REPOSITORY,
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
-import type { StepOutput } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
+import type { StepOutput } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.types";
 import { FlowValueRefusedException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type { StepTarget } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
+import { FlowTaskTurnService } from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 
 interface OutputKeys {
@@ -29,18 +30,8 @@ export interface EnterOutputInput extends StepRunInput {
   value: string;
 }
 
-export interface FlowTasks {
-  turnOn(taskId: string): Promise<void>;
-}
-
-const ALWAYS_ON: FlowTasks = {
-  turnOn: () => Promise.resolve(),
-};
-
 @Injectable()
 export class FlowStepOutputService implements OnModuleInit {
-  private tasks: FlowTasks = ALWAYS_ON;
-
   public constructor(
     @Inject(FLOW_RUN_REPOSITORY) private readonly runs: FlowRunRepositoryPort,
     private readonly sessions: SessionService,
@@ -48,6 +39,7 @@ export class FlowStepOutputService implements OnModuleInit {
     private readonly notice: FlowRunNoticeService,
     private readonly queue: FlowRunQueueService,
     private readonly clock: ClockService,
+    private readonly turns: FlowTaskTurnService,
   ) {}
 
   public onModuleInit(): void {
@@ -57,10 +49,6 @@ export class FlowStepOutputService implements OnModuleInit {
         record: (sessionId, output) => this.recorded(sessionId, output),
       },
     });
-  }
-
-  public turnTasksWith(tasks: FlowTasks): void {
-    this.tasks = tasks;
   }
 
   public async entered({
@@ -96,13 +84,15 @@ export class FlowStepOutputService implements OnModuleInit {
       if (run === null || step === null) {
         return null;
       }
-      await this.tasks.turnOn(run.taskId);
+      await this.turns.turnedOnFor(run);
       await this.runs.save(run);
       if (from !== null) {
         this.notice.changed(from);
       }
       const lanes = run.runningLanes();
-      for (const next of lanes.length > 0 ? lanes : [step]) {
+      const opened = lanes.length > 0 ? lanes : [step];
+      const replays = run.variantRequest()?.kind === "starting";
+      for (const next of replays ? [] : opened) {
         await this.scriptSteps.opened(run, { from, next, at });
         const sessionId = earlier.get(next.seq) ?? null;
         if (sessionId !== null && next.sessionId === null) {
@@ -110,7 +100,7 @@ export class FlowStepOutputService implements OnModuleInit {
         }
       }
       this.notice.runChanged(run);
-      return run.runs().targetAt(seq);
+      return run.runs().targetAt(replays ? step.seq : seq);
     });
   }
 
@@ -127,6 +117,7 @@ export class FlowStepOutputService implements OnModuleInit {
       if (run === null || step === null) {
         return null;
       }
+      await this.turns.turnedOnFor(run);
       await this.runs.save(run);
       await this.scriptSteps.opened(run, { from, next: step, at });
       this.notice.runChanged(run);
@@ -190,6 +181,9 @@ export class FlowStepOutputService implements OnModuleInit {
     });
     if (end.kind === "ignored") {
       return false;
+    }
+    if (end.kind === "next") {
+      await this.turns.turnedOnFor(run);
     }
     await this.runs.save(run);
     if (end.kind === "next") {

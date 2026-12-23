@@ -1,7 +1,12 @@
 import type { FlowRunStep, StepScriptRun, Suspension } from "@repo/sdk";
-import { Navigate, useParams } from "@tanstack/react-router";
+import { Navigate, useParams, useSearch } from "@tanstack/react-router";
 
-import { useFlowRunStep, useSubFlowOf, useTaskRuns } from "~/api/flow.queries";
+import {
+  useFlowRunStep,
+  useStepsOfRun,
+  useSubFlowOf,
+  useTaskRuns,
+} from "~/api/flow.queries";
 import { useTaskList } from "~/api/task.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { NotFound } from "~/components/app-shell/not-found";
@@ -25,6 +30,7 @@ import { formatCount } from "~/lib/format";
 import { itemPlayedAt } from "~/lib/item-runs";
 import { MESSAGES } from "~/lib/messages";
 import { statusLook } from "~/lib/run-status";
+import { runNumberAt } from "~/lib/step-attempts";
 import { stepLink } from "~/lib/step-link";
 import { leftVariantAt, mergeAt, variantPartAt } from "~/lib/step-runs";
 
@@ -45,8 +51,8 @@ function headOf(step: StepScriptRun): string | null {
   return `${step.worktree}${port}`;
 }
 
-function runOf(script: StepScriptRun): string {
-  return ` · run ${formatCount(script.round + 1)}`;
+function runOf(number: number | null): string {
+  return number === null ? "" : ` · run ${formatCount(number)}`;
 }
 
 function glyphOf(step: StepScriptRun | null): "working" | "failed" | "idle" {
@@ -91,6 +97,10 @@ export function StepWorkContainer() {
     from: "/_app/tasks/$taskId/runs/$runId/steps/$seq",
   });
   const seq = Number(params.seq);
+  const attempt = useSearch({
+    from: "/_app/tasks/$taskId/runs/$runId/steps/$seq",
+    select: (search) => search.attempt ?? null,
+  });
   const taskList = useTaskList();
   const read = useFlowRunStep({ runId: params.runId, seq });
   const runs = useTaskRuns([params.taskId]);
@@ -156,6 +166,7 @@ export function StepWorkContainer() {
       task={task}
       runId={params.runId}
       seq={seq}
+      attempt={attempt}
       step={step}
       merge={mergeAt(runs, { runId: params.runId, seq })}
     />
@@ -166,12 +177,14 @@ function RunStepWork({
   task,
   runId,
   seq,
+  attempt,
   step,
   merge,
 }: {
   task: { id: string; title: string };
   runId: string;
   seq: number;
+  attempt: number | null;
   step: FlowRunStep;
   merge: ReturnType<typeof mergeAt>;
 }) {
@@ -226,6 +239,7 @@ function RunStepWork({
       taskTitle={task.title}
       runId={runId}
       seq={seq}
+      attempt={attempt}
       step={step}
     />
   );
@@ -236,27 +250,31 @@ function StepWork({
   taskTitle,
   runId,
   seq,
+  attempt,
   step,
 }: {
   taskId: string;
   taskTitle: string;
   runId: string;
   seq: number;
+  attempt: number | null;
   step: ScriptStep;
 }) {
-  const { script, loading, failed } = useStepScriptRun(runId, seq);
+  const { script, loading, failed } = useStepScriptRun({ runId, seq, attempt });
+  const { steps } = useStepsOfRun(runId);
   return (
     <>
       <StepHeader taskId={taskId} taskTitle={taskTitle}>
         <HeaderTitle>
           {step.id}
-          {script === null ? null : runOf(script)}
+          {script === null ? null : runOf(runNumberAt(steps, { seq, attempt }))}
         </HeaderTitle>
         <StatusGlyph status={glyphOf(script)} />
       </StepHeader>
       <FlowStrip
         taskId={taskId}
         target={{ kind: "step", runId, seq }}
+        attempt={attempt}
         offersNextStep={false}
       />
       <section aria-label="Step" className="flex min-h-0 flex-1 flex-col">

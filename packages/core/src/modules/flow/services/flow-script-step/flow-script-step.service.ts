@@ -12,10 +12,8 @@ import type {
   ScriptEndStatus,
   StepFailInput,
 } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
-import type {
-  StepOutputs,
-  StepRunEntity,
-} from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
+import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
+import type { StepOutputs } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.types";
 import type {
   StepStart,
   StepTarget,
@@ -27,6 +25,7 @@ import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/servi
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { FlowMergeStepService } from "@repo/core/modules/flow/services/flow-merge-step/flow-merge-step.service";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
+import { FlowStepEnvironmentService } from "@repo/core/modules/flow/services/flow-step-environment/flow-step-environment.service";
 import { FlowWorkflowStepService } from "@repo/core/modules/flow/services/flow-workflow-step/flow-workflow-step.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -40,7 +39,6 @@ import {
   type LanePlace,
   WorktreeService,
 } from "@repo/core/modules/worktree/worktree.service";
-import { absoluteVariantDirOf } from "@repo/sdk/variant-path";
 
 export interface HandOverInput {
   run: FlowRunAggregate;
@@ -85,6 +83,9 @@ const LEFT_SKILL: Record<SkillLeaving, (skill: string) => string> = {
 
 const WORKFLOW_NOT_APPROVED = "The workflow of this step is not approved.";
 
+const CONTINUE_PROMPT =
+  "Verdikt stopped you in the middle of this step. Continue where you left off.";
+
 @Injectable()
 export class FlowScriptStepService {
   private readonly logger: LoggerPort;
@@ -100,6 +101,7 @@ export class FlowScriptStepService {
     private readonly clock: ClockService,
     private readonly workflowSteps: FlowWorkflowStepService,
     private readonly skills: SkillService,
+    private readonly environments: FlowStepEnvironmentService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -279,6 +281,24 @@ export class FlowScriptStepService {
     });
   }
 
+  public async continued(
+    run: FlowRunAggregate,
+    steps: readonly StepRunEntity[],
+  ): Promise<void> {
+    for (const { seq, sessionId, workflowRun } of steps) {
+      if (sessionId !== null) {
+        const start =
+          workflowRun === null
+            ? null
+            : await this.stepStartOf(run, { seq, resume: workflowRun });
+        await this.sessions.continueStep(
+          sessionId,
+          start?.prompt ?? CONTINUE_PROMPT,
+        );
+      }
+    }
+  }
+
   public async resumed(
     run: FlowRunAggregate,
     { from, next }: Omit<OpenInput, "at">,
@@ -407,7 +427,7 @@ export class FlowScriptStepService {
     }
     const step = {
       ...start,
-      environment: await this.contractOf(run, { seq, lane }),
+      environment: await this.environments.of(run, { seq, lane }),
     };
     const laneId = lane?.laneId ?? null;
     if (from !== null) {
@@ -460,29 +480,6 @@ export class FlowScriptStepService {
       return null;
     }
     return this.worktrees.laneAt({ taskId: run.taskId, runId: run.id, seq });
-  }
-
-  private async contractOf(
-    run: FlowRunAggregate,
-    { seq, lane }: { seq: number; lane: LanePlace | null },
-  ): Promise<Record<string, string>> {
-    const variant = run.variantOf(seq);
-    const worktree =
-      variant === null
-        ? null
-        : (lane?.path ??
-          (await this.worktrees.placeOf(run.taskId))?.path ??
-          null);
-    return {
-      ...(run.key === null ? {} : { VERDIKT_RUN: run.key }),
-      VERDIKT_STEP: run.path().snapshotStep(seq)?.id ?? "",
-      VERDIKT_VARIANT: variant?.label ?? "",
-      ...(variant === null || worktree === null
-        ? {}
-        : {
-            VERDIKT_ARTIFACTS_DIR: absoluteVariantDirOf(worktree, variant),
-          }),
-    };
   }
 
   private async suspendedAgain(

@@ -1175,6 +1175,7 @@ describe("FlowRunViewService, a flow: step", () => {
               stepId: "open-pr",
               round: 0,
               looped: false,
+              earlierSessionIds: [],
               status: "running",
               target: { kind: "session", sessionId: "run-2-session-0" },
               item: null,

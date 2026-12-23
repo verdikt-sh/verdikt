@@ -9,7 +9,7 @@ import { cn } from "~/lib/cn";
 import { formatCount } from "~/lib/format";
 import { type OutputChipEntry, outputEntryKey } from "~/lib/output-chips";
 import { failureClass } from "~/lib/run-status";
-import { stepLink } from "~/lib/step-link";
+import { attemptLink } from "~/lib/step-link";
 import type { StepLine, StepRunLine } from "~/lib/step-runs";
 
 type FlowNodePanelProps = {
@@ -40,11 +40,18 @@ function RunRow({
       <span className="shrink-0 text-detail-muted tabular-nums">
         {stepRun.live ? "now" : formatAge(new Date(stepRun.at), now)}
       </span>
-      <Button asChild variant="outline" size="sm">
-        <Link {...stepLink(taskId, stepRun.target)}>
-          Open<span className="sr-only"> {stepRun.label}</span>
-        </Link>
-      </Button>
+      {stepRun.target === null ? null : (
+        <Button asChild variant="outline" size="sm">
+          <Link
+            {...attemptLink(taskId, {
+              target: stepRun.target,
+              attempt: stepRun.attempt,
+            })}
+          >
+            Open<span className="sr-only"> {stepRun.label}</span>
+          </Link>
+        </Button>
+      )}
     </li>
   );
 }
@@ -102,7 +109,7 @@ export function FlowNodePanel({
       <ul aria-label={log ? "Runs" : "Sessions"}>
         {line.stepRuns.map((stepRun) => (
           <RunRow
-            key={stepRun.seq}
+            key={stepRun.key}
             taskId={taskId}
             stepRun={stepRun}
             now={now}

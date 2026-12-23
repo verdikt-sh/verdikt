@@ -22,7 +22,7 @@ import {
 } from "@repo/core/modules/flow/mappers/flow-run.mapper";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 
-const LATEST_SCAN = 50;
+const LATEST_SCAN = 5;
 
 @Injectable()
 export class FlowRunRepository implements FlowRunRepositoryPort {
@@ -82,17 +82,13 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
       .selectFrom("flow_run")
       .selectAll()
       .where("flow_name", "=", ref.name)
+      .where("flow_level", "=", ref.level)
+      .where("flow_repo_path", "is", ref.repoPath)
       .orderBy("started_at", "desc")
       .orderBy("id", "desc")
       .limit(LATEST_SCAN)
       .execute();
-    const found = (await this.withSteps(runs)).find(
-      (run) =>
-        run.ref.level === ref.level &&
-        run.ref.repoPath === ref.repoPath &&
-        run.ref.name === ref.name,
-    );
-    return found ?? null;
+    return (await this.withSteps(runs)).at(0) ?? null;
   }
 
   public async childrenOf(
@@ -133,7 +129,13 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
           eb
             .selectFrom("flow_run_step")
             .select("flow_run_step.run_id")
-            .where("flow_run_step.session_id", "=", sessionId),
+            .where("flow_run_step.session_id", "=", sessionId)
+            .union(
+              eb
+                .selectFrom("flow_step_attempt")
+                .select("flow_step_attempt.run_id")
+                .where("flow_step_attempt.session_id", "=", sessionId),
+            ),
         ),
       )
       .execute();
@@ -152,27 +154,15 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
       all.map(async (run) => ({
         ...(await this.hidden(run)).stored,
         takenBack: run.takenBack,
-        events: this.#mapper.eventRowsOf(run),
       })),
     );
     await this.db.transaction().execute(async (trx) => {
-      for (const { run, steps, takenBack, events } of written) {
-        for (const step of takenBack) {
-          await trx
-            .deleteFrom("flow_event")
-            .where("run_id", "=", run.id)
-            .where((eb) =>
-              eb.or(
-                step.events.map(({ type, seq }) =>
-                  eb.and([eb("seq", "=", seq), eb("type", "=", type)]),
-                ),
-              ),
-            )
-            .execute();
+      for (const { run, steps, attempts, takenBack } of written) {
+        for (const seq of takenBack) {
           await trx
             .deleteFrom("flow_run_step")
             .where("run_id", "=", run.id)
-            .where("seq", "=", step.seq)
+            .where("seq", "=", seq)
             .execute();
         }
         const { numInsertedOrUpdatedRows } = await trx
@@ -214,18 +204,30 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
                 workflow_run_id: update.ref("excluded.workflow_run_id"),
                 workflow_session_id: update.ref("excluded.workflow_session_id"),
                 status: update.ref("excluded.status"),
-                rerun_at: update.ref("excluded.rerun_at"),
+                attempt: update.ref("excluded.attempt"),
+                exit_code: update.ref("excluded.exit_code"),
+                signal: update.ref("excluded.signal"),
+                started_at: update.ref("excluded.started_at"),
                 ended_at: update.ref("excluded.ended_at"),
                 skipped_at: update.ref("excluded.skipped_at"),
+                skipped_to: update.ref("excluded.skipped_to"),
               })),
             )
             .execute();
         }
-        if (events.length > 0) {
+        if (attempts.length > 0) {
           await trx
-            .insertInto("flow_event")
-            .values(events)
-            .onConflict((conflict) => conflict.column("id").doNothing())
+            .insertInto("flow_step_attempt")
+            .values([...attempts])
+            .onConflict((conflict) =>
+              conflict
+                .columns(["run_id", "seq", "attempt"])
+                .doUpdateSet((update) => ({
+                  exit_code: update.ref("excluded.exit_code"),
+                  signal: update.ref("excluded.signal"),
+                  ended_at: update.ref("excluded.ended_at"),
+                })),
+            )
             .execute();
         }
       }
@@ -252,7 +254,6 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
 
   public async delete(run: FlowRunAggregate): Promise<boolean> {
     const result = await this.db.transaction().execute(async (trx) => {
-      await trx.deleteFrom("flow_event").where("run_id", "=", run.id).execute();
       await trx
         .deleteFrom("flow_run_step")
         .where("run_id", "=", run.id)
@@ -356,21 +357,29 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
     if (runs.length === 0) {
       return [];
     }
-    const steps = await this.db
-      .selectFrom("flow_run_step")
-      .selectAll()
-      .where(
-        "run_id",
-        "in",
-        runs.map(({ id }) => id),
-      )
-      .orderBy("seq")
-      .execute();
+    const runIds = runs.map(({ id }) => id);
+    const [steps, attempts] = await Promise.all([
+      this.db
+        .selectFrom("flow_run_step")
+        .selectAll()
+        .where("run_id", "in", runIds)
+        .orderBy("seq")
+        .execute(),
+      this.db
+        .selectFrom("flow_step_attempt")
+        .selectAll()
+        .where("run_id", "in", runIds)
+        .execute(),
+    ]);
     return Promise.all(
       runs.map(async (run) => {
         try {
           return this.#mapper.toDomain(
-            { run, steps: steps.filter(({ run_id }) => run_id === run.id) },
+            {
+              run,
+              steps: steps.filter(({ run_id }) => run_id === run.id),
+              attempts: attempts.filter(({ run_id }) => run_id === run.id),
+            },
             (await this.secrets.runInputsOf(run.id))?.originals ?? {},
           );
         } catch (error) {

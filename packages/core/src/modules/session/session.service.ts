@@ -303,6 +303,18 @@ export class SessionService implements OnApplicationBootstrap {
     return created;
   }
 
+  public async continueStep(sessionId: string, prompt: string): Promise<void> {
+    await this.programs.turnOff(sessionId);
+    await this.writer.run(sessionId, async (queued) => {
+      await this.refuseIfLocked((await this.writer.found(sessionId)).taskId);
+      await this.conversations.requireKept(sessionId);
+      await this.writer.write(queued, (found, at) => {
+        found.continueStep(prompt, at);
+        return true;
+      });
+    });
+  }
+
   public limitTokens(sessionId: string, tokens: number): void {
     this.usage.limit(sessionId, tokens);
   }

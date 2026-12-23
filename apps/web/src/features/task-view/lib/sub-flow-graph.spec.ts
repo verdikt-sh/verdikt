@@ -31,6 +31,7 @@ function played(
     stepId,
     round: 0,
     looped: false,
+    earlierSessionIds: [],
     status: "success",
     target: { kind: "step", runId: "parent", seq },
     item: null,

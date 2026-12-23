@@ -43,6 +43,8 @@ function stepRun(
     stepId: more.stepId,
     round: more.round ?? 0,
     looped: more.looped ?? true,
+    earlierSessionIds: [],
+    attempts: more.attempts ?? [],
     kept: false,
     variants: null,
     keepFailure: null,
@@ -153,14 +155,24 @@ function renderMenu(seq: number, round = 1) {
     routeTree: createRootRoute({
       component: () => (
         <QueryClientProvider client={queryClient}>
-          <RoundsMenu taskId={TASK_ID} runId="run-1" seq={seq} round={round} />
+          <RoundsMenu
+            taskId={TASK_ID}
+            runId="run-1"
+            seq={seq}
+            round={round}
+            attempt={null}
+            sessionId={null}
+          />
         </QueryClientProvider>
       ),
     }),
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
   render(<RouterProvider router={router} />);
-  return { pathname: () => router.state.location.pathname };
+  return {
+    pathname: () => router.state.location.pathname,
+    search: () => router.state.location.search,
+  };
 }
 
 async function openMenu(name: RegExp): Promise<void> {
@@ -268,4 +280,45 @@ it("says nothing when the host fails to read the runs of a step played once, whi
   expect(
     screen.queryByText("The other runs of this step could not be loaded."),
   ).not.toBeInTheDocument();
+});
+
+it("opens an earlier attempt of a script from the menu, at its own address", async () => {
+  const played = {
+    sessionId: null,
+    failure: null,
+    signal: null,
+    startedAt: "2026-12-18T10:00:00.000Z",
+    endedAt: "2026-12-18T10:00:02.000Z",
+  };
+  host.stepsOfRun.mockResolvedValue({
+    ...ONCE,
+    steps: [
+      row({
+        id: "check",
+        session: null,
+        stepRuns: [
+          stepRun(0, {
+            stepId: "check",
+            sessionId: null,
+            attempts: [
+              { ...played, attempt: 0, status: "failed", exitCode: 1 },
+              { ...played, attempt: 1, status: "success", exitCode: 0 },
+            ],
+          }),
+        ],
+      }),
+    ],
+  });
+  const { pathname, search } = renderMenu(0, 0);
+
+  await openMenu(/^Run 2/u);
+  expect(screen.getByRole("menuitemradio", { name: /^Run 2/u })).toBeChecked();
+  fireEvent.click(
+    screen.getByRole("menuitemradio", { name: /^Run 1,\s*exit 1/u }),
+  );
+
+  await vi.waitFor(() => {
+    expect(pathname()).toBe(`/tasks/${TASK_ID}/runs/run-1/steps/0`);
+  });
+  expect(search()).toEqual({ attempt: 0 });
 });

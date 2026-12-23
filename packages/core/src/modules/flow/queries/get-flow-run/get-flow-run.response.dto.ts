@@ -102,6 +102,7 @@ export type SuspensionResponseDto =
         score: number | null;
         why: string[];
         dir: string | null;
+        setAside: "failed" | "skipped" | null;
       }[];
       suggested: string | null;
       reasons: string[];
@@ -141,6 +142,15 @@ export interface FlowRunResponseDto {
   upcoming: number | null;
   next: StepTargetResponseDto | null;
   parent: RunParentResponseDto | null;
+  continues: boolean;
+  skipTo: SkipTargetResponseDto[];
+}
+
+export interface SkipTargetResponseDto {
+  to: string;
+  does: string | null;
+  stepIndex: number | null;
+  answers: string[];
 }
 
 export interface RunParentResponseDto {

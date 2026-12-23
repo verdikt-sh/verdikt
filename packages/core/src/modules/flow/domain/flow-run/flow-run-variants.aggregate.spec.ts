@@ -124,6 +124,31 @@ function ready(run: FlowRunAggregate) {
   });
 }
 
+function skipped(run: FlowRunAggregate, seq: number) {
+  return run.skip({ seq, nextSessionId: null, at: LATER });
+}
+
+function answered(run: FlowRunAggregate, answer: string) {
+  return run.answered({
+    seq: 3,
+    answer,
+    fields: {},
+    answerer: PERSON,
+    nextSessionId: null,
+    at: LATER,
+  });
+}
+
+function allFailed(): FlowRunAggregate {
+  const run = launched(TRY, PICK, SHIP);
+  ready(run);
+  for (const seq of [1, 2]) {
+    ended(run, { seq, status: "failed" });
+    setAside(run, seq);
+  }
+  return run;
+}
+
 function played(): FlowRunAggregate {
   const run = launched(TRY, PICK, SHIP);
   ready(run);
@@ -173,39 +198,121 @@ describe("FlowRunAggregate, a variant step", () => {
     expect(run.variantPhase()).toBeNull();
   });
 
-  it("fails the step, held, when a variant fails, once that variant is set aside", () => {
+  it("sets a failed variant aside and plays the next one", () => {
     const run = launched(TRY, PICK, SHIP);
     ready(run);
 
     ended(run, { seq: 1, status: "failed" });
 
     expect(run.variantPhase()).toStrictEqual({ kind: "setting-aside", seq: 1 });
-    expect(run.stepAt(0)?.endedAt).toBeNull();
 
-    setAside(run, 1);
-
-    expect(run.stepAt(0)?.status).toBe("failed");
-    expect(run.status).toBe("waiting");
-    expect(run.variantPhase()).toBeNull();
+    expect(setAside(run, 1).kind).toBe("next");
+    expect(run.stepAt(1)?.status).toBe("failed");
+    expect(run.stepAt(0)?.status).toBe("running");
+    expect(run.currentStep()?.item?.value).toBe("terse");
+    expect(run.status).toBe("running");
   });
 
-  it("tells the failure of a variant once the run holds on it, and not while the variant is set aside", () => {
+  it("offers the variants that succeeded, and refuses the one set aside", () => {
     const run = launched(TRY, PICK, SHIP);
     ready(run);
-    run.saved();
+    ended(run, { seq: 1 });
+    setAside(run, 1);
+    ended(run, { seq: 2, status: "failed" });
+    setAside(run, 2);
 
+    expect(run.stepAt(0)?.status).toBe("success");
+    expect(run.status).toBe("suspended");
+    expect(
+      run.choiceAt(3)?.variants.map(({ label, setAside: why }) => [label, why]),
+    ).toStrictEqual([
+      ["careful", null],
+      ["terse", "failed"],
+    ]);
+    expect(answered(run, "terse").kind).toBe("ignored");
+    expect(answered(run, "careful").kind).toBe("held");
+  });
+
+  it("fails the step, held, once every variant failed, and tells it only then", () => {
+    const run = launched(TRY, PICK, SHIP);
+    ready(run);
     ended(run, { seq: 1, status: "failed" });
+    run.saved();
+    setAside(run, 1);
 
     expect(run.endsToTell()).toStrictEqual([]);
     run.saved();
 
-    setAside(run, 1);
+    ended(run, { seq: 2, status: "failed" });
+    run.saved();
+    setAside(run, 2);
 
+    expect(run.stepAt(0)?.status).toBe("failed");
+    expect(run.status).toBe("waiting");
+    expect(run.variantPhase()).toBeNull();
     expect(
       run
         .endsToTell()
         .map(({ props }) => ("step" in props ? props.step : null)),
     ).toStrictEqual(["try"]);
+  });
+
+  it("plays every variant again on Retry of a step whose variants all failed", () => {
+    const run = allFailed();
+
+    const again = run.rerun({ seq: 2, sessionId: null, at: LATER });
+
+    expect(again).toMatchObject({ seq: 3, stepId: "try", round: 1 });
+    expect(run.status).toBe("running");
+    expect(run.variantPhase()).toStrictEqual({ kind: "starting", seq: 3 });
+    expect(run.stepAt(1)?.status).toBe("failed");
+  });
+
+  it("skips one variant alone when the app stopped while it played", () => {
+    const run = launched(TRY, PICK, SHIP);
+    ready(run);
+    run.interrupt(LATER);
+
+    expect(skipped(run, 1)).toStrictEqual({ kind: "held" });
+
+    expect(run.stepAt(1)?.skippedAt).toStrictEqual(LATER);
+    expect(run.stepAt(0)?.endedAt).toBeNull();
+    expect(run.variantPhase()).toStrictEqual({ kind: "setting-aside", seq: 1 });
+
+    setAside(run, 1);
+    expect(run.currentStep()?.item?.value).toBe("terse");
+    ended(run, { seq: 2 });
+    setAside(run, 2);
+
+    expect(run.currentStep()?.stepId).toBe("pick");
+    expect(
+      run.choiceAt(3)?.variants.map(({ label, setAside: why }) => [label, why]),
+    ).toStrictEqual([
+      ["careful", "skipped"],
+      ["terse", null],
+    ]);
+  });
+
+  it("skips the whole step once its variants all failed", () => {
+    const run = allFailed();
+
+    skipped(run, 2);
+
+    expect(run.stepAt(0)?.skippedAt).toStrictEqual(LATER);
+    expect(run.path().stop()).toStrictEqual({ kind: "needs", steps: ["try"] });
+  });
+
+  it("passes the step as skipped when every variant was skipped", () => {
+    const run = launched(TRY, PICK, SHIP);
+    ready(run);
+    for (const seq of [1, 2]) {
+      run.interrupt(LATER);
+      skipped(run, seq);
+      setAside(run, seq);
+    }
+
+    expect(run.stepAt(0)?.skippedAt).toStrictEqual(LATER);
+    expect(run.path().stop()).toStrictEqual({ kind: "needs", steps: ["try"] });
   });
 
   it("fails the step, held, when the start snapshot cannot be taken, and asks for it again on Retry", () => {
@@ -232,7 +339,7 @@ describe("FlowRunAggregate, a variant step", () => {
   it("asks to keep the variant answered before the next step starts, and goes on once it is kept", () => {
     const run = played();
 
-    const answered = run.answered({
+    const picked = run.answered({
       seq: 3,
       answer: "terse",
       fields: {},
@@ -241,7 +348,7 @@ describe("FlowRunAggregate, a variant step", () => {
       at: LATER,
     });
 
-    expect(answered.kind).toBe("held");
+    expect(picked.kind).toBe("held");
     expect(run.currentStep()?.stepId).toBe("pick");
     expect(run.variantPhase()).toStrictEqual({ kind: "keeping", seq: 3 });
     expect(run.keptLabel(3)).toBe("terse");

@@ -108,7 +108,7 @@ function step(over: Partial<StepScriptRun>): StepScriptRun {
     id: "run-1/1/0",
     runId: "run-1",
     seq: 1,
-    round: 0,
+    attempt: 0,
     script: "scripts/check.sh",
     status: "failed",
     ending: "code",

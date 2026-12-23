@@ -43,6 +43,7 @@ import { LaneScriptService } from "@repo/core/modules/script/services/lane-scrip
 import { LaunchWaitService } from "@repo/core/modules/script/services/launch-wait/launch-wait.service";
 import { NotifyScriptService } from "@repo/core/modules/script/services/notify-script/notify-script.service";
 import { OutputRefreshService } from "@repo/core/modules/script/services/output-refresh/output-refresh.service";
+import { ScriptProgressService } from "@repo/core/modules/script/services/script-progress/script-progress.service";
 import { ScriptRunnerService } from "@repo/core/modules/script/services/script-runner/script-runner.service";
 import { ScriptRunningService } from "@repo/core/modules/script/services/script-running/script-running.service";
 import { ScriptTrustService } from "@repo/core/modules/script/services/script-trust/script-trust.service";
@@ -99,6 +100,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     ScriptLogDomainService,
     WorktreeEnvironmentDomainService,
     ScriptWatchService,
+    ScriptProgressService,
     ScriptViewService,
     ScriptRunnerService,
     ScriptTrustService,

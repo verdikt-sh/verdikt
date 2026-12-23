@@ -5,11 +5,13 @@ import { DatabaseMigrator } from "@repo/db/migrator/database-migrator";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 import type { FlowRunStepTable } from "@repo/db/sqlite/tables/flow-run-step.table";
 import type { FlowRunTable } from "@repo/db/sqlite/tables/flow-run.table";
+import type { FlowStepAttemptTable } from "@repo/db/sqlite/tables/flow-step-attempt.table";
 import { Kysely, sql } from "kysely";
 
 interface CopiedTables {
   flow_run: FlowRunTable;
   flow_run_step: FlowRunStepTable;
+  flow_step_attempt: FlowStepAttemptTable;
 }
 
 const CHAIN_AT = "2026-11-14T10:00:00.000Z";
@@ -81,6 +83,7 @@ export async function flowRunCopiedFromChain(
         .selectAll()
         .executeTakeFirstOrThrow(),
       steps: await db.selectFrom("flow_run_step").selectAll().execute(),
+      attempts: await db.selectFrom("flow_step_attempt").selectAll().execute(),
     };
   } finally {
     await db.destroy();

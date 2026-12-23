@@ -144,7 +144,7 @@ export const stepScriptRunSchema = z.strictObject({
   id: z.string(),
   runId: z.string(),
   seq: z.number().int().nonnegative(),
-  round: z.number().int().nonnegative(),
+  attempt: z.number().int().nonnegative(),
   script: z.string(),
   status: z.enum(["running", "success", "failed"]),
   ending: stepScriptEndingSchema.nullable(),
@@ -169,6 +169,7 @@ export const stepScriptReadSchema = stepScriptRunSchema.nullable();
 export const stepScriptInputSchema = z.object({
   runId: z.string().min(1),
   seq: z.number().int().min(0),
+  attempt: z.number().int().min(0).nullable(),
 });
 
 export const watchStepScriptInputSchema = stepScriptInputSchema.extend({
@@ -181,7 +182,7 @@ export const stepScriptRunsInputSchema = z.object({
 
 export const stepScriptRunRowSchema = z.strictObject({
   seq: z.number().int().nonnegative(),
-  round: z.number().int().nonnegative(),
+  attempt: z.number().int().nonnegative(),
   ending: stepScriptEndingSchema.nullable(),
   exitCode: z.number().int().nullable(),
   startedAt: z.string(),
@@ -424,6 +425,7 @@ export type RevokeTrustInput = z.infer<typeof revokeTrustInputSchema>;
 export type ScriptDone = z.infer<typeof scriptDoneSchema>;
 export type StepScriptRun = z.infer<typeof stepScriptRunSchema>;
 export type StepScriptRead = z.infer<typeof stepScriptReadSchema>;
+export type StepScriptInput = z.infer<typeof stepScriptInputSchema>;
 export type StepScriptRunsInput = z.infer<typeof stepScriptRunsInputSchema>;
 export type StepScriptRunRow = z.infer<typeof stepScriptRunRowSchema>;
 export type StepScriptRuns = z.infer<typeof stepScriptRunsSchema>;

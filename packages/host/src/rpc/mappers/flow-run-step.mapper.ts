@@ -215,6 +215,7 @@ export function toChoiceSuspension(
       score: variant.score,
       why: [...variant.why],
       dir: variant.dir,
+      setAside: variant.setAside,
     })),
     suggested: suspension.suggested,
     reasons: [...suspension.reasons],

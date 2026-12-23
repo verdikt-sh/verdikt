@@ -447,6 +447,7 @@ export {
   toPrepareStepQuery,
   toRestartRunCommand,
   toResumeRunCommand,
+  toContinueStepCommand,
   toSkipStepCommand,
   toStopRunCommand,
   toTrustStepCommand,

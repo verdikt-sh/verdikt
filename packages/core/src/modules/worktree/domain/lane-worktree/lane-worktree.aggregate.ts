@@ -7,6 +7,7 @@ import type {
 export interface LaneWorktreeProps {
   taskId: string;
   runId: string;
+  parentSeq: number;
   seq: number;
   name: string;
   path: string;
@@ -19,6 +20,7 @@ export interface StartLaneWorktreeInput {
   id: string;
   taskId: string;
   runId: string;
+  parentSeq: number;
   seq: number;
   name: string;
   path: string;
@@ -48,6 +50,10 @@ export class LaneWorktreeAggregate extends Entity<LaneWorktreeProps> {
 
   public get runId(): string {
     return this.props.runId;
+  }
+
+  public get parentSeq(): number {
+    return this.props.parentSeq;
   }
 
   public get seq(): number {

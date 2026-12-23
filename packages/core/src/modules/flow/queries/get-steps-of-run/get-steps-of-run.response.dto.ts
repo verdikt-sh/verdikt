@@ -1,5 +1,8 @@
 import type { StepStatus } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
-import type { StepSession } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type {
+  RunStatus,
+  StepSession,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { FlowSourceResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import type {
   StepOutputResponseDto,
@@ -10,6 +13,18 @@ import type { AgentName } from "@repo/core/modules/session/session.service";
 export interface StepRunResponseDto extends SubStepResponseDto {
   outputs: StepOutputResponseDto[];
   answer: string | null;
+  startedAt: string;
+  endedAt: string | null;
+  attempts: StepAttemptResponseDto[];
+}
+
+export interface StepAttemptResponseDto {
+  attempt: number;
+  sessionId: string | null;
+  status: RunStatus | null;
+  failure: string | null;
+  exitCode: number | null;
+  signal: string | null;
   startedAt: string;
   endedAt: string | null;
 }

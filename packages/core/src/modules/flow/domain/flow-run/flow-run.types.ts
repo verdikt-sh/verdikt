@@ -1,13 +1,10 @@
+import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import type {
-  FlowEventContent,
-  FlowEventKey,
-} from "@repo/core/modules/flow/domain/flow-run/flow-event/flow-event.vo";
-import type {
+  AttemptExit,
   KeptItem,
   StepOutput,
   StepOutputs,
-  StepRunEntity,
-} from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
+} from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.types";
 import type { Answerer } from "@repo/core/modules/flow/domain/flow/answerer.types";
 import type {
   FlowRef,
@@ -189,7 +186,6 @@ export interface GoOnInput {
   current: StepRunEntity;
   status: "success" | "failed";
   beyondLimit?: boolean;
-  setAside?: boolean;
   nextSessionId: string | null;
   at: Date;
 }
@@ -231,8 +227,15 @@ export interface StepStartInput {
   at: Date;
 }
 
+export interface SessionExitInput {
+  sessionId: string;
+  exit: AttemptExit;
+  at: Date;
+}
+
 export interface SkipInput {
   seq: number;
+  to?: string | null;
   nextSessionId: string | null;
   at: Date;
 }
@@ -278,17 +281,6 @@ export interface RejectInput {
   seq: number;
   answerer: Answerer;
   at: Date;
-}
-
-export interface RecordInput {
-  content: FlowEventContent;
-  seq: number | null;
-  at: Date;
-}
-
-export interface TakenBackStep {
-  seq: number;
-  events: readonly FlowEventKey[];
 }
 
 export interface OutputInput {

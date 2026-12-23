@@ -16,6 +16,7 @@ import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-q
 import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
 import type { StepRunInput } from "@repo/core/modules/flow/services/flow-step-output/flow-step-output.service";
+import { FlowTaskTurnService } from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
 
 export interface AnsweredStepInput extends StepRunInput {
   answerer: Answerer;
@@ -41,6 +42,7 @@ export class FlowStepAnswerService {
     private readonly queue: FlowRunQueueService,
     private readonly clock: ClockService,
     private readonly views: FlowRunViewService,
+    private readonly turns: FlowTaskTurnService,
   ) {}
 
   public async relayed({
@@ -57,7 +59,9 @@ export class FlowStepAnswerService {
       suspension.kind === "ask"
         ? suspension.buttons
         : suspension.kind === "choice"
-          ? suspension.variants.map(({ label }) => label)
+          ? suspension.variants.flatMap(({ label, setAside }) =>
+              setAside === null ? [label] : [],
+            )
           : CONFIRM_CHOICES;
     if (!choices.includes(choice)) {
       return "unknown-choice";
@@ -72,9 +76,14 @@ export class FlowStepAnswerService {
   }
 
   public async openedAgain(taskId: string): Promise<void> {
-    for (const run of await this.runs.unfinished()) {
-      if (run.taskId === taskId) {
-        this.notice.askOpenedAgain(run);
+    for (const { id, taskId: owner } of await this.runs.unfinished()) {
+      if (owner === taskId) {
+        await this.queue.queued(id, async () => {
+          const run = await this.runs.getById(id);
+          if (run !== null) {
+            this.notice.askOpenedAgain(run);
+          }
+        });
       }
     }
   }
@@ -116,6 +125,7 @@ export class FlowStepAnswerService {
       if (end.kind === "ignored") {
         return false;
       }
+      await this.turns.turnedOnFor(run);
       await this.runs.save(run);
       this.notice.askClosed(run, seq);
       if (end.kind === "next") {
@@ -147,6 +157,7 @@ export class FlowStepAnswerService {
       if (!approved || step === null) {
         return null;
       }
+      await this.turns.turnedOnFor(run);
       await this.runs.save(run);
       this.notice.askClosed(run, seq);
       await this.scriptSteps.resumed(run, { from, next: step });

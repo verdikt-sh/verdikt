@@ -168,7 +168,8 @@ describe("FlowRunAggregate, on a flow step whose child run ends", () => {
     expect(rerun.rerun({ seq: 1, sessionId: null, at: LATER })?.seq).toBe(1);
     expect(rerun.stepAt(1)).toMatchObject({
       status: "running",
-      rerunAt: LATER,
+      attempt: 1,
+      lastStartedAt: LATER,
     });
     expect(
       rerun.childEnded({

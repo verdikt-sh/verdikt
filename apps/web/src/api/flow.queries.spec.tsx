@@ -64,6 +64,8 @@ const RUN: FlowRun = {
   stepIndex: 0,
   round: 0,
   missing: [],
+  continues: false,
+  skipTo: [],
   stop: null,
   suspension: null,
   answer: null,

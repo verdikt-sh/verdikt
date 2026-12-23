@@ -507,6 +507,8 @@ describe("FlowService", () => {
         next: null,
         missing: [],
         parent: null,
+        continues: false,
+        skipTo: [],
       });
     });
     await expect(taskTitles(bed)).resolves.toEqual(["add a button"]);
@@ -609,6 +611,7 @@ describe("FlowService", () => {
             stepId: "research",
             round: 0,
             looped: false,
+            earlierSessionIds: [],
             kept: false,
             status: "success",
             target: { kind: "session", sessionId: SESSION_ID },
@@ -629,6 +632,7 @@ describe("FlowService", () => {
             stepId: "implement",
             round: 0,
             looped: false,
+            earlierSessionIds: [],
             kept: false,
             status: "running",
             target: { kind: "session", sessionId: second },
@@ -674,6 +678,7 @@ describe("FlowService", () => {
         stepId: "implement",
         round: 0,
         looped: false,
+        earlierSessionIds: [],
         kept: false,
         status: "success",
         target: { kind: "session", sessionId: SESSION_ID },
@@ -694,6 +699,7 @@ describe("FlowService", () => {
         stepId: "implement",
         round: 0,
         looped: false,
+        earlierSessionIds: [],
         kept: false,
         status: "running",
         target: { kind: "session", sessionId: second },
@@ -816,22 +822,6 @@ describe("FlowService", () => {
       },
       { seq: 1, step_id: "implement", session_id: second, status: "success" },
       { seq: 2, step_id: "review", session_id: third, status: "success" },
-    ]);
-    await expect(
-      db
-        .selectFrom("flow_event")
-        .select(["seq", "type"])
-        .where("run_id", "=", run.id)
-        .orderBy("id")
-        .execute(),
-    ).resolves.toEqual([
-      { seq: 0, type: "step-start" },
-      { seq: 0, type: "step-result" },
-      { seq: 1, type: "step-start" },
-      { seq: 1, type: "step-result" },
-      { seq: 2, type: "step-start" },
-      { seq: 2, type: "step-result" },
-      { seq: null, type: "finish" },
     ]);
   });
 

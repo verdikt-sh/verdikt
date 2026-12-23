@@ -11,6 +11,7 @@ import {
 import { FsFlowDiskAdapter } from "@repo/core/modules/flow/adapters/flow-disk/fs-flow-disk.adapter";
 import { AnswerStepCommandHandler } from "@repo/core/modules/flow/commands/answer-step/answer-step.command-handler";
 import { ApproveStepCommandHandler } from "@repo/core/modules/flow/commands/approve-step/approve-step.command-handler";
+import { ContinueStepCommandHandler } from "@repo/core/modules/flow/commands/continue-step/continue-step.command-handler";
 import { CreateFlowFileCommandHandler } from "@repo/core/modules/flow/commands/create-flow-file/create-flow-file.command-handler";
 import { DiscardLocalCommandHandler } from "@repo/core/modules/flow/commands/discard-local/discard-local.command-handler";
 import { DiscardNewFlowCommandHandler } from "@repo/core/modules/flow/commands/discard-new-flow/discard-new-flow.command-handler";
@@ -82,6 +83,7 @@ import { FlowDetailService } from "@repo/core/modules/flow/services/flow-detail/
 import { FlowEntryService } from "@repo/core/modules/flow/services/flow-entry/flow-entry.service";
 import { FlowFolderReadService } from "@repo/core/modules/flow/services/flow-folder-read/flow-folder-read.service";
 import { FlowFolderWatchService } from "@repo/core/modules/flow/services/flow-folder-watch/flow-folder-watch.service";
+import { FlowHeldStepViewService } from "@repo/core/modules/flow/services/flow-held-step-view/flow-held-step-view.service";
 import { FlowLaunchService } from "@repo/core/modules/flow/services/flow-launch/flow-launch.service";
 import { FlowLocalChangesService } from "@repo/core/modules/flow/services/flow-local-changes/flow-local-changes.service";
 import { FlowMergeStepService } from "@repo/core/modules/flow/services/flow-merge-step/flow-merge-step.service";
@@ -111,6 +113,7 @@ import { FlowServerApprovalService } from "@repo/core/modules/flow/services/flow
 import { FlowSessionStartService } from "@repo/core/modules/flow/services/flow-session-start/flow-session-start.service";
 import { FlowStartCheckService } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
 import { FlowStepAnswerService } from "@repo/core/modules/flow/services/flow-step-answer/flow-step-answer.service";
+import { FlowStepEnvironmentService } from "@repo/core/modules/flow/services/flow-step-environment/flow-step-environment.service";
 import { FlowStepFailureService } from "@repo/core/modules/flow/services/flow-step-failure/flow-step-failure.service";
 import { FlowStepHandoverService } from "@repo/core/modules/flow/services/flow-step-handover/flow-step-handover.service";
 import { FlowStepOutputService } from "@repo/core/modules/flow/services/flow-step-output/flow-step-output.service";
@@ -120,6 +123,7 @@ import { FlowStepToolsService } from "@repo/core/modules/flow/services/flow-step
 import { FlowStepTrustService } from "@repo/core/modules/flow/services/flow-step-trust/flow-step-trust.service";
 import { FlowSuggestService } from "@repo/core/modules/flow/services/flow-suggest/flow-suggest.service";
 import { FlowSummaryWaitService } from "@repo/core/modules/flow/services/flow-summary-wait/flow-summary-wait.service";
+import { FlowTaskTurnService } from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
 import { FlowVariantStepService } from "@repo/core/modules/flow/services/flow-variant-step/flow-variant-step.service";
 import { FlowWorkflowStepService } from "@repo/core/modules/flow/services/flow-workflow-step/flow-workflow-step.service";
 import { StepAdvanceService } from "@repo/core/modules/flow/services/step-advance/step-advance.service";
@@ -203,12 +207,15 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FlowStepFailureService,
     FlowBudgetService,
     FlowRunReadService,
+    FlowHeldStepViewService,
+    FlowStepEnvironmentService,
     FlowRunViewService,
     FlowRunLaneViewService,
     FlowRunLaneNoticeService,
     FlowRunMergeViewService,
     FlowRunRowService,
     FlowStepOutputService,
+    FlowTaskTurnService,
     FlowStepToolsService,
     FlowWorkflowStepService,
     FlowSummaryWaitService,
@@ -250,6 +257,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     RejectStepCommandHandler,
     OneMoreRoundCommandHandler,
     SkipStepCommandHandler,
+    ContinueStepCommandHandler,
     RestartRunCommandHandler,
     RunFlowAgainCommandHandler,
     GetRunAgainQueryHandler,

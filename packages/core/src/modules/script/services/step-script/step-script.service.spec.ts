@@ -23,6 +23,8 @@ import { StepScriptRunAggregate } from "@repo/core/modules/script/domain/step-sc
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import type { StepScriptRunResponseDto } from "@repo/core/modules/script/script.service";
 import { FrozenScriptGateService } from "@repo/core/modules/script/services/frozen-script-gate/frozen-script-gate.service";
+import { ScriptProgressService } from "@repo/core/modules/script/services/script-progress/script-progress.service";
+import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
 import { StepScriptViewService } from "@repo/core/modules/script/services/step-script/step-script-view.service";
 import { StepScriptService } from "@repo/core/modules/script/services/step-script/step-script.service";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
@@ -117,6 +119,7 @@ describe("StepScriptService", () => {
       item = null,
       variant = null,
       lane = false,
+      attempt = 0,
     }: {
       timeoutMs?: number;
       steps?: OutputsByStep;
@@ -126,6 +129,7 @@ describe("StepScriptService", () => {
       item?: ItemValue | null;
       variant?: VariantPlace | null;
       lane?: boolean;
+      attempt?: number;
     } = {},
   ): void {
     bed.events.publish(
@@ -133,6 +137,7 @@ describe("StepScriptService", () => {
         runId: RUN_ID,
         seq: 1,
         round: 1,
+        attempt,
         taskId: scriptTaskId(1),
         flow: "ship-compare",
         script,
@@ -151,8 +156,12 @@ describe("StepScriptService", () => {
     );
   }
 
-  function view(): Promise<StepScriptRunResponseDto | null> {
-    return bed.module.get(ScriptService).step({ runId: RUN_ID, seq: 1 });
+  function view(
+    attempt: number | null = null,
+  ): Promise<StepScriptRunResponseDto | null> {
+    return bed.module
+      .get(ScriptService)
+      .step({ runId: RUN_ID, seq: 1, attempt });
   }
 
   async function settled(): Promise<StepScriptRunResponseDto> {
@@ -214,7 +223,7 @@ describe("StepScriptService", () => {
       },
     });
     expect(step).toMatchObject({
-      id: `${RUN_ID}/1/1`,
+      id: `${RUN_ID}/1/0`,
       status: "success",
       ending: "code",
       exitCode: 0,
@@ -262,6 +271,7 @@ describe("StepScriptService", () => {
     const [lane] = await worktrees.addLanes([
       {
         state: [],
+        parentSeq: 0,
         taskId: scriptTaskId(1),
         runId: RUN_ID,
         seq: 1,
@@ -291,9 +301,10 @@ describe("StepScriptService", () => {
       port: range?.base,
     });
 
-    vi.spyOn(bed.module.get(FlowService), "playedInLane").mockResolvedValue(
-      true,
-    );
+    vi.spyOn(bed.module.get(FlowService), "placeOfStep").mockResolvedValue({
+      taskId: scriptTaskId(1),
+      lane: true,
+    });
     bed.processes.exit(FIRST_PID, { code: 0, signal: null, error: null });
     await settled();
     await worktrees.removeLanes([laneId]);
@@ -338,6 +349,7 @@ describe("StepScriptService", () => {
     const [lane] = await worktrees.addLanes([
       {
         state: [],
+        parentSeq: 0,
         taskId: scriptTaskId(1),
         runId: RUN_ID,
         seq: 1,
@@ -383,6 +395,7 @@ describe("StepScriptService", () => {
     const [lane] = await bed.module.get(WorktreeService).addLanes([
       {
         state: [],
+        parentSeq: 0,
         taskId: scriptTaskId(1),
         runId: RUN_ID,
         seq: 1,
@@ -438,6 +451,7 @@ describe("StepScriptService", () => {
     const [lane] = await worktrees.addLanes([
       {
         state: [],
+        parentSeq: 0,
         taskId: scriptTaskId(1),
         runId: RUN_ID,
         seq: 1,
@@ -720,7 +734,7 @@ describe("StepScriptService", () => {
     expect(bed.processes.spawned).toEqual([]);
   });
 
-  it("lists the last run of each step script of a flow run, with how it ended and when, without its log", async () => {
+  it("lists every attempt of each step script of a flow run, with how it ended and when, without its log", async () => {
     await boot();
     const script = frozen();
     bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
@@ -736,7 +750,7 @@ describe("StepScriptService", () => {
     expect(runs).toEqual([
       {
         seq: 1,
-        round: 1,
+        attempt: 0,
         ending: "code",
         exitCode: 1,
         startedAt: step.startedAt,
@@ -966,7 +980,7 @@ describe("StepScriptService", () => {
     const live = (): boolean =>
       bed.module
         .get(ProcessService)
-        .isOwnerLive({ kind: "flow-step", id: `${RUN_ID}/1/1` });
+        .isOwnerLive({ kind: "flow-step", id: `${RUN_ID}/1/0` });
     expect(live()).toBe(true);
     await bed.module.get(FlowService).stopRunsOf(scriptTaskId(1));
 
@@ -1179,6 +1193,87 @@ describe("StepScriptService", () => {
     });
   });
 
+  it("keeps the log written so far while the script still runs, so that a crash loses nothing", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+    const runs = bed.module.get<symbol, StepScriptRunRepositoryPort>(
+      STEP_SCRIPT_RUN_REPOSITORY,
+      { strict: false },
+    );
+
+    start(script);
+    await spawned();
+    bed.processes.write(FIRST_PID, { stream: "out", text: "Second 1 of 30\n" });
+
+    await vi.waitFor(
+      async () => {
+        const stored = await runs.getById(`${RUN_ID}/1/0`);
+        expect(stored).toMatchObject({
+          status: "running",
+          log: { lines: [{ n: 0, stream: "out", text: "Second 1 of 30" }] },
+        });
+      },
+      { timeout: 5000 },
+    );
+  });
+
+  it("ends a script the app stops with as interrupted, with its log, and leaves its step to the next start", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+
+    start(script);
+    await spawned();
+    bed.processes.write(FIRST_PID, { stream: "out", text: "Second 1 of 30\n" });
+    await bed.module.get(ScriptProgressService).onModuleDestroy();
+    bed.processes.exit(FIRST_PID, {
+      code: null,
+      signal: "SIGTERM",
+      error: null,
+    });
+
+    expect(await settled()).toMatchObject({
+      ending: "interrupted",
+      log: { lines: [{ text: "Second 1 of 30" }] },
+    });
+    await vi.waitFor(() => {
+      expect(
+        bed.module.get(ScriptWatchService).status(`${RUN_ID}/1/0`),
+      ).toBeNull();
+    });
+    expect(ended).not.toHaveBeenCalled();
+  });
+
+  it("keeps the log and the end of the attempt before when a step runs again", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+    start(script);
+    await spawned();
+    bed.processes.write(FIRST_PID, { stream: "err", text: "red\n" });
+    bed.processes.exit(FIRST_PID, { code: 1, signal: null, error: null });
+    await settled();
+
+    start(script, { attempt: 1 });
+    await vi.waitFor(() => {
+      expect(bed.processes.spawned).toHaveLength(2);
+    });
+
+    expect(bed.processes.spawned[1]?.env?.VERDIKT_STEP_RUN_ID).toBe(
+      `${RUN_ID}/1/1`,
+    );
+    expect(await view()).toMatchObject({ attempt: 1, status: "running" });
+    expect(await view(0)).toMatchObject({
+      attempt: 0,
+      exitCode: 1,
+      log: { lines: [{ text: "red" }] },
+    });
+  });
+
   it("marks the step scripts a stopped host left running as interrupted, with their log", async () => {
     await boot();
     const runs = bed.module.get<symbol, StepScriptRunRepositoryPort>(
@@ -1189,8 +1284,7 @@ describe("StepScriptService", () => {
       StepScriptRunAggregate.open({
         runId: RUN_ID,
         seq: 1,
-        round: 1,
-        taskId: scriptTaskId(1),
+        attempt: 0,
         script: "scripts/check.sh",
         at: new Date(0),
       }),

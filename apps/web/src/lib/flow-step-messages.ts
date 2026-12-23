@@ -33,6 +33,10 @@ export type FlowStepCode =
   | "FLOW_STEP.FAILED"
   | "FLOW_STEP.STEP_INTERRUPTED"
   | "FLOW_STEP.MAY_HAVE_ACTED"
+  | "FLOW_STEP.SKIP_TO"
+  | "FLOW_STEP.END_NOT_KEPT"
+  | "FLOW_STEP.VARIANT_FAILED"
+  | "FLOW_STEP.VARIANT_SKIPPED"
   | "FLOW_STEP.NEEDS"
   | "FLOW_STEP.PAUSED"
   | "FLOW_STEP.PAUSING"
@@ -106,6 +110,12 @@ export const FLOW_STEP_MESSAGES = {
   "FLOW_STEP.ASKS": {
     text: "The run waits for your answer to this question before it goes on.",
   },
+  "FLOW_STEP.SKIP_TO": {
+    text: "Skip step {step}. Where does the flow go next?",
+  },
+  "FLOW_STEP.END_NOT_KEPT": { text: "how it ended was not kept" },
+  "FLOW_STEP.VARIANT_FAILED": { text: "failed, set aside" },
+  "FLOW_STEP.VARIANT_SKIPPED": { text: "skipped, set aside" },
   "FLOW_STEP.ASKED": { text: "This step asked a question; it is over." },
   "FLOW_STEP.CHOOSES": {
     text: "The run waits for you to choose a variant before it goes on.",

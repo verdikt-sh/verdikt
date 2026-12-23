@@ -48,6 +48,14 @@ const DEFAULT_QUESTION = "Which one goes on?";
 
 const SUMMARY_FILES = 3;
 
+const SET_ASIDE = {
+  failed: "FLOW_STEP.VARIANT_FAILED",
+  skipped: "FLOW_STEP.VARIANT_SKIPPED",
+} as const satisfies Record<
+  NonNullable<ChoiceSuspension["variants"][number]["setAside"]>,
+  string
+>;
+
 const FILE: Noun = { one: "file", other: "files" };
 
 const ANSWERERS: Record<RecordedAnswer["kind"], string> = {
@@ -282,21 +290,34 @@ function VariantRow({
       ? variant.label
       : `#${formatCount(variant.rank)} ${variant.label}`;
   const id = `variant-${variant.label}`;
+  const { setAside } = variant;
   return (
     <div className="flex items-start gap-3 rounded-lg border p-3 has-data-[state=checked]:border-ring">
       <RadioGroupItem
         id={id}
         value={variant.label}
+        disabled={setAside !== null}
         aria-label={variant.label}
         className="mt-0.5"
       />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           {colour === null ? null : <VariantDot colour={colour} />}
           <Label htmlFor={id}>{name}</Label>
           <span className="text-muted-foreground">
             {playedOf(variant, budgetReached)}
           </span>
+          {setAside === null ? null : (
+            <span
+              className={
+                setAside === "failed"
+                  ? "text-destructive"
+                  : "text-muted-foreground"
+              }
+            >
+              {messageOf(SET_ASIDE[setAside]).text}
+            </span>
+          )}
           {suggested ? <Badge variant="tag">suggested</Badge> : null}
           {dir === null ? null : (
             <Button
@@ -311,20 +332,20 @@ function VariantRow({
               Changes
             </Button>
           )}
-          {changes === null ? null : (
-            <span className="ml-auto">
-              <Changed changes={changes} />
-            </span>
-          )}
-          {variant.score === null ? null : (
-            <span className="flex w-32 items-center gap-2">
-              <Progress
-                value={filledOf(variant.score)}
-                aria-label={`Score of ${variant.label}`}
-              />
-              <span className="tabular-nums text-muted-foreground">
-                {formatScore(variant.score)}
-              </span>
+          {changes === null && variant.score === null ? null : (
+            <span className="ml-auto flex items-center gap-2">
+              {changes === null ? null : <Changed changes={changes} />}
+              {variant.score === null ? null : (
+                <span className="flex w-32 items-center gap-2">
+                  <Progress
+                    value={filledOf(variant.score)}
+                    aria-label={`Score of ${variant.label}`}
+                  />
+                  <span className="tabular-nums text-muted-foreground">
+                    {formatScore(variant.score)}
+                  </span>
+                </span>
+              )}
             </span>
           )}
         </span>

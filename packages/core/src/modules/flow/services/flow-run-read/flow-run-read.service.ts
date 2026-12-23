@@ -18,6 +18,7 @@ import type {
   PlayedStep,
   RunningStep,
   RunStepInput,
+  StepPlayPlace,
   StepsOfRunView,
   TaskRunView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
@@ -74,7 +75,7 @@ export class FlowRunReadService {
     const run = await this.runs.bySessionId(sessionId);
     return run === null
       ? null
-      : this.viewOf(run, run.runs().stepOf(sessionId)?.seq ?? 0);
+      : this.viewOf(run, run.runs().playedIn(sessionId)?.seq ?? 0);
   }
 
   public async runStep({
@@ -89,9 +90,14 @@ export class FlowRunReadService {
     return { run: await this.viewOf(run, seq), seq, taskId: run.taskId };
   }
 
-  public async playedInLane({ runId, seq }: RunStepInput): Promise<boolean> {
+  public async placeOfStep({
+    runId,
+    seq,
+  }: RunStepInput): Promise<StepPlayPlace | null> {
     const run = await this.runs.getById(runId);
-    return run?.isLaneAt(seq) ?? false;
+    return run === null
+      ? null
+      : { taskId: run.taskId, lane: run.isLaneAt(seq) };
   }
 
   public async trailOf({ runId, seq }: RunStepInput): Promise<string[]> {
@@ -136,7 +142,7 @@ export class FlowRunReadService {
       return run === null ? null : this.itemLabelUp(run, played.seq);
     }
     const run = await this.runs.bySessionId(played.sessionId);
-    const seq = run?.runs().stepOf(played.sessionId)?.seq ?? null;
+    const seq = run?.runs().playedIn(played.sessionId)?.seq ?? null;
     return run === null || seq === null ? null : this.itemLabelUp(run, seq);
   }
 

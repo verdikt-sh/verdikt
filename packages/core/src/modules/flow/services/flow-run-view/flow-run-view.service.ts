@@ -18,27 +18,28 @@ import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/serv
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
 import { StepOrderVO } from "@repo/core/modules/flow/domain/step-order/step-order.vo";
+import { FlowHeldStepViewService } from "@repo/core/modules/flow/services/flow-held-step-view/flow-held-step-view.service";
 import { RunLanes } from "@repo/core/modules/flow/services/flow-run-lane-view/flow-run-lane-view.service";
 import { FlowRunMergeViewService } from "@repo/core/modules/flow/services/flow-run-merge-view/flow-run-merge-view.service";
 import { FlowRunRowService } from "@repo/core/modules/flow/services/flow-run-row/flow-run-row.service";
 import type {
   FlowRunStepView,
-  NotifyView,
-  SuspensionView,
-  RecordedAnswerView,
   FlowRunView,
-  StepOutputView,
-  TaskOutputView,
-  OutputRefresher,
-  TaskRunView,
-  StepRunView,
-  StepEdgeView,
-  StepWithRunsView,
-  StepsOfRunView,
-  TaskRunStepView,
   FlowStepOf,
   NodeInput,
+  NotifyView,
   OfInput,
+  OutputRefresher,
+  RecordedAnswerView,
+  StepEdgeView,
+  StepOutputView,
+  StepRunView,
+  StepWithRunsView,
+  StepsOfRunView,
+  SuspensionView,
+  TaskOutputView,
+  TaskRunStepView,
+  TaskRunView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
 import { SubFlowViewService } from "@repo/core/modules/flow/services/sub-flow-view/sub-flow-view.service";
 import { TASK_AGENT } from "@repo/core/modules/session/session.service";
@@ -53,6 +54,7 @@ export class FlowRunViewService {
     private readonly agents: StepAgentDomainService,
     private readonly rows: FlowRunRowService,
     private readonly subFlows: SubFlowViewService,
+    private readonly held: FlowHeldStepViewService,
   ) {}
 
   public node(
@@ -116,8 +118,7 @@ export class FlowRunViewService {
                   ...stepRun,
                   outputs: this.outputsOf(step, played),
                   answer: run.path().answerAt(played.seq),
-                  startedAt: played.lastStartedAt.toISOString(),
-                  endedAt: played.endedAt?.toISOString() ?? null,
+                  ...this.held.playedOf(played),
                 },
               ];
         }),
@@ -201,6 +202,7 @@ export class FlowRunViewService {
       upcoming: after?.kind === "step" ? after.index : null,
       next: run.runs().targetAt(seq + 1),
       parent: this.subFlows.parentOf({ run, parent }),
+      ...this.held.viewOf(run, seq),
     };
   }
 
@@ -323,6 +325,7 @@ export class FlowRunViewService {
             rank,
             score,
             why,
+            setAside,
           }) => ({
             label,
             kind,
@@ -334,6 +337,7 @@ export class FlowRunViewService {
             score,
             why,
             dir: ran.find((one) => one.label === label)?.dir ?? null,
+            setAside,
           }),
         ),
         suggested: choice?.suggested ?? null,

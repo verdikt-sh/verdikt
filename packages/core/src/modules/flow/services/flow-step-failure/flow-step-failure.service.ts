@@ -66,8 +66,10 @@ export class FlowStepFailureService implements IEventHandler<SessionEndedEvent> 
     this.logger = logging.child({ context: "flow" });
   }
 
-  public handle({ sessionId, exit }: SessionEndedEvent): Promise<void> {
-    return this.sessionEnded(sessionId, exit);
+  public async handle({ sessionId, exit }: SessionEndedEvent): Promise<void> {
+    if ((await this.sessions.firstStartOf(sessionId)) !== "awaited") {
+      await this.sessionEnded(sessionId, exit);
+    }
   }
 
   public async sessionEnded(
@@ -84,13 +86,15 @@ export class FlowStepFailureService implements IEventHandler<SessionEndedEvent> 
       await this.queue.queued(runId, () => Promise.resolve());
       await this.waits.checksLast(sessionId);
       const reason = endingOf(exit);
-      const failed = await this.applied(
-        runId,
-        (run, at) =>
+      const ended = { early: false };
+      await this.applied(runId, (run, at) => {
+        const exited = exit !== null && run.exited({ sessionId, exit, at });
+        ended.early =
           this.worksIn(run, { seq, sessionId }) &&
-          run.sessionEnded({ seq, reason, at }),
-      );
-      if (failed) {
+          run.sessionEnded({ seq, reason, at });
+        return exited || ended.early;
+      });
+      if (ended.early) {
         this.logger.warn("the session of a flow step ended before the step", {
           runId,
           seq,

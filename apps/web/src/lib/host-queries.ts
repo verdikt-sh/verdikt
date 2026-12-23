@@ -3,6 +3,7 @@ import type {
   MemberDocumentPathInput,
   RefreshOutputInput,
   ScriptName,
+  StepScriptInput,
   StepTestTarget,
   SuggestInput,
   WorktreePresence,
@@ -372,8 +373,7 @@ export function scriptRunsQuery(runId: string) {
   });
 }
 
-export function stepScriptRunQuery(runId: string, seq: number) {
-  const input = { runId, seq };
+export function stepScriptRunQuery(input: StepScriptInput) {
   return queryOptions({
     queryKey: orpc.script.step.queryKey({ input }),
     queryFn: () => orpc.script.step.call(input),

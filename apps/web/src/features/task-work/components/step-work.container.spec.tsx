@@ -1,6 +1,7 @@
 import type {
   FlowRun,
   StepScriptRun,
+  StepsOfRun,
   Task,
   TaskList,
   TaskRun,
@@ -31,6 +32,7 @@ const host = vi.hoisted(() => ({
   runStep: vi.fn<(input: unknown) => Promise<unknown>>(),
   taskRuns: vi.fn<(input: unknown) => Promise<unknown>>(),
   step: vi.fn<(input: unknown) => Promise<unknown>>(),
+  stepsOfRun: vi.fn<(input: unknown) => Promise<unknown>>(),
   watchStep: vi.fn<(input: unknown) => Promise<AsyncIterable<unknown>>>(),
   documents: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
@@ -41,6 +43,7 @@ vi.mock("~/lib/host", async () => {
     flow: {
       runStep: (input: unknown) => host.runStep(input),
       taskRuns: (input: unknown) => host.taskRuns(input),
+      stepsOfRun: (input: unknown) => host.stepsOfRun(input),
     },
     document: { list: (input: unknown) => host.documents(input) },
     script: {
@@ -103,7 +106,63 @@ const RUN = {
   next: null,
   parent: null,
   source: null,
+  continues: false,
+  skipTo: [],
 } satisfies FlowRun;
+
+const ATTEMPT = {
+  sessionId: null,
+  failure: null,
+  signal: null,
+  startedAt: "2026-12-18T10:00:00.000Z",
+  endedAt: "2026-12-18T10:00:48.000Z",
+};
+
+const CHECKED_TWICE = {
+  startedAt: "2026-12-18T10:00:00.000Z",
+  source: null,
+  steps: [
+    {
+      id: "tests",
+      does: "scripts/check.sh",
+      next: [],
+      status: "failed",
+      session: null,
+      max: null,
+      agent: null,
+      stepRuns: [
+        {
+          seq: 1,
+          stepId: "tests",
+          round: 0,
+          looped: false,
+          earlierSessionIds: [],
+          status: "failed",
+          target: { kind: "step", runId: RUN_ID, seq: 1 },
+          item: null,
+          kept: false,
+          variants: null,
+          keepFailure: null,
+          lane: null,
+          workspace: "shared",
+          merge: null,
+          join: null,
+          resolving: null,
+          agent: null,
+          workflow: null,
+          outputs: [],
+          answer: null,
+          startedAt: ATTEMPT.startedAt,
+          endedAt: ATTEMPT.endedAt,
+          attempts: [
+            { ...ATTEMPT, attempt: 0, status: "failed", exitCode: 1 },
+            { ...ATTEMPT, attempt: 1, status: "failed", exitCode: 1 },
+          ],
+        },
+      ],
+    },
+  ],
+} satisfies StepsOfRun;
 
 function task(): Task {
   return {
@@ -130,7 +189,7 @@ function stepRun(over: Partial<StepScriptRun>): StepScriptRun {
     id: `${RUN_ID}/1/1`,
     runId: RUN_ID,
     seq: 1,
-    round: 0,
+    attempt: 0,
     script: "scripts/check.sh",
     status: "failed",
     ending: "code",
@@ -162,6 +221,7 @@ beforeEach(() => {
   host.runStep.mockResolvedValue({ run: RUN, seq: 1, taskId: TASK_ID });
   host.watchStep.mockResolvedValue(noChange());
   host.taskRuns.mockResolvedValue({ runs: [] });
+  host.stepsOfRun.mockResolvedValue(CHECKED_TWICE);
   host.documents.mockResolvedValue({ documents: [] });
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
@@ -177,7 +237,7 @@ function SessionShown() {
   return <p>Session {sessionId}</p>;
 }
 
-function openStep(list: TaskList, seq = 1) {
+function openStep(list: TaskList, at: number | string = 1) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -215,7 +275,7 @@ function openStep(list: TaskList, seq = 1) {
       ]),
     ]),
     history: createMemoryHistory({
-      initialEntries: [`/tasks/${TASK_ID}/runs/${RUN_ID}/steps/${String(seq)}`],
+      initialEntries: [`/tasks/${TASK_ID}/runs/${RUN_ID}/steps/${String(at)}`],
     }),
   });
   render(
@@ -232,7 +292,9 @@ it("reads a script step that failed: its title and round, its log with how it en
   const log = await screen.findByRole("log", {
     name: "./scripts/check.sh log",
   });
-  expect(screen.getByRole("banner")).toHaveTextContent("tests · run 1");
+  await vi.waitFor(() => {
+    expect(screen.getByRole("banner")).toHaveTextContent("tests · run 2");
+  });
   expect(screen.getByRole("img", { name: "Failed" })).toBeInTheDocument();
   expect(log).toHaveTextContent(
     "~/Verdikt/worktrees/platform/rate-limiting · VERDIKT_PORT=4312",
@@ -250,7 +312,34 @@ it("reads a script step that failed: its title and round, its log with how it en
   expect(screen.getByRole("region", { name: "Flow" })).toHaveTextContent(
     "Step 2 of 3",
   );
-  expect(host.step).toHaveBeenCalledWith({ runId: RUN_ID, seq: 1 });
+  expect(host.step).toHaveBeenCalledWith({
+    runId: RUN_ID,
+    seq: 1,
+    attempt: null,
+  });
+});
+
+it("reads an earlier attempt of a script step on its own page, with nothing to act on", async () => {
+  host.runStep.mockResolvedValue({
+    run: { ...RUN, status: "waiting", stop: { kind: "failed" } },
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  host.step.mockResolvedValue(stepRun({}));
+  openStep({ tasks: [task()] }, "1?attempt=0");
+
+  await screen.findByRole("log", { name: "./scripts/check.sh log" });
+  await vi.waitFor(() => {
+    expect(screen.getByRole("banner")).toHaveTextContent("tests · run 1");
+  });
+  expect(host.step).toHaveBeenCalledWith({
+    runId: RUN_ID,
+    seq: 1,
+    attempt: 0,
+  });
+  expect(
+    screen.queryByRole("button", { name: "Retry" }),
+  ).not.toBeInTheDocument();
 });
 
 it("reads a script step played again in a later round, whose place in the run is past the steps of its flow", async () => {
@@ -268,7 +357,11 @@ it("reads a script step played again in a later round, whose place in the run is
   const flow = screen.getByRole("region", { name: "Flow" });
   expect(flow).toHaveTextContent("Step 2 of 3");
   expect(flow).not.toHaveTextContent(/, round/u);
-  expect(host.step).toHaveBeenCalledWith({ runId: RUN_ID, seq: 4 });
+  expect(host.step).toHaveBeenCalledWith({
+    runId: RUN_ID,
+    seq: 4,
+    attempt: null,
+  });
 });
 
 it("shows what changed in a script that changed after the run started, and says it did not run", async () => {
@@ -546,6 +639,7 @@ it("shows what is left of a variant that was not kept, rather than its step", as
           stepId: "try",
           round: 0,
           looped: false,
+          earlierSessionIds: [],
           kept: false,
           variants,
           status: "success",
@@ -612,6 +706,7 @@ it("shows the join block of a merge step that joins every part, from the merge i
             stepId: "merge",
             round: 0,
             looped: false,
+            earlierSessionIds: [],
             kept: false,
             variants: null,
             status: "success",
@@ -682,6 +777,7 @@ function taskRunWithChild(sub: TaskRun["steps"][number]["sub"]): TaskRun {
         stepId: "final",
         round: 0,
         looped: false,
+        earlierSessionIds: [],
         status: "running",
         target: { kind: "step", runId: RUN_ID, seq: 1 },
         item: null,
@@ -725,6 +821,7 @@ it("takes a flow step to the sub-step its sub-flow is on, rather than a page tha
             stepId: "test",
             round: 0,
             looped: false,
+            earlierSessionIds: [],
             status: "success",
             target: { kind: "step", runId: CHILD_RUN_ID, seq: 0 },
             item: null,
@@ -744,6 +841,7 @@ it("takes a flow step to the sub-step its sub-flow is on, rather than a page tha
             stepId: "review",
             round: 0,
             looped: false,
+            earlierSessionIds: [],
             status: "running",
             target: { kind: "session", sessionId: "review-session" },
             item: null,
@@ -818,6 +916,7 @@ function itemRun(
     stepId: "test",
     round: 0,
     looped: false,
+    earlierSessionIds: [],
     item: { index, count: 3, label: `item ${String(index)}` },
     lane: null,
     workspace: "shared",

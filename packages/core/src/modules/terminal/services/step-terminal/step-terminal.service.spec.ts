@@ -469,24 +469,29 @@ describe("StepTerminalService", () => {
     expect(bed.ptys.spawned).toEqual([]);
   });
 
-  it("fails with its reason the step a Skip, a Restart or an approval starts while the task is off", async () => {
-    await createTask("/gated add a button");
-    await live(0);
-    const runId = await runIdOf();
-    await bed.flows.next({ sessionId: SESSION_ID, fromStep: 0 });
+  it.each([
+    { answer: "approve", prompt: "/gated add a button", seq: 1 },
+    { answer: "restart", prompt: "/gated add a button", seq: 0 },
+    { answer: "skip", prompt: PROMPT, seq: 0 },
+  ] as const)(
+    "turns the task on for the step a click on $answer starts, and runs it",
+    async ({ answer, prompt, seq }) => {
+      await createTask(prompt);
+      await live(0);
+      const runId = await runIdOf();
+      if (answer === "skip") {
+        await bed.flows.stepFailed({ runId, seq, reason: "no", err: null });
+      } else {
+        await bed.flows.next({ sessionId: SESSION_ID, fromStep: 0 });
+      }
+      await bed.turnTask(TASK_ID, "off");
 
-    await bed.turnTask(TASK_ID, "off");
-    await bed.answerStep("approve", { runId, seq: 1 });
-    await expect(failure(1)).resolves.toBe(TURNED_OFF);
+      await bed.answerStep(answer, { runId, seq });
 
-    await bed.answerStep("restart", { runId, seq: 0 });
-    await expect(failure(2)).resolves.toBe(TURNED_OFF);
-
-    await bed.answerStep("skip", { runId, seq: 2 });
-    await bed.answerStep("approve", { runId, seq: 3 });
-    await expect(failure(3)).resolves.toBe(TURNED_OFF);
-    expect(bed.ptys.spawned).toHaveLength(1);
-  });
+      await bed.claudeAt(1);
+      expect(bed.ptys.spawned).toHaveLength(2);
+    },
+  );
 
   it("logs the run of a step that waits for the claude of its conversation", async () => {
     await createTask();

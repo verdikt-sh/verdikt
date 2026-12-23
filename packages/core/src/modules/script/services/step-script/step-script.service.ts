@@ -22,11 +22,16 @@ import { StepInputDomainService } from "@repo/core/modules/script/domain/service
 import { WorktreeEnvironmentDomainService } from "@repo/core/modules/script/domain/services/worktree-environment/worktree-environment.domain-service";
 import {
   type StepScriptDiff,
+  type StepScriptLog,
   StepScriptRunAggregate,
 } from "@repo/core/modules/script/domain/step-script-run/step-script-run.aggregate";
-import type { StepScriptEnding } from "@repo/core/modules/script/domain/step-script-run/step-script-run.types";
+import {
+  type StepScriptEnding,
+  stepScriptEndingOf,
+} from "@repo/core/modules/script/domain/step-script-run/step-script-run.types";
 import { FrozenScriptGateService } from "@repo/core/modules/script/services/frozen-script-gate/frozen-script-gate.service";
 import { LanePlaceService } from "@repo/core/modules/script/services/lane-place/lane-place.service";
+import { ScriptProgressService } from "@repo/core/modules/script/services/script-progress/script-progress.service";
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
 import { StepContractService } from "@repo/core/modules/script/services/step-contract/step-contract.service";
 import { StepPlaceService } from "@repo/core/modules/script/services/step-place/step-place.service";
@@ -109,6 +114,7 @@ export class StepScriptService
     private readonly notFound: CommandNotFoundDomainService,
     private readonly environments: WorktreeEnvironmentDomainService,
     private readonly watch: ScriptWatchService,
+    private readonly progress: ScriptProgressService,
     private readonly places: StepPlaceService,
     private readonly clock: ClockService,
     private readonly secrets: FlowSecretService,
@@ -128,9 +134,8 @@ export class StepScriptService
     });
     try {
       const left = await this.runs.findRunning();
-      const at = this.clock.now();
       for (const run of left) {
-        run.end({ ending: "interrupted", ...NOT_RUN, log: run.log, at });
+        this.interrupted(run, { log: run.log, at: run.updatedAt });
       }
       await this.runs.save(left);
     } catch (error) {
@@ -162,6 +167,22 @@ export class StepScriptService
     await this.started(event.props);
   }
 
+  private interrupted(
+    run: StepScriptRunAggregate,
+    { log, at }: { log: StepScriptLog; at: Date },
+  ): void {
+    run.end({
+      ending: "interrupted",
+      exitCode: null,
+      signal: null,
+      pathSeen: null,
+      missingCommand: null,
+      diff: null,
+      log,
+      at,
+    });
+  }
+
   private keysOf(taskId: string): string[] {
     return [...this.live].flatMap(([key, owner]) =>
       owner === taskId ? [key] : [],
@@ -188,8 +209,7 @@ export class StepScriptService
     const run = StepScriptRunAggregate.open({
       runId: step.runId,
       seq: step.seq,
-      round: step.round,
-      taskId: step.taskId,
+      attempt: step.attempt,
       script: step.script.path,
       at: this.clock.now(),
     });
@@ -199,6 +219,16 @@ export class StepScriptService
     this.live.set(run.id, step.taskId);
     try {
       await this.runs.save(run);
+      this.progress.keep(run.id, {
+        progressed: async (log) => {
+          run.progresses({ log, at: this.clock.now() });
+          await this.runs.save(run);
+        },
+        interrupted: async (log) => {
+          this.interrupted(run, { log, at: this.clock.now() });
+          await this.runs.save(run);
+        },
+      });
       const end = await this.ran(run, step);
       await this.ended(run, end);
     } catch (error) {
@@ -340,7 +370,7 @@ export class StepScriptService
           ...channel.env,
           VERDIKT_INPUT_ARGUMENTS: step.argument,
           VERDIKT_FLOW_DIR: this.gate.folderOf({ script, place: place.path }),
-          VERDIKT_STEP_RUN_ID: run.id,
+          VERDIKT_STEP_RUN_ID: `${step.runId}/${String(step.seq)}/${String(step.round)}`,
           ...this.contracts.environmentOf(step, place),
         },
         input: JSON.stringify({
@@ -384,7 +414,7 @@ export class StepScriptService
     }
     const exit = await started.exited;
     return {
-      ending: this.endingOf({
+      ending: stepScriptEndingOf({
         stopped: this.watch.stopped(run.id),
         timedOut: started.timedOut(),
         signal: exit.signal,
@@ -405,30 +435,17 @@ export class StepScriptService
     };
   }
 
-  private endingOf({
-    stopped,
-    timedOut,
-    signal,
-  }: {
-    stopped: boolean;
-    timedOut: boolean;
-    signal: string | null;
-  }): StepScriptEnding {
-    if (stopped) {
-      return "stopped";
-    }
-    if (timedOut) {
-      return "timeout";
-    }
-    return signal === null ? "code" : "signal";
-  }
-
   private async ended(
     run: StepScriptRunAggregate,
     { outputs, failure, ...end }: StepEnd,
   ): Promise<void> {
     const { runId, seq } = run;
+    if (this.progress.isQuitting()) {
+      this.watch.end(run.id);
+      return;
+    }
     try {
+      await this.progress.forget(run.id);
       if (run.status === "running") {
         run.end({
           ...end,

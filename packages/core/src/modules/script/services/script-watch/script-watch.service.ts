@@ -129,6 +129,13 @@ export class ScriptWatchService {
     this.wake(run);
   }
 
+  public logSoFar(key: string): { log: ScriptLog; next: number } | null {
+    const run = this.live.get(key);
+    return run?.status === "running"
+      ? { log: this.logs.log(run.buffer), next: run.buffer.next }
+      : null;
+  }
+
   public close(key: string): ScriptLog {
     const run = this.live.get(key);
     if (run === undefined) {

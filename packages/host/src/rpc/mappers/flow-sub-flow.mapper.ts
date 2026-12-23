@@ -22,6 +22,7 @@ export function toSubStep(step: SubStepResponseDto): SubStep {
       step.target.kind === "session"
         ? toSessionTarget(step.target)
         : toStepRunTarget(step.target),
+    earlierSessionIds: step.earlierSessionIds,
     item: step.item === null ? null : { ...step.item },
     kept: step.kept,
     variants: step.variants,
@@ -60,6 +61,7 @@ export function toTaskRunStep(step: TaskRunStepResponseDto): TaskRunStep {
       step.target.kind === "session"
         ? toSessionTarget(step.target)
         : toStepRunTarget(step.target),
+    earlierSessionIds: step.earlierSessionIds,
     item: step.item === null ? null : { ...step.item },
     kept: step.kept,
     variants: step.variants,

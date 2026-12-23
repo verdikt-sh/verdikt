@@ -1,6 +1,7 @@
 import { ValueObject } from "@repo/core/libs/ddd/value-object.base";
 import { ArgumentOutOfRangeException } from "@repo/core/libs/exceptions/exception";
 import {
+  END_TARGET,
   FAILED_ANSWER,
   OK_ANSWER,
   OUTCOME_OUTPUT,
@@ -42,6 +43,12 @@ export interface PlayedStep {
   outputs: Readonly<Record<string, string>>;
   ended: boolean;
   skipped: boolean;
+  skippedTo: string | null;
+}
+
+export interface SkipTarget {
+  to: string;
+  answers: string[];
 }
 
 export interface RunPathProps {
@@ -137,11 +144,36 @@ export class RunPathVO extends ValueObject<RunPathProps> {
       : null;
   }
 
-  public below(seq: number): RouteAfter {
-    const from = this.indexOf(this.playOf(seq).stepId) ?? 0;
-    return from + 1 < this.props.steps.length
-      ? { kind: "step", index: from + 1 }
-      : { kind: "end" };
+  public skipTargets(seq: number): SkipTarget[] {
+    const { stepId } = this.playOf(seq);
+    const from = this.indexOf(stepId) ?? 0;
+    const route = this.props.steps[from]?.route ?? null;
+    const known = this.answerKnown(route, { stepId, seq });
+    const targets = new Map<string, string[]>();
+    for (const { answer, to } of this.order().edgesFrom(from, route)) {
+      if (known !== null && answer !== known) {
+        continue;
+      }
+      const target = to ?? END_TARGET;
+      targets.set(target, [
+        ...(targets.get(target) ?? []),
+        ...(answer === null ? [] : [answer]),
+      ]);
+    }
+    return [...targets].map(([to, answers]) => ({ to, answers }));
+  }
+
+  public skipTo(seq: number, asked: string | null): string | null {
+    const targets = this.skipTargets(seq);
+    if (asked !== null) {
+      return targets.find(({ to }) => to === asked)?.to ?? null;
+    }
+    return targets.length === 1 ? (targets[0]?.to ?? null) : null;
+  }
+
+  public targetAfter(to: string): RouteAfter {
+    const index = to === END_TARGET ? null : this.indexOf(to);
+    return index === null ? { kind: "end" } : { kind: "step", index };
   }
 
   public skippedFor(seq: number): string[] {
@@ -199,6 +231,7 @@ export class RunPathVO extends ValueObject<RunPathProps> {
     if (
       play.parentSeq !== null ||
       !play.ended ||
+      play.skipped ||
       route === null ||
       route.next.kind === "jump"
     ) {
@@ -233,6 +266,9 @@ export class RunPathVO extends ValueObject<RunPathProps> {
     { status, beyondLimit = false }: Partial<RouteInput> = {},
   ): Routed {
     const current = this.playOf(seq);
+    if (current.skippedTo !== null) {
+      return this.targetAfter(current.skippedTo);
+    }
     status ??= current.status === "failed" ? "failed" : "success";
     const from = this.indexOf(current.stepId);
     if (from === null) {
@@ -246,10 +282,7 @@ export class RunPathVO extends ValueObject<RunPathProps> {
     if (target.kind === "stop") {
       return target;
     }
-    const order = new StepOrderVO({
-      ids: this.props.steps.map(({ id }) => id),
-    });
-    const index = order.indexOf(target, from);
+    const index = this.order().indexOf(target, from);
     if (index === null) {
       return { kind: "end" };
     }
@@ -273,6 +306,29 @@ export class RunPathVO extends ValueObject<RunPathProps> {
 
   protected validate(): void {
     return undefined;
+  }
+
+  private order(): StepOrderVO {
+    return new StepOrderVO({ ids: this.props.steps.map(({ id }) => id) });
+  }
+
+  private answerKnown(
+    route: StepRoute | null,
+    { stepId, seq }: { stepId: string; seq: number },
+  ): string | null {
+    const source = route?.answer ?? null;
+    if (route?.next.kind !== "table" || source === null) {
+      return null;
+    }
+    const answer =
+      source.step === stepId
+        ? null
+        : (this.plays().findLast(
+            (one) => one.stepId === source.step && one.seq < seq,
+          )?.outputs[source.key] ?? null);
+    return route.next.edges.some((edge) => edge.answer === answer)
+      ? answer
+      : null;
   }
 
   private plays(): PlayedStep[] {

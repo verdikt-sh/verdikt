@@ -5,13 +5,12 @@ import type {
   MarkInput,
   OutputsByStep,
   StepStartInput,
-  TakenBackStep,
 } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
-import {
-  type KeptItem,
-  type StepOutputs,
-  StepRunEntity,
-} from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
+import { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
+import type {
+  KeptItem,
+  StepOutputs,
+} from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.types";
 import {
   type FlowSnapshot,
   JUDGE_CHOICE_OUTPUT,
@@ -27,6 +26,7 @@ import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/servic
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import {
   type Choice,
+  type SetAside,
   StepChoiceDomainService,
   type VariantKind,
   type JudgePick,
@@ -66,6 +66,13 @@ const overrides = new ItemOverrideDomainService(
   new StepAgentDomainService(),
 );
 
+function setAsideOf(variant: StepRunEntity): SetAside | null {
+  if (variant.isIn("failed")) {
+    return "failed";
+  }
+  return variant.isIn("canceled") ? "skipped" : null;
+}
+
 export interface VariantsOfInput {
   key: string | null;
   roundOf: (seq: number) => number;
@@ -80,9 +87,11 @@ export interface PlacesOfInput {
 
 export class StepRunsEntity extends Entity<StepRunsProps> {
   public sessionIds(): string[] {
-    return this.props.steps.flatMap(({ sessionId }) =>
-      sessionId === null ? [] : [sessionId],
-    );
+    return this.props.steps.flatMap((step) => step.sessionIds());
+  }
+
+  public playedIn(sessionId: string): StepRunEntity | null {
+    return this.props.steps.find((step) => step.plays(sessionId)) ?? null;
   }
 
   public stepOf(sessionId: string): StepRunEntity | null {
@@ -222,20 +231,9 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
     }
   }
 
-  public takenBack(
-    current: StepRunEntity,
-    before: StepRunEntity,
-  ): TakenBackStep[] {
+  public takenBack(current: StepRunEntity): StepRunEntity[] {
     const parent = current.item?.index === 0 ? this.parentOf(current) : null;
-    return (parent === null ? [current] : [parent, current]).map((step) => ({
-      seq: step.seq,
-      events: [
-        { type: "step-start", seq: step.seq },
-        ...(step === current
-          ? [{ type: "step-result" as const, seq: before.seq }]
-          : []),
-      ],
-    }));
+    return parent === null ? [current] : [parent, current];
   }
 
   public lastIn(seq: number, status: RunStatus): StepRunEntity | null {
@@ -293,6 +291,7 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
           : [
               {
                 label: references.labelOf(one.item.value),
+                setAside: setAsideOf(one),
                 kind,
                 agent:
                   played?.kind === "skill"

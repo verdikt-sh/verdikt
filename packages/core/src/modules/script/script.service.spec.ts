@@ -150,6 +150,7 @@ describe("ScriptService", () => {
     const [lane] = await worktrees.addLanes([
       {
         state: [],
+        parentSeq: 0,
         taskId: scriptTaskId(1),
         runId: "run-1",
         seq: 1,
@@ -671,8 +672,14 @@ describe("ScriptService", () => {
       at: bed.clock.now(),
     });
     left.start({ fingerprint: "f".repeat(64), at: bed.clock.now() });
-    await runs.save(left);
     bed.clock.advance(1000);
+    const lastSeen = bed.clock.now();
+    left.progresses({
+      log: { lines: [{ n: 0, stream: "out", text: "installing" }], dropped: 0 },
+      at: lastSeen,
+    });
+    await runs.save(left);
+    bed.clock.advance(60_000);
 
     await bed.module.get(ScriptRunnerService).failInterrupted();
 
@@ -682,7 +689,8 @@ describe("ScriptService", () => {
       status: "failed",
       end: { failure: "interrupted", exitCode: null, signal: null },
     });
-    expect(interrupted.state.end?.endedAt).toBe(bed.clock.now().toISOString());
+    expect(interrupted.state.end?.endedAt).toBe(lastSeen.toISOString());
+    expect(interrupted.lines).toMatchObject([{ text: "installing" }]);
     expect(absent.state.status).toBe("absent");
   });
 

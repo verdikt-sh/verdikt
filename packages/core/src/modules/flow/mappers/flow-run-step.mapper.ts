@@ -4,7 +4,7 @@ import type {
   RecordedAnswer,
   StepItem,
   StepOutputs,
-} from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
+} from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.types";
 import { ANSWERER_KINDS } from "@repo/core/modules/flow/domain/flow/answerer.types";
 import { FlowRunUnreadableException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type { ItemValue } from "@repo/core/modules/flow/domain/flow/flow.types";

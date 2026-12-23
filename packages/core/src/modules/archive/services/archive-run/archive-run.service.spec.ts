@@ -117,6 +117,7 @@ describe("ArchiveRunService on this device's git and disk", () => {
     const [lane] = await bed.module.get(WorktreeService).addLanes([
       {
         state: [],
+        parentSeq: 0,
         taskId: TASK,
         runId: "0190a3c2-7b1e-7c00-8000-0000000000a1",
         seq: 2,

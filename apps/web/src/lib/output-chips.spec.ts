@@ -166,6 +166,8 @@ describe("stepOutputsOf", () => {
         stepId: "open-pr",
         round,
         looped: false,
+        earlierSessionIds: [],
+        attempts: [],
         kept: false,
         variants: null,
         keepFailure: null,

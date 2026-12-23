@@ -16,7 +16,8 @@ import {
 import { useNow } from "~/hooks/use-now";
 import { formatAge } from "~/lib/age";
 import { MESSAGES } from "~/lib/messages";
-import { stepLink } from "~/lib/step-link";
+import { earlierAttemptOf } from "~/lib/step-attempts";
+import { attemptLink } from "~/lib/step-link";
 import { stepRunsAt, type StepRunLine } from "~/lib/step-runs";
 
 type RoundsMenuProps = {
@@ -24,6 +25,8 @@ type RoundsMenuProps = {
   runId: string;
   seq: number;
   round: number;
+  attempt: number | null;
+  sessionId: string | null;
 };
 
 export function RoundsMenu({
@@ -31,6 +34,8 @@ export function RoundsMenu({
   runId,
   seq,
   round: shownRound,
+  attempt,
+  sessionId,
 }: RoundsMenuProps) {
   const read = useStepsOfRun(runId);
   const scripts = useScriptRuns(runId);
@@ -44,7 +49,15 @@ export function RoundsMenu({
     );
   }
   if (read.steps === null || scripts.loading) return null;
-  const rounds = stepRunsAt({ run: read.steps, scripts: scripts.runs, seq });
+  const rounds = stepRunsAt({
+    run: read.steps,
+    scripts: scripts.runs,
+    seq,
+    attempt:
+      sessionId === null
+        ? attempt
+        : earlierAttemptOf(read.steps, { seq, sessionId }),
+  });
   if (rounds === null) return null;
   return (
     <DropdownMenu modal={false}>
@@ -65,16 +78,26 @@ export function RoundsMenu({
         <DropdownMenuLabel>
           {rounds.kind === "log" ? "Runs" : "Sessions"} of {rounds.stepId}
         </DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={String(seq)}>
+        <DropdownMenuRadioGroup value={rounds.shown}>
           {rounds.stepRuns.map((stepRun) => (
             <DropdownMenuRadioItem
-              key={stepRun.seq}
-              value={String(stepRun.seq)}
-              asChild
+              key={stepRun.key}
+              value={stepRun.key}
+              disabled={stepRun.target === null}
+              asChild={stepRun.target !== null}
             >
-              <Link {...stepLink(taskId, stepRun.target)}>
+              {stepRun.target === null ? (
                 <StepRunItem stepRun={stepRun} now={now} />
-              </Link>
+              ) : (
+                <Link
+                  {...attemptLink(taskId, {
+                    target: stepRun.target,
+                    attempt: stepRun.attempt,
+                  })}
+                >
+                  <StepRunItem stepRun={stepRun} now={now} />
+                </Link>
+              )}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

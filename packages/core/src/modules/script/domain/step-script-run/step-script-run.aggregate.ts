@@ -33,8 +33,7 @@ export interface StepScriptLog {
 export interface StepScriptRunProps {
   runId: string;
   seq: number;
-  round: number;
-  taskId: string;
+  attempt: number;
   script: string;
   status: StepScriptRunStatus;
   ending: StepScriptEnding | null;
@@ -51,8 +50,7 @@ export interface StepScriptRunProps {
 export interface OpenStepScriptRunInput {
   runId: string;
   seq: number;
-  round: number;
-  taskId: string;
+  attempt: number;
   script: string;
   at: Date;
 }
@@ -101,12 +99,8 @@ export class StepScriptRunAggregate extends Entity<StepScriptRunProps> {
     return this.props.seq;
   }
 
-  public get round(): number {
-    return this.props.round;
-  }
-
-  public get taskId(): string {
-    return this.props.taskId;
+  public get attempt(): number {
+    return this.props.attempt;
   }
 
   public get script(): string {
@@ -160,6 +154,20 @@ export class StepScriptRunAggregate extends Entity<StepScriptRunProps> {
 
   public get endedAt(): Date | null {
     return this.props.endedAt;
+  }
+
+  public progresses({
+    log,
+    at,
+  }: {
+    log: StepScriptLog | null;
+    at: Date;
+  }): void {
+    if (this.props.status !== "running") {
+      return;
+    }
+    this.props.log = log ?? this.props.log;
+    this.touch(at);
   }
 
   public end({

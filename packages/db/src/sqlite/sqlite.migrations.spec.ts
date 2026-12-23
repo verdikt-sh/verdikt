@@ -308,7 +308,8 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         id: "s0",
         task_id: TASK,
         flow_name: "ship",
-        flow_ref: expect.stringContaining('"name":"ship"'),
+        flow_level: "project",
+        flow_repo_path: "/code/platform",
         flow_source: null,
         flow_snapshot: snapshotOf([
           "research",
@@ -325,7 +326,6 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         version: 1,
         parent_run_id: null,
         parent_seq: null,
-        created_at: AT,
         updated_at: LATEST,
       },
     ]);
@@ -350,8 +350,11 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         merge_json: null,
         workflow_run_id: null,
         workflow_session_id: null,
-        rerun_at: null,
+        attempt: 0,
+        exit_code: null,
+        signal: null,
         skipped_at: null,
+        skipped_to: null,
       },
       {
         run_id: "s0",
@@ -373,8 +376,11 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         merge_json: null,
         workflow_run_id: null,
         workflow_session_id: null,
-        rerun_at: null,
+        attempt: 0,
+        exit_code: null,
+        signal: null,
         skipped_at: null,
+        skipped_to: null,
       },
       {
         run_id: "s0",
@@ -396,8 +402,11 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         merge_json: null,
         workflow_run_id: null,
         workflow_session_id: null,
-        rerun_at: null,
+        attempt: 0,
+        exit_code: null,
+        signal: null,
         skipped_at: null,
+        skipped_to: null,
       },
     ]);
   });
@@ -472,13 +481,27 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
   });
 });
 
+function olderRun(id: string, ref: object | null) {
+  return {
+    id,
+    task_id: TASK,
+    flow_name: "ship",
+    flow_ref: JSON.stringify({ v: 1, value: ref }),
+    flow_snapshot: "{}",
+    status: "waiting",
+    run_key: id,
+    started_at: AT,
+    created_at: AT,
+    updated_at: LATER,
+    version: 7,
+  };
+}
+
 function stepScriptRun(ending: string | null) {
   return {
-    id: "run-1/1/0",
     run_id: "run-1",
     seq: 1,
-    round: 0,
-    task_id: TASK,
+    attempt: 0,
     script: "scripts/check.sh",
     status: ending === null ? "running" : "failed",
     ending,
@@ -489,6 +512,7 @@ function stepScriptRun(ending: string | null) {
     log: "",
     diff: null,
     started_at: AT,
+    updated_at: AT,
     ended_at: null,
   };
 }
@@ -498,13 +522,12 @@ function flowRunRow(id: string) {
     id,
     task_id: TASK,
     flow_name: "ship",
-    flow_ref: "{}",
+    flow_level: "project",
     flow_source: null,
     flow_snapshot: "{}",
     status: "running",
     started_at: AT,
     ended_at: null,
-    created_at: AT,
     updated_at: AT,
   };
 }
@@ -520,22 +543,12 @@ function stepRow(runId: string, seq: number) {
   };
 }
 
-function event(id: string, type: string) {
-  return {
-    id,
-    run_id: "run-1",
-    seq: 1,
-    type,
-    payload_json: "{}",
-    created_at: AT,
-  };
-}
-
 function laneRow(id: string, seq: number, status = "creating") {
   return {
     id,
     task_id: TASK,
     run_id: "run-1",
+    parent_seq: 1,
     seq,
     name: "parts-api",
     path: "/work/task.lanes/run-1/parts-api",
@@ -612,39 +625,61 @@ describe("the flow tables, as the app writes them", () => {
     ).resolves.toEqual([]);
   });
 
-  it("keeps the events and script runs of a run with it, and only the event types and endings it knows", async () => {
+  it("keeps the attempts of a step with it, and only the endings it knows", async () => {
     await db.insertInto("flow_run_step").values(stepRow("run-1", 1)).execute();
     await db
-      .insertInto("flow_event")
-      .values(event("e1", "budget-reached"))
+      .insertInto("step_script_run")
+      .values([stepScriptRun(null), { ...stepScriptRun("budget"), attempt: 1 }])
       .execute();
     await db
-      .insertInto("step_script_run")
-      .values(stepScriptRun(null))
-      .execute();
-    await db
-      .insertInto("step_script_run")
-      .values({ ...stepScriptRun("budget"), id: "run-1/1/1" })
+      .insertInto("flow_step_attempt")
+      .values({ run_id: "run-1", seq: 1, attempt: 0, started_at: AT })
       .execute();
 
     await expect(
-      db.insertInto("flow_event").values(event("e2", "spent")).execute(),
-    ).rejects.toThrow("CHECK constraint failed");
-    await expect(
       db
         .insertInto("step_script_run")
-        .values({ ...stepScriptRun("vanished"), id: "run-1/1/2" })
+        .values({ ...stepScriptRun("vanished"), attempt: 2 })
         .execute(),
     ).rejects.toThrow("CHECK constraint failed");
-    await db.deleteFrom("flow_run").execute();
-    for (const table of ["flow_run_step", "flow_event", "step_script_run"]) {
+    for (const table of ["step_script_run", "flow_step_attempt"]) {
+      await expect(
+        db
+          .insertInto(table)
+          .values({
+            ...(table === "step_script_run"
+              ? stepScriptRun(null)
+              : { run_id: "run-1", attempt: 0, started_at: AT }),
+            seq: 9,
+          })
+          .execute(),
+      ).rejects.toThrow(/FOREIGN KEY/u);
+    }
+    await db.deleteFrom("flow_run_step").where("seq", "=", 1).execute();
+    for (const table of ["flow_step_attempt", "step_script_run"]) {
       await expect(db.selectFrom(table).selectAll().execute()).resolves.toEqual(
         [],
       );
     }
   });
 
+  it("keeps a variant only under the step that plays it", async () => {
+    await db.insertInto("flow_run_step").values(stepRow("run-1", 0)).execute();
+    await db
+      .insertInto("flow_run_step")
+      .values({ ...stepRow("run-1", 1), parent_seq: 0 })
+      .execute();
+
+    await expect(
+      db
+        .insertInto("flow_run_step")
+        .values({ ...stepRow("run-1", 5), parent_seq: 4 })
+        .execute(),
+    ).rejects.toThrow(/FOREIGN KEY/u);
+  });
+
   it("keeps one lane worktree per step run of a run that exists, in a known status, and keeps the run while it has a lane", async () => {
+    await db.insertInto("flow_run_step").values(stepRow("run-1", 1)).execute();
     await db.insertInto("lane_worktree").values(laneRow("l1", 2)).execute();
 
     await expect(
@@ -829,5 +864,143 @@ describe("the SQLite migrations, for the sessions and worktrees of a flow", () =
     await expect(
       db.selectFrom("worktree").select(["task_id", "kind"]).execute(),
     ).resolves.toEqual([{ task_id: TASK, kind: "worktree" }]);
+  });
+});
+
+describe("the SQLite migrations, for the runs an older app wrote", () => {
+  let db: Kysely<any>;
+
+  beforeEach(async () => {
+    db = new Kysely({
+      dialect: new SqliteDialect({ database: new Database(":memory:") }),
+    });
+    await new DatabaseMigrator(db, migrationsBefore("0066")).migrateToLatest();
+    await db
+      .insertInto("flow_run")
+      .values([
+        olderRun("run-1", { level: "personal", repoPath: null, name: "try" }),
+        olderRun("run-2", {
+          level: "project",
+          repoPath: "/code/platform",
+          name: "ship",
+        }),
+        { ...olderRun("run-3", null), flow_ref: "not json" },
+      ])
+      .execute();
+  });
+
+  afterEach(async () => {
+    await db.destroy();
+  });
+
+  it("reads where the flow of a run comes from in columns of its own", async () => {
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(
+      db
+        .selectFrom("flow_run")
+        .select(["id", "flow_name", "flow_level", "flow_repo_path", "version"])
+        .orderBy("id")
+        .execute(),
+    ).resolves.toEqual([
+      {
+        id: "run-1",
+        flow_name: "try",
+        flow_level: "personal",
+        flow_repo_path: null,
+        version: 7,
+      },
+      {
+        id: "run-2",
+        flow_name: "ship",
+        flow_level: "project",
+        flow_repo_path: "/code/platform",
+        version: 7,
+      },
+      {
+        id: "run-3",
+        flow_name: "ship",
+        flow_level: "project",
+        flow_repo_path: null,
+        version: 7,
+      },
+    ]);
+  });
+
+  it("keeps the log of every script under the attempt that wrote it, and says a step retried before had an earlier attempt", async () => {
+    await db
+      .insertInto("flow_run_step")
+      .values([
+        { ...stepRow("run-1", 0), status: "success" },
+        { ...stepRow("run-1", 1), rerun_at: LATER, status: "failed" },
+        { ...stepRow("run-1", 2), parent_seq: 1 },
+      ])
+      .execute();
+    await db
+      .insertInto("step_script_run")
+      .values(
+        [0, 1, 7].map((seq) => ({
+          id: `run-1/${String(seq)}/0`,
+          run_id: "run-1",
+          seq,
+          round: 0,
+          task_id: TASK,
+          script: "check.sh",
+          status: "failed",
+          ending: "code",
+          exit_code: seq,
+          log: `log of ${String(seq)}`,
+          started_at: LATER,
+          ended_at: LATEST,
+        })),
+      )
+      .execute();
+    await db
+      .insertInto("lane_worktree")
+      .values({
+        id: "lane-1",
+        task_id: TASK,
+        run_id: "run-1",
+        seq: 2,
+        name: "api",
+        path: "/lanes/api",
+        status: "ready",
+        created_at: AT,
+        updated_at: AT,
+      })
+      .execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(
+      db
+        .selectFrom("flow_run_step")
+        .select(["seq", "attempt", "parent_seq", "started_at"])
+        .orderBy("seq")
+        .execute(),
+    ).resolves.toEqual([
+      { seq: 0, attempt: 0, parent_seq: null, started_at: AT },
+      { seq: 1, attempt: 1, parent_seq: null, started_at: LATER },
+      { seq: 2, attempt: 0, parent_seq: 1, started_at: AT },
+    ]);
+    await expect(
+      db
+        .selectFrom("flow_step_attempt")
+        .select(["seq", "attempt", "status", "started_at"])
+        .execute(),
+    ).resolves.toEqual([{ seq: 1, attempt: 0, status: null, started_at: AT }]);
+    await expect(
+      db
+        .selectFrom("step_script_run")
+        .select(["seq", "attempt", "exit_code", "log"])
+        .orderBy("seq")
+        .execute(),
+    ).resolves.toEqual([
+      { seq: 0, attempt: 0, exit_code: 0, log: "log of 0" },
+      { seq: 1, attempt: 1, exit_code: 1, log: "log of 1" },
+    ]);
+    await expect(
+      db.selectFrom("lane_worktree").select(["seq", "parent_seq"]).execute(),
+    ).resolves.toEqual([{ seq: 2, parent_seq: 1 }]);
   });
 });

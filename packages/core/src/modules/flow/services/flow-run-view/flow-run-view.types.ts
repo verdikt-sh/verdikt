@@ -24,7 +24,10 @@ import type {
   Budget,
   StepWorkspace,
 } from "@repo/core/modules/flow/domain/flow/variant.types";
-import type { VariantKind } from "@repo/core/modules/flow/domain/services/step-choice/step-choice.domain-service";
+import type {
+  SetAside,
+  VariantKind,
+} from "@repo/core/modules/flow/domain/services/step-choice/step-choice.domain-service";
 import type {
   RunLanes,
   RunLaneView,
@@ -138,6 +141,7 @@ export interface VariantView {
   score: number | null;
   why: string[];
   dir: string | null;
+  setAside: SetAside | null;
 }
 
 export interface ChoiceSuspensionView {
@@ -188,6 +192,15 @@ export interface FlowRunView {
   upcoming: number | null;
   next: StepTarget | null;
   parent: RunParentView | null;
+  continues: boolean;
+  skipTo: SkipTargetView[];
+}
+
+export interface SkipTargetView {
+  to: string;
+  does: string | null;
+  stepIndex: number | null;
+  answers: string[];
 }
 
 export interface RunParentView {
@@ -227,6 +240,7 @@ export interface SubStepView {
   looped: boolean;
   status: RunStatus;
   target: StepTarget;
+  earlierSessionIds: string[];
   item: TaskRunItemView | null;
   kept: boolean;
   variants: RunVariantView[] | null;
@@ -324,6 +338,18 @@ export interface StepRunView extends SubStepView {
   answer: string | null;
   startedAt: string;
   endedAt: string | null;
+  attempts: StepAttemptView[];
+}
+
+export interface StepAttemptView {
+  attempt: number;
+  sessionId: string | null;
+  status: RunStatus | null;
+  failure: string | null;
+  exitCode: number | null;
+  signal: string | null;
+  startedAt: string;
+  endedAt: string | null;
 }
 
 export interface StepEdgeView {
@@ -373,6 +399,11 @@ export interface FlowRunStepRead {
 export interface RunStepInput {
   runId: string;
   seq: number;
+}
+
+export interface StepPlayPlace {
+  taskId: string;
+  lane: boolean;
 }
 
 export type PlayedStep = RunStepInput | { sessionId: string };

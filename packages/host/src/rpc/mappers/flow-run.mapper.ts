@@ -18,7 +18,16 @@ import {
   toStepRunTarget,
 } from "@repo/host/rpc/mappers/flow-steps-of-run.mapper";
 import { toRunParent } from "@repo/host/rpc/mappers/flow-sub-flow.mapper";
-import type { FlowRun, FlowRunRead } from "@repo/sdk";
+import type { FlowRun, FlowRunRead, SkipTarget } from "@repo/sdk";
+
+function toSkipTarget({
+  to,
+  does,
+  stepIndex,
+  answers,
+}: FlowRunResponseDto["skipTo"][number]): SkipTarget {
+  return { to, does, stepIndex, answers };
+}
 
 export function toFlowRun(run: FlowRunResponseDto): FlowRun {
   return {
@@ -65,6 +74,8 @@ export function toFlowRun(run: FlowRunResponseDto): FlowRun {
           ? toSessionTarget(run.next)
           : toStepRunTarget(run.next),
     parent: run.parent === null ? null : toRunParent(run.parent),
+    continues: run.continues,
+    skipTo: run.skipTo.map(toSkipTarget),
   };
 }
 
@@ -102,5 +113,7 @@ export function toFlowRunRead(run: FlowRunResponseDto | null): FlowRunRead {
           ? toSessionTarget(run.next)
           : toStepRunTarget(run.next),
     parent: run.parent === null ? null : toRunParent(run.parent),
+    continues: run.continues,
+    skipTo: run.skipTo.map(toSkipTarget),
   };
 }

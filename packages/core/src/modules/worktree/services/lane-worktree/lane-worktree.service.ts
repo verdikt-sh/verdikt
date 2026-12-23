@@ -125,7 +125,7 @@ export class LaneWorktreeService {
   }
 
   private async added(request: LaneRequest): Promise<LaneOutcome> {
-    const { taskId, runId, seq, name, commit, state } = request;
+    const { taskId, runId, parentSeq, seq, name, commit, state } = request;
     const kept = await this.keptBefore({ taskId, runId, seq });
     if (kept !== null) {
       return { place: kept.place(), failure: KEPT_BEFORE };
@@ -136,6 +136,7 @@ export class LaneWorktreeService {
       id: randomUUID(),
       taskId,
       runId,
+      parentSeq,
       seq,
       name,
       path: this.laneFolders.laneFolderOf({

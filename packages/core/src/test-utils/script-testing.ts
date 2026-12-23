@@ -179,9 +179,15 @@ export async function settledScript(
 @Module({ providers: [CoreDatabaseModule.provideTables(FLOW_DB)] })
 export class FlowRunSeedModule {}
 
+const SEEDED_STEPS = 10;
+
 export async function seedFlowRun(
   app: INestApplicationContext,
-  { runId, taskId }: { runId: string; taskId: string },
+  {
+    runId,
+    taskId,
+    steps = SEEDED_STEPS,
+  }: { runId: string; taskId: string; steps?: number },
 ): Promise<void> {
   const db = app.get<symbol, FlowDb>(FLOW_DB, { strict: false });
   const at = new Date(0);
@@ -191,14 +197,8 @@ export async function seedFlowRun(
       id: runId,
       task_id: taskId,
       flow_name: "checked",
-      flow_ref: JSON.stringify({
-        v: 1,
-        value: {
-          level: "project",
-          repoPath: SCRIPT_TEST_ROOT,
-          name: "checked",
-        },
-      }),
+      flow_level: "project",
+      flow_repo_path: SCRIPT_TEST_ROOT,
       flow_source: null,
       flow_snapshot: flowSnapshotJson(new StepIdDomainService()).stringify({
         name: "checked",
@@ -212,9 +212,24 @@ export async function seedFlowRun(
       status: "running",
       started_at: at,
       ended_at: null,
-      created_at: at,
       updated_at: at,
     })
+    .execute();
+  if (steps === 0) {
+    return;
+  }
+  await db
+    .insertInto("flow_run_step")
+    .values(
+      Array.from({ length: steps }, (_, seq) => ({
+        run_id: runId,
+        seq,
+        step_id: "check",
+        round: seq,
+        status: "running" as const,
+        started_at: at,
+      })),
+    )
     .execute();
 }
 

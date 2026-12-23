@@ -153,6 +153,8 @@ const SHIP_AT_FIRST_STEP = {
   next: null,
   parent: null,
   source: null,
+  continues: false,
+  skipTo: [],
 } satisfies FlowRun;
 
 const PRESENT = {

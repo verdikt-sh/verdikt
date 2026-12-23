@@ -1,24 +1,21 @@
 import type { FlowRun, StepTarget } from "@repo/sdk";
 import { useNavigate } from "@tanstack/react-router";
-import { CircleAlert, Pause, TriangleAlert } from "lucide-react";
+import { Pause, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
-import {
-  useEnterOutput,
-  useOneMoreRound,
-  useRerunStep,
-  useSkipStep,
-} from "~/api/flow.mutations";
+import { useEnterOutput, useOneMoreRound } from "~/api/flow.mutations";
 import { Banner, bannerVariants } from "~/components/ui/banner";
 import { Button } from "~/components/ui/button";
 import { InlineCode } from "~/components/ui/inline-code";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
+import { StoppedStepBanner } from "~/features/task-work/components/stopped-step-banner";
+import { useRerunAction } from "~/features/task-work/hooks/use-rerun-action";
 import { useResumeFlow } from "~/hooks/use-resume-flow";
 import { formatCount } from "~/lib/format";
 import { messageText } from "~/lib/message-text";
 import { notifyFailure } from "~/lib/notify";
-import { retryOffered, skipOffered } from "~/lib/run-control";
+import { skipOffered } from "~/lib/run-control";
 import { stepLink } from "~/lib/step-link";
 
 export function HeldStepBanner({
@@ -29,8 +26,7 @@ export function HeldStepBanner({
   run: FlowRun;
 }) {
   const [entering, setEntering] = useState(false);
-  const rerun = useRerunStep();
-  const skip = useSkipStep();
+  const rerunAction = useRerunAction(taskId, run);
   const oneMoreRound = useOneMoreRound();
   const navigate = useNavigate();
   const [key] = run.missing;
@@ -39,68 +35,9 @@ export function HeldStepBanner({
       void navigate(stepLink(taskId, target));
     }
   };
-  const rerunAction = {
-    label: "Rerun the step",
-    busy: rerun.isPending,
-    onClick: () => {
-      void rerun.mutateAsync({ runId: run.runId, seq: run.seq }).then(
-        ({ target }) => {
-          goTo(target);
-        },
-        (error: unknown) => {
-          notifyFailure(error, "FLOW.STEP_NOT_RERUN");
-        },
-      );
-    },
-  };
   const step = formatCount(run.stepIndex + 1);
-  const skipAction = {
-    label: "Skip",
-    busy: skip.isPending,
-    onClick: () => {
-      void skip.mutateAsync({ runId: run.runId, seq: run.seq }).then(
-        ({ target }) => {
-          goTo(target);
-        },
-        (error: unknown) => {
-          notifyFailure(error, "FLOW.STEP_NOT_SKIPPED");
-        },
-      );
-    },
-  };
-  if (retryOffered(run)) {
-    const interrupted = run.stop?.kind !== "failed";
-    return (
-      <Banner
-        tone="destructive"
-        role="alert"
-        icon={<CircleAlert aria-hidden="true" />}
-        title={messageText(
-          interrupted ? "FLOW_STEP.STEP_INTERRUPTED" : "FLOW_STEP.FAILED",
-          { step },
-        )}
-        detail={
-          interrupted && run.steps[run.stepIndex]?.kind === "script"
-            ? messageText("FLOW_STEP.MAY_HAVE_ACTED")
-            : undefined
-        }
-        actions={[{ ...rerunAction, label: "Retry" }, skipAction]}
-      />
-    );
-  }
-  if (run.stop?.kind === "needs" && skipOffered(run)) {
-    return (
-      <Banner
-        tone="warning"
-        role="status"
-        icon={<TriangleAlert aria-hidden="true" />}
-        title={messageText("FLOW_STEP.NEEDS", {
-          step,
-          steps: run.stop.steps.join(", "),
-        })}
-        actions={[skipAction]}
-      />
-    );
+  if (skipOffered(run)) {
+    return <StoppedStepBanner key={run.seq} taskId={taskId} run={run} />;
   }
   if (run.paused) {
     return <PausedBanner taskId={taskId} run={run} />;

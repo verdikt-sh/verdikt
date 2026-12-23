@@ -30,6 +30,7 @@ import type {
   ScriptInput,
   ScriptRun,
   ScriptDone,
+  StepScriptInput,
   StepScriptRead,
   StepScriptRuns,
   StepScriptRunsInput,
@@ -177,11 +178,14 @@ export function toScriptDone(_done: void): ScriptDone {
   return null;
 }
 
-export function toGetStepScriptRunQuery(input: {
-  runId: string;
-  seq: number;
-}): GetStepScriptRunQuery {
-  return new GetStepScriptRunQuery({ runId: input.runId, seq: input.seq });
+export function toGetStepScriptRunQuery(
+  input: StepScriptInput,
+): GetStepScriptRunQuery {
+  return new GetStepScriptRunQuery({
+    runId: input.runId,
+    seq: input.seq,
+    attempt: input.attempt,
+  });
 }
 
 export function toStepScriptRun(
@@ -194,7 +198,7 @@ export function toStepScriptRun(
     id: run.id,
     runId: run.runId,
     seq: run.seq,
-    round: run.round,
+    attempt: run.attempt,
     script: run.script,
     status: run.status,
     ending: run.ending,
@@ -231,7 +235,7 @@ export function toStepScriptRuns(
   return {
     runs: read.runs.map((run) => ({
       seq: run.seq,
-      round: run.round,
+      attempt: run.attempt,
       ending: run.ending,
       exitCode: run.exitCode,
       startedAt: run.startedAt,

@@ -20,6 +20,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 export interface StepScriptInput {
   runId: string;
   seq: number;
+  attempt: number | null;
 }
 
 export interface WatchStepScriptInput extends StepScriptInput {
@@ -30,6 +31,8 @@ interface ScriptPlace {
   path: string | null;
   port: number | null;
 }
+
+const NO_PLACE: ScriptPlace = { path: null, port: null };
 
 @Injectable()
 export class StepScriptViewService {
@@ -46,7 +49,7 @@ export class StepScriptViewService {
   public async view(
     input: StepScriptInput,
   ): Promise<StepScriptRunResponseDto | null> {
-    const run = await this.runs.lastOf(input);
+    const run = await this.runs.ofStep(input);
     return run === null ? null : this.viewOf(run, 0);
   }
 
@@ -54,7 +57,7 @@ export class StepScriptViewService {
     const runs = await this.runs.ofRun(runId);
     return runs.map((run) => ({
       seq: run.seq,
-      round: run.round,
+      attempt: run.attempt,
       ending: run.ending,
       exitCode: run.exitCode,
       startedAt: run.startedAt.toISOString(),
@@ -70,7 +73,7 @@ export class StepScriptViewService {
     let shown: string | null = null;
     let missed = false;
     for (;;) {
-      const run = await this.runs.lastOf(input);
+      const run = await this.runs.ofStep(input);
       if (run === null) {
         return;
       }
@@ -93,17 +96,19 @@ export class StepScriptViewService {
   }
 
   private async placeOf(run: StepScriptRunAggregate): Promise<ScriptPlace> {
-    const { taskId, runId, seq } = run;
+    const { runId, seq } = run;
+    const played = await this.flows.placeOfStep({ runId, seq });
+    if (played === null) {
+      return NO_PLACE;
+    }
+    const { taskId } = played;
     const lane = await this.worktrees.laneAt({ taskId, runId, seq });
     if (lane !== null) {
       const range = await this.ports.findLane(lane.laneId);
       return { path: lane.path, port: range?.base ?? null };
     }
-    if (
-      run.status !== "running" &&
-      (await this.flows.playedInLane({ runId, seq }))
-    ) {
-      return { path: null, port: null };
+    if (run.status !== "running" && played.lane) {
+      return NO_PLACE;
     }
     const [place, range] = await Promise.all([
       this.worktrees.placeOf(taskId),
@@ -130,7 +135,7 @@ export class StepScriptViewService {
       id: run.id,
       runId: run.runId,
       seq: run.seq,
-      round: run.round,
+      attempt: run.attempt,
       script: run.script,
       status: run.status,
       ending: run.ending,

@@ -5,6 +5,7 @@ export interface LaneWorktreeTable {
   id: string;
   task_id: string;
   run_id: string;
+  parent_seq: number;
   seq: number;
   name: string;
   path: string;
@@ -19,6 +20,7 @@ export const LANE_WORKTREE_COLUMNS = {
   id: { kind: "text", nullable: false, optional: false },
   task_id: { kind: "text", nullable: false, optional: false },
   run_id: { kind: "text", nullable: false, optional: false },
+  parent_seq: { kind: "number", nullable: false, optional: false },
   seq: { kind: "number", nullable: false, optional: false },
   name: { kind: "text", nullable: false, optional: false },
   path: { kind: "text", nullable: false, optional: false },

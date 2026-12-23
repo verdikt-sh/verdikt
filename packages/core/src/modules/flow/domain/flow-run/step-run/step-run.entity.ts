@@ -1,92 +1,27 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
 import type { PlayedStep } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
+import type {
+  AttemptExit,
+  EarlierAttempt,
+  ItemRunInput,
+  RecordedAnswer,
+  ResolveRunInput,
+  StartStepRunInput,
+  StepItem,
+  StepOutput,
+  StepOutputs,
+  StepRunProps,
+} from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.types";
 import type { Answerer } from "@repo/core/modules/flow/domain/flow/answerer.types";
 import type {
   ItemValue,
   RunStatus,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type {
-  LaneMergeOutcome,
   MergeReport,
   ResolveTarget,
 } from "@repo/core/modules/flow/domain/flow/merge.types";
 import type { WorkflowResume } from "@repo/core/modules/flow/domain/flow/workflow-step.types";
-
-export type StepOutputs = Readonly<Record<string, string>>;
-
-export interface StepOutput {
-  key: string;
-  value: string;
-}
-
-export interface RecordedAnswer extends Answerer {
-  at: Date;
-}
-
-export interface StepItem {
-  index: number;
-  value: ItemValue;
-}
-
-export interface KeptItem {
-  index: number;
-  value: ItemValue;
-  from: string;
-  outputs: StepOutputs;
-  startedAt: Date;
-  endedAt: Date;
-}
-
-export interface StepRunProps {
-  seq: number;
-  stepId: string;
-  round: number;
-  parentSeq: number | null;
-  items: readonly ItemValue[] | null;
-  item: StepItem | null;
-  args: string | null;
-  sessionId: string | null;
-  status: RunStatus;
-  outputs: StepOutputs;
-  answer: RecordedAnswer | null;
-  notifyFailedAt: Date | null;
-  workflowRun: WorkflowResume | null;
-  startedAt: Date;
-  rerunAt: Date | null;
-  endedAt: Date | null;
-  skippedAt: Date | null;
-  keptFrom: string | null;
-  budgetReachedAt: Date | null;
-  failure: string | null;
-  startCommit: string | null;
-  merge: MergeReport | null;
-}
-
-export interface StartStepRunInput {
-  runId: string;
-  seq: number;
-  stepId: string;
-  round: number;
-  sessionId: string | null;
-  args: string | null;
-  at: Date;
-}
-
-export interface ItemRunInput {
-  runId: string;
-  index: number;
-  sessionId: string | null;
-  kept: KeptItem | null;
-  at: Date;
-}
-
-export interface ResolveRunInput {
-  runId: string;
-  seq: number;
-  sessionId: string | null;
-  lane: LaneMergeOutcome | null;
-  at: Date;
-}
 
 export class StepRunEntity extends Entity<StepRunProps> {
   public static start(
@@ -114,6 +49,9 @@ export class StepRunEntity extends Entity<StepRunProps> {
         sessionId: null,
         notifyFailedAt: null,
         workflowRun: null,
+        attempt: 0,
+        earlier: [],
+        exit: null,
         keptFrom: this.id,
       },
       createdAt: this.createdAt,
@@ -139,10 +77,13 @@ export class StepRunEntity extends Entity<StepRunProps> {
         answer: null,
         notifyFailedAt: null,
         workflowRun: null,
+        attempt: 0,
+        earlier: [],
+        exit: null,
         startedAt: input.at,
-        rerunAt: null,
         endedAt: null,
         skippedAt: null,
+        skippedTo: null,
         keptFrom: null,
         budgetReachedAt: null,
         failure: null,
@@ -305,16 +246,38 @@ export class StepRunEntity extends Entity<StepRunProps> {
     return workflowRun?.sessionId === sessionId ? workflowRun.runId : null;
   }
 
-  public get startedAt(): Date {
-    return this.props.startedAt;
+  public get attempt(): number {
+    return this.props.attempt;
   }
 
-  public get rerunAt(): Date | null {
-    return this.props.rerunAt;
+  public get earlier(): readonly EarlierAttempt[] {
+    return this.props.earlier;
+  }
+
+  public get exit(): AttemptExit | null {
+    return this.props.exit;
+  }
+
+  public get startedAt(): Date {
+    return this.props.earlier[0]?.startedAt ?? this.props.startedAt;
   }
 
   public get lastStartedAt(): Date {
-    return this.rerunAt ?? this.startedAt;
+    return this.props.startedAt;
+  }
+
+  public plays(sessionId: string): boolean {
+    return (
+      this.props.sessionId === sessionId ||
+      this.props.earlier.some((attempt) => attempt.sessionId === sessionId)
+    );
+  }
+
+  public sessionIds(): string[] {
+    return [
+      ...this.props.earlier.map((attempt) => attempt.sessionId),
+      this.props.sessionId,
+    ].filter((sessionId) => sessionId !== null);
   }
 
   public durationMs(): number | null {
@@ -333,6 +296,10 @@ export class StepRunEntity extends Entity<StepRunProps> {
 
   public get skippedAt(): Date | null {
     return this.props.skippedAt;
+  }
+
+  public get skippedTo(): string | null {
+    return this.props.skippedTo;
   }
 
   public get keptFrom(): string | null {
@@ -392,6 +359,7 @@ export class StepRunEntity extends Entity<StepRunProps> {
     this.props.status = status;
     this.props.endedAt = null;
     this.props.skippedAt = null;
+    this.props.skippedTo = null;
     if (status === "running") {
       this.props.failure = null;
     }
@@ -409,6 +377,7 @@ export class StepRunEntity extends Entity<StepRunProps> {
       outputs,
       ended: this.props.endedAt !== null,
       skipped: this.props.skippedAt !== null,
+      skippedTo: this.props.skippedTo,
     };
   }
 
@@ -458,8 +427,28 @@ export class StepRunEntity extends Entity<StepRunProps> {
     this.touch(at);
   }
 
+  public exits(exit: AttemptExit, at: Date): void {
+    this.props.exit = exit;
+    this.touch(at);
+  }
+
   public reruns(sessionId: string | null, at: Date): void {
-    this.props.rerunAt = at;
+    const { attempt, status, failure, exit, startedAt, endedAt } = this.props;
+    this.props.earlier = [
+      ...this.props.earlier,
+      {
+        attempt,
+        sessionId: this.props.sessionId,
+        status,
+        failure,
+        exit,
+        startedAt,
+        endedAt,
+      },
+    ];
+    this.props.attempt = attempt + 1;
+    this.props.exit = null;
+    this.props.startedAt = at;
     this.props.budgetReachedAt = null;
     this.resumes(sessionId, at);
   }
@@ -481,6 +470,12 @@ export class StepRunEntity extends Entity<StepRunProps> {
 
   public skips(at: Date): void {
     this.props.skippedAt = at;
+    this.touch(at);
+  }
+
+  public skipsTo(target: string, at: Date): void {
+    this.props.skippedAt = at;
+    this.props.skippedTo = target;
     this.touch(at);
   }
 
