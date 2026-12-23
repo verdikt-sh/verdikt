@@ -34,6 +34,7 @@ export function usePickKeys({ filter, onMove, onEnter }: PickKeys): void {
     const by = STEPS[event.key];
     if (by !== undefined) {
       event.preventDefault();
+      filter.current?.focus();
       onMove(by);
     } else if (event.key === "Enter" && !onAControl(event)) {
       event.preventDefault();

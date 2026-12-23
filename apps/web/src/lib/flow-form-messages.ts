@@ -45,6 +45,7 @@ export type FlowFormCode =
   | "FLOW_FORM.TEXT_MISSING"
   | "FLOW_FORM.PROMPT_MISSING"
   | "FLOW_FORM.NOT_URL"
+  | "FLOW_FORM.UNREADABLE"
   | "FLOW_SUGGEST.UNTRUSTED"
   | "FLOW_SUGGEST.FAILED"
   | OutputCode;
@@ -66,6 +67,7 @@ export const FLOW_FORM_MESSAGES = {
   "FLOW_FORM.NOT_URL": {
     text: "A web address, such as https://example.com.",
   },
+  "FLOW_FORM.UNREADABLE": { text: "Finish this value, or empty it." },
   "FLOW_SUGGEST.UNTRUSTED": {
     text: "Values are proposed once you approve the scripts of this flow.",
   },

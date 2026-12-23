@@ -50,7 +50,10 @@ export function FlowsFromMenu({
 }) {
   const { from, chosen, organisation, choose, chooseRepo } = read;
   const { repos, repo } = chosen;
-  const addRepository = useAddRepository(chooseRepo);
+  const addRepository = useAddRepository((repoId) => {
+    chooseRepo(repoId);
+    filter.current?.focus();
+  });
   const Icon = ICONS[from];
   const shared: Choice<string> = {
     value: ORGANISATION,

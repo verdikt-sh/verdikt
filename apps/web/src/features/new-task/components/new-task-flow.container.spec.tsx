@@ -617,6 +617,30 @@ it("forgets a ⌘↵ of the form held for the flows once a field is changed", as
   expect(host.prepare).not.toHaveBeenCalled();
 });
 
+it("says on the field that a value the browser cannot read is not finished, and launches nothing", async () => {
+  const [goal] = SHIP.inputs;
+  if (goal === undefined) {
+    throw new Error("SHIP has no input");
+  }
+  openNewTask({
+    detail: {
+      ...SHIP,
+      inputs: [{ ...goal, types: ["date"], required: false }],
+    },
+    at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}`,
+  });
+  const field = await screen.findByLabelText(/^Goal/u);
+  Object.defineProperty(field, "validity", { value: { badInput: true } });
+
+  pressConfirm();
+
+  expect(
+    await screen.findByText("Finish this value, or empty it."),
+  ).toBeVisible();
+  expect(field).toHaveFocus();
+  expect(host.prepare).not.toHaveBeenCalled();
+});
+
 it("puts the cursor on the picked option of a first field that is a choice", async () => {
   const [goal] = SHIP.inputs;
   if (goal === undefined) {
@@ -690,6 +714,7 @@ it("shows what a step does when it is clicked, in the list and in the graph", as
   expect(steps.getByText("Do build")).toBeVisible();
 
   fireEvent.keyDown(build, { key: "ArrowUp" });
+  expect(screen.getByRole("combobox")).toHaveFocus();
   expect(screen.getByRole("option", { name: /^No flow/u })).toHaveAttribute(
     "aria-selected",
     "true",

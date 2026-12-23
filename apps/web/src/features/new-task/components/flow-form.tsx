@@ -31,6 +31,7 @@ import { useHeldPress } from "~/features/new-task/hooks/use-held-press";
 import type { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
 import { isTooLong, PROMPT_LIMIT } from "~/features/new-task/lib/composer";
 import {
+  type FormValues,
   initialValuesOf,
   unmetOf,
   refusedOf,
@@ -138,6 +139,14 @@ function focusField(id: string): void {
     ? field
     : firstControlIn(field)
   )?.focus();
+  requestAnimationFrame(() => {
+    field?.closest("[data-slot=field]")?.scrollIntoView({ block: "nearest" });
+  });
+}
+
+function isUnreadable(id: string): boolean {
+  const field = document.getElementById(id);
+  return field instanceof HTMLInputElement && field.validity.badInput;
 }
 
 function useFirstFocus({
@@ -171,6 +180,7 @@ export function FlowForm({
     values: { ...initialValuesOf(flow), ...kept.values },
   };
   const [tried, setTried] = useState(false);
+  const [unreadable, setUnreadable] = useState<FormValues>({});
   const formId = useId();
   const idOf = (input: string): string => `${formId}-${input}`;
   const textId = `${formId}:text`;
@@ -189,6 +199,20 @@ export function FlowForm({
 
   const launch = (): void => {
     setTried(true);
+    const unread = flow.inputs.filter(({ name }) => isUnreadable(idOf(name)));
+    setUnreadable(
+      Object.fromEntries(
+        unread.map(({ name }) => [
+          name,
+          messageOf("FLOW_FORM.UNREADABLE").text,
+        ]),
+      ),
+    );
+    const [firstUnread] = unread;
+    if (firstUnread !== undefined) {
+      focusField(idOf(firstUnread.name));
+      return;
+    }
     if (wrong !== undefined) {
       focusField(idOf(wrong.name));
       return;
@@ -262,9 +286,12 @@ export function FlowForm({
                 flow={flow}
                 repoId={chosen.repo?.id ?? null}
                 values={fill.values}
-                errors={tried ? { ...unmet, ...refused } : refused}
+                errors={
+                  tried ? { ...unmet, ...refused, ...unreadable } : refused
+                }
                 idOf={idOf}
                 onChange={(input, value) => {
+                  setUnreadable({});
                   change(flow.id, {
                     ...kept,
                     values: { ...kept.values, [input]: value },
