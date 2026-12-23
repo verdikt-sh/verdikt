@@ -139,13 +139,13 @@ it("titles a tab of a variant by its file and its variant, dotted with the varia
   const step = ".verdikt/runs/ship-1/pick";
   const variant: Pick<
     ChoiceVariant,
-    "kind" | "agent" | "minutes" | "score" | "why" | "flow" | "stepCount"
+    "kind" | "agent" | "durationMs" | "score" | "why" | "flow" | "stepCount"
   > = {
     kind: "skill",
     agent: "claude",
     flow: null,
     stepCount: null,
-    minutes: null,
+    durationMs: null,
     score: null,
     why: [],
   };

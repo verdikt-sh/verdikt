@@ -65,7 +65,7 @@ vi.mock("~/lib/host", async () => {
 
 const STEPS: StepsOfRun = {
   startedAt: "2026-12-18T10:15:00.000Z",
-  base: "origin/main",
+  source: { kind: "base", ref: "origin/main", commit: "c0ffee" },
   steps: [
     {
       agent: "claude",
@@ -304,7 +304,9 @@ it("lists every step, who started the run and from which base", async () => {
   await userEvent.click(await line());
 
   expect(
-    await screen.findByText("Started 45m ago by Alex (you) · base origin/main"),
+    await screen.findByText(
+      "Started 45m ago by Alex (you) · origin/main · c0ffee",
+    ),
   ).toBeVisible();
   const steps = await screen.findByRole("list", { name: "Steps" });
   const rows = within(steps).getAllByRole("listitem");
@@ -434,13 +436,26 @@ it("says a run is paused and resumes it", async () => {
   expect(host.resumeRun).toHaveBeenCalledExactlyOnceWith({ runId: "run-1" });
 });
 
-it("calls a run from the working tree a local version", async () => {
-  host.stepsOfRun.mockResolvedValue({ ...STEPS, base: null });
+it("says a run was launched from the working tree", async () => {
+  host.stepsOfRun.mockResolvedValue({
+    ...STEPS,
+    source: { kind: "working-tree" },
+  });
   renderLine();
   await userEvent.click(await line());
 
   expect(
-    await screen.findByText("Started 45m ago by Alex (you) · local version"),
+    await screen.findByText("Started 45m ago by Alex (you) · working tree"),
+  ).toBeVisible();
+});
+
+it("names no source for a run of a flow that comes from no repository", async () => {
+  host.stepsOfRun.mockResolvedValue({ ...STEPS, source: null });
+  renderLine();
+  await userEvent.click(await line());
+
+  expect(
+    await screen.findByText("Started 45m ago by Alex (you)"),
   ).toBeVisible();
 });
 
@@ -453,7 +468,7 @@ it("says the run was started by you when the author has no name of their own", a
   await userEvent.click(await line());
 
   expect(
-    await screen.findByText("Started 45m ago by you · base origin/main"),
+    await screen.findByText("Started 45m ago by you · origin/main · c0ffee"),
   ).toBeVisible();
 });
 
@@ -1221,7 +1236,7 @@ it("names no flow on a step that runs none", async () => {
 
 const CHILD_STEPS: StepsOfRun = {
   startedAt: "2026-12-18T10:59:00.000Z",
-  base: null,
+  source: null,
   steps: [
     {
       agent: "claude",

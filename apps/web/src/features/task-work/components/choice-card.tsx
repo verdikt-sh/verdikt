@@ -46,8 +46,6 @@ import { type VariantColour, variantColoursOf } from "~/lib/variant-colour";
 
 const DEFAULT_QUESTION = "Which one goes on?";
 
-const MINUTE_MS = 60_000;
-
 const SUMMARY_FILES = 3;
 
 const FILE: Noun = { one: "file", other: "files" };
@@ -79,9 +77,7 @@ function playedOf(
   budgetReached: boolean,
 ): string {
   const duration =
-    variant.minutes === null
-      ? null
-      : formatDuration(variant.minutes * MINUTE_MS);
+    variant.durationMs === null ? null : formatDuration(variant.durationMs);
   return [
     variant.flow === null
       ? STEP_KINDS[variant.kind]

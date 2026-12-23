@@ -250,7 +250,7 @@ describe("FlowRunViewService", () => {
 
     expect(steps).toMatchObject({
       startedAt: LAUNCHED.toISOString(),
-      base: null,
+      source: { kind: "working-tree" },
     });
     expect(
       steps.steps.map(({ id, status, session, max, stepRuns: played }) => ({
@@ -428,10 +428,11 @@ describe("FlowRunViewService", () => {
     ]);
   });
 
-  it("names the base a run was launched from, and none for the local version", () => {
-    const run = looped({ kind: "base", ref: "origin/main", commit: "c0ffee" });
-
-    expect(view.steps(run).base).toBe("origin/main");
+  it.each([
+    { kind: "base" as const, ref: "origin/main", commit: "c0ffee" },
+    { kind: "working-tree" as const },
+  ])("says where a run was launched from: $kind", (source) => {
+    expect(view.steps(looped(source)).source).toEqual(source);
   });
 
   describe("with outputs", () => {

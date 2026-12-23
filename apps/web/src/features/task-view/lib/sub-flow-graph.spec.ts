@@ -77,7 +77,7 @@ function flowStep(id: string, foreach: boolean): FlowRunStep {
 
 const frozen: StepsOfRun = {
   startedAt: "2026-12-21T10:00:00.000Z",
-  base: null,
+  source: null,
   steps: [stepOf("check", "tell"), stepOf("tell", null)],
 };
 

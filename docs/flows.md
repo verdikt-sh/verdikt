@@ -303,7 +303,7 @@ Parts keep every lane: each did a different piece of the work, and a later `merg
 
 The merge step checks each lane with `git merge-tree` against the task and the lanes merged before it, then merges them in the order of the file, with no agent: nothing is rewritten and it costs nothing. The task's branch, `HEAD` and index do not move: the merge lands in the task's worktree as uncommitted changes. The documents each lane wrote come back to the task folder in the same order; when two lanes wrote the same document, the first keeps its name and the next one's goes under `variants/<lane>/`. A lane that failed or was skipped is left out.
 
-When a lane changed the same lines as the task or a lane merged before it, git writes that lane with its conflict markers into the task's worktree, and an agent resolves them in a session of its own, with the model and effort `resolve:` gives, `sonnet` and `medium` unless the step says otherwise. Each time the agent's reply ends, the step checks the files again: once no marker is left, it goes on with the next lane. When markers are left, or the agent's session stops on an error, the step waits for you: **Resolve in a session** opens that session for you to finish the work and press `Next step`, and **Leave <lane> out** puts the task's files back as they were before that lane and goes on without it. `resolve: always` also has an agent review the whole merge, from the commit the lanes started from to now, even when no lane conflicted.
+When a lane changed the same lines as the task or a lane merged before it, git writes that lane with its conflict markers into the task's worktree, and an agent resolves them in a session of its own, titled `Resolve the conflicts of <lane>`, with the model and effort `resolve:` gives, `sonnet` and `medium` unless the step says otherwise. Each time the agent's reply ends, the step checks the files again: once no marker is left, it goes on with the next lane. When markers are left, or the agent's session stops on an error, the step waits for you: **Resolve in a session** opens that session for you to finish the work and press `Next step`, and **Leave <lane> out** puts the task's files back as they were before that lane and goes on without it. `resolve: always` also has an agent review the whole merge, from the commit the lanes started from to now, even when no lane conflicted.
 
 ```yaml
 - merge: all
@@ -326,7 +326,7 @@ Each next step starts a new session of the task, with a fresh conversation and i
 
 ## When a step fails
 
-A step that fails stops the flow: the step shows in red with its log, and the task shows `Step 2 failed` with **Retry** and **Skip**. Nothing goes on by itself: no step is retried, and there is no way to carry on past a failure without saying so.
+A step that fails stops the flow: the step shows in red with its log and, in the task view, the reason it could not go on, and the task shows `Step 2 failed` with **Retry** and **Skip**. Nothing goes on by itself: no step is retried, and there is no way to carry on past a failure without saying so.
 
 - **Retry** plays the step again, as the same step run and round. A script gets the same `VERDIKT_STEP_RUN_ID`, so it can tell it already ran and avoid acting twice.
 - **Skip** ends the step as skipped, with no outputs, and goes on to the step below it in the file; skipping the last step ends the run. A later step that reads an output of a skipped step does not start: the task shows `Step 4 needs the outputs of open-pr, which did not run`, with **Skip**.
@@ -404,7 +404,7 @@ steps:
     confirm: true # shows what it will run, and runs only once approved
 ```
 
-When the run reaches the step, it is suspended: the task shows the question and its fields in a banner above the flow strip, the sidebar counts the step among those that need you, and a notification says `Has a question` (behind **A session needs you** in the notification settings). A field is text unless it says `type: choice` with its `options:`; `required: true` keeps the buttons off until it is filled. The keys of `next:` are the buttons, and the one you pick is the step's answer, which chooses where the run goes; without `next:`, the step has one button, **Continue**, and the run goes on below. An `ask:` step takes only `id:`, `fields:`, `notify:`, `next:` and `max:`, and no field is named `outcome`.
+When the run reaches the step, it is suspended: the task shows the question and its fields in a banner above the flow strip, the sidebar counts the step among those that need you, and a notification says `Has a question` (behind **A session needs you** in the notification settings). A field is text unless it says `type: choice` with its `options:`; `required: true` marks the field with `*` and keeps the buttons off until it is filled; a button that is off says which fields to fill first. The keys of `next:` are the buttons, and the one you pick is the step's answer, which chooses where the run goes; without `next:`, the step has one button, **Continue**, and the run goes on below. An `ask:` step takes only `id:`, `fields:`, `notify:`, `next:` and `max:`, and no field is named `outcome`.
 
 The answer is recorded with the step run: a later step reads a field as `${{ steps.review.answer.reviewer }}` and the button picked as `${{ steps.review.answer.outcome }}`; a field left empty is not recorded. A step right after an `ask:` step has no conversation to go on from, so it cannot say `session: reuse` or `fork`.
 
@@ -441,7 +441,7 @@ steps:
 
 Who answers depends on the keys:
 
-- `ask:` alone: you pick, from a card that lists the variants.
+- `ask:` alone: you pick, from a card that lists the variants, each with the time its last start took.
 - `ask:` and `suggest:`: the judge's ranking orders the card, its first variant is preselected, and you confirm or pick another.
 - `answer:` alone: the judge picks and the run goes on without asking anyone. `answer:` takes no `ask:`, `suggest:` or `notify:`.
 
@@ -504,7 +504,7 @@ When a variant reaches its budget, it is stopped: its session is turned off, or 
 
 When a flow's `foreach:` list reads one of its inputs, the New task form shows that input as a table of variants, all checked, with **Add a variant**; only the checked ones are played, sent as a JSON list, and with every one unchecked the form says `Check at least one variant.` and **Launch** stays disabled. A variant typed in the new row counts as checked, with or without **Add**. The budget each variant gets shows once in the header, `each: 30 min, 400k tokens`, or in a `budget` column when they differ. A **Steps** card, from the file, says which step plays the variants below one after another, each from the same start.
 
-While the step runs, the run's step list shows `try · 3 variants` and `variant 2 of 3`, then one line for each variant with its skill, its model, its state and its time; a variant that ran opens its session. In the sidebar the step is one line, `try · 3 variants`, with each variant under it marked `done`, `working`, `queued`, `failed` or `budget reached`, then `kept` or `not kept` once the choice is made, when each gets the colour of its rank. A variant that failed or reached its budget carries the failed mark, and so does the line of its step; the variants beside it do not.
+In the run's step list, a click on a step opens its last round: the variant kept, the run that failed when the step failed, or else its last run. A `merge: all` step opens on the merge itself, not on the session that resolves its conflicts. While the step runs, the list shows `try · 3 variants` and `variant 2 of 3`, then one line for each variant with its skill, its model, its state and its time; a variant that ran opens its session. In the sidebar the step is one line, `try · 3 variants`, with each variant under it marked `done`, `working`, `queued`, `failed` or `budget reached`, then `kept` or `not kept` once the choice is made, when each gets the colour of its rank. A variant that failed or reached its budget carries the failed mark, and so does the line of its step; the variants beside it do not.
 
 A variant that was not kept opens a page of what is left of it: its worktree and its code are gone, but its artifacts stay as task documents under `variants/<slug>/` and its session stays, read only.
 

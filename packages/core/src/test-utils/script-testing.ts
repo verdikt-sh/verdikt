@@ -189,9 +189,15 @@ export async function seedFlowRun(
       id: runId,
       task_id: taskId,
       flow_name: "checked",
-      flow_ref: "checked",
+      flow_ref: JSON.stringify({
+        v: 1,
+        value: { level: "personal", repoPath: null, name: "checked" },
+      }),
       flow_source: null,
-      flow_snapshot: "{}",
+      flow_snapshot: JSON.stringify({
+        v: 1,
+        value: { name: "checked", argument: "", steps: [] },
+      }),
       status: "running",
       started_at: at,
       ended_at: null,

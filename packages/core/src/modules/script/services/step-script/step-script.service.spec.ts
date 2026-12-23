@@ -281,10 +281,21 @@ describe("StepScriptService", () => {
       String(range?.base),
     );
     expect(range?.base).not.toBe(taskRange.base);
+    expect(await view()).toMatchObject({
+      worktree: path.replace("/fake/home", "~"),
+      port: range?.base,
+    });
+
+    vi.spyOn(bed.module.get(FlowService), "playedInLane").mockResolvedValue(
+      true,
+    );
+    bed.processes.exit(FIRST_PID, { code: 0, signal: null, error: null });
+    await settled();
     await worktrees.removeLanes([laneId]);
     await vi.waitFor(async () => {
       await expect(ports.findLane(laneId)).resolves.toBeNull();
     });
+    expect(await view()).toMatchObject({ worktree: null, port: null });
   });
 
   it("runs the repository's trusted launch once in a lane, on the lane's port range, before the lane's first script", async () => {

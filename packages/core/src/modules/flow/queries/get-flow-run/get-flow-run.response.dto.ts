@@ -97,7 +97,7 @@ export type SuspensionResponseDto =
         agent: AgentName | null;
         flow: string | null;
         stepCount: number | null;
-        minutes: number | null;
+        durationMs: number | null;
         rank: number | null;
         score: number | null;
         why: string[];

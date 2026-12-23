@@ -66,16 +66,6 @@ const overrides = new ItemOverrideDomainService(
   new StepAgentDomainService(),
 );
 
-const MINUTE_MS = 60_000;
-
-function minutesOf(step: StepRunEntity): number | null {
-  return step.endedAt === null
-    ? null
-    : Math.ceil(
-        (step.endedAt.getTime() - step.startedAt.getTime()) / MINUTE_MS,
-      );
-}
-
 export interface VariantsOfInput {
   key: string | null;
   roundOf: (seq: number) => number;
@@ -312,7 +302,7 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
                       : null,
                 flow: flow?.ref.name ?? null,
                 stepCount: flow?.steps.length ?? null,
-                minutes: minutesOf(one),
+                durationMs: one.durationMs(),
                 outputs: one.outputs,
               },
             ],

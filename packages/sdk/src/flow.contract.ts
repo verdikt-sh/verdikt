@@ -206,7 +206,7 @@ export const stepWithRunsSchema = z.strictObject({
 
 export const stepsOfRunSchema = z.strictObject({
   startedAt: z.string(),
-  base: z.string().nullable(),
+  source: flowSourceSchema.nullable(),
   steps: z.array(stepWithRunsSchema),
 });
 

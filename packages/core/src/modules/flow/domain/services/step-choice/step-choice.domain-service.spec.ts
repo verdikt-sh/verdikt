@@ -13,7 +13,7 @@ const VARIANTS: Variant[] = [
     agent: "claude",
     flow: null,
     stepCount: null,
-    minutes: null,
+    durationMs: null,
     outputs: { plan: "plan-a.md" },
   },
   {
@@ -22,7 +22,7 @@ const VARIANTS: Variant[] = [
     agent: "claude",
     flow: null,
     stepCount: null,
-    minutes: null,
+    durationMs: null,
     outputs: { plan: "plan-b.md" },
   },
   {
@@ -31,7 +31,7 @@ const VARIANTS: Variant[] = [
     agent: "claude",
     flow: null,
     stepCount: null,
-    minutes: null,
+    durationMs: null,
     outputs: { plan: "plan-c.md" },
   },
 ];

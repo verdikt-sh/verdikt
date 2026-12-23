@@ -137,7 +137,7 @@ const variantSchema = z.strictObject({
   agent: agentNameSchema.nullable(),
   flow: z.string().nullable(),
   stepCount: z.number().int().nonnegative().nullable(),
-  minutes: z.number().int().nonnegative().nullable(),
+  durationMs: z.number().int().nonnegative().nullable(),
   rank: z.number().int().positive().nullable(),
   score: z.number().nullable(),
   why: z.array(z.string()),

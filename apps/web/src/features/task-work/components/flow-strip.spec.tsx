@@ -879,7 +879,7 @@ it("offers a plain Next step while the step's answer, and so the next step, is n
 
 const RESEARCH_ROUNDS: StepsOfRun = {
   startedAt: "2026-12-18T10:00:00.000Z",
-  base: "main",
+  source: null,
   steps: [
     {
       agent: "claude",
@@ -1201,11 +1201,13 @@ it("keeps the answer buttons off until every required field is filled, and shows
   });
 
   const send = await screen.findByRole("button", { name: "Continue" });
-  expect(screen.getByLabelText("scope")).toHaveAttribute(
-    "placeholder",
-    "scope",
-  );
-  expect(send).toBeDisabled();
+  const scope = screen.getByLabelText("scope");
+  expect(scope).toHaveAttribute("placeholder", "scope *");
+  expect(scope).toBeRequired();
+  expect(send).toHaveAttribute("aria-disabled", "true");
+  expect(send).toHaveAccessibleDescription("Fill in scope first.");
+  fireEvent.click(send);
+  expect(host.answerStep).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText("scope"), {
     target: { value: "auth" },
   });
@@ -1275,7 +1277,7 @@ const CHOICE = {
       kind: "skill",
       flow: null,
       stepCount: null,
-      minutes: 12,
+      durationMs: 720_000,
       rank: 1,
       score: 0.82,
       why: ["Smallest diff"],
@@ -1287,7 +1289,7 @@ const CHOICE = {
       kind: "skill",
       flow: null,
       stepCount: null,
-      minutes: null,
+      durationMs: null,
       rank: 2,
       score: 0.4,
       why: [],
@@ -1411,7 +1413,7 @@ it("names the agent that played each skill variant of a choose: step, and none f
       ...CHOICE,
       variants: [
         { ...careful, agent: "codex" },
-        { ...fast, kind: "script", agent: null, minutes: 3 },
+        { ...fast, kind: "script", agent: null, durationMs: 180_000 },
       ],
     }),
     seq: 1,
@@ -1436,7 +1438,7 @@ it("names the sub-flow and its step count of each flow variant of a choose: step
           agent: null,
           flow: "ship-careful",
           stepCount: 4,
-          minutes: 19,
+          durationMs: 1_140_000,
         },
         { ...fast, kind: "flow", agent: null, flow: "ship-fast" },
       ],
@@ -1938,7 +1940,7 @@ it("says in the steps of the run what the sub-flow of a step waits for", async (
   host.run.mockResolvedValue(runAt({ stepIndex: 0 }));
   host.stepsOfRun.mockResolvedValue({
     startedAt: "2026-12-18T10:00:00.000Z",
-    base: null,
+    source: null,
     steps: [
       {
         agent: null,

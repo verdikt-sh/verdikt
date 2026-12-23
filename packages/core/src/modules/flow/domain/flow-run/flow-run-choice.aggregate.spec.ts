@@ -137,6 +137,60 @@ describe("FlowRunAggregate, a choose step that asks a person", () => {
     expect(choice?.reasons).toEqual(["Shorter."]);
   });
 
+  it("times each variant to the millisecond, from its last start", () => {
+    const run = launched(PLAN, PICK, SHIP);
+    const ended = ({
+      seq,
+      status,
+      at,
+    }: {
+      seq: number;
+      status: "success" | "failed";
+      at: string;
+    }) =>
+      run.scriptEnded({
+        seq,
+        status,
+        outputs: status === "success" ? { plan: `plan-${String(seq)}.md` } : {},
+        nextSessionId: null,
+        at: new Date(at),
+      });
+    ended({ seq: 1, status: "success", at: "2026-12-01T10:00:42.500Z" });
+    ended({ seq: 2, status: "failed", at: "2026-12-01T10:05:00.000Z" });
+    run.rerun({
+      seq: 2,
+      sessionId: null,
+      at: new Date("2026-12-01T11:00:00.000Z"),
+    });
+    ended({ seq: 2, status: "success", at: "2026-12-01T11:01:30.000Z" });
+
+    expect(
+      run
+        .choiceAt(3)
+        ?.variants.map(({ label, durationMs }) => [label, durationMs]),
+    ).toEqual([
+      ["A", 42_500],
+      ["B", 90_000],
+    ]);
+  });
+
+  it("times a variant at zero when the clock stepped back while it ran", () => {
+    const run = launched(PLAN, PICK, SHIP);
+    for (const seq of [1, 2]) {
+      run.scriptEnded({
+        seq,
+        status: "success",
+        outputs: { plan: `plan-${String(seq)}.md` },
+        nextSessionId: null,
+        at: new Date("2026-12-01T09:59:00.000Z"),
+      });
+    }
+
+    expect(
+      run.choiceAt(3)?.variants.map(({ durationMs }) => durationMs),
+    ).toEqual([0, 0]);
+  });
+
   it("names the agent of each variant a skill step played, and none for a script's", () => {
     const draft: SnapshotStep = {
       kind: "skill",

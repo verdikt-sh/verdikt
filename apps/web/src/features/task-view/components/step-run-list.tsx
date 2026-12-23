@@ -1,12 +1,13 @@
 import type {
   StepWithRuns,
   StepsOfRun,
+  StepTarget,
   SubFlowRun,
   TaskRunStep,
 } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
 import { Lock, SquareTerminal } from "lucide-react";
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import { OutputChips } from "~/components/app-shell/output-chips";
 import { RunGlyph } from "~/components/run-glyph";
@@ -17,10 +18,12 @@ import { agentLabel } from "~/lib/agent";
 import { cn } from "~/lib/cn";
 import { formatCount } from "~/lib/format";
 import { messageText } from "~/lib/message-text";
+import { openedRunOf } from "~/lib/opened-run";
 import { type OutputChipEntry, stepOutputsOf } from "~/lib/output-chips";
 import { failureClass, statusLook } from "~/lib/run-status";
 import { stepLink } from "~/lib/step-link";
 import {
+  failureOf,
   stepLabel,
   subFlowAt,
   type StepRunLine,
@@ -50,9 +53,22 @@ const INDENT = {
   sub: { row: "pl-14", label: "w-36" },
 } as const;
 
-function FailureLine({ failure }: { failure: string | null }) {
+function FailureLine({
+  failure,
+  indent = "run",
+}: {
+  failure: string | null;
+  indent?: keyof typeof INDENT;
+}) {
   return failure === null ? null : (
-    <p className="py-1.5 pr-3 pl-9 text-detail text-destructive">{failure}</p>
+    <p
+      className={cn(
+        "py-1.5 pr-3 text-detail text-destructive",
+        INDENT[indent].row,
+      )}
+    >
+      {failure}
+    </p>
   );
 }
 
@@ -184,9 +200,38 @@ function SubSteps({
             now={now}
             indent="sub"
           />
+          <FailureLine failure={failureOf(step)} indent="sub" />
         </li>
       ))}
     </ul>
+  );
+}
+
+function StepHead({
+  taskId,
+  target,
+  current,
+  children,
+}: {
+  taskId: string;
+  target: StepTarget | null;
+  current: boolean;
+  children: ReactNode;
+}) {
+  const className =
+    "flex h-10 items-center gap-3 px-3 text-item data-current:bg-muted";
+  return target === null ? (
+    <div data-current={current || undefined} className={className}>
+      {children}
+    </div>
+  ) : (
+    <Link
+      {...stepLink(taskId, target)}
+      data-current={current || undefined}
+      className={cn(className, "hover:bg-accent/50")}
+    >
+      {children}
+    </Link>
   );
 }
 
@@ -211,9 +256,10 @@ function StepRow({
   const flowName = subs.find((sub) => sub !== null)?.flowName ?? null;
   return (
     <li data-step={line.id} className="border-t first:border-t-0">
-      <div
-        data-current={current || undefined}
-        className="flex h-10 items-center gap-3 px-3 text-item data-current:bg-muted"
+      <StepHead
+        taskId={taskId}
+        target={step === undefined ? null : openedRunOf(step)}
+        current={current}
       >
         <span className="w-4 shrink-0 text-right text-detail-muted tabular-nums">
           {formatCount(line.index + 1)}
@@ -239,7 +285,7 @@ function StepRow({
         <span className="w-12 shrink-0 text-right text-detail-muted tabular-nums">
           {ageText(line, now)}
         </span>
-      </div>
+      </StepHead>
       {line.listsRuns
         ? line.stepRuns.map((stepRun) => (
             <Fragment key={stepRun.seq}>

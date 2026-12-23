@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { PortService } from "@repo/core/modules/port/port.service";
 import {
   SCRIPT_DISK_PORT,
@@ -25,6 +26,11 @@ export interface WatchStepScriptInput extends StepScriptInput {
   after: number;
 }
 
+interface ScriptPlace {
+  path: string | null;
+  port: number | null;
+}
+
 @Injectable()
 export class StepScriptViewService {
   public constructor(
@@ -34,6 +40,7 @@ export class StepScriptViewService {
     private readonly worktrees: WorktreeService,
     private readonly ports: PortService,
     private readonly watch: ScriptWatchService,
+    private readonly flows: FlowService,
   ) {}
 
   public async view(
@@ -85,14 +92,31 @@ export class StepScriptViewService {
     }
   }
 
+  private async placeOf(run: StepScriptRunAggregate): Promise<ScriptPlace> {
+    const { taskId, runId, seq } = run;
+    const lane = await this.worktrees.laneAt({ taskId, runId, seq });
+    if (lane !== null) {
+      const range = await this.ports.findLane(lane.laneId);
+      return { path: lane.path, port: range?.base ?? null };
+    }
+    if (
+      run.status !== "running" &&
+      (await this.flows.playedInLane({ runId, seq }))
+    ) {
+      return { path: null, port: null };
+    }
+    const [place, range] = await Promise.all([
+      this.worktrees.placeOf(taskId),
+      this.ports.find(taskId),
+    ]);
+    return { path: place?.path ?? null, port: range?.base ?? null };
+  }
+
   private async viewOf(
     run: StepScriptRunAggregate,
     cursor: number,
   ): Promise<StepScriptRunResponseDto> {
-    const [place, port] = await Promise.all([
-      this.worktrees.placeOf(run.taskId),
-      this.ports.find(run.taskId),
-    ]);
+    const { path, port } = await this.placeOf(run);
     const live = this.watch.lines(run.id, cursor);
     const log =
       live === null
@@ -118,8 +142,8 @@ export class StepScriptViewService {
       diff: run.diff,
       startedAt: run.startedAt.toISOString(),
       endedAt: run.endedAt?.toISOString() ?? null,
-      worktree: place === null ? null : this.disk.shown(place.path),
-      port: port?.base ?? null,
+      worktree: path === null ? null : this.disk.shown(path),
+      port,
     };
   }
 }

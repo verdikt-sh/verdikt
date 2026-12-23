@@ -31,6 +31,12 @@ import { leftVariantAt, mergeAt, variantPartAt } from "~/lib/step-runs";
 type ScriptStep = Extract<FlowRunStep, { kind: "script" }>;
 type SubFlowStep = Extract<FlowRunStep, { kind: "flow" }>;
 
+const SUSPENDED_MESSAGES = {
+  ask: "FLOW_STEP.ASKS",
+  approval: "FLOW_STEP.AWAITS_APPROVAL",
+  choice: "FLOW_STEP.CHOOSES",
+} as const satisfies Record<Suspension["kind"], string>;
+
 function headOf(step: StepScriptRun): string | null {
   if (step.worktree === null) {
     return null;
@@ -269,9 +275,7 @@ function suspendedMessageOf(suspension: Suspension | null): string {
   if (suspension === null) {
     return MESSAGES["FLOW_STEP.ASKED"].text;
   }
-  return suspension.kind === "ask"
-    ? MESSAGES["FLOW_STEP.ASKS"].text
-    : MESSAGES["FLOW_STEP.AWAITS_APPROVAL"].text;
+  return MESSAGES[SUSPENDED_MESSAGES[suspension.kind]].text;
 }
 
 function subFlowMessageOf(step: SubFlowStep): string {

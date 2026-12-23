@@ -444,6 +444,49 @@ describe("RunAgainDomainService, another A/B", () => {
     });
   });
 
+  it("keeps the result of a variant played again with the time of its last start", () => {
+    const previous = FlowRunAggregate.start({
+      id: "run-1",
+      taskId: "task-1",
+      parent: null,
+      sessionId: null,
+      ref: { level: "project", repoPath: "/code/platform", name: "ship" },
+      source: { kind: "working-tree" },
+      snapshot: FIRST,
+      at: LAUNCHED,
+    });
+    const lastStart = new Date("2026-12-01T11:00:00.000Z");
+    const ends = (
+      seq: number,
+      { status, at = ENDED }: { status: "success" | "failed"; at?: Date },
+    ) =>
+      previous.scriptEnded({
+        seq,
+        status,
+        outputs: {},
+        nextSessionId: null,
+        at,
+      });
+    ends(0, { status: "success" });
+    ends(2, { status: "success" });
+    ends(3, { status: "failed" });
+    previous.rerun({ seq: 3, sessionId: null, at: lastStart });
+    ends(3, { status: "success", at: new Date("2026-12-01T11:01:00.000Z") });
+
+    const plan = service.ab(previous, {
+      next: FIRST,
+      from: "plan",
+      variants: [
+        { value: "B", checked: false },
+        { value: "C", checked: true },
+      ],
+    });
+
+    expect(plan.start.keptResults?.items).toEqual([
+      expect.objectContaining({ from: "run-1/3", startedAt: lastStart }),
+    ]);
+  });
+
   it("keeps an unchecked variant that ran, even when a checked one has the same value", () => {
     const plan = service.ab(ranThrough(FIRST), {
       next: FIRST,

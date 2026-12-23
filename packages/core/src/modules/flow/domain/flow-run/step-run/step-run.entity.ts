@@ -311,6 +311,12 @@ export class StepRunEntity extends Entity<StepRunProps> {
     return this.rerunAt ?? this.startedAt;
   }
 
+  public durationMs(): number | null {
+    return this.endedAt === null
+      ? null
+      : Math.max(0, this.endedAt.getTime() - this.lastStartedAt.getTime());
+  }
+
   public rerunAfter(at: Date): boolean {
     return this.lastStartedAt.getTime() > at.getTime();
   }

@@ -92,7 +92,7 @@ function script(seq: number, exitCode: number | null): StepScriptRunRow {
 
 const LOOPED: StepsOfRun = {
   startedAt: "2026-12-18T10:00:00.000Z",
-  base: "origin/main",
+  source: { kind: "base", ref: "origin/main", commit: "c0ffee" },
   steps: [
     row({
       id: "plan",
@@ -328,7 +328,7 @@ function tried(variants: NonNullable<StepRun["variants"]>): StepsOfRun {
   const played = variants.filter((one) => one.seq !== null);
   return {
     startedAt: "2026-12-18T10:00:00.000Z",
-    base: "origin/main",
+    source: { kind: "base", ref: "origin/main", commit: "c0ffee" },
     steps: [
       row({
         id: "try",
@@ -463,6 +463,57 @@ describe("stepLines, a step of variants", () => {
       "bg-variant-2",
     ]);
     expect(shownLines(LOOPED, [])[0]?.variants).toBeNull();
+  });
+
+  it("lists the variants of the last round once the step was played again", () => {
+    const first = tried([
+      variant({
+        label: "careful",
+        rank: 1,
+        status: "success",
+        seq: 1,
+        kept: "kept",
+      }),
+    ]).steps[0];
+    const second = tried([
+      variant({ label: "careful", rank: 1, status: "failed", seq: 3 }),
+      variant({ label: "terse", rank: 2, status: "running", seq: 4 }),
+    ]).steps[0];
+    const [line] = shownLines(
+      {
+        startedAt: "2026-12-18T10:00:00.000Z",
+        source: null,
+        steps: [
+          row({
+            id: "try",
+            status: "running",
+            stepRuns: [
+              ...(first?.stepRuns ?? []).map((stepRun) => ({
+                ...stepRun,
+                join: "winner" as const,
+                keepFailure: "the merge conflicts",
+              })),
+              ...(second?.stepRuns ?? []).map((stepRun) => ({
+                ...stepRun,
+                round: 1,
+                join: "all" as const,
+              })),
+            ],
+          }),
+        ],
+      },
+      [],
+    );
+
+    expect(line).toMatchObject({
+      pill: "2 parts",
+      state: "part 2 of 2",
+      keepFailure: null,
+    });
+    expect(line?.variants?.map(({ look }) => look?.label)).toEqual([
+      "Failed",
+      "Working",
+    ]);
   });
 
   it("says budget reached for a variant stopped at its budget, with its declared limit and never a count of tokens used", () => {

@@ -43,7 +43,7 @@ function stepRun(seq: number, more: Partial<StepRun>): StepRun {
 function stepsWith(...stepRuns: StepRun[]): StepsOfRun {
   return {
     startedAt: "2026-12-18T10:00:00.000Z",
-    base: "main",
+    source: null,
     steps: [
       {
         id: "parts",
