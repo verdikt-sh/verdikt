@@ -600,6 +600,7 @@ describe("the flow routes", () => {
     });
     expect(read?.run.parent).toEqual({
       runId,
+      seq: 1,
       flowName: "release",
       stepId: "final",
       stepIndex: 1,

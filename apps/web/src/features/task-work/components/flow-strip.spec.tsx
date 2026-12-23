@@ -2669,6 +2669,7 @@ it("heads a sub-step with its parent flow and flow: step, and counts both", asyn
     flowName: "final",
     parent: {
       runId: "run-parent",
+      seq: 3,
       flowName: "ship-compare",
       stepId: "final",
       stepIndex: 3,
@@ -2680,6 +2681,41 @@ it("heads a sub-step with its parent flow and flow: step, and counts both", asyn
   const strip = await screen.findByRole("region", { name: "Flow" });
   expect(strip).toHaveTextContent("/ship-compare › final › implement");
   expect(strip).toHaveTextContent("Step 4 of 4 · sub-step 2 of 3");
+});
+
+it("offers Retry and Skip of the step above on the sub-step of a sub-flow that failed its last variant", async () => {
+  host.runStep.mockImplementation((input: unknown) => {
+    const { runId } = input as { runId: string };
+    return Promise.resolve({
+      run:
+        runId === "run-parent"
+          ? { ...heldScriptRun({ stop: { kind: "failed" } }), runId, seq: 2 }
+          : {
+              ...heldScriptRun({ status: "failed" }),
+              parent: {
+                runId: "run-parent",
+                seq: 2,
+                flowName: "ship-compare",
+                stepId: "try",
+                stepIndex: 1,
+                stepCount: 3,
+              },
+            },
+      seq: 1,
+      taskId: TASK_ID,
+    });
+  });
+  host.rerunStep.mockResolvedValue({ target: null });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  expect(await screen.findByRole("button", { name: "Skip" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  await vi.waitFor(() => {
+    expect(host.rerunStep).toHaveBeenCalledExactlyOnceWith({
+      runId: "run-parent",
+      seq: 2,
+    });
+  });
 });
 
 it("shows no sub-step heading on a top-level step", async () => {

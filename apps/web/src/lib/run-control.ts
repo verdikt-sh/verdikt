@@ -18,7 +18,7 @@ export type RestartPlan = {
   confirm: string;
 };
 
-function isOver(status: RunStatus): boolean {
+export function isOver(status: RunStatus): boolean {
   return statusLook(status).over;
 }
 

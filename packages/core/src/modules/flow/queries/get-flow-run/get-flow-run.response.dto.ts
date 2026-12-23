@@ -155,6 +155,7 @@ export interface SkipTargetResponseDto {
 
 export interface RunParentResponseDto {
   runId: string;
+  seq: number;
   flowName: string;
   stepId: string;
   stepIndex: number;

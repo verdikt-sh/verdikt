@@ -205,6 +205,7 @@ export interface SkipTargetView {
 
 export interface RunParentView {
   runId: string;
+  seq: number;
   flowName: string;
   stepId: string;
   stepIndex: number;

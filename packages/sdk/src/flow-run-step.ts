@@ -343,6 +343,7 @@ export const subFlowRunSchema = z.strictObject({
 
 export const runParentSchema = z.strictObject({
   runId: z.string(),
+  seq: z.number().int().nonnegative(),
   flowName: z.string(),
   stepId: z.string(),
   stepIndex: z.number().int().nonnegative(),

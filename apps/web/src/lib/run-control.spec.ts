@@ -74,6 +74,7 @@ describe("the controls of a run", () => {
       status: "success",
       parent: {
         runId: "run-0",
+        seq: 0,
         flowName: "ship",
         stepId: "final",
         stepIndex: 1,

@@ -1322,6 +1322,7 @@ describe("FlowRunViewService, a flow: step", () => {
 
     expect(view.of(child, { seq: 0, parent: run }).parent).toEqual({
       runId: "run-1",
+      seq: 1,
       flowName: "ship",
       stepId: "final",
       stepIndex: 1,

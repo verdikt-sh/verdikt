@@ -80,6 +80,7 @@ export function toTaskRunStep(step: TaskRunStepResponseDto): TaskRunStep {
 export function toRunParent(parent: RunParentResponseDto): RunParent {
   return {
     runId: parent.runId,
+    seq: parent.seq,
     flowName: parent.flowName,
     stepId: parent.stepId,
     stepIndex: parent.stepIndex,

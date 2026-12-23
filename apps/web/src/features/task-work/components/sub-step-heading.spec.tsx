@@ -9,6 +9,7 @@ import {
 
 const PARENT = {
   runId: "run-parent",
+  seq: 3,
   flowName: "ship-compare",
   stepId: "final",
   stepIndex: 3,
