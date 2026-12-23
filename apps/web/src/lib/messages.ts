@@ -347,7 +347,7 @@ const EXCEPTION_MESSAGES = {
   },
   "FLOW.NAME_TAKEN": {
     text: "A flow already has this name here",
-    detail: "Pick another name, or save it in the other place.",
+    detail: "Pick another name, or save it elsewhere.",
   },
   "FLOW_RUN.UNREADABLE": {
     text: "This flow run cannot be read",

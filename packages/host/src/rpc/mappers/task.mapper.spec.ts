@@ -244,7 +244,12 @@ it("passes the first session's choices into the command, and its sessions out wi
       ],
       repoName: "platform",
       branch: null,
-      worktree: { status: "ready", path: "/repos/platform", failure: null },
+      worktree: {
+        kind: "worktree",
+        status: "ready",
+        path: "/repos/platform",
+        failure: null,
+      },
       state: "on",
     }).sessions,
   ).toEqual([

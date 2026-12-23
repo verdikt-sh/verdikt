@@ -1,11 +1,15 @@
 import type {
   ChangedStep,
+  ClaudeModels,
+  CreatedTask,
   FlowChanges,
   FlowChangesRead,
   FlowComparison,
   FlowDetail,
   OpenInList,
+  Preferences,
 } from "@repo/sdk";
+import type { ChangeFlowInput } from "@repo/sdk/task";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -15,7 +19,7 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -31,6 +35,7 @@ import { FlowEditContainer } from "~/features/flows/flow-edit.container";
 const host = vi.hoisted(() => ({
   get: vi.fn<(input: { id: string }) => Promise<FlowDetail | null>>(),
   changes: vi.fn<(input: { id: string }) => Promise<FlowChangesRead>>(),
+  changeFlow: vi.fn<(input: ChangeFlowInput) => Promise<CreatedTask>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -40,6 +45,9 @@ vi.mock("~/lib/host", async () => {
       get: (input) => host.get(input),
       changes: (input) => host.changes(input),
     },
+    task: { changeFlow: (input) => host.changeFlow(input) },
+    preference: { get: () => Promise.resolve(PREFERENCES) },
+    claudeCode: { models: () => Promise.resolve(MODELS) },
     openIn: { list: () => Promise.resolve(OPEN_IN) },
   });
 });
@@ -47,6 +55,44 @@ vi.mock("~/lib/host", async () => {
 const OPEN_IN: OpenInList = {
   items: [{ id: "zed", kind: "editor", name: "Zed", hidden: false }],
   detected: true,
+};
+
+const PREFERENCES: Preferences = {
+  theme: "system",
+  firstLaunch: "done",
+  lastRepo: null,
+  model: "opus",
+  effort: "high",
+  permissionMode: "own",
+  fastMode: false,
+  notifyReplyFinished: true,
+  notifyNeedsYou: true,
+  notifyComments: true,
+  notifyStorage: true,
+  notificationSound: true,
+  reportWriter: "claude",
+  reportPostsWithGh: true,
+  reportAttachesActions: true,
+  currentOrganisation: null,
+};
+
+const MODELS: ClaudeModels = {
+  source: "aliases",
+  hooksOff: false,
+  models: [
+    {
+      value: "opus",
+      displayName: "Opus",
+      description: null,
+      effortLevels: ["low", "medium", "high"],
+      supportsFastMode: false,
+      isDefault: true,
+      disabled: false,
+      version: null,
+      older: false,
+      resolvedModel: null,
+    },
+  ],
 };
 
 const ROOT = "/code/platform";
@@ -440,4 +486,57 @@ it("shows the local changes of a flow as a graph against its base, and as a text
   expect(
     within(section).queryByLabelText("What changed"),
   ).not.toBeInTheDocument();
+});
+
+it("asks Claude to change a project flow in a new task on the checkout, and opens its session", async () => {
+  host.changeFlow.mockResolvedValue({
+    id: "t1",
+    sessionId: "s1",
+  } as unknown as CreatedTask);
+  const view = renderAt(editOf(SHIP_ID));
+
+  const field = await screen.findByLabelText("What to change in /ship");
+  const ask = screen.getByRole("button", { name: "Ask Claude" });
+  expect(ask).toBeDisabled();
+  await userEvent.type(field, "Add a judge step after review");
+  await vi.waitFor(() => {
+    expect(ask).toBeEnabled();
+  });
+  await userEvent.click(ask);
+
+  expect(host.changeFlow).toHaveBeenCalledWith(
+    expect.objectContaining({
+      flowId: SHIP_ID,
+      request: "Add a judge step after review",
+      orgId: null,
+      session: expect.objectContaining({ model: "opus", effort: "high" }),
+    }),
+  );
+  const [input] = host.changeFlow.mock.calls[0] ?? [];
+  await vi.waitFor(() => {
+    expect(view.pathname()).toBe(
+      `/tasks/${input?.id ?? ""}/sessions/${input?.session.id ?? ""}`,
+    );
+  });
+});
+
+it("asks for one change when the button is clicked twice at once", async () => {
+  host.changeFlow.mockReturnValue(new Promise(() => undefined));
+  renderAt(editOf(SHIP_ID));
+  const field = await screen.findByLabelText("What to change in /ship");
+  const ask = screen.getByRole("button", { name: "Ask Claude" });
+  await userEvent.type(field, "Add a judge step");
+  await vi.waitFor(() => {
+    expect(ask).toBeEnabled();
+  });
+
+  act(() => {
+    ask.click();
+    ask.click();
+  });
+
+  await vi.waitFor(() => {
+    expect(host.changeFlow).toHaveBeenCalled();
+  });
+  expect(host.changeFlow).toHaveBeenCalledTimes(1);
 });

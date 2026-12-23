@@ -110,6 +110,7 @@ const A_FEW_SECONDS_MS = 5000;
 const TURN_ON = { sessionId: SESSION_ID, state: "on" };
 
 const READY = {
+  kind: "worktree" as const,
   status: "ready" as const,
   path: "/Users/me/Verdikt/worktrees/platform/fix-the-login",
   failure: null,
@@ -414,7 +415,14 @@ it("shows the session's terminal once launch passed", async () => {
 it("says the worktree is being created, and shows no terminal", async () => {
   openSession({
     tasks: [
-      task({ worktree: { status: "creating", path: null, failure: null } }),
+      task({
+        worktree: {
+          kind: "worktree",
+          status: "creating",
+          path: null,
+          failure: null,
+        },
+      }),
     ],
   });
 

@@ -76,7 +76,12 @@ function task([id, title]: [string, string], sessions: Session[] = []): Task {
     sessions,
     repoName: id === "t1" ? "platform" : "billing",
     branch: null,
-    worktree: { status: "ready", path: "/repos/platform", failure: null },
+    worktree: {
+      kind: "worktree",
+      status: "ready",
+      path: "/repos/platform",
+      failure: null,
+    },
     state: "on",
   };
 }
@@ -514,7 +519,12 @@ it("lists Mark as unread greyed when the session on screen already shows as unre
 it("leaves Archive… out while the task's worktree is being created", () => {
   const creating: Task = {
     ...task(["t1", "Rate limiting on the public API"]),
-    worktree: { status: "creating", path: null, failure: null },
+    worktree: {
+      kind: "worktree",
+      status: "creating",
+      path: null,
+      failure: null,
+    },
   };
 
   expect(

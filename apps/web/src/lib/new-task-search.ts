@@ -4,12 +4,22 @@ import {
   stripSearchParams,
 } from "@tanstack/react-router";
 
-export type NewTaskSearch = { flow: string; pick: string; from: LaunchFrom };
+export type NewTaskSearch = {
+  flow: string;
+  pick: string;
+  from: LaunchFrom;
+  repo: string;
+};
 
 export const NO_FLOW = "none";
 
 export const newTaskSearchMiddlewares = [
-  stripSearchParams<NewTaskSearch>({ flow: "", pick: "", from: "base" }),
+  stripSearchParams<NewTaskSearch>({
+    flow: "",
+    pick: "",
+    from: "base",
+    repo: "",
+  }),
 ];
 
 function textOf(value: unknown): string {
@@ -23,5 +33,6 @@ export function validateNewTaskSearch(
     flow: textOf(search.flow),
     pick: textOf(search.pick),
     from: search.from === "local" ? "local" : "base",
+    repo: textOf(search.repo),
   };
 }

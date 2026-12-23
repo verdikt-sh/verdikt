@@ -539,7 +539,12 @@ it("opens the task instead once I picked it up", async () => {
       sessions: [],
       repoName: "platform",
       branch: null,
-      worktree: { status: "ready", path: "/w", failure: null },
+      worktree: {
+        kind: "worktree",
+        status: "ready",
+        path: "/w",
+        failure: null,
+      },
       state: "on",
     },
   ];

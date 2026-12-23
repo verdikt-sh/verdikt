@@ -122,6 +122,7 @@ const TASK: Task = {
   repoName: "platform",
   branch: BRANCH,
   worktree: {
+    kind: "worktree",
     status: "ready",
     path: "/Users/someone/worktrees/fix-the-login",
     failure: null,

@@ -14,9 +14,10 @@ import { sendKeys, shortcut } from "./key-events.js";
 
 export { fakeClaude } from "./fake-claude.js";
 
-export const NEW_TASK_URL = /\/new-task(?:\?flow=none)?$/u;
+export const NEW_TASK_URL =
+  /\/new-task(?:\?flow=none(?:&repo=[0-9a-f-]{36})?)?$/u;
 
-export const NO_FLOW_URL = /\/new-task\?flow=none$/u;
+export const NO_FLOW_URL = /\/new-task\?flow=none(?:&repo=[0-9a-f-]{36})?$/u;
 
 const SESSION_URL =
   /\/tasks\/([0-9a-f-]{36})\/sessions\/([0-9a-f-]{36})(?:\?.*)?$/u;

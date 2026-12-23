@@ -5,6 +5,7 @@ export const repoSchema = z.strictObject({
   id: z.uuid(),
   name: z.string(),
   firstName: z.string(),
+  root: z.string(),
 });
 
 export const repoListSchema = z.strictObject({

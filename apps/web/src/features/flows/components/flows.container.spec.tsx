@@ -1,15 +1,12 @@
 import type {
   ClaudeModels,
-  CreatedTask,
   FlowDetail,
   FlowEntry,
   FlowGroups,
   FlowOpened,
   LocalDiscarded,
   OpenInList,
-  Preferences,
 } from "@repo/sdk";
-import type { ChangeFlowInput } from "@repo/sdk/task";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -19,7 +16,7 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -38,7 +35,6 @@ const host = vi.hoisted(() => ({
   open: vi.fn<(input: { id: string }) => Promise<FlowOpened>>(),
   refresh: vi.fn<() => Promise<null>>(),
   discardLocal: vi.fn<(input: { id: string }) => Promise<LocalDiscarded>>(),
-  changeFlow: vi.fn<(input: ChangeFlowInput) => Promise<CreatedTask>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -50,8 +46,6 @@ vi.mock("~/lib/host", async () => {
       open: (input) => host.open(input),
       discardLocal: (input) => host.discardLocal(input),
     },
-    task: { changeFlow: (input) => host.changeFlow(input) },
-    preference: { get: () => Promise.resolve(PREFERENCES) },
     claudeCode: { models: () => Promise.resolve(MODELS) },
     openIn: { list: () => Promise.resolve(OPEN_IN) },
     organisationPlugin: { refresh: () => host.refresh() },
@@ -64,25 +58,6 @@ const OPEN_IN: OpenInList = {
     { id: "finder", kind: "finder", name: "Finder", hidden: false },
   ],
   detected: true,
-};
-
-const PREFERENCES: Preferences = {
-  theme: "system",
-  firstLaunch: "done",
-  lastRepo: null,
-  model: "opus",
-  effort: "high",
-  permissionMode: "own",
-  fastMode: false,
-  notifyReplyFinished: true,
-  notifyNeedsYou: true,
-  notifyComments: true,
-  notifyStorage: true,
-  notificationSound: true,
-  reportWriter: "claude",
-  reportPostsWithGh: true,
-  reportAttachesActions: true,
-  currentOrganisation: null,
 };
 
 const MODELS: ClaudeModels = {
@@ -548,14 +523,12 @@ it("shows a flow read-only: breadcrumb, name, description, place, defaults and s
   expect(
     await screen.findByRole("button", { name: "Open in Zed" }),
   ).toBeVisible();
-  expect(screen.getAllByRole("textbox")).toEqual([
-    screen.getByLabelText("What to change in /ship"),
-  ]);
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   expect(
     within(screen.getByRole("main", { name: "Flow" }))
       .getAllByRole("button")
       .map((button) => button.textContent),
-  ).toEqual(["Open in Zed", "Ask Claude"]);
+  ).toEqual(["Open in Zed"]);
 });
 
 it("lists the inputs a flow asks at launch, with their types and whether each is required, optional or has a default", async () => {
@@ -737,9 +710,6 @@ it("shows the local changes of a flow beside its base: the files that differ, th
   const files = within(section).getByRole("group", { name: "Files" });
   expect(files).toHaveTextContent(".verdikt/flows/ship.yaml+1 −1");
   expect(files).toHaveTextContent("scripts/judge.shnew");
-  expect(screen.getByText("origin/main · a1b2c3d")).toHaveTextContent(
-    /^origin\/main · a1b2c3d · local changes in 2 files$/u,
-  );
 
   await userEvent.click(within(files).getByRole("button", { name: /judge/ }));
   expect(section).toHaveTextContent("scripts/judge.sh has no text to show.");
@@ -786,57 +756,16 @@ it("shows no local changes for a flow its working tree does not change", async (
   ).not.toBeInTheDocument();
 });
 
-it("asks Claude to change a project flow in a new task on the checkout, and opens its session", async () => {
-  host.changeFlow.mockResolvedValue({
-    id: "t1",
-    sessionId: "s1",
-  } as unknown as CreatedTask);
-  const view = renderAt(detailOf(SHIP_ID));
-
-  const field = await screen.findByLabelText("What to change in /ship");
-  const ask = screen.getByRole("button", { name: "Ask Claude" });
-  expect(ask).toBeDisabled();
-  await userEvent.type(field, "Add a judge step after review");
-  await vi.waitFor(() => {
-    expect(ask).toBeEnabled();
-  });
-  await userEvent.click(ask);
-
-  expect(host.changeFlow).toHaveBeenCalledWith(
-    expect.objectContaining({
-      flowId: SHIP_ID,
-      request: "Add a judge step after review",
-      orgId: null,
-      session: expect.objectContaining({ model: "opus", effort: "high" }),
-    }),
-  );
-  const [input] = host.changeFlow.mock.calls[0] ?? [];
-  await vi.waitFor(() => {
-    expect(view.pathname()).toBe(
-      `/tasks/${input?.id ?? ""}/sessions/${input?.session.id ?? ""}`,
-    );
-  });
-});
-
-it("asks for one change when the button is clicked twice at once", async () => {
-  host.changeFlow.mockReturnValue(new Promise(() => undefined));
+it("leaves the change of a flow to Edit this flow, and says nothing of the commit it was read at", async () => {
   renderAt(detailOf(SHIP_ID));
-  const field = await screen.findByLabelText("What to change in /ship");
-  const ask = screen.getByRole("button", { name: "Ask Claude" });
-  await userEvent.type(field, "Add a judge step");
-  await vi.waitFor(() => {
-    expect(ask).toBeEnabled();
-  });
 
-  act(() => {
-    ask.click();
-    ask.click();
-  });
-
-  await vi.waitFor(() => {
-    expect(host.changeFlow).toHaveBeenCalled();
-  });
-  expect(host.changeFlow).toHaveBeenCalledTimes(1);
+  expect(
+    await screen.findByRole("link", { name: "Edit this flow" }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: "Ask Claude" }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByText(/a1b2c3d/u)).not.toBeInTheDocument();
 });
 
 it("offers no change to an organisation flow", async () => {
@@ -850,21 +779,8 @@ it("offers no change to an organisation flow", async () => {
 
   await screen.findByRole("heading", { level: 1 });
   expect(
-    screen.queryByRole("button", { name: "Ask Claude" }),
+    screen.queryByRole("link", { name: "Edit this flow" }),
   ).not.toBeInTheDocument();
-});
-
-it("says which base ref and commit a project flow was read from, or that it was read from the working tree", async () => {
-  renderAt(detailOf(SHIP_ID));
-
-  expect(await screen.findByText("origin/main · a1b2c3d")).toBeInTheDocument();
-});
-
-it("says a project flow was read from the working tree when the repo has no base ref", async () => {
-  host.get.mockResolvedValue({ ...SHIP, source: { kind: "working-tree" } });
-  renderAt(detailOf(SHIP_ID));
-
-  expect(await screen.findByText("working tree")).toBeInTheDocument();
 });
 
 it("shows the flow problem of a file the format refuses, with its file, line and excerpt, instead of its defaults and steps", async () => {

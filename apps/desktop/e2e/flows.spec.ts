@@ -170,9 +170,10 @@ test("the Flows tab lists the flows of each repo with the inputs they ask, shows
           .getByRole("link", { name: "Flows" }),
       ).toHaveAttribute("aria-current", "page");
       await expect(page.getByText("Goes on by itself")).toBeVisible();
-      await expect(page.getByRole("textbox")).toHaveAccessibleName(
-        "What to change in /ship",
-      );
+      await expect(page.getByRole("textbox")).toHaveCount(0);
+      await expect(
+        page.getByRole("link", { name: "Edit this flow" }),
+      ).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Edit on GitHub" }),
       ).toHaveCount(0);
@@ -290,6 +291,9 @@ test("Edit this flow shows the graph of what the working tree changed in a flow 
     const edit = page.getByRole("main", { name: "Edit flow" });
     await expect(edit).toContainText("local changes, not pushed");
     await expect(edit.getByLabel("What changed")).toContainText("1 step added");
+    await expect(edit.getByRole("textbox")).toHaveAccessibleName(
+      "What to change in /ship",
+    );
     await expectNoAccessibilityViolations(page, { electron: true });
 
     await edit.locator('[data-step="review"]').click();

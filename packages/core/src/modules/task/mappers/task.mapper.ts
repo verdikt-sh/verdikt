@@ -157,6 +157,7 @@ export class TaskMapper implements PersistenceMapper<TaskAggregate, TaskTable> {
 
   private worktreeOf(worktree: WorktreeView): TaskResponseDto["worktree"] {
     return {
+      kind: worktree.kind,
       status: worktree.status,
       path: worktree.path,
       failure: worktree.failure,

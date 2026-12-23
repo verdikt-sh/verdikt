@@ -100,7 +100,7 @@ const TASK: Task = {
   sessions: [],
   repoName: "platform",
   branch: "verdikt/fix-the-login",
-  worktree: { status: "ready", path: PATH, failure: null },
+  worktree: { kind: "worktree", status: "ready", path: PATH, failure: null },
   state: "on",
 };
 
@@ -311,7 +311,12 @@ it("asks nothing while the worktree is not ready", async () => {
   openView({
     ...TASK,
     branch: null,
-    worktree: { status: "creating", path: null, failure: null },
+    worktree: {
+      kind: "worktree",
+      status: "creating",
+      path: null,
+      failure: null,
+    },
   });
 
   await settle();

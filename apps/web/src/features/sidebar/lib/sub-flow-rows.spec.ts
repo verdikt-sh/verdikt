@@ -52,7 +52,12 @@ const flowTask: Task = {
   sessions: [session("plan"), session("open-pr"), session("other")],
   repoName: "platform",
   branch: null,
-  worktree: { status: "ready", path: "/repos/platform", failure: null },
+  worktree: {
+    kind: "worktree",
+    status: "ready",
+    path: "/repos/platform",
+    failure: null,
+  },
   state: "on",
 };
 

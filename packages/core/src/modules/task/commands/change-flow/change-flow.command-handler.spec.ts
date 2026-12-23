@@ -67,11 +67,15 @@ describe("ChangeFlowCommand", () => {
 
     expect(task.title).toBe("Change /build: Run the tests");
     expect(task.worktree).toMatchObject({
+      kind: "checkout",
       status: "ready",
       path: FLOW_BED_ROOT,
     });
     expect(task.branch).toBe("ada/tidy");
     expect((await bed.worktreeRows.getById(TASK_ID))?.kind).toBe("checkout");
+    await expect(
+      bed.module.get(WorktreeService).uncommittedOf(TASK_ID),
+    ).resolves.toBeNull();
     expect(bed.git.worktreesOf(FLOW_BED_ROOT)).toEqual([]);
     expect(
       await bed.module.get(SessionService).firstPromptOf(TASK_ID),
@@ -151,16 +155,19 @@ describe("ChangeFlowCommand", () => {
     await bed.worktreeRows.delete(row);
   }
 
-  async function failures() {
+  async function listedWorktrees() {
     const { tasks } = await bed.queries.execute(new ListTasksQuery());
-    return new Map(tasks.map(({ id, worktree }) => [id, worktree.failure]));
+    return new Map(tasks.map(({ id, worktree }) => [id, worktree]));
   }
 
   it("tries a change left without a worktree again on the repo's checkout, with no worktree nor branch of its own", async () => {
     await change(`project:${FLOW_BED_ROOT}:build`);
     await loseWorktreeOf(TASK_ID);
     const branches = await bed.git.branches({ git: "", root: FLOW_BED_ROOT });
-    expect((await failures()).get(TASK_ID)).toBe("interrupted");
+    expect((await listedWorktrees()).get(TASK_ID)).toMatchObject({
+      kind: "checkout",
+      failure: "interrupted",
+    });
 
     await bed.commands.execute(new RetryWorktreeCommand({ taskId: TASK_ID }));
 
@@ -181,7 +188,7 @@ describe("ChangeFlowCommand", () => {
     await loseWorktreeOf(TASK_ID);
     await change(flowId, SECOND_TASK_ID);
 
-    expect((await failures()).get(TASK_ID)).toBe("never-made");
+    expect((await listedWorktrees()).get(TASK_ID)?.failure).toBe("never-made");
     await expect(
       bed.commands.execute(new RetryWorktreeCommand({ taskId: TASK_ID })),
     ).rejects.toBeInstanceOf(ArgumentInvalidException);

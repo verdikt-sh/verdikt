@@ -10,7 +10,7 @@ A task starts in a new worktree branched from the repo's base ref, `origin/HEAD`
 
 **A working-tree flow that is not at the base is a local draft.** A project flow whose file in the working tree is missing from the base, or differs from it, is listed from the working tree, resolved against the base's skills and the working tree's, and marked a local draft. It stays launchable: New task shows the draft badge in the `/` menu and warns that the task's worktree may not have it or the skills it calls. A draft offers "Open in <editor>", never "Edit on GitHub", whose address would show the base's file. Running a flow does not change: each step still starts a session in the task's worktree (ADR-0175).
 
-**The page says where a project flow comes from.** The detail of a project flow names its source: the base ref and its short commit, or "working tree" when the repo has none.
+**A launch says where a project flow comes from.** Run from, in New task, and the flow banner of a task name its source: the base ref and its short commit, or "working tree" when the repo has none.
 
 **The base follows the remote without a timer.** The host runs `git fetch origin` in the background for every repo as it starts, and for a task's repo once that task's worktree is made, at most once every five minutes per repo, through `RepoService.fetchBase`; opening New task calls nothing, so it never waits on the host. When the base commit moves, the repo module publishes `RepoBaseMovedEvent`; the flow catalog hears it and also watches the file of the base ref under `.git/refs/remotes/`, so a fetch made outside Verdikt rereads the catalog too.
 

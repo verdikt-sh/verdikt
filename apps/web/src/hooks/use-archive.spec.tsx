@@ -104,7 +104,12 @@ function task(id: string, title: string): Task {
     sessions: [],
     repoName: "platform",
     branch: `verdikt/${title}`,
-    worktree: { status: "ready", path: "/repos/platform", failure: null },
+    worktree: {
+      kind: "worktree",
+      status: "ready",
+      path: "/repos/platform",
+      failure: null,
+    },
     state: "on",
   };
 }

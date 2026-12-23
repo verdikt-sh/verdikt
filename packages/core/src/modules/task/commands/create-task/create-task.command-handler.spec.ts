@@ -105,6 +105,7 @@ describe("CreateTaskCommandHandler", () => {
       repoName: "platform",
       branch: "ada/rate-limit-the-public-api",
       worktree: {
+        kind: "worktree",
         status: "ready",
         path: `${WORKTREES}/rate-limit-the-public-api`,
         failure: null,
@@ -341,6 +342,7 @@ describe("CreateTaskCommandHandler", () => {
     await vi.waitFor(async () => {
       const { tasks } = await bed.queries.execute(new ListTasksQuery());
       expect(tasks[0]?.worktree).toEqual({
+        kind: "worktree",
         status: "creating",
         path: null,
         failure: null,
@@ -453,6 +455,7 @@ describe("CreateTaskCommandHandler", () => {
       bed.git.removeRepository(ROOT);
 
       await expect(failedWith()).resolves.toEqual({
+        kind: "worktree",
         status: "failed",
         path: null,
         failure: "repo-missing",
@@ -540,6 +543,7 @@ describe("CreateTaskCommandHandler", () => {
       vi.spyOn(worktrees, "save").mockRejectedValue(new Error("disk full"));
 
       await expect(failedWith()).resolves.toEqual({
+        kind: "worktree",
         status: "failed",
         path: null,
         failure: "unknown",
@@ -556,6 +560,7 @@ describe("CreateTaskCommandHandler", () => {
       await expect(failedWith()).resolves.toHaveProperty("failure", "unknown");
       const { tasks } = await bed.queries.execute(new ListTasksQuery());
       expect(tasks[0]?.worktree).toEqual({
+        kind: "worktree",
         status: "failed",
         path: null,
         failure: "unknown",

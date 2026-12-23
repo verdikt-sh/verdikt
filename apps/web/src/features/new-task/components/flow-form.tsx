@@ -7,7 +7,6 @@ import { useId, useState } from "react";
 import { useClaudeModels } from "~/api/claude-code.queries";
 import { useTrustSuggest } from "~/api/flow.mutations";
 import { useFlow } from "~/api/flow.queries";
-import { useSavePreference } from "~/api/preference.mutations";
 import { PageHeader } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
 import { ShortcutHint } from "~/components/shortcut-hint";
@@ -20,7 +19,9 @@ import { NewTaskNote } from "~/features/new-task/components/new-task-note";
 import { RepositoryMenu } from "~/features/new-task/components/repository-menu";
 import { SuggestNote } from "~/features/new-task/components/suggest-note";
 import { useAddRepository } from "~/features/new-task/hooks/use-add-repository";
+import { useChooseRepo } from "~/features/new-task/hooks/use-choose-repo";
 import { useInputSuggestions } from "~/features/new-task/hooks/use-input-suggestions";
+import { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
 import { typedIn } from "~/features/new-task/lib/composer";
 import {
   filledOf,
@@ -29,7 +30,6 @@ import {
   missingOf,
   refusedOf,
 } from "~/features/new-task/lib/flow-form";
-import { useChosenRepo } from "~/hooks/use-chosen-repo";
 import { useClose } from "~/hooks/use-close";
 import { useConfirm } from "~/hooks/use-confirm";
 import { startChoiceOf } from "~/lib/choices";
@@ -42,7 +42,6 @@ import {
 } from "~/lib/flow-launch-from";
 import { stepCountOf } from "~/lib/flow-node";
 import { messageOf } from "~/lib/messages";
-import { notifySaveRefused } from "~/lib/notify";
 import type { NewTask } from "~/lib/task-cache";
 
 type FlowFormProps = {
@@ -110,34 +109,43 @@ function SuggestedInputRow({
 
 function offeredIn(
   flow: FlowDetail,
-  { flows }: ReturnType<typeof useChosenRepo>,
+  { flows }: ReturnType<typeof useTaskRepo>,
 ): boolean {
   return flows.failed || flows.flows.some((one) => one.id === flow.id);
 }
 
 function RepositoryLine({ flow }: { flow: FlowDetail }) {
-  const chosen = useChosenRepo();
-  const { repos, lastRepo, repo } = chosen;
+  const chosen = useTaskRepo(flow.id);
+  const { repos, lastRepo, repo, home } = chosen;
   const addRepository = useAddRepository();
-  const choose = useSavePreference(notifySaveRefused);
-  const offered = offeredIn(flow, chosen);
-  if (flow.level === "project" && offered) {
+  const choose = useChooseRepo();
+  if (home !== null) {
+    const replaced = chosen.flows.flows.some(
+      ({ level, token }) => level === "personal" && token === flow.token,
+    );
     return (
-      <p className="text-note-muted">
-        <span className="font-medium text-foreground">{repo?.name}</span> · The
-        flow lives in this repository, so it runs there.
-      </p>
+      <div className="flex flex-col gap-2">
+        <p className="text-note-muted">
+          <span className="font-medium text-foreground">{home.name}</span> · The
+          flow lives in this repository{replaced ? "." : ", so it runs there."}
+        </p>
+        {replaced && (
+          <ErrorLine
+            id="flow-repo-error"
+            text={messageOf("FLOW_FORM.REPLACED", { flow: flow.token }).text}
+          />
+        )}
+      </div>
     );
   }
+  const offered = offeredIn(flow, chosen);
   return (
     <div className="flex flex-wrap items-center gap-2">
       <RepositoryMenu
         repos={repos}
         lastRepo={lastRepo}
         chosen={repo?.id ?? null}
-        onChoose={(value) => {
-          choose({ name: "lastRepo", value });
-        }}
+        onChoose={choose}
         onAdd={addRepository}
       />
       {!offered && !chosen.flows.loading && repo !== null && (
@@ -171,7 +179,7 @@ function LoadedForm({
 }: LoadedFormProps) {
   const from = launchFromOf(flow, chosenFrom);
   const note = localNoteOf(flow, from);
-  const chosen = useChosenRepo();
+  const chosen = useTaskRepo(flow.id);
   const { repo, preferences } = chosen;
   const models = useClaudeModels();
   const [values, setValues] = useState<FormValues>(() => initialValuesOf(flow));
@@ -236,7 +244,7 @@ function LoadedForm({
     >
       <div className="flex flex-col gap-2">
         <Button variant="ghost-muted" size="sm" className="self-start" asChild>
-          <Link to="/new-task" search={{ pick: flow.id }}>
+          <Link to="/new-task" search={{ pick: flow.id, repo: repo?.id ?? "" }}>
             <ArrowLeft aria-hidden="true" />
             All flows
           </Link>
@@ -249,7 +257,7 @@ function LoadedForm({
               {stepCountOf(flow.steps.length)} ·{" "}
               <Link
                 to="/new-task"
-                search={{ pick: flow.id }}
+                search={{ pick: flow.id, repo: repo?.id ?? "" }}
                 className="underline-offset-4 hover:underline"
               >
                 see the graph

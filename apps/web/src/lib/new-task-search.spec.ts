@@ -9,13 +9,20 @@ it("opens the choice unless the address names a flow", () => {
     flow: "",
     pick: "",
     from: "base",
+    repo: "",
   });
   expect(
     validateNewTaskSearch({
       flow: "project:/r:ship",
       pick: 3,
+      repo: "0190a4c0",
     } as unknown as RawSearch),
-  ).toEqual({ flow: "project:/r:ship", pick: "", from: "base" });
+  ).toEqual({
+    flow: "project:/r:ship",
+    pick: "",
+    from: "base",
+    repo: "0190a4c0",
+  });
 });
 
 it("runs a flow's local copy only when the address asks for it", () => {

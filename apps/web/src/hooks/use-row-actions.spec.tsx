@@ -133,7 +133,12 @@ function task(state: Task["state"], sessionState: Session["state"]): Task {
     sessions: [session(sessionState)],
     repoName: "platform",
     branch: null,
-    worktree: { status: "ready", path: "/repos/platform", failure: null },
+    worktree: {
+      kind: "worktree",
+      status: "ready",
+      path: "/repos/platform",
+      failure: null,
+    },
     state,
   };
 }

@@ -116,6 +116,7 @@ function task(): Task {
     repoName: "platform",
     branch: "ada/rate-limiting",
     worktree: {
+      kind: "worktree",
       status: "ready",
       path: "/Users/me/Verdikt/worktrees/platform/rate-limiting",
       failure: null,

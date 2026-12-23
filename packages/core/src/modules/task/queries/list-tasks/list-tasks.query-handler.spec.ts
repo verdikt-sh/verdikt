@@ -75,6 +75,7 @@ describe("ListTasksQueryHandler", () => {
           repoName: "platform",
           branch: "ada/second-task",
           worktree: {
+            kind: "worktree",
             status: "ready",
             path: "/fake/home/Verdikt/worktrees/platform/second-task",
             failure: null,

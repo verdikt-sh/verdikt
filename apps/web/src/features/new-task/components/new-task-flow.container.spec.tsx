@@ -3,6 +3,7 @@ import type {
   FlowDetail,
   FlowSummary,
   Preferences,
+  Repo,
 } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -58,11 +59,13 @@ const PLATFORM = {
   id: "0190a4c0-0000-7000-8000-0000000000aa",
   name: "platform",
   firstName: "ada",
+  root: "/code/platform",
 };
 const WIDGET = {
   id: "0190a4c0-0000-7000-8000-0000000000bb",
   name: "widget",
   firstName: "ada",
+  root: "/code/widget",
 };
 const PREFERENCES: Preferences = {
   theme: "system",
@@ -174,6 +177,20 @@ const SHIP: FlowDetail = {
   ],
 };
 
+const MY_SHIP_ID = "personal::ship";
+const MY_SHIP_SUMMARY: FlowSummary = {
+  ...SHIP_SUMMARY,
+  id: MY_SHIP_ID,
+  level: "personal",
+  repoPath: null,
+};
+const MY_SHIP: FlowDetail = {
+  ...SHIP,
+  ...MY_SHIP_SUMMARY,
+  source: null,
+  label: "Personal",
+};
+
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
   for (const call of Object.values(host)) call.mockReset();
@@ -197,20 +214,22 @@ afterEach(() => {
 function openNewTask({
   flows = [SHIP_SUMMARY],
   lastRepo = null,
+  repos = [PLATFORM, WIDGET],
   at = "/new-task",
   detail = SHIP,
+  loading = false,
 }: {
+  loading?: boolean;
   flows?: FlowSummary[];
   lastRepo?: string | null;
+  repos?: Repo[];
   at?: string;
   detail?: FlowDetail;
 } = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  queryClient.setQueryData(repoListQuery().queryKey, {
-    repos: [PLATFORM, WIDGET],
-  });
+  queryClient.setQueryData(repoListQuery().queryKey, { repos });
   queryClient.setQueryData(preferencesQuery().queryKey, {
     ...PREFERENCES,
     lastRepo,
@@ -219,9 +238,12 @@ function openNewTask({
     skills: [],
   });
   queryClient.setQueryData(claudeModelsQuery().queryKey, MODELS);
-  queryClient.setQueryData(flowListQuery(PLATFORM.id).queryKey, { flows });
+  if (!loading) {
+    queryClient.setQueryData(flowListQuery(PLATFORM.id).queryKey, { flows });
+  }
   queryClient.setQueryData(flowListQuery(WIDGET.id).queryKey, { flows: [] });
   queryClient.setQueryData(flowQuery(SHIP_ID).queryKey, detail);
+  queryClient.setQueryData(flowQuery(MY_SHIP_ID).queryKey, MY_SHIP);
   queryClient.setQueryData(taskListQuery().queryKey, { tasks: [] });
   const rootRoute = createRootRoute({
     component: () => (
@@ -690,9 +712,159 @@ it("says beside Launch why a flow cannot start", async () => {
   expect(within(form).getByRole("button", { name: /^Launch/u })).toBeDisabled();
 });
 
-it("launches nothing with a flow the chosen repository does not have, and says so", async () => {
+it("runs a project flow in the repository it lives in, whichever repository was used last", async () => {
   openNewTask({
     lastRepo: WIDGET.id,
+    at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}`,
+  });
+  const form = await screen.findByRole("form", { name: "Inputs of /ship" });
+  expect(form).toHaveTextContent(
+    "platform · The flow lives in this repository, so it runs there.",
+  );
+
+  fireEvent.change(screen.getByLabelText(/^Goal/u), {
+    target: { value: "Fix the login" },
+  });
+  fireEvent.click(within(form).getByRole("button", { name: /^Launch/u }));
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledWith(
+      expect.objectContaining({ repoId: PLATFORM.id }),
+    );
+  });
+});
+
+it("says a personal flow of the same name replaces a project flow, and launches nothing", async () => {
+  openNewTask({
+    flows: [MY_SHIP_SUMMARY],
+    lastRepo: WIDGET.id,
+    at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}`,
+  });
+  const form = await screen.findByRole("form", { name: "Inputs of /ship" });
+
+  expect(form).toHaveTextContent(
+    "platform · The flow lives in this repository",
+  );
+  expect(screen.getByText("Your personal /ship replaces it.")).toBeVisible();
+  expect(form).not.toHaveTextContent("so it runs there");
+  expect(form).not.toHaveTextContent("is not in platform");
+  expect(
+    screen.queryByRole("button", { name: /^Repository/u }),
+  ).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText(/^Goal/u), {
+    target: { value: "Fix the login" },
+  });
+  expect(within(form).getByRole("button", { name: /^Launch/u })).toBeDisabled();
+});
+
+it("names the repository of a project flow while its flows load, without a menu", async () => {
+  openNewTask({
+    loading: true,
+    at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}`,
+  });
+  const form = await screen.findByRole("form", { name: "Inputs of /ship" });
+
+  expect(form).toHaveTextContent(
+    "platform · The flow lives in this repository, so it runs there.",
+  );
+  expect(
+    screen.queryByRole("button", { name: /^Repository/u }),
+  ).not.toBeInTheDocument();
+});
+
+async function backToAllFlows(): Promise<void> {
+  fireEvent.click(await screen.findByRole("link", { name: "All flows" }));
+  await screen.findByRole("listbox");
+}
+
+it("keeps the repository of a flow in the prompt, from All flows to No flow and back", async () => {
+  openNewTask({
+    lastRepo: WIDGET.id,
+    at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}`,
+  });
+  await backToAllFlows();
+  fireEvent.click(screen.getByRole("option", { name: /^No flow/u }));
+  fireEvent.click(
+    await screen.findByRole("link", { name: /^Continue without a flow/u }),
+  );
+
+  expect(
+    await screen.findByRole("button", { name: "Repository: platform" }),
+  ).toBeVisible();
+
+  fireEvent.click(screen.getByRole("link", { name: "Change" }));
+
+  expect(await screen.findByText("This repository · platform")).toBeVisible();
+});
+
+it.each([
+  [
+    "its link",
+    async () => {
+      fireEvent.click(
+        await screen.findByRole("link", { name: /^Continue with \/ship/u }),
+      );
+    },
+  ],
+  [
+    "↵",
+    async () => {
+      await screen.findByRole("link", { name: /^Continue with \/ship/u });
+      fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+    },
+  ],
+])(
+  "keeps the repository in the form of a personal flow continued with %s",
+  async (_way, goOn) => {
+    openNewTask({
+      flows: [MY_SHIP_SUMMARY],
+      lastRepo: WIDGET.id,
+      at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}`,
+    });
+    await backToAllFlows();
+    fireEvent.click(screen.getByRole("option", { name: /^\/ship/u }));
+    await goOn();
+
+    expect(
+      await screen.findByRole("button", { name: "Repository: platform" }),
+    ).toBeVisible();
+  },
+);
+
+it("changes the repository the address names when another is chosen in the prompt", async () => {
+  const view = openNewTask({
+    at: `/new-task?flow=none&repo=${PLATFORM.id}`,
+  });
+  fireEvent.pointerDown(
+    await screen.findByRole("button", { name: "Repository: platform" }),
+    { button: 0, ctrlKey: false },
+  );
+  fireEvent.click(
+    await screen.findByRole("menuitemradio", { name: /^widget/u }),
+  );
+
+  expect(
+    await screen.findByRole("button", { name: "Repository: widget" }),
+  ).toBeVisible();
+  expect(view.search()).toMatchObject({ flow: "none", repo: WIDGET.id });
+});
+
+it("lists the flows of the repository a picked flow lives in, whichever repository was used last", async () => {
+  openNewTask({
+    lastRepo: WIDGET.id,
+    at: `/new-task?pick=${encodeURIComponent(SHIP_ID)}`,
+  });
+
+  expect(
+    await screen.findByRole("link", { name: /^Continue with \/ship/u }),
+  ).toBeVisible();
+  expect(screen.getByText("This repository · platform")).toBeVisible();
+});
+
+it("launches nothing with a flow whose repository Verdikt no longer has, and says so", async () => {
+  openNewTask({
+    lastRepo: WIDGET.id,
+    repos: [WIDGET],
     at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}`,
   });
   const form = await screen.findByRole("form", { name: "Inputs of /ship" });

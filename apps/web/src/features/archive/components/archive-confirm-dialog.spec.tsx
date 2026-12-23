@@ -23,7 +23,12 @@ const TASK: Task = {
   sessions: [],
   repoName: "platform",
   branch: "verdikt/rate-limiting",
-  worktree: { status: "ready", path: "/repo/.verdikt/t1", failure: null },
+  worktree: {
+    kind: "worktree",
+    status: "ready",
+    path: "/repo/.verdikt/t1",
+    failure: null,
+  },
   state: "on",
 };
 
@@ -117,6 +122,38 @@ it("leaves the number of documents and of uncommitted files out while they are u
   expect(dialog).not.toHaveAttribute("aria-busy");
   expect(screen.getByRole("button", { name: /^Archive/ })).toBeEnabled();
 });
+
+const CHECKOUT: Task["worktree"] = {
+  kind: "checkout",
+  status: "ready",
+  path: "/code/platform",
+  failure: null,
+};
+
+it.each<[string, Task["worktree"], Uncommitted | undefined]>([
+  ["while git is read", CHECKOUT, undefined],
+  ["when git could not be read", CHECKOUT, { kind: "unknown" }],
+  [
+    "when its folder was never given to it",
+    { ...CHECKOUT, status: "failed", path: null, failure: "interrupted" },
+    { kind: "none" },
+  ],
+])(
+  "says the repository's own folder is kept as it is for a checkout task, %s",
+  (_case, worktree, uncommitted) => {
+    const { dialog } = openDialog({
+      task: { ...TASK, worktree },
+      documents: 0,
+      uncommitted,
+    });
+
+    expect(screen.getByRole("paragraph")).toHaveTextContent(
+      /^This task works in the folder of platform itself\. The folder, its branch verdikt\/rate-limiting and its uncommitted files are kept as they are\.$/,
+    );
+    expect(dialog).not.toHaveTextContent("teardown");
+    expect(dialog).not.toHaveTextContent("lost");
+  },
+);
 
 it("says nothing of a branch when the task has none", () => {
   const { dialog } = openDialog({ task: { ...TASK, branch: null } });

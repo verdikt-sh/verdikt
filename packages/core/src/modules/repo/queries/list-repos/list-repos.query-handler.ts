@@ -26,6 +26,7 @@ export class ListReposQueryHandler implements IQueryHandler<ListReposQuery> {
         id: repo.id,
         name: repo.name,
         firstName: firstNames[index] ?? "",
+        root: repo.root,
       })),
     };
   }

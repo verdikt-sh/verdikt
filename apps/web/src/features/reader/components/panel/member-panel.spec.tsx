@@ -85,6 +85,7 @@ const MY_TASK: Task = {
   repoName: "platform",
   branch: "alex/fix-the-login",
   worktree: {
+    kind: "worktree",
     status: "ready",
     path: "/Users/someone/worktrees/fix-the-login",
     failure: null,

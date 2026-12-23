@@ -50,7 +50,7 @@ function myTask(id: string): Task {
     ],
     repoName: "platform",
     branch: null,
-    worktree: { status: "ready", path: "/w", failure: null },
+    worktree: { kind: "worktree", status: "ready", path: "/w", failure: null },
     state: "on",
   };
 }

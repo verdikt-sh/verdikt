@@ -99,6 +99,7 @@ function toTaskSession(session: CoreSession): Session {
 
 function toWorktree(worktree: CoreWorktree): Worktree {
   return {
+    kind: worktree.kind,
     status: worktree.status,
     path: worktree.path,
     failure: worktree.failure,

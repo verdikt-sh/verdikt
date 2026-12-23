@@ -134,7 +134,12 @@ function renderRow(
 }
 
 it("marks a task whose worktree failed like one that needs you, and says why in its name", async () => {
-  renderRow({ status: "failed", path: null, failure: "base-missing" });
+  renderRow({
+    kind: "worktree",
+    status: "failed",
+    path: null,
+    failure: "base-missing",
+  });
 
   const row = await screen.findByRole("treeitem", {
     name: "Fix the login, worktree failed",
@@ -147,7 +152,12 @@ it("marks a task whose worktree failed like one that needs you, and says why in 
 });
 
 it("names a task whose worktree is being created by its title alone, with no mark", async () => {
-  renderRow({ status: "creating", path: null, failure: null });
+  renderRow({
+    kind: "worktree",
+    status: "creating",
+    path: null,
+    failure: null,
+  });
 
   expect(
     await screen.findByRole("treeitem", { name: "Fix the login" }),
@@ -158,7 +168,12 @@ it("names a task whose worktree is being created by its title alone, with no mar
 });
 
 it("links its title to the task's view, out of the tab order and not draggable, while the row drags", async () => {
-  renderRow({ status: "creating", path: null, failure: null });
+  renderRow({
+    kind: "worktree",
+    status: "creating",
+    path: null,
+    failure: null,
+  });
 
   const row = await screen.findByRole("treeitem", { name: "Fix the login" });
   const link = within(row).getByRole("link", { name: "Fix the login" });
@@ -172,7 +187,12 @@ it("links its title to the task's view, out of the tab order and not draggable, 
 it("links its title to the task's view even when the task was last on a session", async () => {
   memory.rememberLastSession(TASK_ID, SESSION_ID);
   renderRow(
-    { status: "ready", path: "/work/fix-the-login", failure: null },
+    {
+      kind: "worktree",
+      status: "ready",
+      path: "/work/fix-the-login",
+      failure: null,
+    },
     { sessions: [session("unread")] },
   );
 
@@ -183,7 +203,10 @@ it("links its title to the task's view even when the task was last on a session"
 });
 
 it("names a task that is off as such, and marks its row off", async () => {
-  renderRow({ status: "ready", path: "/w", failure: null }, { state: "off" });
+  renderRow(
+    { kind: "worktree", status: "ready", path: "/w", failure: null },
+    { state: "off" },
+  );
 
   const row = await screen.findByRole("treeitem", {
     name: "Fix the login, off",
@@ -197,7 +220,7 @@ it("names a task that is off as such, and marks its row off", async () => {
 });
 
 it("does not mark a task that is on as off", async () => {
-  renderRow({ status: "ready", path: "/w", failure: null });
+  renderRow({ kind: "worktree", status: "ready", path: "/w", failure: null });
 
   const row = await screen.findByRole("treeitem", { name: "Fix the login" });
   expect(row).not.toHaveAttribute("data-off");
@@ -207,7 +230,7 @@ it("does not mark a task that is on as off", async () => {
 
 it("does not let a picked up task drag, nor show its grip", async () => {
   renderRow(
-    { status: "ready", path: "/w", failure: null },
+    { kind: "worktree", status: "ready", path: "/w", failure: null },
     { pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" } },
   );
 
@@ -218,7 +241,7 @@ it("does not let a picked up task drag, nor show its grip", async () => {
 
 it("shows who created a picked up task by their initial", async () => {
   renderRow(
-    { status: "ready", path: "/w", failure: null },
+    { kind: "worktree", status: "ready", path: "/w", failure: null },
     { pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" } },
   );
 
@@ -237,7 +260,7 @@ it.each([
   "marks a picked up task whose member task is %s as %s rather than off",
   async (memberTaskState, word) => {
     renderRow(
-      { status: "ready", path: "/w", failure: null },
+      { kind: "worktree", status: "ready", path: "/w", failure: null },
       {
         state: "off",
         pickedUp: { memberName: "Léa Moreau", memberTaskState },
@@ -254,7 +277,7 @@ it.each([
 );
 
 it("shows no creator on a task of mine", async () => {
-  renderRow({ status: "ready", path: "/w", failure: null });
+  renderRow({ kind: "worktree", status: "ready", path: "/w", failure: null });
 
   const row = await screen.findByRole("treeitem", { name: "Fix the login" });
   expect(
@@ -264,7 +287,7 @@ it("shows no creator on a task of mine", async () => {
 
 it("names a task whose worktree failed by its failure, even when it is off", async () => {
   renderRow(
-    { status: "failed", path: null, failure: "base-missing" },
+    { kind: "worktree", status: "failed", path: null, failure: "base-missing" },
     { state: "off" },
   );
 
@@ -277,7 +300,7 @@ it("names a task whose worktree failed by its failure, even when it is off", asy
 
 it("counts a session that needs you in the task's pill, from the listed status until the stream says otherwise", async () => {
   renderRow(
-    { status: "ready", path: "/w", failure: null },
+    { kind: "worktree", status: "ready", path: "/w", failure: null },
     { sessions: [session("unread")] },
   );
   const store = renderHook(() => hooks.useSessionStatusActions()).result
@@ -332,7 +355,7 @@ it("adds the unread comments of the task's documents to its pill, and says what 
     ],
   });
   renderRow(
-    { status: "ready", path: "/w", failure: null },
+    { kind: "worktree", status: "ready", path: "/w", failure: null },
     { sessions: [session("needs-input")] },
   );
 
@@ -350,7 +373,7 @@ it("adds the unread comments of the task's documents to its pill, and says what 
 
 it("leaves a failed session out of the pill, and marks the task red with its own dot", async () => {
   renderRow(
-    { status: "ready", path: "/w", failure: null },
+    { kind: "worktree", status: "ready", path: "/w", failure: null },
     { sessions: [session("needs-input")] },
   );
   const store = renderHook(() => hooks.useSessionStatusActions()).result
@@ -373,7 +396,12 @@ it("leaves a failed session out of the pill, and marks the task red with its own
 });
 
 it("keeps the mark of a task whose worktree failed in ink", async () => {
-  renderRow({ status: "failed", path: null, failure: "base-missing" });
+  renderRow({
+    kind: "worktree",
+    status: "failed",
+    path: null,
+    failure: "base-missing",
+  });
 
   await screen.findByRole("treeitem", {
     name: "Fix the login, worktree failed",
@@ -396,7 +424,7 @@ function renameSpies(): Renaming & {
 
 it("opens a focused title field in place of its link while it is renamed, and does not drag", async () => {
   renderRow(
-    { status: "ready", path: "/w", failure: null },
+    { kind: "worktree", status: "ready", path: "/w", failure: null },
     { renaming: renameSpies() },
   );
 
@@ -409,7 +437,10 @@ it("opens a focused title field in place of its link while it is renamed, and do
 
 it("renames the task on Enter", async () => {
   const renaming = renameSpies();
-  renderRow({ status: "ready", path: "/w", failure: null }, { renaming });
+  renderRow(
+    { kind: "worktree", status: "ready", path: "/w", failure: null },
+    { renaming },
+  );
   const field = await screen.findByRole("textbox", { name: "Task title" });
 
   fireEvent.change(field, { target: { value: "Fix the signup" } });
@@ -421,7 +452,10 @@ it("renames the task on Enter", async () => {
 
 it("keeps the old title on Escape", async () => {
   const renaming = renameSpies();
-  renderRow({ status: "ready", path: "/w", failure: null }, { renaming });
+  renderRow(
+    { kind: "worktree", status: "ready", path: "/w", failure: null },
+    { renaming },
+  );
   const field = await screen.findByRole("textbox", { name: "Task title" });
 
   fireEvent.change(field, { target: { value: "Fix the signup" } });
@@ -433,7 +467,7 @@ it("keeps the old title on Escape", async () => {
 
 it("counts a suspended step of its flow in the task's pill, next to a session that needs you", async () => {
   renderRow(
-    { status: "ready", path: "/w", failure: null },
+    { kind: "worktree", status: "ready", path: "/w", failure: null },
     { sessions: [session("unread")], stepsWaiting: 1 },
   );
 

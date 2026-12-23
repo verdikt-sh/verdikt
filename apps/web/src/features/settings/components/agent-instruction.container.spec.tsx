@@ -75,11 +75,21 @@ const ADDITIONS: SessionAdditions = {
 const NORTHWIND = "8f14e45f-ceea-467a-9575-4d8a7b3c2e10";
 const LEDGER = "c9f0f895-fb98-4b91-a7d2-2d3c5e6f7a81";
 
-const LEDGER_REPO: Repo = { id: LEDGER, name: "ledger", firstName: "ledger" };
+const LEDGER_REPO: Repo = {
+  id: LEDGER,
+  name: "ledger",
+  firstName: "ledger",
+  root: "/code/ledger",
+};
 
 const REPOS: RepoList = {
   repos: [
-    { id: NORTHWIND, name: "northwind-api", firstName: "northwind-api" },
+    {
+      id: NORTHWIND,
+      name: "northwind-api",
+      firstName: "northwind-api",
+      root: "/code/northwind-api",
+    },
     LEDGER_REPO,
   ],
 };

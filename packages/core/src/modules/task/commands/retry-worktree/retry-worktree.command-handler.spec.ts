@@ -65,7 +65,7 @@ describe("RetryWorktreeCommandHandler", () => {
   const MADE = {
     id: TASK_ID,
     branch: "ada/fix-the-login",
-    worktree: { status: "ready", path: PATH, failure: null },
+    worktree: { kind: "worktree", status: "ready", path: PATH, failure: null },
   };
 
   it("makes the worktree of a task whose first try failed, under the name it was to have", async () => {
