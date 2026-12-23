@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798013506396,
+  "lastUpdate": 1798015342674,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -65368,6 +65368,624 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 468.6133239999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3ace511e8544c0df5079d392d58989a18eef9d3e",
+          "message": "fix(notification): a flow's notices have a switch, name the variant and clear once answered (#495)\n\n## Summary\n\n**Before**: a flow that fails or finishes follows the toggles of a\nsession, a question does not say which variant asks, and a macOS\nnotification stays in the Notification Center after its question is\nanswered or its flow stopped.\n**After**: flows have their own line in Settings, the notification names\nthe variant, and it leaves once nothing waits on it.\n\n- **Settings › Notifications**: a new line, **A flow fails or\nfinishes**, on by default.\n- **Variant named**: `Has a question · careful`, `Budget reached ·\ncareful`.\n- **Cleared when it no longer waits**: a question once answered, from\nthe app or by a script; a failed step once the flow goes on with\n**Retry** or **Skip**, or ends; everything of the flow after **Stop**,\neverything of the task after an archive.\n- A step that fails again after **Retry** tells it again.\n\n## Screenshots\n\n| Before | After |\n| --- | --- |\n|\n![settings-before](https://raw.githubusercontent.com/verdikt-sh/verdikt/d9b825cbe821fa07f67f7d43f5e358fe46c4c6e5/settings-before.png)\n|\n![settings-after](https://raw.githubusercontent.com/verdikt-sh/verdikt/d9b825cbe821fa07f67f7d43f5e358fe46c4c6e5/settings-after.png)\n|\n\n## File map\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| `+` |\n**[`packages/core/src/modules/notification/services/step-clearance/step-clearance.service.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-b0fcc0217430f30e5cad4a90f0c605d650c3e81fad091bc7738a10c793b2ad5c)**\n| +84 −0 | Clears what a flow no longer waits for, from the events the\nflow and the task already publish |\n| `~` |\n**[`packages/core/src/modules/notification/services/step-notification/step-notification.service.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-15b3d457641c107a27020687783522f8be9110bf8a8ac65b2f352e38174142d0)**\n| +19 −10 | Tells a failed step or an ended flow under the new\npreference, and names the variant |\n| `~` |\n**[`packages/core/src/modules/notification/services/notification-delivery/notification-delivery.service.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-fa7f8db5e2c560efa88d1f83caea67a7f8bae8d389354b6fa894240df664935c)**\n| +24 −4 | Runs what concerns one flow run in order, and tells nothing\nfor a task that is off |\n| `~` |\n**[`packages/core/src/modules/flow/services/flow-run-read/flow-run-read.service.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-9907b6cafadd308905be74792fa909394860fda604c7013866a7c58ab826a673)**\n| +47 −0 | Finds the variant a step or a session plays, up through its\nsub-flows |\n| `~` |\n**[`packages/sdk/src/notification.contract.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-a55dd1b0272ae9335797c463ab45ad2f2641d10ec97d10c7d2c04e4e8d3af632)**\n| +13 −0 | `NotificationScope`: what to clear at once (one notice, a\nsession, a run's failed steps, a run, a task) |\n| `~` |\n**[`apps/desktop/src/main/notifier.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-bd82351c14f6dbf465d119d839c170fa3e3dc2ff25f5e01b064272ba435eac3e)**\n| +79 −38 | Closes the system notifications a scope covers |\n| `~` |\n**[`apps/web/src/features/settings/notifications.container.tsx`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-818b51d08a56becd22619810a0dc6fc7e13b4a0b01f3f4487c8e56a5ba69183f)**\n| +14 −6 | The new line |\n\n<sub>`+` added · `~` modified · `-` deleted</sub>\n\n<details><summary>Small changes: 30 files</summary>\n\n| | File | Lines |\n| :-: | --- | --: |\n| `~` |\n[`GLOSSARY-MAP.md`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-59bc155392c3d03ca630bd907ac84c9a07d842dbf9de33ead54f8087b0c87ec0)\n| +3 −3 |\n| `~` |\n[`apps/desktop/src/main/host-supervisor.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-50a31ed07a3febc297934c26151c4330058440df51b0376472c910d0fbfbf675)\n| +8 −7 |\n| `~` |\n[`apps/desktop/src/main/main.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-13b086bc49c5e85a1c25675c341c550f07b6235072cbeefd6f27957c37730292)\n| +2 −2 |\n| `~` |\n[`apps/web/src/features/notifications/components/notification-banner.tsx`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-4ecfa03de0bb4455a498050c704461b51622dfe1b37f89a034418e8205486143)\n| +1 −0 |\n| `~` |\n[`apps/web/src/features/notifications/hooks/use-notification-banners.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-d1da6af7a9efc5bd90c07c813faf96532119327bcb974c8307843ca6ad2a300c)\n| +1 −0 |\n| `~` |\n[`apps/web/src/lib/notification-kind.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-11dfb8201741ce46771174ef74f4e2a55f864ea6f9418ed72579bd1c0b485ba6)\n| +2 −0 |\n| `~` |\n[`docs/adr/0168-a-session-keeps-one-system-notification-cleared-when-the-user-views-it.md`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-30398b2d6d27a00dfdad74bfe22fc7a40fea8dbf40eff79f3a428df9a64f6073)\n| +1 −1 |\n| `~` |\n[`docs/flows.md`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-afd200068dd3e2c22798c32283dce6c85700d2cd9da9e7a1406afeb147fc0dbc)\n| +3 −3 |\n| `~` |\n[`packages/core/src/modules/flow/flow.service.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-232ac292eb8fe47559a703361ec1c4e19b6fd63562b32100651329e62da2913c)\n| +13 −9 |\n| `~` |\n[`packages/core/src/modules/flow/services/flow-run-view/flow-run-view.types.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-b911875795e669f2934ed32a4f37481000431aaebd5fc600dbc27277bb7a2364)\n| +2 −0 |\n| `~` |\n[`packages/core/src/modules/notification/GLOSSARY.md`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-fdc0c62eb63c70e033559d91f2f556e4609e8aa12c05e36cbf3b78810c6b4b49)\n| +6 −2 |\n| `~` |\n[`packages/core/src/modules/notification/adapters/notifier/delegated-notifier.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-34260305d848fc8d588f3510f9ce7add9eaa9b4e7369b76b2704c9b86bd3b987)\n| +4 −3 |\n| `~` |\n[`packages/core/src/modules/notification/adapters/notifier/fake-notifier.adapter.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-b79d1ca9fa4bd9d6228c0e2fd35ac66c1526622df5269e6bf0d196fbacd7e95a)\n| +4 −3 |\n| `~` |\n[`packages/core/src/modules/notification/adapters/notifier/notifier.port.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-c9fdba7c419d5b6f01b1b562c031ef25c746b9d8c7d2238b764aaeaaa32fba7f)\n| +3 −2 |\n| `~` |\n[`packages/core/src/modules/notification/domain/notification/notification.types.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-5e58553ebd959dc1d5591af05447a96d1f6f5329cee70e0fcfd43ce7effe9307)\n| +8 −1 |\n| `~` |\n[`packages/core/src/modules/notification/domain/services/notification-text/notification-text.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-ba889c50992573d639567103c4c38c562079a826b6b91a02c75c9b5a188547f2)\n| +22 −6 |\n| `~` |\n[`packages/core/src/modules/notification/notification.module.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-c8fcc0db1e02dcf0c06ee3d5f7a517ce733442fae368fca623967dac3fd97f0d)\n| +2 −0 |\n| `~` |\n[`packages/core/src/modules/notification/services/session-notification/session-notification.service.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-5f43204421779a35bf4818e059b16360e3be3949c061438bc9e2df37d8f3c300)\n| +7 −2 |\n| `~` |\n[`packages/core/src/modules/preference/commands/set-preference/set-preference.command.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-d9fdbffe78d8c70f58f367502e7f162666a843a22ecb20bc8424164602a048f4)\n| +1 −0 |\n| `~` |\n[`packages/core/src/modules/preference/domain/preference/preference.catalog.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-1c0f79fbae7ff6d1159e9ff58dcd6e9f2647a6b132465f69b3ad5c74dcaa5fd3)\n| +2 −0 |\n| `~` |\n[`packages/core/src/modules/preference/queries/get-preferences/get-preferences.query-handler.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-613dc1b717bd0cb694b8a748463e2d55c63f44e39ca7626873d23102077ce55a)\n| +3 −0 |\n| `~` |\n[`packages/core/src/modules/preference/queries/get-preferences/get-preferences.response.dto.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-07c06d5c3f6a3507f50517ef00adf1ad227a011df75dca71dcea6ed6afb5a799)\n| +1 −0 |\n| `~` |\n[`packages/core/src/modules/problem-report/domain/diagnostics/log-messages.catalog.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-36e1b61927d636dce48a1321a6859f459a4525e0606ba8cda6e193cad52316af)\n| +2 −1 |\n| `~` |\n[`packages/host/src/host-protocol.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-e4da5cfaae50a99b61f3e65d54629c59f80e3f955b16af4059a7be04bcb84adb)\n| +9 −9 |\n| `~` |\n[`packages/host/src/host.module.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-3e0744559ef3895a479bb249e3d46626177edeb29c4b01f345f3df132bd23988)\n| +1 −1 |\n| `~` |\n[`packages/host/src/main.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-e163c2eaac39eb6e789eda1d7f43ec42af05b37d62fa624885cdc5bcc0b815fe)\n| +1 −1 |\n| `~` |\n[`packages/host/src/rpc/mappers/preference.mapper.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-fe7eb16330b8e62291bc1ef161ead3a84eab0afc71562c0cfb4c12365e6e9b91)\n| +1 −0 |\n| `~` |\n[`packages/host/src/transport/notification-channel.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-1711d0ac8f1fbb8258d17151723b0698e2fc86a1dd96fa3918e2f57d119813b7)\n| +5 −4 |\n| `~` |\n[`packages/sdk/src/electron-bridge.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-a123329e34d35de2a13069034fb25c6dfc781dd77ab970ca04ccd36a43c791a0)\n| +1 −0 |\n| `~` |\n[`packages/sdk/src/preference.contract.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-58334327cf503f2f73895b04910f9a9ce7bfce09e70e0c139c2a75fa67ce8bc1)\n| +2 −0 |\n\n</details>\n\n<details><summary>Tests: 26 files</summary>\n\n| | File | Lines |\n| :-: | --- | --: |\n| `~` |\n[`apps/desktop/e2e/settings.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-0e176eedc125174101fa9db1525252cbaaed84307e8e67099d233184b9dc443c)\n| +1 −0 |\n| `~` |\n[`apps/desktop/src/main/host-supervisor.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-edf8bedb28cfa7c3a3e9c3d50cbd7512025a662460e9d11b1fdaafcb7ee07794)\n| +8 −8 |\n| `~` |\n[`apps/desktop/src/main/notifier.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-3688d092a123242d4997b4ceba35ce8320737922fc3acd335cab5d35d79e65d5)\n| +117 −2 |\n| `~` |\n[`apps/web/src/__tests__/server-state.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-8f276e05b1a1e4c3dfb9d827755f10fd293145662e6940f9cb5a04776f150f44)\n| +1 −0 |\n| `~` |\n[`apps/web/src/api/preference.mutations.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-dd5c305ea81b9c646b708274c44d314114443ad2d3f02a08875fa6a73e4739f0)\n| +1 −0 |\n| `~` |\n[`apps/web/src/features/flows/components/flow-edit.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-b13a3d47d9a3aba27e08c8861a33e8afc0593d97919f1f80500be974c968b215)\n| +1 −0 |\n| `~` |\n[`apps/web/src/features/flows/components/new-flow.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-349e7c0698c3638c66f690013125107e6c005a58116019f0b112439e9a6f32ff)\n| +1 −0 |\n| `~` |\n[`apps/web/src/features/new-task/components/new-session.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-35ef4663d57e67c2f78a6002471b62a9e822f9b92563b12a9eebe9a0af4ba741)\n| +1 −0 |\n| `~` |\n[`apps/web/src/features/new-task/components/new-task-flow.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-e4c64a67631dc4230c7b23cb0fb64e85daacce729df97dcd2c52ab5ccf78c82f)\n| +1 −0 |\n| `~` |\n[`apps/web/src/features/new-task/components/new-task-refusal.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-eef7f746e0389f62b3709c40a127b830ce9498133a5262716a56d254835aed12)\n| +1 −0 |\n| `~` |\n[`apps/web/src/features/new-task/components/new-task.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-2a1800699334f597d92f5e1abfc90ee1d3f98f0a194fa0a8d2cdffbad2cf1116)\n| +1 −0 |\n| `~` |\n[`apps/web/src/features/new-task/components/preference-menus.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-97b8a009ed924efcd49a8020faa0a35a3277ff0a3c3e9de5705651b16b8d66af)\n| +1 −0 |\n| `~` |\n[`apps/web/src/features/settings/components/appearance.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-67a5d4eaf961c60c7909e3d52fd76c12a1b716a06e34ae4980d41a52c74f24d7)\n| +1 −0 |\n| `~` |\n[`apps/web/src/features/settings/components/notifications.container.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-716a6104200ec2d1b88b6a752c5a8b54fe213f596fff3bc216a65da279c7ea89)\n| +18 −0 |\n| `~` |\n[`apps/web/src/hooks/use-current-connection.spec.tsx`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-a66d5bd1d82787c37956dbbf40de368d4a0bb7256a62433edc04f268925e2fa9)\n| +1 −0 |\n| `~` |\n[`packages/core/src/modules/flow/services/flow-run-read/flow-run-read.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-809f6d5eed824f150df534de2dee147b573c27f66b7d79debcc803a0465b94e7)\n| +93 −2 |\n| `~` |\n[`packages/core/src/modules/notification/adapters/notifier/notifier-contract.adapter.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-5b83cbae326d2bd81455607050dfe3d4b3986696792b20e229097d22ac54da10)\n| +17 −10 |\n| `~` |\n[`packages/core/src/modules/notification/domain/services/notification-text/notification-text.domain-service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-6adbc86bd319901ff00f36252cd35a065a507bd398742a7259ffbd93d7f29984)\n| +4 −0 |\n| `~` |\n[`packages/core/src/modules/notification/notification.service.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-e3b1d21f8e6783e1431a6d940c8661494227fae6d7108c9dbfa59c3bbe677558)\n| +234 −8 |\n| `~` |\n[`packages/core/src/modules/preference/domain/preference/preference.catalog.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-080bcc8a3b3d46567ced014186816802e46d72611dd794a7be257fb70f4dab30)\n| +2 −0 |\n| `~` |\n[`packages/core/src/modules/preference/queries/get-preferences/get-preferences.query-handler.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-80f944e16859c10bc66200ebed0b0a81468c0b82bd0305c25073103fd7a37318)\n| +3 −0 |\n| `~` |\n[`packages/core/src/test-utils/notification-testing.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-feed87d6fe972a0b8376c487126e13ca2613b44b56d6b47e80526d7a4d0a9719)\n| +1 −1 |\n| `~` |\n[`packages/host/src/host-protocol.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-badf6a5f0b7873543fe19040b67b26e66dd28a874259ce7e3715530529440887)\n| +11 −7 |\n| `~` |\n[`packages/host/src/rpc/host.router.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-bad0fbc4c24c963b2c111ee9f0330662aacf1a129c2aaa0f4faa7a0b759d2693)\n| +1 −0 |\n| `~` |\n[`packages/host/src/rpc/mappers/preference.mapper.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-6a1ff2e7cba801b540bf6791d374318ff5083506b73c039cb78fdeaaab45ddd3)\n| +2 −0 |\n| `~` |\n[`packages/host/src/transport/notification-channel.spec.ts`](https://github.com/verdikt-sh/verdikt/pull/495/files#diff-524dd0a060955c43f7cbe59a48c3462a17d2ea1e147b33b855dc63ca7acaf885)\n| +8 −5 |\n\n</details>\n\n## Technical decisions\n\n- **One scope replaces `clearSession`**: the host sends the main process\na single \"clear this scope\" message, instead of one message per case.\n- **Ordered per flow run**, so a notice is never cleared before it\nshows.\n- **A budget reached or a finished flow stays** until the flow is\nstopped or its task turned off: it reports something and waits for no\nanswer.\n- **A budget reached stays under \"A session needs you\"**, as the docs\nsay, and its description now names it.\n\n## To know\n\n- Someone who had turned the session toggles off gets flow notifications\nagain: the new line is on by default. Worth a word in the release notes.\n- A notification shown before the app restarts is not withdrawn\nafterwards.\n- When a variant's step fails, the notification does not always name\nthat variant.\n\n## Checklist\n\n- [x] `pnpm check:push` passes.\n- [x] The docs this change makes wrong are updated: `docs/flows.md`, the\nnotification glossary, `GLOSSARY-MAP.md` and ADR-0168.\n\n---\nPart of the flows beta fixes. No migration and no server contract\nchange.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Claude Opus 5.6 <noreply@anthropic.com>",
+          "timestamp": "2026-12-23T08:58:32+01:00",
+          "tree_id": "4c76865df792ebaad9e22e188baaa1763e5fbe5b",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/3ace511e8544c0df5079d392d58989a18eef9d3e"
+        },
+        "date": 1798015341201,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 24259,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 352657,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 941.7,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 658.2,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 10,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 226,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 442.80000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 14.472833999999978,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 1428.9585,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 54,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 755.7,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 437.4,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 457.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 65.20808299999953,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 3.811,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.2448339999999689,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.7267079999999737,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.6091249999999775,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.6905420000000504,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 16.16225000000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.3546670000000063,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 0.7239999999999895,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.6629159999999956,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 0.9803749999999809,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 7.045416999999986,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 2.0427500000000123,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 1.728749999999991,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 4.5464999999999804,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 4.5841669999999795,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 8.56374999999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.8920830000000137,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.3384999999999536,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 92.36875000000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in generated (one run)",
+            "value": 3.8537920000001122,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in words (one run)",
+            "value": 2.2981250000000273,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in generated (one run)",
+            "value": 9.911166000000094,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in words (one run)",
+            "value": 6.991708000000017,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in generated (one run)",
+            "value": 4.189666999999872,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in words (one run)",
+            "value": 6.2592500000000655,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in generated (one run)",
+            "value": 1.5641249999998763,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in words (one run)",
+            "value": 3.611458000000084,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in generated (one run)",
+            "value": 4.094459000000143,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in words (one run)",
+            "value": 2.070207999999866,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in generated (one run)",
+            "value": 17.162000000000035,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in words (one run)",
+            "value": 7.7819580000000315,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in generated (one run)",
+            "value": 15.942625000000135,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in words (one run)",
+            "value": 2.3005829999999605,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in generated (one run)",
+            "value": 8.687167000000045,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in words (one run)",
+            "value": 4.94600000000014,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in generated (one run)",
+            "value": 9.836291000000074,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in words (one run)",
+            "value": 9.71208300000012,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in generated (one run)",
+            "value": 7.5749580000001515,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in words (one run)",
+            "value": 5.937124999999924,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of @ (one run)",
+            "value": 80.15475000000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of letters (one run)",
+            "value": 84.194166,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of log lines (one run)",
+            "value": 130.616041,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of nested folders (one run)",
+            "value": 65.69675000000007,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of quoted nested folders (one run)",
+            "value": 78.077042,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated addresses (one run)",
+            "value": 59.10724999999991,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated apostrophes (one run)",
+            "value": 103.70420800000011,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated labels (one run)",
+            "value": 67.52833299999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of words that start like the values (one run)",
+            "value": 131.990833,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 187.09999999997672,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 6,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 121,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 247.69999999995343,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 350.70000000001164,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 50.5999999998603,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 47.199999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 41.10000000009313,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 170.40000000002328,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.6880500000000083,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 314.595703125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 5.099999999976717,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 1.7000000001862645,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 3.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 42.0999999998603,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 51,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 348,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 608,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 428.8497719999996,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
