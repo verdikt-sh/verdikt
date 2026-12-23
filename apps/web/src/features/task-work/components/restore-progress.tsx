@@ -10,6 +10,7 @@ import type { RestoreStepState, RestoreStepView } from "~/lib/restore-steps";
 type RestoreProgressProps = {
   variant: RestoreRun["kind"];
   base: string | null;
+  onCheckout?: boolean;
   steps: RestoreStepView[];
   log?: ReactNode;
   actions?: ReactNode;
@@ -38,7 +39,17 @@ const DETAIL_STYLE: Readonly<Record<RestoreStepState, string>> = {
   next: "mt-0.5 truncate text-item-detail-muted opacity-70",
 };
 
-function headingOf(variant: RestoreRun["kind"], base: string | null): Heading {
+function headingOf({
+  variant,
+  base,
+  onCheckout,
+}: Required<
+  Pick<RestoreProgressProps, "variant" | "base" | "onCheckout">
+>): Heading {
+  if (onCheckout) {
+    const { text, detail } = messageOf("RESTORE.CHECKOUT_TASK");
+    return { title: text, subtitle: detail };
+  }
   switch (variant) {
     case "task": {
       const { text, detail } = messageOf("RESTORE.TASK");
@@ -86,11 +97,12 @@ function Mark({ state }: { state: RestoreStepState }) {
 export function RestoreProgress({
   variant,
   base,
+  onCheckout = false,
   steps,
   log = null,
   actions = null,
 }: RestoreProgressProps) {
-  const heading = headingOf(variant, base);
+  const heading = headingOf({ variant, base, onCheckout });
   return (
     <section
       role="status"

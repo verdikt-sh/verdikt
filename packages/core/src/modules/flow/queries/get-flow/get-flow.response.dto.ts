@@ -19,6 +19,7 @@ export interface FlowStepResponseDto {
   next: StepEdge[];
   skill: string;
   args: string | null;
+  takesLaunchText: boolean;
   description: string | null;
   transition: Transition;
   model: string | null;

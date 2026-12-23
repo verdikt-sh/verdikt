@@ -3,7 +3,6 @@ import { IN_MEMORY_COPIES } from "@repo/core/modules/script/adapters/script-disk
 import { SuggestFlowInputCommand } from "@repo/core/modules/script/commands/suggest-flow-input/suggest-flow-input.command";
 import { CoreScriptModule } from "@repo/core/modules/script/script.module";
 import type { SuggestAnswer } from "@repo/core/modules/script/services/suggest-run/suggest-run.service";
-import { TrustService } from "@repo/core/modules/trust/trust.service";
 import {
   bootFlows,
   FLOW_BED_ROOT,
@@ -65,25 +64,38 @@ describe("SuggestRunService", () => {
   }
 
   async function approve(): Promise<void> {
-    const trust = bed.module.get(TrustService);
-    await expect(
-      bed.module.get(FlowService).trustSuggester({
-        repoId: bed.repoId,
-        flow: "ship",
-        input: "issue",
-        fingerprint: trust.fingerprintOf(ISSUES),
-      }),
-    ).resolves.toBe(true);
+    const launch = {
+      repoId: bed.repoId,
+      prompt: "/ship",
+      choices: {
+        model: "opus",
+        effort: "high",
+        permissionMode: "own",
+        fastMode: false,
+      },
+      inputs: null,
+      from: "base",
+      taskId: null,
+    } as const;
+    const flows = bed.module.get(FlowService);
+    const { questions } = await flows.prepare(launch);
+    await expect(flows.trust({ ...launch, questions })).resolves.toBe(1);
   }
 
   it("never runs an untrusted suggest script and asks for it instead", async () => {
-    await expect(suggest()).resolves.toMatchObject({
-      kind: "untrusted",
-      script: "scripts/issues.sh",
-      reason: "new",
-      content: ISSUES,
-    });
+    await expect(suggest()).resolves.toEqual({ kind: "untrusted" });
     expect(fakes.processes.spawned).toEqual([]);
+  });
+
+  it("runs once the scripts of the flow are approved at its launch, with no approval of its own", async () => {
+    fakes.processes.answerRun(COMMAND, { output: "[]" });
+
+    await approve();
+
+    await expect(suggest()).resolves.toEqual({
+      kind: "suggestions",
+      suggestions: [],
+    });
   });
 
   it("runs the approved script with the query on stdin and keeps the https links of what it proposes", async () => {

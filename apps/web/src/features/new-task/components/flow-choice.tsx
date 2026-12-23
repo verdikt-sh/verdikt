@@ -1,272 +1,169 @@
-import type { FlowDetail, FlowSummary, LaunchFrom } from "@repo/sdk";
-import { Link } from "@tanstack/react-router";
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import type { FlowDetail, LaunchFrom } from "@repo/sdk";
 
-import { useFlow } from "~/api/flow.queries";
-import { PageSection } from "~/components/app-shell/page";
+import { HeaderTitle } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
-import { LocalCopyBadge } from "~/components/local-copy-badge";
 import { RunFrom } from "~/components/run-from";
+import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "~/components/ui/command";
 import { Kbd } from "~/components/ui/kbd";
 import {
   AsksFor,
   FlowNotLoaded,
-  FlowPreview,
-} from "~/features/new-task/components/flow-preview";
+} from "~/features/new-task/components/flow-asks";
+import { FlowList } from "~/features/new-task/components/flow-list";
 import {
-  continueLabelOf,
-  launchFromOf,
-  launchProblemOf,
-} from "~/lib/flow-launch-from";
-import { stepCountOf } from "~/lib/flow-node";
-import { NO_FLOW } from "~/lib/new-task-search";
-
-type FlowLevel = FlowSummary["level"];
+  FlowPaneHeader,
+  PaneHeader,
+  type ShownView,
+} from "~/features/new-task/components/flow-pane-header";
+import { FlowSteps } from "~/features/new-task/components/flow-steps";
+import {
+  LaunchFrame,
+  LaunchPane,
+} from "~/features/new-task/components/launch-frame";
+import {
+  type OpenedFlow,
+  type PreviewedFlow,
+  useFlowPick,
+} from "~/features/new-task/hooks/use-flow-pick";
+import { useConfirm } from "~/hooks/use-confirm";
+import { continueLabelOf, launchProblemOf } from "~/lib/flow-launch-from";
+import { launchesFromList } from "~/lib/launch-ask";
+import { NO_FLOW, NO_FLOW_NAME, PLAIN_SESSION } from "~/lib/new-task-search";
+import type { NewTask } from "~/lib/task-cache";
 
 type FlowChoiceProps = {
-  repo: { id: string; name: string };
-  flows: readonly FlowSummary[];
   pick: string;
-  onContinue: (flowId: string, from: LaunchFrom) => void;
+  shown: ShownView;
+  starting: boolean;
+  onOpen: (opened: OpenedFlow) => void;
+  onLaunch: (start: NewTask) => void;
 };
 
-const LEVELS = [
-  "project",
-  "personal",
-  "organisation",
-] as const satisfies readonly FlowLevel[];
+type Actions = { starting: boolean; onOpen: () => void; onLaunch: () => void };
 
-const PLAIN_SESSION = "A plain session: you talk to Claude, as today.";
-
-function headingOf(level: FlowLevel, repoName: string): string {
-  const headings = {
-    project: `This repository · ${repoName}`,
-    personal: "Personal",
-    organisation: "Organisation",
-  } as const satisfies Record<FlowLevel, string>;
-  return headings[level];
-}
-
-function FlowCard({
-  flow,
-  onPick,
-}: {
-  flow: FlowSummary;
-  onPick: (flowId: string) => void;
-}) {
-  return (
-    <CommandItem
-      shape="card"
-      value={flow.id}
-      keywords={[flow.token, flow.description ?? ""]}
-      disabled={!flow.launchable}
-      onSelect={onPick}
-    >
-      <span className="flex items-center gap-2">
-        <span className="min-w-0 truncate font-mono text-item">
-          {flow.token}
-        </span>
-        <span className="ml-auto flex shrink-0 items-center gap-2 text-detail-muted">
-          <LocalCopyBadge local={flow.local} />
-          {stepCountOf(flow.stepCount)}
-        </span>
-      </span>
-      {(flow.problem ?? flow.description) !== null && (
-        <span
-          className={
-            flow.problem === null
-              ? "line-clamp-2 text-note-muted"
-              : "line-clamp-2 text-note-muted text-destructive"
-          }
-        >
-          {flow.problem ?? flow.description}
-        </span>
-      )}
-    </CommandItem>
-  );
-}
-
-function ContinueWith({
-  repoId,
+function PickedAction({
   flow,
   from,
+  actions: { starting, onOpen, onLaunch },
 }: {
-  repoId: string;
   flow: FlowDetail;
   from: LaunchFrom;
+  actions: Actions;
 }) {
-  const label = (
-    <>
-      {continueLabelOf(flow, from)}
-      <Kbd tone="on-primary">↵</Kbd>
-    </>
-  );
   const problem = launchProblemOf(flow, from);
-  if (problem !== null) {
-    return (
-      <>
-        <Button size="sm" disabled>
-          {label}
-        </Button>
-        <ErrorLine id="flow-launch-problem" text={problem} />
-      </>
-    );
-  }
-  return (
-    <Button size="sm" asChild>
-      <Link to="/new-task" search={{ flow: flow.id, from, repo: repoId }}>
-        {label}
-      </Link>
-    </Button>
-  );
-}
-
-function PickedFlow({
-  repoId,
-  read: { flow, loading, failed },
-  from,
-  onFromChange,
-}: {
-  repoId: string;
-  read: ReturnType<typeof useFlow>;
-  from: LaunchFrom;
-  onFromChange: (from: LaunchFrom) => void;
-}) {
-  if (flow === null) {
-    return loading ? null : <FlowNotLoaded failed={failed} />;
-  }
+  const direct = launchesFromList(flow);
   return (
     <>
-      <FlowPreview
-        flow={flow}
-        runFrom={<RunFrom flow={flow} from={from} onChange={onFromChange} />}
-      />
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+      {problem === null ? (
         <AsksFor flow={flow} />
-        <ContinueWith
-          repoId={repoId}
-          flow={flow}
-          from={launchFromOf(flow, from)}
-        />
-      </div>
+      ) : (
+        <ErrorLine id="flow-launch-problem" text={problem} />
+      )}
+      <Button
+        size="sm"
+        className="ml-auto max-w-full min-w-0 shrink-0"
+        disabled={problem !== null}
+        aria-disabled={starting ? true : undefined}
+        onClick={direct ? onLaunch : onOpen}
+      >
+        <span className="truncate">
+          {direct ? "Launch" : continueLabelOf(flow, from)}
+        </span>
+        {direct ? (
+          <ShortcutHint id="confirm" tone="on-primary" className="ml-0.5" />
+        ) : (
+          <Kbd tone="on-primary">↵</Kbd>
+        )}
+      </Button>
     </>
   );
 }
 
-function NoFlowPicked({ repoId }: { repoId: string }) {
+function NoFlowPane({ onOpen }: { onOpen: () => void }) {
   return (
-    <PageSection title="No flow" titleRole="heading">
-      <p className="mb-3 text-body">{PLAIN_SESSION}</p>
-      <Button size="sm" asChild>
-        <Link to="/new-task" search={{ flow: NO_FLOW, repo: repoId }}>
+    <LaunchPane
+      label="Preview"
+      header={
+        <PaneHeader description={PLAIN_SESSION}>
+          <p className="text-section-title">{NO_FLOW_NAME}</p>
+        </PaneHeader>
+      }
+      footer={
+        <Button size="sm" className="ml-auto" onClick={onOpen}>
           Continue without a flow
           <Kbd tone="on-primary">↵</Kbd>
-        </Link>
-      </Button>
-    </PageSection>
+        </Button>
+      }
+    >
+      {null}
+    </LaunchPane>
   );
 }
 
-export function FlowChoice({ repo, flows, pick, onContinue }: FlowChoiceProps) {
-  const filter = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    filter.current?.focus();
-  }, []);
-  const [picked, setPicked] = useState(() =>
-    flows.some((flow) => flow.id === pick) ? pick : NO_FLOW,
-  );
-  const [chosen, setChosen] = useState<{ id: string; from: LaunchFrom }>({
-    id: picked,
-    from: "base",
-  });
-  const from = chosen.id === picked ? chosen.from : "base";
-  const read = useFlow(picked === NO_FLOW ? null : picked);
-  const continueOnEnter = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "Enter" || event.nativeEvent.isComposing) {
-      return;
-    }
-    if (picked === NO_FLOW) {
-      event.preventDefault();
-      onContinue(NO_FLOW, "base");
-      return;
-    }
-    const listed = flows.find((candidate) => candidate.id === picked);
-    const flow =
-      read.flow ??
-      (listed === undefined ? null : { ...listed, localChanges: null });
-    if (flow === null) {
-      return;
-    }
-    const launched = launchFromOf(flow, from);
-    if (launchProblemOf(flow, launched) === null) {
-      event.preventDefault();
-      onContinue(picked, launched);
-    }
-  };
+function FlowPreview({
+  previewed: {
+    summary,
+    detail: { flow, loading, failed },
+    from,
+    onFrom,
+  },
+  shown,
+  actions,
+}: {
+  previewed: PreviewedFlow;
+  shown: ShownView;
+  actions: Actions;
+}) {
   return (
-    <div className="grid min-h-0 gap-6 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-      <Command
-        label="Flows"
-        value={picked}
-        onValueChange={setPicked}
-        onKeyDown={continueOnEnter}
-        surface="page"
-      >
-        <CommandInput ref={filter} placeholder="Filter flows" />
-        <CommandList className="max-h-none">
-          <CommandEmpty>No flow matches.</CommandEmpty>
-          <CommandGroup>
-            <CommandItem
-              shape="card"
-              value={NO_FLOW}
-              keywords={["No flow", "plain session"]}
-              onSelect={setPicked}
-            >
-              <span className="text-item font-medium">No flow</span>
-              <span className="text-note-muted">{PLAIN_SESSION}</span>
-            </CommandItem>
-          </CommandGroup>
-          {LEVELS.map((level) => {
-            const shown = flows.filter((flow) => flow.level === level);
-            return shown.length === 0 ? null : (
-              <CommandGroup key={level} heading={headingOf(level, repo.name)}>
-                <div className="flex flex-col gap-1.5">
-                  {shown.map((flow) => (
-                    <FlowCard key={flow.id} flow={flow} onPick={setPicked} />
-                  ))}
-                </div>
-              </CommandGroup>
-            );
-          })}
-        </CommandList>
-        <p className="px-1 pt-1 text-detail-muted">↑↓ move · ↵ continue</p>
-      </Command>
-      <section
-        aria-label="Preview"
-        className="flex min-w-0 flex-col gap-4 rounded-xl border p-4"
-      >
-        {picked === NO_FLOW ? (
-          <NoFlowPicked repoId={repo.id} />
-        ) : (
-          <PickedFlow
-            repoId={repo.id}
-            read={read}
-            from={from}
-            onFromChange={(next) => {
-              setChosen({ id: picked, from: next });
-            }}
-          />
-        )}
-      </section>
-    </div>
+    <LaunchPane
+      label="Preview"
+      header={<FlowPaneHeader flow={flow ?? summary} shown={shown} />}
+      footer={
+        flow !== null && (
+          <PickedAction flow={flow} from={from} actions={actions} />
+        )
+      }
+    >
+      {flow === null ? (
+        !loading && <FlowNotLoaded failed={failed} />
+      ) : (
+        <div className="flex h-full flex-col">
+          <div className="px-4 pt-3 empty:hidden">
+            <RunFrom flow={flow} from={from} onChange={onFrom} />
+          </div>
+          <FlowSteps key={flow.id} flow={flow} view={shown.view} />
+        </div>
+      )}
+    </LaunchPane>
+  );
+}
+
+export function FlowChoice({
+  pick,
+  shown,
+  starting,
+  onOpen,
+  onLaunch,
+}: FlowChoiceProps) {
+  const { list, previewed } = useFlowPick({ pick, starting, onOpen, onLaunch });
+  useConfirm(list.launch, list.picked !== null);
+  return (
+    <LaunchFrame
+      split="list"
+      breadcrumb={<HeaderTitle tone="current">New task</HeaderTitle>}
+      intro="Pick a flow, or start a plain session."
+    >
+      <FlowList list={list} />
+      {previewed !== null && (
+        <FlowPreview
+          previewed={previewed}
+          shown={shown}
+          actions={{ starting, onOpen: list.open, onLaunch: list.launch }}
+        />
+      )}
+      {list.picked === NO_FLOW && <NoFlowPane onOpen={list.open} />}
+      {list.picked === null && <div className="min-h-0 min-w-0" />}
+    </LaunchFrame>
   );
 }

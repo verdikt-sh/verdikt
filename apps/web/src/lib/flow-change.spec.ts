@@ -21,6 +21,7 @@ function stepOf(change: ChangedStep["change"], linkChanged: boolean) {
     problem: null,
     place: null,
     variantStep: false,
+    takesLaunchText: false,
     listInput: null,
     change,
     linkChanged,

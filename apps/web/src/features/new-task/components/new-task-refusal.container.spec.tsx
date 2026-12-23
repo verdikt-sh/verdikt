@@ -129,7 +129,7 @@ async function openNewTask(models: ClaudeModels): Promise<void> {
         component: () => <p>Session</p>,
       }),
     ]),
-    history: createMemoryHistory({ initialEntries: ["/new-task"] }),
+    history: createMemoryHistory({ initialEntries: ["/new-task?flow=none"] }),
   });
   render(
     <QueryClientProvider client={queryClient}>

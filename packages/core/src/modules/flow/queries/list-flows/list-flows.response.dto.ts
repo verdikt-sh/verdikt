@@ -8,6 +8,7 @@ export interface FlowSummaryResponseDto {
   level: FlowLevel;
   repoPath: string | null;
   stepCount: number;
+  onCheckout: boolean;
   launchable: boolean;
   problem: string | null;
   local: LocalCopyResponseDto | null;

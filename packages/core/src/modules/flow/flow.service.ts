@@ -22,6 +22,7 @@ import type {
 } from "@repo/core/modules/flow/domain/flow/variant.types";
 import type { StepAddition } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { StepDoneMarkerVO } from "@repo/core/modules/flow/domain/step-done-marker/step-done-marker.vo";
+import type { PrepareStepTestResponseDto } from "@repo/core/modules/flow/queries/prepare-step-test/prepare-step-test.response.dto";
 import {
   FlowCatalogService,
   type LaunchableFlows,
@@ -100,13 +101,13 @@ import {
 } from "@repo/core/modules/flow/services/flow-step-output/flow-step-output.service";
 import {
   FlowStepTestService,
+  type StepTestTrustInput,
   type StepTestPlan,
   type StepTestTarget,
 } from "@repo/core/modules/flow/services/flow-step-test/flow-step-test.service";
 import {
   FlowSuggestService,
   type SuggesterInput,
-  type SuggesterTrustInput,
 } from "@repo/core/modules/flow/services/flow-suggest/flow-suggest.service";
 import {
   FlowVariantStepService,
@@ -166,10 +167,7 @@ export type {
   StepStatus,
 } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
 export type { EnterOutputInput } from "@repo/core/modules/flow/services/flow-step-output/flow-step-output.service";
-export type {
-  SuggesterInput,
-  SuggesterTrustInput,
-} from "@repo/core/modules/flow/services/flow-suggest/flow-suggest.service";
+export type { SuggesterInput } from "@repo/core/modules/flow/services/flow-suggest/flow-suggest.service";
 export type {
   StepTestFrom,
   StepTestPlan,
@@ -281,6 +279,16 @@ export class FlowService implements OnApplicationBootstrap {
     return this.stepTests.planOf(target);
   }
 
+  public prepareStepTest(
+    target: StepTestTarget,
+  ): Promise<PrepareStepTestResponseDto | null> {
+    return this.stepTests.prepare(target);
+  }
+
+  public trustStepTest(input: StepTestTrustInput): Promise<number> {
+    return this.stepTests.trust(input);
+  }
+
   public expand(input: ExpandInput): Promise<FlowLaunch | null> {
     return this.launches.expand(input);
   }
@@ -384,10 +392,6 @@ export class FlowService implements OnApplicationBootstrap {
 
   public suggester(input: SuggesterInput): Promise<FrozenScript | null> {
     return this.suggesters.suggester(input);
-  }
-
-  public trustSuggester(input: SuggesterTrustInput): Promise<boolean> {
-    return this.suggesters.trust(input);
   }
 
   public openAsksAgain(taskId: string): Promise<void> {

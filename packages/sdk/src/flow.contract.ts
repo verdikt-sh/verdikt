@@ -65,10 +65,11 @@ import {
   flowSuggestedSchema,
   scriptDiffSchema,
   stepOutputSchema,
+  stepTestFromSchema,
+  stepTestInputValueSchema,
+  stepTestTargetSchema,
   suggestInputSchema,
-  suggestTrustedSchema,
   taskOutputSchema,
-  trustSuggestInputSchema,
 } from "./script.contract.js";
 
 export const flowLevelSchema = z.enum(["organisation", "project", "personal"]);
@@ -91,6 +92,7 @@ export const flowSummarySchema = z.strictObject({
   level: flowLevelSchema,
   repoPath: z.string().nullable(),
   stepCount: z.number().int().nonnegative(),
+  onCheckout: z.boolean(),
   launchable: z.boolean(),
   problem: z.string().nullable(),
   local: localCopySchema.nullable(),
@@ -333,6 +335,20 @@ export const trustStepInputSchema = flowRunInputSchema.extend({
   questions: z.array(startQuestionSchema),
 });
 
+export const stepTestPreparedSchema = z.strictObject({
+  script: z.string(),
+  inputs: z.array(stepTestInputValueSchema),
+  argument: z.string(),
+  from: stepTestFromSchema,
+  check: startCheckSchema,
+});
+
+export const stepTestPreparedReadSchema = stepTestPreparedSchema.nullable();
+
+export const trustStepTestInputSchema = stepTestTargetSchema.extend({
+  questions: z.array(startQuestionSchema),
+});
+
 export const stepHandledSchema = z.strictObject({
   handled: z.boolean(),
 });
@@ -369,6 +385,10 @@ export const flowContract = {
   trustAgain: oc.input(trustRunAgainInputSchema).output(flowTrustedSchema),
   prepareStep: oc.input(flowRunInputSchema).output(startCheckSchema),
   trustStep: oc.input(trustStepInputSchema).output(flowTrustedSchema),
+  prepareStepTest: oc
+    .input(stepTestTargetSchema)
+    .output(stepTestPreparedReadSchema),
+  trustStepTest: oc.input(trustStepTestInputSchema).output(flowTrustedSchema),
   stopRun: oc.input(runInputSchema).output(stepHandledSchema),
   leaveLaneOut: oc.input(leaveLaneOutInputSchema).output(stepHandledSchema),
   watchRuns: oc.output(eventIterator(flowRunChangeSchema)),
@@ -384,7 +404,6 @@ export const flowContract = {
   discardNew: oc.input(flowIdInputSchema).output(localDiscardedSchema),
   trust: oc.input(trustFlowInputSchema).output(flowTrustedSchema),
   suggest: oc.input(suggestInputSchema).output(flowSuggestedSchema),
-  trustSuggest: oc.input(trustSuggestInputSchema).output(suggestTrustedSchema),
 };
 
 export type RunStatus = z.infer<typeof runStatusSchema>;
@@ -456,6 +475,9 @@ export type StartCheck = z.infer<typeof startCheckSchema>;
 export type TrustFlowInput = z.infer<typeof trustFlowInputSchema>;
 export type TrustRunAgainInput = z.infer<typeof trustRunAgainInputSchema>;
 export type TrustStepInput = z.infer<typeof trustStepInputSchema>;
+export type StepTestPrepared = z.infer<typeof stepTestPreparedSchema>;
+export type StepTestPreparedRead = z.infer<typeof stepTestPreparedReadSchema>;
+export type TrustStepTestInput = z.infer<typeof trustStepTestInputSchema>;
 export type FlowTrusted = z.infer<typeof flowTrustedSchema>;
 export type StepHandled = z.infer<typeof stepHandledSchema>;
 export type StepRerun = z.infer<typeof stepRerunSchema>;

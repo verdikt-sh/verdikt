@@ -6,22 +6,31 @@ import type {
   StartSignIn,
 } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
+import { useRef } from "react";
 
 import { ScriptCardHead } from "~/components/script-card-head";
 import { ScriptLines } from "~/components/script-lines";
 import { ScriptQuestionDialog } from "~/components/script-question-dialog";
+import {
+  focusSecret,
+  StartSecretFields,
+} from "~/components/start-secret-fields";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
+import { useSecretEntry } from "~/hooks/use-secret-entry";
 import { formatCount } from "~/lib/format";
 import { MESSAGES } from "~/lib/messages";
 import { THIS_DEVICE } from "~/lib/secret-place";
+import { lackingSecretsOf, unsignedServersOf } from "~/lib/start-check";
+
+type About = "start" | "test";
 
 type FlowScriptsTrustDialogProps = {
   check: StartCheck;
+  about?: About;
   onTrust: () => void;
   onCancel: () => void;
-  onAddSecret: () => void;
   onSignIn: (server: string) => void;
   signingIn: string | null;
 };
@@ -52,30 +61,16 @@ const PLACES = {
   Record<StartQuestion["reason"], string>
 >;
 
-function unfoundSecrets({ secrets }: StartCheck): StartSecret[] {
-  return secrets.filter(({ ready }) => !ready);
-}
-
-function unsignedServers({ signIns }: StartCheck): StartSignIn[] {
-  return signIns.filter(({ signedIn }) => !signedIn);
-}
-
-export function startsWithQuestion(check: StartCheck): boolean {
-  return (
-    check.refused !== null ||
-    check.missing.length > 0 ||
-    unfoundSecrets(check).length > 0 ||
-    unsignedServers(check).length > 0 ||
-    check.questions.length > 0
-  );
-}
-
 function flowLabel(flow: string | null): string {
   return flow === null ? "This flow" : `/${flow}`;
 }
 
-function titleOf(check: StartCheck): string {
-  const { flow, refused, missing, secrets, questions } = check;
+function readsNoSecret(check: StartCheck): boolean {
+  return lackingSecretsOf(check).some(({ found }) => found === "unreadable");
+}
+
+function titleOf(check: StartCheck, about: About): string {
+  const { flow, refused, missing, questions } = check;
   if (refused !== null) {
     return MESSAGES["FLOW_START.REFUSED"].text;
   }
@@ -84,34 +79,43 @@ function titleOf(check: StartCheck): string {
       ? "This flow requires a command Verdikt cannot find"
       : "This flow requires commands Verdikt cannot find";
   }
-  if (unfoundSecrets(check).length > 0) {
-    return secrets.length === 1
+  if (lackingSecretsOf(check).length > 0) {
+    const lacking = lackingSecretsOf(check).length;
+    return lacking === 1
       ? `${flowLabel(flow)} needs a secret`
-      : `${flowLabel(flow)} needs ${formatCount(secrets.length)} secrets`;
+      : `${flowLabel(flow)} needs ${formatCount(lacking)} secrets`;
   }
-  const unsigned = unsignedServers(check).length;
+  const unsigned = unsignedServersOf(check).length;
   if (unsigned > 0) {
     return unsigned === 1
       ? `${flowLabel(flow)} needs you to sign in to a server`
       : `${flowLabel(flow)} needs you to sign in to ${formatCount(unsigned)} servers`;
+  }
+  if (about === "test") {
+    return MESSAGES["FLOW_START.TEST_QUESTION"].text;
   }
   return questions.length === 1
     ? "Run the script of this flow?"
     : `Run the ${formatCount(questions.length)} scripts of this flow?`;
 }
 
-function descriptionOf(check: StartCheck): string {
+function descriptionOf(check: StartCheck, about: About): string {
   if (check.refused !== null) {
     return MESSAGES["FLOW_START.REFUSED"].detail;
   }
   if (check.missing.length > 0) {
     return MESSAGES["FLOW_START.MISSING"].detail;
   }
-  if (unfoundSecrets(check).length > 0) {
-    return MESSAGES["FLOW_START.SECRETS"].detail;
+  if (lackingSecretsOf(check).length > 0) {
+    return readsNoSecret(check)
+      ? MESSAGES["FLOW_START.SECRETS"].detail
+      : MESSAGES["SECRET.ASKED"].text;
   }
-  return unsignedServers(check).length > 0
-    ? MESSAGES["FLOW_START.SIGN_IN"].detail
+  if (unsignedServersOf(check).length > 0) {
+    return MESSAGES["FLOW_START.SIGN_IN"].detail;
+  }
+  return about === "test"
+    ? MESSAGES["FLOW_START.TEST_QUESTION"].detail
     : MESSAGES["FLOW_START.QUESTION"].text;
 }
 
@@ -229,38 +233,106 @@ function QuestionCard({ question }: { question: StartQuestion }) {
   );
 }
 
+function Questions({ questions }: { questions: readonly StartQuestion[] }) {
+  return questions.map((question) => (
+    <QuestionCard
+      key={`${question.root}:${question.script}`}
+      question={question}
+    />
+  ));
+}
+
+function MissingCommands({ commands }: { commands: readonly string[] }) {
+  return (
+    <ul aria-label="Missing commands" className="flex flex-col gap-1">
+      {commands.map((command) => (
+        <li key={command} className="font-mono text-command">
+          {command}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function goLabelOf({
+  secrets,
+  questions,
+  about,
+}: {
+  secrets: number;
+  questions: number;
+  about: About;
+}): string {
+  const verb = about === "test" ? "run" : "start";
+  if (secrets === 0) {
+    return `Trust and ${verb}`;
+  }
+  return questions === 0 ? `Save and ${verb}` : `Save, trust and ${verb}`;
+}
+
 export function FlowScriptsTrustDialog({
   check,
+  about = "start",
   onTrust,
   onCancel,
-  onAddSecret,
   onSignIn,
   signingIn,
 }: FlowScriptsTrustDialogProps) {
-  const lacking = unfoundSecrets(check).length > 0;
-  const unsigned = unsignedServers(check).length > 0;
-  const blocked =
-    check.refused !== null || check.missing.length > 0 || lacking || unsigned;
+  const first = useRef<HTMLInputElement>(null);
+  const lacking = lackingSecretsOf(check);
+  const closed =
+    check.refused !== null || check.missing.length > 0 || readsNoSecret(check);
+  const asked = closed ? [] : lacking;
+  const entry = useSecretEntry(asked);
+  const unsigned = unsignedServersOf(check).length > 0;
+  const blocked = closed || (unsigned && asked.length === 0);
+  const go = (): void => {
+    if (entry.saving) {
+      return;
+    }
+    if (asked.length === 0) {
+      onTrust();
+      return;
+    }
+    void entry.save().then((refused) => {
+      if (refused === null) {
+        onTrust();
+      } else {
+        focusSecret(refused);
+      }
+    });
+  };
   return (
     <ScriptQuestionDialog
-      title={titleOf(check)}
-      description={descriptionOf(check)}
+      title={titleOf(check, about)}
+      description={descriptionOf(check, about)}
       safe={{ label: "Cancel", onClick: onCancel }}
-      trust={blocked ? null : { label: "Trust and start", onClick: onTrust }}
+      trust={
+        blocked
+          ? null
+          : {
+              label: goLabelOf({
+                secrets: asked.length,
+                questions: check.questions.length,
+                about,
+              }),
+              onClick: go,
+            }
+      }
+      initialFocus={first}
     >
       <div className="flex min-h-0 flex-col gap-3 overflow-y-auto px-5">
         {check.refused !== null ? (
           <p className="font-mono text-command">{check.refused}</p>
         ) : check.missing.length > 0 ? (
-          <ul aria-label="Missing commands" className="flex flex-col gap-1">
-            {check.missing.map((command) => (
-              <li key={command} className="font-mono text-command">
-                {command}
-              </li>
-            ))}
-          </ul>
-        ) : lacking ? (
-          <SecretRows secrets={check.secrets} onAdd={onAddSecret} />
+          <MissingCommands commands={check.missing} />
+        ) : closed ? (
+          <SecretRows secrets={check.secrets} onAdd={onCancel} />
+        ) : asked.length > 0 ? (
+          <>
+            <StartSecretFields secrets={asked} entry={entry} first={first} />
+            <Questions questions={check.questions} />
+          </>
         ) : unsigned ? (
           <SignInRows
             signIns={check.signIns}
@@ -268,12 +340,7 @@ export function FlowScriptsTrustDialog({
             onSignIn={onSignIn}
           />
         ) : (
-          check.questions.map((question) => (
-            <QuestionCard
-              key={`${question.root}:${question.script}`}
-              question={question}
-            />
-          ))
+          <Questions questions={check.questions} />
         )}
       </div>
     </ScriptQuestionDialog>

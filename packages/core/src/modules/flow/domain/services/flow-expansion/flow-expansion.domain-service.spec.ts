@@ -39,6 +39,7 @@ const SHIP: FlowDefinition = {
   effort: null,
   permissions: null,
   keep: null,
+  task: true,
   requires: [],
   steps: [
     {

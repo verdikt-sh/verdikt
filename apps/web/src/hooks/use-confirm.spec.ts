@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 
-import { useConfirm } from "~/hooks/use-confirm";
+import { useConfirm, useConfirmDialog } from "~/hooks/use-confirm";
 
 vi.mock("~/lib/host", () => ({ hostPlatform: "darwin" }));
 
@@ -91,4 +91,67 @@ it("stops listening once unmounted", () => {
   press({ key: "Enter", code: "Enter", metaKey: true });
 
   expect(onConfirm).not.toHaveBeenCalled();
+});
+
+it.each(["menu", "listbox", "radio"])(
+  "confirms the page while a %s has the focus, before it swallows the key",
+  (role) => {
+    const onConfirm = vi.fn();
+    renderHook(() => {
+      useConfirm(onConfirm, true);
+    });
+    const control = document.createElement("div");
+    control.setAttribute("role", role);
+    control.addEventListener("keydown", (event) => {
+      event.preventDefault();
+    });
+    document.body.append(control);
+    onTestFinished(() => {
+      control.remove();
+    });
+
+    act(() => {
+      control.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Enter",
+          code: "Enter",
+          metaKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+
+    expect(onConfirm).toHaveBeenCalledOnce();
+  },
+);
+
+it("confirms the dialog on top, never the page or the dialog behind it", () => {
+  const onPage = vi.fn();
+  const onFirst = vi.fn();
+  const onSecond = vi.fn();
+  const open = document.createElement("div");
+  open.dataset.slot = "dialog-content";
+  open.dataset.state = "open";
+  document.body.append(open);
+  onTestFinished(() => {
+    open.remove();
+  });
+  renderHook(() => {
+    useConfirm(onPage, true);
+  });
+  renderHook(() => {
+    useConfirmDialog(onFirst, true);
+  });
+  const { unmount } = renderHook(() => {
+    useConfirmDialog(onSecond, true);
+  });
+
+  press({ key: "Enter", code: "Enter", metaKey: true });
+  unmount();
+  press({ key: "Enter", code: "Enter", metaKey: true });
+
+  expect(onSecond).toHaveBeenCalledOnce();
+  expect(onFirst).toHaveBeenCalledOnce();
+  expect(onPage).not.toHaveBeenCalled();
 });

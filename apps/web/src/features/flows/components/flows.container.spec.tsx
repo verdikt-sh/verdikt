@@ -101,6 +101,7 @@ const ORGANISATION_GROUP: FlowGroups["groups"][number] = {
       inputCount: 0,
       chain: ["northwind:review"],
       extension: ".yaml",
+      onCheckout: false,
       launchable: true,
       problem: null,
       local: null,
@@ -120,6 +121,7 @@ const SHIP_ENTRY: FlowEntry = {
   inputCount: 3,
   chain: ["research", "implement"],
   extension: ".yaml",
+  onCheckout: false,
   launchable: true,
   problem: null,
   local: null,
@@ -152,6 +154,7 @@ const GROUPS: FlowGroups = {
           inputCount: 0,
           chain: ["deploy"],
           extension: ".yaml",
+          onCheckout: false,
           launchable: false,
           problem: "Step 1 calls /deploy, a skill this repo does not have.",
           local: null,
@@ -170,6 +173,7 @@ const SHIP: FlowDetail = {
   level: "project",
   repoPath: ROOT,
   stepCount: 2,
+  onCheckout: false,
   launchable: true,
   problem: null,
   local: null,
@@ -194,6 +198,7 @@ const SHIP: FlowDetail = {
       problem: null,
       place: null,
       variantStep: false,
+      takesLaunchText: false,
       listInput: null,
     },
     {
@@ -209,6 +214,7 @@ const SHIP: FlowDetail = {
       problem: null,
       place: null,
       variantStep: false,
+      takesLaunchText: false,
       listInput: null,
     },
   ],
@@ -241,6 +247,7 @@ const ORGANISATION_SHIP: FlowDetail = {
       problem: null,
       place: null,
       variantStep: false,
+      takesLaunchText: false,
       listInput: null,
     },
   ],
@@ -616,6 +623,7 @@ it("marks a flow written in a .yml file, and shows the flow problem of each flow
             description: null,
             stepCount: 0,
             chain: [],
+            onCheckout: false,
             launchable: false,
             problem: "Line 3: unknown key stpes. Did you mean steps?",
           },
@@ -786,6 +794,7 @@ it("offers no change to an organisation flow", async () => {
 it("shows the flow problem of a file the format refuses, with its file, line and excerpt, instead of its defaults and steps", async () => {
   host.get.mockResolvedValue({
     ...SHIP,
+    onCheckout: false,
     launchable: false,
     problem: "Line 3: unknown key stpes. Did you mean steps?",
     defaults: { model: null, effort: null, permissions: null },
@@ -863,6 +872,7 @@ it("shows the column of a YAML error", async () => {
 it("names only the file of a flow problem that has no line, with no lines to show", async () => {
   host.get.mockResolvedValue({
     ...SHIP,
+    onCheckout: false,
     launchable: false,
     steps: [],
     problemDetail: {
@@ -885,6 +895,7 @@ it("names only the file of a flow problem that has no line, with no lines to sho
 it("names both files of a flow that has a .yaml and a .yml file, and asks to delete one", async () => {
   host.get.mockResolvedValue({
     ...SHIP,
+    onCheckout: false,
     launchable: false,
     steps: [],
     problemDetail: {

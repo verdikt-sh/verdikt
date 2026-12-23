@@ -1,3 +1,5 @@
+import { CHECKOUT_KEY_LINES } from "@repo/core/modules/task/domain/task/flow-checkout-key.catalog";
+
 export interface FlowChangeText {
   flow: string;
   request: string;
@@ -36,6 +38,7 @@ export function flowChangePrompt(text: FlowChangeText): string {
     "Each step runs a skill in a new agent session, a script or another",
     "flow, in the task's worktree. Steps pass data through outputs and",
     "files, never through conversations.",
+    ...CHECKOUT_KEY_LINES,
   ].join("\n");
 }
 

@@ -48,6 +48,7 @@ type PromptFieldProps = {
   pathOfFile: PathOfFile;
   onNoPath: () => void;
   placeholder: string;
+  size?: "grow" | "fill";
 };
 
 type Caret = { at: number | null; focused: boolean };
@@ -133,6 +134,7 @@ export function PromptField({
   pathOfFile,
   onNoPath,
   placeholder,
+  size = "grow",
 }: PromptFieldProps) {
   const listId = useId();
   const [caret, setCaret] = useState<Caret>({ at: null, focused: false });
@@ -249,6 +251,7 @@ export function PromptField({
 
   return (
     <PromptFieldRoot
+      size={size}
       onDragEnter={onDragOver}
       onDragOver={onDragOver}
       onDragLeave={(event) => {

@@ -203,7 +203,7 @@ A required step output a held step lacks, recorded by hand by the user; the step
 _Avoid_: override, fill in, patch
 
 **Suggest script**:
-The script of a flow input that offers values for it, named by its `suggest:`: it gets what the user typed and answers suggestions, and runs only once trusted (ADR-0207).
+The script of a flow input that offers values for it, named by its `suggest:`: it gets what the user typed and answers suggestions, and runs only once trusted, at the start question of its flow (ADR-0207, ADR-0248).
 _Avoid_: autocomplete, lookup, provider
 
 **Refresh script**:
@@ -219,7 +219,7 @@ The commands a flow needs on the user's machine before it may start, the command
 _Avoid_: dependencies, prerequisites, needs
 
 **Start question**:
-The single question the start of a flow asks before anything is created, about the scripts and the server approvals the user does not trust yet, the commands it requires, the step secrets that are missing and the remote MCP servers not signed in yet; a step whose MCP servers run something not trusted by then asks it again for itself (ADR-0205, ADR-0222, ADR-0235).
+The single question the start of a flow asks before anything is created, about the scripts and the server approvals the user does not trust yet, the suggest scripts of the flow included (ADR-0248), the commands it requires, the step secrets that are missing and the remote MCP servers not signed in yet; a step whose MCP servers run something not trusted by then asks it again for itself (ADR-0205, ADR-0222, ADR-0235).
 _Avoid_: trust prompt, launch check, preflight
 
 **Step args**:
@@ -393,6 +393,14 @@ _Avoid_: step diff, step delta, modification
 **Graph of changes**:
 The graph of a flow with each step and link marked by its step change since the last flow change or since the base ref (ADR-0220).
 _Avoid_: diff graph, change map
+
+**Launch text**:
+The text a flow is launched with, typed after its token or in the New task form; a skill step with no step args takes it as it is, and `$ARGUMENTS` stands for it in the others.
+_Avoid_: starting text, prompt of the flow
+
+**Checkout flow**:
+A flow whose file says `task: false`: its launch starts a checkout task, with no worktree and no branch (ADR-0247).
+_Avoid_: worktree-less flow, in-place flow
 
 **Launch from**:
 The version of a project flow with a local copy that a launch runs: its base ref or its local copy (ADR-0218).

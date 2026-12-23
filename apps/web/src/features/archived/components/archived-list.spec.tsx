@@ -16,6 +16,7 @@ const ARCHIVED: Archived = {
       repoName: "platform",
       sessionCount: 2,
       documentCount: 4,
+      onCheckout: false,
       archivedAt: "2026-11-12T12:00:00.000Z",
     },
   ],

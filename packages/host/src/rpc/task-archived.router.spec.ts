@@ -122,6 +122,7 @@ describe("the archives over the host router", () => {
           repoName: "platform",
           sessionCount: 1,
           documentCount: null,
+          onCheckout: false,
           archivedAt: "2026-11-14T10:00:00.000Z",
         },
       ],

@@ -2,35 +2,35 @@ import type {
   StepTest,
   StepTestFailure,
   StepTestFrom,
+  StepTestPrepared,
   StepTestTarget,
 } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
-import { FastForward } from "lucide-react";
+import { FastForward, X } from "lucide-react";
 import { useId, useState } from "react";
 
-import { useTestStep } from "~/api/step-test.mutations";
-import { useStepTest } from "~/api/step-test.queries";
+import { FlowScriptsTrustDialog } from "~/components/flow-scripts-trust-dialog";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent } from "~/components/ui/card";
 import { Field, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
+import { useStepTestRun } from "~/features/flows/hooks/use-step-test-run";
+import { useClose } from "~/hooks/use-close";
 import { cn } from "~/lib/cn";
 import { formatDayTime } from "~/lib/date-format";
 import { formatSeconds } from "~/lib/format";
-import { type Message, messageOf } from "~/lib/messages";
-import { notifyFailure } from "~/lib/notify";
+import { type Message, messageOf, MESSAGES } from "~/lib/messages";
 
-type StepTestProps = {
-  test: StepTest;
-  starting: boolean;
-  onRunAgain: (inputs: Record<string, string>) => void;
-};
+type Given = Pick<StepTestPrepared, "inputs" | "argument">;
+
+type ShownFailure = Exclude<StepTestFailure, { kind: "untrusted" | "changed" }>;
 
 const STATUSES = {
   running: { label: "Running", variant: "caution" },
   passed: { label: "Passed", variant: "yours" },
   failed: { label: "Failed", variant: "change" },
+  "needs-you": { label: "Needs you", variant: "caution" },
 } as const;
 
 function fromLineOf(from: StepTestFrom): string {
@@ -58,27 +58,17 @@ function endLineOf(test: StepTest): string {
   return [exit, seconds].filter((part) => part !== null).join(" · ");
 }
 
-function FailureBox({
-  failure,
-  script,
-}: {
-  failure: StepTestFailure;
-  script: string;
-}) {
+function FailureBox({ failure }: { failure: ShownFailure }) {
   const message: Message =
-    failure.kind === "untrusted"
-      ? messageOf("STEP_TEST.UNTRUSTED", { path: script })
-      : failure.kind === "changed"
-        ? messageOf("STEP_TEST.CHANGED", { path: script })
-        : failure.kind === "worktree"
-          ? messageOf("STEP_TEST.WORKTREE")
-          : failure.kind === "timeout"
-            ? messageOf("STEP_TEST.TIMEOUT")
-            : failure.missing.length > 0
-              ? messageOf("STEP_TEST.SECRETS_MISSING", {
-                  names: failure.missing.join(", "),
-                })
-              : messageOf("STEP_TEST.SECRETS_UNREADABLE");
+    failure.kind === "worktree"
+      ? messageOf("STEP_TEST.WORKTREE")
+      : failure.kind === "timeout"
+        ? messageOf("STEP_TEST.TIMEOUT")
+        : failure.missing.length > 0
+          ? messageOf("STEP_TEST.SECRETS_MISSING", {
+              names: failure.missing.join(", "),
+            })
+          : messageOf("STEP_TEST.SECRETS_UNREADABLE");
   return (
     <Card size="tile" tone="destructive" role="alert">
       <p className="text-item font-medium">{message.text}</p>
@@ -130,21 +120,21 @@ function TestLog({ test }: { test: StepTest }) {
 }
 
 function InputFields({
-  test,
+  given: { inputs, argument },
   values,
   onChange,
 }: {
-  test: StepTest;
+  given: Given;
   values: Record<string, string>;
   onChange: (name: string, value: string) => void;
 }) {
   const id = useId();
-  if (test.inputs.length === 0) {
+  if (inputs.length === 0) {
     return (
       <p className="text-note-muted">
-        {test.argument === ""
+        {argument === ""
           ? "This flow takes no input."
-          : `Argument: ${test.argument}`}
+          : `Argument: ${argument}`}
       </p>
     );
   }
@@ -156,7 +146,7 @@ function InputFields({
           stdin of the script · change a field, then run again
         </span>
       </p>
-      {test.inputs.map((input) => (
+      {inputs.map((input) => (
         <Field key={input.name} orientation="horizontal">
           <FieldLabel htmlFor={`${id}-${input.name}`} className="w-28 shrink-0">
             <span className="truncate font-mono text-note-muted">
@@ -166,7 +156,7 @@ function InputFields({
           <Input
             id={`${id}-${input.name}`}
             type={input.secret ? "password" : "text"}
-            value={values[input.name] ?? ""}
+            value={values[input.name] ?? input.value}
             placeholder={input.secret ? "secret · never kept" : undefined}
             onChange={(event) => {
               onChange(input.name, event.currentTarget.value);
@@ -178,91 +168,77 @@ function InputFields({
   );
 }
 
-function StepTestCard({ test, starting, onRunAgain }: StepTestProps) {
-  const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(test.inputs.map(({ name, value }) => [name, value])),
-  );
-  const status = STATUSES[test.status];
+function TestResult({ test }: { test: StepTest }) {
+  const { failure } = test;
   return (
-    <Card role="region" aria-label={`Test ${test.stepId}`}>
-      <CardContent className="flex flex-col gap-3">
+    <>
+      <p aria-label="Test result" className="text-note-muted tabular-nums">
+        {endLineOf(test)}
+      </p>
+      <TestLog test={test} />
+      {test.outputs.length > 0 && (
         <div className="flex flex-col gap-0.5">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-item font-medium">
-              Test <span className="font-mono">{test.stepId}</span>
-            </p>
-            <Badge
-              variant={status.variant}
-              data-tone={test.status === "failed" ? "destructive" : undefined}
-            >
-              {status.label}
-            </Badge>
-          </div>
-          <p className="text-note-muted">{fromLineOf(test.from)}</p>
+          <p className="text-detail-muted">What was sent</p>
+          <ul aria-label="What was sent" className="flex flex-col gap-0.5">
+            {test.outputs.map((output) => (
+              <li key={output.key} className="text-note">
+                <span className="font-mono text-note-muted">{output.key}</span>{" "}
+                {output.value}
+              </li>
+            ))}
+          </ul>
         </div>
-        <InputFields
-          test={test}
-          values={values}
-          onChange={(name, value) => {
-            setValues((before) => ({ ...before, [name]: value }));
-          }}
-        />
-        <p aria-label="Test result" className="text-note-muted tabular-nums">
-          {endLineOf(test)}
-        </p>
-        <TestLog test={test} />
-        {test.outputs.length > 0 && (
-          <div className="flex flex-col gap-0.5">
-            <p className="text-detail-muted">What was sent</p>
-            <ul aria-label="What was sent" className="flex flex-col gap-0.5">
-              {test.outputs.map((output) => (
-                <li key={output.key} className="text-note">
-                  <span className="font-mono text-note-muted">
-                    {output.key}
-                  </span>{" "}
-                  {output.value}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {test.failure !== null && (
-          <FailureBox failure={test.failure} script={test.script} />
-        )}
-        <div className="flex justify-end">
-          <Button
-            size="sm"
-            disabled={starting}
-            onClick={() => {
-              onRunAgain(values);
-            }}
-          >
-            Run again
-          </Button>
-        </div>
-      </CardContent>
+      )}
+      {failure !== null &&
+        failure.kind !== "untrusted" &&
+        failure.kind !== "changed" && <FailureBox failure={failure} />}
+    </>
+  );
+}
+
+function ReviewBox() {
+  const question = MESSAGES["FLOW_START.TEST_QUESTION"];
+  return (
+    <Card size="tile" tone="warning">
+      <p className="text-item font-medium">{question.text}</p>
+      <p className="text-note-muted">{question.detail}</p>
     </Card>
   );
 }
 
-export function StepTestButton({ flowId, stepId }: StepTestTarget) {
-  const testStep = useTestStep();
+function StatusBadge({ status }: { status: keyof typeof STATUSES }) {
+  const { label, variant } = STATUSES[status];
+  return (
+    <Badge
+      variant={variant}
+      data-tone={status === "failed" ? "destructive" : undefined}
+    >
+      {label}
+    </Badge>
+  );
+}
+
+function testButtonIdOf(stepId: string): string {
+  return `test-step-${stepId}`;
+}
+
+export function StepTestButton({
+  stepId,
+  open,
+  onToggle,
+}: {
+  stepId: string;
+  open: boolean;
+  onToggle: () => void;
+}) {
   return (
     <Button
+      id={testButtonIdOf(stepId)}
       size="xs"
       variant="outline"
       aria-label={`Test ${stepId}`}
-      disabled={testStep.isPending}
-      onClick={() => {
-        testStep.mutate(
-          { flowId, stepId, inputs: null },
-          {
-            onError: (error) => {
-              notifyFailure(error, "STEP_TEST.NOT_STARTED");
-            },
-          },
-        );
-      }}
+      aria-expanded={open}
+      onClick={onToggle}
     >
       <FastForward aria-hidden="true" />
       Test
@@ -273,30 +249,98 @@ export function StepTestButton({ flowId, stepId }: StepTestTarget) {
 export function StepTestPanel({
   flowId,
   stepId,
+  onClose,
   className,
-}: StepTestTarget & { className?: string }) {
-  const { test } = useStepTest({ flowId, stepId });
-  const testStep = useTestStep();
-  if (test === null) {
-    return null;
-  }
+}: StepTestTarget & { onClose: () => void; className?: string }) {
+  const { test, prepared, needsYou, starting, asked, run, trust, cancel } =
+    useStepTestRun({ flowId, stepId });
+  const [values, setValues] = useState<Record<string, string>>({});
+  const close = (): void => {
+    onClose();
+    document.getElementById(testButtonIdOf(stepId))?.focus();
+  };
+  useClose(
+    (event) => {
+      event.preventDefault();
+      close();
+    },
+    { layer: true },
+  );
+  const given = test ?? prepared;
+  const status = needsYou ? "needs-you" : (test?.status ?? null);
   return (
     <div className={className}>
-      <StepTestCard
-        key={test.startedAt}
-        test={test}
-        starting={testStep.isPending}
-        onRunAgain={(inputs) => {
-          testStep.mutate(
-            { flowId, stepId, inputs },
-            {
-              onError: (error) => {
-                notifyFailure(error, "STEP_TEST.NOT_STARTED");
-              },
-            },
-          );
-        }}
-      />
+      <Card role="region" aria-label={`Test ${stepId}`}>
+        <CardContent className="flex flex-col gap-3">
+          <div className="flex flex-col gap-0.5">
+            <div className="flex items-center gap-2">
+              <p className="min-w-0 flex-1 truncate text-item font-medium">
+                Test <span className="font-mono">{stepId}</span>
+              </p>
+              {status !== null && <StatusBadge status={status} />}
+              <Button
+                variant="ghost-muted"
+                size="icon-xs"
+                aria-label="Close the test"
+                onClick={close}
+              >
+                <X aria-hidden="true" />
+              </Button>
+            </div>
+            {given !== null && (
+              <p className="text-note-muted">{fromLineOf(given.from)}</p>
+            )}
+          </div>
+          {given !== null && (
+            <InputFields
+              given={given}
+              values={values}
+              onChange={(name, value) => {
+                setValues((before) => ({ ...before, [name]: value }));
+              }}
+            />
+          )}
+          {needsYou ? (
+            <ReviewBox />
+          ) : (
+            test !== null && <TestResult test={test} />
+          )}
+          <div className="flex justify-end">
+            <Button
+              size="sm"
+              disabled={given === null}
+              aria-disabled={starting ? true : undefined}
+              onClick={() => {
+                run({
+                  ...Object.fromEntries(
+                    (given?.inputs ?? []).map(({ name, value }) => [
+                      name,
+                      value,
+                    ]),
+                  ),
+                  ...values,
+                });
+              }}
+            >
+              {needsYou
+                ? "Review and run"
+                : test === null
+                  ? "Run test"
+                  : "Run again"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+      {asked !== null && (
+        <FlowScriptsTrustDialog
+          check={asked}
+          about="test"
+          onTrust={trust}
+          onCancel={cancel}
+          signingIn={null}
+          onSignIn={cancel}
+        />
+      )}
     </div>
   );
 }

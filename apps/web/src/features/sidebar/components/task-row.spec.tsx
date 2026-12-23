@@ -16,6 +16,7 @@ import {
 } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import type * as TooltipModule from "~/components/ui/tooltip";
 import type * as Component from "~/features/sidebar/components/task-row";
 import { toTreeRows } from "~/features/sidebar/lib/tree-rows";
 import type * as SessionStatuses from "~/hooks/use-session-statuses";
@@ -31,6 +32,7 @@ vi.mock("~/lib/host", async () => {
 });
 
 let TaskRow: typeof Component.TaskRow;
+let TooltipProvider: typeof TooltipModule.TooltipProvider;
 let hooks: typeof SessionStatuses;
 let memory: typeof TaskPanels;
 
@@ -40,6 +42,7 @@ beforeEach(async () => {
   localStorage.clear();
   vi.resetModules();
   ({ TaskRow } = await import("~/features/sidebar/components/task-row"));
+  ({ TooltipProvider } = await import("~/components/ui/tooltip"));
   hooks = await import("~/hooks/use-session-statuses");
   memory = await import("~/lib/task-panels");
 });
@@ -105,18 +108,20 @@ function renderRow(
   row.steps = { ...row.steps, steps: stepsWaiting };
   const rootRoute = createRootRoute({
     component: () => (
-      <div role="tree">
-        <TaskRow
-          row={row}
-          selected={false}
-          dragging={false}
-          drop={null}
-          menu={false}
-          renaming={renaming.renaming}
-          onRename={renaming.onRename}
-          onRenameEnd={renaming.onRenameEnd}
-        />
-      </div>
+      <TooltipProvider>
+        <div role="tree">
+          <TaskRow
+            row={row}
+            selected={false}
+            dragging={false}
+            drop={null}
+            menu={false}
+            renaming={renaming.renaming}
+            onRename={renaming.onRename}
+            onRenameEnd={renaming.onRenameEnd}
+          />
+        </div>
+      </TooltipProvider>
     ),
   });
   const router = createRouter({
@@ -165,6 +170,21 @@ it("names a task whose worktree is being created by its title alone, with no mar
   expect(
     screen.queryByRole("img", { name: "Needs you" }),
   ).not.toBeInTheDocument();
+});
+
+it("says in its name that a task works in the checkout", async () => {
+  renderRow({
+    kind: "checkout",
+    status: "ready",
+    path: "/code/app",
+    failure: null,
+  });
+
+  expect(
+    await screen.findByRole("treeitem", {
+      name: "Fix the login, in your checkout",
+    }),
+  ).toBeInTheDocument();
 });
 
 it("links its title to the task's view, out of the tab order and not draggable, while the row drags", async () => {

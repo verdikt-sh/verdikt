@@ -25,6 +25,7 @@ export const flowStepSchema = z.strictObject({
   next: z.array(flowStepEdgeSchema),
   skill: z.string(),
   args: z.string().nullable(),
+  takesLaunchText: z.boolean(),
   description: z.string().nullable(),
   transition: transitionSchema,
   model: z.string().nullable(),

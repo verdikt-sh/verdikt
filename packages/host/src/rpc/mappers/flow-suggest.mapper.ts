@@ -1,4 +1,3 @@
-import { TrustSuggestScriptCommand } from "@repo/core/modules/flow/commands/trust-suggest-script/trust-suggest-script.command";
 import { SuggestFlowInputCommand } from "@repo/core/modules/script/commands/suggest-flow-input/suggest-flow-input.command";
 import type { SuggestFlowInputResponseDto } from "@repo/core/modules/script/commands/suggest-flow-input/suggest-flow-input.response.dto";
 import type {
@@ -6,9 +5,6 @@ import type {
   FlowSuggested,
   SuggestedAnswer,
   SuggestInput,
-  SuggestTrusted,
-  TrustSuggestInput,
-  UntrustedAnswer,
 } from "@repo/sdk";
 
 export function toSuggestFlowInputCommand(
@@ -19,17 +15,6 @@ export function toSuggestFlowInputCommand(
     flow: input.flow,
     input: input.input,
     query: input.query,
-  });
-}
-
-export function toTrustSuggestScriptCommand(
-  input: TrustSuggestInput,
-): TrustSuggestScriptCommand {
-  return new TrustSuggestScriptCommand({
-    repoId: input.repoId,
-    flow: input.flow,
-    input: input.input,
-    fingerprint: input.fingerprint,
   });
 }
 
@@ -49,16 +34,6 @@ function toSuggestedAnswer(answer: AnswerOf<"suggestions">): SuggestedAnswer {
   };
 }
 
-function toUntrustedAnswer(answer: AnswerOf<"untrusted">): UntrustedAnswer {
-  return {
-    kind: "untrusted",
-    script: answer.script,
-    reason: answer.reason,
-    fingerprint: answer.fingerprint,
-    content: answer.content,
-  };
-}
-
 function toFailedAnswer(answer: AnswerOf<"failed">): FailedAnswer {
   return { kind: "failed", reason: answer.reason };
 }
@@ -73,11 +48,7 @@ export function toFlowSuggested(
         : answer.kind === "suggestions"
           ? toSuggestedAnswer(answer)
           : answer.kind === "untrusted"
-            ? toUntrustedAnswer(answer)
+            ? { kind: "untrusted" }
             : toFailedAnswer(answer),
   };
-}
-
-export function toSuggestTrusted(trusted: boolean): SuggestTrusted {
-  return { trusted };
 }

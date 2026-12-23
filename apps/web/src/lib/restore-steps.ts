@@ -34,6 +34,13 @@ const NEW_WORKTREE = {
   done: "New worktree created",
 } as const;
 
+const CHECKOUT_ORDER: readonly RestoreStep[] = ["worktree", "resume"];
+
+const CHECKOUT_LABELS = {
+  now: "Going back to your checkout",
+  done: "Back in your checkout",
+} as const;
+
 const CAUSES: Readonly<Record<RestoreFailureCause, MessageCode>> = {
   "path-occupied": "WORKTREE.PATH_TAKEN",
   "branch-elsewhere": "RESTORE.BRANCH_ELSEWHERE",
@@ -51,8 +58,13 @@ const CAUSES: Readonly<Record<RestoreFailureCause, MessageCode>> = {
 
 const PLURAL = new Intl.PluralRules("en");
 
-export function restoreStepLabel(step: RestoreStep): string {
-  return LABELS[step].now;
+export function restoreStepLabel(
+  step: RestoreStep,
+  onCheckout = false,
+): string {
+  return onCheckout && step === "worktree"
+    ? CHECKOUT_LABELS.now
+    : LABELS[step].now;
 }
 
 function code(text: string): RestoreDetailPart {
@@ -128,11 +140,15 @@ function stateOf(
 
 function labelsOf(
   step: RestoreStep,
-  kind: RestoreRun["kind"],
+  { kind, onCheckout }: { kind: RestoreRun["kind"]; onCheckout: boolean },
 ): { now: string; done: string } {
-  return step === "worktree" && kind === "new-worktree"
-    ? NEW_WORKTREE
-    : LABELS[step];
+  if (step !== "worktree") {
+    return LABELS[step];
+  }
+  if (onCheckout) {
+    return CHECKOUT_LABELS;
+  }
+  return kind === "new-worktree" ? NEW_WORKTREE : LABELS[step];
 }
 
 function labelOf(
@@ -152,12 +168,18 @@ function labelOf(
 
 export function restoreStepsOf(
   run: RestoreRun,
-  sessionTitle: string | null,
+  {
+    sessionTitle,
+    onCheckout = false,
+  }: { sessionTitle: string | null; onCheckout?: boolean },
 ): RestoreStepView[] {
   const current = ORDER.indexOf(run.step);
   const failure = run.failure;
-  return ORDER.map((step, at) => {
-    const state = stateOf(at, { current, failed: failure !== null });
+  return (onCheckout ? CHECKOUT_ORDER : ORDER).map((step) => {
+    const state = stateOf(ORDER.indexOf(step), {
+      current,
+      failed: failure !== null,
+    });
     const detail =
       state === "failed" && failure !== null
         ? [
@@ -170,7 +192,7 @@ export function restoreStepsOf(
     return {
       step,
       state,
-      label: labelOf(labelsOf(step, run.kind), state),
+      label: labelOf(labelsOf(step, { kind: run.kind, onCheckout }), state),
       detail,
     };
   });

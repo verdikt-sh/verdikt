@@ -16,6 +16,8 @@ const MAX_SCALE = 6;
 
 const FIT_MARGIN = 112;
 
+const OPENING_TOP = 34;
+
 const WHEEL_RATE = 0.0022;
 
 const PINCH_RATE = 0.012;
@@ -45,6 +47,29 @@ export function fit(
   };
 }
 
+export function opening(
+  canvas: Size,
+  {
+    readable,
+    start,
+    ...drawing
+  }: { readable: number; start: Point; largest?: number | undefined } & Size,
+): View {
+  const whole = fit(canvas, drawing);
+  if (whole.k >= readable) {
+    return whole;
+  }
+  const width = drawing.width * readable;
+  return {
+    k: readable,
+    x:
+      width <= canvas.width
+        ? (canvas.width - width) / 2
+        : canvas.width / 2 - start.x * readable,
+    y: OPENING_TOP - start.y * readable,
+  };
+}
+
 export function zoomAt(
   view: View,
   change: { factor: number; at: Point; fitK: number },
@@ -59,6 +84,10 @@ export function zoomAt(
     x: at.x - ((at.x - view.x) / view.k) * k,
     y: at.y - ((at.y - view.y) / view.k) * k,
   };
+}
+
+export function wheelPan(wheel: { deltaX: number; deltaY: number }): Point {
+  return { x: -wheel.deltaX, y: -wheel.deltaY };
 }
 
 export function pan(view: View, by: Point): View {

@@ -3,9 +3,13 @@ import type {
   FlowChangesRead,
   FlowDetail,
   FlowStep,
+  StartQuestion,
+  StartCheck,
   StepTest,
+  StepTestPrepared,
   StepTestTarget,
   TestStepInput,
+  TrustStepTestInput,
 } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -33,6 +37,8 @@ const host = vi.hoisted(() => ({
   changes: vi.fn<(input: { id: string }) => Promise<FlowChangesRead>>(),
   testStep: vi.fn<(input: TestStepInput) => Promise<StepTest>>(),
   stepTest: vi.fn<(input: StepTestTarget) => Promise<StepTest | null>>(),
+  prepare: vi.fn<(input: StepTestTarget) => Promise<StepTestPrepared | null>>(),
+  trust: vi.fn<(input: TrustStepTestInput) => Promise<{ trusted: number }>>(),
   feeds: [] as { push: (test: StepTest) => void }[],
 }));
 
@@ -68,6 +74,8 @@ vi.mock("~/lib/host", async () => {
     flow: {
       get: (input) => host.get(input),
       changes: (input) => host.changes(input),
+      prepareStepTest: (input) => host.prepare(input),
+      trustStepTest: (input) => host.trust(input),
     },
     script: {
       testStep: (input) => host.testStep(input),
@@ -122,6 +130,16 @@ const PASSED: StepTest = {
   outputs: [{ key: "sent", value: "1 message to #eng-ship" }],
 };
 
+const QUESTION: StartQuestion = {
+  level: "project",
+  root: ROOT,
+  script: "scripts/slack-post.sh",
+  reason: "new",
+  fingerprint: "abc",
+  content: "#!/bin/sh\nexit 0\n",
+  diff: null,
+};
+
 function stepOf(
   step: Pick<FlowStep, "id" | "kind"> & Partial<FlowStep>,
 ): FlowStep {
@@ -136,6 +154,7 @@ function stepOf(
     problem: null,
     place: null,
     variantStep: false,
+    takesLaunchText: false,
     listInput: null,
     ...step,
   };
@@ -149,6 +168,7 @@ const SHIP: FlowDetail = {
   level: "project",
   repoPath: ROOT,
   stepCount: 2,
+  onCheckout: false,
   launchable: true,
   problem: null,
   local: null,
@@ -180,7 +200,29 @@ function changedOf(step: FlowStep, change: ChangedStep["change"]) {
   };
 }
 
+function preparedWith(questions: StartQuestion[]): StepTestPrepared {
+  const check: StartCheck = {
+    flow: "ship",
+    refused: null,
+    missing: [],
+    secrets: [],
+    signIns: [],
+    questions,
+  };
+  return {
+    script: RUNNING.script,
+    check,
+    inputs: RUNNING.inputs,
+    argument: "",
+    from: { kind: "example" },
+  };
+}
+
 beforeEach(() => {
+  host.prepare.mockReset();
+  host.prepare.mockResolvedValue(preparedWith([]));
+  host.trust.mockReset();
+  host.trust.mockResolvedValue({ trusted: 1 });
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
   host.feeds.length = 0;
   host.get.mockReset();
@@ -200,6 +242,14 @@ function node(step: string): HTMLElement | undefined {
   return screen
     .getAllByRole("button")
     .find((button) => button.getAttribute("data-step") === step);
+}
+
+async function openTest(): Promise<HTMLElement> {
+  renderAt(DETAIL);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Test notify" }),
+  );
+  return screen.findByRole("region", { name: "Test notify" });
 }
 
 function renderAt(path: string): void {
@@ -233,6 +283,11 @@ function renderAt(path: string): void {
         editRoute,
         createRoute({
           getParentRoute: () => appRoute,
+          path: "/flows",
+          component: () => <p>Flows</p>,
+        }),
+        createRoute({
+          getParentRoute: () => appRoute,
           path: "/settings/secrets",
           component: () => null,
         }),
@@ -250,19 +305,73 @@ function renderAt(path: string): void {
   );
 }
 
-it("tests a script step at once from its card, then shows its live log and what it sent", async () => {
-  renderAt(DETAIL);
+it("opens and closes the panel with Test, running nothing", async () => {
+  const card = await openTest();
+  expect(card).toHaveTextContent("Input from an example");
+  const test = screen.getByRole("button", { name: "Test notify" });
+  expect(test).toHaveAttribute("aria-expanded", "true");
+
+  await userEvent.click(test);
+
+  expect(card).not.toBeInTheDocument();
+  expect(test).toHaveAttribute("aria-expanded", "false");
+  expect(host.testStep).not.toHaveBeenCalled();
+});
+
+it("closes the panel on Esc, then leaves the page on the next one", async () => {
+  const card = await openTest();
+
+  await userEvent.keyboard("{Escape}");
+  expect(card).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Test notify" })).toHaveFocus();
+
+  await userEvent.keyboard("{Escape}");
+  expect(await screen.findByText("Flows")).toBeInTheDocument();
+});
+
+it("asks to approve a script never approved, then runs the test by itself", async () => {
+  host.prepare.mockResolvedValue(preparedWith([QUESTION]));
+  const card = await openTest();
+  expect(await within(card).findByText("Needs you")).toBeVisible();
+  expect(card).toHaveTextContent("Run this script?");
+  expect(within(card).queryByRole("alert")).not.toBeInTheDocument();
 
   await userEvent.click(
-    await screen.findByRole("button", { name: "Test notify" }),
+    within(card).getByRole("button", { name: "Review and run" }),
+  );
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog).toHaveTextContent("scripts/slack-post.sh");
+  expect(host.testStep).not.toHaveBeenCalled();
+  host.prepare.mockResolvedValue(preparedWith([]));
+  await userEvent.click(
+    within(dialog).getByRole("button", { name: /^Trust and run/u }),
   );
 
-  expect(host.testStep).toHaveBeenCalledWith({
+  await vi.waitFor(() => {
+    expect(host.testStep).toHaveBeenCalledOnce();
+  });
+  expect(host.trust).toHaveBeenCalledWith({
     flowId: SHIP_ID,
     stepId: "notify",
-    inputs: null,
+    questions: [QUESTION],
   });
-  const card = await screen.findByRole("region", { name: "Test notify" });
+  expect(card).toHaveTextContent("Running");
+});
+
+it("runs a script step from its panel, then shows its live log and what it sent", async () => {
+  const card = await openTest();
+  await userEvent.click(
+    await within(card).findByRole("button", { name: "Run test" }),
+  );
+
+  await vi.waitFor(() => {
+    expect(host.testStep).toHaveBeenCalledWith({
+      flowId: SHIP_ID,
+      stepId: "notify",
+      inputs: { channel: "#eng-ship", text: "PR #482 is ready" },
+    });
+  });
+  await within(card).findByText("Running");
   expect(card).toHaveTextContent("Running");
   expect(card).toHaveTextContent("working tree · runs for real, as in a run");
   expect(within(card).getByRole("log")).toHaveTextContent(
@@ -294,9 +403,7 @@ it("offers Test on a script step only", async () => {
 
 it("runs again with the fields as changed", async () => {
   host.stepTest.mockResolvedValue(PASSED);
-  renderAt(DETAIL);
-
-  const card = await screen.findByRole("region", { name: "Test notify" });
+  const card = await openTest();
   const channel = within(card).getByLabelText("channel");
   await userEvent.clear(channel);
   await userEvent.type(channel, "#eng-test");
@@ -323,28 +430,13 @@ it("fails on a missing secret with a link to Settings › Secrets", async () => 
     durationMs: 0,
     log: { lines: [], dropped: 0 },
   });
-  renderAt(DETAIL);
+  await openTest();
 
   const alert = await screen.findByRole("alert");
   expect(alert).toHaveTextContent("SLACK_BOT_TOKEN is not set");
   expect(
     within(alert).getByRole("link", { name: "Settings › Secrets" }),
   ).toHaveAttribute("href", "/settings/secrets");
-});
-
-it("refuses an unapproved script as a launch does", async () => {
-  host.stepTest.mockResolvedValue({
-    ...RUNNING,
-    status: "failed",
-    failure: { kind: "untrusted" },
-    durationMs: 0,
-    log: { lines: [], dropped: 0 },
-  });
-  renderAt(DETAIL);
-
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "scripts/slack-post.sh is not approved yet",
-  );
 });
 
 it("tests a script step from the right panel of Edit this flow, never a removed one", async () => {
@@ -378,7 +470,9 @@ it("tests a script step from the right panel of Edit this flow, never a removed 
   await userEvent.click(node("notify") as HTMLElement);
   await userEvent.click(screen.getByRole("button", { name: "Test notify" }));
 
-  expect(
-    await screen.findByRole("region", { name: "Test notify" }),
-  ).toHaveTextContent("Running");
+  const card = await screen.findByRole("region", { name: "Test notify" });
+  await userEvent.click(
+    await within(card).findByRole("button", { name: "Run test" }),
+  );
+  expect(await within(card).findByText("Running")).toBeVisible();
 });

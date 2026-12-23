@@ -14,10 +14,7 @@ import {
   type Suggestion,
   SuggestionListDomainService,
 } from "@repo/core/modules/script/domain/services/suggestion-list/suggestion-list.domain-service";
-import {
-  FrozenScriptGateService,
-  type GateVerdict,
-} from "@repo/core/modules/script/services/frozen-script-gate/frozen-script-gate.service";
+import { FrozenScriptGateService } from "@repo/core/modules/script/services/frozen-script-gate/frozen-script-gate.service";
 
 export const SUGGEST_TIMEOUT_MS = 5000;
 export const SUGGEST_MAX_BYTES = 1024 * 1024;
@@ -36,13 +33,7 @@ export type SuggestFailure =
 
 export type SuggestAnswer =
   | { kind: "suggestions"; suggestions: Suggestion[] }
-  | {
-      kind: "untrusted";
-      script: string;
-      reason: "new" | "changed";
-      fingerprint: string;
-      content: string;
-    }
+  | { kind: "untrusted" }
   | { kind: "failed"; reason: SuggestFailure };
 
 const SUPERSEDED: SuggestAnswer = { kind: "failed", reason: "superseded" };
@@ -81,8 +72,11 @@ export class SuggestRunService {
       if (script === null || verdict === null) {
         return null;
       }
+      if (verdict.kind === "changed") {
+        return { kind: "failed", reason: "changed" };
+      }
       if (verdict.kind !== "open") {
-        return this.closedBy(verdict, script);
+        return { kind: "untrusted" };
       }
       const ran = await this.played({
         script,
@@ -100,23 +94,6 @@ export class SuggestRunService {
         this.live.delete(key);
       }
     }
-  }
-
-  private closedBy(
-    verdict: Exclude<GateVerdict, { kind: "open" }>,
-    script: FrozenScript,
-  ): SuggestAnswer {
-    if (verdict.kind === "changed") {
-      return { kind: "failed", reason: "changed" };
-    }
-    const { question } = verdict;
-    return {
-      kind: "untrusted",
-      script: script.path,
-      reason: question.kind === "changed" ? "changed" : "new",
-      fingerprint: question.fingerprint,
-      content: question.content,
-    };
   }
 
   private played({

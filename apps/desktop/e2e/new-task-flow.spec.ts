@@ -1,14 +1,15 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { createGitRepo } from "./git-repo.js";
+import { createGitRepo, git } from "./git-repo.js";
 import { withApp } from "./launch-app.js";
 import {
   addGitRepository,
   continueWithoutFlow,
   fakeClaude,
+  flowOption,
   heading,
   openNewTask,
   outsideAnyRepo,
@@ -45,7 +46,22 @@ function repoWithShipFlow(): string {
   return repo;
 }
 
-test("New task asks for a flow first in a repository that has some, then asks only for the inputs the flow declares", async () => {
+function repoWithScriptFlow(name: string, flow: readonly string[]): string {
+  const repo = createGitRepo(outsideAnyRepo("platform"));
+  mkdirSync(join(repo, ".verdikt", "flows"), { recursive: true });
+  writeFileSync(
+    join(repo, ".verdikt", "flows", `${name}.yaml`),
+    `${flow.join("\n")}\n`,
+  );
+  writeFileSync(join(repo, "say.sh"), "#!/bin/sh\necho said\n", {
+    mode: 0o755,
+  });
+  git(repo, "add", "-A");
+  git(repo, "commit", "-m", "add the flow");
+  return repo;
+}
+
+test("New task lists the flows of the repository, opens one with ↵, and asks only for the inputs the flow declares", async () => {
   const repo = repoWithShipFlow();
   await withApp(
     test.info().outputPath("user-data"),
@@ -57,36 +73,132 @@ test("New task asks for a flow first in a repository that has some, then asks on
 
       await pressNewTask(app);
       await expect(heading(page)).toBeVisible();
-      const choices = page.getByRole("listbox");
-      await expect(
-        choices.getByRole("option", { name: /^\/ship-feature/u }),
-      ).toBeVisible();
+      await expect(flowOption(page, "/ship-feature")).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      await expect(page.getByRole("combobox")).toBeFocused();
       await scanBothThemes(page);
 
-      await continueWithoutFlow(page).click();
-      await expect(prompt(page)).toBeVisible();
-      await page.getByRole("link", { name: "Change" }).click();
-
-      await expect(page.getByRole("combobox")).toBeFocused();
+      await page.keyboard.press("ArrowUp");
+      await expect(continueWithoutFlow(page)).toBeVisible();
       await page.keyboard.press("ArrowDown");
       await expect(
-        page.getByRole("link", { name: /^Continue with \/ship-feature/u }),
+        page.getByRole("button", { name: /^Continue with \/ship-feature/u }),
       ).toBeVisible();
       await page.keyboard.press("Enter");
       const form = page.getByRole("form", { name: "Inputs of /ship-feature" });
-      await expect(form).toBeVisible();
+      await expect(form.getByLabel(/^Issue/u)).toBeFocused();
       await expect(prompt(page)).toHaveCount(0);
       await scanBothThemes(page);
 
-      await expect(
-        form.getByRole("button", { name: /^Launch/u }),
-      ).toBeDisabled();
       await page.keyboard.press("ControlOrMeta+Enter");
       await expect(form).toContainText("/ship-feature needs its Issue.");
 
-      await form.getByLabel(/^Issue/u).fill("NW-482");
-      await form.getByRole("button", { name: /^Launch/u }).click();
+      await page.keyboard.type("NW-482");
+      await page.keyboard.press("Escape");
+      await expect(flowOption(page, "/ship-feature")).toBeVisible();
+      await page.keyboard.press("Enter");
+      await expect(form.getByLabel(/^Issue/u)).toHaveValue("NW-482");
+
+      await page.keyboard.press("ControlOrMeta+Enter");
       await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}\/sessions\//u);
+    },
+    { env: fakeClaude() },
+  );
+});
+
+test("a flow that misses a secret and an approval asks for both in one window, then starts without leaving New task for Settings", async () => {
+  const repo = repoWithScriptFlow("deploy", [
+    "description: Deploy the app.",
+    "steps:",
+    "  - run: ./say.sh",
+    "    id: say",
+    "    secrets: [DEPLOY_TOKEN]",
+  ]);
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, repo);
+      await pressNewTask(app);
+      await expect(flowOption(page, "/deploy")).toBeVisible();
+
+      await page.keyboard.press("ControlOrMeta+Enter");
+      const asked = page.getByRole("dialog", {
+        name: "/deploy needs a secret",
+      });
+      const secret = asked.getByLabel("DEPLOY_TOKEN");
+      await expect(secret).toBeFocused();
+      await expect(secret).toHaveAttribute("type", "password");
+      await expect(asked).toContainText("echo said");
+      await scanBothThemes(page);
+
+      await page.keyboard.type("short");
+      await page.keyboard.press("ControlOrMeta+Enter");
+      await expect(asked).toContainText(
+        "A secret holds at least 8 characters, so it can be masked.",
+      );
+      await page.keyboard.type("-but-long-enough");
+      await page.keyboard.press("ControlOrMeta+Enter");
+
+      await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}\/runs\//u);
+      await expect(page.getByText("said", { exact: true })).toBeVisible();
+    },
+    { env: fakeClaude() },
+  );
+});
+
+test("a flow with task: false runs in the checkout with no worktree, says so in Tasks, and is archived and restored with the files of the checkout untouched", async () => {
+  const repo = repoWithScriptFlow("here", [
+    "task: false",
+    "steps:",
+    "  - run: ./say.sh",
+    "    id: say",
+  ]);
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, repo);
+      writeFileSync(join(repo, "draft.txt"), "not committed\n");
+      const before = [git(repo, "status", "--porcelain"), git(repo, "branch")];
+      await pressNewTask(app);
+      await expect(flowOption(page, "/here")).toBeVisible();
+      await page.keyboard.press("Enter");
+      await expect(
+        page.getByText("Runs in your checkout, with no worktree."),
+      ).toBeVisible();
+      await page.keyboard.press("ControlOrMeta+Enter");
+      await expect(page.getByRole("dialog")).toContainText("echo said");
+      await page.keyboard.press("ControlOrMeta+Enter");
+      await expect(page.getByText("said", { exact: true })).toBeVisible();
+
+      const row = page
+        .getByRole("tree", { name: "Tasks" })
+        .getByRole("treeitem", { level: 1, name: "/here, in your checkout" });
+      await expect(row).toBeVisible();
+      expect(git(repo, "worktree", "list").split("\n")).toHaveLength(1);
+
+      await row.getByRole("link").first().click({ button: "right" });
+      await page.getByRole("menuitem", { name: "Archive" }).click();
+      const archive = page.getByRole("alertdialog");
+      await expect(archive).toContainText("are kept as they are");
+      await expect(archive).not.toContainText("worktree");
+      await page.keyboard.press("ControlOrMeta+Enter");
+      await expect(row).toHaveCount(0);
+      await page.getByRole("link", { name: "Archived" }).click();
+      await page.getByRole("button", { name: /^Restore/u }).click();
+      await expect(row).toBeVisible();
+
+      expect([git(repo, "status", "--porcelain"), git(repo, "branch")]).toEqual(
+        before,
+      );
+      expect(readFileSync(join(repo, "draft.txt"), "utf8")).toBe(
+        "not committed\n",
+      );
     },
     { env: fakeClaude() },
   );

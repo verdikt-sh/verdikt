@@ -29,8 +29,8 @@ import { SignInFlowServerCommandHandler } from "@repo/core/modules/flow/commands
 import { SkipStepCommandHandler } from "@repo/core/modules/flow/commands/skip-step/skip-step.command-handler";
 import { StopRunCommandHandler } from "@repo/core/modules/flow/commands/stop-run/stop-run.command-handler";
 import { TrustFlowScriptsCommandHandler } from "@repo/core/modules/flow/commands/trust-flow-scripts/trust-flow-scripts.command-handler";
+import { TrustStepTestCommandHandler } from "@repo/core/modules/flow/commands/trust-step-test/trust-step-test.command-handler";
 import { TrustStepCommandHandler } from "@repo/core/modules/flow/commands/trust-step/trust-step.command-handler";
-import { TrustSuggestScriptCommandHandler } from "@repo/core/modules/flow/commands/trust-suggest-script/trust-suggest-script.command-handler";
 import { FlowChangeRepository } from "@repo/core/modules/flow/database/flow-change/flow-change.repository";
 import { FLOW_CHANGE_REPOSITORY } from "@repo/core/modules/flow/database/flow-change/flow-change.repository.port";
 import { FlowRunRepository } from "@repo/core/modules/flow/database/flow-run/flow-run.repository";
@@ -74,6 +74,7 @@ import { ListFlowsQueryHandler } from "@repo/core/modules/flow/queries/list-flow
 import { ListSecretsQueryHandler } from "@repo/core/modules/flow/queries/list-secrets/list-secrets.query-handler";
 import { ListTaskRunsQueryHandler } from "@repo/core/modules/flow/queries/list-task-runs/list-task-runs.query-handler";
 import { PrepareFlowQueryHandler } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query-handler";
+import { PrepareStepTestQueryHandler } from "@repo/core/modules/flow/queries/prepare-step-test/prepare-step-test.query-handler";
 import { PrepareStepQueryHandler } from "@repo/core/modules/flow/queries/prepare-step/prepare-step.query-handler";
 import { FlowBudgetService } from "@repo/core/modules/flow/services/flow-budget/flow-budget.service";
 import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
@@ -266,6 +267,8 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     GetNewFlowQueryHandler,
     GetFlowChangesQueryHandler,
     PrepareFlowQueryHandler,
+    PrepareStepTestQueryHandler,
+    TrustStepTestCommandHandler,
     PrepareStepQueryHandler,
     TrustStepCommandHandler,
     FlowStepTrustService,
@@ -273,7 +276,6 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     SignInFlowServerCommandHandler,
     ListSecretsQueryHandler,
     TrustFlowScriptsCommandHandler,
-    TrustSuggestScriptCommandHandler,
   ],
   exports: [FlowService],
 })

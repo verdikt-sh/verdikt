@@ -9,10 +9,7 @@ import { OpenFlowCommand } from "@repo/core/modules/flow/commands/open-flow/open
 import type { OpenFlowResponseDto } from "@repo/core/modules/flow/commands/open-flow/open-flow.response.dto";
 import { RerunStepCommand } from "@repo/core/modules/flow/commands/rerun-step/rerun-step.command";
 import { TrustFlowScriptsCommand } from "@repo/core/modules/flow/commands/trust-flow-scripts/trust-flow-scripts.command";
-import type {
-  StartCheck as StartCheckDto,
-  StepTarget as StepTargetDto,
-} from "@repo/core/modules/flow/flow.service";
+import type { StepTarget as StepTargetDto } from "@repo/core/modules/flow/flow.service";
 import { GetFlowRunStepQuery } from "@repo/core/modules/flow/queries/get-flow-run-step/get-flow-run-step.query";
 import type { FlowRunStepResponseDto } from "@repo/core/modules/flow/queries/get-flow-run-step/get-flow-run-step.response.dto";
 import { GetFlowRunQuery } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query";
@@ -66,7 +63,6 @@ import type {
   StepRerun,
   PrepareFlowInput,
   RunStepInput,
-  StartCheck,
   TrustFlowInput,
   ListFlowsInput,
   LocalChanges,
@@ -120,6 +116,7 @@ export function toFlowList(list: ListFlowsResponseDto): FlowList {
       level: flow.level,
       repoPath: flow.repoPath,
       stepCount: flow.stepCount,
+      onCheckout: flow.onCheckout,
       launchable: flow.launchable,
       problem: flow.problem,
       local:
@@ -221,6 +218,7 @@ export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
         inputCount: flow.inputCount,
         chain: flow.chain,
         extension: flow.extension,
+        onCheckout: flow.onCheckout,
         launchable: flow.launchable,
         problem: flow.problem,
         local:
@@ -317,6 +315,7 @@ export function toFlowDetailRead(
     level: flow.level,
     repoPath: flow.repoPath,
     stepCount: flow.stepCount,
+    onCheckout: flow.onCheckout,
     launchable: flow.launchable,
     problem: flow.problem,
     local:
@@ -358,45 +357,6 @@ export function toPrepareFlowQuery(input: PrepareFlowInput): PrepareFlowQuery {
   });
 }
 
-export function toStartCheck(check: StartCheckDto): StartCheck {
-  return {
-    flow: check.flow,
-    refused: check.refused,
-    missing: [...check.missing],
-    secrets: check.secrets.map(({ name, found, ready }) => ({
-      name,
-      found,
-      ready,
-    })),
-    signIns: check.signIns.map(({ server, url, signedIn }) => ({
-      server,
-      url,
-      signedIn,
-    })),
-    questions: check.questions.map((question) => ({
-      level: question.level,
-      root: question.root,
-      script: question.script,
-      reason: question.reason,
-      fingerprint: question.fingerprint,
-      content: question.content,
-      diff:
-        question.diff === null
-          ? null
-          : {
-              added: question.diff.added,
-              removed: question.diff.removed,
-              lines: question.diff.lines.map((line) => ({
-                change: line.change,
-                before: line.before,
-                after: line.after,
-                text: line.text,
-              })),
-            },
-    })),
-  };
-}
-
 export function toTrustFlowScriptsCommand(
   input: TrustFlowInput,
 ): TrustFlowScriptsCommand {
@@ -425,8 +385,6 @@ export function toFlowTrusted(trusted: number): FlowTrusted {
 export {
   toFlowSuggested,
   toSuggestFlowInputCommand,
-  toSuggestTrusted,
-  toTrustSuggestScriptCommand,
 } from "@repo/host/rpc/mappers/flow-suggest.mapper";
 
 export {
@@ -480,3 +438,11 @@ export {
   toSessionTarget,
   toStepRunTarget,
 };
+
+export { toStartCheck } from "@repo/host/rpc/mappers/start-check.mapper";
+
+export {
+  toPrepareStepTestQuery,
+  toStepTestPreparedRead,
+  toTrustStepTestCommand,
+} from "@repo/host/rpc/mappers/flow-step-test.mapper";

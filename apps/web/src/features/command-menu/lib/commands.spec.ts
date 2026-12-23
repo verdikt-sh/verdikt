@@ -37,6 +37,7 @@ const ARCHIVED: ArchivedList = {
     repoName: "platform",
     sessionCount: 0,
     documentCount: null,
+    onCheckout: false,
     archivedAt: `2026-11-0${index + 1}T12:00:00.000Z`,
   })),
   sessions: [
@@ -813,6 +814,7 @@ function flowSummary(name: string, launchable = true): FlowSummary {
     level: "project",
     repoPath: "/repo",
     stepCount: 3,
+    onCheckout: false,
     launchable,
     problem: launchable ? null : "Its step 2 is missing",
     local: null,

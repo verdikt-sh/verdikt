@@ -31,8 +31,6 @@ import {
   toFlowRunStepRead,
   toFlowSuggested,
   toSuggestFlowInputCommand,
-  toSuggestTrusted,
-  toTrustSuggestScriptCommand,
   toFlowTrusted,
   toGetFlowQuery,
   toGetFlowRunQuery,
@@ -50,6 +48,9 @@ import {
   toRerunStepCommand,
   toOpenFlowCommand,
   toPrepareFlowQuery,
+  toPrepareStepTestQuery,
+  toStepTestPreparedRead,
+  toTrustStepTestCommand,
   toPrepareRunAgainQuery,
   toPrepareStepQuery,
   toStartCheck,
@@ -142,6 +143,16 @@ export const flowRouter = {
   trustStep: os.flow.trustStep.handler(async ({ context, input }) =>
     toFlowTrusted(await context.commandBus.execute(toTrustStepCommand(input))),
   ),
+  prepareStepTest: os.flow.prepareStepTest.handler(async ({ context, input }) =>
+    toStepTestPreparedRead(
+      await context.queryBus.execute(toPrepareStepTestQuery(input)),
+    ),
+  ),
+  trustStepTest: os.flow.trustStepTest.handler(async ({ context, input }) =>
+    toFlowTrusted(
+      await context.commandBus.execute(toTrustStepTestCommand(input)),
+    ),
+  ),
   stopRun: os.flow.stopRun.handler(async ({ context, input }) =>
     toStepHandled(await context.commandBus.execute(toStopRunCommand(input))),
   ),
@@ -199,11 +210,6 @@ export const flowRouter = {
   suggest: os.flow.suggest.handler(async ({ context, input }) =>
     toFlowSuggested(
       await context.commandBus.execute(toSuggestFlowInputCommand(input)),
-    ),
-  ),
-  trustSuggest: os.flow.trustSuggest.handler(async ({ context, input }) =>
-    toSuggestTrusted(
-      await context.commandBus.execute(toTrustSuggestScriptCommand(input)),
     ),
   ),
 };

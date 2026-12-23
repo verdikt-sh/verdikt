@@ -24,6 +24,7 @@ export function toFlowStep(
     next: step.next.map(({ answer, to }) => ({ answer, to })),
     skill: step.skill,
     args: step.args,
+    takesLaunchText: step.takesLaunchText,
     description: step.description,
     transition: step.transition,
     model: step.model,

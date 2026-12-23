@@ -162,21 +162,27 @@ export class TaskCreationService {
       launch === null
         ? { session: await this.sessions.create(newSession), flowStep: null }
         : await this.flows.createSession(newSession, launch);
-    const worktree = await this.worktrees.create(
-      {
-        taskId: task.id,
-        repoId: repo.id,
-        repoRoot: repo.root,
-        repoName: repo.name,
-        title: task.title,
-        prompt,
-        ...options,
-      },
-      async () => {
-        await this.tasks.save(task);
-        saved();
-      },
-    );
+    const keepTask = async () => {
+      await this.tasks.save(task);
+      saved();
+    };
+    const place = { taskId: task.id, repoId: repo.id, repoRoot: repo.root };
+    const worktree =
+      launch?.onCheckout === true
+        ? await this.worktrees.onCheckout(
+            { ...place, branch: await this.repos.currentBranch(repo) },
+            keepTask,
+          )
+        : await this.worktrees.create(
+            {
+              ...place,
+              repoName: repo.name,
+              title: task.title,
+              prompt,
+              ...options,
+            },
+            keepTask,
+          );
     return this.finished(started, { repo, worktree, session, flowStep });
   }
 

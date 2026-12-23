@@ -205,10 +205,6 @@ export const suggestedAnswerSchema = z.strictObject({
 
 export const untrustedAnswerSchema = z.strictObject({
   kind: z.literal("untrusted"),
-  script: z.string(),
-  reason: z.enum(["new", "changed"]),
-  fingerprint: z.string(),
-  content: z.string(),
 });
 
 export const failedAnswerSchema = z.strictObject({
@@ -236,19 +232,8 @@ export const suggestInputSchema = z.object({
   query: z.string().max(SUGGEST_QUERY_MAX_LENGTH),
 });
 
-export const trustSuggestInputSchema = z.object({
-  repoId: z.uuid(),
-  flow: z.string().min(1),
-  input: z.string().min(1),
-  fingerprint: z.string().min(1),
-});
-
 export const flowSuggestedSchema = z.strictObject({
   answer: suggestAnswerSchema.nullable(),
-});
-
-export const suggestTrustedSchema = z.strictObject({
-  trusted: z.boolean(),
 });
 
 export const outputTypeSchema = z.enum(["url", "text", "file", "summary"]);
@@ -433,9 +418,7 @@ export type SuggestedAnswer = z.infer<typeof suggestedAnswerSchema>;
 export type UntrustedAnswer = z.infer<typeof untrustedAnswerSchema>;
 export type FailedAnswer = z.infer<typeof failedAnswerSchema>;
 export type SuggestInput = z.infer<typeof suggestInputSchema>;
-export type TrustSuggestInput = z.infer<typeof trustSuggestInputSchema>;
 export type FlowSuggested = z.infer<typeof flowSuggestedSchema>;
-export type SuggestTrusted = z.infer<typeof suggestTrustedSchema>;
 export type OutputType = z.infer<typeof outputTypeSchema>;
 export type StepOutput = z.infer<typeof stepOutputSchema>;
 export type TaskOutput = z.infer<typeof taskOutputSchema>;

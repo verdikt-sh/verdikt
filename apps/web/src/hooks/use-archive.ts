@@ -111,6 +111,10 @@ export function useArchive(): (target: RowTarget) => void {
     if (shown().taskId === task.id) {
       leave(task.id);
     }
+    const incomplete =
+      task.worktree.kind === "checkout"
+        ? "TASK.CHECKOUT_ARCHIVE_INCOMPLETE"
+        : "TASK.ARCHIVE_INCOMPLETE";
     const archived = archiveTask.mutateAsync({ taskId: task.id });
     const dismiss = notifyUndoable("TASK.ARCHIVED", {
       detail: messageOf("TASK.ARCHIVED", { title: task.title }).detail,
@@ -130,7 +134,7 @@ export function useArchive(): (target: RowTarget) => void {
             taskId: task.id,
           });
           if (outcome === "failed") {
-            notifyFailure(null, "TASK.ARCHIVE_INCOMPLETE");
+            notifyFailure(null, incomplete);
           }
         },
         (error: unknown) => {
@@ -148,7 +152,7 @@ export function useArchive(): (target: RowTarget) => void {
         },
       )
       .catch((error: unknown) => {
-        notifyFixedFailure(error, "TASK.ARCHIVE_INCOMPLETE");
+        notifyFixedFailure(error, incomplete);
       })
       .finally(() => {
         end(task.id);

@@ -14,14 +14,23 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewTaskContainer } from "~/features/new-task/new-task.container";
+import { useFlowFillActions } from "~/features/new-task/stores/flow-fills";
 import {
   claudeModelsQuery,
+  flowGroupsQuery,
   flowListQuery,
   flowQuery,
   preferencesQuery,
@@ -113,6 +122,7 @@ const SHIP_SUMMARY: FlowSummary = {
   level: "project",
   repoPath: "/code/platform",
   stepCount: 2,
+  onCheckout: false,
   launchable: true,
   problem: null,
   local: null,
@@ -158,6 +168,7 @@ const SHIP: FlowDetail = {
       problem: null,
       place: null,
       variantStep: false,
+      takesLaunchText: false,
       listInput: null,
     },
     {
@@ -173,6 +184,7 @@ const SHIP: FlowDetail = {
       problem: null,
       place: null,
       variantStep: false,
+      takesLaunchText: false,
       listInput: null,
     },
   ],
@@ -227,6 +239,11 @@ function openNewTask({
   at?: string;
   detail?: FlowDetail;
 } = {}) {
+  const { clear } = renderHook(useFlowFillActions).result.current;
+  act(() => {
+    clear(SHIP_ID);
+    clear(MY_SHIP_ID);
+  });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -242,6 +259,25 @@ function openNewTask({
   if (!loading) {
     queryClient.setQueryData(flowListQuery(PLATFORM.id).queryKey, { flows });
   }
+  queryClient.setQueryData(flowGroupsQuery().queryKey, {
+    groups: [
+      {
+        kind: "personal",
+        repoPath: null,
+        label: "Personal",
+        path: "~/.verdikt/flows",
+        flows: [
+          {
+            ...MY_SHIP_SUMMARY,
+            inputCount: 1,
+            chain: ["plan", "build"],
+            extension: ".yaml",
+            isNew: false,
+          },
+        ],
+      },
+    ],
+  });
   queryClient.setQueryData(flowListQuery(WIDGET.id).queryKey, { flows: [] });
   queryClient.setQueryData(flowQuery(SHIP_ID).queryKey, detail);
   queryClient.setQueryData(flowQuery(MY_SHIP_ID).queryKey, MY_SHIP);
@@ -281,59 +317,219 @@ function openNewTask({
     ]),
     history: createMemoryHistory({ initialEntries: [at] }),
   });
-  render(
+  const { unmount } = render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return { search: () => router.state.location.search };
+  return {
+    leave: unmount,
+    search: () => router.state.location.search,
+    path: () => router.state.location.pathname,
+  };
 }
 
-it("asks for a flow first when the repository offers some, grouped by where they live, No flow picked", async () => {
-  openNewTask();
-
-  const list = await screen.findByRole("listbox");
-  expect(
-    within(list).getByRole("option", { name: /^No flow/u }),
-  ).toHaveAttribute("aria-selected", "true");
-  expect(
-    within(list).getByRole("group", { name: "This repository · platform" }),
-  ).toHaveTextContent("/ship");
-  expect(
-    screen.getByRole("link", { name: /^Continue without a flow/u }),
-  ).toBeVisible();
-  expect(
-    screen.queryByRole("textbox", { name: "Prompt" }),
-  ).not.toBeInTheDocument();
-});
-
-it("opens the prompt with a No flow chip once No flow is chosen, and comes back to the choice with Change", async () => {
+it("opens on the flows of the repository, No flow first, the first flow picked and nothing continued", async () => {
   const view = openNewTask();
 
-  fireEvent.click(
-    await screen.findByRole("link", { name: /^Continue without a flow/u }),
-  );
-
+  const list = await screen.findByRole("listbox", { name: "Flows" });
   expect(
-    await screen.findByRole("textbox", { name: "Prompt" }),
-  ).toBeInTheDocument();
-  expect(view.search()).toMatchObject({ flow: "none" });
-
-  fireEvent.click(screen.getByRole("link", { name: "Change" }));
-
-  expect(await screen.findByRole("listbox")).toBeInTheDocument();
+    within(list)
+      .getAllByRole("option")
+      .map((option) => option.textContent),
+  ).toEqual([
+    "No flowA plain session with Claude.",
+    "/ship2 stepsPlan, build, then open the PR.",
+  ]);
+  expect(
+    within(list).getByRole("option", { name: /^\/ship/u }),
+  ).toHaveAttribute("aria-selected", "true");
+  expect(list).toHaveTextContent("platform");
+  expect(screen.getByRole("combobox", { name: "Filter flows" })).toHaveFocus();
   expect(view.search()).toMatchObject({ flow: "" });
 });
 
-it("opens the prompt at once, with no chip, when the repository offers no flow", async () => {
+it("shows only No flow when the source has no flow, and stays on the list", async () => {
   openNewTask({ flows: [] });
 
+  const list = await screen.findByRole("listbox", { name: "Flows" });
+  expect(within(list).getAllByRole("option")).toHaveLength(1);
   expect(
-    await screen.findByRole("textbox", { name: "Prompt" }),
-  ).toBeInTheDocument();
+    await screen.findByRole("button", { name: /^Continue without a flow/u }),
+  ).toBeVisible();
+});
+
+it("leaves a flow that cannot start out of the list", async () => {
+  openNewTask({
+    flows: [
+      SHIP_SUMMARY,
+      {
+        ...SHIP_SUMMARY,
+        id: "project:/code/platform:broken",
+        token: "/broken",
+        name: "broken",
+        launchable: false,
+        problem: "Step 1 is broken.",
+      },
+    ],
+  });
+
+  await screen.findByRole("option", { name: /^\/ship/u });
   expect(
-    screen.queryByRole("link", { name: "Change" }),
+    screen.queryByRole("option", { name: /^\/broken/u }),
   ).not.toBeInTheDocument();
+});
+
+it("changes the flow with a click or an arrow, never with the pointer over it", async () => {
+  openNewTask();
+  const noFlow = await screen.findByRole("option", { name: /^No flow/u });
+  const ship = await screen.findByRole("option", { name: /^\/ship/u });
+
+  fireEvent.mouseEnter(noFlow);
+  fireEvent.mouseMove(noFlow);
+  expect(ship).toHaveAttribute("aria-selected", "true");
+
+  fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowUp" });
+  expect(noFlow).toHaveAttribute("aria-selected", "true");
+
+  fireEvent.click(ship);
+  expect(ship).toHaveAttribute("aria-selected", "true");
+});
+
+it("does nothing on Esc at the first level", async () => {
+  const view = openNewTask();
+  await screen.findByRole("option", { name: /^\/ship/u });
+
+  fireEvent.keyDown(screen.getByRole("combobox"), {
+    key: "Escape",
+    code: "Escape",
+  });
+
+  expect(view.path()).toBe("/new-task");
+});
+
+it("comes back from No flow to the list on Esc, No flow picked and the prompt kept", async () => {
+  const view = openNewTask();
+  fireEvent.click(await screen.findByRole("option", { name: /^No flow/u }));
+  fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+  const prompt = await screen.findByRole("textbox", { name: "Prompt" });
+  expect(prompt).toHaveFocus();
+  expect(view.search()).toMatchObject({ flow: "none" });
+  fireEvent.change(prompt, { target: { value: "Dark mode" } });
+
+  fireEvent.keyDown(prompt, { key: "Escape", code: "Escape" });
+
+  expect(
+    await screen.findByRole("option", { name: /^No flow/u }),
+  ).toHaveAttribute("aria-selected", "true");
+  fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+  const again = await screen.findByRole("textbox", { name: "Prompt" });
+  expect(again).toHaveValue("Dark mode");
+  fireEvent.change(again, { target: { value: "" } });
+});
+
+it("comes back from a flow to the list on Esc while typing, the flow picked and its values kept", async () => {
+  openNewTask();
+  await screen.findByRole("button", { name: /^Continue with \/ship/u });
+  fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+  const goal = await screen.findByLabelText(/^Goal/u);
+  expect(goal).toHaveFocus();
+  fireEvent.change(goal, { target: { value: "Fix the login" } });
+
+  fireEvent.keyDown(goal, { key: "Escape", code: "Escape" });
+
+  expect(
+    await screen.findByRole("option", { name: /^\/ship/u }),
+  ).toHaveAttribute("aria-selected", "true");
+  fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+  const again = await screen.findByLabelText(/^Goal/u);
+  expect(again).toHaveValue("Fix the login");
+  fireEvent.change(again, { target: { value: "" } });
+});
+
+const [PLAN, BUILD] = SHIP.steps;
+if (PLAN === undefined || BUILD === undefined) throw new Error("no steps");
+const TEXT_SHIP: FlowDetail = {
+  ...SHIP,
+  inputs: [],
+  steps: [{ ...PLAN, takesLaunchText: true }, BUILD],
+};
+const READY_SHIP: FlowDetail = { ...SHIP, inputs: [] };
+
+it("asks what to work on when a step takes the launch text, and never starts without it", async () => {
+  const form = await openShip(TEXT_SHIP);
+  const text = screen.getByRole("textbox", { name: /What should it work on/u });
+  expect(text).toHaveFocus();
+  expect(text).toHaveAccessibleDescription(
+    "A ticket, a link or a few words. Goes to /plan.",
+  );
+
+  fireEvent.click(within(form).getByRole("button", { name: /^Launch/u }));
+
+  expect(host.prepare).not.toHaveBeenCalled();
+  expect(text).toHaveAccessibleDescription(/Say what \/ship should work on\./u);
+
+  fireEvent.change(text, { target: { value: "ACME-12" } });
+  pressConfirm();
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledWith(
+      expect.objectContaining({ prompt: "/ship ACME-12", inputs: null }),
+    );
+  });
+});
+
+it("launches a project flow that asks for nothing straight from the list with ⌘↵", async () => {
+  openNewTask({ detail: READY_SHIP });
+  await screen.findByRole("button", { name: /^Launch/u });
+
+  pressConfirm();
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledWith(
+      expect.objectContaining({ prompt: "/ship", repoId: PLATFORM.id }),
+    );
+  });
+});
+
+it("opens a flow that asks for nothing on ↵, ready to launch with the focus on Launch", async () => {
+  openNewTask({ detail: READY_SHIP });
+  await screen.findByRole("button", { name: /^Launch/u });
+
+  fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+
+  expect(await screen.findByText("Ready to launch")).toBeVisible();
+  expect(screen.getByRole("button", { name: /^Launch/u })).toHaveFocus();
+  expect(host.create).not.toHaveBeenCalled();
+});
+
+it("sends a flow that asks for text to its form on ⌘↵ in the list", async () => {
+  openNewTask({ detail: TEXT_SHIP });
+  await screen.findByRole("button", { name: /^Continue with \/ship/u });
+
+  pressConfirm();
+
+  expect(
+    await screen.findByRole("textbox", { name: /What should it work on/u }),
+  ).toBeVisible();
+  expect(host.prepare).not.toHaveBeenCalled();
+});
+
+it("says where the flow runs", async () => {
+  await openShip();
+  expect(screen.getByText("Runs in its own worktree.")).toBeVisible();
+});
+
+it("says that a flow with no worktree runs in the checkout", async () => {
+  await openShip({ ...SHIP, onCheckout: true });
+  expect(
+    screen.getByText("Runs in your checkout, with no worktree."),
+  ).toBeVisible();
+});
+
+it("hides what is typed in a secret input", async () => {
+  await openShip(withInput({ label: "Code", types: ["text"], secret: true }));
+  expect(screen.getByLabelText(/^Code/u)).toHaveAttribute("type", "password");
 });
 
 it("previews the flow picked and continues to its form", async () => {
@@ -342,7 +538,7 @@ it("previews the flow picked and continues to its form", async () => {
   });
 
   fireEvent.click(
-    await screen.findByRole("link", { name: /^Continue with \/ship/u }),
+    await screen.findByRole("button", { name: /^Continue with \/ship/u }),
   );
 
   expect(
@@ -357,7 +553,7 @@ it("previews a flow card on a click, and continues to its form only on ↵", asy
   fireEvent.click(await screen.findByRole("option", { name: /^\/ship/u }));
 
   expect(
-    await screen.findByRole("link", { name: /^Continue with \/ship/u }),
+    await screen.findByRole("button", { name: /^Continue with \/ship/u }),
   ).toBeVisible();
   expect(view.search()).toMatchObject({ flow: "" });
 
@@ -398,7 +594,7 @@ it("runs a flow from its base ref unless the checkout's branch is picked, then c
   });
   expect(base).toHaveAttribute("aria-current", "page");
   expect(
-    screen.getByRole("link", { name: /^Continue with \/ship/u }),
+    screen.getByRole("button", { name: /^Continue with \/ship/u }),
   ).toBeVisible();
 
   fireEvent.click(
@@ -410,7 +606,7 @@ it("runs a flow from its base ref unless the checkout's branch is picked, then c
     ),
   ).toBeVisible();
   fireEvent.click(
-    screen.getByRole("link", {
+    screen.getByRole("button", {
       name: /^Continue with \/ship from feat\/ship/u,
     }),
   );
@@ -471,14 +667,11 @@ function pressConfirm(): void {
   });
 }
 
-it("keeps Launch disabled while a required input is empty, says what it misses only once ⌘↵ tried, then launches the flow with its inputs by name", async () => {
+it("says on the field that a required input is empty once launched, then launches the flow with its inputs by name", async () => {
   openNewTask({ at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}` });
   const form = await screen.findByRole("form", { name: "Inputs of /ship" });
-  expect(form).toHaveTextContent(
-    "platform · The flow lives in this repository, so it runs there.",
-  );
+  expect(form).toHaveTextContent("platform");
   expect(screen.queryByText("/ship needs its Goal.")).not.toBeInTheDocument();
-  expect(within(form).getByRole("button", { name: /^Launch/u })).toBeDisabled();
 
   pressConfirm();
 
@@ -646,7 +839,7 @@ it("puts the cursor in the input ⌘↵ found empty", async () => {
   expect(screen.getByLabelText(/^Goal/u)).toHaveFocus();
 });
 
-it("says the bounds of a number under its field while it is typed, and keeps Launch disabled", async () => {
+it("says the bounds of a number under its field while it is typed, and launches nothing", async () => {
   const form = await openShip(
     withInput({ label: "Rounds", types: ["number"], max: 5 }),
   );
@@ -658,7 +851,8 @@ it("says the bounds of a number under its field while it is typed, and keeps Lau
   expect(screen.getByLabelText(/^Rounds/u)).toHaveAccessibleDescription(
     "5 at most.",
   );
-  expect(within(form).getByRole("button", { name: /^Launch/u })).toBeDisabled();
+  fireEvent.click(within(form).getByRole("button", { name: /^Launch/u }));
+  expect(host.prepare).not.toHaveBeenCalled();
 });
 
 it("launches with the variant typed in the new row and not added yet", async () => {
@@ -704,7 +898,7 @@ it("goes back to Add a variant once a variant is added", async () => {
   expect(screen.getByRole("button", { name: "Add a variant" })).toHaveFocus();
 });
 
-it("says beside Launch why a flow cannot start", async () => {
+it("says why a flow cannot start", async () => {
   const problem =
     "Step 2 has workspace: own, but no later step joins its lanes.";
   const form = await openShip({ ...SHIP, launchable: false, problem });
@@ -719,9 +913,7 @@ it("runs a project flow in the repository it lives in, whichever repository was 
     at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}`,
   });
   const form = await screen.findByRole("form", { name: "Inputs of /ship" });
-  expect(form).toHaveTextContent(
-    "platform · The flow lives in this repository, so it runs there.",
-  );
+  expect(form).toHaveTextContent("platform");
 
   fireEvent.change(screen.getByLabelText(/^Goal/u), {
     target: { value: "Fix the login" },
@@ -743,11 +935,8 @@ it("says a personal flow of the same name replaces a project flow, and launches 
   });
   const form = await screen.findByRole("form", { name: "Inputs of /ship" });
 
-  expect(form).toHaveTextContent(
-    "platform · The flow lives in this repository",
-  );
+  expect(form).toHaveTextContent("platform");
   expect(screen.getByText("Your personal /ship replaces it.")).toBeVisible();
-  expect(form).not.toHaveTextContent("so it runs there");
   expect(form).not.toHaveTextContent("is not in platform");
   expect(
     screen.queryByRole("button", { name: /^Repository/u }),
@@ -765,16 +954,14 @@ it("names the repository of a project flow while its flows load, without a menu"
   });
   const form = await screen.findByRole("form", { name: "Inputs of /ship" });
 
-  expect(form).toHaveTextContent(
-    "platform · The flow lives in this repository, so it runs there.",
-  );
+  expect(form).toHaveTextContent("platform");
   expect(
     screen.queryByRole("button", { name: /^Repository/u }),
   ).not.toBeInTheDocument();
 });
 
 async function backToAllFlows(): Promise<void> {
-  fireEvent.click(await screen.findByRole("link", { name: "All flows" }));
+  fireEvent.click(await screen.findByRole("link", { name: /^All flows/u }));
   await screen.findByRole("listbox");
 }
 
@@ -786,31 +973,61 @@ it("keeps the repository of a flow in the prompt, from All flows to No flow and 
   await backToAllFlows();
   fireEvent.click(screen.getByRole("option", { name: /^No flow/u }));
   fireEvent.click(
-    await screen.findByRole("link", { name: /^Continue without a flow/u }),
+    await screen.findByRole("button", { name: /^Continue without a flow/u }),
   );
 
   expect(
     await screen.findByRole("button", { name: "Repository: platform" }),
   ).toBeVisible();
 
-  fireEvent.click(screen.getByRole("link", { name: "Change" }));
+  await backToAllFlows();
 
-  expect(await screen.findByText("This repository · platform")).toBeVisible();
+  expect(
+    await screen.findByRole("button", { name: "Flows from: platform" }),
+  ).toBeVisible();
+});
+
+async function chooseFrom(name: RegExp): Promise<void> {
+  fireEvent.pointerDown(
+    await screen.findByRole("button", { name: /^Flows from/u }),
+    { button: 0, ctrlKey: false },
+  );
+  fireEvent.click(await screen.findByRole("menuitemradio", { name }));
+}
+
+it("lists the flows of Personal once chosen, with the filter ready for the keys, and remembers it", async () => {
+  const view = openNewTask();
+  await screen.findByRole("option", { name: /^\/ship/u });
+
+  await chooseFrom(/^Personal/u);
+
+  expect(
+    await screen.findByRole("button", { name: "Flows from: Personal" }),
+  ).toBeVisible();
+  await vi.waitFor(() => {
+    expect(screen.getByRole("combobox")).toHaveFocus();
+  });
+  view.leave();
+
+  openNewTask();
+  expect(
+    await screen.findByRole("button", { name: "Flows from: Personal" }),
+  ).toBeVisible();
 });
 
 it.each([
   [
-    "its link",
+    "its button",
     async () => {
       fireEvent.click(
-        await screen.findByRole("link", { name: /^Continue with \/ship/u }),
+        await screen.findByRole("button", { name: /^Continue with \/ship/u }),
       );
     },
   ],
   [
     "↵",
     async () => {
-      await screen.findByRole("link", { name: /^Continue with \/ship/u });
+      await screen.findByRole("button", { name: /^Continue with \/ship/u });
       fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
     },
   ],
@@ -818,12 +1035,9 @@ it.each([
   "keeps the repository in the form of a personal flow continued with %s",
   async (_way, goOn) => {
     openNewTask({
-      flows: [MY_SHIP_SUMMARY],
       lastRepo: WIDGET.id,
-      at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}`,
+      at: `/new-task?pick=${encodeURIComponent(MY_SHIP_ID)}&repo=${PLATFORM.id}`,
     });
-    await backToAllFlows();
-    fireEvent.click(screen.getByRole("option", { name: /^\/ship/u }));
     await goOn();
 
     expect(
@@ -857,9 +1071,11 @@ it("lists the flows of the repository a picked flow lives in, whichever reposito
   });
 
   expect(
-    await screen.findByRole("link", { name: /^Continue with \/ship/u }),
+    await screen.findByRole("button", { name: /^Continue with \/ship/u }),
   ).toBeVisible();
-  expect(screen.getByText("This repository · platform")).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Flows from: platform" }),
+  ).toBeVisible();
 });
 
 it("launches nothing with a flow whose repository Verdikt no longer has, and says so", async () => {
@@ -879,28 +1095,4 @@ it("launches nothing with a flow whose repository Verdikt no longer has, and say
     target: { value: "Fix the login" },
   });
   expect(within(form).getByRole("button", { name: /^Launch/u })).toBeDisabled();
-});
-
-it("keeps the prompt, with a No flow chip, when a repository with flows is chosen in it", async () => {
-  const view = openNewTask({ lastRepo: WIDGET.id });
-  const prompt = await screen.findByRole("textbox", { name: "Prompt" });
-  fireEvent.change(prompt, { target: { value: "Dark mode" } });
-  await vi.waitFor(() => {
-    expect(view.search()).toMatchObject({ flow: "none" });
-  });
-
-  fireEvent.pointerDown(
-    screen.getByRole("button", { name: "Repository: widget" }),
-    { button: 0, ctrlKey: false },
-  );
-  fireEvent.click(
-    await screen.findByRole("menuitemradio", { name: "platform" }),
-  );
-
-  expect(
-    await screen.findByRole("link", { name: "Change" }),
-  ).toBeInTheDocument();
-  expect(screen.getByRole("textbox", { name: "Prompt" })).toHaveTextContent(
-    "Dark mode",
-  );
 });

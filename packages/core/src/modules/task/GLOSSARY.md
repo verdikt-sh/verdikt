@@ -51,7 +51,7 @@ The organisation an **Outbox entry** waits for, while this device is attached to
 _Avoid_: sync flag, online switch
 
 **Checkout task**:
-A task whose worktree is the repo's own checkout, on the branch it is on, made to change a project flow or to write a new flow (ADR-0218, ADR-0219).
+A task whose worktree is the repo's own checkout, on the branch it is on, made to change a project flow, to write a new flow or to run a checkout flow (ADR-0218, ADR-0219, ADR-0247).
 _Avoid_: in-place task, local task
 
 **Session addition**:

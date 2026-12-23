@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { LAUNCH_TEXT } from "@repo/core/modules/flow/domain/flow/flow.catalog";
 import type {
   FlowInput,
   ItemValue,
@@ -37,6 +38,7 @@ function stepOf({
     next: order.edgesFrom(index, step.kind === "unknown" ? null : step.route),
     problem,
     place: step.kind === "unknown" ? null : step.place,
+    takesLaunchText: takesLaunchText(step),
     ...variants,
   };
   return step.kind === "skill"
@@ -68,6 +70,24 @@ function stepOf({
 function argsOf(step: Step): string | null {
   if (step.kind === "flow") return step.argument;
   return step.kind === "workflow" ? step.args : null;
+}
+
+function takesLaunchText(step: Step): boolean {
+  switch (step.kind) {
+    case "skill":
+      return step.args?.includes(LAUNCH_TEXT) ?? true;
+    case "workflow":
+      return step.args?.includes(LAUNCH_TEXT) ?? false;
+    case "flow":
+      return step.argument === null;
+    case "script":
+    case "ask":
+    case "choose":
+    case "merge":
+    case "unknown":
+    default:
+      return false;
+  }
 }
 
 @Injectable()

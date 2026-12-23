@@ -10,6 +10,7 @@ import { mockupTasks } from "./mockup-tasks.js";
 import {
   addRepository,
   fakeClaude,
+  flowOption,
   heading,
   menuButton,
   NEW_TASK_URL,
@@ -126,9 +127,7 @@ test("⌘N shows New task from a task, with its four menus, with no host call on
         .toBe(true);
       const before = await hostCalls(page);
 
-      await pressNewTask(app);
-      await expect(heading(page)).toBeVisible();
-      await expect(prompt(page)).toBeFocused();
+      await openNewTask(app, page);
       await expect(menuButton(page, "Model")).toHaveAccessibleName(
         "Model: Opus",
       );
@@ -295,12 +294,12 @@ test("a half-typed draft comes back after Settings, after a reload and after a r
       await expect(
         page.getByRole("navigation", { name: "Settings" }),
       ).toHaveCount(0);
-      await pressNewTask(app);
+      await openNewTask(app, page);
       await expect(prompt(page)).toHaveValue(DRAFT);
 
       await page.reload();
       await expect(page.getByRole("link", { name: "New task" })).toBeVisible();
-      await pressNewTask(app);
+      await openNewTask(app, page);
       await expect(prompt(page)).toHaveValue(DRAFT);
     },
     { env },
@@ -327,7 +326,7 @@ test("a half-typed draft comes back after Settings, after a reload and after a r
         }),
       ).toBeVisible();
 
-      await pressNewTask(app);
+      await openNewTask(app, page);
       await expect(prompt(page)).toHaveValue("");
     },
     { env },
@@ -422,13 +421,12 @@ test("the repository, the model and the permission mode chosen are the ones prop
   );
 });
 
-test("Esc goes back from New task to the task looked at last, except while the prompt holds text or a menu is open", async () => {
+test("Esc closes the menu that is open, then goes back from No flow to the flows with the prompt kept, where it does nothing", async () => {
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
       const page = await app.firstWindow();
       await expect(page).toHaveURL(TASK_VIEW);
-      const looked = page.url();
       await openNewTask(app, page);
 
       await menuButton(page, "Effort").click();
@@ -439,13 +437,18 @@ test("Esc goes back from New task to the task looked at last, except while the p
 
       await prompt(page).fill("Fix the login");
       await page.keyboard.press("Escape");
+      await expect(flowOption(page, "No flow")).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      const flows = page.url();
+      await page.keyboard.press("Escape");
       await page.waitForTimeout(300);
       await expect(heading(page)).toBeVisible();
+      expect(page.url()).toBe(flows);
 
-      await prompt(page).fill("");
-      await page.keyboard.press("Escape");
-      await expect(heading(page)).toHaveCount(0);
-      await expect(page).toHaveURL(looked);
+      await page.keyboard.press("Enter");
+      await expect(prompt(page)).toHaveValue("Fix the login");
     },
     { env: fakeClaude(), seed: MOCKUP_TASKS },
   );

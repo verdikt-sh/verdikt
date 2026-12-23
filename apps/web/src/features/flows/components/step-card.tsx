@@ -4,35 +4,20 @@ import { Sparkles } from "lucide-react";
 import { Badge } from "~/components/ui/badge";
 import { Card } from "~/components/ui/card";
 import { StepTestButton } from "~/features/flows/components/step-test";
-import { modelOf } from "~/lib/choices";
 import { cn } from "~/lib/cn";
-import { EFFORT_LABELS } from "~/lib/effort";
 import { STEP_KINDS, stepTitleOf } from "~/lib/flow-step";
+import { stepSettingsOf } from "~/lib/step-settings";
 
 type StepCardProps = {
-  flowId: string;
+  test: { open: boolean; onToggle: () => void };
   index: number;
   step: FlowStep;
   defaults: FlowDefaults;
   models: readonly ClaudeModel[] | undefined;
 };
 
-function settingsOf({
-  step,
-  defaults,
-  models,
-}: Omit<StepCardProps, "index" | "flowId">): string {
-  const model = step.model ?? defaults.model;
-  const effort = step.effort ?? defaults.effort;
-  const labels = [
-    model === null ? null : (modelOf(model, models)?.displayName ?? model),
-    effort === null ? null : EFFORT_LABELS[effort],
-  ].filter((label) => label !== null);
-  return labels.length === 0 ? "Default" : labels.join(" · ");
-}
-
 export function StepCard({
-  flowId,
+  test,
   index,
   step,
   defaults,
@@ -65,12 +50,16 @@ export function StepCard({
           {step.kind === "skill" && (
             <>
               <Sparkles aria-hidden="true" className="size-3.5" />
-              {settingsOf({ step, defaults, models })}
+              {stepSettingsOf({ step, defaults, models })}
             </>
           )}
           <Badge variant="tag">{STEP_KINDS[step.kind]}</Badge>
           {step.kind === "script" && (
-            <StepTestButton flowId={flowId} stepId={step.id} />
+            <StepTestButton
+              stepId={step.id}
+              open={test.open}
+              onToggle={test.onToggle}
+            />
           )}
         </span>
       </div>

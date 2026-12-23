@@ -39,7 +39,9 @@ function detailText(steps: RestoreStepView[], at: number) {
 
 describe("restoreStepsOf", () => {
   it("shows the worktree being recreated, at the same path and branch, and the other steps next", () => {
-    expect(restoreStepsOf(runAt("worktree"), "Fix the login")).toEqual([
+    expect(
+      restoreStepsOf(runAt("worktree"), { sessionTitle: "Fix the login" }),
+    ).toEqual([
       {
         step: "worktree",
         state: "now",
@@ -76,7 +78,7 @@ describe("restoreStepsOf", () => {
       runAt("launch", {
         documents: { count: 3, folder: ".verdikt/artifacts" },
       }),
-      "Fix the login",
+      { sessionTitle: "Fix the login" },
     );
 
     expect(steps.map(({ state, label }) => [state, label])).toEqual([
@@ -94,7 +96,7 @@ describe("restoreStepsOf", () => {
   it("counts a single document in the singular", () => {
     const steps = restoreStepsOf(
       runAt("resume", { documents: { count: 1, folder: "docs" } }),
-      null,
+      { sessionTitle: null },
     );
 
     expect(detailText(steps, 1)).toBe("1 document in docs");
@@ -107,7 +109,9 @@ describe("restoreStepsOf", () => {
   });
 
   it("gives the resume step no detail when there is no session to resume", () => {
-    expect(restoreStepsOf(runAt("worktree"), null)[3]).toEqual({
+    expect(
+      restoreStepsOf(runAt("worktree"), { sessionTitle: null })[3],
+    ).toEqual({
       step: "resume",
       state: "next",
       label: "Resuming the conversation",
@@ -118,7 +122,7 @@ describe("restoreStepsOf", () => {
   it("names only the documents folder while it does not know how many documents come back", () => {
     const steps = restoreStepsOf(
       runAt("documents", { documents: { count: null, folder: "docs" } }),
-      null,
+      { sessionTitle: null },
     );
 
     expect(steps[1]).toEqual({
@@ -131,7 +135,10 @@ describe("restoreStepsOf", () => {
 
   it("names launch without a port when the task has none", () => {
     expect(
-      detailText(restoreStepsOf(runAt("launch", { port: null }), null), 2),
+      detailText(
+        restoreStepsOf(runAt("launch", { port: null }), { sessionTitle: null }),
+        2,
+      ),
     ).toBe(".verdikt/launch.sh");
   });
 
@@ -141,7 +148,7 @@ describe("restoreStepsOf", () => {
         worktree: { path: "", shown: "", branch: "", base: null },
         documents: { count: null, folder: "" },
       }),
-      null,
+      { sessionTitle: null },
     );
 
     expect(steps[0]?.detail).toBeNull();
@@ -153,7 +160,7 @@ describe("restoreStepsOf", () => {
       runAt("worktree", {
         failure: { cause: "path-occupied", detail: null },
       }),
-      "Fix the login",
+      { sessionTitle: "Fix the login" },
     );
 
     expect(steps[0]).toEqual({
@@ -173,11 +180,11 @@ describe("restoreStepsOf", () => {
     const base = { ...runAt("worktree").worktree, base: "main" };
     const now = restoreStepsOf(
       runAt("worktree", { kind: "new-worktree", worktree: base }),
-      null,
+      { sessionTitle: null },
     );
     const done = restoreStepsOf(
       runAt("documents", { kind: "new-worktree", worktree: base }),
-      null,
+      { sessionTitle: null },
     );
 
     expect(now[0]).toEqual({
@@ -201,7 +208,9 @@ describe("restoreStepsOf", () => {
   it("names HEAD as the base of a new worktree when the repository has none", () => {
     expect(
       detailText(
-        restoreStepsOf(runAt("worktree", { kind: "new-worktree" }), null),
+        restoreStepsOf(runAt("worktree", { kind: "new-worktree" }), {
+          sessionTitle: null,
+        }),
         0,
       ),
     ).toBe("~/Verdikt/worktrees/api-tasks/fix-auth · from HEAD");
@@ -209,8 +218,10 @@ describe("restoreStepsOf", () => {
 
   it("shows a restore of the worktree like the restore of a task", () => {
     expect(
-      restoreStepsOf(runAt("worktree", { kind: "worktree" }), null),
-    ).toEqual(restoreStepsOf(runAt("worktree"), null));
+      restoreStepsOf(runAt("worktree", { kind: "worktree" }), {
+        sessionTitle: null,
+      }),
+    ).toEqual(restoreStepsOf(runAt("worktree"), { sessionTitle: null }));
   });
 
   it.each([
@@ -244,7 +255,7 @@ describe("restoreStepsOf", () => {
   ] as const)("says why the step failed for %s", (...[cause, detail, text]) => {
     const steps = restoreStepsOf(
       runAt("documents", { failure: { cause, detail } }),
-      null,
+      { sessionTitle: null },
     );
 
     expect(steps[1]?.state).toBe("failed");
@@ -252,11 +263,37 @@ describe("restoreStepsOf", () => {
   });
 });
 
+describe("restoreStepsOf, on a task that works in the checkout", () => {
+  it("goes back to the checkout, then to the conversation, with nothing said of a worktree", () => {
+    expect(
+      restoreStepsOf(runAt("worktree"), {
+        sessionTitle: "Tidy",
+        onCheckout: true,
+      }),
+    ).toMatchObject([
+      { step: "worktree", state: "now", label: "Going back to your checkout…" },
+      { step: "resume", state: "next", label: "Resuming the conversation" },
+    ]);
+    expect(
+      restoreStepsOf(runAt("launch"), {
+        sessionTitle: "Tidy",
+        onCheckout: true,
+      }),
+    ).toMatchObject([
+      { step: "worktree", state: "done", label: "Back in your checkout" },
+      { step: "resume", state: "next" },
+    ]);
+    expect(restoreStepLabel("worktree", true)).toBe(
+      "Going back to your checkout",
+    );
+  });
+});
+
 describe("restoreStepLabel", () => {
   it("names each step as it is shown while it runs", () => {
     expect(
-      (["worktree", "documents", "launch", "resume"] as const).map(
-        restoreStepLabel,
+      (["worktree", "documents", "launch", "resume"] as const).map((step) =>
+        restoreStepLabel(step),
       ),
     ).toEqual([
       "Recreating the worktree",

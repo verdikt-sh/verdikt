@@ -1,0 +1,33 @@
+import type { SecretRefusal, SecretSet } from "@repo/sdk";
+
+import type { MessageCode } from "~/lib/messages";
+
+export type SecretNotSet = {
+  state: Exclude<SecretSet["state"], "set">;
+  refusal: SecretSet["refusal"];
+};
+
+const REFUSALS = {
+  name: "SECRET.NAME",
+  short: "SECRET.SHORT",
+  flows: "SECRET.FLOWS",
+} as const satisfies Record<SecretRefusal, MessageCode>;
+
+const NOT_SET = {
+  refused: "SECRET.NOT_SAVED",
+  "no-place": "SECRET.NO_PLACE",
+  unreadable: "SECRET.UNREADABLE_NOT_SAVED",
+  unwritable: "SECRET.NOT_SAVED",
+} as const satisfies Record<SecretNotSet["state"], MessageCode>;
+
+export function notSetOf(result: SecretSet): SecretNotSet | null {
+  return result.state === "set"
+    ? null
+    : { state: result.state, refusal: result.refusal };
+}
+
+export function notSetCodeOf(result: SecretNotSet): MessageCode {
+  return result.refusal === null
+    ? NOT_SET[result.state]
+    : REFUSALS[result.refusal];
+}

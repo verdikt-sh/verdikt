@@ -11,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog";
-import { useConfirm } from "~/hooks/use-confirm";
+import { useConfirmDialog } from "~/hooks/use-confirm";
 
 export type ConfirmFocus = {
   opener: HTMLElement | null;
@@ -42,7 +42,7 @@ export function ConfirmDialog({
     onClose();
     onConfirm();
   };
-  useConfirm(confirm, true);
+  useConfirmDialog(confirm, true);
 
   return (
     <Dialog

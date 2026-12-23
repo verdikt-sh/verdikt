@@ -75,6 +75,7 @@ export const archivedTaskSchema = z.strictObject({
   repoName: z.string(),
   sessionCount: z.number().int().nonnegative(),
   documentCount: z.number().int().nonnegative().nullable(),
+  onCheckout: z.boolean(),
   archivedAt: z.iso.datetime(),
 });
 

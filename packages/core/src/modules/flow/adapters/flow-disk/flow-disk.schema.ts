@@ -58,6 +58,7 @@ const flowSchema = z.strictObject({
   effort: z.enum(SESSION_EFFORTS).nullable().default(null),
   permissions: z.enum(FLOW_PERMISSIONS).nullable().default(null),
   keep: keepSchema,
+  task: z.boolean().default(true),
   requires: z
     .array(z.string().trim().min(1, "a command of requires: is not empty"))
     .default([]),

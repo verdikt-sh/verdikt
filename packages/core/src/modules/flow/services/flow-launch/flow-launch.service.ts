@@ -6,6 +6,7 @@ import {
   type StepAddition,
 } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
+import { FlowScriptReadService } from "@repo/core/modules/flow/services/flow-script-read/flow-script-read.service";
 import { FlowServerApprovalService } from "@repo/core/modules/flow/services/flow-server-approval/flow-server-approval.service";
 import type { ExpandInput } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
 import { SubFlowFreezeService } from "@repo/core/modules/flow/services/sub-flow-freeze/sub-flow-freeze.service";
@@ -17,6 +18,7 @@ export class FlowLaunchService {
     private readonly expansion: FlowExpansionDomainService,
     private readonly freeze: SubFlowFreezeService,
     private readonly serverApprovals: FlowServerApprovalService,
+    private readonly scripts: FlowScriptReadService,
   ) {}
 
   public addition(): StepAddition {
@@ -67,6 +69,7 @@ export class FlowLaunchService {
       ...launch,
       source: origin.source,
       serverScripts: servers.scripts,
+      suggestScripts: await this.scripts.suggesting({ flow, origin }),
       unread: [...unread, ...servers.unread],
     };
   }

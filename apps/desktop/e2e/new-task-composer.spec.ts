@@ -22,7 +22,6 @@ import {
   NEW_TASK_URL,
   openNewTask,
   outsideAnyRepo,
-  pressNewTask,
   pressWithCommand,
   prompt,
   removeScratch,
@@ -247,9 +246,7 @@ test("⌘N shows New task from a task with no host call on its path while the re
         .toBe(true);
       const before = await hostCalls(page);
 
-      await pressNewTask(app);
-      await expect(heading(page)).toBeVisible();
-      await expect(prompt(page)).toBeFocused();
+      await openNewTask(app, page);
       await page.waitForTimeout(500);
       expect(await hostCalls(page)).toEqual(before);
 
@@ -308,13 +305,13 @@ test("a known skill is marked in the prompt, a path or an unknown name is not, a
       await expect(
         page.getByRole("navigation", { name: "Settings" }),
       ).toHaveCount(0);
-      await pressNewTask(app);
+      await openNewTask(app, page);
       await expect(prompt(page)).toHaveValue(DRAFT);
       await expect(skillMarks(page)).toHaveText(["/create-plan"]);
 
       await page.reload();
       await expect(page.getByRole("link", { name: "New task" })).toBeVisible();
-      await pressNewTask(app);
+      await openNewTask(app, page);
       await expect(prompt(page)).toHaveValue(DRAFT);
       await expect(skillMarks(page)).toHaveText(["/create-plan"]);
     },

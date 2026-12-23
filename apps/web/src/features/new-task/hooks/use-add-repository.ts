@@ -1,15 +1,15 @@
 import { useAddRepo } from "~/api/repo.mutations";
-import { useChooseRepo } from "~/features/new-task/hooks/use-choose-repo";
 import { notifyFailure } from "~/lib/notify";
 
-export function useAddRepository(): () => void {
+export function useAddRepository(
+  onAdded: (repoId: string) => void,
+): () => void {
   const addRepo = useAddRepo();
-  const choose = useChooseRepo();
   return () => {
     addRepo.mutate(undefined, {
       onSuccess: (added) => {
         if (added !== null) {
-          choose(added.id);
+          onAdded(added.id);
         }
       },
       onError: (error) => {

@@ -161,6 +161,7 @@ function toArchivedTask(task: CoreArchivedTask): ArchivedTask {
     repoName: task.repoName,
     sessionCount: task.sessionCount,
     documentCount: task.documentCount,
+    onCheckout: task.onCheckout,
     archivedAt: task.archivedAt.toISOString(),
   };
 }

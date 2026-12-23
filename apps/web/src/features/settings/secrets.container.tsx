@@ -3,17 +3,17 @@ import { useQuery } from "@tanstack/react-query";
 import { CircleAlert, KeyRound, Plus } from "lucide-react";
 import { useRef, useState } from "react";
 
+import {
+  useDeleteSecret,
+  useKeepSecretsInFile,
+  useSetSecret,
+} from "~/api/secret.mutations";
 import { Page, PageHeader, PageSection } from "~/components/app-shell/page";
 import { ConfirmDialog } from "~/components/confirm-dialog";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { Banner } from "~/components/ui/banner";
 import { Button } from "~/components/ui/button";
 import { WarningDot } from "~/components/ui/warning-dot";
-import {
-  useDeleteSecret,
-  useKeepSecretsInFile,
-  useSetSecret,
-} from "~/features/settings/api/secret.mutations";
 import { SecretDialog } from "~/features/settings/components/secret-dialog";
 import {
   KeptSecretRows,

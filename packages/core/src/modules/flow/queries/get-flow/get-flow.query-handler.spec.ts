@@ -306,4 +306,51 @@ describe("GetFlowQuery", () => {
       { id: "review", variantStep: false, listInput: "notes" },
     ]);
   });
+
+  it("tells which steps take the text the flow is launched with", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      {
+        name: "ship",
+        text: [
+          "version: 2",
+          "steps:",
+          "  - skill: research",
+          "  - skill: plan",
+          "    args: Plan $ARGUMENTS",
+          "  - skill: build",
+          "    args: Follow the plan",
+          "  - workflow: review",
+          "    args: Check $ARGUMENTS",
+          "  - workflow: polish",
+          "  - flow: /release",
+          "  - flow: /notes today",
+          "  - run: ./check.sh",
+          "  - ask: Ship it?",
+          "",
+        ].join("\n"),
+      },
+    ]);
+
+    const flow = await detailOf(`project:${FLOW_BED_ROOT}:ship`);
+
+    expect(
+      flow?.steps
+        .filter(({ takesLaunchText }) => takesLaunchText)
+        .map(({ id }) => id),
+    ).toEqual(["research", "plan", "review", "release"]);
+  });
+
+  it("tells a flow that runs in the checkout from one that has its own worktree", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "here", text: `task: false\n${SHIP}` },
+      { name: "ship", text: SHIP },
+    ]);
+
+    await expect(
+      detailOf(`project:${FLOW_BED_ROOT}:here`),
+    ).resolves.toMatchObject({ onCheckout: true });
+    await expect(
+      detailOf(`project:${FLOW_BED_ROOT}:ship`),
+    ).resolves.toMatchObject({ onCheckout: false });
+  });
 });

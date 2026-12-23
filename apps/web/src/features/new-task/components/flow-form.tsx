@@ -1,38 +1,44 @@
-import type { FlowDetail, FlowInput, LaunchFrom } from "@repo/sdk";
-import { createUuidV7 } from "@repo/sdk/uuid-v7";
+import type { FlowDetail, LaunchFrom } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Info } from "lucide-react";
-import { useId, useState } from "react";
+import { FolderGit2 } from "lucide-react";
+import { type RefObject, useEffect, useId, useRef, useState } from "react";
 
-import { useClaudeModels } from "~/api/claude-code.queries";
-import { useTrustSuggest } from "~/api/flow.mutations";
-import { useFlow } from "~/api/flow.queries";
-import { PageHeader } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
+import { RunsWhere } from "~/components/runs-where";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
-import { FieldGroup } from "~/components/ui/field";
-import { FlowInputRow } from "~/features/new-task/components/flow-input-row";
-import { FlowNotLoaded } from "~/features/new-task/components/flow-preview";
-import { FlowStepsCard } from "~/features/new-task/components/flow-steps-card";
-import { NewTaskNote } from "~/features/new-task/components/new-task-note";
+import {
+  FlowFields,
+  LaunchTextField,
+  NothingToFill,
+} from "~/features/new-task/components/flow-fields";
+import {
+  FlowPaneHeader,
+  type ShownView,
+} from "~/features/new-task/components/flow-pane-header";
+import { FlowSteps } from "~/features/new-task/components/flow-steps";
+import {
+  type BackToList,
+  FillHeader,
+} from "~/features/new-task/components/launch-breadcrumb";
+import { LaunchPane } from "~/features/new-task/components/launch-frame";
+import { ModelNotOffered } from "~/features/new-task/components/model-not-offered";
 import { RepositoryMenu } from "~/features/new-task/components/repository-menu";
-import { SuggestNote } from "~/features/new-task/components/suggest-note";
 import { useAddRepository } from "~/features/new-task/hooks/use-add-repository";
 import { useChooseRepo } from "~/features/new-task/hooks/use-choose-repo";
-import { useInputSuggestions } from "~/features/new-task/hooks/use-input-suggestions";
-import { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
-import { typedIn } from "~/features/new-task/lib/composer";
+import { useFlowStart } from "~/features/new-task/hooks/use-flow-start";
+import type { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
+import { isTooLong, PROMPT_LIMIT } from "~/features/new-task/lib/composer";
 import {
-  filledOf,
-  type FormValues,
   initialValuesOf,
   missingOf,
   refusedOf,
 } from "~/features/new-task/lib/flow-form";
-import { useClose } from "~/hooks/use-close";
+import {
+  useFlowFill,
+  useFlowFillActions,
+} from "~/features/new-task/stores/flow-fills";
 import { useConfirm } from "~/hooks/use-confirm";
-import { startChoiceOf } from "~/lib/choices";
 import {
   hasLocalCopy,
   launchFromOf,
@@ -40,107 +46,57 @@ import {
   localNoteOf,
   localSourceOf,
 } from "~/lib/flow-launch-from";
-import { stepCountOf } from "~/lib/flow-node";
+import { launchAskOf } from "~/lib/launch-ask";
 import { messageOf } from "~/lib/messages";
 import type { NewTask } from "~/lib/task-cache";
 
 type FlowFormProps = {
-  id: string;
+  flow: FlowDetail;
   from: LaunchFrom;
+  back: BackToList;
+  shown: ShownView;
   starting: boolean;
   onLaunch: (start: NewTask) => void;
-  onClose: () => void;
 };
 
-type LoadedFormProps = Omit<FlowFormProps, "id"> & { flow: FlowDetail };
-
-function SuggestedInputRow({
-  id,
-  repoId,
-  flow,
-  input,
-  value,
-  error,
-  onChange,
-}: {
-  id: string;
-  repoId: string | null;
-  flow: FlowDetail;
-  input: FlowInput;
-  value: string;
-  error: string | undefined;
-  onChange: (value: string) => void;
-}) {
-  const { answer, ask } = useInputSuggestions({
-    repoId,
-    flow: flow.name,
-    input: input.name,
-    query: value,
-    suggests: input.suggests,
-  });
-  const trust = useTrustSuggest();
-  return (
-    <FlowInputRow
-      id={id}
-      input={input}
-      value={value}
-      onChange={onChange}
-      error={error}
-      suggestions={answer?.kind === "suggestions" ? answer.suggestions : []}
-      onAsk={ask}
-      note={
-        repoId === null ? null : (
-          <SuggestNote
-            answer={answer}
-            onTrust={(fingerprint) => {
-              trust.mutate({
-                repoId,
-                flow: flow.name,
-                input: input.name,
-                fingerprint,
-              });
-            }}
-          />
-        )
-      }
-    />
-  );
-}
-
-function offeredIn(
+function repoProblemOf(
   flow: FlowDetail,
-  { flows }: ReturnType<typeof useTaskRepo>,
-): boolean {
-  return flows.failed || flows.flows.some((one) => one.id === flow.id);
+  { flows, home, repo }: ReturnType<typeof useTaskRepo>,
+): string | null {
+  if (home !== null) {
+    return flows.flows.some(
+      ({ level, token }) => level === "personal" && token === flow.token,
+    )
+      ? messageOf("FLOW_FORM.REPLACED", { flow: flow.token }).text
+      : null;
+  }
+  const offered =
+    flows.failed ||
+    flows.loading ||
+    flows.flows.some(({ id }) => id === flow.id);
+  return offered || repo === null
+    ? null
+    : messageOf("FLOW_FORM.OTHER_REPO", { flow: flow.token, repo: repo.name })
+        .text;
 }
 
-function RepositoryLine({ flow }: { flow: FlowDetail }) {
-  const chosen = useTaskRepo(flow.id);
-  const { repos, lastRepo, repo, home } = chosen;
-  const addRepository = useAddRepository();
+function RepositoryOf({
+  chosen: { home, repos, lastRepo, repo },
+}: {
+  chosen: ReturnType<typeof useTaskRepo>;
+}) {
   const choose = useChooseRepo();
+  const addRepository = useAddRepository(choose);
   if (home !== null) {
-    const replaced = chosen.flows.flows.some(
-      ({ level, token }) => level === "personal" && token === flow.token,
-    );
     return (
-      <div className="flex flex-col gap-2">
-        <p className="text-note-muted">
-          <span className="font-medium text-foreground">{home.name}</span> · The
-          flow lives in this repository{replaced ? "." : ", so it runs there."}
-        </p>
-        {replaced && (
-          <ErrorLine
-            id="flow-repo-error"
-            text={messageOf("FLOW_FORM.REPLACED", { flow: flow.token }).text}
-          />
-        )}
-      </div>
+      <p className="flex min-w-0 items-center gap-1.5 text-note-muted">
+        <FolderGit2 aria-hidden="true" className="size-3.5 shrink-0" />
+        <span className="truncate">{home.name}</span>
+      </p>
     );
   }
-  const offered = offeredIn(flow, chosen);
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="-ml-2 min-w-0">
       <RepositoryMenu
         repos={repos}
         lastRepo={lastRepo}
@@ -148,214 +104,198 @@ function RepositoryLine({ flow }: { flow: FlowDetail }) {
         onChoose={choose}
         onAdd={addRepository}
       />
-      {!offered && !chosen.flows.loading && repo !== null && (
-        <ErrorLine
-          id="flow-repo-error"
-          text={
-            messageOf("FLOW_FORM.OTHER_REPO", {
-              flow: flow.token,
-              repo: repo.name,
-            }).text
-          }
-        />
-      )}
     </div>
+  );
+}
+
+function textErrorOf(flow: FlowDetail, text: string): string | null {
+  if (text.trim() === "") {
+    return messageOf("FLOW_FORM.TEXT_MISSING", { flow: flow.token }).text;
+  }
+  return isTooLong(`${flow.token} ${text}`)
+    ? messageOf("FLOW_FORM.TOO_LONG", { limit: PROMPT_LIMIT }).text
+    : null;
+}
+
+function firstControlIn(
+  area: HTMLElement | null,
+): HTMLElement | null | undefined {
+  return area?.querySelector<HTMLElement>(
+    "input, textarea, button:not([tabindex='-1'])",
   );
 }
 
 function focusField(id: string): void {
   const field = document.getElementById(id);
-  const target =
-    field?.querySelector<HTMLElement>("input, textarea, button") ?? field;
-  target?.focus();
+  (field?.matches("input, textarea, button") === true
+    ? field
+    : firstControlIn(field)
+  )?.focus();
 }
 
-function LoadedForm({
-  flow,
-  from: chosenFrom,
-  starting,
-  onLaunch,
-  onClose,
-}: LoadedFormProps) {
-  const from = launchFromOf(flow, chosenFrom);
-  const note = localNoteOf(flow, from);
-  const chosen = useTaskRepo(flow.id);
-  const { repo, preferences } = chosen;
-  const models = useClaudeModels();
-  const [values, setValues] = useState<FormValues>(() => initialValuesOf(flow));
-  const [tried, setTried] = useState(false);
-  const formId = useId();
-  const fieldIdOf = (input: string): string => `${formId}-${input}`;
-  const refused = refusedOf(flow.inputs, values);
-  const missing = missingOf(flow, values);
-  const problem = launchProblemOf(flow, from);
-  const incomplete =
-    flow.inputs.find(({ name }) => name in refused || name in missing)?.name ??
-    null;
-  const choice = startChoiceOf(preferences.data, models.data);
-  const ready =
-    problem === null &&
-    repo !== null &&
-    offeredIn(flow, chosen) &&
-    choice?.offered === true;
-
-  const attempt = (): void => {
-    setTried(true);
-    if (incomplete !== null) {
-      focusField(fieldIdOf(incomplete));
-      return;
-    }
-    if (!ready || starting) {
-      return;
-    }
-    onLaunch({
-      id: createUuidV7(),
-      prompt: flow.token,
-      inputs: filledOf(flow.inputs, values),
-      from,
-      repoId: repo.id,
-      repoName: repo.name,
-      orgId: preferences.data?.currentOrganisation ?? null,
-      session: {
-        id: createUuidV7(),
-        model: choice.model,
-        effort: choice.effort,
-        permissionMode: choice.permissionMode,
-        fastMode: choice.fastMode,
-      },
-    });
-  };
-
-  useConfirm(attempt, ready);
-  useClose((event) => {
-    if (!typedIn(event)) {
-      onClose();
-    }
-  });
-
-  return (
-    <form
-      aria-label={`Inputs of ${flow.token}`}
-      className="flex flex-col gap-6"
-      onSubmit={(event) => {
-        event.preventDefault();
-        attempt();
-      }}
-    >
-      <div className="flex flex-col gap-2">
-        <Button variant="ghost-muted" size="sm" className="self-start" asChild>
-          <Link to="/new-task" search={{ pick: flow.id, repo: repo?.id ?? "" }}>
-            <ArrowLeft aria-hidden="true" />
-            All flows
-          </Link>
-        </Button>
-        <PageHeader
-          scale="view"
-          title={flow.token}
-          description={
-            <>
-              {stepCountOf(flow.steps.length)} ·{" "}
-              <Link
-                to="/new-task"
-                search={{ pick: flow.id, repo: repo?.id ?? "" }}
-                className="underline-offset-4 hover:underline"
-              >
-                see the graph
-              </Link>
-            </>
-          }
-        />
-        {flow.description !== null && (
-          <p className="text-body">{flow.description}</p>
-        )}
-        {note !== null && (
-          <p role="status" className="text-note-muted">
-            {note}
-          </p>
-        )}
-      </div>
-      <FlowStepsCard steps={flow.steps} values={values} />
-      {flow.inputs.length === 0 ? (
-        <p className="text-note-muted">This flow asks for nothing.</p>
-      ) : (
-        <FieldGroup>
-          {flow.inputs.map((input) => (
-            <SuggestedInputRow
-              key={input.name}
-              id={fieldIdOf(input.name)}
-              repoId={repo?.id ?? null}
-              flow={flow}
-              input={input}
-              value={values[input.name] ?? ""}
-              error={
-                refused[input.name] ?? (tried ? missing[input.name] : undefined)
-              }
-              onChange={(value) => {
-                setValues((current) => ({ ...current, [input.name]: value }));
-              }}
-            />
-          ))}
-        </FieldGroup>
-      )}
-      <RepositoryLine flow={flow} />
-      {problem !== null && (
-        <ErrorLine id="flow-launch-problem" text={problem} />
-      )}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
-        <p className="flex items-center gap-1.5 text-note-muted">
-          <Info aria-hidden="true" className="size-3.5 shrink-0" />
-          <span>
-            Each step sets its agent, model, effort and permissions. See{" "}
-            <Link
-              to="/flows/$flowId"
-              params={{ flowId: flow.id }}
-              className="font-mono underline-offset-4 hover:underline"
-            >
-              {flow.token}
-            </Link>
-          </span>
-        </p>
-        <Button
-          type="submit"
-          size="sm"
-          disabled={!ready || incomplete !== null}
-          aria-disabled={starting ? true : undefined}
-        >
-          {from === "local" && hasLocalCopy(flow)
-            ? `Launch from ${localSourceOf(flow.local)}`
-            : "Launch"}
-          <ShortcutHint id="confirm" tone="on-primary" className="ml-0.5" />
-        </Button>
-      </div>
-      <NewTaskNote
-        notOffered={choice?.offered === false}
-        tooLong={false}
-        firstName={null}
-        localDraftName={null}
-      />
-    </form>
-  );
+function useFirstFocus({
+  fields,
+  launch,
+}: {
+  fields: RefObject<HTMLDivElement | null>;
+  launch: RefObject<HTMLButtonElement | null>;
+}): void {
+  useEffect(() => {
+    (firstControlIn(fields.current) ?? launch.current)?.focus();
+  }, [fields, launch]);
 }
 
 export function FlowForm({
-  id,
-  from,
+  flow,
+  from: chosenFrom,
+  back,
+  shown,
   starting,
   onLaunch,
-  onClose,
 }: FlowFormProps) {
-  const { flow, loading, failed } = useFlow(id);
-  if (flow === null) {
-    return loading ? null : <FlowNotLoaded failed={failed} />;
-  }
+  const from = launchFromOf(flow, chosenFrom);
+  const note = localNoteOf(flow, from);
+  const { chosen, offered, startOf } = useFlowStart(flow.id);
+  const kept = useFlowFill(flow.id);
+  const { change } = useFlowFillActions();
+  const fill = {
+    text: kept.text,
+    values: { ...initialValuesOf(flow), ...kept.values },
+  };
+  const [tried, setTried] = useState(false);
+  const formId = useId();
+  const idOf = (input: string): string => `${formId}-${input}`;
+  const textId = `${formId}:text`;
+  const fields = useRef<HTMLDivElement>(null);
+  const launchButton = useRef<HTMLButtonElement>(null);
+  useFirstFocus({ fields, launch: launchButton });
+
+  const ask = launchAskOf(flow);
+  const refused = refusedOf(flow.inputs, fill.values);
+  const missing = missingOf(flow, fill.values);
+  const textError = ask === "text" ? textErrorOf(flow, fill.text) : null;
+  const wrong = flow.inputs.find(
+    ({ name }) => name in refused || name in missing,
+  );
+  const problem = launchProblemOf(flow, from) ?? repoProblemOf(flow, chosen);
+
+  const attempt = (): void => {
+    setTried(true);
+    if (wrong !== undefined) {
+      focusField(idOf(wrong.name));
+      return;
+    }
+    if (textError !== null) {
+      focusField(textId);
+      return;
+    }
+    const start =
+      problem === null && !starting && !chosen.flows.loading
+        ? startOf(flow, { from, fill })
+        : null;
+    if (start !== null) {
+      onLaunch(start);
+    }
+  };
+  useConfirm(attempt, true);
+
   return (
-    <LoadedForm
-      key={flow.id}
-      flow={flow}
-      from={from}
-      starting={starting}
-      onLaunch={onLaunch}
-      onClose={onClose}
-    />
+    <>
+      <form
+        aria-label={`Inputs of ${flow.token}`}
+        className="grid min-h-0 min-w-0"
+        onSubmit={(event) => {
+          event.preventDefault();
+          attempt();
+        }}
+      >
+        <LaunchPane
+          label="Your inputs"
+          header={<FillHeader title="Your inputs" back={back} />}
+          footer={
+            <>
+              <RepositoryOf chosen={chosen} />
+              <Button
+                ref={launchButton}
+                type="submit"
+                size="sm"
+                disabled={problem !== null}
+                aria-disabled={starting ? true : undefined}
+              >
+                {from === "local" && hasLocalCopy(flow)
+                  ? `Launch from ${localSourceOf(flow.local)}`
+                  : "Launch"}
+                <ShortcutHint
+                  id="confirm"
+                  tone="on-primary"
+                  className="ml-0.5"
+                />
+              </Button>
+            </>
+          }
+        >
+          <div ref={fields} className="flex min-h-full flex-col gap-4 p-4 pt-2">
+            {problem !== null && (
+              <ErrorLine id="flow-launch-problem" text={problem} />
+            )}
+            {!offered && <ModelNotOffered />}
+            {note !== null && (
+              <p role="status" className="text-note-muted">
+                {note}
+              </p>
+            )}
+            {ask === "inputs" && (
+              <FlowFields
+                flow={flow}
+                repoId={chosen.repo?.id ?? null}
+                values={fill.values}
+                errors={tried ? { ...missing, ...refused } : refused}
+                idOf={idOf}
+                onChange={(input, value) => {
+                  change(flow.id, {
+                    ...fill,
+                    values: { ...fill.values, [input]: value },
+                  });
+                }}
+              />
+            )}
+            {ask === "text" && (
+              <LaunchTextField
+                flow={flow}
+                id={textId}
+                value={fill.text}
+                error={tried ? (textError ?? undefined) : undefined}
+                onChange={(text) => {
+                  change(flow.id, { ...fill, text });
+                }}
+              />
+            )}
+            {ask === "nothing" && <NothingToFill token={flow.token} />}
+          </div>
+        </LaunchPane>
+      </form>
+      <LaunchPane
+        label="Steps of the flow"
+        header={<FlowPaneHeader flow={flow} shown={shown} />}
+        footer={
+          <>
+            <RunsWhere onCheckout={flow.onCheckout} />
+            <Button variant="ghost-muted" size="sm" asChild>
+              <Link to="/flows/$flowId" params={{ flowId: flow.id }}>
+                <span>
+                  Open
+                  <span className="sr-only @2xl/launch:not-sr-only">
+                    {" "}
+                    the flow
+                  </span>
+                </span>
+              </Link>
+            </Button>
+          </>
+        }
+      >
+        <FlowSteps flow={flow} view={shown.view} values={fill.values} />
+      </LaunchPane>
+    </>
   );
 }

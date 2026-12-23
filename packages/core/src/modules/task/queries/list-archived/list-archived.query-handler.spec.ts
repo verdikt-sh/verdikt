@@ -105,6 +105,7 @@ describe("ListArchivedQueryHandler", () => {
           repoName: "platform",
           sessionCount: 2,
           documentCount: null,
+          onCheckout: false,
           archivedAt: newerAt,
         },
         {
@@ -113,6 +114,7 @@ describe("ListArchivedQueryHandler", () => {
           repoName: "platform",
           sessionCount: 1,
           documentCount: null,
+          onCheckout: false,
           archivedAt: olderAt,
         },
       ]);

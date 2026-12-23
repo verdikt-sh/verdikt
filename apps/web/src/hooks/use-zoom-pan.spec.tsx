@@ -34,7 +34,7 @@ function Zoomed({
 }: {
   enabled?: boolean;
   drawing?: { width: number; height: number } | null;
-  wheel?: "zooms" | "zooms-with-a-modifier";
+  wheel?: "zooms" | "zooms-with-a-modifier" | "pans";
   largestFit?: number;
 }) {
   const canvas = useRef<HTMLDivElement>(null);
@@ -306,4 +306,17 @@ it("stops listening once unmounted", () => {
 
   expect(fireEvent.keyDown(keys, { key: "+" })).toBe(true);
   expect(observers.live.size).toBe(0);
+});
+
+it("moves the drawing on a plain wheel when the wheel pans", () => {
+  render(<Zoomed wheel="pans" />);
+
+  act(() => {
+    screen
+      .getByTestId("canvas")
+      .dispatchEvent(new WheelEvent("wheel", { deltaY: 30, cancelable: true }));
+  });
+
+  expect(levelShown()).toBe("200%");
+  expect(transform()).toBe("translate(56px, 26px) scale(2)");
 });

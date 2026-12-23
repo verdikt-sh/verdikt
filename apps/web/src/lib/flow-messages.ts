@@ -4,6 +4,7 @@ export type FlowCode =
   | "FLOWS.NOT_LOADED"
   | "FLOWS.EMPTY"
   | "FLOW_START.QUESTION"
+  | "FLOW_START.TEST_QUESTION"
   | "FLOW_STEP.NOT_TRUSTED"
   | "FLOW_START.SIGN_IN_UNAVAILABLE"
   | "FLOW_START.SIGN_IN_NOT_OPENED"
@@ -19,6 +20,11 @@ export const FLOW_MESSAGES = {
   },
   "FLOW_START.QUESTION": {
     text: "Each script runs as you, with the network.",
+  },
+  "FLOW_START.TEST_QUESTION": {
+    text: "Run this script?",
+    detail:
+      "It runs on this device, with your rights, for this test and for the runs of this flow.",
   },
   "FLOW_STEP.NOT_TRUSTED": {
     text: "An MCP server of this step runs something you have not approved.",

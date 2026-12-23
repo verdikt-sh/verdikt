@@ -6,7 +6,7 @@ import {
 } from "~/lib/new-task-search";
 
 export const Route = createFileRoute("/_app/new-task")({
-  staticData: { title: "New task", rightPanel: false },
+  staticData: { rightPanel: false },
   validateSearch: validateNewTaskSearch,
   search: { middlewares: newTaskSearchMiddlewares },
 });

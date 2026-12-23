@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { useRef } from "react";
+import { type RefObject, useRef } from "react";
 
 import { Button } from "~/components/ui/button";
 import {
@@ -17,8 +17,6 @@ import {
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import type { Choice } from "~/lib/choices";
-import { hostPlatform } from "~/lib/host";
-import { pressesShortcut } from "~/lib/shortcut-keys";
 
 type ChoiceMenuProps<Value extends string> = {
   label: string;
@@ -30,6 +28,7 @@ type ChoiceMenuProps<Value extends string> = {
   extras?: readonly { label: string; onSelect: () => void }[];
   more?: { label: string; choices: readonly Choice<Value>[] };
   id?: string;
+  focusOnceChosen?: RefObject<HTMLElement | null>;
 };
 
 function ChoiceItem<Value extends string>({
@@ -56,29 +55,6 @@ function ChoiceItem<Value extends string>({
   );
 }
 
-function TriggerLeavingConfirm({
-  onKeyDown,
-  ...props
-}: React.ComponentProps<typeof Button>) {
-  return (
-    <Button
-      {...props}
-      onKeyDown={(event) => {
-        if (
-          hostPlatform !== null &&
-          pressesShortcut(event.nativeEvent, {
-            id: "confirm",
-            platform: hostPlatform,
-          })
-        ) {
-          return;
-        }
-        onKeyDown?.(event);
-      }}
-    />
-  );
-}
-
 export function ChoiceMenu<Value extends string>({
   label,
   icon,
@@ -89,6 +65,7 @@ export function ChoiceMenu<Value extends string>({
   extras = [],
   more,
   id,
+  focusOnceChosen,
 }: ChoiceMenuProps<Value>) {
   const older = more?.choices ?? [];
   const listed =
@@ -99,24 +76,29 @@ export function ChoiceMenu<Value extends string>({
   const offered = [...listed, ...older];
   const current = offered.find((choice) => choice.value === chosen) ?? null;
   const open = useRef(false);
+  const chose = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <DropdownMenu
       modal={false}
       onOpenChange={(next) => {
         open.current = next;
+        if (next) {
+          chose.current = false;
+        }
       }}
     >
       <DropdownMenuTrigger asChild>
-        <TriggerLeavingConfirm
+        <Button
           ref={trigger}
           id={id}
           variant="ghost-muted"
           size="prompt-choice"
+          className="max-w-full min-w-0 shrink"
           aria-label={`${label}: ${current?.label ?? placeholder}`}
         >
           {icon}
-          <span className="text-foreground">
+          <span className="truncate text-foreground">
             {current?.label ?? placeholder}
           </span>
           <ChevronDown
@@ -124,7 +106,7 @@ export function ChoiceMenu<Value extends string>({
             data-icon="inline-end"
             className="size-3 opacity-60"
           />
-        </TriggerLeavingConfirm>
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
         className="w-72"
@@ -139,6 +121,9 @@ export function ChoiceMenu<Value extends string>({
         onCloseAutoFocus={(event) => {
           if (open.current) {
             event.preventDefault();
+          } else if (chose.current && focusOnceChosen !== undefined) {
+            event.preventDefault();
+            focusOnceChosen.current?.focus();
           }
         }}
       >
@@ -148,6 +133,7 @@ export function ChoiceMenu<Value extends string>({
           onValueChange={(value) => {
             const picked = offered.find((choice) => choice.value === value);
             if (picked !== undefined) {
+              chose.current = true;
               onChoose(picked.value);
             }
           }}

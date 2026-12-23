@@ -2,11 +2,13 @@ export type ArchiveCode =
   | "ARCHIVED.NOT_LOADED"
   | "TASK.ARCHIVED"
   | "TASK.ARCHIVE_INCOMPLETE"
+  | "TASK.CHECKOUT_ARCHIVE_INCOMPLETE"
   | "TASK.NOT_ARCHIVED"
   | "SESSION.ARCHIVED"
   | "SESSION.NOT_ARCHIVED"
   | "SESSION.RESTORED"
   | "TASK.RESTORED"
+  | "TASK.CHECKOUT_RESTORED"
   | "TASK.RESTORE_INCOMPLETE"
   | "RESTORE.BRANCH_ELSEWHERE"
   | "RESTORE.BRANCH_MISSING"
@@ -14,6 +16,7 @@ export type ArchiveCode =
   | "RESTORE.INTERRUPTED"
   | "RESTORE.UNKNOWN"
   | "RESTORE.TASK"
+  | "RESTORE.CHECKOUT_TASK"
   | "RESTORE.WORKTREE"
   | "RESTORE.NEW_WORKTREE"
   | "WORKTREE.NEVER_MADE"
@@ -39,6 +42,10 @@ export const ARCHIVE_MESSAGES = {
     text: "Task archived, but its worktree could not be deleted",
     detail: "Verdikt tries again at the next start.",
   },
+  "TASK.CHECKOUT_ARCHIVE_INCOMPLETE": {
+    text: "Task archived, but its cleanup did not finish",
+    detail: "Verdikt tries again at the next start.",
+  },
   "TASK.NOT_ARCHIVED": {
     text: "Couldn't archive the task",
     detail: "{title} · try again in a moment.",
@@ -59,6 +66,10 @@ export const ARCHIVE_MESSAGES = {
     detail: "{title} · back under {task}",
   },
   "TASK.RESTORED": { text: "Task restored", detail: "Worktree back at {path}" },
+  "TASK.CHECKOUT_RESTORED": {
+    text: "Task restored",
+    detail: "Back in your checkout, {path}",
+  },
   "TASK.RESTORE_INCOMPLETE": {
     text: "The task could not be restored",
     detail: "It stopped at: {step}",
@@ -80,6 +91,10 @@ export const ARCHIVE_MESSAGES = {
     text: "Restoring the task",
     detail:
       "The same path as before, so the paths quoted in the conversation stay valid.",
+  },
+  "RESTORE.CHECKOUT_TASK": {
+    text: "Restoring the task",
+    detail: "It works in your checkout, which is kept as it is.",
   },
   "RESTORE.WORKTREE": {
     text: "Restoring the worktree",

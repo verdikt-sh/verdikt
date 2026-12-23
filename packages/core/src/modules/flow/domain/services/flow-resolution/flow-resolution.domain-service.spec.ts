@@ -46,6 +46,7 @@ function definition(...skills: string[]): FlowDefinition {
     effort: null,
     permissions: null,
     keep: null,
+    task: true,
     inputs: [],
     requires: [],
     steps: skills.map((skill) => ({

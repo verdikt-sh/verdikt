@@ -13,7 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog";
-import { useConfirm } from "~/hooks/use-confirm";
+import { useConfirmDialog } from "~/hooks/use-confirm";
 import { formatCount } from "~/lib/number-format";
 
 const LISTED = 5;
@@ -72,7 +72,7 @@ export function QuitConfirmDialog({
       ? document.activeElement
       : null,
   );
-  useConfirm(onQuit, true);
+  useConfirmDialog(onQuit, true);
   useEffect(() => {
     onShown();
   }, [onShown]);

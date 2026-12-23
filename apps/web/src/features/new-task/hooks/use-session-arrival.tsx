@@ -8,13 +8,11 @@ import {
   useSignInFlowServer,
   useTrustFlowScripts,
 } from "~/api/flow.mutations";
-import {
-  FlowScriptsTrustDialog,
-  startsWithQuestion,
-} from "~/components/flow-scripts-trust-dialog";
+import { FlowScriptsTrustDialog } from "~/components/flow-scripts-trust-dialog";
 import type { MessageCode } from "~/lib/messages";
 import { notify, notifyFailure } from "~/lib/notify";
 import { openOutside } from "~/lib/open-outside";
+import { startsWithQuestion, unsignedServersOf } from "~/lib/start-check";
 
 type SessionArrival = {
   at: { taskId: string; sessionId: string };
@@ -150,8 +148,12 @@ export function useSessionArrival(): Arrive {
     if (arrival.flow === null) {
       return;
     }
-    await trust.mutateAsync({ ...arrival.flow, questions: check.questions });
-    await sendThenOpen(arrival);
+    if (check.questions.length > 0) {
+      await trust.mutateAsync({ ...arrival.flow, questions: check.questions });
+    }
+    await (unsignedServersOf(check).length > 0
+      ? flowArrival(arrival, arrival.flow)
+      : sendThenOpen(arrival));
   };
 
   const signedIn = async (
@@ -207,9 +209,6 @@ export function useSessionArrival(): Arrive {
               });
           }}
           onCancel={() => {
-            dropped(asked);
-          }}
-          onAddSecret={() => {
             dropped(asked);
           }}
           signingIn={signingIn}

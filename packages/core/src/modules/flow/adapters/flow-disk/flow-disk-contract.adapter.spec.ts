@@ -160,6 +160,7 @@ describe.each([
           effort: null,
           permissions: "auto",
           inputs: [],
+          task: true,
           requires: [],
           keep: null,
           steps: [
@@ -243,6 +244,23 @@ describe.each([
           step: null,
           files: null,
         },
+      },
+    ]);
+  });
+
+  it("reads task: false as a flow that runs in the checkout, and refuses any other word there", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      { name: "here", text: "task: false\nsteps:\n  - skill: tidy\n" },
+      { name: "maybe", text: "task: maybe\nsteps:\n  - skill: tidy\n" },
+    ]);
+
+    await expect(disk.port.files(flows)).resolves.toMatchObject([
+      { name: "here", definition: { task: false }, problem: null },
+      {
+        name: "maybe",
+        definition: null,
+        problem: { place: { line: 1 } },
       },
     ]);
   });
@@ -866,6 +884,7 @@ describe.each([
           effort: null,
           permissions: null,
           inputs: [],
+          task: true,
           requires: [],
           keep: null,
           steps: [],
