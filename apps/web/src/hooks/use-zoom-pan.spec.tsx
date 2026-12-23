@@ -308,6 +308,18 @@ it("stops listening once unmounted", () => {
   expect(observers.live.size).toBe(0);
 });
 
+it("leaves the up and down keys to the page when the wheel pans", () => {
+  render(<Zoomed wheel="pans" />);
+  const before = transform();
+
+  const free = fireEvent.keyDown(screen.getByTestId("keys"), {
+    key: "ArrowDown",
+  });
+
+  expect(free).toBe(true);
+  expect(transform()).toBe(before);
+});
+
 it("moves the drawing on a plain wheel when the wheel pans", () => {
   render(<Zoomed wheel="pans" />);
 

@@ -335,7 +335,14 @@ it("says that a test could not be read, and lets it be tried again", async () =>
   await openTest();
 
   expect(await screen.findByText("This test could not start.")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: /^Run test/u }));
+
+  await vi.waitFor(() => {
+    expect(host.prepare).toHaveBeenCalledTimes(2);
+  });
+  expect(screen.getAllByText("This test could not start.")).toHaveLength(1);
   expect(screen.getByRole("button", { name: /^Run test/u })).toBeEnabled();
+  expect(host.testStep).not.toHaveBeenCalled();
 });
 
 it("closes the panel on Esc, then leaves the page on the next one", async () => {

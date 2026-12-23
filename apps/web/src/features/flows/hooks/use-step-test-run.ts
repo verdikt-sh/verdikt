@@ -68,7 +68,13 @@ export function useStepTestRun(target: StepTestTarget): StepTestRun {
     asked: asked?.check ?? null,
     run: (inputs) => {
       alone(async () => {
-        const { data } = await read.refetch({ throwOnError: true });
+        const { data, error } = await read.refetch();
+        if (error !== null && data !== undefined) {
+          throw error;
+        }
+        if (error !== null) {
+          return;
+        }
         const check = data?.check ?? null;
         if (check !== null && startsWithQuestion(check)) {
           setAsked({ check, inputs });

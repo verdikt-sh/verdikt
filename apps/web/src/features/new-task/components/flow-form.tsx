@@ -1,5 +1,5 @@
 import type { FlowDetail, LaunchFrom } from "@repo/sdk";
-import { Link } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import { FolderGit2 } from "lucide-react";
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
 
@@ -163,6 +163,7 @@ export function FlowForm({
   const from = launchFromOf(flow, chosenFrom);
   const note = localNoteOf(flow, from);
   const { chosen, offered, loading, startOf } = useFlowStart(flow.id);
+  const { repo } = useSearch({ from: "/_app/new-task" });
   const kept = useFlowFill(flow.id);
   const { change } = useFlowFillActions();
   const fill = {
@@ -203,7 +204,10 @@ export function FlowForm({
     }
   };
   const attempt = useHeldPress(
-    { on: flow.id, loading: loading || chosen.flows.loading },
+    {
+      on: JSON.stringify([repo, kept]),
+      loading: loading || chosen.flows.loading,
+    },
     launch,
   );
   useConfirm(attempt, true);

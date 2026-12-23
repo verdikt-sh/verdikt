@@ -1,6 +1,6 @@
 import type { FlowDetail, FlowStep } from "@repo/sdk";
 import { ChevronRight } from "lucide-react";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 
 import { useClaudeModels } from "~/api/claude-code.queries";
 import { FlowGraphFrame } from "~/components/flow-graph-frame";
@@ -39,6 +39,8 @@ type FlowStepsProps = {
   view: FlowView;
   values?: FormValues;
 };
+
+type Side = "top" | "bottom";
 
 type StepProps = { step: FlowStep; defaults: FlowDetail["defaults"] };
 
@@ -165,6 +167,15 @@ function StepsList({ flow, values = NO_VALUES }: Omit<FlowStepsProps, "view">) {
   );
 }
 
+function freeSideOf(box: HTMLElement, area: HTMLElement | null): Side {
+  const shown = area?.getBoundingClientRect();
+  if (shown === undefined) {
+    return "bottom";
+  }
+  const { top, bottom } = box.getBoundingClientRect();
+  return (top + bottom) / 2 > shown.top + shown.height / 2 ? "top" : "bottom";
+}
+
 function StepBox({
   step,
   picked,
@@ -172,7 +183,7 @@ function StepBox({
 }: {
   step: FlowStep;
   picked: boolean;
-  onPick: () => void;
+  onPick: (box: HTMLElement) => void;
 }) {
   return (
     <Button
@@ -180,7 +191,9 @@ function StepBox({
       size="graph-node"
       data-step={step.id}
       aria-pressed={picked}
-      onClick={onPick}
+      onClick={(event) => {
+        onPick(event.currentTarget);
+      }}
     >
       <span className="min-w-0 truncate font-mono text-item">
         {stepNameOf(step)}
@@ -196,8 +209,9 @@ function StepsGraph({
   flow: { steps, defaults },
 }: Pick<FlowStepsProps, "flow">) {
   const id = useId();
-  const [pickedId, setPickedId] = useState<string | null>(null);
-  const picked = steps.find((step) => step.id === pickedId) ?? null;
+  const area = useRef<HTMLDivElement>(null);
+  const [opened, setOpened] = useState<{ id: string; side: Side } | null>(null);
+  const picked = steps.find((step) => step.id === opened?.id) ?? null;
   const graph = flowGraph(
     steps.map(({ id: stepId, next }) => ({
       id: stepId,
@@ -205,29 +219,35 @@ function StepsGraph({
     })),
   );
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="min-h-0 flex-1">
-        <FlowGraphFrame graph={graph} focusOnShow={false} look="bare">
-          {graph.nodes.map((box, index) => {
-            const step = steps[index];
-            return step === undefined ? null : (
-              <PlacedBox key={box.id} box={box}>
-                <StepBox
-                  step={step}
-                  picked={step.id === pickedId}
-                  onPick={() => {
-                    setPickedId(step.id === pickedId ? null : step.id);
-                  }}
-                />
-              </PlacedBox>
-            );
-          })}
-        </FlowGraphFrame>
-      </div>
+    <div ref={area} className="relative h-full">
+      <FlowGraphFrame graph={graph} focusOnShow={false} look="bare">
+        {graph.nodes.map((box, index) => {
+          const step = steps[index];
+          return step === undefined ? null : (
+            <PlacedBox key={box.id} box={box}>
+              <StepBox
+                step={step}
+                picked={step === picked}
+                onPick={(shownBox) => {
+                  setOpened(
+                    step === picked
+                      ? null
+                      : {
+                          id: step.id,
+                          side: freeSideOf(shownBox, area.current),
+                        },
+                  );
+                }}
+              />
+            </PlacedBox>
+          );
+        })}
+      </FlowGraphFrame>
       {picked !== null && (
         <section
           aria-label={`Step ${stepNameOf(picked)}`}
-          className="max-h-2/5 shrink-0 overflow-y-auto border-t"
+          data-side={opened?.side}
+          className="absolute inset-x-0 z-20 max-h-2/5 overflow-y-auto bg-card data-[side=bottom]:bottom-0 data-[side=bottom]:border-t data-[side=top]:top-0 data-[side=top]:border-b"
         >
           <p className="truncate pt-3 pl-9.5 font-mono text-item">
             {stepNameOf(picked)}

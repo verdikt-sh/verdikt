@@ -68,6 +68,8 @@ const KEY_MOVES: Readonly<Record<string, Point>> = {
   ArrowDown: { x: 0, y: -PAN_STEP },
 };
 
+const LIST_KEYS: ReadonlySet<string> = new Set(["ArrowUp", "ArrowDown"]);
+
 function elementsOf({
   canvas,
   layer,
@@ -229,6 +231,7 @@ function listen(
     zoom.refit();
   };
   const key = (event: KeyboardEvent) => {
+    if (wheelZooms === "pans" && LIST_KEYS.has(event.key)) return;
     const action = keyAction(event);
     if (action === null) return;
     event.preventDefault();

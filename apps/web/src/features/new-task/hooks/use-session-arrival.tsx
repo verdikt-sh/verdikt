@@ -29,11 +29,6 @@ type Arrive = {
   dialog: ReactNode;
 };
 
-function failed({ refused }: SessionArrival, error: unknown): void {
-  refused.restore();
-  notifyFailure(error, refused.code);
-}
-
 export function useSessionArrival(): Arrive {
   const navigate = useNavigate();
   const router = useRouter();
@@ -56,6 +51,13 @@ export function useSessionArrival(): Arrive {
   const setAsked = (next: Asked | null): void => {
     shown.current = next;
     setAskedState(next);
+  };
+
+  const failed = ({ refused }: SessionArrival, error: unknown): void => {
+    refused.restore();
+    if (!left.current) {
+      notifyFailure(error, refused.code);
+    }
   };
 
   const over = (arrival: SessionArrival): void => {
@@ -162,6 +164,10 @@ export function useSessionArrival(): Arrive {
     if (check.questions.length > 0) {
       await trust.mutateAsync({ ...arrival.flow, questions: check.questions });
     }
+    if (left.current) {
+      arrival.refused.restore();
+      return;
+    }
     await (unsignedServersOf(check).length > 0
       ? flowArrival(arrival, arrival.flow)
       : sendThenOpen(arrival));
@@ -185,7 +191,7 @@ export function useSessionArrival(): Arrive {
       await settle.mutateAsync(at);
     }
     const check = await prepare.mutateAsync(arrival.flow);
-    if (shown.current?.arrival !== arrival) {
+    if (left.current || shown.current?.arrival !== arrival) {
       return;
     }
     if (startsWithQuestion(check)) {

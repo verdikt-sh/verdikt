@@ -599,6 +599,24 @@ it("holds a ⌘↵ of the form until the flows of the repository are read", asyn
   });
 });
 
+it("forgets a ⌘↵ of the form held for the flows once a field is changed", async () => {
+  const view = openNewTask({
+    loading: true,
+    at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}`,
+  });
+  const goal = await screen.findByLabelText(/^Goal/u);
+  fireEvent.change(goal, { target: { value: "Fix" } });
+  pressConfirm();
+
+  fireEvent.change(goal, { target: { value: "Fix the lo" } });
+  view.readFlows([SHIP_SUMMARY]);
+  await act(async () => {
+    await Promise.resolve();
+  });
+
+  expect(host.prepare).not.toHaveBeenCalled();
+});
+
 it("puts the cursor on the picked option of a first field that is a choice", async () => {
   const [goal] = SHIP.inputs;
   if (goal === undefined) {
@@ -667,8 +685,15 @@ it("shows what a step does when it is clicked, in the list and in the graph", as
 
   fireEvent.click(steps.getByRole("button", { name: "Graph" }));
   expect(steps.queryByText("Do build")).not.toBeInTheDocument();
-  fireEvent.click(steps.getByRole("button", { name: /build/u }));
+  const build = steps.getByRole("button", { name: /build/u });
+  fireEvent.click(build);
   expect(steps.getByText("Do build")).toBeVisible();
+
+  fireEvent.keyDown(build, { key: "ArrowUp" });
+  expect(screen.getByRole("option", { name: /^No flow/u })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
 });
 
 it("opens a flow that asks for nothing on ↵, ready to launch with the focus on Launch", async () => {
