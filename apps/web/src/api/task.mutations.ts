@@ -220,10 +220,7 @@ export function useRestoreFlowConversationTask() {
   const queryClient = useQueryClient();
   return useMutation(
     restoreOptions(queryClient, async () => {
-      await queryClient.invalidateQueries({
-        queryKey: taskListQuery().queryKey,
-        refetchType: "all",
-      });
+      await queryClient.query({ ...taskListQuery(), staleTime: 0 });
     }),
   );
 }
