@@ -1,7 +1,4 @@
-import { FLOW_LOG_MESSAGES } from "@repo/core/modules/problem-report/domain/diagnostics/flow-log-messages.catalog";
-
 export const LOG_MESSAGES: ReadonlySet<string> = new Set([
-  ...FLOW_LOG_MESSAGES,
   "the last reply of a session could not be waited for",
   "the last reply of a session was not written in time",
   "the launches a stopped app cut stay recorded",

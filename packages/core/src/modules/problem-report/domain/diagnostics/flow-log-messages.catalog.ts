@@ -1,4 +1,4 @@
-export const FLOW_LOG_MESSAGES = [
+export const FLOW_LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the scripts of a flow could not be brought",
   "the conversation that wrote a deleted flow could not be archived",
   "the session of a flow step could not be created",
@@ -92,4 +92,4 @@ export const FLOW_LOG_MESSAGES = [
   "a lane worktree left behind stays",
   "a lane worktree stays",
   "the reset marker of a variant stayed",
-] as const;
+]);
