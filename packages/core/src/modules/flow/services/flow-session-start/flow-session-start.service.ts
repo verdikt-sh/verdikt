@@ -61,10 +61,7 @@ export class FlowSessionStartService {
         },
       );
     }
-    await Promise.all([
-      this.taskScripts.bring(session.taskId, launch.flow),
-      this.skills.keepVersions(launch.skills),
-    ]);
+    await this.skills.keepVersions(launch.skills);
     const run = await this.queue.startsIn(session.taskId, () =>
       this.recorded(session, launch),
     );
@@ -96,6 +93,7 @@ export class FlowSessionStartService {
     if (refusal !== null) {
       throw new ArgumentInvalidException(refusal);
     }
+    await this.taskScripts.bring(session.taskId, launch.flow);
     await this.runs.save(run);
     return run;
   }

@@ -6,8 +6,8 @@ import {
   text,
 } from "@repo/core/modules/git/adapters/git/git-output.mapper";
 import {
-  MAIN_BRANCHES,
-  mainBranchOf,
+  BASE_BRANCHES,
+  baseBranchOf,
 } from "@repo/core/modules/git/adapters/git/git-tree.mapper";
 import type { GitReadInvocation } from "@repo/core/modules/git/adapters/git/git-uncommitted.client";
 import type {
@@ -36,13 +36,13 @@ export class GitBaseClient {
     if (found !== null) {
       return found;
     }
-    const main = mainBranchOf(
+    const branch = baseBranchOf(
       await this.originBranches(
         input,
-        MAIN_BRANCHES.map((name) => `${ORIGIN}/${name}`),
+        BASE_BRANCHES.map((name) => `${ORIGIN}/${name}`),
       ),
     );
-    return main === null ? null : this.refAt(input, `${ORIGIN}/${main}`);
+    return branch === null ? null : this.refAt(input, `${ORIGIN}/${branch}`);
   }
 
   public async defaultBase(input: GitRepositoryInput): Promise<string | null> {

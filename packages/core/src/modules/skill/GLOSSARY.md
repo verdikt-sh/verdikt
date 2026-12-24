@@ -26,7 +26,7 @@ _Avoid_: marketplace plugin, third-party plugin, extension
 
 **Skill version**:
 The whole folder of a skill as it was when a flow was launched, named by the digest of its files, so runs that share it keep one copy (ADR-0248).
-_Avoid_: skill copy, skill snapshot, frozen skill
+_Avoid_: skill copy, skill snapshot
 
 **Skill shelf**:
 A place a launch looks for a skill in, such as a repo at a commit, its working tree, the personal folder or the organisation plugin.

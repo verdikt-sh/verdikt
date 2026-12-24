@@ -52,7 +52,7 @@ export class FlowLaunchService {
       prompt,
       flows: listed.flows,
       filled: inputs,
-      skills: origin.skills,
+      skills: origin.skills.filter((skill) => !skills.unread.has(skill)),
       ...steps,
     });
     if (launch === null) {

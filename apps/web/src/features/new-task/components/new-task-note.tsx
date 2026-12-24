@@ -28,7 +28,7 @@ export function NewTaskNote({
     return (
       <p role="status" className="mt-3 text-center text-note-muted">
         <span className="font-mono">/{localDraftName}</span> is a local draft:
-        the task&apos;s worktree may not have it or the skills it calls.
+        it runs as it is on this computer, with its scripts and skills.
       </p>
     );
   }

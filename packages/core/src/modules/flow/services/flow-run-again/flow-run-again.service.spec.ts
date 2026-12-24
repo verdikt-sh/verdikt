@@ -288,6 +288,48 @@ describe("FlowRunAgainService", () => {
     expect(scriptSteps[2]?.props.script.content).toBe(SHIP_FIXED);
   });
 
+  it("says what is wrong with the local copy it compares with, rather than that the flow is gone", async () => {
+    const runId = await shipped("success", "local");
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "shipped", text: "name: shipped\n" },
+    ]);
+
+    const view = await bed.queries.execute(
+      new GetRunAgainQuery({ runId, from: null }),
+    );
+
+    expect(view).toMatchObject({
+      from: "local",
+      source: { kind: "working-tree" },
+      flowGone: false,
+      unchanged: false,
+      rows: [],
+    });
+    expect(view.refused).toMatch(/^\/shipped cannot run: Line 1: unknown key/u);
+  });
+
+  it("never writes over a script the task changed since the run again was asked", async () => {
+    const runId = await shipped();
+    await approved("scripts/ship.sh", SHIP_FIXED);
+    const again = bed.module.get(FlowRunAgainService);
+    const run = await again.earlier(runId);
+    const launch = await flows.expand(
+      await again.expandOf(run, { from: "base", goal: null }),
+    );
+    const edited = "#!/bin/sh\necho edited since\n";
+    await putOnBranch(bed, {
+      taskId: TASK_ID,
+      scripts: { "scripts/ship.sh": edited },
+    });
+
+    await expect(again.started(run, { launch, ab: null })).rejects.toThrow(
+      "./scripts/ship.sh changed in this task meanwhile",
+    );
+
+    await expect(inWorktree("scripts/ship.sh")).resolves.toBe(SHIP);
+    expect(scriptSteps).toHaveLength(2);
+  });
+
   it("freezes the branch's version of a script for a flow added to a task too", async () => {
     await shipped();
     await putOnBranch(bed, {

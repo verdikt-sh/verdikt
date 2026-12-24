@@ -2791,7 +2791,7 @@ describe("FlowService with the organisation plugin", () => {
     expect(args.join(" ")).toContain(`--plugin-dir ${PLUGIN_CLONE}`);
     expect(args.slice(-2)).toEqual([
       "--",
-      "/verdikt-flow:northwind--review the login",
+      "/verdikt-flow:northwind__review the login",
     ]);
   });
 

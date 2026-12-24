@@ -9,9 +9,11 @@ import type {
 import type {
   FlowSnapshot,
   ItemValue,
+  SnapshotSkillStep,
   SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
+import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import type {
   AbInput,
   AbPlan,
@@ -64,7 +66,10 @@ interface Compared {
 
 @Injectable()
 export class RunAgainDomainService {
-  public constructor(private readonly references: FlowReferenceDomainService) {}
+  public constructor(
+    private readonly references: FlowReferenceDomainService,
+    private readonly overrides: ItemOverrideDomainService,
+  ) {}
 
   public modified(run: FlowRunAggregate, next: FlowSnapshot): ModifiedPlan {
     const plays = this.playsOf(run);
@@ -278,25 +283,50 @@ export class RunAgainDomainService {
       return false;
     }
     if (before.kind === "flow" && after.kind === "flow") {
+      const versions = {
+        before: before.flow.skillVersions,
+        after: after.flow.skillVersions,
+      };
       return before.flow.steps.every(
         (step) =>
           step.kind !== "skill" ||
-          sameSkill(
-            {
-              before: before.flow.skillVersions,
-              after: after.flow.skillVersions,
-            },
-            step.skill,
+          this.skillsOfAnyItem(step, versions).every((skill) =>
+            sameSkill(versions, skill),
           ),
       );
     }
     return (
       before.kind !== "skill" ||
-      sameSkill(
-        { before: run.snapshot.skillVersions, after: next.skillVersions },
-        before.skill,
+      this.skillsPlayed(run, before).every((skill) =>
+        sameSkill(
+          { before: run.snapshot.skillVersions, after: next.skillVersions },
+          skill,
+        ),
       )
     );
+  }
+
+  private skillsPlayed(
+    run: FlowRunAggregate,
+    step: SnapshotSkillStep,
+  ): string[] {
+    const items = run.steps.filter(
+      ({ stepId, item }) => stepId === step.id && item !== null,
+    );
+    return items.length === 0
+      ? [step.skill]
+      : items.map(
+          ({ item }) => this.overrides.applied(step, item?.value ?? null).skill,
+        );
+  }
+
+  private skillsOfAnyItem(
+    step: SnapshotSkillStep,
+    { before }: VersionPair,
+  ): string[] {
+    return step.foreach === null
+      ? [step.skill]
+      : before.map(({ skill }) => skill);
   }
 
   private rowReason({ run, next }: Compared, step: SnapshotStep): AgainReason {

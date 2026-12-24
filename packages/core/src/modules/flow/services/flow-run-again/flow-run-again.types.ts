@@ -60,6 +60,17 @@ export interface AgainExpand {
   goal: string | null;
 }
 
+export interface BrokenFlow {
+  source: FlowSource | null;
+  refusal: string;
+}
+
+export interface AgainPreviewed {
+  launch: FlowLaunch | null;
+  broken: BrokenFlow | null;
+  from: FlowLaunchFrom;
+}
+
 export interface AgainLaunch {
   launch: FlowLaunch | null;
   ab: AbAgain | null;

@@ -2,6 +2,7 @@ import { open, readdir, readFile, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, sep } from "node:path";
 
+import { isNotThere } from "@repo/core/libs/fs/fs-errors";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import {
   SKILL_FILE_MAX_BYTES,
@@ -20,17 +21,11 @@ import type {
 import type { SkillFile } from "@repo/core/modules/skill/domain/skill/skill.types";
 
 const SKILL_FILE = "SKILL.md";
-const NOT_THERE = new Set(["ENOENT", "ENOTDIR"]);
 
 function codeOf(error: unknown): string | null {
   const code: unknown =
     error instanceof Error ? Reflect.get(error, "code") : null;
   return typeof code === "string" ? code : null;
-}
-
-export function isNotThere(error: unknown): boolean {
-  const code = codeOf(error);
-  return code !== null && NOT_THERE.has(code);
 }
 
 async function readStart(path: string): Promise<string> {

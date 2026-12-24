@@ -12,6 +12,7 @@ export interface FlowSkills {
   versions: SkillVersion[];
   frozen: FrozenSkill[];
   refusal: string | null;
+  unread: ReadonlySet<string>;
 }
 
 const REFUSALS: Readonly<Record<UnreadSkill["reason"], string>> = {
@@ -48,6 +49,7 @@ export class SkillFreezeService {
         digest,
       })),
       frozen: skills,
+      unread: new Set(unread.map(({ skill }) => skill)),
       refusal:
         refused === null
           ? null

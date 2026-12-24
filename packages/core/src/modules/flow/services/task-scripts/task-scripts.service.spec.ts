@@ -141,7 +141,7 @@ describe("the scripts a flow brings into its task's worktree", () => {
     await expect(inWorktree("scripts/ship.sh")).resolves.toBe(NEW);
   });
 
-  it("updates a script the task left as its branch started, once the main branch moved on, and keeps the one it changed", async () => {
+  it("updates a script the task left as its branch started, once the base ref moved on, and keeps the one it changed", async () => {
     await started("/ship", "base");
     await inWorktree("scripts/ship.sh");
     const moved = { ".verdikt/flows/ship.yaml": SHIP, "scripts/ship.sh": NEW };

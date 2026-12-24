@@ -99,7 +99,7 @@ function inMemory({ head, branches }: RemoteOptions): Promise<World> {
 describe.each([
   { name: "CliGitAdapter", create: onDisk },
   { name: "FakeGitAdapter", create: inMemory },
-])("$name finds the main branch of the remote", ({ create }) => {
+])("$name finds the base ref of the remote", ({ create }) => {
   let world: World;
 
   afterEach(async () => {

@@ -372,7 +372,7 @@ it("warns that a local draft may be missing from the task's worktree, and still 
   fireEvent.change(prompt, { target: { value: "/spike the cache" } });
 
   expect(screen.getByRole("status")).toHaveTextContent(
-    "/spike is a local draft: the task's worktree may not have it or the skills it calls.",
+    "/spike is a local draft: it runs as it is on this computer, with its scripts and skills.",
   );
   fireEvent.click(launchButton());
   await vi.waitFor(() => {

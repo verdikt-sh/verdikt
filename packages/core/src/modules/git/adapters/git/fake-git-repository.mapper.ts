@@ -2,7 +2,7 @@ import {
   FAKE_HEAD,
   type FakeCommitInput,
 } from "@repo/core/modules/git/adapters/git/fake-git-tree.mapper";
-import { mainBranchOf } from "@repo/core/modules/git/adapters/git/git-tree.mapper";
+import { baseBranchOf } from "@repo/core/modules/git/adapters/git/git-tree.mapper";
 import type {
   AddWorktreeInput,
   GitBaseRef,
@@ -100,8 +100,8 @@ export function originMainOf({
   ) {
     return originHead;
   }
-  const main = mainBranchOf(origin);
-  return main === null ? null : `origin/${main}`;
+  const branch = baseBranchOf(origin);
+  return branch === null ? null : `origin/${branch}`;
 }
 
 export function baseRefOf(repository: FakeRepository): GitBaseRef | null {

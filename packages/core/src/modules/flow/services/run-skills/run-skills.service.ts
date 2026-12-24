@@ -27,7 +27,7 @@ export class RunSkillsService
   implements OnApplicationBootstrap, IEventHandler<TaskRunChangedEvent>
 {
   private readonly logger: LoggerPort;
-  private readonly opened = new Set<string>();
+  private readonly opened = new Map<string, string>();
 
   public constructor(
     @Inject(FLOW_RUN_REPOSITORY) private readonly runs: FlowRunRepositoryPort,
@@ -40,10 +40,10 @@ export class RunSkillsService
   public async onApplicationBootstrap(): Promise<void> {
     try {
       const unfinished = await this.runs.unfinished();
-      for (const { id } of unfinished) {
-        this.opened.add(id);
+      for (const { id, taskId } of unfinished) {
+        this.opened.set(id, taskId);
       }
-      await this.skills.keepOpenVersions(new Set(this.opened));
+      await this.skills.keepOpenVersions(new Set(this.opened.keys()));
     } catch (error) {
       this.logger.warn("the skills of ended runs could not be taken away", {
         err: error,
@@ -62,8 +62,9 @@ export class RunSkillsService
     }
   }
 
-  public async handle(): Promise<void> {
-    for (const runId of this.opened) {
+  public async handle({ taskId }: TaskRunChangedEvent): Promise<void> {
+    const ofTask = [...this.opened].filter(([, owner]) => owner === taskId);
+    for (const [runId] of ofTask) {
       try {
         const run = await this.runs.getById(runId);
         if (run === null || run.isOver()) {
@@ -86,7 +87,7 @@ export class RunSkillsService
     if (versions.length === 0 || run.isOver()) {
       return null;
     }
-    this.opened.add(run.id);
+    this.opened.set(run.id, run.taskId);
     return this.skills.openVersions({ id: run.id, skills: versions });
   }
 
@@ -100,7 +101,7 @@ export class RunSkillsService
 
   private async digestsInUse(): Promise<ReadonlySet<string>> {
     const digests = new Set<string>();
-    let last: FlowRunAggregate | undefined;
+    let last: FlowRunAggregate | null = null;
     do {
       const page = await this.runs.recordedAfter({
         id: last?.id ?? "",
@@ -111,8 +112,8 @@ export class RunSkillsService
           digests.add(digest);
         }
       }
-      last = page.at(-1);
-    } while (last !== undefined);
+      last = page.at(-1) ?? null;
+    } while (last !== null);
     return digests;
   }
 

@@ -28,7 +28,7 @@ Keep one file per name: when both `<name>.yaml` and `<name>.yml` exist, the flow
 
 **Discard** deletes what was written and keeps the task.
 
-### Your local version of a flow
+### Your local copy of a flow
 
 Verdikt reads the flows and skills of a repository on the main branch of its remote, as of the last `git fetch`: the branch `origin/HEAD` names, or else `origin/main`, then `origin/master`. It also reads the flows of your checkout, and marks in the list what differs:
 

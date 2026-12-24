@@ -67,7 +67,8 @@ describe("SkillCallDomainService", () => {
         })?.skill;
 
       expect(calling("verdikt-flow:zebra-note")).toBe("zebra-note");
-      expect(calling("verdikt-flow:acme--okapi")).toBe("acme:okapi");
+      expect(calling("verdikt-flow:acme__okapi")).toBe("acme:okapi");
+      expect(calling("verdikt-flow:code--okapi")).toBe("code--okapi");
       expect(
         rule.callOf({
           event: "PreToolUse",

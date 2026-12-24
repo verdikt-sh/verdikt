@@ -5,6 +5,7 @@ import {
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetRunAgainQuery } from "@repo/core/modules/flow/queries/get-run-again/get-run-again.query";
 import { PrepareFlowQuery } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query";
 import { RunSkillsService } from "@repo/core/modules/flow/services/run-skills/run-skills.service";
@@ -264,5 +265,37 @@ describe("the skills a flow run freezes", () => {
     expect(check.refused).toBe(
       "Verdikt cannot keep the skill /judge for this run: its folder is over 64 MB or 5,000 files.",
     );
+  });
+
+  it("offers no variant a skill it could not keep", async () => {
+    bed.flowDisk.put(FLOWS, [
+      {
+        name: "try",
+        text: "steps:\n  - skill: judge\n    foreach: |\n      one\n",
+      },
+    ]);
+    bed.skillDisk.put(PROJECT_SKILLS, [
+      { folder: "judge", text: "launched" },
+      { folder: "huge", text: "launched" },
+    ]);
+    const frozen = vi
+      .spyOn(bed.module.get(SkillService), "frozen")
+      .mockResolvedValue({
+        skills: [],
+        unread: [{ skill: "huge", reason: "too-big" }],
+      });
+
+    const launch = await bed.module.get(FlowService).expand({
+      repoId: bed.repoId,
+      prompt: "/try",
+      choices: CHOICES,
+      inputs: null,
+      from: "base",
+      taskId: null,
+    });
+
+    expect(frozen.mock.lastCall?.[0].names).toContain("huge");
+    expect(launch?.refused).toBeNull();
+    expect(launch?.flow.skills).toEqual(["judge"]);
   });
 });

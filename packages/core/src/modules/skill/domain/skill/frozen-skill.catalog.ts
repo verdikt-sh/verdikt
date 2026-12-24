@@ -1,7 +1,7 @@
 export const FROZEN_SKILLS_PLUGIN = "verdikt-flow";
 
 const NAMESPACE_SEPARATOR = ":";
-const NAMESPACE_IN_A_FOLDER = "--";
+const NAMESPACE_IN_A_FOLDER = "__";
 
 export interface FrozenSkillsPlugin {
   folder: string;

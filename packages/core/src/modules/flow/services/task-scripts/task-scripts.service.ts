@@ -1,10 +1,19 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { SCRIPT_MAX_BYTES, strictUtf8 } from "@repo/core/libs/fs/script-file";
+import {
+  SCRIPT_MAX_BYTES,
+  scriptTextOf,
+  strictUtf8,
+} from "@repo/core/libs/fs/script-file";
+import {
+  FLOW_DISK_PORT,
+  type FlowDiskPort,
+} from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import {
   FLOW_RUN_REPOSITORY,
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import type { BroughtScript } from "@repo/core/modules/flow/domain/flow/brought-script.types";
+import { FlowInputsRefusedException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type {
   FlowSnapshot,
   FrozenScript,
@@ -37,6 +46,7 @@ function isOneOf(
 export class TaskScriptsService {
   public constructor(
     @Inject(FLOW_RUN_REPOSITORY) private readonly runs: FlowRunRepositoryPort,
+    @Inject(FLOW_DISK_PORT) private readonly disk: FlowDiskPort,
     private readonly worktrees: WorktreeService,
     private readonly repos: RepoService,
     private readonly trust: TrustService,
@@ -84,8 +94,37 @@ export class TaskScriptsService {
     ];
   }
 
-  public bring(taskId: string, snapshot: FlowSnapshot): Promise<void> {
-    return this.worktrees.bring(taskId, this.filesIn(snapshot));
+  public async bring(taskId: string, snapshot: FlowSnapshot): Promise<void> {
+    const files = this.filesIn(snapshot);
+    const task = files.length === 0 ? null : await this.of(taskId);
+    if (task !== null) {
+      await Promise.all(files.map((file) => this.checkReplaceable(file, task)));
+    }
+    await this.worktrees.bring(taskId, files);
+  }
+
+  private async checkReplaceable(
+    { path, content }: BroughtFile,
+    task: TaskScripts,
+  ): Promise<void> {
+    const there = scriptTextOf(
+      await this.disk.readScript({ place: task.worktree, path }),
+    );
+    if (
+      there.kind === "missing" ||
+      (there.kind === "file" && there.content === content) ||
+      (there.kind === "file" &&
+        (await task.isUntouched({
+          path,
+          fingerprint: this.trust.fingerprintOf(there.content),
+        })))
+    ) {
+      return;
+    }
+    throw new FlowInputsRefusedException(
+      `./${path} changed in this task meanwhile: start the flow again to run it as the task has it.`,
+      { metadata: { path } },
+    );
   }
 
   private async untouchedIn(

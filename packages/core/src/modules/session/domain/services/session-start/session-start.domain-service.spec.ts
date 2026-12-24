@@ -73,7 +73,7 @@ describe("SessionStartDomainService", () => {
     expect(args.at(-1)).toBe("/verdikt-flow:judge the diff\n\nand /judge");
     const promptOf = (prompt: string) =>
       builder.argumentsOf(session({}, prompt), options).at(-1);
-    expect(promptOf("/acme:research")).toBe("/verdikt-flow:acme--research");
+    expect(promptOf("/acme:research")).toBe("/verdikt-flow:acme__research");
     expect(promptOf("/judgement day")).toBe("/judgement day");
   });
 

@@ -12,7 +12,7 @@ import {
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import { isNotThere } from "@repo/core/modules/skill/adapters/skill-disk/node-skill-disk.adapter";
+import { isNotThere } from "@repo/core/libs/fs/fs-errors";
 import type {
   SkillPluginInput,
   SkillStorePort,

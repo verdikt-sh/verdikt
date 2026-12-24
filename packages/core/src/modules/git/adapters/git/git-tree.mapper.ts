@@ -9,7 +9,7 @@ export interface GitTreeEntry {
 
 export const LINK_MODE = "120000";
 const EXECUTABLE_MODE = "100755";
-export const MAIN_BRANCHES = ["main", "master"];
+export const BASE_BRANCHES = ["main", "master"];
 const FILE_MODES = new Set(["100644", EXECUTABLE_MODE]);
 const TREE_ENTRY = /^(\d+) (\w+) ([0-9a-f]+)\t(.*)$/su;
 const BATCH_HEADER = /^([0-9a-f]+) (\w+) (\d+)$/u;
@@ -86,6 +86,6 @@ export function textOf(bytes: Uint8Array, maxBytes: number): string {
   return decoder.decode(bytes.subarray(0, maxBytes));
 }
 
-export function mainBranchOf(branches: readonly string[]): string | null {
-  return MAIN_BRANCHES.find((name) => branches.includes(name)) ?? null;
+export function baseBranchOf(branches: readonly string[]): string | null {
+  return BASE_BRANCHES.find((name) => branches.includes(name)) ?? null;
 }

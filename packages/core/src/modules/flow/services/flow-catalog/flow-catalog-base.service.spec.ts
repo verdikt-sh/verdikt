@@ -412,7 +412,7 @@ describe("the project flows of a repo read at its base ref", () => {
     stop.abort();
   });
 
-  it("finds the main branch a fetch brings while the catalog is watched, without origin/HEAD", async () => {
+  it("finds the base ref a fetch brings while the catalog is watched, without origin/HEAD", async () => {
     const noBase = { root: FLOW_BED_ROOT, originHead: null, current: "main" };
     bed.git.addRepository(noBase);
     const stop = new AbortController();
