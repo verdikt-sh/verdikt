@@ -154,7 +154,7 @@ export class LoadAnnotationService
     const known = new Map(
       (entries ?? [])
         .filter(({ prunable }) => !prunable)
-        .map(({ path, commit }) => [path, commit]),
+        .map(({ path, head }) => [path, head]),
     );
     return Promise.all(
       paths.map(async (path): Promise<[string, string | null]> => [

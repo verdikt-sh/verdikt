@@ -231,7 +231,7 @@ describe("WorktreeService", () => {
     vi.spyOn(bed.disk, "realPath").mockResolvedValue(real);
     const entry = {
       branch: "x",
-      commit: null,
+      head: "1111",
       main: false,
       locked: null,
       prunable: false,

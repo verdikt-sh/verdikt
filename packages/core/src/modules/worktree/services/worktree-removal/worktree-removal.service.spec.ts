@@ -50,7 +50,7 @@ function mainEntry(path: string): GitWorktreeEntry {
   return {
     path,
     branch: "main",
-    commit: null,
+    head: "1111",
     main: true,
     locked: null,
     prunable: false,

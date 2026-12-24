@@ -23,6 +23,8 @@ import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
 import { bootRealProcessService } from "@repo/core/test-utils/process-testing";
 import { afterEach, describe, expect, it } from "vitest";
 
+const COMMIT = expect.stringMatching(/^[0-9a-f]{40}$/u);
+
 type Change = "modified" | "untracked";
 
 interface World {
@@ -157,14 +159,12 @@ describe.each([
     const held = await added("held");
     const open = await added("open");
     await world.port.unlockWorktree({ ...repository, path: open });
-    const commit = await world.port.head(repository);
 
-    expect(commit).not.toBeNull();
     await expect(world.port.worktrees(repository)).resolves.toEqual([
       {
         path: repository.root,
         branch: "main",
-        commit,
+        head: COMMIT,
         main: true,
         locked: null,
         prunable: false,
@@ -172,7 +172,7 @@ describe.each([
       {
         path: held,
         branch: "ada/held",
-        commit,
+        head: COMMIT,
         main: false,
         locked: "verdikt:held",
         prunable: false,
@@ -180,7 +180,7 @@ describe.each([
       {
         path: open,
         branch: "ada/open",
-        commit,
+        head: COMMIT,
         main: false,
         locked: null,
         prunable: false,
@@ -433,7 +433,7 @@ describe.each([
       {
         path,
         branch: "ada/stale",
-        commit: await world.port.head({ ...repository, root: path }),
+        head: COMMIT,
         main: false,
         locked: "verdikt:again",
         prunable: false,
@@ -479,7 +479,7 @@ describe("CliGitAdapter's worktrees on this device's git", () => {
     expect(entries?.[1]).toEqual({
       path,
       branch: null,
-      commit: git(repository.root, "rev-parse", "HEAD"),
+      head: COMMIT,
       main: false,
       locked: null,
       prunable: false,

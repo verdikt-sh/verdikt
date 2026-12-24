@@ -230,9 +230,9 @@ describe("LoadAnnotationService", () => {
       appRootPid: LOAD_APP_ROOT,
     };
     bed.sources.listed.set("/work/a", [
-      { ...LINKED, path: "/work/a", commit: "aaa" },
-      { ...LINKED, path: "/work/b", commit: "bbb" },
-      { ...LINKED, path: "/work/gone", commit: "ddd", prunable: true },
+      { ...LINKED, path: "/work/a", head: "aaa" },
+      { ...LINKED, path: "/work/b", head: "bbb" },
+      { ...LINKED, path: "/work/gone", head: "ddd", prunable: true },
     ]);
     bed.sources.heads.set("/work/c", "ccc");
     bed.sources.heads.set("/work/other", "eee");
