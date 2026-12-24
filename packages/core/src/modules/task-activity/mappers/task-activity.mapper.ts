@@ -115,6 +115,7 @@ export function activityOf(fields: ActivityFields): TaskActivity {
             round: fields.step_round,
             index: fields.step_index,
             count: fields.step_count,
+            paused: false,
           },
     sessions: fields.sessions,
     working: fields.working,

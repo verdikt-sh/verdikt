@@ -20,6 +20,7 @@ export interface CardFlow {
   round: number;
   index: number;
   count: number;
+  paused: boolean;
 }
 
 export interface CardActivity {

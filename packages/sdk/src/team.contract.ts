@@ -23,6 +23,7 @@ export const activityFlowSchema = z.strictObject({
   round: z.number().int().nonnegative(),
   index: z.number().int().nonnegative(),
   count: z.number().int().nonnegative(),
+  paused: z.boolean(),
 });
 
 export const taskActivitySchema = z.strictObject({

@@ -1,10 +1,12 @@
 import type { ActivityFlow, TaskActivity } from "@repo/sdk";
 import { SquareTerminal, Workflow } from "lucide-react";
 
+import { RunGlyph } from "~/components/run-glyph";
 import { StatusDot, StatusGlyph } from "~/components/status-glyph";
 import { cn } from "~/lib/cn";
-import { statusLook, stepPlace } from "~/lib/run-status";
+import { stepPlace } from "~/lib/run-status";
 import {
+  flowLook,
   flowStateParts,
   PERSONAL_FLOW,
   sessionsShownOf,
@@ -25,7 +27,7 @@ function StepDots({ flow }: { flow: ActivityFlow }) {
           <StatusDot
             key={index}
             data-testid="step-dot"
-            tone={statusLook(flow.status).current}
+            tone={flowLook(flow).current}
             className="size-1"
           />
         ) : (
@@ -63,9 +65,14 @@ function FlowName({ name, flow }: { name: string; flow: ActivityFlow }) {
 }
 
 function FlowLine({ flow }: { flow: ActivityFlow }) {
+  const look = flowLook(flow);
   return (
     <>
-      <StatusGlyph status={statusLook(flow.status).glyph} />
+      {look.glyph === "paused" ? (
+        <RunGlyph look={look} />
+      ) : (
+        <StatusGlyph status={look.glyph} />
+      )}
       <Workflow aria-hidden="true" className="size-3 shrink-0" />
       {flow.name === null ? (
         <span className="min-w-0 truncate">{PERSONAL_FLOW}</span>

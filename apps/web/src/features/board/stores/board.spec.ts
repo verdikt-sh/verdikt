@@ -171,6 +171,7 @@ it("takes a card whose task activity alone changed, and keeps one whose activity
       round: 0,
       index: 1,
       count: 3,
+      paused: false,
     },
     sessions: 1,
     working: 1,

@@ -194,6 +194,7 @@ const RUNNING = {
   round: 2,
   index: 4,
   count: 8,
+  paused: false,
 } as const;
 
 function activity(changes: Partial<NonNullable<Card["activity"]>>) {
@@ -261,6 +262,27 @@ it("says a flow waits for input on its step", async () => {
   );
   expect(screen.getByRole("img", { name: "Needs input" })).toBeInTheDocument();
 });
+
+it.each([
+  ["waiting", "Paused", "review · paused"],
+  ["running", "Pausing", "review · pausing"],
+] as const)(
+  "says a flow paused while %s is %s, as the other screens do",
+  async (status, label, said) => {
+    lay(
+      card({
+        activity: activity({
+          flow: { ...RUNNING, status, round: 0, paused: true },
+        }),
+      }),
+    );
+    await renderCard();
+
+    const line = screen.getByTestId("card-activity");
+    expect(line).toHaveTextContent(said);
+    expect(within(line).getByRole("img", { name: label })).toBeVisible();
+  },
+);
 
 it("keeps what the flow does whole on a narrow card, and cuts the name of its step first", async () => {
   lay(

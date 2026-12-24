@@ -88,7 +88,8 @@ function sameFlow(one: ActivityFlow | null, other: ActivityFlow | null) {
     one.step === other.step &&
     one.round === other.round &&
     one.index === other.index &&
-    one.count === other.count
+    one.count === other.count &&
+    one.paused === other.paused
   );
 }
 

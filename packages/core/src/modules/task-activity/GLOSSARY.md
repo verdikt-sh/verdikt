@@ -9,7 +9,7 @@ What a task is doing now: its **Flow line**, how many sessions it has, and how m
 _Avoid_: task status, task state, progress
 
 **Flow line**:
-The task's last **Flow run** as the board shows it, with the **Step** it has reached.
+The task's last **Flow run** as the board shows it, with the **Step** it has reached, and whether it is paused. The other members of the organisation read a paused run as waiting: what is shared does not say it is paused.
 _Avoid_: run summary, workflow line
 
 **Activity entry**:

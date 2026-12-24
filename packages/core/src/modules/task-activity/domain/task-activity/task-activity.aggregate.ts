@@ -34,7 +34,8 @@ function sameFlow(left: ActivityFlow | null, right: ActivityFlow | null) {
     left.step === right.step &&
     left.round === right.round &&
     left.index === right.index &&
-    left.count === right.count
+    left.count === right.count &&
+    left.paused === right.paused
   );
 }
 

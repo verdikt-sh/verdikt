@@ -112,6 +112,7 @@ describe("TaskActivityService, on SQLite", () => {
         round: 2,
         index: 4,
         count: 8,
+        paused: false,
       },
       sessions: 2,
       working: 1,

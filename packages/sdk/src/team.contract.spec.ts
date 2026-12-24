@@ -147,6 +147,7 @@ describe("teamContract", () => {
         round: 1,
         index: 4,
         count: 8,
+        paused: false,
       },
       sessions: 3,
       working: 1,

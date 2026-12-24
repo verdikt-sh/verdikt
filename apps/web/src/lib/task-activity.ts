@@ -2,7 +2,7 @@ import type { ActivityFlow, SessionStatus, TaskActivity } from "@repo/sdk";
 
 import { formatCount } from "~/lib/format";
 import { formatSessions } from "~/lib/run-sessions";
-import { statusLook } from "~/lib/run-status";
+import { type RunLook, statusLook } from "~/lib/run-status";
 
 export type SessionsShown = { status: SessionStatus; text: string };
 
@@ -23,13 +23,24 @@ const SESSION_COUNTS: readonly {
   { status: "working", word: "working", count: ({ working }) => working },
 ];
 
-export function flowStateParts({ status, step, round }: ActivityFlow): {
+export function flowLook({ status, paused }: ActivityFlow): RunLook {
+  if (paused && status === "waiting") return statusLook("paused");
+  if (paused && status === "running") return statusLook("pausing");
+  return statusLook(status);
+}
+
+export function flowStateParts(flow: ActivityFlow): {
   step: string | null;
   said: string | null;
 } {
+  const { status, step, round } = flow;
   if (status === "success") return { step: null, said: "done" };
-  const look = statusLook(status);
-  if (look.stopped) return { step, said: look.label.toLocaleLowerCase("en") };
+  const look = flowLook(flow);
+  const word = look.label.toLocaleLowerCase("en");
+  if (look.glyph === "paused") {
+    return { step, said: step === null ? word : `· ${word}` };
+  }
+  if (look.stopped) return { step, said: word };
   const said =
     status === "waiting" || status === "suspended"
       ? "waiting"

@@ -57,6 +57,7 @@ function toActivityFlow(flow: NonNullable<CoreActivity["flow"]>): ActivityFlow {
     round: flow.round,
     index: flow.index,
     count: flow.count,
+    paused: flow.paused,
   };
 }
 

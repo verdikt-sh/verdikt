@@ -297,6 +297,7 @@ const SHIP: ActivityFlow = {
   round: 0,
   index: 3,
   count: 8,
+  paused: false,
 };
 
 function doing(activity: Partial<TaskActivity>): void {
