@@ -1,0 +1,51 @@
+name: Start a packaged app
+description: >
+  Installs the app electron-builder just packaged the way a user does, starts
+  it, and fails unless it reaches its ready state: the host and its pty process
+  are up, and the window's page is connected to the host (ADR-0262). A shipped
+  build takes no debugger and no test setting, so the check reads the app's own
+  log (apps/desktop/scripts/start-check.ts). It runs in the CI only: the app
+  opens the data of whoever runs it.
+
+inputs:
+  channel:
+    description: The channel the app was built for, stable or beta.
+    required: true
+  folder:
+    description: The folder electron-builder wrote the downloads to.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Read the app's name
+      id: app
+      shell: bash
+      env:
+        CHANNEL: ${{ inputs.channel }}
+      run: |
+        product="$(jq -er --arg channel "$CHANNEL" '.[$channel].productName' apps/desktop/channels.json)"
+        echo "product=$product" >> "$GITHUB_OUTPUT"
+        echo "executable=$(tr '[:upper:] ' '[:lower:]-' <<< "$product")" >> "$GITHUB_OUTPUT"
+    # The zip is what an update installs. In Applications, a signed app does not
+    # stop to ask whether to move there.
+    - name: Start the app on macOS
+      if: ${{ runner.os == 'macOS' }}
+      shell: bash
+      env:
+        PRODUCT: ${{ steps.app.outputs.product }}
+        FOLDER: ${{ inputs.folder }}
+      run: |
+        ditto -x -k "$FOLDER"/Verdikt-*.zip /Applications
+        pnpm --filter desktop start-check "$PRODUCT" "/Applications/$PRODUCT.app/Contents/MacOS/$PRODUCT"
+    - name: Start the app on Linux
+      if: ${{ runner.os == 'Linux' }}
+      shell: bash
+      env:
+        PRODUCT: ${{ steps.app.outputs.product }}
+        EXECUTABLE: ${{ steps.app.outputs.executable }}
+        FOLDER: ${{ inputs.folder }}
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq xvfb "$PWD/$FOLDER"/Verdikt-*.deb
+        xvfb-run --auto-servernum pnpm --filter desktop start-check "$PRODUCT" "/usr/bin/$EXECUTABLE"

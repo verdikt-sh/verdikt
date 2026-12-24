@@ -11,7 +11,8 @@
 # the Verdikt and the Verdikt Beta downloads, so a beta build can install the
 # stable version it became and stay Verdikt Beta; a beta gets only Verdikt
 # Beta's, and no server image. It runs only once the repository is public
-# (ADR-0116).
+# (ADR-0116). Each app it built is started once, and one that does not reach its
+# ready state is not uploaded (ADR-0262).
 name: Release
 
 on:
@@ -191,6 +192,14 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$app"
           spctl --assess --type execute --verbose=4 "$app"
           xcrun stapler validate "$app"
+      # Before the upload: an app that does not start reaches neither the
+      # release's page nor, since the feed and the sums wait for every app, an
+      # installed one (ADR-0262).
+      - name: Start the app
+        uses: ./.github/actions/start-app
+        with:
+          channel: ${{ matrix.channel }}
+          folder: ${{ env.RELEASE_DIR }}
       # A download the build did not name as expected fails the upload, so the
       # update check, which looks for these names, never misses a release.
       - name: Upload the downloads to the release
@@ -272,6 +281,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      checks: read
+      pull-requests: read
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -285,6 +296,30 @@ jobs:
           gh release download "$TAG" --dir downloads --pattern 'Verdikt-*'
           (cd downloads && sha256sum Verdikt-* > SHA256SUMS.txt)
           gh release upload "$TAG" downloads/SHA256SUMS.txt --clobber
+      # An administrator can merge the release pull request past ci-ok; the
+      # release then says so. It counts as verified when the pull request's last
+      # commit was, and holds the same files as the tag (ADR-0262).
+      - id: verified
+        name: Say so when the release was not verified
+        if: ${{ needs.plan.outputs.beta == 'false' }}
+        run: |
+          read -r commit tree < <(gh api "repos/$GH_REPO/commits/$TAG" --jq '"\(.sha) \(.commit.tree.sha)"') || true
+          [ -n "$tree" ] || { echo "::error::GitHub did not give the commit of $TAG"; exit 1; }
+          heads="$(gh api "repos/$GH_REPO/commits/$commit/pulls" \
+            --jq '.[] | select(.head.ref | startswith("release-please--")) | .head.sha')"
+          for head in $heads; do
+            [ "$(gh api "repos/$GH_REPO/commits/$head" --jq .commit.tree.sha)" = "$tree" ] || continue
+            verdict="$(gh api "repos/$GH_REPO/commits/$head/check-runs?check_name=release-ok&filter=all&per_page=100" \
+              --jq '[.check_runs[] | select(.app.slug == "github-actions")] | sort_by(.started_at) | last | .conclusion')"
+            if [ "$verdict" = success ]; then echo "$TAG was verified as $head"; exit 0; fi
+          done
+          echo "::warning title=Not verified::$TAG was released without a passed \"Verify the release\" on its commit."
+          gh release view "$TAG" --json body --jq .body > published.md
+          warning="> This release was published without its full verification: \"Verify the release\" did not pass on its commit."
+          if ! grep -qxF "$warning" published.md; then
+            { printf '> [!WARNING]\n%s\n\n' "$warning"; cat published.md; } > warned.md
+            gh release edit "$TAG" --notes-file warned.md
+          fi
       # A release signed ad hoc tells how to open an app Gatekeeper refuses.
       - name: Add the install steps to the release notes
         env:

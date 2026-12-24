@@ -4,9 +4,9 @@ Verdikt ships one version for the whole repository (ADR-0117). A version goes ou
 
 ## How a version moves
 
-1. Each `feat` or `fix` merged into `main` keeps release-please's pull request, `chore: release X.Y.Z`, open and up to date with the next version and its changelog.
+1. Each `feat` or `fix` merged into `main` keeps release-please's pull request, `chore: release X.Y.Z`, open with the next version and its changelog. Every merge into `main` updates it, so it always holds what `main` holds.
 2. A beta of X.Y.Z is cut from `main` whenever the maintainer wants to try what is merged: `vX.Y.Z-beta.1`, then `-beta.2` after more fixes, and so on.
-3. Once a beta holds, merging the release pull request cuts the stable release X.Y.Z from `main`.
+3. Once a beta holds, **Verify the release** checks the release pull request's last commit, and merging the pull request cuts the stable release X.Y.Z from `main` (ADR-0262).
 
 ## Cut a beta
 
@@ -29,8 +29,17 @@ When a build of the beta fails, fix it on `main` and cut the next beta. To fill 
 ## Promote to stable
 
 1. Check the release pull request: its changelog lists what the betas held, and nothing you did not mean to ship was merged since the last beta.
-2. Merge it. release-please tags `vX.Y.Z` and publishes the stable release; the **Release** workflow fills it with the Verdikt downloads, the Verdikt Beta downloads of the same version, the sums and the server's image.
-3. Stable builds tell of X.Y.Z, and so do beta builds, which install it as Verdikt Beta and keep their data.
+2. Hold the merges into `main`: each one gives the release pull request a new commit, which has to be verified again.
+3. Start the **Verify the release** workflow, from the Actions tab or with:
+
+   ```sh
+   gh workflow run verify-release.yml --ref main
+   ```
+
+   Started on `main`, it starts itself again on the release pull request's branch: follow that second run. It runs every suite of the CI, macOS included, the whole end-to-end suite, and packages and starts each app, signed ad hoc. The pull request's `ci-ok` is red until then, and turns green by itself once the run passed.
+
+4. Merge the pull request. release-please tags `vX.Y.Z` and publishes the stable release; the **Release** workflow fills it with the Verdikt downloads, the Verdikt Beta downloads of the same version, the sums and the server's image.
+5. Stable builds tell of X.Y.Z, and so do beta builds, which install it as Verdikt Beta and keep their data.
 
 The stable release is cut from `main` as it is when you merge: what was merged after the last beta ships too. Cut one more beta first when that matters.
 
@@ -53,6 +62,9 @@ Keep the `.p12`: an app signed with another certificate cannot update the instal
 - **The workflow says no release pull request is open.** Nothing releasable was merged since the last release: there is nothing to beta.
 - **`ci-ok` never finishes on `main`.** When its runners do not come and you still want the beta, start the **Beta** workflow with `force`: see [Cut a beta](#cut-a-beta).
 - **A beta was cut from the wrong commit.** Delete its pre-release and tag (`gh release delete vX.Y.Z-beta.N --cleanup-tag`), then cut the next one. Its number is not reused unless it was the highest.
-- **A release lacks downloads.** Start the **Release** workflow by hand with its tag: it uploads them again over the old ones.
+- **`ci-ok` is red on the release pull request.** Its log says why: the commit was not verified, its verification failed, or it is behind `main`. If the verification passed and `ci-ok` is still red, look at that run's last job, which runs `ci-ok` again.
+- **The verification waits for a macOS runner.** It never passes without one. An administrator can still merge past `ci-ok`, which the rules of `main` allow; the release's notes then open with a warning that it was not verified.
+- **An app does not start.** The **Start the app** step of the **Release** workflow prints the app's logs. That app is not uploaded, and the release gets no update feed and no sums, so no installed app hears of it, but the apps that did start are on its page. Fix the cause on `main`, then release again.
+- **A release lacks downloads.** Start the **Release** workflow by hand on its tag, so the workflow and the code are of the same version: `gh workflow run release.yml --ref vX.Y.Z -f tag=vX.Y.Z`. It uploads them again over the old ones.
 - **The release stops on the signing secrets.** The `release` environment holds some of them only: set the missing ones, or remove them all, then fill the release again by hand.
 - **Notarization fails.** The job's log shows notarytool's answer; `xcrun notarytool log <submission id>` with the same key tells why Apple refused it.

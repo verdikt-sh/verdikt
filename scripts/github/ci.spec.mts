@@ -1,22 +1,11 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
 import { test } from "node:test";
 
 import { parse } from "yaml";
 
 import { BLOCKING_JOBS } from "../ci/ci-ok.mts";
 import { HEAVY_JOBS, MACOS_JOB } from "../ci/plan.mts";
-
-type StepConfig = {
-  id?: string;
-  if?: string;
-  run?: string;
-  uses?: string;
-  with?: Record<string, string>;
-};
+import { playStep, readRepoFile, type StepConfig } from "./play-step.mts";
 
 type StrategyConfig = {
   "fail-fast"?: boolean;
@@ -43,13 +32,9 @@ const JOBS_THAT_NEVER_BLOCK = [
 const SHARD = "--shard=${{ matrix.part }}/${{ strategy.job-total }}";
 const LOCKFILE = "2b56b89f";
 
-function read(path: string): string {
-  return readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
-}
-
 function jobs(): Record<string, JobConfig> {
   const workflow: { jobs: Record<string, JobConfig> } = parse(
-    read(".github/workflows/ci.yml"),
+    readRepoFile(".github/workflows/ci.yml"),
   );
   return workflow.jobs;
 }
@@ -60,38 +45,21 @@ function job(name: string): JobConfig {
   return found;
 }
 
-type PlayedStep = {
+type PlayedAction = {
   action: string;
   id: string;
   gh: string;
   env: Record<string, string>;
 };
 
-function playStep({ action, id, gh, env }: PlayedStep): { output: string } {
+function playAction({ action, id, gh, env }: PlayedAction): string {
   const config: { runs: { steps: StepConfig[] } } = parse(
-    read(`.github/actions/${action}/action.yml`),
+    readRepoFile(`.github/actions/${action}/action.yml`),
   );
-  const script = config.runs.steps.find((step) => step.id === id)?.run;
-  assert.ok(script);
-  const folder = mkdtempSync(join(tmpdir(), "ci-step-"));
-  try {
-    const output = join(folder, "output");
-    writeFileSync(output, "");
-    writeFileSync(join(folder, "gh"), `#!/bin/sh\n${gh}\n`, { mode: 0o755 });
-    const run = spawnSync("bash", ["-eo", "pipefail", "-c", script], {
-      encoding: "utf8",
-      env: {
-        PATH: [folder, process.env.PATH].join(delimiter),
-        GITHUB_REPOSITORY: "acme/app",
-        GITHUB_OUTPUT: output,
-        ...env,
-      },
-    });
-    assert.equal(run.status, 0, run.stderr);
-    return { output: readFileSync(output, "utf8").trim() };
-  } finally {
-    rmSync(folder, { recursive: true });
-  }
+  const script = config.runs.steps.find((step) => step.id === id)?.run ?? "";
+  const { status, output, stdout } = playStep({ script, gh, env });
+  assert.equal(status, 0, stdout);
+  return output;
 }
 
 test("ci-ok waits for every blocking job, and every other job is known not to block", () => {
@@ -188,7 +156,7 @@ test("a run whose macOS job was replaced has no ci-ok, on a push only", () => {
 });
 
 function replaced(event: string, answer: string | null): string {
-  const { output } = playStep({
+  return playAction({
     action: "latest-commit",
     id: "compare",
     gh: answer === null ? "exit 1" : `echo ${answer}`,
@@ -198,7 +166,6 @@ function replaced(event: string, answer: string | null): string {
       GITHUB_SHA: "58d23e0b",
     },
   });
-  return output;
 }
 
 test("only a push that main has moved past is replaced", () => {
@@ -212,7 +179,7 @@ test("only a push that main has moved past is replaced", () => {
 
 function savesStore(caches: string[] | null): string {
   const listed = (caches ?? []).join("\n");
-  return playStep({
+  return playAction({
     action: "setup",
     id: "store",
     gh: caches === null ? "exit 1" : `cat <<'EOF'\n${listed}\nEOF`,
@@ -223,7 +190,7 @@ function savesStore(caches: string[] | null): string {
       DEFAULT_REF: "refs/heads/main",
       LOCKFILE,
     },
-  }).output;
+  });
 }
 
 test("the pnpm store is saved only when no cache this run can read holds it", () => {
@@ -239,4 +206,15 @@ test("the pnpm store is saved only when no cache this run can read holds it", ()
 
 test("the pnpm store is saved when the caches cannot be listed", () => {
   assert.equal(savesStore(null), "save=true");
+});
+
+test("ci-ok asks for a verified release on release-please's branch only, whatever started the run", () => {
+  const step = job("ci-ok").steps?.find((candidate) =>
+    candidate.run?.includes("release-verdict.mts"),
+  );
+
+  assert.equal(
+    step?.if,
+    "${{ !cancelled() && !inputs.verifying && startsWith(github.head_ref || github.ref_name, 'release-please--') }}",
+  );
 });

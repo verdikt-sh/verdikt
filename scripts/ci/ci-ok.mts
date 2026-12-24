@@ -11,6 +11,7 @@ const NAME = "ci-ok";
 const PASSED = "success";
 const SKIPPED = "skipped";
 const PLAN = "plan";
+const EVERY_NEED = "--every-need";
 
 export const BLOCKING_JOBS = [
   PLAN,
@@ -31,9 +32,12 @@ function plannedSkips(needs: JsonObject): string[] {
   );
 }
 
-export function gateProblems(needs: JsonObject): string[] {
+export function gateProblems(
+  needs: JsonObject,
+  jobs: readonly string[] = BLOCKING_JOBS,
+): string[] {
   const maySkip = plannedSkips(needs);
-  return BLOCKING_JOBS.flatMap((job) => {
+  return jobs.flatMap((job) => {
     const found = needs[job];
     const result = isJsonObject(found) ? stringField(found, "result") : null;
     if (result === null) return [`${job}: no result`];
@@ -53,7 +57,11 @@ export function gateProblems(needs: JsonObject): string[] {
 if (process.argv[1] === import.meta.filename) {
   const needs = parseJsonObject(process.env.NEEDS ?? "", "the NEEDS variable");
   console.log(`${NAME}: ${JSON.stringify(needs, null, 2)}`);
-  const problems = gateProblems(needs);
+  const everyNeed = process.argv.includes(EVERY_NEED);
+  const problems = gateProblems(
+    needs,
+    everyNeed ? Object.keys(needs) : BLOCKING_JOBS,
+  );
   for (const problem of problems) console.error(`${NAME}: ${problem}`);
   if (problems.length > 0) process.exitCode = 1;
 }
