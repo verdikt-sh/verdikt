@@ -199,7 +199,7 @@ A value holds 100,000 characters at most. The text after `/<name>` fills the fir
 
 ### The text of the flow, in the form
 
-A flow with no `inputs:` still needs the text its steps work on when one of them takes it: a skill step with no `args`, or whose `args` holds `$ARGUMENTS`, a `workflow:` step whose `args` holds it, or a `flow:` step that gives its flow no text. The New task form then asks **What should it work on?** and names those steps, and starts nothing without an answer. A flow no step of which takes that text, and that has no input, asks for nothing and starts from the list.
+A flow with no `inputs:` still needs the text its steps work on when one of them takes it: a skill step with no `args`, or whose `args` holds `$ARGUMENTS`, a `workflow:` step whose `args` holds it, or a `flow:` step that gives its flow no text. The New task form then asks **What should it work on?** and names those steps, and starts nothing without an answer. A project flow no step of which takes that text, and that has no input, asks for nothing and starts from the list; a personal or organisation one still asks for its repository.
 
 ### The title of the task
 

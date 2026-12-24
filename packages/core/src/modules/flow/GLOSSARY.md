@@ -219,7 +219,7 @@ The commands a flow needs on the user's machine before it may start, the command
 _Avoid_: dependencies, prerequisites, needs
 
 **Start question**:
-The single question the start of a flow asks before anything is created, about the scripts and the server approvals the user does not trust yet, the suggest scripts of the flow included (ADR-0248), the commands it requires, the step secrets that are missing and the remote MCP servers not signed in yet; a step whose MCP servers run something not trusted by then asks it again for itself (ADR-0205, ADR-0222, ADR-0235).
+The single question the start of a flow asks before anything is created, about the scripts and the server approvals the user does not trust yet, the suggest scripts of the flow included (ADR-0248), the commands it requires, the step secrets that are missing and the remote MCP servers not signed in yet; a step whose MCP servers run something not trusted by then asks it again for itself, and a step test asks it for its one script and its secrets (ADR-0205, ADR-0222, ADR-0235, ADR-0248).
 _Avoid_: trust prompt, launch check, preflight
 
 **Step args**:
@@ -403,7 +403,7 @@ What a flow asks for before it starts: its flow inputs, a launch text when it de
 _Avoid_: launch form, launch prompt
 
 **Checkout flow**:
-A flow whose steps work in the repo's own checkout, in a checkout task, as its `task: false` asks (ADR-0247).
+A flow whose launch from New task makes a checkout task rather than a task with a worktree of its own, as its `task: false` asks (ADR-0247).
 _Avoid_: worktree-less flow, in-place flow
 
 **Launch from**:
