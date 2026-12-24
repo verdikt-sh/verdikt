@@ -1,17 +1,18 @@
 import { posix } from "node:path";
 
+import { GatheredLoad } from "@repo/core/libs/async/gathered-load";
 import { LruMap } from "@repo/core/libs/cache/lru-map";
 import { succeeded } from "@repo/core/modules/git/adapters/git/git-output.mapper";
 import {
   blobsOf,
   type GitTreeEntry,
+  treeEntriesOf,
   insideOf,
   isExecutableEntry,
   isFileEntry,
   isLinkEntry,
   linkedPathOf,
   textOf,
-  treeEntriesOf,
 } from "@repo/core/modules/git/adapters/git/git-tree.mapper";
 import type { GitReadInvocation } from "@repo/core/modules/git/adapters/git/git-uncommitted.client";
 import type {
@@ -31,6 +32,16 @@ export interface GitTreeReads {
   ): Promise<RunOutput>;
 }
 
+interface GitTreeAt extends GitRepositoryInput {
+  commit: string;
+}
+
+const BLOBS_KEPT_MAX_BYTES = 32 * 1024 * 1024;
+const BLOB_KEPT_MAX_BYTES = 1024 * 1024;
+const LOADS_KEPT = 64;
+
+const UNREAD = "unread";
+
 interface TreeVisit {
   at: string;
   shownAs: string;
@@ -49,8 +60,6 @@ const LINK_MAX_BYTES = 4096;
 
 const FULL_HASH = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u;
 const LISTINGS_KEPT = 512;
-const BLOBS_KEPT_MAX_BYTES = 32 * 1024 * 1024;
-const BLOB_KEPT_MAX_BYTES = 1024 * 1024;
 
 type Listing = Promise<GitTreeEntry[] | null>;
 
@@ -66,11 +75,134 @@ function shownPath(shownAs: string, inside: string): string {
   return inside === "" ? shownAs : posix.join(shownAs, inside);
 }
 
-export class GitTreeClient {
-  private readonly listings = new LruMap<Listing>(LISTINGS_KEPT);
+class GitObjects {
   private readonly blobs = new LruMap<Uint8Array>(BLOBS_KEPT_MAX_BYTES);
+  private readonly blobLoads = new LruMap<
+    GatheredLoad<Uint8Array | typeof UNREAD>
+  >(LOADS_KEPT);
+  private readonly entryLoads = new LruMap<GatheredLoad<GitTreeEntry[]>>(
+    LOADS_KEPT,
+  );
 
   public constructor(private readonly reads: GitTreeReads) {}
+
+  public async listing(
+    { git, root, commit }: GitTreeAt,
+    { paths, flags }: { paths: readonly string[]; flags: readonly string[] },
+  ): Promise<GitTreeEntry[] | null> {
+    const ran = await this.reads.read({
+      git,
+      args: ["ls-tree", ...flags, "-z", "--full-tree", commit, "--", ...paths],
+      cwd: root,
+    });
+    return succeeded(ran) ? treeEntriesOf(ran.output) : null;
+  }
+
+  public async entry(
+    at: GitTreeAt,
+    path: string,
+  ): Promise<GitTreeEntry[] | null> {
+    const key = [at.git, at.root, at.commit].join("\0");
+    const load =
+      this.entryLoads.get(key) ??
+      new GatheredLoad((paths) => this.entriesOf(at, paths));
+    this.entryLoads.set(key, { value: load, size: 1 });
+    return load.load(path);
+  }
+
+  public async contents(
+    { git, root }: GitRepositoryInput,
+    objects: readonly string[],
+  ): Promise<Map<string, Uint8Array> | null> {
+    const key = [git, root].join("\0");
+    const load =
+      this.blobLoads.get(key) ??
+      new GatheredLoad((asked) => this.blobsAt({ git, root }, asked));
+    this.blobLoads.set(key, { value: load, size: 1 });
+    const read = await Promise.all(
+      objects.map(async (object) => ({
+        object,
+        bytes: this.blobs.get(object) ?? (await load.load(object)),
+      })),
+    );
+    const contents = new Map<string, Uint8Array>();
+    for (const { object, bytes } of read) {
+      if (bytes === UNREAD) {
+        return null;
+      }
+      if (bytes !== null) {
+        contents.set(object, bytes);
+      }
+    }
+    return contents;
+  }
+
+  private async entriesOf(
+    at: GitTreeAt,
+    paths: readonly string[],
+  ): Promise<ReadonlyMap<string, GitTreeEntry[]>> {
+    const listed = await this.listing(at, { paths, flags: [] });
+    if (listed === null) {
+      return new Map();
+    }
+    const found = Map.groupBy(listed, ({ path }) => path);
+    const entries = new Map<string, GitTreeEntry[]>();
+    for (const path of paths) {
+      const own =
+        found.get(path) ?? (await this.hiddenEntry(at, { path, paths }));
+      if (own !== null) {
+        entries.set(path, own);
+      }
+    }
+    return entries;
+  }
+
+  private async hiddenEntry(
+    at: GitTreeAt,
+    { path, paths }: { path: string; paths: readonly string[] },
+  ): Promise<GitTreeEntry[] | null> {
+    return paths.some((other) => other.startsWith(`${path}/`))
+      ? this.listing(at, { paths: [path], flags: [] })
+      : [];
+  }
+
+  private async blobsAt(
+    { git, root }: GitRepositoryInput,
+    objects: readonly string[],
+  ): Promise<ReadonlyMap<string, Uint8Array | typeof UNREAD>> {
+    const ran = await this.reads.read(
+      { git, args: ["cat-file", "--batch"], cwd: root },
+      { input: encoder.encode(`${objects.join("\n")}\n`) },
+    );
+    if (ran.truncated && objects.length > 1) {
+      const middle = Math.ceil(objects.length / 2);
+      const halves = await Promise.all(
+        [objects.slice(0, middle), objects.slice(middle)].map((half) =>
+          this.blobsAt({ git, root }, half),
+        ),
+      );
+      return new Map(halves.flatMap((half) => [...half]));
+    }
+    if (!succeeded(ran)) {
+      return new Map(objects.map((object) => [object, UNREAD]));
+    }
+    const read = blobsOf(ran.output);
+    for (const [object, bytes] of read) {
+      if (bytes.length <= BLOB_KEPT_MAX_BYTES) {
+        this.blobs.set(object, { value: bytes.slice(), size: bytes.length });
+      }
+    }
+    return read;
+  }
+}
+
+export class GitTreeClient {
+  private readonly listings = new LruMap<Listing>(LISTINGS_KEPT);
+  private readonly objects: GitObjects;
+
+  public constructor(private readonly reads: GitTreeReads) {
+    this.objects = new GitObjects(reads);
+  }
 
   public async files(input: GitTreeFilesInput): Promise<GitTreeFile[] | null> {
     const found: FoundFile[] = [];
@@ -83,7 +215,7 @@ export class GitTreeClient {
       found.push(...listed.files);
       visits.push(...listed.links);
     }
-    const blobs = await this.objects(
+    const blobs = await this.objects.contents(
       input,
       found.map((file) => file.object),
     );
@@ -103,7 +235,10 @@ export class GitTreeClient {
   }
 
   public async file(input: GitTreeFileInput): Promise<GitTreeBlob | null> {
-    const listed = await this.listed(input, { path: input.path, flags: [] });
+    const listed = await this.listed(input, {
+      key: `file\0${input.path}`,
+      read: () => this.objects.entry(input, input.path),
+    });
     const entry = listed?.find((found) => found.path === input.path);
     if (entry === undefined) {
       return null;
@@ -111,7 +246,7 @@ export class GitTreeClient {
     if (!isFileEntry(entry)) {
       return { mode: isLinkEntry(entry) ? "link" : "other", bytes: null };
     }
-    const blobs = await this.objects(input, [entry.object]);
+    const blobs = await this.objects.contents(input, [entry.object]);
     const bytes = blobs?.get(entry.object);
     if (bytes === undefined) {
       return null;
@@ -148,7 +283,10 @@ export class GitTreeClient {
     input: GitTreeFilesInput,
     { at, shownAs, links }: TreeVisit,
   ): Promise<{ files: FoundFile[]; links: TreeVisit[] } | null> {
-    const listed = await this.listed(input, { path: at, flags: ["-r"] });
+    const listed = await this.listed(input, {
+      key: `folder\0${at}`,
+      read: () => this.objects.listing(input, { paths: [at], flags: ["-r"] }),
+    });
     if (listed === null) {
       return null;
     }
@@ -161,7 +299,7 @@ export class GitTreeClient {
     const linked = entries.filter(
       (entry) => isLinkEntry(entry) && links < MAX_LINKS,
     );
-    const targets = await this.objects(
+    const targets = await this.objects.contents(
       input,
       linked.map((entry) => entry.object),
     );
@@ -190,60 +328,22 @@ export class GitTreeClient {
   }
 
   private async listed(
-    { git, root, commit }: GitRepositoryInput & { commit: string },
-    { path, flags }: { path: string; flags: readonly string[] },
+    { root, commit }: GitTreeAt,
+    { key, read }: { key: string; read: () => Listing },
   ): Listing {
-    const args = [...flags, "-z", "--full-tree", commit, "--", path];
-    const key = [root, ...args].join("\0");
-    const listing =
-      this.listings.get(key) ??
-      this.reads
-        .read({ git, args: ["ls-tree", ...args], cwd: root })
-        .then((ran) => (succeeded(ran) ? treeEntriesOf(ran.output) : null));
+    const at = [root, commit, key].join("\0");
+    const listing = this.listings.get(at) ?? read();
     if (!FULL_HASH.test(commit)) {
       return listing;
     }
-    this.listings.set(key, { value: listing, size: 1 });
+    this.listings.set(at, { value: listing, size: 1 });
     const entries = await listing.catch((error: unknown) => {
-      this.listings.delete(key);
+      this.listings.delete(at);
       throw error;
     });
     if (entries === null) {
-      this.listings.delete(key);
+      this.listings.delete(at);
     }
     return entries;
-  }
-
-  private async objects(
-    { git, root }: GitRepositoryInput,
-    objects: readonly string[],
-  ): Promise<Map<string, Uint8Array> | null> {
-    const contents = new Map<string, Uint8Array>();
-    const missing = new Set<string>();
-    for (const object of objects) {
-      const kept = this.blobs.get(object);
-      if (kept === null) {
-        missing.add(object);
-      } else {
-        contents.set(object, kept);
-      }
-    }
-    if (missing.size === 0) {
-      return contents;
-    }
-    const ran = await this.reads.read(
-      { git, args: ["cat-file", "--batch"], cwd: root },
-      { input: encoder.encode(`${[...missing].join("\n")}\n`) },
-    );
-    if (!succeeded(ran)) {
-      return null;
-    }
-    for (const [object, bytes] of blobsOf(ran.output)) {
-      contents.set(object, bytes);
-      if (bytes.length <= BLOB_KEPT_MAX_BYTES) {
-        this.blobs.set(object, { value: bytes.slice(), size: bytes.length });
-      }
-    }
-    return contents;
   }
 }
