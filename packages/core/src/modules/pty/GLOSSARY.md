@@ -23,7 +23,7 @@ The visible rows of a PTY's screen once it parsed its program's latest output, h
 _Avoid_: final snapshot, screenshot
 
 **Frozen PTY**:
-A PTY whose program Verdikt is about to stop, whose screen no longer changes and whose input is no longer sent.
+A PTY that hands over its last screen, whose program Verdikt is about to stop, whose screen no longer changes and whose input is no longer sent.
 _Avoid_: paused pty, stopped pty
 
 **Status report**:

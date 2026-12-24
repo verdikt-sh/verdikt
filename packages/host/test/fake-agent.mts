@@ -80,6 +80,7 @@ const FULL_SCREEN_ANSWER = "the answer of the fake claude";
 const EXIT_LINES_AFTER_MS = 250;
 const END_HOOK_AFTER_MS = 600;
 const END_AFTER_HOOK_MS = 250;
+const END_POLL_MS = 20;
 const HANGUP_EXIT_CODE = 129;
 const TERMINATED_EXIT_CODE = 143;
 const LINE_DIGITS = 6;
@@ -807,6 +808,9 @@ async function endFullScreen(code: number): Promise<void> {
     );
   }
   await pause(END_AFTER_HOOK_MS);
+  while (!existsSync(process.env.FAKE_AGENT_ENDS_ONCE ?? self)) {
+    await pause(END_POLL_MS);
+  }
   exitWith(code);
 }
 

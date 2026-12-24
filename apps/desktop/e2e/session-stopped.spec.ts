@@ -1,4 +1,4 @@
-import { rmSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 
 import {
   type ElectronApplication,
@@ -96,6 +96,7 @@ test("a session turned off while it is on screen keeps its conversation, without
 });
 
 test("a session the user comes back on while its claude still ends shows its conversation, then and once it ended", async () => {
+  const ended = test.info().outputPath("claude-may-end");
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
@@ -105,10 +106,16 @@ test("a session the user comes back on while its claude still ends shows its con
       await page.getByRole("button", { name: "Turn off", exact: true }).click();
       await page.goBack();
 
+      await expect(sessionOffBar(page, OFF)).toBeVisible();
+      await expect(writtenRows(page)).toHaveText(CONVERSATION);
       expect(alive(claudes())).toEqual(claudes());
+      writeFileSync(ended, "");
       await expectConversationAlone(page);
     },
-    { env: fullScreenClaude(), args: TEXT_IN_THE_PAGE },
+    {
+      env: { ...fullScreenClaude(), FAKE_AGENT_ENDS_ONCE: ended },
+      args: TEXT_IN_THE_PAGE,
+    },
   );
 });
 

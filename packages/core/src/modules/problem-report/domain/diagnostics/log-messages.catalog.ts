@@ -1,4 +1,5 @@
 export const LOG_MESSAGES: ReadonlySet<string> = new Set([
+  "a process is stopped without its last screen",
   "the session of a flow step could not be created",
   "a flow step did not start",
   "the session of a flow step ended before the step",

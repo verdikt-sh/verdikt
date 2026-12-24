@@ -302,6 +302,8 @@ export class PtyRunnerService {
     if (last === null) {
       return;
     }
+    output.pty.resume();
+    await last.frameEnded();
     if (output.exit === null && !output.frozen) {
       const held = output.snapshot.drop();
       this.resend(output, held);

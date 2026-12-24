@@ -859,6 +859,24 @@ describe("ProcessService", () => {
       },
     );
 
+    it("still stops the program when what runs it cannot be told", async () => {
+      await boot();
+      await service.startThrough(
+        {
+          ...INPUT,
+          owner: SESSION,
+          beforeStop: () => Promise.reject(new Error("gone")),
+        },
+        (env) => port.spawn({ ...INPUT, env }),
+      );
+
+      await expect(service.reapOwner(SESSION)).resolves.toEqual(["killed"]);
+
+      expect(messages()).toContain(
+        "a process is stopped without its last screen",
+      );
+    });
+
     it("tells nothing when the program ended by itself", async () => {
       await boot();
       const beforeStop = vi.fn(() => Promise.resolve());

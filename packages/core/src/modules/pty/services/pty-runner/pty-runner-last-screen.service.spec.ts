@@ -220,6 +220,20 @@ describe("PtyRunnerService handing over the last screen of a program", () => {
     expect(handed).toEqual(["the answer"]);
   });
 
+  it("hands over before a stop the whole of a drawing whose end was still to come", async () => {
+    const handed: string[] = [];
+    const { pty, spawned } = open((last) => {
+      handed.push(last);
+    });
+    pty.emit("the ans");
+
+    const stopping = spawned.beforeStop();
+    pty.emit("wer");
+    await stopping;
+
+    expect(handed).toEqual(["the answer"]);
+  });
+
   it("hands over before a stop what the program printed while a snapshot was being taken, and still sends the page its snapshot", async () => {
     const handed: string[] = [];
     const { pty, page, screen, spawned } = open((last) => {
@@ -237,6 +251,9 @@ describe("PtyRunnerService handing over the last screen of a program", () => {
     pty.emit("printed during the snapshot");
 
     const stopping = spawned.beforeStop();
+    await vi.waitFor(() => {
+      expect(screen.unparsed.length).toBeGreaterThan(1);
+    });
     screen.parseAll();
     await stopping;
     await settle();

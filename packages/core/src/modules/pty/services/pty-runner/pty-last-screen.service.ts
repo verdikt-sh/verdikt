@@ -1,8 +1,14 @@
+import { setTimeout as sleep } from "node:timers/promises";
+
 import type { PtyScreen } from "@repo/core/modules/pty/adapters/pty-screen/pty-screen.port";
 
 export const LAST_SCREEN_QUIET_MS = 1000;
 
 export const LAST_SCREEN_AT_LATEST_MS = 10_000;
+
+const FRAME_QUIET_MS = 10;
+
+const FRAME_WAITS = 5;
 
 export class PtyLastScreen {
   private readonly handed = Promise.withResolvers<void>();
@@ -11,6 +17,7 @@ export class PtyLastScreen {
   private disposeWhenDone = false;
   private kept: string | null = null;
   private changedAt = 0;
+  private changes = 0;
   private due: { since: number; timer: NodeJS.Timeout } | null = null;
 
   public constructor(
@@ -27,8 +34,19 @@ export class PtyLastScreen {
       return;
     }
     this.changedAt = performance.now();
+    this.changes += 1;
     if (this.due === null) {
       this.wait(this.changedAt, LAST_SCREEN_QUIET_MS);
+    }
+  }
+
+  public async frameEnded(): Promise<void> {
+    for (let wait = 0; wait < FRAME_WAITS; wait += 1) {
+      const { changes } = this;
+      await sleep(FRAME_QUIET_MS);
+      if (this.changes === changes) {
+        return;
+      }
     }
   }
 

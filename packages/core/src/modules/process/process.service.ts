@@ -394,7 +394,7 @@ export class ProcessService
     options: ReapOptions,
   ): Promise<ReapOutcome> {
     if (!record.rootExited) {
-      await record.beforeStop?.();
+      await this.launcher.tellStop(record);
     }
     const { outcome, tree } = await this.reaper.reap(
       await this.cleanup.withMarkedEscapees(record),
