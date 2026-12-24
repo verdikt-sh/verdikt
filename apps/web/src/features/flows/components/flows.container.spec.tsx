@@ -741,6 +741,26 @@ it("shows the local changes of a flow beside its base: the files that differ, th
   expect(section).toHaveTextContent("scripts/judge.sh has no text to show.");
 });
 
+it("opens on the text of the change when only a script or a skill of the flow differs, whose steps are the same", async () => {
+  host.get.mockResolvedValue({
+    ...LOCAL_SHIP,
+    localChanges: {
+      files: [
+        { path: ".claude/skills/plan/SKILL.md", change: "new", diff: null },
+      ],
+      stepCount: 3,
+      problem: null,
+      problemDetail: null,
+    },
+  });
+  renderAt(detailOf(SHIP_ID));
+
+  const section = await screen.findByRole("region", { name: "Local changes" });
+  expect(section).toHaveTextContent(
+    ".claude/skills/plan/SKILL.md has no text to show.",
+  );
+});
+
 it("discards a flow's local changes once the dialog is confirmed", async () => {
   host.get.mockResolvedValue(LOCAL_SHIP);
   host.discardLocal.mockResolvedValue({ restored: 1, deleted: 1 });

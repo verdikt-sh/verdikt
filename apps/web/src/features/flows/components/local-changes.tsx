@@ -181,12 +181,14 @@ export function DiscardLocalButton({
 export function LocalChangesCard({ flow }: { flow: FlowDetail }) {
   const changes = flow.localChanges;
   const [chosen, setChosen] = useState<string | null>(null);
-  const [view, setView] = useState<View>("graph");
+  const [chosenView, setView] = useState<View | null>(null);
   if (changes === null || changes.files.length === 0 || isLocalDraft(flow)) {
     return null;
   }
   const shown =
     changes.files.find((file) => file.path === chosen) ?? changes.files[0];
+  const stepsMayDiffer = changes.files.some(({ path }) => path === flow.path);
+  const view = chosenView ?? (stepsMayDiffer ? "graph" : "text");
   const base = baseRefLabel(flow);
   return (
     <PageSection
