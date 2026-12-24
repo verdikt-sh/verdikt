@@ -345,6 +345,11 @@ const EXCEPTION_MESSAGES = {
     detail:
       "The flow is paused after it. Resume the flow, or restart it from this step to play it again.",
   },
+  "FLOW.STEP_IN_CONFLICT": {
+    text: "This merge still has a conflict to resolve",
+    detail:
+      "Resolve it in its session, leave the part out, or retry the step. You can also stop the flow.",
+  },
   "FLOW.LOCAL_NOT_DISCARDED": {
     text: "Some local changes are still there",
     detail:

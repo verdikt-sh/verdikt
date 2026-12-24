@@ -1,7 +1,10 @@
 /* oxlint-disable max-lines -- every command of a flow run changes its private state and pending events, and verdikt-ddd forbids a base class to split it; a split waits for its own design */
 import { Entity } from "@repo/core/libs/ddd/entity.base";
 import { FlowRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-ended.event";
-import { FlowStepEndedWellException } from "@repo/core/modules/flow/domain/flow-run/flow-run.exceptions";
+import {
+  FlowStepEndedWellException,
+  FlowStepInConflictException,
+} from "@repo/core/modules/flow/domain/flow-run/flow-run.exceptions";
 import type {
   AdvanceInput,
   Answered,
@@ -67,6 +70,7 @@ import type {
   LaneMergeOutcome,
   MergeReport,
   ResolveTarget,
+  UnresolvedConflict,
 } from "@repo/core/modules/flow/domain/flow/merge.types";
 import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
 import type {
@@ -111,7 +115,7 @@ function phaseStepOf(step: StepRunEntity): PhaseStep {
     held: step.isHeld(),
     kept: step.isKept(),
     answered: step.answer !== null,
-    merged: step.merge !== null,
+    merged: step.merge?.failure === null,
     resolves: step.resolveTarget()?.kind ?? null,
     items: step.items?.length ?? null,
   };
@@ -597,7 +601,8 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       return { kind: "ignored" };
     }
     if (outcome.failure !== null) {
-      if (checking) {
+      const wroteNothing = outcome.checked.length === 0;
+      if (checking || (wroteNothing && merge.mergedLanes() !== null)) {
         merge.checkFails(outcome.failure, at);
       } else {
         merge.merged(outcome, at);
@@ -653,18 +658,64 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
 
   public leaveLaneOut({ seq, lane, at }: LeaveLaneOutInput): boolean {
     const current = this.currentStep();
+    const merge = this.stepAt(seq);
+    const conflict = this.unresolvedConflict();
     if (
-      current?.parentSeq !== seq ||
-      !current.isHeld() ||
-      this.resolvedLaneOf(current) !== lane ||
-      this.isOver()
+      current === null ||
+      merge === null ||
+      conflict?.seq !== seq ||
+      conflict.lane !== lane ||
+      !conflict.leavable
     ) {
       return false;
     }
     this.ends({ current, status: "canceled", at });
-    this.stepAt(seq)?.becomes("running", at);
+    if ((merge.merge?.failure ?? null) === null) {
+      merge.becomes("running", at);
+    } else {
+      merge.mergeReopens(at);
+    }
     this.settles("running", at);
     return true;
+  }
+
+  public unresolvedConflict(): UnresolvedConflict | null {
+    const play = this.currentPlay();
+    if (
+      play === null ||
+      play.isIn("success") ||
+      this.isOver() ||
+      this.path().snapshotStep(play.seq)?.kind !== "merge"
+    ) {
+      return null;
+    }
+    const lane =
+      this.props.steps
+        .findLast(
+          (one) =>
+            one.parentSeq === null &&
+            one.stepId === play.stepId &&
+            one.mergedLanes() !== null,
+        )
+        ?.mergedLanes()
+        ?.inConflict() ?? null;
+    return lane === null
+      ? null
+      : { seq: play.seq, lane, leavable: this.isLeavable(lane) };
+  }
+
+  private isLeavable(lane: string): boolean {
+    const current = this.currentStep();
+    return (
+      current !== null &&
+      this.standsStill() &&
+      !current.isIn("canceled") &&
+      this.resolvedLaneOf(current) === lane
+    );
+  }
+
+  private isResolvedBy(seq: number, current: StepRunEntity | null): boolean {
+    return current?.parentSeq === seq && current.resolveTarget() !== null;
   }
 
   private resolvedLaneOf(step: StepRunEntity): string | null {
@@ -773,7 +824,8 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
 
   public stopAt(seq: number): RouteStop | null {
     const stop = this.path().stop();
-    if (this.currentStep()?.seq === seq) {
+    const current = this.currentStep();
+    if (current?.seq === seq || this.isResolvedBy(seq, current)) {
       return stop;
     }
     const step = this.stepAt(seq);
@@ -865,7 +917,9 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
         : (lanes.find((lane) => lane.seq === seq) ?? null);
     }
     const current = this.currentStep();
-    return current?.seq === seq ? current : null;
+    return current?.seq === seq || this.isResolvedBy(seq, current)
+      ? current
+      : null;
   }
 
   private laneLimitAt(step: StepRunEntity): string | null {
@@ -1655,9 +1709,9 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     if (lanes !== null) {
       return lanes[0] ?? null;
     }
-    const current = this.currentStep();
+    const current = this.laneOrCurrentAt(seq);
     if (
-      current?.seq !== seq ||
+      current === null ||
       !this.standsStill() ||
       this.path().skippedFor(seq).length > 0
     ) {
@@ -1832,6 +1886,12 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
 
   public skip({ seq, to = null, nextSessionId, at }: SkipInput): GoneOn | null {
     const current = this.laneOrCurrentAt(seq);
+    if (current !== null && this.unresolvedConflict() !== null) {
+      throw new FlowStepInConflictException(
+        "a merge step is not skipped while a lane's conflict is not resolved",
+        { metadata: { runId: this.id, seq } },
+      );
+    }
     if (current === null || !this.isSkippable()) {
       return null;
     }
@@ -1868,7 +1928,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
 
   public skipTargetsAt(seq: number): SkipTarget[] | null {
     const current = this.laneOrCurrentAt(seq);
-    if (current === null) {
+    if (current === null || this.unresolvedConflict() !== null) {
       return null;
     }
     if (!this.isSkippable()) {

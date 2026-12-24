@@ -6,6 +6,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useContinueStep, useSkipStep } from "~/api/flow.mutations";
 import { Banner } from "~/components/ui/banner";
 import { useRerunAction } from "~/features/task-work/hooks/use-rerun-action";
+import { useLeaveOut } from "~/hooks/use-leave-out";
 import { formatCount, formatNames } from "~/lib/format";
 import { messageText } from "~/lib/message-text";
 import { notifyFailure } from "~/lib/notify";
@@ -20,6 +21,12 @@ function skipLabel({ to, stepIndex, answers }: SkipTarget): string {
 function retryText(
   run: FlowRun,
 ): Pick<React.ComponentProps<typeof Banner>, "fit" | "note" | "detail"> {
+  if (run.conflict !== null) {
+    return {
+      fit: "wrap",
+      note: messageText("FLOW_STEP.IN_CONFLICT", { lane: run.conflict.lane }),
+    };
+  }
   if (run.stop?.kind === "failed") {
     return {};
   }
@@ -108,6 +115,8 @@ export function StoppedStepBanner({
       void navigate(stepLink(taskId, target));
     }
   };
+  const { leaving, leaveOut } = useLeaveOut();
+  const { runId, conflict } = run;
   const step = formatCount(run.stepIndex + 1);
   const targets = run.skipTo ?? [];
   const skipTo = (to: string | null) => {
@@ -146,7 +155,19 @@ export function StoppedStepBanner({
       );
     },
   };
-  if (asked) {
+  const leaveOutActions =
+    conflict?.leavable === true
+      ? [
+          {
+            label: `Leave ${conflict.lane} out`,
+            busy: leaving,
+            onClick: () => {
+              leaveOut({ runId, seq: conflict.seq, lane: conflict.lane });
+            },
+          },
+        ]
+      : [];
+  if (asked && conflict === null) {
     return (
       <SkipQuestion
         step={step}
@@ -174,7 +195,8 @@ export function StoppedStepBanner({
         actions={[
           ...(run.continues ? [continueAction] : []),
           { ...rerunAction, label: "Retry" },
-          ...(run.skipTo === null ? [] : [skipAction]),
+          ...leaveOutActions,
+          ...(run.skipTo === null || conflict !== null ? [] : [skipAction]),
         ]}
       />
     );

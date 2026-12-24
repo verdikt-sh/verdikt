@@ -1,3 +1,4 @@
+import { ORPCError } from "@orpc/client";
 import type {
   FlowRun,
   FlowRunStepRead,
@@ -131,6 +132,14 @@ const host = vi.hoisted(() => ({
         seq: number;
       }) => Promise<{ target: StepTarget | null }>
     >(),
+  leaveLaneOut:
+    vi.fn<
+      (input: {
+        runId: string;
+        seq: number;
+        lane: string;
+      }) => Promise<{ handled: boolean }>
+    >(),
   restartRun:
     vi.fn<
       (input: {
@@ -186,6 +195,7 @@ vi.mock("~/lib/host", async () => {
         approveStep: host.approveStep,
         rejectStep: host.rejectStep,
         skipStep: host.skipStep,
+        leaveLaneOut: host.leaveLaneOut,
         restartRun: host.restartRun,
         pauseRun: host.pauseRun,
         resumeRun: host.resumeRun,
@@ -274,6 +284,7 @@ function runAt({
     skipTo: [],
     reruns: [],
     stop: null,
+    conflict: null,
     suspension: null,
     answer: null,
     paused: false,
@@ -299,6 +310,7 @@ beforeEach(() => {
   host.approveStep.mockReset();
   host.rejectStep.mockReset();
   host.skipStep.mockReset();
+  host.leaveLaneOut.mockReset();
   host.restartRun.mockReset();
   host.pauseRun.mockReset();
   host.resumeRun.mockReset();
@@ -648,6 +660,7 @@ function argsRun(): FlowRun {
     skipTo: [],
     reruns: [],
     stop: null,
+    conflict: null,
     suspension: null,
     answer: null,
     paused: false,
@@ -754,6 +767,7 @@ function scriptRun(next: StepTarget | null): FlowRun {
     skipTo: [],
     reruns: [],
     stop: null,
+    conflict: null,
     suspension: null,
     answer: null,
     paused: false,
@@ -2026,6 +2040,99 @@ it("says on a failed variant, which has no Retry of its own, that Retry on an in
   expect(
     screen.queryByRole("button", { name: "Skip" }),
   ).not.toBeInTheDocument();
+});
+
+it.each<[string, Partial<FlowRun>]>([
+  ["interrupted", { status: "interrupted" }],
+  ["failed", { stop: { kind: "failed" } }],
+])(
+  "offers Retry and Leave out, never Skip, on an %s merge with a conflict to resolve",
+  async (_, over) => {
+    host.runStep.mockResolvedValue({
+      run: heldScriptRun({
+        ...over,
+        conflict: { seq: 4, lane: "docs", leavable: true },
+      }),
+      seq: 5,
+      taskId: TASK_ID,
+    });
+    host.leaveLaneOut.mockResolvedValue({ handled: true });
+    renderStrip({ kind: "step", runId: "run-1", seq: 5 });
+
+    const banner = await screen.findByRole("alert");
+    expect(banner).toHaveTextContent(
+      "The conflict of docs is still in the task's files",
+    );
+    expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Skip" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Leave docs out" }));
+
+    await vi.waitFor(() => {
+      expect(host.leaveLaneOut).toHaveBeenCalledExactlyOnceWith({
+        runId: "run-1",
+        seq: 4,
+        lane: "docs",
+      });
+    });
+  },
+);
+
+it("offers Continue beside Retry and Leave out on a resolve session cut off by a restart of the app", async () => {
+  host.runStep.mockResolvedValue({
+    run: heldScriptRun({
+      status: "interrupted",
+      continues: true,
+      skipTo: null,
+      conflict: { seq: 4, lane: "docs", leavable: true },
+    }),
+    seq: 5,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 5 });
+
+  const banner = await screen.findByRole("alert");
+  expect(
+    within(banner)
+      .getAllByRole("button")
+      .map((button) => button.textContent),
+  ).toEqual(["Continue", "Retry", "Leave docs out"]);
+});
+
+it("offers only Retry while git failed to leave the part out", async () => {
+  host.runStep.mockResolvedValue({
+    run: heldScriptRun({
+      stop: { kind: "failed" },
+      conflict: { seq: 4, lane: "docs", leavable: false },
+    }),
+    seq: 5,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 5 });
+
+  const banner = await screen.findByRole("alert");
+  expect(
+    within(banner)
+      .getAllByRole("button")
+      .map((button) => button.textContent),
+  ).toEqual(["Retry"]);
+});
+
+it("says the way out when the host refuses to skip a conflict", async () => {
+  host.runStep.mockResolvedValue({
+    run: heldScriptRun({ stop: { kind: "failed" } }),
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  host.skipStep.mockRejectedValue(new ORPCError("FLOW.STEP_IN_CONFLICT"));
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
+
+  expect(
+    await screen.findByText("This merge still has a conflict to resolve"),
+  ).toBeVisible();
 });
 
 it("says which skipped step a step needs the outputs of, and offers only to skip it too", async () => {

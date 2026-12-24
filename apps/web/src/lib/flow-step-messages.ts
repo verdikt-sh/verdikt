@@ -47,6 +47,7 @@ export type FlowStepCode =
   | "FLOW_STEP.MERGE_MARKERS"
   | "FLOW_STEP.MERGE_AGENT_FAILED"
   | "FLOW_STEP.MERGE_DOCUMENTS"
+  | "FLOW_STEP.IN_CONFLICT"
   | "FLOW_STEP.LANE_WORKTREE_MAKING"
   | "FLOW_STEP.LANE_WORKTREE_REMOVED"
   | "FLOW_STEP.SUB_FLOW"
@@ -172,6 +173,9 @@ export const FLOW_STEP_MESSAGES = {
   },
   "FLOW_STEP.MERGE_DOCUMENTS": {
     text: "The parts were merged into the task's files, but some of their documents could not be brought back. Every lane keeps its worktree.",
+  },
+  "FLOW_STEP.IN_CONFLICT": {
+    text: "The conflict of {lane} is still in the task's files, so this step cannot be skipped.",
   },
   "FLOW_STEP.LANE_WORKTREE_MAKING": {
     text: "Its own worktree is being made",

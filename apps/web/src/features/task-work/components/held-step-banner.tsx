@@ -20,7 +20,11 @@ import { useResumeFlow } from "~/hooks/use-resume-flow";
 import { formatCount, formatNames } from "~/lib/format";
 import { messageText } from "~/lib/message-text";
 import { notifyFailure } from "~/lib/notify";
-import { retriedWithOthers, skipOffered } from "~/lib/run-control";
+import {
+  retriedWithOthers,
+  retryOffered,
+  skipOffered,
+} from "~/lib/run-control";
 import { stepLink } from "~/lib/step-link";
 
 export function HeldStepBanner({
@@ -41,7 +45,7 @@ export function HeldStepBanner({
     }
   };
   const step = formatCount(run.stepIndex + 1);
-  if (skipOffered(run)) {
+  if (retryOffered(run) || skipOffered(run)) {
     return <StoppedStepBanner key={run.seq} taskId={taskId} run={run} />;
   }
   if (run.paused) {

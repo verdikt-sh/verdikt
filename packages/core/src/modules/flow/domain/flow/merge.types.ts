@@ -86,6 +86,12 @@ export interface LaneMerge {
   hunks: number;
 }
 
+export interface UnresolvedConflict {
+  seq: number;
+  lane: string;
+  leavable: boolean;
+}
+
 export type ResolveTarget =
   | { kind: "resolve"; lane: string; paths: string[]; hunks: number }
   | { kind: "review" };

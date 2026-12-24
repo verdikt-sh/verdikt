@@ -52,5 +52,12 @@ export class StepAttemptsVO extends ValueObject<StepAttemptsProps> {
     };
   }
 
+  public mergeToken(reopened: number): string | null {
+    const { attempt } = this.props;
+    return attempt === 0 && reopened === 0
+      ? null
+      : `${String(attempt)}-${String(reopened)}`;
+  }
+
   protected validate(): void {}
 }

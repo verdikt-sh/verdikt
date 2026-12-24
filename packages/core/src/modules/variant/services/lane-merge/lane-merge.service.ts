@@ -291,7 +291,6 @@ export class LaneMergeService implements IEventHandler<
         lane,
       });
       if (merge.kind === "conflict") {
-        await this.written(root, { from: now, to: next });
         const hunks = await this.hunksOf(root, {
           commit: next,
           paths: merge.paths,
@@ -303,7 +302,18 @@ export class LaneMergeService implements IEventHandler<
           hunks,
           before: commit,
         });
-        return { checked, commit: null, failure: null };
+        const failure = await this.written(root, { from: now, to: next }).then(
+          () => null,
+          (error: unknown) => {
+            this.logger.warn("the conflict of a lane may be half written", {
+              runId: props.runId,
+              lane,
+              err: error,
+            });
+            return "git" as const;
+          },
+        );
+        return { checked, commit: null, failure };
       }
       checked.push({ lane, outcome: "merged", conflict: null });
       commit = next;

@@ -754,6 +754,7 @@ const WAITING_FLOW: FlowRun = {
   skipTo: [],
   reruns: [],
   stop: { kind: "failed" },
+  conflict: null,
   suspension: null,
   answer: null,
   paused: false,
