@@ -236,6 +236,10 @@ export class TaskService implements OnApplicationBootstrap {
     return this.organisations.returnToPersonal(input);
   }
 
+  public sharedOwnerOf(taskId: string): Promise<TaskOwnership | null> {
+    return this.organisations.sharedOwnerOf(taskId);
+  }
+
   public flowConversationOwners(): Promise<OwnedTask[]> {
     return this.organisations.flowConversationOwners();
   }

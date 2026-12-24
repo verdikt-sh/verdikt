@@ -11,6 +11,7 @@ import {
   type TaskReturn,
 } from "@repo/core/modules/task/database/task/task.repository.port";
 import { TaskMovedToOrganisationEvent } from "@repo/core/modules/task/domain/task/task-moved-to-organisation.event";
+import { TaskReturnedToPersonalEvent } from "@repo/core/modules/task/domain/task/task-returned-to-personal.event";
 import type { TaskOwnership } from "@repo/core/modules/task/domain/task/task.aggregate";
 import { OrganisationNotConnectedException } from "@repo/core/modules/task/domain/task/task.exceptions";
 
@@ -38,6 +39,11 @@ export class TaskOrganisationService {
     taskId,
     orgId,
   }: TaskOrganisationMoveInput): Promise<void> {
+    if ((await this.flows.conversationOf(taskId)) !== null) {
+      throw new ArgumentInvalidException(
+        "a flow conversation stays in Personal",
+      );
+    }
     const [connection, identities] = await Promise.all([
       this.server.connection(orgId),
       this.preferences.get("organisationIdentities"),
@@ -62,8 +68,23 @@ export class TaskOrganisationService {
     this.events.publish(new TaskMovedToOrganisationEvent(task.id, from, to));
   }
 
-  public returnToPersonal(input: TaskReturn): Promise<void> {
-    return this.tasks.returnToPersonal(input);
+  public async returnToPersonal(input: TaskReturn): Promise<void> {
+    await this.tasks.returnToPersonal(input);
+    this.events.publishAll(
+      (input.taskIds ?? []).map(
+        (taskId) => new TaskReturnedToPersonalEvent(taskId, input.orgId),
+      ),
+    );
+  }
+
+  public async sharedOwnerOf(taskId: string): Promise<TaskOwnership | null> {
+    const [task, conversation] = await Promise.all([
+      this.tasks.getById(taskId),
+      this.flows.conversationOf(taskId),
+    ]);
+    return task === null || conversation !== null
+      ? null
+      : { orgId: task.orgId, owner: task.owner };
   }
 
   public async flowConversationOwners(): Promise<OwnedTask[]> {

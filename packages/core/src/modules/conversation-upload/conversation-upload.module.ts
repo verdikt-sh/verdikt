@@ -11,6 +11,7 @@ import { ConversationUploadRepository } from "@repo/core/modules/conversation-up
 import { CONVERSATION_UPLOAD_REPOSITORY } from "@repo/core/modules/conversation-upload/database/conversation-upload/conversation-upload.repository.port";
 import { ConversationChunkDomainService } from "@repo/core/modules/conversation-upload/domain/services/conversation-chunk/conversation-chunk.domain-service";
 import { ConversationFollowDomainService } from "@repo/core/modules/conversation-upload/domain/services/conversation-follow/conversation-follow.domain-service";
+import { ChunkDeliveryService } from "@repo/core/modules/conversation-upload/services/chunk-delivery/chunk-delivery.service";
 import { ConversationBeginningService } from "@repo/core/modules/conversation-upload/services/conversation-beginning/conversation-beginning.service";
 import { ConversationUploadService } from "@repo/core/modules/conversation-upload/services/conversation-upload/conversation-upload.service";
 import { MaskedChunkService } from "@repo/core/modules/conversation-upload/services/masked-chunk/masked-chunk.service";
@@ -39,6 +40,7 @@ import { CoreTaskModule } from "@repo/core/modules/task/task.module";
     ConversationChunkDomainService,
     ConversationBeginningService,
     MaskedChunkService,
+    ChunkDeliveryService,
     ConversationUploadService,
   ],
 })
