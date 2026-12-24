@@ -3,7 +3,12 @@ import { useNavigate } from "@tanstack/react-router";
 import { Info, Pause, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
-import { useEnterOutput, useOneMoreRound } from "~/api/flow.mutations";
+import {
+  useEnterOutput,
+  useOneMoreRound,
+  useRunPausing,
+  useRunResuming,
+} from "~/api/flow.mutations";
 import { Banner, bannerVariants } from "~/components/ui/banner";
 import { Button } from "~/components/ui/button";
 import { InlineCode } from "~/components/ui/inline-code";
@@ -142,6 +147,8 @@ export function HeldStepBanner({
 
 function PausedBanner({ taskId, run }: { taskId: string; run: FlowRun }) {
   const resumeFlow = useResumeFlow(taskId);
+  const pausing = useRunPausing(run.runId);
+  const resuming = useRunResuming(run.runId);
   return (
     <Banner
       tone="muted"
@@ -153,7 +160,8 @@ function PausedBanner({ taskId, run }: { taskId: string; run: FlowRun }) {
       actions={[
         {
           label: "Resume",
-          busy: resumeFlow.resuming,
+          busy: resuming,
+          disabled: pausing,
           onClick: () => {
             resumeFlow.resume(run.runId);
           },

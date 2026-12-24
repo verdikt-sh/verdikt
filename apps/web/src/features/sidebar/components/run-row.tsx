@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRightLeft, ChevronRight } from "lucide-react";
 
+import { useRunPausing } from "~/api/flow.mutations";
 import { RunGlyph } from "~/components/run-glyph";
 import {
   AttentionMarks,
@@ -22,7 +23,8 @@ type RunRowProps = {
 
 export function RunRow({ row, selected, menu, drop }: RunRowProps) {
   const name = `/${row.run.flowName}`;
-  const look = runLook(row.run);
+  const pausing = useRunPausing(row.run.runId);
+  const look = runLook(pausing ? { ...row.run, paused: true } : row.run);
   const place = stopOffered(row.run)
     ? stepPlace(row.run.stepIndex, row.run.stepCount)
     : look.label.toLowerCase();

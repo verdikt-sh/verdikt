@@ -310,6 +310,7 @@ function firstTaskWith(...sessions: ReturnType<typeof session>[]) {
 
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(196);
   host.taskRuns.mockReset();
   host.taskRuns.mockResolvedValue({ runs: [] });
   host.workflowPhases.mockReset();
@@ -1780,6 +1781,24 @@ it("archives a conversation from its row, and says where it went", async () => {
   expect(
     await screen.findByText("/ship · add a judge step · find it in Archived"),
   ).toBeInTheDocument();
+});
+
+it("mounts only the flow conversations it shows, and the open one", async () => {
+  const [first] = [conversation()];
+  host.list.mockResolvedValue({
+    tasks: [],
+    flowConversations: Array.from({ length: 300 }, (_, index) => ({
+      ...first,
+      task: { ...first.task, id: `talk-${String(index)}` },
+    })),
+  });
+  renderSidebar();
+
+  const section = await screen.findByRole("region", {
+    name: "Flow conversations",
+  });
+  expect(within(section).getByText("300")).toBeInTheDocument();
+  expect(within(section).getAllByRole("link").length).toBeLessThan(60);
 });
 
 it("shows no section without a flow conversation", async () => {

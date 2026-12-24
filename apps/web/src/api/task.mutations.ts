@@ -14,6 +14,7 @@ import type { ChangeFlowInput, NewFlowInput } from "@repo/sdk/task";
 import {
   type QueryClient,
   useMutation,
+  useMutationState,
   useQueryClient,
 } from "@tanstack/react-query";
 
@@ -269,13 +270,13 @@ export function useRetryWorktree() {
   });
 }
 
-function restoresTask(variables: unknown, taskId: string): boolean {
-  return (
-    typeof variables === "object" &&
+function taskIdOf(variables: unknown): string | null {
+  return typeof variables === "object" &&
     variables !== null &&
     "taskId" in variables &&
-    variables.taskId === taskId
-  );
+    typeof variables.taskId === "string"
+    ? variables.taskId
+    : null;
 }
 
 export function useTaskRestoring(): (taskId: string) => boolean {
@@ -285,10 +286,20 @@ export function useTaskRestoring(): (taskId: string) => boolean {
       .map((mutationKey) =>
         queryClient.isMutating({
           mutationKey,
-          predicate: ({ state }) => restoresTask(state.variables, taskId),
+          predicate: ({ state }) => taskIdOf(state.variables) === taskId,
         }),
       )
       .some((count) => count > 0);
+}
+
+export function useTasksBeingRestored(): readonly string[] {
+  return useMutationState({
+    filters: {
+      mutationKey: orpc.task.restore.mutationKey(),
+      status: "pending",
+    },
+    select: ({ state }) => taskIdOf(state.variables),
+  }).filter((id) => id !== null);
 }
 
 export function useRestoreSettled() {

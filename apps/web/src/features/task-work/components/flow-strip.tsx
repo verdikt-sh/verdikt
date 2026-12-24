@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Ellipsis, Lock, Workflow } from "lucide-react";
 import { useState } from "react";
 
+import { useRunPausing } from "~/api/flow.mutations";
 import { useFlowRunAt, useTaskRuns } from "~/api/flow.queries";
 import { StopRunDialog } from "~/components/app-shell/stop-run-dialog";
 import { FlowEntryItems } from "~/components/flow-entry-items";
@@ -76,6 +77,15 @@ type FlowStripProps = {
 
 const RUNS_AS_YOU = "Runs as you, with the network. Trust is its permission.";
 
+function useShownRun(target: StepTarget): ReturnType<typeof useFlowRunAt> {
+  const { run, next } = useFlowRunAt(target);
+  const pausing = useRunPausing(run?.runId ?? "");
+  return {
+    run: run !== null && pausing ? { ...run, paused: true } : run,
+    next,
+  };
+}
+
 export function FlowStrip({
   taskId,
   target,
@@ -83,7 +93,7 @@ export function FlowStrip({
   attempt = null,
   phase,
 }: FlowStripProps) {
-  const { run, next } = useFlowRunAt(target);
+  const { run, next } = useShownRun(target);
   const { advancing, advance } = useAdvanceFlow();
   const navigate = useNavigate();
   const runs = useTaskRuns([taskId]);
@@ -155,7 +165,13 @@ export function FlowStrip({
         />
       </section>
       {earlier ? null : <AnsweredStep run={run} />}
-      {earlier ? null : <HeldStepBanner taskId={taskId} run={run} />}
+      {earlier ? null : (
+        <HeldStepBanner
+          key={`${run.runId}:${String(run.seq)}`}
+          taskId={taskId}
+          run={run}
+        />
+      )}
       {earlier || run.parent === null || !isOver(run.status) ? null : (
         <EndedSubFlowBanner taskId={taskId} parent={run.parent} />
       )}
@@ -187,6 +203,7 @@ function FlowRunMenu({
   const restartFrom = useRestartFrom(taskId);
   const [stopping, setStopping] = useState(false);
   const pause = usePauseFlow();
+  const pausing = useRunPausing(run.runId);
   const resumeFlow = useResumeFlow(taskId);
   const played = restartOffered(run.status) ? playedSteps(run) : [];
   const [again, setAgain] = useState<"ab" | "modified" | null>(null);
@@ -221,7 +238,7 @@ function FlowRunMenu({
               Pause flow
             </DropdownMenuItem>
           ) : null}
-          {resumeOffered(run) ? (
+          {resumeOffered(run) && !pausing ? (
             <DropdownMenuItem
               onSelect={() => {
                 resumeFlow.resume(run.runId);

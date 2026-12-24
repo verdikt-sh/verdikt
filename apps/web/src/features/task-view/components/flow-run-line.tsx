@@ -4,6 +4,7 @@ import { ChevronRight, Workflow } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useState } from "react";
 
 import { useCommentAuthor } from "~/api/comment.queries";
+import { useRunResuming } from "~/api/flow.mutations";
 import { useStepsOfRun } from "~/api/flow.queries";
 import { useScriptRuns } from "~/api/script.queries";
 import { LoadingIndicator } from "~/components/loading-indicator";
@@ -245,11 +246,12 @@ function useFlowView(taskId: string) {
 
 function ResumeButton({ taskId, runId }: { taskId: string; runId: string }) {
   const resumeFlow = useResumeFlow(taskId);
+  const resuming = useRunResuming(runId);
   return (
     <Button
       variant="outline"
       size="sm"
-      disabled={resumeFlow.resuming}
+      disabled={resuming}
       onClick={() => {
         resumeFlow.resume(runId);
       }}

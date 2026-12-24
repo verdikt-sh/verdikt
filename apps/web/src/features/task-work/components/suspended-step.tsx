@@ -83,6 +83,7 @@ export function SuspendedStep({
     />
   ) : (
     <ApprovalCard
+      key={`${run.runId}:${String(run.seq)}`}
       taskId={taskId}
       runId={run.runId}
       seq={run.seq}
