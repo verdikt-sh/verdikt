@@ -125,6 +125,11 @@ steps:
     on_fail: { goto: build, max: 1 }
 `;
 
+const LONG_LOOPED = LOOPED.replaceAll(
+  /(quick|id): test$/gmu,
+  "$1: check-it-all",
+);
+
 const BUILD = `#!/bin/sh
 echo "building"
 "$VERDIKT_COMMAND" output outcome=quick
@@ -173,6 +178,12 @@ const NOTIFIED = CHOSEN.replace(
 
 const BUILD_WAY = `#!/bin/sh
 "$VERDIKT_COMMAND" output note=built
+`;
+
+const LONG_NAME = "a-file-of-the-build-with-a-name-longer-than-the-card.txt";
+
+const LONG_NAMES = `${BUILD_WAY}echo built > "${LONG_NAME}"
+echo built > "another-${LONG_NAME}"
 `;
 
 const SHIP = `#!/bin/sh
@@ -275,11 +286,11 @@ function writePersonalPipedFlow(home: string): void {
   });
 }
 
-function writePersonalLoopedFlow(home: string): void {
+function writePersonalLoopedFlow(home: string, flow = LOOPED): void {
   const verdikt = join(home, ".verdikt");
   mkdirSync(join(verdikt, "flows"), { recursive: true });
   mkdirSync(join(verdikt, "scripts"), { recursive: true });
-  writeFileSync(join(verdikt, "flows", "looped.yaml"), LOOPED);
+  writeFileSync(join(verdikt, "flows", "looped.yaml"), flow);
   for (const [name, script] of [
     ["build.sh", BUILD],
     ["lint.sh", "#!/bin/sh\nexit 0\n"],
@@ -297,13 +308,17 @@ function writePersonalAskedFlow(home: string): void {
   writeFileSync(join(verdikt, "scripts", "greet.sh"), GREET, { mode: 0o755 });
 }
 
-function writePersonalChosenFlow(home: string, flow: string): void {
+function writePersonalChosenFlow(
+  home: string,
+  flow: string,
+  build = BUILD_WAY,
+): void {
   const verdikt = join(home, ".verdikt");
   mkdirSync(join(verdikt, "flows"), { recursive: true });
   mkdirSync(join(verdikt, "scripts"), { recursive: true });
   writeFileSync(join(verdikt, "flows", "chosen.yaml"), flow);
   for (const [name, body] of [
-    ["build-way.sh", BUILD_WAY],
+    ["build-way.sh", build],
     ["ship.sh", SHIP],
     ["answer.sh", ANSWER],
   ] as const) {
@@ -376,6 +391,24 @@ async function bottomOf(bar: Locator): Promise<number> {
   const box = await bar.boundingBox();
   if (box === null) throw new Error("The bar is not on screen");
   return box.y + box.height;
+}
+
+async function cutIn(card: Locator): Promise<string[]> {
+  return card.evaluate((element) => {
+    const { left, right } = element.getBoundingClientRect();
+    return [...element.querySelectorAll("*")]
+      .filter((child) => {
+        const box = child.getBoundingClientRect();
+        return box.width > 0 && (box.right > right || box.left < left);
+      })
+      .map((child) => child.textContent);
+  });
+}
+
+async function isWhole(label: Locator): Promise<boolean> {
+  return label.evaluate(
+    (element) => element.scrollWidth <= element.clientWidth,
+  );
 }
 
 async function focusTerminal(page: Page): Promise<void> {
@@ -688,6 +721,39 @@ test("a version 2 flow follows the answer of a step past the step it skips, goes
   });
 });
 
+test("the flow strip keeps the round and the whole name of the next step at every width, and gives up the place of the step first", async () => {
+  const platform = repoWithSkills();
+  scratch.push(platform);
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+    writePersonalLoopedFlow(await homeOf(app), LONG_LOOPED);
+    await prompt(page).fill(`/looped ${ARGUMENT}`);
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await stepSessionRow(page, /^build · 1/u)
+      .getByRole("link")
+      .click();
+
+    const next = flowStrip(page).getByRole("link", {
+      name: "Open step 3: check-it-all",
+    });
+    const round = flowStrip(page).getByRole("button", { name: /^Run 1/u });
+    const place = flowStrip(page).getByRole("button", { name: "Step 1 of 3" });
+    await expect(place).toBeInViewport({ ratio: 1 });
+    for (const width of [1000, 900, 800, 720]) {
+      await page.setViewportSize({ width, height: 600 });
+      for (const label of [next, round]) {
+        await expect(label).toBeInViewport({ ratio: 1 });
+        await expect
+          .poll(() => isWhole(label.locator("span").first()))
+          .toBe(true);
+      }
+    }
+    await expect(place).not.toBeInViewport();
+  });
+});
+
 test("an ask: step suspends the run until its question is answered in the banner, and a confirm: true step after it runs, with the answer on its stdin, only once approved", async () => {
   const platform = repoWithSkills();
   scratch.push(platform);
@@ -768,6 +834,31 @@ test("a notify: script answers a choose: step with the agent command, and the ru
     await expect(stepArea(page)).toContainText("shipped");
     await expect(stepArea(page)).toContainText('"outcome":"fancy"');
     await expect(choiceCard(page)).toBeHidden();
+  });
+});
+
+test("the choice card shows the long file names of its variants whole while the changes of one are open beside it, at every width", async () => {
+  const platform = repoWithSkills();
+  scratch.push(platform);
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+    writePersonalChosenFlow(await homeOf(app), CHOSEN, LONG_NAMES);
+    await prompt(page).fill(`/chosen ${ARGUMENT}`);
+    await page.keyboard.press("ControlOrMeta+Enter");
+
+    await expect(choiceCard(page)).toContainText(LONG_NAME);
+    await choiceCard(page)
+      .getByRole("button", { name: "Changes of plain" })
+      .click();
+    await expect(
+      taskPanel(page).getByRole("region", { name: "Changed files" }),
+    ).toContainText(LONG_NAME);
+    for (const width of [1100, 1280, 1500]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect.poll(() => cutIn(choiceCard(page))).toEqual([]);
+    }
   });
 });
 

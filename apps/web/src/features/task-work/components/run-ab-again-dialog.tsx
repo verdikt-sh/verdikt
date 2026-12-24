@@ -118,7 +118,7 @@ export function RunAbAgainDialog({
           />
         )}
         {ab === null ? (
-          <DialogFooter className="mt-0">
+          <DialogFooter>
             <DialogClose asChild>
               <Button ref={cancel} variant="ghost" size="sm">
                 Cancel
@@ -225,7 +225,7 @@ function AbForm({
           )}
         </div>
       </DialogBody>
-      <DialogFooter className="mt-0">
+      <DialogFooter>
         <DialogClose asChild>
           <Button ref={cancel} variant="ghost" size="sm">
             Cancel

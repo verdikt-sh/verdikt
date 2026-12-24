@@ -52,7 +52,7 @@ export function RoundsMenu({
         <Button
           variant="ghost-muted"
           size="xs"
-          className="group/rounds min-w-16 shrink-9999"
+          className="group/rounds min-w-16 shrink"
         >
           <span className="truncate">{rounds.title}</span>
           <ChevronDown

@@ -240,8 +240,8 @@ function AnswerField({
   const id = useId();
   return (
     <Field>
-      <FieldLabel htmlFor={id}>
-        <span className="text-muted-foreground">{shownLabelOf(field)}</span>
+      <FieldLabel htmlFor={id} tone="muted">
+        {shownLabelOf(field)}
       </FieldLabel>
       {field.type === "choice" ? (
         <Select value={value} onValueChange={onChange}>
@@ -357,7 +357,7 @@ function ApprovalCard({
           role="region"
           aria-label="What runs"
           tabIndex={0}
-          className="px-3 py-2.5 font-mono text-command wrap-anywhere whitespace-pre-wrap"
+          className="px-3 py-2.5 font-mono wrap-anywhere whitespace-pre-wrap"
         >
           {approval.payload}
         </pre>

@@ -433,7 +433,7 @@ it("nests the variants of a step under its line, and opens a variant that was no
   });
 });
 
-it("folds a flow with its chevron alone, and opens the task on its name, with a click or Enter", async () => {
+it("folds a flow with its chevron alone, and opens the task and unfolds its steps on its name", async () => {
   withRoomForRows();
   const { onRunOpen, onMenu, tree } = await renderTree(null, [subFlowRun()]);
   fireEvent.keyDown(tree, { key: "ArrowDown" });
@@ -452,6 +452,9 @@ it("folds a flow with its chevron alone, and opens the task on its name, with a 
     "href",
     `/tasks/${FIRST}?rename=false&graph=true&run=${subFlowRun().runId}`,
   );
+  fireEvent.click(chevron);
+  fireEvent.click(name);
+  expect(flow).toHaveAttribute("aria-expanded", "true");
   fireEvent.click(name);
   expect(flow).toHaveAttribute("aria-expanded", "true");
   fireEvent.keyDown(tree, { key: "Enter" });

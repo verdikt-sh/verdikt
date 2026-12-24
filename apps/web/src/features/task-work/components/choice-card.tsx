@@ -187,6 +187,7 @@ export function ChoiceCard({
           aria-label="Variants"
           value={picked ?? ""}
           onValueChange={setPicked}
+          className="grid-cols-1"
         >
           {choice.variants.map((variant, index) => (
             <VariantRow
@@ -271,7 +272,7 @@ function VariantRow({
         className="mt-0.5"
       />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="flex flex-wrap items-center gap-2">
+        <span className="flex flex-wrap items-center gap-x-2">
           {colour === null ? null : <VariantDot colour={colour} />}
           <Label htmlFor={id}>{name}</Label>
           <span className="text-muted-foreground">
@@ -314,7 +315,9 @@ function VariantRow({
           </span>
         ))}
         {filesLine === null ? null : (
-          <span className="truncate text-muted-foreground">{filesLine}</span>
+          <span className="wrap-anywhere text-muted-foreground">
+            {filesLine}
+          </span>
         )}
       </span>
     </div>

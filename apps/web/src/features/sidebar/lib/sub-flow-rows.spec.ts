@@ -571,6 +571,18 @@ describe("a step that needs you deep in a run", () => {
     expect(row).toMatchObject({ kind: "task", steps: { steps: 1 } });
   });
 
+  it("counts a step that stands still for want of the outputs of a skipped step", () => {
+    const [, row] = toTreeRows([flowTask], {
+      expanded: new Set(),
+      runs: [run(null, { stop: { kind: "needs", steps: ["check"] } })],
+    });
+
+    expect(row).toMatchObject({
+      kind: "task",
+      steps: { steps: 1, failed: false },
+    });
+  });
+
   it("counts on the folded run row, and on nothing once the run is open", () => {
     const folded = toTreeRows([flowTask], {
       expanded,

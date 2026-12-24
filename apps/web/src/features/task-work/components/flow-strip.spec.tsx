@@ -389,7 +389,10 @@ it("says a step goes on by itself, and still offers Next step", async () => {
 
   const strip = await screen.findByRole("region", { name: "Flow" });
   expect(strip).toHaveTextContent("Step 1 of 3");
-  expect(strip).toHaveTextContent("Goes on by itself");
+  await userEvent.hover(within(strip).getByText("Goes on by itself"));
+  expect(await screen.findByRole("tooltip")).toHaveTextContent(
+    "Goes on by itself",
+  );
   expect(
     screen.getByRole("button", { name: "Next step: /implement" }),
   ).toBeInTheDocument();

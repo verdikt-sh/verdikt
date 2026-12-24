@@ -67,6 +67,13 @@ function stoppedOn(step: SubStep, { stop, steps }: AttentionScope): boolean {
   );
 }
 
+function needsYou(step: SubStep, { stop, steps }: AttentionScope): boolean {
+  return (
+    step.status === "suspended" ||
+    (stop?.kind === "needs" && !wentPast(step, steps))
+  );
+}
+
 function summed(parts: readonly RunAttention[]): RunAttention {
   return {
     steps: parts.reduce((total, part) => total + part.steps, 0),
@@ -83,7 +90,7 @@ function stepAttention(
   const { sessions, on } = scope;
   const { target, sub } = step;
   const own: RunAttention = {
-    steps: step.status === "suspended" ? 1 : 0,
+    steps: needsYou(step, scope) ? 1 : 0,
     failed: on && stoppedOn(step, scope),
     sessions:
       target.kind === "session"

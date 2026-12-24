@@ -182,9 +182,7 @@ export function TaskTree({
       row.kind === "new-session"
     ) {
       onNavigate({ selected: row.key, expand: null, collapse: null });
-    } else if (row.kind === "run") {
-      onNavigate({ selected: row.key, expand: null, collapse: null });
-    } else if (onChevron(event.target)) {
+    } else if (row.kind === "task" && onChevron(event.target)) {
       onNavigate(toggleTask(row, { selected: active, rows }));
     } else {
       onNavigate({ selected: row.key, expand: row.key, collapse: null });
