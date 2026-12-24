@@ -194,6 +194,9 @@ export function useSessionArrival(): Arrive {
     }
     const at = { ...arrival.flow, server };
     const start = await signIn.mutateAsync(at);
+    if (shown.current?.arrival !== arrival) {
+      return;
+    }
     if (start.state === "unavailable") {
       notify("FLOW_START.SIGN_IN_UNAVAILABLE");
       return;

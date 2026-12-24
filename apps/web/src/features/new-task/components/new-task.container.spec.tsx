@@ -640,6 +640,45 @@ it("gives the prompt back when the screen is left while a server signs in", asyn
   expect(host.create).not.toHaveBeenCalled();
 });
 
+it("opens no sign-in page once the screen was left", async () => {
+  const start = Promise.withResolvers<unknown>();
+  host.prepare.mockResolvedValue({
+    refused: null,
+    missing: [],
+    secrets: [],
+    signIns: [
+      {
+        server: "linear",
+        url: "https://mcp.linear.app/mcp",
+        signedIn: false,
+      },
+    ],
+    questions: [],
+  });
+  host.signIn.mockReturnValue(start.promise);
+  const opened = vi.spyOn(window, "open").mockReturnValue(null);
+  const { prompt, leave } = await openNewTask({ flows: { flows: [CHECKED] } });
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+  fireEvent.click(launchButton());
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Sign in to linear" }),
+  );
+  await vi.waitFor(() => {
+    expect(host.signIn).toHaveBeenCalledOnce();
+  });
+
+  leave();
+  await act(async () => {
+    start.resolve({ state: "opened", url: "https://a.example" });
+    await start.promise;
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+  });
+
+  expect(opened).not.toHaveBeenCalled();
+});
+
 it("says a flow could not be launched even once the screen was left while it was sent", async () => {
   const sent = Promise.withResolvers<unknown>();
   host.prepare.mockResolvedValue({
