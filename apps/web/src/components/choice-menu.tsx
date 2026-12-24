@@ -117,10 +117,11 @@ export function ChoiceMenu<Value extends string>({
           id={id}
           variant="ghost-muted"
           size="prompt-choice"
+          className="max-w-full"
           aria-label={`${label}: ${current?.label ?? placeholder}`}
         >
           {icon}
-          <span className="text-foreground">
+          <span className="truncate text-foreground">
             {current?.label ?? placeholder}
           </span>
           <ChevronDown

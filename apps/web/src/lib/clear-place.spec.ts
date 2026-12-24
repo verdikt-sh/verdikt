@@ -11,7 +11,7 @@ import {
 const AREA = { left: 0, top: 52, right: 1000, bottom: 800 };
 const SIZE = { width: 356, height: 60 };
 
-type Asked = { corner: Corner; from: Place; sizes: readonly Size[] };
+type Asked = { corner: Corner; from: Place; unfolded: Size };
 
 type Drawn = { left: number; top: number; width: number };
 
@@ -24,10 +24,17 @@ function placeAmong(
   {
     corner = "top-right",
     from = AT_CORNER,
-    sizes = [SIZE],
+    unfolded = SIZE,
   }: Partial<Asked> = {},
 ) {
-  return clearPlace({ sizes, corner, area: AREA, actions, from });
+  return clearPlace({
+    unfolded,
+    folded: SIZE,
+    corner,
+    area: AREA,
+    actions,
+    from,
+  });
 }
 
 it("stays in its corner while no action is there", () => {
@@ -88,17 +95,17 @@ it("comes back into a window made smaller than its place", () => {
 });
 
 it("takes the room a hovered stack needs when there is some, else the room of the folded one", () => {
-  const sizes = [{ width: 356, height: 196 }, SIZE];
+  const unfolded = { width: 356, height: 196 };
   const below = box({ left: 700, top: 200, width: 300 });
 
-  expect(AREA.top + placeAmong([below], { sizes }).y).toBeGreaterThanOrEqual(
+  expect(AREA.top + placeAmong([below], { unfolded }).y).toBeGreaterThanOrEqual(
     228,
   );
 
   const rows = Array.from({ length: 8 }, (_, row) =>
     box({ left: 0, top: 130 + row * 90, width: 1000 }),
   );
-  expect(placeAmong(rows, { sizes })).toEqual(AT_CORNER);
+  expect(placeAmong(rows, { unfolded })).toEqual(AT_CORNER);
 });
 
 it("covers a link rather than a button when it must cover something", () => {
@@ -114,4 +121,14 @@ it("leaves room for the Dismiss button that sticks out of its corner", () => {
   const row = box({ left: 0, top: 100, width: 1000 });
 
   expect(AREA.top + placeAmong([row]).y).toBeGreaterThanOrEqual(138);
+});
+
+it("covers the least once unfolded when only the folded stack finds a clear place", () => {
+  const unfolded = { width: 356, height: 196 };
+  const rows = [
+    { ...box({ left: 0, top: 144, width: 1000 }), bottom: 500, cost: 100 },
+    { ...box({ left: 0, top: 600, width: 1000 }), bottom: 800, cost: 1 },
+  ];
+
+  expect(AREA.top + placeAmong(rows, { unfolded }).y).toBe(520);
 });

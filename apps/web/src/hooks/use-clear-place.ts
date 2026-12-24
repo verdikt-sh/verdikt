@@ -7,7 +7,7 @@ import {
   clearPlace,
   type Corner,
   type Place,
-  type Size,
+  type Sizes,
 } from "~/lib/clear-place";
 
 const LOOK_AGAIN_MS = 250;
@@ -24,7 +24,7 @@ const CONTROL_COST = 100;
 const ACTIONS =
   'a[href], button, input, textarea, select, [contenteditable="true"], [role="button"], [role="tab"], [role="option"], [role="menuitem"], [role="treeitem"], [role="combobox"]';
 
-type Notice = { element: Element; sizes: readonly Size[]; held: boolean };
+type Notice = { element: Element; sizes: Sizes; held: boolean };
 
 type Asked = {
   shown: boolean;
@@ -97,7 +97,7 @@ export function useClearPlace({ shown, corner, edge, read }: Asked): Place {
       }
       seen = sight;
       const next = clearPlace({
-        sizes,
+        ...sizes,
         corner,
         area,
         actions,

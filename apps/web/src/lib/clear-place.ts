@@ -8,15 +8,16 @@ export type Corner = "top-right" | "bottom-right";
 
 export type Place = { x: number; y: number };
 
-type Asked = {
-  sizes: readonly Size[];
+export type Sizes = { unfolded: Size; folded: Size };
+
+type Asked = Sizes & {
   corner: Corner;
   area: Box;
   actions: readonly Action[];
   from: Place;
 };
 
-type Search = Omit<Asked, "sizes"> & { size: Size; room: number };
+type Search = Omit<Asked, keyof Sizes> & { size: Size; room: number };
 
 const STEP = 12;
 
@@ -90,10 +91,10 @@ function clearPlaceFor(search: Search): Place | null {
   );
 }
 
-function leastCostlyPlace(search: Search): Place {
+function leastCostlyOf(places: readonly Place[], search: Search): Place {
   let best = AT_CORNER;
-  let least = costAt(AT_CORNER, search);
-  for (const place of placesByDistance(search)) {
+  let least = Number.POSITIVE_INFINITY;
+  for (const place of places) {
     const cost = costAt(place, search);
     if (cost < least) {
       best = place;
@@ -103,15 +104,18 @@ function leastCostlyPlace(search: Search): Place {
   return best;
 }
 
-export function clearPlace({ sizes, ...search }: Asked): Place {
-  for (const size of sizes) {
-    const place = clearPlaceFor({ ...search, size, room: DISMISS_ROOM });
-    if (place !== null) {
-      return place;
-    }
+export function clearPlace({ unfolded, folded, ...asked }: Asked): Place {
+  const open = { ...asked, size: unfolded, room: DISMISS_ROOM };
+  const closed = { ...asked, size: folded, room: DISMISS_ROOM };
+  const clear = clearPlaceFor(open);
+  if (clear !== null) {
+    return clear;
   }
-  const size = sizes.at(-1);
-  return size === undefined
-    ? AT_CORNER
-    : leastCostlyPlace({ ...search, size, room: 0 });
+  const clearOnceFolded = placesByDistance(open).filter(
+    (place) => costAt(place, closed) === 0,
+  );
+  return clearOnceFolded.length > 0
+    ? leastCostlyOf(clearOnceFolded, open)
+    : (clearPlaceFor(closed) ??
+        leastCostlyOf(placesByDistance(closed), { ...closed, room: 0 }));
 }

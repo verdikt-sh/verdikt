@@ -36,11 +36,16 @@ function FlowPart({ flow }: { flow: ActivityFlow }) {
         done={flow.status === "success"}
         look={look}
       />
-      <RunGlyph look={look} />
-      <span
-        className={cn("min-w-0 truncate text-detail-muted", failureClass(look))}
-      >
-        {placeOf(flow)}
+      <span className="flex min-w-0 items-center gap-2">
+        <RunGlyph look={look} />
+        <span
+          className={cn(
+            "min-w-0 truncate text-detail-muted",
+            failureClass(look),
+          )}
+        >
+          {placeOf(flow)}
+        </span>
       </span>
     </>
   );
@@ -59,7 +64,7 @@ export function MemberActivity({ activity }: MemberActivityProps) {
       className="mt-6 flex min-h-12 flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border px-4 py-2 text-row"
     >
       {activity.flow !== null && (
-        <span className="flex min-w-0 items-center gap-2">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <FlowPart flow={activity.flow} />
         </span>
       )}

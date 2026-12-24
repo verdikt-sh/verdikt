@@ -68,10 +68,16 @@ export function NotificationStack({
       ? null
       : {
           element: stack,
-          sizes: [true, false].map((unfolded) => ({
-            width: stack.offsetWidth,
-            height: stackHeight({ count: banners.length, expanded: unfolded }),
-          })),
+          sizes: {
+            unfolded: {
+              width: stack.offsetWidth,
+              height: stackHeight({ count: banners.length, expanded: true }),
+            },
+            folded: {
+              width: stack.offsetWidth,
+              height: stackHeight({ count: banners.length, expanded: false }),
+            },
+          },
           held: hovered,
         };
   const { x, y } = useClearPlace({

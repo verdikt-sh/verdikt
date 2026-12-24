@@ -27,7 +27,7 @@ export function RunSegments(props: RunSegmentsProps) {
     <span
       role="img"
       aria-label={stepPlace(current, count)}
-      className="flex shrink-0 items-center gap-1"
+      className="flex max-w-full shrink-0 items-center gap-1"
     >
       {Array.from({ length: count }, (_, index) => (
         <span

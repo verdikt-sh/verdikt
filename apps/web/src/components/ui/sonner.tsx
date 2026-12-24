@@ -43,10 +43,13 @@ function readToasts() {
   const width = front.offsetWidth;
   return {
     element: list,
-    sizes: [
-      { width, height: heights.reduce((sum, one) => sum + one, gaps) },
-      { width, height: front.offsetHeight + gaps },
-    ],
+    sizes: {
+      unfolded: {
+        width,
+        height: heights.reduce((sum, one) => sum + one, gaps),
+      },
+      folded: { width, height: front.offsetHeight + gaps },
+    },
     held: front.dataset.expanded === "true",
   };
 }
