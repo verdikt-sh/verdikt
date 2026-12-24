@@ -16,9 +16,11 @@ type Asked = {
   from: Place;
 };
 
-type Search = Omit<Asked, "sizes"> & { size: Size };
+type Search = Omit<Asked, "sizes"> & { size: Size; room: number };
 
 const STEP = 12;
+
+const DISMISS_ROOM = 10;
 
 export const AT_CORNER: Place = { x: 0, y: 0 };
 
@@ -37,19 +39,20 @@ function boxAt(
   };
 }
 
-function covers(box: Box, action: Box): boolean {
+function covers(box: Box, { action, room }: { action: Box; room: number }) {
   return (
-    box.left < action.right &&
-    action.left < box.right &&
-    box.top < action.bottom &&
-    action.top < box.bottom
+    box.left - room < action.right &&
+    action.left < box.right + room &&
+    box.top - room < action.bottom &&
+    action.top < box.bottom + room
   );
 }
 
 function costAt(place: Place, search: Search): number {
   const box = boxAt(place, search);
+  const { room } = search;
   return search.actions
-    .filter((action) => covers(box, action))
+    .filter((action) => covers(box, { action, room }))
     .reduce((total, { cost }) => total + cost, 0);
 }
 
@@ -102,11 +105,13 @@ function leastCostlyPlace(search: Search): Place {
 
 export function clearPlace({ sizes, ...search }: Asked): Place {
   for (const size of sizes) {
-    const place = clearPlaceFor({ ...search, size });
+    const place = clearPlaceFor({ ...search, size, room: DISMISS_ROOM });
     if (place !== null) {
       return place;
     }
   }
   const size = sizes.at(-1);
-  return size === undefined ? AT_CORNER : leastCostlyPlace({ ...search, size });
+  return size === undefined
+    ? AT_CORNER
+    : leastCostlyPlace({ ...search, size, room: 0 });
 }

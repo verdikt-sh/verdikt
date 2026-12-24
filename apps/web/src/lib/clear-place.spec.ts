@@ -109,3 +109,9 @@ it("covers a link rather than a button when it must cover something", () => {
 
   expect(AREA.top + placeAmong(rows).y).toBeGreaterThanOrEqual(612);
 });
+
+it("leaves room for the Dismiss button that sticks out of its corner", () => {
+  const row = box({ left: 0, top: 100, width: 1000 });
+
+  expect(AREA.top + placeAmong([row]).y).toBeGreaterThanOrEqual(138);
+});
