@@ -86,6 +86,23 @@ function forceArgsOf(force: GitRemoveInput["force"]): string[] {
   return force ? ["--force"] : [];
 }
 
+function addArgsOf({
+  path,
+  branch,
+  base,
+  lockReason,
+  create,
+  force,
+}: AddWorktreeInput): string[] {
+  const lock = ["--lock", "--reason", lockReason, ...(force ? ["-f"] : [])];
+  if (branch === null) {
+    return ["worktree", "add", ...lock, "--detach", path, base];
+  }
+  return create
+    ? ["worktree", "add", "--no-track", ...lock, "-b", branch, path, base]
+    : ["worktree", "add", ...lock, path, branch];
+}
+
 export class CliGitAdapter implements GitPort {
   private readonly failures: GitAddFailureClient;
   private readonly detached: GitDetachedWorktreeClient;
@@ -235,29 +252,12 @@ export class CliGitAdapter implements GitPort {
   public async addWorktree(
     input: AddWorktreeInput,
   ): Promise<GitFailure | null> {
-    const { git, root, path, branch, base, lockReason } = input;
-    const lock = [
-      "--lock",
-      "--reason",
-      lockReason,
-      ...(input.force ? ["-f"] : []),
-    ];
+    const { git, root } = input;
     const ran = await this.executable.launched(
       this.executable.user({
         invocation: {
           git,
-          args: input.create
-            ? [
-                "worktree",
-                "add",
-                "--no-track",
-                ...lock,
-                "-b",
-                branch,
-                path,
-                base,
-              ]
-            : ["worktree", "add", ...lock, path, branch],
+          args: addArgsOf(input),
           cwd: root,
         },
         timeoutMs: ADD_TIMEOUT_MS,

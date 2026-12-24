@@ -68,8 +68,12 @@ _Avoid_: dirty files, diff, changes
 The uncommitted files of an archived task's worktree, ignored ones left out, kept as a commit from its archive until its restore (ADR-0255).
 _Avoid_: stash, autosave
 
+**Detached ref**:
+A ref of Verdikt's own that keeps the commit a removed worktree's detached `HEAD` was on, until the worktree is back on it (ADR-0090).
+_Avoid_: backup branch, hidden branch
+
 **Recreation**:
-A task's worktree brought back at its same path, locked for its task: one Verdikt removed at archive (ADR-0088), or one whose folder went missing outside Verdikt, on its kept branch or on a new branch from the base when that branch is gone too (ADR-0092). It is the worktree's step of the user's restore, not the whole of it.
+A task's worktree brought back at its same path, locked for its task: one Verdikt removed at archive (ADR-0088), or one whose folder went missing outside Verdikt, on its kept branch, on its detached commit (ADR-0090) or on a new branch from the base when that branch is gone too (ADR-0092). It is the worktree's step of the user's restore, not the whole of it.
 _Avoid_: restore, re-add, rebuild
 
 **Missing worktree**:

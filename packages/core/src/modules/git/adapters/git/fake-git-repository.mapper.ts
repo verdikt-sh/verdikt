@@ -139,6 +139,9 @@ function branchHeld(
   repository: FakeRepository,
   { branch, create, force }: AddWorktreeInput,
 ): boolean {
+  if (branch === null) {
+    return false;
+  }
   if (!create) {
     return (
       !force &&
@@ -162,14 +165,19 @@ export function failureOf(
     input,
     taken,
     stale,
+    known,
   }: {
     input: AddWorktreeInput;
     taken: boolean;
     stale: RegisteredWorktree | null;
+    known: boolean;
   },
 ): GitFailure | null {
   if (repository === null) {
     return "repo-missing";
+  }
+  if (input.branch === null && !known) {
+    return "base-missing";
   }
   if (input.create && !basesOf(repository).includes(input.base)) {
     return "base-missing";
@@ -182,7 +190,10 @@ export function failureOf(
   if ((stale !== null && !replaced) || held) {
     return held ? "branch-unavailable" : "unknown";
   }
-  const place = input.create ? "local" : placeOf(repository, input.branch);
+  const place =
+    input.create || input.branch === null
+      ? "local"
+      : placeOf(repository, input.branch);
   return place === "local" || place === "remote" ? null : "unknown";
 }
 
@@ -276,6 +287,41 @@ export function detachedIn(
     files: [],
   });
   return repository !== null;
+}
+
+export function addTo(
+  repository: FakeRepository,
+  { path, branch, lockReason }: AddWorktreeInput,
+): void {
+  if (branch !== null && !repository.branches.includes(branch)) {
+    repository.branches.push(branch);
+  }
+  repository.worktrees = [
+    ...repository.worktrees.filter((worktree) => worktree.path !== path),
+    { path, branch, lockReason, folder: true, files: [] },
+  ];
+}
+
+export function fetchInto(repository: FakeRepository): void {
+  if (repository.fetched !== null) {
+    repository.base = repository.fetched;
+    repository.fetched = null;
+  }
+}
+
+export function switchedIn(
+  repositories: ReadonlyMap<string, FakeRepository>,
+  { path, branch }: { path: string; branch: string | null },
+): void {
+  const found = registeredIn(repositories, path);
+  const repository = repositoryIn(repositories, path);
+  if (found === null || repository === null) {
+    return;
+  }
+  found.branch = branch;
+  if (branch !== null && !repository.branches.includes(branch)) {
+    repository.branches.push(branch);
+  }
 }
 
 export function entriesIn(

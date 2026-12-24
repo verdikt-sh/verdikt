@@ -315,12 +315,12 @@ export class RestoreRunService implements BeforeApplicationShutdown {
     if (repoRoot === null) {
       return { cause: "repo-missing", detail: null };
     }
-    const kept = (await this.worktrees.forTasks([taskId])).get(taskId);
     const recreation = await this.worktrees.recreate({
       taskId,
       repoRoot,
       branch,
     });
+    const kept = (await this.worktrees.forTasks([taskId])).get(taskId);
     const failure = failureOf(recreation, kept?.branch ?? "");
     return failure?.cause === "branch-missing"
       ? {

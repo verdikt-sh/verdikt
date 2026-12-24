@@ -7,11 +7,16 @@ import type {
 } from "@repo/core/modules/worktree/domain/worktree/worktree.types";
 
 const LOCK_PREFIX = "verdikt:";
+const DETACHED_REFS = "refs/verdikt/detached";
 
 @Injectable()
 export class WorktreeRemovalDomainService {
   public lockReason(taskId: string): string {
     return `${LOCK_PREFIX}${taskId}`;
+  }
+
+  public detachedRef(taskId: string, commit: string): string {
+    return `${DETACHED_REFS}/${taskId}/${commit}`;
   }
 
   public assertRemovable({

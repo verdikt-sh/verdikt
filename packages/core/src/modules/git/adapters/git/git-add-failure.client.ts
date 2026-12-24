@@ -64,7 +64,7 @@ export class GitAddFailureClient {
   }
 
   private async failureOf(input: AddWorktreeInput): Promise<GitFailure> {
-    const { git, root, path, base } = input;
+    const { git, root, path, base, branch } = input;
     const { reads } = this.options;
     if (
       !(await isThere(root)) ||
@@ -72,7 +72,8 @@ export class GitAddFailureClient {
     ) {
       return "repo-missing";
     }
-    if (input.create && !(await reads.resolves(input, `${base}^{commit}`))) {
+    const startsAtBase = input.create || branch === null;
+    if (startsAtBase && !(await reads.resolves(input, `${base}^{commit}`))) {
       return "base-missing";
     }
     if (await isThere(path)) {
@@ -83,6 +84,9 @@ export class GitAddFailureClient {
 
   private async branchTaken(input: AddWorktreeInput): Promise<boolean> {
     const { reads } = this.options;
+    if (input.branch === null) {
+      return false;
+    }
     if (!input.create) {
       const entries = await reads.worktrees(input);
       return (entries ?? []).some(({ branch }) => branch === input.branch);

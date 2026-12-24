@@ -22,6 +22,8 @@ import {
   type WorktreeRepositoryPort,
 } from "@repo/core/modules/worktree/database/worktree/worktree.repository.port";
 import { WorktreeRemovalDomainService } from "@repo/core/modules/worktree/domain/services/worktree-removal/worktree-removal.domain-service";
+import type { WorktreeAggregate } from "@repo/core/modules/worktree/domain/worktree/worktree.aggregate";
+import { WorktreeHeadService } from "@repo/core/modules/worktree/services/worktree-head/worktree-head.service";
 import { WorktreeLineService } from "@repo/core/modules/worktree/services/worktree-line/worktree-line.service";
 
 export interface RecreateWorktreeInput {
@@ -42,7 +44,7 @@ export interface WorktreeBranch {
 }
 
 export type WorktreeRecreation =
-  | { kind: "recreated"; from: "local" | "remote" | "base" }
+  | { kind: "recreated"; from: "local" | "remote" | "base" | "commit" }
   | { kind: "no-worktree" }
   | { kind: "already-registered"; branch: string | null }
   | { kind: "path-occupied" }
@@ -62,12 +64,13 @@ export type WorktreeRecreation =
     };
 
 interface RecreationInLine extends RecreateWorktreeInput {
-  path: string;
-  name: string;
+  worktree: WorktreeAggregate;
 }
 
 interface Candidate extends RecreationInLine {
   stale: GitWorktreeEntry | null;
+  name: string;
+  commit: string | null;
   place: GitBranchPlace | null;
 }
 
@@ -82,6 +85,21 @@ function recreationOf(failure: GitFailure): WorktreeRecreation {
   return { kind: failure === "path-taken" ? "path-occupied" : failure };
 }
 
+function headOf(
+  { worktree, branch }: RecreationInLine,
+  here: GitWorktreeEntry | null,
+): { name: string; commit: string | null } {
+  if (branch !== "kept") {
+    return { name: worktree.branch, commit: null };
+  }
+  if (typeof here?.head !== "string") {
+    return { name: worktree.branch, commit: worktree.detachedCommit };
+  }
+  return here.branch === null
+    ? { name: worktree.branch, commit: here.head }
+    : { name: here.branch, commit: null };
+}
+
 @Injectable()
 export class WorktreeRecreationService {
   private readonly logger: LoggerPort;
@@ -93,6 +111,7 @@ export class WorktreeRecreationService {
     private readonly git: GitService,
     private readonly guard: WorktreeRemovalDomainService,
     private readonly line: WorktreeLineService,
+    private readonly heads: WorktreeHeadService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "worktree" });
@@ -113,8 +132,7 @@ export class WorktreeRecreationService {
       if (worktree === null || !worktree.isReady()) {
         return NO_WORKTREE;
       }
-      const { path, branch: name } = worktree;
-      return this.recreateInLine({ ...input, path, name }).catch(
+      return this.recreateInLine({ ...input, worktree }).catch(
         (error: unknown) => this.failed(error),
       );
     });
@@ -130,7 +148,9 @@ export class WorktreeRecreationService {
     }
     try {
       const [place, base] = await Promise.all([
-        this.git.branchPlace({ root: repoRoot, branch: worktree.branch }),
+        worktree.detachedCommit === null
+          ? this.git.branchPlace({ root: repoRoot, branch: worktree.branch })
+          : ("local" as const),
         this.baseOf(repoRoot),
       ]);
       return { name: worktree.branch, place, base };
@@ -146,7 +166,8 @@ export class WorktreeRecreationService {
   private async recreateInLine(
     input: RecreationInLine,
   ): Promise<WorktreeRecreation> {
-    const { repoRoot, path, name } = input;
+    const { repoRoot, worktree } = input;
+    const { path } = worktree;
     const entries = await this.git.worktrees(repoRoot);
     if (entries === null) {
       return this.unlisted(repoRoot);
@@ -165,7 +186,11 @@ export class WorktreeRecreationService {
     if (presence === "present") {
       return here === null
         ? { kind: "path-occupied" }
-        : { kind: "already-registered", branch: here.branch };
+        : this.alreadyThere(input, here);
+    }
+    const { name, commit } = headOf(input, here);
+    if (commit !== null) {
+      return this.checked({ ...input, stale: here, name, commit, place: null });
     }
     const elsewhere = entries.find(
       (entry) => entry !== here && entry.branch === name,
@@ -174,7 +199,21 @@ export class WorktreeRecreationService {
       return { kind: "branch-elsewhere", path: elsewhere.path };
     }
     const place = await this.git.branchPlace({ root: repoRoot, branch: name });
-    return this.checked({ ...input, stale: here, place });
+    return this.checked({ ...input, stale: here, name, commit, place });
+  }
+
+  private async alreadyThere(
+    { taskId, repoRoot, worktree }: RecreationInLine,
+    here: GitWorktreeEntry,
+  ): Promise<WorktreeRecreation> {
+    if (here.locked !== this.guard.lockReason(taskId)) {
+      return { kind: "already-registered", branch: here.branch };
+    }
+    if (here.branch !== null) {
+      await this.heads.remember(worktree, here);
+    }
+    await this.heads.back({ worktree, repoRoot, entry: here });
+    return { kind: "already-registered", branch: worktree.branch };
   }
 
   private async checked(candidate: Candidate): Promise<WorktreeRecreation> {
@@ -186,6 +225,9 @@ export class WorktreeRecreationService {
     if (lock !== null && lock !== this.guard.lockReason(candidate.taskId)) {
       return { kind: "locked-by-other" };
     }
+    if (candidate.commit !== null) {
+      return this.added({ ...candidate, place });
+    }
     if (candidate.branch === "kept" && place === null) {
       return { kind: "branch-missing" };
     }
@@ -196,8 +238,17 @@ export class WorktreeRecreationService {
   }
 
   private async added(addition: Addition): Promise<WorktreeRecreation> {
-    const { taskId, repoRoot, path, name, stale, place } = addition;
+    const { taskId, repoRoot, worktree, name, commit, stale, place } = addition;
+    const { path } = worktree;
     const reason = this.guard.lockReason(taskId);
+    if (stale !== null) {
+      if (!(await this.heads.held({ taskId, repoRoot, entry: stale }))) {
+        return UNKNOWN;
+      }
+      if (addition.branch === "kept") {
+        await this.heads.remember(worktree, stale);
+      }
+    }
     const held =
       stale !== null && stale.locked !== null
         ? { root: repoRoot, path: stale.path }
@@ -206,13 +257,14 @@ export class WorktreeRecreationService {
       return UNKNOWN;
     }
     const kept = addition.branch === "kept";
+    const base = commit ?? (kept ? name : await this.baseOf(repoRoot));
     let failure: GitFailure | null = "unknown";
     try {
       failure = await this.git.addWorktree({
         root: repoRoot,
         path,
-        branch: name,
-        base: kept ? name : await this.baseOf(repoRoot),
+        branch: commit === null ? name : null,
+        base,
         lockReason: reason,
         create: !kept,
         force: stale !== null,
@@ -225,8 +277,14 @@ export class WorktreeRecreationService {
     if (failure !== null) {
       return recreationOf(failure);
     }
-    await this.locked({ repoRoot, path, reason });
-    return { kind: "recreated", from: place ?? "base" };
+    const entry = await this.locked({ repoRoot, path, reason });
+    if (entry !== null) {
+      await this.heads.back({ worktree, repoRoot, entry });
+    }
+    return {
+      kind: "recreated",
+      from: commit === null ? (place ?? "base") : "commit",
+    };
   }
 
   private async relocked(entry: {
@@ -252,7 +310,7 @@ export class WorktreeRecreationService {
     repoRoot: string;
     path: string;
     reason: string;
-  }): Promise<void> {
+  }): Promise<GitWorktreeEntry | null> {
     const [entries, real] = await Promise.all([
       this.git.worktrees(repoRoot),
       this.disk.realPath(path),
@@ -263,6 +321,7 @@ export class WorktreeRecreationService {
     if (entry?.locked === null) {
       await this.git.lockWorktree({ root: repoRoot, path: entry.path, reason });
     }
+    return entry ?? null;
   }
 
   private async baseOf(repoRoot: string): Promise<string> {

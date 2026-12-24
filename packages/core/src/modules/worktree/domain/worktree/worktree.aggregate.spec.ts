@@ -44,4 +44,39 @@ describe("WorktreeAggregate", () => {
     expect(worktree.failure).toBe("base-missing");
     expect(worktree.updatedAt).toEqual(DONE);
   });
+
+  it("remembers the branch its HEAD was on, or the commit when it was on none", () => {
+    const worktree = started();
+
+    expect(worktree.leavesOn({ branch: "ada/fix", head: "c1" }, DONE)).toBe(
+      false,
+    );
+    expect(worktree.updatedAt).toEqual(STARTED);
+    expect(worktree.leavesOn({ branch: null, head: "c2" }, DONE)).toBe(true);
+    expect(worktree.branch).toBe("ada/fix");
+    expect(worktree.detachedCommit).toBe("c2");
+    expect(worktree.leavesOn({ branch: "other", head: "c3" }, DONE)).toBe(true);
+    expect(worktree.branch).toBe("other");
+    expect(worktree.detachedCommit).toBeNull();
+    expect(worktree.updatedAt).toEqual(DONE);
+  });
+
+  it("keeps its branch when its HEAD is on a branch without a commit", () => {
+    const worktree = started();
+
+    expect(worktree.leavesOn({ branch: "empty", head: null }, DONE)).toBe(
+      false,
+    );
+    expect(worktree.branch).toBe("ada/fix");
+  });
+
+  it("forgets the commit once it is back", () => {
+    const worktree = started();
+    worktree.leavesOn({ branch: null, head: "c2" }, DONE);
+
+    worktree.comesBack(DONE);
+
+    expect(worktree.detachedCommit).toBeNull();
+    expect(worktree.branch).toBe("ada/fix");
+  });
 });

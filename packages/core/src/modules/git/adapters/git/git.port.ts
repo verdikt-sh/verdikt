@@ -24,7 +24,7 @@ export interface FindRepositoryInput {
 
 export interface AddWorktreeInput extends GitRepositoryInput {
   path: string;
-  branch: string;
+  branch: string | null;
   base: string;
   lockReason: string;
   create: boolean;

@@ -69,6 +69,21 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await module.close();
     });
 
+    it("keeps the commit of a detached HEAD, and forgets it when told to", async () => {
+      const saved = worktree(1);
+      await worktrees.save(saved);
+      saved.leavesOn({ branch: null, head: "c1" }, DONE);
+      await worktrees.save(saved);
+
+      const found = await worktrees.getById(saved.taskId);
+      expect(found?.detachedCommit).toBe("c1");
+
+      saved.comesBack(DONE);
+      await worktrees.save(saved);
+      const back = await worktrees.getById(saved.taskId);
+      expect(back?.detachedCommit).toBeNull();
+    });
+
     it("gives back a saved worktree with its dates", async () => {
       const saved = worktree(1);
       await worktrees.save(saved);

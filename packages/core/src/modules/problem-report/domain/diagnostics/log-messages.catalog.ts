@@ -395,6 +395,8 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the worktree starts without its locked copies",
   "the worktrees a stopped host left half made could not be marked",
   "the worktrees of a repository could not be listed",
+  "the commit of a detached worktree was not kept",
+  "the detached ref of a restored worktree stayed",
   "this claude refuses a flag of the print",
   "timing",
   "typing ready from a subframe refused",

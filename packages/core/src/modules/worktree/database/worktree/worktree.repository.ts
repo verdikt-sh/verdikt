@@ -74,6 +74,7 @@ export class WorktreeRepository implements WorktreeRepositoryPort {
             repo_id: update.ref("excluded.repo_id"),
             path: update.ref("excluded.path"),
             branch: update.ref("excluded.branch"),
+            detached_commit: update.ref("excluded.detached_commit"),
             kind: update.ref("excluded.kind"),
             status: update.ref("excluded.status"),
             failure: update.ref("excluded.failure"),
