@@ -8,7 +8,10 @@ import {
   TaskNotPersonalException,
 } from "@repo/core/modules/task/domain/task/task.exceptions";
 import { TaskService } from "@repo/core/modules/task/task.service";
-import { writeCommentThread } from "@repo/core/test-utils/comment-testing";
+import {
+  replyInThread,
+  writeCommentThread,
+} from "@repo/core/test-utils/comment-testing";
 import { documentTaskId } from "@repo/core/test-utils/document-testing";
 import { recordFlowConversation } from "@repo/core/test-utils/flow-testing";
 import {
@@ -16,6 +19,7 @@ import {
   NORTHWIND_ID,
   type OrganisationBed,
   organisationTables,
+  pullPage,
   pushedRows,
 } from "@repo/core/test-utils/organisation-testing";
 import { TASK_ACTIVITY_FEATURE } from "@repo/server-contract/protocol";
@@ -84,6 +88,45 @@ describe("MoveTaskToOrganisationCommandHandler", () => {
     expect(
       pushedRows(bed.pushed, { orgId: NORTHWIND_ID, name: "task.save" }),
     ).toEqual([]);
+  });
+
+  it("finds a colleague's thread pulled while the task was Personal, and sends the reply written meanwhile", async () => {
+    await bed.createTask({ index: 1, title: "Fix the login" });
+    await bed.connect();
+    const at = "2026-11-14T10:00:00.000Z";
+    await pullPage(bed, [
+      {
+        table: "comment_thread",
+        row: {
+          id: THREAD_ID,
+          owner: "their-member",
+          visibility: "organization",
+          createdAt: at,
+          updatedAt: at,
+          deletedAt: null,
+          taskId: documentTaskId(1),
+          path: "plan.md",
+          anchor: { unit: "block", exact: "t", prefix: null, suffix: null },
+          resolvedAt: null,
+          resolvedBy: null,
+        },
+      },
+    ]);
+    await replyInThread(bed.commands, {
+      threadId: THREAD_ID,
+      commentId: COMMENT_ID,
+    });
+    expect(
+      pushedRows(bed.pushed, { orgId: NORTHWIND_ID, name: "comment.save" }),
+    ).toEqual([]);
+
+    await move(1, NORTHWIND_ID);
+
+    await vi.waitFor(() => {
+      expect(
+        pushedRows(bed.pushed, { orgId: NORTHWIND_ID, name: "comment.save" }),
+      ).toEqual([COMMENT_ID]);
+    });
   });
 
   it("takes the task's comments and documents with it", async () => {

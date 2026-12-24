@@ -9,6 +9,7 @@ import {
   commentsIn,
   liveThreadEntry,
   myThreadsMatching,
+  replyEntry,
   theirThreadsMatching,
   type ThreadFilter,
   updateComment,
@@ -348,39 +349,40 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
         }
         moved.push(...threads.map(({ id }) => id));
       }
-      const theirs = await trx
-        .selectFrom("member_comment_thread")
-        .select(["id", "task_id", "org_id"])
+      const replies = await trx
+        .selectFrom("comment")
+        .innerJoin("member_comment_thread as thread", "thread.id", "thread_id")
+        .select(["comment.id", "comment.org_id", "comment.thread_id"])
+        .select(["thread.task_id", "thread.org_id as thread_org_id"])
         .execute();
-      for (const { id, task_id: taskId, org_id: from } of theirs) {
-        const to = tasks.find((task) => task.taskId === taskId);
-        if (to === undefined || to.orgId === from) {
+      for (const reply of replies) {
+        const to = tasks.find(({ taskId }) => taskId === reply.task_id);
+        if (to === undefined || to.orgId === reply.org_id) {
           continue;
         }
-        const replies = await trx
+        await trx
           .updateTable("comment")
           .set({ org_id: to.orgId, owner: to.owner })
-          .where("thread_id", "=", id)
-          .where("org_id", "=", from)
-          .returning("id")
+          .where("id", "=", reply.id)
           .execute();
         await trx
           .deleteFrom("comment_outbox")
-          .where("org_id", "=", from)
+          .where("org_id", "=", reply.org_id)
           .where("kind", "=", "comment")
-          .where("row_id", "in", ["", ...replies.map((reply) => reply.id)])
+          .where("row_id", "=", reply.id)
           .execute();
-        await trx
-          .deleteFrom("comment_resolution_outbox")
-          .where("org_id", "=", from)
-          .where("thread_id", "=", id)
-          .execute();
-        if (replies.length > 0) {
-          moved.push(id);
+        if (to.orgId === reply.thread_org_id) {
+          await trx
+            .insertInto("comment_outbox")
+            .columns(["org_id", "kind", "row_id", "revision"])
+            .expression(replyEntry(trx, { id: reply.id, orgId: to.orgId }))
+            .onConflict(bumpRevision)
+            .execute();
         }
+        moved.push(reply.thread_id);
       }
     });
-    this.announce(moved);
+    this.announce([...new Set(moved)]);
   }
 
   public async leaveOrganisation(

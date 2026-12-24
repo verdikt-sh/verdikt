@@ -72,6 +72,7 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "a new subfolder of a watched folder could not be handled",
   "a notification could not be delivered",
   "a pulled comment row could not be read, it is skipped",
+  "a pulled comment thread's task is a flow conversation, it is skipped",
   "a pulled comment thread's task is not on this device, it is skipped",
   "a pulled comment's thread is not on this device, it is skipped",
   "a pulled document's task is out of the sync window, it is skipped",

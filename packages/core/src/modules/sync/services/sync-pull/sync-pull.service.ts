@@ -140,15 +140,9 @@ export class SyncPullService {
         ),
       ),
     });
-    const owned = await this.tasks.owners();
     const here = new Set(
-      owned
+      (await this.tasks.owners())
         .filter(({ orgId }) => orgId === identity.orgId)
-        .map(({ taskId }) => taskId),
-    );
-    const elsewhere = new Set(
-      owned
-        .filter(({ orgId }) => orgId !== identity.orgId)
         .map(({ taskId }) => taskId),
     );
     const tasks = rowsOf(mine, "task").filter((row) => {
@@ -181,6 +175,7 @@ export class SyncPullService {
         .filter(({ table }) => table === "comment")
         .map(({ seq, row }) => ({ seq, row })),
       places: async (taskIds) => {
+        const conversations = await this.tasks.flowConversationOwners();
         const team = await this.team.placed(identity.orgId, taskIds);
         return {
           shared: new Set(
@@ -191,7 +186,7 @@ export class SyncPullService {
               (id) => applied.dropped.has(id) || team.outside.has(id),
             ),
           ),
-          elsewhere,
+          flowConversations: new Set(conversations.map(({ taskId }) => taskId)),
           mine: new Set(taskIds.filter((id) => here.has(id))),
         };
       },

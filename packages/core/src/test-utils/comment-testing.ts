@@ -153,7 +153,7 @@ export function sharedTasks(
     Promise.resolve({
       shared: new Set(taskIds),
       away: new Set(),
-      elsewhere: new Set(),
+      flowConversations: new Set(),
       mine: new Set(taskIds),
     });
 }

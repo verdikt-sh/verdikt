@@ -155,6 +155,25 @@ export function theirThreadsMatching(
     );
 }
 
+export function replyEntry(
+  trx: CommentDb,
+  reply: { id: string; orgId: string },
+): SelectQueryBuilder<
+  CommentTables,
+  "comment_outbox_target",
+  { org_id: string; kind: "comment"; row_id: string; revision: number }
+> {
+  return trx
+    .selectFrom("comment_outbox_target")
+    .select([
+      "org_id",
+      sql<"comment">`'comment'`.as("kind"),
+      sql<string>`${reply.id}`.as("row_id"),
+      sql.lit(1).as("revision"),
+    ])
+    .where("org_id", "=", reply.orgId);
+}
+
 export function liveThreadEntry(
   trx: CommentDb,
   thread: { id: string; orgId: string },

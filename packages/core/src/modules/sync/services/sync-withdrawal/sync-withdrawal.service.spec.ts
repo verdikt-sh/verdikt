@@ -2,8 +2,10 @@ import { CommentService } from "@repo/core/modules/comment/comment.service";
 import { SyncLeaveService } from "@repo/core/modules/sync/services/sync-leave/sync-leave.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import {
+  deleteComment,
   pullTheirThread,
   replyInThread,
+  resolveTheirThread,
   resolveThread,
   writeCommentThread,
 } from "@repo/core/test-utils/comment-testing";
@@ -19,6 +21,7 @@ import {
   type OrganisationBed,
   type OrganisationTables,
   organisationTables,
+  pullPage,
   pushedRows,
 } from "@repo/core/test-utils/organisation-testing";
 import { TASK_ACTIVITY_FEATURE } from "@repo/server-contract/protocol";
@@ -221,6 +224,151 @@ describe("the flow conversations an earlier version shared", () => {
     expect(
       threads.find(({ id }) => id === THEIR_THREAD_ID)?.resolvedAt,
     ).toBeInstanceOf(Date);
+  });
+
+  it("takes back a comment deleted here too, whose deletion may never have reached the server", async () => {
+    await shared();
+    await replyInThread(bed.commands, {
+      threadId: THREAD_ID,
+      commentId: REPLY_ID,
+    });
+    await deleteComment(bed.commands, {
+      threadId: THREAD_ID,
+      commentId: REPLY_ID,
+    });
+    await vi.waitFor(() => {
+      expect(deletedRows("comment.save")).toEqual([REPLY_ID]);
+    });
+    const asked = bed.pushed.length;
+
+    await startedAgain();
+
+    await vi.waitFor(() => {
+      expect(deletedRows("comment.save", asked).toSorted()).toEqual([
+        COMMENT_ID,
+        REPLY_ID,
+      ]);
+    });
+  });
+
+  it("drops what still waited of a conversation as it withdraws it, before the task is given back", async () => {
+    await shared();
+    await tables.comments
+      .insertInto("comment_outbox")
+      .values([
+        {
+          org_id: NORTHWIND_ID,
+          kind: "comment",
+          row_id: COMMENT_ID,
+          revision: 1,
+        },
+        {
+          org_id: NORTHWIND_ID,
+          kind: "thread",
+          row_id: THREAD_ID,
+          revision: 1,
+        },
+      ])
+      .execute();
+    await bed.goOffline();
+    await bed.server.check(NORTHWIND_ID);
+    const { owner } = await bed.preferences.writeIdentity(
+      bed.clock.now(),
+      NORTHWIND_ID,
+    );
+    await resolveTheirThread(bed.module, {
+      orgId: NORTHWIND_ID,
+      owner,
+      threadId: THEIR_THREAD_ID,
+      taskId: ORDINARY,
+    });
+    await expect(
+      tables.comments
+        .selectFrom("comment_resolution_outbox")
+        .select("thread_id")
+        .execute(),
+    ).resolves.toEqual([{ thread_id: THEIR_THREAD_ID }]);
+    await tables.comments
+      .updateTable("member_comment_thread")
+      .set({ task_id: CONVERSATION })
+      .execute();
+    vi.spyOn(
+      bed.module.get(TaskService),
+      "returnToPersonal",
+    ).mockRejectedValueOnce(new Error("disk I/O error"));
+
+    await bed.module.get(SyncLeaveService).resume();
+
+    await expect(
+      tables.comments.selectFrom("comment_outbox").selectAll().execute(),
+    ).resolves.toEqual([]);
+    await expect(
+      tables.comments
+        .selectFrom("comment_resolution_outbox")
+        .selectAll()
+        .execute(),
+    ).resolves.toEqual([]);
+  });
+
+  it("keeps everything here when the server sends the withdrawal back", async () => {
+    await shared();
+    const { owner: me } = await bed.preferences.writeIdentity(
+      bed.clock.now(),
+      NORTHWIND_ID,
+    );
+    await pullTheirThread(bed.module, {
+      orgId: NORTHWIND_ID,
+      owner: me,
+      threadId: THEIR_THREAD_ID,
+      taskId: CONVERSATION,
+    });
+    await replyInThread(bed.commands, {
+      threadId: THEIR_THREAD_ID,
+      commentId: REPLY_ID,
+    });
+    await startedAgain();
+    const before = await bed.module.get(CommentService).threadsOf(CONVERSATION);
+    expect(before.map(({ id }) => id)).toEqual(
+      expect.arrayContaining([THREAD_ID, THEIR_THREAD_ID]),
+    );
+
+    const at = "2027-01-01T10:00:00.000Z";
+    const deleted = { owner: me, visibility: "organization", deletedAt: at };
+    await pullPage(bed, [
+      ...[
+        [COMMENT_ID, THREAD_ID],
+        [REPLY_ID, THEIR_THREAD_ID],
+      ].map(([id, threadId]) => ({
+        table: "comment" as const,
+        row: {
+          ...deleted,
+          id,
+          threadId,
+          body: "",
+          createdAt: at,
+          updatedAt: at,
+          editedAt: null,
+        },
+      })),
+      {
+        table: "comment_thread",
+        row: {
+          ...deleted,
+          id: THREAD_ID,
+          createdAt: at,
+          updatedAt: at,
+          taskId: CONVERSATION,
+          path: PLAN,
+          anchor: { unit: "block", exact: "t", prefix: null, suffix: null },
+          resolvedAt: null,
+          resolvedBy: null,
+        },
+      },
+    ]);
+
+    await expect(
+      bed.module.get(CommentService).threadsOf(CONVERSATION),
+    ).resolves.toEqual(before);
   });
 
   it("reads the withdrawals once while there is none, however often the sync runs", async () => {
