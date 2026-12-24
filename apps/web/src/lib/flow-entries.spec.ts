@@ -249,6 +249,7 @@ describe("the next step", () => {
   it("is offered while the flow waits on its current step", () => {
     expect(nextStepOffered(flowRun())).toBe(true);
     expect(nextStepOffered(flowRun({ done: true }))).toBe(false);
+    expect(nextStepOffered(flowRun({ status: "canceled" }))).toBe(false);
   });
 
   it("reads a skill with its arguments, its references cut out, though its flow gives it an id, and any other step by its name", () => {

@@ -74,6 +74,7 @@ export function nextStepLabel(flow: FlowRun): string {
 export function nextStepOffered(flow: FlowRun): boolean {
   return (
     flow.status !== "failed" &&
+    flow.status !== "canceled" &&
     !flow.done &&
     flow.stop === null &&
     !(flow.next !== null && upcomingStepOf(flow) !== undefined) &&
