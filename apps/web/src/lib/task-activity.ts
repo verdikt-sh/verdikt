@@ -31,13 +31,11 @@ export function flowStateOf({ status, step, round }: ActivityFlow): string {
     return step === null ? label : `${step} ${label}`;
   }
   const said =
-    status === "waiting"
+    status === "waiting" || status === "suspended"
       ? "waiting"
-      : status === "suspended"
-        ? label
-        : round > 0
-          ? `round ${formatCount(round)}`
-          : null;
+      : round > 0
+        ? `round ${formatCount(round)}`
+        : null;
   return [step, said].filter((part) => part !== null).join(" · ");
 }
 

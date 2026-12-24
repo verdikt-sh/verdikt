@@ -14,8 +14,8 @@ import {
 type MemberActivityProps = { activity: TaskActivity | null };
 
 function placeOf(flow: ActivityFlow): string {
+  if (flow.status === "success") return statusLook(flow.status).label;
   const state = flowStateOf(flow);
-  if (flow.status === "success") return state;
   const place = stepPlace(flow.index, flow.count);
   return state === "" ? place : `${state} · ${place}`;
 }

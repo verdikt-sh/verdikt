@@ -261,7 +261,7 @@ it("says a flow waits for input on its step", async () => {
   expect(screen.getByRole("img", { name: "Needs input" })).toBeInTheDocument();
 });
 
-it("says a suspended flow is suspended on its step, as the task page does", async () => {
+it("says a suspended flow is waiting on its step", async () => {
   lay(
     card({
       activity: activity({
@@ -272,7 +272,7 @@ it("says a suspended flow is suspended on its step, as the task page does", asyn
   await renderCard();
 
   expect(screen.getByTestId("card-activity")).toHaveTextContent(
-    "review · suspended",
+    "review · waiting",
   );
 });
 

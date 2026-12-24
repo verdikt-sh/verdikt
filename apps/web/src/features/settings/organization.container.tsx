@@ -365,7 +365,9 @@ function PersonalOrganization({ setUp }: { setUp: ReactNode }) {
           />
         }
       />
-      <ConnectContainer />
+      <div className="mt-8">
+        <ConnectContainer />
+      </div>
       {setUp}
     </Page>
   );

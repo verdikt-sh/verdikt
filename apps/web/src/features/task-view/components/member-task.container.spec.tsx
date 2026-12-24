@@ -335,7 +335,12 @@ it.each<[string, ActivityFlow, string]>([
     { ...SHIP, status: "waiting" },
     "implement · waiting · step 4 of 8",
   ],
-  ["done", { ...SHIP, status: "success", step: null, index: 8 }, "done"],
+  ["done", { ...SHIP, status: "success", step: null, index: 8 }, "Done"],
+  [
+    "suspended",
+    { ...SHIP, status: "suspended" },
+    "implement · waiting · step 4 of 8",
+  ],
 ])("says a flow of the member is %s", async (_state, flow, text) => {
   doing({ flow });
   openTask();
@@ -371,7 +376,7 @@ it("shows no activity while the task does nothing", async () => {
   ).not.toBeInTheDocument();
 });
 
-it("lists my sessions on the task", async () => {
+it("lists my sessions on the task, and names the repository they run in", async () => {
   host.tasks = [
     {
       id: TASK_ID,
@@ -390,7 +395,7 @@ it("lists my sessions on the task", async () => {
           conversationMissing: false,
         },
       ],
-      repoName: "platform",
+      repoName: "lab-playground",
       branch: null,
       worktree: {
         kind: "worktree",
@@ -407,6 +412,8 @@ it("lists my sessions on the task", async () => {
   expect(
     await within(sessions).findByRole("link", { name: /Review the plan/u }),
   ).toHaveAttribute("href", `/tasks/${TASK_ID}/sessions/${SESSION_ID}`);
+  expect(screen.getByText("lab-playground")).toBeInTheDocument();
+  expect(screen.queryByText("platform")).not.toBeInTheDocument();
 });
 
 it("keeps New standalone session without Claude Code, disabled, and says why on hover", async () => {

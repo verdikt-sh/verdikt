@@ -109,7 +109,10 @@ function MemberTaskPage({
       <Page width="wide">
         <MemberOwner name={view.member.name} archived={archived} />
         <PageHeader title={view.task.title} scale="view" />
-        <TaskMeta repoName={view.task.repoName} branch={view.task.branch} />
+        <TaskMeta
+          repoName={task?.repoName ?? view.task.repoName}
+          branch={view.task.branch}
+        />
         <MemberActivity activity={view.activity} />
         <TaskViewColumns
           main={
