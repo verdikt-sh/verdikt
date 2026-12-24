@@ -11,6 +11,7 @@ import type {
   FrozenScript,
   OutputType,
   RunStatus,
+  SnapshotStep,
   StepSession,
   StepTarget,
   Transition,
@@ -335,6 +336,7 @@ export interface StepEdgeView {
 
 export interface StepWithRunsView {
   id: string;
+  kind: SnapshotStep["kind"];
   does: string;
   next: StepEdgeView[];
   status: StepStatus;

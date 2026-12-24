@@ -98,6 +98,7 @@ export class FlowRunViewService {
       source: run.source,
       steps: run.snapshot.steps.map((step, index): StepWithRunsView => ({
         id: step.id,
+        kind: step.kind,
         does: this.resolution.doesOf(step),
         next: this.edgesOf(run, index),
         status: statuses[index] ?? null,

@@ -48,6 +48,7 @@ function stepsWith(...stepRuns: StepRun[]): StepsOfRun {
       {
         id: "parts",
         agent: null,
+        kind: "script",
         does: "scripts/dev.sh",
         next: [],
         status: "running",

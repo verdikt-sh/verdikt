@@ -38,6 +38,7 @@ export function toStepsOfRun(
     source: read.source === null ? null : { ...read.source },
     steps: read.steps.map((step) => ({
       id: step.id,
+      kind: step.kind,
       does: step.does,
       next: step.next.map((edge) => ({
         answer: edge.answer,

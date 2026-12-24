@@ -195,6 +195,15 @@ export const stepEdgeSchema = z.strictObject({
 
 export const stepWithRunsSchema = z.strictObject({
   id: z.string(),
+  kind: z.enum([
+    "skill",
+    "script",
+    "ask",
+    "choose",
+    "merge",
+    "flow",
+    "workflow",
+  ]),
   does: z.string(),
   next: z.array(stepEdgeSchema),
   status: stepStatusSchema,

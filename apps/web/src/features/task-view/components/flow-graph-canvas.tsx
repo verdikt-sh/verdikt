@@ -56,13 +56,11 @@ const KEEPS_ONE = "keeps one · merge: winner";
 
 const KEEPS_ALL = "keeps all · merge: all";
 
-const MERGE_STEP = "merge";
-
 function subtitleOf(
   { line, step }: { line: StepLine; step: StepWithRuns },
   joins: boolean,
 ): string {
-  if (joins) return step.does === MERGE_STEP ? KEEPS_ALL : KEEPS_ONE;
+  if (joins) return step.kind === "merge" ? KEEPS_ALL : KEEPS_ONE;
   return [line.state, line.note].filter((part) => part !== null).join(" · ");
 }
 

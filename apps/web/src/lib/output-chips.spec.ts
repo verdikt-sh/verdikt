@@ -192,6 +192,7 @@ describe("stepOutputsOf", () => {
     const step: StepWithRuns = {
       agent: null,
       id: "open-pr",
+      kind: "skill",
       does: "Opens the pull request",
       next: [],
       status: "success",

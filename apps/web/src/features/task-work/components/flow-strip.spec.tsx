@@ -941,6 +941,7 @@ const RESEARCH_ROUNDS: StepsOfRun = {
     {
       agent: "claude",
       id: "research",
+      kind: "skill",
       does: "research",
       next: [{ answer: null, to: "research", taken: true }],
       status: "running",
@@ -2111,6 +2112,7 @@ it("says in the steps of the run what the sub-flow of a step waits for", async (
       {
         agent: null,
         id: "research",
+        kind: "flow",
         does: "/final",
         next: [],
         status: "running",

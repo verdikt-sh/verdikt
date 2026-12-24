@@ -70,6 +70,7 @@ function row(step: Partial<StepWithRuns> & { id: string }): StepWithRuns {
   return {
     agent: "claude",
     id: step.id,
+    kind: "skill",
     does: step.does ?? step.id,
     next: step.next ?? [],
     status: step.status === undefined ? "success" : step.status,
