@@ -89,6 +89,7 @@ import { FlowHeldStepViewService } from "@repo/core/modules/flow/services/flow-h
 import { FlowLaunchService } from "@repo/core/modules/flow/services/flow-launch/flow-launch.service";
 import { FlowLeftSkillService } from "@repo/core/modules/flow/services/flow-left-skill/flow-left-skill.service";
 import { FlowLocalChangesService } from "@repo/core/modules/flow/services/flow-local-changes/flow-local-changes.service";
+import { FlowLocalFilesService } from "@repo/core/modules/flow/services/flow-local-files/flow-local-files.service";
 import { FlowMergeStepService } from "@repo/core/modules/flow/services/flow-merge-step/flow-merge-step.service";
 import { FlowNewPlaceService } from "@repo/core/modules/flow/services/flow-new-place/flow-new-place.service";
 import { FlowNewService } from "@repo/core/modules/flow/services/flow-new/flow-new.service";
@@ -130,11 +131,14 @@ import { FlowSummaryWaitService } from "@repo/core/modules/flow/services/flow-su
 import { FlowTaskTurnService } from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
 import { FlowVariantStepService } from "@repo/core/modules/flow/services/flow-variant-step/flow-variant-step.service";
 import { FlowWorkflowStepService } from "@repo/core/modules/flow/services/flow-workflow-step/flow-workflow-step.service";
+import { RunSkillsService } from "@repo/core/modules/flow/services/run-skills/run-skills.service";
+import { SkillFreezeService } from "@repo/core/modules/flow/services/skill-freeze/skill-freeze.service";
 import { StepAdvanceService } from "@repo/core/modules/flow/services/step-advance/step-advance.service";
 import { StepWorkService } from "@repo/core/modules/flow/services/step-work/step-work.service";
 import { SubFlowFreezeService } from "@repo/core/modules/flow/services/sub-flow-freeze/sub-flow-freeze.service";
 import { SubFlowViewService } from "@repo/core/modules/flow/services/sub-flow-view/sub-flow-view.service";
 import { SubFlowService } from "@repo/core/modules/flow/services/sub-flow/sub-flow.service";
+import { TaskScriptsService } from "@repo/core/modules/flow/services/task-scripts/task-scripts.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { CoreMcpServerModule } from "@repo/core/modules/mcp-server/mcp-server.module";
 import { CoreOpenInModule } from "@repo/core/modules/open-in/open-in.module";
@@ -193,6 +197,9 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     VariantStepDomainService,
     SubFlowDomainService,
     SubFlowFreezeService,
+    TaskScriptsService,
+    SkillFreezeService,
+    RunSkillsService,
     SubFlowService,
     SubFlowViewService,
     AskedScriptsDomainService,
@@ -240,6 +247,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FlowPlaceService,
     FlowCatalogService,
     FlowLocalChangesService,
+    FlowLocalFilesService,
     FlowNewService,
     FlowNewPlaceService,
     FlowChangesService,

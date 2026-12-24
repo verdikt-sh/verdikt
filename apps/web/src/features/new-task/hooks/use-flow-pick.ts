@@ -1,10 +1,14 @@
 import type { FlowDetail, FlowSummary, LaunchFrom } from "@repo/sdk";
 import { useState } from "react";
 
-import { useFlow } from "~/api/flow.queries";
+import { usePreloadedFlows } from "~/api/flow.queries";
 import { useFlowStart } from "~/features/new-task/hooks/use-flow-start";
 import { useFlowsFrom } from "~/features/new-task/hooks/use-flows-from";
 import { useHeldPress } from "~/features/new-task/hooks/use-held-press";
+import {
+  type LaunchedFlow,
+  useLaunchedFlow,
+} from "~/features/new-task/hooks/use-launched-flow";
 import { NO_FILL } from "~/features/new-task/stores/flow-fills";
 import { launchFromOf, launchProblemOf } from "~/lib/flow-launch-from";
 import { filteredFlows } from "~/lib/flows-from";
@@ -21,8 +25,6 @@ type Picking = {
   onLaunch: (start: NewTask) => void;
   focusLaunch: () => void;
 };
-
-type FlowRead = ReturnType<typeof useFlow>;
 
 export type FlowPick = {
   read: ReturnType<typeof useFlowsFrom>;
@@ -41,7 +43,7 @@ export type FlowPick = {
 
 export type PreviewedFlow = {
   summary: FlowSummary;
-  detail: FlowRead;
+  detail: LaunchedFlow;
   from: LaunchFrom;
   onFrom: (from: LaunchFrom) => void;
 };
@@ -70,21 +72,21 @@ function isBlocked(flow: FlowDetail | null, from: LaunchFrom): boolean {
 }
 
 function usePreviewed(summary: FlowSummary | null): {
-  detail: FlowRead;
+  detail: LaunchedFlow;
   from: LaunchFrom;
   onFrom: (from: LaunchFrom) => void;
 } {
   const id = summary?.id ?? null;
-  const detail = useFlow(id);
   const [chosen, setChosen] = useState<{ id: string | null; from: LaunchFrom }>(
     { id: null, from: "base" },
   );
   const own = chosen.id === id ? chosen.from : "base";
+  const from = summary === null ? "base" : launchFromOf(summary, own);
   return {
-    detail,
-    from: summary === null ? "base" : launchFromOf(summary, own),
-    onFrom: (from) => {
-      setChosen({ id, from });
+    detail: useLaunchedFlow(id, from),
+    from,
+    onFrom: (next) => {
+      setChosen({ id, from: next });
     },
   };
 }
@@ -100,6 +102,7 @@ export function useFlowPick({
   previewed: PreviewedFlow | null;
 } {
   const read = useFlowsFrom(pick);
+  usePreloadedFlows(read.flows);
   const [typed, setTyped] = useState("");
   const [wanted, setWanted] = useState(pick);
   const flows = filteredFlows(read.flows, typed);

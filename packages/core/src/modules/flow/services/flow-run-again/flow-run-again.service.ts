@@ -8,10 +8,12 @@ import {
   FLOW_RUN_REPOSITORY,
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
+import { FlowProblemVO } from "@repo/core/modules/flow/domain/flow-problem/flow-problem.vo";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { FlowNotFoundException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type {
   FlowLaunch,
+  FlowLaunchFrom,
   FlowSnapshot,
   FlowSource,
   SnapshotSkillStep,
@@ -26,6 +28,8 @@ import type {
   AbAgain,
   AgainExpand,
   AgainLaunch,
+  AgainPreviewed,
+  BrokenFlow,
   FlowStartTarget,
   RunAgainView,
 } from "@repo/core/modules/flow/services/flow-run-again/flow-run-again.types";
@@ -35,7 +39,10 @@ import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-q
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
 import { FlowStartCheckService } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
 import type { ExpandInput } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
+import { FlowTaskTurnService } from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
+import { TaskScriptsService } from "@repo/core/modules/flow/services/task-scripts/task-scripts.service";
 import { AGENT_DEFAULT_MODEL } from "@repo/core/modules/session/session.service";
+import { SkillService } from "@repo/core/modules/skill/skill.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 function commitOf(source: FlowSource | null): string | null {
@@ -70,6 +77,9 @@ export class FlowRunAgainService {
     private readonly agents: StepAgentDomainService,
     private readonly queue: FlowRunQueueService,
     private readonly keys: FlowRunKeyService,
+    private readonly taskScripts: TaskScriptsService,
+    private readonly skills: SkillService,
+    private readonly tasks: FlowTaskTurnService,
   ) {}
 
   public async earlier(runId: string): Promise<FlowRunAggregate> {
@@ -87,6 +97,13 @@ export class FlowRunAgainService {
       );
     }
     return run;
+  }
+
+  public fromOf(
+    run: FlowRunAggregate,
+    asked: FlowLaunchFrom | null,
+  ): FlowLaunchFrom {
+    return asked ?? (run.source?.kind === "working-tree" ? "local" : "base");
   }
 
   public async startOf(target: FlowStartTarget): Promise<ExpandInput> {
@@ -134,22 +151,44 @@ export class FlowRunAgainService {
     };
   }
 
+  public async brokenAt(
+    run: FlowRunAggregate,
+    { repoId, from }: Pick<ExpandInput, "repoId" | "from">,
+  ): Promise<BrokenFlow | null> {
+    const { flows, origins } = await this.catalog.launchable(repoId, from);
+    const flow = flows.find(({ ref }) => ref.name === run.ref.name) ?? null;
+    const problem = flow?.problem ?? null;
+    if (flow === null || problem === null) {
+      return null;
+    }
+    return {
+      source: origins.get(this.catalog.idOf(flow.ref))?.source ?? null,
+      refusal: `/${flow.ref.name} cannot run: ${new FlowProblemVO(problem).summary()}`,
+    };
+  }
+
   public async view(
     run: FlowRunAggregate,
-    launch: FlowLaunch | null,
+    { launch, broken, from }: AgainPreviewed,
   ): Promise<RunAgainView> {
-    const target = this.again.abOf(run);
+    const target =
+      launch === null
+        ? this.again.abOf(run)
+        : this.again.abWith(run, launch.flow);
     const plan = launch === null ? null : this.again.modified(run, launch.flow);
     return {
       runId: run.id,
       flowId: this.catalog.idOf(run.ref),
       flowName: run.snapshot.name,
       number: await this.nextNumberOf(run),
+      from,
+      level: run.ref.level,
+      source: launch?.source ?? broken?.source ?? null,
       commitBefore: commitOf(run.source),
       commitAfter: launch === null ? null : commitOf(launch.source),
-      refused: launch === null ? null : refusalOf(launch),
+      refused: launch === null ? (broken?.refusal ?? null) : refusalOf(launch),
       rows: plan?.rows ?? [],
-      flowGone: launch === null,
+      flowGone: launch === null && broken === null,
       unchanged: plan?.start === null,
       ab: target === null ? null : { ...target, goal: run.snapshot.argument },
     };
@@ -166,8 +205,10 @@ export class FlowRunAgainService {
     }
     await this.startCheck.check(launch);
     const { snapshot, start } = this.planOf(run, { flow: launch.flow, ab });
+    await this.skills.keepVersions(launch.skills);
     const at = run.startsAgainAt(this.clock.now());
     const next = await this.queue.startsIn(run.taskId, async () => {
+      await this.tasks.turnOn(run.taskId);
       const again = FlowRunAggregate.startAgain({
         id: uuidV7(at),
         taskId: run.taskId,
@@ -179,12 +220,17 @@ export class FlowRunAgainService {
         at,
         ...start,
       });
+      await this.taskScripts.bring(run.taskId, snapshot);
       await this.runs.save(again);
       return again;
     });
     await this.queue.queued(next.id, async () => {
       const current = next.currentStep();
-      if (current !== null && !next.isOver()) {
+      if (
+        current !== null &&
+        !next.isOver() &&
+        next.variantRequest()?.kind !== "starting"
+      ) {
         await this.scriptSteps.opened(next, { from: null, next: current, at });
       }
       this.notice.runChanged(next);

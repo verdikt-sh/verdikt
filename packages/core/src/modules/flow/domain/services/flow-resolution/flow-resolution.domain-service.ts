@@ -17,12 +17,13 @@ import type {
   SnapshotStep,
   Step,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
-import { OUTCOME_OUTPUT } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type {
   LocalFileChange,
   LocalFlow,
 } from "@repo/core/modules/flow/domain/flow/local-flow.types";
 import {
+  answersOf,
+  argsOf,
   declaredOf,
   foreachOf,
   FlowJoinDomainService,
@@ -49,31 +50,6 @@ const ASK_LABEL = "ask";
 const CHOOSE_LABEL = "choose";
 
 const MERGE_STEP_LABEL = "merge";
-
-function argsOf(step: Step): string | null {
-  if (step.kind === "skill") {
-    return step.args;
-  }
-  if (step.kind === "choose") {
-    return step.question;
-  }
-  return step.kind === "ask" ? step.question : null;
-}
-
-function answersOf(
-  step: Step,
-  { steps, ids }: { steps: readonly Step[]; ids: readonly string[] },
-): string[] | null {
-  if (step.kind === "ask") {
-    return [...step.fields.map(({ name }) => name), OUTCOME_OUTPUT];
-  }
-  if (step.kind !== "choose") {
-    return null;
-  }
-  const variants = steps[ids.indexOf(step.variants)];
-  const declared = declaredOf(variants) ?? [];
-  return [...declared.map(({ key }) => key), OUTCOME_OUTPUT];
-}
 
 function rankOf({ file }: FlowFile): number {
   const extension = new FlowFileNameVO({ file }).extension();
@@ -151,7 +127,8 @@ export interface BaseSources {
   namespace: string | null;
   base: FlowFolderAt;
   workingTree: FlowFolderAt;
-  changedScripts: ReadonlyMap<string, LocalFileChange["change"]>;
+  changedScripts: ReadonlyMap<string, LocalFileChange>;
+  changedSkills: ReadonlyMap<string, readonly LocalFileChange[]>;
 }
 
 export interface FlowsAtBase {
@@ -270,12 +247,14 @@ export class FlowResolutionDomainService {
     base,
     workingTree,
     changedScripts,
+    changedSkills,
     ...place
   }: BaseSources): FlowsAtBase {
     const drafts = this.copies.changedNamesOf({
       base: base.files,
       workingTree: workingTree.files,
       changedScripts,
+      changedSkills,
       level: place.level,
     });
     const shared = new Set(base.files.map((file) => file.name));
@@ -286,13 +265,25 @@ export class FlowResolutionDomainService {
       scripts: base.scripts,
       servers: base.servers,
     });
-    const local = this.inFolder({
-      ...place,
-      files: workingTree.files.filter((file) => drafts.has(file.name)),
-      skills: [...base.skills, ...workingTree.skills],
-      scripts: workingTree.scripts,
-      servers: workingTree.servers,
-    }).map((flow) => ({ ...flow, draft: true }));
+    const offered = [...base.skills, ...workingTree.skills];
+    const here = new Set(workingTree.skills);
+    const local = [true, false]
+      .flatMap((copy) =>
+        this.inFolder({
+          ...place,
+          files: workingTree.files.filter(
+            (file) => drafts.has(file.name) && shared.has(file.name) === copy,
+          ),
+          skills: copy
+            ? offered.filter(
+                (skill) => here.has(skill) || !changedSkills.has(skill),
+              )
+            : offered,
+          scripts: workingTree.scripts,
+          servers: workingTree.servers,
+        }),
+      )
+      .map((flow) => ({ ...flow, draft: true }));
     const onlyLocal = local.filter(
       (flow) => !shared.has(this.copies.fileNameOf(flow)),
     );
@@ -309,6 +300,7 @@ export class FlowResolutionDomainService {
                 (file) => file.name === name,
               ),
               changedScripts,
+              changedSkills,
               level: place.level,
             }),
           },

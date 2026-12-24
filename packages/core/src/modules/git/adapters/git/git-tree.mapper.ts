@@ -8,7 +8,9 @@ export interface GitTreeEntry {
 }
 
 export const LINK_MODE = "120000";
-const FILE_MODES = new Set(["100644", "100755"]);
+const EXECUTABLE_MODE = "100755";
+export const BASE_BRANCHES = ["main", "master"];
+const FILE_MODES = new Set(["100644", EXECUTABLE_MODE]);
 const TREE_ENTRY = /^(\d+) (\w+) ([0-9a-f]+)\t(.*)$/su;
 const BATCH_HEADER = /^([0-9a-f]+) (\w+) (\d+)$/u;
 const NEWLINE = 0x0a;
@@ -31,6 +33,10 @@ export function treeEntriesOf(output: Uint8Array): GitTreeEntry[] {
 
 export function isFileEntry(entry: GitTreeEntry): boolean {
   return entry.type === "blob" && FILE_MODES.has(entry.mode);
+}
+
+export function isExecutableEntry(entry: GitTreeEntry): boolean {
+  return entry.mode === EXECUTABLE_MODE;
 }
 
 export function isLinkEntry(entry: GitTreeEntry): boolean {
@@ -78,4 +84,8 @@ export function insideOf(folder: string, path: string): string | null {
 
 export function textOf(bytes: Uint8Array, maxBytes: number): string {
   return decoder.decode(bytes.subarray(0, maxBytes));
+}
+
+export function baseBranchOf(branches: readonly string[]): string | null {
+  return BASE_BRANCHES.find((name) => branches.includes(name)) ?? null;
 }

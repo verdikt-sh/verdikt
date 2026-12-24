@@ -157,6 +157,7 @@ describe("menuOf", () => {
     onCheckout: false,
     launchable: true,
     local: null,
+    deletedLocally: false,
   };
   const REVIEW_FLOW = {
     name: "code-review",
@@ -164,7 +165,8 @@ describe("menuOf", () => {
     stepCount: 3,
     onCheckout: false,
     launchable: true,
-    local: { files: 1, only: true, branch: "feat/ship" },
+    local: { files: 1, only: true, outdated: false, branch: "feat/ship" },
+    deletedLocally: false,
   };
   const BROKEN = {
     name: "broken",
@@ -173,6 +175,7 @@ describe("menuOf", () => {
     onCheckout: false,
     launchable: false,
     local: null,
+    deletedLocally: false,
   };
   const FLOWS = [SHIP, REVIEW_FLOW, BROKEN];
 
@@ -186,13 +189,15 @@ describe("menuOf", () => {
         description: "Research then build.",
         stepCount: 2,
         local: null,
+        deletedLocally: false,
       },
       {
         kind: "flow",
         name: "code-review",
         description: null,
         stepCount: 3,
-        local: { files: 1, only: true, branch: "feat/ship" },
+        local: { files: 1, only: true, outdated: false, branch: "feat/ship" },
+        deletedLocally: false,
       },
       { kind: "skill", name: "create-plan", description: null },
       { kind: "skill", name: "research-codebase", description: null },
@@ -209,7 +214,8 @@ describe("menuOf", () => {
         name: "code-review",
         description: null,
         stepCount: 3,
-        local: { files: 1, only: true, branch: "feat/ship" },
+        local: { files: 1, only: true, outdated: false, branch: "feat/ship" },
+        deletedLocally: false,
       },
       { kind: "skill", name: "research-codebase", description: null },
       { kind: "skill", name: "create-plan", description: null },
@@ -233,7 +239,10 @@ describe("menuOf", () => {
 describe("localDraftOf", () => {
   const FLOWS = [
     { name: "ship", local: null },
-    { name: "spike", local: { files: 1, only: true, branch: "feat/ship" } },
+    {
+      name: "spike",
+      local: { files: 1, only: true, outdated: false, branch: "feat/ship" },
+    },
   ];
 
   it("names the local draft a prompt starts with", () => {

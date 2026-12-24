@@ -21,7 +21,12 @@ import {
   useRealPostgres,
   withRealServer,
 } from "./real-server.js";
-import { homeOf, repoWithoutLaunch, type ScriptRepo } from "./script-tasks.js";
+import {
+  commitAll,
+  homeOf,
+  repoWithoutLaunch,
+  type ScriptRepo,
+} from "./script-tasks.js";
 import { createPassword, followLink, openApp } from "./server-screen.js";
 
 const SHIP = `description: Research then implement
@@ -192,6 +197,8 @@ test("the Flows tab lists the flows of each repo with the inputs they ask, shows
 test("New flow opens an empty file of the project in the default editor, and the Flows tab marks it New until it is discarded", async () => {
   const platform = repoWithShipFlow();
   scratch.push(platform);
+  commitAll(platform.root, "add the flows");
+  git(platform.root, "update-ref", "refs/remotes/origin/main", "HEAD");
   const fake = installFakeOpen(test.info().outputPath("fake-open"));
   await withApp(
     test.info().outputPath("user-data"),

@@ -27,6 +27,8 @@ import {
   type GitSetRefInput,
   type GitSnapshotInput,
   type GitTreeBlob,
+  type GitPathsInput,
+  type GitChangedFilesInput,
   type GitTreeFile,
   type GitTreeFileInput,
   type GitRestoreInput,
@@ -55,6 +57,8 @@ export type {
 };
 export type GitCommitFilesInput = Omit<GitTreeFilesInput, "git">;
 export type GitCommitFileInput = Omit<GitTreeFileInput, "git">;
+export type GitFilePathsInput = Omit<GitPathsInput, "git">;
+export type GitFilesChangedInput = Omit<GitChangedFilesInput, "git">;
 export type GitFilesRestoreInput = Omit<GitRestoreInput, "git">;
 export type GitWorktreeSnapshotInput = Omit<GitSnapshotInput, "git">;
 export type GitRefInput = Omit<GitSetRefInput, "git">;
@@ -175,10 +179,48 @@ export class GitService {
     return this.port.baseRef({ git: await this.probe(), root });
   }
 
+  public async mergeBase(input: GitCommitsInput): Promise<string | null> {
+    return this.port.mergeBase({ ...input, git: await this.probe() });
+  }
+
+  public async remoteRefsFolder(root: string): Promise<string | null> {
+    return this.port.remoteRefsFolder({ git: await this.probe(), root });
+  }
+
   public async treeFiles(
     input: GitCommitFilesInput,
   ): Promise<GitTreeFile[] | null> {
     return this.port.treeFiles({ ...input, git: await this.probe() });
+  }
+
+  public async ignoredPaths(
+    input: GitFilePathsInput,
+  ): Promise<Set<string> | null> {
+    return this.port.ignoredPaths({ ...input, git: await this.probe() });
+  }
+
+  public async setAsideFiles(
+    input: GitFilePathsInput,
+  ): Promise<Set<string> | null> {
+    return this.port.setAsideFiles({ ...input, git: await this.probe() });
+  }
+
+  public async recasedFiles(
+    input: GitFilesChangedInput,
+  ): Promise<Set<string> | null> {
+    return this.port.recasedFiles({ ...input, git: await this.probe() });
+  }
+
+  public async heldFiles(
+    input: GitFilePathsInput,
+  ): Promise<Set<string> | null> {
+    return this.port.heldFiles({ ...input, git: await this.probe() });
+  }
+
+  public async changedFiles(
+    input: GitFilesChangedInput,
+  ): Promise<Set<string> | null> {
+    return this.port.changedFiles({ ...input, git: await this.probe() });
   }
 
   public async treeFile(

@@ -47,8 +47,10 @@ export function RunFrom({ flow, from, onChange }: RunFromProps) {
               onChange("local");
             }}
           >
-            <span className="font-mono">{localSourceOf(flow.local)}</span> ·{" "}
-            {filesDiffer(flow.local.files)}
+            <span>
+              <span className="font-mono">{localSourceOf(flow.local)}</span> ·{" "}
+              {filesDiffer(flow.local.files)}
+            </span>
           </SegmentedControlItem>
         </SegmentedControl>
         <Link

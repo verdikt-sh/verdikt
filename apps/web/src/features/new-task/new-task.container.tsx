@@ -3,7 +3,6 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
-import { useFlow } from "~/api/flow.queries";
 import { useCreateTask } from "~/api/task.mutations";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { HeaderTitle } from "~/components/app-shell/page";
@@ -21,6 +20,7 @@ import {
   PromptForm,
 } from "~/features/new-task/components/prompt-form";
 import { useFlowSummary } from "~/features/new-task/hooks/use-flow-summary";
+import { useLaunchedFlow } from "~/features/new-task/hooks/use-launched-flow";
 import { useSessionArrival } from "~/features/new-task/hooks/use-session-arrival";
 import { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
 import { useDraftActions } from "~/features/new-task/stores/draft";
@@ -168,7 +168,8 @@ function FlowFormScreen({
   from: LaunchFrom;
   shown: ShownView;
 }) {
-  const read = useFlow(id);
+  const navigate = useNavigate();
+  const read = useLaunchedFlow(id, from);
   const summary = useFlowSummary(id);
   const { clear } = useFlowFillActions();
   const { launch, starting, dialog } = useLaunch(ignored);
@@ -189,6 +190,13 @@ function FlowFormScreen({
         summary={summary}
         read={read}
         from={from}
+        onFrom={(next) => {
+          void navigate({
+            to: "/new-task",
+            search: { flow: id, from: next, repo },
+            replace: true,
+          });
+        }}
         back={back}
         shown={shown}
         starting={starting}

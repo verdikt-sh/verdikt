@@ -9,10 +9,16 @@ import { FlowNotFoundException } from "@repo/core/modules/flow/domain/flow/flow.
 import type { NewFlowLevel } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { LocalFileChange } from "@repo/core/modules/flow/domain/flow/local-flow.types";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
-import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
+import {
+  FlowCatalogService,
+  type FoundRead,
+} from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { FlowEntryService } from "@repo/core/modules/flow/services/flow-entry/flow-entry.service";
 import { flowDirOf } from "@repo/core/modules/flow/services/flow-folder-read/flow-folder-read.service";
-import type { RepoBase } from "@repo/core/modules/repo/repo.service";
+import {
+  type RepoBase,
+  RepoService,
+} from "@repo/core/modules/repo/repo.service";
 
 export interface NewFlowPlaceInput {
   repoId: string;
@@ -40,6 +46,7 @@ export interface NewFlowFiles {
   root: string;
   base: RepoBase | null;
   files: LocalFileChange[];
+  onlyWith: string | null;
 }
 
 @Injectable()
@@ -49,6 +56,7 @@ export class FlowNewPlaceService {
     private readonly catalog: FlowCatalogService,
     private readonly entries: FlowEntryService,
     private readonly copies: LocalCopyDomainService,
+    private readonly repos: RepoService,
   ) {}
 
   public async placeOf({
@@ -101,31 +109,95 @@ export class FlowNewPlaceService {
     const own: LocalFileChange = {
       path: relative(flowDirOf(place), join(place.folder, flow.file)),
       change: "new",
+      discarded: true,
     };
+    const isOwn = await this.isRunByNoOther(found);
     if (place.level === "project" && place.repoPath !== null) {
-      const local = locals.get(flow.ref.name) ?? null;
-      return local === null || base === null
-        ? { root: place.repoPath, base: null, files: [own] }
-        : { root: place.repoPath, base, files: local.files };
+      const root = place.repoPath;
+      const scripts = this.copies
+        .scriptsRunBy(flow.definition, place.level)
+        .filter(isOwn);
+      const local = (locals.get(flow.ref.name)?.files ?? []).filter(
+        ({ path, discarded }) =>
+          discarded && (path === own.path || scripts.includes(path)),
+      );
+      if (base === null) {
+        return {
+          root,
+          base,
+          files:
+            place.base === null && (await this.isUncommitted(root, own.path))
+              ? [own]
+              : [],
+          onlyWith: own.path,
+        };
+      }
+      return {
+        root,
+        base,
+        files: flow.draft
+          ? [own, ...local.filter(({ path }) => path !== own.path)]
+          : local,
+        onlyWith:
+          flow.draft || local.some(({ path }) => path === own.path)
+            ? own.path
+            : null,
+      };
     }
-    const { flows } = await this.catalog.read(place);
-    const runByOthers = new Set(
-      flows
-        .filter((other) => other.ref.name !== flow.ref.name)
-        .flatMap((other) =>
-          this.copies.scriptsRunBy(other.definition, place.level),
-        ),
+    const scripts = await Promise.all(
+      this.copies
+        .scriptsRunBy(flow.definition, place.level)
+        .filter(isOwn)
+        .map(async (path) => ({
+          path,
+          there: await this.disk.scriptAt({ place: flowDirOf(place), path }),
+        })),
     );
     return {
       root: flowDirOf(place),
       base: null,
       files: [
         own,
-        ...this.copies
-          .scriptsRunBy(flow.definition, place.level)
-          .filter((script) => !runByOthers.has(script))
-          .map((path): LocalFileChange => ({ path, change: "new" })),
+        ...scripts
+          .filter(({ there }) => there.kind === "file")
+          .map(({ path }): LocalFileChange => ({
+            path,
+            change: "new",
+            discarded: true,
+          })),
       ],
+      onlyWith: own.path,
     };
+  }
+
+  private async isUncommitted(root: string, path: string): Promise<boolean> {
+    return (
+      (await this.repos.baseFile({
+        root,
+        commit: "HEAD",
+        path,
+        maxBytes: 0,
+      })) === null
+    );
+  }
+
+  private async isRunByNoOther({
+    place,
+    flow,
+  }: Pick<FoundRead, "place" | "flow">): Promise<(path: string) => boolean> {
+    const { flows, locals } = await this.catalog.read(place);
+    const others = [
+      ...flows,
+      ...[...locals.values()].map((local) => local.flow),
+    ].filter((other) => other.ref.name !== flow.ref.name);
+    if (others.some((other) => other.definition === null)) {
+      return () => false;
+    }
+    const runByOthers = new Set(
+      others.flatMap((other) =>
+        this.copies.scriptsRunBy(other.definition, place.level),
+      ),
+    );
+    return (path) => !runByOthers.has(path);
   }
 }

@@ -1,3 +1,4 @@
+import type { BroughtScript } from "@repo/core/modules/flow/domain/flow/brought-script.types";
 import type {
   MergeStep,
   SnapshotMergeStep,
@@ -16,16 +17,17 @@ import type {
   FlowWorkflowStep,
   SnapshotWorkflowStep,
 } from "@repo/core/modules/flow/domain/flow/workflow-step.types";
-import type {
-  McpDeclarations,
-  McpServer,
-} from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
+import type { McpServer } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
 import type { AgentName } from "@repo/core/modules/session/domain/session/agent.catalog";
 import type {
   SessionEffort,
   SessionPermissionMode,
   StepConversation,
 } from "@repo/core/modules/session/domain/session/session.types";
+import type {
+  FrozenSkill,
+  SkillVersion,
+} from "@repo/core/modules/skill/domain/skill/skill-version.types";
 import {
   SKILL_LEVELS,
   type SkillLevel,
@@ -443,6 +445,8 @@ export interface FlowSnapshot {
   steps: SnapshotStep[];
   launch: FlowSnapshotLaunch | null;
   skills: string[] | null;
+  brought: BroughtScript[];
+  skillVersions: SkillVersion[];
 }
 
 export interface StepStart {
@@ -461,13 +465,6 @@ export type FlowSource =
   | { kind: "base"; ref: string; commit: string }
   | { kind: "working-tree" };
 
-export interface FlowOrigin {
-  source: FlowSource | null;
-  dir: string;
-  servers: McpDeclarations;
-  skills: string[];
-}
-
 export interface FlowLaunch {
   flow: FlowSnapshot;
   ref: FlowRef;
@@ -481,6 +478,7 @@ export interface FlowLaunch {
   refused: string | null;
   serverScripts: FrozenScript[];
   suggestScripts: FrozenScript[];
+  skills: FrozenSkill[];
   unread: UnreadScript[];
 }
 

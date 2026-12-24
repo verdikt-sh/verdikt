@@ -22,10 +22,12 @@ import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/serv
 import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
 import { ForkNestingDomainService } from "@repo/core/modules/flow/domain/services/fork-nesting/fork-nesting.domain-service";
 import { FrozenStepDomainService } from "@repo/core/modules/flow/domain/services/frozen-step/frozen-step.domain-service";
+import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
 import { SkillStepDomainService } from "@repo/core/modules/flow/domain/services/skill-step/skill-step.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import { NO_MCP_SERVERS } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.catalog";
 import type {
@@ -119,6 +121,12 @@ const resolution = new FlowResolutionDomainService(
     new WorkflowStepDomainService(
       new StepAgentDomainService(),
       new FrozenStepDomainService(),
+    ),
+    new FlowReferenceDomainService(),
+    new ItemOverrideDomainService(
+      new FlowReferenceDomainService(),
+      new VariantStepDomainService(),
+      new StepAgentDomainService(),
     ),
   ),
   new SkillStepDomainService(new StepAgentDomainService()),
@@ -231,10 +239,12 @@ function atBase({
   base,
   workingTree,
   changedScripts = new Map(),
+  changedSkills = new Map(),
 }: {
   base: { files: FlowFile[]; skills: string[] };
   workingTree: { files: FlowFile[]; skills: string[] };
-  changedScripts?: ReadonlyMap<string, LocalFileChange["change"]>;
+  changedScripts?: ReadonlyMap<string, LocalFileChange>;
+  changedSkills?: ReadonlyMap<string, readonly LocalFileChange[]>;
 }) {
   const { flows, locals } = resolution.atBase({
     level: "project",
@@ -247,6 +257,7 @@ function atBase({
       servers: NO_MCP_SERVERS,
     },
     changedScripts,
+    changedSkills,
   });
   return {
     flows: flows.map(summaryOf),
@@ -1141,7 +1152,13 @@ describe("FlowResolutionDomainService", () => {
             name: "ship",
             draft: true,
             launchable: true,
-            files: [{ path: ".verdikt/flows/ship.yaml", change: "changed" }],
+            files: [
+              {
+                path: ".verdikt/flows/ship.yaml",
+                change: "changed",
+                discarded: true,
+              },
+            ],
           },
         ],
       });
@@ -1163,7 +1180,13 @@ describe("FlowResolutionDomainService", () => {
             name: "tidy",
             draft: true,
             launchable: true,
-            files: [{ path: ".verdikt/flows/tidy.yaml", change: "new" }],
+            files: [
+              {
+                path: ".verdikt/flows/tidy.yaml",
+                change: "new",
+                discarded: true,
+              },
+            ],
           },
         ],
       });
@@ -1179,13 +1202,55 @@ describe("FlowResolutionDomainService", () => {
         atBase({
           base: { files: [ship], skills: [] },
           workingTree: { files: [ship], skills: [] },
-          changedScripts: new Map([["scripts/build.sh", "changed"]]),
+          changedScripts: new Map([
+            [
+              "scripts/build.sh",
+              { path: "scripts/build.sh", change: "changed", discarded: true },
+            ],
+          ]),
         }).locals,
       ).toEqual([
         expect.objectContaining({
           name: "ship",
-          files: [{ path: "scripts/build.sh", change: "changed" }],
+          files: [
+            { path: "scripts/build.sh", change: "changed", discarded: true },
+          ],
         }),
+      ]);
+    });
+
+    it("makes a local copy of a flow whose skill differs from the base ref, named by its step or by an item of its list", () => {
+      const skillStep = definition("review").steps[0];
+      const ship = file("ship", definition("review"));
+      const compare = file("compare", {
+        ...definition(),
+        steps: [
+          {
+            ...skillStep,
+            skill: "plan",
+            foreach: JSON.stringify([{ skill: "review" }]),
+          } as Step,
+        ],
+      });
+      const other = file("other", definition("plan"));
+      const files = [ship, compare, other];
+      const review: LocalFileChange[] = [
+        {
+          path: ".claude/skills/review/SKILL.md",
+          change: "changed",
+          discarded: true,
+        },
+      ];
+
+      expect(
+        atBase({
+          base: { files, skills: ["review", "plan"] },
+          workingTree: { files, skills: ["review", "plan"] },
+          changedSkills: new Map([["review", review]]),
+        }).locals.map((local) => [local.name, local.files]),
+      ).toEqual([
+        ["compare", review],
+        ["ship", review],
       ]);
     });
 
@@ -1218,7 +1283,9 @@ describe("FlowResolutionDomainService", () => {
           name: "ship",
           draft: true,
           launchable: false,
-          files: [{ path: ".verdikt/flows/ship.yml", change: "new" }],
+          files: [
+            { path: ".verdikt/flows/ship.yml", change: "new", discarded: true },
+          ],
         },
       ]);
     });

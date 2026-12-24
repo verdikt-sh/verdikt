@@ -32,6 +32,9 @@ export class FlowLeftSkillService {
     }
     const item = run.stepAt(seq)?.item?.value ?? null;
     const { skill } = this.overrides.applied(step, item);
+    if (run.snapshot.skillVersions.some((one) => one.skill === skill)) {
+      return null;
+    }
     const place = await this.worktrees.placeOf(run.taskId);
     const leaving =
       place === null ? null : await this.skills.leavingOf(skill, place);

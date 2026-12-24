@@ -26,7 +26,19 @@ Keep one file per name: when both `<name>.yaml` and `<name>.yml` exist, the flow
 
 **New flow**, on the Flows page, starts a flow from nothing. Give it a name, choose where it is saved (a repository's `.verdikt/flows/`, or your `~/.verdikt/flows/`, offered in all of them), choose the repository when you have several, start it empty or from a copy of a flow, and say what it should do: **Ask Claude** opens a task in your checkout of the repository, on the branch it is on, where Claude writes the file and its scripts, in the place you chose. Nothing is pushed. The New-flow screen draws the graph as the file fills, then shows Verdikt's check of the file: passed, or failed at its line. **Or write it yourself**: **Open an empty file** creates the empty file and opens it in your editor.
 
-The flow is marked **New** in the list until its first launch. **Discard** deletes what was written and keeps the task.
+**Discard** lists the files it deletes, the flow and the scripts only it runs, and keeps the task. If the flow was edited since the list was shown, it deletes nothing.
+
+### Your local copy of a flow
+
+Verdikt reads the flows and skills of a repository on the main branch of its remote, as of the last `git fetch`: the branch `origin/HEAD` names, or else `origin/main`, then `origin/master`. It also reads the flows of your checkout, and marks in the list what differs:
+
+- **New**: the flow is only on this computer. A flow the main branch dropped since your checkout left it gets no mark;
+- **local changes**: the flow, or a script or a skill it runs, was changed or deleted on this computer; **Run from** picks the version to launch, in a new task, in a session added to a task or in a run again;
+- **Deleted locally**: you deleted the flow, and it still runs from the main branch until you push. A checkout that is only behind the main branch does not get this mark.
+
+A local flow launches without a commit: Verdikt puts the scripts it runs into the task's worktree, and keeps the skills it calls for the run. The header of a step names the version of the skill it runs by the first characters of its digest.
+
+**Discard local changes**, on the page of a flow, lists each file it puts back to the main branch or deletes, and touches no other. A file edited since the list was shown stays, and Verdikt says so. It also leaves the files marked **left as is**: those of a skill the flow only may run, those git ignores, those reached through a link, and those only the main branch changed.
 
 ### Run in your checkout, with no worktree
 
@@ -68,6 +80,8 @@ steps:
 
 A `skill:` step names a skill the repo offers: a project skill, one of yours, or an organisation skill as `<namespace>:<skill>`. A flow whose step names a missing skill stays listed in the Flows tab with its problem, and cannot start.
 
+The skill that runs is the one the flow's page shows: the repo's for a project flow, even when you have a personal skill of the same name, and yours first for a personal flow. Verdikt keeps the whole folder of each skill as the flow starts, so an edit made during the run changes none of its steps. Claude's terminal shows such a skill as `/verdikt-flow:<skill>`.
+
 ## What a step receives
 
 A skill step starts with `/<skill>` followed by its text:
@@ -108,7 +122,7 @@ A variant names its own agent with an `agent` field on its item, beside `skill`,
 
 The task view shows the agent of each session step, and the sidebar names it after a step whose agent is not the task's, as `implement · Codex`.
 
-A Codex step runs `codex exec` once, in the step's terminal, with nobody to answer it: it reads the `SKILL.md` of its skill, which Verdikt finds when the step starts (in the organisation plugin, your personal skills, then the task's worktree), does the step, and ends with its reply and a value for each output the step declares. Once it exits, the outputs are recorded as if the step had posted them, and the reply ends the step like Claude's: the step goes on when it carries the done marker, and waits otherwise. A Codex step that fails, or whose skill has no `SKILL.md`, waits; retry it to run it again, since it does not start twice.
+A Codex step runs `codex exec` once, in the step's terminal, with nobody to answer it: it reads the `SKILL.md` of its skill, as it was when the flow started, does the step, and ends with its reply and a value for each output the step declares. Once it exits, the outputs are recorded as if the step had posted them, and the reply ends the step like Claude's: the step goes on when it carries the done marker, and waits otherwise. A Codex step that fails, or whose skill has no `SKILL.md`, waits; retry it to run it again, since it does not start twice.
 
 ## The conversation of a step
 
@@ -440,7 +454,7 @@ The **…** menu of the flow strip holds:
 
 - **Pause flow**: the step under way ends as it would, and the flow holds before the next one, until **Resume** (on the banner, on the run in the task view, or **Resume flow** in the menu of the flow, or of its row in the sidebar). The flow says `Pausing` as long as a step, or a part beside it, still works, then `Paused`; a step that failed, was interrupted, asks a question or needs the outputs of a skipped step is shown first. Pausing from a sub-step pauses its sub-flow alone: the run says so in the task view, and so does a banner on the steps of the run, both with **Resume** for the sub-flow.
 - **Restart from step…**: picks a step the run played, and opens the same dialog as **Restart the run from here…** on a node of the graph. That step and every step after it play again, with the flow as it was when the run started, and the steps before it keep their results. The dialog lists what replays and lets you change the input of a skill step. The steps played before stay in their old round. Scripts get a new `VERDIKT_STEP_RUN_ID` and may act again. A restart is not offered while a step runs.
-- **Run again with the modified flow…**, once the run is over: a new run of the flow as it reads today (from the base, or your local copy with **Run from**), frozen for it, in the same task. The dialog lists each step: the leading steps that succeeded and did not change are **kept**, with their results, and the rest **runs again** from the first changed step. Kept steps do not run, notify or call their scripts again, and the worktree stays as it is. The scripts that run are the ones the task's branch holds: one that changed since you trusted it is asked about with its diff before the run starts, and one the branch does not have refuses the start. The earlier run stays as it was; the sidebar numbers the runs (`run 2`) and folds the kept steps into one line (`3 steps from run 1 · kept`).
+- **Run again with the modified flow…**, once the run is over: a new run of the flow as it reads today (from the base, or your local copy with **Run from**), frozen for it, in the same task. The dialog lists each step: the leading steps that succeeded and did not change are **kept**, with their results, and the rest **runs again** from the first changed step. Kept steps do not run, notify or call their scripts again, and the worktree stays as it is. The dialog says what it compares with, by default the version the earlier run came from. A script the flow now runs is put into the worktree when the task lacks it or did not change it; a script you changed in this task keeps your change. One that changed since you trusted it is asked about with its diff before the run starts. The earlier run stays as it was; the sidebar numbers the runs (`run 2`) and folds the kept steps into one line (`3 steps from run 1 · kept`).
 - **Run another A/B…**, once the run is over, for a flow whose foreach step goes over a flow input: a new run on the same goal that starts from a step you pick, up to the foreach step, keeping the results of the steps before it. Check the variants to run; an unchecked variant that already ran keeps its result, one that never ran does not run, and **Add a variant** adds one. The dialog warns when the commit or the goal differ from the earlier run.
 - **Stop flow…**: after you confirm, ends the run as canceled: no later step starts and a running script is stopped. A step's session stays open.
 
@@ -626,7 +640,7 @@ steps:
   - skill: tell
 ```
 
-The name resolves as the token `/<name>` does in the New task bar: a personal flow wins over a project flow of the same name, `/<namespace>:<name>` names the organisation's flow, and when **Run from** is on the branch of your checkout, the copy there is the one that runs. The text after the name is the sub-flow's text, as if you had typed `/final <text>`, with its references replaced; without text, the sub-flow receives the text of this flow. That text fills the sub-flow's inputs the way it fills them at launch, and a required input it leaves empty fails the step.
+The name resolves as the token `/<name>` does in the New task bar: a personal flow wins over a project flow of the same name, `/<namespace>:<name>` names the organisation's flow, and when **Run from** is on the branch of your checkout, or the flow is **New**, the copy there is the one that runs. The text after the name is the sub-flow's text, as if you had typed `/final <text>`, with its references replaced; without text, the sub-flow receives the text of this flow. That text fills the sub-flow's inputs the way it fills them at launch, and a required input it leaves empty fails the step.
 
 The steps of the sub-flow run in its file's order, each with its own agent and session, as they would in a run of their own: the first starts a new session, so the step after a `flow:` step cannot take `session: reuse`. The `flow:` step ends when the sub-flow's last step ends, and its outputs are that last step's: a later step reads `${{ steps.final.outputs.<key> }}`. A sub-flow step that fails fails the `flow:` step, and stopping the run stops its sub-flow too. A secret stays secret: text after the name that reads a secret input or output reaches the sub-flow's first input as a secret one, and an output a sub-flow step declares `secret: true` is secret as an output of the `flow:` step too.
 

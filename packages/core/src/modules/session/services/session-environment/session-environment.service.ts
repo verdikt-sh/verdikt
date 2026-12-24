@@ -3,11 +3,13 @@ import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import type { WorkflowScriptCopy } from "@repo/core/modules/session/domain/session/session.types";
 import { SessionWorkflowRunService } from "@repo/core/modules/session/services/session-workflow-run/session-workflow-run.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
+import type { FrozenSkillsPlugin } from "@repo/core/modules/skill/skill.service";
 
 export interface SessionToolGrant {
   config: string | null;
   env: Record<string, string>;
   workflowScript: WorkflowScriptCopy | null;
+  skills: FrozenSkillsPlugin | null;
 }
 
 export interface SessionLaunchTools extends Omit<

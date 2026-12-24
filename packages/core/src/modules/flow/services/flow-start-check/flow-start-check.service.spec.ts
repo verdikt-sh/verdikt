@@ -821,6 +821,6 @@ steps:
       .get(SessionService)
       .startOf(next.sessionId);
     expect(args.join(" ")).toContain("acceptEdits");
-    expect(args.slice(-2)).toEqual(["--", "/implement"]);
+    expect(args.slice(-2)).toEqual(["--", "/verdikt-flow:implement"]);
   });
 });

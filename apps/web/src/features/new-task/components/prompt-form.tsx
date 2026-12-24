@@ -8,6 +8,7 @@ import { ErrorLine } from "~/components/error-line";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
 import { PaneHeader } from "~/features/new-task/components/flow-pane-header";
+import { FlowVersion } from "~/features/new-task/components/flow-version";
 import {
   type BackToList,
   FillHeader,
@@ -19,6 +20,7 @@ import { PromptField } from "~/features/new-task/components/prompt-field";
 import { RepositoryMenu } from "~/features/new-task/components/repository-menu";
 import { useAddRepository } from "~/features/new-task/hooks/use-add-repository";
 import { useChooseRepo } from "~/features/new-task/hooks/use-choose-repo";
+import { useFlowVersion } from "~/features/new-task/hooks/use-flow-version";
 import { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
 import {
   isTooLong,
@@ -69,6 +71,8 @@ export function PromptForm({
   const addRepository = useAddRepository(chooseRepo);
   const choose = useSavePreference(notifySaveRefused);
   const skills = useSkills(repo?.id ?? null);
+  const version = useFlowVersion(prompt, flows.flows);
+  const localDraft = localDraftOf(prompt, flows.flows);
   const tooLong = isTooLong(prompt);
   const choice = startChoiceOf(
     withEffort(preferences.data, effort),
@@ -92,7 +96,7 @@ export function PromptForm({
     setTried(false);
     onLaunch(
       newTaskOf(
-        { prompt, inputs: null, from: "base" },
+        { prompt, inputs: null, from: version.from },
         { repo, choice, orgId: preferences.data?.currentOrganisation ?? null },
       ),
       mayStartAFlow(prompt, flows),
@@ -148,6 +152,11 @@ export function PromptForm({
               placeholder={PROMPT_PLACEHOLDER}
             />
           </div>
+          {localDraft === null && (
+            <div className="px-4 pb-3 empty:hidden">
+              <FlowVersion version={version} />
+            </div>
+          )}
           {missing && (
             <div className="px-4 pb-3">
               <ErrorLine
@@ -170,7 +179,7 @@ export function PromptForm({
             notOffered={choice?.offered === false}
             tooLong={tooLong}
             firstName={repo?.firstName ?? null}
-            localDraftName={localDraftOf(prompt, flows.flows)}
+            localDraftName={localDraft}
           />
         }
       >

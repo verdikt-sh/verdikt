@@ -29,7 +29,7 @@ export class AddSessionCommandHandler implements ICommandHandler<AddSessionComma
             prompt: props.prompt,
             choices: props,
             inputs: null,
-            from: "base",
+            from: props.from,
             taskId: props.taskId,
           });
     const started =

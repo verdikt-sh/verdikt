@@ -274,6 +274,50 @@ describe.each([
       expect(await world.read(repo.root, "src/added.ts")).toBe("one\n");
     });
 
+    it("reads a name with brackets or a star as that name, never as a pattern", async () => {
+      const repo = await repository({ "p[1].md": "a\n", "p1.md": "a\n" });
+      const start = await snapshotOf(repo);
+      await world.write(repo.root, { "p[1].md": "b\n" });
+      const changed = await snapshotOf(repo);
+      await world.write(repo.root, { "p1.md": "mine\n" });
+
+      expect(
+        await world.port.writeTree({ ...repo, from: changed, to: start }),
+      ).toBe(true);
+      expect(await world.read(repo.root, "p[1].md")).toBe("a\n");
+      expect(await world.read(repo.root, "p1.md")).toBe("mine\n");
+
+      await world.write(repo.root, { "p[1].md": "b\n" });
+      expect(
+        await world.port.restoreFiles({
+          ...repo,
+          commit: start,
+          paths: ["p[1].md"],
+        }),
+      ).toBe(true);
+      expect(await world.read(repo.root, "p[1].md")).toBe("a\n");
+      expect(await world.read(repo.root, "p1.md")).toBe("mine\n");
+    });
+
+    it("tells the files that differ from a commit", async () => {
+      const repo = await repository({
+        "a.txt": "a\n",
+        "b.txt": "b\n",
+        "gone.txt": "x\n",
+      });
+      const commit = (await world.port.head(repo)) ?? "";
+      await world.write(repo.root, { "a.txt": "changed\n" });
+      await world.remove(repo.root, "gone.txt");
+
+      await expect(
+        world.port.changedFiles({
+          ...repo,
+          commit,
+          paths: ["a.txt", "b.txt", "gone.txt"],
+        }),
+      ).resolves.toEqual(new Set(["a.txt", "gone.txt"]));
+    });
+
     it("merges two changes made from one start, and lists the paths both changed apart", async () => {
       const repo = await repository({ "a.txt": "a\n", "b.txt": "b\n" });
       const start = await snapshotOf(repo);

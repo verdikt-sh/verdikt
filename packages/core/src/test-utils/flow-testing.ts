@@ -4,6 +4,7 @@ import {
   type FakeScriptEntry,
 } from "@repo/core/modules/flow/adapters/flow-disk/fake-flow-disk.adapter";
 import { FLOW_DISK_PORT } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
+import { FsFlowDiskAdapter } from "@repo/core/modules/flow/adapters/flow-disk/fs-flow-disk.adapter";
 import { TrustStepTestCommand } from "@repo/core/modules/flow/commands/trust-step-test/trust-step-test.command";
 import type { FlowStart } from "@repo/core/modules/flow/flow.service";
 import { GetFlowChangesQuery } from "@repo/core/modules/flow/queries/get-flow-changes/get-flow-changes.query";
@@ -16,6 +17,7 @@ import type {
   StepTestTarget,
   StepTestTrustInput,
 } from "@repo/core/modules/flow/services/flow-step-test/flow-step-test.service";
+import { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
 import { CONVERSATION_STORE_PORT } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
 import { InMemoryConversationStoreAdapter } from "@repo/core/modules/session/adapters/conversation-store/in-memory-conversation-store.adapter";
 import { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
@@ -30,7 +32,10 @@ import type { SessionAggregate } from "@repo/core/modules/session/domain/session
 import { CLAUDE_PLUGINS_PORT } from "@repo/core/modules/skill/adapters/claude-plugins/claude-plugins.port";
 import { InMemoryClaudePluginsAdapter } from "@repo/core/modules/skill/adapters/claude-plugins/in-memory-claude-plugins.adapter";
 import { InMemorySkillDiskAdapter } from "@repo/core/modules/skill/adapters/skill-disk/in-memory-skill-disk.adapter";
+import { NodeSkillDiskAdapter } from "@repo/core/modules/skill/adapters/skill-disk/node-skill-disk.adapter";
 import { SKILL_DISK_PORT } from "@repo/core/modules/skill/adapters/skill-disk/skill-disk.port";
+import { InMemorySkillStoreAdapter } from "@repo/core/modules/skill/adapters/skill-store/in-memory-skill-store.adapter";
+import { SKILL_STORE_PORT } from "@repo/core/modules/skill/adapters/skill-store/skill-store.port";
 import {
   AddSessionCommand,
   type AddSessionProps,
@@ -57,6 +62,7 @@ import {
 } from "@repo/core/test-utils/task-creation-testing";
 import { vi } from "vitest";
 
+export { FAKE_HEAD } from "@repo/core/test-utils/task-creation-testing";
 export { FAKE_HOME } from "@repo/core/modules/flow/adapters/flow-disk/fake-flow-disk.adapter";
 export type { FakeTree } from "@repo/core/modules/git/adapters/git/fake-git-tree.mapper";
 
@@ -65,6 +71,7 @@ export const FLOW_BED_ROOT = "/code/platform";
 export interface FlowBed extends TaskCreationBed {
   flowDisk: FakeFlowDiskAdapter;
   skillDisk: InMemorySkillDiskAdapter;
+  skillStore: InMemorySkillStoreAdapter;
   claudePlugins: InMemoryClaudePluginsAdapter;
   receiver: FakeHookReceiverAdapter;
   workflowRuns: FakeWorkflowRunAdapter;
@@ -82,6 +89,7 @@ export async function bootFlows(
 ): Promise<FlowBed> {
   const flowDisk = new FakeFlowDiskAdapter();
   const skillDisk = new InMemorySkillDiskAdapter();
+  const skillStore = new InMemorySkillStoreAdapter();
   const claudePlugins = new InMemoryClaudePluginsAdapter();
   const receiver = new FakeHookReceiverAdapter();
   const workflowRuns = new FakeWorkflowRunAdapter();
@@ -91,6 +99,7 @@ export async function bootFlows(
     overrides: [
       { provide: FLOW_DISK_PORT, useValue: flowDisk },
       { provide: SKILL_DISK_PORT, useValue: skillDisk },
+      { provide: SKILL_STORE_PORT, useValue: skillStore },
       { provide: CLAUDE_PLUGINS_PORT, useValue: claudePlugins },
       { provide: HOOK_RECEIVER_PORT, useValue: receiver },
       { provide: WORKFLOW_RUN_PORT, useValue: workflowRuns },
@@ -102,11 +111,20 @@ export async function bootFlows(
     ...bed,
     flowDisk,
     skillDisk,
+    skillStore,
     claudePlugins,
     receiver,
     workflowRuns,
     repoId: repo.id,
   };
+}
+
+export function realFlowDisks(): NonNullable<FlowBedOptions["overrides"]> {
+  const logger = new FakeLoggerAdapter();
+  return [
+    { provide: FLOW_DISK_PORT, useValue: new FsFlowDiskAdapter(logger) },
+    { provide: SKILL_DISK_PORT, useValue: new NodeSkillDiskAdapter(logger) },
+  ];
 }
 
 export function fakeFlowDiskOf(
@@ -156,9 +174,14 @@ export function changeFlow(
 
 export function addFlowSession(
   bed: FlowBed,
-  props: AddSessionProps,
+  {
+    from = "base",
+    ...props
+  }: Omit<AddSessionProps, "from"> & {
+    from?: AddSessionProps["from"];
+  },
 ): Promise<FlowStart> {
-  return bed.commands.execute(new AddSessionCommand(props));
+  return bed.commands.execute(new AddSessionCommand({ from, ...props }));
 }
 
 export function keepConversationFile(

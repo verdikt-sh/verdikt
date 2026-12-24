@@ -7,7 +7,19 @@ import type {
   GitTreeFile,
   GitTreeFileInput,
   GitTreeFilesInput,
+  UncommittedFile,
 } from "@repo/core/modules/git/adapters/git/git.port";
+
+export const MODIFIED: UncommittedFile = {
+  path: "file.txt",
+  status: "modified",
+  added: 1,
+  removed: 1,
+};
+
+export function noFiles(): Promise<Set<string>> {
+  return Promise.resolve(new Set());
+}
 
 export type FakeTreeEntry = string | { link: string };
 
@@ -41,9 +53,13 @@ export function filesIn(
           : [visit.shownAs, inside].filter((part) => part !== "").join("/");
       if (typeof entry === "string") {
         if (keep(shown)) {
+          const bytes = Buffer.from(entry);
           found.push({
             path: shown,
-            text: Buffer.from(entry).subarray(0, maxBytes).toString("utf8"),
+            source: path,
+            text: bytes.subarray(0, maxBytes).toString("utf8"),
+            bytes: new Uint8Array(bytes),
+            executable: false,
           });
         }
         continue;
@@ -75,7 +91,10 @@ export function blobIn(
 
 type FakeBases = ReadonlyMap<
   string,
-  { base: Omit<FakeCommitInput, "root"> | null }
+  {
+    base: Omit<FakeCommitInput, "root"> | null;
+    fork: Omit<FakeCommitInput, "root"> | null;
+  }
 >;
 
 function treeAt(
@@ -83,8 +102,15 @@ function treeAt(
   { root, commit }: { root: string; commit: string },
 ): FakeTree | null {
   const repository = repositories.get(root) ?? null;
-  const base = repository?.base ?? { commit: FAKE_HEAD, tree: {} };
-  return repository === null || base.commit !== commit ? null : base.tree;
+  if (repository === null) {
+    return null;
+  }
+  const { base, fork } = repository;
+  return (
+    [base, fork, { commit: FAKE_HEAD, tree: {} }].find(
+      (known) => known?.commit === commit,
+    )?.tree ?? null
+  );
 }
 
 export function filesAt(
@@ -100,5 +126,5 @@ export function blobAt(
   input: GitTreeFileInput,
 ): GitTreeBlob | null {
   const tree = treeAt(repositories, input);
-  return tree === null ? null : blobIn(tree, input);
+  return tree === null ? { mode: "unread", bytes: null } : blobIn(tree, input);
 }

@@ -205,7 +205,7 @@ test("New session with a flow token starts the flow's first step in the task's w
     expect(argumentAfter(secondStart.args, "--model")).toBe("sonnet");
     expect(secondStart.args.slice(-2)).toEqual([
       "--",
-      "/review-branch the expiry",
+      "/verdikt-flow:review-branch the expiry",
     ]);
     expect(secondStart.cwd).toBe(await worktreeOf(app, SLUG));
     await expect(

@@ -218,7 +218,7 @@ it("names the missing commands and offers no way to start", async () => {
   expect(onTrust).not.toHaveBeenCalled();
 });
 
-it("says why a flow cannot start with what was typed, and offers no way to start", async () => {
+it("says why a flow cannot start as it is, and offers no way to start", async () => {
   const { onTrust } = await open({
     flow: "ship-compare",
     refused: "/ship needs its issue: type it after /ship.",
@@ -228,9 +228,7 @@ it("says why a flow cannot start with what was typed, and offers no way to start
   });
 
   const dialog = screen.getByRole("dialog");
-  expect(dialog).toHaveTextContent(
-    "This flow cannot start with what you typed",
-  );
+  expect(dialog).toHaveTextContent("This flow cannot start as it is");
   expect(dialog).toHaveTextContent(
     "/ship needs its issue: type it after /ship.",
   );

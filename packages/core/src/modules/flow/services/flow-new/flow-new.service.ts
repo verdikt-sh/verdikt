@@ -15,6 +15,7 @@ import {
   FlowNotFoundException,
 } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type { NewFlowLevel } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { ListedLocalFile } from "@repo/core/modules/flow/domain/flow/local-flow.types";
 import { NewFlowNameVO } from "@repo/core/modules/flow/domain/new-flow-name/new-flow-name.vo";
 import { NewFlowAggregate } from "@repo/core/modules/flow/domain/new-flow/new-flow.aggregate";
 import {
@@ -56,6 +57,12 @@ export interface NewFlowView {
   request: string | null;
   taskId: string | null;
   sessionId: string | null;
+  files: ListedLocalFile[];
+}
+
+export interface NewFlowDiscard {
+  id: string;
+  files: readonly ListedLocalFile[];
 }
 
 @Injectable()
@@ -144,20 +151,19 @@ export class FlowNewService {
 
   public async of(id: string): Promise<NewFlowView | null> {
     const record = await this.records.getById(id);
-    return record === null
-      ? null
-      : {
-          id: record.flowId,
-          name: record.name,
-          path: record.path,
-          request: record.request,
-          taskId: record.taskId,
-          sessionId: record.sessionId,
-        };
-  }
-
-  public async ids(): Promise<ReadonlySet<string>> {
-    return new Set((await this.records.findAll()).map((record) => record.id));
+    if (record === null) {
+      return null;
+    }
+    const files = await this.places.filesOf(id);
+    return {
+      id: record.flowId,
+      name: record.name,
+      path: record.path,
+      request: record.request,
+      taskId: record.taskId,
+      sessionId: record.sessionId,
+      files: files === null ? [] : await this.changes.listed(files),
+    };
   }
 
   public async askedTaskIds(): Promise<string[]> {
@@ -173,7 +179,10 @@ export class FlowNewService {
     }
   }
 
-  public async discard(id: string): Promise<LocalFilesDiscarded> {
+  public async discard({
+    id,
+    files: listed,
+  }: NewFlowDiscard): Promise<LocalFilesDiscarded> {
     const record = await this.records.getById(id);
     if (record === null) {
       throw new FlowNotFoundException("no new flow has this id", {
@@ -183,11 +192,11 @@ export class FlowNewService {
     const files = await this.places.filesOf(id);
     const discarded =
       files === null
-        ? { restored: 0, deleted: 0 }
-        : await this.changes.discard(files);
+        ? { restored: 0, deleted: 0, kept: 0 }
+        : await this.changes.discard({ ...files, listed });
     if (discarded === null) {
       throw new FlowLocalNotDiscardedException(
-        "some files of a new flow could not be removed",
+        "a new flow could not be discarded whole",
         { metadata: { id } },
       );
     }

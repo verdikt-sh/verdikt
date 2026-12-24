@@ -8,6 +8,7 @@ export type FlowRunCode =
   | "FLOW.RUN_NOT_STARTED_AGAIN"
   | "FLOW_STEP.NOT_REVIEWED"
   | "FLOW.RUN_AGAIN_FLOW_GONE"
+  | "FLOW.RUN_AGAIN_NOT_REACHED"
   | "FLOW.RUN_AGAIN_UNCHANGED"
   | "FLOW.RUN_AGAIN_NO_VARIANTS"
   | "FLOW.RUN_NOT_PAUSED"
@@ -42,6 +43,9 @@ export const FLOW_RUN_MESSAGES = {
   "FLOW_STEP.NOT_REVIEWED": { text: "The step could not start." },
   "FLOW.RUN_AGAIN_FLOW_GONE": {
     text: "/{flow} cannot be launched from here any more.",
+  },
+  "FLOW.RUN_AGAIN_NOT_REACHED": {
+    text: "{run} ended before the steps that changed: nothing runs again.",
   },
   "FLOW.RUN_AGAIN_UNCHANGED": { text: "Nothing changed since {run}." },
   "FLOW.RUN_AGAIN_NO_VARIANTS": {

@@ -57,6 +57,28 @@ describe("SkillCallDomainService", () => {
       ).toEqual({ skill: "zp:okapi", caller: "person" });
     });
 
+    it("names a frozen skill by its own name", () => {
+      const calling = (commandName: string) =>
+        rule.callOf({
+          event: "UserPromptExpansion",
+          promptId: LATER_PROMPT,
+          skillCall: typed(commandName, { commandSource: "plugin" }),
+          step: NO_STEP,
+        })?.skill;
+
+      expect(calling("verdikt-flow:zebra-note")).toBe("zebra-note");
+      expect(calling("verdikt-flow:acme__okapi")).toBe("acme:okapi");
+      expect(calling("verdikt-flow:code--okapi")).toBe("code--okapi");
+      expect(
+        rule.callOf({
+          event: "PreToolUse",
+          promptId: LATER_PROMPT,
+          skillCall: used("verdikt-flow:zebra-note"),
+          step: NO_STEP,
+        }),
+      ).toEqual({ skill: "zebra-note", caller: "agent" });
+    });
+
     it("gives the skill of a step's own prompt to the flow", () => {
       expect(
         rule.callOf({

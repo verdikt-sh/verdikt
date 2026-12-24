@@ -9,7 +9,12 @@ export type PromptEdit = { text: string; caret: number };
 
 export type MenuFlow = Pick<
   FlowSummary,
-  "name" | "description" | "stepCount" | "launchable" | "local"
+  | "name"
+  | "description"
+  | "stepCount"
+  | "launchable"
+  | "local"
+  | "deletedLocally"
 >;
 
 export type MenuRow =
@@ -19,6 +24,7 @@ export type MenuRow =
       description: string | null;
       stepCount: number;
       local: LocalCopy | null;
+      deletedLocally: boolean;
     }
   | { kind: "skill"; name: string; description: string | null };
 
@@ -65,12 +71,13 @@ export function menuOf({
   const flowNames = new Set(launchable.map((flow) => flow.name));
   return [
     ...matching(launchable, token.typed).map(
-      ({ name, description, stepCount, local }): MenuRow => ({
+      ({ name, description, stepCount, local, deletedLocally }): MenuRow => ({
         kind: "flow",
         name,
         description,
         stepCount,
         local,
+        deletedLocally,
       }),
     ),
     ...matching(
@@ -84,13 +91,20 @@ export function menuOf({
   ];
 }
 
+export function flowNamedIn<T extends Pick<FlowSummary, "name">>(
+  prompt: string,
+  flows: readonly T[],
+): T | null {
+  const name = LEADING_TOKEN.exec(prompt.trimStart())?.[1];
+  return flows.find((flow) => flow.name === name) ?? null;
+}
+
 export function localDraftOf(
   prompt: string,
   flows: readonly Pick<FlowSummary, "name" | "local">[],
 ): string | null {
-  const name = LEADING_TOKEN.exec(prompt)?.[1];
-  const flow = flows.find((candidate) => candidate.name === name);
-  return flow !== undefined && isLocalDraft(flow) ? flow.name : null;
+  const flow = flowNamedIn(prompt, flows);
+  return flow !== null && isLocalDraft(flow) ? flow.name : null;
 }
 
 export function mayStartAFlow(

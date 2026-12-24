@@ -55,6 +55,8 @@ interface World {
   place: (name: string) => string;
   worktree: (root: string, path: string) => Promise<Worktree | null>;
   commitOf: (root: string) => string;
+  write: (root: string, files: Record<string, string>) => Promise<void>;
+  ignore: (root: string, paths: readonly string[]) => Promise<void>;
   commitBase: (root: string, tree: FakeTree) => Promise<string>;
   cloned: () => Promise<{ root: string; push: (tree: FakeTree) => string }>;
   close: () => Promise<void>;
@@ -292,6 +294,9 @@ async function onDisk(): Promise<World> {
       };
     },
     commitOf: (root) => git(root, "rev-parse", "HEAD").trim(),
+    write: writeTree,
+    ignore: (root, paths) =>
+      writeFile(join(root, ".gitignore"), `${paths.join("\n")}\n`),
     commitBase: async (root, tree) => {
       git(root, "switch", "--quiet", "-c", "base-tree");
       await writeTree(root, tree);
@@ -388,6 +393,11 @@ function inMemory(): Promise<World> {
       );
     },
     commitOf: (root) => port.headOf(root) ?? "",
+    write: () => Promise.resolve(),
+    ignore: (root, paths) => {
+      port.ignore(root, paths);
+      return Promise.resolve();
+    },
     commitBase: (root, tree) => {
       const commit = "b".repeat(40);
       port.commitBase({ root, commit, tree });
@@ -634,11 +644,16 @@ describe.each([
       maxBytes: 5,
     });
 
-    expect(skills?.toSorted((a, b) => a.path.localeCompare(b.path))).toEqual([
-      { path: "plan/SKILL.md", text: "plan" },
+    expect(
+      skills?.toSorted((a, b) => a.path.localeCompare(b.path)),
+    ).toMatchObject([
+      { path: "plan/SKILL.md", text: "plan", executable: false },
       { path: "review/SKILL.md", text: "review" },
     ]);
-    expect(flows).toEqual([{ path: "ship.yaml", text: "steps" }]);
+    expect(flows).toMatchObject([{ path: "ship.yaml", text: "steps" }]);
+    expect(decoded(flows?.[0]?.bytes)).toBe(
+      BASE_TREE[".verdikt/flows/ship.yaml"],
+    );
     await expect(
       world.port.treeFiles({ ...read, folder: ".missing", keep: () => true }),
     ).resolves.toEqual([]);
@@ -649,6 +664,53 @@ describe.each([
         folder: ".verdikt/flows",
         keep: () => true,
       }),
+    ).resolves.toBeNull();
+  });
+
+  it("says where git holds a file read through a link", async () => {
+    const root = await repository({ origin: true });
+    const commit = await world.commitBase(root, BASE_TREE);
+
+    const skills = await world.port.treeFiles({
+      git: world.git,
+      root,
+      commit,
+      maxBytes: 1024,
+      folder: ".claude/skills",
+      keep: IS_SKILL_FILE,
+    });
+
+    expect(skills?.map(({ source }) => source).toSorted()).toEqual([
+      ".agents/skills/review/SKILL.md",
+      ".claude/skills/plan/SKILL.md",
+    ]);
+  });
+
+  it("tells the files git ignores from the ones it holds, and null in a plain folder", async () => {
+    const root = await repository();
+    const plain = await world.plainFolder();
+    await world.write(root, {
+      "build/run.log": "noise",
+      "build/run[1].sh": "echo",
+    });
+    await world.ignore(root, ["build/run.log"]);
+    const read = {
+      git: world.git,
+      root,
+      paths: ["build/run.log", "build/run[1].sh"],
+    };
+
+    await expect(world.port.ignoredPaths(read)).resolves.toEqual(
+      new Set(["build/run.log"]),
+    );
+    await expect(world.port.heldFiles(read)).resolves.toEqual(
+      new Set(["build/run[1].sh"]),
+    );
+    await expect(
+      world.port.heldFiles({ ...read, root: plain }),
+    ).resolves.toBeNull();
+    await expect(
+      world.port.ignoredPaths({ ...read, root: plain }),
     ).resolves.toBeNull();
   });
 
@@ -686,7 +748,7 @@ describe.each([
         commit: "f".repeat(40),
         path: ".agents/skills/review/run.sh",
       }),
-    ).resolves.toBeNull();
+    ).resolves.toEqual({ mode: "unread", bytes: null });
   });
 
   it("fetches origin, which moves the base ref to what was pushed there", async () => {
@@ -709,7 +771,7 @@ describe.each([
         keep: () => true,
         maxBytes: 1024,
       }),
-    ).resolves.toEqual([{ path: "ship.yaml", text: "steps: []\n" }]);
+    ).resolves.toMatchObject([{ path: "ship.yaml", text: "steps: []\n" }]);
   });
 
   it("lists the local branches", async () => {

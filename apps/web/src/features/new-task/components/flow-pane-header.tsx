@@ -1,7 +1,7 @@
 import type { FlowSummary } from "@repo/sdk";
 import type { ReactNode } from "react";
 
-import { LocalCopyBadge } from "~/components/local-copy-badge";
+import { FlowVersionBadge } from "~/components/flow-version-badge";
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -40,7 +40,10 @@ export function FlowPaneHeader({
   flow,
   shown: { view, onView },
 }: {
-  flow: Pick<FlowSummary, "token" | "description" | "stepCount" | "local">;
+  flow: Pick<
+    FlowSummary,
+    "token" | "description" | "stepCount" | "local" | "deletedLocally"
+  >;
   shown: ShownView;
 }) {
   return (
@@ -51,7 +54,7 @@ export function FlowPaneHeader({
       <span className="shrink-0 text-note-muted">
         {stepCountOf(flow.stepCount)}
       </span>
-      <LocalCopyBadge local={flow.local} />
+      <FlowVersionBadge flow={flow} />
       <SegmentedControl
         size="label"
         aria-label="Show the steps as"

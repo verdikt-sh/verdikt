@@ -113,7 +113,8 @@ const SHIP: FlowDetail = {
   onCheckout: false,
   launchable: true,
   problem: null,
-  local: { files: 1, only: false, branch: "feat/ship" },
+  local: { files: 1, only: false, outdated: false, branch: "feat/ship" },
+  deletedLocally: false,
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5f60718" },
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
@@ -124,6 +125,8 @@ const SHIP: FlowDetail = {
       {
         path: ".verdikt/flows/ship.yaml",
         change: "changed",
+        discarded: true,
+        digest: "d1",
         diff: {
           added: 1,
           removed: 1,

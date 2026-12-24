@@ -10,6 +10,7 @@ import { ListFlowsQuery } from "@repo/core/modules/flow/queries/list-flows/list-
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import {
   bootFlows,
+  FAKE_HEAD,
   type FakeTree,
   FLOW_BED_ROOT,
   type FlowBed,
@@ -50,11 +51,25 @@ describe("the project flows of a repo read at its base ref", () => {
       commit: BASE_COMMIT,
       tree: MERGED,
     });
+    bed.skillDisk.putFolder(`${PROJECT_SKILLS}/review`, {
+      "SKILL.md": "---\ndescription: Reviews\n---\n",
+    });
+    bed.skillDisk.linkFolder(
+      `${PROJECT_SKILLS}/review`,
+      ".agents/skills/review",
+    );
   });
 
   afterEach(async () => {
     await bed.module.close();
   });
+
+  async function localFiles(id: string) {
+    const flow = await bed.queries.execute(
+      new GetFlowQuery({ id, from: "base" }),
+    );
+    return flow?.localChanges?.files ?? [];
+  }
 
   async function offered() {
     const { flows } = await bed.queries.execute(
@@ -75,7 +90,7 @@ describe("the project flows of a repo read at its base ref", () => {
 
   it("says which ref and commit a flow was read from", async () => {
     const detail = await bed.queries.execute(
-      new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:ship` }),
+      new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:ship`, from: "base" }),
     );
 
     expect(detail).toMatchObject({
@@ -84,6 +99,23 @@ describe("the project flows of a repo read at its base ref", () => {
       source: { kind: "base", ref: "origin/main", commit: BASE_COMMIT },
       steps: [{ skill: "review", description: "Reviews", problem: null }],
     });
+  });
+
+  it("opens a flow without reading the repos it is not in", async () => {
+    const other = await bed.addRepo({
+      root: "/work/other",
+      originHead: "origin/main",
+    });
+    const bases = vi.spyOn(bed.module.get(RepoService), "base");
+
+    await bed.queries.execute(
+      new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:ship`, from: "base" }),
+    );
+
+    expect(other.root).toBe("/work/other");
+    expect(bases.mock.calls).toEqual([
+      [expect.objectContaining({ root: FLOW_BED_ROOT })],
+    ]);
   });
 
   it("shows a flow of the working tree the base ref lacks as a local draft that still starts, checked against the skills of both", async () => {
@@ -98,20 +130,49 @@ describe("the project flows of a repo read at its base ref", () => {
       {
         name: "tidy",
         launchable: true,
-        local: { files: 1, only: true, branch: "feat/ship" },
+        local: { files: 2, only: true, outdated: false, branch: "feat/ship" },
       },
     ]);
     await expect(
       bed.queries.execute(
-        new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:tidy` }),
+        new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:tidy`, from: "base" }),
       ),
     ).resolves.toMatchObject({
-      local: { files: 1, only: true, branch: "feat/ship" },
+      local: { files: 2, only: true, outdated: false, branch: "feat/ship" },
       source: { kind: "working-tree" },
       localChanges: {
-        files: [{ path: ".verdikt/flows/tidy.yaml", change: "new" }],
+        files: [
+          { path: ".verdikt/flows/tidy.yaml", change: "new" },
+          { path: ".claude/skills/polish/SKILL.md", change: "new" },
+        ],
       },
     });
+  });
+
+  it("gives the local copy of a flow with its own steps and inputs when it is the version asked for", async () => {
+    const id = `project:${FLOW_BED_ROOT}:ship`;
+    bed.flowDisk.put(PROJECT_FLOWS, [
+      {
+        name: "ship",
+        text: `description: Edited\ninputs:\n  who:\n    type: text\n    required: true\n${SHIP}  - skill: review\n    id: again\n`,
+      },
+    ]);
+
+    const [base, local] = await Promise.all([
+      bed.queries.execute(new GetFlowQuery({ id, from: "base" })),
+      bed.queries.execute(new GetFlowQuery({ id, from: "local" })),
+    ]);
+
+    expect(base).toMatchObject({ description: null, stepCount: 1, inputs: [] });
+    expect(local).toMatchObject({
+      description: "Edited",
+      stepCount: 2,
+      inputs: [{ name: "who", required: true }],
+      steps: [{ id: "review" }, { id: "again" }],
+      local: { files: 1, only: false, outdated: false, branch: "feat/ship" },
+      source: { kind: "base", ref: "origin/main" },
+    });
+    expect(local?.localChanges).toEqual(base?.localChanges);
   });
 
   it("keeps a flow edited in the working tree as merged, read from the base ref, beside its local copy and the lines that differ", async () => {
@@ -128,12 +189,12 @@ describe("the project flows of a repo read at its base ref", () => {
       {
         name: "ship",
         description: null,
-        local: { files: 1, only: false, branch: "feat/ship" },
+        local: { files: 1, only: false, outdated: false, branch: "feat/ship" },
       },
     ]);
     await expect(
       bed.queries.execute(
-        new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:ship` }),
+        new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:ship`, from: "base" }),
       ),
     ).resolves.toMatchObject({
       source: { kind: "base", ref: "origin/main" },
@@ -194,6 +255,39 @@ describe("the project flows of a repo read at its base ref", () => {
     expect(fromLocal?.source).toEqual({ kind: "working-tree" });
   });
 
+  it("launches a local draft with the local copy of the flow it runs, from wherever it starts", async () => {
+    bed.flowDisk.put(PROJECT_FLOWS, [
+      { name: "ship", text: `${SHIP}  - skill: review\n    id: again\n` },
+      { name: "release", text: "steps:\n  - flow: /ship\n" },
+    ]);
+    const flows = bed.module.get(FlowService);
+
+    const launches = await Promise.all(
+      (["base", "local"] as const).map((from) =>
+        flows.expand({
+          repoId: bed.repoId,
+          prompt: "/release",
+          choices: CHOICES,
+          inputs: null,
+          from,
+          taskId: null,
+        }),
+      ),
+    );
+
+    for (const launch of launches) {
+      expect(launch?.flow.steps).toMatchObject([
+        {
+          kind: "flow",
+          flow: {
+            source: { kind: "working-tree" },
+            steps: [{ id: "review" }, { id: "again" }],
+          },
+        },
+      ]);
+    }
+  });
+
   it("makes a local copy of a flow whose script differs from the base ref, and puts it back on discard", async () => {
     bed.git.commitBase({
       root: FLOW_BED_ROOT,
@@ -214,15 +308,117 @@ describe("the project flows of a repo read at its base ref", () => {
       {
         name: "build",
         launchable: true,
-        local: { files: 1, only: false, branch: "feat/ship" },
+        local: { files: 1, only: false, outdated: false, branch: "feat/ship" },
       },
     ]);
     await expect(
-      bed.commands.execute(new DiscardLocalCommand({ id })),
-    ).resolves.toEqual({ restored: 1, deleted: 0 });
+      bed.commands.execute(
+        new DiscardLocalCommand({ id, files: await localFiles(id) }),
+      ),
+    ).resolves.toEqual({ restored: 1, deleted: 0, kept: 0 });
     expect(bed.git.restored).toEqual([
       { root: FLOW_BED_ROOT, commit: BASE_COMMIT, paths: ["scripts/build.sh"] },
     ]);
+  });
+
+  it("makes a local copy of a flow whose skill differs from the base ref, names its files where git holds them, and puts them back on discard", async () => {
+    bed.flowDisk.put(PROJECT_FLOWS, [{ name: "ship", text: SHIP }]);
+    bed.skillDisk.putFolder(`${PROJECT_SKILLS}/review`, {
+      "SKILL.md": "---\ndescription: Reviews twice\n---\n",
+      "lib/run.sh": "echo",
+      "lib/run.log": "noise",
+    });
+    bed.skillDisk.linkFolder(
+      `${PROJECT_SKILLS}/review`,
+      ".agents/skills/review",
+    );
+    bed.git.ignore(FLOW_BED_ROOT, [".agents/skills/review/lib/run.log"]);
+    const id = `project:${FLOW_BED_ROOT}:ship`;
+
+    await expect(offered()).resolves.toEqual([
+      {
+        name: "ship",
+        launchable: true,
+        local: { files: 2, only: false, outdated: false, branch: "feat/ship" },
+      },
+    ]);
+    await expect(
+      bed.queries.execute(new GetFlowQuery({ id, from: "base" })),
+    ).resolves.toMatchObject({
+      steps: [{ skill: "review", description: "Reviews" }],
+      localChanges: {
+        files: [
+          { path: ".agents/skills/review/lib/run.sh", change: "new" },
+          { path: ".agents/skills/review/SKILL.md", change: "changed" },
+        ],
+      },
+    });
+    await expect(
+      bed.queries.execute(new GetFlowQuery({ id, from: "local" })),
+    ).resolves.toMatchObject({
+      steps: [{ skill: "review", description: "Reviews twice" }],
+    });
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, {
+      ".agents/skills/review/lib/run.sh": "echo",
+    });
+    await expect(
+      bed.commands.execute(
+        new DiscardLocalCommand({ id, files: await localFiles(id) }),
+      ),
+    ).resolves.toEqual({ restored: 1, deleted: 1, kept: 0 });
+    expect(bed.git.restored).toEqual([
+      {
+        root: FLOW_BED_ROOT,
+        commit: BASE_COMMIT,
+        paths: [".agents/skills/review/SKILL.md"],
+      },
+    ]);
+  });
+
+  it("says a skill the working tree lacks is deleted there, as it does a script, and refuses to run from there", async () => {
+    bed.flowDisk.put(PROJECT_FLOWS, [{ name: "ship", text: SHIP }]);
+    bed.skillDisk.putFolder(`${PROJECT_SKILLS}/review`, {});
+    const id = `project:${FLOW_BED_ROOT}:ship`;
+
+    await expect(offered()).resolves.toMatchObject([
+      { name: "ship", launchable: true, local: { files: 1, only: false } },
+    ]);
+    const flow = await bed.queries.execute(
+      new GetFlowQuery({ id, from: "base" }),
+    );
+    expect(flow?.localChanges).toMatchObject({
+      files: [{ path: ".agents/skills/review/SKILL.md", change: "deleted" }],
+      problem: expect.stringContaining("review"),
+    });
+  });
+
+  it("watches the skills a project flow runs, so an edit of one alone shows as a local change", async () => {
+    bed.flowDisk.put(PROJECT_FLOWS, [{ name: "ship", text: SHIP }]);
+    bed.skillDisk.putFolder(`${PROJECT_SKILLS}/review`, {
+      "SKILL.md": "---\ndescription: Reviews\n---\n",
+    });
+    bed.skillDisk.linkFolder(
+      `${PROJECT_SKILLS}/review`,
+      ".agents/skills/review",
+    );
+    const stop = new AbortController();
+    const changes = bed.module
+      .get(FlowService)
+      .watchCatalog({ signal: stop.signal });
+    const first = changes.next();
+    await vi.waitFor(() => {
+      expect(bed.watcher.watched).toEqual(
+        expect.arrayContaining([
+          PROJECT_SKILLS,
+          `${FLOW_BED_ROOT}/.agents/skills/review`,
+        ]),
+      );
+    }, WAIT);
+
+    bed.watcher.write(`${FLOW_BED_ROOT}/.agents/skills/review/SKILL.md`);
+
+    await expect(first).resolves.toEqual({ done: false, value: {} });
+    stop.abort();
   });
 
   it("refuses to discard a local draft, which has no base to put back, and keeps its file", async () => {
@@ -233,7 +429,9 @@ describe("the project flows of a repo read at its base ref", () => {
     const id = `project:${FLOW_BED_ROOT}:tidy`;
 
     await expect(
-      bed.commands.execute(new DiscardLocalCommand({ id })),
+      bed.commands.execute(
+        new DiscardLocalCommand({ id, files: await localFiles(id) }),
+      ),
     ).rejects.toThrow(FlowLocalNotDiscardedException);
     expect((await offered()).map(({ name }) => name)).toEqual(["ship", "tidy"]);
   });
@@ -241,7 +439,10 @@ describe("the project flows of a repo read at its base ref", () => {
   it("refuses to discard a flow with no local copy", async () => {
     await expect(
       bed.commands.execute(
-        new DiscardLocalCommand({ id: `project:${FLOW_BED_ROOT}:ship` }),
+        new DiscardLocalCommand({
+          id: `project:${FLOW_BED_ROOT}:ship`,
+          files: [],
+        }),
       ),
     ).rejects.toThrow(FlowNotFoundException);
   });
@@ -279,7 +480,10 @@ describe("the project flows of a repo read at its base ref", () => {
     ]);
     await expect(
       bed.queries.execute(
-        new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:nested` }),
+        new GetFlowQuery({
+          id: `project:${FLOW_BED_ROOT}:nested`,
+          from: "base",
+        }),
       ),
     ).resolves.toMatchObject({
       steps: [
@@ -298,13 +502,106 @@ describe("the project flows of a repo read at its base ref", () => {
     bed.flowDisk.put(PROJECT_FLOWS, [{ name: "tidy", text: "steps:\n" }]);
 
     const detail = await bed.queries.execute(
-      new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:tidy` }),
+      new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:tidy`, from: "base" }),
     );
 
     expect(detail).toMatchObject({
       local: null,
       localChanges: null,
       source: { kind: "working-tree" },
+    });
+  });
+
+  it.each([
+    { why: "the commit the checkout is on", at: "head" },
+    { why: "the commit its branch left the base ref at", at: "fork" },
+  ])(
+    "says a flow of the base ref was deleted here once $why had it, and runs it still",
+    async ({ at }) => {
+      const had = {
+        root: FLOW_BED_ROOT,
+        commit: FAKE_HEAD,
+        tree: MERGED,
+      };
+      bed.git.forkAt(at === "head" ? had : { ...had, commit: "f".repeat(40) });
+
+      const { flows } = await bed.queries.execute(
+        new ListFlowsQuery({ repoId: bed.repoId }),
+      );
+
+      expect(flows).toMatchObject([
+        { name: "ship", launchable: true, local: null, deletedLocally: true },
+      ]);
+      await expect(
+        bed.queries.execute(
+          new GetFlowQuery({
+            id: `project:${FLOW_BED_ROOT}:ship`,
+            from: "base",
+          }),
+        ),
+      ).resolves.toMatchObject({ deletedLocally: true });
+    },
+  );
+
+  it("does not say deleted of a flow the checkout is only behind on, nor of one it still has", async () => {
+    bed.git.forkAt({ root: FLOW_BED_ROOT, commit: "f".repeat(40), tree: {} });
+    await expect(
+      bed.queries.execute(new ListFlowsQuery({ repoId: bed.repoId })),
+    ).resolves.toMatchObject({
+      flows: [{ name: "ship", deletedLocally: false }],
+    });
+
+    bed.git.forkAt({
+      root: FLOW_BED_ROOT,
+      commit: "f".repeat(40),
+      tree: MERGED,
+    });
+    bed.flowDisk.put(PROJECT_FLOWS, [{ name: "ship", text: SHIP }]);
+    await expect(
+      bed.queries.execute(new ListFlowsQuery({ repoId: bed.repoId })),
+    ).resolves.toMatchObject({
+      flows: [{ name: "ship", deletedLocally: false }],
+    });
+  });
+
+  it("says outdated of a flow the base ref dropped since the checkout left it, and not of one committed here only", async () => {
+    bed.flowDisk.put(PROJECT_FLOWS, [
+      { name: "ship", text: SHIP },
+      { name: "old", text: SHIP },
+      { name: "mine", text: SHIP },
+    ]);
+    bed.git.forkAt({
+      root: FLOW_BED_ROOT,
+      commit: "f".repeat(40),
+      tree: { ...MERGED, ".verdikt/flows/old.yaml": SHIP },
+    });
+
+    await expect(offered()).resolves.toMatchObject([
+      { name: "mine", local: { only: true, outdated: false } },
+      { name: "old", launchable: true, local: { only: true, outdated: true } },
+      { name: "ship", local: null },
+    ]);
+  });
+
+  it("names a script step of the list by its file alone, and a flow step without its slash", async () => {
+    bed.git.commitBase({
+      root: FLOW_BED_ROOT,
+      commit: BASE_COMMIT,
+      tree: {
+        ...MERGED,
+        ".verdikt/flows/release.yaml": `${BUILD}  - flow: ship\n`,
+        "scripts/build.sh": "echo",
+      },
+    });
+
+    const { groups } = await bed.queries.execute(new ListFlowGroupsQuery());
+
+    expect(groups[0]?.flows[0]).toMatchObject({
+      name: "release",
+      chain: [
+        { label: "build.sh", path: "scripts/build.sh" },
+        { label: "ship", path: null },
+      ],
     });
   });
 
@@ -323,6 +620,56 @@ describe("the project flows of a repo read at its base ref", () => {
     bed.watcher.write(`${FLOW_BED_ROOT}/.git/refs/remotes/origin/main`);
 
     await expect(first).resolves.toEqual({ done: false, value: {} });
+    stop.abort();
+  });
+
+  it("watches the scripts a project flow runs, so an edit of one alone shows as a local change", async () => {
+    bed.git.commitBase({
+      root: FLOW_BED_ROOT,
+      commit: BASE_COMMIT,
+      tree: { ".verdikt/flows/build.yaml": BUILD, "scripts/build.sh": "one" },
+    });
+    const stop = new AbortController();
+    const changes = bed.module
+      .get(FlowService)
+      .watchCatalog({ signal: stop.signal });
+    const first = changes.next();
+    await vi.waitFor(() => {
+      expect(bed.watcher.watched).toContain(`${FLOW_BED_ROOT}/scripts`);
+    }, WAIT);
+
+    bed.watcher.write(`${FLOW_BED_ROOT}/scripts/build.sh`);
+
+    await expect(first).resolves.toEqual({ done: false, value: {} });
+    stop.abort();
+  });
+
+  it("finds the base ref a fetch brings while the catalog is watched, without origin/HEAD", async () => {
+    const noBase = { root: FLOW_BED_ROOT, originHead: null, current: "main" };
+    bed.git.addRepository(noBase);
+    const stop = new AbortController();
+    const changes = bed.module
+      .get(FlowService)
+      .watchCatalog({ signal: stop.signal });
+    const first = changes.next();
+    await vi.waitFor(() => {
+      expect(bed.watcher.watched).toContain(
+        `${FLOW_BED_ROOT}/.git/refs/remotes/origin`,
+      );
+    }, WAIT);
+
+    bed.git.addRepository({ ...noBase, remotes: { origin: ["fix", "main"] } });
+    bed.git.commitBase({
+      root: FLOW_BED_ROOT,
+      commit: BASE_COMMIT,
+      tree: MERGED,
+    });
+    bed.watcher.write(`${FLOW_BED_ROOT}/.git/refs/remotes/origin/main`);
+
+    await expect(first).resolves.toEqual({ done: false, value: {} });
+    await expect(offered()).resolves.toEqual([
+      { name: "ship", launchable: true, local: null },
+    ]);
     stop.abort();
   });
 });

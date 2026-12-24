@@ -19,7 +19,9 @@ export class ListFlowsQueryHandler implements IQueryHandler<ListFlowsQuery> {
   ) {}
 
   public async execute(query: ListFlowsQuery): Promise<ListFlowsResponseDto> {
-    const { flows, locals } = await this.flows.list(query.props.repoId);
+    const { flows, locals, deleted } = await this.flows.list(
+      query.props.repoId,
+    );
     return {
       flows: flows.map((flow) => {
         const { ref, definition, problem } = flow;
@@ -41,6 +43,7 @@ export class ListFlowsQueryHandler implements IQueryHandler<ListFlowsQuery> {
           problem:
             problem === null ? null : new FlowProblemVO(problem).summary(),
           local: this.entries.localCopyOf(flow, locals.get(id) ?? null),
+          deletedLocally: deleted.has(id),
         };
       }),
     };

@@ -1,10 +1,10 @@
 import { Query } from "@nestjs/cqrs";
 import type {
-  RunAgainTarget,
+  RunAgainPreview,
   RunAgainView,
 } from "@repo/core/modules/flow/services/flow-run-again/flow-run-again.types";
 
-export type GetRunAgainProps = RunAgainTarget;
+export type GetRunAgainProps = RunAgainPreview;
 
 export type GetRunAgainResult = RunAgainView;
 

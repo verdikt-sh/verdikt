@@ -3,6 +3,7 @@ import type {
   FlowDetail,
   FlowFileCreated,
   FlowGroups,
+  DiscardFlowFilesInput,
   LocalDiscarded,
   NewFlow,
   NewFlowRead,
@@ -46,7 +47,8 @@ const host = vi.hoisted(() => ({
     >(),
   newFlow: vi.fn<(input: { id: string }) => Promise<NewFlowRead>>(),
   get: vi.fn<(input: { id: string }) => Promise<FlowDetail | null>>(),
-  discardNew: vi.fn<(input: { id: string }) => Promise<LocalDiscarded>>(),
+  discardNew:
+    vi.fn<(input: DiscardFlowFilesInput) => Promise<LocalDiscarded>>(),
   tasks: vi.fn<() => Promise<TaskList>>(),
   groups: vi.fn<() => Promise<FlowGroups>>(),
   repos: vi.fn<() => Promise<RepoList>>(),
@@ -143,6 +145,13 @@ const NEW_FLOW: NewFlow = {
   request: "Draft release notes from the merged PRs.",
   taskId: TASK_ID,
   sessionId: SESSION_ID,
+  files: [
+    {
+      path: ".verdikt/flows/release-notes.yaml",
+      change: "new",
+      digest: "d1",
+    },
+  ],
 };
 
 const RELEASE_NOTES: FlowDetail = {
@@ -157,7 +166,8 @@ const RELEASE_NOTES: FlowDetail = {
   onCheckout: false,
   launchable: true,
   problem: null,
-  local: { only: true, files: 1, branch: "feat/ship" },
+  local: { only: true, outdated: false, files: 1, branch: "feat/ship" },
+  deletedLocally: false,
   source: null,
   label: "platform",
   path: ".verdikt/flows/release-notes.yaml",
@@ -384,7 +394,7 @@ const PLATFORM_FLOWS: FlowGroups = {
           repoPath: "/code/platform",
           stepCount: 1,
           inputCount: 0,
-          chain: ["review"],
+          chain: [{ label: "review", path: null }],
           extension: ".yaml",
           launchAsk: "text",
           inputs: [],
@@ -392,7 +402,7 @@ const PLATFORM_FLOWS: FlowGroups = {
           launchable: true,
           problem: null,
           local: null,
-          isNew: false,
+          deletedLocally: false,
         },
       ],
     },
@@ -635,7 +645,7 @@ it("says the check failed at its line", async () => {
 
 it("discards the new flow once confirmed, then goes back to the flows", async () => {
   const user = userEvent.setup();
-  host.discardNew.mockResolvedValue({ restored: 0, deleted: 1 });
+  host.discardNew.mockResolvedValue({ restored: 0, deleted: 1, kept: 0 });
   const view = renderAt(WRITING_AT);
 
   await user.click(await screen.findByRole("button", { name: "Discard" }));
@@ -652,7 +662,10 @@ it("discards the new flow once confirmed, then goes back to the flows", async ()
   await vi.waitFor(() => {
     expect(view.pathname()).toBe("/flows");
   });
-  expect(host.discardNew).toHaveBeenCalledWith({ id: FLOW_ID });
+  expect(host.discardNew).toHaveBeenCalledWith({
+    id: FLOW_ID,
+    files: NEW_FLOW.files,
+  });
 });
 
 it("says a flow is no longer new once launched", async () => {

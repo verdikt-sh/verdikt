@@ -44,11 +44,13 @@ export interface FlowSummaryResponseDto {
   launchable: boolean;
   problem: string | null;
   local: LocalCopyResponseDto | null;
+  deletedLocally: boolean;
 }
 
 export interface LocalCopyResponseDto {
   files: number;
   only: boolean;
+  outdated: boolean;
   branch: string | null;
 }
 

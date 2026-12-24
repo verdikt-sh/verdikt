@@ -30,6 +30,7 @@ import {
 import {
   type Skill,
   SkillService,
+  type SkillShelf,
 } from "@repo/core/modules/skill/skill.service";
 
 export interface Place {
@@ -50,6 +51,10 @@ interface PlacePlugin {
   repository: string;
 }
 
+function projectShelf(root: string, commit: string | null): SkillShelf {
+  return { level: "project", root, commit };
+}
+
 @Injectable()
 export class FlowPlaceService {
   public constructor(
@@ -60,26 +65,62 @@ export class FlowPlaceService {
     private readonly plugins: OrganisationPluginService,
   ) {}
 
-  public watchTargetsOf({ level, folder, base }: Place): FlowWatchTarget[] {
-    const flows: FlowWatchTarget = { folder, file: null };
-    const servers: FlowWatchTarget[] =
-      level === "personal"
+  public async watchTargetsOf(place: Place): Promise<FlowWatchTarget[]> {
+    const { level, folder } = place;
+    const flows: FlowWatchTarget = { folder, files: "flows" };
+    if (level === "personal") {
+      return [flows];
+    }
+    const servers: FlowWatchTarget = {
+      folder: dirname(folder),
+      files: [
+        basename(
+          level === "project" ? PROJECT_MCP_FILE : ORGANISATION_MCP_FILE,
+        ),
+      ],
+    };
+    return [flows, servers, ...(await this.refTargetsOf(place))];
+  }
+
+  public shelvesOf(
+    { level, repoPath, base }: Place,
+    { draft, repo }: { draft: boolean; repo: Place | null },
+  ): SkillShelf[] {
+    if (level === "personal") {
+      const root = repo?.repoPath ?? null;
+      return [
+        { level: "personal" },
+        { level: "organisation" },
+        ...(root === null
+          ? []
+          : [projectShelf(root, repo?.base?.commit ?? null)]),
+      ];
+    }
+    return [
+      ...(repoPath === null || (!draft && base !== null)
         ? []
-        : [
-            {
-              folder: dirname(folder),
-              file: basename(
-                level === "project" ? PROJECT_MCP_FILE : ORGANISATION_MCP_FILE,
-              ),
-            },
-          ];
-    return base === null
-      ? [flows, ...servers]
-      : [
-          flows,
-          ...servers,
-          { folder: dirname(base.refFile), file: basename(base.refFile) },
-        ];
+        : [projectShelf(repoPath, null)]),
+      ...(repoPath === null || base === null
+        ? []
+        : [projectShelf(repoPath, base.commit)]),
+      { level: "organisation" },
+    ];
+  }
+
+  private async refTargetsOf({
+    repoPath,
+    base,
+  }: Place): Promise<FlowWatchTarget[]> {
+    if (repoPath === null) {
+      return [];
+    }
+    if (base !== null) {
+      return [
+        { folder: dirname(base.refFile), files: [basename(base.refFile)] },
+      ];
+    }
+    const folder = await this.repos.remoteRefsFolder({ root: repoPath });
+    return folder === null ? [] : [{ folder, files: "any" }];
   }
 
   private async atBaseOf(root: string): Promise<{
@@ -159,9 +200,9 @@ export class FlowPlaceService {
         heading: PERSONAL_FLOWS_SHOWN,
         shown: PERSONAL_FLOWS_SHOWN,
         skills: this.skills.unique([
-          ...personal,
-          ...organisation,
           ...byRepo.flat(),
+          ...organisation,
+          ...personal,
         ]),
         servers: this.mcp.merged([organisationServers, ...serversByRepo]),
         plugin: null,

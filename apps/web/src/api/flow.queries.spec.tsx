@@ -1,27 +1,35 @@
 import type {
+  FlowDetail,
   FlowList,
   FlowRun,
   FlowRunStepRead,
+  FlowSummary,
   WorkflowPhase,
   WorkflowPhases,
 } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { PropsWithChildren } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  useFlow,
+  useFlowCatalogFeed,
   useFlowRun,
   useFlowRunAt,
   useFlows,
+  usePreloadedFlows,
   useWorkflowPhases,
   useWorkflowPhasesOf,
 } from "~/api/flow.queries";
-import { flowListQuery, flowRunQuery } from "~/lib/host-queries";
+import { flowListQuery, flowQuery, flowRunQuery } from "~/lib/host-queries";
 
 const SESSION_ID = "0190a4c0-0000-7000-9000-000000000001";
 const REPO_ID = "0190a4c0-0000-7000-8000-0000000000aa";
 
 const host = vi.hoisted(() => ({
+  get: vi.fn<(input: { id: string }) => Promise<FlowDetail>>(),
+  watchCatalog: vi.fn<() => Promise<AsyncGenerator<Record<string, never>>>>(),
   run: vi.fn<(input: { sessionId: string }) => Promise<FlowRun | null>>(),
   list: vi.fn<(input: { repoId: string }) => Promise<FlowList>>(),
   runStep:
@@ -36,6 +44,8 @@ vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   return fakeHost({
     flow: {
+      get: host.get,
+      watchCatalog: () => host.watchCatalog() as never,
       run: host.run,
       list: host.list,
       runStep: host.runStep,
@@ -54,6 +64,7 @@ const RUN: FlowRun = {
       kind: "skill",
       id: "research",
       skill: "research",
+      version: null,
       args: null,
       prompt: "/research",
       transition: "waits",
@@ -294,4 +305,139 @@ it("gives the phases of each workflow step, and none for a step not read yet", a
   });
   expect(result.current({ runId: "run-1", seq: 3 })).toEqual([]);
   expect(result.current({ runId: "run-9", seq: 2 })).toEqual([]);
+});
+
+let queryClient: QueryClient;
+
+beforeEach(() => {
+  queryClient = newClient();
+});
+
+afterEach(() => {
+  queryClient.clear();
+  host.get.mockReset();
+});
+
+function wrapper({ children }: PropsWithChildren) {
+  return (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  );
+}
+
+function flowsOf(...ids: string[]): FlowSummary[] {
+  return ids.map((id) => ({
+    id,
+    token: `/${id}`,
+    name: id,
+    description: null,
+    level: "project",
+    repoPath: "/code/platform",
+    stepCount: 1,
+    launchAsk: "nothing",
+    inputs: [],
+    onCheckout: false,
+    launchable: true,
+    problem: null,
+    local: null,
+    deletedLocally: false,
+  }));
+}
+
+function asked(): string[] {
+  return host.get.mock.calls.map(([{ id }]) => id);
+}
+
+describe("usePreloadedFlows", () => {
+  it("reads the listed flows one after the other, so a picked one shows at once", async () => {
+    const first = Promise.withResolvers<FlowDetail>();
+    host.get.mockImplementation(({ id }) =>
+      id === "ship" ? first.promise : Promise.resolve({ id } as FlowDetail),
+    );
+    const listed = flowsOf("ship", "review");
+    renderHook(
+      () => {
+        usePreloadedFlows(listed);
+      },
+      { wrapper },
+    );
+
+    await vi.waitFor(() => {
+      expect(asked()).toEqual(["ship"]);
+    });
+    first.resolve({ id: "ship" } as FlowDetail);
+    await vi.waitFor(() => {
+      expect(asked()).toEqual(["ship", "review"]);
+    });
+
+    const { result } = renderHook(() => useFlow("ship"), { wrapper });
+    expect(result.current).toEqual({
+      flow: { id: "ship" },
+      loading: false,
+      failed: false,
+    });
+  });
+
+  it("goes on past a flow it cannot read, and stops once the list is gone", async () => {
+    const second = Promise.withResolvers<FlowDetail>();
+    host.get.mockImplementation(({ id }) =>
+      id === "ship" ? Promise.reject(new Error("gone")) : second.promise,
+    );
+    const listed = flowsOf("ship", "review", "release");
+    const { unmount } = renderHook(
+      () => {
+        usePreloadedFlows(listed);
+      },
+      { wrapper },
+    );
+    await vi.waitFor(() => {
+      expect(asked()).toEqual(["ship", "review"]);
+    });
+
+    unmount();
+    second.resolve({ id: "review" } as FlowDetail);
+    await second.promise;
+    await Promise.resolve();
+
+    expect(asked()).toEqual(["ship", "review"]);
+  });
+});
+
+describe("useFlowCatalogFeed", () => {
+  it("reads a flow again when the catalog changed while it was still being read ahead", async () => {
+    const change = Promise.withResolvers<Record<string, never>>();
+    host.watchCatalog.mockResolvedValue(
+      (async function* changes() {
+        yield await change.promise;
+        await new Promise(() => undefined);
+      })(),
+    );
+    const before = Promise.withResolvers<FlowDetail>();
+    host.get.mockReturnValueOnce(before.promise);
+    host.get.mockResolvedValue({ id: "ship", name: "after" } as FlowDetail);
+    const listed = flowsOf("ship");
+    renderHook(
+      () => {
+        useFlowCatalogFeed();
+        usePreloadedFlows(listed);
+      },
+      { wrapper },
+    );
+    await vi.waitFor(() => {
+      expect(asked()).toEqual(["ship"]);
+    });
+
+    change.resolve({});
+    await vi.waitFor(() => {
+      expect(
+        queryClient.getQueryState(flowQuery("ship").queryKey)?.fetchStatus,
+      ).toBe("idle");
+    });
+    before.resolve({ id: "ship", name: "before" } as FlowDetail);
+    await before.promise;
+
+    const { result } = renderHook(() => useFlow("ship"), { wrapper });
+    await vi.waitFor(() => {
+      expect(result.current.flow?.name).toBe("after");
+    });
+  });
 });

@@ -150,6 +150,8 @@ const SAVED = JSON.stringify({
     inputs: [],
     launch: null,
     skills: null,
+    brought: [],
+    skillVersions: [],
     steps: [BUILD],
   },
 });
@@ -237,6 +239,8 @@ describe("FlowRunMapper", () => {
       inputs: [],
       launch: null,
       skills: null,
+      brought: [],
+      skillVersions: [],
       steps: [
         { ...BUILD, id: "implement", args: "scope $ARGUMENTS" },
         { ...BUILD, skill: "implement-2", id: "implement-2" },
@@ -499,6 +503,8 @@ describe("FlowRunMapper", () => {
         ],
         launch: { permissionMode: "accept-edits", fastMode: true },
         skills: null,
+        brought: [],
+        skillVersions: [],
       },
       at: AT,
     });
@@ -704,6 +710,7 @@ describe("FlowRunMapper", () => {
         ref: { level: "personal", repoPath: null, name: "final" },
         source: { kind: "working-tree" },
         inputs: [],
+        skillVersions: [],
         requires: ["gh"],
         steps: frozen === undefined || frozen.kind === "flow" ? [] : [frozen],
       },

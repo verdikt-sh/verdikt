@@ -68,6 +68,8 @@ function playing(): FlowRunAggregate {
     steps: [TRY, PICK],
     launch: null,
     skills: null,
+    brought: [],
+    skillVersions: [],
   };
   const run = FlowRunAggregate.start({
     id: "run-1",

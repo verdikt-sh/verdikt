@@ -2,12 +2,16 @@ import { join } from "node:path";
 
 import { FakeGitCommits } from "@repo/core/modules/git/adapters/git/fake-git-commit.mapper";
 import {
+  baseRefOf,
   detachedIn,
   type FakeGitRepositoryInput,
   type FakeRepository,
   type FakeWorktree,
+  entriesIn,
   failureOf,
   fakeRepositoryOf,
+  mergeBaseIn,
+  originMainOf,
   placeOf,
   type RegisteredWorktree,
   registeredIn,
@@ -20,6 +24,8 @@ import {
   blobIn,
   FAKE_HEAD,
   filesAt,
+  MODIFIED,
+  noFiles,
 } from "@repo/core/modules/git/adapters/git/fake-git-tree.mapper";
 import type {
   AddDetachedWorktreeInput,
@@ -31,6 +37,7 @@ import type {
   GitCommitTreeInput,
   GitBranchPlace,
   GitChange,
+  GitChangedFilesInput,
   GitFailure,
   GitLockInput,
   GitMerge,
@@ -46,6 +53,7 @@ import type {
   GitSetRefInput,
   GitSnapshotInput,
   GitTreeBlob,
+  GitPathsInput,
   GitTreeFile,
   GitTreeFileInput,
   GitRestoreInput,
@@ -68,13 +76,6 @@ const FAKE_VERSION = "git version 2.50.0";
 const LISTED_FILES = 200;
 export { FAKE_HEAD } from "@repo/core/modules/git/adapters/git/fake-git-tree.mapper";
 const FAILED: GitMerge = { kind: "failed" };
-const MODIFIED: UncommittedFile = {
-  path: "file.txt",
-  status: "modified",
-  added: 1,
-  removed: 1,
-};
-
 export class FakeGitAdapter implements GitPort {
   public readonly executables = new Map<string, string | null>([
     [FAKE_GIT, FAKE_VERSION],
@@ -84,25 +85,26 @@ export class FakeGitAdapter implements GitPort {
   private readonly repositories = new Map<string, FakeRepository>();
   private readonly heads = new Map<string, string>();
   private readonly commits = new FakeGitCommits();
+  private readonly ignored = new Map<string, ReadonlySet<string>>();
   private readonly fetches = new Map<string, number>();
+  public readonly setAsideFiles = noFiles;
+  public readonly recasedFiles = noFiles;
   public readonly restored: Omit<GitRestoreInput, "git">[] = [];
 
   public addRepository(input: FakeGitRepositoryInput): void {
     this.repositories.set(input.root, fakeRepositoryOf(input));
   }
 
-  public commitBase({ root, commit, tree }: FakeCommitInput): void {
-    const repository = this.repositories.get(root);
-    if (repository !== undefined) {
-      repository.base = { commit, tree };
-    }
+  public commitBase({ root, ...base }: FakeCommitInput): void {
+    this.change(root, { base });
   }
 
-  public pushToOrigin({ root, commit, tree }: FakeCommitInput): void {
-    const repository = this.repositories.get(root);
-    if (repository !== undefined) {
-      repository.fetched = { commit, tree };
-    }
+  public forkAt({ root, ...fork }: FakeCommitInput): void {
+    this.change(root, { fork });
+  }
+
+  public pushToOrigin({ root, ...fetched }: FakeCommitInput): void {
+    this.change(root, { fetched });
   }
 
   public fetchesOf(root: string): number {
@@ -133,12 +135,8 @@ export class FakeGitAdapter implements GitPort {
   }
 
   public dropBranch(root: string, branch: string): void {
-    const repository = this.repositories.get(root);
-    if (repository !== undefined) {
-      repository.branches = repository.branches.filter(
-        (name) => name !== branch,
-      );
-    }
+    const branches = this.repositories.get(root)?.branches ?? [];
+    this.change(root, { branches: branches.filter((name) => name !== branch) });
   }
 
   public locate(searchPath: string): Promise<string | null> {
@@ -188,12 +186,10 @@ export class FakeGitAdapter implements GitPort {
   }
 
   public defaultBase({ root }: GitRepositoryInput): Promise<string | null> {
-    const repository = this.repositories.get(root) ?? null;
-    if (repository === null) {
-      return Promise.resolve(null);
-    }
+    const repository = this.repositories.get(root);
+    if (!repository) return Promise.resolve(null);
     return Promise.resolve(
-      repository.originHead ??
+      originMainOf(repository) ??
         repository.current ??
         (repository.branches.length > 0 ? "HEAD" : null),
     );
@@ -253,29 +249,7 @@ export class FakeGitAdapter implements GitPort {
   public worktrees({
     root,
   }: GitRepositoryInput): Promise<GitWorktreeEntry[] | null> {
-    const repository = repositoryIn(this.repositories, root);
-    if (repository === null) {
-      return Promise.resolve(null);
-    }
-    const linked = repository.worktrees
-      .map((worktree) => ({
-        path: worktree.path,
-        branch: worktree.branch,
-        main: false,
-        locked: worktree.lockReason,
-        prunable: !worktree.folder && worktree.lockReason === null,
-      }))
-      .toSorted((left, right) => left.path.localeCompare(right.path));
-    return Promise.resolve([
-      {
-        path: repository.root,
-        branch: repository.current,
-        main: true,
-        locked: null,
-        prunable: false,
-      },
-      ...linked,
-    ]);
+    return Promise.resolve(entriesIn(this.repositories, root));
   }
 
   public lockWorktree({ root, path, reason }: GitLockInput): Promise<boolean> {
@@ -331,8 +305,7 @@ export class FakeGitAdapter implements GitPort {
   }
 
   public headOf(path: string): string | null {
-    const known = this.repositoryOf(path) !== null;
-    return known ? (this.heads.get(path) ?? FAKE_HEAD) : null;
+    return this.repositoryOf(path) && (this.heads.get(path) ?? FAKE_HEAD);
   }
 
   public head({ root }: GitRepositoryInput): Promise<string | null> {
@@ -343,32 +316,54 @@ export class FakeGitAdapter implements GitPort {
     return Promise.resolve(this.repositories.get(root)?.current ?? null);
   }
 
-  public restoreFiles({
-    root,
-    commit,
-    paths,
-  }: GitRestoreInput): Promise<boolean> {
-    if (!this.repositories.has(root)) {
+  public restoreFiles(input: GitRestoreInput): Promise<boolean> {
+    if (!this.repositories.has(input.root)) {
       return Promise.resolve(false);
     }
-    this.restored.push({ root, commit, paths });
+    const { git: _git, ...restored } = input;
+    this.restored.push(restored);
+    this.commits.restore(input.root, input);
     return Promise.resolve(true);
   }
 
   public baseRef({ root }: GitRepositoryInput): Promise<GitBaseRef | null> {
     const repository = this.repositories.get(root);
-    if (repository?.originHead === null || repository === undefined) {
-      return Promise.resolve(null);
-    }
-    return Promise.resolve({
-      name: repository.originHead,
-      commit: repository.base?.commit ?? FAKE_HEAD,
-      refFile: `${root}/.git/refs/remotes/${repository.originHead}`,
-    });
+    return Promise.resolve(repository ? baseRefOf(repository) : null);
+  }
+
+  public mergeBase(input: GitBetweenInput): Promise<string | null> {
+    return Promise.resolve(mergeBaseIn(this.repositories, input));
+  }
+
+  public remoteRefsFolder({
+    root,
+  }: GitRepositoryInput): Promise<string | null> {
+    return Promise.resolve(
+      this.repositories.has(root) ? `${root}/.git/refs/remotes/origin` : null,
+    );
   }
 
   public treeFiles(input: GitTreeFilesInput): Promise<GitTreeFile[] | null> {
     return Promise.resolve(filesAt(this.repositories, input));
+  }
+
+  public ignore(root: string, paths: readonly string[]): void {
+    this.ignored.set(root, new Set(paths));
+  }
+
+  public ignoredPaths({ root }: GitPathsInput): Promise<Set<string> | null> {
+    return Promise.resolve(
+      this.repositories.has(root) ? new Set(this.ignored.get(root)) : null,
+    );
+  }
+
+  public async heldFiles(input: GitPathsInput): Promise<Set<string> | null> {
+    const ignored = await this.ignoredPaths(input);
+    return ignored && new Set(input.paths.filter((path) => !ignored.has(path)));
+  }
+
+  public changedFiles(input: GitChangedFilesInput): Promise<Set<string>> {
+    return Promise.resolve(this.commits.changed(input.root, input));
   }
 
   public treeFile(input: GitTreeFileInput): Promise<GitTreeBlob | null> {
@@ -382,7 +377,7 @@ export class FakeGitAdapter implements GitPort {
 
   public fetch({ root }: GitRepositoryInput): Promise<boolean> {
     const repository = this.repositories.get(root);
-    if (repository?.originHead === null || repository === undefined) {
+    if (repository === undefined || originMainOf(repository) === null) {
       return Promise.resolve(false);
     }
     this.fetches.set(root, this.fetchesOf(root) + 1);
@@ -475,6 +470,10 @@ export class FakeGitAdapter implements GitPort {
     return Promise.resolve(placeOf(repository, branch));
   }
 
+  private change(root: string, changed: Partial<FakeRepository>): void {
+    Object.assign(this.repositories.get(root) ?? {}, changed);
+  }
+
   private repositoryOf(path: string): string | null {
     return repositoryIn(this.repositories, path)?.root ?? null;
   }
@@ -487,11 +486,8 @@ export class FakeGitAdapter implements GitPort {
   }
 
   private linked(root: string, path: string): RegisteredWorktree | null {
-    return (
-      this.repositories
-        .get(root)
-        ?.worktrees.find((worktree) => worktree.path === path) ?? null
-    );
+    const worktrees = this.repositories.get(root)?.worktrees ?? [];
+    return worktrees.find((worktree) => worktree.path === path) ?? null;
   }
 
   private registered(path: string): RegisteredWorktree | null {

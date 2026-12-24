@@ -140,13 +140,15 @@ const FLOWS: MenuFlow[] = [
     stepCount: 3,
     launchable: true,
     local: null,
+    deletedLocally: false,
   },
   {
     name: "pair",
     description: null,
     stepCount: 1,
     launchable: true,
-    local: { files: 1, only: true, branch: "feat/ship" },
+    local: { files: 1, only: true, outdated: false, branch: "feat/ship" },
+    deletedLocally: false,
   },
   {
     name: "broken",
@@ -154,6 +156,7 @@ const FLOWS: MenuFlow[] = [
     stepCount: 2,
     launchable: false,
     local: null,
+    deletedLocally: false,
   },
 ];
 
@@ -177,13 +180,13 @@ it("lists the launchable flows under Flows before the Skills, with their step co
   expect(screen.getByText("1 step")).toBeInTheDocument();
 });
 
-it("marks a flow only the working tree has as a local draft in the menu", () => {
+it("marks a flow only this computer has as new in the menu", () => {
   const { prompt } = open(SKILLS, FLOWS);
 
   type(prompt, "/pa");
 
   expect(screen.getByRole("option", { name: /^\/pair/u })).toHaveTextContent(
-    "/pairLocal draft1 step",
+    "/pairNew1 step",
   );
 });
 

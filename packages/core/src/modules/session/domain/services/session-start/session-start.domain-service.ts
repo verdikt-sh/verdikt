@@ -13,6 +13,10 @@ import {
   type SessionEffort,
   type SessionPermissionMode,
 } from "@repo/core/modules/session/domain/session/session.types";
+import {
+  frozenSkillCallOf,
+  type FrozenSkillsPlugin,
+} from "@repo/core/modules/skill/domain/skill/frozen-skill.catalog";
 
 export interface StartOptions {
   effort: SessionEffort | null;
@@ -24,6 +28,7 @@ export interface StartOptions {
   pluginDirs: readonly string[];
   mcpConfig: string | null;
   workflowScript: string | null;
+  skills: FrozenSkillsPlugin | null;
 }
 
 const PERMISSION_MODE_FLAGS: Readonly<
@@ -37,6 +42,8 @@ const PERMISSION_MODE_FLAGS: Readonly<
 };
 
 const HOOK_TIMEOUT_SECONDS = 2;
+
+const SKILL_CALL = /^\/(?<skill>\S+)/u;
 
 @Injectable()
 export class SessionStartDomainService {
@@ -79,7 +86,10 @@ export class SessionStartDomainService {
       session.model,
       ...(options.effort === null ? [] : ["--effort", options.effort]),
       ...this.settingsOf(options),
-      ...options.pluginDirs.flatMap((dir) => ["--plugin-dir", dir]),
+      ...[
+        ...options.pluginDirs,
+        ...(options.skills === null ? [] : [options.skills.folder]),
+      ].flatMap((dir) => ["--plugin-dir", dir]),
       ...(options.mcpConfig === null
         ? []
         : ["--mcp-config", options.mcpConfig]),
@@ -97,15 +107,22 @@ export class SessionStartDomainService {
             session.conversationId,
             ...shared,
             "--",
-            session.pendingPrompt,
+            this.calling(session.pendingPrompt, options.skills),
           ];
     }
     return [
       ...this.firstStartOf(session),
       ...shared,
       "--",
-      session.pendingPrompt ?? session.prompt,
+      this.calling(session.pendingPrompt ?? session.prompt, options.skills),
     ];
+  }
+
+  private calling(prompt: string, plugin: FrozenSkillsPlugin | null): string {
+    const called = SKILL_CALL.exec(prompt)?.groups?.skill ?? null;
+    return called !== null && plugin?.skills.includes(called) === true
+      ? `/${frozenSkillCallOf(called)}${prompt.slice(called.length + 1)}`
+      : prompt;
   }
 
   private firstStartOf(session: SessionAggregate): string[] {
@@ -136,16 +153,24 @@ export class SessionStartDomainService {
     theme,
     lockedFolder,
     workflowScript,
+    skills,
   }: StartOptions): string[] {
     if (
       !fastMode &&
       hooksUrl === null &&
       theme === null &&
       lockedFolder === null &&
-      workflowScript === null
+      workflowScript === null &&
+      skills === null
     ) {
       return [];
     }
+    const allow = [
+      ...(workflowScript === null
+        ? []
+        : ["Workflow", `Read(/${workflowScript})`]),
+      ...(skills === null ? [] : [`Read(/${skills.folder}/**)`]),
+    ];
     const lock = lockedFolder === null ? null : this.lockOf(lockedFolder);
     const settings = {
       ...(fastMode ? { fastMode: true } : {}),
@@ -154,14 +179,9 @@ export class SessionStartDomainService {
         ? {}
         : { hooks: this.hooksOf(hooksUrl, hookEvents) }),
       ...lock,
-      ...(workflowScript === null
+      ...(allow.length === 0
         ? {}
-        : {
-            permissions: {
-              ...lock?.permissions,
-              allow: ["Workflow", `Read(/${workflowScript})`],
-            },
-          }),
+        : { permissions: { ...lock?.permissions, allow } }),
     };
     return ["--settings", JSON.stringify(settings)];
   }

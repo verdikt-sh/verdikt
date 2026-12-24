@@ -443,6 +443,7 @@ describe("useCreateSession", () => {
     id: NEW_ID,
     taskId: TASK_ID,
     prompt: "\n  Add a test for the expiry\nthen more",
+    from: "base" as const,
     model: "opus",
     effort: "high" as const,
     permissionMode: "own" as const,

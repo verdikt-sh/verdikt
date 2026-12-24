@@ -18,10 +18,17 @@ export const stepStatusSchema = z.union([
   z.null(),
 ]);
 
+const skillVersionSchema = z.strictObject({
+  skill: z.string(),
+  level: z.enum(["organisation", "project", "personal"]),
+  digest: z.string(),
+});
+
 export const flowRunSkillStepSchema = z.strictObject({
   kind: z.literal("skill"),
   id: z.string(),
   skill: z.string(),
+  version: skillVersionSchema.nullable(),
   args: z.string().nullable(),
   prompt: z.string(),
   transition: transitionSchema,

@@ -147,7 +147,9 @@ describe("StepTerminalService", () => {
     await createTask();
 
     const claude = await bed.claudeAt(0);
-    expect(claude.input.args.at(-1)).toBe("/research add a button");
+    expect(claude.input.args.at(-1)).toBe(
+      "/verdikt-flow:research add a button",
+    );
     expect(claude.size).toEqual(SIZE);
     await pause(GRACE_MS * 2);
     expect(claude.disposed).toBe(false);
@@ -200,7 +202,9 @@ describe("StepTerminalService", () => {
     await bed.flows.next({ sessionId: SESSION_ID, fromStep: 0 });
 
     const second = await bed.claudeAt(1);
-    expect(second.input.args.at(-1)).toBe("/implement add a button");
+    expect(second.input.args.at(-1)).toBe(
+      "/verdikt-flow:implement add a button",
+    );
     expect(first.pid).not.toBe(second.pid);
     await expect(stateOf()).resolves.toBe("off");
     await expect(bed.failureOf(SESSION_ID, 1)).resolves.toBeNull();

@@ -105,6 +105,7 @@ describe("NewFlowCommand", () => {
       request: "Tag the release\nthen publish the notes",
       taskId: TASK_ID,
       sessionId: expect.any(String),
+      files: [],
     });
   });
 

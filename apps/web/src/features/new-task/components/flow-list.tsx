@@ -4,7 +4,7 @@ import { MessageSquare, Plus, SearchIcon, Workflow } from "lucide-react";
 import { useId, useRef } from "react";
 
 import { ErrorLine } from "~/components/error-line";
-import { LocalCopyBadge } from "~/components/local-copy-badge";
+import { FlowVersionBadge } from "~/components/flow-version-badge";
 import { Button } from "~/components/ui/button";
 import {
   InputGroup,
@@ -52,7 +52,7 @@ function FlowOption({
         >
           {flow.token}
         </span>
-        <LocalCopyBadge local={flow.local} />
+        <FlowVersionBadge flow={flow} />
         <span className="ml-auto shrink-0 text-detail-muted">
           {stepCountOf(flow.stepCount)}
         </span>

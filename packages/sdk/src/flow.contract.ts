@@ -10,12 +10,15 @@ import {
   localChangesSchema,
   listedItemSchema,
   localCopySchema,
+  discardFlowFilesInputSchema,
   localDiscardedSchema,
   newFlowReadSchema,
   prepareFlowInputSchema,
+  flowLevelSchema,
   runAgainInputSchema,
-  runAgainTargetSchema,
+  runAgainPreviewSchema,
   runAgainViewSchema,
+  launchFromSchema,
 } from "./flow-local.js";
 import {
   agentNameSchema,
@@ -77,8 +80,6 @@ import {
   taskOutputSchema,
 } from "./script.contract.js";
 
-export const flowLevelSchema = z.enum(["organisation", "project", "personal"]);
-
 export const flowPermissionSchema = z.enum([
   "default",
   "ask",
@@ -139,6 +140,7 @@ export const flowSummarySchema = z.strictObject({
   launchable: z.boolean(),
   problem: z.string().nullable(),
   local: localCopySchema.nullable(),
+  deletedLocally: z.boolean(),
 });
 
 export const flowListSchema = z.strictObject({
@@ -255,9 +257,10 @@ export const flowFileExtensionSchema = z.enum([".yaml", ".yml"]);
 
 export const flowEntrySchema = flowSummarySchema.extend({
   inputCount: z.number().int().nonnegative(),
-  chain: z.array(z.string()),
+  chain: z.array(
+    z.strictObject({ label: z.string(), path: z.string().nullable() }),
+  ),
   extension: flowFileExtensionSchema,
-  isNew: z.boolean(),
 });
 
 export const flowGroupSchema = z.strictObject({
@@ -273,6 +276,10 @@ export const flowGroupsSchema = z.strictObject({
 });
 
 export const flowIdInputSchema = z.object({ id: z.string().min(1) });
+
+export const getFlowInputSchema = flowIdInputSchema.extend({
+  from: launchFromSchema,
+});
 
 export const flowDefaultsSchema = z.strictObject({
   model: z.string().nullable(),
@@ -370,7 +377,7 @@ export const flowContract = {
   restartRun: oc.input(restartRunInputSchema).output(stepRerunSchema),
   pauseRun: oc.input(runInputSchema).output(stepHandledSchema),
   resumeRun: oc.input(runInputSchema).output(stepRerunSchema),
-  runAgainView: oc.input(runAgainTargetSchema).output(runAgainViewSchema),
+  runAgainView: oc.input(runAgainPreviewSchema).output(runAgainViewSchema),
   runAgain: oc.input(runAgainInputSchema).output(stepRerunSchema),
   prepareAgain: oc.input(runAgainInputSchema).output(startCheckSchema),
   trustAgain: oc.input(trustRunAgainInputSchema).output(flowTrustedSchema),
@@ -384,15 +391,19 @@ export const flowContract = {
   leaveLaneOut: oc.input(leaveLaneOutInputSchema).output(stepHandledSchema),
   watchRuns: oc.output(eventIterator(flowRunChangeSchema)),
   groups: oc.output(flowGroupsSchema),
-  get: oc.input(flowIdInputSchema).output(flowDetailReadSchema),
+  get: oc.input(getFlowInputSchema).output(flowDetailReadSchema),
   open: oc.input(flowIdInputSchema).output(flowOpenedSchema),
   watchCatalog: oc.output(eventIterator(flowCatalogChangeSchema)),
   prepare: oc.input(prepareFlowInputSchema).output(startCheckSchema),
-  discardLocal: oc.input(flowIdInputSchema).output(localDiscardedSchema),
+  discardLocal: oc
+    .input(discardFlowFilesInputSchema)
+    .output(localDiscardedSchema),
   createFile: oc.input(createFlowFileInputSchema).output(flowFileCreatedSchema),
   newFlow: oc.input(flowIdInputSchema).output(newFlowReadSchema),
   changes: oc.input(flowIdInputSchema).output(flowChangesReadSchema),
-  discardNew: oc.input(flowIdInputSchema).output(localDiscardedSchema),
+  discardNew: oc
+    .input(discardFlowFilesInputSchema)
+    .output(localDiscardedSchema),
   trust: oc.input(trustFlowInputSchema).output(flowTrustedSchema),
   suggest: oc.input(suggestInputSchema).output(flowSuggestedSchema),
 };
@@ -454,6 +465,7 @@ export type FlowEntry = z.infer<typeof flowEntrySchema>;
 export type FlowGroups = z.infer<typeof flowGroupsSchema>;
 export type FlowGroup = z.infer<typeof flowGroupSchema>;
 export type FlowIdInput = z.infer<typeof flowIdInputSchema>;
+export type GetFlowInput = z.infer<typeof getFlowInputSchema>;
 export type FlowPermission = z.infer<typeof flowPermissionSchema>;
 export type FlowDefaults = z.infer<typeof flowDefaultsSchema>;
 export type FlowDetail = z.infer<typeof flowDetailSchema>;

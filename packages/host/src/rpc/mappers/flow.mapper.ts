@@ -52,7 +52,9 @@ import type {
   FlowDefaults,
   FlowDetailRead,
   FlowGroups,
+  DiscardFlowFilesInput,
   FlowIdInput,
+  GetFlowInput,
   FlowList,
   FlowOpened,
   FlowProblemDetail,
@@ -127,8 +129,10 @@ export function toFlowList(list: ListFlowsResponseDto): FlowList {
           : {
               files: flow.local.files,
               only: flow.local.only,
+              outdated: flow.local.outdated,
               branch: flow.local.branch,
             },
+      deletedLocally: flow.deletedLocally,
     })),
   };
 }
@@ -152,8 +156,8 @@ export function toListFlowGroupsQuery(): ListFlowGroupsQuery {
   return new ListFlowGroupsQuery();
 }
 
-export function toGetFlowQuery(input: FlowIdInput): GetFlowQuery {
-  return new GetFlowQuery({ id: input.id });
+export function toGetFlowQuery(input: GetFlowInput): GetFlowQuery {
+  return new GetFlowQuery({ id: input.id, from: input.from });
 }
 
 export function toOpenFlowCommand(input: FlowIdInput): OpenFlowCommand {
@@ -193,13 +197,14 @@ export function toNewFlowRead(flow: NewFlowResponseDto | null): NewFlowRead {
     request: flow.request,
     taskId: flow.taskId,
     sessionId: flow.sessionId,
+    files: [...flow.files],
   };
 }
 
 export function toDiscardNewFlowCommand(
-  input: FlowIdInput,
+  input: DiscardFlowFilesInput,
 ): DiscardNewFlowCommand {
-  return new DiscardNewFlowCommand({ id: input.id });
+  return new DiscardNewFlowCommand({ id: input.id, files: input.files });
 }
 
 export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
@@ -218,7 +223,7 @@ export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
         repoPath: flow.repoPath,
         stepCount: flow.stepCount,
         inputCount: flow.inputCount,
-        chain: flow.chain,
+        chain: flow.chain.map(({ label, path }) => ({ label, path })),
         extension: flow.extension,
         launchAsk: flow.launchAsk,
         inputs: flow.inputs.map(toFlowInput),
@@ -231,9 +236,10 @@ export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
             : {
                 files: flow.local.files,
                 only: flow.local.only,
+                outdated: flow.local.outdated,
                 branch: flow.local.branch,
               },
-        isNew: flow.isNew,
+        deletedLocally: flow.deletedLocally,
       })),
     })),
   };
@@ -286,6 +292,8 @@ function toLocalChanges(changes: LocalChangesResponseDto): LocalChanges {
     files: changes.files.map((file) => ({
       path: file.path,
       change: file.change,
+      discarded: file.discarded,
+      digest: file.digest,
       diff: file.diff === null ? null : toScriptDiff(file.diff),
     })),
     stepCount: changes.stepCount,
@@ -297,14 +305,20 @@ function toLocalChanges(changes: LocalChangesResponseDto): LocalChanges {
   };
 }
 
-export function toDiscardLocalCommand(input: FlowIdInput): DiscardLocalCommand {
-  return new DiscardLocalCommand({ id: input.id });
+export function toDiscardLocalCommand(
+  input: DiscardFlowFilesInput,
+): DiscardLocalCommand {
+  return new DiscardLocalCommand({ id: input.id, files: input.files });
 }
 
 export function toLocalDiscarded(
   discarded: DiscardLocalResponseDto,
 ): LocalDiscarded {
-  return { restored: discarded.restored, deleted: discarded.deleted };
+  return {
+    restored: discarded.restored,
+    deleted: discarded.deleted,
+    kept: discarded.kept,
+  };
 }
 
 export function toFlowDetailRead(
@@ -330,8 +344,10 @@ export function toFlowDetailRead(
         : {
             files: flow.local.files,
             only: flow.local.only,
+            outdated: flow.local.outdated,
             branch: flow.local.branch,
           },
+    deletedLocally: flow.deletedLocally,
     source: flow.source === null ? null : { ...flow.source },
     localChanges:
       flow.localChanges === null ? null : toLocalChanges(flow.localChanges),

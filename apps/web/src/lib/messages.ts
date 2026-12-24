@@ -328,8 +328,8 @@ const EXCEPTION_MESSAGES = {
     detail: "Sign in to it, then start the flow again.",
   },
   "FLOW_START.REFUSED": {
-    text: "This flow cannot start with what you typed",
-    detail: "Type what it asks for after its name, then start it again.",
+    text: "This flow cannot start as it is",
+    detail: "Settle what stops it, then start it again.",
   },
   "FLOW.VALUE_REFUSED": {
     text: "This value cannot be recorded",
@@ -343,7 +343,7 @@ const EXCEPTION_MESSAGES = {
   "FLOW.LOCAL_NOT_DISCARDED": {
     text: "Some local changes are still there",
     detail:
-      "Git could not put every file back as it is on the base branch. Look at the files, then try again.",
+      "They changed since you looked, or Git could not put them back. Look at the files, then try again.",
   },
   "FLOW.NAME_REFUSED": {
     text: "A flow cannot have this name",

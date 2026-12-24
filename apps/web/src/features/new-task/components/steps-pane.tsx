@@ -1,6 +1,7 @@
-import type { FlowDetail, FlowSummary } from "@repo/sdk";
+import type { FlowDetail, FlowSummary, LaunchFrom } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
 
+import { RunFrom } from "~/components/run-from";
 import { RunsWhere } from "~/components/runs-where";
 import { Button } from "~/components/ui/button";
 import {
@@ -13,10 +14,14 @@ import { LaunchPane } from "~/features/new-task/components/launch-frame";
 export function StepsPane({
   known,
   flow,
+  from,
+  onFrom,
   shown,
 }: {
   known: FlowDetail | FlowSummary;
   flow: FlowDetail | null;
+  from: LaunchFrom;
+  onFrom: (from: LaunchFrom) => void;
   shown: ShownView;
 }) {
   return (
@@ -40,7 +45,14 @@ export function StepsPane({
         </>
       }
     >
-      {flow !== null && <FlowSteps flow={flow} view={shown.view} />}
+      {flow !== null && (
+        <div className="flex h-full flex-col">
+          <div className="px-4 pt-3 empty:hidden">
+            <RunFrom flow={flow} from={from} onChange={onFrom} />
+          </div>
+          <FlowSteps flow={flow} view={shown.view} />
+        </div>
+      )}
     </LaunchPane>
   );
 }

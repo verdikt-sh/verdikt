@@ -10,7 +10,6 @@ import {
   useState,
 } from "react";
 
-import type { useFlow } from "~/api/flow.queries";
 import { ErrorLine } from "~/components/error-line";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
@@ -33,6 +32,7 @@ import { useAddRepository } from "~/features/new-task/hooks/use-add-repository";
 import { useChooseRepo } from "~/features/new-task/hooks/use-choose-repo";
 import { useFlowStart } from "~/features/new-task/hooks/use-flow-start";
 import { useHeldPress } from "~/features/new-task/hooks/use-held-press";
+import type { LaunchedFlow } from "~/features/new-task/hooks/use-launched-flow";
 import { useSingleEnter } from "~/features/new-task/hooks/use-single-enter";
 import type { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
 import { isTooLong, PROMPT_LIMIT } from "~/features/new-task/lib/composer";
@@ -53,8 +53,7 @@ import {
   hasLocalCopy,
   launchFromOf,
   launchProblemOf,
-  localNoteOf,
-  localSourceOf,
+  LOCAL_COPY,
 } from "~/lib/flow-launch-from";
 import { messageOf } from "~/lib/messages";
 import type { NewTask } from "~/lib/task-cache";
@@ -65,8 +64,9 @@ const FIRST_CONTROL =
 type FlowFormProps = {
   id: string;
   summary: FlowSummary | null;
-  read: ReturnType<typeof useFlow>;
+  read: LaunchedFlow;
   from: LaunchFrom;
+  onFrom: (from: LaunchFrom) => void;
   back: BackToList;
   shown: ShownView;
   starting: boolean;
@@ -250,7 +250,7 @@ function launchLabelOf(
   from: LaunchFrom,
 ): string {
   return from === "local" && known !== null && hasLocalCopy(known)
-    ? `Launch from ${localSourceOf(known.local)}`
+    ? `Launch from ${LOCAL_COPY}`
     : "Launch";
 }
 
@@ -325,6 +325,7 @@ export function FlowForm({
   summary,
   read: { flow, loading: reading, failed },
   from: chosenFrom,
+  onFrom,
   back,
   shown,
   starting,
@@ -332,7 +333,6 @@ export function FlowForm({
 }: FlowFormProps) {
   const known = flow ?? summary;
   const from = known === null ? chosenFrom : launchFromOf(known, chosenFrom);
-  const note = flow === null ? null : localNoteOf(flow, from);
   const { chosen, offered, loading, startOf } = useFlowStart(id);
   const { repo } = useSearch({ from: "/_app/new-task" });
   const kept = useFlowFill(id);
@@ -458,11 +458,6 @@ export function FlowForm({
                 <ErrorLine id="flow-launch-problem" text={problem} />
               )}
               {!offered && <ModelNotOffered />}
-              {note !== null && (
-                <p role="status" className="text-note-muted">
-                  {note}
-                </p>
-              )}
               {known !== null && (
                 <FormBody
                   form={{ flow, known, chosen, kept, tried, unfinished }}
@@ -477,7 +472,15 @@ export function FlowForm({
           )}
         </LaunchPane>
       </form>
-      {known !== null && <StepsPane known={known} flow={flow} shown={shown} />}
+      {known !== null && (
+        <StepsPane
+          known={known}
+          flow={flow}
+          from={from}
+          onFrom={onFrom}
+          shown={shown}
+        />
+      )}
     </>
   );
 }

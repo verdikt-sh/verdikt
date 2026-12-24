@@ -42,6 +42,8 @@ export function flowSnapshotJson(
         launch: null,
         skills: null,
         argumentSecret: false,
+        brought: [],
+        skillVersions: [],
         steps: snapshot.steps.map((step, index) => ({
           ...step,
           kind: "skill" as const,
@@ -57,5 +59,6 @@ export function flowSnapshotJson(
           agent: null,
         })),
       };
-    });
+    })
+    .nextVersion<FlowSnapshot>(flowSnapshotSchema, (snapshot) => snapshot);
 }

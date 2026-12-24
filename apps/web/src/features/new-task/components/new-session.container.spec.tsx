@@ -1,6 +1,7 @@
 import { ORPCError } from "@orpc/client";
 import type {
   ClaudeModels,
+  FlowDetail,
   FlowSummary,
   Preferences,
   RepoList,
@@ -45,6 +46,7 @@ const host = vi.hoisted(() => ({
   listRepos: vi.fn<() => Promise<unknown>>(),
   getPreferences: vi.fn<() => Promise<unknown>>(),
   setPreference: vi.fn<(input: unknown) => Promise<unknown>>(),
+  getFlow: vi.fn<(input: unknown) => Promise<unknown>>(),
   listFlows: vi.fn<() => Promise<unknown>>(),
   listSkills: vi.fn<(input: unknown) => Promise<unknown>>(),
   findClaudeCode: vi.fn<() => Promise<unknown>>(),
@@ -72,6 +74,7 @@ vi.mock("~/lib/host", async () => {
     script: { get: () => host.getScript() },
     flow: {
       list: () => host.listFlows(),
+      get: (input: unknown) => host.getFlow(input),
       prepare: (input: unknown) => host.prepare(input),
       trust: (input: unknown) => host.trust(input),
     },
@@ -163,6 +166,7 @@ const CHECKED: FlowSummary = {
   launchable: true,
   problem: null,
   local: null,
+  deletedLocally: false,
 };
 const UUID_V7 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
@@ -208,6 +212,7 @@ beforeEach(() => {
   host.listRepos.mockReturnValue(new Promise(() => undefined));
   host.getPreferences.mockReturnValue(new Promise(() => undefined));
   host.setPreference.mockResolvedValue(null);
+  host.getFlow.mockReturnValue(new Promise(() => undefined));
   host.listFlows.mockReturnValue(new Promise(() => undefined));
   host.listSkills.mockReturnValue(new Promise(() => undefined));
   host.findClaudeCode.mockReturnValue(new Promise(() => undefined));
@@ -443,6 +448,7 @@ it("launches with ⌘↵: the session is first under its task at once, the draft
     id: expect.stringMatching(UUID_V7),
     taskId: TASK_ID,
     prompt: "Add a test\nfor the expiry",
+    from: "base",
     model: "opus",
     effort: "max",
     permissionMode: "ask",
@@ -862,4 +868,89 @@ it("opens the session of a skill at once, asking the host nothing, once the flow
     expect(pathname()).toMatch(/\/sessions\//u);
   });
   expect(host.prepare).not.toHaveBeenCalled();
+});
+
+const CHECKED_DETAIL: FlowDetail = {
+  ...CHECKED,
+  source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5" },
+  localChanges: null,
+  label: "widget",
+  path: ".verdikt/flows/checked.yaml",
+  defaults: { model: null, effort: null, permissions: "default" },
+  inputs: [],
+  steps: [],
+  problemDetail: null,
+};
+
+it.each([
+  {
+    kind: "a project flow",
+    detail: CHECKED_DETAIL,
+    version: "origin/main · a1b2c3d",
+  },
+  {
+    kind: "a flow only on this computer",
+    detail: {
+      ...CHECKED_DETAIL,
+      source: { kind: "working-tree" as const },
+      local: { files: 1, only: true, outdated: false, branch: "main" },
+    },
+    version: "your local copy",
+  },
+  {
+    kind: "a personal flow",
+    detail: { ...CHECKED_DETAIL, level: "personal" as const, source: null },
+    version: "your personal flow",
+  },
+])(
+  "says which version of $kind the session runs",
+  async ({ detail, version }) => {
+    host.getFlow.mockResolvedValue(detail);
+    const { prompt } = await openNewSession({ flows: [CHECKED] });
+    expect(screen.queryByText(/runs from/u)).not.toBeInTheDocument();
+
+    fireEvent.change(prompt, {
+      target: { value: `${CHECKED.token} the logout` },
+    });
+
+    expect(
+      await screen.findByText(/runs from/u, { selector: "p" }),
+    ).toHaveTextContent(`${CHECKED.token} runs from ${version}.`);
+  },
+);
+
+it("offers the local copy of a flow with local changes, and runs the one picked", async () => {
+  host.createSession.mockReturnValue(new Promise(() => undefined));
+  host.getFlow.mockResolvedValue({
+    ...CHECKED_DETAIL,
+    local: { files: 1, only: false, outdated: false, branch: "main" },
+    localChanges: {
+      files: [{ path: "scripts/build.sh", change: "changed", diff: null }],
+      stepCount: 1,
+      problem: null,
+      problemDetail: null,
+    },
+  });
+  const { prompt } = await openNewSession({ flows: [CHECKED] });
+  fireEvent.change(prompt, {
+    target: { value: `${CHECKED.token} the logout` },
+  });
+
+  const runFrom = await screen.findByRole("group", { name: "Run from" });
+  expect(
+    within(runFrom).getByRole("button", { name: "origin/main · a1b2c3d" }),
+  ).toHaveAttribute("aria-current", "page");
+  fireEvent.click(
+    within(runFrom).getByRole("button", { name: "main · 1 file differs" }),
+  );
+  pressConfirm();
+
+  await vi.waitFor(() => {
+    expect(host.createSession).toHaveBeenCalledWith(
+      expect.objectContaining({ from: "local" }),
+    );
+  });
+  expect(host.prepare).toHaveBeenCalledWith(
+    expect.objectContaining({ from: "local", taskId: TASK_ID }),
+  );
 });

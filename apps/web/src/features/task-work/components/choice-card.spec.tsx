@@ -44,6 +44,7 @@ const RUN: FlowRun = {
       kind: "skill",
       id: "plan",
       skill: "plan",
+      version: null,
       args: null,
       prompt: "/plan",
       transition: "goes-on",

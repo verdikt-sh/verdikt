@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight, Plus } from "lucide-react";
 import { Fragment } from "react";
 
-import { LocalCopyBadge } from "~/components/local-copy-badge";
+import { FlowVersionBadge } from "~/components/flow-version-badge";
 import { Badge } from "~/components/ui/badge";
 import { buttonVariants } from "~/components/ui/button";
 import {
@@ -36,16 +36,7 @@ export function FlowRow({ flow }: { flow: FlowEntry }) {
       <span className="flex min-w-0 items-center gap-1.5">
         <span className="truncate font-mono">{flow.token}</span>
         {flow.extension === ".yml" && <Badge variant="file">.yml</Badge>}
-        {flow.isNew ? (
-          <Badge
-            variant="yours"
-            title="Written in Verdikt and not launched yet: nothing is pushed."
-          >
-            New
-          </Badge>
-        ) : (
-          <LocalCopyBadge local={flow.local} />
-        )}
+        <FlowVersionBadge flow={flow} />
       </span>
       <span
         className={
@@ -58,18 +49,20 @@ export function FlowRow({ flow }: { flow: FlowEntry }) {
       </span>
       <span className="flex min-w-0 items-center gap-4">
         <span
-          aria-label={`Steps: ${flow.chain.join(", ")}`}
+          aria-label={`Steps: ${flow.chain.map(({ label }) => label).join(", ")}`}
           className="flex min-w-0 items-center gap-1.5 font-mono text-note-muted"
         >
-          {flow.chain.map((skill, index) => (
-            <Fragment key={`${String(index)}-${skill}`}>
+          {flow.chain.map(({ label, path }, index) => (
+            <Fragment key={`${String(index)}-${label}`}>
               {index > 0 && (
                 <ChevronRight
                   aria-hidden="true"
                   className="size-3 shrink-0 opacity-60"
                 />
               )}
-              <span className="truncate">{skill}</span>
+              <span className="truncate" title={path ?? undefined}>
+                {label}
+              </span>
             </Fragment>
           ))}
         </span>

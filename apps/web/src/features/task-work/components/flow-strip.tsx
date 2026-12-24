@@ -1,4 +1,4 @@
-import type { FlowRun, StepTarget } from "@repo/sdk";
+import type { FlowRun, FlowRunSkillStep, StepTarget } from "@repo/sdk";
 import { useNavigate } from "@tanstack/react-router";
 import { Ellipsis, Lock, Workflow } from "lucide-react";
 import { useState } from "react";
@@ -50,7 +50,7 @@ import {
   type FlowEntryId,
   flowEntriesOf,
 } from "~/lib/flow-entries";
-import { shortSourceOf } from "~/lib/flow-launch-from";
+import { shortDigestOf, shortSourceOf } from "~/lib/flow-launch-from";
 import { formatCount } from "~/lib/format";
 import {
   againOffered,
@@ -127,6 +127,9 @@ export function FlowStrip({
             <span className="font-mono text-note-muted">
               {shortSourceOf(run.source)}
             </span>
+          )}
+          {current?.kind === "skill" && current.version !== null && (
+            <SkillVersion version={current.version} />
           )}
         </ShownWithRoom>
         {current?.kind === "script" ? <LogBadge /> : null}
@@ -311,6 +314,21 @@ function FlowRunMenu({
         />
       ) : null}
     </>
+  );
+}
+
+function SkillVersion({
+  version: { skill, level, digest },
+}: {
+  version: NonNullable<FlowRunSkillStep["version"]>;
+}) {
+  return (
+    <span
+      className="shrink-0 pl-3 font-mono text-note-muted"
+      title={`This step runs the ${level} skill /${skill} as it was when the run started.`}
+    >
+      skill {shortDigestOf(digest)}
+    </span>
   );
 }
 

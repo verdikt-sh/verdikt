@@ -208,6 +208,8 @@ export async function seedFlowRun(
         steps: [],
         launch: null,
         skills: null,
+        brought: [],
+        skillVersions: [],
       }),
       status: "running",
       started_at: at,

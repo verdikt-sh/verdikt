@@ -8,15 +8,25 @@ import type {
 import type { FrozenStep } from "@repo/core/modules/flow/domain/flow/sub-flow.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FrozenStepDomainService } from "@repo/core/modules/flow/domain/services/frozen-step/frozen-step.domain-service";
+import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { RunAgainDomainService } from "@repo/core/modules/flow/domain/services/run-again/run-again.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
+import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import { describe, expect, it } from "vitest";
 
 const LAUNCHED = new Date("2026-12-01T10:00:00.000Z");
 const ENDED = new Date("2026-12-01T10:05:00.000Z");
 
-const service = new RunAgainDomainService(new FlowReferenceDomainService());
+const references = new FlowReferenceDomainService();
+const service = new RunAgainDomainService(
+  references,
+  new ItemOverrideDomainService(
+    references,
+    new VariantStepDomainService(),
+    new StepAgentDomainService(),
+  ),
+);
 
 function script(
   id: string,
@@ -98,6 +108,8 @@ function snapshotOf(steps: SnapshotStep[], variants = "A"): FlowSnapshot {
     steps,
     launch: null,
     skills: null,
+    brought: [],
+    skillVersions: [],
   };
 }
 
@@ -154,6 +166,7 @@ function subFlow(
       ref: { level: "project", repoPath: "/code/platform", name: id },
       source: { kind: "base", ref: "origin/main", commit },
       inputs: [],
+      skillVersions: [],
       requires: [],
       steps: [script("tag", { content })],
     },
@@ -399,6 +412,44 @@ describe("RunAgainDomainService, another A/B", () => {
     });
   });
 
+  it("offers no result to keep once the foreach step changed", () => {
+    const next = snapshotOf([
+      script("research"),
+      { ...PLAN, timeoutMs: 1 } as SnapshotStep,
+      PICK,
+    ]);
+
+    expect(service.abWith(ranThrough(FIRST), next)).toMatchObject({
+      starts: ["research", "plan"],
+      variants: [
+        { value: "A", ran: false },
+        { value: "B", ran: false },
+      ],
+    });
+  });
+
+  it("offers no start that would keep a step that changed", () => {
+    const next = snapshotOf([
+      script("research", { content: "exit 1\n" }),
+      PLAN,
+      PICK,
+    ]);
+
+    expect(service.abWith(ranThrough(FIRST), next)).toMatchObject({
+      starts: ["research"],
+      variants: [
+        { value: "A", ran: true },
+        { value: "B", ran: true },
+      ],
+    });
+  });
+
+  it("offers nothing once the flow has none of the steps it could start from", () => {
+    expect(
+      service.abWith(ranThrough(FIRST), snapshotOf([script("other")])),
+    ).toBeNull();
+  });
+
   it("offers nothing for a flow with no foreach step that reads a flow input", () => {
     expect(
       service.abOf(ranThrough(snapshotOf([script("research")]))),
@@ -543,6 +594,57 @@ describe("RunAgainDomainService, another A/B", () => {
         variants: [{ value: "C", checked: true }],
       }),
     ).toThrow("research changed since the earlier run");
+  });
+
+  it("runs again a step whose variant calls a skill that changed, and keeps no result of it", () => {
+    const over = {
+      ...skill("plan", "new"),
+      foreach: PLAN.foreach,
+    } as SnapshotStep;
+    const withSkill = (digest: string): FlowSnapshot => ({
+      ...snapshotOf(
+        [over, script("ship")],
+        '[{"skill":"terse"},{"skill":"careful"}]',
+      ),
+      skillVersions: [
+        { skill: "plan", level: "project", digest: "p1" },
+        { skill: "terse", level: "project", digest },
+        { skill: "careful", level: "project", digest: "c1" },
+        { skill: "unused", level: "project", digest },
+      ],
+    });
+    const ran = FlowRunAggregate.start({
+      id: "run-1",
+      taskId: "task-1",
+      parent: null,
+      sessionId: "s0",
+      ref: { level: "project", repoPath: "/code/platform", name: "ship" },
+      source: { kind: "working-tree" },
+      snapshot: withSkill("t1"),
+      at: LAUNCHED,
+    });
+    ran.advance({ fromSeq: 1, nextSessionId: "s1", at: ENDED });
+    ran.advance({ fromSeq: 2, nextSessionId: null, at: ENDED });
+    ran.scriptEnded({
+      seq: 3,
+      status: "success",
+      outputs: {},
+      nextSessionId: null,
+      at: ENDED,
+    });
+
+    expect(ran.isOver()).toBe(true);
+    expect(ran.steps.map(({ item }) => item?.value ?? null)).toContainEqual({
+      skill: "terse",
+    });
+    expect(service.modified(ran, withSkill("t1")).rows).toEqual([
+      { stepId: "plan", kept: true, reason: "unchanged" },
+      { stepId: "ship", kept: true, reason: "unchanged" },
+    ]);
+    expect(service.modified(ran, withSkill("t2")).rows).toEqual([
+      { stepId: "plan", kept: false, reason: "changed" },
+      { stepId: "ship", kept: false, reason: "after" },
+    ]);
   });
 
   it("runs again a flow: step whose sub-flow changed, and keeps, without running it again, one whose sub-flow only moved to another commit", () => {

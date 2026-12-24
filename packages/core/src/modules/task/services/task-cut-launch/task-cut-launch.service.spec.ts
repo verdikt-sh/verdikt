@@ -69,6 +69,7 @@ describe("TaskCutLaunchService", () => {
         id: ADDED,
         taskId,
         prompt,
+        from: "base",
       }),
     );
   }

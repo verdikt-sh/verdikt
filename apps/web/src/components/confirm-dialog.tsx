@@ -1,9 +1,10 @@
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -23,6 +24,7 @@ type ConfirmDialogProps = {
   description: string;
   confirmLabel: string;
   focus: ConfirmFocus;
+  children?: ReactNode;
   onClose: () => void;
   onConfirm: () => void;
 };
@@ -32,6 +34,7 @@ export function ConfirmDialog({
   description,
   confirmLabel,
   focus,
+  children,
   onClose,
   onConfirm,
 }: ConfirmDialogProps) {
@@ -70,6 +73,9 @@ export function ConfirmDialog({
           <DialogTitle scale="dialog">{title}</DialogTitle>
           <DialogDescription scale="dialog">{description}</DialogDescription>
         </DialogHeader>
+        {children !== undefined && children !== false && (
+          <DialogBody>{children}</DialogBody>
+        )}
         <DialogFooter className="mt-0">
           <DialogClose asChild>
             <Button ref={cancel} variant="ghost" size="sm">

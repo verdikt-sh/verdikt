@@ -108,6 +108,8 @@ function run(
       ],
       launch: null,
       skills: null,
+      brought: [],
+      skillVersions: [],
     },
     at,
   });
@@ -138,6 +140,8 @@ function secretRun(index: number): FlowRunAggregate {
       ],
       launch: null,
       skills: null,
+      brought: [],
+      skillVersions: [],
     },
     at: AT,
   });
@@ -313,6 +317,8 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           ],
           launch: null,
           skills: null,
+          brought: [],
+          skillVersions: [],
         },
         at: AT,
       });
@@ -374,6 +380,8 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           ],
           launch: null,
           skills: null,
+          brought: [],
+          skillVersions: [],
         },
         at: AT,
       });
@@ -511,6 +519,20 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       expect(
         logger.entries.find(({ level }) => level === "warn")?.fields,
       ).toMatchObject({ runId: idOf(1), column: "flow_run.flow_snapshot" });
+    });
+
+    it("reads every run page by page, and refuses a page holding a run it cannot read rather than leave it out", async () => {
+      await runs.save([run(1), run(2), run(3)]);
+      const idsAfter = async (id: string) =>
+        (await runs.recordedAfter({ id, count: 2 })).map((found) => found.id);
+
+      await expect(idsAfter("")).resolves.toEqual([idOf(1), idOf(2)]);
+      await expect(idsAfter(idOf(2))).resolves.toEqual([idOf(3)]);
+      await expect(idsAfter(idOf(3))).resolves.toEqual([]);
+      await breakSnapshotOf(idOf(3));
+      await expect(idsAfter(idOf(2))).rejects.toBeInstanceOf(
+        FlowRunUnreadableException,
+      );
     });
 
     it("still counts the key of a run it cannot read, so the next run takes a free one", async () => {

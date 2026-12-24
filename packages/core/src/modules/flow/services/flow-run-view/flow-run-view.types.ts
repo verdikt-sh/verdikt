@@ -34,11 +34,13 @@ import type {
   RunLaneView,
 } from "@repo/core/modules/flow/services/flow-run-lane-view/flow-run-lane-view.service";
 import type { AgentName } from "@repo/core/modules/session/session.service";
+import type { SkillVersion } from "@repo/core/modules/skill/skill.service";
 
 export interface FlowRunSkillStepView {
   kind: "skill";
   id: string;
   skill: string;
+  version: SkillVersion | null;
   args: string | null;
   prompt: string;
   transition: Transition;

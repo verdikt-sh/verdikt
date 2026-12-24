@@ -46,6 +46,11 @@ export class SkillCatalogDomainService {
       : { source: placed.source, folder: placed.folder };
   }
 
+  public projectFolders(project: readonly SkillFile[]): Map<string, string> {
+    const placed = this.byName({ project, personal: [], organisation: null });
+    return new Map([...placed].map(([name, { folder }]) => [name, folder]));
+  }
+
   private byName({
     project,
     personal,

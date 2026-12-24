@@ -2,6 +2,7 @@ import type {
   AnswerStepInput,
   CreateFlowFileInput,
   EnterOutputInput,
+  DiscardFlowFilesInput,
   FlowIdInput,
   LeaveLaneOutInput,
   NextStepInput,
@@ -324,7 +325,8 @@ export function useDiscardLocal() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: orpc.flow.discardLocal.mutationKey(),
-    mutationFn: (input: FlowIdInput) => orpc.flow.discardLocal.call(input),
+    mutationFn: (input: DiscardFlowFilesInput) =>
+      orpc.flow.discardLocal.call(input),
     onSettled: async () => {
       await queryClient.invalidateQueries({ queryKey: orpc.flow.key() });
     },
@@ -347,7 +349,8 @@ export function useDiscardNewFlow() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: orpc.flow.discardNew.mutationKey(),
-    mutationFn: (input: FlowIdInput) => orpc.flow.discardNew.call(input),
+    mutationFn: (input: DiscardFlowFilesInput) =>
+      orpc.flow.discardNew.call(input),
     onSettled: async () => {
       await queryClient.invalidateQueries({ queryKey: orpc.flow.key() });
     },

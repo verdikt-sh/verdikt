@@ -10,6 +10,7 @@ import type {
 import type { VariantsReady } from "@repo/core/modules/flow/domain/flow/variant.types";
 import { MASK } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
+import type { SkillVersion } from "@repo/core/modules/skill/skill.service";
 import { bootFlows, type FlowBed } from "@repo/core/test-utils/flow-testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -136,6 +137,8 @@ function looped(source: FlowSource): FlowRunAggregate {
       ],
       launch: null,
       skills: null,
+      brought: [],
+      skillVersions: [],
     },
     at: LAUNCHED,
   });
@@ -164,7 +167,10 @@ function playRounds(run: FlowRunAggregate, outcomes: string[]): void {
   }
 }
 
-function launchedWith(hosts: InputValue): FlowRunAggregate {
+function launchedWith(
+  hosts: InputValue,
+  skillVersions: SkillVersion[] = [],
+): FlowRunAggregate {
   const run = FlowRunAggregate.start({
     id: "run-1",
     taskId: "task-1",
@@ -180,11 +186,19 @@ function launchedWith(hosts: InputValue): FlowRunAggregate {
       steps: [UPGRADE],
       launch: null,
       skills: null,
+      brought: [],
+      skillVersions,
     },
     at: LAUNCHED,
   });
   run.saved();
   return run;
+}
+
+function versionsOf(run: FlowRunAggregate) {
+  return view
+    .of(run, { seq: 1, parent: null })
+    .steps.map((step) => step.kind === "skill" && step.version);
 }
 
 function playBuild(
@@ -225,6 +239,22 @@ describe("FlowRunViewService", () => {
         .node(run, { runs: [run], children: [] })
         .steps.map(({ item }) => item),
     ).toEqual([{ index: 0, count: 2, label: "alpha" }]);
+  });
+
+  it("tells the version of the skill a step runs, the one its item names, and none for a run that kept no skill", () => {
+    const hosts: InputValue = {
+      name: "hosts",
+      value: JSON.stringify([{ skill: "patch" }, {}]),
+      type: "text",
+      secret: false,
+    };
+    const patch: SkillVersion = {
+      skill: "patch",
+      level: "project",
+      digest: "3fa9c1b7e2",
+    };
+    expect(versionsOf(launchedWith(hosts, [patch]))).toEqual([patch]);
+    expect(versionsOf(launchedWith(hosts))).toEqual([null]);
   });
 
   it("masks the label of an item run whose list reads a secret", () => {
@@ -327,6 +357,8 @@ describe("FlowRunViewService", () => {
         argumentSecret: false,
         inputs: [],
         skills: null,
+        brought: [],
+        skillVersions: [],
         steps: [
           skill("build", "new"),
           { ...skill("review", "new"), agent: "codex" },
@@ -416,6 +448,8 @@ describe("FlowRunViewService", () => {
         steps: [skill("only", "new")],
         launch: null,
         skills: null,
+        brought: [],
+        skillVersions: [],
       },
       at: LAUNCHED,
     });
@@ -492,6 +526,8 @@ describe("FlowRunViewService", () => {
           ],
           launch: null,
           skills: null,
+          brought: [],
+          skillVersions: [],
         },
         at: LAUNCHED,
       });
@@ -709,6 +745,8 @@ describe("FlowRunViewService, a suspended step", () => {
         ],
         launch: null,
         skills: null,
+        brought: [],
+        skillVersions: [],
       },
       at: LAUNCHED,
     });
@@ -777,6 +815,8 @@ function launched(
       steps,
       launch: null,
       skills: null,
+      brought: [],
+      skillVersions: [],
     },
     at: LAUNCHED,
   });
@@ -1079,6 +1119,7 @@ describe("FlowRunViewService, a flow: step", () => {
       ref: { level: "project", repoPath: "/code/platform", name: "final" },
       source: { kind: "working-tree" },
       inputs: [],
+      skillVersions: [],
       requires: [],
       steps: [skill("open-pr", "new"), skill("tell", "new")],
     },
@@ -1115,6 +1156,8 @@ describe("FlowRunViewService, a flow: step", () => {
         steps: [skill("build", "new"), final, skill("deploy", "new")],
         launch: null,
         skills: null,
+        brought: [],
+        skillVersions: [],
       },
       at: LAUNCHED,
     });
@@ -1143,6 +1186,8 @@ describe("FlowRunViewService, a flow: step", () => {
         steps: [skill("open-pr", "new"), skill("tell", "new")],
         launch: null,
         skills: null,
+        brought: [],
+        skillVersions: [],
       },
       at,
     });

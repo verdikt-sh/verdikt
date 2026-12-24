@@ -146,6 +146,7 @@ const SHIP_SUMMARY: FlowSummary = {
   launchable: true,
   problem: null,
   local: null,
+  deletedLocally: false,
 };
 const SHIP: FlowDetail = {
   ...SHIP_SUMMARY,
@@ -242,6 +243,7 @@ function openNewTask({
   repos = [PLATFORM, WIDGET],
   at = "/new-task",
   detail = SHIP,
+  localDetail = detail,
   loading = false,
   shared = [],
 }: {
@@ -252,6 +254,7 @@ function openNewTask({
   repos?: Repo[];
   at?: string;
   detail?: FlowDetail | null;
+  localDetail?: FlowDetail | null;
   listed?: Pick<FlowSummary, "launchAsk" | "inputs">;
 } = {}) {
   const { clear } = renderHook(useFlowFillActions).result.current;
@@ -287,9 +290,8 @@ function openNewTask({
               flows: shared.map((flow) => ({
                 ...flow,
                 inputCount: 0,
-                chain: ["plan"],
+                chain: [{ label: "plan", path: null }],
                 extension: ".yaml" as const,
-                isNew: false,
               })),
             },
           ]),
@@ -302,9 +304,11 @@ function openNewTask({
           {
             ...MY_SHIP_SUMMARY,
             inputCount: 1,
-            chain: ["plan", "build"],
+            chain: [
+              { label: "plan", path: null },
+              { label: "build", path: null },
+            ],
             extension: ".yaml",
-            isNew: false,
           },
         ],
       },
@@ -313,6 +317,9 @@ function openNewTask({
   queryClient.setQueryData(flowListQuery(WIDGET.id).queryKey, { flows: [] });
   if (detail !== null) {
     queryClient.setQueryData(flowQuery(SHIP_ID).queryKey, detail);
+  }
+  if (localDetail !== null) {
+    queryClient.setQueryData(flowQuery(SHIP_ID, "local").queryKey, localDetail);
   }
   queryClient.setQueryData(flowQuery(MY_SHIP_ID).queryKey, MY_SHIP);
   queryClient.setQueryData(taskListQuery().queryKey, { tasks: [] });
@@ -1079,15 +1086,27 @@ it("previews a flow card on a click, and continues to its form only on ↵", asy
   expect(view.search()).toMatchObject({ flow: SHIP_ID });
 });
 
-const LOCAL = { files: 2, only: false, branch: "feat/ship" };
+const LOCAL = { files: 2, only: false, outdated: false, branch: "feat/ship" };
 const LOCAL_SHIP: FlowDetail = {
   ...SHIP,
   local: LOCAL,
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5" },
   localChanges: {
     files: [
-      { path: ".verdikt/flows/ship.yaml", change: "changed", diff: null },
-      { path: "scripts/judge.sh", change: "new", diff: null },
+      {
+        path: ".verdikt/flows/ship.yaml",
+        change: "changed",
+        discarded: true,
+        digest: "d1",
+        diff: null,
+      },
+      {
+        path: "scripts/judge.sh",
+        change: "new",
+        discarded: true,
+        digest: "d1",
+        diff: null,
+      },
     ],
     stepCount: 2,
     problem: null,
@@ -1121,7 +1140,7 @@ it("runs a flow from its base ref unless the checkout's branch is picked, then c
   ).toBeVisible();
   fireEvent.click(
     screen.getByRole("link", {
-      name: /^Continue with \/ship from feat\/ship/u,
+      name: /^Continue with \/ship from your local copy/u,
     }),
   );
 
@@ -1131,7 +1150,7 @@ it("runs a flow from its base ref unless the checkout's branch is picked, then c
     target: { value: "Fix the login" },
   });
   fireEvent.click(
-    within(form).getByRole("button", { name: /^Launch from feat\/ship/u }),
+    within(form).getByRole("button", { name: /^Launch from your local copy/u }),
   );
 
   await vi.waitFor(() => {
@@ -1143,6 +1162,70 @@ it("runs a flow from its base ref unless the checkout's branch is picked, then c
   expect(host.create).toHaveBeenCalledWith(
     expect.objectContaining({ prompt: "/ship", from: "local" }),
   );
+});
+
+it("offers the version to run on the form of a flow opened from elsewhere, and keeps what was typed when it changes", async () => {
+  const view = openNewTask({
+    flows: [{ ...SHIP_SUMMARY, local: LOCAL }],
+    detail: LOCAL_SHIP,
+    at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}`,
+  });
+  const form = await screen.findByRole("form", { name: "Inputs of /ship" });
+  const runFrom = screen.getByRole("group", { name: "Run from" });
+  expect(
+    within(runFrom).getByRole("button", { name: "origin/main · a1b2c3d" }),
+  ).toHaveAttribute("aria-current", "page");
+  expect(
+    within(form).getByRole("button", { name: /^Launch/u }),
+  ).not.toHaveTextContent("local copy");
+  fireEvent.change(screen.getByLabelText(/^Goal/u), {
+    target: { value: "Fix the login" },
+  });
+
+  fireEvent.click(
+    within(runFrom).getByRole("button", { name: "feat/ship · 2 files differ" }),
+  );
+
+  expect(
+    await within(form).findByRole("button", {
+      name: /^Launch from your local copy/u,
+    }),
+  ).toBeEnabled();
+  expect(view.search()).toMatchObject({ flow: SHIP_ID, from: "local" });
+  expect(screen.getByLabelText(/^Goal/u)).toHaveValue("Fix the login");
+});
+
+it("shows the steps and asks for the inputs of the version it launches", async () => {
+  const [goal] = SHIP.inputs;
+  if (goal === undefined) throw new Error("the flow asks for nothing");
+  openNewTask({
+    flows: [{ ...SHIP_SUMMARY, local: LOCAL }],
+    detail: LOCAL_SHIP,
+    localDetail: {
+      ...LOCAL_SHIP,
+      stepCount: 0,
+      steps: [],
+      inputs: [{ ...goal, name: "who", label: "Who" }],
+    },
+    at: `/new-task?pick=${encodeURIComponent(SHIP_ID)}`,
+  });
+  const runFrom = await screen.findByRole("group", { name: "Run from" });
+  const asks = screen.getByRole("list", { name: "Asks for" });
+  expect(asks).toHaveTextContent("Goal");
+
+  fireEvent.click(
+    within(runFrom).getByRole("button", { name: "feat/ship · 2 files differ" }),
+  );
+
+  await vi.waitFor(() => {
+    expect(screen.getByRole("list", { name: "Asks for" })).toHaveTextContent(
+      "Who",
+    );
+  });
+  fireEvent.click(screen.getByRole("link", { name: /from your local copy/u }));
+  await screen.findByRole("form", { name: "Inputs of /ship" });
+  expect(screen.getByLabelText(/^Who/u)).toBeInTheDocument();
+  expect(screen.queryByLabelText(/^Goal/u)).not.toBeInTheDocument();
 });
 
 it("launches a flow from its base ref by default", async () => {

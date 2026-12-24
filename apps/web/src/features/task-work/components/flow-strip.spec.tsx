@@ -148,7 +148,7 @@ const host = vi.hoisted(() => ({
     vi.fn<
       (input: {
         runId: string;
-        from?: string | undefined;
+        from?: string | null | undefined;
       }) => Promise<RunAgainView>
     >(),
   prepare: vi.fn<(input: unknown) => Promise<StartCheck>>(),
@@ -234,6 +234,7 @@ function runAt({
         kind: "skill",
         id: "research",
         skill: "research",
+        version: null,
         args: null,
         prompt: "/research",
         transition,
@@ -244,6 +245,7 @@ function runAt({
         kind: "skill",
         id: "implement",
         skill: "implement",
+        version: null,
         args: null,
         prompt: "/implement",
         transition: "waits",
@@ -254,6 +256,7 @@ function runAt({
         kind: "skill",
         id: "review",
         skill: "review",
+        version: null,
         args: null,
         prompt: "/review",
         transition: "waits",
@@ -383,6 +386,39 @@ it("shows where the run's flow was read: its base ref and commit, or the working
 
   const strip = await screen.findByRole("region", { name: "Flow" });
   expect(strip).toHaveTextContent("/shiporigin/main · a1b2c3d");
+});
+
+it("shows the version of the skill the step runs", async () => {
+  const run = runAt({ stepIndex: 0 });
+  host.run.mockResolvedValue({
+    ...run,
+    steps: run.steps.map((step) =>
+      step.kind === "skill"
+        ? {
+            ...step,
+            version: {
+              skill: step.skill,
+              level: "project" as const,
+              digest: "3fa9c1b7e2".repeat(6),
+            },
+          }
+        : step,
+    ),
+  });
+  renderStrip();
+
+  expect(await screen.findByText("skill 3fa9c1b")).toHaveAttribute(
+    "title",
+    "This step runs the project skill /research as it was when the run started.",
+  );
+});
+
+it("shows no version for a run that kept no skill", async () => {
+  host.run.mockResolvedValue(runAt({ stepIndex: 0 }));
+  renderStrip();
+
+  await screen.findByRole("region", { name: "Flow" });
+  expect(screen.queryByText(/^skill /u)).not.toBeInTheDocument();
 });
 
 it("says so for a run read from the working tree", async () => {
@@ -562,6 +598,7 @@ function argsRun(): FlowRun {
         kind: "skill",
         id: "rpi",
         skill: "rpi",
+        version: null,
         args: "create-research-questions flow: design-discussion. $ARGUMENTS",
         prompt:
           "/rpi create-research-questions flow: design-discussion. TECH-1234 add X",
@@ -573,6 +610,7 @@ function argsRun(): FlowRun {
         kind: "skill",
         id: "rpi",
         skill: "rpi",
+        version: null,
         args: "create-research-questions flow: design-discussion. $ARGUMENTS",
         prompt:
           "/rpi create-research-questions flow: design-discussion. TECH-1234 add X",
@@ -584,6 +622,7 @@ function argsRun(): FlowRun {
         kind: "skill",
         id: "rpi",
         skill: "rpi",
+        version: null,
         args: "create-research",
         prompt: "/rpi create-research",
         transition: "goes-on",
@@ -669,6 +708,7 @@ function scriptRun(next: StepTarget | null): FlowRun {
         kind: "skill",
         id: "implement",
         skill: "implement",
+        version: null,
         args: null,
         prompt: "/implement",
         transition: "goes-on",
@@ -688,6 +728,7 @@ function scriptRun(next: StepTarget | null): FlowRun {
         kind: "skill",
         id: "review",
         skill: "review",
+        version: null,
         args: null,
         prompt: "/review",
         transition: "waits",
@@ -2213,6 +2254,9 @@ const AGAIN: RunAgainView = {
   flowId: "project:/code:ship",
   flowName: "ship",
   number: 2,
+  from: "base",
+  level: "project",
+  source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5" },
   commitBefore: "a1b2c3d",
   commitAfter: "a1b2c3d",
   refused: null,
@@ -2424,8 +2468,17 @@ it("shows which steps a run again keeps and runs again, and starts it from the b
     "reviewruns againcomes after a step that runs again",
   ]);
   expect(
-    within(dialog).getByText(/The worktree stays as it is/u),
+    within(dialog).getByText(
+      "The worktree stays as it is, and kept steps are not redone. A script you changed in this task keeps your change.",
+    ),
   ).toBeInTheDocument();
+  expect(host.runAgainView).toHaveBeenCalledWith({
+    runId: "run-1",
+    from: null,
+  });
+  expect(within(dialog).getByText(/^Compared with/u)).toHaveTextContent(
+    "Compared with origin/main · a1b2c3d",
+  );
   fireEvent.click(within(dialog).getByRole("button", { name: "Start run 2" }));
 
   await vi.waitFor(() => {
@@ -2606,7 +2659,11 @@ it("goes back to the steps of the run again when its script is not trusted", asy
 it("offers no start when nothing changed since the earlier run", async () => {
   host.run.mockResolvedValue(overRun());
   listsOverRun();
-  host.runAgainView.mockResolvedValue({ ...AGAIN, unchanged: true });
+  host.runAgainView.mockResolvedValue({
+    ...AGAIN,
+    unchanged: true,
+    rows: [{ stepId: "research", kept: true, reason: "unchanged" }],
+  });
   renderStrip();
   await openMenu();
   fireEvent.click(
@@ -2688,6 +2745,48 @@ it("runs another A/B with only the checked variants and the one typed but not ad
         ],
       },
     });
+  });
+});
+
+it("starts another A/B from the last step it may start from, when a step before the variants changed", async () => {
+  host.run.mockResolvedValue(overRun());
+  listsOverRun();
+  host.runAgainView.mockResolvedValue({
+    ...AGAIN,
+    ab: {
+      stepId: "implement",
+      input: "{{ variants }}",
+      starts: ["research"],
+      goal: "add billing",
+      variants: [{ value: { label: "fast" }, label: "fast", ran: false }],
+    },
+  });
+  host.runAgain.mockResolvedValue({
+    target: { kind: "session", sessionId: NEXT_ID },
+  });
+  renderStrip();
+  await openMenu();
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "Run another A/B…" }),
+  );
+
+  const dialog = await screen.findByRole("dialog");
+  expect(
+    within(dialog).getByRole("combobox", { name: "Start from" }),
+  ).toHaveTextContent("research");
+  expect(
+    within(dialog).queryByText(/keeps its run 1 result/u),
+  ).not.toBeInTheDocument();
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Launch 1 variant" }),
+  );
+
+  await vi.waitFor(() => {
+    expect(host.runAgain).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        ab: expect.objectContaining({ from: "research" }),
+      }),
+    );
   });
 });
 

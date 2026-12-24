@@ -1,8 +1,6 @@
-import { CreateFlowFileCommand } from "@repo/core/modules/flow/commands/create-flow-file/create-flow-file.command";
 import { ListFlowGroupsQuery } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.query";
 import {
   bootFlows,
-  createFlowTask,
   FAKE_HOME,
   FLOW_BED_ROOT,
   type FlowBed,
@@ -11,11 +9,9 @@ import {
   PLUGIN_CLONE,
   PLUGIN_ORGANISATION,
 } from "@repo/core/test-utils/organisation-plugin-testing";
-import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const OTHER_ROOT = "/code/billing";
-const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
 
 describe("ListFlowGroupsQuery", () => {
   let bed: FlowBed;
@@ -93,12 +89,15 @@ describe("ListFlowGroupsQuery", () => {
         inputs: [],
         onCheckout: false,
         inputCount: 0,
-        chain: ["research", "open-pr"],
+        chain: [
+          { label: "research", path: null },
+          { label: "open-pr", path: null },
+        ],
         extension: ".yaml",
         launchable: false,
         problem: "Step 2 calls /open-pr, a skill this repo does not have.",
         local: null,
-        isNew: false,
+        deletedLocally: false,
       },
     ]);
     expect(groups[0]?.flows[0]).toMatchObject({
@@ -108,7 +107,10 @@ describe("ListFlowGroupsQuery", () => {
     });
     expect(groups[2]?.flows[0]).toMatchObject({
       id: "personal::rpi",
-      chain: ["implement", "bash"],
+      chain: [
+        { label: "implement", path: null },
+        { label: "bash", path: null },
+      ],
       launchable: false,
       problem: 'Step 2 has an unknown type, "bash".',
     });
@@ -152,7 +154,12 @@ describe("ListFlowGroupsQuery", () => {
         chain: [],
         problem: "Both review.yaml and review.yml exist. Keep one.",
       },
-      { name: "ship", extension: ".yml", chain: ["research"], problem: null },
+      {
+        name: "ship",
+        extension: ".yml",
+        chain: [{ label: "research", path: null }],
+        problem: null,
+      },
       {
         name: "typo",
         extension: ".yaml",
@@ -288,12 +295,12 @@ describe("ListFlowGroupsQuery with the organisation plugin", () => {
         inputs: [],
         onCheckout: false,
         inputCount: 0,
-        chain: ["northwind:review"],
+        chain: [{ label: "northwind:review", path: null }],
         extension: ".yaml",
         launchable: true,
         problem: null,
         local: null,
-        isNew: false,
+        deletedLocally: false,
       },
     ]);
     expect(groups[1]?.flows[0]).toMatchObject({
@@ -309,53 +316,5 @@ describe("ListFlowGroupsQuery with the organisation plugin", () => {
     const { groups } = await bed.queries.execute(new ListFlowGroupsQuery());
 
     expect(groups.map(({ kind }) => kind)).toEqual(["personal"]);
-  });
-});
-
-describe("a flow made in Verdikt", () => {
-  let bed: FlowBed;
-
-  beforeEach(async () => {
-    bed = await bootFlows();
-  });
-
-  afterEach(async () => {
-    await bed.module.close();
-  });
-
-  async function isNew(): Promise<boolean | undefined> {
-    const { groups } = await bed.queries.execute(new ListFlowGroupsQuery());
-    return groups[0]?.flows[0]?.isNew;
-  }
-
-  it("is new from its creation until its first launch", async () => {
-    await bed.commands.execute(
-      new CreateFlowFileCommand({
-        repoId: bed.repoId,
-        level: "personal",
-        name: "triage",
-      }),
-    );
-    bed.flowDisk.put(`${FAKE_HOME}/.verdikt/flows`, [
-      { name: "triage", text: "steps:\n  - skill: open-pr\n" },
-    ]);
-    bed.skillDisk.put(`${FAKE_HOME}/.claude/skills`, [
-      { folder: "open-pr", text: "" },
-    ]);
-
-    await expect(isNew()).resolves.toBe(true);
-
-    await createFlowTask(bed, {
-      inputs: null,
-      from: "base",
-      orgId: null,
-      id: TASK_ID,
-      prompt: "/triage",
-      session: firstSessionOf(TASK_ID),
-    });
-
-    await vi.waitFor(async () => {
-      await expect(isNew()).resolves.toBe(false);
-    });
   });
 });

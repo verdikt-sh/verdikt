@@ -320,11 +320,12 @@ export function taskRunsQuery(taskIds: readonly string[]) {
   });
 }
 
-export function runAgainQuery(runId: string, from: LaunchFrom) {
+export function runAgainQuery(runId: string, from: LaunchFrom | null) {
   const input = { runId, from };
   return queryOptions({
     queryKey: orpc.flow.runAgainView.queryKey({ input }),
     queryFn: () => orpc.flow.runAgainView.call(input),
+    gcTime: 0,
   });
 }
 
@@ -385,8 +386,11 @@ export function flowGroupsQuery() {
   return orpc.flow.groups.queryOptions({ staleTime: Infinity });
 }
 
-export function flowQuery(id: string) {
-  return orpc.flow.get.queryOptions({ input: { id }, staleTime: Infinity });
+export function flowQuery(id: string, from: LaunchFrom = "base") {
+  return orpc.flow.get.queryOptions({
+    input: { id, from },
+    staleTime: Infinity,
+  });
 }
 
 export function stepTestQuery(target: StepTestTarget) {

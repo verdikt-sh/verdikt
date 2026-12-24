@@ -2,11 +2,15 @@ import { mkdir, open, readdir, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
+import { isNotThere } from "@repo/core/libs/fs/fs-errors";
 import {
   readScriptFile,
+  fileDigestAt,
+  isReplaceableFileAt,
   scriptPresenceAt,
 } from "@repo/core/libs/fs/script-file";
 import {
+  ABSENT_DIGEST,
   FLOW_FILE_MAX_BYTES,
   type FlowDiskPort,
   type FlowText,
@@ -21,8 +25,6 @@ import {
 import { FlowFileNameVO } from "@repo/core/modules/flow/domain/flow-file-name/flow-file-name.vo";
 import type { FlowFile } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
-
-const NOT_THERE = new Set(["ENOENT", "ENOTDIR"]);
 
 function codeOf(error: unknown): string | null {
   const code: unknown =
@@ -42,11 +44,6 @@ function namedOf(entry: string): Named | null {
 
 function readableKindOf<K extends string>(kind: K | "unreadable"): K | "other" {
   return kind === "unreadable" ? "other" : kind;
-}
-
-function isNotThere(error: unknown): boolean {
-  const code = codeOf(error);
-  return code !== null && NOT_THERE.has(code);
 }
 
 async function readStart(path: string): Promise<string> {
@@ -92,6 +89,23 @@ export class FsFlowDiskAdapter implements FlowDiskPort {
 
   public readScript({ place, path }: ScriptAtInput): Promise<ScriptBytes> {
     return readScriptFile({ root: place, path });
+  }
+
+  public async digestOf({
+    place,
+    path,
+  }: ScriptAtInput): Promise<string | null> {
+    const read = await fileDigestAt({ root: place, path });
+    if (read.kind === "digest") {
+      return read.target === null
+        ? read.sha256
+        : `${read.sha256} ${read.target}`;
+    }
+    return read.kind === "missing" ? ABSENT_DIGEST : null;
+  }
+
+  public canReplace({ place, path }: ScriptAtInput): Promise<boolean> {
+    return isReplaceableFileAt({ root: place, path });
   }
 
   public async removeFile({ place, path }: ScriptAtInput): Promise<boolean> {

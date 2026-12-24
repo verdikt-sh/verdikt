@@ -1,6 +1,7 @@
 import { ORPCError } from "@orpc/client";
 import type {
   ClaudeModels,
+  FlowDetail,
   FlowList,
   FlowSummary,
   Preferences,
@@ -18,7 +19,7 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
@@ -51,6 +52,7 @@ const host = vi.hoisted(() => ({
   signIn: vi.fn<(input: unknown) => Promise<unknown>>(),
   signInSettled: vi.fn<(input: unknown) => Promise<unknown>>(),
   listFlows: vi.fn<() => Promise<unknown>>(),
+  getFlow: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -74,6 +76,7 @@ vi.mock("~/lib/host", async () => {
     organisationPlugin: { refresh: () => host.refreshPlugin() },
     flow: {
       list: () => host.listFlows(),
+      get: (input: unknown) => host.getFlow(input),
       prepare: (input: unknown) => host.prepare(input),
       trust: (input: unknown) => host.trust(input),
     },
@@ -177,6 +180,7 @@ beforeEach(() => {
   });
   host.listRepos.mockReturnValue(new Promise(() => undefined));
   host.listFlows.mockResolvedValue({ flows: [] });
+  host.getFlow.mockResolvedValue(null);
   host.getPreferences.mockReturnValue(new Promise(() => undefined));
   host.setPreference.mockResolvedValue(null);
   host.refreshPlugin.mockResolvedValue(null);
@@ -366,7 +370,8 @@ it("warns that a local draft may be missing from the task's worktree, and still 
     onCheckout: false,
     launchable: true,
     problem: null,
-    local: { files: 1, only: true, branch: "feat/ship" },
+    local: { files: 1, only: true, outdated: false, branch: "feat/ship" },
+    deletedLocally: false,
   } satisfies FlowSummary;
   host.create.mockReturnValue(new Promise(() => undefined));
   const { prompt } = await openNewTask({
@@ -375,7 +380,7 @@ it("warns that a local draft may be missing from the task's worktree, and still 
   fireEvent.change(prompt, { target: { value: "/spike the cache" } });
 
   expect(screen.getByRole("status")).toHaveTextContent(
-    "/spike is a local draft: the task's worktree may not have it or the skills it calls.",
+    "/spike is a local draft: it runs as it is on this computer, with its scripts and skills.",
   );
   fireEvent.click(launchButton());
   await vi.waitFor(() => {
@@ -399,7 +404,76 @@ const CHECKED: FlowSummary = {
   launchable: true,
   problem: null,
   local: null,
+  deletedLocally: false,
 };
+
+const CHECKED_DETAIL: FlowDetail = {
+  ...CHECKED,
+  source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5" },
+  label: "platform",
+  path: ".verdikt/flows/checked.yaml",
+  defaults: { model: null, effort: null, permissions: null },
+  problemDetail: null,
+  localChanges: null,
+  steps: [],
+};
+
+it("says which version a flow typed in the prompt runs, and nothing for a plain prompt", async () => {
+  host.getFlow.mockResolvedValue(CHECKED_DETAIL);
+  const { prompt } = await openNewTask({ flows: { flows: [CHECKED] } });
+  fireEvent.change(prompt, { target: { value: "fix the logout" } });
+  expect(screen.queryByText(/runs from/u)).not.toBeInTheDocument();
+
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+
+  expect(
+    await screen.findByText(/runs from/u, { selector: "p" }),
+  ).toHaveTextContent("/checked runs from origin/main · a1b2c3d.");
+});
+
+it("offers the local copy of a flow typed in the prompt, and launches the version picked", async () => {
+  const local = {
+    files: 1,
+    only: false,
+    outdated: false,
+    branch: "feat/logout",
+  };
+  host.create.mockReturnValue(new Promise(() => undefined));
+  host.getFlow.mockResolvedValue({
+    ...CHECKED_DETAIL,
+    local,
+    localChanges: {
+      files: [],
+      stepCount: 2,
+      problem: null,
+      problemDetail: null,
+    },
+  } satisfies FlowDetail);
+  const { prompt } = await openNewTask({
+    flows: { flows: [{ ...CHECKED, local }] },
+  });
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+
+  const runFrom = await screen.findByRole("group", { name: "Run from" });
+  expect(
+    within(runFrom).getByRole("button", { name: "origin/main · a1b2c3d" }),
+  ).toHaveAttribute("aria-current", "page");
+  fireEvent.click(
+    within(runFrom).getByRole("button", {
+      name: "feat/logout · 1 file differs",
+    }),
+  );
+  fireEvent.click(launchButton());
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledWith(
+      expect.objectContaining({ prompt: "/checked the logout", from: "local" }),
+    );
+  });
+  expect(host.prepare).toHaveBeenCalledWith(
+    expect.objectContaining({ from: "local" }),
+  );
+});
 
 const CHECK_QUESTION = {
   level: "project",

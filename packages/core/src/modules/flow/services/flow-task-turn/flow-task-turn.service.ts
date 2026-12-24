@@ -23,6 +23,10 @@ export class FlowTaskTurnService {
     return this.tasks.isOn(taskId);
   }
 
+  public turnOn(taskId: string): Promise<void> {
+    return this.tasks.turnOn(taskId);
+  }
+
   public async turnedOnFor(run: FlowRunAggregate): Promise<void> {
     if (run.isOver()) {
       return;

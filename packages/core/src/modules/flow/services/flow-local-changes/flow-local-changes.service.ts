@@ -4,7 +4,10 @@ import {
   FLOW_DISK_PORT,
   type FlowDiskPort,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
-import type { LocalFileChange } from "@repo/core/modules/flow/domain/flow/local-flow.types";
+import type {
+  ListedLocalFile,
+  LocalFileChange,
+} from "@repo/core/modules/flow/domain/flow/local-flow.types";
 import type { LocalFileResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import type { RepoBase } from "@repo/core/modules/repo/repo.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
@@ -18,11 +21,14 @@ export interface LocalFilesAt {
 
 export interface LocalFilesToDiscard extends Omit<LocalFilesAt, "base"> {
   base: RepoBase | null;
+  listed: readonly ListedLocalFile[];
+  onlyWith: string | null;
 }
 
 export interface LocalFilesDiscarded {
   restored: number;
   deleted: number;
+  kept: number;
 }
 
 const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true });
@@ -51,27 +57,58 @@ export class FlowLocalChangesService {
   ): Promise<{ files: LocalFileResponseDto[] }> {
     return {
       files: await Promise.all(
-        input.files.map(async (file) => ({
-          ...file,
-          diff: await this.diffOf(input, file),
-        })),
+        input.files.map(async (file) => {
+          const [digest, diff] = await Promise.all([
+            this.disk.digestOf({ place: input.root, path: file.path }),
+            this.diffOf(input, file),
+          ]);
+          return {
+            ...file,
+            discarded: file.discarded && digest !== null,
+            digest,
+            diff,
+          };
+        }),
       ),
     };
+  }
+
+  public async listed({
+    root,
+    files,
+  }: Omit<LocalFilesAt, "base">): Promise<ListedLocalFile[]> {
+    const read = await Promise.all(
+      files
+        .filter((file) => file.discarded)
+        .map(async ({ path, change }) => ({
+          path,
+          change,
+          digest: await this.disk.digestOf({ place: root, path }),
+        })),
+    );
+    return read.filter(({ digest }) => digest !== null);
   }
 
   public async discard({
     root,
     base,
     files,
+    listed,
+    onlyWith,
   }: LocalFilesToDiscard): Promise<LocalFilesDiscarded | null> {
-    const restore = files
+    const now = new Map(
+      (await this.listed({ root, files })).map((file) => [file.path, file]),
+    );
+    const touched = listed.filter(({ path, change, digest }) => {
+      const file = now.get(path);
+      return file?.change === change && file.digest === digest;
+    });
+    if (!(await this.mayTouch({ root, touched, onlyWith }))) {
+      return null;
+    }
+    const restore = touched
       .filter((file) => file.change !== "new")
       .map((file) => file.path);
-    const removed = await Promise.all(
-      files
-        .filter((file) => file.change === "new")
-        .map((file) => this.disk.removeFile({ place: root, path: file.path })),
-    );
     const restored =
       restore.length === 0 ||
       (base !== null &&
@@ -80,10 +117,42 @@ export class FlowLocalChangesService {
           commit: base.commit,
           paths: restore,
         })));
-    if (!restored || removed.includes(false)) {
+    if (!restored) {
       return null;
     }
-    return { restored: restore.length, deleted: removed.length };
+    const removed = await Promise.all(
+      touched
+        .filter((file) => file.change === "new")
+        .map((file) => this.disk.removeFile({ place: root, path: file.path })),
+    );
+    if (removed.includes(false)) {
+      return null;
+    }
+    return {
+      restored: restore.length,
+      deleted: removed.length,
+      kept: listed.length - touched.length,
+    };
+  }
+
+  private async mayTouch({
+    root,
+    touched,
+    onlyWith,
+  }: {
+    root: string;
+    touched: readonly ListedLocalFile[];
+    onlyWith: string | null;
+  }): Promise<boolean> {
+    if (onlyWith === null) {
+      return true;
+    }
+    const needed = touched.find(({ path }) => path === onlyWith);
+    if (needed?.change !== "new") {
+      return needed !== undefined;
+    }
+    const { kind } = await this.disk.scriptAt({ place: root, path: onlyWith });
+    return kind === "file";
   }
 
   private async diffOf(

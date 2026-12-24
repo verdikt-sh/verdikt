@@ -16,7 +16,6 @@ import type {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type {
   CheckedOutLocalFlow,
-  LocalFileChange,
   LocalFlow,
 } from "@repo/core/modules/flow/domain/flow/local-flow.types";
 import {
@@ -24,6 +23,7 @@ import {
   type ScriptPresences,
 } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
+import { FlowLocalFilesService } from "@repo/core/modules/flow/services/flow-local-files/flow-local-files.service";
 import {
   type McpDeclarations,
   McpServerService,
@@ -33,6 +33,7 @@ import {
   RepoService,
 } from "@repo/core/modules/repo/repo.service";
 import {
+  type ChangedSkills,
   type Skill,
   SkillService,
 } from "@repo/core/modules/skill/skill.service";
@@ -41,14 +42,22 @@ export interface FlowsRead {
   flows: Flow[];
   base: RepoBase | null;
   locals: ReadonlyMap<string, CheckedOutLocalFlow>;
+  deleted: ReadonlySet<string>;
+  skillFolders: readonly string[];
 }
 
-type ScriptChanges = ReadonlyMap<string, LocalFileChange["change"]>;
+interface NamesBefore {
+  deleted: ReadonlySet<string>;
+  outdated: ReadonlySet<string>;
+}
 
 const NO_LOCALS: ReadonlyMap<string, CheckedOutLocalFlow> = new Map();
 
-function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
-  return a.length === b.length && a.every((byte, index) => byte === b[index]);
+function presenceOf(mode: ScriptPresence | "unread" | null): ScriptPresence {
+  if (mode === null) {
+    return "missing";
+  }
+  return mode === "unread" ? "other" : mode;
 }
 
 export interface FlowFolder {
@@ -77,6 +86,10 @@ function isFlowFileAt(path: string): boolean {
   return !path.includes("/");
 }
 
+function nameOf({ name }: FlowFile): string {
+  return name;
+}
+
 export function flowDirOf({
   level,
   folder,
@@ -93,6 +106,7 @@ export class FlowFolderReadService {
     private readonly mcp: McpServerService,
     private readonly resolution: FlowResolutionDomainService,
     private readonly copies: LocalCopyDomainService,
+    private readonly localFiles: FlowLocalFilesService,
   ) {}
 
   public async read(input: FlowFolder): Promise<FlowsRead> {
@@ -118,20 +132,27 @@ export class FlowFolderReadService {
         }),
         base: null,
         locals: NO_LOCALS,
+        deleted: new Set(),
+        skillFolders: [],
       };
     }
     const at = { root: input.repoPath, commit: atBase.base.commit };
-    const [local, localServers, inBase, changedScripts] = await Promise.all([
-      this.skills.projectAt({ root: input.repoPath, commit: null }),
-      this.mcp.projectAt({ root: input.repoPath, commit: null }),
-      this.scriptsAtBase({ at, files: atBase.files, level: input.level }),
-      this.changedScripts({
-        input,
-        at,
-        files: [...atBase.files, ...workingTree],
-      }),
-    ]);
-    const { flows, locals } = this.resolution.atBase({
+    const files = [...atBase.files, ...workingTree];
+    const [local, localServers, inBase, changedScripts, skillsRun] =
+      await Promise.all([
+        this.skills.projectAt({ root: input.repoPath, commit: null }),
+        this.mcp.projectAt({ root: input.repoPath, commit: null }),
+        this.scriptsAtBase({ at, files: atBase.files, level: input.level }),
+        this.localFiles.changedScripts({
+          place: flowDirOf(input),
+          commit: at.commit,
+          paths: files.flatMap((file) =>
+            this.copies.scriptsRunBy(file.definition, input.level),
+          ),
+        }),
+        this.changedSkills({ at, files, offered: skills }),
+      ]);
+    const { flows, locals: found } = this.resolution.atBase({
       ...sources,
       base: {
         files: atBase.files,
@@ -146,11 +167,80 @@ export class FlowFolderReadService {
         servers: this.mcp.merged([input.servers, localServers]),
       },
       changedScripts,
+      changedSkills: skillsRun.changes,
     });
+    const [{ deleted, outdated }, locals] = await Promise.all([
+      this.namesBefore({ root: input.repoPath, ...atBase, workingTree }),
+      this.localFiles.settled({
+        root: input.repoPath,
+        base: atBase.base,
+        locals: found,
+        onlyLocal: new Set(
+          flows.filter((flow) => flow.draft).map((flow) => flow.ref.name),
+        ),
+      }),
+    ]);
     return {
       flows,
       base: atBase.base,
-      locals: await this.checkedOut({ root: input.repoPath, locals }),
+      locals: await this.checkedOut({ root: input.repoPath, locals, outdated }),
+      deleted,
+      skillFolders: skillsRun.folders,
+    };
+  }
+
+  private async changedSkills({
+    at,
+    files,
+    offered,
+  }: {
+    at: { root: string; commit: string };
+    files: readonly FlowFile[];
+    offered: readonly string[];
+  }): Promise<ChangedSkills> {
+    const definitions = files.map((file) => file.definition);
+    const named = definitions.flatMap((each) => this.copies.skillsRunBy(each));
+    if (!definitions.some((each) => this.copies.mayRunAnySkill(each))) {
+      return this.skills.changedIn({ ...at, names: named });
+    }
+    const here = await this.skills.projectAt({ root: at.root, commit: null });
+    return this.skills.changedIn({
+      ...at,
+      names: [...named, ...offered, ...here.map(({ name }) => name)],
+    });
+  }
+
+  private async namesBefore({
+    root,
+    base,
+    files,
+    workingTree,
+  }: {
+    root: string;
+    base: RepoBase;
+    files: readonly FlowFile[];
+    workingTree: readonly FlowFile[];
+  }): Promise<NamesBefore> {
+    const shared = new Set(files.map(nameOf));
+    const here = new Set(workingTree.map(nameOf));
+    const missing = [...shared].filter((name) => !here.has(name));
+    const only = [...here].filter((name) => !shared.has(name));
+    if (missing.length === 0 && only.length === 0) {
+      return { deleted: new Set(), outdated: new Set() };
+    }
+    const { head, fork } = await this.repos.forkOf({ root, base });
+    const [atHead, atFork] = await Promise.all(
+      [head, fork].map(async (commit) => {
+        const found =
+          commit === null ? null : await this.filesAt({ root, commit });
+        return new Set((found ?? []).map(nameOf));
+      }),
+    );
+    return {
+      deleted: new Set(
+        missing.filter((name) => atHead?.has(name) || atFork?.has(name)),
+      ),
+      outdated: new Set(only.filter((name) => atFork?.has(name))),
     };
   }
 
@@ -185,9 +275,11 @@ export class FlowFolderReadService {
   private async checkedOut({
     root,
     locals,
+    outdated,
   }: {
     root: string;
     locals: ReadonlyMap<string, LocalFlow>;
+    outdated: ReadonlySet<string>;
   }): Promise<ReadonlyMap<string, CheckedOutLocalFlow>> {
     if (locals.size === 0) {
       return NO_LOCALS;
@@ -196,7 +288,7 @@ export class FlowFolderReadService {
     return new Map(
       [...locals].map(([name, local]): [string, CheckedOutLocalFlow] => [
         name,
-        { ...local, branch },
+        { ...local, branch, outdated: outdated.has(name) },
       ]),
     );
   }
@@ -218,49 +310,6 @@ export class FlowFolderReadService {
     );
   }
 
-  private async changedScripts({
-    input,
-    at,
-    files,
-  }: {
-    input: FlowFolder;
-    at: { root: string; commit: string };
-    files: readonly FlowFile[];
-  }): Promise<ScriptChanges> {
-    const place = flowDirOf(input);
-    const paths = [
-      ...new Set(
-        files.flatMap((file) =>
-          this.copies.scriptsRunBy(file.definition, input.level),
-        ),
-      ),
-    ];
-    const changes = await Promise.all(
-      paths.map(
-        async (path): Promise<[string, LocalFileChange["change"]][]> => {
-          const [onDisk, atBase] = await Promise.all([
-            this.disk.readScript({ place, path }),
-            this.repos.baseFile({ ...at, path, maxBytes: SCRIPT_MAX_BYTES }),
-          ]);
-          if (atBase === null) {
-            return onDisk.kind === "missing" ? [] : [[path, "new"]];
-          }
-          if (onDisk.kind === "missing") {
-            return [[path, "deleted"]];
-          }
-          const same =
-            onDisk.kind === "file"
-              ? atBase.mode === "file" &&
-                atBase.bytes !== null &&
-                sameBytes(onDisk.bytes, atBase.bytes)
-              : onDisk.kind === atBase.mode;
-          return same ? [] : [[path, "changed"]];
-        },
-      ),
-    );
-    return new Map(changes.flat());
-  }
-
   private async scriptsAtBase({
     at,
     files,
@@ -280,7 +329,7 @@ export class FlowFolderReadService {
               path,
               maxBytes: SCRIPT_MAX_BYTES,
             });
-            return [path, blob === null ? "missing" : blob.mode];
+            return [path, presenceOf(blob?.mode ?? null)];
           }),
       ),
     );
@@ -293,19 +342,24 @@ export class FlowFolderReadService {
     if (base === null || repoPath === null) {
       return null;
     }
+    const files = await this.filesAt({ root: repoPath, commit: base.commit });
+    return files === null ? null : { base, files };
+  }
+
+  private async filesAt(at: {
+    root: string;
+    commit: string;
+  }): Promise<FlowFile[] | null> {
     const read = await this.repos.baseFiles({
-      root: repoPath,
-      commit: base.commit,
+      ...at,
       folder: FLOWS_FOLDER,
       keep: isFlowFileAt,
       maxBytes: FLOW_FILE_MAX_BYTES,
     });
-    if (read === null) {
-      return null;
-    }
-    const files = read
-      .map(({ path, text }) => this.disk.parsed({ file: path, text }))
-      .filter((file) => file !== null);
-    return { base, files };
+    return (
+      read
+        ?.map(({ path, text }) => this.disk.parsed({ file: path, text }))
+        .filter((file) => file !== null) ?? null
+    );
   }
 }
