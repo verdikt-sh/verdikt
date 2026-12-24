@@ -36,6 +36,13 @@ import type {
 import type { AgentName } from "@repo/core/modules/session/session.service";
 import type { SkillVersion } from "@repo/core/modules/skill/skill.service";
 
+export interface SessionPlayView {
+  flowName: string;
+  skill: string | null;
+  done: boolean;
+  next: StepTarget | null;
+}
+
 export interface FlowRunSkillStepView {
   kind: "skill";
   id: string;

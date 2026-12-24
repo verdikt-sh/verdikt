@@ -19,10 +19,21 @@ import type {
   PlayedStep,
   RunningStep,
   RunStepInput,
+  SessionPlayView,
   StepPlayPlace,
   StepsOfRunView,
   TaskRunView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
+
+function playOf(run: FlowRunAggregate, seq: number): SessionPlayView {
+  const step = run.path().snapshotStep(seq);
+  return {
+    flowName: run.snapshot.name,
+    skill: step?.kind === "skill" ? step.skill : null,
+    done: run.path().routeAfter(seq)?.kind === "end",
+    next: run.runs().targetAt(seq + 1),
+  };
+}
 
 @Injectable()
 export class FlowRunReadService {
@@ -89,6 +100,21 @@ export class FlowRunReadService {
     return run === null
       ? null
       : this.viewOf(run, run.runs().playedIn(sessionId)?.seq ?? 0);
+  }
+
+  public async playsOf(
+    sessionIds: readonly string[],
+  ): Promise<Map<string, SessionPlayView>> {
+    const runs = await this.runs.bySessionIds(sessionIds);
+    return new Map(
+      sessionIds.flatMap((sessionId): [string, SessionPlayView][] => {
+        const run = runs.find((each) => each.runs().playedIn(sessionId));
+        const seq = run?.runs().playedIn(sessionId)?.seq;
+        return run === undefined || seq === undefined
+          ? []
+          : [[sessionId, playOf(run, seq)]];
+      }),
+    );
   }
 
   public async runStep({

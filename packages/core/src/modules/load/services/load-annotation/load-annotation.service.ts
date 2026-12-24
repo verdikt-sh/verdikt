@@ -8,7 +8,10 @@ import {
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
-import { FlowService } from "@repo/core/modules/flow/flow.service";
+import {
+  FlowService,
+  type SessionPlayView,
+} from "@repo/core/modules/flow/flow.service";
 import { GitService } from "@repo/core/modules/git/git.service";
 import {
   ANNOTATION_REPOSITORY,
@@ -98,17 +101,33 @@ export class LoadAnnotationService
   }
 
   public async atFlush(context: LoadContext): Promise<void> {
-    const heads = await this.headsOf(context.tasks);
+    const [heads, plays] = await Promise.all([
+      this.headsOf(context.tasks),
+      this.playsIn(context),
+    ]);
     await Promise.all(
       context.tasks.map(async (task) => {
-        const sessions = [...context.sessionTask]
-          .filter(([, taskId]) => taskId === task.taskId)
-          .map(([sessionId]) => sessionId);
         await this.atFlushOf(task, {
           head: heads.get(task.worktreePath) ?? null,
-          sessions,
+          plays: plays.get(task.taskId) ?? [],
         });
       }),
+    );
+  }
+
+  private async playsIn({
+    tasks,
+    sessionTask,
+  }: LoadContext): Promise<Map<string, SessionPlayView[]>> {
+    const on = new Set(tasks.map(({ taskId }) => taskId));
+    const sessions = [...sessionTask].filter(([, taskId]) => on.has(taskId));
+    const plays = await this.flows.playsOf(sessions.map(([id]) => id));
+    const byTask = Map.groupBy(sessions, ([, taskId]) => taskId);
+    return new Map(
+      [...byTask].map(([taskId, ofTask]) => [
+        taskId,
+        ofTask.flatMap(([id]) => plays.get(id) ?? []),
+      ]),
     );
   }
 
@@ -147,14 +166,9 @@ export class LoadAnnotationService
 
   private async atFlushOf(
     task: LoadTask,
-    { head, sessions }: { head: string | null; sessions: readonly string[] },
+    { head, plays }: { head: string | null; plays: readonly SessionPlayView[] },
   ): Promise<void> {
-    const runs = await Promise.all(
-      sessions.map(async (id) => this.flows.run(id)),
-    );
-    const live = runs.flatMap((run) =>
-      run === null || run.done || run.next !== null ? [] : [run],
-    );
+    const live = plays.filter(({ done, next }) => !done && next === null);
     if (head !== null) {
       await this.annotate({
         taskId: task.taskId,
@@ -166,15 +180,12 @@ export class LoadAnnotationService
     await this.annotateList({
       taskId: task.taskId,
       kind: "skill",
-      names: live.flatMap((run) => {
-        const step = run.steps[run.stepIndex];
-        return step?.kind === "skill" ? [step.skill] : [];
-      }),
+      names: live.flatMap(({ skill }) => skill ?? []),
     });
     await this.annotateList({
       taskId: task.taskId,
       kind: "flow",
-      names: live.map((run) => run.flowName),
+      names: live.map(({ flowName }) => flowName),
     });
   }
 

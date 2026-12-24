@@ -6,6 +6,7 @@ export const FLOW_RUN_REPOSITORY = Symbol("FLOW_RUN_REPOSITORY");
 
 export interface FlowRunRepositoryPort extends RepositoryPort<FlowRunAggregate> {
   bySessionId(sessionId: string): Promise<FlowRunAggregate | null>;
+  bySessionIds(sessionIds: readonly string[]): Promise<FlowRunAggregate[]>;
   unfinished(): Promise<FlowRunAggregate[]>;
   ofTasks(taskIds: readonly string[]): Promise<FlowRunAggregate[]>;
   latestOf(ref: FlowRef): Promise<FlowRunAggregate | null>;

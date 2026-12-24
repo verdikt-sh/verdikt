@@ -177,6 +177,45 @@ describe("FlowRunReadService", () => {
     expect(queries).toHaveLength(1);
   });
 
+  it("tells what many sessions play in as many queries as for one, as the run of each tells it", async () => {
+    bed.skillDisk.put(`${FLOW_BED_ROOT}/.claude/skills`, [
+      { folder: "implement", text: "" },
+    ]);
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "try", text: TRY },
+    ]);
+    await launch("/try v2");
+    const played = await vi.waitFor(async () => {
+      const [run] = await reads.taskRuns([TASK_ID]);
+      const ids = (run?.steps ?? []).flatMap(({ target }) =>
+        target.kind === "session" ? [target.sessionId] : [],
+      );
+      expect(ids.length).toBeGreaterThan(0);
+      return ids;
+    });
+    const others = Array.from({ length: 20 }, (_, index) => `other-${index}`);
+
+    const one = await queriesOn(["flow_run", "flow_run_step"], () =>
+      reads.playsOf(played.slice(0, 1)),
+    );
+    let plays: Awaited<ReturnType<typeof reads.playsOf>> = new Map();
+    const many = await queriesOn(["flow_run", "flow_run_step"], async () => {
+      plays = await reads.playsOf([...others, ...played]);
+    });
+
+    expect(many).toHaveLength(one.length);
+    expect([...plays.keys()]).toEqual(played);
+    for (const sessionId of played) {
+      const run = await reads.run(sessionId);
+      expect(plays.get(sessionId)).toEqual({
+        flowName: "try",
+        skill: "implement",
+        done: run?.done,
+        next: run?.next,
+      });
+    }
+  });
+
   it("tells the detail of a sub-step the flow: step it plays in, and none for a step of the parent", async () => {
     const { parentId, childId } = await playingChild();
 

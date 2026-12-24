@@ -213,6 +213,33 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       expect(saved.stepAt(0)?.earlier).toHaveLength(1);
     });
 
+    it("finds the runs of many sessions, by an earlier attempt too, however long the list is", async () => {
+      const tried = run(1);
+      tried.exited({
+        sessionId: idOf(101),
+        exit: { code: 1, signal: null },
+        at: LATER,
+      });
+      tried.sessionEnded({ seq: 0, reason: "claude stopped", at: LATER });
+      await runs.save([tried, run(2), run(3)]);
+      tried.rerun({ seq: 0, sessionId: idOf(201), at: LATER });
+      await runs.save(tried);
+      const unknown = Array.from(
+        { length: 40_000 },
+        (_, index) => `unknown-${String(index)}`,
+      );
+
+      const found = await runs.bySessionIds([
+        idOf(101),
+        idOf(201),
+        idOf(102),
+        ...unknown,
+      ]);
+
+      expect(found.map(({ id }) => id)).toEqual([idOf(1), idOf(2)]);
+      await expect(runs.bySessionIds([])).resolves.toEqual([]);
+    });
+
     it("keeps where a skipped step goes while the flow is paused", async () => {
       const saved = run(1);
       saved.interrupt(LATER);
@@ -516,6 +543,9 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       expect((await runs.unfinished()).map((found) => found.id)).toEqual([
         idOf(2),
       ]);
+      expect(
+        (await runs.bySessionIds([idOf(101), idOf(102)])).map(({ id }) => id),
+      ).toEqual([idOf(2)]);
       expect(
         logger.entries.find(({ level }) => level === "warn")?.fields,
       ).toMatchObject({ runId: idOf(1), column: "flow_run.flow_snapshot" });

@@ -258,6 +258,25 @@ describe("LoadAnnotationService", () => {
     );
   });
 
+  it("asks once what the sessions of every task that is on play, and nothing of a task that is off", async () => {
+    bed.context.current = {
+      tasks: [placed("a", "repo-1"), placed("b", "repo-2")],
+      sessionTask: new Map([
+        ["session-a", "a"],
+        ["session-off", "off"],
+        ["session-b", "b"],
+        ["session-b2", "b"],
+      ]),
+      appRootPid: LOAD_APP_ROOT,
+    };
+
+    await bed.history.flush();
+
+    expect(bed.sources.playsAsked).toEqual([
+      ["session-a", "session-b", "session-b2"],
+    ]);
+  });
+
   it("strips the list separator from a skill or flow name, so one name never reads as two", async () => {
     onTask(null);
     bed.sources.flows.set("session-a", {

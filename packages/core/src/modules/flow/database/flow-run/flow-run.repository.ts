@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
+import { readList } from "@repo/core/libs/async/read-list";
 import type { AggregateID } from "@repo/core/libs/ddd/entity.base";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import type { FlowRunRepositoryPort } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
@@ -119,7 +120,21 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
   public async bySessionId(
     sessionId: string,
   ): Promise<FlowRunAggregate | null> {
-    const runs = await this.db
+    return this.oneOf(await this.playedIn([sessionId]));
+  }
+
+  public bySessionIds(
+    sessionIds: readonly string[],
+  ): Promise<FlowRunAggregate[]> {
+    return readList(sessionIds, async (asked) =>
+      this.withSteps(await this.playedIn(asked)),
+    );
+  }
+
+  private playedIn(
+    sessionIds: readonly string[],
+  ): Promise<StoredFlowRun["run"][]> {
+    return this.db
       .selectFrom("flow_run")
       .selectAll("flow_run")
       .where((eb) =>
@@ -129,17 +144,17 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
           eb
             .selectFrom("flow_run_step")
             .select("flow_run_step.run_id")
-            .where("flow_run_step.session_id", "=", sessionId)
+            .where("flow_run_step.session_id", "in", sessionIds)
             .union(
               eb
                 .selectFrom("flow_step_attempt")
                 .select("flow_step_attempt.run_id")
-                .where("flow_step_attempt.session_id", "=", sessionId),
+                .where("flow_step_attempt.session_id", "in", sessionIds),
             ),
         ),
       )
+      .orderBy("flow_run.id")
       .execute();
-    return this.oneOf(runs);
   }
 
   public async save(
