@@ -1,5 +1,8 @@
+import { Test, type TestingModule } from "@nestjs/testing";
 import { InMemoryDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/in-memory-database-dialect.adapter";
 import { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
+import { FakeServerApiAdapter } from "@repo/core/modules/server/adapters/server-api/fake-server-api.adapter";
+import { SERVER_API_PORT } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
   BACKGROUND,
   HostStoppedError,
@@ -8,9 +11,11 @@ import {
 } from "@repo/core/test-utils/port-calls";
 import { statementOf } from "@repo/core/test-utils/port-calls-database";
 import { Kysely } from "kysely";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const RUN: Verdict = { kind: "run" };
+
+const SESSION = { origin: "https://verdikt.northwind.dev", token: "t" };
 
 class Disk {
   readonly #files = new Map<string, string>();
@@ -127,6 +132,48 @@ describe("PortCalls", () => {
     await expect(disk.write("a", "two")).rejects.toThrow(HostStoppedError);
     ports.start();
     await expect(disk.read("a")).resolves.toBe("");
+  });
+});
+
+async function watchedServer(): Promise<{
+  server: FakeServerApiAdapter;
+  ports: PortCalls;
+  app: TestingModule;
+}> {
+  const server = new FakeServerApiAdapter(null);
+  const app = await Test.createTestingModule({
+    providers: [{ provide: SERVER_API_PORT, useValue: server }],
+  }).compile();
+  const ports = new PortCalls();
+  ports.watchModule(app);
+  await server.me(SESSION);
+  return { server, ports, app };
+}
+
+describe("PortCalls over a module", () => {
+  it("watches the calls of the port, and not what the fake server calls inside", async () => {
+    const { server, ports, app } = await watchedServer();
+    ports.control(() => RUN);
+
+    await server.me(SESSION);
+    const closed = Promise.withResolvers<string>();
+    server.watchPokes(SESSION, { poke: vi.fn(), closed: closed.resolve });
+
+    await expect(closed.promise).resolves.toBe("unreachable");
+    expect(ports.calls.map(({ name }) => name)).toEqual(["SERVER_API.me"]);
+    expect(ports.uncontrolled).toEqual(["SERVER_API.watchPokes"]);
+    await app.close();
+  });
+
+  it("still stops the host at a call of the port", async () => {
+    const { server, ports, app } = await watchedServer();
+    ports.control(() => {
+      ports.stop();
+      return RUN;
+    });
+
+    await expect(server.me(SESSION)).rejects.toThrow(HostStoppedError);
+    await app.close();
   });
 });
 

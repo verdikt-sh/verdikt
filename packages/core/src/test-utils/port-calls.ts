@@ -7,6 +7,7 @@ import {
   type DatabaseGate,
   gatedDialect,
 } from "@repo/core/test-utils/port-calls-database";
+import { PORT_METHODS } from "@repo/core/test-utils/port-methods";
 import type { Driver } from "kysely";
 import { vi } from "vitest";
 
@@ -153,9 +154,12 @@ export class PortCalls {
           typeof instance === "object" &&
           instance !== null
         ) {
+          const port = name.slice(0, -PORT_SUFFIX.length);
+          const methods = PORT_METHODS.get(port);
           this.watch({
-            port: name.slice(0, -PORT_SUFFIX.length),
+            port,
             adapter: instance,
+            ...(methods === undefined ? {} : { methods }),
           });
         }
       }

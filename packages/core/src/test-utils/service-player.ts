@@ -3,6 +3,7 @@ import { inspect } from "node:util";
 import type { Law } from "@repo/core/test-utils/oracle";
 import { PortCalls } from "@repo/core/test-utils/port-calls";
 import {
+  type DecreedAnswer,
   faultsAfter,
   type FailuresOf,
   type PlayedFaults,
@@ -32,6 +33,7 @@ export interface PlayedScenario {
   mode: Mode;
   outcomes: Outcomes;
   stopped: boolean;
+  answers: readonly DecreedAnswer[];
   startAgain: () => Promise<void>;
 }
 
@@ -184,7 +186,10 @@ export class ServicePlayer<World, Seen> {
   }
 
   async #judged(world: World, plan: readonly string[]): Promise<PlayedPlan> {
-    const { ending, steps, outcomes, stopped } = await this.#run(world, plan);
+    const { ending, steps, outcomes, stopped, answers } = await this.#run(
+      world,
+      plan,
+    );
     const played: PlayedPlan = {
       outcomes,
       steps,
@@ -203,7 +208,7 @@ export class ServicePlayer<World, Seen> {
         offence: `${ending}: ${running.join(", ")}`,
       };
     }
-    const seen = await this.#seen(world, { outcomes, stopped });
+    const seen = await this.#seen(world, { outcomes, stopped, answers });
     if ("problem" in seen) {
       return { ...played, law: THE_HOST_STILL_ANSWERS, offence: seen.problem };
     }
@@ -218,7 +223,7 @@ export class ServicePlayer<World, Seen> {
 
   async #seen(
     world: World,
-    played: Pick<PlayedScenario, "outcomes" | "stopped">,
+    played: Pick<PlayedScenario, "outcomes" | "stopped" | "answers">,
   ): Promise<{ value: Seen } | { problem: string }> {
     try {
       const seen = await pumped(
@@ -247,7 +252,7 @@ export class ServicePlayer<World, Seen> {
     );
     if (this.mode === "orders") {
       const played = await playOrder(this.#ports, { operations, plan });
-      return { ...played, stopped: false };
+      return { ...played, stopped: false, answers: [] };
     }
     const { failures, stops } = this.#scenario;
     return playFaults(this.#ports, { operations, plan, failures, stops });

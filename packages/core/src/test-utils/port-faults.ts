@@ -22,8 +22,14 @@ export type FailuresOf = (name: string) => readonly Failure[];
 
 export const HOST_STOPS = "the host stops";
 
+export interface DecreedAnswer {
+  call: string;
+  value: unknown;
+}
+
 export interface PlayedFaults extends PlayedOperations {
   stopped: boolean;
+  answers: readonly DecreedAnswer[];
 }
 
 export interface FaultsInput {
@@ -45,6 +51,7 @@ export async function playFaults(
 ): Promise<PlayedFaults> {
   const met = new Set<string>();
   const steps: Step[] = [];
+  const answers: DecreedAnswer[] = [];
   const outcomes: Record<string, string> = {};
   ports.control((call) => {
     const possible = failures(call.name).map(({ name, verdict }) => ({
@@ -65,7 +72,11 @@ export async function playFaults(
       statements: call.statements,
     });
     if (asked === stop) ports.stop();
-    return possible.find(({ key }) => key === asked)?.verdict ?? RUN;
+    const verdict = possible.find(({ key }) => key === asked)?.verdict ?? RUN;
+    if (verdict.kind === "answer") {
+      answers.push({ call: call.name, value: verdict.value });
+    }
+    return verdict;
   });
   let ending: PlayedOperations["ending"] = "ended";
   for (const [name, work] of Object.entries(operations)) {
@@ -81,7 +92,7 @@ export async function playFaults(
   await quiet(() => steps.length);
   ports.release();
   if (met.size !== plan.length) ending = "not repeatable";
-  return { ending, steps, outcomes, stopped: ports.isStopped };
+  return { ending, steps, outcomes, stopped: ports.isStopped, answers };
 }
 
 export function faultsAfter(
