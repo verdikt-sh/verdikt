@@ -97,7 +97,6 @@ test("a task and a document another member pushes to a real server reach my boar
             memberId: sam,
             title: TITLE,
             documents: 1,
-            openComments: 0,
           }),
         );
       expect((await probedTeamBoard(page)).members).toEqual(
