@@ -1,4 +1,4 @@
-import { useVirtualizer } from "@tanstack/react-virtual";
+import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
 import { useLayoutEffect, useRef, useState } from "react";
 
 type VirtualColumnsProps<T> = {
@@ -70,6 +70,10 @@ function useOffsetIn(
     };
   }, [parent, axis]);
   return [ref, offset];
+}
+
+function keepSharedScroll(virtualizer: Virtualizer<HTMLElement, Element>) {
+  virtualizer.shouldAdjustScrollPositionOnItemSizeChange = () => false;
 }
 
 export function VirtualColumns<T>({
@@ -156,6 +160,7 @@ export function VirtualColumnList({
   });
 
   useLayoutEffect(() => {
+    keepSharedScroll(virtualizer);
     const added = [...mounted.current];
     mounted.current.clear();
     for (const row of added) virtualizer.measureElement(row);

@@ -135,6 +135,25 @@ it("keeps the scroll down when a column mounts as the board scrolls sideways", (
   expect(board.scrollTop).toBe(50 * 66);
 });
 
+it("keeps the scroll down when the cards of a column that mounts are taller than estimated", () => {
+  render(<Board columns={columnsOf(50, 100)} />);
+  const board = screen.getByRole("region", { name: "Board" });
+  board.scrollTop = 50 * 66;
+  fireEvent.scroll(board);
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(89);
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+    function (this: HTMLElement) {
+      return new DOMRect(0, this === board ? 0 : -board.scrollTop, 256, 89);
+    },
+  );
+
+  board.scrollLeft = 40 * 268;
+  fireEvent.scroll(board);
+
+  expect(mountedColumns()).toContain("column-40");
+  expect(board.scrollTop).toBe(50 * 66);
+});
+
 it("leaves room before the first mounted column for the ones it skipped", () => {
   render(<Board columns={columnsOf(50, 1)} />);
   const board = screen.getByRole("region", { name: "Board" });
