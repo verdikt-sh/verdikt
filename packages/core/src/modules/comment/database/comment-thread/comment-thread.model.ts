@@ -3,8 +3,8 @@ import type {
   TaskWriter,
 } from "@repo/core/modules/comment/database/comment-thread/comment-thread.repository.port";
 import type { CommentDb } from "@repo/core/modules/comment/database/comment.tables";
+import { CommentThreadMapper } from "@repo/core/modules/comment/mappers/comment-thread.mapper";
 import type { MemberCommentThreadTable } from "@repo/db/sqlite/tables/member-comment-thread.table";
-import type { MemberCommentTable } from "@repo/db/sqlite/tables/member-comment.table";
 import type { CommentThreadTable } from "@repo/db/synced/tables/comment-thread.table";
 import type { CommentTable } from "@repo/db/synced/tables/comment.table";
 import {
@@ -29,7 +29,7 @@ type Bumped<Table extends keyof CommentTables> = OnConflictUpdateBuilder<
 >;
 
 export interface ThreadFilter {
-  id: string | null;
+  ids: readonly string[] | null;
   taskId: string | null;
   path: string | null;
 }
@@ -149,7 +149,9 @@ export function myThreadsMatching(
     .selectFrom("comment_thread")
     .selectAll()
     .where("deleted_at", "is", null)
-    .$if(filter.id !== null, (query) => query.where("id", "=", filter.id ?? ""))
+    .$if(filter.ids !== null, (query) =>
+      query.where("id", "in", filter.ids ?? []),
+    )
     .$if(filter.taskId !== null, (query) =>
       query.where("task_id", "=", filter.taskId ?? ""),
     )
@@ -174,8 +176,8 @@ export function theirThreadsMatching(
       "member_comment_thread.org_id",
     )
     .selectAll("member_comment_thread")
-    .$if(filter.id !== null, (query) =>
-      query.where("member_comment_thread.id", "=", filter.id ?? ""),
+    .$if(filter.ids !== null, (query) =>
+      query.where("member_comment_thread.id", "in", filter.ids ?? []),
     )
     .$if(filter.taskId !== null, (query) =>
       query.where("member_comment_thread.task_id", "=", filter.taskId ?? ""),
@@ -244,13 +246,29 @@ export function tasksToMove(
   );
 }
 
+export async function threadsNamed(
+  db: CommentDb,
+  ids: readonly string[],
+): Promise<Selectable<CommentThreadTable>[]> {
+  const anywhere = { taskId: null, path: null };
+  const mine = await myThreadsMatching(db, { ...anywhere, ids }).execute();
+  const found = new Set(mine.map(({ id }) => id));
+  const others = ids.filter((id) => !found.has(id));
+  if (others.length === 0) {
+    return mine;
+  }
+  const theirs = await theirThreadsMatching(db, {
+    ...anywhere,
+    ids: others,
+  }).execute();
+  const mapper = new CommentThreadMapper();
+  return [...mine, ...theirs.map((row) => mapper.fromMemberThread(row))];
+}
+
 export async function commentsIn(
   db: CommentDb,
   threadIds: readonly string[],
-): Promise<{
-  mine: Selectable<CommentTable>[];
-  theirs: Selectable<MemberCommentTable>[];
-}> {
+): Promise<Selectable<CommentTable>[]> {
   const mine = await db
     .selectFrom("comment")
     .selectAll()
@@ -266,5 +284,9 @@ export async function commentsIn(
     .selectAll("member_comment")
     .where("member_comment.thread_id", "in", threadIds)
     .execute();
-  return { mine, theirs };
+  const mapper = new CommentThreadMapper();
+  return [
+    ...mine,
+    ...theirs.map((row) => mapper.fromMemberComment(row)),
+  ].toSorted((left, right) => left.id.localeCompare(right.id));
 }

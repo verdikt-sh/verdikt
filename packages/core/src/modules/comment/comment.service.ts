@@ -145,15 +145,14 @@ export class CommentService {
         each.map(({ comment }) => comment),
       ]),
     );
+    const named = new Set([...pulled.keys(), ...replies.keys()]);
+    const stored = new Map(
+      (await this.threads.findByIds([...named])).map((kept) => [kept.id, kept]),
+    );
     const found: CommentThreadAggregate[] = [];
-    const stored = new Map<string, CommentThreadAggregate>();
     const strays: StrayComment[] = [];
-    for (const id of new Set([...pulled.keys(), ...replies.keys()])) {
-      const kept = await this.threads.getById(id);
-      if (kept !== null) {
-        stored.set(id, kept);
-      }
-      const thread = pulled.get(id) ?? kept;
+    for (const id of named) {
+      const thread = pulled.get(id) ?? stored.get(id) ?? null;
       if (thread === null) {
         strays.push(...this.strays({ id, replies, owner: rows.owner }));
       } else {

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
+import { readList } from "@repo/core/libs/async/read-list";
 import type { AggregateID } from "@repo/core/libs/ddd/entity.base";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import {
@@ -10,10 +11,12 @@ import {
   leftBehind,
   liveThreadEntry,
   myThreadsMatching,
+  placesOfComments,
   replyEntry,
   tasksToMove,
   theirThreadsMatching,
   type ThreadFilter,
+  threadsNamed,
   updateComment,
   updateThread,
   writtenBy,
@@ -60,13 +63,16 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
   public async getById(
     id: AggregateID,
   ): Promise<CommentThreadAggregate | null> {
-    const mine = await this.myThreads({ id, taskId: null, path: null });
-    const rows =
-      mine.length > 0
-        ? mine
-        : await this.theirThreads({ id, taskId: null, path: null });
-    const [found] = await this.withComments(rows);
+    const [found] = await this.findByIds([id]);
     return found ?? null;
+  }
+
+  public async findByIds(
+    ids: readonly AggregateID[],
+  ): Promise<CommentThreadAggregate[]> {
+    return readList(ids, async (asked) =>
+      this.withComments(await threadsNamed(this.db, asked)),
+    );
   }
 
   public async getByIdOrThrow(
@@ -85,11 +91,11 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
     taskId: string,
     path: string,
   ): Promise<CommentThreadAggregate[]> {
-    return this.findThreads({ id: null, taskId, path });
+    return this.findThreads({ ids: null, taskId, path });
   }
 
   public async findByTask(taskId: string): Promise<CommentThreadAggregate[]> {
-    return this.findThreads({ id: null, taskId, path: null });
+    return this.findThreads({ ids: null, taskId, path: null });
   }
 
   public async save(
@@ -320,7 +326,7 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
       const placed = await trx
         .selectFrom("comment_thread")
         .select(["task_id", "org_id"])
-        .distinct()
+        .union(placesOfComments)
         .execute();
       for (const { taskId, orgId, owner } of tasksToMove(tasks, placed)) {
         const threads = await trx
@@ -462,25 +468,13 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
   private async findThreads(
     filter: ThreadFilter,
   ): Promise<CommentThreadAggregate[]> {
-    const mine = await this.myThreads(filter);
-    const theirs = await this.theirThreads(filter);
+    const mine = await myThreadsMatching(this.db, filter).execute();
+    const rows = await theirThreadsMatching(this.db, filter).execute();
+    const theirs = rows.map((row) => this.#mapper.fromMemberThread(row));
     const threads = await this.withComments(
       [...mine, ...theirs].toSorted(byPathThenId),
     );
     return threads.filter((thread) => !thread.emptied);
-  }
-
-  private myThreads(
-    filter: ThreadFilter,
-  ): Promise<Selectable<CommentThreadTable>[]> {
-    return myThreadsMatching(this.db, filter).execute();
-  }
-
-  private async theirThreads(
-    filter: ThreadFilter,
-  ): Promise<Selectable<CommentThreadTable>[]> {
-    const rows = await theirThreadsMatching(this.db, filter).execute();
-    return rows.map((row) => this.#mapper.fromMemberThread(row));
   }
 
   private async withComments(
@@ -489,12 +483,10 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
     if (rows.length === 0) {
       return [];
     }
-    const threadIds = rows.map((row) => row.id);
-    const { mine, theirs } = await commentsIn(this.db, threadIds);
-    const comments = [
-      ...mine,
-      ...theirs.map((row) => this.#mapper.fromMemberComment(row)),
-    ].toSorted((left, right) => left.id.localeCompare(right.id));
+    const comments = await commentsIn(
+      this.db,
+      rows.map((row) => row.id),
+    );
     return rows.map((thread) =>
       this.#mapper.toDomain({
         thread,
