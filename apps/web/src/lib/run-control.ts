@@ -78,8 +78,11 @@ export function againOffered(
   return isOver(flow.status) && flow.parent === null;
 }
 
-export function restartOffered(status: RunStatus): boolean {
-  return status !== "running";
+export function restartOffered({
+  status,
+  parent,
+}: Pick<FlowRun, "status" | "parent">): boolean {
+  return status !== "running" && !(isOver(status) && parent !== null);
 }
 
 export function playedSteps(

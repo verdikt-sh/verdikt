@@ -350,6 +350,11 @@ const EXCEPTION_MESSAGES = {
     detail:
       "Resolve it in its session, leave the part out, or retry the step. You can also stop the flow.",
   },
+  "FLOW.CHILD_RUN_OVER": {
+    text: "A sub-flow that is over cannot run again on its own",
+    detail:
+      "Relaunch it from the main flow: open that flow and restart it from the step that runs this sub-flow.",
+  },
   "FLOW.LOCAL_NOT_DISCARDED": {
     text: "Some local changes are still there",
     detail:
