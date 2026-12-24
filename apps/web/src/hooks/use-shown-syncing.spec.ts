@@ -1,4 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { useShownSyncing } from "~/hooks/use-shown-syncing";
@@ -63,4 +64,28 @@ it("shows nothing while it never syncs", () => {
   elapse(1000);
 
   expect(result.current).toBe(false);
+});
+
+it("ends a sync that starts in the very drawing where the 400 ms of the one before are over", () => {
+  const { result } = renderHook(() => {
+    const [syncing, setSyncing] = useState(false);
+    return { shown: useShownSyncing(syncing), setSyncing };
+  });
+  act(() => {
+    result.current.setSyncing(true);
+  });
+  act(() => {
+    result.current.setSyncing(false);
+  });
+
+  act(() => {
+    vi.advanceTimersByTime(400);
+    result.current.setSyncing(true);
+  });
+  elapse(900);
+  act(() => {
+    result.current.setSyncing(false);
+  });
+
+  expect(result.current.shown).toBe(false);
 });
