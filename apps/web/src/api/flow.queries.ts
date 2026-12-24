@@ -27,6 +27,7 @@ import {
 import { useEffect } from "react";
 
 import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
+import { hasLocalCopy } from "~/lib/flow-launch-from";
 import { followAgainOnce } from "~/lib/follow-again-once";
 import { orpc } from "~/lib/host";
 import {
@@ -85,12 +86,18 @@ export function useFlowGroups(): {
   return { groups: query.data?.groups ?? null, failed: query.isError };
 }
 
-export function useFlow(id: string | null): {
+export function useFlow(
+  id: string | null,
+  from: LaunchFrom = "base",
+): {
   flow: FlowDetail | null;
   loading: boolean;
   failed: boolean;
 } {
-  const query = useQuery({ ...flowQuery(id ?? ""), enabled: id !== null });
+  const query = useQuery({
+    ...flowQuery(id ?? "", from),
+    enabled: id !== null,
+  });
   return {
     flow: query.data ?? null,
     loading: id !== null && query.isPending,
@@ -98,15 +105,21 @@ export function useFlow(id: string | null): {
   };
 }
 
+function versionsOf(flow: FlowSummary): LaunchFrom[] {
+  return hasLocalCopy(flow) ? ["base", "local"] : ["base"];
+}
+
 async function preloadFlows(
   queryClient: QueryClient,
   { flows, signal }: { flows: readonly FlowSummary[]; signal: AbortSignal },
 ): Promise<void> {
-  for (const { id } of flows) {
-    if (signal.aborted) {
-      return;
+  for (const flow of flows) {
+    for (const from of versionsOf(flow)) {
+      if (signal.aborted) {
+        return;
+      }
+      await queryClient.query(flowQuery(flow.id, from)).catch(() => null);
     }
-    await queryClient.query(flowQuery(id)).catch(() => null);
   }
 }
 

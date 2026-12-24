@@ -19,6 +19,7 @@ import type { CheckedOutLocalFlow } from "@repo/core/modules/flow/domain/flow/lo
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
 import { SubFlowDomainService } from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
+import type { GetFlowProps } from "@repo/core/modules/flow/queries/get-flow/get-flow.query";
 import type { FlowDetailResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import type { FlowGroupResponseDto } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.response.dto";
 import { FlowDetailService } from "@repo/core/modules/flow/services/flow-detail/flow-detail.service";
@@ -249,26 +250,26 @@ export class FlowCatalogService implements IEventHandler<
     return places.find((candidate) => candidate.level === level) ?? null;
   }
 
-  public async get(id: string): Promise<FlowDetailResponseDto | null> {
+  public async get({
+    id,
+    from,
+  }: GetFlowProps): Promise<FlowDetailResponseDto | null> {
     const found = await this.find(id);
     if (found === null) {
       return null;
     }
     const local = this.localIn(found);
-    const offered = await this.offeredTo(found);
+    const { place, flow } = found;
+    const shown = from === "local" ? (local?.local.flow ?? flow) : flow;
+    const offered = await this.offeredTo({ place, flow: shown });
+    const checked = this.checked([shown], offered)[0] ?? shown;
     return {
       ...this.detailOf({
         ...found,
-        flow: this.checked([found.flow], offered)[0] ?? found.flow,
-        file: found.flow.file,
-        skills: await this.reader.skillsOf({
-          ...found.place,
-          flow: found.flow,
-        }),
-        servers: await this.reader.serversOf({
-          ...found.place,
-          flow: found.flow,
-        }),
+        flow: { ...checked, draft: flow.draft },
+        file: shown.file,
+        skills: await this.reader.skillsOf({ ...place, flow: shown }),
+        servers: await this.reader.serversOf({ ...place, flow: shown }),
       }),
       localChanges:
         local === null

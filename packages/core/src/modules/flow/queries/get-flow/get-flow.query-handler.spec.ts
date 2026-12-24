@@ -20,7 +20,7 @@ describe("GetFlowQuery", () => {
   });
 
   async function detailOf(id: string) {
-    return bed.queries.execute(new GetFlowQuery({ id }));
+    return bed.queries.execute(new GetFlowQuery({ id, from: "base" }));
   }
 
   it("shows the problem of a flow whose file is not valid, with its line and the lines around it, in place of its steps", async () => {

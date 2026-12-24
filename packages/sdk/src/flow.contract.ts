@@ -17,6 +17,7 @@ import {
   runAgainInputSchema,
   runAgainPreviewSchema,
   runAgainViewSchema,
+  launchFromSchema,
 } from "./flow-local.js";
 import {
   agentNameSchema,
@@ -246,6 +247,10 @@ export const flowGroupsSchema = z.strictObject({
 
 export const flowIdInputSchema = z.object({ id: z.string().min(1) });
 
+export const getFlowInputSchema = flowIdInputSchema.extend({
+  from: launchFromSchema,
+});
+
 export const flowDefaultsSchema = z.strictObject({
   model: z.string().nullable(),
   effort: effortSchema.nullable(),
@@ -372,7 +377,7 @@ export const flowContract = {
   leaveLaneOut: oc.input(leaveLaneOutInputSchema).output(stepHandledSchema),
   watchRuns: oc.output(eventIterator(flowRunChangeSchema)),
   groups: oc.output(flowGroupsSchema),
-  get: oc.input(flowIdInputSchema).output(flowDetailReadSchema),
+  get: oc.input(getFlowInputSchema).output(flowDetailReadSchema),
   open: oc.input(flowIdInputSchema).output(flowOpenedSchema),
   watchCatalog: oc.output(eventIterator(flowCatalogChangeSchema)),
   prepare: oc.input(prepareFlowInputSchema).output(startCheckSchema),
@@ -440,6 +445,7 @@ export type FlowEntry = z.infer<typeof flowEntrySchema>;
 export type FlowGroups = z.infer<typeof flowGroupsSchema>;
 export type FlowGroup = z.infer<typeof flowGroupSchema>;
 export type FlowIdInput = z.infer<typeof flowIdInputSchema>;
+export type GetFlowInput = z.infer<typeof getFlowInputSchema>;
 export type FlowPermission = z.infer<typeof flowPermissionSchema>;
 export type FlowDefaults = z.infer<typeof flowDefaultsSchema>;
 export type FlowDetail = z.infer<typeof flowDetailSchema>;

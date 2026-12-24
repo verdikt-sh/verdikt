@@ -219,6 +219,7 @@ function openNewTask({
   repos = [PLATFORM, WIDGET],
   at = "/new-task",
   detail = SHIP,
+  localDetail = detail,
   loading = false,
 }: {
   loading?: boolean;
@@ -227,6 +228,7 @@ function openNewTask({
   repos?: Repo[];
   at?: string;
   detail?: FlowDetail;
+  localDetail?: FlowDetail;
 } = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -245,6 +247,7 @@ function openNewTask({
   }
   queryClient.setQueryData(flowListQuery(WIDGET.id).queryKey, { flows: [] });
   queryClient.setQueryData(flowQuery(SHIP_ID).queryKey, detail);
+  queryClient.setQueryData(flowQuery(SHIP_ID, "local").queryKey, localDetail);
   queryClient.setQueryData(flowQuery(MY_SHIP_ID).queryKey, MY_SHIP);
   queryClient.setQueryData(taskListQuery().queryKey, { tasks: [] });
   const rootRoute = createRootRoute({
@@ -434,6 +437,39 @@ it("runs a flow from its base ref unless the checkout's branch is picked, then c
   expect(host.create).toHaveBeenCalledWith(
     expect.objectContaining({ prompt: "/ship", from: "local" }),
   );
+});
+
+it("shows the steps and asks for the inputs of the version it launches", async () => {
+  const [goal] = SHIP.inputs;
+  if (goal === undefined) throw new Error("the flow asks for nothing");
+  openNewTask({
+    flows: [{ ...SHIP_SUMMARY, local: LOCAL }],
+    detail: LOCAL_SHIP,
+    localDetail: {
+      ...LOCAL_SHIP,
+      stepCount: 0,
+      steps: [],
+      inputs: [{ ...goal, name: "who", label: "Who" }],
+    },
+    at: `/new-task?pick=${encodeURIComponent(SHIP_ID)}`,
+  });
+  const runFrom = await screen.findByRole("group", { name: "Run from" });
+  const asks = screen.getByRole("list", { name: "Asks for" });
+  expect(asks).toHaveTextContent("Goal");
+
+  fireEvent.click(
+    within(runFrom).getByRole("button", { name: "feat/ship · 2 files differ" }),
+  );
+
+  await vi.waitFor(() => {
+    expect(screen.getByRole("list", { name: "Asks for" })).toHaveTextContent(
+      "Who",
+    );
+  });
+  fireEvent.click(screen.getByRole("link", { name: /from feat\/ship/u }));
+  await screen.findByRole("form", { name: "Inputs of /ship" });
+  expect(screen.getByLabelText(/^Who/u)).toBeInTheDocument();
+  expect(screen.queryByLabelText(/^Goal/u)).not.toBeInTheDocument();
 });
 
 it("launches a flow from its base ref by default", async () => {

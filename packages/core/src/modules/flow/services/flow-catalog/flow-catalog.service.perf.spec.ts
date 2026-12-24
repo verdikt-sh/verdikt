@@ -121,7 +121,9 @@ it(`opens a flow among ${String(REPOS)} repos of ${String(FLOWS)} flows and ${St
   for (const { id } of opened) {
     spent.push(
       await timed(async () => {
-        const detail = await bed.queries.execute(new GetFlowQuery({ id }));
+        const detail = await bed.queries.execute(
+          new GetFlowQuery({ id, from: "base" }),
+        );
         expect(detail?.steps).toHaveLength(3);
       }),
     );

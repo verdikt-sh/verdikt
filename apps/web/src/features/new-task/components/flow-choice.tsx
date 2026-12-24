@@ -190,7 +190,10 @@ export function FlowChoice({ repo, flows, pick, onContinue }: FlowChoiceProps) {
   });
   const from = chosen.id === picked ? chosen.from : "base";
   usePreloadedFlows(flows);
-  const read = useFlow(picked === NO_FLOW ? null : picked);
+  const pickedId = picked === NO_FLOW ? null : picked;
+  const base = useFlow(pickedId);
+  const version = useFlow(pickedId, from);
+  const read = version.loading ? base : version;
   const continueOnEnter = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Enter" || event.nativeEvent.isComposing) {
       return;

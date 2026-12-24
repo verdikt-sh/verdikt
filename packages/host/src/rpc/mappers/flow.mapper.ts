@@ -56,6 +56,7 @@ import type {
   FlowDetailRead,
   FlowGroups,
   FlowIdInput,
+  GetFlowInput,
   FlowList,
   FlowOpened,
   FlowProblemDetail,
@@ -154,8 +155,8 @@ export function toListFlowGroupsQuery(): ListFlowGroupsQuery {
   return new ListFlowGroupsQuery();
 }
 
-export function toGetFlowQuery(input: FlowIdInput): GetFlowQuery {
-  return new GetFlowQuery({ id: input.id });
+export function toGetFlowQuery(input: GetFlowInput): GetFlowQuery {
+  return new GetFlowQuery({ id: input.id, from: input.from });
 }
 
 export function toOpenFlowCommand(input: FlowIdInput): OpenFlowCommand {

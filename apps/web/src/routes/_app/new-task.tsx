@@ -10,10 +10,12 @@ import {
 export const Route = createFileRoute("/_app/new-task")({
   staticData: { title: "New task", rightPanel: false },
   validateSearch: validateNewTaskSearch,
-  loaderDeps: ({ search }) => ({ flow: search.flow }),
+  loaderDeps: ({ search }) => ({ flow: search.flow, from: search.from }),
   loader: ({ context, deps }) => {
     if (deps.flow !== "" && deps.flow !== NO_FLOW) {
-      void context.queryClient.query(flowQuery(deps.flow)).catch(() => null);
+      void context.queryClient
+        .query(flowQuery(deps.flow, deps.from))
+        .catch(() => null);
     }
   },
   search: { middlewares: newTaskSearchMiddlewares },

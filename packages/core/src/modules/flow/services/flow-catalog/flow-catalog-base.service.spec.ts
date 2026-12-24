@@ -76,7 +76,7 @@ describe("the project flows of a repo read at its base ref", () => {
 
   it("says which ref and commit a flow was read from", async () => {
     const detail = await bed.queries.execute(
-      new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:ship` }),
+      new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:ship`, from: "base" }),
     );
 
     expect(detail).toMatchObject({
@@ -95,7 +95,7 @@ describe("the project flows of a repo read at its base ref", () => {
     const bases = vi.spyOn(bed.module.get(RepoService), "base");
 
     await bed.queries.execute(
-      new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:ship` }),
+      new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:ship`, from: "base" }),
     );
 
     expect(other.root).toBe("/work/other");
@@ -121,7 +121,7 @@ describe("the project flows of a repo read at its base ref", () => {
     ]);
     await expect(
       bed.queries.execute(
-        new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:tidy` }),
+        new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:tidy`, from: "base" }),
       ),
     ).resolves.toMatchObject({
       local: { files: 1, only: true, branch: "feat/ship" },
@@ -130,6 +130,32 @@ describe("the project flows of a repo read at its base ref", () => {
         files: [{ path: ".verdikt/flows/tidy.yaml", change: "new" }],
       },
     });
+  });
+
+  it("gives the local copy of a flow with its own steps and inputs when it is the version asked for", async () => {
+    const id = `project:${FLOW_BED_ROOT}:ship`;
+    bed.flowDisk.put(PROJECT_FLOWS, [
+      {
+        name: "ship",
+        text: `description: Edited\ninputs:\n  who:\n    type: text\n    required: true\n${SHIP}  - skill: review\n    id: again\n`,
+      },
+    ]);
+
+    const [base, local] = await Promise.all([
+      bed.queries.execute(new GetFlowQuery({ id, from: "base" })),
+      bed.queries.execute(new GetFlowQuery({ id, from: "local" })),
+    ]);
+
+    expect(base).toMatchObject({ description: null, stepCount: 1, inputs: [] });
+    expect(local).toMatchObject({
+      description: "Edited",
+      stepCount: 2,
+      inputs: [{ name: "who", required: true }],
+      steps: [{ id: "review" }, { id: "again" }],
+      local: { files: 1, only: false, branch: "feat/ship" },
+      source: { kind: "base", ref: "origin/main" },
+    });
+    expect(local?.localChanges).toEqual(base?.localChanges);
   });
 
   it("keeps a flow edited in the working tree as merged, read from the base ref, beside its local copy and the lines that differ", async () => {
@@ -151,7 +177,7 @@ describe("the project flows of a repo read at its base ref", () => {
     ]);
     await expect(
       bed.queries.execute(
-        new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:ship` }),
+        new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:ship`, from: "base" }),
       ),
     ).resolves.toMatchObject({
       source: { kind: "base", ref: "origin/main" },
@@ -297,7 +323,10 @@ describe("the project flows of a repo read at its base ref", () => {
     ]);
     await expect(
       bed.queries.execute(
-        new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:nested` }),
+        new GetFlowQuery({
+          id: `project:${FLOW_BED_ROOT}:nested`,
+          from: "base",
+        }),
       ),
     ).resolves.toMatchObject({
       steps: [
@@ -316,7 +345,7 @@ describe("the project flows of a repo read at its base ref", () => {
     bed.flowDisk.put(PROJECT_FLOWS, [{ name: "tidy", text: "steps:\n" }]);
 
     const detail = await bed.queries.execute(
-      new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:tidy` }),
+      new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:tidy`, from: "base" }),
     );
 
     expect(detail).toMatchObject({
@@ -348,7 +377,10 @@ describe("the project flows of a repo read at its base ref", () => {
       ]);
       await expect(
         bed.queries.execute(
-          new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:ship` }),
+          new GetFlowQuery({
+            id: `project:${FLOW_BED_ROOT}:ship`,
+            from: "base",
+          }),
         ),
       ).resolves.toMatchObject({ deletedLocally: true });
     },

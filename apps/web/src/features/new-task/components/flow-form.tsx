@@ -344,7 +344,7 @@ export function FlowForm({
   onLaunch,
   onClose,
 }: FlowFormProps) {
-  const { flow, loading, failed } = useFlow(id);
+  const { flow, loading, failed } = useFlow(id, from);
   if (flow === null) {
     return loading ? null : <FlowNotLoaded failed={failed} />;
   }

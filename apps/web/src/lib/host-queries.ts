@@ -386,8 +386,11 @@ export function flowGroupsQuery() {
   return orpc.flow.groups.queryOptions({ staleTime: Infinity });
 }
 
-export function flowQuery(id: string) {
-  return orpc.flow.get.queryOptions({ input: { id }, staleTime: Infinity });
+export function flowQuery(id: string, from: LaunchFrom = "base") {
+  return orpc.flow.get.queryOptions({
+    input: { id, from },
+    staleTime: Infinity,
+  });
 }
 
 export function stepTestQuery(target: StepTestTarget) {
