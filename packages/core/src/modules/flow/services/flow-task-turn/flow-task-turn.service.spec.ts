@@ -50,6 +50,11 @@ const FLOWS = [
     name: "compared",
     text: "steps:\n  - run: ./scripts/check.sh\n  - skill: implement\n    id: try\n    foreach: |\n      left\n      right\n  - choose: ${{ steps.try.outputs }}\n    id: pick\n    ask: Which one goes on?\n",
   },
+  { name: "asks", text: "version: 2\nsteps:\n  - ask: Which scope?\n" },
+  {
+    name: "release",
+    text: "version: 2\nsteps:\n  - flow: /asks\n  - run: ./scripts/check.sh\n",
+  },
   {
     name: "ship",
     text: "steps:\n  - skill: implement\n  - run: ./scripts/check.sh\n",
@@ -148,6 +153,30 @@ describe("a flow step answered on a task that is off", () => {
 
     await expect(tasks.stateOf(TASK_ID)).resolves.toBe("on");
     expect(scripts.map(({ props }) => props.seq)).toEqual([1]);
+  });
+
+  it("turns the task on when the answer ends a sub-flow, and the next step of the flow above runs", async () => {
+    await launched("/release add a button");
+    const sub = await vi.waitFor(async () => {
+      const [run] = await bed.module.get(FlowService).taskRuns([TASK_ID]);
+      const child = run?.steps[0]?.sub ?? null;
+      expect(child?.status).toBe("suspended");
+      return child?.runId ?? "";
+    });
+    await tasks.turnOff(TASK_ID);
+
+    await bed.module.get(FlowStepAnswerService).answered({
+      runId: sub,
+      seq: 0,
+      answer: "ok",
+      fields: {},
+      answerer: IN_APP_ANSWERER,
+    });
+
+    await vi.waitFor(() => {
+      expect(scripts.map(({ props }) => props.seq)).toEqual([1]);
+    });
+    await expect(tasks.stateOf(TASK_ID)).resolves.toBe("on");
   });
 
   it("turns the task on when the answer leads to another question", async () => {

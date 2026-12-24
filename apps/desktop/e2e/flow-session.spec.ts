@@ -157,6 +157,7 @@ steps:
 const GREET = `#!/bin/sh
 cat
 echo
+echo "ran" >> "$HOME/greets"
 echo "greeted"
 `;
 
@@ -955,7 +956,7 @@ test("the variants checked at launch each run from the same start, the card show
   });
 });
 
-test("a run suspended on an ask: step is still suspended, with its question in the banner, after Verdikt is quit and opened again", async () => {
+test("a run suspended on an ask: step is still suspended, with its question in the banner, after Verdikt is quit and opened again, and an answer then an approval turn its task on and run the script once", async () => {
   const platform = repoWithSkills();
   scratch.push(platform);
   const userData = test.info().outputPath("user-data");
@@ -992,6 +993,26 @@ test("a run suspended on an ask: step is still suspended, with its question in t
           .fill("ana");
         await askBanner(page).getByRole("button", { name: "Continue" }).click();
         await expect(approveBanner(page)).toContainText("./scripts/greet.sh");
+        const [, taskId = ""] = /\/tasks\/([\w-]+)/u.exec(page.url()) ?? [];
+        await openTaskView(page, taskId);
+        await page
+          .getByRole("button", { name: "Turn off", exact: true })
+          .click();
+        await expect(
+          page.getByRole("button", { name: "Turn on", exact: true }),
+        ).toBeVisible();
+        await stepSessionRow(page, "greet").getByRole("link").click();
+        await approveBanner(page)
+          .getByRole("button", { name: "Approve" })
+          .click();
+        await expect(stepArea(page)).toContainText("greeted");
+        await openTaskView(page, taskId);
+        await expect(
+          page.getByRole("button", { name: "Turn off", exact: true }),
+        ).toBeVisible();
+        expect(
+          readFileSync(join(await homeOf(app), "greets"), "utf8").split("\n"),
+        ).toEqual(["ran", ""]);
       },
       { home },
     );
