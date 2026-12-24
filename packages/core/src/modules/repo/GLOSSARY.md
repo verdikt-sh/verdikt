@@ -21,7 +21,7 @@ The repository a repo's `origin` points to, the same for every clone of that rep
 _Avoid_: remote URL, origin URL, upstream
 
 **Base ref**:
-The remote branch a repo's work starts from, the one `origin/HEAD` points to or else `origin/main`, then `origin/master`, which a task's new worktree branches from and whose commit the project flows and project skills are read at (ADR-0190, ADR-0249).
+The remote branch a repo's work starts from, the one `origin/HEAD` points to or else `origin/main`, then `origin/master`, which a task's new worktree branches from and whose commit the project flows and project skills are read at (ADR-0190, ADR-0253).
 _Avoid_: default branch, main branch
 
 **Agent file**:

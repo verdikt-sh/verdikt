@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0248 — A flow run keeps the skills it was launched with
+# 0252 — A flow run keeps the skills it was launched with
 
 A flow run froze its steps, scripts and MCP declarations at launch, but only the name of its skills: each session let Claude Code find `/<skill>` as it started. Editing a skill during a run changed its later steps, nothing told afterwards which text a step had followed, and Claude Code prefers a personal skill to a project skill of the same name ([ADR-0047](0047-skills-are-read-from-their-files.md)), so a step could run another skill than the one the flow page showed.
 

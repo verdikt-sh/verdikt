@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0250 — New marks a flow the base ref does not have yet
+# 0254 — New marks a flow the base ref does not have yet
 
 [ADR-0219](0219-a-new-flow-is-written-by-claude-in-a-checkout-task-or-opened-empty-in-the-editor.md) marks a flow New on the Flows page from its creation in Verdikt until its first launch. A flow launched once then looked like any other though nobody else had it, and one written by hand never had the mark.
 

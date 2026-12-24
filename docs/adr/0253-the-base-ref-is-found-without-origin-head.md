@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0249 — The base ref of a repo is found without origin/HEAD
+# 0253 — The base ref of a repo is found without origin/HEAD
 
 [ADR-0190](0190-project-flows-and-skills-are-read-at-the-base-ref.md) reads project flows and skills at `origin/HEAD`, and falls back to the working tree without it. Git writes that ref on `git clone` only: a repo made with `git init` then `git remote add`, or fetched by another tool, never gets it, and Verdikt showed the working tree as if the remote had no branch.
 
