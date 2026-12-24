@@ -355,8 +355,12 @@ test("Test on a script step not yet approved asks to approve it on the spot, run
     await page.getByRole("button", { name: "Test check" }).click();
 
     const card = page.getByRole("region", { name: "Test check" });
-    await expect(card).toContainText("Runs the script for real");
-    await card.getByRole("button", { name: "Run test" }).click();
+    const says = await card.getByText("Runs the script for real").boundingBox();
+    const run = card.getByRole("button", { name: "Run test" });
+    const button = await run.boundingBox();
+    expect(button?.x).toBeGreaterThan((says?.x ?? 0) + (says?.width ?? 0));
+    expect(button?.y).toBeLessThan((says?.y ?? 0) + (says?.height ?? 0));
+    await run.click();
     const review = page.getByRole("dialog", { name: "Run this script?" });
     await expect(review).toContainText("echo checked");
     await page.keyboard.press("Escape");

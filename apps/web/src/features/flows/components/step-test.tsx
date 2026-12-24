@@ -8,6 +8,7 @@ import type {
 import { Link } from "@tanstack/react-router";
 import { FastForward, X } from "lucide-react";
 import {
+  type ReactNode,
   type RefObject,
   useId,
   useLayoutEffect,
@@ -276,6 +277,24 @@ export function StepTestButton({
   );
 }
 
+function SourceLine({
+  given,
+  runButton,
+}: {
+  given: Pick<StepTestPrepared, "from"> | null;
+  runButton: ReactNode;
+}) {
+  if (given !== null) {
+    return <p className="text-note-muted">{fromLineOf(given.from)}</p>;
+  }
+  return (
+    <div className="flex items-end justify-between gap-4">
+      <p className="text-note-muted">{BEFORE_FIRST_RUN}</p>
+      {runButton}
+    </div>
+  );
+}
+
 export function StepTestPanel({
   flowId,
   stepId,
@@ -322,6 +341,17 @@ export function StepTestPanel({
       ...values,
     });
   };
+  const runButton = (
+    <Button
+      ref={again}
+      size="sm"
+      disabled={read === null && !notPrepared}
+      aria-disabled={starting ? true : undefined}
+      onClick={start}
+    >
+      {test === null ? "Run test" : "Run again"}
+    </Button>
+  );
   const status = needsYou ? "needs-you" : (test?.status ?? null);
   return (
     <div className={className}>
@@ -342,9 +372,7 @@ export function StepTestPanel({
                 <X aria-hidden="true" />
               </Button>
             </div>
-            <p className="text-note-muted">
-              {given === null ? BEFORE_FIRST_RUN : fromLineOf(given.from)}
-            </p>
+            <SourceLine given={given} runButton={runButton} />
           </div>
           {given !== null && (
             <InputFields
@@ -371,18 +399,8 @@ export function StepTestPanel({
           ) : (
             test !== null && <TestResult test={test} />
           )}
-          {!needsYou && (
-            <div className="flex justify-end">
-              <Button
-                ref={again}
-                size="sm"
-                disabled={read === null && !notPrepared}
-                aria-disabled={starting ? true : undefined}
-                onClick={start}
-              >
-                {test === null ? "Run test" : "Run again"}
-              </Button>
-            </div>
+          {!needsYou && given !== null && (
+            <div className="flex justify-end">{runButton}</div>
           )}
         </CardContent>
       </Card>
