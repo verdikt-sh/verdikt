@@ -93,6 +93,7 @@ describe("ArchiveRunService on this device's git and disk", () => {
     const root = join(top, "platform");
     git(top, "init", "--quiet", "--initial-branch=main", root);
     git(root, "config", "user.name", "Ada Lovelace");
+    git(root, "config", "user.useConfigOnly", "true");
     await writeFile(join(root, "README.md"), "platform\n");
     git(root, "add", "README.md");
     git(root, "commit", "--quiet", "-m", "first");
