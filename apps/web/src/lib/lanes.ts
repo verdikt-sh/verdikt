@@ -1,4 +1,11 @@
-import type { LaneMerge, RunMerge, StepWithRuns, TaskRun } from "@repo/sdk";
+import type {
+  LaneMerge,
+  RunLane,
+  RunMerge,
+  StepsOfRunRead,
+  StepWithRuns,
+  TaskRun,
+} from "@repo/sdk";
 
 import { messageText } from "~/lib/message-text";
 import type { MessageCode } from "~/lib/messages";
@@ -6,6 +13,8 @@ import type { MessageCode } from "~/lib/messages";
 type MergeFailure = NonNullable<RunMerge["failure"]>;
 
 export type StepLane = { worktree: string; name: string; does: string };
+
+type PlayedLane = RunLane & { ended: boolean };
 
 export const LANE_OUTCOMES = {
   merged: "merged",
@@ -35,6 +44,16 @@ export function heldOnAgent(
   failure: RunMerge["failure"],
 ): failure is "markers" | "agent" {
   return failure === "markers" || failure === "agent";
+}
+
+export function laneAt(steps: StepsOfRunRead, seq: number): PlayedLane | null {
+  const played = steps?.steps
+    .flatMap(({ stepRuns }) => stepRuns)
+    .find((stepRun) => stepRun.seq === seq);
+  if (played?.lane === undefined || played.lane === null) {
+    return null;
+  }
+  return { ...played.lane, ended: played.endedAt !== null };
 }
 
 function laneDoes(step: StepWithRuns, skill: string | null): string {

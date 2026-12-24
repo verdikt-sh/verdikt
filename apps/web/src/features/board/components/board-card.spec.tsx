@@ -262,6 +262,20 @@ it("says a flow waits for input on its step", async () => {
   expect(screen.getByRole("img", { name: "Needs input" })).toBeInTheDocument();
 });
 
+it("keeps what the flow does whole on a narrow card, and cuts the name of its step first", async () => {
+  lay(
+    card({
+      activity: activity({
+        flow: { ...RUNNING, status: "waiting", step: "check", round: 0 },
+      }),
+    }),
+  );
+  await renderCard();
+
+  expect(screen.getByText("· waiting")).toHaveClass("shrink-0");
+  expect(screen.getByText("check")).toHaveClass("truncate");
+});
+
 it("says a suspended flow is waiting on its step", async () => {
   lay(
     card({

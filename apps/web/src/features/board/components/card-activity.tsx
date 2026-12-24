@@ -5,7 +5,7 @@ import { StatusDot, StatusGlyph } from "~/components/status-glyph";
 import { cn } from "~/lib/cn";
 import { statusLook, stepPlace } from "~/lib/run-status";
 import {
-  flowStateOf,
+  flowStateParts,
   PERSONAL_FLOW,
   sessionsShownOf,
 } from "~/lib/task-activity";
@@ -45,6 +45,23 @@ function StepDots({ flow }: { flow: ActivityFlow }) {
   );
 }
 
+function FlowName({ name, flow }: { name: string; flow: ActivityFlow }) {
+  const { step, said } = flowStateParts(flow);
+  return (
+    <span className="flex min-w-0 items-center gap-1">
+      <span className="mr-0.5 min-w-8 truncate font-mono text-foreground">
+        /{name}
+      </span>
+      {step !== null && (
+        <>
+          <span className="min-w-0 shrink-9999 truncate">{step}</span>{" "}
+        </>
+      )}
+      {said !== null && <span className="shrink-0">{said}</span>}
+    </span>
+  );
+}
+
 function FlowLine({ flow }: { flow: ActivityFlow }) {
   return (
     <>
@@ -53,12 +70,7 @@ function FlowLine({ flow }: { flow: ActivityFlow }) {
       {flow.name === null ? (
         <span className="min-w-0 truncate">{PERSONAL_FLOW}</span>
       ) : (
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span className="max-w-full shrink-0 truncate font-mono text-foreground">
-            /{flow.name}
-          </span>
-          <span className="min-w-0 truncate">{flowStateOf(flow)}</span>
-        </span>
+        <FlowName name={flow.name} flow={flow} />
       )}
       <StepDots flow={flow} />
     </>

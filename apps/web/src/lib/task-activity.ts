@@ -23,20 +23,25 @@ const SESSION_COUNTS: readonly {
   { status: "working", word: "working", count: ({ working }) => working },
 ];
 
-export function flowStateOf({ status, step, round }: ActivityFlow): string {
-  if (status === "success") return "done";
+export function flowStateParts({ status, step, round }: ActivityFlow): {
+  step: string | null;
+  said: string | null;
+} {
+  if (status === "success") return { step: null, said: "done" };
   const look = statusLook(status);
-  const label = look.label.toLocaleLowerCase("en");
-  if (look.stopped) {
-    return step === null ? label : `${step} ${label}`;
-  }
+  if (look.stopped) return { step, said: look.label.toLocaleLowerCase("en") };
   const said =
     status === "waiting" || status === "suspended"
       ? "waiting"
       : round > 0
         ? `round ${formatCount(round)}`
         : null;
-  return [step, said].filter((part) => part !== null).join(" · ");
+  return { step, said: said !== null && step !== null ? `· ${said}` : said };
+}
+
+export function flowStateOf(flow: ActivityFlow): string {
+  const { step, said } = flowStateParts(flow);
+  return [step, said].filter((part) => part !== null).join(" ");
 }
 
 export function sessionsShownOf(activity: TaskActivity): SessionsShown {

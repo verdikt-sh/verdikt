@@ -361,6 +361,29 @@ it("heads a script step that failed at the limit of its loop as one that waits f
   expect(screen.queryByRole("img", { name: "Failed" })).not.toBeInTheDocument();
 });
 
+it("writes the port of a lane once, next to the name of its worktree", async () => {
+  host.stepsOfRun.mockResolvedValue({
+    ...CHECKED_TWICE,
+    steps: CHECKED_TWICE.steps.map((step) => ({
+      ...step,
+      stepRuns: step.stepRuns.map((played) => ({
+        ...played,
+        lane: { worktree: "try-careful", port: 4312 },
+      })),
+    })),
+  });
+  host.runStep.mockResolvedValue({ run: RUN, seq: 1, taskId: TASK_ID });
+  host.step.mockResolvedValue(stepRun({}));
+  openStep({ tasks: [task()], flowConversations: [] });
+
+  expect(
+    await screen.findByRole("region", { name: "Lane worktree" }),
+  ).toHaveTextContent("VERDIKT_PORT=4312");
+  expect(
+    await screen.findByRole("log", { name: "./scripts/check.sh log" }),
+  ).not.toHaveTextContent("VERDIKT_PORT");
+});
+
 it("reads an earlier attempt of a script step on its own page, with nothing to act on", async () => {
   host.runStep.mockResolvedValue({
     run: { ...RUN, status: "waiting", stop: { kind: "failed" } },

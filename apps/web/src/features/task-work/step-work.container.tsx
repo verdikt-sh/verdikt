@@ -7,7 +7,12 @@ import type {
 } from "@repo/sdk";
 import { Navigate, useParams, useSearch } from "@tanstack/react-router";
 
-import { useFlowRunStep, useSubFlowOf, useTaskRuns } from "~/api/flow.queries";
+import {
+  useFlowRunStep,
+  useStepsOfRun,
+  useSubFlowOf,
+  useTaskRuns,
+} from "~/api/flow.queries";
 import { useTaskList } from "~/api/task.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { NotFound } from "~/components/app-shell/not-found";
@@ -32,6 +37,7 @@ import { useRetryWorktree } from "~/hooks/use-retry-worktree";
 import { runStepTitleOf } from "~/lib/flow-step";
 import { formatCount } from "~/lib/format";
 import { itemPlayedAt } from "~/lib/item-runs";
+import { laneAt } from "~/lib/lanes";
 import { MESSAGES } from "~/lib/messages";
 import { statusLook } from "~/lib/run-status";
 import { stepLink } from "~/lib/step-link";
@@ -47,11 +53,14 @@ const SUSPENDED_MESSAGES = {
   choice: "FLOW_STEP.CHOOSES",
 } as const satisfies Record<Suspension["kind"], string>;
 
-function headOf(step: StepScriptRun): string | null {
+function headOf(step: StepScriptRun, portShown: boolean): string | null {
   if (step.worktree === null) {
     return null;
   }
-  const port = step.port === null ? "" : ` · VERDIKT_PORT=${String(step.port)}`;
+  const port =
+    step.port === null || portShown
+      ? ""
+      : ` · VERDIKT_PORT=${String(step.port)}`;
   return `${step.worktree}${port}`;
 }
 
@@ -458,6 +467,8 @@ function StepScriptBody({
 }
 
 function StepScriptArea({ script }: { script: StepScriptRun }) {
+  const { steps } = useStepsOfRun(script.runId);
+  const inLane = (laneAt(steps, script.seq)?.port ?? null) !== null;
   return (
     <>
       {script.ending === "changed" && script.diff !== null ? (
@@ -468,7 +479,7 @@ function StepScriptArea({ script }: { script: StepScriptRun }) {
             name: `./${script.script}`,
             command: `./${script.script}`,
             log: script.log,
-            head: headOf(script),
+            head: headOf(script, inLane),
             ending: stepScriptEnding(script),
             running: script.status === "running",
           }}
