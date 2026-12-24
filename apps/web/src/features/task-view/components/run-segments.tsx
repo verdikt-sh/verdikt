@@ -19,7 +19,7 @@ export function RunSegments({ run }: { run: TaskRun }) {
     <span
       role="img"
       aria-label={stepPlace(run.stepIndex, run.stepCount)}
-      className="hidden shrink-0 items-center gap-1 @lg:flex"
+      className="hidden shrink-0 items-center gap-1 @2xl:flex"
     >
       {Array.from({ length: run.stepCount }, (_, index) => (
         <span

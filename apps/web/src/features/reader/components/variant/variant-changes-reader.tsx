@@ -277,9 +277,11 @@ export function VariantChangesReader({
   }
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-header-row shrink-0 items-center gap-2 border-b pr-2 pl-4">
-        <VariantChips path={path} variants={variants} onSwap={onSwap} />
-      </div>
+      {variants.length > 0 && (
+        <div className="flex h-header-row shrink-0 items-center gap-2 border-b pr-2 pl-4">
+          <VariantChips path={path} variants={variants} onSwap={onSwap} />
+        </div>
+      )}
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto py-4">
         <ArtifactList changes={changes.data} label={label} />
         <ChangedFiles taskId={taskId} dir={path} changes={changes.data} />

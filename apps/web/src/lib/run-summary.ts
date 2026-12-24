@@ -9,7 +9,7 @@ import type {
 import { capitalized } from "~/lib/capitalized";
 import { runLook, waitingSubFlowOf } from "~/lib/run-look";
 import { stepPlace } from "~/lib/run-status";
-import { roundText, withRound } from "~/lib/step-runs";
+import { roundText, runStepNameOf, withRound } from "~/lib/step-runs";
 
 export type RunSummary = {
   text: string;
@@ -40,7 +40,7 @@ export function runSummary(run: TaskRun, steps: StepsOfRun | null): RunSummary {
   const opened = waiting === null ? stepRun : stepToOpen(waiting.sub);
   const open = opened?.target ?? null;
   const answers = !look.over && opened?.status === "suspended";
-  const name = stepId ?? stepRun?.stepId ?? "";
+  const name = row === null ? (stepRun?.stepId ?? "") : runStepNameOf(row);
   if (look.stopped) {
     return { text: `${look.label} at ${name}`, place: null, open, answers };
   }

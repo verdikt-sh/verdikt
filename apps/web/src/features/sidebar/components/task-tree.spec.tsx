@@ -465,6 +465,19 @@ it("folds a flow with its chevron alone, and opens the task on its name, with a 
   });
 });
 
+it("keeps the place of a flow that stands still on a failure, since it can be tried again", async () => {
+  withRoomForRows();
+  const { tree } = await renderTree(null, [
+    { ...subFlowRun(), status: "waiting", stop: { kind: "failed" } },
+  ]);
+  fireEvent.keyDown(tree, { key: "ArrowDown" });
+  fireEvent.keyDown(tree, { key: "ArrowRight" });
+
+  expect(
+    screen.getByRole("treeitem", { name: /^Flow \/ship step 1 of 1/u }),
+  ).toBeInTheDocument();
+});
+
 it.each([
   ["success", "done"],
   ["canceled", "canceled"],
@@ -670,7 +683,7 @@ it("lists the phases of a running workflow step under its session, folds them on
   fireEvent.keyDown(tree, { key: "ArrowDown" });
   fireEvent.keyDown(tree, { key: "ArrowRight" });
   const deep = screen.getByRole("treeitem", {
-    name: "deep · workflow ship-deep",
+    name: "workflow ship-deep",
   });
   expect(deep).toHaveAttribute("aria-expanded", "true");
   const verify = screen.getByRole("treeitem", {

@@ -1722,6 +1722,20 @@ it("shows the run its address names, unfolded on its graph, and the last one oth
       within(line).getByRole("button", { name: /\/earlier/u }),
     ).toHaveAttribute("aria-expanded", "true");
   });
+
+  const layout = await screen.findByRole("group", { name: "Layout" });
+  expect(within(layout).getByRole("link", { name: "Grid" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  const list = within(layout).getByRole("link", { name: "List" });
+  fireEvent.click(list);
+  await vi.waitFor(() => {
+    expect(list).toHaveAttribute("aria-current", "page");
+  });
+  expect(
+    within(line).getByRole("button", { name: /\/earlier/u }),
+  ).toBeInTheDocument();
 });
 
 function pressShortcut(id: ShortcutFired["id"]): void {

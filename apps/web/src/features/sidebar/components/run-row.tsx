@@ -8,6 +8,7 @@ import {
 } from "~/features/sidebar/components/attention-marks";
 import type { TreeRow } from "~/features/sidebar/lib/tree-rows";
 import { runNumberLabel } from "~/lib/run-again";
+import { stopOffered } from "~/lib/run-control";
 import { runLook } from "~/lib/run-look";
 import { stepPlace } from "~/lib/run-status";
 import { runGraphLink } from "~/lib/task-view-search";
@@ -22,9 +23,9 @@ type RunRowProps = {
 export function RunRow({ row, selected, menu, drop }: RunRowProps) {
   const name = `/${row.run.flowName}`;
   const look = runLook(row.run);
-  const place = look.over
-    ? look.label.toLowerCase()
-    : stepPlace(row.run.stepIndex, row.run.stepCount);
+  const place = stopOffered(row.run)
+    ? stepPlace(row.run.stepIndex, row.run.stepCount)
+    : look.label.toLowerCase();
   const attention = useRowAttention(row.attention);
   return (
     <div

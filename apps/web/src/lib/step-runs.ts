@@ -12,6 +12,7 @@ import type {
   TaskRunStep,
 } from "@repo/sdk";
 
+import { runsInSession } from "~/lib/flow-step";
 import {
   formatCount,
   formatCounted,
@@ -47,6 +48,7 @@ export type StepRunLine = {
 export type StepLine = {
   index: number;
   id: string;
+  name: string;
   kind: "session" | "log";
   status: StepStatus;
   look: RunLook;
@@ -91,6 +93,12 @@ export function subFlowAt(
   seq: number | null,
 ): SubFlowRun | null {
   return steps.find((step) => step.seq === seq)?.sub ?? null;
+}
+
+export function runStepNameOf(
+  step: Pick<StepWithRuns, "id" | "kind" | "does">,
+): string {
+  return step.kind === "workflow" ? step.does : step.id;
 }
 
 export function stepLabel(title: string, step: SubStep): string {
@@ -344,7 +352,8 @@ export function stepLines({
     return {
       index,
       id: step.id,
-      kind: step.session === null ? "log" : "session",
+      name: runStepNameOf(step),
+      kind: runsInSession(step) ? "session" : "log",
       status: step.status,
       look: waiting?.look ?? statusLook(step.status),
       state:

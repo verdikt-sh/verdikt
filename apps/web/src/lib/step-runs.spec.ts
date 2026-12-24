@@ -70,7 +70,7 @@ function row(step: Partial<StepWithRuns> & { id: string }): StepWithRuns {
   return {
     agent: "claude",
     id: step.id,
-    kind: "skill",
+    kind: step.kind ?? (step.session === null ? "script" : "skill"),
     does: step.does ?? step.id,
     next: step.next ?? [],
     status: step.status === undefined ? "success" : step.status,
@@ -181,6 +181,22 @@ describe("stepLines", () => {
       ["review", "session"],
       ["ship", "session"],
     ]);
+  });
+
+  it("names a workflow step by its workflow, as the session it opens", () => {
+    const workflow = row({
+      id: "agents",
+      kind: "workflow",
+      does: "workflow ship-deep",
+      session: null,
+    });
+
+    expect(
+      shownLines({ ...LOOPED, steps: [workflow] }, []).map((line) => [
+        line.name,
+        line.kind,
+      ]),
+    ).toEqual([["workflow ship-deep", "session"]]);
   });
 
   it("names each status, a running step by its round", () => {

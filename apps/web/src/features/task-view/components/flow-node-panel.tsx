@@ -85,7 +85,9 @@ export function FlowNodePanel({
       className="flex min-w-0 flex-col border-t @2xl:w-80 @2xl:shrink-0 @2xl:border-t-0 @2xl:border-l"
     >
       <div className="flex flex-col gap-1 p-3">
-        <p className="truncate font-mono font-semibold text-item">{line.id}</p>
+        <p className="truncate font-mono font-semibold text-item">
+          {line.name}
+        </p>
         <p className="flex items-center gap-1.5 text-detail-muted">
           <Icon aria-hidden="true" className="size-3.5 shrink-0" />
           <span>{log ? "Log" : "Session"}</span>

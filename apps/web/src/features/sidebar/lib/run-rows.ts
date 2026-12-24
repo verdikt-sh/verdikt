@@ -30,7 +30,11 @@ import type { TreeRow, VariantOpen } from "~/features/sidebar/lib/tree-rows";
 import { type AgentLabel, agentLabel } from "~/lib/agent";
 import { agentLabelOf } from "~/lib/agent-label";
 import { STEP } from "~/lib/flow-node";
-import { flowStepLabel, MERGE_ALL_PARTS } from "~/lib/flow-step";
+import {
+  flowStepLabel,
+  MERGE_ALL_PARTS,
+  workflowStepName,
+} from "~/lib/flow-step";
 import { formatCounted } from "~/lib/format";
 import { LANE_OUTCOMES } from "~/lib/lanes";
 import { runNumberLabel } from "~/lib/run-again";
@@ -313,7 +317,7 @@ function stepRowsOf(
         label: stepLabel(
           step.workflow === null
             ? session.title
-            : `${step.stepId} · workflow ${step.workflow}`,
+            : workflowStepName(step.workflow),
           step,
         ),
         agent: agentShown(run, step),

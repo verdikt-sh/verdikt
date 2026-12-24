@@ -23,6 +23,10 @@ export function flowStepLabel(step: string, flowName: string): string {
   return `${step} · /${flowName}`;
 }
 
+export function workflowStepName(workflow: string): string {
+  return `workflow ${workflow}`;
+}
+
 export function skillStepName({
   id,
   skill,
@@ -41,7 +45,7 @@ export function runStepTitleOf(step: FlowRunStep): string {
   if (step.kind === "skill") {
     return skillStepName({ id: step.id, skill: step.skill });
   }
-  if (step.kind === "workflow") return `workflow ${step.workflow}`;
+  if (step.kind === "workflow") return workflowStepName(step.workflow);
   if (step.kind === "merge") return MERGE_ALL_PARTS;
   return step.kind === "flow" ? flowStepLabel(step.id, step.flow) : step.id;
 }

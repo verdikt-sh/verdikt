@@ -136,13 +136,16 @@ export function FlowStrip({
       <SuspendedStep taskId={taskId} run={run} />
       <section
         aria-label="Flow"
-        className="flex h-header-row shrink-0 items-center gap-3 border-b px-4 text-row"
+        className="@container flex h-header-row shrink-0 items-center gap-3 border-b px-4 text-row"
       >
-        <Workflow aria-hidden="true" className="size-4 text-muted-foreground" />
-        <span className="flex min-w-48 flex-1 items-baseline gap-2">
+        <Workflow
+          aria-hidden="true"
+          className="size-4 shrink-0 text-muted-foreground"
+        />
+        <span className="flex min-w-24 flex-1 items-baseline @2xl:min-w-48 gap-2">
           <SubStepHeading run={run} phase={phase} />
           {run.source !== null && (
-            <span className="shrink-0 font-mono text-note-muted">
+            <span className="hidden shrink-0 font-mono text-note-muted @2xl:inline">
               {shortSourceOf(run.source)}
             </span>
           )}

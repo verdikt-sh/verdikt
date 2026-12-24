@@ -691,7 +691,7 @@ describe("a task that runs a flow", () => {
 
     expect(rows[3]).toMatchObject({
       kind: "session",
-      label: "deep · workflow ship-deep",
+      label: "workflow ship-deep",
     });
   });
 

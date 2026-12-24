@@ -149,6 +149,15 @@ it("shows the ranked variants of the step, the artifacts and the changed files, 
   });
 });
 
+it("shows no empty row in place of the chips once the step has no variant left to compare", async () => {
+  show(".verdikt/runs/ship-1/earlier/careful/");
+
+  await screen.findByRole("region", { name: "Changed files" });
+  expect(
+    screen.queryByRole("group", { name: "Variants" }),
+  ).not.toBeInTheDocument();
+});
+
 it("swaps the tab to the same place of another variant from its chip", async () => {
   const { onSwap } = show();
 
