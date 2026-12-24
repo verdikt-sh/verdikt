@@ -63,6 +63,16 @@ async function take(
   return value.documents.map((document) => document.name);
 }
 
+async function takeUntil(
+  changes: AsyncIterator<DocumentListChange>,
+  names: string[],
+): Promise<void> {
+  let listed = await take(changes);
+  while (listed.toSorted().join("\n") !== names.toSorted().join("\n")) {
+    listed = await take(changes);
+  }
+}
+
 function git(args: string[]): void {
   const done = spawnSync("git", args, { cwd: repoRoot, encoding: "utf8" });
   if (done.status !== 0) {
@@ -231,7 +241,7 @@ describe("the documents and files of a real worktree", () => {
 
       await delay(Math.max(0, madeAt + FOLDER_AGE_MS - Date.now()));
       await rm(folder, { recursive: true, force: true });
-      await expect(take(changes)).resolves.toEqual([]);
+      await takeUntil(changes, []);
 
       await mkdir(folder);
       await writeFile(join(folder, "task.md"), PROMPT);

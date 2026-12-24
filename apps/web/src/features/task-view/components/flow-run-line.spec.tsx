@@ -22,8 +22,14 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
-import type * as Tooltips from "~/components/ui/tooltip";
-import type * as Component from "~/features/task-view/components/flow-run-line";
+import { resetStores } from "~/__tests__/resettable-stores";
+import { TooltipProvider } from "~/components/ui/tooltip";
+import {
+  FlowRunLine,
+  type GraphAskProps,
+} from "~/features/task-view/components/flow-run-line";
+
+await import("~/features/task-view/components/flow-graph-view");
 
 const TASK_ID = "0190a4c0-0000-7000-8000-0000000000aa";
 const NOW = new Date("2026-12-18T11:00:00.000Z");
@@ -39,6 +45,8 @@ const host = vi.hoisted(() => ({
   resumeRun: vi.fn<(input: { runId: string }) => Promise<StepRerun>>(),
   shortcuts: new Set<(fired: ShortcutFired) => void>(),
 }));
+
+vi.mock("zustand", () => import("~/__tests__/resettable-stores"));
 
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
@@ -202,16 +210,14 @@ const RUN: TaskRun = {
     .map((stepRun) => ({ ...stepRun, sub: null })),
 };
 
-const NO_ASK: Component.GraphAskProps = {
+const NO_ASK: GraphAskProps = {
   graphAsk: null,
   onGraphAsked: () => undefined,
 };
 
-let FlowRunLine: typeof Component.FlowRunLine;
-let TooltipProvider: typeof Tooltips.TooltipProvider;
-
-beforeEach(async () => {
+beforeEach(() => {
   localStorage.clear();
+  resetStores();
   host.shortcuts.clear();
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
   host.stepsOfRun.mockReset();
@@ -235,10 +241,6 @@ beforeEach(async () => {
     id: "0190a4c0-0000-7000-8000-0000000000cc",
     name: "Alex",
   });
-  vi.resetModules();
-  ({ FlowRunLine } =
-    await import("~/features/task-view/components/flow-run-line"));
-  ({ TooltipProvider } = await import("~/components/ui/tooltip"));
 });
 
 function press(id: ShortcutFired["id"]): void {
@@ -247,10 +249,7 @@ function press(id: ShortcutFired["id"]): void {
   });
 }
 
-function renderLine(
-  run: TaskRun = RUN,
-  graphAsk: Component.GraphAskProps = NO_ASK,
-) {
+function renderLine(run: TaskRun = RUN, graphAsk: GraphAskProps = NO_ASK) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });

@@ -10,6 +10,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
+import type * as TimersPromises from "node:timers/promises";
 
 import { ofType } from "@nestjs/cqrs";
 import { InMemoryLockedCopiesDiskAdapter } from "@repo/core/modules/worktree/adapters/locked-copies-disk/in-memory-locked-copies-disk.adapter";
@@ -35,6 +36,23 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
+
+const bound = vi.hoisted(() => ({
+  waited: vi.fn<(ms: number) => Promise<void> | null>(() => null),
+}));
+
+vi.mock("node:timers/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof TimersPromises>();
+  return {
+    ...actual,
+    setTimeout: async (...args: Parameters<typeof actual.setTimeout>) => {
+      const driven = bound.waited(args[0] ?? 0);
+      if (driven === null) return actual.setTimeout(...args);
+      await driven;
+      return args[1];
+    },
+  };
+});
 
 const READ_ONLY = 0o444;
 
@@ -73,7 +91,7 @@ describe("WorktreeService and the locked copies, on fakes", () => {
   let bed: TaskCreationBed;
 
   afterEach(async () => {
-    vi.useRealTimers();
+    bound.waited.mockReset().mockReturnValue(null);
     await bed.module.close();
   });
 
@@ -128,7 +146,10 @@ describe("WorktreeService and the locked copies, on fakes", () => {
   });
 
   it("leaves the worktree ready without its locked copies when the reading takes longer than its bound", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const reached = Promise.withResolvers<void>();
+    bound.waited.mockImplementation((ms) =>
+      ms === LOCKED_COPIES_WAIT_MS ? reached.promise : null,
+    );
     bed = await bootTaskCreation();
     const repo = await bed.addRepo({ root: "/code/platform" });
 
@@ -141,7 +162,10 @@ describe("WorktreeService and the locked copies, on fakes", () => {
       }),
       kept,
     );
-    await vi.advanceTimersByTimeAsync(LOCKED_COPIES_WAIT_MS);
+    await vi.waitFor(() => {
+      expect(bound.waited).toHaveBeenCalledWith(LOCKED_COPIES_WAIT_MS);
+    });
+    reached.resolve();
 
     await expect(making).resolves.toMatchObject({ status: "ready" });
     expect(disk().writes).toEqual([]);

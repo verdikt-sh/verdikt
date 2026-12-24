@@ -37,6 +37,7 @@ export default defineConfig({
       integration: [
         "src/modules/database/database.service.spec.ts",
         "src/test-utils/engine-differences.spec.ts",
+        "src/test-utils/postgres.container.spec.ts",
         "src/test-utils/synced-schema.spec.ts",
       ],
       perf: ["src/**/*.perf.spec.ts"],

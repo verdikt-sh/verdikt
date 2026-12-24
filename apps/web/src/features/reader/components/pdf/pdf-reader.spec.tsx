@@ -34,7 +34,10 @@ class FakeIntersectionObserver {
   }
 }
 
-function comesIntoView(target: Element): void {
+async function comesIntoView(target: Element): Promise<void> {
+  await waitFor(() => {
+    expect(observers.some(({ watched }) => watched.has(target))).toBe(true);
+  });
   act(() => {
     for (const { seen, watched } of observers) {
       if (watched.has(target)) seen([{ target, isIntersecting: true }]);
@@ -81,7 +84,7 @@ it("lays out every page, and draws a page only once it comes into view", async (
   expect(screen.getAllByRole("img")).toHaveLength(3);
   expect(pages[1]?.draw).not.toHaveBeenCalled();
 
-  comesIntoView(second);
+  await comesIntoView(second);
 
   await waitFor(() => {
     expect(pages[1]?.draw).toHaveBeenCalledTimes(1);
@@ -96,7 +99,7 @@ it("never draws a canvas larger than the pixel cap, however wide the panel", asy
   const { engine } = fakeEngine([page]);
 
   render(<PdfReader engine={engine} file={PDF} name="spec.pdf" />);
-  comesIntoView(await screen.findByRole("img", { name: "Page 1 of 1" }));
+  await comesIntoView(await screen.findByRole("img", { name: "Page 1 of 1" }));
 
   await waitFor(() => {
     expect(page.draw).toHaveBeenCalled();
