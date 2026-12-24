@@ -8,4 +8,5 @@ export interface ScriptRunRepositoryPort extends RepositoryPort<ScriptRunAggrega
   findWaiting(): Promise<ScriptRunAggregate[]>;
   findRunning(): Promise<ScriptRunAggregate[]>;
   stillRuns(id: AggregateID, at: Date): Promise<void>;
+  findByIds(ids: readonly AggregateID[]): Promise<ScriptRunAggregate[]>;
 }

@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { readList } from "@repo/core/libs/async/read-list";
 import type { AggregateID } from "@repo/core/libs/ddd/entity.base";
 import type { ScriptRunRepositoryPort } from "@repo/core/modules/script/database/script-run/script-run.repository.port";
 import {
@@ -29,6 +30,19 @@ export class ScriptRunRepository implements ScriptRunRepositoryPort {
 
   public async findRunning(): Promise<ScriptRunAggregate[]> {
     return this.findIn("running");
+  }
+
+  public async findByIds(
+    ids: readonly AggregateID[],
+  ): Promise<ScriptRunAggregate[]> {
+    const rows = await readList(ids, (asked) =>
+      this.db
+        .selectFrom("script_run")
+        .selectAll()
+        .where("id", "in", asked)
+        .execute(),
+    );
+    return rows.map((row) => this.#mapper.toDomain(row));
   }
 
   public async getById(id: AggregateID): Promise<ScriptRunAggregate | null> {
