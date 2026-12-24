@@ -1,6 +1,7 @@
 import type { FlowSummary, LocalCopy, Skill } from "@repo/sdk";
 
 import { isLocalDraft } from "~/lib/flow-launch-from";
+import { matching } from "~/lib/name-matching";
 
 export type SkillToken = { start: number; end: number; typed: string };
 
@@ -45,18 +46,6 @@ export function tokenAt(text: string, caret: number): SkillToken | null {
     end: caret + after.length,
     typed,
   };
-}
-
-export function matching<T extends { name: string }>(
-  items: readonly T[],
-  typed: string,
-): T[] {
-  const wanted = typed.toLowerCase();
-  const at = (item: T): number => item.name.toLowerCase().indexOf(wanted);
-  return [
-    ...items.filter((item) => at(item) === 0),
-    ...items.filter((item) => at(item) > 0),
-  ];
 }
 
 export function menuOf({

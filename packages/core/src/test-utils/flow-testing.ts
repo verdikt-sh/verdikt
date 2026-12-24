@@ -4,11 +4,18 @@ import {
   type FakeScriptEntry,
 } from "@repo/core/modules/flow/adapters/flow-disk/fake-flow-disk.adapter";
 import { FLOW_DISK_PORT } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
+import { TrustStepTestCommand } from "@repo/core/modules/flow/commands/trust-step-test/trust-step-test.command";
 import type { FlowStart } from "@repo/core/modules/flow/flow.service";
 import { GetFlowChangesQuery } from "@repo/core/modules/flow/queries/get-flow-changes/get-flow-changes.query";
 import type { FlowChangesResponseDto } from "@repo/core/modules/flow/queries/get-flow-changes/get-flow-changes.response.dto";
 import { GetNewFlowQuery } from "@repo/core/modules/flow/queries/get-new-flow/get-new-flow.query";
 import type { NewFlowResponseDto } from "@repo/core/modules/flow/queries/get-new-flow/get-new-flow.response.dto";
+import { PrepareStepTestQuery } from "@repo/core/modules/flow/queries/prepare-step-test/prepare-step-test.query";
+import type { PrepareStepTestResponseDto } from "@repo/core/modules/flow/queries/prepare-step-test/prepare-step-test.response.dto";
+import type {
+  StepTestTarget,
+  StepTestTrustInput,
+} from "@repo/core/modules/flow/services/flow-step-test/flow-step-test.service";
 import { CONVERSATION_STORE_PORT } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
 import { InMemoryConversationStoreAdapter } from "@repo/core/modules/session/adapters/conversation-store/in-memory-conversation-store.adapter";
 import { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
@@ -37,6 +44,8 @@ import {
   type CreateTaskProps,
 } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import type { CreateTaskResponseDto } from "@repo/core/modules/task/commands/create-task/create-task.response.dto";
+import { ListArchivedQuery } from "@repo/core/modules/task/queries/list-archived/list-archived.query";
+import type { ArchivedTask } from "@repo/core/modules/task/queries/list-archived/list-archived.response.dto";
 import { ListTasksQuery } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query";
 import { CoreVariantModule } from "@repo/core/modules/variant/variant.module";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
@@ -204,4 +213,24 @@ export async function conversationBegun(
   await bed.module
     .get<symbol, SessionRepositoryPort>(SESSION_REPOSITORY)
     .save(session ?? []);
+}
+
+export function prepareStepTest(
+  bed: FlowBed,
+  target: StepTestTarget,
+): Promise<PrepareStepTestResponseDto | null> {
+  return bed.queries.execute(new PrepareStepTestQuery(target));
+}
+
+export function trustStepTest(
+  bed: FlowBed,
+  input: StepTestTrustInput,
+): Promise<number> {
+  return bed.commands.execute(new TrustStepTestCommand(input));
+}
+
+export async function archivedTasks(
+  bed: Pick<TaskCreationBed, "queries">,
+): Promise<ArchivedTask[]> {
+  return (await bed.queries.execute(new ListArchivedQuery())).tasks;
 }

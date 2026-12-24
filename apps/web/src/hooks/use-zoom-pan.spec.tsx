@@ -31,11 +31,13 @@ function Zoomed({
   drawing = { width: 500, height: 100 },
   wheel,
   largestFit,
+  besideList,
 }: {
   enabled?: boolean;
   drawing?: { width: number; height: number } | null;
-  wheel?: "zooms" | "zooms-with-a-modifier";
+  wheel?: "zooms" | "zooms-with-a-modifier" | "pans";
   largestFit?: number;
+  besideList?: boolean;
 }) {
   const canvas = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
@@ -43,7 +45,7 @@ function Zoomed({
   const level = useRef<HTMLSpanElement>(null);
   const zoom = useZoomPan(
     { canvas, layer, keys, level },
-    { drawing, enabled, wheel, largestFit },
+    { drawing, enabled, wheel, largestFit, besideList },
   );
   return (
     <div ref={keys} data-testid="keys" tabIndex={-1}>
@@ -306,4 +308,29 @@ it("stops listening once unmounted", () => {
 
   expect(fireEvent.keyDown(keys, { key: "+" })).toBe(true);
   expect(observers.live.size).toBe(0);
+});
+
+it("leaves the up and down keys to the list beside it when it is told to", () => {
+  render(<Zoomed wheel="pans" besideList />);
+  const before = transform();
+
+  const free = fireEvent.keyDown(screen.getByTestId("keys"), {
+    key: "ArrowDown",
+  });
+
+  expect(free).toBe(true);
+  expect(transform()).toBe(before);
+});
+
+it("moves the drawing on a plain wheel when the wheel pans", () => {
+  render(<Zoomed wheel="pans" />);
+
+  act(() => {
+    screen
+      .getByTestId("canvas")
+      .dispatchEvent(new WheelEvent("wheel", { deltaY: 30, cancelable: true }));
+  });
+
+  expect(levelShown()).toBe("200%");
+  expect(transform()).toBe("translate(56px, 26px) scale(2)");
 });

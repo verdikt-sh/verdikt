@@ -38,6 +38,7 @@ vi.mock("~/lib/host", async () => {
       prepareStep: (input: unknown) => host.prepareStep(input),
       trustStep: (input: unknown) => host.trustStep(input),
     },
+    flowSecret: { list: () => host.list(), set: () => host.list() },
     claudeCode: { find: () => host.find() },
     openIn: {
       list: () => host.openInList(),

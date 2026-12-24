@@ -18,7 +18,7 @@ import {
   isControl,
   type PastePart,
 } from "~/features/terminal/lib/paste-safety";
-import { useConfirm } from "~/hooks/use-confirm";
+import { useConfirmDialog } from "~/hooks/use-confirm";
 
 type PasteConfirmDialogProps = {
   shown: readonly PastePart[] | undefined;
@@ -33,7 +33,7 @@ export function PasteConfirmDialog({
 }: PasteConfirmDialogProps) {
   const cancel = useRef<HTMLButtonElement>(null);
   const open = shown !== undefined;
-  useConfirm(() => {
+  useConfirmDialog(() => {
     onSettle(true);
   }, open);
   const parts = shown ?? [];

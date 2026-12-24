@@ -25,12 +25,9 @@ type PromptBlockProps = {
   menus: React.ReactNode;
   canLaunch: boolean;
   onLaunch: () => void;
-  placeholder?: string;
+  placeholder: string;
   header?: React.ReactNode;
 };
-
-const PROMPT_PLACEHOLDER =
-  "Describe the task. Type / for skills, drop a file to insert its path.";
 
 export function PromptBlock({
   prompt,
@@ -43,7 +40,7 @@ export function PromptBlock({
   menus,
   canLaunch,
   onLaunch,
-  placeholder = PROMPT_PLACEHOLDER,
+  placeholder,
   header,
 }: PromptBlockProps) {
   const promptRef = useRef<HTMLTextAreaElement>(null);

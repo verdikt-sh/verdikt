@@ -1,4 +1,4 @@
-import type { RestoredTask, RestoreWorktreeInput } from "@repo/sdk";
+import type { RestoredTask, RestoreWorktreeInput, Task } from "@repo/sdk";
 import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
@@ -93,17 +93,22 @@ export function useRestore(): (target: RestoreTarget) => void {
       ({ params }) => "taskId" in params && params.taskId === taskId,
     );
 
-  const settle = async (taskId: string): Promise<void> => {
+  const settle = async ({ id: taskId, worktree }: Task): Promise<void> => {
+    const onCheckout = worktree.kind === "checkout";
     const { outcome, shown, step } = await restoreSettled.mutateAsync({
       taskId,
     });
     if (outcome === "done") {
-      notify("TASK.RESTORED", { path: shown ?? "" });
+      if (onCheckout) {
+        notify("TASK.CHECKOUT_RESTORED");
+      } else {
+        notify("TASK.RESTORED", { path: shown ?? "" });
+      }
     }
     if (outcome === "failed" && step !== null && !isShown(taskId)) {
       notifyFailure(null, {
         code: "TASK.RESTORE_INCOMPLETE",
-        values: { step: restoreStepLabel(step) },
+        values: { step: restoreStepLabel(step, onCheckout) },
       });
     }
     await invalidatePresence(queryClient, taskId);
@@ -130,14 +135,14 @@ export function useRestore(): (target: RestoreTarget) => void {
     }
     start(target)
       .then(
-        async ({ sessionId }) => {
+        async ({ task, sessionId }) => {
           await (sessionId === null
             ? navigate({ to: "/tasks/$taskId/work", params: { taskId } })
             : navigate({
                 to: "/tasks/$taskId/sessions/$sessionId",
                 params: { taskId, sessionId },
               }));
-          await settle(taskId);
+          await settle(task);
         },
         (error: unknown) => {
           notifySaveRefused(error);

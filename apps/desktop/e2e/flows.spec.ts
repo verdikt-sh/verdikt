@@ -309,7 +309,7 @@ test("Edit this flow shows the graph of what the working tree changed in a flow 
   });
 });
 
-test("Test on a script step not yet approved refuses it, as a launch would, without running it, and leaves no worktree behind", async () => {
+test("Test on a script step not yet approved asks to approve it on the spot, runs it once approved, and leaves no worktree behind", async () => {
   const platform = repoWithoutLaunch();
   scratch.push(platform);
   const flows = join(platform.root, ".verdikt", "flows");
@@ -334,12 +334,32 @@ test("Test on a script step not yet approved refuses it, as a launch would, with
     await page.getByRole("button", { name: "Test check" }).click();
 
     const card = page.getByRole("region", { name: "Test check" });
-    await expect(card.getByRole("alert")).toContainText("is not approved yet");
-    await expect(card).toContainText("Failed");
+    await expect(card).toContainText("Runs the script for real");
+    await card.getByRole("button", { name: "Run test" }).click();
+    const review = page.getByRole("dialog", { name: "Run this script?" });
+    await expect(review).toContainText("echo checked");
+    await page.keyboard.press("Escape");
+    await expect(card).toContainText("Needs you");
+    await expect(card).toContainText("./scripts/check.sh is not approved yet");
+    await expect(
+      card.getByRole("button", { name: "Review and run" }),
+    ).toBeFocused();
+    await expectNoAccessibilityViolations(page, { electron: true });
+    await page.keyboard.press("Enter");
+    await expect(review).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(card).toContainText("Passed");
+    await expect(card.getByRole("button", { name: "Run again" })).toBeVisible();
     await expect
       .poll(() => git(platform.root, "worktree", "list").split("\n").length)
       .toBe(1);
     await expectNoAccessibilityViolations(page, { electron: true });
+
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "/check" }),
+    ).toBeVisible();
   });
 });
 

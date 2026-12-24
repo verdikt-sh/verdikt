@@ -24,14 +24,13 @@ export function toFlowStep(
     next: step.next.map(({ answer, to }) => ({ answer, to })),
     skill: step.skill,
     args: step.args,
+    takesLaunchText: step.takesLaunchText,
     description: step.description,
     transition: step.transition,
     model: step.model,
     effort: step.effort,
     problem: step.problem,
     place: step.place === null ? null : toProblemPlace(step.place),
-    variantStep: step.variantStep,
-    listInput: step.listInput,
   };
 }
 

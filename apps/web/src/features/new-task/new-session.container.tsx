@@ -267,11 +267,16 @@ function SessionNote({
       </p>
     );
   }
+  const where =
+    task.worktree.kind === "checkout"
+      ? "Runs in your checkout"
+      : standalone
+        ? "Runs in the worktree of the task"
+        : "Runs in the task's worktree";
   return (
     <p className="mt-3 text-center text-note-muted">
-      {standalone
-        ? "Runs in the worktree of the task, outside the flow."
-        : "Runs in the task's worktree, next to its other sessions."}
+      {where}
+      {standalone ? ", outside the flow." : ", next to its other sessions."}
     </p>
   );
 }

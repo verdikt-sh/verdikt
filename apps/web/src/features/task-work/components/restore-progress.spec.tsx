@@ -39,7 +39,14 @@ const STEPS: RestoreStepView[] = [
 ];
 
 it("names itself, says the task is restored at the same path, and lists the steps in order with their state", () => {
-  render(<RestoreProgress variant="task" base={null} steps={STEPS} />);
+  render(
+    <RestoreProgress
+      onCheckout={false}
+      variant="task"
+      base={null}
+      steps={STEPS}
+    />,
+  );
 
   const status = screen.getByRole("status", { name: "Restoring" });
   expect(within(status).getByText("Restoring the task")).toBeVisible();
@@ -63,6 +70,7 @@ it("names itself, says the task is restored at the same path, and lists the step
 it("links each step to the next by a line, tinted under a done step, and draws none under the last", () => {
   render(
     <RestoreProgress
+      onCheckout={false}
       variant="task"
       base={null}
       steps={STEPS.map((step) =>
@@ -83,7 +91,14 @@ it("links each step to the next by a line, tinted under a done step, and draws n
 });
 
 it("sets the paths, the branch and the commands of a detail as code", () => {
-  render(<RestoreProgress variant="task" base={null} steps={STEPS} />);
+  render(
+    <RestoreProgress
+      onCheckout={false}
+      variant="task"
+      base={null}
+      steps={STEPS}
+    />,
+  );
 
   expect(screen.getByText("/repos/api/fix").tagName).toBe("CODE");
   expect(screen.getByText("docs").tagName).toBe("CODE");
@@ -95,6 +110,7 @@ it("sets the paths, the branch and the commands of a detail as code", () => {
 it("says each step's state in words, not only by its mark", () => {
   render(
     <RestoreProgress
+      onCheckout={false}
       variant="task"
       base={null}
       steps={STEPS.map((step) =>
@@ -122,6 +138,7 @@ it("says each step's state in words, not only by its mark", () => {
 it("shows the log under the launch step while it runs, and the actions below the steps", () => {
   render(
     <RestoreProgress
+      onCheckout={false}
       variant="task"
       base={null}
       steps={STEPS}
@@ -141,6 +158,7 @@ it("shows the log under the launch step while it runs, and the actions below the
 it("leaves the log out when launch is not the step under way", () => {
   render(
     <RestoreProgress
+      onCheckout={false}
       variant="task"
       base={null}
       steps={STEPS.map((step) =>
@@ -155,7 +173,14 @@ it("leaves the log out when launch is not the step under way", () => {
 });
 
 it("says the worktree is restored at the same path", () => {
-  render(<RestoreProgress variant="worktree" base="main" steps={STEPS} />);
+  render(
+    <RestoreProgress
+      onCheckout={false}
+      variant="worktree"
+      base="main"
+      steps={STEPS}
+    />,
+  );
 
   const status = screen.getByRole("status", { name: "Restoring" });
   expect(within(status).getByText("Restoring the worktree")).toBeVisible();
@@ -167,7 +192,14 @@ it("says the worktree is restored at the same path", () => {
 });
 
 it("says a new worktree starts from the base, at the same path", () => {
-  render(<RestoreProgress variant="new-worktree" base="main" steps={STEPS} />);
+  render(
+    <RestoreProgress
+      onCheckout={false}
+      variant="new-worktree"
+      base="main"
+      steps={STEPS}
+    />,
+  );
 
   const status = screen.getByRole("status", { name: "Restoring" });
   expect(within(status).getByText("Starting from main")).toBeVisible();
@@ -179,7 +211,14 @@ it("says a new worktree starts from the base, at the same path", () => {
 });
 
 it("says a new worktree starts from HEAD when the repository has no base", () => {
-  render(<RestoreProgress variant="new-worktree" base={null} steps={STEPS} />);
+  render(
+    <RestoreProgress
+      onCheckout={false}
+      variant="new-worktree"
+      base={null}
+      steps={STEPS}
+    />,
+  );
 
   expect(screen.getByText("Starting from HEAD")).toBeVisible();
 });

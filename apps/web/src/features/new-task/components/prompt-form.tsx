@@ -1,0 +1,193 @@
+import type { Effort } from "@repo/sdk";
+import { useEffect, useId, useRef, useState } from "react";
+
+import { useClaudeModels } from "~/api/claude-code.queries";
+import { useSavePreference } from "~/api/preference.mutations";
+import { useSkills } from "~/api/skill.queries";
+import { ErrorLine } from "~/components/error-line";
+import { ShortcutHint } from "~/components/shortcut-hint";
+import { Button } from "~/components/ui/button";
+import { PaneHeader } from "~/features/new-task/components/flow-pane-header";
+import {
+  type BackToList,
+  FillHeader,
+} from "~/features/new-task/components/launch-breadcrumb";
+import { LaunchPane } from "~/features/new-task/components/launch-frame";
+import { NewTaskNote } from "~/features/new-task/components/new-task-note";
+import { PreferenceMenus } from "~/features/new-task/components/preference-menus";
+import { PromptField } from "~/features/new-task/components/prompt-field";
+import { RepositoryMenu } from "~/features/new-task/components/repository-menu";
+import { useAddRepository } from "~/features/new-task/hooks/use-add-repository";
+import { useChooseRepo } from "~/features/new-task/hooks/use-choose-repo";
+import { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
+import {
+  isTooLong,
+  placeholderOf,
+  PREFERENCES_LOAD,
+  PROMPT_PLACEHOLDER,
+  retryOf,
+} from "~/features/new-task/lib/composer";
+import {
+  localDraftOf,
+  mayStartAFlow,
+} from "~/features/new-task/lib/skill-tokens";
+import { useDraft, useDraftActions } from "~/features/new-task/stores/draft";
+import { useConfirm } from "~/hooks/use-confirm";
+import { startChoiceOf, withEffort } from "~/lib/choices";
+import { pathOfFile } from "~/lib/dropped-file";
+import { MESSAGES } from "~/lib/messages";
+import { newTaskOf } from "~/lib/new-task";
+import { NO_FLOW_NAME, PLAIN_SESSION } from "~/lib/new-task-search";
+import { notify, notifySaveRefused } from "~/lib/notify";
+import type { NewTask } from "~/lib/task-cache";
+
+export type ChosenEffort = {
+  effort: Effort | null;
+  onEffort: (effort: Effort) => void;
+};
+
+type PromptFormProps = {
+  back: BackToList;
+  chosenEffort: ChosenEffort;
+  onLaunch: (start: NewTask, startsFlow: boolean) => void;
+};
+
+export function PromptForm({
+  back,
+  chosenEffort: { effort, onEffort },
+  onLaunch,
+}: PromptFormProps) {
+  const prompt = useDraft();
+  const draft = useDraftActions();
+  const field = useRef<HTMLTextAreaElement>(null);
+  const errorId = useId();
+  const [tried, setTried] = useState(false);
+  const missing = tried && prompt.trim() === "";
+  const { repos, preferences, lastRepo, repo, flows } = useTaskRepo();
+  const models = useClaudeModels();
+  const chooseRepo = useChooseRepo();
+  const addRepository = useAddRepository(chooseRepo);
+  const choose = useSavePreference(notifySaveRefused);
+  const skills = useSkills(repo?.id ?? null);
+  const tooLong = isTooLong(prompt);
+  const choice = startChoiceOf(
+    withEffort(preferences.data, effort),
+    models.data,
+  );
+  useEffect(() => {
+    field.current?.focus();
+  }, []);
+
+  const launch = (): void => {
+    if (
+      prompt.trim() === "" ||
+      tooLong ||
+      repo === null ||
+      choice?.offered !== true
+    ) {
+      setTried(true);
+      field.current?.focus();
+      return;
+    }
+    setTried(false);
+    onLaunch(
+      newTaskOf(
+        { prompt, inputs: null, from: "base" },
+        { repo, choice, orgId: preferences.data?.currentOrganisation ?? null },
+      ),
+      mayStartAFlow(prompt, flows),
+    );
+  };
+  useConfirm(launch, true);
+
+  return (
+    <>
+      <LaunchPane
+        label="Your prompt"
+        header={<FillHeader title="Your prompt" back={back} />}
+        footer={
+          <>
+            <div className="-ml-2 min-w-0">
+              <RepositoryMenu
+                repos={repos}
+                lastRepo={lastRepo}
+                chosen={repo?.id ?? null}
+                onChoose={chooseRepo}
+                onAdd={addRepository}
+              />
+            </div>
+            <Button size="sm" onClick={launch}>
+              Launch
+              <ShortcutHint
+                id="confirm"
+                tone="on-primary"
+                className="ml-0.5 hidden @2xl/launch:inline-flex"
+              />
+            </Button>
+          </>
+        }
+      >
+        <div className="flex h-full flex-col">
+          <div className="min-h-0 flex-1">
+            <PromptField
+              ref={field}
+              size="fill"
+              errorId={missing ? errorId : null}
+              value={prompt}
+              onChange={draft.change}
+              skills={skills.skills}
+              flows={flows.flows}
+              onListOpen={() => {
+                skills.reread();
+                flows.reread();
+              }}
+              pathOfFile={pathOfFile}
+              onNoPath={() => {
+                notify("DROP.NO_PATH");
+              }}
+              placeholder={PROMPT_PLACEHOLDER}
+            />
+          </div>
+          {missing && (
+            <div className="px-4 pb-3">
+              <ErrorLine
+                id={errorId}
+                text={MESSAGES["FLOW_FORM.PROMPT_MISSING"].text}
+              />
+            </div>
+          )}
+        </div>
+      </LaunchPane>
+      <LaunchPane
+        label="Settings of the session"
+        header={
+          <PaneHeader description={PLAIN_SESSION}>
+            <p className="text-section-title">{NO_FLOW_NAME}</p>
+          </PaneHeader>
+        }
+        footer={
+          <NewTaskNote
+            notOffered={choice?.offered === false}
+            tooLong={tooLong}
+            firstName={repo?.firstName ?? null}
+            localDraftName={localDraftOf(prompt, flows.flows)}
+          />
+        }
+      >
+        <div className="flex flex-col divide-y px-4 py-1">
+          <PreferenceMenus
+            layout="rows"
+            preferences={preferences.data ?? null}
+            effort={effort}
+            onEffort={onEffort}
+            models={models.data?.models}
+            placeholder={placeholderOf(preferences, PREFERENCES_LOAD)}
+            extras={retryOf(preferences, PREFERENCES_LOAD.failed)}
+            modelExtras={retryOf(models, "MODELS.NOT_LOADED")}
+            onChoose={choose}
+          />
+        </div>
+      </LaunchPane>
+    </>
+  );
+}

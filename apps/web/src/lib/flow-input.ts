@@ -5,7 +5,7 @@ export type InputNeed =
   | { kind: "optional" }
   | { kind: "default"; value: string };
 
-const NEED_LABELS = {
+export const NEED_LABELS = {
   required: "required",
   optional: "optional",
 } as const satisfies Record<Exclude<InputNeed["kind"], "default">, string>;

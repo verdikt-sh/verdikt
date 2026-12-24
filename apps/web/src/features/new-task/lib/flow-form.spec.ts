@@ -6,7 +6,7 @@ import {
   filledOf,
   initialValuesOf,
   labelOf,
-  missingOf,
+  unmetOf,
   refusedOf,
   toggled,
 } from "~/features/new-task/lib/flow-form";
@@ -119,7 +119,7 @@ describe("initialValuesOf", () => {
   });
 });
 
-describe("missingOf", () => {
+describe("unmetOf", () => {
   const inputs = [
     input({ name: "goal", required: true }),
     input({ name: "base", required: true, default: "origin/main" }),
@@ -129,16 +129,35 @@ describe("missingOf", () => {
 
   it("names each required input left empty whose default is empty too", () => {
     expect(
-      missingOf({ token: "/ship", inputs }, { goal: " ", base: "", issue: "" }),
+      unmetOf({ token: "/ship", inputs }, { goal: " ", base: "", issue: "" }),
     ).toEqual({ goal: "/ship needs its goal.", note: "/ship needs its note." });
   });
 
   it("names nothing once the required inputs are filled", () => {
     expect(
-      missingOf(
+      unmetOf(
         { token: "/ship", inputs },
         { goal: "Ship it", base: "", note: "Soon" },
       ),
+    ).toEqual({});
+  });
+});
+
+describe("unmetOf, for a web address", () => {
+  const link = input({ name: "link", types: ["url"] });
+
+  it.each(["not a url", "ftp://example.com", "https://"])(
+    "refuses %j",
+    (value) => {
+      expect(
+        unmetOf({ token: "/ship", inputs: [link] }, { link: value }),
+      ).toEqual({ link: "A web address, such as https://example.com." });
+    },
+  );
+
+  it.each(["", "https://example.com/a?b=c"])("takes %j", (value) => {
+    expect(
+      unmetOf({ token: "/ship", inputs: [link] }, { link: value }),
     ).toEqual({});
   });
 });

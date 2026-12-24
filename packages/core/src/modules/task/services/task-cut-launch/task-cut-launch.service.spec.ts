@@ -34,6 +34,7 @@ describe("TaskCutLaunchService", () => {
     ]);
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
       { name: "ship", text: "steps:\n  - skill: research\n" },
+      { name: "tidy", text: "task: false\nsteps:\n  - skill: research\n" },
     ]);
   });
 
@@ -85,6 +86,15 @@ describe("TaskCutLaunchService", () => {
 
   it("leaves no run and no session of a flow cut before its task was kept", async () => {
     await cutBeforeTheTaskIsKept("/ship the login");
+    await expect(left()).resolves.toEqual({ runs: 1, sessions: 1 });
+
+    await reopened();
+
+    await expect(left()).resolves.toEqual({ runs: 0, sessions: 0 });
+  });
+
+  it("leaves no run and no session of a flow that runs in the checkout, cut before its task was kept", async () => {
+    await cutBeforeTheTaskIsKept("/tidy the readme");
     await expect(left()).resolves.toEqual({ runs: 1, sessions: 1 });
 
     await reopened();

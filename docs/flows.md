@@ -28,6 +28,20 @@ Keep one file per name: when both `<name>.yaml` and `<name>.yml` exist, the flow
 
 The flow is marked **New** in the list until its first launch. **Discard** deletes what was written and keeps the task.
 
+### Run in your checkout, with no worktree
+
+Each task a flow starts gets a worktree and a branch of its own. A flow that says `task: false`, at its top level, runs in your checkout of the repository instead, on the branch it is on:
+
+```yaml
+description: Tidy the changelog.
+task: false # no worktree and no branch: the steps work on your own files
+
+steps:
+  - skill: tidy-changelog
+```
+
+Its launch is a task like any other in the sidebar, with an icon that tells it works in your checkout, and the New task form and the flow's page say it too. Verdikt runs no `launch` nor `teardown` script for it, writes no task folder, and archiving or restoring the task leaves the folder as it is. A step with [variants](#choose-a-variant) or [lanes](#lanes-in-their-own-worktree) needs a worktree, and fails in such a flow. Started in a task that already exists, or called by a `flow:` step, the flow runs where that task works.
+
 ## Example
 
 ```yaml
@@ -183,6 +197,10 @@ The types are `prompt`, `text`, `number` (with `min:` and `max:`, which the New 
 
 A value holds 100,000 characters at most. The text after `/<name>` fills the first input; the others take their default. A required input with no value, or a value of none of its types, refuses the start with its reason, `/ship needs its issue: type it after /ship.`, and keeps your prompt. The task is titled `/<name>` and the first input's value, `/ship https://github.com/acme/api/issues/482`, or `/<name>` alone when that input is secret.
 
+### The text of the flow, in the form
+
+A flow with no `inputs:` still needs the text its steps work on when one of them takes it: a skill step with no `args`, or whose `args` holds `$ARGUMENTS`, a `workflow:` step whose `args` holds it, or a `flow:` step that gives its flow no text. The New task form then asks **What should it work on?** and names those steps, and starts nothing without an answer. A project flow no step of which takes that text, and that has no input, asks for nothing and starts from the list; a personal or organisation one still asks for its repository.
+
 ### The title of the task
 
 `title:`, at the top level of the flow, titles the task that starts on it:
@@ -199,7 +217,7 @@ In a step's `args`, `${{ inputs.<name> }}` stands for an input's value, `${{ inp
 
 ### Suggest
 
-An input with `suggest: ./<path>` names a script that offers values while you type it. The script gets one JSON object on stdin, `{"query": "<what you typed>", "flow": "<name>", "input": "<name>"}`, and prints a JSON list on stdout, `[{"value": "NW-482", "label": "NW-482 Rate limits", "url": "https://…"}]`; `label` defaults to the value, and a `url` other than `https:` is dropped. Verdikt keeps 50 values, gives the script 5 seconds and 1 MB of output, and runs one at a time per input: a newer query stops the one before. It runs in the repo's main checkout, only when the file there is the version at the base commit and you trusted that version, as for a step script; a personal script is yours and runs at once. The values only help: you may type any other one, unless the input sets `strict: true`.
+An input with `suggest: ./<path>` names a script that offers values while you type it. The script gets one JSON object on stdin, `{"query": "<what you typed>", "flow": "<name>", "input": "<name>"}`, and prints a JSON list on stdout, `[{"value": "NW-482", "label": "NW-482 Rate limits", "url": "https://…"}]`; `label` defaults to the value, and a `url` other than `https:` is dropped. Verdikt keeps 50 values, gives the script 5 seconds and 1 MB of output, and runs one at a time per input: a newer query stops the one before. It runs in the repo's main checkout, only when the file there is the version at the base commit and you trusted that version, as for a step script: [the question at Start](#the-question-at-start) asks about it with the scripts of the steps, so one answer covers the flow, and until then the form says that values come once you approve its scripts; a personal script is yours and runs at once. The values only help: you may type any other one, unless the input sets `strict: true`.
 
 ## Step ids
 
@@ -309,7 +327,7 @@ The script gets one JSON object on stdin, `{"value": "<the output's value>"}`, r
 
 ### The question at Start
 
-Before a flow starts, Verdikt asks once, in one dialog, about everything it would refuse later: each project or organisation script you have not trusted yet, with its content, or with its diff when a version you trusted changed, and each command of the flow's `requires:` it cannot find on the `PATH` of your login shell, and each secret its script steps name that it cannot find. For a local MCP server, it asks once about its command and the content of each file of the repo its command or args name, such as `./tools/issues.mjs`, and asks again, with the diff, once one of them changes; a file it cannot show, such as a symbolic link or a bundle over 256 KiB, is listed under `not shown:` with its SHA-256, so its changes are asked about too, and one it cannot read refuses the start. An environment file (`--env-file`, `.env*`, `*.env`) is named, never shown, and its changes are not asked about. The files those import are not followed, nor is a data file given as `--option=path`: write `--storage=./memory.json`, not `--storage ./memory.json`, for a file the server writes itself, or each step asks about it again. When a step starts, its servers are checked again in the task's worktree: if one runs something you have not approved, the session does not start and offers **Review and start**, which shows it and starts the step once you trust it. A step the run has gone on from opens again without that server. **Trust and start** trusts the listed versions and starts the flow; **Cancel** keeps your prompt and starts nothing. While a command or a secret is missing, the dialog offers only Cancel: install the command, or add the secret in Settings › Secrets, then start the flow again. A personal script is never asked about.
+Before a flow starts, Verdikt asks once, in one dialog, about everything it would refuse later: each project or organisation script you have not trusted yet, the `suggest:` scripts of its inputs included, with its content, or with its diff when a version you trusted changed, and each command of the flow's `requires:` it cannot find on the `PATH` of your login shell, and each secret its script steps name that it cannot find. For a local MCP server, it asks once about its command and the content of each file of the repo its command or args name, such as `./tools/issues.mjs`, and asks again, with the diff, once one of them changes; a file it cannot show, such as a symbolic link or a bundle over 256 KiB, is listed under `not shown:` with its SHA-256, so its changes are asked about too, and one it cannot read refuses the start. An environment file (`--env-file`, `.env*`, `*.env`) is named, never shown, and its changes are not asked about. The files those import are not followed, nor is a data file given as `--option=path`: write `--storage=./memory.json`, not `--storage ./memory.json`, for a file the server writes itself, or each step asks about it again. When a step starts, its servers are checked again in the task's worktree: if one runs something you have not approved, the session does not start and offers **Review and start**, which shows it and starts the step once you trust it. A step the run has gone on from opens again without that server. **Trust and start** trusts the listed versions and starts the flow; **Cancel** keeps your prompt and starts nothing. A missing secret is typed in the dialog, masked: **Save and start**, or **Save, trust and start** when there are scripts to trust too, keeps it on this device for every flow and starts the flow. While a command is missing, the dialog offers only Cancel: install the command, then start the flow again. It is the same when Verdikt cannot read the secrets it keeps: the dialog sends you to Settings › Secrets, to set that right before you start the flow again. **Run again** and the test of a step ask the same way, then go on by themselves. A personal script is never asked about.
 
 ## One step for each item
 

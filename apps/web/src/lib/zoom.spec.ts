@@ -4,9 +4,11 @@ import {
   fit,
   KEY_IN,
   KEY_OUT,
+  opening,
   pan,
   PAN_STEP,
   wheelFactor,
+  wheelPan,
   zoomAt,
 } from "~/lib/zoom";
 
@@ -118,4 +120,33 @@ it("zooms faster on a pinch than on a wheel", () => {
   expect(wheelFactor({ deltaY: -10, ctrlKey: true })).toBeGreaterThan(
     wheelFactor({ deltaY: -10, ctrlKey: false }),
   );
+});
+
+it("opens a drawing too big to read at a readable size, on where it starts", () => {
+  const view = opening(
+    { width: 600, height: 300 },
+    {
+      width: 400,
+      height: 2000,
+      readable: 0.85,
+      start: { x: 200, y: 10 },
+    },
+  );
+
+  expect(view.k).toBe(0.85);
+  expect(view.x).toBeCloseTo((600 - 400 * 0.85) / 2, 6);
+  expect(view.y).toBeCloseTo(34 - 8.5, 6);
+});
+
+it("opens a drawing that fits at a readable size as a whole", () => {
+  const canvas = { width: 600, height: 300 };
+  const drawing = { width: 300, height: 100, largest: 1 };
+
+  expect(
+    opening(canvas, { ...drawing, readable: 0.85, start: { x: 0, y: 0 } }),
+  ).toEqual(fit(canvas, drawing));
+});
+
+it("moves a view against the wheel", () => {
+  expect(wheelPan({ deltaX: 10, deltaY: -20 })).toEqual({ x: -10, y: 20 });
 });

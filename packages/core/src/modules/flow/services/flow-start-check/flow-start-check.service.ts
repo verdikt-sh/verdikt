@@ -15,6 +15,7 @@ import {
 } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type {
   FlowLaunch,
+  FrozenScript,
   SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
@@ -73,6 +74,17 @@ export interface StartCheck {
 
 export interface StartTrustInput {
   launch: FlowLaunch;
+  questions: readonly StartQuestion[];
+}
+
+export interface ScriptCheckInput {
+  flow: string;
+  script: FrozenScript;
+  secrets: string[];
+}
+
+export interface ScriptTrustInput {
+  script: FrozenScript;
   questions: readonly StartQuestion[];
 }
 
@@ -142,6 +154,29 @@ export class FlowStartCheckService {
 
   public trust({ launch, questions }: StartTrustInput): Promise<number> {
     return this.approve(this.askedOf(launch), questions);
+  }
+
+  public async prepareScript({
+    flow,
+    script,
+    secrets,
+  }: ScriptCheckInput): Promise<StartCheck> {
+    const [questions, found] = await Promise.all([
+      this.questionsOf(this.asked.unique([script])),
+      this.flowSecrets.lookup({ flow, names: secrets }),
+    ]);
+    return {
+      flow,
+      refused: null,
+      missing: [],
+      questions,
+      secrets: found,
+      signIns: [],
+    };
+  }
+
+  public trustScript({ script, questions }: ScriptTrustInput): Promise<number> {
+    return this.approve(this.asked.unique([script]), questions);
   }
 
   public async questionsOf(
@@ -244,6 +279,7 @@ export class FlowStartCheckService {
     return this.asked.unique([
       ...this.asked.scriptsOf(launch.flow.steps),
       ...launch.serverScripts,
+      ...launch.suggestScripts,
     ]);
   }
 

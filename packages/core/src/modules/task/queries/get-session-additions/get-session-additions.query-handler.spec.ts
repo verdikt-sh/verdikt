@@ -92,4 +92,20 @@ describe("GetSessionAdditionsQuery", () => {
       ].join("\n"),
     );
   });
+
+  it.each(["flow-change", "flow-new"] as const)(
+    "tells the agent of a %s session about task: false, to write only when the user asks for it",
+    async (id) => {
+      const addition = await additionOf(id);
+
+      expect(addition?.parts[0]?.text).toContain(
+        [
+          "Each task a flow starts gets a worktree and a branch of its own. The",
+          "key task: false, at the top level, runs the flow in the user's",
+          "checkout instead, with no worktree and no branch. Write it only when",
+          "the user asks for it.",
+        ].join("\n"),
+      );
+    },
+  );
 });

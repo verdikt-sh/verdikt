@@ -1,6 +1,6 @@
 import type { PrepareFlowInput, StartCheck, StepTarget } from "@repo/sdk";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import {
   useFlowSignInSettled,
@@ -8,13 +8,11 @@ import {
   useSignInFlowServer,
   useTrustFlowScripts,
 } from "~/api/flow.mutations";
-import {
-  FlowScriptsTrustDialog,
-  startsWithQuestion,
-} from "~/components/flow-scripts-trust-dialog";
+import { FlowScriptsTrustDialog } from "~/components/flow-scripts-trust-dialog";
 import type { MessageCode } from "~/lib/messages";
 import { notify, notifyFailure } from "~/lib/notify";
 import { openOutside } from "~/lib/open-outside";
+import { startsWithQuestion, unsignedServersOf } from "~/lib/start-check";
 
 type SessionArrival = {
   at: { taskId: string; sessionId: string };
@@ -31,11 +29,6 @@ type Arrive = {
   dialog: ReactNode;
 };
 
-function failed({ refused }: SessionArrival, error: unknown): void {
-  refused.restore();
-  notifyFailure(error, refused.code);
-}
-
 export function useSessionArrival(): Arrive {
   const navigate = useNavigate();
   const router = useRouter();
@@ -48,9 +41,25 @@ export function useSessionArrival(): Arrive {
   const [starting, setStarting] = useState(false);
   const shown = useRef<Asked | null>(null);
   const underWay = useRef<SessionArrival | null>(null);
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+      shown.current?.arrival.refused.restore();
+      shown.current = null;
+    };
+  }, []);
   const setAsked = (next: Asked | null): void => {
     shown.current = next;
     setAskedState(next);
+  };
+
+  const failed = ({ refused }: SessionArrival, error: unknown): void => {
+    refused.restore();
+    if (!left.current) {
+      notifyFailure(error, refused.code);
+    }
   };
 
   const over = (arrival: SessionArrival): void => {
@@ -84,9 +93,19 @@ export function useSessionArrival(): Arrive {
     });
   };
 
-  const sendThenOpen = async ({ at, send }: SessionArrival): Promise<void> => {
-    const { flowStep } = await send();
-    await openLanding({ at, flowStep, replace: false });
+  const sendThenOpen = async ({
+    at,
+    send,
+    refused,
+  }: SessionArrival): Promise<void> => {
+    const sent = await send().catch((error: unknown) => {
+      refused.restore();
+      notifyFailure(error, refused.code);
+      return null;
+    });
+    if (sent !== null) {
+      await openLanding({ at, flowStep: sent.flowStep, replace: false });
+    }
   };
 
   const openThenSend = ({ at, send, refused }: SessionArrival): void => {
@@ -119,6 +138,10 @@ export function useSessionArrival(): Arrive {
     flow: PrepareFlowInput,
   ): Promise<void> => {
     const check = await prepare.mutateAsync(flow);
+    if (left.current) {
+      arrival.refused.restore();
+      return;
+    }
     if (startsWithQuestion(check)) {
       setAsked({ check, arrival });
       return;
@@ -150,8 +173,16 @@ export function useSessionArrival(): Arrive {
     if (arrival.flow === null) {
       return;
     }
-    await trust.mutateAsync({ ...arrival.flow, questions: check.questions });
-    await sendThenOpen(arrival);
+    if (check.questions.length > 0) {
+      await trust.mutateAsync({ ...arrival.flow, questions: check.questions });
+    }
+    if (left.current) {
+      arrival.refused.restore();
+      return;
+    }
+    await (unsignedServersOf(check).length > 0
+      ? flowArrival(arrival, arrival.flow)
+      : sendThenOpen(arrival));
   };
 
   const signedIn = async (
@@ -163,6 +194,9 @@ export function useSessionArrival(): Arrive {
     }
     const at = { ...arrival.flow, server };
     const start = await signIn.mutateAsync(at);
+    if (shown.current?.arrival !== arrival) {
+      return;
+    }
     if (start.state === "unavailable") {
       notify("FLOW_START.SIGN_IN_UNAVAILABLE");
       return;
@@ -209,15 +243,14 @@ export function useSessionArrival(): Arrive {
           onCancel={() => {
             dropped(asked);
           }}
-          onAddSecret={() => {
-            dropped(asked);
-          }}
           signingIn={signingIn}
           onSignIn={(server) => {
             setSigningIn(server);
             signedIn(asked, server)
               .catch((error: unknown) => {
-                notifyFailure(error, "FLOW_START.SIGN_IN_NOT_OPENED");
+                if (!left.current) {
+                  notifyFailure(error, "FLOW_START.SIGN_IN_NOT_OPENED");
+                }
               })
               .finally(() => {
                 setSigningIn(null);

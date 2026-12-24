@@ -1,6 +1,6 @@
 import type { ClaudeModel, FlowDetail } from "@repo/sdk";
-import { useParams } from "@tanstack/react-router";
-import { Fragment } from "react";
+import { useNavigate, useParams } from "@tanstack/react-router";
+import { Fragment, useState } from "react";
 
 import { useClaudeModels } from "~/api/claude-code.queries";
 import { useFlow } from "~/api/flow.queries";
@@ -18,6 +18,7 @@ import { LocalChangesCard } from "~/features/flows/components/local-changes";
 import { StepCard } from "~/features/flows/components/step-card";
 import { StepTestPanel } from "~/features/flows/components/step-test";
 import { StepTransition } from "~/features/flows/components/step-transition";
+import { useClose } from "~/hooks/use-close";
 import { MESSAGES } from "~/lib/messages";
 
 type FlowStepsProps = {
@@ -26,6 +27,10 @@ type FlowStepsProps = {
 };
 
 function FlowSteps({ flow, models }: FlowStepsProps) {
+  const [testing, setTesting] = useState<string | null>(null);
+  const close = (): void => {
+    setTesting(null);
+  };
   return (
     <PageSection title="Steps">
       <ol aria-label="Steps" className="flex flex-col">
@@ -33,16 +38,22 @@ function FlowSteps({ flow, models }: FlowStepsProps) {
           <Fragment key={`${String(index)}-${step.skill}`}>
             <li>
               <StepCard
-                flowId={flow.id}
+                test={{
+                  open: testing === step.id,
+                  onToggle: () => {
+                    setTesting((open) => (open === step.id ? null : step.id));
+                  },
+                }}
                 index={index}
                 step={step}
                 defaults={flow.defaults}
                 models={models}
               />
-              {step.kind === "script" && (
+              {step.kind === "script" && testing === step.id && (
                 <StepTestPanel
                   flowId={flow.id}
                   stepId={step.id}
+                  onClose={close}
                   className="mt-2"
                 />
               )}
@@ -84,6 +95,10 @@ export function FlowDetailContainer() {
     select: (params) => params.flowId,
   });
   const { flow, loading, failed } = useFlow(flowId);
+  const navigate = useNavigate();
+  useClose(() => {
+    void navigate({ to: "/flows" });
+  });
   return (
     <main
       aria-label="Flow"

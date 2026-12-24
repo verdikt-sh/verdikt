@@ -21,7 +21,7 @@ import {
 } from "~/components/ui/dialog";
 import { LinkBox } from "~/features/settings/components/link-box";
 import { useIssuedLink } from "~/features/settings/hooks/use-issued-link";
-import { useConfirm } from "~/hooks/use-confirm";
+import { useConfirmDialog } from "~/hooks/use-confirm";
 import { theirDevicesAre } from "~/lib/device-count";
 import { type MessageValues, messageOf } from "~/lib/messages";
 import { notifyFailure } from "~/lib/notify";
@@ -79,7 +79,7 @@ export function ResetPasswordDialog({
       },
     );
   };
-  useConfirm(confirm, ready);
+  useConfirmDialog(confirm, ready);
 
   return (
     <Dialog

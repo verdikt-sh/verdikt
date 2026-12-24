@@ -17,6 +17,7 @@ const TASK: ArchivedTask = {
   repoName: "platform",
   sessionCount: 2,
   documentCount: 4,
+  onCheckout: false,
   archivedAt: "2026-11-12T12:00:00.000Z",
 };
 
@@ -126,6 +127,27 @@ describe("ArchivedRow", () => {
     expect(row).toHaveTextContent("Conversation kept");
     expect(screen.getByText("Rate", { selector: "mark" })).toBeInTheDocument();
     expect(screen.getByTitle("Archived")).toHaveTextContent("1mo");
+  });
+
+  it("says a task of the checkout goes back to it, with nothing said of a worktree", async () => {
+    show(
+      <ArchivedRow
+        restore={RESTORE}
+        row={{
+          kind: "task",
+          task: { ...TASK, onCheckout: true },
+          nameMarks: [],
+        }}
+      />,
+    );
+
+    act(() => {
+      screen.getByRole("button", { name: "Restore" }).focus();
+    });
+
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      /^Go back to your checkout and resume$/,
+    );
   });
 
   it("restores a task from its Restore button, which says what it does", async () => {

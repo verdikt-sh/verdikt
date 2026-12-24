@@ -17,7 +17,7 @@ import type {
   TrustFlowInput,
   TrustRunAgainInput,
   TrustStepInput,
-  TrustSuggestInput,
+  TrustStepTestInput,
 } from "@repo/sdk";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -70,9 +70,27 @@ export function useFlowSignInSettled() {
 }
 
 export function useTrustFlowScripts() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationKey: orpc.flow.trust.mutationKey(),
     mutationFn: (input: TrustFlowInput) => orpc.flow.trust.call(input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: orpc.flow.suggest.key() });
+    },
+  });
+}
+
+export function useTrustStepTest() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: orpc.flow.trustStepTest.mutationKey(),
+    mutationFn: (input: TrustStepTestInput) =>
+      orpc.flow.trustStepTest.call(input),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: orpc.flow.prepareStepTest.key(),
+      });
+    },
   });
 }
 
@@ -117,20 +135,6 @@ export function useSignInSettledAgain() {
     mutationKey: orpc.mcpServer.signInSettledAgain.mutationKey(),
     mutationFn: (input: SignInServerAgainInput) =>
       orpc.mcpServer.signInSettledAgain.call(input),
-  });
-}
-
-export function useTrustSuggest() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationKey: orpc.flow.trustSuggest.mutationKey(),
-    mutationFn: (input: TrustSuggestInput) =>
-      orpc.flow.trustSuggest.call(input),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: orpc.flow.suggest.key(),
-      });
-    },
   });
 }
 

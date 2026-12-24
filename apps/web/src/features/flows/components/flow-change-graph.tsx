@@ -64,6 +64,7 @@ function StepChangePanel({
   flowId: string;
   step: ChangedStep;
 }) {
+  const [testing, setTesting] = useState(false);
   const testable = step.kind === "script" && step.change !== "removed";
   const hasLines = step.diff.added > 0 || step.diff.removed > 0;
   return (
@@ -74,7 +75,15 @@ function StepChangePanel({
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
           <p className="truncate font-mono text-item">{step.id}</p>
-          {testable && <StepTestButton flowId={flowId} stepId={step.id} />}
+          {testable && (
+            <StepTestButton
+              stepId={step.id}
+              open={testing}
+              onToggle={() => {
+                setTesting(!testing);
+              }}
+            />
+          )}
         </div>
         <p className="text-detail-muted">{STEP_KINDS[step.kind]}</p>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -99,7 +108,15 @@ function StepChangePanel({
           <p className="text-note-muted">Its lines are the same.</p>
         )}
       </div>
-      {testable && <StepTestPanel flowId={flowId} stepId={step.id} />}
+      {testable && testing && (
+        <StepTestPanel
+          flowId={flowId}
+          stepId={step.id}
+          onClose={() => {
+            setTesting(false);
+          }}
+        />
+      )}
     </section>
   );
 }
@@ -192,7 +209,9 @@ export function FlowChangeGraph({
               })}
             </FlowGraphFrame>
           </div>
-          {picked !== null && <StepChangePanel flowId={flowId} step={picked} />}
+          {picked !== null && (
+            <StepChangePanel key={picked.id} flowId={flowId} step={picked} />
+          )}
         </div>
       )}
     </div>

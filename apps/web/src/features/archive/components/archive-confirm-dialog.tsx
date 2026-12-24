@@ -12,7 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog";
-import { useConfirm } from "~/hooks/use-confirm";
+import { useConfirmDialog } from "~/hooks/use-confirm";
 import { formatCount } from "~/lib/format";
 import { LANES_LOST } from "~/lib/lanes";
 
@@ -148,7 +148,7 @@ export function ArchiveConfirmDialog({
       ? document.activeElement
       : null,
   );
-  useConfirm(onConfirm, true);
+  useConfirmDialog(onConfirm, true);
 
   return (
     <Dialog

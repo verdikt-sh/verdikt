@@ -135,9 +135,11 @@ export class StoredTaskListService implements TaskListPort {
       this.tasks.findAll(),
       this.sessions.archived(),
     ]);
-    const counts = await this.sessions.countsFor(
-      archived.map((task) => task.id),
-    );
+    const archivedIds = archived.map((task) => task.id);
+    const [counts, worktrees] = await Promise.all([
+      this.sessions.countsFor(archivedIds),
+      this.worktrees.forTasks(archivedIds),
+    ]);
     const liveById = new Map(live.map((task) => [task.id, task]));
     return {
       tasks: archived.flatMap((task) =>
@@ -150,6 +152,7 @@ export class StoredTaskListService implements TaskListPort {
                 repoName: task.repoName,
                 sessionCount: counts.get(task.id) ?? 0,
                 documentCount: task.archivedDocuments,
+                onCheckout: worktrees.get(task.id)?.kind === "checkout",
                 archivedAt: task.archivedAt,
               },
             ],

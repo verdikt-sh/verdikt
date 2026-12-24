@@ -70,10 +70,11 @@ import { effortSchema } from "./preference.contract.js";
 import {
   flowSuggestedSchema,
   scriptDiffSchema,
+  stepTestFromSchema,
+  stepTestInputValueSchema,
+  stepTestTargetSchema,
   suggestInputSchema,
-  suggestTrustedSchema,
   taskOutputSchema,
-  trustSuggestInputSchema,
 } from "./script.contract.js";
 
 export const flowLevelSchema = z.enum(["organisation", "project", "personal"]);
@@ -86,6 +87,42 @@ export const flowPermissionSchema = z.enum([
   "full-access",
 ]);
 
+export const inputTypeSchema = z.enum([
+  "prompt",
+  "text",
+  "number",
+  "choice",
+  "path",
+  "member",
+  "model",
+  "date",
+  "url",
+  "list",
+  "switch",
+  "file",
+  "branch",
+]);
+
+export const flowInputSchema = z.strictObject({
+  name: z.string(),
+  types: z.array(inputTypeSchema),
+  required: z.boolean(),
+  default: z.string().nullable(),
+  label: z.string().nullable(),
+  description: z.string().nullable(),
+  options: z.array(z.string()),
+  many: z.boolean(),
+  min: z.number().nullable(),
+  max: z.number().nullable(),
+  suggests: z.boolean(),
+  strict: z.boolean(),
+  secret: z.boolean(),
+  items: z.array(listedItemSchema).nullable(),
+  budget: budgetSchema.nullable(),
+});
+
+export const launchAskSchema = z.enum(["inputs", "text", "nothing"]);
+
 export const listFlowsInputSchema = z.object({ repoId: z.uuid() });
 
 export const flowSummarySchema = z.strictObject({
@@ -96,6 +133,9 @@ export const flowSummarySchema = z.strictObject({
   level: flowLevelSchema,
   repoPath: z.string().nullable(),
   stepCount: z.number().int().nonnegative(),
+  launchAsk: launchAskSchema,
+  inputs: z.array(flowInputSchema),
+  onCheckout: z.boolean(),
   launchable: z.boolean(),
   problem: z.string().nullable(),
   local: localCopySchema.nullable(),
@@ -240,47 +280,12 @@ export const flowDefaultsSchema = z.strictObject({
   permissions: flowPermissionSchema.nullable(),
 });
 
-export const inputTypeSchema = z.enum([
-  "prompt",
-  "text",
-  "number",
-  "choice",
-  "path",
-  "member",
-  "model",
-  "date",
-  "url",
-  "list",
-  "switch",
-  "file",
-  "branch",
-]);
-
-export const flowInputSchema = z.strictObject({
-  name: z.string(),
-  types: z.array(inputTypeSchema),
-  required: z.boolean(),
-  default: z.string().nullable(),
-  label: z.string().nullable(),
-  description: z.string().nullable(),
-  options: z.array(z.string()),
-  many: z.boolean(),
-  min: z.number().nullable(),
-  max: z.number().nullable(),
-  suggests: z.boolean(),
-  strict: z.boolean(),
-  secret: z.boolean(),
-  items: z.array(listedItemSchema).nullable(),
-  budget: budgetSchema.nullable(),
-});
-
 export const flowDetailSchema = flowSummarySchema.extend({
   source: flowSourceSchema.nullable(),
   localChanges: localChangesSchema.nullable(),
   label: z.string(),
   path: z.string(),
   defaults: flowDefaultsSchema,
-  inputs: z.array(flowInputSchema),
   steps: z.array(flowStepSchema),
   problemDetail: flowProblemDetailSchema.nullable(),
 });
@@ -317,6 +322,20 @@ export const trustRunAgainInputSchema = runAgainInputSchema.extend({
 });
 
 export const trustStepInputSchema = flowRunInputSchema.extend({
+  questions: z.array(startQuestionSchema),
+});
+
+export const stepTestPreparedSchema = z.strictObject({
+  script: z.string(),
+  inputs: z.array(stepTestInputValueSchema),
+  argument: z.string(),
+  from: stepTestFromSchema,
+  check: startCheckSchema,
+});
+
+export const stepTestPreparedReadSchema = stepTestPreparedSchema.nullable();
+
+export const trustStepTestInputSchema = stepTestTargetSchema.extend({
   questions: z.array(startQuestionSchema),
 });
 
@@ -357,6 +376,10 @@ export const flowContract = {
   trustAgain: oc.input(trustRunAgainInputSchema).output(flowTrustedSchema),
   prepareStep: oc.input(flowRunInputSchema).output(startCheckSchema),
   trustStep: oc.input(trustStepInputSchema).output(flowTrustedSchema),
+  prepareStepTest: oc
+    .input(stepTestTargetSchema)
+    .output(stepTestPreparedReadSchema),
+  trustStepTest: oc.input(trustStepTestInputSchema).output(flowTrustedSchema),
   stopRun: oc.input(runInputSchema).output(stepHandledSchema),
   leaveLaneOut: oc.input(leaveLaneOutInputSchema).output(stepHandledSchema),
   watchRuns: oc.output(eventIterator(flowRunChangeSchema)),
@@ -372,7 +395,6 @@ export const flowContract = {
   discardNew: oc.input(flowIdInputSchema).output(localDiscardedSchema),
   trust: oc.input(trustFlowInputSchema).output(flowTrustedSchema),
   suggest: oc.input(suggestInputSchema).output(flowSuggestedSchema),
-  trustSuggest: oc.input(trustSuggestInputSchema).output(suggestTrustedSchema),
 };
 
 export type RunStatus = z.infer<typeof runStatusSchema>;
@@ -447,6 +469,9 @@ export type StartCheck = z.infer<typeof startCheckSchema>;
 export type TrustFlowInput = z.infer<typeof trustFlowInputSchema>;
 export type TrustRunAgainInput = z.infer<typeof trustRunAgainInputSchema>;
 export type TrustStepInput = z.infer<typeof trustStepInputSchema>;
+export type StepTestPrepared = z.infer<typeof stepTestPreparedSchema>;
+export type StepTestPreparedRead = z.infer<typeof stepTestPreparedReadSchema>;
+export type TrustStepTestInput = z.infer<typeof trustStepTestInputSchema>;
 export type FlowTrusted = z.infer<typeof flowTrustedSchema>;
 export type StepHandled = z.infer<typeof stepHandledSchema>;
 export type StepRerun = z.infer<typeof stepRerunSchema>;

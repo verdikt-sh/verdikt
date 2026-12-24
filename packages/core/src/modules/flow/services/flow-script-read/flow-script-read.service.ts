@@ -81,6 +81,26 @@ export class FlowScriptReadService {
     );
   }
 
+  public async suggesting({
+    flow,
+    origin,
+  }: Omit<FrozenScriptInput, "path">): Promise<FrozenScript[]> {
+    const paths = new Set(
+      (flow.definition?.inputs ?? []).flatMap(({ suggest }) =>
+        suggest === null ? [] : [suggest],
+      ),
+    );
+    const scripts = await Promise.all(
+      [...paths].map(async (path) => {
+        const text = this.readable(await this.bytesOf(origin, path));
+        return text === null
+          ? []
+          : [this.frozenAs({ flow, origin, path }, text)];
+      }),
+    );
+    return scripts.flat();
+  }
+
   private async textIn(place: string, path: string): Promise<ScriptText> {
     return scriptTextOf(await this.disk.readScript({ place, path }));
   }
@@ -115,8 +135,12 @@ export class FlowScriptReadService {
     return read.kind === "file" ? read.bytes : null;
   }
 
+  private readable(bytes: Uint8Array | null): string | null {
+    return bytes === null ? null : strictUtf8(bytes);
+  }
+
   private textOf(path: string, bytes: Uint8Array | null): string {
-    const text = bytes === null ? null : strictUtf8(bytes);
+    const text = this.readable(bytes);
     if (text === null) {
       throw new ArgumentInvalidException(
         `the script ./${path} of a flow is not a regular UTF-8 file of at most 256 KiB`,

@@ -1,8 +1,6 @@
 import type { Message } from "~/lib/page-messages";
 
 export type StepTestCode =
-  | "STEP_TEST.UNTRUSTED"
-  | "STEP_TEST.CHANGED"
   | "STEP_TEST.SECRETS_MISSING"
   | "STEP_TEST.SECRETS_UNREADABLE"
   | "STEP_TEST.WORKTREE"
@@ -10,14 +8,6 @@ export type StepTestCode =
   | "STEP_TEST.NOT_STARTED";
 
 export const STEP_TEST_MESSAGES = {
-  "STEP_TEST.UNTRUSTED": {
-    text: "{path} is not approved yet",
-    detail: "A test refuses what a launch refuses: nothing ran.",
-  },
-  "STEP_TEST.CHANGED": {
-    text: "{path} changed since you approved it",
-    detail: "A test refuses what a launch refuses: nothing ran.",
-  },
   "STEP_TEST.SECRETS_MISSING": {
     text: "{names} is not set",
     detail: "Nothing ran. Add it, then run the test again.",

@@ -42,6 +42,7 @@ function InTheFile({ place }: { place: ProblemPlace }) {
 }
 
 function StepPanel({ flowId, step }: { flowId: string; step: FlowStep }) {
+  const [testing, setTesting] = useState(false);
   const testable = step.kind === "script";
   return (
     <section
@@ -51,7 +52,15 @@ function StepPanel({ flowId, step }: { flowId: string; step: FlowStep }) {
       <div className="flex flex-col gap-0.5">
         <div className="flex items-center justify-between gap-2">
           <p className="truncate font-mono text-item">{stepTitleOf(step)}</p>
-          {testable && <StepTestButton flowId={flowId} stepId={step.id} />}
+          {testable && (
+            <StepTestButton
+              stepId={step.id}
+              open={testing}
+              onToggle={() => {
+                setTesting(!testing);
+              }}
+            />
+          )}
         </div>
         <p className="text-detail-muted">{STEP_KINDS[step.kind]}</p>
         <Badge variant="yours">New</Badge>
@@ -62,7 +71,15 @@ function StepPanel({ flowId, step }: { flowId: string; step: FlowStep }) {
           <InTheFile place={step.place} />
         </div>
       )}
-      {testable && <StepTestPanel flowId={flowId} stepId={step.id} />}
+      {testable && testing && (
+        <StepTestPanel
+          flowId={flowId}
+          stepId={step.id}
+          onClose={() => {
+            setTesting(false);
+          }}
+        />
+      )}
     </section>
   );
 }
@@ -126,7 +143,9 @@ export function NewFlowGraph({
           })}
         </FlowGraphFrame>
       </div>
-      {picked !== null && <StepPanel flowId={flowId} step={picked} />}
+      {picked !== null && (
+        <StepPanel key={picked.id} flowId={flowId} step={picked} />
+      )}
     </div>
   );
 }

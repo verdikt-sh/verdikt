@@ -4,14 +4,23 @@ import * as React from "react";
 
 import { cn } from "~/lib/cn";
 
+const radioGroupVariants = cva("", {
+  variants: {
+    layout: { stack: "grid gap-3", row: "flex flex-wrap gap-2" },
+  },
+  defaultVariants: { layout: "stack" },
+});
+
 function RadioGroup({
   className,
+  layout,
   ...props
-}: React.ComponentProps<typeof RadioGroupPrimitive.Root>) {
+}: React.ComponentProps<typeof RadioGroupPrimitive.Root> &
+  VariantProps<typeof radioGroupVariants>) {
   return (
     <RadioGroupPrimitive.Root
       data-slot="radio-group"
-      className={cn("grid gap-3", className)}
+      className={cn(radioGroupVariants({ layout }), className)}
       {...props}
     />
   );
@@ -24,6 +33,7 @@ const radioGroupItemVariants = cva(
       variant: {
         default: "size-3.5 shrink-0 rounded-full",
         card: "flex min-w-0 flex-col rounded-lg border p-1.5 text-left hover:border-foreground/20 data-[state=checked]:border-ring data-[state=checked]:ring-1 data-[state=checked]:ring-ring",
+        chip: "h-7 max-w-full truncate rounded-[min(var(--radius-md),12px)] border px-2.5 text-[0.8rem] leading-compact hover:border-foreground/20 data-[state=checked]:border-ring data-[state=checked]:ring-1 data-[state=checked]:ring-ring",
       },
     },
     defaultVariants: { variant: "default" },

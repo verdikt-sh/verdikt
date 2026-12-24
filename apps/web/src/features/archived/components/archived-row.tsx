@@ -22,6 +22,7 @@ export type RowRestore = {
 
 const RESTORE_HINTS = {
   task: "Recreate the worktree, run launch and resume",
+  checkout: "Go back to your checkout and resume",
   session: "Put it back under its task and open it",
 } as const;
 
@@ -82,6 +83,12 @@ function NameCell({ row }: { row: ItemRow }) {
   );
 }
 
+function hintOf(row: ItemRow): string {
+  return row.kind === "task" && row.task.onCheckout
+    ? RESTORE_HINTS.checkout
+    : RESTORE_HINTS[row.kind];
+}
+
 function RestoreButton({
   row,
   restore,
@@ -107,9 +114,7 @@ function RestoreButton({
           Restore
         </Button>
       </TooltipTrigger>
-      <TooltipContent>
-        {restore.blockReason ?? RESTORE_HINTS[row.kind]}
-      </TooltipContent>
+      <TooltipContent>{restore.blockReason ?? hintOf(row)}</TooltipContent>
     </Tooltip>
   );
 }

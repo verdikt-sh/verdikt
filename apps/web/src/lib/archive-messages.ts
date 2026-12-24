@@ -1,19 +1,24 @@
 export type ArchiveCode =
   | "ARCHIVED.NOT_LOADED"
   | "TASK.ARCHIVED"
+  | "TASK.CHECKOUT_ARCHIVED"
   | "TASK.ARCHIVE_INCOMPLETE"
+  | "TASK.CHECKOUT_ARCHIVE_INCOMPLETE"
   | "TASK.NOT_ARCHIVED"
   | "SESSION.ARCHIVED"
   | "SESSION.NOT_ARCHIVED"
   | "SESSION.RESTORED"
   | "TASK.RESTORED"
+  | "TASK.CHECKOUT_RESTORED"
   | "TASK.RESTORE_INCOMPLETE"
   | "RESTORE.BRANCH_ELSEWHERE"
   | "RESTORE.BRANCH_MISSING"
   | "RESTORE.LOCKED_BY_OTHER"
   | "RESTORE.INTERRUPTED"
   | "RESTORE.UNKNOWN"
+  | "RESTORE.CHECKOUT_UNKNOWN"
   | "RESTORE.TASK"
+  | "RESTORE.CHECKOUT_TASK"
   | "RESTORE.WORKTREE"
   | "RESTORE.NEW_WORKTREE"
   | "WORKTREE.NEVER_MADE"
@@ -35,8 +40,17 @@ export const ARCHIVE_MESSAGES = {
     detail: "{title} · the branch is kept",
     action: "Undo",
   },
+  "TASK.CHECKOUT_ARCHIVED": {
+    text: "Task archived",
+    detail: "{title} · your checkout is unchanged",
+    action: "Undo",
+  },
   "TASK.ARCHIVE_INCOMPLETE": {
     text: "Task archived, but its worktree could not be deleted",
+    detail: "Verdikt tries again at the next start.",
+  },
+  "TASK.CHECKOUT_ARCHIVE_INCOMPLETE": {
+    text: "Task archived, but its cleanup did not finish",
     detail: "Verdikt tries again at the next start.",
   },
   "TASK.NOT_ARCHIVED": {
@@ -59,6 +73,10 @@ export const ARCHIVE_MESSAGES = {
     detail: "{title} · back under {task}",
   },
   "TASK.RESTORED": { text: "Task restored", detail: "Worktree back at {path}" },
+  "TASK.CHECKOUT_RESTORED": {
+    text: "Task restored",
+    detail: "It works in your checkout, as before",
+  },
   "TASK.RESTORE_INCOMPLETE": {
     text: "The task could not be restored",
     detail: "It stopped at: {step}",
@@ -76,10 +94,15 @@ export const ARCHIVE_MESSAGES = {
     text: "Verdikt stopped before this step finished.",
   },
   "RESTORE.UNKNOWN": { text: "Git refused to recreate the worktree." },
+  "RESTORE.CHECKOUT_UNKNOWN": { text: "This step could not finish." },
   "RESTORE.TASK": {
     text: "Restoring the task",
     detail:
       "The same path as before, so the paths quoted in the conversation stay valid.",
+  },
+  "RESTORE.CHECKOUT_TASK": {
+    text: "Restoring the task",
+    detail: "It works in your checkout, which is kept as it is.",
   },
   "RESTORE.WORKTREE": {
     text: "Restoring the worktree",

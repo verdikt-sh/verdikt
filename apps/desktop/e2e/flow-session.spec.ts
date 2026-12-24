@@ -11,6 +11,8 @@ import { codexRuns, fakeCodex } from "./fake-codex.js";
 import { withApp } from "./launch-app.js";
 import {
   addGitRepository,
+  chooseFlowsFrom,
+  flowOption,
   openNewTask,
   openTaskView,
   pressNewTask,
@@ -882,7 +884,8 @@ test("the variants checked at launch each run from the same start, the card show
     await openNewTask(app, page);
     await addGitRepository(app, page, platform.root);
     await pressNewTask(app);
-    await page.getByRole("option", { name: /^\/tried/u }).click();
+    await chooseFlowsFrom(page, /^Personal/u);
+    await flowOption(page, "/tried").click();
     await page.getByRole("link", { name: /^Continue with \/tried/u }).click();
     const form = page.getByRole("form", { name: "Inputs of /tried" });
     await form.getByRole("checkbox", { name: "Run wild" }).uncheck();

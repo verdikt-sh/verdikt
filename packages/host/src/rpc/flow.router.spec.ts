@@ -129,6 +129,9 @@ describe("the flow routes", () => {
           level: "project",
           repoPath: ROOT,
           stepCount: 2,
+          launchAsk: "text",
+          inputs: [],
+          onCheckout: false,
           launchable: true,
           problem: null,
           local: null,
@@ -141,6 +144,9 @@ describe("the flow routes", () => {
           level: "personal",
           repoPath: null,
           stepCount: 1,
+          launchAsk: "text",
+          inputs: [],
+          onCheckout: false,
           launchable: false,
           problem: "Step 1 calls /deploy, a skill this repo does not have.",
           local: null,
@@ -423,9 +429,6 @@ describe("the flow routes", () => {
     await expect(
       client.flow.suggest({ ...field, query: "login" }),
     ).resolves.toEqual({ answer: null });
-    await expect(
-      client.flow.trustSuggest({ ...field, fingerprint: "sha256:none" }),
-    ).resolves.toEqual({ trusted: false });
     const [task] = (await client.task.list()).tasks;
     expect(task?.sessions.map(({ id }) => id).toSorted()).toEqual(
       [SESSION, nextId].toSorted(),
@@ -878,8 +881,7 @@ describe("the flow routes", () => {
             transition: "waits",
             model: null,
             effort: null,
-            variantStep: false,
-            listInput: null,
+            takesLaunchText: true,
             problem: "Step 1 calls /deploy, a skill this repo does not have.",
             place: {
               line: 2,
@@ -917,6 +919,9 @@ describe("the flow routes", () => {
     ).resolves.toEqual(
       expect.objectContaining({
         local: null,
+        launchAsk: "text",
+        inputs: [],
+        onCheckout: false,
         launchable: true,
         source: {
           kind: "base",

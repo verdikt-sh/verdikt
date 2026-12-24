@@ -423,6 +423,33 @@ it("says the worktree could not be deleted when the cleanup fails, and never put
   expect(host.notifyRetryable).not.toHaveBeenCalled();
 });
 
+it("says nothing of a worktree nor of a branch when the cleanup of a task in the checkout fails", async () => {
+  host.archive.mockResolvedValue(null);
+  host.archiveSettled.mockResolvedValue({ outcome: "failed" });
+  await mount(`/tasks/${SECOND}`);
+  const target = targetOf(FIRST);
+
+  archive({
+    ...target,
+    task: {
+      ...target.task,
+      worktree: { ...target.task.worktree, kind: "checkout" },
+    },
+  });
+
+  await vi.waitFor(() => {
+    expect(host.notify).toHaveBeenCalledWith(
+      "TASK.CHECKOUT_ARCHIVE_INCOMPLETE",
+    );
+  });
+  expect(host.notifyUndoable).toHaveBeenCalledWith(
+    "TASK.CHECKOUT_ARCHIVED",
+    expect.objectContaining({
+      detail: "rate-limiting · your checkout is unchanged",
+    }),
+  );
+});
+
 it("rereads the archived list once the host has archived the task", async () => {
   host.archive.mockResolvedValue(null);
   await mount(`/tasks/${SECOND}`);

@@ -271,6 +271,7 @@ export interface FlowDefaults {
 export interface FlowDefinition extends FlowDefaults {
   version: FlowVersion;
   keep: KeepRule | null;
+  onCheckout: boolean;
   description: string | null;
   title: string | null;
   inputs: FlowInput[];
@@ -475,9 +476,11 @@ export interface FlowLaunch {
   title: string;
   taskTitle: string | null;
   permissionMode: SessionPermissionMode;
+  onCheckout: boolean;
   requires: string[];
   refused: string | null;
   serverScripts: FrozenScript[];
+  suggestScripts: FrozenScript[];
   unread: UnreadScript[];
 }
 

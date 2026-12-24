@@ -15,6 +15,17 @@ export const STEP_KINDS = {
   unknown: "Unknown",
 } as const satisfies Record<FlowStep["kind"], string>;
 
+export const TRANSITIONS = {
+  "goes-on": "Goes on by itself",
+  waits: "Waits for you",
+} as const satisfies Record<FlowStep["transition"], string>;
+
+const REFERENCE = /\$\{\{\s*(?:inputs\.)?(.+?)\s*\}\}/gu;
+
+const TYPED = "$ARGUMENTS";
+
+type NamedStep = Pick<FlowStep, "id" | "kind" | "skill">;
+
 export function stepTitleOf(step: Pick<FlowStep, "kind" | "skill">): string {
   return step.kind === "skill" ? `/${step.skill}` : step.skill;
 }
@@ -41,6 +52,23 @@ export function skillStepName({
   return args === null ? `/${skill}` : `/${skill} ${args}`;
 }
 
+function isNamedById({ kind }: Pick<FlowStep, "kind">): boolean {
+  return kind === "script" || kind === "workflow";
+}
+
+export function stepNameOf(step: NamedStep): string {
+  return isNamedById(step) ? step.id : stepTitleOf(step);
+}
+
+export function stepSubjectOf(
+  step: NamedStep & Pick<FlowStep, "args" | "description">,
+): string | null {
+  if (step.kind === "skill") {
+    return step.args ?? step.description;
+  }
+  return isNamedById(step) ? step.skill : step.id;
+}
+
 export function runStepTitleOf(step: FlowRunStep): string {
   if (step.kind === "skill") {
     return skillStepName({ id: step.id, skill: step.skill });
@@ -54,4 +82,17 @@ export function runsInSession<Step extends { kind: string }>(
   step: Step,
 ): step is Extract<Step, { kind: "skill" | "workflow" }> {
   return step.kind === "skill" || step.kind === "workflow";
+}
+
+export function withShownReferences(text: string): string {
+  return text
+    .replaceAll(REFERENCE, (_, name: string) => `‹${name}›`)
+    .replaceAll(TYPED, "‹what you type›");
+}
+
+export function routesOf({ next }: Pick<FlowStep, "next">): string | null {
+  const routes = next.flatMap(({ answer, to }) =>
+    answer === null ? [] : [`${answer} → ${to ?? "the end"}`],
+  );
+  return routes.length === 0 ? null : routes.join(", ");
 }

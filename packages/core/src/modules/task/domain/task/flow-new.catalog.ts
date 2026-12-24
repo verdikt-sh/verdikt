@@ -1,3 +1,5 @@
+import { CHECKOUT_KEY_LINES } from "@repo/core/modules/task/domain/task/flow-checkout-key.catalog";
+
 export interface FlowNewCopy {
   file: string;
   shown: string;
@@ -95,5 +97,6 @@ function promptWith(
     "a choice between variants (choose:), in a new agent session of",
     "the task. Steps pass data through outputs and files, never",
     "through conversations.",
+    ...CHECKOUT_KEY_LINES,
   ].join("\n");
 }

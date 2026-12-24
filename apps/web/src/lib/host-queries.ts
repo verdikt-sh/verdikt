@@ -396,6 +396,12 @@ export function stepTestQuery(target: StepTestTarget) {
   });
 }
 
+export function stepTestPreparedQuery(target: StepTestTarget) {
+  return orpc.flow.prepareStepTest.queryOptions({
+    input: { flowId: target.flowId, stepId: target.stepId },
+  });
+}
+
 export function flowChangesQuery(id: string) {
   return orpc.flow.changes.queryOptions({ input: { id } });
 }

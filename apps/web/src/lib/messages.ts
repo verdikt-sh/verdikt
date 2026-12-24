@@ -19,6 +19,10 @@ import {
   PAGE_MESSAGES,
   type PageCode,
 } from "~/lib/page-messages";
+import {
+  RUN_PLACE_MESSAGES,
+  type RunPlaceCode,
+} from "~/lib/run-place-messages";
 import { SECRET_MESSAGES, type SecretCode } from "~/lib/secret-messages";
 import { SESSION_EXCEPTION_MESSAGES } from "~/lib/session-messages";
 import {
@@ -118,6 +122,7 @@ export type MessageCode =
   | FlowFormCode
   | FlowStepCode
   | FlowRunCode
+  | RunPlaceCode
   | StepTestCode
   | StorageCode
   | InsightsCode
@@ -375,6 +380,7 @@ export const MESSAGES = {
   ...FLOW_FORM_MESSAGES,
   ...FLOW_STEP_MESSAGES,
   ...FLOW_RUN_MESSAGES,
+  ...RUN_PLACE_MESSAGES,
   ...STEP_TEST_MESSAGES,
   ...STORAGE_MESSAGES,
   ...INSIGHTS_MESSAGES,

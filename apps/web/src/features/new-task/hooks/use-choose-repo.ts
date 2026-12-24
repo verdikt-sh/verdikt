@@ -9,7 +9,7 @@ export function useChooseRepo(): (repoId: string) => void {
   return (repoId) => {
     save({ name: "lastRepo", value: repoId });
     void navigate({
-      search: (search) => ({ ...search, repo: repoId }),
+      search: (search) => ({ ...search, pick: "", repo: repoId }),
       replace: true,
     });
   };

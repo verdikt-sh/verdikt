@@ -92,6 +92,7 @@ const ARCHIVED: ArchivedList = {
       repoName: "platform",
       sessionCount: 1,
       documentCount: 2,
+      onCheckout: false,
       archivedAt: "2026-01-01T00:00:00.000Z",
     },
   ],
@@ -283,6 +284,25 @@ it("says the task is restored, and where its worktree is back, once the restore 
     });
   });
   expect(host.restoreSettled).toHaveBeenCalledWith({ taskId: RESTORED });
+});
+
+it("says a task that works in the checkout is back in it, with nothing said of a worktree", async () => {
+  const restored = answer(SESSION);
+  host.restore.mockResolvedValue({
+    ...restored,
+    task: {
+      ...restored.task,
+      worktree: { ...restored.task.worktree, kind: "checkout" },
+    },
+  });
+  host.restoreSettled.mockResolvedValue({ ...DONE, shown: "~/code/platform" });
+  await mount("/archived");
+
+  restore(TARGET);
+
+  await vi.waitFor(() => {
+    expect(host.notify).toHaveBeenCalledWith("TASK.CHECKOUT_RESTORED");
+  });
 });
 
 it("asks the host once for a double click, and again once the host answered, while the restore still runs", async () => {

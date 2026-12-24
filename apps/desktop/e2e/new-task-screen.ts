@@ -14,10 +14,7 @@ import { sendKeys, shortcut } from "./key-events.js";
 
 export { fakeClaude } from "./fake-claude.js";
 
-export const NEW_TASK_URL =
-  /\/new-task(?:\?flow=none(?:&repo=[0-9a-f-]{36})?)?$/u;
-
-export const NO_FLOW_URL = /\/new-task\?flow=none(?:&repo=[0-9a-f-]{36})?$/u;
+export const NEW_TASK_URL = /\/new-task(?:\?(?:pick|flow|repo)=.*)?$/u;
 
 const SESSION_URL =
   /\/tasks\/([0-9a-f-]{36})\/sessions\/([0-9a-f-]{36})(?:\?.*)?$/u;
@@ -71,22 +68,38 @@ export function continueWithoutFlow(page: Page): Locator {
   return page.getByRole("link", { name: /^Continue without a flow/u });
 }
 
+export function flowOption(page: Page, name: string): Locator {
+  return page
+    .getByRole("listbox", { name: "Flows" })
+    .getByRole("option", { name: new RegExp(`^${name}`, "u") });
+}
+
+export async function chooseFlowsFrom(page: Page, name: RegExp): Promise<void> {
+  await menuButton(page, "Flows from").click();
+  await page.getByRole("menuitemradio", { name }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+}
+
 export function menuButton(page: Page, label: string): Locator {
   return page.getByRole("button", { name: new RegExp(`^${label}: `, "u") });
+}
+
+export function newTaskLink(page: Page): Locator {
+  return page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "New task" });
 }
 
 export async function openNewTask(
   app: ElectronApplication,
   page: Page,
 ): Promise<void> {
-  await expect(page.getByRole("link", { name: "New task" })).toBeVisible();
+  await expect(newTaskLink(page)).toBeVisible();
   await pressNewTask(app);
   await expect(heading(page)).toBeVisible();
-  await expect(prompt(page).or(continueWithoutFlow(page))).toBeVisible();
-  if (await continueWithoutFlow(page).isVisible()) {
-    await continueWithoutFlow(page).click();
-    await expect(prompt(page)).toBeVisible();
-  }
+  await flowOption(page, "No flow").click();
+  await continueWithoutFlow(page).click();
+  await expect(prompt(page)).toBeFocused();
 }
 
 export async function addRepository(

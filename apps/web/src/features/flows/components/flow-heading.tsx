@@ -27,31 +27,32 @@ function OpenInEditor({ id }: { id: string }) {
 
 export function FlowHeading({ flow }: { flow: FlowDetail }) {
   return (
-    <div className="flex items-start gap-4">
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex items-center gap-2 font-mono">
+    <div className="flex flex-col gap-1">
+      <div className="flex items-start gap-4">
+        <div className="flex min-w-0 flex-1 items-center gap-2 font-mono">
           <PageHeader scale="view" title={flow.token} />
           <LocalCopyBadge local={flow.local} />
         </div>
-        {flow.description !== null && (
-          <p className="text-intro-muted">{flow.description}</p>
-        )}
-        <p className="font-mono text-note-muted">
-          {flow.label} · {flow.path}
-        </p>
+        <div className="flex shrink-0 items-center gap-2">
+          <OpenInEditor id={flow.id} />
+          {flow.level === "project" && (
+            <Link
+              to="/flows/$flowId/edit"
+              params={{ flowId: flow.id }}
+              className={buttonVariants()}
+            >
+              Edit this flow
+            </Link>
+          )}
+        </div>
       </div>
-      <div className="flex shrink-0 items-center gap-2">
-        <OpenInEditor id={flow.id} />
-        {flow.level === "project" && (
-          <Link
-            to="/flows/$flowId/edit"
-            params={{ flowId: flow.id }}
-            className={buttonVariants()}
-          >
-            Edit this flow
-          </Link>
-        )}
-      </div>
+      {flow.description !== null && (
+        <p className="text-intro-muted">{flow.description}</p>
+      )}
+      <p className="font-mono text-note-muted">
+        {flow.label} · {flow.path}
+        {flow.onCheckout && " · runs in your checkout"}
+      </p>
     </div>
   );
 }

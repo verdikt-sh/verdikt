@@ -4,6 +4,7 @@ export interface ArchivedTask {
   repoName: string;
   sessionCount: number;
   documentCount: number | null;
+  onCheckout: boolean;
   archivedAt: Date;
 }
 

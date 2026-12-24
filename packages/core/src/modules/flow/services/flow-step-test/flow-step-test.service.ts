@@ -11,9 +11,14 @@ import type {
   ScriptStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import type { PrepareStepTestResponseDto } from "@repo/core/modules/flow/queries/prepare-step-test/prepare-step-test.response.dto";
 import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { flowDirOf } from "@repo/core/modules/flow/services/flow-folder-read/flow-folder-read.service";
 import { FlowScriptReadService } from "@repo/core/modules/flow/services/flow-script-read/flow-script-read.service";
+import {
+  FlowStartCheckService,
+  type StartQuestion,
+} from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
 
 export interface StepTestTarget {
   flowId: string;
@@ -34,6 +39,10 @@ export interface StepTestPlan {
   from: StepTestFrom;
 }
 
+export interface StepTestTrustInput extends StepTestTarget {
+  questions: readonly StartQuestion[];
+}
+
 interface LastLaunch {
   argument: string;
   inputs: ReadonlyMap<string, InputValue>;
@@ -51,7 +60,37 @@ export class FlowStepTestService {
     private readonly catalog: FlowCatalogService,
     private readonly scripts: FlowScriptReadService,
     private readonly stepIds: StepIdDomainService,
+    private readonly startCheck: FlowStartCheckService,
   ) {}
+
+  public async prepare(
+    target: StepTestTarget,
+  ): Promise<PrepareStepTestResponseDto | null> {
+    const plan = await this.planOf(target);
+    return plan === null
+      ? null
+      : {
+          script: plan.script.path,
+          inputs: plan.inputs.map(({ name, value, secret }) => ({
+            name,
+            value: secret ? "" : value,
+            secret,
+          })),
+          argument: plan.argument,
+          from: plan.from,
+          check: await this.startCheck.prepareScript(plan),
+        };
+  }
+
+  public async trust({
+    questions,
+    ...target
+  }: StepTestTrustInput): Promise<number> {
+    const plan = await this.planOf(target);
+    return plan === null
+      ? 0
+      : this.startCheck.trustScript({ script: plan.script, questions });
+  }
 
   public async planOf({
     flowId,

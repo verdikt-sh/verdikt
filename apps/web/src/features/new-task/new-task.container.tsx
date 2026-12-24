@@ -1,44 +1,61 @@
-import type { LaunchFrom } from "@repo/sdk";
-import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { useEffect } from "react";
+import type { Effort, LaunchFrom } from "@repo/sdk";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { type ReactNode, useState } from "react";
 
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
+import { useFlow } from "~/api/flow.queries";
 import { useCreateTask } from "~/api/task.mutations";
-import { PageHeader } from "~/components/app-shell/page";
-import { Button } from "~/components/ui/button";
+import { HeaderPortal } from "~/components/app-shell/header-slot";
+import { HeaderTitle } from "~/components/app-shell/page";
 import { FlowChoice } from "~/features/new-task/components/flow-choice";
 import { FlowForm } from "~/features/new-task/components/flow-form";
+import type { ShownView } from "~/features/new-task/components/flow-pane-header";
+import {
+  type BackToList,
+  LaunchBreadcrumb,
+} from "~/features/new-task/components/launch-breadcrumb";
+import { LaunchFrame } from "~/features/new-task/components/launch-frame";
 import { NewTaskUnavailable } from "~/features/new-task/components/new-task-unavailable";
-import { PromptBlock } from "~/features/new-task/components/prompt-block";
-import { PromptStage } from "~/features/new-task/components/prompt-stage";
-import { useComposer } from "~/features/new-task/hooks/use-composer";
+import {
+  type ChosenEffort,
+  PromptForm,
+} from "~/features/new-task/components/prompt-form";
+import { useFlowSummary } from "~/features/new-task/hooks/use-flow-summary";
 import { useSessionArrival } from "~/features/new-task/hooks/use-session-arrival";
 import { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
-import { typedIn } from "~/features/new-task/lib/composer";
-import { mayStartAFlow } from "~/features/new-task/lib/skill-tokens";
-import { useDraft, useDraftActions } from "~/features/new-task/stores/draft";
+import { useDraftActions } from "~/features/new-task/stores/draft";
+import { useFlowFillActions } from "~/features/new-task/stores/flow-fills";
 import { useClose } from "~/hooks/use-close";
-import { pathOfFile } from "~/lib/dropped-file";
-import { NO_FLOW } from "~/lib/new-task-search";
-import { notify } from "~/lib/notify";
+import type { FlowView } from "~/lib/flow-view-storage";
+import { NO_FLOW, NO_FLOW_NAME } from "~/lib/new-task-search";
 import type { NewTask } from "~/lib/task-cache";
 
-type Started = { start: NewTask; flow: boolean; restore: () => void };
+type Started = {
+  start: NewTask;
+  flow: boolean;
+  onSent: () => void;
+  onRefused: () => void;
+};
 
 type Launch = {
   launch: (started: Started) => void;
   starting: boolean;
-  dialog: React.ReactNode;
+  dialog: ReactNode;
 };
 
-const TITLE = "What are we working on?";
+const ignored = (): void => undefined;
 
 export function NewTaskContainer() {
   const agentLaunchBlock = useAgentLaunchBlock();
   return agentLaunchBlock === null ? (
     <NewTaskScreen />
   ) : (
-    <NewTaskUnavailable reason={agentLaunchBlock} />
+    <>
+      <HeaderPortal slot="title">
+        <HeaderTitle tone="current">New task</HeaderTitle>
+      </HeaderPortal>
+      <NewTaskUnavailable reason={agentLaunchBlock} />
+    </>
   );
 }
 
@@ -48,7 +65,7 @@ function useLaunch(back: () => void): Launch {
   return {
     starting,
     dialog,
-    launch: ({ start, flow, restore }) => {
+    launch: ({ start, flow, onSent, onRefused }) => {
       arrive({
         at: { taskId: start.id, sessionId: start.session.id },
         flow: flow
@@ -64,11 +81,22 @@ function useLaunch(back: () => void): Launch {
               fastMode: start.session.fastMode,
             }
           : null,
-        send: async () => createTask.mutateAsync(start),
-        refused: { code: "TASK.NOT_CREATED", restore, back },
+        send: async () => {
+          const created = await createTask.mutateAsync(start);
+          onSent();
+          return created;
+        },
+        refused: { code: "TASK.NOT_CREATED", restore: onRefused, back },
       });
     },
   };
+}
+
+function useBackOnEscape(back: BackToList): void {
+  const navigate = useNavigate();
+  useClose(() => {
+    void navigate({ to: "/new-task", search: back });
+  });
 }
 
 function NewTaskScreen() {
@@ -78,192 +106,150 @@ function NewTaskScreen() {
     from,
     repo: named,
   } = useSearch({ from: "/_app/new-task" });
-  const { repo, home, flows } = useTaskRepo(pick);
-  const repoId = home?.id ?? named;
-  const offersFlows = repo !== null && flows.flows.length > 0;
+  const { home } = useTaskRepo(flow === "" ? pick : flow);
+  const repo = home?.id ?? named;
+  const [view, setView] = useState<FlowView>("list");
+  const [effort, setEffort] = useState<Effort | null>(null);
+  const shown = { view, onView: setView };
   if (flow === "") {
-    if (flows.loading) {
-      return (
-        <PromptStage header={<PageHeader scale="prompt" title={TITLE} />}>
-          {null}
-        </PromptStage>
-      );
-    }
-    if (offersFlows) {
-      return <ChoiceScreen repo={repo} flows={flows.flows} pick={pick} />;
-    }
+    return <ChoiceScreen pick={pick} shown={shown} />;
   }
-  if (flow === "" || flow === NO_FLOW) {
+  if (flow === NO_FLOW) {
     return (
-      <NewTaskForm repoId={repoId} chip={offersFlows} settle={flow === ""} />
+      <PromptScreen
+        repo={repo}
+        chosenEffort={{ effort, onEffort: setEffort }}
+      />
     );
   }
-  return <FlowFormScreen repoId={repoId} id={flow} from={from} />;
+  return (
+    <FlowFormScreen
+      key={flow}
+      id={flow}
+      repo={repo}
+      from={from}
+      shown={shown}
+    />
+  );
 }
 
-function ChoiceScreen({
-  repo,
-  flows,
-  pick,
-}: {
-  repo: { id: string; name: string };
-  flows: ReturnType<typeof useTaskRepo>["flows"]["flows"];
-  pick: string;
-}) {
+function ChoiceScreen({ pick, shown }: { pick: string; shown: ShownView }) {
   const navigate = useNavigate();
-  useClose((event) => {
-    if (!typedIn(event)) {
-      void navigate({ to: "/" });
-    }
-  });
+  const { launch, starting, dialog } = useLaunch(ignored);
   return (
-    <PromptStage
-      wide
-      header={
-        <PageHeader
-          scale="prompt"
-          title={TITLE}
-          description="Pick a flow, or start a plain session."
-        />
-      }
-    >
+    <>
       <FlowChoice
-        repo={repo}
-        flows={flows}
         pick={pick}
-        onContinue={(id, from) => {
+        shown={shown}
+        starting={starting}
+        onOpen={({ id, from, repo }) => {
           void navigate({
             to: "/new-task",
-            search: { flow: id, from, repo: repo.id },
+            search: { flow: id, from, repo },
           });
         }}
+        onLaunch={(start) => {
+          launch({ start, flow: true, onSent: ignored, onRefused: ignored });
+        }}
       />
-    </PromptStage>
+      {dialog}
+    </>
   );
 }
 
 function FlowFormScreen({
-  repoId,
   id,
+  repo,
   from,
+  shown,
 }: {
-  repoId: string;
   id: string;
+  repo: string;
   from: LaunchFrom;
+  shown: ShownView;
 }) {
-  const navigate = useNavigate();
-  const { launch, starting, dialog } = useLaunch(() => {
-    void navigate({
-      to: "/new-task",
-      search: { flow: id, repo: repoId },
-      replace: true,
-    });
-  });
+  const read = useFlow(id);
+  const summary = useFlowSummary(id);
+  const { clear } = useFlowFillActions();
+  const { launch, starting, dialog } = useLaunch(ignored);
+  const back = { pick: id, repo };
+  useBackOnEscape(back);
   return (
-    <PromptStage header={null}>
+    <LaunchFrame
+      split="form"
+      breadcrumb={
+        <LaunchBreadcrumb back={back}>
+          <span className="font-mono">{(read.flow ?? summary)?.token}</span>
+        </LaunchBreadcrumb>
+      }
+      intro="Fill in what the flow needs, then launch it."
+    >
       <FlowForm
         id={id}
+        summary={summary}
+        read={read}
         from={from}
+        back={back}
+        shown={shown}
         starting={starting}
         onLaunch={(start) => {
-          launch({ start, flow: true, restore: () => undefined });
-        }}
-        onClose={() => {
-          void navigate({ to: "/" });
+          launch({
+            start,
+            flow: true,
+            onSent: () => {
+              clear(id);
+            },
+            onRefused: ignored,
+          });
         }}
       />
       {dialog}
-    </PromptStage>
+    </LaunchFrame>
   );
 }
 
-function NoFlowChip({ repoId }: { repoId: string }) {
-  return (
-    <p className="mb-2 flex items-center gap-2 text-note-muted">
-      <span className="rounded-md border px-2 py-0.5 text-foreground">
-        No flow
-      </span>
-      <Button variant="inline-link" size="inline" asChild>
-        <Link to="/new-task" search={{ repo: repoId }}>
-          Change
-        </Link>
-      </Button>
-    </p>
-  );
-}
-
-function useSettledOnNoFlow(settle: boolean, repoId: string): void {
-  const navigate = useNavigate();
-  useEffect(() => {
-    if (settle) {
-      void navigate({
-        to: "/new-task",
-        search: { flow: NO_FLOW, repo: repoId },
-        replace: true,
-      });
-    }
-  }, [settle, repoId, navigate]);
-}
-
-function NewTaskForm({
-  repoId,
-  chip,
-  settle,
+function PromptScreen({
+  repo,
+  chosenEffort,
 }: {
-  repoId: string;
-  chip: boolean;
-  settle: boolean;
+  repo: string;
+  chosenEffort: ChosenEffort;
 }) {
   const navigate = useNavigate();
-  useSettledOnNoFlow(settle, repoId);
-  const prompt = useDraft();
   const draft = useDraftActions();
+  const back = { pick: NO_FLOW, repo };
   const { launch, dialog } = useLaunch(() => {
     void navigate({
       to: "/new-task",
-      search: { flow: NO_FLOW, repo: repoId },
+      search: { flow: NO_FLOW, repo },
       replace: true,
     });
   });
-  const composer = useComposer({
-    prompt,
-    onLaunch: (start) => {
-      draft.clear();
-      launch({
-        start,
-        flow: mayStartAFlow(start.prompt, composer.flows),
-        restore: () => {
-          draft.restore(prompt);
-        },
-      });
-    },
-    onClose: () => {
-      void navigate({ to: "/" });
-    },
-  });
-
+  useBackOnEscape(back);
   return (
-    <PromptStage header={<PageHeader scale="prompt" title={TITLE} />}>
-      {chip && <NoFlowChip repoId={repoId} />}
-      <PromptBlock
-        prompt={prompt}
-        onPromptChange={draft.change}
-        skills={composer.skills.skills}
-        flows={composer.flows.flows}
-        onSkillListOpen={() => {
-          composer.skills.reread();
-          composer.flows.reread();
+    <LaunchFrame
+      split="prompt"
+      breadcrumb={
+        <LaunchBreadcrumb back={back}>{NO_FLOW_NAME}</LaunchBreadcrumb>
+      }
+      intro="Say what you want, then launch it."
+    >
+      <PromptForm
+        back={back}
+        chosenEffort={chosenEffort}
+        onLaunch={(start, startsFlow) => {
+          draft.clear();
+          launch({
+            start,
+            flow: startsFlow,
+            onSent: ignored,
+            onRefused: () => {
+              draft.restore(start.prompt);
+            },
+          });
         }}
-        pathOfFile={pathOfFile}
-        onNoPath={() => {
-          notify("DROP.NO_PATH");
-        }}
-        canLaunch={composer.canLaunch}
-        onLaunch={composer.launch}
-        menus={composer.menus}
       />
-      {composer.note}
       {dialog}
-    </PromptStage>
+    </LaunchFrame>
   );
 }
