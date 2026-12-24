@@ -412,6 +412,44 @@ describe("RunAgainDomainService, another A/B", () => {
     });
   });
 
+  it("offers no result to keep once the foreach step changed", () => {
+    const next = snapshotOf([
+      script("research"),
+      { ...PLAN, timeoutMs: 1 } as SnapshotStep,
+      PICK,
+    ]);
+
+    expect(service.abWith(ranThrough(FIRST), next)).toMatchObject({
+      starts: ["research", "plan"],
+      variants: [
+        { value: "A", ran: false },
+        { value: "B", ran: false },
+      ],
+    });
+  });
+
+  it("offers no start that would keep a step that changed", () => {
+    const next = snapshotOf([
+      script("research", { content: "exit 1\n" }),
+      PLAN,
+      PICK,
+    ]);
+
+    expect(service.abWith(ranThrough(FIRST), next)).toMatchObject({
+      starts: ["research"],
+      variants: [
+        { value: "A", ran: true },
+        { value: "B", ran: true },
+      ],
+    });
+  });
+
+  it("offers nothing once the flow has none of the steps it could start from", () => {
+    expect(
+      service.abWith(ranThrough(FIRST), snapshotOf([script("other")])),
+    ).toBeNull();
+  });
+
   it("offers nothing for a flow with no foreach step that reads a flow input", () => {
     expect(
       service.abOf(ranThrough(snapshotOf([script("research")]))),

@@ -142,6 +142,26 @@ export class RunAgainDomainService {
     };
   }
 
+  public abWith(run: FlowRunAggregate, next: FlowSnapshot): AbTarget | null {
+    const target = this.abOf(run);
+    const starts =
+      target?.starts.filter(
+        (from) => this.startRefusal({ run, next }, from) === null,
+      ) ?? [];
+    if (target === null || starts.length === 0) {
+      return null;
+    }
+    const keeps = this.ranItemsOf({ run, next }, target.stepId).length > 0;
+    return {
+      ...target,
+      starts,
+      variants: target.variants.map((variant) => ({
+        ...variant,
+        ran: variant.ran && keeps,
+      })),
+    };
+  }
+
   public ab(run: FlowRunAggregate, input: AbInput): AbPlan {
     const { next } = input;
     const target = this.abOf(run);
@@ -155,20 +175,11 @@ export class RunAgainDomainService {
     }
     const plays = this.playsOf(run);
     const count = plays.findIndex(({ stepId }) => stepId === input.from);
-    const changed = plays
-      .slice(0, count)
-      .find((play) => this.reasonOf({ run, next }, play) !== "unchanged");
-    if (changed !== undefined) {
-      throw new ArgumentInvalidException(
-        `${changed.stepId} changed since the earlier run`,
-      );
+    const refusal = this.startRefusal({ run, next }, input.from);
+    if (refusal !== null) {
+      throw new ArgumentInvalidException(refusal);
     }
     const index = next.steps.findIndex(({ id }) => id === input.from);
-    if (index === -1 || (count > 0 && this.goesOnFromBefore(next, index))) {
-      throw new ArgumentInvalidException(
-        `the flow cannot start again from ${input.from}`,
-      );
-    }
     const ran = this.ranItemsOf({ run, next }, target.stepId);
     const list: ItemValue[] = [];
     const items: KeptItem[] = [];
@@ -198,6 +209,21 @@ export class RunAgainDomainService {
           items.length === 0 ? null : { stepId: target.stepId, items },
       },
     };
+  }
+
+  private startRefusal({ run, next }: Compared, from: string): string | null {
+    const plays = this.playsOf(run);
+    const count = plays.findIndex(({ stepId }) => stepId === from);
+    const changed = plays
+      .slice(0, count)
+      .find((play) => this.reasonOf({ run, next }, play) !== "unchanged");
+    if (changed !== undefined) {
+      return `${changed.stepId} changed since the earlier run`;
+    }
+    const index = next.steps.findIndex(({ id }) => id === from);
+    return index === -1 || (count > 0 && this.goesOnFromBefore(next, index))
+      ? `the flow cannot start again from ${from}`
+      : null;
   }
 
   private takeRan(

@@ -171,7 +171,10 @@ export class FlowRunAgainService {
     run: FlowRunAggregate,
     { launch, broken, from }: AgainPreviewed,
   ): Promise<RunAgainView> {
-    const target = this.again.abOf(run);
+    const target =
+      launch === null
+        ? this.again.abOf(run)
+        : this.again.abWith(run, launch.flow);
     const plan = launch === null ? null : this.again.modified(run, launch.flow);
     return {
       runId: run.id,

@@ -102,7 +102,7 @@ export function RunAbAgainDialog({
           </DialogBody>
         ) : (
           <AbForm
-            key={ab.stepId}
+            key={JSON.stringify([ab.stepId, ab.starts, ab.variants])}
             ab={ab}
             earlier={earlier}
             view={view}
@@ -155,7 +155,9 @@ function AbForm({
   onStart: (ab: AbAgain) => void;
 }) {
   const [goal, setGoal] = useState(ab.goal);
-  const [start, setStart] = useState(ab.stepId);
+  const [start, setStart] = useState(
+    ab.starts.includes(ab.stepId) ? ab.stepId : (ab.starts.at(-1) ?? ab.stepId),
+  );
   const { launched, table } = useVariantRows({
     start: () => variantRowsOf(ab),
     budget: null,

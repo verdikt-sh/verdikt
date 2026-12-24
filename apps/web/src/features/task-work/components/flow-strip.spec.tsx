@@ -2391,6 +2391,48 @@ it("runs another A/B with only the checked variants and the one typed but not ad
   });
 });
 
+it("starts another A/B from the last step it may start from, when a step before the variants changed", async () => {
+  host.run.mockResolvedValue(overRun());
+  listsOverRun();
+  host.runAgainView.mockResolvedValue({
+    ...AGAIN,
+    ab: {
+      stepId: "implement",
+      input: "{{ variants }}",
+      starts: ["research"],
+      goal: "add billing",
+      variants: [{ value: { label: "fast" }, label: "fast", ran: false }],
+    },
+  });
+  host.runAgain.mockResolvedValue({
+    target: { kind: "session", sessionId: NEXT_ID },
+  });
+  renderStrip();
+  await openMenu();
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "Run another A/B…" }),
+  );
+
+  const dialog = await screen.findByRole("dialog");
+  expect(
+    within(dialog).getByRole("combobox", { name: "Start from" }),
+  ).toHaveTextContent("research");
+  expect(
+    within(dialog).queryByText(/keeps its run 1 result/u),
+  ).not.toBeInTheDocument();
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Launch 1 variant" }),
+  );
+
+  await vi.waitFor(() => {
+    expect(host.runAgain).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        ab: expect.objectContaining({ from: "research" }),
+      }),
+    );
+  });
+});
+
 it("offers no launch of another A/B once the flow cannot be launched any more", async () => {
   host.run.mockResolvedValue(overRun());
   listsOverRun();
