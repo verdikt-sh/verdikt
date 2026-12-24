@@ -3,12 +3,14 @@ import { join } from "node:path";
 
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
+import { fakeClaude } from "./fake-claude.js";
 import { git } from "./git-repo.js";
 import { withApp } from "./launch-app.js";
 import {
   addGitRepository,
   openNewTask,
   pressNewTask,
+  prompt,
   scanBothThemes,
 } from "./new-task-screen.js";
 import {
@@ -33,6 +35,17 @@ steps:
     id: goodbye
 `;
 
+const REVIEWED = `description: Review the change
+steps:
+  - skill: review
+`;
+
+const REVIEW_FILE = ".claude/skills/review/SKILL.md";
+
+function reviewSkill(told: string): string {
+  return `---\ndescription: Reviews the change\n---\n${told}\n`;
+}
+
 const scratch: ScriptRepo[] = [];
 
 test.afterEach(() => {
@@ -51,6 +64,32 @@ function repoOnItsRemote(): ScriptRepo {
   commitAll(platform.root, "add the old flow");
   git(platform.root, "update-ref", "refs/remotes/origin/main", "HEAD");
   return platform;
+}
+
+function repoWithAnEditedSkill(): ScriptRepo {
+  const platform = repoWithoutLaunch();
+  put(platform.root, ".verdikt/flows/reviewed.yaml", REVIEWED);
+  put(platform.root, REVIEW_FILE, reviewSkill("Review once."));
+  commitAll(platform.root, "add the reviewed flow");
+  git(platform.root, "update-ref", "refs/remotes/origin/main", "HEAD");
+  put(platform.root, REVIEW_FILE, reviewSkill("Review twice."));
+  return platform;
+}
+
+function runFrom(page: Page): Locator {
+  return page.getByRole("group", { name: "Run from" });
+}
+
+function flowStrip(page: Page): Locator {
+  return page.getByRole("region", { name: "Flow" });
+}
+
+async function skillVersionOf(page: Page): Promise<string> {
+  const version = flowStrip(page).getByTitle(
+    "This step runs the project skill /review as it was when the run started.",
+  );
+  await expect(version).toHaveText(/^skill [0-9a-f]{7}$/u);
+  return version.innerText();
 }
 
 function flowRow(page: Page, token: string): Locator {
@@ -132,4 +171,48 @@ test("a local flow launches with a script nobody committed, and Run again lists 
 
     await expect(stepArea(page)).toContainText("waved");
   });
+});
+
+test("a flow whose skill alone was edited says so, and runs the version picked, from the Flows tab as in a task that exists", async () => {
+  const platform = repoWithAnEditedSkill();
+  scratch.push(platform);
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, platform.root);
+      await page
+        .getByRole("navigation", { name: "Main" })
+        .getByRole("link", { name: "Flows" })
+        .click();
+
+      await expect(flowRow(page, "/reviewed")).toContainText("local changes");
+      await flowRow(page, "/reviewed").hover();
+      await flowRow(page, "/reviewed")
+        .getByRole("link", { name: /^New task/u })
+        .click();
+      await runFrom(page)
+        .getByRole("button", { name: /1 file differs/u })
+        .click();
+      await expect(page.getByRole("status")).toContainText(REVIEW_FILE);
+      await scanBothThemes(page);
+      await page
+        .getByRole("button", { name: /^Launch from your local copy/u })
+        .click();
+      await expect(flowStrip(page)).toContainText("working tree");
+      const edited = await skillVersionOf(page);
+
+      await page.getByRole("link", { name: "New standalone session" }).click();
+      await prompt(page).fill("/reviewed again");
+      await expect(
+        runFrom(page).getByRole("button", { name: /^origin\/main/u }),
+      ).toHaveAttribute("aria-current", "page");
+      await scanBothThemes(page);
+      await page.getByRole("button", { name: /^Launch/u }).click();
+      await expect(flowStrip(page)).toContainText("origin/main");
+      expect(await skillVersionOf(page)).not.toBe(edited);
+    },
+    { env: fakeClaude() },
+  );
 });
