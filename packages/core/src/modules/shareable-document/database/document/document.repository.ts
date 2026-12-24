@@ -143,12 +143,15 @@ export class DocumentRepository implements DocumentRepositoryPort {
     await this.db.transaction().execute(async (trx) => {
       const placed = await trx
         .selectFrom("document")
-        .select(["task_id", "org_id"])
+        .select(["task_id", "org_id", "owner"])
         .distinct()
         .execute();
-      for (const { task_id: taskId, org_id: placedIn } of placed) {
+      for (const { task_id: taskId, ...kept } of placed) {
         const writer = writers.get(taskId) ?? null;
-        if (writer === null || writer.orgId === placedIn) {
+        if (
+          writer === null ||
+          (writer.orgId === kept.org_id && writer.owner === kept.owner)
+        ) {
           continue;
         }
         const { orgId, owner } = writer;
@@ -156,7 +159,12 @@ export class DocumentRepository implements DocumentRepositoryPort {
           .updateTable("document")
           .set({ org_id: orgId, owner })
           .where("task_id", "=", taskId)
-          .where("org_id", "<>", orgId)
+          .where((where) =>
+            where.or([
+              where("org_id", "<>", orgId),
+              where("owner", "<>", owner),
+            ]),
+          )
           .returning("id")
           .execute();
         await trx

@@ -134,6 +134,19 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await expect(entries()).resolves.toEqual(queued);
     });
 
+    it("has a document of the right organisation under another owner follow the owner of its task", async () => {
+      const kept = document(1);
+      await documents.save([kept]);
+      const owner = "0193f5a0-7c1e-7a00-8000-0000000000cc";
+
+      await documents.followTasks([{ taskId: TASK_ID, orgId: ORG_ID, owner }]);
+
+      await expect(documents.getById(kept.id)).resolves.toMatchObject({
+        orgId: ORG_ID,
+        owner,
+      });
+    });
+
     it("asks the database as often for two tasks already in their organisation as for one", async () => {
       await documents.save([document(1), document(2, OTHER_TASK_ID)]);
       const queries = countQueries();

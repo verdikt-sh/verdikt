@@ -26,6 +26,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
 const ORG_ID = "0193f5a0-7c1e-7a00-8000-000000000001";
 
+const PERSONAL_ID = "0193f5a0-7c1e-7a00-8000-000000000009";
+
 const SHARING = {
   orgId: ORG_ID,
   owner: "0190a3c2-7b1e-7c00-8000-0000000000e1",
@@ -42,6 +44,7 @@ const IDLE: TaskActivity = {
 };
 
 interface Saved {
+  orgId: string;
   shared: TaskActivity;
   deleted: boolean;
 }
@@ -70,6 +73,7 @@ interface Recording {
   storeReads: () => number;
   slowNextRead: (until: Promise<void>) => void;
   deleteTask: () => void;
+  leave: () => void;
 }
 
 function recording(followed: readonly string[] = []): Recording {
@@ -79,12 +83,17 @@ function recording(followed: readonly string[] = []): Recording {
   let storeReads = 0;
   const stored = new Map<string, TaskActivityAggregate>();
   let deleted = false;
+  let orgId = ORG_ID;
   const saves: Saved[] = [];
   const published: unknown[] = [];
   const tasks: Pick<TaskService, "sharingOf" | "sharings" | "summaries"> = {
-    sharingOf: () => Promise.resolve(deleted ? null : SHARING),
+    sharingOf: () => Promise.resolve(deleted ? null : { ...SHARING, orgId }),
     sharings: () =>
-      Promise.resolve(new Map(followed.map((id) => [id, SHARING]))),
+      Promise.resolve(
+        new Map(
+          deleted ? [] : followed.map((id) => [id, { ...SHARING, orgId }]),
+        ),
+      ),
     summaries: () =>
       Promise.resolve(followed.map((taskId) => ({ taskId }) as TaskSummary)),
   };
@@ -127,6 +136,7 @@ function recording(followed: readonly string[] = []): Recording {
         ? [written]
         : written) {
         saves.push({
+          orgId: activity.orgId,
           shared: activity.shared,
           deleted: activity.deletedAt !== null,
         });
@@ -170,6 +180,9 @@ function recording(followed: readonly string[] = []): Recording {
     },
     deleteTask: () => {
       deleted = true;
+    },
+    leave: () => {
+      orgId = PERSONAL_ID;
     },
   };
 }
@@ -313,6 +326,38 @@ describe("TaskActivityRecorderService", () => {
       ]);
       expect(bed.published.at(-1)).toEqual(
         new TaskActivityChangedEvent(TASK_ID),
+      );
+    });
+
+    it("removes the activity of a task deleted during that read", async () => {
+      bed.recorder.onApplicationBootstrap();
+      await vi.advanceTimersByTimeAsync(0);
+      const read = Promise.withResolvers<void>();
+      bed.slowNextRead(read.promise);
+      bed.recorder.onApplicationBootstrap();
+      await vi.advanceTimersByTimeAsync(0);
+
+      bed.deleteTask();
+      read.resolve();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(bed.saves.slice(FOLLOWED.length)).toEqual(
+        FOLLOWED.map(() => ({ orgId: ORG_ID, shared: IDLE, deleted: true })),
+      );
+    });
+
+    it("records every task under Personal when its organisation is left during that read", async () => {
+      const read = Promise.withResolvers<void>();
+      bed.slowNextRead(read.promise);
+      bed.recorder.onApplicationBootstrap();
+      await vi.advanceTimersByTimeAsync(0);
+
+      bed.leave();
+      read.resolve();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(bed.saves.map(({ orgId }) => orgId)).toEqual(
+        FOLLOWED.map(() => PERSONAL_ID),
       );
     });
 

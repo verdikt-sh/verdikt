@@ -219,10 +219,20 @@ export class TaskActivityRecorderService
   }
 
   private async recordEvery(taskIds: readonly string[]): Promise<void> {
-    const [sharings, kept, lives] = await Promise.all([
+    const lives = await this.reader.liveOf(taskIds);
+    const gone = await this.writeEvery(taskIds, lives);
+    for (const taskId of gone) {
+      await this.record(taskId);
+    }
+  }
+
+  private async writeEvery(
+    taskIds: readonly string[],
+    lives: ReadonlyMap<string, TaskActivity>,
+  ): Promise<string[]> {
+    const [sharings, kept] = await Promise.all([
       this.tasks.sharings(),
       this.activities.findAll(),
-      this.reader.liveOf(taskIds),
     ]);
     const stored = new Map(kept.map((activity) => [activity.id, activity]));
     const changed = taskIds.flatMap((taskId) => {
@@ -240,6 +250,7 @@ export class TaskActivityRecorderService
     for (const { id, orgId } of changed) {
       this.events.publish(new TaskActivitySavedEvent(id, orgId));
     }
+    return taskIds.filter((taskId) => !sharings.has(taskId));
   }
 
   private changedBy({
