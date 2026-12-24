@@ -1459,38 +1459,36 @@ describe("FlowExpansionDomainService, what a suspended step shows", () => {
     ).toBe("./scripts/check.sh\n\narguments: staging");
   });
 
-  it.each([
-    ["draft", "draft"],
-    ["plan-b", "plan-b"],
-    ["plan", null],
-    ["plan-2", null],
-  ])("titles the session of the step %s of a skill plan %s", (id, title) => {
-    const start = expansion.firstStart({
-      ...SUSPENDED,
-      steps: [
-        {
-          kind: "skill",
-          variantStep: null,
-          notify: null,
-          confirm: false,
-          mcp: [],
-          agent: null,
-          foreach: null,
-          id,
-          skill: "plan",
-          args: null,
-          transition: "waits",
-          model: "opus",
-          effort: "medium",
-          session: "new",
-          outputs: null,
-          route: null,
-        },
-      ],
-    });
+  it.each([["draft"], ["plan"]])(
+    "leaves the session of the skill step %s its first line as a title",
+    (id) => {
+      const start = expansion.firstStart({
+        ...SUSPENDED,
+        steps: [
+          {
+            kind: "skill",
+            variantStep: null,
+            notify: null,
+            confirm: false,
+            mcp: [],
+            agent: null,
+            foreach: null,
+            id,
+            skill: "plan",
+            args: null,
+            transition: "waits",
+            model: "opus",
+            effort: "medium",
+            session: "new",
+            outputs: null,
+            route: null,
+          },
+        ],
+      });
 
-    expect(start.title).toBe(title);
-  });
+      expect(start.title).toBeNull();
+    },
+  );
 
   it("shows a skill step waiting for approval as its command and the values it reads, with no sentence meant for the agent", () => {
     const [ask] = SUSPENDED.steps;

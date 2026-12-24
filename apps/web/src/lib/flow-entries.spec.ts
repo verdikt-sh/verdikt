@@ -244,7 +244,7 @@ describe("the next step", () => {
     expect(nextStepOffered(flowRun({ done: true }))).toBe(false);
   });
 
-  it("reads a skill with its arguments, its references cut out, and any step its flow names by that name", () => {
+  it("reads a skill with its arguments, its references cut out, though its flow gives it an id, and any other step by its name", () => {
     const judge = {
       kind: "skill" as const,
       id: "judge-2",
@@ -256,8 +256,7 @@ describe("the next step", () => {
       round: 0,
     };
     expect(stepLabel(judge)).toBe("/judge Compare …: …");
-    expect(stepLabel({ ...judge, id: "rank" })).toBe("rank");
-    expect(stepLabel({ ...judge, id: "judge-hard" })).toBe("judge-hard");
+    expect(stepLabel({ ...judge, id: "rank" })).toBe("/judge Compare …: …");
     expect(
       stepLabel({
         kind: "skill",

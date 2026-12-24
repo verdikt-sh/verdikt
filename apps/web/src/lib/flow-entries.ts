@@ -1,7 +1,7 @@
 import type { FlowRun, FlowRunStep, TaskRun, TaskRunStep } from "@repo/sdk";
 import type { ShortcutId } from "@repo/sdk/electron-bridge";
 
-import { runStepTitleOf, skillStepName } from "~/lib/flow-step";
+import { runStepTitleOf } from "~/lib/flow-step";
 import { graphLink } from "~/lib/task-view-search";
 
 export type FlowEntryId =
@@ -56,12 +56,10 @@ function argsShown(args: string): string {
 }
 
 export function stepLabel(step: FlowRunStep): string {
-  if (step.kind !== "skill" || step.args === null) return runStepTitleOf(step);
-  return skillStepName({
-    id: step.id,
-    skill: step.skill,
-    args: argsShown(step.args),
-  });
+  const title = runStepTitleOf(step);
+  return step.kind === "skill" && step.args !== null
+    ? `${title} ${argsShown(step.args)}`
+    : title;
 }
 
 export function upcomingStepOf(flow: FlowRun): FlowRunStep | undefined {

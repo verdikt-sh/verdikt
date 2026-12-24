@@ -48,6 +48,7 @@ steps:
     model: haiku
     then: goes-on
   - skill: implement
+    id: write-code
     model: sonnet
   - skill: review
 `;

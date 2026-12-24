@@ -63,6 +63,7 @@ export function playedSteps(
 }
 
 export function stepName(step: FlowRunStep): string {
+  if (step.kind === "skill") return step.skill;
   return step.kind === "workflow" ? runStepTitleOf(step) : step.id;
 }
 

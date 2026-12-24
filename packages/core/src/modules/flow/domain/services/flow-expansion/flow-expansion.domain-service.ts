@@ -31,10 +31,7 @@ import {
   type SnapshotStepsInput,
 } from "@repo/core/modules/flow/domain/services/snapshot-steps/snapshot-steps.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
-import {
-  givenIdOf,
-  workflowNameOf,
-} from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import { workflowNameOf } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import type {
   SessionPermissionMode,
@@ -202,7 +199,7 @@ export class FlowExpansionDomainService {
     const step = this.skillStep(snapshot, at);
     return {
       seq,
-      title: givenIdOf(step),
+      title: null,
       prompt: this.promptOf(snapshot, at),
       agent: this.agents.agentOf(step.agent),
       model: step.model,
