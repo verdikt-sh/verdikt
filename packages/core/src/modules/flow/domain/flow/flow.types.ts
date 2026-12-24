@@ -2,7 +2,10 @@ import type {
   MergeStep,
   SnapshotMergeStep,
 } from "@repo/core/modules/flow/domain/flow/merge.types";
-import type { ProblemPlace } from "@repo/core/modules/flow/domain/flow/problem-place.types";
+import type {
+  DefinitionPlaces,
+  ProblemPlace,
+} from "@repo/core/modules/flow/domain/flow/problem-place.types";
 import type {
   FlowStep,
   SnapshotFlowStep,
@@ -282,12 +285,6 @@ export interface FlowDefaults {
   permissions: FlowPermission | null;
 }
 
-export interface WrittenReference {
-  step: number;
-  written: string;
-  place: ProblemPlace | null;
-}
-
 export interface FlowDefinition extends FlowDefaults {
   version: FlowVersion;
   keep: KeepRule | null;
@@ -296,7 +293,7 @@ export interface FlowDefinition extends FlowDefaults {
   inputs: FlowInput[];
   requires: string[];
   steps: Step[];
-  references: WrittenReference[];
+  places: DefinitionPlaces;
 }
 
 export interface FlowProblem {

@@ -63,6 +63,7 @@ export function FlowGraphFrame({
       enabled: true,
       wheel: "zooms-with-a-modifier",
       largestFit: LARGEST_FIT,
+      fitMargin: layout === "filled" ? "shrinks" : "fixed",
     },
   );
   useEffect(() => {

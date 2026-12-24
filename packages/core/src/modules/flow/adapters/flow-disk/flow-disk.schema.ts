@@ -24,7 +24,6 @@ import type {
   FlowFile,
   FlowProblem,
   Step,
-  WrittenReference,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
   FLOW_PERMISSIONS,
@@ -33,6 +32,7 @@ import {
 import type {
   ProblemPlace,
   SourceLine,
+  WrittenReference,
 } from "@repo/core/modules/flow/domain/flow/problem-place.types";
 import { REFERENCE } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { SESSION_EFFORTS } from "@repo/core/modules/session/session.service";
@@ -153,7 +153,17 @@ function definitionOf(
   const references = steps.flatMap((_step, index) =>
     referencesIn(index, { document, source }),
   );
-  return { ...parsed, steps, references };
+  const placeAt = (path: Path): ProblemPlace | null =>
+    spotOrNull(source, nodeSpot(document, path));
+  return {
+    ...parsed,
+    steps,
+    places: {
+      steps: placeAt(["steps"]),
+      ids: steps.map((_step, index) => placeAt(["steps", index, "id"])),
+      references,
+    },
+  };
 }
 
 function sourceLines(text: string): string[] {

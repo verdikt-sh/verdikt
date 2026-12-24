@@ -131,8 +131,8 @@ describe("GetFlowQuery", () => {
       what: "an id two steps share",
       text: "steps:\n  - skill: review\n    id: a\n  - skill: rpi\n    id: a\n",
       reason: expect.any(String) as string,
-      line: 4,
-      marked: "rpi",
+      line: 5,
+      marked: "a",
     },
   ])(
     "shows the line of a step that names $what, and keeps the steps",
@@ -172,6 +172,11 @@ describe("GetFlowQuery", () => {
     {
       what: "a list never closed",
       text: "description: a\nsteps: [review\n",
+      line: 2,
+    },
+    {
+      what: "a list of steps that is empty",
+      text: "description: a\nsteps: []\n",
       line: 2,
     },
   ])("shows the line of $what", async ({ text, line }) => {

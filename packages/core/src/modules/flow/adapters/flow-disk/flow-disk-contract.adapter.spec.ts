@@ -161,7 +161,11 @@ describe.each([
           permissions: "auto",
           inputs: [],
           requires: [],
-          references: [],
+          places: {
+            steps: expect.objectContaining({ line: 5 }) as unknown,
+            ids: [null, null, null],
+            references: [],
+          },
           keep: null,
           steps: [
             {
@@ -884,7 +888,7 @@ describe.each([
           permissions: null,
           inputs: [],
           requires: [],
-          references: [],
+          places: { steps: null, ids: [], references: [] },
           keep: null,
           steps: [],
         },

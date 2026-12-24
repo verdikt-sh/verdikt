@@ -59,6 +59,7 @@ export class FlowNewPlaceService {
       this.disk.files(place.folder),
       this.reader.workingTreeSkillsOf(place),
     ]);
+    const wanted = name.toLowerCase();
     return {
       id: this.entries.idOf({ level, repoPath: place.repoPath, name }),
       dir: flowDirOf(place),
@@ -66,8 +67,8 @@ export class FlowNewPlaceService {
       shown: `${place.shown}${file}`,
       skills: skills.map((skill) => skill.name),
       taken:
-        flows.some((flow) => flow.ref.name === name) ||
-        files.some((flow) => flow.name === name),
+        flows.some((flow) => flow.ref.name.toLowerCase() === wanted) ||
+        files.some((flow) => flow.name.toLowerCase() === wanted),
     };
   }
 

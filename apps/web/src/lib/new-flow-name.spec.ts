@@ -52,6 +52,7 @@ it("says a name is taken only where the flow would be saved", () => {
   expect(problemOf("ship", "project")).toBe("FLOW.NAME_TAKEN");
   expect(problemOf("ship", "personal")).toBeNull();
   expect(problemOf("tidy", "personal")).toBe("FLOW.NAME_TAKEN");
+  expect(problemOf("Ship", "project")).toBe("FLOW.NAME_TAKEN");
   expect(problemOf("tidy", "project")).toBeNull();
   expect(problemOf("publish", "project")).toBeNull();
 });

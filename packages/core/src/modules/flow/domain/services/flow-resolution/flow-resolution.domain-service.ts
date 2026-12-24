@@ -377,7 +377,10 @@ export class FlowResolutionDomainService {
       return FlowProblemVO.ofReason(NOT_READ);
     }
     if (definition.steps.length === 0) {
-      return FlowProblemVO.ofReason(NO_STEP);
+      return {
+        ...FlowProblemVO.ofReason(NO_STEP),
+        place: definition.places.steps,
+      };
     }
     for (const [index, step] of definition.steps.entries()) {
       const problem =
@@ -404,7 +407,10 @@ export class FlowResolutionDomainService {
     const sources = definition.steps.map((step) => this.ids.sourceOf(step));
     const clash = this.ids.clash(sources);
     if (clash !== null) {
-      return FlowProblemVO.ofStep(this.ids.clashReason(clash), clash.step);
+      return {
+        ...FlowProblemVO.ofStep(this.ids.clashReason(clash), clash.step),
+        place: definition.places.ids[clash.step] ?? null,
+      };
     }
     const ids = this.ids.idsOf(sources);
     const wrong = this.references.problem({
@@ -423,7 +429,7 @@ export class FlowResolutionDomainService {
       return {
         ...FlowProblemVO.ofStep(wrong.reason, wrong.step),
         place:
-          definition.references.find(
+          definition.places.references.find(
             ({ step, written }) =>
               step === wrong.step && written === wrong.written,
           )?.place ?? null,
@@ -476,11 +482,7 @@ export class FlowResolutionDomainService {
           : [],
       ),
     );
-    const problem = problems[0] ?? null;
-    if (problem === null) {
-      return null;
-    }
-    return problem;
+    return problems[0] ?? null;
   }
 
   private scriptProblem(

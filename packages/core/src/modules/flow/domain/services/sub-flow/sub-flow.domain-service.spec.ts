@@ -94,7 +94,7 @@ function flowOf(
     keep: null,
     inputs: [],
     requires: [],
-    references: [],
+    places: { steps: null, ids: [], references: [] },
     steps,
   };
   return {

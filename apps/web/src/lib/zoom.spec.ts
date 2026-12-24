@@ -10,6 +10,13 @@ import {
   zoomAt,
 } from "~/lib/zoom";
 
+it("leaves a smaller margin in a small canvas when the margin shrinks", () => {
+  const canvas = { width: 460, height: 180 };
+  const drawing = { width: 200, height: 360 };
+  expect(fit(canvas, { ...drawing, margin: "shrinks" }).k).toBeCloseTo(1 / 3);
+  expect(fit(canvas, drawing).k).toBeCloseTo(68 / 360);
+});
+
 it("fits a small drawing above its natural size, centred with 56 px to spare", () => {
   const view = fit({ width: 1358, height: 774 }, { width: 699, height: 171 });
 

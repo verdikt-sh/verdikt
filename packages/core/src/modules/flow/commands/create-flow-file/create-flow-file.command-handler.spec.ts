@@ -94,10 +94,12 @@ describe("CreateFlowFileCommand", () => {
     expect(fakeOpenInOf(bed.module).launcher.plans).toEqual([]);
   });
 
-  it("refuses the name of a flow already in that folder, and keeps its file", async () => {
-    await expect(create("project", "ship")).rejects.toThrow(
-      FlowNameTakenException,
-    );
+  it("refuses the name of a flow already in that folder, whatever its case, and keeps its file", async () => {
+    for (const name of ["ship", "Ship"]) {
+      await expect(create("project", name)).rejects.toThrow(
+        FlowNameTakenException,
+      );
+    }
     await expect(bed.flowDisk.files(PROJECT_FLOWS)).resolves.toEqual([
       expect.objectContaining({ name: "ship", problem: null }),
     ]);

@@ -30,5 +30,8 @@ export function newFlowNameProblem(
   if (name.length > NAME_MAX_LENGTH || !NAME.test(name)) {
     return "FLOW.NAME_REFUSED";
   }
-  return flows.some((flow) => flow.name === name) ? "FLOW.NAME_TAKEN" : null;
+  const wanted = name.toLowerCase();
+  return flows.some((flow) => flow.name.toLowerCase() === wanted)
+    ? "FLOW.NAME_TAKEN"
+    : null;
 }
