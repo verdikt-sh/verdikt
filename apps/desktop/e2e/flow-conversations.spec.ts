@@ -28,6 +28,11 @@ import {
   reopenApp,
   sidebar,
 } from "./server-screen.js";
+import {
+  claudeStarts,
+  nextClaudeStart,
+  resumeButton,
+} from "./session-screen.js";
 import { comeBackToTheApp, typeHook } from "./session-status-screen.js";
 import { leaveSettings, OWNER, rowsOf, syncStatus } from "./sync-screen.js";
 import { expectTerminalText } from "./terminal-screen.js";
@@ -161,11 +166,14 @@ test("two changes asked on one flow keep a conversation each, out of the tasks, 
       .getByRole("region", { name: "Notifications" })
       .getByRole("listitem")
       .filter({ hasText: "Conversation archived" });
+    const starts = claudeStarts().length;
     await archived.getByRole("button", { name: "Undo" }).click();
     await expect(conversationRows(page)).toHaveCount(2);
     await expect.poll(() => conversationIdOf(page)).toBe(first);
-    await expect(page.getByRole("button", { name: "Resume" })).toHaveCount(0);
+    await nextClaudeStart(starts);
     await expectTerminalText(page, "fake claude");
+    await expect(resumeButton(page)).toHaveCount(0);
+    expect(claudeStarts()).toHaveLength(starts + 1);
 
     await page.getByRole("button", { name: "Archive", exact: true }).click();
     await expect(conversationRows(page)).toHaveCount(1);
