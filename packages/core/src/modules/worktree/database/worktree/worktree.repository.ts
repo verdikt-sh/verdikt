@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { readList } from "@repo/core/libs/async/read-list";
 import type { AggregateID } from "@repo/core/libs/ddd/entity.base";
 import {
   WORKTREE_DB,
@@ -20,6 +21,19 @@ export class WorktreeRepository implements WorktreeRepositoryPort {
       .selectAll()
       .orderBy("task_id")
       .execute();
+    return rows.map((row) => this.#mapper.toDomain(row));
+  }
+
+  public async findByIds(
+    ids: readonly AggregateID[],
+  ): Promise<WorktreeAggregate[]> {
+    const rows = await readList(ids, (asked) =>
+      this.db
+        .selectFrom("worktree")
+        .selectAll()
+        .where("task_id", "in", asked)
+        .execute(),
+    );
     return rows.map((row) => this.#mapper.toDomain(row));
   }
 

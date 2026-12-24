@@ -169,6 +169,23 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       ).toEqual([worktree(2).taskId]);
     });
 
+    it("finds the worktrees of a list of tasks, those they have, however long the list is", async () => {
+      await worktrees.save([worktree(1), worktree(2), worktree(3)]);
+
+      const found = await worktrees.findByIds([
+        worktree(3).taskId,
+        ...Array.from({ length: 40_000 }, (_, index) =>
+          worktree(index + 10),
+        ).map(({ taskId }) => taskId),
+        worktree(1).taskId,
+      ]);
+
+      expect(new Set(found.map(({ taskId }) => taskId))).toEqual(
+        new Set([worktree(1).taskId, worktree(3).taskId]),
+      );
+      await expect(worktrees.findByIds([])).resolves.toEqual([]);
+    });
+
     it("reads a failure it does not know as unknown", async () => {
       await worktrees.save(worktree(1));
       await db

@@ -29,36 +29,31 @@ export class LoadContextService {
     const live = (await this.tasks.summaries()).filter(
       (task) => !task.archived,
     );
-    const [places, sessions] = await Promise.all([
-      Promise.all(
-        live
-          .filter((task) => task.state === "on")
-          .map(async ({ taskId, branch }) => {
-            const [place, ports, lanes] = await Promise.all([
-              this.worktrees.repoPlaceOf(taskId),
-              this.ports.find(taskId),
-              this.lanesOf(taskId),
-            ]);
-            return { taskId, branch, place, ports, lanes };
-          }),
-      ),
+    const on = live.filter((task) => task.state === "on");
+    const onIds = on.map(({ taskId }) => taskId);
+    const [places, ports, lanes, sessions] = await Promise.all([
+      this.worktrees.placesOf(onIds),
+      this.ports.findEach(onIds),
+      this.lanesOf(onIds),
       this.sessions.forTasks(live.map((task) => task.taskId)),
     ]);
     this.context = {
-      tasks: places.flatMap(({ taskId, branch, place, ports }) =>
-        place === null
+      tasks: on.flatMap(({ taskId, branch }) => {
+        const place = places.get(taskId) ?? null;
+        const repoId = place?.repoId ?? null;
+        return place === null || repoId === null
           ? []
           : [
               {
                 taskId,
-                repoId: place.repoId,
+                repoId,
                 worktreePath: place.path,
                 branch,
-                ports,
+                ports: ports.get(taskId) ?? null,
               },
-            ],
-      ),
-      lanes: places.flatMap(({ lanes }) => lanes),
+            ];
+      }),
+      lanes,
       sessionTask: new Map(
         [...sessions].flatMap(([taskId, views]) =>
           views.map((view): [string, string] => [view.id, taskId]),
@@ -69,14 +64,15 @@ export class LoadContextService {
     return this.context;
   }
 
-  private async lanesOf(taskId: string): Promise<LoadLane[]> {
-    const lanes = await this.worktrees.lanesOfTask(taskId);
-    return Promise.all(
-      lanes.map(async ({ laneId, path }) => ({
-        taskId,
-        worktreePath: path,
-        ports: await this.ports.findLane(laneId),
-      })),
+  private async lanesOf(taskIds: readonly string[]): Promise<LoadLane[]> {
+    const lanes = await this.worktrees.lanesOfTasks(taskIds);
+    const ports = await this.ports.findEachLane(
+      lanes.map(({ laneId }) => laneId),
     );
+    return lanes.map(({ taskId, laneId, path }) => ({
+      taskId,
+      worktreePath: path,
+      ports: ports.get(laneId) ?? null,
+    }));
   }
 }
