@@ -20,6 +20,7 @@ import {
   variantsRowKey,
 } from "~/features/sidebar/lib/row-keys";
 import {
+  atLoopLimit,
   attentionOf,
   groupAttention,
   NO_ATTENTION,
@@ -350,7 +351,7 @@ function stepRowsOf(
         label ?? (sub === null ? title : flowStepLabel(title, sub.flowName)),
       agent: label === null ? agentShown(run, step) : null,
       runId: run.runId,
-      step,
+      step: atLoopLimit(step, run) ? { ...step, status: "waiting" } : step,
       kept,
       expanded: open,
       attention:

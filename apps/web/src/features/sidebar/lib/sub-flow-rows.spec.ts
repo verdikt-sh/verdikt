@@ -729,6 +729,33 @@ describe("a step that needs you deep in a run", () => {
     ).toEqual([true, true]);
   });
 
+  it("says a step that failed at the limit of its loop waits for the user, not that it failed", () => {
+    const check = {
+      ...finalStep(null),
+      seq: 2,
+      stepId: "check",
+      status: "failed" as const,
+    };
+    const rows = toTreeRows([flowTask], {
+      expanded,
+      runs: [
+        run(null, {
+          status: "waiting",
+          stop: { kind: "limit", max: 1, target: "fix" },
+          steps: [{ ...check, seq: 1 }, check],
+        }),
+      ],
+    });
+
+    expect(attentionAt(rows, "task:f")).toMatchObject({
+      steps: 1,
+      failed: false,
+    });
+    expect(
+      rows.flatMap((row) => (row.kind === "step" ? [row.step.status] : [])),
+    ).toEqual(["failed", "waiting"]);
+  });
+
   it("marks a variant stopped at its budget like a failure, once its run stands still on it", () => {
     const step = {
       ...finalStep(null),

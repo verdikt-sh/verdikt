@@ -680,6 +680,7 @@ describe("FlowRunAggregate, the ends it tells once saved", () => {
         flow: "ship",
         step: "check",
         failure: run.stepAt(1)?.failure ?? null,
+        limit: null,
       }),
     ]);
     run.saved();

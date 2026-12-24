@@ -339,6 +339,28 @@ it("reads a script step that failed: its title and round, its log with how it en
   });
 });
 
+it("heads a script step that failed at the limit of its loop as one that waits for the user", async () => {
+  host.runStep.mockResolvedValue({
+    run: {
+      ...RUN,
+      status: "waiting",
+      stop: { kind: "limit", max: 1, target: "implement" },
+    },
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  host.step.mockResolvedValue(stepRun({}));
+  openStep({ tasks: [task()], flowConversations: [] });
+
+  expect(
+    await screen.findByRole("button", { name: "One more round" }),
+  ).toBeVisible();
+  expect(
+    await screen.findByRole("img", { name: "Needs input" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("img", { name: "Failed" })).not.toBeInTheDocument();
+});
+
 it("reads an earlier attempt of a script step on its own page, with nothing to act on", async () => {
   host.runStep.mockResolvedValue({
     run: { ...RUN, status: "waiting", stop: { kind: "failed" } },

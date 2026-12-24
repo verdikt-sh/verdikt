@@ -7,6 +7,7 @@ export class FlowStepFailedEvent {
       flow: string;
       step: string;
       failure: string | null;
+      limit: { max: number; target: string } | null;
     },
   ) {}
 }

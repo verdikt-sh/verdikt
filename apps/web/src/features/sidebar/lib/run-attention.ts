@@ -72,8 +72,16 @@ function sessionLeftBy(
   return playedAgain ? [] : [sessionId];
 }
 
-function stoppedOn(step: SubStep, { stop, steps }: AttentionScope): boolean {
-  if (wentPast(step, steps)) return false;
+export function atLoopLimit(
+  step: SubStep,
+  { stop, steps }: Pick<AttentionScope, "stop" | "steps">,
+): boolean {
+  return stop?.kind === "limit" && !wentPast(step, steps);
+}
+
+function stoppedOn(step: SubStep, scope: AttentionScope): boolean {
+  const { stop, steps } = scope;
+  if (wentPast(step, steps) || atLoopLimit(step, scope)) return false;
   if (step.status === "interrupted") return true;
   const variant = step.variants?.find(({ seq }) => seq === step.seq);
   if (variant === undefined) return step.status === "failed";
@@ -85,9 +93,11 @@ function stoppedOn(step: SubStep, { stop, steps }: AttentionScope): boolean {
   );
 }
 
-function needsYou(step: SubStep, { stop, steps }: AttentionScope): boolean {
+function needsYou(step: SubStep, scope: AttentionScope): boolean {
+  const { stop, steps } = scope;
   return (
     step.status === "suspended" ||
+    atLoopLimit(step, scope) ||
     (stop?.kind === "needs" && !wentPast(step, steps))
   );
 }

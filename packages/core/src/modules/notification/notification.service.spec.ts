@@ -126,6 +126,7 @@ describe("the notifications", () => {
         flow: "ship",
         step: "deep",
         failure: null,
+        limit: null,
       }),
     );
   }
@@ -415,7 +416,10 @@ describe("the notifications", () => {
     const RUN = "0190a3c2-7b1e-7c00-8000-0000000000e2";
     const ENDED = new Date("2026-12-01T10:09:00.000Z");
 
-    function stepFailed(failure: string | null): Promise<void> {
+    function stepFailed(
+      failure: string | null,
+      limit: { max: number; target: string } | null = null,
+    ): Promise<void> {
       return bed.module.get(StepNotificationService).handle(
         new FlowStepFailedEvent({
           runId: RUN,
@@ -424,6 +428,7 @@ describe("the notifications", () => {
           flow: "ship",
           step: "deep",
           failure,
+          limit,
         }),
       );
     }
@@ -465,6 +470,21 @@ describe("the notifications", () => {
           sound: true,
         },
         expect.objectContaining({ body: STEP_FAILED_WITHOUT_REASON }),
+      ]);
+    });
+
+    it("says a step that failed at the limit of its loop needs the user, not that it failed", async () => {
+      await stepFailed("exit 1", { max: 3, target: "fix" });
+      await stepFailed("exit 1", { max: 1, target: "fix" });
+
+      expect(notifier.notified).toMatchObject([
+        {
+          id: `step-failed:${RUN}:3`,
+          kind: "needs-you",
+          subtitle: "Needs you · deep · in Ship the sync",
+          body: "Went back to fix 3 times, the most this flow allows.",
+        },
+        { body: "Went back to fix 1 time, the most this flow allows." },
       ]);
     });
 

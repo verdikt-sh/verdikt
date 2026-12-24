@@ -1212,12 +1212,17 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     if (failed === null || step === null || this.props.status !== "waiting") {
       return [];
     }
+    const stop = this.path().stop();
     return [
       new FlowStepFailedEvent({
         ...said,
         seq: failed,
         step: step.id,
         failure: this.stepAt(failed)?.failure ?? null,
+        limit:
+          stop?.kind === "limit"
+            ? { max: stop.max, target: stop.target }
+            : null,
       }),
     ];
   }

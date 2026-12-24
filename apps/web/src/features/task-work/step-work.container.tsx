@@ -176,7 +176,7 @@ export function StepWorkContainer() {
       runId={params.runId}
       seq={seq}
       attempt={attempt}
-      round={run.round}
+      run={run}
       step={step}
       merge={mergeAt(runs, { runId: params.runId, seq })}
       neverAnswered={neverAnswered}
@@ -189,7 +189,7 @@ function RunStepWork({
   runId,
   seq,
   attempt,
-  round,
+  run,
   step,
   merge,
   neverAnswered,
@@ -198,7 +198,7 @@ function RunStepWork({
   runId: string;
   seq: number;
   attempt: number | null;
-  round: number;
+  run: FlowRun;
   step: FlowRunStep;
   merge: ReturnType<typeof mergeAt>;
   neverAnswered: boolean;
@@ -257,7 +257,7 @@ function RunStepWork({
       runId={runId}
       seq={seq}
       attempt={attempt}
-      round={round}
+      run={run}
       step={step}
       neverRan={neverAnswered ? "FLOW_STEP.STOPPED" : "FLOW_STEP.NEVER_RAN"}
     />
@@ -269,7 +269,7 @@ function StepWork({
   runId,
   seq,
   attempt,
-  round,
+  run,
   step,
   neverRan,
 }: {
@@ -277,7 +277,7 @@ function StepWork({
   runId: string;
   seq: number;
   attempt: number | null;
-  round: number;
+  run: FlowRun;
   step: ScriptStep;
   neverRan: NeverRan;
 }) {
@@ -289,9 +289,15 @@ function StepWork({
       <StepHeader taskId={taskId} taskTitle={taskTitle}>
         <HeaderTitle>
           {step.id}
-          {script === null ? null : runOf(round)}
+          {script === null ? null : runOf(run.round)}
         </HeaderTitle>
-        <StatusGlyph status={glyphOf(script)} />
+        <StatusGlyph
+          status={
+            run.stop?.kind === "limit" && attempt === null
+              ? "needs-input"
+              : glyphOf(script)
+          }
+        />
       </StepHeader>
       <FlowStrip
         taskId={taskId}

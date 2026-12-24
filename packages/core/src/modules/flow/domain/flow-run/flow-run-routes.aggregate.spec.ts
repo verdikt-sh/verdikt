@@ -179,6 +179,26 @@ describe("FlowRunAggregate, its routes", () => {
     expect(path(run)).toEqual(["implement", "check", "ship"]);
   });
 
+  it("tells the step that failed at the limit with where it went back to, and how often", () => {
+    const run = launched(
+      skill("implement"),
+      script(
+        "check",
+        table({ pass: BELOW, fail: to("implement") }, { max: 1 }),
+      ),
+    );
+    handsOver(run);
+    scriptEnds(run, { status: "failed", outputs: { outcome: "fail" } });
+    run.saved();
+    handsOver(run);
+    scriptEnds(run, { status: "failed", outputs: { outcome: "fail" } });
+
+    expect(run.path().stop()).toMatchObject({ kind: "limit" });
+    expect(run.endsToTell()).toMatchObject([
+      { props: { step: "check", limit: { max: 1, target: "implement" } } },
+    ]);
+  });
+
   it("goes back at most max: times, then holds the run saying the limit was reached, and one more round re-enters once", () => {
     const run = launched(...CHECKED);
 

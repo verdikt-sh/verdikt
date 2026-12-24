@@ -467,6 +467,15 @@ describe("Notifier", () => {
       expect(closed(shown)).toEqual([1, 0, 0]);
     });
 
+    it("clears a step that failed at the limit of its loop, told as one that needs the user", () => {
+      const { notifier, shown } = setup();
+      notifier.notify({ ...failure(2), kind: "needs-you" });
+
+      notifier.clear({ kind: "failed-steps", runId: RUN_ID });
+
+      expect(closed(shown)).toEqual([1]);
+    });
+
     it("shows a step that fails again after a retry, even when its first failure was already clicked away", () => {
       const { notifier, shown } = setup();
       notifier.notify(failure(2));
