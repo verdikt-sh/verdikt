@@ -69,10 +69,13 @@ function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
 
 describe("the controls of a run", () => {
   it("names a skill step by its skill, though its flow gives it an id, and a script by its id", () => {
-    const [skill, script] = flowRun().steps;
+    const { steps } = flowRun();
 
-    expect(stepName({ ...skill, id: "draft" })).toBe("plan");
-    expect(stepName(script)).toBe("tests");
+    expect(
+      steps.map((step) =>
+        stepName(step.kind === "skill" ? { ...step, id: "draft" } : step),
+      ),
+    ).toEqual(["plan", "tests", "review"]);
   });
 
   it("runs again a run that is over, but never a child run: its parent's flow: step runs it again", () => {

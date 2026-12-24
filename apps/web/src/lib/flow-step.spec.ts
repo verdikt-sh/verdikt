@@ -18,7 +18,6 @@ it("names a skill step by its command before and during a run, though its flow g
   expect(
     runStepTitleOf({
       ...step,
-      version: null,
       args: null,
       prompt: "/plan",
       transition: "waits",
