@@ -19,6 +19,7 @@ import { newSessionLabel } from "~/lib/new-session-label";
 import { endedNoteOf, type PickedUpEnding } from "~/lib/picked-up-task";
 import { formatSessions, standaloneSessions } from "~/lib/run-sessions";
 import { askWake } from "~/lib/session-wake";
+import { askTerminalOf } from "~/lib/terminal-focus";
 
 type SessionListProps = {
   taskId: string;
@@ -124,6 +125,7 @@ function SessionLine({
       params={{ taskId, sessionId: session.id }}
       data-off={off || undefined}
       onClick={() => {
+        askTerminalOf(session.id);
         askWake(session.id);
       }}
       className="group/session flex h-10 items-center gap-2.5 px-3 text-item hover:bg-accent/50"

@@ -316,6 +316,46 @@ test("a second click while a session wakes resumes it once, behind Waking and it
   });
 });
 
+test("a session that wakes leaves the keyboard in the list to a user who went on there, and takes it once they click its row", async () => {
+  const platform = keep(repoWithLaunch(SLOW_LAUNCH));
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await startSessionAfterLaunch(app, page, platform);
+    await expectTerminalText(page, "fake claude");
+    await turnTaskOff(page);
+    const tree = page.getByRole("tree", { name: "Tasks" });
+    const input = sessionTerminal(page).locator(".xterm-helper-textarea");
+
+    await showTaskView(page, TITLE);
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(SESSION_URL);
+    await page.keyboard.press("ArrowUp");
+    await nextClaudeStart(1);
+    await expectTerminalText(page, "fake claude");
+
+    await expect(tree).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(sessionRow(page, TITLE)).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await sessionRow(page, TITLE).click();
+    await expect(input).toBeFocused();
+    await page.keyboard.type("back-to-it");
+    await page.keyboard.press("Enter");
+    await expectTerminalText(page, "echo:back-to-it");
+
+    await turnTaskOff(page);
+    await sessionRow(page, `${TITLE}, off`).click();
+    await nextClaudeStart(2);
+    await expect(input).toBeFocused();
+    await page.keyboard.type("at-once");
+    await page.keyboard.press("Enter");
+    await expectTerminalText(page, "echo:at-once");
+  });
+});
+
 test("a wake whose launch fails starts no claude, says why with Retry and Start new conversation, and Retry resumes the session", async () => {
   const platform = keep(repoWithLaunch(FAILS_THE_SECOND_TIME));
   await withApp(test.info().outputPath("user-data"), async (app) => {

@@ -155,6 +155,19 @@ it("takes the focus again when the place it is kept for is asked to, for as long
   expect(focusTerminalOf("session-1")).toBe(false);
 });
 
+it("leaves the focus where the user went since they asked for the terminal, until they ask for one again", async () => {
+  const { askTerminalOf, noteUserAt } = await import("~/lib/terminal-focus");
+
+  askTerminalOf("session-1");
+  noteUserAt("elsewhere");
+  attach({ keep: "session-1", surface: "page" });
+  expect(focus).not.toHaveBeenCalled();
+
+  askTerminalOf("session-2");
+  attach({ keep: "session-2", surface: "page" });
+  expect(focus).toHaveBeenCalledOnce();
+});
+
 it("leaves the focus in a field the user types in elsewhere, such as a session being renamed", () => {
   const field = document.createElement("input");
   document.body.append(field);

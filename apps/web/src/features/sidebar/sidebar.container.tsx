@@ -59,7 +59,7 @@ import { MESSAGES } from "~/lib/messages";
 import { notifySaveRefused } from "~/lib/notify";
 import { type RowTarget, rowActions, rowContextOf } from "~/lib/row-actions";
 import { askWake, keepWakeOf } from "~/lib/session-wake";
-import { focusTerminalOf } from "~/lib/terminal-focus";
+import { askTerminalOf, focusTerminalOf } from "~/lib/terminal-focus";
 
 type OpenPlace = {
   taskId: string | null;
@@ -316,7 +316,10 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
           onRenameStart={actions.startRenaming}
           onRenameEnd={actions.stopRenaming}
           onSessionFocus={focusTerminalOf}
-          onSessionOpenAgain={openSessionAgain}
+          onSessionOpenAgain={(sessionId) => {
+            askTerminalOf(sessionId);
+            openSessionAgain(sessionId);
+          }}
           onSessionWake={({ sessionId }) => {
             askWake(sessionId);
           }}

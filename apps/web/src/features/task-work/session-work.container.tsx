@@ -1,6 +1,7 @@
 import type { Session, Task } from "@repo/sdk";
 import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { useParams, useSearch } from "@tanstack/react-router";
+import { useEffect } from "react";
 
 import {
   useAgentLaunchBlock,
@@ -35,6 +36,7 @@ import { useSessionsFailed } from "~/hooks/use-session-statuses";
 import { useSessionWaking } from "~/hooks/use-session-waking";
 import { MESSAGES } from "~/lib/messages";
 import { pickedUpEndingOf, type PickedUpEnding } from "~/lib/picked-up-task";
+import { awaitTerminalOf } from "~/lib/terminal-focus";
 
 type SessionSlots = {
   terminal: React.ReactNode;
@@ -162,6 +164,7 @@ export function SessionWorkContainer(slots: SessionSlots) {
     from: "/_app/tasks/$taskId/sessions/$sessionId",
   });
   const taskList = useTaskList();
+  useEffect(() => awaitTerminalOf(sessionId), [sessionId]);
   if (taskList.data === undefined) {
     return taskList.isError ? (
       <WorkLine>{MESSAGES["TASKS.NOT_LOADED"].text}</WorkLine>

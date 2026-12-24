@@ -24,6 +24,7 @@ import type { RowContext } from "~/lib/row-actions";
 import { askWake } from "~/lib/session-wake";
 import { actsWhereFocused } from "~/lib/shortcut-keys";
 import { taskLanding } from "~/lib/task-landing";
+import { askTerminalOf } from "~/lib/terminal-focus";
 
 export type MenuEffects = {
   go: <const To extends string | undefined>(
@@ -198,6 +199,7 @@ function presentSession({
         to: "/tasks/$taskId/sessions/$sessionId",
         params: { taskId: task.id, sessionId: session.id },
       });
+      askTerminalOf(session.id);
       openSessionAgain(session.id);
       askWake(session.id);
       return arrival;
