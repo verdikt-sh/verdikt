@@ -15,7 +15,10 @@ import {
 } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { FlowEntryService } from "@repo/core/modules/flow/services/flow-entry/flow-entry.service";
 import { flowDirOf } from "@repo/core/modules/flow/services/flow-folder-read/flow-folder-read.service";
-import type { RepoBase } from "@repo/core/modules/repo/repo.service";
+import {
+  type RepoBase,
+  RepoService,
+} from "@repo/core/modules/repo/repo.service";
 
 export interface NewFlowPlaceInput {
   repoId: string;
@@ -53,6 +56,7 @@ export class FlowNewPlaceService {
     private readonly catalog: FlowCatalogService,
     private readonly entries: FlowEntryService,
     private readonly copies: LocalCopyDomainService,
+    private readonly repos: RepoService,
   ) {}
 
   public async placeOf({
@@ -113,8 +117,7 @@ export class FlowNewPlaceService {
       const scripts = this.copies
         .scriptsRunBy(flow.definition, place.level)
         .filter(isOwn);
-      const changed = locals.get(flow.ref.name)?.files ?? [];
-      const local = changed.filter(
+      const local = (locals.get(flow.ref.name)?.files ?? []).filter(
         ({ path, discarded }) =>
           discarded && (path === own.path || scripts.includes(path)),
       );
@@ -122,7 +125,10 @@ export class FlowNewPlaceService {
         return {
           root,
           base,
-          files: place.base === null ? [own] : [],
+          files:
+            place.base === null && (await this.isUncommitted(root, own.path))
+              ? [own]
+              : [],
           onlyWith: own.path,
         };
       }
@@ -133,7 +139,7 @@ export class FlowNewPlaceService {
           ? [own, ...local.filter(({ path }) => path !== own.path)]
           : local,
         onlyWith:
-          flow.draft || changed.some(({ path }) => path === own.path)
+          flow.draft || local.some(({ path }) => path === own.path)
             ? own.path
             : null,
       };
@@ -162,6 +168,17 @@ export class FlowNewPlaceService {
       ],
       onlyWith: own.path,
     };
+  }
+
+  private async isUncommitted(root: string, path: string): Promise<boolean> {
+    return (
+      (await this.repos.baseFile({
+        root,
+        commit: "HEAD",
+        path,
+        maxBytes: 0,
+      })) === null
+    );
   }
 
   private async isRunByNoOther({

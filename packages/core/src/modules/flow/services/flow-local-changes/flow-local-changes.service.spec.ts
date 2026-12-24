@@ -109,6 +109,11 @@ describe("the local changes of a flow, in a real repo", () => {
     );
   }
 
+  async function newFiles(of: string) {
+    const flow = await bed.queries.execute(new GetNewFlowQuery({ id: of }));
+    return flow?.files ?? [];
+  }
+
   function discard(files: DiscardLocalProps["files"]) {
     return bed.commands.execute(new DiscardLocalCommand({ id, files }));
   }
@@ -418,9 +423,7 @@ describe("the local changes of a flow, in a real repo", () => {
       "../../kept/release.yaml",
       join(root, ".verdikt/flows/release.yaml"),
     );
-    const files =
-      (await bed.queries.execute(new GetNewFlowQuery({ id: created.id })))
-        ?.files ?? [];
+    const files = await newFiles(created.id);
 
     await expect(
       bed.commands.execute(
@@ -429,6 +432,62 @@ describe("the local changes of a flow, in a real repo", () => {
     ).rejects.toThrow(FlowLocalNotDiscardedException);
 
     await expect(textAt("scripts/new.sh")).resolves.toBe("echo new\n");
+  });
+
+  it("puts back the script of a new flow the base ref has got and changed since", async () => {
+    const release = ".verdikt/flows/release.yaml";
+    const created = await bed.commands.execute(
+      new CreateFlowFileCommand({ repoId, level: "project", name: "release" }),
+    );
+    await put(release, "steps:\n  - run: ./scripts/new.sh\n");
+    await put("scripts/new.sh", "echo new\n");
+    shared();
+    await behind({
+      [release]: "steps:\n  - run: ./scripts/new.sh\n  - ask: Go?\n",
+    });
+    await put("scripts/new.sh", "echo mine\n");
+
+    const files = await newFiles(created.id);
+    expect(files.map(({ path }) => path)).toEqual(["scripts/new.sh"]);
+    await expect(
+      bed.commands.execute(
+        new DiscardNewFlowCommand({ id: created.id, files }),
+      ),
+    ).resolves.toEqual({ restored: 1, deleted: 0, kept: 0 });
+    await expect(textAt("scripts/new.sh")).resolves.toBe("echo new\n");
+  });
+
+  it("never deletes a new flow committed here while git cannot name the base ref", async () => {
+    const release = ".verdikt/flows/release.yaml";
+    const created = await bed.commands.execute(
+      new CreateFlowFileCommand({ repoId, level: "project", name: "release" }),
+    );
+    await put(release, "steps:\n  - ask: Go?\n");
+    shared();
+    gitRefuses("symbolic-ref", "for-each-ref");
+
+    const files = await newFiles(created.id);
+    expect(files).toEqual([]);
+    await expect(
+      bed.commands.execute(
+        new DiscardNewFlowCommand({ id: created.id, files }),
+      ),
+    ).rejects.toThrow(FlowLocalNotDiscardedException);
+    await expect(textAt(release)).resolves.toContain("Go?");
+  });
+
+  it("deletes a new flow of a repo with no remote", async () => {
+    git(root, "update-ref", "-d", "refs/remotes/origin/main");
+    const created = await bed.commands.execute(
+      new CreateFlowFileCommand({ repoId, level: "project", name: "release" }),
+    );
+
+    const files = await newFiles(created.id);
+    await expect(
+      bed.commands.execute(
+        new DiscardNewFlowCommand({ id: created.id, files }),
+      ),
+    ).resolves.toEqual({ restored: 0, deleted: 1, kept: 0 });
   });
 
   it("knows a file whose accents the disk writes in another form", async () => {
