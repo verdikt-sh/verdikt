@@ -1807,8 +1807,8 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
   }
 
   private playsVariantsLeft(play: StepRunEntity, at: Date): void {
-    const waits = this.isPaused() && this.ownPlay() === null;
     play.becomes("running", at);
+    const waits = this.isPaused() && this.ownPlay() === null;
     this.settles(waits ? "waiting" : "running", at);
   }
 
