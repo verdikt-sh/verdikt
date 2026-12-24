@@ -14,18 +14,22 @@ type StatusGlyphProps = {
 
 type StatusDotProps = React.ComponentProps<"span"> & { tone: StatusRole };
 
+const WAVE_DOTS = [3, 7, 11];
+
 const GLYPHS: Record<Exclude<SessionStatus, "idle">, React.ReactNode> = {
   working: (
-    <svg
-      viewBox="0 0 14 14"
-      fill="currentColor"
+    <span
       aria-hidden="true"
-      className="glyph-wave size-3.5 overflow-visible motion-reduce:animate-pulse!"
+      className="glyph-wave grid size-3.5 motion-reduce:animate-pulse!"
     >
-      <circle cx="3" cy="7" r="1.3" />
-      <circle cx="7" cy="7" r="1.3" />
-      <circle cx="11" cy="7" r="1.3" />
-    </svg>
+      {WAVE_DOTS.map((x) => (
+        <span key={x} className="col-start-1 row-start-1 size-3.5">
+          <svg viewBox="0 0 14 14" fill="currentColor" className="size-3.5">
+            <circle cx={x} cy="7" r="1.3" />
+          </svg>
+        </span>
+      ))}
+    </span>
   ),
   unread: (
     <svg

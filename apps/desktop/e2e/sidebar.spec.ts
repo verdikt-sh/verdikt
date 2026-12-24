@@ -322,8 +322,8 @@ test("the Working glyph waves its dots, and under reduced motion stops them and 
     await typeHook(page, "UserPromptSubmit", { prompt: WORKING_TITLE });
     const working = glyphOf(sessionRow(page, WORKING_TITLE));
     await expect(working).toHaveAccessibleName("Working");
-    const glyph = working.locator("svg");
-    const dot = glyph.locator("circle").first();
+    const glyph = working.locator(".glyph-wave");
+    const dot = glyph.locator("> span").first();
 
     await expect(dot).toHaveCSS("animation-name", "glyph-wave");
     await expect(dot).toHaveCSS("animation-iteration-count", "infinite");
