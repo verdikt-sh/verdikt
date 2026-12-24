@@ -103,7 +103,7 @@ describe("ScriptService", () => {
   it("reads no script in the repo's own checkout, so a checkout task never runs launch there", async () => {
     bed = await bootScripts();
     bed.scripts.write(bed.launchOf(SCRIPT_TEST_ROOT), LAUNCH);
-    const [repo] = await bed.module.get(RepoService).all();
+    const [repo] = await bed.module.get(RepoService).connected();
     await bed.module.get(WorktreeService).onCheckout(
       {
         taskId: scriptTaskId(1),
@@ -124,7 +124,7 @@ describe("ScriptService", () => {
   it("keeps launch absent as soon as a checkout task opens, so its agent and shell start in the checkout", async () => {
     bed = await bootScripts();
     bed.scripts.write(bed.launchOf(SCRIPT_TEST_ROOT), LAUNCH);
-    const [repo] = await bed.module.get(RepoService).all();
+    const [repo] = await bed.module.get(RepoService).connected();
     await bed.module.get(WorktreeService).onCheckout(
       {
         taskId: scriptTaskId(1),

@@ -104,6 +104,13 @@ export class ShareableDocumentService {
     return this.syncs.all();
   }
 
+  public rowsOfTasks(
+    writer: DocumentWriter,
+    taskIds: readonly string[],
+  ): Promise<DocumentSaveArgs[]> {
+    return this.syncs.ofTasks(writer, taskIds);
+  }
+
   public scan(taskId: string): Promise<void> {
     return this.scans.scan(taskId);
   }

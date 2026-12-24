@@ -19,8 +19,6 @@ export interface CommittedFileInput {
   path: string;
 }
 
-const PRESENCE_BYTES = 1;
-
 @Injectable()
 export class FlowCommitService {
   public constructor(private readonly repos: RepoService) {}
@@ -44,6 +42,9 @@ export class FlowCommitService {
             root: place.repoPath,
             folder: FLOWS_FOLDER,
           });
+    if (committed === null) {
+      return new Set();
+    }
     return new Set(
       uncommitted
         .filter((flow) => !committed.has(flow.file))
@@ -56,12 +57,20 @@ export class FlowCommitService {
     base,
     path,
   }: CommittedFileInput): Promise<boolean> {
-    const commits = ["HEAD", ...(base === null ? [] : [base.commit])];
-    const blobs = await Promise.all(
-      commits.map((commit) =>
-        this.repos.baseFile({ root, commit, path, maxBytes: PRESENCE_BYTES }),
-      ),
+    const [inHead, atBase] = await Promise.all([
+      this.repos.committedFiles({ root, folder: path }),
+      base === null
+        ? []
+        : this.repos.baseFiles({
+            root,
+            folder: path,
+            commit: base.commit,
+            keep: () => true,
+            maxBytes: 0,
+          }),
+    ]);
+    return (
+      inHead === null || atBase === null || inHead.size > 0 || atBase.length > 0
     );
-    return blobs.some((blob) => blob !== null);
   }
 }

@@ -209,6 +209,9 @@ export class TaskCreationService {
     const repo =
       target.repoId === null ? null : await this.repos.get(target.repoId);
     const branch = repo === null ? null : await this.repos.currentBranch(repo);
+    if (repo === null) {
+      await this.flows.conversationFolderReady(target);
+    }
     const started = await this.started({
       id: props.id,
       orgId: null,
@@ -217,9 +220,6 @@ export class TaskCreationService {
       numbered: false,
     });
     const { task } = started;
-    if (repo === null) {
-      await this.flows.conversationFolderReady(target);
-    }
     const session = await this.sessions.create({
       ...props.session,
       taskId: task.id,
@@ -233,13 +233,13 @@ export class TaskCreationService {
     const worktree = await this.worktrees.onCheckout(
       { taskId: task.id, repoId: repo?.id ?? null, folder: target.dir, branch },
       async () => {
-        await this.tasks.save(task);
         await this.flows.conversationStarted({
           target,
           request: props.request,
           taskId: task.id,
           sessionId: session.id,
         });
+        await this.tasks.save(task);
       },
     );
     const created = await this.finished(started, {

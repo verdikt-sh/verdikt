@@ -97,9 +97,10 @@ export class RepoService implements OnApplicationBootstrap {
   public async committedFiles({
     root,
     folder,
-  }: Pick<RepoBaseFilesInput, "root" | "folder">): Promise<
-    ReadonlySet<string>
-  > {
+  }: Pick<
+    RepoBaseFilesInput,
+    "root" | "folder"
+  >): Promise<ReadonlySet<string> | null> {
     const files = await this.baseFiles({
       root,
       folder,
@@ -107,7 +108,10 @@ export class RepoService implements OnApplicationBootstrap {
       keep: () => true,
       maxBytes: 0,
     });
-    return new Set((files ?? []).map(({ path }) => path));
+    if (files !== null) {
+      return new Set(files.map(({ path }) => path));
+    }
+    return (await this.hasNoCommit(root)) ? new Set() : null;
   }
 
   public baseFile(input: GitCommitFileInput): Promise<GitTreeBlob | null> {
@@ -137,7 +141,7 @@ export class RepoService implements OnApplicationBootstrap {
 
   public async onApplicationBootstrap(): Promise<void> {
     try {
-      for (const repo of await this.all()) {
+      for (const repo of await this.connected()) {
         this.fetchBase(repo);
       }
     } catch (error) {
@@ -196,7 +200,7 @@ export class RepoService implements OnApplicationBootstrap {
     remote,
     name,
   }: RepoIdentity): Promise<RepoView[]> {
-    const repos = await this.all();
+    const repos = await this.connected();
     if (remote !== null) {
       const remotes = await Promise.all(
         repos.map((repo) => this.remoteOf(repo).catch(() => null)),
@@ -211,14 +215,28 @@ export class RepoService implements OnApplicationBootstrap {
     return repos.filter((repo) => repo.name === name);
   }
 
-  public async all(): Promise<RepoView[]> {
+  public async connected(): Promise<RepoView[]> {
     const repos = await this.repos.findAll();
     return repos.filter((repo) => repo.isConnected()).map(viewOf);
+  }
+
+  public async known(): Promise<RepoView[]> {
+    return (await this.repos.findAll()).map(viewOf);
   }
 
   public async atRoot(root: string): Promise<RepoView | null> {
     const repo = await this.repos.findByRoot(root);
     return repo === null ? null : viewOf(repo);
+  }
+
+  private async hasNoCommit(root: string): Promise<boolean> {
+    const [head, branch] = await Promise.all([
+      this.unlessGitFails("the commit of a repo could not be read", () =>
+        this.git.head(root),
+      ),
+      this.currentBranch({ root }),
+    ]);
+    return head === null && branch !== null;
   }
 
   private async unlessGitFails<T>(

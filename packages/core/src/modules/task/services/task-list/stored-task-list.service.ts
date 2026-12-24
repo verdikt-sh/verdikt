@@ -81,8 +81,8 @@ export class StoredTaskListService implements TaskListPort {
       tasks: responses.filter(({ id }) => !conversationIds.has(id)),
       flowConversations: conversations.flatMap(
         ({ taskId, ...conversation }): FlowConversationResponseDto[] => {
-          const task = responseOf.get(taskId);
-          return task === undefined ? [] : [{ ...conversation, task }];
+          const task = responseOf.get(taskId) ?? null;
+          return task === null ? [] : [{ ...conversation, task }];
         },
       ),
     };
@@ -186,8 +186,8 @@ export class StoredTaskListService implements TaskListPort {
       ),
       flowConversations: archived.flatMap(
         ({ id, repoName, archivedAt }): ArchivedFlowConversation[] => {
-          const conversation = conversationOf.get(id);
-          return archivedAt === null || conversation === undefined
+          const conversation = conversationOf.get(id) ?? null;
+          return archivedAt === null || conversation === null
             ? []
             : [
                 {

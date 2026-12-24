@@ -6,10 +6,8 @@ import { useState } from "react";
 import { useTaskList } from "~/api/task.queries";
 import { StatusGlyph } from "~/components/status-glyph";
 import { Button } from "~/components/ui/button";
-import {
-  openSessionAgain,
-  useSessionStatus,
-} from "~/hooks/use-session-statuses";
+import { useFlowConversationStatus } from "~/hooks/use-flow-conversation-status";
+import { openSessionAgain } from "~/hooks/use-session-statuses";
 import { useShownConversationId } from "~/hooks/use-shown-flow-conversation";
 import { formatCount } from "~/lib/number-format";
 import { SESSION_STATUS_LOOK } from "~/lib/session-status";
@@ -21,17 +19,13 @@ type ConversationRowProps = {
   onOpen: () => void;
 };
 
-const NO_SESSION = { id: "", status: "idle", markedUnread: false } as const;
-
 function ConversationRow({
   conversation,
   selected,
   onOpen,
 }: ConversationRowProps) {
-  const { task, flowId, flowName, request, sessionId } = conversation;
-  const status = useSessionStatus(
-    task.sessions.find(({ id }) => id === sessionId) ?? NO_SESSION,
-  );
+  const { task, flowId, flowName, request } = conversation;
+  const status = useFlowConversationStatus(conversation);
   return (
     <li>
       <Link

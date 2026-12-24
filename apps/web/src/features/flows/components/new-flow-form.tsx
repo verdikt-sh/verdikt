@@ -1,16 +1,10 @@
 import type { NewFlowLevel, Repo } from "@repo/sdk";
-import { createUuidV7 } from "@repo/sdk/uuid-v7";
 import { useNavigate } from "@tanstack/react-router";
 import { SquareArrowOutUpRight } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
-import {
-  useAgentLaunchBlock,
-  useClaudeModels,
-} from "~/api/claude-code.queries";
 import { useCreateFlowFile } from "~/api/flow.mutations";
 import { useFlowGroups } from "~/api/flow.queries";
-import { usePreferences } from "~/api/preference.queries";
 import { useAskNewFlow } from "~/api/task.mutations";
 import { Button } from "~/components/ui/button";
 import { Card, CardTitle } from "~/components/ui/card";
@@ -21,10 +15,10 @@ import {
   type StartFrom,
   StartField,
 } from "~/features/flows/components/new-flow-fields";
+import { useOpenFlowConversation } from "~/features/flows/hooks/use-open-flow-conversation";
 import { useConfirmOverMenus } from "~/hooks/use-confirm";
-import { useInFlight } from "~/hooks/use-in-flight";
+import type { useInFlight } from "~/hooks/use-in-flight";
 import { useDefaultEditorName } from "~/hooks/use-open-path";
-import { startChoiceOf } from "~/lib/choices";
 import { flowsOfPlace, newFlowNameProblem } from "~/lib/new-flow-name";
 import { notifyFailure } from "~/lib/notify";
 
@@ -95,12 +89,9 @@ export function NewFlowForm({
   children: ReactNode;
 }) {
   const { level, repo } = place;
-  const navigate = useNavigate();
-  const preferences = usePreferences();
-  const models = useClaudeModels();
-  const blocked = useAgentLaunchBlock();
+  const conversation = useOpenFlowConversation();
+  const { blocked, lock } = conversation;
   const ask = useAskNewFlow();
-  const lock = useInFlight();
   const [typed, setTyped] = useState("");
   const [wanted, setWanted] = useState<StartFrom>("empty");
   const [picked, setPicked] = useState<string | null>(null);
@@ -112,51 +103,25 @@ export function NewFlowForm({
     start === "copy" && here.some(({ id }) => id === picked) ? picked : null;
   const problem = newFlowNameProblem(typed, here);
   const name = typed.trim() === "" || problem !== null ? null : typed.trim();
-  const choice = startChoiceOf(preferences.data, models.data);
   const ready =
     name !== null &&
     request.trim() !== "" &&
     (start === "empty" || copied !== null) &&
-    choice?.offered === true &&
-    blocked === null &&
-    !lock.inFlight;
+    conversation.ready;
 
   const askClaude = (): void => {
-    if (!ready || !lock.begin()) {
-      return;
+    if (ready) {
+      void conversation.open((ids) =>
+        ask.mutateAsync({
+          ...ids,
+          repoId: repo?.id ?? null,
+          level,
+          name,
+          from: copied,
+          request: request.trim(),
+        }),
+      );
     }
-    const id = createUuidV7();
-    const session = {
-      id: createUuidV7(),
-      model: choice.model,
-      effort: choice.effort,
-      permissionMode: choice.permissionMode,
-      fastMode: choice.fastMode,
-    };
-    ask.mutate(
-      {
-        id,
-        repoId: repo?.id ?? null,
-        level,
-        name,
-        from: copied,
-        request: request.trim(),
-        session,
-      },
-      {
-        onSuccess: ({ flowId }) => {
-          void navigate({
-            to: "/flows/$flowId/edit",
-            params: { flowId },
-            search: { conversation: id },
-          });
-        },
-        onError: (error) => {
-          notifyFailure(error, "TASK.NOT_CREATED");
-        },
-        onSettled: lock.end,
-      },
-    );
   };
   useConfirmOverMenus(askClaude);
 

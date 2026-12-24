@@ -8,6 +8,7 @@ import {
 import { recordFlowConversation } from "@repo/core/test-utils/flow-testing";
 import {
   bootOrganisations,
+  forgetDocumentSettings,
   NORTHWIND_ID,
   type OrganisationBed,
   type OrganisationTables,
@@ -77,10 +78,16 @@ describe("the flow conversations an earlier version shared", () => {
       expect(pushedIds("comment.save")).toContain(COMMENT_ID);
       expect(new Set(pushedIds("document.save")).size).toBe(3);
     });
+    bed.disk.files.set(
+      `${bed.taskFolderOf("fix-the-login")}/design.pdf`,
+      "%PDF-1.7",
+    );
+    await bed.shareable.scan(CONVERSATION);
     await recordFlowConversation(bed.module, CONVERSATION);
   }
 
   async function startedAgain(): Promise<void> {
+    forgetDocumentSettings(bed, NORTHWIND_ID);
     await bed.module.get(SyncLeaveService).resume();
     await bed.engine.wake(NORTHWIND_ID);
   }
@@ -88,6 +95,9 @@ describe("the flow conversations an earlier version shared", () => {
   it("takes them back from the organisation with their comments, documents and activity, and keeps them here, in Personal", async () => {
     await shared();
     const documents = await documentRowsOf(bed, CONVERSATION);
+    expect(documents.map(({ path }) => path)).toContain(
+      ".verdikt/tasks/fix-the-login/design.pdf",
+    );
 
     await startedAgain();
 

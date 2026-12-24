@@ -8,6 +8,7 @@ import {
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import { FlowDeletedEvent } from "@repo/core/modules/flow/domain/flow/flow-deleted.event";
 import {
+  FlowFileNotDeletedException,
   FlowNotDeletedException,
   FlowNotFoundException,
 } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
@@ -58,9 +59,10 @@ export class FlowDeletionService {
     const scripts = await this.scriptsOnlyItRuns(found);
     const path = relative(root, join(place.folder, flow.file));
     if (!(await this.disk.removeFile({ place: root, path }))) {
-      throw new FlowNotDeletedException("a flow's file could not be deleted", {
-        metadata: { id },
-      });
+      throw new FlowFileNotDeletedException(
+        "a flow's file could not be deleted",
+        { metadata: { id } },
+      );
     }
     for (const script of scripts) {
       await this.disk.removeFile({ place: root, path: script });

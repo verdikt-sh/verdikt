@@ -14,7 +14,7 @@ import {
   writeNewFlow,
 } from "@repo/core/test-utils/flow-testing";
 import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const BASE_COMMIT = "abc1234def5678abc1234def5678abc1234def56";
 const FLOWS = `${FLOW_BED_ROOT}/.verdikt/flows`;
@@ -123,6 +123,14 @@ describe("DeleteFlowCommand", () => {
       root: FLOW_BED_ROOT,
       tree: { ".verdikt/flows/ship.yaml": "steps: []\n" },
     });
+
+    await expect(deletable(SHIP)).resolves.toBe(false);
+    await expect(deleted(SHIP)).rejects.toBeInstanceOf(FlowNotDeletedException);
+    await expect(names(FLOWS)).resolves.toContain("ship");
+  });
+
+  it("refuses a flow while git cannot say what is committed", async () => {
+    vi.spyOn(bed.git, "treeFiles").mockResolvedValue(null);
 
     await expect(deletable(SHIP)).resolves.toBe(false);
     await expect(deleted(SHIP)).rejects.toBeInstanceOf(FlowNotDeletedException);

@@ -195,12 +195,15 @@ export class TaskRepository implements TaskRepositoryPort {
     taskIds,
     to,
   }: TaskReturn): Promise<void> {
+    if (taskIds?.length === 0) {
+      return;
+    }
     const returned = await this.db.transaction().execute(async (trx) => {
       await trx
         .deleteFrom("task_outbox")
         .where("org_id", "=", orgId)
         .$if(taskIds !== null, (query) =>
-          query.where("task_id", "in", ["", ...(taskIds ?? [])]),
+          query.where("task_id", "in", taskIds ?? []),
         )
         .execute();
       return trx
@@ -208,7 +211,7 @@ export class TaskRepository implements TaskRepositoryPort {
         .set({ org_id: to.orgId, owner: to.owner })
         .where("org_id", "=", orgId)
         .$if(taskIds !== null, (query) =>
-          query.where("id", "in", ["", ...(taskIds ?? [])]),
+          query.where("id", "in", taskIds ?? []),
         )
         .returning("id")
         .execute();

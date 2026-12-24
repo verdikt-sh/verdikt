@@ -10,6 +10,7 @@ export type FlowCode =
   | "FLOW.NO_CHANGES"
   | "FLOW.CHANGE_UNREADABLE"
   | "FLOW.NO_BASE_REF"
+  | "FLOW.NOT_WRITTEN_YET"
   | "FLOW.READ_ONLY"
   | "FLOW_CONVERSATION.LOST"
   | "FLOW_CONVERSATION.ARCHIVED"
@@ -43,6 +44,9 @@ export const FLOW_MESSAGES = {
   },
   "FLOW.NO_BASE_REF": {
     text: "This repo has no base ref to compare the flow with.",
+  },
+  "FLOW.NOT_WRITTEN_YET": {
+    text: "The first step shows here once it is written.",
   },
   "FLOW.READ_ONLY": {
     text: "A flow of the organisation is read-only here.",

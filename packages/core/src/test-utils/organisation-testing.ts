@@ -18,6 +18,7 @@ import {
   SHAREABLE_DOCUMENT_DB,
   type ShareableDocumentDb,
 } from "@repo/core/modules/shareable-document/database/shareable-document.tables";
+import { DocumentSettingsService } from "@repo/core/modules/shareable-document/services/document-settings/document-settings.service";
 import {
   SYNC_DB,
   type SyncDb,
@@ -41,6 +42,7 @@ import {
   type DocumentBed,
 } from "@repo/core/test-utils/document-testing";
 import { withoutComputerName } from "@repo/core/test-utils/server-testing";
+import { LEGACY_DOCUMENT_SETTINGS } from "@repo/server-contract/document-path";
 import { vi } from "vitest";
 
 const OPEN = {
@@ -66,6 +68,13 @@ export interface OrganisationBed extends DocumentBed {
   personal: () => Promise<WriteIdentity>;
   goOffline: () => Promise<void>;
   close: () => Promise<void>;
+}
+
+export function forgetDocumentSettings(
+  { module }: Pick<OrganisationBed, "module">,
+  orgId: string,
+): void {
+  module.get(DocumentSettingsService).follow(orgId, LEGACY_DOCUMENT_SETTINGS);
 }
 
 export async function bootOrganisations({

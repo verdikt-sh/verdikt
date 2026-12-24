@@ -11,7 +11,7 @@ import { UploadingSpinner } from "~/components/uploading-spinner";
 import { FixWithClaude } from "~/features/flows/components/fix-with-claude";
 import { FlowChangeGraph } from "~/features/flows/components/flow-change-graph";
 import { FlowProblem } from "~/features/flows/components/flow-problem";
-import { useSessionStatus } from "~/hooks/use-session-statuses";
+import { useFlowConversationStatus } from "~/hooks/use-flow-conversation-status";
 import {
   type FlowShown,
   flowShownOf,
@@ -25,19 +25,6 @@ type FlowBeingEditedProps = {
   loading: boolean;
   conversation: FlowConversation | null;
 };
-
-const NO_SESSION = {
-  id: "",
-  status: "idle",
-  markedUnread: false,
-} as const;
-
-function useWorking(conversation: FlowConversation | null): boolean {
-  const session = conversation?.task.sessions.find(
-    ({ id }) => id === conversation.sessionId,
-  );
-  return useSessionStatus(session ?? NO_SESSION) === "working";
-}
 
 function useLastSound(
   flow: FlowDetail | null,
@@ -125,7 +112,7 @@ function Problem({
 
 function missingText(conversation: FlowConversation | null): string {
   return conversation?.written === false
-    ? "The first step shows here once it is written."
+    ? MESSAGES["FLOW.NOT_WRITTEN_YET"].text
     : MESSAGES["FLOW.NOT_FOUND"].text;
 }
 
@@ -135,7 +122,7 @@ export function FlowBeingEdited({
   loading,
   conversation,
 }: FlowBeingEditedProps) {
-  const working = useWorking(conversation);
+  const working = useFlowConversationStatus(conversation) === "working";
   const { changes } = useFlowChanges({
     id: flowId,
     taskId: conversation?.task.id ?? null,
@@ -154,7 +141,7 @@ export function FlowBeingEdited({
       return <Problem flow={flow} problem={problem} />;
     }
     return shown === null || shown.comparison.steps.length === 0 ? (
-      <Note>The first step shows here once it is written.</Note>
+      <Note>{MESSAGES["FLOW.NOT_WRITTEN_YET"].text}</Note>
     ) : (
       <FlowChangeGraph
         flowId={flowId}
@@ -167,7 +154,7 @@ export function FlowBeingEdited({
   return (
     <section
       aria-label="Flow"
-      className="flex min-h-0 min-w-72 flex-2 flex-col border-l"
+      className="flex min-h-0 flex-2 flex-col border-t sm:min-w-72 sm:border-t-0 sm:border-l"
     >
       <Bar
         working={working}

@@ -97,7 +97,7 @@ export class FlowPlaceService {
   }
 
   public async all(): Promise<Place[]> {
-    return this.ofRepos(await this.repos.all());
+    return this.ofRepos(await this.repos.connected());
   }
 
   public async ofRepos(listed: readonly RepoView[]): Promise<Place[]> {

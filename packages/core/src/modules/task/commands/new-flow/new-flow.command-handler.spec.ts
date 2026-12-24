@@ -1,4 +1,5 @@
 import {
+  FlowFolderNotMadeException,
   FlowNameRefusedException,
   FlowNameTakenException,
 } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
@@ -132,6 +133,16 @@ describe("NewFlowCommand", () => {
     vi.spyOn(bed.worktreeRows, "save").mockRejectedValue(new Error("full"));
 
     await expect(ask()).rejects.toThrow("full");
+
+    await expect(flowConversationsOf(bed)).resolves.toEqual([]);
+  });
+
+  it("starts nothing for a personal flow whose folder cannot be made", async () => {
+    vi.spyOn(bed.flowDisk, "makeFolder").mockResolvedValue(false);
+
+    await expect(ask({ level: "personal" })).rejects.toBeInstanceOf(
+      FlowFolderNotMadeException,
+    );
 
     await expect(flowConversationsOf(bed)).resolves.toEqual([]);
   });

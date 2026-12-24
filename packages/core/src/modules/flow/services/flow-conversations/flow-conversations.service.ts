@@ -16,6 +16,7 @@ import {
 } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.aggregate";
 import type { FlowTarget } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.types";
 import { FLOWS_FOLDER } from "@repo/core/modules/flow/domain/flow/flow.catalog";
+import { FlowFolderNotMadeException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type { NewFlowLevel } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowNewService } from "@repo/core/modules/flow/services/flow-new/flow-new.service";
 
@@ -92,7 +93,12 @@ export class FlowConversationsService {
   }
 
   public async folderReady({ dir }: Pick<FlowTarget, "dir">): Promise<void> {
-    await this.disk.makeFolder(dir);
+    if (!(await this.disk.makeFolder(dir))) {
+      throw new FlowFolderNotMadeException(
+        "the folder of a personal flow could not be made",
+        { metadata: { dir } },
+      );
+    }
   }
 
   public personalFolder(): string {

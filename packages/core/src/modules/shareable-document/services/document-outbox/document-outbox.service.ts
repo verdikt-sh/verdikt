@@ -173,6 +173,24 @@ export class DocumentOutboxService {
     return rows.map(argsOf);
   }
 
+  public async ofTasks(
+    { orgId, owner }: DocumentWriter,
+    taskIds: readonly string[],
+  ): Promise<DocumentSaveArgs[]> {
+    if (taskIds.length === 0) {
+      return [];
+    }
+    const rows = await this.db
+      .selectFrom("document")
+      .select(DOCUMENT_FIELDS)
+      .where("document.org_id", "=", orgId)
+      .where("document.owner", "=", owner)
+      .where("document.task_id", "in", taskIds)
+      .orderBy("document.id")
+      .execute();
+    return rows.map(argsOf);
+  }
+
   public async uploadCount(
     scope: DocumentUploadScope,
     filter: DocumentKindFilter | null = null,

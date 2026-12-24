@@ -8,9 +8,7 @@ export const acknowledged = {
 export async function up(db: Kysely<any>): Promise<void> {
   await db.schema
     .createTable("flow_conversation")
-    .addColumn("task_id", "text", (column) =>
-      column.primaryKey().notNull().references("task.id"),
-    )
+    .addColumn("task_id", "text", (column) => column.primaryKey().notNull())
     .addColumn("session_id", "text", (column) => column.notNull())
     .addColumn("flow_id", "text", (column) => column.notNull())
     .addColumn("flow_name", "text", (column) => column.notNull())

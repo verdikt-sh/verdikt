@@ -14,7 +14,7 @@ export class ListReposQueryHandler implements IQueryHandler<ListReposQuery> {
   ) {}
 
   public async execute(_query: ListReposQuery): Promise<ListReposResponseDto> {
-    const repos = await this.repos.all();
+    const repos = await this.repos.connected();
     const firstNames = await Promise.all(
       repos.map((repo) => this.worktrees.firstName(repo.root)),
     );

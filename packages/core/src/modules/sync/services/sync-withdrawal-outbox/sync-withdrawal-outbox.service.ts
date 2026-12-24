@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { versionedJson } from "@repo/core/libs/json/versioned-json";
 import type {
   SyncOutbox,
   SyncOutboxEntry,
@@ -19,10 +20,9 @@ import { z } from "zod";
 
 const WITHDRAWN_REVISION = 0;
 
-const ROW_JSON = z
-  .string()
-  .transform((text): unknown => JSON.parse(text))
-  .pipe(z.looseObject({ id: z.string(), updatedAt: z.string() }));
+const WITHDRAWN_ROW = versionedJson(
+  z.looseObject({ id: z.string(), updatedAt: z.string() }),
+);
 
 export interface WithdrawnRows {
   name: SyncMutationName;
@@ -52,7 +52,7 @@ export class SyncWithdrawalOutboxService {
           name,
           row_id: row.id,
           owner,
-          args_json: JSON.stringify(row),
+          args_json: WITHDRAWN_ROW.stringify(row),
           created_at: at,
         })),
       )
@@ -114,7 +114,7 @@ export class SyncWithdrawalOutboxService {
       .limit(limit)
       .execute();
     return rows.map(({ args_json: text }) => ({
-      args: ROW_JSON.parse(text),
+      args: WITHDRAWN_ROW.parse(text),
       revision: WITHDRAWN_REVISION,
     }));
   }

@@ -676,30 +676,6 @@ describe("the flow tables, as the app writes them", () => {
       /FOREIGN KEY/u,
     );
   });
-
-  it("keeps a flow conversation only on a task that exists", async () => {
-    const conversation = {
-      session_id: "s0",
-      flow_id: "f1",
-      flow_name: "ship",
-      level: "project",
-      path: ".verdikt/flows/ship.yaml",
-      request: "Add a review",
-      purpose: "change",
-      created_at: AT,
-    };
-    await db
-      .insertInto("flow_conversation")
-      .values({ ...conversation, task_id: TASK })
-      .execute();
-
-    await expect(
-      db
-        .insertInto("flow_conversation")
-        .values({ ...conversation, task_id: "gone" })
-        .execute(),
-    ).rejects.toThrow(/FOREIGN KEY/u);
-  });
 });
 
 describe("the SQLite migrations, for the sessions and worktrees of a flow", () => {

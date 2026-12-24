@@ -344,6 +344,14 @@ const EXCEPTION_MESSAGES = {
     text: "This flow cannot be deleted here",
     detail: "It is committed: delete its file in the repository.",
   },
+  "FLOW.FILE_NOT_DELETED": {
+    text: "This flow could not be deleted",
+    detail: "Its file is still there. Try again in a moment.",
+  },
+  "FLOW.FOLDER_NOT_MADE": {
+    text: "Your flows folder could not be made",
+    detail: "Verdikt writes your flows in ~/.verdikt/flows/.",
+  },
   "FLOW.NAME_REFUSED": {
     text: "A flow cannot have this name",
     detail:

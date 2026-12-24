@@ -8,6 +8,7 @@ import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
+import { ShareableDocumentService } from "@repo/core/modules/shareable-document/shareable-document.service";
 import { afterRow } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.types";
 import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outboxes/sync-outboxes.service";
 import { SyncWithdrawalOutboxService } from "@repo/core/modules/sync/services/sync-withdrawal-outbox/sync-withdrawal-outbox.service";
@@ -15,6 +16,7 @@ import { TaskActivityService } from "@repo/core/modules/task-activity/task-activ
 import { TaskService } from "@repo/core/modules/task/task.service";
 import {
   SYNC_MUTATION_NAMES,
+  type SyncMutationName,
   type TaskActivitySaveArgs,
 } from "@repo/server-contract/sync.contract";
 
@@ -24,6 +26,11 @@ interface Withdrawn {
   taskIds: ReadonlySet<string>;
   rowIds: Set<string>;
 }
+
+const LISTED_BY_TASK: ReadonlySet<SyncMutationName> = new Set([
+  SYNC_MUTATION_NAMES.TASK_ACTIVITY_SAVE,
+  SYNC_MUTATION_NAMES.DOCUMENT_SAVE,
+]);
 
 function isOf(row: SyncRow, { taskIds, rowIds }: Withdrawn): boolean {
   return (
@@ -65,6 +72,7 @@ export class SyncWithdrawalService {
   public constructor(
     private readonly tasks: TaskService,
     private readonly activities: TaskActivityService,
+    private readonly documents: ShareableDocumentService,
     private readonly outboxes: SyncOutboxesService,
     private readonly withdrawals: SyncWithdrawalOutboxService,
     private readonly preferences: PreferenceService,
@@ -108,23 +116,28 @@ export class SyncWithdrawalService {
       taskIds: new Set(taskIds),
       rowIds: new Set(),
     };
+    const keep = (
+      name: SyncMutationName,
+      rows: readonly SyncRow[],
+    ): Promise<void> =>
+      this.withdrawals.keep(writer, {
+        name,
+        rows: rows.map((row) => ({ ...row, updatedAt: deletedAt, deletedAt })),
+        at,
+      });
     for (const outbox of this.outboxes.all()) {
       for await (const page of this.pagesOf(outbox, writer)) {
         const rows = page.filter((row) => isOf(row, withdrawn));
         for (const { id } of rows) {
           withdrawn.rowIds.add(id);
         }
-        await this.withdrawals.keep(writer, {
-          name: outbox.name,
-          rows: rows.map((row) => ({
-            ...row,
-            updatedAt: deletedAt,
-            deletedAt,
-          })),
-          at,
-        });
+        await keep(outbox.name, rows);
       }
     }
+    await keep(
+      SYNC_MUTATION_NAMES.DOCUMENT_SAVE,
+      await this.documents.rowsOfTasks(writer, taskIds),
+    );
     await this.withdrawals.keep(writer, {
       name: SYNC_MUTATION_NAMES.TASK_ACTIVITY_SAVE,
       rows: taskIds.map((id) => activityOf(id, deletedAt)),
@@ -136,7 +149,7 @@ export class SyncWithdrawalService {
     outbox: SyncOutbox,
     writer: SyncWriter,
   ): AsyncGenerator<readonly SyncRow[]> {
-    if (outbox.name === SYNC_MUTATION_NAMES.TASK_ACTIVITY_SAVE) {
+    if (LISTED_BY_TASK.has(outbox.name)) {
       return;
     }
     const scope = { ...writer, since: null, limit: PAGE_SIZE };

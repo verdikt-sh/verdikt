@@ -110,7 +110,7 @@ export function FlowEditContainer({
   return (
     <main
       aria-label={EDIT_WITH_CLAUDE}
-      className="flex h-full min-h-0 min-w-0 flex-1 bg-background"
+      className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background sm:flex-row"
     >
       <HeaderPortal slot="title">
         <FlowsBreadcrumb

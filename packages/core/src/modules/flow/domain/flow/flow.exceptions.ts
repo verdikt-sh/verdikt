@@ -45,6 +45,14 @@ export class FlowNotDeletedException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.FLOW_NOT_DELETED;
 }
 
+export class FlowFileNotDeletedException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_FILE_NOT_DELETED;
+}
+
+export class FlowFolderNotMadeException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_FOLDER_NOT_MADE;
+}
+
 export class FlowValueRefusedException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.FLOW_VALUE_REFUSED;
 }

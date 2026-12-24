@@ -20,7 +20,7 @@ export class ScriptTrustService {
 
   public async trusted(): Promise<TrustedReposResponseDto> {
     const [repos, roots] = await Promise.all([
-      this.repos.all(),
+      this.repos.connected(),
       this.trust.trusted(),
     ]);
     const scripts = new Map(
