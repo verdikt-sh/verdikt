@@ -441,21 +441,24 @@ test("restoring a task whose branch moved brings every archived change back, and
     const { repo, worktree } = await createTask(app, page, ARCHIVED);
     writeFileSync(join(worktree, "text.txt"), "before\n");
     writeFileSync(join(worktree, "gone.txt"), "to delete\n");
-    git(worktree, "add", "text.txt", "gone.txt");
-    git(worktree, "commit", "-m", "two files");
+    writeFileSync(join(worktree, "kept.txt"), "before\n");
+    git(worktree, "add", "text.txt", "gone.txt", "kept.txt");
+    git(worktree, "commit", "-m", "three files");
     const branch = git(worktree, "branch", "--show-current").trim();
     const mine = Buffer.from([0, 1, 2, 3, 0, 255]);
     writeFileSync(join(worktree, "text.txt"), "mine\n");
+    writeFileSync(join(worktree, "kept.txt"), "mine\n");
     rmSync(join(worktree, "gone.txt"));
     writeFileSync(join(worktree, "logo.bin"), mine);
 
     await archiveFromRow(page, ARCHIVED);
     await expect.poll(() => existsSync(worktree)).toBe(false);
-    const moved = commitOnBranch(repo, {
+    commitOnBranch(repo, {
       branch,
       change: (folder) => {
         writeFileSync(join(folder, "text.txt"), "theirs\n");
         writeFileSync(join(folder, "gone.txt"), "still here\n");
+        rmSync(join(folder, "kept.txt"));
         writeFileSync(join(folder, "logo.bin"), Buffer.from([0, 9, 9, 0]));
       },
     });
@@ -466,15 +469,20 @@ test("restoring a task whose branch moved brings every archived change back, and
       "Your uncommitted changes replaced another version",
     );
     await expect(replaced).toContainText(
-      `${ARCHIVED} · gone.txt, logo.bin, text.txt.`,
+      `${ARCHIVED} · gone.txt, kept.txt, logo.bin, text.txt.`,
     );
-    await expect(replaced).toContainText(
-      `run git diff ${moved.slice(0, 10)} in the worktree`,
-    );
+    const [, shown = ""] =
+      /run git show ([0-9a-f]{10}) in the worktree/u.exec(
+        (await replaced.textContent()) ?? "",
+      ) ?? [];
+    const other = git(worktree, "show", shown);
+    expect(other).toContain("+theirs");
+    expect(other).toMatch(/kept\.txt\ndeleted file mode/u);
+    expect(git(worktree, "show", `${shown}:gone.txt`)).toBe("still here\n");
     expect(readFileSync(join(worktree, "text.txt"), "utf8")).toBe("mine\n");
     expect(existsSync(join(worktree, "gone.txt"))).toBe(false);
     expect(readFileSync(join(worktree, "logo.bin"))).toEqual(mine);
-    expect(git(worktree, "show", `${moved}:text.txt`)).toContain("theirs");
+    expect(readFileSync(join(worktree, "kept.txt"), "utf8")).toBe("mine\n");
     await expect(toast(page, "Task restored")).toBeVisible();
     await expect(toast(page, "Task restored")).toHaveCount(0, {
       timeout: 20_000,

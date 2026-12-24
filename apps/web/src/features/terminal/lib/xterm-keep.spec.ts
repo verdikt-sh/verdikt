@@ -451,6 +451,19 @@ it("sets the last screen of a place aside for the terminal that opens there, sho
   expect(keep.hasKeptXterm("s1")).toBe(true);
 });
 
+it("has a last screen from the one it keeps of an earlier terminal, before and after it sets it aside, and none from the terminal itself", async () => {
+  const keep = await freshKeep();
+  expect(keep.hasLast({ place: "s1", terminalId: "t2" })).toBe(false);
+
+  shown(keep, { place: "s1" }).leave();
+  expect(keep.hasLast({ place: "s1", terminalId: "t1" })).toBe(false);
+  expect(keep.hasLast({ place: "s1", terminalId: "t2" })).toBe(true);
+
+  keep.setLastAside({ place: "s1", terminalId: "t2" });
+  shown(keep, { place: "s1", terminalId: "t2" });
+  expect(keep.hasLast({ place: "s1", terminalId: "t2" })).toBe(true);
+});
+
 it("sets aside neither the screen of the terminal itself, nor one on screen", async () => {
   const keep = await freshKeep();
   const view = shown(keep, { place: "s1" });

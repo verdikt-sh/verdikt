@@ -58,7 +58,7 @@ export interface StartedProcess extends ManagedProcess {
 export type StartThroughInput = Omit<
   StartProcessInput,
   "command" | "args" | "onOutput" | "input"
->;
+> & { beforeStop?: () => Promise<void> };
 
 export type ReadOutputInput = Pick<
   StartProcessInput,
@@ -120,6 +120,7 @@ export type Spawner<T extends SpawnedProcess> = (
 
 export interface ProcessRecord extends RegisteredProcess {
   rootExited: boolean;
+  beforeStop: (() => Promise<void>) | null;
   reaping: Promise<ReapOutcome> | null;
   timeout: NodeJS.Timeout | null;
   timedOut: boolean;

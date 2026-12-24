@@ -322,8 +322,9 @@ export class ProcessService
     });
     const intent = this.writeIntent(input);
     const { id } = intent;
+    const { env, beforeStop = null } = input;
     const { spawned, record } = await this.launcher
-      .spawnMarked(intent, { spawn, env: input.env })
+      .spawnMarked(intent, { spawn, env, beforeStop })
       .catch((error: unknown) => {
         this.persist();
         throw error;
@@ -392,6 +393,9 @@ export class ProcessService
     record: ProcessRecord,
     options: ReapOptions,
   ): Promise<ReapOutcome> {
+    if (!record.rootExited) {
+      await record.beforeStop?.();
+    }
     const { outcome, tree } = await this.reaper.reap(
       await this.cleanup.withMarkedEscapees(record),
       options,

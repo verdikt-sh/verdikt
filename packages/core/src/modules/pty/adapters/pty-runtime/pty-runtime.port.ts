@@ -33,6 +33,7 @@ export interface PtyRuntimeSpawnInput extends PtySpawnInput {
 export interface SpawnedPty {
   pid: number;
   exited: Promise<ProcessExit>;
+  beforeStop(): Promise<void>;
   resize(size: PtySize): void;
   attach(terminalPort: TerminalPort): void;
   dispose(): void;

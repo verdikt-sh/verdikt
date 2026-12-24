@@ -31,6 +31,7 @@ export const hostToPtyProcessSchema = z.discriminatedUnion("type", [
     terminalId: z.string(),
     attachId: z.string(),
   }),
+  z.object({ type: z.literal("freeze"), terminalId: z.string() }),
   z.object({ type: z.literal("dispose"), terminalId: z.string() }),
 ]);
 
@@ -69,6 +70,7 @@ export const ptyProcessToHostSchema = z.discriminatedUnion("type", [
     terminalId: z.string(),
     screen: z.string(),
   }),
+  z.object({ type: z.literal("frozen"), terminalId: z.string() }),
   z.object({ type: z.literal("beat") }),
 ]);
 

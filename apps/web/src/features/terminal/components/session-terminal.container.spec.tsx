@@ -64,6 +64,7 @@ const kept = vi.hoisted(() => ({
       (taking: { place: string; into: HTMLElement; screen: string }) => void
     >(),
   setAside: vi.fn<(asked: { place: string; terminalId: string }) => void>(),
+  hasLast: vi.fn<(asked: { place: string; terminalId: string }) => boolean>(),
   forgetLast: vi.fn<(place: string) => void>(),
 }));
 
@@ -83,6 +84,8 @@ vi.mock("~/features/terminal/lib/xterm-keep", () => ({
   setLastAside: (asked: { place: string; terminalId: string }) => {
     kept.setAside(asked);
   },
+  hasLast: (asked: { place: string; terminalId: string }) =>
+    kept.hasLast(asked),
   forgetLast: (place: string) => {
     kept.forgetLast(place);
   },
@@ -219,6 +222,8 @@ beforeEach(() => {
   kept.has.mockReturnValue(false);
   kept.keepLast.mockReset();
   kept.setAside.mockReset();
+  kept.hasLast.mockReset();
+  kept.hasLast.mockReturnValue(false);
   kept.forgetLast.mockReset();
   font.loaded = Promise.resolve();
   host.lastScreen.mockReset();
@@ -603,6 +608,31 @@ it("covers the claude of a session that was woken with the last screen and Wakin
   expect(screen.queryByText("Waking…")).not.toBeInTheDocument();
   expect(screen.getByText("terminal")).toBeInTheDocument();
   expect(kept.forgetLast).toHaveBeenCalledWith(SESSION_ID);
+});
+
+it("covers the claude of a woken session with the last screen the host kept when it opened before this page showed any", async () => {
+  host.open.mockResolvedValue(fakeHandle("t1"));
+  const answer = Promise.withResolvers<unknown>();
+  host.lastScreen.mockReturnValue(answer.promise);
+  await woken();
+  await openSessionRoute("on");
+  await screen.findByText("terminal");
+  expect(kept.keepLast).not.toHaveBeenCalled();
+
+  await act(async () => {
+    answer.resolve({ screen: "Done." });
+    await answer.promise;
+  });
+
+  await vi.waitFor(() => {
+    expect(kept.keepLast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        place: `${SESSION_ID}:last`,
+        screen: "Done.",
+      }),
+    );
+  });
+  expect(screen.getByRole("status")).toHaveTextContent("Waking…");
 });
 
 it("ends the wake when the claude it started leaves before it draws", async () => {

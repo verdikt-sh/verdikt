@@ -184,14 +184,21 @@ export class WorktreeUncommittedService {
   }
 
   private async setAside(
-    { root, taskId, head }: UncommittedPlace,
+    { root, taskId }: UncommittedPlace,
     { onDisk, kept, paths }: { onDisk: string; kept: string; paths: string[] },
   ): Promise<UncommittedConflict | null> {
-    const [replaced, uncommitted] = await Promise.all([
-      this.git.changesBetween({ root, from: onDisk, to: kept }),
-      this.git.changesBetween({ root, from: head, to: onDisk }),
-    ]);
-    if (replaced === null || uncommitted === null) {
+    const replaced = await this.git.changesBetween({
+      root,
+      from: onDisk,
+      to: kept,
+    });
+    const tree = await this.git.takePaths({
+      root,
+      tree: kept,
+      from: onDisk,
+      paths,
+    });
+    if (replaced === null || tree === null) {
       return null;
     }
     const both = new Set(paths);
@@ -202,12 +209,18 @@ export class WorktreeUncommittedService {
       "uncommitted files put back replace another version of them",
       { taskId, files: files.length },
     );
-    if (!uncommitted.some(({ path }) => both.has(path))) {
-      return { paths: files, commit: head };
+    const commit = await this.git.commitTree({
+      root,
+      tree,
+      parent: kept,
+      message: "verdikt: the version a restored task's files replaced",
+    });
+    if (commit === null) {
+      return null;
     }
-    const ref = `${REPLACED_REFS}/${taskId}/${onDisk}`;
-    return (await this.git.setRef({ root, ref, commit: onDisk }))
-      ? { paths: files, commit: onDisk }
+    const ref = `${REPLACED_REFS}/${taskId}/${commit}`;
+    return (await this.git.setRef({ root, ref, commit }))
+      ? { paths: files, commit }
       : null;
   }
 

@@ -65,7 +65,7 @@ export const ARCHIVE_MESSAGES = {
   "TASK.RESTORED_OVER": {
     text: "Your uncommitted changes replaced another version",
     detail:
-      "{title} · {files}. The other version is kept in commit {commit}: run git diff {commit} in the worktree to see it.",
+      "{title} · {files}. The other version is kept in commit {commit}: run git show {commit} in the worktree to see it.",
   },
   "TASK.RESTORE_INCOMPLETE": {
     text: "The task could not be restored",

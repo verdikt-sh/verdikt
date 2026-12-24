@@ -16,6 +16,7 @@ import {
   PTY_RUNTIME_PORT,
   type PtyRuntimePort,
   type PtyStatusReport,
+  type SpawnedPty,
   type TerminalPort,
 } from "@repo/core/modules/pty/adapters/pty-runtime/pty-runtime.port";
 import type { PtySize } from "@repo/core/modules/pty/adapters/pty/pty.port";
@@ -50,19 +51,27 @@ export class PtyService {
   ) {}
 
   public start(input: StartPtyInput): Promise<ManagedPty> {
-    return this.processes.startThrough(input, (env) =>
-      this.runtime.spawn({
-        terminalId: input.terminalId,
-        terminalPort: input.terminalPort,
-        onPortClosed: input.onPortClosed,
-        onStatusReport: input.onStatusReport,
-        onLastScreen: input.onLastScreen,
-        command: input.command,
-        args: input.args,
-        cwd: input.cwd,
-        env: terminalEnvironment(env, this.config.getAppVersion()),
-        size: input.size,
-      }),
+    let spawned: SpawnedPty | null = null;
+    const beforeStop = async (): Promise<void> => {
+      await spawned?.beforeStop();
+    };
+    return this.processes.startThrough(
+      { ...input, beforeStop },
+      async (env) => {
+        spawned = await this.runtime.spawn({
+          terminalId: input.terminalId,
+          terminalPort: input.terminalPort,
+          onPortClosed: input.onPortClosed,
+          onStatusReport: input.onStatusReport,
+          onLastScreen: input.onLastScreen,
+          command: input.command,
+          args: input.args,
+          cwd: input.cwd,
+          env: terminalEnvironment(env, this.config.getAppVersion()),
+          size: input.size,
+        });
+        return spawned;
+      },
     );
   }
 

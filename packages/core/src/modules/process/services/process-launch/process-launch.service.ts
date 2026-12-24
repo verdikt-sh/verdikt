@@ -163,7 +163,15 @@ export class ProcessLaunchService {
 
   public async spawnMarked<T extends SpawnedProcess>(
     intent: ProcessIntent,
-    { spawn, env }: { spawn: Spawner<T>; env: StartThroughInput["env"] },
+    {
+      spawn,
+      env,
+      beforeStop,
+    }: {
+      spawn: Spawner<T>;
+      env: StartThroughInput["env"];
+      beforeStop: ProcessRecord["beforeStop"];
+    },
   ): Promise<MarkedProcess<T>> {
     const spawnedAt = Math.floor(Date.now() / 1000);
     const spawned = await spawn(
@@ -194,6 +202,7 @@ export class ProcessLaunchService {
         ...intent,
         tree: { root: { pid: spawned.pid, startedAtSeconds }, members: [] },
         rootExited: false,
+        beforeStop,
         reaping: null,
         timeout: null,
         timedOut: false,

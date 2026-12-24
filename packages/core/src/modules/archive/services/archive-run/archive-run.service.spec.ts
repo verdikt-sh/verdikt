@@ -261,6 +261,7 @@ describe("ArchiveRunService on this device's git and disk", () => {
     await writeFile(join(root, "gone.txt"), "gone\n");
     await writeFile(join(root, "moved.txt"), "one\ntwo\nthree\nfour\n");
     await writeFile(join(root, "clean.txt"), "clean\n");
+    await writeFile(join(root, "changed.txt"), "changed\n");
     git(root, "add", ".");
     git(root, "commit", "--quiet", "-m", "files");
     const repoId = await bed.seedRepo(root);
@@ -270,6 +271,7 @@ describe("ArchiveRunService on this device's git and disk", () => {
     await writeFile(join(first, "logo.bin"), Buffer.from([0, 9, 9]));
     await writeFile(join(first, "new.bin"), Buffer.from([0, 7]));
     await writeFile(join(first, "place"), "a file\n");
+    await writeFile(join(first, "changed.txt"), "mine\n");
     await rm(join(first, "gone.txt"));
     await rename(join(first, "moved.txt"), join(first, "mine.txt"));
     await bed.archive(1);
@@ -282,6 +284,7 @@ describe("ArchiveRunService on this device's git and disk", () => {
     await writeFile(join(root, "place", "inside.txt"), "a folder\n");
     await writeFile(join(root, "gone.txt"), "gone\nchanged\n");
     git(root, "mv", "moved.txt", "theirs.txt");
+    await rm(join(root, "changed.txt"));
     await writeFile(join(root, "clean.txt"), "clean\nlater\n");
     git(root, "add", ".");
     git(root, "commit", "--quiet", "-m", "later");
@@ -305,12 +308,13 @@ describe("ArchiveRunService on this device's git and disk", () => {
     expect(await readFile(join(back, "clean.txt"), "utf8")).toBe(
       "clean\nlater\n",
     );
+    expect(await readFile(join(back, "changed.txt"), "utf8")).toBe("mine\n");
     expect(settled).toMatchObject({
       outcome: "done",
       conflict: {
-        commit: tip,
         paths: [
           "README.md",
+          "changed.txt",
           "gone.txt",
           "logo.bin",
           "mine.txt",
@@ -321,7 +325,31 @@ describe("ArchiveRunService on this device's git and disk", () => {
       },
     });
     expect(git(root, "rev-parse", branch).trim()).toBe(tip);
-    expect(git(root, "for-each-ref", "refs/verdikt")).toBe("");
+    const other = settled.conflict?.commit ?? "";
+    expect(
+      git(root, "show", "--format=", "--name-status", "--no-renames", other)
+        .trim()
+        .split("\n"),
+    ).toEqual([
+      "M\tREADME.md",
+      "D\tchanged.txt",
+      "A\tgone.txt",
+      "M\tlogo.bin",
+      "D\tmine.txt",
+      "M\tnew.bin",
+      "D\tplace",
+      "A\tplace/inside.txt",
+      "A\ttheirs.txt",
+    ]);
+    expect(git(root, "show", `${other}:README.md`)).toBe("theirs\n");
+    expect(
+      git(
+        root,
+        "for-each-ref",
+        "--format=%(objectname)",
+        "refs/verdikt",
+      ).trim(),
+    ).toBe(other);
   });
 
   it("keeps aside what a worktree still there held uncommitted when a file put back replaces it", async () => {

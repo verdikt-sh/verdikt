@@ -244,6 +244,20 @@ export function setLastAside({
   kept.set(lastPlaceOf(place), entry);
 }
 
+export function hasLast({
+  place,
+  terminalId,
+}: {
+  place: string;
+  terminalId: string;
+}): boolean {
+  const entry = kept.get(place);
+  return (
+    kept.has(lastPlaceOf(place)) ||
+    (entry !== undefined && entry.terminalId !== terminalId)
+  );
+}
+
 export function forgetLast(place: string): void {
   const entry = kept.get(lastPlaceOf(place));
   if (entry !== undefined) {
