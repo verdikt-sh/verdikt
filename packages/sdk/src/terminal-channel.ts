@@ -8,6 +8,24 @@ export const TERMINAL_PORT_FRAME = "verdikt:terminal-port";
 
 export const MAX_INPUT_CHARS = 65_536;
 
+const RESUME_HINT =
+  /^Resume this session with:\s*claude (?:--resume|-r) (?:"[^"]*"|\S+)$/u;
+
+type ScreenLine = {
+  isWrapped: boolean;
+  translateToString(trimRight: boolean): string;
+};
+
+export function isResumeHint(lines: Iterable<ScreenLine | undefined>): boolean {
+  let text = "";
+  for (const line of lines) {
+    if (line !== undefined) {
+      text += `${line.isWrapped ? "" : "\n"}${line.translateToString(true)}`;
+    }
+  }
+  return RESUME_HINT.test(text.trim());
+}
+
 export function isAcknowledgement(frame: unknown): frame is number {
   return Number.isSafeInteger(frame) && Number(frame) >= 0;
 }

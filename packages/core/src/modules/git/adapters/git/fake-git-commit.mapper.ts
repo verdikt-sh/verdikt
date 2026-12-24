@@ -3,8 +3,10 @@ import { posix } from "node:path";
 import type {
   GitBetweenInput,
   GitChange,
+  GitCommitTreeInput,
   GitMerge,
   GitMergeInput,
+  GitTakePathsInput,
 } from "@repo/core/modules/git/adapters/git/git.port";
 
 type FakeFiles = Map<string, string>;
@@ -239,7 +241,28 @@ export class FakeGitCommits {
     return { kind: "merged", tree: this.stored(merged) };
   }
 
-  public commitTree(tree: string, parent: string): string | null {
+  public takePaths({ tree, from, paths }: GitTakePathsInput): string | null {
+    const files = this.treeOf(tree);
+    const source = this.treeOf(from);
+    if (files === null || source === null) {
+      return null;
+    }
+    const taken = new Map(files);
+    for (const path of paths) {
+      const text = source.get(path);
+      if (text === undefined) {
+        taken.delete(path);
+      } else {
+        taken.set(path, text);
+      }
+    }
+    return this.stored(taken);
+  }
+
+  public commitTree({
+    tree,
+    parent,
+  }: Pick<GitCommitTreeInput, "tree" | "parent">): string | null {
     const files = this.treeOf(tree);
     if (files === null || !this.trees.has(parent)) {
       return null;

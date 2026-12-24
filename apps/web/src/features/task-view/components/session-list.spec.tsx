@@ -37,6 +37,8 @@ type Showing = {
   disabledReason?: string | null;
   ended?: { state: "archived" | "gone"; memberName: string } | null;
   runs?: readonly TaskRun[];
+  standalone?: boolean;
+  note?: string | null;
 };
 
 const TASK_ID = "0190a4c0-0000-7000-8000-0000000000aa";
@@ -78,6 +80,8 @@ async function showList({
   disabledReason = null,
   ended = null,
   runs = [],
+  standalone = false,
+  note = null,
 }: Showing = {}): Promise<HTMLElement> {
   const rootRoute = createRootRoute({
     component: () => (
@@ -91,6 +95,8 @@ async function showList({
           runs={runs}
           shown={runs.at(-1) ?? null}
           now={NOW}
+          standalone={standalone}
+          note={note}
         />
       </TooltipProvider>
     ),
@@ -335,8 +341,15 @@ it("says nothing about the flow for a run whose steps ran only scripts", async (
   expect(lines(section)).toHaveLength(3);
 });
 
-it("names the button New standalone session in a task that has a flow run", async () => {
-  const section = await showList({ runs: [runOf([stepIn(0, PLAN.id)])] });
+it("names the button New standalone session when a session starts outside a flow, and says under it where it runs", async () => {
+  const section = await showList({
+    standalone: true,
+    note: "Runs on your machine.",
+  });
+
+  expect(section).toHaveTextContent(
+    /New standalone sessionRuns on your machine\.$/u,
+  );
 
   expect(
     within(section).getByRole("link", { name: "New standalone session" }),

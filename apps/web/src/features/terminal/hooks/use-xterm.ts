@@ -1,5 +1,11 @@
 import type { TerminalHandle } from "@repo/sdk/terminal-channel";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { usePageVisibility } from "~/features/terminal/hooks/use-page-visibility";
 import { Acknowledger } from "~/features/terminal/lib/acknowledger";
@@ -42,7 +48,11 @@ type XtermPlace = {
   surface: TerminalSurface;
 };
 
-type XtermInput = { paths: OpenPath; shiftEnter?: string | null };
+type XtermInput = {
+  paths: OpenPath;
+  shiftEnter?: string | null;
+  onDrawn?: (() => void) | undefined;
+};
 
 function heldXterm(
   {
@@ -82,6 +92,7 @@ export function useXterm(
     surface,
     paths,
     shiftEnter = null,
+    onDrawn,
   }: XtermPlace & XtermInput,
 ): XtermView {
   const [resizeRefused, setResizeRefused] = useState(false);
@@ -93,6 +104,9 @@ export function useXterm(
   const visible = usePageVisibility();
   useLayoutEffect(() => {
     latestPaths.current = paths;
+  });
+  const drawn = useEffectEvent(() => {
+    onDrawn?.();
   });
   useLayoutEffect(() => {
     if (handle === undefined || container === null) {
@@ -125,6 +139,9 @@ export function useXterm(
     const stopOutput = handle.onOutput((text) => {
       acknowledger.write(xterm, text);
     });
+    const stopDrawn = xterm.whenDrawn(() => {
+      drawn();
+    });
     terminal.current = xterm;
     if (!keepsFocusOutside(container)) {
       xterm.focus();
@@ -142,6 +159,7 @@ export function useXterm(
       handle.setVisible(false);
       stopSnapshots();
       stopOutput();
+      stopDrawn();
       leave();
       setResizeRefused(false);
       setHoveredLink(undefined);

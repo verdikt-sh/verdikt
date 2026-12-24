@@ -116,7 +116,7 @@ describe.each([
     );
   });
 
-  it("serves the task of another member's card with its member and as many documents as the card counts", async () => {
+  it("serves the task of another member's card with its member, its activity and as many documents as the card counts", async () => {
     const board = await create(make());
     const card = (await board.cards({ viewer: VIEWER, taskIds: null })).find(
       ({ memberId }) => memberId !== TEAM_ME,
@@ -130,6 +130,7 @@ describe.each([
     expect(detail).toMatchObject({
       task: { taskId: card?.taskId, title: card?.title },
       member: { id: card?.memberId },
+      activity: card?.activity,
     });
     expect(detail?.documents).toHaveLength(card?.documents ?? -1);
     await expect(

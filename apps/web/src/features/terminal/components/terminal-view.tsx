@@ -1,5 +1,5 @@
 import "@xterm/xterm/css/xterm.css";
-import { use, useState } from "react";
+import { useState } from "react";
 
 import { LinkCard } from "~/features/terminal/components/link-card";
 import { PasteConfirmDialog } from "~/features/terminal/components/paste-confirm-dialog";
@@ -22,6 +22,7 @@ type TerminalViewProps = {
   surface?: TerminalSurface;
   paths: OpenPath;
   shiftEnter?: string;
+  onDrawn?: () => void;
 };
 
 const TERMINAL_TEXT_CLASSES = "font-mono text-body";
@@ -36,8 +37,8 @@ export function TerminalView({
   surface = "code",
   paths,
   shiftEnter,
+  onDrawn,
 }: TerminalViewProps) {
-  use(terminalFontLoaded);
   const handle = useTerminalHandle(terminalId);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [root, setRoot] = useState<HTMLElement | null>(null);
@@ -56,6 +57,7 @@ export function TerminalView({
     surface,
     paths,
     shiftEnter: shiftEnter ?? null,
+    onDrawn,
   });
   return (
     <main

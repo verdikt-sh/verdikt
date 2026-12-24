@@ -11,6 +11,12 @@ export interface TranscriptRead {
   maxLines: number;
 }
 
+export interface TranscriptEnd {
+  file: string;
+  maxBytes: number;
+}
+
 export interface TranscriptPort {
   linesFrom(read: TranscriptRead): Promise<readonly TranscriptLine[]>;
+  lastLines(end: TranscriptEnd): Promise<readonly string[]>;
 }

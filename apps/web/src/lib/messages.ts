@@ -288,16 +288,16 @@ const EXCEPTION_MESSAGES = {
   },
   "TEAM.MEMBER_TASK_GONE": {
     text: "This task is no longer shared with you.",
-    detail: "It was archived or removed before you could pick it up.",
+    detail: "It was archived or removed before your session could start.",
   },
   "TEAM.PICK_UP_REPO_UNKNOWN": {
-    text: "Verdikt found no repository on this device that matches it.",
-    detail: "Choose the repository to pick the task up in.",
+    text: "The repository of this task is not on this device.",
+    detail: "Choose the repository to run in.",
   },
-  "TEAM.NOT_PICKED_UP": { text: "This task is not picked up anymore." },
+  "TEAM.NOT_PICKED_UP": { text: "This task is not in your sidebar anymore." },
   "TASK.PICKED_UP_WORKTREE_NOT_READY": {
     text: "The worktree of this task is not ready.",
-    detail: "Pick it up again once it is.",
+    detail: "Start the session again once it is.",
   },
   "FLOW.NOT_FOUND": { text: "This flow is no longer there." },
   "FLOW_START.NOT_TRUSTED": {

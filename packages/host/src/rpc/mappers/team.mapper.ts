@@ -43,7 +43,6 @@ function toCard(card: CoreCard): Card {
     memberId: card.memberId,
     title: card.title,
     documents: card.documents,
-    openComments: card.openComments,
     changedAt: card.changedAt.toISOString(),
     activity: card.activity === null ? null : toTaskActivity(card.activity),
   };
@@ -123,8 +122,14 @@ export function toPickUpRepoQuery({
   return new PickUpRepoQuery({ taskId });
 }
 
-export function toPickUpRepo({ repo }: PickUpRepoResponseDto): PickUpRepo {
-  return { repo: repo === null ? null : { id: repo.id, name: repo.name } };
+export function toPickUpRepo({
+  repo,
+  settled,
+}: PickUpRepoResponseDto): PickUpRepo {
+  return {
+    repo: repo === null ? null : { id: repo.id, name: repo.name },
+    settled,
+  };
 }
 
 export function toMemberTask(read: MemberTaskRead | null): MemberTaskView {
@@ -140,6 +145,7 @@ export function toMemberTask(read: MemberTaskRead | null): MemberTaskView {
       archivedAt: read.task.archivedAt?.toISOString() ?? null,
     },
     member: { id: read.member.id, name: read.member.name },
+    activity: read.activity === null ? null : toTaskActivity(read.activity),
     documents: read.documents.map((document) => ({
       id: document.id,
       path: document.path,

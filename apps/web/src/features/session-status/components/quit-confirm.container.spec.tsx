@@ -28,7 +28,10 @@ vi.mock("zustand", () => import("~/__tests__/resettable-stores"));
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
-    team: { documentPath: () => Promise.resolve({ path: null }) },
+    team: {
+      pickUp: () => new Promise(() => undefined),
+      documentPath: () => Promise.resolve({ path: null }),
+    },
     task: {
       list: () => Promise.resolve(host.list),
       create: () => Promise.resolve(null),

@@ -5,6 +5,10 @@ import type { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal } from "@xterm/xterm";
 import type { ITheme } from "@xterm/xterm";
 
+import {
+  isBlank,
+  keepAlternateLeft,
+} from "~/features/terminal/lib/alternate-left";
 import { cellSizeOf } from "~/features/terminal/lib/cell-size";
 import {
   createClipboardWriter,
@@ -61,6 +65,7 @@ export type Xterm = {
   unshelve(): void;
   hideCursor(hidden: boolean): void;
   showWrittenOnly(only: boolean): void;
+  whenDrawn(listener: () => void): () => void;
   dispose(): void;
 };
 
@@ -236,6 +241,7 @@ export function createXterm(
   );
   const links = attachLinks(term, { callbacks, platform });
   const wheel = attachSgrWheel(term);
+  const alternate = keepAlternateLeft(term);
   const search = new SearchAddon({ highlightLimit: FIND_HIGHLIGHT_LIMIT });
   term.loadAddon(search);
   const findResults = search.onDidChangeResults(
@@ -441,8 +447,21 @@ export function createXterm(
       writtenOnly = only;
       clipToWritten();
       if (only) {
-        term.write("", clipToWritten);
+        term.write("", () => {
+          output.write(alternate.takeLeft() ?? "", clipToWritten);
+        });
       }
+    },
+    whenDrawn(listener) {
+      const rendering = term.onRender(() => {
+        if (!isBlank(term.buffer.active, term.rows)) {
+          rendering.dispose();
+          listener();
+        }
+      });
+      return () => {
+        rendering.dispose();
+      };
     },
     unpark() {
       if (parked) {
@@ -467,6 +486,7 @@ export function createXterm(
       resizing.dispose();
       links.dispose();
       wheel.dispose();
+      alternate.dispose();
       findResults.dispose();
       search.dispose();
       webgl?.dispose();

@@ -39,7 +39,6 @@ export const cardSchema = z.strictObject({
   memberId: z.string().min(1),
   title: z.string(),
   documents: z.number().int().nonnegative(),
-  openComments: z.number().int().nonnegative(),
   changedAt: z.iso.datetime(),
   activity: taskActivitySchema.nullable(),
 });
@@ -82,6 +81,7 @@ export const memberTaskViewSchema = z
   .strictObject({
     task: memberTaskSchema,
     member: z.strictObject({ id: z.string().min(1), name: z.string() }),
+    activity: taskActivitySchema.nullable(),
     documents: z.array(memberDocumentSchema),
     next: z.number().int().nonnegative(),
   })
@@ -124,6 +124,7 @@ export const pickUpRepoInputSchema = z.strictObject({
 
 export const pickUpRepoSchema = z.strictObject({
   repo: z.strictObject({ id: z.string().min(1), name: z.string() }).nullable(),
+  settled: z.boolean(),
 });
 
 export const putDownInputSchema = z.strictObject({

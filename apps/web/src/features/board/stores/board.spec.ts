@@ -18,7 +18,6 @@ function card(
     memberId: "lea",
     title: `Task ${taskId}`,
     documents: 1,
-    openComments: 0,
     activity: null,
     ...changes,
   };
@@ -133,12 +132,12 @@ it("applies a delta that keeps the order without touching the column", () => {
 
   act(() => {
     result.current.writes.apply({
-      cards: [{ ...A, openComments: 3 }],
+      cards: [{ ...A, documents: 30 }],
       removed: [],
     });
   });
 
-  expect(result.current.a?.openComments).toBe(3);
+  expect(result.current.a?.documents).toBe(30);
   expect(result.current.b).toBe(before.b);
   expect(result.current.lea).toBe(before.lea);
   expect(result.current.me).toBe(before.me);

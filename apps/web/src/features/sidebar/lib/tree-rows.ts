@@ -316,7 +316,7 @@ function taskRows(
             kind: "new-session",
             key: newSessionRowKey(task.id),
             taskId: task.id,
-            standalone: startsStandalone(runs.runs),
+            standalone: startsStandalone(task, runs.runs),
             setSize,
             posInSet: setSize,
           } satisfies TreeRow,

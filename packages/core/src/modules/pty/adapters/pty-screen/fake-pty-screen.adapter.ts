@@ -66,8 +66,9 @@ export class FakePtyScreen implements PtyScreen {
     }
   }
 
-  public last(): string {
-    return this.lines.slice(-this.size.rows).join(LINE_BREAK);
+  public last(): string | null {
+    const shown = this.lines.slice(-this.size.rows).join(LINE_BREAK);
+    return shown.trim() === "" ? null : shown;
   }
 
   public dispose(): void {

@@ -155,6 +155,7 @@ export interface LiveStatus extends MarkedStatus {
   pending: readonly PendingRequest[];
   tools: readonly ToolInFlight[];
   endAnnounced: boolean;
+  starting: boolean;
 }
 
 export type StatusChange =
@@ -163,6 +164,8 @@ export type StatusChange =
   | { kind: "exited"; exit: SessionExit | null; asked: boolean }
   | { kind: "viewed"; opened: boolean }
   | { kind: "marked-unread" }
+  | { kind: "blocked" }
+  | { kind: "went-on" }
   | { kind: "interrupted" }
   | { kind: "replied"; viewed: boolean };
 

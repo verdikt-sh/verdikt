@@ -3,6 +3,8 @@ import type {
   ClaudeModels,
   FlowDetail,
   FlowSummary,
+  MemberTaskView,
+  PickUpRepo,
   Preferences,
   RepoList,
   SkillList,
@@ -44,6 +46,10 @@ const host = vi.hoisted(() => ({
   listTasks: vi.fn<() => Promise<unknown>>(),
   createSession: vi.fn<(input: unknown) => Promise<unknown>>(),
   listRepos: vi.fn<() => Promise<unknown>>(),
+  addRepo: vi.fn<() => Promise<unknown>>(),
+  memberTask: vi.fn<() => Promise<unknown>>(),
+  pickUp: vi.fn<(input: unknown) => Promise<unknown>>(),
+  pickUpRepo: vi.fn<() => Promise<unknown>>(),
   getPreferences: vi.fn<() => Promise<unknown>>(),
   setPreference: vi.fn<(input: unknown) => Promise<unknown>>(),
   getFlow: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -61,7 +67,12 @@ vi.mock("~/lib/host", async () => {
   const client = {
     task: { list: () => host.listTasks(), create: () => host.listTasks() },
     session: { create: (input: unknown) => host.createSession(input) },
-    repo: { list: () => host.listRepos() },
+    repo: { list: () => host.listRepos(), add: () => host.addRepo() },
+    team: {
+      task: () => host.memberTask(),
+      pickUp: (input: unknown) => host.pickUp(input),
+      pickUpRepo: () => host.pickUpRepo(),
+    },
     preference: {
       get: () => host.getPreferences(),
       set: (input: unknown) => host.setPreference(input),
@@ -171,6 +182,13 @@ const CHECKED: FlowSummary = {
 const UUID_V7 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
+const WORKTREE: Task["worktree"] = {
+  kind: "worktree",
+  status: "ready",
+  path: "/tmp/w",
+  failure: null,
+};
+
 function task({
   id,
   state,
@@ -195,12 +213,7 @@ function task({
     ],
     repoName: "widget",
     branch: "ada/fix-the-login",
-    worktree: {
-      kind: "worktree",
-      status: "ready",
-      path: "/tmp/w",
-      failure: null,
-    },
+    worktree: WORKTREE,
     state,
   };
 }
@@ -210,6 +223,8 @@ beforeEach(() => {
   for (const call of Object.values(host)) call.mockReset();
   host.listTasks.mockReturnValue(new Promise(() => undefined));
   host.listRepos.mockReturnValue(new Promise(() => undefined));
+  host.memberTask.mockResolvedValue(null);
+  host.pickUp.mockResolvedValue({});
   host.getPreferences.mockReturnValue(new Promise(() => undefined));
   host.setPreference.mockResolvedValue(null);
   host.getFlow.mockReturnValue(new Promise(() => undefined));
@@ -239,6 +254,8 @@ type Opening = {
   at?: string;
   flows?: FlowSummary[] | null;
   runs?: TaskRun[];
+  worktree?: Task["worktree"];
+  pickedUp?: Task["pickedUp"];
 };
 
 async function openNewSession({
@@ -248,13 +265,19 @@ async function openNewSession({
   at = TASK_ID,
   flows = [],
   runs = [],
+  worktree = WORKTREE,
+  pickedUp = null,
 }: Opening = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   queryClient.setQueryData<TaskList>(taskListQuery().queryKey, {
     tasks: [
-      task({ id: TASK_ID, state, title: "Fix the login" }),
+      {
+        ...task({ id: TASK_ID, state, title: "Fix the login" }),
+        worktree,
+        pickedUp,
+      },
       task({ id: OTHER_TASK_ID, state: "on", title: "Dark mode" }),
     ],
   });
@@ -953,4 +976,242 @@ it("offers the local copy of a flow with local changes, and runs the one picked"
   expect(host.prepare).toHaveBeenCalledWith(
     expect.objectContaining({ from: "local", taskId: TASK_ID }),
   );
+});
+it("says a session of a task without a worktree runs in the checkout", async () => {
+  await openNewSession({ worktree: { ...WORKTREE, kind: "checkout" } });
+
+  expect(
+    screen.getByText("Runs in your checkout: this task has no worktree."),
+  ).toBeInTheDocument();
+});
+
+const ON_MEMBER_TASK =
+  "Runs on your machine, in your own worktree. Claude can read Sam's documents.";
+
+it("offers no repository in the task of a member I already run in, and says what Claude can read there", async () => {
+  await openNewSession({
+    pickedUp: { memberName: "Sam Rivera", memberTaskState: "on" },
+  });
+
+  expect(
+    screen.getAllByRole("heading", {
+      level: 1,
+      name: "New standalone session",
+    }),
+  ).toHaveLength(2);
+  expect(screen.getByText(ON_MEMBER_TASK)).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /^Repository/u }),
+  ).not.toBeInTheDocument();
+});
+
+const MEMBER_TASK_ID = "0190a4c0-0000-7000-8000-000000000042";
+
+const MEMBER_TASK: NonNullable<MemberTaskView> = {
+  task: {
+    taskId: MEMBER_TASK_ID,
+    title: "Fix the login redirect",
+    repoName: "gateway",
+    repoRemote: null,
+    branch: "sam/fix-the-login-redirect",
+    createdAt: "2026-11-20T10:00:00.000Z",
+    archivedAt: null,
+  },
+  member: { id: "sam", name: "Sam Rivera" },
+  activity: null,
+  documents: [],
+  next: 1,
+};
+
+const HERE: PickUpRepo = {
+  repo: { id: WIDGET.id, name: WIDGET.name },
+  settled: false,
+};
+
+const NOT_HERE: PickUpRepo = { repo: null, settled: false };
+
+async function openOnMemberTask(
+  matched: PickUpRepo,
+  { flows = [] }: Pick<Opening, "flows"> = {},
+) {
+  host.memberTask.mockResolvedValue(MEMBER_TASK);
+  host.pickUpRepo.mockResolvedValue(matched);
+  host.createSession.mockReturnValue(new Promise(() => undefined));
+  const opened = await openNewSession({ at: MEMBER_TASK_ID, flows });
+  await screen.findByRole("button", {
+    name: matched.repo === null ? /Choose a repository$/u : /^Model/u,
+  });
+  return opened;
+}
+
+it("starts a session on the task of a member in its repository, known here: the session opens at once under the task", async () => {
+  const { prompt, pathname, tasks } = await openOnMemberTask(HERE);
+  expect(
+    await screen.findByRole("button", { name: "Repository: widget" }),
+  ).toBeInTheDocument();
+  expect(screen.getByText(ON_MEMBER_TASK)).toBeInTheDocument();
+  expect(screen.getByText(/^in/u)).toHaveTextContent(
+    "in Fix the login redirect",
+  );
+  fireEvent.change(prompt, { target: { value: "Review the plan" } });
+
+  pressConfirm();
+
+  await vi.waitFor(() => {
+    expect(pathname()).toMatch(
+      new RegExp(`^/tasks/${MEMBER_TASK_ID}/sessions/`, "u"),
+    );
+  });
+  await vi.waitFor(() => {
+    expect(host.createSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        taskId: MEMBER_TASK_ID,
+        prompt: "Review the plan",
+      }),
+    );
+  });
+  expect(host.pickUp).toHaveBeenCalledExactlyOnceWith({
+    taskId: MEMBER_TASK_ID,
+    repoId: WIDGET.id,
+  });
+  expect(tasks()?.tasks[0]).toMatchObject({
+    id: MEMBER_TASK_ID,
+    repoName: "widget",
+    pickedUp: { memberName: "Sam Rivera" },
+    sessions: [{ title: "Review the plan" }],
+  });
+});
+
+it("asks for the repository when its own is not here: Launch opens the list, and starts once one is chosen", async () => {
+  const { prompt } = await openOnMemberTask(NOT_HERE);
+  expect(
+    screen.getByText(
+      (_text, element) =>
+        element?.tagName === "P" &&
+        element.textContent ===
+          "gateway is not on this device. Choose the repository to run in.",
+    ),
+  ).toBeInTheDocument();
+  fireEvent.change(prompt, { target: { value: "Review the plan" } });
+
+  fireEvent.click(screen.getByRole("button", { name: /^Launch/u }));
+
+  const list = await screen.findByRole("menu");
+  expect(
+    within(list)
+      .getAllByRole("menuitemradio")
+      .map((item) => item.textContent),
+  ).toEqual(["platform", "widget"]);
+  expect(host.pickUp).not.toHaveBeenCalled();
+  fireEvent.click(
+    within(list).getByRole("menuitemradio", { name: "platform" }),
+  );
+  expect(await screen.findByText(ON_MEMBER_TASK)).toBeInTheDocument();
+  pressConfirm();
+
+  await vi.waitFor(() => {
+    expect(host.pickUp).toHaveBeenCalledExactlyOnceWith({
+      taskId: MEMBER_TASK_ID,
+      repoId: PLATFORM.id,
+    });
+  });
+});
+
+it("runs in a repository just added from the list", async () => {
+  const added = { ...PLATFORM, id: "added", name: "gateway-fork" };
+  host.addRepo.mockResolvedValue(added);
+  host.listRepos.mockResolvedValue({ repos: [PLATFORM, WIDGET, added] });
+  await openOnMemberTask(NOT_HERE);
+
+  pressConfirm();
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "Add a repository…" }),
+  );
+
+  expect(
+    await screen.findByRole("button", { name: "Repository: gateway-fork" }),
+  ).toBeInTheDocument();
+});
+
+it("does not offer another repository once a worktree was made for the task", async () => {
+  await openOnMemberTask({ ...HERE, settled: true });
+
+  await vi.waitFor(() => {
+    expect(
+      screen.queryByRole("button", { name: /^Repository/u }),
+    ).not.toBeInTheDocument();
+  });
+  expect(screen.getByText(ON_MEMBER_TASK)).toBeInTheDocument();
+});
+
+it("asks about a flow launched on the task of a member in the chosen repository", async () => {
+  const { prompt } = await openOnMemberTask(HERE, { flows: [CHECKED] });
+  await screen.findByRole("button", { name: "Repository: widget" });
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+
+  pressConfirm();
+
+  await vi.waitFor(() => {
+    expect(host.createSession).toHaveBeenCalledOnce();
+  });
+  expect(host.prepare).toHaveBeenCalledWith(
+    expect.objectContaining({ repoId: WIDGET.id, taskId: null }),
+  );
+});
+
+it("says which version of a flow runs on the task of a member, and runs the local one once picked", async () => {
+  host.getFlow.mockResolvedValue({
+    ...CHECKED_DETAIL,
+    local: { files: 1, only: false, outdated: false, branch: "main" },
+    localChanges: {
+      files: [{ path: "scripts/build.sh", change: "changed", diff: null }],
+      stepCount: 1,
+      problem: null,
+      problemDetail: null,
+    },
+  });
+  const { prompt } = await openOnMemberTask(HERE, { flows: [CHECKED] });
+  await screen.findByRole("button", { name: "Repository: widget" });
+  fireEvent.change(prompt, {
+    target: { value: `${CHECKED.token} the logout` },
+  });
+  const runFrom = await screen.findByRole("group", { name: "Run from" });
+  fireEvent.click(
+    within(runFrom).getByRole("button", { name: "main · 1 file differs" }),
+  );
+
+  pressConfirm();
+
+  await vi.waitFor(() => {
+    expect(host.createSession).toHaveBeenCalledWith(
+      expect.objectContaining({ taskId: MEMBER_TASK_ID, from: "local" }),
+    );
+  });
+  expect(host.prepare).toHaveBeenCalledWith(
+    expect.objectContaining({ from: "local", repoId: WIDGET.id, taskId: null }),
+  );
+});
+
+it("gives the prompt back when the session on the task of a member cannot start", async () => {
+  host.pickUp.mockRejectedValue(
+    new ORPCError("TEAM.MEMBER_TASK_GONE", {
+      message: "TEAM.MEMBER_TASK_GONE",
+    }),
+  );
+  const { prompt, pathname, tasks } = await openOnMemberTask(HERE);
+  await screen.findByRole("button", { name: "Repository: widget" });
+  fireEvent.change(prompt, { target: { value: "Review the plan" } });
+
+  pressConfirm();
+
+  expect(
+    await screen.findByText("This task is no longer shared with you."),
+  ).toBeInTheDocument();
+  await vi.waitFor(() => {
+    expect(pathname()).toBe(`/tasks/${MEMBER_TASK_ID}/new-session`);
+  });
+  expect(await screen.findByRole("textbox", { name: "Prompt" })).toHaveValue(
+    "Review the plan",
+  );
+  expect(tasks()?.tasks.map(({ id }) => id)).toEqual([TASK_ID, OTHER_TASK_ID]);
 });

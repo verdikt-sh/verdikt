@@ -6,9 +6,16 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
-import { Toaster as Sonner, toast } from "sonner";
+import { Toaster as Sonner, toast, useSonner } from "sonner";
 
 import { Button } from "~/components/ui/button";
+import { useClearPlace } from "~/hooks/use-clear-place";
+
+const EDGE_PX = 16;
+
+const GAP_PX = 14;
+
+const VISIBLE_TOASTS = 3;
 
 const ICONS = {
   success: <CircleCheck className="size-4 text-success" />,
@@ -21,11 +28,46 @@ const ICONS = {
   close: <X className="size-3" />,
 };
 
+function readToasts() {
+  const list = document.querySelector<HTMLElement>("[data-sonner-toaster]");
+  const front = list?.querySelector<HTMLElement>('[data-front="true"]');
+  if (list === null || front === null || front === undefined) {
+    return null;
+  }
+  const heights = [
+    ...list.querySelectorAll<HTMLElement>('[data-visible="true"]'),
+  ].map((shown) =>
+    Number.parseFloat(shown.style.getPropertyValue("--initial-height")),
+  );
+  const gaps = Math.max(0, heights.length - 1) * GAP_PX;
+  const width = front.offsetWidth;
+  return {
+    element: list,
+    sizes: {
+      unfolded: {
+        width,
+        height: heights.reduce((sum, one) => sum + one, gaps),
+      },
+      folded: { width, height: front.offsetHeight + gaps },
+    },
+    held: front.dataset.expanded === "true",
+  };
+}
+
 function Toaster() {
+  const { toasts } = useSonner();
+  const { x, y } = useClearPlace({
+    shown: toasts.length > 0,
+    corner: "bottom-right",
+    edge: EDGE_PX,
+    read: readToasts,
+  });
   return (
     <Sonner
       position="bottom-right"
-      offset={16}
+      offset={{ bottom: EDGE_PX + y, right: EDGE_PX + x }}
+      gap={GAP_PX}
+      visibleToasts={VISIBLE_TOASTS}
       duration={6000}
       theme="light"
       hotkey={[]}
@@ -52,6 +94,7 @@ type Notice = {
   action?: string | undefined;
   id?: string | undefined;
   tone?: "neutral" | "success" | "warning" | "error" | undefined;
+  stays?: boolean | undefined;
   blurOnAction?: boolean | undefined;
   onAction?: (() => void) | undefined;
   reportLabel?: string | undefined;
@@ -131,6 +174,7 @@ function showNotice({
   action,
   id,
   tone = "neutral",
+  stays = false,
   blurOnAction,
   onAction,
   reportLabel = "Report",
@@ -184,6 +228,7 @@ function showNotice({
   );
   const shown = POSTS[tone](text, {
     ...(toastId === undefined ? {} : { id: toastId }),
+    ...(stays ? { duration: Number.POSITIVE_INFINITY } : {}),
     description: detail,
     onAutoClose: closing,
     onDismiss: closing,

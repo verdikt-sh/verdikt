@@ -5,7 +5,6 @@ import {
   outputLabel,
   outputLink,
   outputText,
-  shownOutputsByTask,
   shownOutputsOf,
   stepOutputsOf,
 } from "~/lib/output-chips";
@@ -17,33 +16,6 @@ function output(partial: Partial<StepOutput> & { key: string }): StepOutput {
     type: partial.type ?? "text",
     refresh: partial.refresh ?? null,
     show: partial.show ?? true,
-  };
-}
-
-function runOf({
-  runId,
-  taskId,
-  key,
-}: {
-  runId: string;
-  taskId: string;
-  key: string;
-}): TaskRun {
-  return {
-    agent: "claude",
-    taskId,
-    runId,
-    flowName: "ship",
-    number: 1,
-    keptFrom: null,
-    numbered: false,
-    status: "success",
-    stop: null,
-    paused: false,
-    stepIndex: 0,
-    stepCount: 1,
-    steps: [],
-    outputs: [{ ...output({ key }), seq: 0, stepId: "a", stepIndex: 0 }],
   };
 }
 
@@ -170,20 +142,6 @@ describe("shownOutputsOf", () => {
         output: output({ key: "pr_url" }),
       },
     ]);
-  });
-});
-
-describe("shownOutputsByTask", () => {
-  it("takes the outputs of each task's last run", () => {
-    const byTask = shownOutputsByTask([
-      runOf({ runId: "old", taskId: "t1", key: "first" }),
-      runOf({ runId: "new", taskId: "t1", key: "second" }),
-      runOf({ runId: "other", taskId: "t2", key: "third" }),
-    ]);
-    expect(byTask.get("t1")?.map((entry) => entry.output.key)).toEqual([
-      "second",
-    ]);
-    expect(byTask.get("t2")?.map((entry) => entry.runId)).toEqual(["other"]);
   });
 });
 

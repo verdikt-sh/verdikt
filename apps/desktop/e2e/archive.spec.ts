@@ -1,5 +1,6 @@
 import {
   existsSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -94,6 +95,38 @@ function counted(count: number, noun: string): string {
   return `${String(count)} ${noun}${count === 1 ? "" : "s"}`;
 }
 
+async function archiveFromRow(page: Page, title: string): Promise<void> {
+  const dialog = await openFromRow(page, title);
+  await dialog.getByRole("button", { name: /^Archive/u }).click();
+}
+
+async function restoreFromArchived(page: Page, title: string): Promise<void> {
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Archived" })
+    .click();
+  await page
+    .getByRole("list", { name: "Archived" })
+    .getByRole("listitem")
+    .filter({ hasText: title })
+    .getByRole("button", { name: "Restore" })
+    .click();
+}
+
+function commitOnBranch(
+  repo: string,
+  { branch, change }: { branch: string; change: (folder: string) => void },
+): string {
+  const folder = test.info().outputPath("moves-the-branch");
+  git(repo, "worktree", "add", folder, branch);
+  change(folder);
+  git(folder, "add", "-A");
+  git(folder, "commit", "-m", "the branch moved");
+  const commit = git(folder, "rev-parse", "HEAD").trim();
+  git(repo, "worktree", "remove", "--force", folder);
+  return commit;
+}
+
 async function openFromRow(page: Page, title: string): Promise<Locator> {
   await taskRow(page, title).click({ button: "right" });
   await page
@@ -118,7 +151,7 @@ async function startTask(
   return taskId;
 }
 
-test("archiving a task from its row says how many files will be lost, runs teardown, keeps its documents and its branch, deletes only its worktree, and shows the next task", async () => {
+test("archiving a task from its row says how many files are kept, runs teardown, keeps its documents and its branch, deletes only its worktree, and shows the next task", async () => {
   test.setTimeout(ARCHIVES_A_TASK);
   const marker = test.info().outputPath("torn-down");
   const userData = test.info().outputPath("user-data");
@@ -170,7 +203,7 @@ test("archiving a task from its row says how many files will be lost, runs teard
 
     const dialog = await openFromRow(page, ARCHIVED);
     await expect(dialog.getByRole("paragraph")).toHaveText(
-      /is kept\. \d+ uncommitted files will be lost\.$/u,
+      /is kept\. \d+ uncommitted files are kept, and come back if you restore the task\.$/u,
     );
     await expect(dialog.getByRole("list")).toHaveCount(0);
     await expect(dialog).not.toContainText("Restore it from Archived");
@@ -347,5 +380,164 @@ test("a task archived then restored comes back without the panel it had", async 
     await showTaskView(page, ARCHIVED);
     await expect(page).toHaveURL(taskView(archived.taskId));
     await expect(tab(page, "plan.md")).toHaveCount(0);
+  });
+});
+
+test("a task archived then restored gets back its uncommitted files, changed, new and deleted, with nothing left in the user's branches", async () => {
+  test.setTimeout(ARCHIVES_A_TASK);
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    const archived = await createTask(app, page, ARCHIVED);
+    const { repo, worktree } = archived;
+    writeFileSync(join(worktree, "gone.txt"), "to delete\n");
+    writeFileSync(join(worktree, "changed.txt"), "before\n");
+    git(worktree, "add", "gone.txt", "changed.txt");
+    git(worktree, "commit", "-m", "two files");
+    const branches = git(repo, "branch", "--list");
+    rmSync(join(worktree, "gone.txt"));
+    writeFileSync(join(worktree, "changed.txt"), "after\n");
+    mkdirSync(join(worktree, "notes"));
+    writeFileSync(join(worktree, "notes", "new.txt"), "brand new\n");
+    const uncommitted = git(worktree, "status", "--porcelain", "-uall");
+
+    const dialog = await openFromRow(page, ARCHIVED);
+    await expect(dialog).toContainText(
+      "3 uncommitted files are kept, and come back if you restore the task.",
+    );
+    await expect(dialog).not.toContainText("teardown");
+    await dialog.getByRole("button", { name: /^Archive/u }).click();
+    await expect.poll(() => existsSync(worktree)).toBe(false);
+    expect(git(repo, "branch", "--list").replaceAll(/^[*+ ]+/gmu, "")).toBe(
+      branches.replaceAll(/^[*+ ]+/gmu, ""),
+    );
+    await page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: "Archived" })
+      .click();
+    await page
+      .getByRole("list", { name: "Archived" })
+      .getByRole("listitem")
+      .filter({ hasText: ARCHIVED })
+      .getByRole("button", { name: "Restore" })
+      .click();
+
+    await expect
+      .poll(() => existsSync(join(worktree, "notes", "new.txt")))
+      .toBe(true);
+    await expect
+      .poll(() => git(worktree, "status", "--porcelain", "-uall"))
+      .toBe(uncommitted);
+    expect(readFileSync(join(worktree, "changed.txt"), "utf8")).toBe("after\n");
+    expect(readFileSync(join(worktree, "notes", "new.txt"), "utf8")).toBe(
+      "brand new\n",
+    );
+  });
+});
+
+test("restoring a task whose branch moved brings every archived change back, and says which files replaced the branch's and where those are, until it is dismissed", async () => {
+  test.setTimeout(ARCHIVES_A_TASK);
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    const { repo, worktree } = await createTask(app, page, ARCHIVED);
+    writeFileSync(join(worktree, "text.txt"), "before\n");
+    writeFileSync(join(worktree, "gone.txt"), "to delete\n");
+    writeFileSync(join(worktree, "kept.txt"), "before\n");
+    git(worktree, "add", "text.txt", "gone.txt", "kept.txt");
+    git(worktree, "commit", "-m", "three files");
+    const branch = git(worktree, "branch", "--show-current").trim();
+    const mine = Buffer.from([0, 1, 2, 3, 0, 255]);
+    writeFileSync(join(worktree, "text.txt"), "mine\n");
+    writeFileSync(join(worktree, "kept.txt"), "mine\n");
+    rmSync(join(worktree, "gone.txt"));
+    writeFileSync(join(worktree, "logo.bin"), mine);
+
+    await archiveFromRow(page, ARCHIVED);
+    await expect.poll(() => existsSync(worktree)).toBe(false);
+    commitOnBranch(repo, {
+      branch,
+      change: (folder) => {
+        writeFileSync(join(folder, "text.txt"), "theirs\n");
+        writeFileSync(join(folder, "gone.txt"), "still here\n");
+        rmSync(join(folder, "kept.txt"));
+        writeFileSync(join(folder, "logo.bin"), Buffer.from([0, 9, 9, 0]));
+      },
+    });
+    await restoreFromArchived(page, ARCHIVED);
+
+    const replaced = toast(
+      page,
+      "Your uncommitted changes replaced another version",
+    );
+    await expect(replaced).toContainText(
+      `${ARCHIVED} · gone.txt, kept.txt, logo.bin, text.txt.`,
+    );
+    const [, shown = ""] =
+      /run git show ([0-9a-f]{10}) in the worktree/u.exec(
+        (await replaced.textContent()) ?? "",
+      ) ?? [];
+    const other = git(worktree, "show", shown);
+    expect(other).toContain("+theirs");
+    expect(other).toMatch(/kept\.txt\ndeleted file mode/u);
+    expect(git(worktree, "show", `${shown}:gone.txt`)).toBe("still here");
+    expect(readFileSync(join(worktree, "text.txt"), "utf8")).toBe("mine\n");
+    expect(existsSync(join(worktree, "gone.txt"))).toBe(false);
+    expect(readFileSync(join(worktree, "logo.bin"))).toEqual(mine);
+    expect(readFileSync(join(worktree, "kept.txt"), "utf8")).toBe("mine\n");
+    await expect(toast(page, "Task restored")).toBeVisible();
+    await expect(toast(page, "Task restored")).toHaveCount(0, {
+      timeout: 20_000,
+    });
+    await expect(replaced).toBeVisible();
+    await replaced.getByRole("button", { name: "Dismiss" }).click();
+    await expect(replaced).toHaveCount(0);
+  });
+});
+
+test("restoring a task whose branch was deleted says where its files are kept, and the command it gives brings them back", async () => {
+  test.setTimeout(ARCHIVES_A_TASK);
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    const { repo, worktree } = await createTask(app, page, ARCHIVED);
+    const branch = git(worktree, "branch", "--show-current").trim();
+    writeFileSync(join(worktree, "new.txt"), "brand new\n");
+
+    await archiveFromRow(page, ARCHIVED);
+    await expect.poll(() => existsSync(worktree)).toBe(false);
+    git(repo, "branch", "-D", branch);
+    await restoreFromArchived(page, ARCHIVED);
+
+    const said = page.getByText(
+      /The uncommitted files are kept in commit [0-9a-f]{10}\. To get them back, run git branch \S+ [0-9a-f]{10}\^ in the repository, then try again\./u,
+    );
+    await expect(said).toBeVisible();
+    const [, command = ""] =
+      /run git (branch \S+ \S+) in/u.exec(await said.innerText()) ?? [];
+    git(repo, ...command.split(" "));
+    await page.getByRole("button", { name: "Try again" }).click();
+
+    await expect.poll(() => existsSync(join(worktree, "new.txt"))).toBe(true);
+    expect(readFileSync(join(worktree, "new.txt"), "utf8")).toBe("brand new\n");
+    expect(git(worktree, "branch", "--show-current").trim()).toBe(branch);
+  });
+});
+
+test("a task whose only session is archived opens its page once it is restored", async () => {
+  test.setTimeout(ARCHIVES_A_TASK);
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    const created = await createTask(app, page, ARCHIVED);
+    await sessionRow(page, ARCHIVED).click({ button: "right" });
+    await page
+      .getByRole("menu")
+      .getByRole("menuitem", { name: "Archive session" })
+      .click();
+    await expect(sessionRow(page, ARCHIVED)).toHaveCount(0);
+
+    await archiveFromRow(page, ARCHIVED);
+    await expect.poll(() => existsSync(created.worktree)).toBe(false);
+    await restoreFromArchived(page, ARCHIVED);
+
+    await expect(toast(page, "Task restored")).toBeVisible();
+    await expect(page).toHaveURL(taskView(created.taskId));
   });
 });

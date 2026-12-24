@@ -4,7 +4,9 @@ import {
   chmod,
   mkdir,
   mkdtemp,
+  readFile,
   realpath,
+  rename,
   rm,
   writeFile,
 } from "node:fs/promises";
@@ -86,7 +88,7 @@ describe("ArchiveRunService on this device's git and disk", () => {
     return path;
   }
 
-  it("deletes the worktree with its uncommitted file and its lane worktrees, even one whose folder cannot be deleted, keeps the documents and the branch, and leaves the other task's worktree", async () => {
+  async function start(): Promise<{ root: string; kept: string }> {
     top = await realpath(await mkdtemp(join(tmpdir(), "verdikt-archive-")));
     const root = join(top, "platform");
     git(top, "init", "--quiet", "--initial-branch=main", root);
@@ -101,6 +103,11 @@ describe("ArchiveRunService on this device's git and disk", () => {
       path: SETUP_ENV.PATH,
       keptDocuments: kept,
     });
+    return { root, kept };
+  }
+
+  it("deletes the worktree with its uncommitted file and its lane worktrees, even one whose folder cannot be deleted, keeps the documents and the branch, and leaves the other task's worktree", async () => {
+    const { root, kept } = await start();
     const repoId = await bed.seedRepo(root);
     const archived = await made({ repoId, index: 1, title: "Fix the login" });
     const other = await made({ repoId, index: 2, title: "Add billing" });
@@ -153,5 +160,242 @@ describe("ArchiveRunService on this device's git and disk", () => {
       `.verdikt/tasks/${SLUG}/plan.md`,
       `.verdikt/tasks/${SLUG}/task.md`,
     ]);
+  });
+
+  it("brings back the uncommitted files of a restored task as they were, and writes nothing in the branches", async () => {
+    const { root } = await start();
+    await writeFile(join(root, "old.txt"), "old\n");
+    await writeFile(join(root, ".gitignore"), "cache/\n");
+    git(root, "add", "old.txt", ".gitignore");
+    git(root, "commit", "--quiet", "-m", "second");
+    const repoId = await bed.seedRepo(root);
+    const first = await made({ repoId, index: 1, title: "Fix the login" });
+    await writeFile(join(first, "README.md"), "platform\nmodified\n");
+    await mkdir(join(first, "src"));
+    await writeFile(join(first, "src", "new é.sh"), "#!/bin/sh\n");
+    await chmod(join(first, "src", "new é.sh"), 0o755);
+    await writeFile(join(first, "staged.txt"), "staged\n");
+    git(first, "add", "staged.txt");
+    await rm(join(first, "old.txt"));
+    await mkdir(join(first, "cache"));
+    await writeFile(join(first, "cache", "big"), "ignored\n");
+    const branches = git(root, "for-each-ref", "refs/heads");
+    const status = (cwd: string) =>
+      git(cwd, "add", "--all", "--intent-to-add", ".") +
+      git(cwd, "diff", "HEAD", "--binary");
+    const before = status(first);
+
+    await bed.archive(1);
+    expect((await bed.settled(1)).outcome).toBe("done");
+    expect(await exists(first)).toBe(false);
+    expect(git(root, "for-each-ref", "refs/heads")).toBe(branches);
+    expect(git(root, "for-each-ref", "refs/verdikt/archived")).toContain(TASK);
+
+    await bed.restore(1);
+    expect((await bed.restoreSettled(1)).outcome).toBe("done");
+
+    const place = await bed.module.get(WorktreeService).placeOf(TASK);
+    const back = place?.path ?? "";
+    expect(git(back, "status", "--porcelain").split("\n").toSorted()).toEqual([
+      "",
+      " D old.txt",
+      " M README.md",
+      "?? src/",
+      "?? staged.txt",
+    ]);
+    expect(status(back)).toBe(before);
+    expect(git(root, "for-each-ref", "refs/heads")).toBe(branches);
+    expect(git(root, "for-each-ref", "refs/verdikt/archived")).toBe("");
+  });
+
+  it("puts the uncommitted files back on top of the commits the branch gained meanwhile", async () => {
+    const { root } = await start();
+    const repoId = await bed.seedRepo(root);
+    const first = await made({ repoId, index: 1, title: "Fix the login" });
+    await writeFile(join(first, "notes.txt"), "uncommitted\n");
+    const branch = git(first, "branch", "--show-current").trim();
+    await bed.archive(1);
+    expect((await bed.settled(1)).outcome).toBe("done");
+    git(root, "checkout", "--quiet", branch);
+    await writeFile(join(root, "later.txt"), "later\n");
+    git(root, "add", "later.txt");
+    git(root, "commit", "--quiet", "-m", "later");
+    git(root, "checkout", "--quiet", "main");
+
+    await bed.restore(1);
+    expect((await bed.restoreSettled(1)).outcome).toBe("done");
+
+    const place = await bed.module.get(WorktreeService).placeOf(TASK);
+    const back = place?.path ?? "";
+    expect(git(back, "status", "--porcelain")).toBe("?? notes.txt\n");
+    expect(await exists(join(back, "later.txt"))).toBe(true);
+  });
+
+  it("keeps what was written since in a worktree still there, on top of the files put back", async () => {
+    const { root } = await start();
+    const repoId = await bed.seedRepo(root);
+    const path = await made({ repoId, index: 1, title: "Fix the login" });
+    const worktrees = bed.module.get(WorktreeService);
+    await writeFile(join(path, "notes.txt"), "kept\n");
+    await writeFile(join(path, "README.md"), "platform\nkept\n");
+    await expect(worktrees.keepUncommitted(TASK)).resolves.toBe(true);
+    await writeFile(join(path, "later.txt"), "written since\n");
+    await writeFile(join(path, "README.md"), "written since\nplatform\nkept\n");
+
+    await expect(worktrees.putBackUncommitted(TASK)).resolves.toEqual({
+      kind: "put-back",
+      conflict: null,
+    });
+
+    expect(await readFile(join(path, "later.txt"), "utf8")).toBe(
+      "written since\n",
+    );
+    expect(await readFile(join(path, "README.md"), "utf8")).toContain(
+      "written since",
+    );
+    expect(await readFile(join(path, "notes.txt"), "utf8")).toBe("kept\n");
+  });
+
+  it("brings back my version of every file the branch changed too, text, binary, deleted or renamed, and says which and where the other one is", async () => {
+    const { root } = await start();
+    await writeFile(join(root, "logo.bin"), Buffer.from([0, 1, 2]));
+    await writeFile(join(root, "gone.txt"), "gone\n");
+    await writeFile(join(root, "moved.txt"), "one\ntwo\nthree\nfour\n");
+    await writeFile(join(root, "clean.txt"), "clean\n");
+    await writeFile(join(root, "changed.txt"), "changed\n");
+    git(root, "add", ".");
+    git(root, "commit", "--quiet", "-m", "files");
+    const repoId = await bed.seedRepo(root);
+    const first = await made({ repoId, index: 1, title: "Fix the login" });
+    const branch = git(first, "branch", "--show-current").trim();
+    await writeFile(join(first, "README.md"), "mine\n");
+    await writeFile(join(first, "logo.bin"), Buffer.from([0, 9, 9]));
+    await writeFile(join(first, "new.bin"), Buffer.from([0, 7]));
+    await writeFile(join(first, "place"), "a file\n");
+    await writeFile(join(first, "changed.txt"), "mine\n");
+    await rm(join(first, "gone.txt"));
+    await rename(join(first, "moved.txt"), join(first, "mine.txt"));
+    await bed.archive(1);
+    expect((await bed.settled(1)).outcome).toBe("done");
+    git(root, "checkout", "--quiet", branch);
+    await writeFile(join(root, "README.md"), "theirs\n");
+    await writeFile(join(root, "logo.bin"), Buffer.from([0, 5, 5]));
+    await writeFile(join(root, "new.bin"), Buffer.from([0, 8]));
+    await mkdir(join(root, "place"));
+    await writeFile(join(root, "place", "inside.txt"), "a folder\n");
+    await writeFile(join(root, "gone.txt"), "gone\nchanged\n");
+    git(root, "mv", "moved.txt", "theirs.txt");
+    await rm(join(root, "changed.txt"));
+    await writeFile(join(root, "clean.txt"), "clean\nlater\n");
+    git(root, "add", ".");
+    git(root, "commit", "--quiet", "-m", "later");
+    const tip = git(root, "rev-parse", "HEAD").trim();
+    git(root, "checkout", "--quiet", "main");
+
+    await bed.restore(1);
+    const settled = await bed.restoreSettled(1);
+
+    const back =
+      (await bed.module.get(WorktreeService).placeOf(TASK))?.path ?? "";
+    expect(await readFile(join(back, "README.md"), "utf8")).toBe("mine\n");
+    expect(await readFile(join(back, "logo.bin"))).toEqual(
+      Buffer.from([0, 9, 9]),
+    );
+    expect(await readFile(join(back, "new.bin"))).toEqual(Buffer.from([0, 7]));
+    expect(await readFile(join(back, "place"), "utf8")).toBe("a file\n");
+    expect(await exists(join(back, "gone.txt"))).toBe(false);
+    expect(await exists(join(back, "mine.txt"))).toBe(true);
+    expect(await exists(join(back, "theirs.txt"))).toBe(false);
+    expect(await readFile(join(back, "clean.txt"), "utf8")).toBe(
+      "clean\nlater\n",
+    );
+    expect(await readFile(join(back, "changed.txt"), "utf8")).toBe("mine\n");
+    expect(settled).toMatchObject({
+      outcome: "done",
+      conflict: {
+        paths: [
+          "README.md",
+          "changed.txt",
+          "gone.txt",
+          "logo.bin",
+          "mine.txt",
+          "new.bin",
+          "place",
+          "theirs.txt",
+        ],
+      },
+    });
+    expect(git(root, "rev-parse", branch).trim()).toBe(tip);
+    const other = settled.conflict?.commit ?? "";
+    expect(
+      git(root, "show", "--format=", "--name-status", "--no-renames", other)
+        .trim()
+        .split("\n"),
+    ).toEqual([
+      "M\tREADME.md",
+      "D\tchanged.txt",
+      "A\tgone.txt",
+      "M\tlogo.bin",
+      "D\tmine.txt",
+      "M\tnew.bin",
+      "D\tplace",
+      "A\tplace/inside.txt",
+      "A\ttheirs.txt",
+    ]);
+    expect(git(root, "show", `${other}:README.md`)).toBe("theirs\n");
+    expect(
+      git(
+        root,
+        "for-each-ref",
+        "--format=%(objectname)",
+        "refs/verdikt",
+      ).trim(),
+    ).toBe(other);
+  });
+
+  it("keeps aside what a worktree still there held uncommitted when a file put back replaces it", async () => {
+    const { root } = await start();
+    const repoId = await bed.seedRepo(root);
+    const path = await made({ repoId, index: 1, title: "Fix the login" });
+    const worktrees = bed.module.get(WorktreeService);
+    await writeFile(join(path, "README.md"), "archived\n");
+    await expect(worktrees.keepUncommitted(TASK)).resolves.toBe(true);
+    await writeFile(join(path, "README.md"), "written since\n");
+
+    await expect(worktrees.keepUncommitted(TASK)).resolves.toBe(false);
+    const back = await worktrees.putBackUncommitted(TASK);
+
+    expect(await readFile(join(path, "README.md"), "utf8")).toBe("archived\n");
+    if (back.kind !== "put-back" || back.conflict === null) {
+      throw new Error("no conflict");
+    }
+    expect(back.conflict.paths).toEqual(["README.md"]);
+    expect(git(root, "show", `${back.conflict.commit}:README.md`)).toBe(
+      "written since\n",
+    );
+    expect(git(root, "for-each-ref", "refs/verdikt/replaced")).toContain(
+      back.conflict.commit,
+    );
+  });
+
+  it("says in which commit the uncommitted files are when the branch was deleted, and brings them back once it is there again", async () => {
+    const { root } = await start();
+    const repoId = await bed.seedRepo(root);
+    const first = await made({ repoId, index: 1, title: "Fix the login" });
+    const branch = git(first, "branch", "--show-current").trim();
+    await writeFile(join(first, "README.md"), "mine\n");
+    await bed.archive(1);
+    expect((await bed.settled(1)).outcome).toBe("done");
+    git(root, "branch", "--quiet", "-D", branch);
+
+    await bed.restore(1);
+    expect((await bed.restoreSettled(1)).outcome).toBe("failed");
+    const { run } = await bed.restoreRun(1);
+    expect(run?.failure?.cause).toBe("branch-missing");
+    git(root, "branch", branch, `${run?.failure?.detail ?? ""}^`);
+    await bed.restore(1);
+
+    expect((await bed.restoreSettled(1)).outcome).toBe("done");
+    expect(await readFile(join(first, "README.md"), "utf8")).toBe("mine\n");
   });
 });

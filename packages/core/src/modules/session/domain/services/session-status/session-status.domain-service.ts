@@ -28,6 +28,7 @@ const NOTHING_UNDER_WAY: LiveStatus = {
   pending: [],
   tools: [],
   endAnnounced: false,
+  starting: false,
 };
 
 type Report = Extract<StatusChange, { kind: "report" }>;
@@ -36,7 +37,15 @@ type Report = Extract<StatusChange, { kind: "report" }>;
 export class SessionStatusDomainService {
   public next(live: LiveStatus, change: StatusChange): LiveStatus {
     if (change.kind === "report") {
-      return this.reported(live, change);
+      return this.reported({ ...live, starting: false }, change);
+    }
+    if (change.kind === "blocked") {
+      return live.starting
+        ? { ...live, status: "needs-input", pending: [] }
+        : live;
+    }
+    if (change.kind === "went-on") {
+      return live.starting ? this.startWentOn(live) : live;
     }
     if (change.kind === "started") {
       return {
@@ -45,6 +54,7 @@ export class SessionStatusDomainService {
         pending: [],
         tools: [],
         endAnnounced: false,
+        starting: true,
       };
     }
     if (change.kind === "exited") {
@@ -54,6 +64,7 @@ export class SessionStatusDomainService {
         pending: [],
         tools: [],
         endAnnounced: live.endAnnounced,
+        starting: false,
       };
     }
     if (change.kind === "interrupted") {
@@ -83,6 +94,13 @@ export class SessionStatusDomainService {
 
   public replyMoved(from: SessionStatus, to: SessionStatus): boolean {
     return isBusy(from) !== isBusy(to) && to !== "failed";
+  }
+
+  private startWentOn(live: LiveStatus): LiveStatus {
+    return {
+      ...live,
+      status: live.status === "needs-input" ? "idle" : live.status,
+    };
   }
 
   private viewed(live: LiveStatus, opened: boolean): LiveStatus {

@@ -15,7 +15,6 @@ import {
   type ScriptRunRepositoryPort,
 } from "@repo/core/modules/script/database/script-run/script-run.repository.port";
 import {
-  type ScriptFailure,
   ScriptRunAggregate,
   scriptRunIdOf,
 } from "@repo/core/modules/script/domain/script-run/script-run.aggregate";
@@ -261,6 +260,18 @@ export class ScriptService implements IEventHandler<
     return this.teardowns.ended(taskId, wait);
   }
 
+  public async isThere({ taskId, script }: ScriptInput): Promise<boolean> {
+    const place = await this.worktrees.placeOf(taskId);
+    if (place === null || !(await this.worktrees.ownsFolder(taskId))) {
+      return false;
+    }
+    const file = await this.disk.read({
+      worktree: place.path,
+      path: this.interpreters.pathOf(script),
+    });
+    return file.kind !== "absent";
+  }
+
   public shellPlace(input: ShellPlaceInput): Promise<ShellPlace> {
     return this.shells.placeOf(input);
   }
@@ -400,7 +411,7 @@ export class ScriptService implements IEventHandler<
     }
     try {
       const run = await this.runOf(input);
-      this.fail(run, "prepare");
+      run.fail({ failure: "prepare", at: this.clock.now() });
       await this.save(run);
     } catch (error) {
       this.logger.error("a script that could not be prepared was not kept", {
@@ -415,7 +426,7 @@ export class ScriptService implements IEventHandler<
     if (!this.watch.stopped(run.id)) {
       return false;
     }
-    this.fail(run, "stopped");
+    run.fail({ failure: "stopped", at: this.clock.now() });
     await this.save(run);
     this.watch.end(run.id);
     return true;
@@ -430,19 +441,8 @@ export class ScriptService implements IEventHandler<
     if (absent) {
       run.miss(this.clock.now());
     } else {
-      this.fail(run, "unreadable");
+      run.fail({ failure: "unreadable", at: this.clock.now() });
     }
-  }
-
-  private fail(run: ScriptRunAggregate, failure: ScriptFailure): void {
-    run.fail({
-      failure,
-      exitCode: null,
-      signal: null,
-      pathSeen: null,
-      log: null,
-      at: this.clock.now(),
-    });
   }
 
   private async runWaiting({

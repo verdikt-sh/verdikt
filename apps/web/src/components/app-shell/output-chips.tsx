@@ -1,5 +1,5 @@
 import { useOutputState } from "~/api/script.queries";
-import { OutputChipButton, OutputChipStill } from "~/components/output-chip";
+import { OutputChipButton } from "~/components/output-chip";
 import { Button } from "~/components/ui/button";
 import {
   Popover,
@@ -23,11 +23,6 @@ export function OutputChip({ entry }: { entry: OutputChipEntry }) {
     follows: entry.output.refresh !== null,
   });
   return <OutputChipButton entry={entry} answer={answer} onLook={reread} />;
-}
-
-export function OutputChipCached({ entry }: { entry: OutputChipEntry }) {
-  const { answer } = useOutputState(stateKey(entry), { follows: false });
-  return <OutputChipStill entry={entry} answer={answer} />;
 }
 
 export function OutputChips({

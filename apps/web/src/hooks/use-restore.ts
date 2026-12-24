@@ -14,8 +14,13 @@ import {
   useTaskRestoring,
 } from "~/api/task.mutations";
 import { invalidatePresence, restoreRunQuery } from "~/lib/host-queries";
-import { notify, notifySaveRefused, notifyFailure } from "~/lib/notify";
-import { restoreStepLabel } from "~/lib/restore-steps";
+import {
+  notify,
+  notifyFailure,
+  notifySaveRefused,
+  notifyUntilDismissed,
+} from "~/lib/notify";
+import { namedFiles, restoreStepLabel, shortCommit } from "~/lib/restore-steps";
 
 export type RestoreTarget =
   | { kind: "task"; taskId: string; title: string }
@@ -93,11 +98,30 @@ export function useRestore(): (target: RestoreTarget) => void {
       ({ params }) => "taskId" in params && params.taskId === taskId,
     );
 
-  const settle = async ({ id: taskId, worktree }: Task): Promise<void> => {
+  const leaveWork = async (taskId: string): Promise<void> => {
+    const onWork = router.state.matches.some(
+      ({ fullPath, params }) =>
+        fullPath === "/tasks/$taskId/work" && params.taskId === taskId,
+    );
+    if (onWork) {
+      await navigate({
+        to: "/tasks/$taskId",
+        params: { taskId },
+        replace: true,
+      });
+    }
+  };
+
+  const settle = async (
+    { id: taskId, title, worktree }: Task,
+    sessionId: string | null,
+  ): Promise<void> => {
     const onCheckout = worktree.kind === "checkout";
-    const { outcome, shown, step } = await restoreSettled.mutateAsync({
-      taskId,
-    });
+    const { outcome, shown, step, conflict } = await restoreSettled.mutateAsync(
+      {
+        taskId,
+      },
+    );
     if (outcome === "done") {
       if (onCheckout) {
         notify("TASK.CHECKOUT_RESTORED");
@@ -111,7 +135,20 @@ export function useRestore(): (target: RestoreTarget) => void {
         values: { step: restoreStepLabel(step, onCheckout) },
       });
     }
+    if (conflict !== null) {
+      notifyUntilDismissed("TASK.RESTORED_OVER", {
+        about: taskId,
+        values: {
+          title,
+          files: namedFiles(conflict.paths),
+          commit: shortCommit(conflict.commit),
+        },
+      });
+    }
     await invalidatePresence(queryClient, taskId);
+    if (outcome === "done" && sessionId === null) {
+      await leaveWork(taskId);
+    }
   };
 
   const start = (
@@ -142,7 +179,7 @@ export function useRestore(): (target: RestoreTarget) => void {
                 to: "/tasks/$taskId/sessions/$sessionId",
                 params: { taskId, sessionId },
               }));
-          await settle(task);
+          await settle(task, sessionId);
         },
         (error: unknown) => {
           notifySaveRefused(error);

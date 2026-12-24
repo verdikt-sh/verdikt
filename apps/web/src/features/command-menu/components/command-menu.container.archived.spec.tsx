@@ -70,7 +70,10 @@ vi.mock("~/lib/host", async (importOriginal) => {
       },
       repo: { list: () => new Promise(() => undefined) },
       claudeCode: { find: () => new Promise(() => undefined) },
-      team: { putDown: () => new Promise(() => undefined) },
+      team: {
+        pickUp: () => new Promise(() => undefined),
+        putDown: () => new Promise(() => undefined),
+      },
       flow: {
         list: () => new Promise(() => undefined),
         taskRuns: () => new Promise(() => undefined),

@@ -1214,6 +1214,8 @@ describe("ArchiveService, on a task whose flow runs", () => {
     ]);
     const removed = vi.spyOn(bed.git, "removeWorktree");
     const made = vi.spyOn(bed.git, "addWorktree");
+    const copied = vi.spyOn(bed.git, "snapshot");
+    const written = vi.spyOn(bed.git, "writeTree");
     await createFlowTask(bed, {
       inputs: null,
       from: "base",
@@ -1239,5 +1241,7 @@ describe("ArchiveService, on a task whose flow runs", () => {
     ).resolves.toMatchObject({ outcome: "done", path: ROOT });
     expect(removed).not.toHaveBeenCalled();
     expect(made).not.toHaveBeenCalled();
+    expect(copied).not.toHaveBeenCalled();
+    expect(written).not.toHaveBeenCalled();
   });
 });

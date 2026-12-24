@@ -4,6 +4,7 @@ import { isAbsolute, sep } from "node:path";
 import { Inject, Injectable } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { PROCESS_MARKER } from "@repo/core/libs/process/process-tree";
+import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import type {
   ProcessIntent,
   ProcessOwner,
@@ -42,6 +43,7 @@ export class ProcessLaunchService {
     @Inject(PROCESS_PORT) private readonly port: ProcessPort,
     private readonly scanner: ProcessScanService,
     private readonly shellEnvironment: ShellEnvironmentService,
+    private readonly logger: LoggingService,
     @Inject(PROCESS_TIMINGS)
     private readonly timings: typeof DEFAULT_PROCESS_TIMINGS,
   ) {}
@@ -143,6 +145,17 @@ export class ProcessLaunchService {
     return true;
   }
 
+  public async tellStop({ id, beforeStop }: ProcessRecord): Promise<void> {
+    try {
+      await beforeStop?.();
+    } catch (error) {
+      this.logger.warn("a process is stopped without its last screen", {
+        id,
+        err: error,
+      });
+    }
+  }
+
   public startTimeout(
     record: ProcessRecord,
     { timeoutMs, onTimeout }: { timeoutMs: number; onTimeout: () => void },
@@ -163,7 +176,15 @@ export class ProcessLaunchService {
 
   public async spawnMarked<T extends SpawnedProcess>(
     intent: ProcessIntent,
-    { spawn, env }: { spawn: Spawner<T>; env: StartThroughInput["env"] },
+    {
+      spawn,
+      env,
+      beforeStop,
+    }: {
+      spawn: Spawner<T>;
+      env: StartThroughInput["env"];
+      beforeStop: ProcessRecord["beforeStop"];
+    },
   ): Promise<MarkedProcess<T>> {
     const spawnedAt = Math.floor(Date.now() / 1000);
     const spawned = await spawn(
@@ -194,6 +215,7 @@ export class ProcessLaunchService {
         ...intent,
         tree: { root: { pid: spawned.pid, startedAtSeconds }, members: [] },
         rootExited: false,
+        beforeStop,
         reaping: null,
         timeout: null,
         timedOut: false,

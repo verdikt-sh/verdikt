@@ -2,7 +2,7 @@ import type { Task } from "@repo/sdk";
 
 import { useDocumentList } from "~/api/document.queries";
 import { useTaskRunsRead } from "~/api/flow.queries";
-import { useUncommitted } from "~/api/task.queries";
+import { useHasTeardown, useUncommitted } from "~/api/task.queries";
 import { useArchive } from "~/hooks/use-archive";
 import {
   useArchiveRequest,
@@ -36,6 +36,7 @@ function ArchiveQuestion({ task }: { task: Task }) {
   const ready = task.worktree.status === "ready";
   const documents = useDocumentList(task.id, ready).data;
   const uncommitted = useUncommitted(task.id, ready);
+  const teardown = useHasTeardown(task.id, ready);
   const unfinished =
     useTaskRunsRead([task.id])?.filter(
       ({ status }) => !statusLook(status).over,
@@ -45,6 +46,7 @@ function ArchiveQuestion({ task }: { task: Task }) {
       task={task}
       documents={documents?.length ?? null}
       uncommitted={uncommitted}
+      teardown={teardown}
       unfinished={
         unfinished === null
           ? null

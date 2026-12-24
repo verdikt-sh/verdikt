@@ -55,6 +55,7 @@ const CAUSES: Readonly<Record<RestoreFailureCause, MessageCode>> = {
   "git-missing": "GIT.MISSING",
   "git-too-old": "GIT.TOO_OLD",
   "timed-out": "WORKTREE.TIMED_OUT",
+  "uncommitted-not-put-back": "RESTORE.UNCOMMITTED_NOT_PUT_BACK",
   interrupted: "RESTORE.INTERRUPTED",
   unknown: "RESTORE.UNKNOWN",
 };
@@ -64,6 +65,9 @@ const CHECKOUT_CAUSES: typeof CAUSES = {
   "timed-out": "RESTORE.CHECKOUT_UNKNOWN",
   unknown: "RESTORE.CHECKOUT_UNKNOWN",
 };
+const SHORT_COMMIT_LENGTH = 10;
+
+const FILES_NAMED = 5;
 
 const PLURAL = new Intl.PluralRules("en");
 
@@ -74,6 +78,17 @@ export function restoreStepLabel(
   return onCheckout && step === "worktree"
     ? CHECKOUT_LABELS.now
     : LABELS[step].now;
+}
+
+export function shortCommit(commit: string): string {
+  return commit.slice(0, SHORT_COMMIT_LENGTH);
+}
+
+export function namedFiles(paths: readonly string[]): string {
+  const more = paths.length - FILES_NAMED;
+  return more > 0
+    ? `${paths.slice(0, FILES_NAMED).join(", ")} and ${formatCount(more)} more`
+    : paths.join(", ");
 }
 
 function code(text: string): RestoreDetailPart {
@@ -147,6 +162,18 @@ function stateOf(
   return failed ? "failed" : "now";
 }
 
+function failureText(
+  { cause, detail }: NonNullable<RestoreRun["failure"]>,
+  { branch, causes }: { branch: string; causes: typeof CAUSES },
+): string {
+  return cause === "branch-missing" && detail !== null
+    ? messageOf("RESTORE.BRANCH_MISSING_KEPT", {
+        branch,
+        commit: shortCommit(detail),
+      }).text
+    : messageOf(causes[cause], { path: detail ?? "" }).text;
+}
+
 function labelsOf(
   step: RestoreStep,
   { kind, onCheckout }: { kind: RestoreRun["kind"]; onCheckout: boolean },
@@ -198,12 +225,7 @@ export function restoreStepsOf(
     });
     const detail =
       state === "failed" && failure !== null
-        ? [
-            prose(
-              messageOf(causes[failure.cause], { path: failure.detail ?? "" })
-                .text,
-            ),
-          ]
+        ? [prose(failureText(failure, { branch: run.worktree.branch, causes }))]
         : detailOf(step, { run, sessionTitle });
     return {
       step,

@@ -832,6 +832,65 @@ describe("ProcessService", () => {
       ]);
     });
 
+    it.each(["reap", "stop of the app"])(
+      "tells what runs the program before it signals it, on a %s",
+      async (stop) => {
+        await boot();
+        const ready = Promise.withResolvers<void>();
+        const beforeStop = vi.fn(() => ready.promise);
+        await service.startThrough(
+          { ...INPUT, owner: SESSION, beforeStop },
+          (env) => port.spawn({ ...INPUT, env }),
+        );
+        port.signals.length = 0;
+
+        const stopped =
+          stop === "reap" ? service.reapOwner(SESSION) : service.stopAll();
+        await vi.waitFor(() => {
+          expect(beforeStop).toHaveBeenCalledOnce();
+        });
+        expect(port.signals).toEqual([]);
+
+        ready.resolve();
+        await stopped;
+        await vi.waitFor(() => {
+          expect(port.signals).toHaveLength(1);
+        });
+      },
+    );
+
+    it("still stops the program when what runs it cannot be told", async () => {
+      await boot();
+      await service.startThrough(
+        {
+          ...INPUT,
+          owner: SESSION,
+          beforeStop: () => Promise.reject(new Error("gone")),
+        },
+        (env) => port.spawn({ ...INPUT, env }),
+      );
+
+      await expect(service.reapOwner(SESSION)).resolves.toEqual(["killed"]);
+
+      expect(messages()).toContain(
+        "a process is stopped without its last screen",
+      );
+    });
+
+    it("tells nothing when the program ended by itself", async () => {
+      await boot();
+      const beforeStop = vi.fn(() => Promise.resolve());
+      const { pid, exited } = await service.startThrough(
+        { ...INPUT, owner: SESSION, beforeStop },
+        (env) => port.spawn({ ...INPUT, env }),
+      );
+
+      port.exit(pid, { code: 0, signal: null, error: null });
+      await exited;
+
+      expect(beforeStop).not.toHaveBeenCalled();
+    });
+
     it("never hangs up another owner's process", async () => {
       await boot();
       const { pid } = await service.start(INPUT);

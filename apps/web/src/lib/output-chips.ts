@@ -130,16 +130,6 @@ export function shownOutputsOf(run: TaskRun): OutputChipEntry[] {
     }));
 }
 
-export function shownOutputsByTask(
-  runs: readonly TaskRun[],
-): ReadonlyMap<string, OutputChipEntry[]> {
-  const last = new Map<string, TaskRun>();
-  for (const run of runs) last.set(run.taskId, run);
-  return new Map(
-    [...last].map(([taskId, run]) => [taskId, shownOutputsOf(run)]),
-  );
-}
-
 export function stepOutputsOf({
   runId,
   step,

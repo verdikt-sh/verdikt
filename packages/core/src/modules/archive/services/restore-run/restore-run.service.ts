@@ -14,7 +14,10 @@ import {
 import type { RestoreRunAggregate } from "@repo/core/modules/archive/domain/restore-run/restore-run.aggregate";
 import type { RestoreFailure } from "@repo/core/modules/archive/domain/restore-run/restore-run.types";
 import { RestoreRunMapper } from "@repo/core/modules/archive/mappers/restore-run.mapper";
-import type { AwaitRestoreResponseDto } from "@repo/core/modules/archive/queries/await-restore/await-restore.response.dto";
+import type {
+  AwaitRestoreResponseDto,
+  RestoreEnd,
+} from "@repo/core/modules/archive/queries/await-restore/await-restore.response.dto";
 import type { RestoreRunResponseDto } from "@repo/core/modules/archive/queries/get-restore-run/get-restore-run.response.dto";
 import { RestoreWatchService } from "@repo/core/modules/archive/services/restore-run/restore-watch.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
@@ -29,6 +32,7 @@ import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import {
   type RecreateWorktreeInput,
+  type UncommittedConflict,
   type WorktreeRecreation,
   WorktreeService,
 } from "@repo/core/modules/worktree/worktree.service";
@@ -40,6 +44,11 @@ export type RecreateBranch = RecreateWorktreeInput["branch"];
 export interface RestoreRunOptions {
   branch: RecreateBranch;
   after: Promise<unknown> | null;
+}
+
+interface RestoreStepsOptions extends RestoreRunOptions {
+  signal: AbortSignal;
+  noteConflict: (conflict: UncommittedConflict | null) => void;
 }
 
 interface LiveRestore {
@@ -222,10 +231,22 @@ export class RestoreRunService implements BeforeApplicationShutdown {
     { stopped, ...options }: RestoreRunOptions & { stopped: AbortSignal },
   ): Promise<RestoreOutcome> {
     const signal = AbortSignal.any([stopped, this.shutdown.signal]);
+    let conflict: UncommittedConflict | null = null;
+    const noteConflict = (noted: UncommittedConflict | null): void => {
+      conflict = noted;
+    };
+    const end = await this.ended(run, { ...options, signal, noteConflict });
+    return { ...end, conflict };
+  }
+
+  private async ended(
+    run: RestoreRunAggregate,
+    options: RestoreStepsOptions,
+  ): Promise<RestoreEnd> {
     try {
-      return await this.steps(run, { ...options, signal });
+      return await this.steps(run, options);
     } catch (error) {
-      if (signal.aborted) {
+      if (options.signal.aborted) {
         return { outcome: "none" };
       }
       this.logger.error("an archived task could not be restored", {
@@ -239,8 +260,8 @@ export class RestoreRunService implements BeforeApplicationShutdown {
 
   private async steps(
     run: RestoreRunAggregate,
-    { branch, after, signal }: RestoreRunOptions & { signal: AbortSignal },
-  ): Promise<RestoreOutcome> {
+    { branch, after, signal, noteConflict }: RestoreStepsOptions,
+  ): Promise<RestoreEnd> {
     await this.publish(run);
     await settledOrAborted(after, signal);
     signal.throwIfAborted();
@@ -249,6 +270,14 @@ export class RestoreRunService implements BeforeApplicationShutdown {
     if (failure !== null) {
       return this.failed(run, failure);
     }
+    const back = await this.worktrees.putBackUncommitted(run.taskId);
+    if (back.kind === "failed") {
+      return this.failed(run, {
+        cause: "uncommitted-not-put-back",
+        detail: null,
+      });
+    }
+    noteConflict(back.conflict);
     signal.throwIfAborted();
     await this.reach(run, "documents");
     run.putBack(await this.putBackDocuments(run.taskId), this.clock.now());
@@ -283,7 +312,13 @@ export class RestoreRunService implements BeforeApplicationShutdown {
       repoRoot,
       branch,
     });
-    return failureOf(recreation, kept?.branch ?? "");
+    const failure = failureOf(recreation, kept?.branch ?? "");
+    return failure?.cause === "branch-missing"
+      ? {
+          ...failure,
+          detail: await this.worktrees.uncommittedCopyOf({ taskId, repoRoot }),
+        }
+      : failure;
   }
 
   private async putBackDocuments(taskId: string): Promise<number | null> {
@@ -337,7 +372,7 @@ export class RestoreRunService implements BeforeApplicationShutdown {
   private async failed(
     run: RestoreRunAggregate,
     failure: RestoreFailure,
-  ): Promise<RestoreOutcome> {
+  ): Promise<RestoreEnd> {
     try {
       run.fail(failure, this.clock.now());
       await this.runs.save(run);

@@ -1,7 +1,12 @@
-import type { TaskRun } from "@repo/sdk";
+import type { Task, TaskRun } from "@repo/sdk";
 
-export function startsStandalone(runs: readonly TaskRun[]): boolean {
-  return runs.length > 0;
+import { isPickedUp } from "~/lib/picked-up-task";
+
+export function startsStandalone(
+  task: Pick<Task, "pickedUp">,
+  runs: readonly TaskRun[],
+): boolean {
+  return runs.length > 0 || isPickedUp(task);
 }
 
 export function newSessionLabel(

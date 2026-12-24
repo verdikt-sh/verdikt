@@ -7,7 +7,6 @@ import type {
   SessionState,
   TaskList,
 } from "@repo/sdk";
-import { taskTitleOf } from "@repo/sdk/task-title";
 import {
   type QueryClient,
   useIsMutating,
@@ -26,6 +25,7 @@ import {
 } from "~/lib/host-queries";
 import { optimisticMutation } from "~/lib/optimistic-mutation";
 import {
+  creatingSession,
   relightingTask,
   relit,
   unrelit,
@@ -151,18 +151,6 @@ export function useTurnSession() {
   });
 }
 
-function creatingSession({ id, prompt }: CreateSessionInput): Session {
-  return {
-    id,
-    title: taskTitleOf(prompt),
-    status: "idle",
-    markedUnread: false,
-    state: "on",
-    lastActiveAt: new Date().toISOString(),
-    conversationMissing: false,
-  };
-}
-
 function created(list: TaskList, input: CreateSessionInput): TaskList {
   const withSession = {
     tasks: list.tasks.map((task) =>
@@ -272,21 +260,29 @@ export function useSessionTurning(): boolean {
   return useIsMutating({ mutationKey: orpc.session.turn.mutationKey() }) > 0;
 }
 
-function createsSession(variables: unknown, sessionId: string): boolean {
-  return (
-    typeof variables === "object" &&
+function idOf(value: unknown): unknown {
+  return typeof value === "object" && value !== null && "id" in value
+    ? value.id
+    : null;
+}
+
+function firstSessionOf(variables: unknown): unknown {
+  return typeof variables === "object" &&
     variables !== null &&
-    "id" in variables &&
-    variables.id === sessionId
-  );
+    "session" in variables
+    ? variables.session
+    : null;
 }
 
 export function useSessionCreating(sessionId: string): boolean {
-  return (
-    useIsMutating({
-      mutationKey: orpc.session.create.mutationKey(),
-      predicate: (mutation) =>
-        createsSession(mutation.state.variables, sessionId),
-    }) > 0
-  );
+  const added = useIsMutating({
+    mutationKey: orpc.session.create.mutationKey(),
+    predicate: ({ state }) => idOf(state.variables) === sessionId,
+  });
+  const started = useIsMutating({
+    mutationKey: orpc.team.pickUp.mutationKey(),
+    predicate: ({ state }) =>
+      idOf(firstSessionOf(state.variables)) === sessionId,
+  });
+  return added + started > 0;
 }

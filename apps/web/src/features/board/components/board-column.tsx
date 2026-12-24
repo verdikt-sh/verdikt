@@ -1,12 +1,10 @@
 import type { BoardMember } from "@repo/sdk";
 
-import { useTaskRuns } from "~/api/flow.queries";
 import { MemberAvatar } from "~/components/member-avatar";
 import { VirtualColumnList } from "~/components/virtual-columns";
 import { BoardCard } from "~/features/board/components/board-card";
 import { useBoardColumn } from "~/features/board/stores/board";
 import { formatCount } from "~/lib/count";
-import { shownOutputsByTask } from "~/lib/output-chips";
 
 type BoardColumnProps = { member: BoardMember; scrollParent: HTMLElement };
 
@@ -16,7 +14,6 @@ const CARD_GAP = 6;
 
 export function BoardColumn({ member, scrollParent }: BoardColumnProps) {
   const ids = useBoardColumn(member.id);
-  const outputs = shownOutputsByTask(useTaskRuns(member.you ? ids : []));
   const name = member.you ? `${member.name} (you)` : member.name;
   return (
     <section aria-label={name} className="flex flex-col gap-2">
@@ -33,13 +30,7 @@ export function BoardColumn({ member, scrollParent }: BoardColumnProps) {
         gap={CARD_GAP}
         scrollParent={scrollParent}
         aria-label={`${member.name}'s tasks`}
-        renderRow={(taskId) => (
-          <BoardCard
-            taskId={taskId}
-            mine={member.you}
-            outputs={outputs.get(taskId) ?? []}
-          />
-        )}
+        renderRow={(taskId) => <BoardCard taskId={taskId} mine={member.you} />}
       />
     </section>
   );

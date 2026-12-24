@@ -1,3 +1,5 @@
+import { stripVTControlCharacters } from "node:util";
+
 import { Entity } from "@repo/core/libs/ddd/entity.base";
 
 export interface SessionScreenProps {
@@ -30,5 +32,9 @@ export class SessionScreenAggregate extends Entity<SessionScreenProps> {
 
   public get screen(): string {
     return this.props.screen;
+  }
+
+  public isBlank(): boolean {
+    return stripVTControlCharacters(this.screen).trim() === "";
   }
 }

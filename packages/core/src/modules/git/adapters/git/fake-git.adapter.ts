@@ -52,6 +52,7 @@ import type {
   GitRevisionInput,
   GitSetRefInput,
   GitSnapshotInput,
+  GitTakePathsInput,
   GitTreeBlob,
   GitPathsInput,
   GitTreeFile,
@@ -429,6 +430,11 @@ export class FakeGitAdapter implements GitPort {
     return Promise.resolve(known ? this.commits.merge(input) : FAILED);
   }
 
+  public takePaths(input: GitTakePathsInput): Promise<string | null> {
+    const known = this.known(input.root, input.from);
+    return Promise.resolve(known ? this.commits.takePaths(input) : null);
+  }
+
   public writeTree(input: GitBetweenInput): Promise<boolean> {
     const known = this.known(input.root, input.from);
     return Promise.resolve(known && this.commits.writeTree(input.root, input));
@@ -436,9 +442,7 @@ export class FakeGitAdapter implements GitPort {
 
   public commitTree(input: GitCommitTreeInput): Promise<string | null> {
     const known = this.known(input.root, input.parent);
-    return Promise.resolve(
-      known ? this.commits.commitTree(input.tree, input.parent) : null,
-    );
+    return Promise.resolve(known ? this.commits.commitTree(input) : null);
   }
 
   public resetHead({ root, commit }: GitResetHeadInput): Promise<boolean> {

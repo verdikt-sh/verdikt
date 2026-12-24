@@ -21,6 +21,7 @@ vi.mock("~/lib/host", async () => {
     flow: { groups: () => new Promise(() => undefined) },
     preference: { get: () => new Promise(() => undefined) },
     repo: { list: () => new Promise(() => undefined) },
+    team: { pickUp: () => new Promise(() => undefined) },
     task: {
       list: () => host.list(),
       create: (input: unknown) => host.create(input),

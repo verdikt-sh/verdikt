@@ -89,13 +89,17 @@ function hidden(): [string, Entry][] {
   return [...kept].filter(([, entry]) => entry.holder === null);
 }
 
+function free({ xterm, element }: Entry): void {
+  xterm.dispose();
+  element.remove();
+}
+
 function settle(): void {
   const resting = hidden();
   const freed = Math.max(0, resting.length - KEPT_XTERMS);
   for (const [place, entry] of resting.slice(0, freed)) {
     kept.delete(place);
-    entry.xterm.dispose();
-    entry.element.remove();
+    free(entry);
   }
   for (const [, entry] of resting.slice(
     freed,
@@ -214,6 +218,52 @@ export function keepLastScreen(
   element.style.height = "100%";
   kept.set(place, { element, xterm, target, holder: null, terminalId: "" });
   settle();
+}
+
+export function lastPlaceOf(place: string): string {
+  return `${place}:last`;
+}
+
+export function setLastAside({
+  place,
+  terminalId,
+}: {
+  place: string;
+  terminalId: string;
+}): void {
+  const entry = kept.get(place);
+  if (
+    entry === undefined ||
+    entry.holder !== null ||
+    entry.terminalId === terminalId
+  ) {
+    return;
+  }
+  forgetLast(place);
+  kept.delete(place);
+  kept.set(lastPlaceOf(place), entry);
+}
+
+export function hasLast({
+  place,
+  terminalId,
+}: {
+  place: string;
+  terminalId: string;
+}): boolean {
+  const entry = kept.get(place);
+  return (
+    kept.has(lastPlaceOf(place)) ||
+    (entry !== undefined && entry.terminalId !== terminalId)
+  );
+}
+
+export function forgetLast(place: string): void {
+  const entry = kept.get(lastPlaceOf(place));
+  if (entry !== undefined) {
+    kept.delete(lastPlaceOf(place));
+    free(entry);
+  }
 }
 
 export function keptGrid(place: string): TerminalSize | null {

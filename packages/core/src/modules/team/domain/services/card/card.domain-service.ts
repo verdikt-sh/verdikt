@@ -10,7 +10,6 @@ export interface CardSource {
   title: string;
   createdAt: Date;
   documentsUpdatedAt: readonly Date[];
-  openThreads: Iterable<number>;
   activity: CardActivity | null;
 }
 
@@ -22,7 +21,6 @@ export class CardDomainService {
     title,
     createdAt,
     documentsUpdatedAt,
-    openThreads,
     activity,
   }: CardSource): Card {
     let changedAt: Date | null = null;
@@ -31,16 +29,11 @@ export class CardDomainService {
         changedAt = updatedAt;
       }
     }
-    let openComments = 0;
-    for (const count of openThreads) {
-      openComments += count;
-    }
     return {
       taskId,
       memberId,
       title,
       documents: documentsUpdatedAt.length,
-      openComments,
       changedAt: changedAt ?? createdAt,
       activity,
     };

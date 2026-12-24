@@ -92,6 +92,11 @@ import {
   type WorktreeRemoval,
   WorktreeRemovalService,
 } from "@repo/core/modules/worktree/services/worktree-removal/worktree-removal.service";
+import {
+  type UncommittedCopyInput,
+  type UncommittedPutBack,
+  WorktreeUncommittedService,
+} from "@repo/core/modules/worktree/services/worktree-uncommitted/worktree-uncommitted.service";
 import type { WorktreeView } from "@repo/core/modules/worktree/services/worktree-view/worktree-view.service";
 import { WorktreeWaitService } from "@repo/core/modules/worktree/services/worktree-wait/worktree-wait.service";
 
@@ -105,6 +110,7 @@ export type {
   SkippedReason,
 } from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
 export type { LanePlace, LaneStep, TaskFolderName, WorktreeFileListing };
+export type { UncommittedConflict } from "@repo/core/modules/worktree/services/worktree-uncommitted/worktree-uncommitted.service";
 export type { CreateWorktreeInput } from "@repo/core/modules/worktree/services/worktree-creation/worktree-creation.service";
 export type {
   KeepTaskDocumentsInput,
@@ -182,6 +188,7 @@ export class WorktreeService implements OnApplicationBootstrap {
     private readonly removal: WorktreeRemovalService,
     private readonly recreation: WorktreeRecreationService,
     private readonly documents: WorktreeDocumentsService,
+    private readonly uncommitted: WorktreeUncommittedService,
     private readonly lockedCopies: WorktreeLockedCopiesService,
     private readonly waits: WorktreeWaitService,
     private readonly lanes: LaneWorktreeService,
@@ -331,6 +338,20 @@ export class WorktreeService implements OnApplicationBootstrap {
     return this.removal.uncommittedOf(taskId);
   }
 
+  public keepUncommitted(taskId: string): Promise<boolean> {
+    return this.uncommitted.keep(taskId);
+  }
+
+  public putBackUncommitted(taskId: string): Promise<UncommittedPutBack> {
+    return this.uncommitted.putBack(taskId);
+  }
+
+  public uncommittedCopyOf(
+    input: UncommittedCopyInput,
+  ): Promise<string | null> {
+    return this.uncommitted.copyOf(input);
+  }
+
   public recreate(input: RecreateWorktreeInput): Promise<WorktreeRecreation> {
     return this.recreation.recreate(input);
   }
@@ -445,6 +466,10 @@ export class WorktreeService implements OnApplicationBootstrap {
 
   public tearsDownLanesWith(teardown: LaneTeardown): void {
     this.lanes.tearsDownWith(teardown);
+  }
+
+  public async repoIdOf(taskId: string): Promise<string | null> {
+    return (await this.worktrees.getById(taskId))?.repoId ?? null;
   }
 
   public async placeOf(taskId: string): Promise<WorktreePlace | null> {

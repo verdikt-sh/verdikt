@@ -72,7 +72,6 @@ function sameCard(one: Card, other: Card): boolean {
     one.memberId === other.memberId &&
     one.title === other.title &&
     one.documents === other.documents &&
-    one.openComments === other.openComments &&
     one.changedAt === other.changedAt &&
     sameActivity(one.activity, other.activity)
   );

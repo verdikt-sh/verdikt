@@ -126,7 +126,13 @@ describe("the restores over the host router", () => {
       sessionId: SESSION,
     });
     await expect(client.task.restoreSettled({ taskId: TASK })).resolves.toEqual(
-      { outcome: "done", path, shown: shownOf(path), step: null },
+      {
+        outcome: "done",
+        path,
+        shown: shownOf(path),
+        step: null,
+        conflict: null,
+      },
     );
     await expect(client.task.restoreRun({ taskId: TASK })).resolves.toEqual({
       run: null,
@@ -147,7 +153,13 @@ describe("the restores over the host router", () => {
     await client.task.restore({ taskId: TASK });
 
     await expect(client.task.restoreSettled({ taskId: TASK })).resolves.toEqual(
-      { outcome: "failed", path: null, shown: null, step: "worktree" },
+      {
+        outcome: "failed",
+        path: null,
+        shown: null,
+        step: "worktree",
+        conflict: null,
+      },
     );
     const snapshot = await client.task.restoreRun({ taskId: TASK });
     expect(snapshot.run).toEqual({
@@ -177,7 +189,7 @@ describe("the restores over the host router", () => {
     await start();
 
     await expect(client.task.restoreSettled({ taskId: TASK })).resolves.toEqual(
-      { outcome: "none", path: null, shown: null, step: null },
+      { outcome: "none", path: null, shown: null, step: null, conflict: null },
     );
     await expect(client.task.restoreRun({ taskId: TASK })).resolves.toEqual({
       run: null,

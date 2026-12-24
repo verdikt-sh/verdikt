@@ -185,6 +185,7 @@ export const uncommittedSchema = z.discriminatedUnion("kind", [
 
 export const taskUncommittedSchema = z.strictObject({
   uncommitted: uncommittedSchema,
+  teardown: z.boolean(),
 });
 
 export const taskDoneSchema = z.null();
@@ -216,6 +217,7 @@ export const restoreFailureCauseSchema = z.enum([
   "git-missing",
   "git-too-old",
   "timed-out",
+  "uncommitted-not-put-back",
   "interrupted",
   "unknown",
 ]);
@@ -258,6 +260,9 @@ export const restoreOutcomeSchema = z.strictObject({
   path: z.string().nullable(),
   shown: z.string().nullable(),
   step: restoreStepSchema.nullable(),
+  conflict: z
+    .strictObject({ paths: z.array(z.string()), commit: z.string() })
+    .nullable(),
 });
 
 export const restoreWorktreeInputSchema = z.object({

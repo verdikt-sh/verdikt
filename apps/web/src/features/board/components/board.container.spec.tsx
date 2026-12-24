@@ -119,7 +119,6 @@ function card(taskId: string, memberId: string): Card {
     memberId,
     title: `Task ${taskId}`,
     documents: 1,
-    openComments: 0,
     activity: null,
     changedAt: "2026-11-24T10:00:00.000Z",
   };

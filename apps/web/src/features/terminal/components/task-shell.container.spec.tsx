@@ -27,6 +27,7 @@ vi.mock("zustand", () => import("~/__tests__/resettable-stores"));
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
+    team: { pickUp: () => new Promise(() => undefined) },
     task: { list: () => host.never(), create: () => host.never() },
     openIn: { list: () => host.never(), openFile: () => host.never() },
   };
@@ -40,6 +41,7 @@ vi.mock("~/lib/host", async () => {
 });
 
 vi.mock("~/features/terminal/components/terminal-view", () => ({
+  terminalFontLoaded: Promise.resolve(),
   TerminalView: ({
     label,
     surface,

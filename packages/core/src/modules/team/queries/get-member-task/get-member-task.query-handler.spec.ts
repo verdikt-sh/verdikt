@@ -68,6 +68,7 @@ describe("GetMemberTaskQueryHandler, on SQLite", () => {
         archivedAt: null,
       },
       member: { id: THEIR_OWNER, name: "Grace" },
+      activity: null,
       documents: [
         {
           id: theirDocument(2).id,

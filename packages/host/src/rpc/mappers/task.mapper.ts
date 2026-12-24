@@ -395,6 +395,7 @@ export function toRestoreOutcome(
     path: settled.outcome === "done" ? settled.path : null,
     shown: settled.outcome === "done" ? settled.shown : null,
     step: settled.outcome === "failed" ? settled.step : null,
+    conflict: settled.conflict,
   };
 }
 
@@ -471,6 +472,7 @@ export function toTaskUncommitted(
             total: listed.uncommitted.total,
           }
         : { kind: listed.uncommitted.kind },
+    teardown: listed.teardown,
   };
 }
 

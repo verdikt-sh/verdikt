@@ -10,10 +10,12 @@ it("says New standalone session in a task that has a flow run", () => {
   expect(newSessionLabel(true)).toBe("New standalone session");
 });
 
+const MINE = { pickedUp: null };
+
 it("starts a session standalone in a task that has a flow run, never in one without", () => {
-  expect(startsStandalone([])).toBe(false);
+  expect(startsStandalone(MINE, [])).toBe(false);
   expect(
-    startsStandalone([
+    startsStandalone(MINE, [
       {
         agent: "claude",
         taskId: "task-1",
@@ -32,4 +34,9 @@ it("starts a session standalone in a task that has a flow run, never in one with
       },
     ]),
   ).toBe(true);
+});
+
+it("starts a session standalone in the task of a member, flow run or not", () => {
+  const pickedUp = { memberName: "Sam", memberTaskState: "on" } as const;
+  expect(startsStandalone({ pickedUp }, [])).toBe(true);
 });

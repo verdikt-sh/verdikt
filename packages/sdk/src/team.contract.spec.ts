@@ -19,7 +19,6 @@ const CARD = {
   memberId: "0190a3c2-7b1e-7c00-8000-0000000000e2",
   title: "Their task",
   documents: 2,
-  openComments: 1,
   changedAt: "2026-11-03T09:00:00.000Z",
   activity: null,
 };
@@ -35,6 +34,7 @@ const TASK = {
     archivedAt: null,
   },
   member: { id: CARD.memberId, name: "Grace" },
+  activity: null,
   documents: [
     {
       id: "0193f5a0-7c1e-7d00-8000-000000000001",
@@ -100,20 +100,22 @@ describe("teamContract", () => {
     ).toBe(false);
   });
 
-  it("asks the repository of a pick up by a task id, and answers a repository or none", () => {
+  it("asks the repository of a pick up by a task id, and answers a repository or none, and whether it is settled", () => {
     expect(pickUpRepoInputSchema.parse({ taskId: CARD.taskId })).toEqual({
       taskId: CARD.taskId,
     });
     expect(pickUpRepoInputSchema.safeParse({ taskId: "t1" }).success).toBe(
       false,
     );
+    const found = { repo: { id: "r1", name: "verdikt" }, settled: true };
+    const none = { repo: null, settled: false };
+    expect(pickUpRepoSchema.parse(found)).toEqual(found);
+    expect(pickUpRepoSchema.parse(none)).toEqual(none);
     expect(
-      pickUpRepoSchema.parse({ repo: { id: "r1", name: "verdikt" } }),
-    ).toEqual({ repo: { id: "r1", name: "verdikt" } });
-    expect(pickUpRepoSchema.parse({ repo: null })).toEqual({ repo: null });
-    expect(
-      pickUpRepoSchema.safeParse({ repo: { id: "r1", name: "v", root: "/a" } })
-        .success,
+      pickUpRepoSchema.safeParse({
+        ...found,
+        repo: { ...found.repo, root: "/a" },
+      }).success,
     ).toBe(false);
   });
 

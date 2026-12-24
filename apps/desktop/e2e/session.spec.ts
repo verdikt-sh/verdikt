@@ -47,6 +47,7 @@ const TASK_VIEW = /\/tasks\/[0-9a-f-]{36}$/u;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 const COUNTS_LAUNCHES = "#!/bin/sh\necho launched >> .verdikt/launches\n";
 const TASK_OFF = /This task is off\. Its worktree and branch are kept\./u;
+const SCREEN_IS_KEPT_WITHIN_MS = 3000;
 const LONGER_THAN_A_WAKE_MS = 1500;
 
 const scratch: ScriptRepo[] = [];
@@ -355,6 +356,65 @@ test("after a relaunch of the app the session is off, and a click on it resumes 
     rmSync(testHome.home, { recursive: true, force: true });
   }
 });
+
+async function writtenPixels(
+  app: ElectronApplication,
+  page: Page,
+): Promise<number> {
+  const screen = page
+    .getByRole("region", { name: "Session" })
+    .locator(".xterm-screen");
+  const picture = (await screen.screenshot()).toString("base64");
+  return app.evaluate(({ nativeImage }, encoded) => {
+    const pixels = nativeImage
+      .createFromBuffer(Buffer.from(encoded, "base64"))
+      .toBitmap();
+    let written = 0;
+    for (let at = 4; at < pixels.length; at += 4) {
+      if (pixels[at] !== pixels[0]) written += 1;
+    }
+    return written;
+  }, picture);
+}
+
+for (const stopped of ["quit", "killed"] as const) {
+  test(`a session shows its conversation behind its bar after the app was ${stopped}, and starts nothing`, async () => {
+    const platform = keep(repoWithoutLaunch());
+    const userData = test.info().outputPath("user-data");
+    const testHome = prepareTestHome();
+    try {
+      await withApp(
+        userData,
+        async (app) => {
+          const page = await app.firstWindow();
+          await startSession(app, page, platform);
+          await typeLine(page, "the redirect is fixed");
+          await expectTerminalText(page, "the redirect is fixed");
+          if (stopped === "killed") {
+            await page.waitForTimeout(SCREEN_IS_KEPT_WITHIN_MS);
+            app.process().kill("SIGKILL");
+          }
+        },
+        { home: testHome },
+      );
+
+      await withApp(
+        userData,
+        async (app) => {
+          const page = await reopenApp(app);
+
+          await expect(sessionOffBar(page, TASK_OFF)).toBeVisible();
+          await expect.poll(() => writtenPixels(app, page)).toBeGreaterThan(0);
+          await page.waitForTimeout(LONGER_THAN_A_WAKE_MS);
+          expect(claudeStarts()).toHaveLength(1);
+        },
+        { home: testHome },
+      );
+    } finally {
+      rmSync(testHome.home, { recursive: true, force: true });
+    }
+  });
+}
 
 test("a relaunch opens on the session looked at last, off behind its bar and selected under its task, and wakes nothing", async () => {
   const platform = keep(repoWithoutLaunch());

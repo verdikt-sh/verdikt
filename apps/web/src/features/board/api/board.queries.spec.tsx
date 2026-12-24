@@ -68,7 +68,6 @@ function card(taskId: string, changedAt: string): Card {
     memberId: "lea",
     title: `Task ${taskId}`,
     documents: 1,
-    openComments: 0,
     activity: null,
     changedAt,
   };
@@ -181,7 +180,7 @@ it("applies a delta after the whole board", async () => {
         { members: [LEA], cards: [A], removed: [], next: 3 },
         {
           members: null,
-          cards: [{ ...A, openComments: 2 }, B],
+          cards: [{ ...A, documents: 20 }, B],
           removed: [],
           next: 4,
         },
@@ -193,7 +192,7 @@ it("applies a delta after the whole board", async () => {
   const { result } = follow();
 
   await vi.waitFor(() => {
-    expect(result.current.a?.openComments).toBe(2);
+    expect(result.current.a?.documents).toBe(20);
   });
   await vi.waitFor(() => {
     expect(result.current.lea).toEqual(["a"]);

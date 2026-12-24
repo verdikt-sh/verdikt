@@ -4,7 +4,6 @@ import { join } from "node:path";
 
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { GetBoardQuery } from "@repo/core/modules/team/queries/get-board/get-board.query";
-import { writeCommentThread } from "@repo/core/test-utils/comment-testing";
 import { documentTaskId } from "@repo/core/test-utils/document-testing";
 import {
   bootTeam,
@@ -36,7 +35,7 @@ describe("GetBoardQueryHandler, on SQLite", () => {
     await rm(directory, { recursive: true, force: true });
   });
 
-  it("starts from the members of the directory, me first, and a card per task with its documents, open threads and last change", async () => {
+  it("starts from the members of the directory, me first, and a card per task with its documents and last change", async () => {
     await connectTeam(bed);
     await pullTheirs(bed, {
       tasks: [theirTask(1), theirTask(2), theirTask(3, { archivedAt: EDITED })],
@@ -46,12 +45,6 @@ describe("GetBoardQueryHandler, on SQLite", () => {
       ],
     });
     await bed.createTask({ index: 1, title: "Fix the login" });
-    await writeCommentThread(bed.commands, {
-      threadId: "0193f5a0-7c1e-7e00-8000-000000000001",
-      taskId: theirTaskId(1),
-      path: "plan.md",
-      commentIds: ["0193f5a0-7c1e-7f00-8000-000000000001"],
-    });
 
     const board = await bed.queries.execute(new GetBoardQuery());
 
@@ -69,7 +62,6 @@ describe("GetBoardQueryHandler, on SQLite", () => {
         memberId: TEAM_ME,
         title: expect.any(String),
         documents: 0,
-        openComments: 0,
         changedAt: expect.any(Date),
         activity: {
           flow: null,
@@ -85,7 +77,6 @@ describe("GetBoardQueryHandler, on SQLite", () => {
         memberId: THEIR_OWNER,
         title: "Their task 1",
         documents: 2,
-        openComments: 1,
         changedAt: new Date(EDITED),
         activity: null,
       },
@@ -94,7 +85,6 @@ describe("GetBoardQueryHandler, on SQLite", () => {
         memberId: THEIR_OWNER,
         title: "Their task 2",
         documents: 0,
-        openComments: 0,
         changedAt: new Date(CREATED),
         activity: null,
       },
@@ -114,7 +104,6 @@ describe("GetBoardQueryHandler, on SQLite", () => {
         memberId: TEAM_ME,
         title: "Fix the login",
         documents: 0,
-        openComments: 0,
         changedAt: summary?.createdAt,
         activity: {
           flow: null,

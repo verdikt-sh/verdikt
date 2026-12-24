@@ -163,7 +163,10 @@ it("shows nothing until an archive is asked for", async () => {
 });
 
 it("opens at once from the cache, then counts the documents and the uncommitted files once the host answers", async () => {
-  const answer = Promise.withResolvers<{ uncommitted: Uncommitted }>();
+  const answer = Promise.withResolvers<{
+    uncommitted: Uncommitted;
+    teardown: boolean;
+  }>();
   host.uncommitted.mockReturnValue(answer.promise);
   await mount();
 
@@ -174,19 +177,25 @@ it("opens at once from the cache, then counts the documents and the uncommitted 
   });
   expect(dialog).not.toHaveTextContent("uncommitted");
   await waitFor(() => {
-    expect(dialog).toHaveTextContent("keeps a copy of its 3 documents");
+    expect(dialog).toHaveTextContent("Keeps a copy of its 3 documents");
   });
   expect(host.uncommitted).toHaveBeenCalledWith({ taskId: TASK.id });
 
-  answer.resolve({ uncommitted: LISTED });
+  answer.resolve({ uncommitted: LISTED, teardown: true });
 
-  expect(
-    await screen.findByText("2 uncommitted files will be lost."),
-  ).toBeInTheDocument();
+  await waitFor(() => {
+    expect(dialog).toHaveTextContent(
+      "2 uncommitted files are kept, and come back if you restore the task.",
+    );
+  });
+  expect(dialog).toHaveTextContent("Runs teardown, keeps a copy");
 });
 
 it("warns of the runs of the task that are not over, and not of those that are", async () => {
-  host.uncommitted.mockResolvedValue({ uncommitted: { kind: "none" } });
+  host.uncommitted.mockResolvedValue({
+    uncommitted: { kind: "none" },
+    teardown: false,
+  });
   host.taskRuns.mockResolvedValue({
     runs: [
       { status: "success", flowName: "plan", steps: [] },
@@ -213,7 +222,10 @@ it("warns of the runs of the task that are not over, and not of those that are",
 
 it("warns that a flow would be stopped until the runs of the task are read, and when they cannot be", async () => {
   const runs = Promise.withResolvers<unknown>();
-  host.uncommitted.mockResolvedValue({ uncommitted: { kind: "none" } });
+  host.uncommitted.mockResolvedValue({
+    uncommitted: { kind: "none" },
+    teardown: false,
+  });
   host.taskRuns.mockReturnValue(runs.promise);
   await mount();
 
@@ -228,7 +240,7 @@ it("warns that a flow would be stopped until the runs of the task are read, and 
 });
 
 it("archives the task and closes on Archive", async () => {
-  host.uncommitted.mockResolvedValue({ uncommitted: LISTED });
+  host.uncommitted.mockResolvedValue({ uncommitted: LISTED, teardown: true });
   host.archive.mockResolvedValue(null);
   await mount();
   ask(TASK);
@@ -245,7 +257,7 @@ it("archives the task and closes on Archive", async () => {
 });
 
 it("forgets the request and archives nothing on Cancel", async () => {
-  host.uncommitted.mockResolvedValue({ uncommitted: LISTED });
+  host.uncommitted.mockResolvedValue({ uncommitted: LISTED, teardown: true });
   await mount();
   ask(TASK);
 
@@ -258,16 +270,18 @@ it("forgets the request and archives nothing on Cancel", async () => {
   expect(host.archive).not.toHaveBeenCalled();
 });
 
-it("says the uncommitted files could not be listed when the host fails to list them", async () => {
+it("says the uncommitted files are kept, without a number, when the host fails to list them", async () => {
   host.uncommitted.mockRejectedValue(new Error("git status failed"));
   await mount();
   ask(TASK);
 
-  expect(
-    await screen.findByText(
-      "Uncommitted files could not be listed: anything uncommitted will be lost.",
-    ),
-  ).toBeInTheDocument();
+  const dialog = await screen.findByRole("dialog");
+  await waitFor(() => {
+    expect(dialog).toHaveTextContent(
+      "Uncommitted files are kept, and come back if you restore the task.",
+    );
+  });
+  expect(dialog).not.toHaveTextContent("teardown");
 });
 
 it("asks the host nothing and counts no files when the task has no ready worktree", async () => {
@@ -286,7 +300,7 @@ it("asks the host nothing and counts no files when the task has no ready worktre
   });
 
   const dialog = await screen.findByRole("dialog");
-  expect(dialog).toHaveTextContent("keeps a copy of its documents");
+  expect(dialog).toHaveTextContent("Keeps a copy of its documents");
   expect(dialog).not.toHaveTextContent("uncommitted");
   expect(host.uncommitted).not.toHaveBeenCalled();
   expect(host.documents).not.toHaveBeenCalled();
@@ -294,7 +308,7 @@ it("asks the host nothing and counts no files when the task has no ready worktre
 
 it("archives once when the archive is asked again while the first is still running", async () => {
   const held = Promise.withResolvers<null>();
-  host.uncommitted.mockResolvedValue({ uncommitted: LISTED });
+  host.uncommitted.mockResolvedValue({ uncommitted: LISTED, teardown: true });
   host.archive.mockReturnValue(held.promise);
   await mount();
 

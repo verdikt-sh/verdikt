@@ -30,6 +30,8 @@ declare module "react" {
     "--banner-scale"?: StandardProperties["scale"];
     "--banner-layer"?: StandardProperties["zIndex"];
     "--countdown-duration"?: StandardProperties["animationDuration"];
+    "--clear-x"?: StandardProperties["right"];
+    "--clear-y"?: StandardProperties["top"];
     "--stack-height"?: StandardProperties["height"];
     "--box-x"?: StandardProperties["left"];
     "--box-y"?: StandardProperties["top"];

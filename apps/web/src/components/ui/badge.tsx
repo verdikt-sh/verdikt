@@ -31,8 +31,6 @@ const badgeVariants = cva(
         edge: "h-auto rounded-sm border-border bg-card px-1 py-0 text-muted-foreground data-[taken=true]:border-foreground/40 data-[taken=true]:font-medium data-[taken=true]:text-foreground data-[tone=success]:border-success/40 data-[tone=success]:text-success data-[tone=destructive]:border-destructive/40 data-[tone=destructive]:text-destructive data-[change=removed]:line-through",
         change:
           "h-auto rounded-md border-border px-1.5 py-0.5 text-muted-foreground data-[tone=success]:border-success/40 data-[tone=success]:text-success data-[tone=warning]:border-warning/25 data-[tone=warning]:bg-warning/8 data-[tone=warning]:text-warning data-[tone=destructive]:border-destructive/25 data-[tone=destructive]:bg-destructive/8 data-[tone=destructive]:text-destructive",
-        output:
-          "h-auto max-w-72 gap-1.5 rounded-md border-border bg-card px-1.5 py-0.5 text-foreground",
         step: "w-5 rounded-full border-border p-0 text-muted-foreground tabular-nums data-[state=active]:border-info data-[state=active]:text-info data-[state=done]:border-transparent data-[state=done]:bg-foreground data-[state=done]:text-background",
         unread:
           "h-4 min-w-4 rounded-full bg-brand px-1 py-0 font-semibold text-brand-foreground tabular-nums",
@@ -54,7 +52,6 @@ const TEXT_ROLES: Partial<Record<BadgeVariant, string>> = {
   yours: "text-tag",
   generated: "text-tag",
   source: "text-tag",
-  output: "text-tag",
   change: "text-tag",
   unread: "text-label",
   step: "text-label",

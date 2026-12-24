@@ -10,6 +10,10 @@ import {
   type FakePty,
   FakePtyAdapter,
 } from "@repo/core/modules/pty/adapters/pty/fake-pty.adapter";
+import {
+  LAST_SCREEN_AT_LATEST_MS,
+  LAST_SCREEN_QUIET_MS,
+} from "@repo/core/modules/pty/services/pty-runner/pty-last-screen.service";
 import { PtyRunnerService } from "@repo/core/modules/pty/services/pty-runner/pty-runner.service";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,6 +23,12 @@ const EXIT = { code: 0, signal: null, error: null };
 function settle(): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, 20);
+  });
+}
+
+function immediately(): Promise<void> {
+  return new Promise((resolve) => {
+    setImmediate(resolve);
   });
 }
 
@@ -125,6 +135,157 @@ describe("PtyRunnerService handing over the last screen of a program", () => {
 
     await expect(spawned.exited).resolves.toEqual(EXIT);
     expect(screensHanded).toEqual(["printed during the snapshot"]);
+  });
+
+  it("hands over the screen of a program that still runs once it is quiet, so it outlives a brutal stop, and not again while nothing changed", async () => {
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "performance"],
+    });
+    try {
+      const handed: string[] = [];
+      const { pty } = open((last) => {
+        handed.push(last);
+      });
+      pty.emit("thinking");
+      vi.advanceTimersByTime(LAST_SCREEN_QUIET_MS - 1);
+      pty.emit(" harder");
+      vi.advanceTimersByTime(LAST_SCREEN_QUIET_MS - 1);
+      await immediately();
+      expect(handed).toEqual([]);
+
+      vi.advanceTimersByTime(1);
+      await immediately();
+      expect(handed).toEqual(["thinking harder"]);
+
+      pty.emit("");
+      vi.advanceTimersByTime(LAST_SCREEN_AT_LATEST_MS);
+      await immediately();
+      expect(handed).toEqual(["thinking harder"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("hands over the screen of a program that never goes quiet at regular times", async () => {
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "performance"],
+    });
+    try {
+      const handed: string[] = [];
+      const { pty } = open((last) => {
+        handed.push(last);
+      });
+      for (let at = 0; at < LAST_SCREEN_AT_LATEST_MS; at += 100) {
+        pty.emit(".");
+        vi.advanceTimersByTime(100);
+      }
+      await immediately();
+
+      expect(handed).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("hands over the screen before a stop, then neither shows the page what the program writes as it ends nor types to it", async () => {
+    const handed: string[] = [];
+    const { pty, page, screen, spawned } = open((last) => {
+      handed.push(last);
+    });
+    const frames: unknown[] = [];
+    page.on("message", (frame: unknown) => {
+      frames.push(frame);
+    });
+    pty.emit("the answer");
+    pty.pause();
+
+    await spawned.beforeStop();
+    postMessagePortMessage(page, "\u001B[I");
+    pty.emit("Resume this session with:");
+    await settle();
+
+    expect(pty.paused).toBe(false);
+    expect(pty.written).toEqual([]);
+    expect(screen.text()).toBe("the answer");
+    expect(frames).toEqual(["the answer"]);
+
+    postMessagePortMessage(page, { visible: true });
+    await settle();
+    expect(frames.slice(1)).toEqual([{ snapshot: "the answer" }]);
+
+    pty.exit(EXIT);
+    await expect(spawned.exited).resolves.toEqual(EXIT);
+    await settle();
+    expect(frames.at(-1)).toEqual({ exit: { code: 0, signal: null } });
+    expect(handed).toEqual(["the answer"]);
+  });
+
+  it("hands over before a stop the whole of a drawing whose end was still to come", async () => {
+    const handed: string[] = [];
+    const { pty, spawned } = open((last) => {
+      handed.push(last);
+    });
+    pty.emit("the ans");
+
+    const stopping = spawned.beforeStop();
+    pty.emit("wer");
+    await stopping;
+
+    expect(handed).toEqual(["the answer"]);
+  });
+
+  it("hands over before a stop what the program printed while a snapshot was being taken, and still sends the page its snapshot", async () => {
+    const handed: string[] = [];
+    const { pty, page, screen, spawned } = open((last) => {
+      handed.push(last);
+    });
+    const frames: unknown[] = [];
+    page.on("message", (frame: unknown) => {
+      frames.push(frame);
+    });
+    screen.parseLater = true;
+    postMessagePortMessage(page, { visible: true });
+    await vi.waitFor(() => {
+      expect(screen.unparsed).toHaveLength(1);
+    });
+    pty.emit("printed during the snapshot");
+
+    const stopping = spawned.beforeStop();
+    await vi.waitFor(() => {
+      expect(screen.unparsed.length).toBeGreaterThan(1);
+    });
+    screen.parseAll();
+    await stopping;
+    await settle();
+
+    expect(handed).toEqual(["printed during the snapshot"]);
+    expect(frames).toEqual([{ snapshot: "printed during the snapshot" }]);
+  });
+
+  it("keeps the page following a program no one asked the last screen of, until it exits", async () => {
+    const { pty, page, spawned } = open();
+    const frames: unknown[] = [];
+    page.on("message", (frame: unknown) => {
+      frames.push(frame);
+    });
+
+    await spawned.beforeStop();
+    pty.emit("logout");
+    await settle();
+
+    expect(frames).toEqual(["logout"]);
+  });
+
+  it("hands over nothing for a program that showed nothing, so the screen kept before stays", async () => {
+    const handed: string[] = [];
+    const { pty, spawned } = open((last) => {
+      handed.push(last);
+    });
+
+    pty.exit(EXIT);
+
+    await expect(spawned.exited).resolves.toEqual(EXIT);
+    expect(handed).toEqual([]);
   });
 
   it("hands over nothing, and says the exit at once, when no one asked for the last screen", async () => {

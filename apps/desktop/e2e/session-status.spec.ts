@@ -120,6 +120,33 @@ test("a permission request shows Needs input and makes the task bold with its do
   });
 });
 
+test("a claude that waits for an answer before it starts shows Needs input, until it goes on", async () => {
+  const env = { FAKE_AGENT_STATUS_PROBE: "1" };
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await startSession(app, page);
+      await expectTerminalText(page, "status-probe:answered");
+
+      await page.keyboard.type("status blocked");
+      await page.keyboard.press("Enter");
+
+      await expect(glyphOf(sessionRow(page, TITLE))).toHaveAccessibleName(
+        "Needs input",
+      );
+      await expect(taskNeedsYou(page, TITLE)).toBeVisible();
+
+      await page.keyboard.type("status working");
+      await page.keyboard.press("Enter");
+
+      await expect(glyphOf(sessionRow(page, TITLE))).toHaveCount(0);
+      await expect(taskNeedsYou(page, TITLE)).toHaveCount(0);
+    },
+    { env },
+  );
+});
+
 test("the next tool clears Needs input back to Working, and the task is no longer bold", async () => {
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await app.firstWindow();

@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { EventBus } from "@nestjs/cqrs";
 import { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
 import {
   HOOK_RECEIVER_PORT,
@@ -14,6 +15,7 @@ import {
   SESSION_REPOSITORY,
   type SessionRepositoryPort,
 } from "@repo/core/modules/session/database/session/session.repository.port";
+import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
 import { STATUS_REPORT_TIMINGS } from "@repo/core/modules/session/services/session-status-report/session-status-report.config";
 import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
@@ -179,14 +181,69 @@ describe("SessionStatusReportService", () => {
     await expect(statusOnceSettled()).resolves.toBe("idle");
   });
 
-  it.each(["working", "blocked"] as const)(
-    "never leaves idle on a %s report alone",
-    async (state) => {
-      sessions.reported(SESSION, state);
+  it("never leaves idle on a working report alone", async () => {
+    sessions.reported(SESSION, "working");
 
-      await expect(statusOnceSettled()).resolves.toBe("idle");
-    },
-  );
+    await expect(statusOnceSettled()).resolves.toBe("idle");
+  });
+
+  describe("on a claude that has not started yet", () => {
+    it("needs input while claude waits for an answer in its terminal, and says so once", async () => {
+      const seen: SessionInputNeededEvent[] = [];
+      bed.module.get(EventBus).subscribe((event) => {
+        if (event instanceof SessionInputNeededEvent) seen.push(event);
+      });
+
+      sessions.reported(SESSION, "blocked");
+      sessions.reported(SESSION, "blocked");
+      await applied();
+
+      await expect(status()).resolves.toBe("needs-input");
+      expect(seen).toEqual([
+        new SessionInputNeededEvent(
+          TASK,
+          SESSION,
+          "permission",
+          "Claude Code waits for an answer in its terminal before it starts",
+        ),
+      ]);
+    });
+
+    it("works once the answer let its prompt go", async () => {
+      sessions.reported(SESSION, "blocked");
+
+      await hook("UserPromptSubmit");
+
+      await expect(statusOnceSettled()).resolves.toBe("working");
+    });
+
+    it.each(["working", "done", "idle"] as const)(
+      "no longer needs input once claude reports %s, hooks or not",
+      async (state) => {
+        sessions.reported(SESSION, "blocked");
+        sessions.reported(SESSION, state);
+        await applied();
+
+        await expect(status()).resolves.toBe("idle");
+      },
+    );
+
+    it("no longer needs input once the claude ends on a refusal", async () => {
+      sessions.reported(SESSION, "blocked");
+      await sessions.ended(SESSION, { code: 0, signal: null, error: null });
+
+      await expect(status()).resolves.toBe("idle");
+    });
+
+    it("leaves the hooks alone to say a started claude needs input", async () => {
+      await working();
+      await hook("Stop");
+
+      sessions.reported(SESSION, "blocked");
+
+      await expect(statusOnceSettled()).resolves.toBe("unread");
+    });
+  });
 
   it("ends a working reply as a reply that ended when claude reports done and no end of reply comes", async () => {
     await working();

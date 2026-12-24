@@ -39,6 +39,7 @@ import type {
   GitRevisionInput,
   GitSetRefInput,
   GitSnapshotInput,
+  GitTakePathsInput,
   GitBranchInput,
   GitBaseRef,
   GitBranchPlace,
@@ -460,6 +461,10 @@ export class CliGitAdapter implements GitPort {
 
   public mergeTrees(input: GitMergeInput): Promise<GitMerge> {
     return this.commits.mergeTrees(input);
+  }
+
+  public takePaths(input: GitTakePathsInput): Promise<string | null> {
+    return this.commits.takePaths(input);
   }
 
   public writeTree(input: GitBetweenInput): Promise<boolean> {

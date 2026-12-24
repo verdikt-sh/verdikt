@@ -40,6 +40,7 @@ function freshLive(stored: MarkedStatus): LiveStatus {
     pending: [],
     tools: [],
     endAnnounced: false,
+    starting: false,
   };
 }
 
@@ -117,6 +118,14 @@ export class SessionStatusService {
     end: { exit: SessionExit | null; asked: boolean },
   ): Promise<SessionStatus> {
     return this.apply(queued, { kind: "exited", ...end });
+  }
+
+  public blocked(queued: QueuedSession): Promise<SessionStatus> {
+    return this.apply(queued, { kind: "blocked" });
+  }
+
+  public wentOn(queued: QueuedSession): Promise<SessionStatus> {
+    return this.apply(queued, { kind: "went-on" });
   }
 
   public settled(

@@ -205,8 +205,8 @@ test("on a real server, the Board lists me first then the colleague by last chan
           board(page)
             .getByRole("listitem")
             .filter({ hasText: TITLE })
-            .getByRole("img", { name: "1 open comment" }),
-        ).toBeVisible();
+            .getByRole("img", { name: /open comment/u }),
+        ).toHaveCount(0);
       });
     });
   });
