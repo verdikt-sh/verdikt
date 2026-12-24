@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0247 — A flow that says `task: false` runs in the checkout
+# 0249 — A flow that says `task: false` runs in the checkout
 
 Every flow launched from New task got a worktree and a branch of its own. A flow that tidies notes, reads logs or answers a question has nothing to isolate: the worktree costs a checkout and a `launch`, leaves a branch nobody merges, and hides from the flow the files the user has not committed.
 

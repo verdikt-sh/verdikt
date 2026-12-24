@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0248 — The start question covers the whole flow and is answered where it is asked
+# 0250 — The start question covers the whole flow and is answered where it is asked
 
 The start question named what a flow lacked and stopped there. A missing secret sent the user to Settings, and the launch was lost. A [suggest script](0207-flow-inputs-and-step-outputs-are-typed-and-a-required-output-holds-its-step.md) had a trust question of its own, in the form, before the one of the steps. A [step test](0221-a-step-test-runs-one-script-step-alone-in-a-throwaway-worktree.md) ran first and showed an unapproved script as a failure.
 
