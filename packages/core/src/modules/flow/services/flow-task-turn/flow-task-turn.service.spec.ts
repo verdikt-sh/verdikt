@@ -194,6 +194,17 @@ describe("a flow step answered on a task that is off", () => {
     await expect(tasks.stateOf(TASK_ID)).resolves.toBe("on");
   });
 
+  it("turns the task on at Next step, and the next step runs", async () => {
+    await launched("/ship add a button");
+    const sessionId = await lastSession();
+    await tasks.turnOff(TASK_ID);
+
+    await bed.module.get(FlowService).next({ sessionId, fromStep: 0 });
+
+    await expect(tasks.stateOf(TASK_ID)).resolves.toBe("on");
+    expect(scripts.map(({ props }) => props.seq)).toEqual([1]);
+  });
+
   it("turns the task on when its step is approved, and the step runs", async () => {
     const runId = await launched("/approved add a button");
     await tasks.turnOff(TASK_ID);

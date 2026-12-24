@@ -623,6 +623,35 @@ test("a flow goes from a skill step to a script step that exits 0, then to one t
   });
 });
 
+test("Next step on a task that is off turns it on, and the script of the next step runs", async () => {
+  const platform = repoWithSkills();
+  scratch.push(platform);
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+    writePersonalScriptFlow(await homeOf(app));
+    const { taskId } = await submitSession(page, `/demo ${ARGUMENT}`);
+    await expectTerminalText(page, "fake claude");
+    await openTaskView(page, taskId);
+    await page.getByRole("button", { name: "Turn off", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "Turn on", exact: true }),
+    ).toBeVisible();
+
+    await page.getByRole("link", { name: "Open step" }).click();
+    await flowStrip(page)
+      .getByRole("button", { name: "Next step: check" })
+      .click();
+
+    await expect(stepArea(page)).toContainText("the input reached the check");
+    await openTaskView(page, taskId);
+    await expect(
+      page.getByRole("button", { name: "Turn off", exact: true }),
+    ).toBeVisible();
+  });
+});
+
 test("a flow that starts with a project script asks one question at Start, then opens the page of its first step, where the script runs", async () => {
   const platform = repoWithProjectScriptFlow("checked", CHECKED);
   scratch.push(platform);
