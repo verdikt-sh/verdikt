@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { readList } from "@repo/core/libs/async/read-list";
 import type { AggregateID } from "@repo/core/libs/ddd/entity.base";
 import type { LaneWorktreeRepositoryPort } from "@repo/core/modules/worktree/database/lane-worktree/lane-worktree.repository.port";
 import {
@@ -31,16 +32,15 @@ export class LaneWorktreeRepository implements LaneWorktreeRepositoryPort {
   public async ofTasks(
     taskIds: readonly string[],
   ): Promise<LaneWorktreeAggregate[]> {
-    if (taskIds.length === 0) {
-      return [];
-    }
-    const rows = await this.db
-      .selectFrom("lane_worktree")
-      .selectAll()
-      .where("task_id", "in", taskIds)
-      .orderBy("run_id")
-      .orderBy("seq")
-      .execute();
+    const rows = await readList(taskIds, (asked) =>
+      this.db
+        .selectFrom("lane_worktree")
+        .selectAll()
+        .where("task_id", "in", asked)
+        .orderBy("run_id")
+        .orderBy("seq")
+        .execute(),
+    );
     return rows.map((row) => this.#mapper.toDomain(row));
   }
 

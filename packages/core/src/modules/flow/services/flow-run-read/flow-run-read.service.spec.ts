@@ -10,6 +10,7 @@ import {
   FLOW_BED_ROOT,
   type FlowBed,
 } from "@repo/core/test-utils/flow-testing";
+import { queriesOn } from "@repo/core/test-utils/query-count";
 import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -155,6 +156,25 @@ describe("FlowRunReadService", () => {
         },
       },
     ]);
+  });
+
+  it("asks the lanes once for the runs of many tasks", async () => {
+    const { parentId } = await playingChild();
+    const others = Array.from(
+      { length: 20 },
+      (_, index) =>
+        `0190a3c2-7b1e-7c00-8000-${String(index).padStart(12, "9")}`,
+    );
+
+    let runs: string[] = [];
+    const queries = await queriesOn("lane_worktree", async () => {
+      runs = (await reads.taskRuns([...others, TASK_ID])).map(
+        ({ runId }) => runId,
+      );
+    });
+
+    expect(runs).toEqual([parentId]);
+    expect(queries).toHaveLength(1);
   });
 
   it("tells the detail of a sub-step the flow: step it plays in, and none for a step of the parent", async () => {

@@ -55,6 +55,7 @@ import {
   PLUGIN_CLONE,
   pluginServerOf,
 } from "@repo/core/test-utils/organisation-plugin-testing";
+import { queriesOn } from "@repo/core/test-utils/query-count";
 import {
   FAKE_CLAUDE,
   firstSessionOf,
@@ -1409,6 +1410,9 @@ describe("FlowService", () => {
       workspace: "shared",
       lane: null,
     });
+    await expect(
+      queriesOn("port_range", () => flows.taskRuns([TASK_ID])),
+    ).resolves.toHaveLength(1);
     for (const script of scripts) {
       await flows.scriptStepEnded({
         runId: script.runId,

@@ -41,6 +41,15 @@ export class PortService {
     return range === null ? null : { base: range.base, size: range.size };
   }
 
+  public async findEach(
+    taskIds: readonly string[],
+  ): Promise<Map<string, PortRange>> {
+    const ranges = await this.ranges.findByIds(taskIds);
+    return new Map(
+      ranges.map(({ taskId, base, size }) => [taskId, { base, size }]),
+    );
+  }
+
   public async release(taskId: string): Promise<void> {
     const range = await this.ranges.getById(taskId);
     if (range !== null) {
@@ -54,6 +63,17 @@ export class PortService {
 
   public findLane(laneId: string): Promise<PortRange | null> {
     return this.find(`${LANE_KEY}${laneId}`);
+  }
+
+  public async findEachLane(
+    laneIds: readonly string[],
+  ): Promise<Map<string, PortRange>> {
+    const ranges = await this.findEach(
+      laneIds.map((laneId) => `${LANE_KEY}${laneId}`),
+    );
+    return new Map(
+      [...ranges].map(([key, range]) => [key.slice(LANE_KEY.length), range]),
+    );
   }
 
   public releaseLane(laneId: string): Promise<void> {

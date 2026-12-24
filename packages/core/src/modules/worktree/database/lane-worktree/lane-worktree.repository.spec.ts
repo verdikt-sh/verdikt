@@ -127,5 +127,21 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await expect(lanes.delete(lane(2))).resolves.toBe(true);
       await expect(lanes.delete(lane(2))).resolves.toBe(false);
     });
+
+    it("lists the lane worktrees of many tasks, however long the list is", async () => {
+      await lanes.save([lane(3), lane(2), lane(2, OTHER_TASK)]);
+      const unknown = Array.from(
+        { length: 40_000 },
+        (_, index) => `unknown-${String(index)}`,
+      );
+
+      const found = await lanes.ofTasks([OTHER_TASK, ...unknown, TASK, TASK]);
+
+      expect(
+        found.filter(({ taskId }) => taskId === TASK).map(({ seq }) => seq),
+      ).toEqual([2, 3]);
+      expect(found).toHaveLength(3);
+      await expect(lanes.ofTasks([])).resolves.toEqual([]);
+    });
   },
 );

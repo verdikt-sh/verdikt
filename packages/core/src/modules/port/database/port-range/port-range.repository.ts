@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { readList } from "@repo/core/libs/async/read-list";
 import type { AggregateID } from "@repo/core/libs/ddd/entity.base";
 import type {
   ClaimPortRange,
@@ -37,6 +38,19 @@ export class PortRangeRepository implements PortRangeRepositoryPort {
       .where("task_id", "=", id)
       .executeTakeFirst();
     return row === undefined ? null : this.#mapper.toDomain(row);
+  }
+
+  public async findByIds(
+    ids: readonly AggregateID[],
+  ): Promise<PortRangeAggregate[]> {
+    const rows = await readList(ids, (asked) =>
+      this.db
+        .selectFrom("port_range")
+        .selectAll()
+        .where("task_id", "in", asked)
+        .execute(),
+    );
+    return rows.map((row) => this.#mapper.toDomain(row));
   }
 
   public async claim({

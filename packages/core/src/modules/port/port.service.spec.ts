@@ -69,6 +69,24 @@ describe("PortService", () => {
     await expect(ports.find(taskId(1))).resolves.toEqual(task);
   });
 
+  it("finds the ranges of many tasks and of many lane worktrees, each under its own id, and leaves out those without one", async () => {
+    const task = await ports.claim(taskId(1));
+    const other = await ports.claim(taskId(2));
+    const api = await ports.claimLane("lane-api");
+
+    await expect(
+      ports.findEach([taskId(2), taskId(9), taskId(1)]),
+    ).resolves.toEqual(
+      new Map([
+        [taskId(1), task],
+        [taskId(2), other],
+      ]),
+    );
+    await expect(ports.findEachLane(["lane-api", "lane-web"])).resolves.toEqual(
+      new Map([["lane-api", api]]),
+    );
+  });
+
   it("releases a task's range, which the next task then takes", async () => {
     await ports.claim(taskId(1));
     await ports.claim(taskId(2));
