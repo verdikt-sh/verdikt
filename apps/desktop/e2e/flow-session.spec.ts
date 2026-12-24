@@ -543,7 +543,8 @@ test("a flow goes from a skill step to a script step that exits 0, then to one t
     expect(claudeStarts()).toHaveLength(1);
 
     await expect(flowStrip(page)).toContainText("Step 3 of 3");
-    await expect(flowStrip(page)).toContainText("Goes on by itself");
+    await expect(stepArea(page)).toContainText("Exited with code 1");
+    await expect(flowStrip(page)).not.toContainText("Goes on by itself");
     await expect(flowStrip(page)).not.toContainText("Done");
     await expect(
       flowStrip(page).getByText("Log", { exact: true }),
@@ -551,7 +552,6 @@ test("a flow goes from a skill step to a script step that exits 0, then to one t
     await expect(stepArea(page)).toContainText("./scripts/verify.sh");
     await expect(stepArea(page)).toContainText(`verifying ${ARGUMENT}`);
     await expect(stepArea(page)).toContainText("2 checks failed");
-    await expect(stepArea(page)).toContainText("Exited with code 1");
     await expect(stepArea(page)).toContainText(
       "Read-only log. This step runs a command; there is nothing to answer.",
     );
@@ -820,7 +820,8 @@ test("the variants checked at launch each run from the same start, the card show
         includeHidden: true,
       })
       .click();
-    await expect(taskDocumentRow(page, "task.md")).toBeVisible();
+    await expect(taskPanel(page)).toContainText("No documents yet");
+    await expect(taskDocumentRow(page, "task.md")).toHaveCount(0);
 
     await choiceCard(page).getByRole("radio", { name: "terse" }).check();
     await choiceCard(page).getByRole("button", { name: "Keep terse" }).click();
@@ -980,10 +981,8 @@ test("the run of a task shows as a read-only graph of the flow it started with, 
     await line.getByRole("button", { name: "Graph", exact: true }).click();
     const graph = line.getByRole("group", { name: "Flow graph" });
     await expect(graph).toContainText("Read only");
-    for (const step of ["build", "lint", "test"]) {
-      await expect(
-        graph.getByRole("button", { name: new RegExp(`^${step}\\b`, "u") }),
-      ).toBeVisible();
+    for (const name of [/^build\b/u, /^lint\b/u, /^Failed test\b/u]) {
+      await expect(graph.getByRole("button", { name })).toBeVisible();
     }
     await expect(graph.locator("[data-step]")).toHaveCount(3);
     for (const scheme of ["light", "dark"] as const) {
@@ -991,7 +990,7 @@ test("the run of a task shows as a read-only graph of the flow it started with, 
       await expectNoAccessibilityViolations(page, { electron: true });
     }
 
-    await graph.getByRole("button", { name: /^test\b/u }).click();
+    await graph.getByRole("button", { name: /^Failed test\b/u }).click();
     const panel = line.getByRole("region", { name: "Step test" });
     await expect(panel).toContainText("Runs · 2");
     await expect(
