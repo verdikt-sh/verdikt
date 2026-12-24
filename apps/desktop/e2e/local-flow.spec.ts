@@ -318,6 +318,13 @@ test("every changed file of a flow is reached by mouse and by keyboard, and Disc
     await scanBothThemes(page);
     const late = ".claude/skills/review/late.md";
     put(platform.root, late, "Late.\n");
+    const list = await dialog
+      .getByRole("region", { name: "Files Discard touches" })
+      .boundingBox();
+    const footer = await dialog
+      .locator('[data-slot="dialog-footer"]')
+      .boundingBox();
+    expect(footer?.y).toBeGreaterThan((list?.y ?? 0) + (list?.height ?? 0) + 8);
     await dialog.getByRole("button", { name: /^Discard/u }).click();
 
     await expect(tabs).toHaveCount(1);

@@ -38,6 +38,7 @@ export function ConfirmDialog({
   onClose,
   onConfirm,
 }: ConfirmDialogProps) {
+  const filled = children !== undefined && children !== false;
   const cancel = useRef<HTMLButtonElement>(null);
   const confirmed = useRef(false);
   const confirm = (): void => {
@@ -73,10 +74,8 @@ export function ConfirmDialog({
           <DialogTitle scale="dialog">{title}</DialogTitle>
           <DialogDescription scale="dialog">{description}</DialogDescription>
         </DialogHeader>
-        {children !== undefined && children !== false && (
-          <DialogBody>{children}</DialogBody>
-        )}
-        <DialogFooter className="mt-0">
+        {filled && <DialogBody>{children}</DialogBody>}
+        <DialogFooter className={filled ? undefined : "mt-0"}>
           <DialogClose asChild>
             <Button ref={cancel} variant="ghost" size="sm">
               Cancel
