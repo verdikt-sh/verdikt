@@ -44,6 +44,8 @@ const ITEM_EXPRESSION = /^item(?:\.(?<field>[A-Za-z_][A-Za-z0-9_]*))?$/u;
 
 const ITEM_LABEL_FIELD = "label";
 
+const DATA_SHOWN = "…";
+
 const DATA_CLOSE = /<\/output/giu;
 
 function added(data: OutputData[], one: OutputData): void {
@@ -274,6 +276,17 @@ export class FlowReferenceDomainService {
       return `[steps.${ref.step}.${ref.part}.${ref.key}]`;
     });
     return { text: replaced, data };
+  }
+
+  public withoutData(text: string): string {
+    return text.replace(REFERENCE, (written, expression: string) => {
+      const ref = this.parsed(expression.trim());
+      const isData =
+        ref?.kind === "output" ||
+        ref?.kind === "item" ||
+        (ref?.kind === "variant" && ref.part === "variants");
+      return isData ? DATA_SHOWN : written;
+    });
   }
 
   public inlined(

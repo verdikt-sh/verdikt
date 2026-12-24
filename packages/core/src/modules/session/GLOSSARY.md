@@ -27,7 +27,7 @@ A session of a task that plays no step of the task's flow run: the user started 
 _Avoid_: manual session, free session, side session
 
 **Title**:
-What a session is read by: the first non-empty line of its prompt, cut at 120 characters, then its short title, or what the user renamed it to; for a flow step's session, `workflow` and the workflow's name, or the first line of the pending prompt it was made with (ADR-0248).
+What a session is read by: the first non-empty line of its prompt, cut at 120 characters, then its short title, or what the user renamed it to; for a flow step's session, `workflow` and the workflow's name, or the first line of the pending prompt it was made with (ADR-0248), what it reads from an earlier step or its item shown as `…`.
 _Avoid_: name, label
 
 **Short title**:

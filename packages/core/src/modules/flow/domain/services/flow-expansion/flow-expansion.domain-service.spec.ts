@@ -288,6 +288,24 @@ function launchOf({
   });
 }
 
+function titleReading(args: string): string | null {
+  const launch = launchWithArgs("/ship NW-482", [null, args]);
+  if (launch === null) {
+    throw new Error("no launch");
+  }
+  return expansion.startOf(launch.flow, {
+    variants: { try: { dir: "/kept", variants: [] } },
+    index: 1,
+    seq: 1,
+    round: 2,
+    outputs: { research: { outputs: { pr_url: "https://x.test/1" } } },
+    masked: false,
+    item: "dark",
+    args: null,
+    sessionBefore: null,
+  }).title;
+}
+
 describe("FlowExpansionDomainService", () => {
   it("titles a run with inputs by the flow and its first input, and puts an input's value and type where a step's args read them", () => {
     const launch = launchWithArgs("/ship NW-482", [
@@ -520,6 +538,19 @@ describe("FlowExpansionDomainService", () => {
         })
         .prompt.split("\n")[0],
     ).toBe("/implement as edited");
+  });
+
+  it("titles the session of a step by its command, what it reads from earlier steps as …", () => {
+    expect(titleReading("choose from ${{ steps.try.variants }}")).toBe(
+      "/implement choose from …",
+    );
+    expect(
+      titleReading(
+        "${{ steps.research.outputs.pr_url }} round ${{ loop.round }}",
+      ),
+    ).toBe("/implement … round 2");
+    expect(titleReading("${{ item }}")).toBe("/implement …");
+    expect(titleReading("round ${{ loop.round }}")).toBeNull();
   });
 
   it("puts the round of a step's play in ${{ loop.round }}, and starts the session at the step's place in play order", () => {

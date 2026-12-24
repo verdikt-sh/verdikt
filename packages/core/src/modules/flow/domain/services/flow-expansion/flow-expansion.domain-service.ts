@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import { titleOf } from "@repo/core/libs/text/title";
 import {
   FLOW_TOKEN,
   LAUNCH_TEXT_PLACEHOLDER,
@@ -65,6 +66,7 @@ const DATA_INTRO =
 
 interface StepCommand {
   line: string;
+  title: string | null;
   inputs: readonly { name: string; value: string }[];
   data: readonly OutputData[];
   secret: (one: OutputData) => boolean;
@@ -203,7 +205,7 @@ export class FlowExpansionDomainService {
     const step = this.skillStep(snapshot, at);
     return {
       seq,
-      title: null,
+      title: this.commandOf(snapshot, at).title,
       prompt: this.promptOf(snapshot, at),
       agent: this.agents.agentOf(step.agent),
       model: step.model,
@@ -347,6 +349,7 @@ export class FlowExpansionDomainService {
     }
     return {
       line: `./${step.script.path}`,
+      title: null,
       inputs: this.givenOf(snapshot),
       data: Object.entries(at.outputs).flatMap(([id, { outputs }]) =>
         Object.entries(outputs).map(([key, value]) => ({
@@ -364,23 +367,27 @@ export class FlowExpansionDomainService {
     { index, round, outputs, masked, item, args, variants }: StepAt,
   ): StepCommand {
     const step = this.skillStep(snapshot, { index, item });
-    const { text, data } = this.references.substituted(
-      this.textOf(
-        args ?? step.args,
-        masked ? this.references.shownArgument(snapshot) : snapshot.argument,
-      ),
-      {
-        inputs: snapshot.inputs,
-        outputs,
-        round,
-        masked,
-        item: item === null ? null : { step: step.id, value: item },
-        variants,
-      },
+    const written = this.textOf(
+      args ?? step.args,
+      masked ? this.references.shownArgument(snapshot) : snapshot.argument,
+    );
+    const values = {
+      inputs: snapshot.inputs,
+      outputs,
+      round,
+      masked,
+      item: item === null ? null : { step: step.id, value: item },
+      variants,
+    };
+    const { text, data } = this.references.substituted(written, values);
+    const shown = this.references.substituted(
+      this.references.withoutData(written),
+      values,
     );
     const secretOf = this.references.secretOf(step.id, snapshot);
     return {
       line: text === "" ? `/${step.skill}` : `/${step.skill} ${text}`,
+      title: data.length === 0 ? null : titleOf(`/${step.skill} ${shown.text}`),
       inputs: [],
       data,
       secret: (one) => masked && secretOf(one),
