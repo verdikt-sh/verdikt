@@ -24,11 +24,20 @@ export class LaneWorktreeRepository implements LaneWorktreeRepositoryPort {
     return rows.map((row) => this.#mapper.toDomain(row));
   }
 
-  public async ofTask(taskId: string): Promise<LaneWorktreeAggregate[]> {
+  public ofTask(taskId: string): Promise<LaneWorktreeAggregate[]> {
+    return this.ofTasks([taskId]);
+  }
+
+  public async ofTasks(
+    taskIds: readonly string[],
+  ): Promise<LaneWorktreeAggregate[]> {
+    if (taskIds.length === 0) {
+      return [];
+    }
     const rows = await this.db
       .selectFrom("lane_worktree")
       .selectAll()
-      .where("task_id", "=", taskId)
+      .where("task_id", "in", taskIds)
       .orderBy("run_id")
       .orderBy("seq")
       .execute();

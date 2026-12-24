@@ -93,6 +93,14 @@ export interface TaskSharing extends TaskOwner {
   visibility: string;
 }
 
+function sharingOf(task: TaskAggregate): TaskSharing {
+  return {
+    orgId: task.orgId,
+    owner: task.owner,
+    visibility: task.storedVisibility,
+  };
+}
+
 function summaryOf(task: TaskAggregate): TaskSummary {
   return {
     taskId: task.id,
@@ -296,13 +304,17 @@ export class TaskService implements OnApplicationBootstrap {
 
   public async sharingOf(taskId: string): Promise<TaskSharing | null> {
     const task = await this.tasks.getById(taskId);
-    return task === null
-      ? null
-      : {
-          orgId: task.orgId,
-          owner: task.owner,
-          visibility: task.storedVisibility,
-        };
+    return task === null ? null : sharingOf(task);
+  }
+
+  public async sharings(): Promise<Map<string, TaskSharing>> {
+    const [live, archived] = await Promise.all([
+      this.tasks.findAll(),
+      this.tasks.findArchived(),
+    ]);
+    return new Map(
+      [...live, ...archived].map((task) => [task.id, sharingOf(task)]),
+    );
   }
 
   public async shareable(): Promise<ShareableTask[]> {

@@ -466,6 +466,10 @@ export class WorktreeService implements OnApplicationBootstrap {
     return this.lanes.ofTask(taskId);
   }
 
+  public lanesOfTasks(taskIds: readonly string[]): Promise<LanePlace[]> {
+    return this.lanes.ofTasks(taskIds);
+  }
+
   public laneAt(step: LaneStep): Promise<LanePlace | null> {
     return this.lanes.at(step);
   }

@@ -81,8 +81,12 @@ export class LaneWorktreeService {
     await this.removal.removedEach(lanes, KEPT);
   }
 
-  public async ofTask(taskId: string): Promise<LanePlace[]> {
-    const lanes = await this.lanes.ofTask(taskId);
+  public ofTask(taskId: string): Promise<LanePlace[]> {
+    return this.ofTasks([taskId]);
+  }
+
+  public async ofTasks(taskIds: readonly string[]): Promise<LanePlace[]> {
+    const lanes = await this.lanes.ofTasks(taskIds);
     return lanes.map((lane) => lane.place());
   }
 

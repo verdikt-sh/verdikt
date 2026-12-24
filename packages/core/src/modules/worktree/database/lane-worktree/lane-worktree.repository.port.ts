@@ -5,4 +5,5 @@ export const LANE_WORKTREE_REPOSITORY = Symbol("LANE_WORKTREE_REPOSITORY");
 
 export interface LaneWorktreeRepositoryPort extends RepositoryPort<LaneWorktreeAggregate> {
   ofTask(taskId: string): Promise<LaneWorktreeAggregate[]>;
+  ofTasks(taskIds: readonly string[]): Promise<LaneWorktreeAggregate[]>;
 }
