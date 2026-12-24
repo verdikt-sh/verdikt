@@ -12,6 +12,7 @@ import {
   useState,
 } from "react";
 
+import { useListEnds } from "~/hooks/use-list-ends";
 import { cn } from "~/lib/cn";
 import { USER_SCROLL_INPUTS } from "~/lib/user-scroll-inputs";
 
@@ -221,6 +222,14 @@ export function VirtualList<Row>({
       }
       return [...indexes].toSorted((a, b) => a - b);
     },
+  });
+
+  useListEnds({
+    list: scrollRef,
+    scrollParent,
+    measured,
+    height: virtualizer.getTotalSize(),
+    rows,
   });
 
   useEffect(() => {

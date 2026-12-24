@@ -11,13 +11,7 @@ const NONE: readonly string[] = [];
 
 function rangeIn(list: HTMLElement): Range | null {
   const selection = document.getSelection();
-  if (
-    selection === null ||
-    selection.isCollapsed ||
-    selection.rangeCount === 0
-  ) {
-    return null;
-  }
+  if (selection === null || selection.rangeCount === 0) return null;
   const range = selection.getRangeAt(0);
   return range.intersectsNode(list) ? range : null;
 }

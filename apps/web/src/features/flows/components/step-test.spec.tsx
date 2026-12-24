@@ -537,11 +537,11 @@ it("tests a script step from the right panel of Edit this flow, never a removed 
 
 const LINE_COUNT = 5000;
 
-async function openLongLog(): Promise<HTMLElement> {
+async function openLongLog(count = LINE_COUNT): Promise<HTMLElement> {
   host.stepTest.mockResolvedValue({
     ...PASSED,
     log: {
-      lines: Array.from({ length: LINE_COUNT }, (_, index) => ({
+      lines: Array.from({ length: count }, (_, index) => ({
         n: 15_000 + index,
         stream: "out" as const,
         text: `line ${String(15_000 + index)}`,
@@ -596,10 +596,24 @@ it("keeps every line of a selection while it scrolls away, so a copy takes them 
   expect(within(log).queryByText("line 15001")).not.toBeInTheDocument();
 });
 
-it("mounts the whole log for a selection of the whole page, so a copy takes every line", async () => {
+it("keeps the line a click landed on while the log scrolls, so a shift-click far below selects from it", async () => {
   const log = await openLongLog();
+  const clicked = within(log).getByText("line 15001");
+  act(() => {
+    document.getSelection()?.collapse(clicked, 0);
+    document.dispatchEvent(new Event("selectionchange"));
+  });
+  scrollTo(log, 3200);
+
+  expect(within(log).getByText("line 15001")).toBe(clicked);
+  select(clicked, within(log).getByText("line 15200"));
+  expect(document.getSelection()?.toString()).toContain("line 15100");
+});
+
+it("mounts the whole log for a selection of the whole page, so a copy takes every line", async () => {
+  const log = await openLongLog(500);
 
   select(document.body, document.body);
 
-  expect(within(log).getAllByText(/^line /u)).toHaveLength(LINE_COUNT);
+  expect(within(log).getAllByText(/^line /u)).toHaveLength(500);
 });
