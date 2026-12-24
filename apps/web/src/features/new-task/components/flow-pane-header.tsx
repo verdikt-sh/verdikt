@@ -18,13 +18,15 @@ export type ShownView = { view: FlowView; onView: (view: FlowView) => void };
 
 export function PaneHeader({
   description,
+  extra,
   children,
 }: {
   description: string | null;
+  extra?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <div className="flex h-19.5 shrink-0 flex-col justify-center gap-1.5 border-b px-4">
+    <div className="flex min-h-19.5 shrink-0 flex-col justify-center gap-1.5 border-b px-4 py-2.5">
       <div className="flex h-7 min-w-0 items-center gap-2">{children}</div>
       <p
         title={description ?? undefined}
@@ -32,6 +34,7 @@ export function PaneHeader({
       >
         {description}
       </p>
+      {extra}
     </div>
   );
 }
@@ -39,15 +42,17 @@ export function PaneHeader({
 export function FlowPaneHeader({
   flow,
   shown: { view, onView },
+  runFrom,
 }: {
   flow: Pick<
     FlowSummary,
     "token" | "description" | "stepCount" | "local" | "deletedLocally"
   >;
   shown: ShownView;
+  runFrom: ReactNode;
 }) {
   return (
-    <PaneHeader description={flow.description}>
+    <PaneHeader description={flow.description} extra={runFrom}>
       <p title={flow.token} className="min-w-0 truncate text-section-title">
         <span className="font-mono">{flow.token}</span>
       </p>

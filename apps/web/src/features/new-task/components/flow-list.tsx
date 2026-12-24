@@ -52,8 +52,8 @@ function FlowOption({
         >
           {flow.token}
         </span>
-        <FlowVersionBadge flow={flow} />
-        <span className="ml-auto shrink-0 text-detail-muted">
+        <span className="ml-auto flex shrink-0 items-center gap-1.5 text-detail-muted">
+          <FlowVersionBadge flow={flow} />
           {stepCountOf(flow.stepCount)}
         </span>
       </span>

@@ -27,7 +27,17 @@ export function StepsPane({
   return (
     <LaunchPane
       label="Steps of the flow"
-      header={<FlowPaneHeader flow={known} shown={shown} />}
+      header={
+        <FlowPaneHeader
+          flow={known}
+          shown={shown}
+          runFrom={
+            flow !== null && (
+              <RunFrom flow={flow} from={from} onChange={onFrom} />
+            )
+          }
+        />
+      }
       footer={
         <>
           <RunsWhere onCheckout={known.onCheckout} />
@@ -45,14 +55,7 @@ export function StepsPane({
         </>
       }
     >
-      {flow !== null && (
-        <div className="flex h-full flex-col">
-          <div className="px-4 pt-3 empty:hidden">
-            <RunFrom flow={flow} from={from} onChange={onFrom} />
-          </div>
-          <FlowSteps flow={flow} view={shown.view} />
-        </div>
-      )}
+      {flow !== null && <FlowSteps flow={flow} view={shown.view} />}
     </LaunchPane>
   );
 }

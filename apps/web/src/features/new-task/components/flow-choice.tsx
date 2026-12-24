@@ -184,7 +184,17 @@ function FlowPreview({
   return (
     <LaunchPane
       label="Preview"
-      header={<FlowPaneHeader flow={flow ?? summary} shown={shown} />}
+      header={
+        <FlowPaneHeader
+          flow={flow ?? summary}
+          shown={shown}
+          runFrom={
+            flow !== null && (
+              <RunFrom flow={flow} from={from} onChange={onFrom} />
+            )
+          }
+        />
+      }
       footer={
         (flow !== null || loading) && (
           <PickedAction
@@ -199,12 +209,7 @@ function FlowPreview({
       {flow === null ? (
         !loading && <FlowNotLoaded failed={failed} />
       ) : (
-        <div className="flex h-full flex-col">
-          <div className="px-4 pt-3 empty:hidden">
-            <RunFrom flow={flow} from={from} onChange={onFrom} />
-          </div>
-          <FlowSteps key={flow.id} flow={flow} view={shown.view} besideList />
-        </div>
+        <FlowSteps key={flow.id} flow={flow} view={shown.view} besideList />
       )}
     </LaunchPane>
   );
