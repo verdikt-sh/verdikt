@@ -1,4 +1,5 @@
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { FlowStepEndedWellException } from "@repo/core/modules/flow/domain/flow-run/flow-run.exceptions";
 import type {
   FlowSnapshot,
   SnapshotChooseStep,
@@ -350,6 +351,47 @@ describe("FlowRunAggregate, the own lanes of a foreach: step", () => {
     ended(run, { seq: 1 });
 
     expect(run.variantPhase()).toStrictEqual({ kind: "setting-aside", seq: 0 });
+  });
+
+  it("replays the failed lane on Retry when its step was skipped on a paused run, whatever the last lane did", () => {
+    const run = launched(PARTS, JOIN, SHIP);
+    ready(run);
+    ended(run, { seq: 1, status: "failed" });
+    ended(run, { seq: 2 });
+    ended(run, { seq: 3 });
+    setAside(run, 0);
+    run.pause(LATER);
+    run.skip({ seq: 0, nextSessionId: null, at: LATER });
+    expect(run.path().stop()).toEqual({ kind: "paused" });
+
+    const again = run.rerun({ seq: 0, sessionId: null, at: LATER });
+
+    expect(again?.seq).toBe(1);
+    expect(run.runningLanes().map(({ seq }) => seq)).toEqual([1]);
+  });
+
+  it("replays no lane set aside when its step ended well before a pause", () => {
+    const run = launched(PARTS, PICK, SHIP);
+    ready(run);
+    ended(run, { seq: 1, status: "failed" });
+    ended(run, { seq: 2 });
+    ended(run, { seq: 3 });
+    run.pause(LATER);
+    setAside(run, 0);
+    expect(run.path().stop()).toEqual({ kind: "paused" });
+
+    for (const seq of [0, 1, 3]) {
+      expect(run.rerunVariantsAt(seq)).toEqual([]);
+      expect(() => run.rerun({ seq, sessionId: null, at: LATER })).toThrow(
+        FlowStepEndedWellException,
+      );
+    }
+    expect(statuses(run)).toEqual([
+      [0, "success"],
+      [1, "failed"],
+      [2, "success"],
+      [3, "success"],
+    ]);
   });
 
   it("gives the stop to each lane that failed and to the last one, once every lane ended, never to a lane that worked", () => {

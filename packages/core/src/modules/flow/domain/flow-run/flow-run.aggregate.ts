@@ -1,6 +1,7 @@
 /* oxlint-disable max-lines -- every command of a flow run changes its private state and pending events, and verdikt-ddd forbids a base class to split it; a split waits for its own design */
 import { Entity } from "@repo/core/libs/ddd/entity.base";
 import { FlowRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-ended.event";
+import { FlowStepEndedWellException } from "@repo/core/modules/flow/domain/flow-run/flow-run.exceptions";
 import type {
   AdvanceInput,
   Answered,
@@ -995,7 +996,9 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
   public rerunVariantsAt(seq: number): StepRunEntity[] {
     const play = this.currentPlay();
     const again =
-      play === null || !this.standsStill() ? [] : this.lanesToRerun(play, seq);
+      play === null || !this.standsStill() || this.isPausedAfterSuccessAt(seq)
+        ? []
+        : this.lanesToRerun(play, seq);
     return again.some((lane) => lane.seq === seq) ? again : [];
   }
 
@@ -1647,6 +1650,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
 
   public rerun(input: RerunInput): StepRunEntity | null {
     const { seq, sessionId, at } = input;
+    this.refusesAfterSuccessAt(seq);
     const lanes = this.rerunLanes(input);
     if (lanes !== null) {
       return lanes[0] ?? null;
@@ -1734,6 +1738,23 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     step.exits({ sessionId, exit, at });
     this.touch(at);
     return true;
+  }
+
+  private refusesAfterSuccessAt(seq: number): void {
+    if (this.isPausedAfterSuccessAt(seq)) {
+      throw new FlowStepEndedWellException(
+        "a step that ended well is not run again while its flow run is paused after it",
+        { metadata: { runId: this.id, seq } },
+      );
+    }
+  }
+
+  private isPausedAfterSuccessAt(seq: number): boolean {
+    return (
+      this.path().stop()?.kind === "paused" &&
+      this.laneOrCurrentAt(seq) !== null &&
+      this.currentPlay()?.isIn("success") === true
+    );
   }
 
   private checksAgain(

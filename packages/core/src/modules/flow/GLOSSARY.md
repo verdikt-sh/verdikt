@@ -143,7 +143,7 @@ A step run whose session or script ended without a required step output, so its 
 _Avoid_: blocked step, stuck step, failed step
 
 **Rerun the step**:
-A new attempt of the step run its flow run waits on (held, stopped by a failure or a route stop, or interrupted), at the same round: a new session for a skill step, its script, with the same `VERDIKT_STEP_RUN_ID`, for a script step (ADR-0207, ADR-0247), its question asked once more, the run **Suspended**, for an ask step (ADR-0215). The banner of a failed or interrupted step calls it Retry.
+A new attempt of the step run its flow run waits on (held, failed, stopped by an answer its next: table does not list or by its loop limit, or interrupted), at the same round: a new session for a skill step, its script, with the same `VERDIKT_STEP_RUN_ID`, for a script step (ADR-0207, ADR-0247), its question asked once more, the run **Suspended**, for an ask step (ADR-0215), called Retry in the banner of a failed or interrupted step. Refused on a step that ended well when its run only waits because it is **Paused**: the run goes on with Resume, and **Restart from a step** plays that step again.
 _Avoid_: restart, replay
 
 **Attempt**:
@@ -355,7 +355,7 @@ How many times in a row a flow run may go back to an earlier step before it stop
 _Avoid_: retry limit, max retries
 
 **Route stop**:
-Why a flow run waits: its step's answer is missing from its next: table, its loop limit is reached (ADR-0208), its step failed, its next step needs the outputs of a skipped one, or it is paused.
+Why a flow run waits: its step's answer is missing from its next: table, its loop limit is reached (ADR-0208), its step failed, its next step needs the outputs of a skipped one, or it is paused after a step that ended. Each says what ends it: a step that ended well is rerun on a missing answer or a loop limit, never on a pause.
 _Avoid_: blocked run, stuck run
 
 **One more round**:

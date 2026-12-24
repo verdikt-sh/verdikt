@@ -1,5 +1,6 @@
 import { FlowRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-ended.event";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { FlowStepEndedWellException } from "@repo/core/modules/flow/domain/flow-run/flow-run.exceptions";
 import { FlowStepFailedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-failed.event";
 import type {
   FlowSnapshot,
@@ -594,6 +595,50 @@ describe("FlowRunAggregate, paused or stopped", () => {
     expect(run.status).toBe("waiting");
     expect(run.path().stop()).toEqual({ kind: "paused" });
     expect(run.isPaused()).toBe(true);
+  });
+
+  it("refuses to rerun a step that ended well, and changes nothing", () => {
+    const run = onScript(skill("ship"));
+    run.pause(ENDED);
+    run.scriptEnded({
+      seq: 1,
+      status: "success",
+      nextSessionId: null,
+      outputs: {},
+      at: ENDED,
+    });
+    run.saved();
+
+    expect(() => run.rerun({ seq: 1, sessionId: null, at: LATER })).toThrow(
+      FlowStepEndedWellException,
+    );
+
+    expect(run.stepAt(1)).toMatchObject({
+      status: "success",
+      attempt: 0,
+      earlier: [],
+    });
+    expect(run.status).toBe("waiting");
+    expect(run.resume({ nextSessionId: "session-2", at: LATER })).toMatchObject(
+      { kind: "next", step: { stepId: "ship" } },
+    );
+  });
+
+  it("reruns a step that failed on a paused run", () => {
+    const run = onScript(skill("ship"));
+    run.pause(ENDED);
+    run.scriptEnded({
+      seq: 1,
+      status: "failed",
+      nextSessionId: null,
+      outputs: {},
+      at: ENDED,
+    });
+
+    expect(run.rerun({ seq: 1, sessionId: null, at: LATER })).toMatchObject({
+      seq: 1,
+      status: "running",
+    });
   });
 
   it("goes on with its next step once resumed", () => {

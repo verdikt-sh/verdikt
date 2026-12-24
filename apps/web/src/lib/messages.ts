@@ -340,6 +340,11 @@ const EXCEPTION_MESSAGES = {
     text: "This flow moved on meanwhile",
     detail: "Look at where it stands now, then try again.",
   },
+  "FLOW.STEP_ENDED_WELL": {
+    text: "This step ended well",
+    detail:
+      "The flow is paused after it. Resume the flow, or restart it from this step to play it again.",
+  },
   "FLOW.LOCAL_NOT_DISCARDED": {
     text: "Some local changes are still there",
     detail:

@@ -1,4 +1,5 @@
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { FlowStepEndedWellException } from "@repo/core/modules/flow/domain/flow-run/flow-run.exceptions";
 import type {
   FlowSnapshot,
   SnapshotScriptStep,
@@ -588,7 +589,9 @@ describe("FlowRunAggregate, a merge: all step", () => {
     merged(run, { report: RESOLVED });
     expect(run.path().stop()).toEqual({ kind: "paused" });
 
-    expect(run.rerun({ seq: 5, sessionId: "s-again", at: LATER })).toBeNull();
+    expect(() =>
+      run.rerun({ seq: 5, sessionId: "s-again", at: LATER }),
+    ).toThrow(FlowStepEndedWellException);
   });
 
   it("keeps a merged lane merged when the review session after it cannot be created", () => {
