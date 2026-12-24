@@ -1812,8 +1812,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       this.isPaused() &&
       this.props.status === "waiting" &&
       this.ownPlay() === null &&
-      this.phases().phase()?.kind === "setting-aside" &&
-      this.currentStep()?.isIn("success") === false
+      this.phases().phase()?.kind === "setting-aside"
     );
   }
 
@@ -2120,6 +2119,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     if (parent !== null && !this.path().isHeldOnRoute()) {
       this.ends({ current, status, at });
       if (this.isIn("setting-aside", current.seq)) {
+        this.settles("running", at);
         return { kind: "held" };
       }
       const item =

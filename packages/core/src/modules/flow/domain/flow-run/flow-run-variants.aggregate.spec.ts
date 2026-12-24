@@ -3,6 +3,7 @@ import type {
   FlowSnapshot,
   SnapshotChooseStep,
   SnapshotScriptStep,
+  SnapshotSkillStep,
   SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { describe, expect, it } from "vitest";
@@ -33,7 +34,7 @@ function script(id: string): SnapshotScriptStep {
   };
 }
 
-const TRY: SnapshotStep = {
+const TRY: SnapshotScriptStep = {
   ...script("try"),
   foreach: "careful\nterse",
   variantStep: {
@@ -59,6 +60,25 @@ const PICK: SnapshotChooseStep = {
 };
 
 const SHIP = script("ship");
+
+const TALK: SnapshotSkillStep = {
+  kind: "skill",
+  id: "try",
+  skill: "try",
+  args: null,
+  transition: "waits",
+  model: "opus",
+  effort: "high",
+  session: "new",
+  foreach: "careful\nterse",
+  variantStep: TRY.variantStep,
+  outputs: null,
+  route: null,
+  confirm: false,
+  notify: null,
+  mcp: [],
+  agent: null,
+};
 
 const PERSON = {
   kind: "person" as const,
@@ -334,23 +354,39 @@ describe("FlowRunAggregate, a variant step", () => {
     expect(run.currentStep()?.item?.value).toBe("terse");
   });
 
-  it("starts nothing after a step stopped on a failed variant is skipped during a pause, until Resume", () => {
-    const run = launched(TRY, PICK, SHIP);
+  it.each(["success", "failed"] as const)(
+    "starts nothing after a step stopped on a %s variant it could not set aside is skipped during a pause, until Resume",
+    (status) => {
+      const run = launched(TRY, PICK, SHIP);
+      ready(run);
+      ended(run, { seq: 1, status });
+      run.variantSetAside({
+        seq: 1,
+        outcome: { kind: "failed", reason: "git refused" },
+        nextSessionId: null,
+        at: LATER,
+      });
+      run.pause(LATER);
+
+      skipped(run, 1);
+
+      expect(run.status).toBe("waiting");
+      expect(run.variantRequest()).toBeNull();
+      run.resume({ nextSessionId: null, at: LATER });
+      expect(run.variantRequest()).toMatchObject({ kind: "setting-aside" });
+    },
+  );
+
+  it("sets aside a variant that waited for the user and was ended by them during a pause", () => {
+    const run = launched(TALK, PICK, SHIP);
     ready(run);
-    ended(run, { seq: 1, status: "failed" });
-    run.variantSetAside({
-      seq: 1,
-      outcome: { kind: "failed", reason: "git refused" },
-      nextSessionId: null,
-      at: LATER,
-    });
+    run.replyEnded({ seq: 1, marker: false, at: LATER });
+    expect(run.status).toBe("waiting");
     run.pause(LATER);
 
-    skipped(run, 1);
+    run.advance({ fromSeq: 1, nextSessionId: null, at: LATER });
 
-    expect(run.status).toBe("waiting");
-    expect(run.variantRequest()).toBeNull();
-    run.resume({ nextSessionId: null, at: LATER });
+    expect(run.stepAt(1)?.status).toBe("success");
     expect(run.variantRequest()).toMatchObject({ kind: "setting-aside" });
   });
 
