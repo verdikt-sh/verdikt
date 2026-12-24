@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import {
   routesOf,
   runsInSession,
-  skillStepName,
+  runStepTitleOf,
   stepNameOf,
   stepSubjectOf,
   withShownReferences,
@@ -18,14 +18,23 @@ it("tells the steps that run in an agent session, a skill or a workflow, from th
   ]);
 });
 
-it("names a skill step by the id its flow gives it, and by its command when the id is the default one", () => {
-  expect(skillStepName({ id: "draft", skill: "plan" })).toBe("draft");
-  expect(skillStepName({ id: "plan-b", skill: "plan" })).toBe("plan-b");
-  expect(skillStepName({ id: "plan", skill: "plan" })).toBe("/plan");
-  expect(skillStepName({ id: "plan-2", skill: "plan", args: "x" })).toBe(
-    "/plan x",
-  );
+it("names a skill step by its command before and during a run, though its flow gives it an id", () => {
+  const step = { kind: "skill", id: "draft", skill: "plan" } as const;
+
+  expect(stepNameOf(step)).toBe("/plan");
+  expect(
+    runStepTitleOf({
+      ...step,
+      version: null,
+      args: null,
+      prompt: "/plan",
+      transition: "waits",
+      status: null,
+      round: 0,
+    }),
+  ).toBe("/plan");
 });
+
 it("shows what a prompt takes in place of its references", () => {
   expect(
     withShownReferences("${{ inputs.goal }} on ${{ inputs.branch }}"),

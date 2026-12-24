@@ -100,6 +100,22 @@ describe("the scripts a flow brings into its task's worktree", () => {
     await expect(inWorktree("scripts/ship.sh")).resolves.toBe(NEW);
   });
 
+  it.each(["base", "local"] as const)(
+    "writes no script into the checkout a flow that says task: false runs in, from its %s version",
+    async (from) => {
+      const text = `task: false\n${SHIP}`;
+      onBase({ ".verdikt/flows/ship.yaml": text, "scripts/ship.sh": OLD });
+      bed.flowDisk.put(FLOWS, [{ name: "ship", text }]);
+
+      await started("/ship", from);
+
+      await expect(
+        bed.module.get(WorktreeService).placeOf(TASK_ID),
+      ).resolves.toMatchObject({ path: FLOW_BED_ROOT });
+      await expect(inWorktree("scripts/ship.sh")).resolves.toBeNull();
+    },
+  );
+
   it("brings the scripts of a flow only this computer has, with those of the flow it runs", async () => {
     bed.flowDisk.put(FLOWS, [
       { name: "ship", text: SHIP },
