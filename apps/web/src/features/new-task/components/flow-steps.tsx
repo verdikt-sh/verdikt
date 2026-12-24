@@ -47,7 +47,7 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-2">
       <dt className="text-note-muted">{label}</dt>
-      <dd className="text-note wrap-anywhere whitespace-pre-wrap">
+      <dd className="text-note-muted wrap-anywhere text-foreground whitespace-pre-wrap">
         {children}
       </dd>
     </div>

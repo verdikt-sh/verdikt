@@ -22,7 +22,7 @@ export function PaneNote({
       >
         <Icon className="size-4 text-muted-foreground" />
       </Card>
-      <p className="text-item-title">{title}</p>
+      <p className="text-dialog-title">{title}</p>
       <p className="text-body-muted">{children}</p>
     </div>
   );

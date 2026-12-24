@@ -145,7 +145,7 @@ export function LaunchTextField({
           *
         </span>
       </FieldLabel>
-      <FieldDescription id={`${id}-about`}>
+      <FieldDescription id={`${id}-about`} scale="note">
         {`A ticket, a link or a few words.${givenTo(steps)}`}
       </FieldDescription>
       <Textarea

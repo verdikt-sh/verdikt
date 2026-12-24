@@ -327,7 +327,9 @@ export function FlowInputRow({
     />
   );
   const about = input.description !== null && (
-    <FieldDescription id={`${id}-about`}>{input.description}</FieldDescription>
+    <FieldDescription id={`${id}-about`} scale="note">
+      {input.description}
+    </FieldDescription>
   );
   if (controlOf(input) === "switch") {
     return (
