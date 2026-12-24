@@ -20,6 +20,7 @@ import {
 import { FlowLocalNotDiscardedException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import { GetFlowQuery } from "@repo/core/modules/flow/queries/get-flow/get-flow.query";
 import type { LocalFileResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
+import { SkillService } from "@repo/core/modules/skill/skill.service";
 import { realFlowDisks } from "@repo/core/test-utils/flow-testing";
 import {
   bootRealProcessService,
@@ -176,6 +177,24 @@ describe("the local changes of a flow, in a real repo", () => {
     expect(
       existsSync(join(root, SKILLS, "review/node_modules/a/index.js")),
     ).toBe(true);
+  });
+
+  it("neither reads nor watches a folder git ignores in a skill", async () => {
+    await put(`${SKILLS}/review/lib/run.sh`, "echo\n");
+    await put(`${SKILLS}/review/node_modules/a/index.js`, "a\n");
+
+    const { changes, folders } = await bed.module
+      .get(SkillService)
+      .changedIn({ names: ["review"], root, commit: "HEAD" });
+
+    expect(changes.get("review")).toEqual([
+      { path: `${SKILLS}/review/lib/run.sh`, change: "new", discarded: true },
+    ]);
+    expect(folders).toEqual([
+      SKILLS,
+      `${SKILLS}/review`,
+      `${SKILLS}/review/lib`,
+    ]);
   });
 
   it("lists and deletes no new file while git cannot tell which ones it ignores", async () => {
