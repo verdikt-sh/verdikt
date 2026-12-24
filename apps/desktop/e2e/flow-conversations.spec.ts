@@ -173,7 +173,6 @@ test("two changes asked on one flow keep a conversation each, out of the tasks, 
     await nextClaudeStart(starts);
     await expectTerminalText(page, "fake claude");
     await expect(resumeButton(page)).toHaveCount(0);
-    expect(claudeStarts()).toHaveLength(starts + 1);
 
     await page.getByRole("button", { name: "Archive", exact: true }).click();
     await expect(conversationRows(page)).toHaveCount(1);
@@ -184,6 +183,7 @@ test("two changes asked on one flow keep a conversation each, out of the tasks, 
       .filter({ hasText: REQUEST });
     await expect(row).toContainText("/greet");
     await expectNoAccessibilityViolations(page, { electron: true });
+    expect(claudeStarts()).toHaveLength(starts + 1);
     await row.getByRole("button", { name: "Restore" }).click();
     await expect.poll(() => conversationIdOf(page)).toBe(first);
     await expect(conversationRows(page)).toHaveCount(2);
@@ -197,9 +197,17 @@ test("two changes asked on one flow keep a conversation each, out of the tasks, 
     await expect(conversationRows(page)).toHaveCount(2);
     expect(page.url()).not.toContain("/flows/");
 
-    await conversationRows(page).nth(0).getByRole("link").click();
+    await mainLink(page, "Flows").click();
+    await flowRow(page, "greet").click();
+    await page.getByRole("link", { name: "Edit with Claude" }).click();
     await expect.poll(() => conversationIdOf(page)).toBe(second);
     await expectTerminalText(page, "fake claude");
+    await expect(resumeButton(page)).toHaveCount(0);
+
+    await conversationRows(page).nth(1).getByRole("link").click();
+    await expect.poll(() => conversationIdOf(page)).not.toBe(second);
+    await expectTerminalText(page, "fake claude");
+    await expect(resumeButton(page)).toHaveCount(0);
   });
 });
 

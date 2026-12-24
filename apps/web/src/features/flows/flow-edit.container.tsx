@@ -1,7 +1,8 @@
 import type { FlowDetail } from "@repo/sdk";
+import type { FlowConversation } from "@repo/sdk/task";
 import { Link, Navigate, useParams, useSearch } from "@tanstack/react-router";
 import { Archive, Plus } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { useFlow } from "~/api/flow.queries";
 import { useTaskList } from "~/api/task.queries";
@@ -14,12 +15,16 @@ import { AskChange } from "~/features/flows/components/ask-change";
 import { FlowBeingEdited } from "~/features/flows/components/flow-being-edited";
 import { FlowsBreadcrumb } from "~/features/flows/components/flows-breadcrumb";
 import { useArchiveFlowConversation } from "~/hooks/use-archive-flow-conversation";
+import { openSessionAgain } from "~/hooks/use-session-statuses";
 import {
   NEW_CONVERSATION,
   useShownConversationId,
   useShownFlowConversation,
 } from "~/hooks/use-shown-flow-conversation";
 import { MESSAGES } from "~/lib/messages";
+import { askWake } from "~/lib/session-wake";
+
+type FirstOrLastProps = { flowId: string; children: ReactNode };
 
 const EDIT_WITH_CLAUDE = "Edit with Claude";
 
@@ -62,13 +67,33 @@ function EditActions({ flow }: { flow: FlowDetail | null }) {
   );
 }
 
-function FirstOrLast({
-  flowId,
+function LastConversation({ flowId, sessionId, task }: FlowConversation) {
+  useEffect(() => {
+    openSessionAgain(sessionId);
+    askWake(sessionId);
+  }, [sessionId]);
+  return (
+    <Navigate
+      to="/flows/$flowId/edit"
+      params={{ flowId }}
+      search={{ conversation: task.id }}
+      replace
+    />
+  );
+}
+
+function LastOnArrival({
+  last,
   children,
 }: {
-  flowId: string;
+  last: FlowConversation | null;
   children: ReactNode;
 }) {
+  const [onArrival] = useState(last);
+  return onArrival === null ? children : <LastConversation {...onArrival} />;
+}
+
+function FirstOrLast({ flowId, children }: FirstOrLastProps) {
   const asked = useSearch({
     from: "/_app/flows/$flowId_/edit",
     select: ({ conversation }) => conversation === NEW_CONVERSATION,
@@ -80,18 +105,17 @@ function FirstOrLast({
   if (isPending) {
     return <LoadingIndicator />;
   }
-  const last = data?.flowConversations.find(
-    (conversation) => conversation.flowId === flowId,
-  );
-  return last === undefined ? (
-    children
-  ) : (
-    <Navigate
-      to="/flows/$flowId/edit"
-      params={{ flowId }}
-      search={{ conversation: last.task.id }}
-      replace
-    />
+  return (
+    <LastOnArrival
+      key={flowId}
+      last={
+        data?.flowConversations.find(
+          (conversation) => conversation.flowId === flowId,
+        ) ?? null
+      }
+    >
+      {children}
+    </LastOnArrival>
   );
 }
 

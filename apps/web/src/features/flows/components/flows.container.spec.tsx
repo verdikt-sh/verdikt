@@ -622,6 +622,21 @@ it("shows a step's args under its skill, as written in the file", async () => {
   );
 });
 
+it("says the whole error of a step under it, beside its description", async () => {
+  const problem = "Calls /gone, a skill this repo does not have.";
+  host.get.mockResolvedValue({
+    ...SHIP,
+    steps: SHIP.steps.map((step, index) =>
+      index === 0 ? { ...step, problem } : step,
+    ),
+  });
+  renderAt(detailOf(SHIP_ID));
+
+  const steps = await screen.findByRole("list", { name: "Steps" });
+  expect(within(steps).getByText(problem)).toHaveClass("line-clamp-2");
+  expect(steps).toHaveTextContent("Map how the code works today.");
+});
+
 it("opens the file of a flow its repo does not host on GitHub in the default editor", async () => {
   renderAt(detailOf(SHIP_ID));
 

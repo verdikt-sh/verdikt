@@ -38,6 +38,7 @@ import { TooltipProvider } from "~/components/ui/tooltip";
 import { FlowDetailContainer } from "~/features/flows/flow-detail.container";
 import { FlowEditContainer } from "~/features/flows/flow-edit.container";
 import { flowQuery, taskListQuery } from "~/lib/host-queries";
+import { takeWake } from "~/lib/session-wake";
 
 const host = vi.hoisted(() => ({
   get: vi.fn<(input: { id: string }) => Promise<FlowDetail | null>>(),
@@ -499,6 +500,22 @@ it("opens the last conversation of the flow again", async () => {
 
   expect(await screen.findByText("Conversation")).toBeVisible();
   expect(view.search()).toEqual({ conversation: TASK_ID });
+  expect(takeWake(SESSION_ID)).toBe(true);
+});
+
+it("keeps what is typed when a conversation of the flow comes back meanwhile", async () => {
+  const view = renderAt(editOf(SHIP_ID));
+  const field = await screen.findByRole("textbox", {
+    name: "What should change in /ship?",
+  });
+  await userEvent.type(field, "Add a judge");
+
+  act(() => {
+    view.list({ tasks: [], flowConversations: [conversationOf()] });
+  });
+
+  expect(await screen.findByRole("textbox")).toHaveValue("Add a judge");
+  expect(view.search()).toEqual({});
 });
 
 it("asks for another change from New conversation, beside the last one", async () => {
@@ -804,6 +821,19 @@ it.each([
     ).toBeVisible();
   },
 );
+
+it("offers no fix for an error the local changes already fix", async () => {
+  host.get.mockResolvedValue({ ...SHIP, stepCount: 0, problemDetail: BROKEN });
+  renderAt(detailOf(SHIP_ID));
+
+  const problem = await screen.findByRole("region", { name: "Problem" });
+  expect(problem).toHaveTextContent(
+    "Your local changes fix it, once they are pushed.",
+  );
+  expect(
+    screen.queryByRole("button", { name: "Fix with Claude" }),
+  ).not.toBeInTheDocument();
+});
 
 const UNREADABLE: FlowDetail = {
   ...SHIP,

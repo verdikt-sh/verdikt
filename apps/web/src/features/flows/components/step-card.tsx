@@ -6,7 +6,6 @@ import { Card } from "~/components/ui/card";
 import { LongText } from "~/features/flows/components/long-text";
 import { StepTestButton } from "~/features/flows/components/step-test";
 import { modelOf } from "~/lib/choices";
-import { cn } from "~/lib/cn";
 import { EFFORT_LABELS } from "~/lib/effort";
 import { flowStepNameOf, STEP_KINDS } from "~/lib/flow-step";
 
@@ -32,8 +31,8 @@ function settingsOf({
   return labels.length === 0 ? "Default" : labels.join(" · ");
 }
 
-function noteOf({ problem, description, kind, skill }: FlowStep): string {
-  return problem ?? description ?? (kind === "script" ? skill : "");
+function noteOf({ description, kind, skill }: FlowStep): string {
+  return description ?? (kind === "script" ? skill : "");
 }
 
 export function StepCard({
@@ -48,13 +47,7 @@ export function StepCard({
       <div className="grid h-10 grid-cols-[1.25rem_minmax(0,12rem)_minmax(0,1fr)_auto] items-center gap-2 pr-1 pl-3 text-item">
         <span className="text-note-muted tabular-nums">{index + 1}</span>
         <span className="truncate font-mono">{flowStepNameOf(step)}</span>
-        <span
-          title={noteOf(step)}
-          className={cn(
-            "truncate text-note-muted",
-            step.problem !== null && "text-destructive",
-          )}
-        >
+        <span title={noteOf(step)} className="truncate text-note-muted">
           {noteOf(step)}
         </span>
         <span className="flex items-center gap-1.5 px-2 text-note-muted">
@@ -70,6 +63,13 @@ export function StepCard({
           )}
         </span>
       </div>
+      {step.problem !== null && (
+        <div className="pr-3 pb-2.5 pl-10">
+          <LongText className="text-note-muted text-destructive">
+            {step.problem}
+          </LongText>
+        </div>
+      )}
       {step.args !== null && (
         <div className="pr-3 pb-2.5 pl-10">
           <LongText className="font-mono text-note-muted">{step.args}</LongText>

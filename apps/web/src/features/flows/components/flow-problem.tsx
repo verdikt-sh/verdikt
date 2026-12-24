@@ -9,6 +9,7 @@ import { cn } from "~/lib/cn";
 
 const FIX_THE_FILE = "Fix the file: the steps come back on their own.";
 const FIX_TO_LAUNCH = "The flow cannot be launched until this is fixed.";
+const PUSH_THE_FIX = "Your local changes fix it, once they are pushed.";
 const DELETE_ONE =
   "Delete one of these files: the steps come back on their own.";
 
@@ -98,7 +99,18 @@ function Where({
   ));
 }
 
-function adviceOf(problem: FlowProblemDetail, stepsShown: boolean): string {
+function adviceOf({
+  problem,
+  stepsShown,
+  fixedLocally,
+}: {
+  problem: FlowProblemDetail;
+  stepsShown: boolean;
+  fixedLocally: boolean;
+}): string {
+  if (fixedLocally) {
+    return PUSH_THE_FIX;
+  }
   if (problem.files.length > 1) {
     return DELETE_ONE;
   }
@@ -108,10 +120,12 @@ function adviceOf(problem: FlowProblemDetail, stepsShown: boolean): string {
 export function FlowProblem({
   problem,
   stepsShown,
+  fixedLocally = false,
   fix = null,
 }: {
   problem: FlowProblemDetail;
   stepsShown: boolean;
+  fixedLocally?: boolean;
   fix?: ReactNode;
 }) {
   const [file = ""] = problem.files;
@@ -134,7 +148,9 @@ export function FlowProblem({
           <Excerpt file={file} place={problem.place} />
         )}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-destructive/20 px-3 py-2">
-          <p className="text-note-muted">{adviceOf(problem, stepsShown)}</p>
+          <p className="text-note-muted">
+            {adviceOf({ problem, stepsShown, fixedLocally })}
+          </p>
           {fix}
         </div>
       </Card>

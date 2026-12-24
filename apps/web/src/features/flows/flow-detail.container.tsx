@@ -67,6 +67,10 @@ function FlowReader({ flow }: { flow: FlowDetail }) {
   const problem = localProblem ?? flow.problemDetail;
   const problemStepCount =
     localProblem === null ? flow.stepCount : workingStepCountOf(flow);
+  const fixedLocally =
+    flow.localChanges !== null &&
+    localProblem === null &&
+    flow.localChanges.stepCount > 0;
   const stepsShown = flow.problemDetail === null || flow.stepCount > 0;
   return (
     <div className="mx-auto flex w-full max-w-180 flex-col gap-6 px-6 pt-10 pb-16">
@@ -75,8 +79,9 @@ function FlowReader({ flow }: { flow: FlowDetail }) {
         <FlowProblem
           problem={problem}
           stepsShown={problemStepCount > 0}
+          fixedLocally={fixedLocally}
           fix={
-            flow.level === "organisation" ? null : (
+            flow.level === "organisation" || fixedLocally ? null : (
               <FixWithClaude flowId={flow.id} />
             )
           }
