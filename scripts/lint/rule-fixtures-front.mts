@@ -191,6 +191,40 @@ function importBans(site: string): Sample[] {
   ];
 }
 
+function sdkIndexImports(site: string): Sample[] {
+  return [
+    {
+      guards:
+        "a value comes from the index of the SDK, which loads every contract",
+      path: `${site}/lib/lint-fixture-sdk-index.ts`,
+      source: `import { themeSchema } from "@repo/sdk";\n\nexport const lintFixtureTheme = themeSchema;\n`,
+      fires: ["eslint/no-restricted-imports"],
+      silent: [],
+    },
+    {
+      guards: "a type comes from the index of the SDK",
+      path: `${site}/lib/lint-fixture-sdk-index-type.ts`,
+      source: `import type { Theme } from "@repo/sdk";\n\nexport type LintFixtureTheme = Theme;\n`,
+      fires: [],
+      silent: ["eslint/no-restricted-imports"],
+    },
+    {
+      guards: "a value comes from a subpath of the SDK",
+      path: `${site}/lib/lint-fixture-sdk-subpath.ts`,
+      source: `import { themeSchema } from "@repo/sdk/preference";\n\nexport const lintFixtureTheme = themeSchema;\n`,
+      fires: [],
+      silent: ["eslint/no-restricted-imports"],
+    },
+    {
+      guards: "an import of inline types alone still loads the SDK's index",
+      path: `${site}/lib/lint-fixture-sdk-inline-type.ts`,
+      source: `import { type Theme } from "@repo/sdk";\n\nexport type LintFixtureTheme = Theme;\n`,
+      fires: ["typescript/no-import-type-side-effects"],
+      silent: [],
+    },
+  ];
+}
+
 function backendBans(site: string): Sample[] {
   const imports: Array<[string, string]> = [
     [
@@ -418,6 +452,7 @@ export function frontSamples(app: FrontApp): Sample[] {
     ...on("conditional-variants", () => conditionalVariants(slice, site)),
     ...on("unknown-classes", () => unknownClasses(slice, site)),
     ...on("design-system-bypass", () => designSystemBypass(slice, site)),
+    ...sdkIndexImports(site),
     ...backendBans(site),
     ...on("forbidden-elements", () => forbiddenElements(slice, site)),
     ...on("accessibility", () => accessibility(slice, site)),
