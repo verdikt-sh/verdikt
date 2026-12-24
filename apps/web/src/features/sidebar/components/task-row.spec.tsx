@@ -82,9 +82,11 @@ function renderRow(
     renaming = NOT_RENAMING,
     pickedUp = null,
     stepsWaiting = 0,
+    past = [],
   }: Pick<Partial<Task>, "state" | "sessions" | "pickedUp"> & {
     renaming?: Renaming;
     stepsWaiting?: number;
+    past?: readonly string[];
   } = {},
 ): void {
   const [, row] = toTreeRows(
@@ -105,7 +107,7 @@ function renderRow(
     { expanded: new Set() },
   );
   if (row?.kind !== "task") throw new Error("no task row");
-  row.steps = { ...row.steps, steps: stepsWaiting };
+  row.steps = { ...row.steps, steps: stepsWaiting, past };
   const rootRoute = createRootRoute({
     component: () => (
       <TooltipProvider>
@@ -483,6 +485,33 @@ it("keeps the old title on Escape", async () => {
 
   expect(renaming.onRename).not.toHaveBeenCalled();
   expect(renaming.onRenameEnd).toHaveBeenCalledOnce();
+});
+
+it("counts a session its flow went past only when it asks for something or the user marked it unread", async () => {
+  renderRow(
+    { kind: "worktree", status: "ready", path: "/w", failure: null },
+    { sessions: [session("unread")], past: [SESSION_ID] },
+  );
+  await screen.findByRole("treeitem", { name: "Fix the login" });
+  const { result } = renderHook(() => hooks.useSessionStatusActions());
+  const says = (status: Session["status"], markedUnread: boolean): void => {
+    act(() => {
+      result.current.apply([{ sessionId: SESSION_ID, status, markedUnread }]);
+    });
+  };
+
+  says("needs-input", false);
+  expect(
+    screen.getByRole("img", { name: "1 session needs you" }),
+  ).toBeVisible();
+  says("unread", false);
+  expect(
+    screen.queryByRole("img", { name: "1 session needs you" }),
+  ).not.toBeInTheDocument();
+  says("idle", true);
+  expect(
+    screen.getByRole("img", { name: "1 session needs you" }),
+  ).toBeVisible();
 });
 
 it("counts a suspended step of its flow in the task's pill, next to a session that needs you", async () => {

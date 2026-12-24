@@ -6,6 +6,7 @@ export type RunAttention = {
   steps: number;
   failed: boolean;
   sessions: readonly Session[];
+  past: readonly string[];
 };
 
 export type StepsAttention = Omit<RunAttention, "sessions">;
@@ -23,6 +24,7 @@ export const NO_ATTENTION: RunAttention = {
   steps: 0,
   failed: false,
   sessions: [],
+  past: [],
 };
 
 export function runIsOn(run: Pick<TaskRun | SubFlowRun, "status">): boolean {
@@ -55,6 +57,21 @@ function wentPast(step: SubStep, steps: readonly SubStep[]): boolean {
   );
 }
 
+function sessionLeftBy(
+  { seq, target }: SubStep,
+  { steps }: AttentionScope,
+): string[] {
+  if (target.kind !== "session") return [];
+  const { sessionId } = target;
+  const playedAgain = steps.some(
+    (other) =>
+      other.seq > seq &&
+      other.target.kind === "session" &&
+      other.target.sessionId === sessionId,
+  );
+  return playedAgain ? [] : [sessionId];
+}
+
 function stoppedOn(step: SubStep, { stop, steps }: AttentionScope): boolean {
   if (wentPast(step, steps)) return false;
   const variant = step.variants?.find(({ seq }) => seq === step.seq);
@@ -79,6 +96,7 @@ function summed(parts: readonly RunAttention[]): RunAttention {
     steps: parts.reduce((total, part) => total + part.steps, 0),
     failed: parts.some((part) => part.failed),
     sessions: parts.flatMap((part) => part.sessions),
+    past: parts.flatMap((part) => part.past),
   };
 }
 
@@ -96,6 +114,7 @@ function stepAttention(
       target.kind === "session"
         ? sessions.filter(({ id }) => id === target.sessionId)
         : [],
+    past: !on || wentPast(step, scope.steps) ? sessionLeftBy(step, scope) : [],
   };
   if (sub === undefined || sub === null) return own;
   return summed([own, attentionOf(scopeIn(scope, sub), sub.steps)]);
@@ -115,10 +134,10 @@ export function groupAttention(parts: readonly RunAttention[]): RunAttention {
 export function runsAttention(
   runs: readonly Pick<TaskRun, "steps" | "status" | "stop">[],
 ): StepsAttention {
-  const { steps, failed } = summed(
+  const { steps, failed, past } = summed(
     runs.map((run) =>
       attentionOf({ ...run, sessions: [], on: runIsOn(run) }, run.steps),
     ),
   );
-  return { steps, failed };
+  return { steps, failed, past };
 }

@@ -147,9 +147,25 @@ function waitsOnYou(
   return status !== "failed" && SESSION_STATUS_LOOK[status].needsYou;
 }
 
-export function useSessionsWaitingOnYou(sessions: readonly Session[]): number {
+function onlyFinished(
+  state: SessionStatusState,
+  session: ListedSession,
+): boolean {
+  const { status, markedUnread } = latestIn(state, session);
+  return status === "unread" && !markedUnread;
+}
+
+export function useSessionsWaitingOnYou(
+  sessions: readonly Session[],
+  past: readonly string[] = [],
+): number {
   return useSessionStatusStore(
-    (state) => sessions.filter((session) => waitsOnYou(state, session)).length,
+    (state) =>
+      sessions.filter(
+        (session) =>
+          waitsOnYou(state, session) &&
+          !(past.includes(session.id) && onlyFinished(state, session)),
+      ).length,
   );
 }
 

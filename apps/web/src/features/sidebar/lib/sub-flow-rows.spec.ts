@@ -551,6 +551,15 @@ function waitingSub(status: TaskRunStep["status"] = "suspended") {
   };
 }
 
+function plays(seq: number, sessionId: string): TaskRunStep {
+  return {
+    ...finalStep(null),
+    seq,
+    stepId: sessionId,
+    target: { kind: "session", sessionId },
+  };
+}
+
 function rowsWith(steps: TaskRunStep[]) {
   return toTreeRows([flowTask], {
     expanded: new Set(),
@@ -668,6 +677,26 @@ describe("a step that needs you deep in a run", () => {
     expect(attentionAt(rowsWith([check, fix]), "task:f")).toMatchObject({
       failed: false,
     });
+  });
+
+  it("tells the sessions the run went past, and every one once it is over", () => {
+    const pastOf = (
+      status: TaskRun["status"],
+      steps = [plays(1, "plan"), plays(2, "open-pr")],
+    ) =>
+      attentionAt(
+        toTreeRows([flowTask], {
+          expanded: new Set(),
+          runs: [run(null, { steps, status })],
+        }),
+        "task:f",
+      );
+
+    expect(pastOf("running")).toMatchObject({ past: ["plan"] });
+    expect(pastOf("success")).toMatchObject({ past: ["plan", "open-pr"] });
+    expect(
+      pastOf("running", [plays(1, "plan"), plays(2, "plan")]),
+    ).toMatchObject({ past: [] });
   });
 
   it("marks a variant stopped at its budget like a failure, once its run stands still on it", () => {
