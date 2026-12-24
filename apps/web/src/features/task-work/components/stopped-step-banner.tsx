@@ -17,23 +17,26 @@ function skipLabel({ to, stepIndex, answers }: SkipTarget): string {
   return answers.length === 0 ? place : `${answers.join(", ")} → ${place}`;
 }
 
-function retryDetail(run: FlowRun): string | undefined {
+function retryText(
+  run: FlowRun,
+): Pick<React.ComponentProps<typeof Banner>, "fit" | "note" | "detail"> {
   if (run.stop?.kind === "failed") {
-    return undefined;
+    return {};
   }
-  const said = [
-    ...(run.steps[run.stepIndex]?.kind === "script"
-      ? [messageText("FLOW_STEP.MAY_HAVE_ACTED")]
-      : []),
-    ...(run.reruns.length > 1
-      ? [
-          messageText("FLOW_STEP.RETRY_RERUNS", {
-            variants: formatNames(run.reruns),
-          }),
-        ]
-      : []),
-  ];
-  return said.length === 0 ? undefined : said.join(" ");
+  const acted =
+    run.steps[run.stepIndex]?.kind === "script"
+      ? messageText("FLOW_STEP.MAY_HAVE_ACTED")
+      : undefined;
+  if (run.reruns.length < 2) {
+    return { detail: acted };
+  }
+  const reruns = messageText("FLOW_STEP.RETRY_RERUNS", {
+    variants: formatNames(run.reruns),
+  });
+  return {
+    fit: "wrap",
+    note: acted === undefined ? reruns : `${acted} ${reruns}`,
+  };
 }
 
 function SkipQuestion({
@@ -167,8 +170,7 @@ export function StoppedStepBanner({
           interrupted ? "FLOW_STEP.STEP_INTERRUPTED" : "FLOW_STEP.FAILED",
           { step },
         )}
-        fit={run.reruns.length > 1 ? "wrap" : "line"}
-        detail={retryDetail(run)}
+        {...retryText(run)}
         actions={[
           ...(run.continues ? [continueAction] : []),
           { ...rerunAction, label: "Retry" },

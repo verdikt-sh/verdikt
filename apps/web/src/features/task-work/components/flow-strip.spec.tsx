@@ -1812,6 +1812,7 @@ it("says which variants Retry runs again on an interrupted variant that others s
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "This step may already have acted. Retry runs bad, left and right again.",
   );
+  expect(screen.getByText(/Retry runs bad/u)).not.toHaveClass("hidden");
 });
 
 it("says on a failed variant, which has no Retry of its own, that Retry on an interrupted one runs it again", async () => {

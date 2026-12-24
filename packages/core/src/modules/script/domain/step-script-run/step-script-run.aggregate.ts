@@ -111,6 +111,10 @@ export class StepScriptRunAggregate extends Entity<StepScriptRunProps> {
     return this.props.status;
   }
 
+  public wasCutShort(): boolean {
+    return this.ending === "stopped" || this.ending === "interrupted";
+  }
+
   public result(): "success" | "failed" | "error" {
     if (this.props.status === "success") {
       return "success";

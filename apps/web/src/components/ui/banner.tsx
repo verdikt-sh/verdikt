@@ -174,6 +174,7 @@ function Banner({
   aside,
   actions = [],
 }: BannerProps) {
+  const plain = detail === undefined && note === undefined;
   return (
     <div
       data-slot="banner"
@@ -187,16 +188,18 @@ function Banner({
       <p
         className={cn(
           textVariants({ fit: edge === "around" ? "wrap" : fit }),
-          detail === undefined && titleVariants({ tone }),
+          plain && titleVariants({ tone }),
         )}
       >
-        {detail === undefined ? (
+        {plain ? (
           title
         ) : (
           <>
             <span className={titleVariants({ tone })}>{title}</span>{" "}
             {note === undefined ? null : `${note} `}
-            <span className={detailVariants({ fit, edge })}>{detail}</span>
+            {detail === undefined ? null : (
+              <span className={detailVariants({ fit, edge })}>{detail}</span>
+            )}
           </>
         )}
       </p>

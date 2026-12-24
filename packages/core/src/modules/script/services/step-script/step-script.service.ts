@@ -232,10 +232,10 @@ export class StepScriptService
         },
       });
       const end = await this.ran(run, step);
-      await this.ended(run, end);
+      await this.ended({ run, step }, end);
     } catch (error) {
       if (this.watch.stopped(run.id)) {
-        await this.ended(run, { ending: "stopped", ...NOT_RUN });
+        await this.ended({ run, step }, { ending: "stopped", ...NOT_RUN });
         return;
       }
       this.logger.error("a step script could not run", {
@@ -243,11 +243,14 @@ export class StepScriptService
         seq: step.seq,
         err: error,
       });
-      await this.ended(run, {
-        ending: "code",
-        ...NOT_RUN,
-        failure: SCRIPT_NOT_RUN,
-      });
+      await this.ended(
+        { run, step },
+        {
+          ending: "code",
+          ...NOT_RUN,
+          failure: SCRIPT_NOT_RUN,
+        },
+      );
     }
   }
 
@@ -443,7 +446,7 @@ export class StepScriptService
   }
 
   private async ended(
-    run: StepScriptRunAggregate,
+    { run, step }: { run: StepScriptRunAggregate; step: StepStart },
     { outputs, failure, ...end }: StepEnd,
   ): Promise<void> {
     const { runId, seq } = run;
@@ -456,7 +459,9 @@ export class StepScriptService
       if (run.status === "running") {
         run.end({
           ...end,
-          ending: this.budgeted.delete(run.id) ? "budget" : end.ending,
+          ending: this.budgeted.delete(run.id)
+            ? "budget"
+            : this.places.endingFor(step.taskId, end.ending),
           log: this.watch.close(run.id),
           at: this.clock.now(),
         });
@@ -479,9 +484,7 @@ export class StepScriptService
         seq,
         status: failure === null ? run.result() : "error",
         outputs,
-        ...(run.ending === "stopped" || run.ending === "interrupted"
-          ? { stopped: true }
-          : {}),
+        ...(run.wasCutShort() ? { stopped: true } : {}),
         ...(failure === null ? {} : { failure }),
       })
       .catch((error: unknown) =>

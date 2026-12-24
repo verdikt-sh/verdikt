@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import type { StepScriptEnding } from "@repo/core/modules/script/domain/step-script-run/step-script-run.types";
 import { LaunchWaitService } from "@repo/core/modules/script/services/launch-wait/launch-wait.service";
 import type { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
 import { TaskService } from "@repo/core/modules/task/task.service";
@@ -16,6 +17,7 @@ export type StepPlace =
 export class StepPlaceService {
   private readonly waits = new Map<string, AbortController>();
   private readonly turnedOff = new Set<string>();
+  private readonly leftOn = new Set<string>();
 
   public constructor(
     private readonly worktrees: WorktreeService,
@@ -28,7 +30,18 @@ export class StepPlaceService {
       this.turnedOff.add(taskId);
     } else {
       this.turnedOff.delete(taskId);
+      this.leftOn.delete(taskId);
     }
+  }
+
+  public foundLeftOn(taskId: string): void {
+    this.leftOn.add(taskId);
+  }
+
+  public endingFor(taskId: string, ending: StepScriptEnding): StepScriptEnding {
+    return ending === "stopped" && this.leftOn.has(taskId)
+      ? "interrupted"
+      : ending;
   }
 
   public leave(key: string): void {

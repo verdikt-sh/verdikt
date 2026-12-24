@@ -26,10 +26,10 @@ import { FrozenScriptGateService } from "@repo/core/modules/script/services/froz
 import { LiveScriptService } from "@repo/core/modules/script/services/live-script/live-script.service";
 import { ScriptProgressService } from "@repo/core/modules/script/services/script-progress/script-progress.service";
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
+import { StartupTurnOffService } from "@repo/core/modules/script/services/startup-turn-off/startup-turn-off.service";
 import { StepScriptViewService } from "@repo/core/modules/script/services/step-script/step-script-view.service";
 import { StepScriptService } from "@repo/core/modules/script/services/step-script/step-script.service";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
-import { TaskService } from "@repo/core/modules/task/task.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
@@ -1032,12 +1032,12 @@ describe("StepScriptService", () => {
     });
   });
 
-  it("says Verdikt stopped, not that the task turned off, for a script it starts on a task the app left off", async () => {
+  it("says Verdikt stopped, not that the task turned off, for a script it starts on a task the start of the app turned off", async () => {
     await boot();
     const script = frozen();
     bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
     await trusted(script);
-    vi.spyOn(bed.module.get(TaskService), "stateOf").mockResolvedValue("off");
+    await bed.module.get(StartupTurnOffService).onApplicationBootstrap();
 
     start(script);
 
@@ -1051,6 +1051,39 @@ describe("StepScriptService", () => {
     expect(bed.processes.spawned.map((spawn) => spawn.args)).not.toContainEqual(
       ["bash", COPY],
     );
+  });
+
+  it("says Verdikt stopped for a script that already ran when the start of the app turned its task off", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+
+    start(script);
+    await spawned();
+    await bed.module.get(StartupTurnOffService).onApplicationBootstrap();
+
+    expect(await settled()).toMatchObject({
+      status: "failed",
+      ending: "interrupted",
+    });
+  });
+
+  it("says the task turned off again once the user has turned it on and off after the start of the app", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+    await bed.module.get(StartupTurnOffService).onApplicationBootstrap();
+    await bed.turnTask({ index: 1, state: "on" });
+    await bed.turnTask({ index: 1, state: "off" });
+
+    start(script);
+
+    expect(await settled()).toMatchObject({
+      status: "failed",
+      ending: "stopped",
+    });
   });
 
   it("runs nothing for a task that is off", async () => {

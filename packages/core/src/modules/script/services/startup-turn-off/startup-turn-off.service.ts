@@ -9,6 +9,7 @@ import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logg
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { scriptRunIdOf } from "@repo/core/modules/script/domain/script-run/script-run.aggregate";
 import { ScriptViewService } from "@repo/core/modules/script/services/script-view/script-view.service";
+import { StepPlaceService } from "@repo/core/modules/script/services/step-place/step-place.service";
 import { TeardownWaitService } from "@repo/core/modules/script/services/teardown-wait/teardown-wait.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 
@@ -22,6 +23,7 @@ export class StartupTurnOffService
   public constructor(
     private readonly tasks: TaskService,
     private readonly teardowns: TeardownWaitService,
+    private readonly places: StepPlaceService,
     private readonly views: ScriptViewService,
     private readonly clock: ClockService,
     private readonly config: CoreConfigService,
@@ -48,6 +50,7 @@ export class StartupTurnOffService
 
   private async turnOff(taskId: string): Promise<void> {
     const since = this.clock.now();
+    this.places.foundLeftOn(taskId);
     try {
       await this.tasks.turnOff(taskId);
     } catch (error) {
