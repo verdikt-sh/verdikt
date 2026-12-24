@@ -12,10 +12,8 @@ import { LaunchAskDomainService } from "@repo/core/modules/flow/domain/services/
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import { StepOrderVO } from "@repo/core/modules/flow/domain/step-order/step-order.vo";
-import type {
-  FlowInputResponseDto,
-  FlowStepResponseDto,
-} from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
+import type { FlowStepResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
+import type { FlowInputResponseDto } from "@repo/core/modules/flow/queries/list-flows/list-flows.response.dto";
 
 function stepOf({
   step,

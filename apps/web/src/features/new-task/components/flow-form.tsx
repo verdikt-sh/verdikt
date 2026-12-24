@@ -1,9 +1,8 @@
 import type { FlowDetail, FlowSummary, LaunchFrom } from "@repo/sdk";
-import { Link, useSearch } from "@tanstack/react-router";
+import { useSearch } from "@tanstack/react-router";
 import { FolderGit2 } from "lucide-react";
 import {
   type RefObject,
-  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -12,21 +11,15 @@ import {
 
 import type { useFlow } from "~/api/flow.queries";
 import { ErrorLine } from "~/components/error-line";
-import { RunsWhere } from "~/components/runs-where";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
 import { FlowNotLoaded } from "~/features/new-task/components/flow-asks";
 import {
-  EarlyField,
   FlowFields,
   LaunchTextField,
   NothingToFill,
 } from "~/features/new-task/components/flow-fields";
-import {
-  FlowPaneHeader,
-  type ShownView,
-} from "~/features/new-task/components/flow-pane-header";
-import { FlowSteps } from "~/features/new-task/components/flow-steps";
+import type { ShownView } from "~/features/new-task/components/flow-pane-header";
 import {
   type BackToList,
   FillHeader,
@@ -34,6 +27,7 @@ import {
 import { LaunchPane } from "~/features/new-task/components/launch-frame";
 import { ModelNotOffered } from "~/features/new-task/components/model-not-offered";
 import { RepositoryMenu } from "~/features/new-task/components/repository-menu";
+import { StepsPane } from "~/features/new-task/components/steps-pane";
 import { useAddRepository } from "~/features/new-task/hooks/use-add-repository";
 import { useChooseRepo } from "~/features/new-task/hooks/use-choose-repo";
 import { useFlowStart } from "~/features/new-task/hooks/use-flow-start";
@@ -42,11 +36,11 @@ import type { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
 import { isTooLong, PROMPT_LIMIT } from "~/features/new-task/lib/composer";
 import {
   type FlowFill,
+  type FormValues,
   initialValuesOf,
-  landedOf,
-  landingOf,
   unmetOf,
   refusedOf,
+  waitsForSource,
 } from "~/features/new-task/lib/flow-form";
 import {
   useFlowFill,
@@ -177,30 +171,50 @@ function isUnreadable(id: string): boolean {
 }
 
 function useFirstFocus(
-  read: boolean,
+  known: boolean,
   {
     fields,
     launch,
-    landing,
   }: {
     fields: RefObject<HTMLDivElement | null>;
     launch: RefObject<HTMLButtonElement | null>;
-    landing: string | null;
   },
 ): void {
-  const shown = useRef(false);
-  const focus = useEffectEvent(() => {
-    const landed = landing === null ? null : document.getElementById(landing);
-    const first = landed ?? firstControlIn(fields.current) ?? launch.current;
-    first?.focus();
-    putCaretAtEnd(first);
-  });
   useLayoutEffect(() => {
-    if (!shown.current || (read && document.activeElement === document.body)) {
-      focus();
+    if (known) {
+      const first = firstControlIn(fields.current) ?? launch.current;
+      first?.focus();
+      putCaretAtEnd(first);
     }
-    shown.current = true;
-  }, [read]);
+  }, [known, fields, launch]);
+}
+
+function shownFillOf(
+  known: FlowDetail | FlowSummary,
+  { text, values }: FlowFill,
+): FlowFill {
+  const source = "source" in known ? known.source : null;
+  return {
+    text,
+    values: {
+      ...initialValuesOf({ inputs: known.inputs, source }),
+      ...values,
+    },
+  };
+}
+
+function wrongValuesOf(
+  known: FlowDetail | FlowSummary,
+  { values }: FlowFill,
+): FormValues {
+  const inputs =
+    "source" in known
+      ? known.inputs
+      : known.inputs.filter((input) => !waitsForSource(input));
+  return {
+    ...unmetOf({ token: known.token, inputs }, values),
+    ...refusedOf(inputs, values),
+  };
 }
 
 function problemOf({
@@ -238,7 +252,7 @@ function FormBody({
 }: {
   form: {
     flow: FlowDetail | null;
-    known: FlowDetail | FlowSummary | null;
+    known: FlowDetail | FlowSummary;
     chosen: ReturnType<typeof useTaskRepo>;
     kept: FlowFill;
     tried: boolean;
@@ -248,89 +262,52 @@ function FormBody({
   onEdited: () => void;
   onChange: (fill: FlowFill) => void;
 }) {
-  if (known?.launchAsk === "nothing") {
-    return <NothingToFill token={known.token} />;
+  switch (known.launchAsk) {
+    case "nothing": {
+      return <NothingToFill token={known.token} />;
+    }
+    case "text": {
+      const error = tried ? textErrorOf(known, kept.text) : null;
+      return (
+        <LaunchTextField
+          steps={flow?.steps ?? []}
+          id={textId}
+          value={kept.text}
+          error={error ?? undefined}
+          onChange={(text) => {
+            onChange({ ...kept, text });
+          }}
+        />
+      );
+    }
+    case "inputs": {
+      const fill = shownFillOf(known, kept);
+      const unread = Object.fromEntries(
+        unfinished.map((name) => [
+          name,
+          messageOf("FLOW_FORM.UNREADABLE").text,
+        ]),
+      );
+      return (
+        <FlowFields
+          flow={known}
+          repoId={chosen.repo?.id ?? null}
+          values={fill.values}
+          errors={
+            tried
+              ? { ...wrongValuesOf(known, fill), ...unread }
+              : refusedOf(known.inputs, fill.values)
+          }
+          idOf={idOf}
+          onEdited={onEdited}
+          onChange={(input, value) => {
+            onEdited();
+            onChange({ ...kept, values: { ...kept.values, [input]: value } });
+          }}
+        />
+      );
+    }
   }
-  if (known?.launchAsk === "text") {
-    const error = tried ? textErrorOf(known, kept.text) : null;
-    return (
-      <LaunchTextField
-        steps={flow?.steps ?? []}
-        id={textId}
-        value={kept.text}
-        error={error ?? undefined}
-        onChange={(text) => {
-          onChange({ ...kept, text });
-        }}
-      />
-    );
-  }
-  if (flow === null) {
-    return (
-      <EarlyField
-        value={kept.early}
-        onChange={(early) => {
-          onChange({ ...kept, early });
-        }}
-      />
-    );
-  }
-  const values = { ...initialValuesOf(flow), ...kept.values };
-  const refused = refusedOf(flow.inputs, values);
-  const unread = Object.fromEntries(
-    unfinished.map((name) => [name, messageOf("FLOW_FORM.UNREADABLE").text]),
-  );
-  return (
-    <FlowFields
-      flow={flow}
-      repoId={chosen.repo?.id ?? null}
-      values={values}
-      errors={
-        tried ? { ...unmetOf(flow, values), ...refused, ...unread } : refused
-      }
-      idOf={idOf}
-      onEdited={onEdited}
-      onChange={(input, value) => {
-        onEdited();
-        onChange({ ...kept, values: { ...kept.values, [input]: value } });
-      }}
-    />
-  );
-}
-
-function StepsPane({
-  known,
-  flow,
-  shown,
-}: {
-  known: FlowDetail | FlowSummary;
-  flow: FlowDetail | null;
-  shown: ShownView;
-}) {
-  return (
-    <LaunchPane
-      label="Steps of the flow"
-      header={<FlowPaneHeader flow={known} shown={shown} />}
-      footer={
-        <>
-          <RunsWhere onCheckout={known.onCheckout} />
-          <Button variant="ghost-muted" size="sm" asChild>
-            <Link to="/flows/$flowId" params={{ flowId: known.id }}>
-              <span>
-                Open
-                <span className="sr-only @2xl/launch:not-sr-only">
-                  {" "}
-                  the flow
-                </span>
-              </span>
-            </Link>
-          </Button>
-        </>
-      }
-    >
-      {flow !== null && <FlowSteps flow={flow} view={shown.view} />}
-    </LaunchPane>
-  );
 }
 
 export function FlowForm({
@@ -348,9 +325,8 @@ export function FlowForm({
   const note = flow === null ? null : localNoteOf(flow, from);
   const { chosen, offered, loading, startOf } = useFlowStart(id);
   const { repo } = useSearch({ from: "/_app/new-task" });
-  const stored = useFlowFill(id);
+  const kept = useFlowFill(id);
   const { change } = useFlowFillActions();
-  const kept = flow === null ? stored : landedOf(flow, stored);
   const [tried, setTried] = useState(false);
   const [unfinished, setUnfinished] = useState<readonly string[]>([]);
   const formId = useId();
@@ -358,17 +334,12 @@ export function FlowForm({
   const textId = `${formId}:text`;
   const fields = useRef<HTMLDivElement>(null);
   const launchButton = useRef<HTMLButtonElement>(null);
-  const landing = flow === null ? null : landingOf(flow, stored);
-  useFirstFocus(flow !== null, {
-    fields,
-    launch: launchButton,
-    landing: landing === null ? null : idOf(landing),
-  });
+  useFirstFocus(known !== null, { fields, launch: launchButton });
 
   const problem = problemOf({ flow, known, from, chosen });
 
   const unreadNames = (): string[] =>
-    (flow?.inputs ?? [])
+    (known?.inputs ?? [])
       .map(({ name }) => name)
       .filter((name) => isUnreadable(idOf(name)));
 
@@ -381,32 +352,34 @@ export function FlowForm({
     );
   };
 
-  const launch = (given: FlowFill): void => {
-    if (flow === null) {
-      return;
+  const refuses = (given: FlowFill): boolean => {
+    if (known === null) {
+      return false;
     }
-    const { text, values: typed } = landedOf(flow, given);
-    const values = { ...initialValuesOf(flow), ...typed };
-    const unmet = {
-      ...refusedOf(flow.inputs, values),
-      ...unmetOf(flow, values),
-    };
     setTried(true);
     const unread = unreadNames();
     setUnfinished(unread);
+    const wrongValues = wrongValuesOf(known, shownFillOf(known, given));
     const wrong =
-      unread[0] ?? flow.inputs.find(({ name }) => name in unmet)?.name;
+      unread[0] ?? known.inputs.find(({ name }) => name in wrongValues)?.name;
     if (wrong !== undefined) {
       focusField(idOf(wrong));
-      return;
+      return true;
     }
-    if (flow.launchAsk === "text" && textErrorOf(flow, text) !== null) {
+    if (known.launchAsk === "text" && textErrorOf(known, given.text) !== null) {
       focusField(textId);
+      return true;
+    }
+    return false;
+  };
+
+  const launch = (given: FlowFill): void => {
+    if (flow === null || refuses(given)) {
       return;
     }
     const start =
       problem === null && !starting
-        ? startOf(flow, { from, fill: { text, values, early: "" } })
+        ? startOf(flow, { from, fill: shownFillOf(flow, given) })
         : null;
     if (start !== null) {
       onLaunch(start);
@@ -417,7 +390,9 @@ export function FlowForm({
     launch,
   );
   const attempt = (): void => {
-    press(stored);
+    if (!refuses(kept)) {
+      press(kept);
+    }
   };
   useConfirm(attempt, true);
 
@@ -441,6 +416,11 @@ export function FlowForm({
                 ref={launchButton}
                 type="submit"
                 size="sm"
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && event.repeat) {
+                    event.preventDefault();
+                  }
+                }}
                 disabled={problem !== null || (flow === null && !reading)}
                 aria-disabled={starting ? true : undefined}
               >
@@ -470,14 +450,16 @@ export function FlowForm({
                   {note}
                 </p>
               )}
-              <FormBody
-                form={{ flow, known, chosen, kept, tried, unfinished }}
-                ids={{ idOf, textId }}
-                onEdited={forgetFinished}
-                onChange={(fill) => {
-                  change(id, fill);
-                }}
-              />
+              {known !== null && (
+                <FormBody
+                  form={{ flow, known, chosen, kept, tried, unfinished }}
+                  ids={{ idOf, textId }}
+                  onEdited={forgetFinished}
+                  onChange={(fill) => {
+                    change(id, fill);
+                  }}
+                />
+              )}
             </div>
           )}
         </LaunchPane>

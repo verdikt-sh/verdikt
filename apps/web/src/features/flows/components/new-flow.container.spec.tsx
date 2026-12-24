@@ -387,6 +387,7 @@ const PLATFORM_FLOWS: FlowGroups = {
           chain: ["review"],
           extension: ".yaml",
           launchAsk: "text",
+          inputs: [],
           onCheckout: false,
           launchable: true,
           problem: null,

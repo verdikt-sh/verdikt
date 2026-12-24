@@ -2,6 +2,7 @@ import { ORPCError } from "@orpc/client";
 import type {
   ClaudeModels,
   FlowList,
+  FlowSummary,
   Preferences,
   RepoList,
   SkillList,
@@ -361,11 +362,12 @@ it("warns that a local draft may be missing from the task's worktree, and still 
     repoPath: "/code/platform",
     stepCount: 1,
     launchAsk: "text",
+    inputs: [],
     onCheckout: false,
     launchable: true,
     problem: null,
     local: { files: 1, only: true, branch: "feat/ship" },
-  } as const;
+  } satisfies FlowSummary;
   host.create.mockReturnValue(new Promise(() => undefined));
   const { prompt } = await openNewTask({
     flows: { flows: [spike] },
@@ -383,7 +385,7 @@ it("warns that a local draft may be missing from the task's worktree, and still 
   });
 });
 
-const CHECKED = {
+const CHECKED: FlowSummary = {
   id: "project:/code/platform:checked",
   token: "/checked",
   name: "checked",
@@ -392,11 +394,12 @@ const CHECKED = {
   repoPath: "/code/platform",
   stepCount: 2,
   launchAsk: "text",
+  inputs: [],
   onCheckout: false,
   launchable: true,
   problem: null,
   local: null,
-} as const;
+};
 
 const CHECK_QUESTION = {
   level: "project",

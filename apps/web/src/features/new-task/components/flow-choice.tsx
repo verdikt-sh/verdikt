@@ -116,7 +116,7 @@ function PickedAction({
   if (!launchesFromList(known)) {
     return (
       <>
-        {flow !== null && <AsksFor flow={flow} />}
+        <AsksFor flow={known} />
         <ContinueLink opening={opening}>
           {continuesWith(known, from)}
         </ContinueLink>

@@ -19,7 +19,6 @@ import { VariantTable } from "~/components/variant-table";
 import {
   controlOf,
   labelOf,
-  oneLineOf,
   pickedOf,
   toggled,
 } from "~/features/new-task/lib/flow-form";
@@ -34,6 +33,8 @@ import {
 import { keptRowsOf, listValueOf } from "~/lib/run-again";
 
 const SWITCH_ON = "true";
+
+const LINE_BREAKS = /\s*[\r\n]+\s*/gu;
 
 type FlowInputRowProps = {
   id?: string;
@@ -105,7 +106,9 @@ function submitOnEnter(event: KeyboardEvent<HTMLTextAreaElement>): void {
     return;
   }
   event.preventDefault();
-  event.currentTarget.form?.requestSubmit();
+  if (!event.repeat) {
+    event.currentTarget.form?.requestSubmit();
+  }
 }
 
 function VariantsControl({ input, value, onChange, id }: ControlProps) {
@@ -258,7 +261,7 @@ function Control(props: ControlProps) {
         autoComplete="off"
         onKeyDown={submitOnEnter}
         onChange={(event) => {
-          onChange(oneLineOf(event.target.value));
+          onChange(event.target.value.replace(LINE_BREAKS, " "));
         }}
       />
     );

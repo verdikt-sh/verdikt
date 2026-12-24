@@ -406,6 +406,9 @@ it("asks to approve a script never approved, then runs the test by itself", asyn
     questions: [QUESTION],
   });
   expect(card).toHaveTextContent("Running");
+  await vi.waitFor(() => {
+    expect(within(card).getByRole("button", { name: /^Run/u })).toHaveFocus();
+  });
 });
 
 it("runs a script step from its panel, then shows its live log and what it sent", async () => {

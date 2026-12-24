@@ -163,8 +163,11 @@ test("what is typed after ↵ is kept while the flow is read, ⌘↵ included", 
       await expect(
         form.getByRole("button", { name: /^Launch/u }),
       ).toBeEnabled();
-      await expect(form.getByRole("status")).toHaveText("Reading the flow…");
+      await expect(form.getByLabel(/^Issue/u)).toBeFocused();
+      await expect(form.getByLabel(/^Issue/u)).toHaveValue("NW-482");
+      await expect(page.getByRole("list", { name: "Steps" })).toHaveCount(0);
       await scanBothThemes(page);
+      await expect(page.getByRole("list", { name: "Steps" })).toBeVisible();
       await expect(form.getByLabel(/^Issue/u)).toBeFocused();
       await expect(form.getByLabel(/^Issue/u)).toHaveValue("NW-482");
 

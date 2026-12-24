@@ -117,6 +117,7 @@ export function toFlowList(list: ListFlowsResponseDto): FlowList {
       repoPath: flow.repoPath,
       stepCount: flow.stepCount,
       launchAsk: flow.launchAsk,
+      inputs: flow.inputs.map(toFlowInput),
       onCheckout: flow.onCheckout,
       launchable: flow.launchable,
       problem: flow.problem,
@@ -220,6 +221,7 @@ export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
         chain: flow.chain,
         extension: flow.extension,
         launchAsk: flow.launchAsk,
+        inputs: flow.inputs.map(toFlowInput),
         onCheckout: flow.onCheckout,
         launchable: flow.launchable,
         problem: flow.problem,
@@ -318,6 +320,7 @@ export function toFlowDetailRead(
     repoPath: flow.repoPath,
     stepCount: flow.stepCount,
     launchAsk: flow.launchAsk,
+    inputs: flow.inputs.map(toFlowInput),
     onCheckout: flow.onCheckout,
     launchable: flow.launchable,
     problem: flow.problem,
@@ -335,7 +338,6 @@ export function toFlowDetailRead(
     label: flow.label,
     path: flow.path,
     defaults: toFlowDefaults(flow.defaults),
-    inputs: flow.inputs.map(toFlowInput),
     steps: flow.steps.map(toFlowStep),
     problemDetail:
       flow.problemDetail === null

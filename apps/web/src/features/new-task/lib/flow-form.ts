@@ -8,7 +8,7 @@ import { listedRowsOf, listValueOf } from "~/lib/run-again";
 
 export type FormValues = Readonly<Record<string, string>>;
 
-export type FlowFill = { values: FormValues; text: string; early: string };
+export type FlowFill = { values: FormValues; text: string };
 
 export type FormControl =
   | "switch"
@@ -37,15 +37,6 @@ const CONTROLS = {
   member: "text",
   model: "model",
 } as const satisfies Record<InputType, FormControl>;
-
-const TYPED_IN: ReadonlySet<FormControl> = new Set([
-  "textarea",
-  "text",
-  "code",
-  "url",
-]);
-
-const LINE_BREAKS = /\s*[\r\n]+\s*/gu;
 
 const SWITCH_OFF = "false";
 
@@ -88,6 +79,10 @@ function startOf(
     : null;
 }
 
+export function waitsForSource(input: FlowInput): boolean {
+  return input.types.includes("branch") && defaultOf(input) === null;
+}
+
 export function initialValuesOf({
   inputs,
   source,
@@ -95,45 +90,6 @@ export function initialValuesOf({
   return Object.fromEntries(
     inputs.map((input) => [input.name, startOf(input, source) ?? ""]),
   );
-}
-
-export function oneLineOf(text: string): string {
-  return text.replace(LINE_BREAKS, " ");
-}
-
-function firstTypedIn(inputs: readonly FlowInput[]): FlowInput | null {
-  return inputs.find((input) => TYPED_IN.has(controlOf(input))) ?? null;
-}
-
-export function landingOf(
-  { inputs }: Pick<FlowDetail, "inputs">,
-  { early }: Pick<FlowFill, "early">,
-): string | null {
-  return early === "" ? null : (firstTypedIn(inputs)?.name ?? null);
-}
-
-export function landedOf(
-  flow: Pick<FlowDetail, "inputs" | "source" | "launchAsk">,
-  fill: FlowFill,
-): FlowFill {
-  const { text, values, early } = fill;
-  if (early === "") {
-    return fill;
-  }
-  if (flow.launchAsk === "text") {
-    return { values, text: text + early, early: "" };
-  }
-  const into = firstTypedIn(flow.inputs);
-  if (into === null) {
-    return { values, text, early: "" };
-  }
-  const held = values[into.name] ?? startOf(into, flow.source) ?? "";
-  const typed = controlOf(into) === "textarea" ? early : oneLineOf(early);
-  return {
-    text,
-    values: { ...values, [into.name]: held + typed },
-    early: "",
-  };
 }
 
 function valueOf(values: FormValues, { name }: FlowInput): string {

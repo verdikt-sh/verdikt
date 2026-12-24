@@ -1,4 +1,4 @@
-import type { FlowDetail } from "@repo/sdk";
+import type { FlowSummary } from "@repo/sdk";
 import type { ReactNode } from "react";
 
 import { ErrorLine } from "~/components/error-line";
@@ -42,7 +42,7 @@ export function AsksNothing() {
   return <p className="truncate text-note-muted">Asks for nothing.</p>;
 }
 
-export function AsksFor({ flow }: { flow: FlowDetail }) {
+export function AsksFor({ flow }: { flow: FlowSummary }) {
   switch (flow.launchAsk) {
     case "inputs": {
       return (

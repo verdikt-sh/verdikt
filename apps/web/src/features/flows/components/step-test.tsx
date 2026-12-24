@@ -7,7 +7,13 @@ import type {
 } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
 import { FastForward, X } from "lucide-react";
-import { type RefObject, useId, useRef, useState } from "react";
+import {
+  type RefObject,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { ErrorLine } from "~/components/error-line";
 import { FlowScriptsTrustDialog } from "~/components/flow-scripts-trust-dialog";
@@ -300,6 +306,12 @@ export function StepTestPanel({
     { layer: true },
   );
   const review = useRef<HTMLButtonElement>(null);
+  const again = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!needsYou && document.activeElement === document.body) {
+      again.current?.focus();
+    }
+  }, [needsYou]);
   const read = test ?? prepared;
   const given = test === null && !needsYou ? null : read;
   const start = (): void => {
@@ -362,6 +374,7 @@ export function StepTestPanel({
           {!needsYou && (
             <div className="flex justify-end">
               <Button
+                ref={again}
                 size="sm"
                 disabled={read === null && !notPrepared}
                 aria-disabled={starting ? true : undefined}

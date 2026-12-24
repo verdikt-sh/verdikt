@@ -471,13 +471,17 @@ describe("FlowService", () => {
       new ListFlowsQuery({ repoId: bed.repoId }),
     );
 
-    expect(flows.map(({ token, launchAsk }) => ({ token, launchAsk }))).toEqual(
-      [
-        { token: "/bump", launchAsk: "inputs" },
-        { token: "/check", launchAsk: "nothing" },
-        { token: "/ship", launchAsk: "text" },
-      ],
-    );
+    expect(
+      flows.map(({ token, launchAsk, inputs }) => ({
+        token,
+        launchAsk,
+        inputs: inputs.map(({ name }) => name),
+      })),
+    ).toEqual([
+      { token: "/bump", launchAsk: "inputs", inputs: ["part"] },
+      { token: "/check", launchAsk: "nothing", inputs: [] },
+      { token: "/ship", launchAsk: "text", inputs: [] },
+    ]);
   });
 
   it("creates a task from a flow token: records the run, names the task after the argument, and starts the first step, titled by its skill, with its own model", async () => {

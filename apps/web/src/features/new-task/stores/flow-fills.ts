@@ -12,7 +12,7 @@ type FlowFillState = {
   actions: FlowFillActions;
 };
 
-export const NO_FILL: FlowFill = { values: {}, text: "", early: "" };
+export const NO_FILL: FlowFill = { values: {}, text: "" };
 
 const useFlowFillStore = create<FlowFillState>()((set) => ({
   fills: {},

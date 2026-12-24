@@ -1,4 +1,9 @@
-import type { FlowDetail, FlowInput, SuggestAnswer } from "@repo/sdk";
+import type {
+  FlowDetail,
+  FlowInput,
+  FlowSummary,
+  SuggestAnswer,
+} from "@repo/sdk";
 import { Rocket } from "lucide-react";
 
 import {
@@ -43,7 +48,7 @@ function SuggestedInputRow({
 }: {
   id: string;
   repoId: string | null;
-  flow: FlowDetail;
+  flow: Pick<FlowSummary, "name" | "inputs">;
   input: FlowInput;
   value: string;
   error: string | undefined;
@@ -81,7 +86,7 @@ export function FlowFields({
   onChange,
   onEdited,
 }: {
-  flow: FlowDetail;
+  flow: Pick<FlowSummary, "name" | "inputs">;
   repoId: string | null;
   values: FormValues;
   errors: Readonly<Record<string, string | undefined>>;
@@ -157,31 +162,6 @@ export function LaunchTextField({
       />
       <FieldError id={`${id}-error`}>{error}</FieldError>
     </Field>
-  );
-}
-
-export function EarlyField({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <div className="relative">
-      <p role="status" className="text-note-muted">
-        Reading the flow…
-      </p>
-      <div className="sr-only">
-        <Textarea
-          aria-label="First input"
-          value={value}
-          onChange={(event) => {
-            onChange(event.target.value);
-          }}
-        />
-      </div>
-    </div>
   );
 }
 

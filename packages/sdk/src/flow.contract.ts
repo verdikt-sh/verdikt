@@ -82,6 +82,40 @@ export const flowPermissionSchema = z.enum([
   "full-access",
 ]);
 
+export const inputTypeSchema = z.enum([
+  "prompt",
+  "text",
+  "number",
+  "choice",
+  "path",
+  "member",
+  "model",
+  "date",
+  "url",
+  "list",
+  "switch",
+  "file",
+  "branch",
+]);
+
+export const flowInputSchema = z.strictObject({
+  name: z.string(),
+  types: z.array(inputTypeSchema),
+  required: z.boolean(),
+  default: z.string().nullable(),
+  label: z.string().nullable(),
+  description: z.string().nullable(),
+  options: z.array(z.string()),
+  many: z.boolean(),
+  min: z.number().nullable(),
+  max: z.number().nullable(),
+  suggests: z.boolean(),
+  strict: z.boolean(),
+  secret: z.boolean(),
+  items: z.array(listedItemSchema).nullable(),
+  budget: budgetSchema.nullable(),
+});
+
 export const launchAskSchema = z.enum(["inputs", "text", "nothing"]);
 
 export const listFlowsInputSchema = z.object({ repoId: z.uuid() });
@@ -95,6 +129,7 @@ export const flowSummarySchema = z.strictObject({
   repoPath: z.string().nullable(),
   stepCount: z.number().int().nonnegative(),
   launchAsk: launchAskSchema,
+  inputs: z.array(flowInputSchema),
   onCheckout: z.boolean(),
   launchable: z.boolean(),
   problem: z.string().nullable(),
@@ -258,47 +293,12 @@ export const flowDefaultsSchema = z.strictObject({
   permissions: flowPermissionSchema.nullable(),
 });
 
-export const inputTypeSchema = z.enum([
-  "prompt",
-  "text",
-  "number",
-  "choice",
-  "path",
-  "member",
-  "model",
-  "date",
-  "url",
-  "list",
-  "switch",
-  "file",
-  "branch",
-]);
-
-export const flowInputSchema = z.strictObject({
-  name: z.string(),
-  types: z.array(inputTypeSchema),
-  required: z.boolean(),
-  default: z.string().nullable(),
-  label: z.string().nullable(),
-  description: z.string().nullable(),
-  options: z.array(z.string()),
-  many: z.boolean(),
-  min: z.number().nullable(),
-  max: z.number().nullable(),
-  suggests: z.boolean(),
-  strict: z.boolean(),
-  secret: z.boolean(),
-  items: z.array(listedItemSchema).nullable(),
-  budget: budgetSchema.nullable(),
-});
-
 export const flowDetailSchema = flowSummarySchema.extend({
   source: flowSourceSchema.nullable(),
   localChanges: localChangesSchema.nullable(),
   label: z.string(),
   path: z.string(),
   defaults: flowDefaultsSchema,
-  inputs: z.array(flowInputSchema),
   steps: z.array(flowStepSchema),
   problemDetail: flowProblemDetailSchema.nullable(),
 });

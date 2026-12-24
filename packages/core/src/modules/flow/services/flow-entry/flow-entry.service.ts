@@ -13,12 +13,16 @@ import type {
   LocalChangesResponseDto,
 } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import type { FlowEntryResponseDto } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.response.dto";
+import { FlowDetailService } from "@repo/core/modules/flow/services/flow-detail/flow-detail.service";
 
 const ORGANISATION_ID_PREFIX = "organisation::";
 
 @Injectable()
 export class FlowEntryService {
-  public constructor(private readonly asks: LaunchAskDomainService) {}
+  public constructor(
+    private readonly asks: LaunchAskDomainService,
+    private readonly details: FlowDetailService,
+  ) {}
 
   public idOf({ level, repoPath, name }: FlowRef): string {
     return `${level}:${repoPath ?? ""}:${name}`;
@@ -69,6 +73,7 @@ export class FlowEntryService {
       chain: steps.map(stepLabelOf),
       extension: new FlowFileNameVO({ file }).extension() ?? ".yaml",
       launchAsk: this.asks.askOf({ inputs, steps }),
+      inputs: this.details.inputsOf(inputs, steps),
       onCheckout: definition?.onCheckout === true,
       launchable: problem === null,
       problem: problem === null ? null : new FlowProblemVO(problem).summary(),
