@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798028301615,
+  "lastUpdate": 1798140662461,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -67834,6 +67834,630 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 619.6595150000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3350248d353f1de22456f552b6698be770f970c7",
+          "message": "feat(flow): write a flow with Claude, launch it in one panel, and lose no work on the way (#547)\n\n## Summary\n\n**Before**: changing a flow with Claude opened a task among your tasks,\nand its graph was on another page. Launching a flow took you through\nseveral screens. One failed variant stopped the whole run, a retry hid\nthe earlier attempt, and archiving a task lost its uncommitted files.\n**After**: you write a flow with Claude beside its graph, launch it from\none panel, answer it on clear cards, and pick it up where it stopped.\nArchiving keeps your uncommitted files and restoring puts them back.\n\nCloses #474. Replaces #533, #534, #535, #536, #537 and #538.\n\n- **Write a flow with Claude**: the conversation is on the left, the\nflow and what changed on the right. These conversations have their own\nlist at the bottom of the sidebar, out of your tasks and off the board.\nA flow that does not load shows the line at fault and **Fix with\nClaude**. New flow asks first where to save it, and works for a personal\nflow without any repository.\n- **Launch**: one panel to pick a flow, fill in its inputs, approve its\nscripts, type a missing secret and launch, all from the keyboard. A flow\nthat says `task: false` runs in your checkout, with no worktree and no\nbranch.\n- **Know which version runs**: flows are marked New, local changes or\nDeleted locally. **Run from** picks the main branch or your local copy,\nalso in Run again. A local flow runs with its uncommitted scripts, and a\nrun keeps the skills it was launched with, even if you edit them\nmeanwhile. Discard lists each file it touches, and touches no other.\n- **Follow a run**: a question, an approval or a choice is a card over\nthe graph of the run, with the step it waits on in view. It shows the\nfull command, and the sidebar and the documents stay in reach. A failed\nvariant is set aside and you choose among the others. Every attempt\nstays readable. You can **Continue** a Claude step that was interrupted.\nThe log of a script that was cut is kept, a `launch.sh` still running\nafter 10 minutes says so and can be stopped, and quitting the app while\na script runs asks first.\n- **Team**: a teammate's task shows its run and its documents, and you\nstart your own session from it, without a \"Pick up\" step first.\n- **Sessions and archive**: a session that is off shows its last\nconversation without starting Claude. Archived has filters for tasks,\nflow runs, flow conversations and sessions. Restoring a task tells you\nwhen a file was replaced, and how to get the other version back.\n\n## Screenshots\n\nSame fictional data on both sides, at 1280×800. A small script stands in\nfor Claude Code, so its terminal is simpler than the real one.\n\n| State | Before | After |\n| --- | --- | --- |\n| Flows | ![Flows,\nbefore](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/avant-flows.png)\n| ![Flows,\nafter](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/apres-flows.png)\n|\n| The page of a flow | ![The page of a flow,\nbefore](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/avant-flow-page.png)\n| ![The page of a flow,\nafter](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/apres-flow-page.png)\n|\n| New task: pick a flow | ![New task: pick a flow,\nbefore](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/avant-new-task.png)\n| ![New task: pick a flow,\nafter](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/apres-new-task.png)\n|\n| New task: fill it in | ![New task: fill it in,\nbefore](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/avant-new-task-form.png)\n| ![New task: fill it in,\nafter](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/apres-new-task-form.png)\n|\n| A step to approve | ![A step to approve,\nbefore](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/avant-approval.png)\n| ![A step to approve,\nafter](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/apres-approval.png)\n|\n| A question | ![A question,\nbefore](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/avant-question.png)\n| ![A question,\nafter](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/apres-question.png)\n|\n| One of three variants failed | ![One of three variants failed,\nbefore](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/avant-choice.png)\n| ![One of three variants failed,\nafter](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/apres-choice.png)\n|\n| A failed step, tried twice | ![A failed step, tried twice,\nbefore](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/avant-failure.png)\n| ![A failed step, tried twice,\nafter](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/apres-failure.png)\n|\n| Edit with Claude | ![Edit with Claude,\nbefore](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/avant-edit.png)<br>The\ngraph of the change was on another page:<br>![Graph of the change,\nbefore](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/avant-edit-graph.png)\n| ![Edit with Claude,\nafter](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/apres-edit.png)\n|\n| Archive a task with uncommitted work | ![Archive a task with\nuncommitted work,\nbefore](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/avant-archive.png)\n| ![Archive a task with uncommitted work,\nafter](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/apres-archive.png)\n|\n| Archived | ![Archived,\nbefore](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/avant-archived.png)\n| ![Archived,\nafter](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/apres-archived.png)\n|\n| A teammate's task | ![A teammate's task,\nbefore](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/avant-teammate.png)\n| ![A teammate's task,\nafter](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/apres-teammate.png)\n|\n\n<details><summary>Dark theme</summary>\n\n| State | Before | After |\n| --- | --- | --- |\n| Flows | ![Flows, dark,\nbefore](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/avant-flows-dark.png)\n| ![Flows, dark,\nafter](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/apres-flows-dark.png)\n|\n| New task: pick a flow | ![New task: pick a flow, dark,\nbefore](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/avant-new-task-dark.png)\n| ![New task: pick a flow, dark,\nafter](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/apres-new-task-dark.png)\n|\n| One of three variants failed | ![One of three variants failed, dark,\nbefore](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/avant-choice-dark.png)\n| ![One of three variants failed, dark,\nafter](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/apres-choice-dark.png)\n|\n| Edit with Claude | ![Edit with Claude, dark,\nbefore](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/avant-edit-dark.png)\n| ![Edit with Claude, dark,\nafter](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/apres-edit-dark.png)\n|\n| Archived | ![Archived, dark,\nbefore](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/avant-archived-dark.png)\n| ![Archived, dark,\nafter](https://raw.githubusercontent.com/verdikt-sh/verdikt/9bc78ba8a57b7b4a81ae0acbec70b1a98d1e6586/apres-archived-dark.png)\n|\n\n</details>\n\n## File map\n\n> [!IMPORTANT]\n> **Review 16 files, ~4,400 lines, top to bottom.** The first twelve\ndecide what runs, what is kept and what happens to existing data. The\n371 test files and 810 other files are folded below. In all: 1,197\nfiles, +50,873 −13,059.\n\n| | File | Lines | What changed |\n| :-: | --- | --: | --- |\n| `~` |\n**[`core/flow/domain/flow-run/flow-run.aggregate.ts`](https://github.com/verdikt-sh/verdikt/pull/547/files#diff-a3f8d3b97594dd705e3296d9831b450e3ee58def4f454697b9493e802f0a645f)**\n| +371 −88 | The rules of a run: attempts, a variant set aside,\nContinue, Skip, the end |\n| `~` |\n**[`core/flow/domain/services/run-again/run-again.domain-service.ts`](https://github.com/verdikt-sh/verdikt/pull/547/files#diff-337091f3aee876867e5e973e3dd64d2c8f4292ad083b671cdaf45812e1741e99)**\n| +125 −23 | What Run again starts from, and which steps it runs again |\n| `+` |\n**[`core/flow/services/run-skills/run-skills.service.ts`](https://github.com/verdikt-sh/verdikt/pull/547/files#diff-be013b23ccca28ff1db3cebecf214d5b8fca7dbf32436a70a1837691dc60cbd7)**\n| +128 −0 | Keeps the skills of the launch for the whole run |\n| `+` |\n**[`core/flow/services/task-scripts/task-scripts.service.ts`](https://github.com/verdikt-sh/verdikt/pull/547/files#diff-acfb1943a8cb25ab338da99d131a51b026d08f76b0d946770ccae898a664bc7e)**\n| +166 −0 | Brings the uncommitted scripts of a flow into the worktree\nof its task |\n| `+` |\n**[`core/flow/services/flow-local-files/flow-local-files.service.ts`](https://github.com/verdikt-sh/verdikt/pull/547/files#diff-7fecf971b3927403b68d7fde9adbe611ec5f4bbf629896c1ea838d382e78e064)**\n| +275 −0 | The files of a flow that differ from the main branch |\n| `+` |\n**[`core/flow/services/flow-deletion/flow-deletion.service.ts`](https://github.com/verdikt-sh/verdikt/pull/547/files#diff-4569e9394cf8fe754c0c4b1e818047333640dd53d01eba0fedb06fea83e57d9c)**\n| +192 −0 | Deletes a flow nobody committed |\n| `+` |\n**[`core/flow/services/flow-conversations/flow-conversations.service.ts`](https://github.com/verdikt-sh/verdikt/pull/547/files#diff-d131eb0439dae8381850e4e162d93cf8678c3a7251ff1b2308b3c38da3ece302)**\n| +129 −0 | The conversations that write or change a flow |\n| `+` |\n**[`core/worktree/services/worktree-uncommitted/worktree-uncommitted.service.ts`](https://github.com/verdikt-sh/verdikt/pull/547/files#diff-62315e9e6fc139df2feaf0c4c0293d5377063169efcc269773d5098db989589e)**\n| +264 −0 | Keeps the uncommitted files of an archive, and puts them\nback |\n| `~` |\n**[`core/git/adapters/git/git-tree.client.ts`](https://github.com/verdikt-sh/verdikt/pull/547/files#diff-87b562615c0735f47d8d055a99ca3f791549bfc9321ff91c779dfc58874179c0)**\n| +320 −71 | The git commands behind both |\n| `+` |\n**[`core/sync/services/sync-withdrawal/sync-withdrawal.service.ts`](https://github.com/verdikt-sh/verdikt/pull/547/files#diff-bd6311cf6fba61250b611911a4d3620cc5c610d51d60f5be1a564c801eccd8c9)**\n| +157 −0 | Takes back from the server the flow conversations sent as\ntasks |\n| `+` |\n**[`db/sqlite/migrations/0066-attach-attempts-to-their-step.ts`](https://github.com/verdikt-sh/verdikt/pull/547/files#diff-53b4b0b2a527da166654634e39ba542a2929c43bace9b53927454f46a43414e9)**\n| +364 −0 | Existing runs: attempts and variants get their step |\n| `+` |\n**[`db/sqlite/migrations/0068-copy-flow-conversations-and-worktrees.ts`](https://github.com/verdikt-sh/verdikt/pull/547/files#diff-eddd9c4258f686ea72a7d49f670d1d531a88bfcaedc294b03233da520e353961)**\n| +270 −0 | Existing flow-writing tasks become flow conversations |\n| `~` |\n**[`web/features/new-task/components/flow-form.tsx`](https://github.com/verdikt-sh/verdikt/pull/547/files#diff-fbbf65689ed5eead3c3df08918e2b0120a2bf4b808477ab3f28f1b677b5b1184)**\n| +423 −287 | New task: fill, approve and launch in one panel |\n| `+` |\n**[`web/features/flows/components/flow-being-edited.tsx`](https://github.com/verdikt-sh/verdikt/pull/547/files#diff-798f487e126af6e7af705ef460a2c27cd182ae9889945e1856eca5bf0722d831)**\n| +213 −0 | Edit with Claude: the flow beside its conversation |\n| `~` |\n**[`web/features/task-work/components/suspended-step.tsx`](https://github.com/verdikt-sh/verdikt/pull/547/files#diff-49b7bd0c7ec70385d9d5a52f8339e06bf2c6192fcfcb3c3eb9d84194425f1cd0)**\n| +159 −152 | The cards for a question, an approval and a choice |\n| `+` |\n**[`web/features/task-work/components/stopped-step-banner.tsx`](https://github.com/verdikt-sh/verdikt/pull/547/files#diff-e2dc261e6497f1923fea9edf30be64d7b5d9805111df528a00d07e3902200545)**\n| +195 −0 | A step that failed or was cut, and what you can do |\n\n<sub>`+` added · `~` modified · `-` deleted · paths without `apps/`,\n`packages/`, `src/` and, in core, `modules/`</sub>\n\n<details><summary>Tests: 371 files, +22,862 −3,173</summary>\n\n| | Folder | Files | Lines |\n| :-: | --- | --: | --: |\n| `+~-` | `core/flow/` | 58 | +5,132 −742 |\n| `+~` | `desktop/` | 33 | +2,229 −265 |\n| `+~` | `web/lib/` | 30 | +1,054 −131 |\n| `+~` | `core/session/` | 20 | +661 −14 |\n| `+~` | `web/features/task-work/` | 19 | +1,611 −164 |\n| `+~` | `web/hooks/` | 16 | +558 −11 |\n| `~` | `host/` | 16 | +264 −40 |\n| `+~` | `core/task/` | 13 | +423 −68 |\n| `~` | `web/api/` | 11 | +319 −29 |\n| `~` | `core/test-utils/` | 11 | +308 −36 |\n| `~-` | `web/features/new-task/` | 9 | +1,652 −278 |\n| `~` | `web/features/command-menu/` | 8 | +68 −17 |\n| `~` | `web/features/reader/` | 8 | +42 −8 |\n| `+~` | `web/features/sidebar/` | 8 | +720 −48 |\n| `+~` | `web/features/terminal/` | 8 | +551 −15 |\n| `+~` | `core/script/` | 7 | +501 −77 |\n| `~` | `core/team/` | 7 | +52 −26 |\n| `~` | `web/features/task-view/` | 6 | +339 −309 |\n| `+~` | `core/archive/` | 6 | +460 −8 |\n| `~` | Everything else | 77 | +5,918 −887 |\n\n</details>\n\n<details><summary>Rest of the core: 405 files, +10,807 −3,347</summary>\n\n| | Folder | Files | Lines |\n| :-: | --- | --: | --: |\n| `+~-` | `core/flow/` | 155 | +4,207 −1,857 |\n| `+~` | `core/session/` | 32 | +803 −175 |\n| `+~` | `core/script/` | 30 | +676 −223 |\n| `+~-` | `core/task/` | 30 | +590 −338 |\n| `+~` | `core/worktree/` | 17 | +205 −19 |\n| `+~` | `core/skill/` | 16 | +1,525 −92 |\n| `~` | `core/comment/` | 14 | +238 −44 |\n| `+~` | `core/git/` | 13 | +861 −261 |\n| `+~` | `core/archive/` | 12 | +119 −24 |\n| `+~` | `core/pty/` | 11 | +302 −60 |\n| `+~` | `core/repo/` | 11 | +256 −26 |\n| `+~` | `core/libs/` | 9 | +253 −2 |\n| `~` | `core/task-activity/` | 9 | +36 −5 |\n| `~` | `core/team/` | 8 | +44 −40 |\n| `+~` | `core/sync/` | 7 | +245 −3 |\n| `+~` | `core/conversation-upload/` | 6 | +123 −52 |\n| `~` | `core/shareable-document/` | 6 | +73 −4 |\n| `~` | Everything else | 19 | +251 −122 |\n\n</details>\n\n<details><summary>Rest of the screens: 319 files, +12,060\n−5,412</summary>\n\n| | Folder | Files | Lines |\n| :-: | --- | --: | --: |\n| `+~` | `web/lib/` | 59 | +1,758 −454 |\n| `+~-` | `web/features/new-task/` | 43 | +3,016 −1,202 |\n| `+~-` | `web/features/flows/` | 33 | +2,049 −1,619 |\n| `+~-` | `web/components/` | 31 | +789 −219 |\n| `+~` | `web/features/task-work/` | 28 | +1,066 −470 |\n| `+~` | `web/hooks/` | 25 | +918 −73 |\n| `+~` | `web/features/sidebar/` | 18 | +744 −229 |\n| `+~-` | `web/features/task-view/` | 13 | +311 −556 |\n| `+~` | `web/features/terminal/` | 13 | +443 −68 |\n| `~-` | `web/routes/` | 12 | +65 −19 |\n| `+~` | `web/api/` | 11 | +312 −124 |\n| `+~` | `web/features/archived/` | 6 | +288 −82 |\n| `~` | `web/features/settings/` | 5 | +32 −45 |\n| `~` | Everything else | 22 | +269 −252 |\n\n</details>\n\n<details><summary>Host, database, contract, docs and the rest: 86 files,\n+1,393 −506</summary>\n\n| | Folder | Files | Lines |\n| :-: | --- | --: | --: |\n| `+~` | `docs/adr/` | 25 | +278 −5 |\n| `+~-` | `db/` | 21 | +268 −85 |\n| `+~` | `host/` | 21 | +418 −220 |\n| `~` | `sdk/` | 13 | +338 −148 |\n| `~` | Everything else | 6 | +91 −48 |\n\n</details>\n\n## Technical decisions\n\n- **A failed variant does not stop a choice.** The run goes on with the\nvariants that succeeded, and keeps every attempt. With `merge: all` it\nstill stops, because every variant is needed (ADR-0247).\n- **`task: false` runs in the checkout.** For a flow that needs no\nbranch of its own (ADR-0249).\n- **You approve scripts once, for the whole flow.** The question is\nasked where you launch, and covers every script the flow can reach\n(ADR-0250).\n- **A run uses what you saw at launch.** A local flow brings its scripts\ninto the worktree, and skills are kept for the run (ADR-0251, ADR-0252).\n- **The main branch is found without `origin/HEAD`.** New means \"not on\nthe main branch yet\" (ADR-0253, ADR-0254).\n- **An archive keeps uncommitted files in git.** A restore puts them\nback, and keeps the version it replaces (ADR-0255).\n- **A session on a teammate's task prepares your own worktree as it\nlaunches**, with read-only copies of the documents (ADR-0256).\n- **A session shows its conversation however it stopped.** Claude\nwaiting on \"Trust this repository?\" now shows as Needs input (ADR-0257,\nADR-0258).\n- **A flow conversation is not a task.** It is always personal and is\nnever sent to the server (ADR-0259).\n\nSession titles of workflow steps are in ADR-0248. Other open PRs may\ntake the same ADR numbers: the repo's bot renumbers them (ADR-0140).\n\n## Choices to review\n\n- Turning a task off now interrupts its agent step, which you can\ncontinue. Before, the step failed.\n- Continue is not offered for Codex.\n- **Edit with Claude** opens the last conversation of the flow, not a\nnew one.\n- Deleting a flow archives the conversation that wrote it.\n- Disconnecting a repository asks nothing, because it deletes nothing.\n- Discard leaves a file alone, and says so, when git cannot tell what it\nwould change.\n- Clicking a session that is off in a list resumes it.\n- A restore merges your changes with what the branch became. If both\nchanged the same lines, your whole version of that file wins, and the\nscreen says so and gives the command that shows the other version.\nStaged files come back unstaged.\n\n## What the update does to existing data\n\n- **On each device** (SQLite 0066 to 0071). Flow runs are kept, and\ntheir attempts and variants are attached to their step. Dropped: the\n`flow_event` table, which nothing read, and the script runs of steps\ntaken back, which no screen could show.\n- Tasks that wrote or changed a flow become flow conversations, one per\nsession, open or archived as before. Their comments stay with the first\none. They are recognized by the message the app wrote to Claude: a task\nwithout it stays a task. A task that also ran a flow stays a task, with\nits runs, their sessions and its comments.\n- Flow conversations that an earlier version sent to an organization's\nserver are withdrawn from it, with their documents and your own\ncomments. Other people's threads and comments stay there.\n- The app copies its database before it migrates (ADR-0002).\n- **On the server** (Postgres 0029). Columns of `flow_step_start` are\nrenamed. Released apps keep working. While old and new servers run side\nby side, the old one refuses these records and flow figures fail; the\napp sends them again.\n\n## Known limits\n\n**Work that can still be lost**\n- Archiving does not keep the uncommitted files of a flow's *variants*,\nnor git-ignored files such as `.env`. Nothing on screen says so for\nignored files.\n- Discard replaces an untracked file if the main branch has since added\none at the same path. The dialog lists it as `changed`.\n- After the app is killed, up to the last 10 seconds of a session's\nscreen can be missing.\n\n**Data on the server**\n- The withdrawal above does not remove conversation text already\nuploaded: only the server's own storage limits do.\n- If you leave the organization before the withdrawal is sent, those\nconversations stay there.\n\n**Runs**\n- When variants run one after the other, Pause does not hold the next\none if the current one ends by itself.\n- Pause does nothing on the last step of a sub-flow, as before. Pausing\nthe flow above it works.\n- A variant that cannot start says so without the reason.\n- If you skip the judge step, the choice that needs it cannot be made.\n\"Restart from step…\" runs the judge again.\n\n**Screens**\n- The first keys typed within about 0.3 s after Resume can be lost, as\nbefore.\n- The board says Working when a sub-flow waits for you or is paused. The\nsidebar says it needs you.\n- The right-click menu of the sidebar cannot be opened from the\nkeyboard.\n- \"Repositories you trust\" in Settings lists the launch and teardown\nscripts only, not those of flows.\n\n**Other PRs**: #531, #540 and #541 also change flow runs, #525 archive\nand restore, #530 and #542 sync. Each conflicts with this one, as do\n#526, #527, #528, #529, #532 and #539 in fewer places or in tests.\n\n## How it is tested\n\nOn the final version, on macOS:\n\n- `pnpm check`: lint, types and 16,626 unit tests pass.\n- Integration tests: 631 pass, on a real Postgres and SQLite. 31 of 31\nweb end-to-end tests pass.\n- Desktop end-to-end tests: 666 played, 644 pass (two of them only when\nplayed again on a quieter machine), 7 are skipped and 15 fail. The same\n15 fail on `main` on this machine, and none is about flows.\n- The update of existing data was played in the real app, with 17 flow\nruns in every state, a real local server and two accounts: nothing lost,\nno script started again by itself, and killing the app during the update\nleaves the database either untouched or fully updated.\n- The cards were checked at four window sizes, in light and dark, with\naccessibility checks and a very long command.\n\n**Not tested**: this final version with the real Claude Code (earlier\nversions of its parts were), Codex, the packaged app, Linux, Windows, a\nreal Git LFS repository, and flows shared by an organization in the\nrunning app. Response times were barely measured.\n\n## Checklist\n\n- [x] `pnpm check` passes.\n- [x] The docs this change makes wrong are updated.\n\n---\n\nUpdating migrates the local database and the server: see \"What the\nupdate does to existing data\".\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n---------\n\nCo-authored-by: Claude Opus 5.6 <noreply@anthropic.com>",
+          "timestamp": "2026-12-24T20:07:49+01:00",
+          "tree_id": "f1992b055a16f1d737430cf0a6f2aa1804ccd78c",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/3350248d353f1de22456f552b6698be770f970c7"
+        },
+        "date": 1798140660313,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 25489,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 365099,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 845.7,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 525.6,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 11,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 286,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 72,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 785.0999999999767,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 9.91033299999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 2399.18775,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "host lists the flows of 6 repos (one run)",
+            "value": 177.204291,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "host opens a flow, 6 repos (median of 9)",
+            "value": 43.46729100000084,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 747,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 486.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 543,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 65.85562500000015,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 6.35,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.5874160000000188,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 1.271415999999988,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 1.276457999999991,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.36962500000004184,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 13.157125000000008,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.2707500000000209,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 1.030666999999994,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.2509170000000154,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 2.4267090000000167,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 8.107124999999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 1.5925419999999804,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 2.651083999999969,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 2.869957999999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 3.19237499999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 8.437000000000012,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 1.1072079999999573,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.38441599999998743,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 79.83354200000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in generated (one run)",
+            "value": 15.470415999999886,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in words (one run)",
+            "value": 5.173667000000023,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in generated (one run)",
+            "value": 10.320916000000125,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in words (one run)",
+            "value": 3.5485000000001037,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in generated (one run)",
+            "value": 11.16595899999993,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in words (one run)",
+            "value": 7.933875000000171,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in generated (one run)",
+            "value": 4.425375000000031,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in words (one run)",
+            "value": 3.420375000000149,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in generated (one run)",
+            "value": 4.152042000000165,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in words (one run)",
+            "value": 5.110582999999906,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in generated (one run)",
+            "value": 21.88716700000009,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in words (one run)",
+            "value": 6.457042000000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in generated (one run)",
+            "value": 14.420959000000039,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in words (one run)",
+            "value": 2.395040999999992,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in generated (one run)",
+            "value": 6.855834000000186,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in words (one run)",
+            "value": 4.901624999999967,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in generated (one run)",
+            "value": 9.308541999999989,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in words (one run)",
+            "value": 15.660041999999976,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in generated (one run)",
+            "value": 6.126375000000053,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in words (one run)",
+            "value": 7.449124999999867,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of @ (one run)",
+            "value": 101.87766700000009,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of letters (one run)",
+            "value": 93.687208,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of log lines (one run)",
+            "value": 102.87704200000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of nested folders (one run)",
+            "value": 75.69679200000007,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of quoted nested folders (one run)",
+            "value": 112.40166599999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated addresses (one run)",
+            "value": 67.04537500000004,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated apostrophes (one run)",
+            "value": 107.59400000000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated labels (one run)",
+            "value": 84.96275000000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of words that start like the values (one run)",
+            "value": 109.53733299999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 120.89999999990687,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 4,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 74,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 3,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 73,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 328.9000000000233,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 509.30000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 124,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 34.10000000009313,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 56,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 95.80000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 177.19999999995343,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.254060000000009,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 293.580078125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 4.300000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 6.300000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 2.699999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 43.10000000009313,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 1,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 2,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 85,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 436,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 984,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 614.9811920000002,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
