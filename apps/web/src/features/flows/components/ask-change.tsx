@@ -1,14 +1,17 @@
 import type { FlowDetail } from "@repo/sdk";
+import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { Stage } from "~/components/ui/stage";
 import { Textarea } from "~/components/ui/textarea";
 import { AskClaudeButton } from "~/features/flows/components/ask-claude-button";
 import { useStartFlowConversation } from "~/features/flows/hooks/use-start-flow-conversation";
+import { useClose } from "~/hooks/use-close";
 import { useConfirm } from "~/hooks/use-confirm";
 
 export function AskChange({ flow }: { flow: FlowDetail }) {
   const { ready, blocked, start } = useStartFlowConversation(flow.id);
+  const navigate = useNavigate();
   const [request, setRequest] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
   const id = useId();
@@ -19,6 +22,11 @@ export function AskChange({ flow }: { flow: FlowDetail }) {
     }
   };
   useConfirm(ask, true);
+  useClose(() => {
+    if (request === "") {
+      void navigate({ to: "/flows/$flowId", params: { flowId: flow.id } });
+    }
+  });
   useEffect(() => {
     field.current?.focus();
   }, []);

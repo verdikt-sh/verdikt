@@ -1,6 +1,6 @@
 import type { FlowDetail } from "@repo/sdk";
 import { useNavigate } from "@tanstack/react-router";
-import { Ellipsis, SquareArrowOutUpRight, Trash2 } from "lucide-react";
+import { Ellipsis } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { useDeleteFlow } from "~/api/flow.mutations";
@@ -60,19 +60,16 @@ export function FlowMenu({ flow }: { flow: MenuFlow }) {
                 editor.open(flow.id);
               }}
             >
-              <SquareArrowOutUpRight aria-hidden="true" />
               {OPEN_IN_EDITOR}
             </DropdownMenuItem>
           )}
           {flow.deletable && (
             <DropdownMenuItem
-              variant="destructive"
               onSelect={() => {
                 setAsked({ opener: trigger.current });
               }}
             >
-              <Trash2 aria-hidden="true" />
-              Delete
+              Delete this flow…
             </DropdownMenuItem>
           )}
         </DropdownMenuContent>

@@ -1,13 +1,22 @@
 import type { FlowConversation } from "@repo/sdk/task";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown } from "lucide-react";
+import { Archive, ChevronDown } from "lucide-react";
 import { useState } from "react";
 
 import { useTaskList } from "~/api/task.queries";
 import { StatusGlyph } from "~/components/status-glyph";
 import { Button } from "~/components/ui/button";
+import { UploadingSpinner } from "~/components/uploading-spinner";
+import {
+  readConversationsFolded,
+  writeConversationsFolded,
+} from "~/features/sidebar/lib/conversations-folded";
+import { useArchiveFlowConversation } from "~/hooks/use-archive-flow-conversation";
 import { useFlowConversationStatus } from "~/hooks/use-flow-conversation-status";
-import { openSessionAgain } from "~/hooks/use-session-statuses";
+import {
+  openSessionAgain,
+  useSessionsNeed,
+} from "~/hooks/use-session-statuses";
 import { useShownConversationId } from "~/hooks/use-shown-flow-conversation";
 import { formatCount } from "~/lib/number-format";
 import { SESSION_STATUS_LOOK } from "~/lib/session-status";
@@ -26,8 +35,9 @@ function ConversationRow({
 }: ConversationRowProps) {
   const { task, flowId, flowName, request } = conversation;
   const status = useFlowConversationStatus(conversation);
+  const archive = useArchiveFlowConversation();
   return (
-    <li>
+    <li className="group/row relative">
       <Link
         to="/flows/$flowId/edit"
         params={{ flowId }}
@@ -35,25 +45,64 @@ function ConversationRow({
         aria-current={selected ? "page" : undefined}
         title={`/${flowName} ${request}`}
         data-bold={SESSION_STATUS_LOOK[status].title === "bold" || undefined}
-        className="group/row flex h-7 items-center gap-1.5 rounded-md px-1.5 text-row outline-none hover:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-ring/50 aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground"
+        className="group/link flex h-7 items-center gap-1.5 rounded-md px-1.5 group-focus-within/row:pr-7 group-hover/row:pr-7 text-row outline-none group-hover/row:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-ring/50 aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground"
         onClick={onOpen}
       >
         <span className="flex size-4 shrink-0 items-center justify-center">
           <StatusGlyph status={status} />
         </span>
-        <span className="max-w-1/2 shrink-0 truncate font-mono group-data-bold/row:font-semibold">
+        <span className="max-w-1/2 shrink-0 truncate font-mono group-data-bold/link:font-semibold">
           /{flowName}
         </span>
         <span className="min-w-0 truncate text-row-muted">{request}</span>
       </Link>
+      <span className="absolute inset-y-0 right-1 flex items-center opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100">
+        <Button
+          variant="ghost-muted"
+          size="icon-xs"
+          aria-label={`Archive the conversation on /${flowName}`}
+          title="Archive"
+          onClick={() => {
+            archive(conversation);
+          }}
+        >
+          <Archive aria-hidden="true" />
+        </Button>
+      </span>
     </li>
+  );
+}
+
+function FoldedNeed({
+  conversations,
+}: {
+  conversations: readonly FlowConversation[];
+}) {
+  const need = useSessionsNeed(
+    conversations.flatMap(({ task, sessionId }) =>
+      task.sessions.filter(({ id }) => id === sessionId),
+    ),
+  );
+  if (need === null) {
+    return null;
+  }
+  return (
+    <span className="ml-auto flex items-center">
+      {need === "needs-input" ? (
+        <span className="text-detail text-warning">Needs you</span>
+      ) : (
+        <span role="img" aria-label="Claude is working on a flow">
+          <UploadingSpinner className="size-3.5" />
+        </span>
+      )}
+    </span>
   );
 }
 
 export function FlowConversations() {
   const conversations = useTaskList().data?.flowConversations ?? [];
   const shown = useShownConversationId();
-  const [folded, setFolded] = useState(false);
+  const [folded, setFolded] = useState(readConversationsFolded);
   if (conversations.length === 0) {
     return null;
   }
@@ -69,6 +118,7 @@ export function FlowConversations() {
         className="justify-start"
         onClick={() => {
           setFolded(!folded);
+          writeConversationsFolded(!folded);
         }}
       >
         Flow conversations
@@ -80,6 +130,7 @@ export function FlowConversations() {
           data-folded={folded || undefined}
           className="size-3.5 transition-transform duration-100 data-folded:-rotate-90"
         />
+        {folded && <FoldedNeed conversations={conversations} />}
       </Button>
       {!folded && (
         <ul

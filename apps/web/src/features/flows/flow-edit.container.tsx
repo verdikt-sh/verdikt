@@ -1,9 +1,10 @@
 import type { FlowDetail } from "@repo/sdk";
-import { Link, useParams } from "@tanstack/react-router";
+import { Link, Navigate, useParams, useSearch } from "@tanstack/react-router";
 import { Archive, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useFlow } from "~/api/flow.queries";
+import { useTaskList } from "~/api/task.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
@@ -14,6 +15,7 @@ import { FlowBeingEdited } from "~/features/flows/components/flow-being-edited";
 import { FlowsBreadcrumb } from "~/features/flows/components/flows-breadcrumb";
 import { useArchiveFlowConversation } from "~/hooks/use-archive-flow-conversation";
 import {
+  NEW_CONVERSATION,
   useShownConversationId,
   useShownFlowConversation,
 } from "~/hooks/use-shown-flow-conversation";
@@ -26,7 +28,7 @@ function NewConversation({ flowId }: { flowId: string }) {
     <Link
       to="/flows/$flowId/edit"
       params={{ flowId }}
-      search={{}}
+      search={{ conversation: NEW_CONVERSATION }}
       className={buttonVariants({ variant: "ghost", size: "sm" })}
     >
       <Plus aria-hidden="true" data-icon="inline-start" />
@@ -57,6 +59,39 @@ function EditActions({ flow }: { flow: FlowDetail | null }) {
         </Button>
       )}
     </HeaderPortal>
+  );
+}
+
+function FirstOrLast({
+  flowId,
+  children,
+}: {
+  flowId: string;
+  children: ReactNode;
+}) {
+  const asked = useSearch({
+    from: "/_app/flows/$flowId_/edit",
+    select: ({ conversation }) => conversation === NEW_CONVERSATION,
+  });
+  const { data, isPending } = useTaskList();
+  if (asked) {
+    return children;
+  }
+  if (isPending) {
+    return <LoadingIndicator />;
+  }
+  const last = data?.flowConversations.find(
+    (conversation) => conversation.flowId === flowId,
+  );
+  return last === undefined ? (
+    children
+  ) : (
+    <Navigate
+      to="/flows/$flowId/edit"
+      params={{ flowId }}
+      search={{ conversation: last.task.id }}
+      replace
+    />
   );
 }
 
@@ -117,7 +152,7 @@ export function FlowEditContainer({
           through={
             name === null
               ? null
-              : { name, flowId: flow === null ? null : flowId }
+              : { name, flowId: shown?.written === false ? null : flowId }
           }
           here={EDIT_WITH_CLAUDE}
         />
@@ -126,7 +161,9 @@ export function FlowEditContainer({
       <div className="flex min-h-0 min-w-0 flex-1 flex-col @2xl:flex-row">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col @2xl:flex-3">
           {conversationId === null ? (
-            <FirstRequest flow={flow} loading={loading} failed={failed} />
+            <FirstOrLast flowId={flowId}>
+              <FirstRequest flow={flow} loading={loading} failed={failed} />
+            </FirstOrLast>
           ) : (
             conversation
           )}

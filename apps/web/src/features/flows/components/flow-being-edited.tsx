@@ -125,7 +125,7 @@ function Problem({
           stepsShown={stepsShown}
           fix={
             working || flow.level === "organisation" ? null : (
-              <FixWithClaude flowId={flow.id} problem={problem} />
+              <FixWithClaude flowId={flow.id} />
             )
           }
         />
@@ -197,12 +197,16 @@ export function FlowBeingEdited({
       aria-label="Flow"
       className="flex min-h-0 flex-1 flex-col border-t @2xl:flex-2 @2xl:min-w-72 @2xl:border-t-0 @2xl:border-l"
     >
-      <Bar
-        working={working}
-        purpose={conversation?.purpose ?? null}
-        line={flow === null || problem !== null ? null : (shown?.line ?? null)}
-        flowId={flow === null ? null : flowId}
-      />
+      {(working || loading || flow !== null) && (
+        <Bar
+          working={working}
+          purpose={conversation?.purpose ?? null}
+          line={
+            flow === null || problem !== null ? null : (shown?.line ?? null)
+          }
+          flowId={flow === null ? null : flowId}
+        />
+      )}
       {body()}
     </section>
   );

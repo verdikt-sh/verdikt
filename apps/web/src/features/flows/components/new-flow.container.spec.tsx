@@ -504,6 +504,25 @@ it("asks where the flow is saved first, and its repository only when it is saved
   ).not.toBeInTheDocument();
 });
 
+it("adds a repository from the end of the list, and saves the flow in it", async () => {
+  const user = userEvent.setup();
+  host.addRepo.mockResolvedValue(WIDGET);
+  renderAt("/flows/new");
+
+  await user.click(await screen.findByRole("combobox", { name: "Repository" }));
+  expect(
+    (await screen.findAllByRole("option")).map((option) => option.textContent),
+  ).toEqual(["platform", "Add repository…"]);
+  host.repos.mockResolvedValue({ repos: [PLATFORM, WIDGET] });
+  await user.click(screen.getByRole("option", { name: "Add repository…" }));
+
+  await vi.waitFor(() => {
+    expect(
+      screen.getByRole("combobox", { name: "Repository" }),
+    ).toHaveTextContent("widget");
+  });
+});
+
 it("opens on the repository it was asked for", async () => {
   host.repos.mockResolvedValue({ repos: [PLATFORM, WIDGET] });
   renderAt(`/flows/new?repo=${WIDGET.id}`);

@@ -618,7 +618,7 @@ it("shows a step's args under its skill, as written in the file", async () => {
 
   const steps = await screen.findByRole("list", { name: "Steps" });
   expect(steps).toHaveTextContent(
-    "1/researchcreate-research $ARGUMENTSMap how the code works today.",
+    /^1\/researchMap how the code works today\..*Sessioncreate-research \$ARGUMENTS/u,
   );
 });
 
@@ -1082,7 +1082,9 @@ it("deletes a flow once it is confirmed, and goes back to the flows", async () =
   const view = renderAt(detailOf(SHIP_ID));
 
   await user.click(await screen.findByRole("button", { name: "More actions" }));
-  await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Delete this flow…" }),
+  );
   const dialog = await screen.findByRole("dialog", { name: "Delete /ship?" });
   expect(dialog).toHaveTextContent(
     "Its file and the scripts only it runs are deleted. The conversation that wrote it is archived. This can't be undone.",

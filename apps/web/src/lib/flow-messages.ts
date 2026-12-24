@@ -56,7 +56,7 @@ export const FLOW_MESSAGES = {
   },
   "FLOW_CONVERSATION.ARCHIVED": {
     text: "Conversation archived",
-    detail: "{flow} · {request}",
+    detail: "{flow} · {request} · find it in Archived",
     action: "Undo",
   },
   "FLOW_CONVERSATION.NOT_ARCHIVED": {

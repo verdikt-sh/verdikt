@@ -484,6 +484,57 @@ it("asks only what should change while there is no conversation", async () => {
   ).not.toBeInTheDocument();
 });
 
+it("opens the last conversation of the flow again", async () => {
+  host.tasks.mockResolvedValue({
+    tasks: [],
+    flowConversations: [
+      conversationOf({
+        flowId: FLOW_OF_PERSONAL,
+        task: { ...conversationOf().task, id: SESSION_ID },
+      }),
+      conversationOf(),
+    ],
+  });
+  const view = renderAt(editOf(SHIP_ID));
+
+  expect(await screen.findByText("Conversation")).toBeVisible();
+  expect(view.search()).toEqual({ conversation: TASK_ID });
+});
+
+it("asks for another change from New conversation, beside the last one", async () => {
+  host.tasks.mockResolvedValue({
+    tasks: [],
+    flowConversations: [conversationOf()],
+  });
+  renderAt(conversationAt(SHIP_ID));
+
+  await userEvent.click(
+    await screen.findByRole("link", { name: "New conversation" }),
+  );
+
+  expect(
+    await screen.findByRole("textbox", {
+      name: "What should change in /ship?",
+    }),
+  ).toHaveFocus();
+  expect(screen.queryByText("Conversation")).not.toBeInTheDocument();
+});
+
+it("goes back to the flow on Escape, unless something is typed", async () => {
+  const view = renderAt(editOf(SHIP_ID));
+  const field = await screen.findByRole("textbox");
+
+  await userEvent.type(field, "Add");
+  await userEvent.keyboard("{Escape}");
+  expect(view.pathname()).toBe(editOf(SHIP_ID));
+
+  await userEvent.clear(field);
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(() => {
+    expect(view.pathname()).toBe(detailOf(SHIP_ID));
+  });
+});
+
 it("says where a Personal flow is edited", async () => {
   host.get.mockResolvedValue({
     ...SHIP,
@@ -578,7 +629,7 @@ it("shows what the conversation changed, each step marked, the rest dimmed", asy
   );
   expect(
     screen.getByRole("link", { name: "New conversation" }),
-  ).toHaveAttribute("href", editOf(SHIP_ID));
+  ).toHaveAttribute("href", `${editOf(SHIP_ID)}?conversation=new`);
   expect(screen.getByRole("button", { name: "Archive" })).toBeVisible();
 });
 
@@ -665,6 +716,7 @@ it("says Claude is writing a flow that is not there yet, and offers no other con
   expect(
     screen.queryByRole("link", { name: "Open the flow" }),
   ).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "ship" })).not.toBeInTheDocument();
 });
 
 it("says Claude is changing the flow while it works", async () => {
@@ -690,6 +742,10 @@ it("still opens the conversation of a flow that is gone, and says so", async () 
   expect(
     await screen.findByText("This flow is no longer there."),
   ).toBeVisible();
+  expect(screen.queryByLabelText("What changed")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("link", { name: "ship" }));
+  await screen.findByRole("main", { name: "Flow" });
+  expect(screen.getByText("This flow is no longer there.")).toBeVisible();
 });
 
 it("frames the error of the flow with its line, and asks Claude to fix it in a new conversation", async () => {
@@ -714,12 +770,37 @@ it("frames the error of the flow with its line, and asks Claude to fix it in a n
     expect(host.changeFlow).toHaveBeenCalledWith(
       expect.objectContaining({
         flowId: SHIP_ID,
-        request:
-          "Fix this error: Unknown key `skil`.\nIt is in .verdikt/flows/ship.yaml, line 4.",
+        request: "Fix this flow so that Verdikt accepts it. Keep what it does.",
       }),
     );
   });
 });
+
+it.each([
+  { where: "both versions", problemDetail: BROKEN },
+  { where: "the local version only", problemDetail: null },
+])(
+  "frames once the error of a flow not pushed, in $where",
+  async ({ problemDetail }) => {
+    host.get.mockResolvedValue({
+      ...SHIP,
+      problemDetail,
+      localChanges: {
+        files: SHIP.localChanges?.files ?? [],
+        stepCount: 0,
+        problem: BROKEN.reason,
+        problemDetail: BROKEN,
+      },
+    });
+    renderAt(detailOf(SHIP_ID));
+
+    await screen.findByRole("region", { name: "Local changes" });
+    expect(screen.getAllByRole("region", { name: "Problem" })).toHaveLength(1);
+    expect(
+      screen.getAllByRole("button", { name: "Fix with Claude" }),
+    ).toHaveLength(1);
+  },
+);
 
 const UNREADABLE: FlowDetail = {
   ...SHIP,

@@ -16,11 +16,15 @@ import {
   Select,
   SelectContent,
   SelectItem,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
+import { useConnectRepo } from "~/hooks/use-connect-repo";
 import { MESSAGES } from "~/lib/messages";
 import type { NewFlowNameProblem } from "~/lib/new-flow-name";
+
+const ADD_REPOSITORY = "add-repository";
 
 export type StartFrom = "empty" | "copy";
 
@@ -81,7 +85,7 @@ export function PlaceField({
             }}
           >
             {place.label}
-            <span className="ml-1.5 hidden text-detail-muted @sm:inline">
+            <span className="ml-1.5 hidden text-detail-muted @xs:inline">
               {place.folder}
             </span>
           </SegmentedControlItem>
@@ -100,9 +104,21 @@ export function RepositoryField({
   repo: Repo;
   onRepo: (id: string) => void;
 }) {
+  const connect = useConnectRepo(({ id }) => {
+    onRepo(id);
+  });
   return (
     <Row label="Repository" labelId={useId()}>
-      <Select value={repo.id} onValueChange={onRepo}>
+      <Select
+        value={repo.id}
+        onValueChange={(value) => {
+          if (value === ADD_REPOSITORY) {
+            connect();
+          } else {
+            onRepo(value);
+          }
+        }}
+      >
         <SelectTrigger aria-label="Repository" size="sm">
           <SelectValue />
         </SelectTrigger>
@@ -112,6 +128,8 @@ export function RepositoryField({
               {name}
             </SelectItem>
           ))}
+          <SelectSeparator />
+          <SelectItem value={ADD_REPOSITORY}>Add repository…</SelectItem>
         </SelectContent>
       </Select>
     </Row>

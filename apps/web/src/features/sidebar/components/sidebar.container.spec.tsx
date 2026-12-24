@@ -23,6 +23,10 @@ import { settleWithoutAct } from "~/__tests__/settle-without-act";
 import type { SessionRename } from "~/api/session-title.mutations";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
+import {
+  readConversationsFolded,
+  writeConversationsFolded,
+} from "~/features/sidebar/lib/conversations-folded";
 import { SidebarContainer } from "~/features/sidebar/sidebar.container";
 import {
   type RowMenuPoint,
@@ -50,6 +54,7 @@ const host = vi.hoisted(() => ({
   renameTask: vi.fn<(input: unknown) => Promise<null>>(),
   turnTask: vi.fn<(input: unknown) => Promise<null>>(),
   pinTask: vi.fn<(input: unknown) => Promise<null>>(),
+  archive: vi.fn<(input: unknown) => Promise<null>>(),
   markUnread: vi.fn<(input: unknown) => Promise<null>>(),
   worktreePresence: vi.fn<(input: unknown) => Promise<unknown>>(),
   listUnread: vi.fn<() => Promise<unknown>>(),
@@ -78,6 +83,7 @@ vi.mock("~/lib/host", async () => {
       create: answer(host.move),
       rename: answer(host.renameTask),
       turn: answer(host.turnTask),
+      archive: answer(host.archive),
       pin: answer(host.pinTask),
       unpin: answer(host.pinTask),
       worktreePresence: answer(host.worktreePresence),
@@ -306,6 +312,8 @@ beforeEach(() => {
   host.listUnread.mockReset();
   host.listUnread.mockResolvedValue({ threads: [] });
   host.markAllRead.mockReset();
+  localStorage.clear();
+  host.archive.mockReset();
   host.renameTask.mockReset();
   host.turnTask.mockReset();
   host.list.mockReset();
@@ -1688,6 +1696,66 @@ it("lists the flow conversations in their own section, out of the tasks, and fol
   fireEvent.click(header);
   expect(header).toHaveAttribute("aria-expanded", "false");
   expect(within(section).queryByRole("link")).not.toBeInTheDocument();
+});
+
+it("keeps the flow conversations folded once the window reloads", async () => {
+  host.list.mockResolvedValue({
+    tasks: [],
+    flowConversations: [conversation()],
+  });
+  writeConversationsFolded(true);
+  renderSidebar();
+
+  const header = await screen.findByRole("button", {
+    name: /^Flow conversations/u,
+  });
+  expect(header).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(header);
+  expect(header).toHaveAttribute("aria-expanded", "true");
+  expect(readConversationsFolded()).toBe(false);
+});
+
+it.each([
+  { status: "needs-input", shown: "Needs you" },
+  { status: "working", shown: "Claude is working on a flow" },
+])(
+  "says a folded conversation is $status, and only while it is folded",
+  async ({ status, shown }) => {
+    host.list.mockResolvedValue({
+      tasks: [],
+      flowConversations: [conversation(status)],
+    });
+    renderSidebar();
+    const header = await screen.findByRole("button", {
+      name: /^Flow conversations/u,
+    });
+    expect(header).not.toHaveAccessibleName(new RegExp(shown, "u"));
+
+    fireEvent.click(header);
+    expect(header).toHaveAccessibleName(new RegExp(shown, "u"));
+  },
+);
+
+it("archives a conversation from its row, and says where it went", async () => {
+  host.list.mockResolvedValue({
+    tasks: [],
+    flowConversations: [conversation()],
+  });
+  host.archive.mockResolvedValue(null);
+  renderSidebar();
+
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Archive the conversation on /ship",
+    }),
+  );
+
+  await vi.waitFor(() => {
+    expect(host.archive).toHaveBeenCalledWith({ taskId: TALK });
+  });
+  expect(
+    await screen.findByText("/ship · add a judge step · find it in Archived"),
+  ).toBeInTheDocument();
 });
 
 it("shows no section without a flow conversation", async () => {

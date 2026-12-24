@@ -11,12 +11,10 @@ import {
   SegmentedControl,
   SegmentedControlItem,
 } from "~/components/ui/segmented-control";
-import { FixWithClaude } from "~/features/flows/components/fix-with-claude";
 import {
   BaseComparison,
   FlowChangesState,
 } from "~/features/flows/components/flow-changes";
-import { FlowProblem } from "~/features/flows/components/flow-problem";
 import { baseRefLabel } from "~/lib/flow-change";
 import { hasLocalCopy } from "~/lib/flow-launch-from";
 import { stepCountOf } from "~/lib/flow-node";
@@ -211,17 +209,6 @@ export function LocalChangesCard({ flow }: { flow: FlowDetail }) {
           )}
         </div>
       </Card>
-      {changes.problemDetail !== null && (
-        <div className="mt-4">
-          <FlowProblem
-            problem={changes.problemDetail}
-            stepsShown={changes.stepCount > 0}
-            fix={
-              <FixWithClaude flowId={flow.id} problem={changes.problemDetail} />
-            }
-          />
-        </div>
-      )}
     </PageSection>
   );
 }

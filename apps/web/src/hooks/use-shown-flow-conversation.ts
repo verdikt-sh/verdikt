@@ -3,10 +3,15 @@ import { useParams, useSearch } from "@tanstack/react-router";
 
 import { useKnownConversationSession, useTaskList } from "~/api/task.queries";
 
+export const NEW_CONVERSATION = "new";
+
 export function useShownConversationId(): string | null {
   return useSearch({
     strict: false,
-    select: (search) => search.conversation ?? null,
+    select: ({ conversation }) =>
+      conversation === undefined || conversation === NEW_CONVERSATION
+        ? null
+        : conversation,
   });
 }
 

@@ -1,4 +1,5 @@
 import type { FlowConversation } from "@repo/sdk/task";
+import { taskTitleOf } from "@repo/sdk/task-title";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 
 import { useArchiveSettled, useArchiveTask } from "~/api/task.mutations";
@@ -32,7 +33,7 @@ export function useArchiveFlowConversation(): (
 
   const archive = (conversation: FlowConversation): void => {
     const { task, flowId, flowName, request } = conversation;
-    const values = { flow: `/${flowName}`, request };
+    const values = { flow: `/${flowName}`, request: taskTitleOf(request) };
     leaveIfShown(task.id, flowId);
     const archived = archiveTask.mutateAsync({ taskId: task.id });
     const dismiss = notifyUndoable("FLOW_CONVERSATION.ARCHIVED", {

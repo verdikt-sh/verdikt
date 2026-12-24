@@ -45,22 +45,18 @@ export function StepCard({
 }: StepCardProps) {
   return (
     <Card size="snippet">
-      <div className="grid min-h-10 grid-cols-[1.25rem_minmax(0,12rem)_minmax(0,1fr)_auto] items-center gap-2 py-1.5 pr-1 pl-3 text-item">
+      <div className="grid h-10 grid-cols-[1.25rem_minmax(0,12rem)_minmax(0,1fr)_auto] items-center gap-2 pr-1 pl-3 text-item">
         <span className="text-note-muted tabular-nums">{index + 1}</span>
-        <div className="flex min-w-0 flex-col font-mono">
-          <span className="truncate">{flowStepNameOf(step)}</span>
-          {step.args === null ? null : (
-            <LongText className="text-note-muted">{step.args}</LongText>
-          )}
-        </div>
-        <LongText
+        <span className="truncate font-mono">{flowStepNameOf(step)}</span>
+        <span
+          title={noteOf(step)}
           className={cn(
-            "text-note-muted",
+            "truncate text-note-muted",
             step.problem !== null && "text-destructive",
           )}
         >
           {noteOf(step)}
-        </LongText>
+        </span>
         <span className="flex items-center gap-1.5 px-2 text-note-muted">
           {step.kind === "skill" && (
             <>
@@ -74,6 +70,11 @@ export function StepCard({
           )}
         </span>
       </div>
+      {step.args !== null && (
+        <div className="pr-3 pb-2.5 pl-10">
+          <LongText className="font-mono text-note-muted">{step.args}</LongText>
+        </div>
+      )}
     </Card>
   );
 }

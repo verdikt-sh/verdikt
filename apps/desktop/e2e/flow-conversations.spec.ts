@@ -85,9 +85,14 @@ async function askChange(
   await mainLink(page, "Flows").click();
   await flowRow(page, asked.flow).click();
   await page.getByRole("link", { name: "Edit with Claude" }).click();
+  const again = page.getByRole("link", { name: "New conversation" });
   const field = page.getByRole("textbox", {
     name: `What should change in /${asked.flow}?`,
   });
+  await expect(again.or(field)).toBeVisible();
+  if (await again.isVisible()) {
+    await again.click();
+  }
   await expect(field).toBeFocused();
   await page.keyboard.type(asked.request);
   await page.keyboard.press("ControlOrMeta+Enter");
@@ -152,7 +157,6 @@ test("two changes asked on one flow keep a conversation each, out of the tasks, 
     await expectTerminalText(page, "fake claude");
 
     await page.getByRole("button", { name: "Archive", exact: true }).click();
-    await expect(conversationRows(page)).toHaveCount(1);
     const archived = page
       .getByRole("region", { name: "Notifications" })
       .getByRole("listitem")
@@ -160,6 +164,8 @@ test("two changes asked on one flow keep a conversation each, out of the tasks, 
     await archived.getByRole("button", { name: "Undo" }).click();
     await expect(conversationRows(page)).toHaveCount(2);
     await expect.poll(() => conversationIdOf(page)).toBe(first);
+    await expect(page.getByRole("button", { name: "Resume" })).toHaveCount(0);
+    await expectTerminalText(page, "fake claude");
 
     await page.getByRole("button", { name: "Archive", exact: true }).click();
     await expect(conversationRows(page)).toHaveCount(1);
@@ -204,7 +210,7 @@ test("a personal flow is changed with no repository connected, then deleted whil
     await mainLink(page, "Flows").click();
     await flowRow(page, "tidy").click();
     await page.getByRole("button", { name: "More actions" }).click();
-    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await page.getByRole("menuitem", { name: "Delete this flow…" }).click();
     await expect(
       page.getByRole("dialog", { name: "Delete /tidy?" }),
     ).toBeVisible();

@@ -1,13 +1,12 @@
-import type { FlowProblemDetail } from "@repo/sdk";
 import { Sparkles } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { useStartFlowConversation } from "~/features/flows/hooks/use-start-flow-conversation";
-import { fixRequestOf } from "~/lib/flow-fix";
 
-type FixWithClaudeProps = { flowId: string; problem: FlowProblemDetail };
+const FIX_REQUEST =
+  "Fix this flow so that Verdikt accepts it. Keep what it does.";
 
-export function FixWithClaude({ flowId, problem }: FixWithClaudeProps) {
+export function FixWithClaude({ flowId }: { flowId: string }) {
   const { ready, blocked, start } = useStartFlowConversation(flowId);
   return (
     <Button
@@ -15,7 +14,7 @@ export function FixWithClaude({ flowId, problem }: FixWithClaudeProps) {
       disabled={!ready}
       title={blocked ?? undefined}
       onClick={() => {
-        start(fixRequestOf(problem));
+        start(FIX_REQUEST);
       }}
     >
       <Sparkles aria-hidden="true" data-icon="inline-start" />
