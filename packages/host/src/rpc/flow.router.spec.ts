@@ -142,7 +142,8 @@ describe("the flow routes", () => {
           repoPath: null,
           stepCount: 1,
           launchable: false,
-          problem: "Step 1 calls /deploy, a skill this repo does not have.",
+          problem:
+            "Line 2: step 1 calls /deploy, a skill this repo does not have.",
           local: null,
         },
       ],
