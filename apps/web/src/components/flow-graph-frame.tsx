@@ -19,6 +19,7 @@ type FlowGraphFrameProps = {
   focusOnShow: boolean;
   layout?: FlowGraphLayout;
   besideList?: boolean;
+  readable?: number;
   children: ReactNode;
 };
 
@@ -26,10 +27,10 @@ const LARGEST_FIT = 1;
 
 const READABLE = 0.85;
 
-function openingOf({ nodes }: FlowGraph) {
+function openingOf({ nodes }: FlowGraph, readable: number) {
   const [first] = nodes;
   return {
-    readable: READABLE,
+    readable,
     start:
       first === undefined
         ? { x: 0, y: 0 }
@@ -67,6 +68,7 @@ export function FlowGraphFrame({
   focusOnShow,
   layout = "framed",
   besideList = false,
+  readable = READABLE,
   children,
 }: FlowGraphFrameProps) {
   const filled = layout === "filled";
@@ -80,7 +82,7 @@ export function FlowGraphFrame({
       enabled: true,
       wheel: filled ? "pans" : "zooms-with-a-modifier",
       largestFit: LARGEST_FIT,
-      opensAt: filled ? openingOf(graph) : undefined,
+      opensAt: filled ? openingOf(graph, readable) : undefined,
       fitMargin: filled ? "shrinks" : "fixed",
       besideList,
     },

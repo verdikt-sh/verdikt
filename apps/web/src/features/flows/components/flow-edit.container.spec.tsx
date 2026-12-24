@@ -322,6 +322,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -651,6 +652,27 @@ it("shows what the conversation changed, each step marked, the rest dimmed", asy
     screen.getByRole("link", { name: "New conversation" }),
   ).toHaveAttribute("href", `${editOf(SHIP_ID)}?conversation=new`);
   expect(screen.getByRole("button", { name: "Archive" })).toBeVisible();
+});
+
+it("shows the whole graph, down to half its size, rather than its first steps alone", async () => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(620);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(280);
+  host.changes.mockResolvedValue({ ...CHANGES, sinceRequest: LAST });
+  host.tasks.mockResolvedValue({
+    tasks: [],
+    flowConversations: [conversationOf()],
+  });
+  renderAt(conversationAt(SHIP_ID));
+
+  await vi.waitFor(() => {
+    expect(nodeOf("implement")).toBeInTheDocument();
+  });
+  const shown = Number.parseInt(
+    screen.getByRole("group", { name: "Zoom" }).textContent,
+    10,
+  );
+  expect(shown).toBeGreaterThanOrEqual(50);
+  expect(shown).toBeLessThan(85);
 });
 
 it("names a script by its step id, and leaves the change to its badge", async () => {

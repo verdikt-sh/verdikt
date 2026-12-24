@@ -23,6 +23,8 @@ import {
 import { flowGraph } from "~/lib/flow-graph";
 import { stepNameOf, STEP_KINDS } from "~/lib/flow-step";
 
+const SMALLEST_READ = 0.5;
+
 const LINK_CHANGED = "link changed";
 
 function ChangeBadge({
@@ -231,7 +233,12 @@ export function FlowChangeGraph({
   const picked = steps.find((step) => step.id === pickedId) ?? null;
   const compared = hasChange(comparison);
   const canvas = (
-    <FlowGraphFrame graph={graph} focusOnShow={false} layout={layout}>
+    <FlowGraphFrame
+      graph={graph}
+      focusOnShow={false}
+      layout={layout}
+      readable={SMALLEST_READ}
+    >
       {graph.nodes.map((box, index) => {
         const step = steps[index];
         return step === undefined ? null : (
