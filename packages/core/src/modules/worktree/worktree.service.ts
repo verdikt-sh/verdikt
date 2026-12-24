@@ -169,11 +169,7 @@ export type {
   WorktreeFileTarget,
   WorktreeProbeRequest,
 } from "@repo/core/modules/worktree/services/worktree-file/worktree-file.service";
-export type {
-  RepoPlace,
-  WorktreePlace,
-  WorktreeSettled,
-} from "@repo/core/modules/worktree/domain/worktree/worktree.types";
+export type { RepoPlace, WorktreePlace, WorktreeSettled };
 
 @Injectable()
 export class WorktreeService implements OnApplicationBootstrap {
