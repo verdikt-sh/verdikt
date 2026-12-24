@@ -1,5 +1,5 @@
 import type { FlowDetail, FlowStep } from "@repo/sdk";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, X } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 
 import { useClaudeModels } from "~/api/claude-code.queries";
@@ -36,12 +36,10 @@ type FlowStepsProps = {
   besideList?: boolean;
 };
 
-type Side = "top" | "bottom";
-
 type StepProps = { step: FlowStep; defaults: FlowDetail["defaults"] };
 
 function summaryOf(step: FlowStep): string | null {
-  const text = stepSubjectOf(step);
+  const text = step.kind === "skill" ? step.args : stepSubjectOf(step);
   return text === null ? null : withShownReferences(text);
 }
 
@@ -69,7 +67,7 @@ function StepDetail({ step, defaults, id }: StepProps & { id: string }) {
   const does = doesOf(step);
   const routes = routesOf(step);
   return (
-    <dl id={id} className="flex flex-col gap-1 pt-1 pr-3 pb-3 pl-9.5">
+    <dl id={id} className="flex flex-col gap-1">
       {does !== null && (
         <Detail label={DOES[step.kind]}>
           <span className={step.kind === "script" ? "font-mono" : undefined}>
@@ -134,7 +132,11 @@ function StepRow({
           className="size-3.5 shrink-0 text-muted-foreground group-aria-expanded/button:rotate-90"
         />
       </Button>
-      {open && <StepDetail id={id} step={step} defaults={defaults} />}
+      {open && (
+        <div className="pt-1 pr-3 pb-3 pl-9.5">
+          <StepDetail id={id} step={step} defaults={defaults} />
+        </div>
+      )}
     </li>
   );
 }
@@ -160,15 +162,6 @@ function StepsList({ flow }: Pick<FlowStepsProps, "flow">) {
   );
 }
 
-function freeSideOf(box: HTMLElement, area: HTMLElement | null): Side {
-  const shown = area?.getBoundingClientRect();
-  if (shown === undefined) {
-    return "bottom";
-  }
-  const { top, bottom } = box.getBoundingClientRect();
-  return (top + bottom) / 2 > shown.top + shown.height / 2 ? "top" : "bottom";
-}
-
 function StepBox({
   step,
   picked,
@@ -176,7 +169,7 @@ function StepBox({
 }: {
   step: FlowStep;
   picked: boolean;
-  onPick: (box: HTMLElement) => void;
+  onPick: () => void;
 }) {
   return (
     <Button
@@ -184,9 +177,7 @@ function StepBox({
       size="graph-node"
       data-step={step.id}
       aria-pressed={picked}
-      onClick={(event) => {
-        onPick(event.currentTarget);
-      }}
+      onClick={onPick}
     >
       <span className="min-w-0 truncate font-mono text-item">
         {stepNameOf(step)}
@@ -204,8 +195,14 @@ function StepsGraph({
 }: Pick<FlowStepsProps, "flow"> & { besideList: boolean }) {
   const id = useId();
   const area = useRef<HTMLDivElement>(null);
-  const [opened, setOpened] = useState<{ id: string; side: Side } | null>(null);
-  const picked = steps.find((step) => step.id === opened?.id) ?? null;
+  const [openId, setOpenId] = useState<string | null>(null);
+  const picked = steps.find((step) => step.id === openId) ?? null;
+  const close = (): void => {
+    area.current
+      ?.querySelector<HTMLElement>("[data-step][aria-pressed=true]")
+      ?.focus();
+    setOpenId(null);
+  };
   const graph = flowGraph(
     steps.map(({ id: stepId, next }) => ({
       id: stepId,
@@ -213,7 +210,10 @@ function StepsGraph({
     })),
   );
   return (
-    <div ref={area} className="relative h-full">
+    <div
+      ref={area}
+      className="flex h-full min-h-0 flex-col @xl/launch:flex-row"
+    >
       <FlowGraphFrame
         graph={graph}
         focusOnShow={false}
@@ -227,15 +227,8 @@ function StepsGraph({
               <StepBox
                 step={step}
                 picked={step === picked}
-                onPick={(shownBox) => {
-                  setOpened(
-                    step === picked
-                      ? null
-                      : {
-                          id: step.id,
-                          side: freeSideOf(shownBox, area.current),
-                        },
-                  );
+                onPick={() => {
+                  setOpenId(step === picked ? null : step.id);
                 }}
               />
             </PlacedBox>
@@ -245,12 +238,24 @@ function StepsGraph({
       {picked !== null && (
         <section
           aria-label={`Step ${stepNameOf(picked)}`}
-          data-side={opened?.side}
-          className="absolute inset-x-0 z-20 max-h-2/5 overflow-y-auto bg-card data-[side=bottom]:bottom-0 data-[side=bottom]:border-t data-[side=top]:top-0 data-[side=top]:border-b"
+          className="flex max-h-2/5 shrink-0 flex-col gap-3 overflow-y-auto border-t py-3 pr-2 pl-3 @xl/launch:max-h-none @xl/launch:w-2/5 @xl/launch:border-t-0 @xl/launch:border-l"
         >
-          <p className="truncate pt-3 pl-9.5 font-mono text-item">
-            {stepNameOf(picked)}
-          </p>
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <p className="font-mono text-item wrap-anywhere">
+                {stepNameOf(picked)}
+              </p>
+              <p className="text-note-muted">{STEP_KINDS[picked.kind]}</p>
+            </div>
+            <Button
+              variant="ghost-muted"
+              size="icon-xs"
+              aria-label="Close the step"
+              onClick={close}
+            >
+              <X aria-hidden="true" />
+            </Button>
+          </div>
           <StepDetail id={id} step={picked} defaults={defaults} />
         </section>
       )}

@@ -4,7 +4,6 @@ import { SquareArrowOutUpRight } from "lucide-react";
 
 import { PageHeader } from "~/components/app-shell/page";
 import { LocalCopyBadge } from "~/components/local-copy-badge";
-import { RunsWhere } from "~/components/runs-where";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { useOpenFlowInEditor } from "~/features/flows/hooks/use-open-flow-in-editor";
 
@@ -39,8 +38,8 @@ export function FlowHeading({ flow }: { flow: FlowDetail }) {
         )}
         <p className="font-mono text-note-muted">
           {flow.label} · {flow.path}
+          {flow.onCheckout && " · runs in your checkout"}
         </p>
-        {flow.onCheckout && <RunsWhere onCheckout />}
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <OpenInEditor id={flow.id} />

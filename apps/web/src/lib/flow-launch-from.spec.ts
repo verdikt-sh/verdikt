@@ -2,7 +2,7 @@ import type { FlowDetail } from "@repo/sdk";
 import { expect, it } from "vitest";
 
 import {
-  continueLabelOf,
+  continuesWith,
   filesDiffer,
   launchFromOf,
   launchProblemOf,
@@ -58,11 +58,11 @@ it("tells why the version launched cannot start, the local copy's own reason whe
 });
 
 it("names the version on the button and the files a local launch takes", () => {
-  expect(continueLabelOf({ token: "/ship", local: CHANGED }, "local")).toBe(
-    "Continue with /ship from feat/ship",
+  expect(continuesWith({ token: "/ship", local: CHANGED }, "local")).toBe(
+    "with /ship from feat/ship",
   );
-  expect(continueLabelOf({ token: "/ship", local: CHANGED }, "base")).toBe(
-    "Continue with /ship",
+  expect(continuesWith({ token: "/ship", local: CHANGED }, "base")).toBe(
+    "with /ship",
   );
   const flow: Pick<FlowDetail, "token" | "local" | "localChanges"> = {
     token: "/ship",

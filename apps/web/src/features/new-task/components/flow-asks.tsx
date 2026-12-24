@@ -5,7 +5,7 @@ import { ErrorLine } from "~/components/error-line";
 import { Badge } from "~/components/ui/badge";
 import { labelOf } from "~/features/new-task/lib/flow-form";
 import { asksValue, inputNeedLabel, inputNeedOf } from "~/lib/flow-input";
-import { LAUNCH_TEXT_LABEL, launchAskOf } from "~/lib/launch-ask";
+import { LAUNCH_TEXT_LABEL } from "~/lib/launch-ask";
 import { MESSAGES } from "~/lib/messages";
 
 function Ask({ children }: { children: ReactNode }) {
@@ -18,7 +18,7 @@ function Ask({ children }: { children: ReactNode }) {
 
 function AskList({ children }: { children: ReactNode }) {
   return (
-    <div className="hidden min-w-0 items-center gap-1.5 @xl/launch:flex">
+    <div className="flex min-w-0 items-center gap-1.5">
       <span className="shrink-0 text-note-muted">Asks for</span>
       <ul
         aria-label="Asks for"
@@ -38,8 +38,12 @@ function RequiredMark() {
   );
 }
 
+export function AsksNothing() {
+  return <p className="truncate text-note-muted">Asks for nothing.</p>;
+}
+
 export function AsksFor({ flow }: { flow: FlowDetail }) {
-  switch (launchAskOf(flow)) {
+  switch (flow.launchAsk) {
     case "inputs": {
       return (
         <AskList>
@@ -70,7 +74,7 @@ export function AsksFor({ flow }: { flow: FlowDetail }) {
     }
     case "nothing": {
       return flow.level === "project" ? (
-        <p className="truncate text-note-muted">Asks for nothing.</p>
+        <AsksNothing />
       ) : (
         <AskList>
           <Ask>Repository</Ask>

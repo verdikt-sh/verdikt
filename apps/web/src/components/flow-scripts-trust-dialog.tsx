@@ -6,7 +6,7 @@ import type {
   StartSignIn,
 } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
-import { useRef } from "react";
+import { type RefObject, useRef } from "react";
 
 import { ScriptCardHead } from "~/components/script-card-head";
 import { ScriptLines } from "~/components/script-lines";
@@ -33,6 +33,7 @@ type FlowScriptsTrustDialogProps = {
   onCancel: () => void;
   onSignIn: (server: string) => void;
   signingIn: string | null;
+  focusWithoutOpener?: RefObject<HTMLElement | null>;
 };
 
 const SECRET_CHIPS = {
@@ -277,6 +278,7 @@ export function FlowScriptsTrustDialog({
   onCancel,
   onSignIn,
   signingIn,
+  focusWithoutOpener,
 }: FlowScriptsTrustDialogProps) {
   const first = useRef<HTMLInputElement>(null);
   const lacking = lackingSecretsOf(check);
@@ -306,7 +308,10 @@ export function FlowScriptsTrustDialog({
     <ScriptQuestionDialog
       title={titleOf(check, about)}
       description={descriptionOf(check, about)}
-      safe={{ label: "Cancel", onClick: onCancel }}
+      safe={{
+        label: about === "test" ? "Don't run" : "Cancel",
+        onClick: onCancel,
+      }}
       trust={
         blocked
           ? null
@@ -320,6 +325,7 @@ export function FlowScriptsTrustDialog({
             }
       }
       initialFocus={first}
+      focusWithoutOpener={focusWithoutOpener}
     >
       <div className="flex min-h-0 flex-col gap-3 overflow-y-auto px-5">
         {check.refused !== null ? (

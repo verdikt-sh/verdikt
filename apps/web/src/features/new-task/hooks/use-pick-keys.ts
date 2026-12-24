@@ -31,6 +31,10 @@ export function usePickKeys({ filter, onMove, onEnter }: PickKeys): void {
     if (!isFree(event) || document.querySelector("[role=dialog]") !== null) {
       return;
     }
+    if (event.key === "Enter" && event.repeat) {
+      event.preventDefault();
+      return;
+    }
     const by = STEPS[event.key];
     if (by !== undefined) {
       event.preventDefault();

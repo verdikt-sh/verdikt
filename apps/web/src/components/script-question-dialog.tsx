@@ -19,6 +19,7 @@ type ScriptQuestionDialogProps = {
   safe: { label: string; onClick: () => void };
   trust: { label: string; onClick: () => void } | null;
   initialFocus?: RefObject<HTMLElement | null>;
+  focusWithoutOpener?: RefObject<HTMLElement | null> | undefined;
 };
 
 export function ScriptQuestionDialog({
@@ -28,6 +29,7 @@ export function ScriptQuestionDialog({
   safe,
   trust,
   initialFocus,
+  focusWithoutOpener,
 }: ScriptQuestionDialogProps) {
   const safeButton = useRef<HTMLButtonElement>(null);
   const [opener] = useState(() =>
@@ -47,6 +49,12 @@ export function ScriptQuestionDialog({
         size="script"
         showCloseButton={false}
         returnFocusTo={opener}
+        onCloseAutoFocus={(event) => {
+          if (opener?.isConnected !== true && focusWithoutOpener?.current) {
+            event.preventDefault();
+            focusWithoutOpener.current.focus();
+          }
+        }}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           (initialFocus?.current ?? safeButton.current)?.focus();

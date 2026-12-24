@@ -301,9 +301,7 @@ it("says a task that works in the checkout is back in it, with nothing said of a
   restore(TARGET);
 
   await vi.waitFor(() => {
-    expect(host.notify).toHaveBeenCalledWith("TASK.CHECKOUT_RESTORED", {
-      path: "~/code/platform",
-    });
+    expect(host.notify).toHaveBeenCalledWith("TASK.CHECKOUT_RESTORED");
   });
 });
 

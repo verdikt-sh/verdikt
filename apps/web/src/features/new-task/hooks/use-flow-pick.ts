@@ -19,6 +19,7 @@ type Picking = {
   starting: boolean;
   onOpen: (opened: OpenedFlow) => void;
   onLaunch: (start: NewTask) => void;
+  focusLaunch: () => void;
 };
 
 type FlowRead = ReturnType<typeof useFlow>;
@@ -88,7 +89,13 @@ function usePreviewed(summary: FlowSummary | null): {
   };
 }
 
-export function useFlowPick({ pick, starting, onOpen, onLaunch }: Picking): {
+export function useFlowPick({
+  pick,
+  starting,
+  onOpen,
+  onLaunch,
+  focusLaunch,
+}: Picking): {
   list: FlowPick;
   previewed: PreviewedFlow | null;
 } {
@@ -108,7 +115,10 @@ export function useFlowPick({ pick, starting, onOpen, onLaunch }: Picking): {
     read.choose(read.from);
   };
 
-  const open = (): void => {
+  const known = detail.flow ?? summary;
+  const ready = known !== null && launchesFromList(known);
+
+  const openForm = (): void => {
     if (picked !== null && !blocked) {
       remember();
       onOpen({ id: picked, from, repo });
@@ -118,11 +128,11 @@ export function useFlowPick({ pick, starting, onOpen, onLaunch }: Picking): {
   const launch = (): void => {
     const { flow } = detail;
     const start =
-      flow !== null && launchesFromList(flow) && !blocked
+      flow !== null && ready && !blocked
         ? startOf(flow, { from, fill: NO_FILL })
         : null;
     if (start === null) {
-      open();
+      openForm();
     } else if (!starting) {
       remember();
       onLaunch(start);
@@ -156,9 +166,9 @@ export function useFlowPick({ pick, starting, onOpen, onLaunch }: Picking): {
         }
       },
       repo,
-      open,
+      open: ready ? focusLaunch : openForm,
       remember,
-      launch: pressLaunch,
+      launch: ready ? pressLaunch : openForm,
     },
     previewed: summary === null ? null : { summary, detail, from, onFrom },
   };

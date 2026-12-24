@@ -1,8 +1,6 @@
 import { create } from "zustand";
 
-import type { FormValues } from "~/features/new-task/lib/flow-form";
-
-export type FlowFill = { values: FormValues; text: string };
+import type { FlowFill } from "~/features/new-task/lib/flow-form";
 
 type FlowFillActions = {
   change: (flowId: string, fill: FlowFill) => void;
@@ -14,7 +12,7 @@ type FlowFillState = {
   actions: FlowFillActions;
 };
 
-export const NO_FILL: FlowFill = { values: {}, text: "" };
+export const NO_FILL: FlowFill = { values: {}, text: "", early: "" };
 
 const useFlowFillStore = create<FlowFillState>()((set) => ({
   fills: {},

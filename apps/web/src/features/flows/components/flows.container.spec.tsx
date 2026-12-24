@@ -101,6 +101,7 @@ const ORGANISATION_GROUP: FlowGroups["groups"][number] = {
       inputCount: 0,
       chain: ["northwind:review"],
       extension: ".yaml",
+      launchAsk: "text",
       onCheckout: false,
       launchable: true,
       problem: null,
@@ -121,6 +122,7 @@ const SHIP_ENTRY: FlowEntry = {
   inputCount: 3,
   chain: ["research", "implement"],
   extension: ".yaml",
+  launchAsk: "text",
   onCheckout: false,
   launchable: true,
   problem: null,
@@ -154,6 +156,7 @@ const GROUPS: FlowGroups = {
           inputCount: 0,
           chain: ["deploy"],
           extension: ".yaml",
+          launchAsk: "text",
           onCheckout: false,
           launchable: false,
           problem: "Step 1 calls /deploy, a skill this repo does not have.",
@@ -173,6 +176,7 @@ const SHIP: FlowDetail = {
   level: "project",
   repoPath: ROOT,
   stepCount: 2,
+  launchAsk: "text",
   onCheckout: false,
   launchable: true,
   problem: null,
@@ -617,6 +621,7 @@ it("marks a flow written in a .yml file, and shows the flow problem of each flow
             description: null,
             stepCount: 0,
             chain: [],
+            launchAsk: "text",
             onCheckout: false,
             launchable: false,
             problem: "Line 3: unknown key stpes. Did you mean steps?",
@@ -788,6 +793,7 @@ it("offers no change to an organisation flow", async () => {
 it("shows the flow problem of a file the format refuses, with its file, line and excerpt, instead of its defaults and steps", async () => {
   host.get.mockResolvedValue({
     ...SHIP,
+    launchAsk: "text",
     onCheckout: false,
     launchable: false,
     problem: "Line 3: unknown key stpes. Did you mean steps?",
@@ -866,6 +872,7 @@ it("shows the column of a YAML error", async () => {
 it("names only the file of a flow problem that has no line, with no lines to show", async () => {
   host.get.mockResolvedValue({
     ...SHIP,
+    launchAsk: "text",
     onCheckout: false,
     launchable: false,
     steps: [],
@@ -889,6 +896,7 @@ it("names only the file of a flow problem that has no line, with no lines to sho
 it("names both files of a flow that has a .yaml and a .yml file, and asks to delete one", async () => {
   host.get.mockResolvedValue({
     ...SHIP,
+    launchAsk: "text",
     onCheckout: false,
     launchable: false,
     steps: [],

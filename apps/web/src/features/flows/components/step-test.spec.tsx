@@ -166,6 +166,7 @@ const SHIP: FlowDetail = {
   level: "project",
   repoPath: ROOT,
   stepCount: 2,
+  launchAsk: "nothing",
   onCheckout: false,
   launchable: true,
   problem: null,
@@ -311,13 +312,19 @@ it("says on the page of a flow with task: false that it runs in the checkout", a
   renderAt(DETAIL);
 
   expect(
-    await screen.findByText("Runs in your checkout, with no worktree."),
+    await screen.findByText(
+      "platform · .verdikt/flows/ship.yaml · runs in your checkout",
+    ),
   ).toBeVisible();
 });
 
 it("opens and closes the panel with Test, running nothing", async () => {
   const card = await openTest();
-  expect(card).toHaveTextContent("Input from an example");
+  expect(card).toHaveTextContent(
+    "Runs the script for real, with the input of the last run or an example. You can change the input after.",
+  );
+  expect(card).not.toHaveTextContent("Input from an example");
+  expect(within(card).queryByRole("textbox")).not.toBeInTheDocument();
   const test = screen.getByRole("button", { name: "Test notify" });
   expect(test).toHaveAttribute("aria-expanded", "true");
 
@@ -357,9 +364,27 @@ it("closes the panel on Esc, then leaves the page on the next one", async () => 
 it("asks to approve a script never approved, then runs the test by itself", async () => {
   host.prepare.mockResolvedValue(preparedWith([QUESTION]));
   const card = await openTest();
-  expect(await within(card).findByText("Needs you")).toBeVisible();
-  expect(card).toHaveTextContent("Run this script?");
-  expect(within(card).queryByRole("alert")).not.toBeInTheDocument();
+  const run = await within(card).findByRole("button", { name: "Run test" });
+  await vi.waitFor(() => {
+    expect(run).toBeEnabled();
+  });
+  expect(card).not.toHaveTextContent("Needs you");
+
+  await userEvent.click(run);
+  await userEvent.click(
+    within(await screen.findByRole("dialog")).getByRole("button", {
+      name: "Don't run",
+    }),
+  );
+  expect(within(card).getByText("Needs you")).toBeVisible();
+  expect(card).toHaveTextContent("Input from an example");
+  expect(card).toHaveTextContent("./scripts/slack-post.sh is not approved yet");
+  expect(
+    within(card).queryByRole("button", { name: "Run test" }),
+  ).not.toBeInTheDocument();
+  expect(
+    within(card).getByRole("button", { name: "Review and run" }),
+  ).toHaveFocus();
 
   await userEvent.click(
     within(card).getByRole("button", { name: "Review and run" }),

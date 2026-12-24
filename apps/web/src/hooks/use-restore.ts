@@ -99,9 +99,11 @@ export function useRestore(): (target: RestoreTarget) => void {
       taskId,
     });
     if (outcome === "done") {
-      notify(onCheckout ? "TASK.CHECKOUT_RESTORED" : "TASK.RESTORED", {
-        path: shown ?? "",
-      });
+      if (onCheckout) {
+        notify("TASK.CHECKOUT_RESTORED");
+      } else {
+        notify("TASK.RESTORED", { path: shown ?? "" });
+      }
     }
     if (outcome === "failed" && step !== null && !isShown(taskId)) {
       notifyFailure(null, {

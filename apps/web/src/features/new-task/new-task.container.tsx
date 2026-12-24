@@ -7,24 +7,20 @@ import { useFlow } from "~/api/flow.queries";
 import { useCreateTask } from "~/api/task.mutations";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { HeaderTitle } from "~/components/app-shell/page";
-import { FlowNotLoaded } from "~/features/new-task/components/flow-asks";
 import { FlowChoice } from "~/features/new-task/components/flow-choice";
 import { FlowForm } from "~/features/new-task/components/flow-form";
 import type { ShownView } from "~/features/new-task/components/flow-pane-header";
 import {
   type BackToList,
-  FillHeader,
   LaunchBreadcrumb,
 } from "~/features/new-task/components/launch-breadcrumb";
-import {
-  LaunchFrame,
-  LaunchPane,
-} from "~/features/new-task/components/launch-frame";
+import { LaunchFrame } from "~/features/new-task/components/launch-frame";
 import { NewTaskUnavailable } from "~/features/new-task/components/new-task-unavailable";
 import {
   type ChosenEffort,
   PromptForm,
 } from "~/features/new-task/components/prompt-form";
+import { useFlowSummary } from "~/features/new-task/hooks/use-flow-summary";
 import { useSessionArrival } from "~/features/new-task/hooks/use-session-arrival";
 import { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
 import { useDraftActions } from "~/features/new-task/stores/draft";
@@ -172,7 +168,8 @@ function FlowFormScreen({
   from: LaunchFrom;
   shown: ShownView;
 }) {
-  const { flow, loading, failed } = useFlow(id);
+  const read = useFlow(id);
+  const summary = useFlowSummary(id);
   const { clear } = useFlowFillActions();
   const { launch, starting, dialog } = useLaunch(ignored);
   const back = { pick: id, repo };
@@ -182,38 +179,30 @@ function FlowFormScreen({
       split="form"
       breadcrumb={
         <LaunchBreadcrumb back={back}>
-          <span className="font-mono">{flow?.token}</span>
+          <span className="font-mono">{(read.flow ?? summary)?.token}</span>
         </LaunchBreadcrumb>
       }
       intro="Fill in what the flow needs, then launch it."
     >
-      {flow === null ? (
-        <LaunchPane
-          label="Your inputs"
-          header={<FillHeader title="Your inputs" back={back} />}
-          footer={null}
-        >
-          {!loading && <FlowNotLoaded failed={failed} />}
-        </LaunchPane>
-      ) : (
-        <FlowForm
-          flow={flow}
-          from={from}
-          back={back}
-          shown={shown}
-          starting={starting}
-          onLaunch={(start) => {
-            launch({
-              start,
-              flow: true,
-              onSent: () => {
-                clear(id);
-              },
-              onRefused: ignored,
-            });
-          }}
-        />
-      )}
+      <FlowForm
+        id={id}
+        summary={summary}
+        read={read}
+        from={from}
+        back={back}
+        shown={shown}
+        starting={starting}
+        onLaunch={(start) => {
+          launch({
+            start,
+            flow: true,
+            onSent: () => {
+              clear(id);
+            },
+            onRefused: ignored,
+          });
+        }}
+      />
       {dialog}
     </LaunchFrame>
   );

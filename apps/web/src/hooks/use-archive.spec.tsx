@@ -445,7 +445,7 @@ it("says nothing of a worktree nor of a branch when the cleanup of a task in the
   expect(host.notifyUndoable).toHaveBeenCalledWith(
     "TASK.CHECKOUT_ARCHIVED",
     expect.objectContaining({
-      detail: "rate-limiting · your checkout is kept as it is",
+      detail: "rate-limiting · your checkout is unchanged",
     }),
   );
 });

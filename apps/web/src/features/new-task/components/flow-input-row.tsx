@@ -19,6 +19,7 @@ import { VariantTable } from "~/components/variant-table";
 import {
   controlOf,
   labelOf,
+  oneLineOf,
   pickedOf,
   toggled,
 } from "~/features/new-task/lib/flow-form";
@@ -33,8 +34,6 @@ import {
 import { keptRowsOf, listValueOf } from "~/lib/run-again";
 
 const SWITCH_ON = "true";
-
-const LINE_BREAKS = /\s*[\r\n]+\s*/gu;
 
 type FlowInputRowProps = {
   id?: string;
@@ -255,12 +254,11 @@ function Control(props: ControlProps) {
       <Textarea
         {...shared}
         text="body"
-        rows={1}
-        size="line"
+        className="min-h-32 resize-y"
         autoComplete="off"
         onKeyDown={submitOnEnter}
         onChange={(event) => {
-          onChange(event.target.value.replace(LINE_BREAKS, " "));
+          onChange(oneLineOf(event.target.value));
         }}
       />
     );

@@ -60,13 +60,13 @@ export function launchProblemOf(
     : flow.problem;
 }
 
-export function continueLabelOf(
+export function continuesWith(
   flow: Pick<FlowDetail, "token" | "local">,
   from: LaunchFrom,
 ): string {
   return from === "local" && flow.local !== null
-    ? `Continue with ${flow.token} from ${localSourceOf(flow.local)}`
-    : `Continue with ${flow.token}`;
+    ? `with ${flow.token} from ${localSourceOf(flow.local)}`
+    : `with ${flow.token}`;
 }
 
 export function localNoteOf(

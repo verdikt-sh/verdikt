@@ -157,6 +157,7 @@ const CHECKED: FlowSummary = {
   level: "project",
   repoPath: "/code/widget",
   stepCount: 2,
+  launchAsk: "text",
   onCheckout: false,
   launchable: true,
   problem: null,

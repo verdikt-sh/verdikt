@@ -42,7 +42,7 @@ export const ARCHIVE_MESSAGES = {
   },
   "TASK.CHECKOUT_ARCHIVED": {
     text: "Task archived",
-    detail: "{title} · your checkout is kept as it is",
+    detail: "{title} · your checkout is unchanged",
     action: "Undo",
   },
   "TASK.ARCHIVE_INCOMPLETE": {
@@ -75,7 +75,7 @@ export const ARCHIVE_MESSAGES = {
   "TASK.RESTORED": { text: "Task restored", detail: "Worktree back at {path}" },
   "TASK.CHECKOUT_RESTORED": {
     text: "Task restored",
-    detail: "Back in your checkout, {path}",
+    detail: "It works in your checkout, as before",
   },
   "TASK.RESTORE_INCOMPLETE": {
     text: "The task could not be restored",

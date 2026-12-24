@@ -1,7 +1,6 @@
 import type { FlowDetail, FlowInput, SuggestAnswer } from "@repo/sdk";
 import { Rocket } from "lucide-react";
 
-import { Card } from "~/components/ui/card";
 import {
   Field,
   FieldDescription,
@@ -11,11 +10,13 @@ import {
 } from "~/components/ui/field";
 import { Textarea } from "~/components/ui/textarea";
 import { FlowInputRow } from "~/features/new-task/components/flow-input-row";
+import { PaneNote } from "~/features/new-task/components/pane-note";
 import { useInputSuggestions } from "~/features/new-task/hooks/use-input-suggestions";
 import type { FormValues } from "~/features/new-task/lib/flow-form";
-import { stepTitleOf } from "~/lib/flow-step";
-import { LAUNCH_TEXT_LABEL, textStepsOf } from "~/lib/launch-ask";
+import { LAUNCH_TEXT_LABEL } from "~/lib/launch-ask";
 import { MESSAGES } from "~/lib/messages";
+
+const NUMBERS = new Intl.ListFormat("en");
 
 function SuggestNote({ answer }: { answer: SuggestAnswer | null }) {
   if (answer?.kind === "untrusted") {
@@ -109,14 +110,23 @@ export function FlowFields({
   );
 }
 
+function givenTo(steps: FlowDetail["steps"]): string {
+  const numbers = steps.flatMap(({ takesLaunchText }, index) =>
+    takesLaunchText ? [String(index + 1)] : [],
+  );
+  return numbers.length === 0
+    ? ""
+    : ` Given to ${numbers.length === 1 ? "step" : "steps"} ${NUMBERS.format(numbers)}.`;
+}
+
 export function LaunchTextField({
-  flow,
+  steps,
   id,
   value,
   error,
   onChange,
 }: {
-  flow: FlowDetail;
+  steps: FlowDetail["steps"];
   id: string;
   value: string;
   error: string | undefined;
@@ -130,6 +140,9 @@ export function LaunchTextField({
           *
         </span>
       </FieldLabel>
+      <FieldDescription id={`${id}-about`}>
+        {`A ticket, a link or a few words.${givenTo(steps)}`}
+      </FieldDescription>
       <Textarea
         id={id}
         text="body"
@@ -142,35 +155,40 @@ export function LaunchTextField({
           onChange(event.target.value);
         }}
       />
-      <div>
-        <FieldDescription id={`${id}-about`}>
-          A ticket, a link or a few words. Goes to{" "}
-          <span className="font-mono">
-            {[...new Set(textStepsOf(flow).map(stepTitleOf))].join(", ")}
-          </span>
-          .
-        </FieldDescription>
-      </div>
       <FieldError id={`${id}-error`}>{error}</FieldError>
     </Field>
   );
 }
 
+export function EarlyField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="relative">
+      <p role="status" className="text-note-muted">
+        Reading the flow…
+      </p>
+      <div className="sr-only">
+        <Textarea
+          aria-label="First input"
+          value={value}
+          onChange={(event) => {
+            onChange(event.target.value);
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
 export function NothingToFill({ token }: { token: string }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
-      <Card
-        aria-hidden="true"
-        size="list"
-        tone="code"
-        className="mb-2 size-9 items-center justify-center"
-      >
-        <Rocket className="size-4 text-muted-foreground" />
-      </Card>
-      <p className="text-item-title">Ready to launch</p>
-      <p className="text-body-muted">
-        {token} needs nothing from you to start.
-      </p>
-    </div>
+    <PaneNote icon={Rocket} title="Ready to launch">
+      {token} needs nothing from you to start.
+    </PaneNote>
   );
 }

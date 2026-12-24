@@ -40,6 +40,7 @@ export function useStepTestRun(target: StepTestTarget): StepTestRun {
   const trustStep = useTrustStepTest();
   const [asked, setAsked] = useState<Asked | null>(null);
   const [working, setWorking] = useState(false);
+  const [reviewed, setReviewed] = useState(false);
 
   const alone = (work: () => Promise<void>): void => {
     if (working) {
@@ -63,7 +64,8 @@ export function useStepTestRun(target: StepTestTarget): StepTestRun {
     notPrepared: !read.isPending && (read.data ?? null) === null,
     needsYou:
       test?.status !== "running" &&
-      (refusedTrust(test) || (read.data?.check.questions.length ?? 0) > 0),
+      (refusedTrust(test) ||
+        (reviewed && (read.data?.check.questions.length ?? 0) > 0)),
     starting: working,
     asked: asked?.check ?? null,
     run: (inputs) => {
@@ -77,6 +79,7 @@ export function useStepTestRun(target: StepTestTarget): StepTestRun {
         }
         const check = data?.check ?? null;
         if (check !== null && startsWithQuestion(check)) {
+          setReviewed(true);
           setAsked({ check, inputs });
           return;
         }

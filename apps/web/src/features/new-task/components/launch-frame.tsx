@@ -67,7 +67,10 @@ export function LaunchPane({
   return (
     <section aria-label={label} className="flex min-h-0 min-w-0 flex-col">
       {header}
-      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+      <div
+        tabIndex={-1}
+        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto outline-none"
+      >
         {children}
       </div>
       <div className="flex h-13 shrink-0 items-center justify-between gap-3 border-t px-4">

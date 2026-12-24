@@ -7,7 +7,7 @@ import type {
 } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
 import { FastForward, X } from "lucide-react";
-import { useId, useState } from "react";
+import { type RefObject, useId, useRef, useState } from "react";
 
 import { ErrorLine } from "~/components/error-line";
 import { FlowScriptsTrustDialog } from "~/components/flow-scripts-trust-dialog";
@@ -26,6 +26,9 @@ import { type Message, messageOf, MESSAGES } from "~/lib/messages";
 type Given = Pick<StepTestPrepared, "inputs" | "argument">;
 
 type ShownFailure = Exclude<StepTestFailure, { kind: "untrusted" | "changed" }>;
+
+const BEFORE_FIRST_RUN =
+  "Runs the script for real, with the input of the last run or an example. You can change the input after.";
 
 const STATUSES = {
   running: { label: "Running", variant: "caution" },
@@ -197,12 +200,32 @@ function TestResult({ test }: { test: StepTest }) {
   );
 }
 
-function ReviewBox() {
-  const question = MESSAGES["FLOW_START.TEST_QUESTION"];
+function ReviewBox({
+  script,
+  starting,
+  button,
+  onReview,
+}: {
+  script: string;
+  starting: boolean;
+  button: RefObject<HTMLButtonElement | null>;
+  onReview: () => void;
+}) {
   return (
-    <Card size="tile" tone="warning">
-      <p className="text-item font-medium">{question.text}</p>
-      <p className="text-note-muted">{question.detail}</p>
+    <Card size="tile" tone="code">
+      <p className="text-item font-medium">
+        <span className="font-mono">{`./${script}`}</span> is not approved yet
+      </p>
+      <Button
+        ref={button}
+        size="xs"
+        variant="outline"
+        className="self-start"
+        aria-disabled={starting ? true : undefined}
+        onClick={onReview}
+      >
+        Review and run
+      </Button>
     </Card>
   );
 }
@@ -276,7 +299,17 @@ export function StepTestPanel({
     },
     { layer: true },
   );
-  const given = test ?? prepared;
+  const review = useRef<HTMLButtonElement>(null);
+  const read = test ?? prepared;
+  const given = test === null && !needsYou ? null : read;
+  const start = (): void => {
+    run({
+      ...Object.fromEntries(
+        (read?.inputs ?? []).map(({ name, value }) => [name, value]),
+      ),
+      ...values,
+    });
+  };
   const status = needsYou ? "needs-you" : (test?.status ?? null);
   return (
     <div className={className}>
@@ -297,9 +330,9 @@ export function StepTestPanel({
                 <X aria-hidden="true" />
               </Button>
             </div>
-            {given !== null && (
-              <p className="text-note-muted">{fromLineOf(given.from)}</p>
-            )}
+            <p className="text-note-muted">
+              {given === null ? BEFORE_FIRST_RUN : fromLineOf(given.from)}
+            </p>
           </div>
           {given !== null && (
             <InputFields
@@ -310,41 +343,34 @@ export function StepTestPanel({
               }}
             />
           )}
-          {given === null && notPrepared && (
+          {read === null && notPrepared && (
             <ErrorLine
               id="step-test-not-prepared"
               text={MESSAGES["STEP_TEST.NOT_STARTED"].text}
             />
           )}
-          {needsYou ? (
-            <ReviewBox />
+          {needsYou && read !== null ? (
+            <ReviewBox
+              script={read.script}
+              starting={starting}
+              button={review}
+              onReview={start}
+            />
           ) : (
             test !== null && <TestResult test={test} />
           )}
-          <div className="flex justify-end">
-            <Button
-              size="sm"
-              disabled={given === null && !notPrepared}
-              aria-disabled={starting ? true : undefined}
-              onClick={() => {
-                run({
-                  ...Object.fromEntries(
-                    (given?.inputs ?? []).map(({ name, value }) => [
-                      name,
-                      value,
-                    ]),
-                  ),
-                  ...values,
-                });
-              }}
-            >
-              {needsYou
-                ? "Review and run"
-                : test === null
-                  ? "Run test"
-                  : "Run again"}
-            </Button>
-          </div>
+          {!needsYou && (
+            <div className="flex justify-end">
+              <Button
+                size="sm"
+                disabled={read === null && !notPrepared}
+                aria-disabled={starting ? true : undefined}
+                onClick={start}
+              >
+                {test === null ? "Run test" : "Run again"}
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
       {asked !== null && (
@@ -355,6 +381,7 @@ export function StepTestPanel({
           onCancel={cancel}
           signingIn={null}
           onSignIn={cancel}
+          focusWithoutOpener={review}
         />
       )}
     </div>

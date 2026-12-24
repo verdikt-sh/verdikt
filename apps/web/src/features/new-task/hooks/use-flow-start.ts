@@ -2,11 +2,9 @@ import type { FlowDetail, LaunchFrom } from "@repo/sdk";
 
 import { useClaudeModels } from "~/api/claude-code.queries";
 import { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
-import { filledOf } from "~/features/new-task/lib/flow-form";
-import type { FlowFill } from "~/features/new-task/stores/flow-fills";
+import { type FlowFill, filledOf } from "~/features/new-task/lib/flow-form";
 import { startChoiceOf } from "~/lib/choices";
 import { launchFromOf } from "~/lib/flow-launch-from";
-import { launchAskOf } from "~/lib/launch-ask";
 import { newTaskOf } from "~/lib/new-task";
 import type { NewTask } from "~/lib/task-cache";
 
@@ -33,7 +31,7 @@ export function useFlowStart(flowId: string): FlowStart {
       if (repo === null || choice?.offered !== true) {
         return null;
       }
-      const text = launchAskOf(flow) === "text" ? fill.text.trim() : null;
+      const text = flow.launchAsk === "text" ? fill.text.trim() : null;
       return newTaskOf(
         {
           prompt: text === null ? flow.token : `${flow.token} ${text}`,

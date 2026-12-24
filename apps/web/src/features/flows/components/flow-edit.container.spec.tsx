@@ -109,6 +109,7 @@ const SHIP: FlowDetail = {
   level: "project",
   repoPath: ROOT,
   stepCount: 2,
+  launchAsk: "text",
   onCheckout: false,
   launchable: true,
   problem: null,
