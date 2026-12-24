@@ -98,17 +98,91 @@ describe("GetFlowQuery", () => {
     });
   });
 
-  it("leaves the problem of a missing skill to its step, with no problem shown in place of the steps", async () => {
+  it.each([
+    {
+      what: "a skill the repo does not have",
+      text: "steps:\n  - skill: nowhere\n",
+      reason: "Step 1 calls /nowhere, a skill this repo does not have.",
+      line: 2,
+      marked: "nowhere",
+    },
+    {
+      what: "a script that is not there",
+      text: "steps:\n  - skill: review\n  - run: ./gone.sh\n",
+      reason: expect.stringContaining("gone.sh") as string,
+      line: 3,
+      marked: "./gone.sh",
+    },
+    {
+      what: "a type of step it does not know",
+      text: "steps:\n  - bash: ls\n",
+      reason: expect.stringContaining("bash") as string,
+      line: 2,
+      marked: "bash",
+    },
+    {
+      what: "an output of a step it does not have",
+      text: "steps:\n  - skill: review\n    args: |\n      Read this:\n      ${{ steps.nope.outputs.x }}\n",
+      reason: expect.stringContaining('no step "nope"') as string,
+      line: 5,
+      marked: "${{ steps.nope.outputs.x }}",
+    },
+    {
+      what: "an id two steps share",
+      text: "steps:\n  - skill: review\n    id: a\n  - skill: rpi\n    id: a\n",
+      reason: expect.any(String) as string,
+      line: 4,
+      marked: "rpi",
+    },
+  ])(
+    "shows the line of a step that names $what, and keeps the steps",
+    async ({ text, reason, line, marked }) => {
+      bed.skillDisk.put(`${FLOW_BED_ROOT}/.claude/skills`, [
+        { folder: "review", text: "" },
+        { folder: "rpi", text: "" },
+      ]);
+      bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+        { name: "ship", text },
+      ]);
+
+      const flow = await detailOf(`project:${FLOW_BED_ROOT}:ship`);
+
+      expect(flow?.problemDetail).toMatchObject({
+        reason,
+        files: ["ship.yaml"],
+        place: { line },
+      });
+      const faulty = flow?.problemDetail?.place?.excerpt.find(
+        ({ number }) => number === line,
+      );
+      expect(faulty?.text.slice(faulty.mark?.start, faulty.mark?.end)).toBe(
+        marked,
+      );
+      expect(flow?.stepCount).toBeGreaterThan(0);
+      expect(flow?.steps).toHaveLength(flow?.stepCount ?? 0);
+    },
+  );
+
+  it.each([
+    {
+      what: "a quote never closed",
+      text: 'description: "oops\nsteps:\n  - skill: review\n',
+      line: 1,
+    },
+    {
+      what: "a list never closed",
+      text: "description: a\nsteps: [review\n",
+      line: 2,
+    },
+  ])("shows the line of $what", async ({ text, line }) => {
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
-      { name: "ship", text: "steps:\n  - skill: nowhere\n" },
+      { name: "ship", text },
     ]);
 
     const flow = await detailOf(`project:${FLOW_BED_ROOT}:ship`);
 
-    expect(flow?.problemDetail).toBeNull();
-    expect(flow?.steps.map((step) => step.problem)).toEqual([
-      "Step 1 calls /nowhere, a skill this repo does not have.",
-    ]);
+    expect(flow?.problemDetail?.place?.line).toBe(line);
+    expect(flow?.stepCount).toBe(0);
   });
 
   it("gives each step its args as written, and none to a step that has no args", async () => {

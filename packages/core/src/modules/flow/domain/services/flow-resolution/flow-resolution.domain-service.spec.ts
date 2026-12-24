@@ -6,7 +6,6 @@ import type {
   FlowFile,
   FlowLevel,
   FlowProblem,
-  ProblemPlace,
   RouteTarget,
   ScriptPresence,
   ScriptStep,
@@ -16,6 +15,7 @@ import type {
   StepSession,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { LocalFileChange } from "@repo/core/modules/flow/domain/flow/local-flow.types";
+import type { ProblemPlace } from "@repo/core/modules/flow/domain/flow/problem-place.types";
 import { FlowJoinDomainService } from "@repo/core/modules/flow/domain/services/flow-join/flow-join.domain-service";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
@@ -48,6 +48,7 @@ function definition(...skills: string[]): FlowDefinition {
     keep: null,
     inputs: [],
     requires: [],
+    references: [],
     steps: skills.map((skill) => ({
       kind: "skill",
       notify: null,
@@ -589,7 +590,7 @@ describe("FlowResolutionDomainService", () => {
           ...definition("research"),
           steps: [
             ...definition("research").steps,
-            { kind: "unknown", type: "bash" },
+            { kind: "unknown", type: "bash", place: null },
           ],
         }),
       ],

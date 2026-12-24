@@ -451,7 +451,8 @@ describe("FlowService", () => {
         token: "/broken",
         stepCount: 1,
         launchable: false,
-        problem: "Step 1 calls /deploy, a skill this repo does not have.",
+        problem:
+          "Line 2: step 1 calls /deploy, a skill this repo does not have.",
       },
       { token: "/ship", stepCount: 3, launchable: true, problem: null },
     ]);
@@ -2670,7 +2671,7 @@ describe("FlowService with the organisation plugin", () => {
         token: "/northwind:ship",
         launchable: false,
         problem:
-          "Step 2 calls /research, a skill the organisation plugin does not have.",
+          "Line 4: step 2 calls /research, a skill the organisation plugin does not have.",
       },
       { token: "/pair", launchable: true, problem: null },
     ]);
@@ -2701,7 +2702,8 @@ describe("FlowService with the organisation plugin", () => {
       {
         token: "/shine",
         launchable: false,
-        problem: "Step 2 calls /polish, a skill this repo does not have.",
+        problem:
+          "Line 3: step 2 calls /polish, a skill this repo does not have.",
       },
       { token: "/tidy", launchable: true, problem: null },
     ];

@@ -110,7 +110,7 @@ export function FlowEditContainer({
   return (
     <main
       aria-label={EDIT_WITH_CLAUDE}
-      className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background sm:flex-row"
+      className="@container flex h-full min-h-0 min-w-0 flex-1 bg-background"
     >
       <HeaderPortal slot="title">
         <FlowsBreadcrumb
@@ -123,20 +123,22 @@ export function FlowEditContainer({
         />
       </HeaderPortal>
       <EditActions flow={flow} />
-      <div className="flex min-h-0 min-w-0 flex-3 flex-col">
-        {conversationId === null ? (
-          <FirstRequest flow={flow} loading={loading} failed={failed} />
-        ) : (
-          conversation
-        )}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col @2xl:flex-row">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col @2xl:flex-3">
+          {conversationId === null ? (
+            <FirstRequest flow={flow} loading={loading} failed={failed} />
+          ) : (
+            conversation
+          )}
+        </div>
+        <FlowBeingEdited
+          key={`${flowId} ${conversationId ?? ""}`}
+          flowId={flowId}
+          flow={flow}
+          loading={loading}
+          conversation={shown}
+        />
       </div>
-      <FlowBeingEdited
-        key={`${flowId} ${conversationId ?? ""}`}
-        flowId={flowId}
-        flow={flow}
-        loading={loading}
-        conversation={shown}
-      />
     </main>
   );
 }

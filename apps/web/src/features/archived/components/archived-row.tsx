@@ -32,7 +32,7 @@ const RESTORE_HINTS = {
 const PLURAL = new Intl.PluralRules("en");
 
 const GRID =
-  "grid h-full grid-cols-[minmax(0,1fr)_96px_168px_84px_84px] items-center gap-3 border-b px-4 hover:bg-accent/50";
+  "grid h-full grid-cols-[minmax(0,1fr)_auto_84px] items-center gap-3 border-b px-4 hover:bg-accent/50 @sm:grid-cols-[minmax(0,1fr)_80px_auto_84px] @2xl:grid-cols-[minmax(0,1fr)_96px_168px_84px_84px]";
 
 const MARKS =
   "[&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-foreground";
@@ -158,22 +158,26 @@ export function ArchivedRow({
   const { place, archivedAt } = whereOf(row);
 
   return (
-    <div role="listitem" className={cn(GRID, MARKS, "text-item")}>
-      <NameCell row={row} />
-      <span className="flex min-w-0 items-center gap-1.5 text-note-muted">
-        <FolderGit2 aria-hidden="true" className="size-3.5 shrink-0" />
-        <span className="truncate">{place}</span>
-      </span>
-      <span className="truncate text-note-muted">{contentsOf(row)}</span>
-      <span
-        title="Archived"
-        className="text-right text-note-muted tabular-nums"
-      >
-        {formatAge(new Date(archivedAt), now)}
-      </span>
-      <span className="flex justify-end">
-        <RestoreButton row={row} restore={restore} />
-      </span>
+    <div role="listitem" className="@container h-full">
+      <div className={cn(GRID, MARKS, "text-item")}>
+        <NameCell row={row} />
+        <span className="hidden min-w-0 items-center gap-1.5 text-note-muted @sm:flex">
+          <FolderGit2 aria-hidden="true" className="size-3.5 shrink-0" />
+          <span className="truncate">{place}</span>
+        </span>
+        <span className="hidden truncate text-note-muted @2xl:block">
+          {contentsOf(row)}
+        </span>
+        <span
+          title="Archived"
+          className="text-right text-note-muted tabular-nums"
+        >
+          {formatAge(new Date(archivedAt), now)}
+        </span>
+        <span className="flex justify-end">
+          <RestoreButton row={row} restore={restore} />
+        </span>
+      </div>
     </div>
   );
 }

@@ -100,7 +100,8 @@ describe("ListFlowGroupsQuery", () => {
         chain: ["research", "open-pr"],
         extension: ".yaml",
         launchable: false,
-        problem: "Step 2 calls /open-pr, a skill this repo does not have.",
+        problem:
+          "Line 4: step 2 calls /open-pr, a skill this repo does not have.",
         local: null,
         isNew: false,
       },
@@ -108,13 +109,14 @@ describe("ListFlowGroupsQuery", () => {
     expect(groups[0]?.flows[0]).toMatchObject({
       name: "bill",
       launchable: false,
-      problem: "Step 1 calls /research, a skill this repo does not have.",
+      problem:
+        "Line 2: step 1 calls /research, a skill this repo does not have.",
     });
     expect(groups[3]?.flows[0]).toMatchObject({
       id: "personal::rpi",
       chain: ["implement", "bash"],
       launchable: false,
-      problem: 'Step 2 has an unknown type, "bash".',
+      problem: 'Line 3: step 2 has an unknown type, "bash".',
     });
   });
 

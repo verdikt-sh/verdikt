@@ -1,8 +1,8 @@
 import type {
   DefinedRoute,
-  ProblemPlace,
   StepRoute,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { ProblemPlace } from "@repo/core/modules/flow/domain/flow/problem-place.types";
 import type { SessionEffort } from "@repo/core/modules/session/domain/session/session.types";
 
 export const MERGE_ALL = "all";

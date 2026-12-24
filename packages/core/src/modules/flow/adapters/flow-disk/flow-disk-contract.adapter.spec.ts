@@ -161,6 +161,7 @@ describe.each([
           permissions: "auto",
           inputs: [],
           requires: [],
+          references: [],
           keep: null,
           steps: [
             {
@@ -207,7 +208,23 @@ describe.each([
               place: expect.objectContaining({ line: 8 }),
               route: null,
             },
-            { kind: "unknown", type: "bash" },
+            {
+              kind: "unknown",
+              type: "bash",
+              place: {
+                line: 9,
+                column: null,
+                excerpt: [
+                  { number: 7, text: "    effort: high", mark: null },
+                  { number: 8, text: "  - skill: implement", mark: null },
+                  {
+                    number: 9,
+                    text: "  - bash: pnpm test",
+                    mark: { start: 4, end: 8 },
+                  },
+                ],
+              },
+            },
           ],
         },
       },
@@ -867,6 +884,7 @@ describe.each([
           permissions: null,
           inputs: [],
           requires: [],
+          references: [],
           keep: null,
           steps: [],
         },

@@ -1,8 +1,8 @@
 import type {
   FlowDefinition,
   FlowProblem,
-  ProblemPlace,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { ProblemPlace } from "@repo/core/modules/flow/domain/flow/problem-place.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 
 const references = new FlowReferenceDomainService();

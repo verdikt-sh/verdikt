@@ -36,7 +36,7 @@ function stepOf({
     kind: step.kind,
     next: order.edgesFrom(index, step.kind === "unknown" ? null : step.route),
     problem,
-    place: step.kind === "unknown" ? null : step.place,
+    place: step.place,
     ...variants,
   };
   return step.kind === "skill"

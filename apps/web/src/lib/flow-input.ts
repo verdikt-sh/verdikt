@@ -52,6 +52,16 @@ export function inputNeedLabel(need: InputNeed): string {
     : NEED_LABELS[need.kind];
 }
 
+export function inputValueWords(
+  { types }: Pick<FlowInput, "types">,
+  value: string,
+): string {
+  if (!types.includes("switch") || (value !== "true" && value !== "false")) {
+    return value;
+  }
+  return value === "true" ? "On" : "Off";
+}
+
 export function inputTypeWords(
   input: Pick<FlowInput, "types" | "options" | "many">,
 ): string {

@@ -37,7 +37,7 @@ import {
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { FlowDetailContainer } from "~/features/flows/flow-detail.container";
 import { FlowEditContainer } from "~/features/flows/flow-edit.container";
-import { taskListQuery } from "~/lib/host-queries";
+import { flowQuery, taskListQuery } from "~/lib/host-queries";
 
 const host = vi.hoisted(() => ({
   get: vi.fn<(input: { id: string }) => Promise<FlowDetail | null>>(),
@@ -379,6 +379,9 @@ function renderAt(path: string) {
   return {
     pathname: () => router.state.location.pathname,
     search: () => router.state.location.search,
+    show: (flow: FlowDetail) => {
+      queryClient.setQueryData(flowQuery(flow.id).queryKey, flow);
+    },
     list: (list: TaskList) => {
       queryClient.setQueryData(taskListQuery().queryKey, list);
     },
@@ -718,20 +721,67 @@ it("frames the error of the flow with its line, and asks Claude to fix it in a n
   });
 });
 
+const UNREADABLE: FlowDetail = {
+  ...SHIP,
+  stepCount: 0,
+  problem: BROKEN.reason,
+  problemDetail: BROKEN,
+  localChanges: null,
+};
+
+it("keeps the error in view while Claude fixes a flow that never read, without offering to fix it twice", async () => {
+  host.tasks.mockResolvedValue({
+    tasks: [],
+    flowConversations: [working(conversationOf())],
+  });
+  host.get.mockResolvedValue(UNREADABLE);
+  renderAt(conversationAt(SHIP_ID));
+
+  const problem = await screen.findByRole("region", { name: "Problem" });
+  expect(screen.getByText("Claude is changing the flow…")).toBeVisible();
+  expect(problem).toHaveTextContent("line 4");
+  expect(
+    within(problem).queryByRole("button", { name: "Fix with Claude" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByText("The first step shows here once it is written."),
+  ).not.toBeInTheDocument();
+});
+
+it("frames the error of a step beside the graph, with its line and Fix with Claude", async () => {
+  host.tasks.mockResolvedValue({
+    tasks: [],
+    flowConversations: [conversationOf()],
+  });
+  host.get.mockResolvedValue({ ...UNREADABLE, stepCount: 2 });
+  renderAt(conversationAt(SHIP_ID));
+
+  const problem = await screen.findByRole("region", { name: "Problem" });
+  expect(problem).toHaveTextContent("line 4");
+  expect(problem).toHaveTextContent(
+    "The flow cannot be launched until this is fixed.",
+  );
+  expect(
+    within(problem).getByRole("button", { name: "Fix with Claude" }),
+  ).toBeVisible();
+  expect(nodeOf("review")).toBeInTheDocument();
+});
+
 it("keeps the last flow that read while Claude's file is broken, and frames the error once it stops", async () => {
   host.tasks.mockResolvedValue({
     tasks: [],
     flowConversations: [working(conversationOf())],
   });
-  host.get.mockResolvedValue({
-    ...SHIP,
-    problem: BROKEN.reason,
-    problemDetail: BROKEN,
-    localChanges: null,
-  });
   const view = renderAt(conversationAt(SHIP_ID));
 
   await screen.findByText("Claude is changing the flow…");
+  await vi.waitFor(() => {
+    expect(nodeOf("review")).toBeInTheDocument();
+  });
+  act(() => {
+    view.show(UNREADABLE);
+  });
+  expect(nodeOf("review")).toBeInTheDocument();
   expect(
     screen.queryByRole("region", { name: "Problem" }),
   ).not.toBeInTheDocument();

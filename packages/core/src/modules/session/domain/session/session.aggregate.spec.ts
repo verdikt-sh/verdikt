@@ -54,8 +54,11 @@ describe("SessionAggregate", () => {
     expect(fresh.firstStartedAt).toEqual(LATER);
   });
 
-  it("cuts its title at 120 characters", () => {
-    expect(session("x".repeat(130)).title).toBe("x".repeat(120));
+  it("cuts its title at 120 characters, never in the middle of a word", () => {
+    expect(session(`${"a".repeat(110)} internationalization`).title).toBe(
+      `${"a".repeat(110)}…`,
+    );
+    expect(session("x".repeat(130)).title).toBe(`${"x".repeat(119)}…`);
   });
 
   it("turns off and on, and tells when nothing changed", () => {
@@ -143,7 +146,7 @@ describe("SessionAggregate", () => {
       created.rename(`\n  Login on Safari${"!".repeat(130)}\nmore`, LATER),
     ).toBe(true);
 
-    expect(created.title).toBe(`Login on Safari${"!".repeat(105)}`);
+    expect(created.title).toBe(`Login on Safari${"!".repeat(104)}…`);
     expect(created.updatedAt).toEqual(LATER);
   });
 
@@ -178,8 +181,8 @@ describe("SessionAggregate.shorten", () => {
     ["'Login crash on Safari'.", "Login crash on Safari"],
     ["Login crash on Safari.", "Login crash on Safari"],
     ["\n  Login crash on Safari  \nA second line", "Login crash on Safari"],
-    ["y".repeat(130), "y".repeat(120)],
-    ["é".repeat(119) + "😀😀", "é".repeat(119) + "😀"],
+    ["y".repeat(130), `${"y".repeat(119)}…`],
+    ["é".repeat(118) + "😀😀😀", `${"é".repeat(118)}😀…`],
   ])("takes %j as the short title %j", (printed, title) => {
     const created = session(PROMPT);
 

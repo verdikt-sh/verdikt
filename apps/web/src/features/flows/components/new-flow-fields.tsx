@@ -52,7 +52,7 @@ function Row({
       <span id={labelId} className="text-note-muted">
         {label}
       </span>
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <div className="@container flex min-w-0 flex-wrap items-center gap-2">
         {children}
       </div>
     </div>
@@ -81,7 +81,9 @@ export function PlaceField({
             }}
           >
             {place.label}
-            <span className="ml-1.5 text-detail-muted">{place.folder}</span>
+            <span className="ml-1.5 hidden text-detail-muted @sm:inline">
+              {place.folder}
+            </span>
           </SegmentedControlItem>
         ))}
       </SegmentedControl>

@@ -29,13 +29,11 @@ export class FlowEntryService {
       return null;
     }
     const shown = new FlowProblemVO(problem);
-    return shown.isOfFile()
-      ? {
-          reason: shown.fullReason(),
-          files: shown.filesOr(file),
-          place: problem.place,
-        }
-      : null;
+    return {
+      reason: shown.fullReason(),
+      files: shown.filesOr(file),
+      place: problem.place,
+    };
   }
 
   public localCopyOf(

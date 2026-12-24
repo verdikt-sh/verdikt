@@ -40,6 +40,7 @@ const SHIP: FlowDefinition = {
   permissions: null,
   keep: null,
   requires: [],
+  references: [],
   steps: [
     {
       kind: "skill",

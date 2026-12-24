@@ -62,25 +62,29 @@ function FlowSteps({ flow, models }: FlowStepsProps) {
 
 function FlowReader({ flow }: { flow: FlowDetail }) {
   const models = useClaudeModels().data?.models;
+  const { problemDetail } = flow;
+  const stepsShown = problemDetail === null || flow.stepCount > 0;
   return (
     <div className="mx-auto flex w-full max-w-180 flex-col gap-6 px-6 pt-10 pb-16">
       <FlowHeading flow={flow} />
       <LocalChangesCard flow={flow} />
-      {flow.problemDetail === null ? (
+      {problemDetail !== null && (
+        <FlowProblem
+          problem={problemDetail}
+          stepsShown={stepsShown}
+          fix={
+            flow.level === "organisation" ? null : (
+              <FixWithClaude flowId={flow.id} problem={problemDetail} />
+            )
+          }
+        />
+      )}
+      {stepsShown && (
         <>
           {flow.inputs.length > 0 && <FlowInputs inputs={flow.inputs} />}
           <FlowDefaults defaults={flow.defaults} models={models} />
           <FlowSteps flow={flow} models={models} />
         </>
-      ) : (
-        <FlowProblem
-          problem={flow.problemDetail}
-          fix={
-            flow.level === "organisation" ? null : (
-              <FixWithClaude flowId={flow.id} problem={flow.problemDetail} />
-            )
-          }
-        />
       )}
     </div>
   );

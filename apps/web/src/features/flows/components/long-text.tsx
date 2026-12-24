@@ -1,8 +1,10 @@
+import type { ReactNode } from "react";
+
 import { ShowMore } from "~/components/show-more";
 import { useFoldedText } from "~/hooks/use-folded-text";
 import { cn } from "~/lib/cn";
 
-type LongTextProps = { children: string; className?: string };
+type LongTextProps = { children: ReactNode; className?: string };
 
 export function LongText({ children, className }: LongTextProps) {
   const { ref, unfolded, overflows, toggle } = useFoldedText();

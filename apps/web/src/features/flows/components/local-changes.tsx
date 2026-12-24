@@ -215,6 +215,7 @@ export function LocalChangesCard({ flow }: { flow: FlowDetail }) {
         <div className="mt-4">
           <FlowProblem
             problem={changes.problemDetail}
+            stepsShown={changes.stepCount > 0}
             fix={
               <FixWithClaude flowId={flow.id} problem={changes.problemDetail} />
             }

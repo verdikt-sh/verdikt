@@ -21,7 +21,10 @@ const ID = "0190a3c2-7b1e-7c00-8000-000000000001";
 const PROMPT = "Fix the login page, which crashes on Safari\nSee the logs";
 const FIRST_LINE = "Fix the login page, which crashes on Safari";
 
-async function createTask(bed: TaskCreationBed): Promise<void> {
+async function createTask(
+  bed: TaskCreationBed,
+  prompt = PROMPT,
+): Promise<void> {
   const repo = await bed.addRepo({ root: "/code/platform" });
   await bed.commands.execute(
     new CreateTaskCommand({
@@ -29,7 +32,7 @@ async function createTask(bed: TaskCreationBed): Promise<void> {
       from: "base",
       orgId: null,
       id: ID,
-      prompt: PROMPT,
+      prompt,
       repoId: repo.id,
       session: firstSessionOf(ID),
     }),
@@ -67,6 +70,18 @@ describe("TaskSessionTitleService", () => {
       expect(tasks[0]?.sessions.map((session) => session.title)).toEqual([
         "Login crash on Safari",
       ]);
+    });
+
+    it("gives the short title to a task whose first line was too long for a title", async () => {
+      const answer = Promise.withResolvers<PrintAnswer>();
+      bed.claudeCode.answerPrints(answer.promise);
+      await createTask(bed, "tell the reviewer about every risk, ".repeat(5));
+
+      answer.resolve({ kind: "answered", text: "Risks for the reviewer" });
+
+      await vi.waitFor(async () => {
+        await expect(titleOf(ID)).resolves.toBe("Risks for the reviewer");
+      });
     });
 
     it("gives the task the short title of a session renamed before it came, and leaves the session its own title", async () => {

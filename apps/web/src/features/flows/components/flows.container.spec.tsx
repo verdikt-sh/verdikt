@@ -813,6 +813,7 @@ it("shows the flow problem of a file the format refuses, with its file, line and
     launchable: false,
     problem: "Line 3: unknown key stpes. Did you mean steps?",
     defaults: { model: null, effort: null, permissions: null },
+    stepCount: 0,
     steps: [],
     problemDetail: {
       reason: "Unknown key `stpes`. Did you mean `steps`?",
@@ -856,6 +857,36 @@ it("shows the flow problem of a file the format refuses, with its file, line and
   ).toBeVisible();
 });
 
+it("frames the error of a step above the steps, which stay in view, with its line and Fix with Claude", async () => {
+  host.get.mockResolvedValue({
+    ...SHIP,
+    launchable: false,
+    problem: "Line 3: step 1 calls /gone, a skill this repo does not have.",
+    problemDetail: {
+      reason: "Step 1 calls /gone, a skill this repo does not have.",
+      files: ["ship.yaml"],
+      place: {
+        line: 3,
+        column: null,
+        excerpt: [
+          { number: 3, text: "  - skill: gone", mark: { start: 11, end: 15 } },
+        ],
+      },
+    },
+  });
+  renderAt(detailOf(SHIP_ID));
+
+  const problem = await screen.findByRole("region", { name: "Problem" });
+  expect(problem).toHaveTextContent("ship.yaml · line 3");
+  expect(problem).toHaveTextContent(
+    "The flow cannot be launched until this is fixed.",
+  );
+  expect(
+    within(problem).getByRole("button", { name: "Fix with Claude" }),
+  ).toBeVisible();
+  expect(screen.getByRole("list", { name: "Steps" })).toBeVisible();
+});
+
 it("shows the column of a YAML error", async () => {
   host.get.mockResolvedValue({
     ...SHIP,
@@ -888,6 +919,7 @@ it("names only the file of a flow problem that has no line, with no lines to sho
   host.get.mockResolvedValue({
     ...SHIP,
     launchable: false,
+    stepCount: 0,
     steps: [],
     problemDetail: {
       reason: "The flow has no step.",
@@ -910,6 +942,7 @@ it("names both files of a flow that has a .yaml and a .yml file, and asks to del
   host.get.mockResolvedValue({
     ...SHIP,
     launchable: false,
+    stepCount: 0,
     steps: [],
     problemDetail: {
       reason: "Both `ship.yaml` and `ship.yml` exist. Keep one.",

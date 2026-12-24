@@ -1,4 +1,5 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
+import { titleOf } from "@repo/core/libs/text/title";
 import {
   type AgentName,
   TASK_AGENT,
@@ -12,16 +13,6 @@ import type {
   SessionWording,
   StepStart,
 } from "@repo/core/modules/session/domain/session/session.types";
-
-const TITLE_LENGTH = 120;
-
-function titleOf(prompt: string): string {
-  const firstLine = prompt.split("\n").find((line) => line.trim() !== "");
-  return Array.from((firstLine ?? "").trim())
-    .slice(0, TITLE_LENGTH)
-    .join("")
-    .trimEnd();
-}
 
 const QUOTED = /^(["'`“‘«])(.*)(["'`”’»])$/su;
 

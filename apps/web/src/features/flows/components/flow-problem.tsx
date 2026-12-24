@@ -8,6 +8,7 @@ import { InlineCode } from "~/components/ui/inline-code";
 import { cn } from "~/lib/cn";
 
 const FIX_THE_FILE = "Fix the file: the steps come back on their own.";
+const FIX_TO_LAUNCH = "The flow cannot be launched until this is fixed.";
 const DELETE_ONE =
   "Delete one of these files: the steps come back on their own.";
 
@@ -97,11 +98,20 @@ function Where({
   ));
 }
 
+function adviceOf(problem: FlowProblemDetail, stepsShown: boolean): string {
+  if (problem.files.length > 1) {
+    return DELETE_ONE;
+  }
+  return stepsShown ? FIX_TO_LAUNCH : FIX_THE_FILE;
+}
+
 export function FlowProblem({
   problem,
+  stepsShown,
   fix = null,
 }: {
   problem: FlowProblemDetail;
+  stepsShown: boolean;
   fix?: ReactNode;
 }) {
   const [file = ""] = problem.files;
@@ -124,9 +134,7 @@ export function FlowProblem({
           <Excerpt file={file} place={problem.place} />
         )}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-destructive/20 px-3 py-2">
-          <p className="text-note-muted">
-            {problem.files.length > 1 ? DELETE_ONE : FIX_THE_FILE}
-          </p>
+          <p className="text-note-muted">{adviceOf(problem, stepsShown)}</p>
           {fix}
         </div>
       </Card>

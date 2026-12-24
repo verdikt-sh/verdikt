@@ -28,7 +28,7 @@ export const ARGUMENTS_INPUT = "arguments";
 
 export const MASK = "••••";
 
-const REFERENCE = /\$\{\{\s*(?<expression>[^}]*?)\s*\}\}/gu;
+export const REFERENCE = /\$\{\{\s*(?<expression>[^}]*?)\s*\}\}/gu;
 
 const INPUT_EXPRESSION =
   /^inputs\.(?<name>[A-Za-z_][A-Za-z0-9_]*)(?<type>\.type)?$/u;
@@ -92,7 +92,7 @@ export class FlowReferenceDomainService {
             { index, names, steps, inList },
           );
           if (reason !== null) {
-            return { step: index, reason };
+            return { step: index, written, reason };
           }
         }
       }

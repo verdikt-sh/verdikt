@@ -52,7 +52,7 @@ describe("RenameSessionCommandHandler", () => {
   it("keeps the new title by the rule of a title, and announces no short title", async () => {
     await rename(SESSION, `Login on Safari${"!".repeat(130)}\nmore`);
 
-    await expect(titleOf()).resolves.toBe(`Login on Safari${"!".repeat(105)}`);
+    await expect(titleOf()).resolves.toBe(`Login on Safari${"!".repeat(104)}…`);
     expect(titled).toEqual([]);
   });
 

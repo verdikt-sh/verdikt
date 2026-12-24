@@ -89,6 +89,10 @@ export function flowShownOf(
   };
 }
 
+export function workingStepCountOf(flow: FlowDetail): number {
+  return (flow.localChanges ?? flow).stepCount;
+}
+
 export function workingProblemOf(flow: FlowDetail): FlowProblemDetail | null {
   return flow.localChanges === null
     ? flow.problemDetail

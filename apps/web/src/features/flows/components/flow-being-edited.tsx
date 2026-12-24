@@ -12,10 +12,12 @@ import { FixWithClaude } from "~/features/flows/components/fix-with-claude";
 import { FlowChangeGraph } from "~/features/flows/components/flow-change-graph";
 import { FlowProblem } from "~/features/flows/components/flow-problem";
 import { useFlowConversationStatus } from "~/hooks/use-flow-conversation-status";
+import { cn } from "~/lib/cn";
 import {
   type FlowShown,
   flowShownOf,
   workingProblemOf,
+  workingStepCountOf,
 } from "~/lib/flow-change";
 import { MESSAGES } from "~/lib/messages";
 
@@ -96,17 +98,44 @@ function Note({ children }: { children: ReactNode }) {
 function Problem({
   flow,
   problem,
+  working,
+  changes,
 }: {
   flow: FlowDetail;
   problem: FlowProblemDetail;
+  working: boolean;
+  changes: FlowChangesRead;
 }) {
+  const stepsShown = workingStepCountOf(flow) > 0;
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto p-4">
-      <FlowProblem
-        problem={problem}
-        fix={<FixWithClaude flowId={flow.id} problem={problem} />}
-      />
-    </div>
+    <>
+      <div
+        className={cn(
+          "min-h-0 overflow-y-auto p-4",
+          "flex-1",
+          stepsShown && "@2xl:max-h-3/5 @2xl:flex-none @2xl:border-b",
+        )}
+      >
+        <FlowProblem
+          problem={problem}
+          stepsShown={stepsShown}
+          fix={
+            working || flow.level === "organisation" ? null : (
+              <FixWithClaude flowId={flow.id} problem={problem} />
+            )
+          }
+        />
+      </div>
+      {stepsShown && (
+        <div className="hidden min-h-0 flex-1 flex-col @2xl:flex">
+          <FlowChangeGraph
+            flowId={flow.id}
+            comparison={flowShownOf(flow, changes).comparison}
+            layout="filled"
+          />
+        </div>
+      )}
+    </>
   );
 }
 
@@ -129,6 +158,7 @@ export function FlowBeingEdited({
   });
   const shown = useLastSound(flow, changes);
   const problem = flow === null ? null : workingProblemOf(flow);
+  const beingWritten = conversation?.purpose === "new";
 
   const body = (): ReactNode => {
     if (loading) {
@@ -137,8 +167,15 @@ export function FlowBeingEdited({
     if (flow === null) {
       return <Note>{missingText(conversation)}</Note>;
     }
-    if (problem !== null && !working) {
-      return <Problem flow={flow} problem={problem} />;
+    if (problem !== null && (!working || (shown === null && !beingWritten))) {
+      return (
+        <Problem
+          flow={flow}
+          problem={problem}
+          working={working}
+          changes={changes}
+        />
+      );
     }
     return shown === null || shown.comparison.steps.length === 0 ? (
       <Note>{MESSAGES["FLOW.NOT_WRITTEN_YET"].text}</Note>
@@ -154,7 +191,7 @@ export function FlowBeingEdited({
   return (
     <section
       aria-label="Flow"
-      className="flex min-h-0 flex-2 flex-col border-t sm:min-w-72 sm:border-t-0 sm:border-l"
+      className="flex min-h-0 flex-1 flex-col border-t @2xl:flex-2 @2xl:min-w-72 @2xl:border-t-0 @2xl:border-l"
     >
       <Bar
         working={working}

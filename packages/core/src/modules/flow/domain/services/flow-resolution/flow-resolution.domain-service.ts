@@ -359,6 +359,18 @@ export class FlowResolutionDomainService {
 
   private problemOf(
     definition: FlowDefinition | null,
+    sources: KnownSources,
+  ): FlowProblem | null {
+    const problem = this.firstProblemOf(definition, sources);
+    if (problem === null) {
+      return null;
+    }
+    const step = definition?.steps[problem.step ?? -1] ?? null;
+    return { ...problem, place: problem.place ?? step?.place ?? null };
+  }
+
+  private firstProblemOf(
+    definition: FlowDefinition | null,
     { known, scripts, level, servers }: KnownSources,
   ): FlowProblem | null {
     if (definition === null) {
@@ -408,7 +420,14 @@ export class FlowResolutionDomainService {
       })),
     });
     if (wrong !== null) {
-      return FlowProblemVO.ofStep(wrong.reason, wrong.step);
+      return {
+        ...FlowProblemVO.ofStep(wrong.reason, wrong.step),
+        place:
+          definition.references.find(
+            ({ step, written }) =>
+              step === wrong.step && written === wrong.written,
+          )?.place ?? null,
+      };
     }
     const unchosen =
       this.joins.problemOf(definition.steps, ids) ??
@@ -418,7 +437,7 @@ export class FlowResolutionDomainService {
     }
     const routed = definition.steps.map((step, index) => ({
       id: ids[index] ?? "",
-      place: step.kind === "unknown" ? null : step.place,
+      place: step.place,
       route: step.kind === "unknown" ? null : step.route,
       outputs: (declaredOf(step) ?? []).map(({ key }) => key),
     }));
@@ -461,11 +480,7 @@ export class FlowResolutionDomainService {
     if (problem === null) {
       return null;
     }
-    const step = steps[problem.step ?? -1] ?? null;
-    return {
-      ...problem,
-      place: step === null || step.kind === "unknown" ? null : step.place,
-    };
+    return problem;
   }
 
   private scriptProblem(

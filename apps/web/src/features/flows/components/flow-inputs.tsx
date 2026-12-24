@@ -4,7 +4,7 @@ import { PageSection } from "~/components/app-shell/page";
 import { Badge } from "~/components/ui/badge";
 import { Card } from "~/components/ui/card";
 import { LongText } from "~/features/flows/components/long-text";
-import { inputNeedOf, inputTypeWords } from "~/lib/flow-input";
+import { inputNeedOf, inputTypeWords, inputValueWords } from "~/lib/flow-input";
 
 function Need({ input }: { input: FlowInput }) {
   const need = inputNeedOf(input);
@@ -15,12 +15,14 @@ function Need({ input }: { input: FlowInput }) {
     return <span className="shrink-0 text-note-muted">Optional</span>;
   }
   return (
-    <span
-      title={need.value}
-      className="max-w-1/2 shrink-0 truncate text-note-muted"
-    >
-      Default <span className="text-foreground">{need.value}</span>
-    </span>
+    <div className="max-w-1/2 shrink-0">
+      <LongText className="text-note-muted">
+        Default{" "}
+        <span className="text-foreground">
+          {inputValueWords(input, need.value)}
+        </span>
+      </LongText>
+    </div>
   );
 }
 
@@ -45,9 +47,9 @@ export function FlowInputs({ inputs }: { inputs: readonly FlowInput[] }) {
                     </span>
                   )}
                 </p>
-                <p className="text-note-muted wrap-anywhere">
+                <LongText className="text-note-muted">
                   {inputTypeWords(input)}
-                </p>
+                </LongText>
                 {input.description !== null && (
                   <LongText className="text-note-muted">
                     {input.description}
