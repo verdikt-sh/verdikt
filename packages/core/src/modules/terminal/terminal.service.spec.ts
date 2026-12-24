@@ -450,6 +450,9 @@ describe("TerminalService", () => {
 
     expect(bed.registry.state?.processes).toEqual([]);
     expect(bed.ptys.spawned.every((pty) => pty.disposed)).toBe(true);
+    await expect(open(unopened.terminalId)).rejects.toThrow(
+      "no port was offered for the terminal",
+    );
     await vi.waitFor(() => {
       expect(unopenedClosed).toBe(true);
     });

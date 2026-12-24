@@ -21,6 +21,7 @@ import {
   type RegisteredProcess,
   type SuspectProcess,
 } from "@repo/core/modules/process/adapters/process-registry/process-registry.port";
+import { withGroupMembers } from "@repo/core/modules/process/adapters/process/process-table.mapper";
 import {
   PROCESS_PORT,
   type ProcessPort,
@@ -40,6 +41,7 @@ export interface CleanupInput {
 
 export interface CleanupResult {
   unconfirmed: RegisteredProcess[];
+  intents: ProcessIntent[];
   suspects: SuspectProcess[];
 }
 
@@ -77,7 +79,7 @@ export class ProcessCleanupService {
       input.processes.length + input.intents.length + input.suspects.length ===
       0
     ) {
-      return { unconfirmed: [], suspects: [] };
+      return { unconfirmed: [], intents: [], suspects: [] };
     }
     let rows: ProcessRow[];
     try {
@@ -86,7 +88,11 @@ export class ProcessCleanupService {
       this.logger.warn("process cleanup could not read the process table", {
         err: error,
       });
-      return { unconfirmed: input.processes, suspects: input.suspects };
+      return {
+        unconfirmed: input.processes,
+        intents: input.intents,
+        suspects: input.suspects,
+      };
     }
     const protection = protectedProcesses(rows, this.port.selfPid());
     const proven = this.addMarkerProof({
@@ -119,6 +125,7 @@ export class ProcessCleanupService {
     );
     return {
       unconfirmed,
+      intents: [],
       suspects: await this.reviewSuspects({
         input,
         proven,
@@ -129,10 +136,16 @@ export class ProcessCleanupService {
   }
 
   public async withMarkedEscapees(
-    entry: RegisteredProcess,
+    entry: RegisteredProcess & { groups: number[] },
   ): Promise<ProcessTree> {
     try {
-      return this.adoptMarked(entry, await this.port.readTable()).tree;
+      const rows = await this.port.readTable();
+      const { tree } = this.adoptMarked(entry, rows);
+      return withGroupMembers({
+        rows,
+        tree,
+        groups: entry.groups,
+      });
     } catch {
       return entry.tree;
     }

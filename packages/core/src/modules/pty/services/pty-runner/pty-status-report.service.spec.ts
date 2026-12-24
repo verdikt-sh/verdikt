@@ -76,6 +76,26 @@ describe("PtyStatusReader", () => {
     }
   });
 
+  it("reads each probe and report once, in order, wherever a stream of several is cut", () => {
+    const stream = `a${report("state=working")}b${report("?")}${report("state=blocked")}c\u001B]7501;state=done\u001B\\d`;
+    const cuts = Array.from(stream, (_, index) => index);
+
+    const read = cuts.map((cut) => {
+      const reader = new PtyStatusReader();
+      const both = [stream.slice(0, cut), stream.slice(cut)].map((chunk) =>
+        reader.read(chunk),
+      );
+      return {
+        probes: both.filter(({ probed }) => probed).length,
+        reports: both.flatMap(({ reports }) => reports),
+      };
+    });
+
+    expect(read).toEqual(
+      cuts.map(() => ({ probes: 1, reports: ["working", "blocked", "done"] })),
+    );
+  });
+
   it("sees a probe cut between two chunks once", () => {
     const reader = new PtyStatusReader();
 

@@ -1,4 +1,10 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { ofType } from "@nestjs/cqrs";
+import type { DatabaseDialectPort } from "@repo/core/modules/database/adapters/database-dialect/database-dialect.port";
+import { PortNoneFreeException } from "@repo/core/modules/port/domain/port-range/port-range.exceptions";
 import { PortService } from "@repo/core/modules/port/port.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
@@ -12,6 +18,7 @@ import type { ScriptRunResponseDto } from "@repo/core/modules/script/mappers/scr
 import { ScriptRunnerService } from "@repo/core/modules/script/services/script-runner/script-runner.service";
 import { ScriptTrustService } from "@repo/core/modules/script/services/script-trust/script-trust.service";
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
+import { TaskService } from "@repo/core/modules/task/task.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import { WorktreeReadyEvent } from "@repo/core/modules/worktree/domain/worktree/worktree-ready.event";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
@@ -22,10 +29,13 @@ import {
 import {
   bootScripts,
   SCRIPT_TEST_ROOT,
+  fileDatabase,
+  reopenScripts,
   SCRIPT_TEST_WORKTREES,
   type ScriptBed,
   scriptTaskId,
   seedFlowRun,
+  settledScript,
 } from "@repo/core/test-utils/script-testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -665,6 +675,99 @@ describe("ScriptService", () => {
     });
   });
 
+  it("gives a run that failed before it started no start of the run before it", async () => {
+    bed = await bootScripts();
+    await trustedRun();
+    bed.processes.exit(FIRST_PID, { code: 0, signal: null, error: null });
+    await settled(1, ["passed"]);
+    bed.clock.advance(86_400_000);
+    bed.scripts.link(bed.launchOf(WORKTREE));
+
+    const unreadable = await bed.service.run(scriptTaskId(1), "launch");
+
+    expect(unreadable.state).toMatchObject({
+      status: "failed",
+      end: {
+        failure: "unreadable",
+        startedAt: null,
+        endedAt: bed.clock.now().toISOString(),
+      },
+    });
+  });
+
+  it("fails as stopped a script that ends itself with 0 when it is stopped", async () => {
+    bed = await bootScripts();
+    await trustedRun();
+    bed.processes.stubborn.add(FIRST_PID);
+
+    const stopping = bed.service.stop(scriptTaskId(1));
+    await vi.waitUntil(() => bed.processes.signals.length > 0);
+    bed.processes.exit(FIRST_PID, { code: 0, signal: null, error: null });
+    await stopping;
+
+    const stopped = await bed.views.view(scriptTaskId(1), "launch");
+    expect(stopped.state).toMatchObject({
+      status: "failed",
+      end: { failure: "stopped", exitCode: 0, signal: null },
+    });
+  });
+
+  it("fails launch as not prepared when every port range is taken, and runs it once one is given back", async () => {
+    bed = await bootScripts();
+    await trustedRun();
+    vi.spyOn(bed.module.get(PortService), "claim").mockRejectedValueOnce(
+      new PortNoneFreeException("every port range is taken"),
+    );
+    bed.scripts.write(bed.launchOf(BILLING), LAUNCH);
+
+    await bed.createTask({ index: 2, title: "Add billing" });
+    const refused = await settled(2, ["failed"]);
+    const running = await bed.service.run(scriptTaskId(2), "launch");
+
+    expect(refused.state.end).toMatchObject({
+      failure: "prepare",
+      startedAt: null,
+    });
+    expect(refused.port).toBeNull();
+    expect(running.state.status).toBe("running");
+    expect(running.port).toBe(4310);
+  });
+
+  it("fails as interrupted, once the host starts again, the launch a killed host was running, and still trusts its bytes", async () => {
+    const top = await mkdtemp(join(tmpdir(), "verdikt-script-"));
+    const dialect = (): DatabaseDialectPort =>
+      fileDatabase(join(top, "app.db"));
+    bed = await bootScripts({ dialect: dialect() });
+    const killed = bed;
+    await trustedRun();
+    const startedAt = bed.clock.now().toISOString();
+
+    const again = await reopenScripts(killed, { dialect: dialect() });
+    try {
+      const interrupted = await settledScript(again.module, {
+        taskId: scriptTaskId(1),
+        script: "launch",
+        statuses: ["failed"],
+      });
+      await again.module.get(TaskService).turnOn(scriptTaskId(1));
+      const rerun = await settledScript(again.module, {
+        taskId: scriptTaskId(1),
+        script: "launch",
+        statuses: ["running", "waiting"],
+      });
+
+      expect(interrupted.state.end).toMatchObject({
+        failure: "interrupted",
+        startedAt,
+      });
+      expect(rerun.state.status).toBe("running");
+      expect(rerun.port).toBe(interrupted.port);
+    } finally {
+      await again.module.close();
+      await rm(top, { recursive: true, force: true });
+    }
+  });
+
   it("fails as interrupted a run a stopped host left running, and leaves the others alone", async () => {
     bed = await bootScripts();
     await startTask();
@@ -1189,6 +1292,34 @@ describe("ScriptService", () => {
       expect(bed.processes.signals).toContainEqual(
         expect.objectContaining({ signal: "SIGTERM" }),
       );
+    });
+
+    it("starts nothing when stop arrives while a trusted launch waits for its ports", async () => {
+      bed = await bootScripts();
+      bed.scripts.write(bed.launchOf(WORKTREE), LAUNCH);
+      await startTask(1, "Fix the login");
+      const ports = bed.module.get(PortService);
+      const claim = ports.claim.bind(ports);
+      const gate = Promise.withResolvers<void>();
+      const held = Promise.withResolvers<void>();
+      vi.spyOn(ports, "claim").mockImplementationOnce(async (taskId) => {
+        held.resolve();
+        await gate.promise;
+        return claim(taskId);
+      });
+      const trusting = trustLaunch(1);
+      await held.promise;
+
+      const stopping = bed.service.stop(scriptTaskId(1));
+      gate.resolve();
+      await Promise.all([stopping, trusting]);
+
+      const stopped = await bed.views.view(scriptTaskId(1), "launch");
+      expect(stopped.state).toMatchObject({
+        status: "failed",
+        end: { failure: "stopped", startedAt: null },
+      });
+      expect(bed.processes.spawned).toEqual([]);
     });
 
     it("runs teardown again when the page asks, once the task is off", async () => {

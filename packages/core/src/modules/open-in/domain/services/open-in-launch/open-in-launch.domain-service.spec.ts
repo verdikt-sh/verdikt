@@ -1,4 +1,5 @@
 import {
+  DEFAULT_APP,
   LINUX_CATALOG,
   MACOS_CATALOG,
 } from "@repo/core/modules/open-in/domain/open-in/open-in.catalog";
@@ -110,6 +111,69 @@ describe("OpenInLaunchDomainService", () => {
         'tmux new-window -c "$VERDIKT_OPEN_PATH" && echo "$VERDIKT_OPEN_PATH"',
       ],
       ["lazygit", "lazygit"],
+      ["echo '$(' {path}", "echo '$(' \"$VERDIKT_OPEN_PATH\""],
+      ["echo 'a\\' {path}", "echo 'a\\' \"$VERDIKT_OPEN_PATH\""],
+      [
+        'echo "$( (ls); basename {path}) {path}"',
+        'echo "$( (ls); basename "$VERDIKT_OPEN_PATH") $VERDIKT_OPEN_PATH"',
+      ],
+      ['open "{path}_old"', 'open """$VERDIKT_OPEN_PATH""_old"'],
+      ['code -g "{path}:12"', 'code -g """$VERDIKT_OPEN_PATH"":12"'],
+      ['echo "{path}[1]"', 'echo """$VERDIKT_OPEN_PATH""[1]"'],
+      [
+        'tmux new-window -n "$(basename {path})" -c {path}',
+        'tmux new-window -n "$(basename "$VERDIKT_OPEN_PATH")" -c "$VERDIKT_OPEN_PATH"',
+      ],
+      [
+        'tmux new-window -n "$(basename "{path}")"',
+        'tmux new-window -n "$(basename "$VERDIKT_OPEN_PATH")"',
+      ],
+      [
+        "(cd {path}; ls) {path}",
+        '(cd "$VERDIKT_OPEN_PATH"; ls) "$VERDIKT_OPEN_PATH"',
+      ],
+      [
+        'open "`basename \\"{path}\\"`"',
+        'open "`basename \\"$VERDIKT_OPEN_PATH\\"`"',
+      ],
+      [
+        "open `basename {path}` {path}",
+        'open `basename "$VERDIKT_OPEN_PATH"` "$VERDIKT_OPEN_PATH"',
+      ],
+      [
+        'echo "$(ls # it\'s )\n)" {path}',
+        'echo "$(ls # it\'s )\n)" "$VERDIKT_OPEN_PATH"',
+      ],
+      ["ls # it's\nopen {path}", 'ls # it\'s\nopen "$VERDIKT_OPEN_PATH"'],
+      ["open a#'{path}'", "open a#''\"$VERDIKT_OPEN_PATH\"''"],
+      ["open {path} # not {path}", 'open "$VERDIKT_OPEN_PATH" # not {path}'],
+      [
+        'open "`basename {path}`"',
+        'open "`basename \\"$VERDIKT_OPEN_PATH\\"`"',
+      ],
+      [
+        'open `basename \\"{path}\\"`',
+        'open `basename \\""$VERDIKT_OPEN_PATH"\\"`',
+      ],
+      [
+        "open `basename \\'{path}\\'`",
+        "open `basename \\'\"$VERDIKT_OPEN_PATH\"\\'`",
+      ],
+      ["echo '`' {path}", "echo '`' \"$VERDIKT_OPEN_PATH\""],
+      ["echo `ls`#'{path}'", "echo `ls`#''\"$VERDIKT_OPEN_PATH\"''"],
+      [
+        "open {path}#'{path}'",
+        "open \"$VERDIKT_OPEN_PATH\"#''\"$VERDIKT_OPEN_PATH\"''",
+      ],
+      ["open \\ #'{path}'", "open \\ #''\"$VERDIKT_OPEN_PATH\"''"],
+      ["({path})", '("$VERDIKT_OPEN_PATH")'],
+      ["echo $({path})", 'echo $("$VERDIKT_OPEN_PATH")'],
+      [
+        "echo $(# it's\necho {path})",
+        'echo $(# it\'s\necho "$VERDIKT_OPEN_PATH")',
+      ],
+      ["# it's\nopen {path}", '# it\'s\nopen "$VERDIKT_OPEN_PATH"'],
+      ["echo `ls\\", "echo `ls\\"],
     ])("turns %s into %s", (written, read) => {
       expect(
         launch.plan({
@@ -136,6 +200,22 @@ describe("OpenInLaunchDomainService", () => {
           "~/x",
         ),
       ).toBe("cd '~/x' && tmux new-window -c ~/x");
+    });
+  });
+
+  it("shows a path's dollar signs as they are, never as replacement patterns", () => {
+    expect(launch.shown(command("code {path}"), "~/a$&b$$c$`d")).toBe(
+      "code ~/a$&b$$c$`d",
+    );
+  });
+
+  it("opens a file in its default app, from the root folder", () => {
+    expect(launch.defaultAppPlan(`${WORKTREE}/page.html`)).toEqual({
+      itemId: DEFAULT_APP.id,
+      program: "open",
+      args: [`${WORKTREE}/page.html`],
+      cwd: "/",
+      env: {},
     });
   });
 

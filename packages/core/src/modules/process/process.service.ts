@@ -231,7 +231,7 @@ export class ProcessService
     if (await this.leftovers.recheck(closure.folders)) {
       this.sync();
     }
-    const started = [...this.held(), ...this.leftovers.suspects];
+    const started = [...this.records.values(), ...this.leftovers.unfinished];
     return !this.launcher.isHeld(closure, started);
   }
 
@@ -491,7 +491,7 @@ export class ProcessService
     this.registry.write({
       bootTimeSeconds: this.port.bootTimeSeconds(),
       processes: this.held().map((held) => this.launcher.registered(held)),
-      intents: this.launcher.pending(),
+      intents: [...this.leftovers.intents, ...this.launcher.pending()],
       suspects: [...this.leftovers.suspects],
     });
   }

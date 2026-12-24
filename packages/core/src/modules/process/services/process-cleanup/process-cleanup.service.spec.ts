@@ -9,7 +9,7 @@ import {
   PROCESS_TEST_CWD as CWD,
   registryState as state,
 } from "@repo/core/test-utils/process-testing";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const INTENT = {
   id: "intent-1",
@@ -82,6 +82,46 @@ describe("ProcessCleanupService, run by ProcessService as it starts up", () => {
     expect(registry.state?.intents).toEqual([]);
     expect(registry.state?.processes).toEqual([]);
   });
+
+  it.each([
+    {
+      title: "the parent, not the child listed before it",
+      rows: [
+        { pid: 801, ppid: 800, startedAtSeconds: 1600 },
+        { pid: 800, ppid: 1, startedAtSeconds: 1600 },
+      ],
+      root: 800,
+    },
+    {
+      title: "the earliest of two started apart",
+      rows: [
+        { pid: 810, ppid: 1, startedAtSeconds: 1700 },
+        { pid: 805, ppid: 1, startedAtSeconds: 1600 },
+        { pid: 811, ppid: 1, startedAtSeconds: 1800 },
+      ],
+      root: 805,
+    },
+  ])(
+    "keeps on record as the process of an intent $title",
+    async ({ rows, root }) => {
+      await boot({ ...state([]), intents: [INTENT] }, (fake) => {
+        for (const row of rows) {
+          fake.addRow(row);
+          fake.details.set(row.pid, {
+            command: "claude",
+            cwd: CWD,
+            marker: INTENT.id,
+          });
+          fake.unkillable.add(row.pid);
+        }
+      });
+
+      expect(
+        registry.state?.processes.map(({ tree }) => tree.root.pid),
+      ).toEqual([root]);
+      port.unkillable.clear();
+    },
+  );
 
   it("stops nothing for an intent whose marker no process carries", async () => {
     await boot({ ...state([]), intents: [INTENT] }, (fake) => {
@@ -195,6 +235,26 @@ describe("ProcessCleanupService, run by ProcessService as it starts up", () => {
     expect(registry.state?.suspects).toEqual([]);
   });
 
+  it("flags an orphan started in the same second as the leftover", async () => {
+    await boot(state([leftover(600)]), (fake) => {
+      fake.addRow({ pid: 700, startedAtSeconds: 1500 });
+      fake.details.set(700, { command: "server", cwd: CWD, marker: null });
+    });
+
+    expect(registry.state?.suspects.map(({ pid }) => pid)).toEqual([700]);
+  });
+
+  it("does not flag the program that started Verdikt, though it runs in the worktree", async () => {
+    await boot(state([leftover(600)]), (fake) => {
+      fake.rows.splice(0, 1);
+      fake.addRow({ pid: fake.selfPid(), ppid: 700, startedAtSeconds: 1 });
+      fake.addRow({ pid: 700, startedAtSeconds: 1600 });
+      fake.details.set(700, { command: "zsh", cwd: CWD, marker: null });
+    });
+
+    expect(registry.state?.suspects).toEqual([]);
+  });
+
   it("says once that a known suspect still runs, and forgets a gone one", async () => {
     const suspect = {
       pid: 700,
@@ -224,6 +284,61 @@ describe("ProcessCleanupService, run by ProcessService as it starts up", () => {
     expect(port.signals).toEqual([]);
   });
 
+  it("stops an escapee older than another leftover, by its marker", async () => {
+    const older = leftover(600);
+    const newer = leftover(700);
+    newer.tree.root.startedAtSeconds = 1700;
+    await boot(state([older, newer]), (fake) => {
+      fake.addRow({ pid: 650, startedAtSeconds: 1600 });
+      fake.details.set(650, { command: "x", cwd: CWD, marker: older.id });
+    });
+
+    expect(port.rows.map((row) => row.pid)).not.toContain(650);
+  });
+
+  it("says which leftover it stopped, and nothing of one already gone", async () => {
+    await boot(state([leftover(600), leftover(601)]), (fake) => {
+      fake.addRow({ pid: 600, startedAtSeconds: 1500 });
+    });
+
+    expect(
+      logger.entries
+        .filter(
+          (entry) =>
+            entry.message === "process cleanup stopped a leftover process",
+        )
+        .map((entry) => entry.fields),
+    ).toMatchObject([{ id: "old-600", pid: 600 }]);
+  });
+
+  it("does not suspect a leftover it keeps on record", async () => {
+    await boot(state([leftover(600)]), (fake) => {
+      fake.addRow({ pid: 600, startedAtSeconds: 1500 });
+      fake.details.set(600, { command: "x", cwd: CWD, marker: null });
+      fake.unkillable.add(600);
+    });
+
+    expect(registry.state?.processes.map((entry) => entry.id)).toEqual([
+      "old-600",
+    ]);
+    expect(registry.state?.suspects).toEqual([]);
+    port.unkillable.clear();
+  });
+
+  it("starts processes all the same when the cleanup fails, and says so", async () => {
+    await boot();
+    registry.state = state([leftover(600)]);
+    vi.spyOn(port, "bootTimeSeconds").mockImplementationOnce(() => {
+      throw new Error("no boot time");
+    });
+    service.onApplicationBootstrap();
+
+    await expect(service.start(INPUT)).resolves.toMatchObject({
+      pid: expect.any(Number),
+    });
+    expect(messages()).toContain("process start-up cleanup failed");
+  });
+
   it("keeps an unconfirmed process for the next start", async () => {
     const entry = leftover(600);
     await boot(state([entry]), (fake) => {
@@ -247,6 +362,15 @@ describe("ProcessCleanupService, run by ProcessService as it starts up", () => {
     });
 
     expect(registry.state?.processes).toEqual([entry]);
+    port.tableFailure = null;
+  });
+
+  it("keeps an intent when the table cannot be read, so the next start still stops its process", async () => {
+    await boot({ ...state([]), intents: [INTENT] }, (fake) => {
+      fake.tableFailure = "no table";
+    });
+
+    expect(registry.state?.intents).toEqual([INTENT]);
     port.tableFailure = null;
   });
 

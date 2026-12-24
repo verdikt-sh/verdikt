@@ -10,6 +10,7 @@ import {
   type ProcessSignal,
   type ProcessTree,
 } from "@repo/core/libs/process/process-tree";
+import { withGroupMembers } from "@repo/core/modules/process/adapters/process/process-table.mapper";
 import type { ProcessPort } from "@repo/core/modules/process/adapters/process/process.port";
 import { PsProcessTableClient } from "@repo/core/modules/process/adapters/process/ps-process-table.client";
 
@@ -63,6 +64,7 @@ export function runWatchdog(host: WatchdogProcess): void {
 
 export class WatchdogRunner {
   private trees: ProcessTree[] = [];
+  private groups: number[][] = [];
   private buffered = "";
   private finishing = false;
   private parentTimer: NodeJS.Timeout | null = null;
@@ -168,10 +170,19 @@ export class WatchdogRunner {
   private async expandAll(): Promise<ExpandedTree[]> {
     const rows = await this.readRows();
     const protection = protectedProcesses(rows, this.port.selfPid());
-    const expanded = this.trees.map((tree) =>
-      expandTree({ rows, tree, protection }),
+    const expanded = this.trees.map((tree, index) =>
+      expandTree({
+        rows,
+        tree: withGroupMembers({
+          rows,
+          tree,
+          groups: this.groups[index] ?? [],
+        }),
+        protection,
+      }),
     );
     this.trees = expanded.map((entry) => entry.tree);
+    this.groups = expanded.map((entry) => entry.groups);
     return expanded;
   }
 

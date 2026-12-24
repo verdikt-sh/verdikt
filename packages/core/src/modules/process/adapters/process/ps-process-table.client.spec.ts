@@ -1,10 +1,54 @@
+import { execFile } from "node:child_process";
+
 import {
   parsePsTable,
   PsProcessTableClient,
 } from "@repo/core/modules/process/adapters/process/ps-process-table.client";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("node:child_process", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:child_process")>();
+  return { ...actual, execFile: vi.fn(actual.execFile) };
+});
+
+type Callback = (error: Error | null, stdout: string) => void;
+
+function hang(
+  ...[, , { timeout = 0 }, callback]: [
+    string,
+    readonly string[],
+    { timeout?: number },
+    Callback,
+  ]
+): void {
+  if (timeout > 0) {
+    setTimeout(() => {
+      callback(new Error("ps was stopped"), "");
+    }, timeout);
+  }
+}
 
 describe("PsProcessTableClient", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("gives up on a ps that never answers", async () => {
+    vi.useFakeTimers();
+    vi.mocked(execFile).mockImplementationOnce(
+      hang as unknown as typeof execFile,
+    );
+    const outcome = vi.fn<(result: string) => void>();
+    new PsProcessTableClient().read().then(
+      () => outcome("read"),
+      () => outcome("gave up"),
+    );
+
+    await vi.runAllTimersAsync();
+
+    expect(outcome).toHaveBeenCalledExactlyOnceWith("gave up");
+  });
+
   it("lists this process with its parent and a start time in the past", async () => {
     const rows = await new PsProcessTableClient().read();
 

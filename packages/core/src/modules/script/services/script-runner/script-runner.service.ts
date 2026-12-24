@@ -21,6 +21,7 @@ import {
 import { CommandNotFoundDomainService } from "@repo/core/modules/script/domain/services/command-not-found/command-not-found.domain-service";
 import { ScriptInterpreterDomainService } from "@repo/core/modules/script/domain/services/script-interpreter/script-interpreter.domain-service";
 import { SCRIPT_NAMES } from "@repo/core/modules/script/script.config";
+import { LaneScriptService } from "@repo/core/modules/script/services/lane-script/lane-script.service";
 import { LiveScriptService } from "@repo/core/modules/script/services/live-script/live-script.service";
 import { ScriptProgressService } from "@repo/core/modules/script/services/script-progress/script-progress.service";
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
@@ -63,6 +64,7 @@ export class ScriptRunnerService implements OnModuleInit {
     private readonly interpreters: ScriptInterpreterDomainService,
     private readonly notFound: CommandNotFoundDomainService,
     private readonly watch: ScriptWatchService,
+    private readonly lanes: LaneScriptService,
     private readonly progress: ScriptProgressService,
     private readonly live: LiveScriptService,
     @Inject(SCRIPT_RUN_REPOSITORY)
@@ -114,7 +116,10 @@ export class ScriptRunnerService implements OnModuleInit {
     const ends = SCRIPT_NAMES.map(async (script) =>
       this.watch.stop(scriptRunIdOf(taskId, script)),
     );
-    await this.processes.reapOwner({ kind: "worktree", id: taskId });
+    await Promise.all([
+      this.processes.reapOwner({ kind: "worktree", id: taskId }),
+      this.lanes.stopOf(taskId),
+    ]);
     await Promise.all(ends);
   }
 
@@ -220,7 +225,7 @@ export class ScriptRunnerService implements OnModuleInit {
     const log = this.watch.close(run.id);
     const stopped = this.watch.stopped(run.id);
     const at = this.clock.now();
-    if (exit.code === 0) {
+    if (exit.code === 0 && !stopped) {
       run.pass({ log, at });
     } else {
       run.fail({

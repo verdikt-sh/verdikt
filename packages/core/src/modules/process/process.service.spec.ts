@@ -365,6 +365,24 @@ describe("ProcessService", () => {
       });
     });
 
+    it("forgets the timeout of a kept process once it exits, and spares what it left", async () => {
+      await boot();
+      const { pid, exited } = await service.start({
+        ...INPUT,
+        afterExit: "keep",
+        timeoutMs: 25,
+      });
+      port.addRow({ pid: 7000, ppid: 1, pgid: pid });
+      port.exit(pid, { code: 0, signal: null, error: null });
+      await exited;
+
+      await new Promise((resolve) => {
+        setTimeout(resolve, 60);
+      });
+
+      expect(port.signals).toEqual([]);
+    });
+
     it("reaps on timeout", async () => {
       await boot();
       const { pid } = await service.start({ ...INPUT, timeoutMs: 5 });
@@ -572,6 +590,18 @@ describe("ProcessService", () => {
       expect(registry.state?.processes).toEqual([]);
     });
 
+    it("gives the command the input of its caller", async () => {
+      await boot();
+      port.answerRun(RUN, { output: (input) => `read ${input}` });
+
+      const { output } = await service.run({
+        ...RUN,
+        input: new TextEncoder().encode("a.ts"),
+      });
+
+      expect(decode(output)).toBe("read a.ts");
+    });
+
     it("says it cut an output past the cap", async () => {
       await boot(null, (fake) => {
         fake.answerRun(RUN, { output: "x".repeat(2000) });
@@ -766,6 +796,52 @@ describe("ProcessService", () => {
 
       await expect(service.closeFolders(closure)).resolves.toBe(true);
       expect(registry.state?.processes).toEqual([]);
+    });
+
+    it("holds a folder while a start of the host before could not be looked for, and looks again when asked", async () => {
+      const { id, owner, cwd } = leftover(7000);
+      await boot();
+      registry.state = { ...state([]), intents: [{ id, owner, cwd }] };
+      const reading = vi
+        .spyOn(port, "readTable")
+        .mockRejectedValue(new Error("ps failed"));
+      service.onApplicationBootstrap();
+      await service.whenReady();
+      const closure = { folders: [cwd], apart: [] };
+
+      await expect(service.closeFolders(closure)).resolves.toBe(false);
+      reading.mockRestore();
+
+      await expect(service.closeFolders(closure)).resolves.toBe(true);
+      expect(registry.state?.intents).toEqual([]);
+    });
+
+    it("stops what a root leaves in its group as it obeys the stop", async () => {
+      await boot();
+      const { id, pid } = await service.start(INPUT);
+      const kill = port.signal.bind(port);
+      vi.spyOn(port, "signal").mockImplementation((target, signal) => {
+        const outcome = kill(target, signal);
+        if (signal === "SIGTERM" && port.signals.length === 1) {
+          port.addRow({ pid: 7300, ppid: 1, pgid: pid });
+        }
+        return outcome;
+      });
+
+      await expect(service.reap(id)).resolves.toBe("killed");
+
+      expect(port.rows.map((row) => row.pid)).not.toContain(7300);
+    });
+
+    it("stops what stayed in the group of a root that died before its exit was heard", async () => {
+      await boot();
+      const { id, pid } = await service.start(INPUT);
+      port.remove(pid);
+      port.addRow({ pid: 7300, ppid: 1, pgid: pid });
+
+      await service.reap(id);
+
+      expect(port.rows.map((row) => row.pid)).not.toContain(7300);
     });
 
     it("says dead for an id it never knew", async () => {
@@ -1003,6 +1079,18 @@ describe("ProcessService", () => {
         old.id,
       ]);
     });
+
+    it("keeps the intents of the start before when stopped during the start-up cleanup", async () => {
+      const { id, owner, cwd } = leftover(7000);
+      await boot();
+      registry.state = { ...state([]), intents: [{ id, owner, cwd }] };
+      service.onApplicationBootstrap();
+
+      await service.stopAll();
+      await service.whenReady();
+
+      expect(registry.state?.intents).toEqual([{ id, owner, cwd }]);
+    });
   });
 
   describe("snapshot", () => {
@@ -1046,6 +1134,27 @@ describe("ProcessService", () => {
     });
   });
 
+  describe("changed", () => {
+    it("waits for the next change of the record, each time", async () => {
+      await boot();
+      const seen: string[] = [];
+      const watching = service.changed().then(() => seen.push("start"));
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(seen).toEqual([]);
+
+      const { id } = await service.start(INPUT);
+      await watching;
+      const reaped = service.changed().then(() => seen.push("reap"));
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(seen).toEqual(["start"]);
+
+      await service.reap(id);
+      await reaped;
+
+      expect(seen).toEqual(["start", "reap"]);
+    });
+  });
+
   describe("the watchdog", () => {
     it("is restarted when it dies, with the current list", async () => {
       await boot();
@@ -1059,6 +1168,19 @@ describe("ProcessService", () => {
       });
       expect(watchdog.lastTrees?.map((tree) => tree.root.pid)).toEqual([pid]);
       expect(port.rows.map((row) => row.pid)).toContain(pid);
+    });
+
+    it("is not restarted once the host stopped", async () => {
+      await boot();
+      await service.start(INPUT);
+      await service.stopAll();
+
+      watchdog.die();
+      await new Promise((resolve) => {
+        setTimeout(resolve, 20);
+      });
+
+      expect(watchdog.starts).toBe(1);
     });
 
     it("keeps the session running when it cannot start", async () => {
