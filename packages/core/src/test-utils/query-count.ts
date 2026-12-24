@@ -2,7 +2,7 @@ import Database from "better-sqlite3";
 import { vi } from "vitest";
 
 export async function queriesOn(
-  table: string,
+  tables: string | readonly string[],
   work: () => Promise<unknown>,
 ): Promise<string[]> {
   const prepared = vi.spyOn(Database.prototype, "prepare");
@@ -10,7 +10,9 @@ export async function queriesOn(
     await work();
     return prepared.mock.calls
       .map(([text]) => text)
-      .filter((text) => text.includes(`"${table}"`));
+      .filter((text) =>
+        [tables].flat().some((table) => text.includes(`"${table}"`)),
+      );
   } finally {
     prepared.mockRestore();
   }

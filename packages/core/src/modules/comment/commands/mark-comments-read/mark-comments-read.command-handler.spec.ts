@@ -7,6 +7,7 @@ import {
   writeCommentThread,
 } from "@repo/core/test-utils/comment-testing";
 import { testDatabaseKind } from "@repo/core/test-utils/database-under-test";
+import { queriesOn } from "@repo/core/test-utils/query-count";
 import type { TaskCreationBed } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -20,10 +21,12 @@ describe.runIf(testDatabaseKind() === "sqlite")(
   "MarkCommentsReadCommandHandler",
   () => {
     let bed: TaskCreationBed;
+    let writer: { orgId: string; owner: string };
 
     beforeEach(async () => {
       bed = await bootComments();
       const [task] = await createTaskOwnedBy(bed, MY_TASK);
+      writer = { orgId: task?.org_id ?? "", owner: task?.owner ?? "" };
       await writeCommentThread(bed.commands, {
         threadId: id(10),
         taskId: MY_TASK,
@@ -31,8 +34,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         commentIds: [id(11)],
       });
       await pullTheirComments(bed.module, {
-        orgId: task?.org_id ?? "",
-        owner: task?.owner ?? "",
+        ...writer,
         threads: [{ threadId: id(20), taskId: MY_TASK, path: "notes.md" }],
         comments: [
           { id: id(12), threadId: id(10) },
@@ -69,6 +71,36 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         new MarkCommentsReadCommand({ taskId: MY_TASK, path: null }),
       );
 
+      await expect(unread()).resolves.toEqual({});
+    });
+
+    it("writes the marks of many threads in one call, each up to the last comment of its thread", async () => {
+      const threads = Array.from({ length: 30 }, (_, index) => index);
+      await pullTheirComments(bed.module, {
+        ...writer,
+        threads: threads.map((index) => ({
+          threadId: id(100 + index),
+          taskId: MY_TASK,
+        })),
+        comments: threads.flatMap((index) => [
+          { id: id(200 + index), threadId: id(100 + index) },
+          { id: id(300 + index), threadId: id(100 + index) },
+        ]),
+      });
+
+      const queries = await queriesOn(
+        ["member_comment", "comment_read_mark"],
+        () =>
+          bed.commands.execute(
+            new MarkCommentsReadCommand({ taskId: MY_TASK, path: null }),
+          ),
+      );
+
+      expect(queries.map((text) => text.split(" ")[0])).toEqual([
+        "select",
+        "select",
+        "insert",
+      ]);
       await expect(unread()).resolves.toEqual({});
     });
   },

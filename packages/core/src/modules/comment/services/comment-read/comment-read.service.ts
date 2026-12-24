@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { readList } from "@repo/core/libs/async/read-list";
 import {
   COMMENT_DB,
   type CommentDb,
@@ -16,6 +17,11 @@ export interface UnreadCommentThread {
 export interface CommentReadScope {
   taskId: string;
   path: string | null;
+}
+
+interface ReadMark {
+  thread_id: string;
+  comment_id: string;
 }
 
 interface ThreadPlace {
@@ -82,18 +88,7 @@ export class CommentReadService {
   }
 
   public async markRead(threadId: string, upTo: string): Promise<void> {
-    await this.db
-      .insertInto("comment_read_mark")
-      .values({ thread_id: threadId, comment_id: upTo })
-      .onConflict((conflict) =>
-        conflict
-          .column("thread_id")
-          .doUpdateSet((update) => ({
-            comment_id: update.ref("excluded.comment_id"),
-          }))
-          .whereRef("comment_read_mark.comment_id", "<", "excluded.comment_id"),
-      )
-      .execute();
+    await this.advance([{ thread_id: threadId, comment_id: upTo }]);
   }
 
   public async markUnread(threadId: string, commentId: string): Promise<void> {
@@ -107,8 +102,8 @@ export class CommentReadService {
     if (theirs === null) {
       return;
     }
-    const before = await this.lastComment(threadId, commentId);
-    if (before === null) {
+    const [before] = await this.lastComments([threadId], commentId);
+    if (before === undefined) {
       await this.db
         .deleteFrom("comment_read_mark")
         .where("thread_id", "=", threadId)
@@ -117,9 +112,11 @@ export class CommentReadService {
     }
     await this.db
       .insertInto("comment_read_mark")
-      .values({ thread_id: threadId, comment_id: before })
+      .values(before)
       .onConflict((conflict) =>
-        conflict.column("thread_id").doUpdateSet({ comment_id: before }),
+        conflict
+          .column("thread_id")
+          .doUpdateSet({ comment_id: before.comment_id }),
       )
       .execute();
   }
@@ -129,33 +126,58 @@ export class CommentReadService {
       (thread) =>
         thread.taskId === taskId && (path === null || thread.path === path),
     );
-    for (const { threadId } of threads) {
-      const last = await this.lastComment(threadId, null);
-      if (last !== null) {
-        await this.markRead(threadId, last);
-      }
-    }
+    await readList(
+      threads.map(({ threadId }) => threadId),
+      async (asked) => {
+        const lasts = await this.lastComments(asked, null);
+        await this.advance(lasts);
+        return lasts;
+      },
+    );
   }
 
-  private async lastComment(
-    threadId: string,
+  private async advance(marks: readonly ReadMark[]): Promise<void> {
+    if (marks.length === 0) {
+      return;
+    }
+    await this.db
+      .insertInto("comment_read_mark")
+      .values([...marks])
+      .onConflict((conflict) =>
+        conflict
+          .column("thread_id")
+          .doUpdateSet((update) => ({
+            comment_id: update.ref("excluded.comment_id"),
+          }))
+          .whereRef("comment_read_mark.comment_id", "<", "excluded.comment_id"),
+      )
+      .execute();
+  }
+
+  private async lastComments(
+    threadIds: readonly string[],
     before: string | null,
-  ): Promise<string | null> {
-    const ids = await Promise.all(
+  ): Promise<ReadMark[]> {
+    const found = await Promise.all(
       (["comment", "member_comment"] as const).map((table) =>
         this.db
           .selectFrom(table)
-          .select((eb) => eb.fn.max<string | null>("id").as("last"))
-          .where("thread_id", "=", threadId)
+          .select((eb) => ["thread_id", eb.fn.max<string>("id").as("last")])
+          .where("thread_id", "in", threadIds)
           .$if(before !== null, (query) => query.where("id", "<", before ?? ""))
-          .executeTakeFirst(),
+          .groupBy("thread_id")
+          .execute(),
       ),
     );
-    const found = ids.flatMap((row) => {
-      const last = row?.last ?? null;
-      return last === null ? [] : [last];
-    });
-    return found.length === 0 ? null : (found.toSorted().at(-1) ?? null);
+    const lasts = new Map<string, string>();
+    for (const { thread_id, last } of found.flat()) {
+      const known = lasts.get(thread_id) ?? null;
+      lasts.set(thread_id, known !== null && known > last ? known : last);
+    }
+    return [...lasts].map(([thread_id, comment_id]) => ({
+      thread_id,
+      comment_id,
+    }));
   }
 
   private async followedThreads(
