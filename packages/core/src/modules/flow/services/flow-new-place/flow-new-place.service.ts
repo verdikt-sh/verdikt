@@ -43,6 +43,7 @@ export interface NewFlowFiles {
   root: string;
   base: RepoBase | null;
   files: LocalFileChange[];
+  onlyWith: string | null;
 }
 
 @Injectable()
@@ -112,12 +113,18 @@ export class FlowNewPlaceService {
       const scripts = this.copies
         .scriptsRunBy(flow.definition, place.level)
         .filter(isOwn);
-      const local = (locals.get(flow.ref.name)?.files ?? []).filter(
+      const changed = locals.get(flow.ref.name)?.files ?? [];
+      const local = changed.filter(
         ({ path, discarded }) =>
           discarded && (path === own.path || scripts.includes(path)),
       );
       if (base === null) {
-        return { root, base, files: place.base === null ? [own] : [] };
+        return {
+          root,
+          base,
+          files: place.base === null ? [own] : [],
+          onlyWith: own.path,
+        };
       }
       return {
         root,
@@ -125,6 +132,10 @@ export class FlowNewPlaceService {
         files: flow.draft
           ? [own, ...local.filter(({ path }) => path !== own.path)]
           : local,
+        onlyWith:
+          flow.draft || changed.some(({ path }) => path === own.path)
+            ? own.path
+            : null,
       };
     }
     const scripts = await Promise.all(
@@ -149,6 +160,7 @@ export class FlowNewPlaceService {
             discarded: true,
           })),
       ],
+      onlyWith: own.path,
     };
   }
 

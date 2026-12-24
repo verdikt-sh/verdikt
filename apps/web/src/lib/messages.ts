@@ -338,7 +338,7 @@ const EXCEPTION_MESSAGES = {
   "FLOW.LOCAL_NOT_DISCARDED": {
     text: "Some local changes are still there",
     detail:
-      "Git could not put every file back as it is on the base branch. Look at the files, then try again.",
+      "They changed since you looked, or Git could not put them back. Look at the files, then try again.",
   },
   "FLOW.NAME_REFUSED": {
     text: "A flow cannot have this name",

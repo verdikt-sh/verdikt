@@ -194,16 +194,9 @@ export class FlowNewService {
       files === null
         ? { restored: 0, deleted: 0, kept: 0 }
         : await this.changes.discard({ ...files, listed });
-    const left = files?.files.length ?? 0;
-    if (left > 0 && discarded?.restored === 0 && discarded.deleted === 0) {
-      throw new FlowLocalNotDiscardedException(
-        "the files of a new flow changed since they were listed",
-        { metadata: { id } },
-      );
-    }
     if (discarded === null) {
       throw new FlowLocalNotDiscardedException(
-        "some files of a new flow could not be removed",
+        "a new flow could not be discarded whole",
         { metadata: { id } },
       );
     }

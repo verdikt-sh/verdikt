@@ -16,8 +16,7 @@ export type FlowCode =
 export const FLOW_MESSAGES = {
   "FLOW.FILES_CHANGED_SINCE": {
     text: "Some files were left as they are",
-    detail:
-      "They changed after Discard listed them. Look at them, then discard again.",
+    detail: "They changed after Discard listed them, so it did not touch them.",
   },
   "FLOWS.NOT_LOADED": { text: "Your flows could not be loaded." },
   "FLOWS.EMPTY": {

@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { join, relative, sep } from "node:path";
 
 import { isNotThere } from "@repo/core/libs/fs/fs-errors";
+import { sameName } from "@repo/core/libs/fs/script-file";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import {
   SKILL_FILE_MAX_BYTES,
@@ -153,7 +154,9 @@ export class NodeSkillDiskAdapter implements SkillDiskPort {
         realpath(root),
         realpath(join(root, path)),
       ]);
-      return shownFrom(within, real) === path && (await stat(real)).isFile();
+      return (
+        sameName(shownFrom(within, real), path) && (await stat(real)).isFile()
+      );
     } catch (error) {
       return !isNotThere(error);
     }

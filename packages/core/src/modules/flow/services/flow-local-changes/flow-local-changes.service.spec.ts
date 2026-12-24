@@ -14,13 +14,16 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
+import { CreateFlowFileCommand } from "@repo/core/modules/flow/commands/create-flow-file/create-flow-file.command";
 import {
   DiscardLocalCommand,
   type DiscardLocalProps,
 } from "@repo/core/modules/flow/commands/discard-local/discard-local.command";
+import { DiscardNewFlowCommand } from "@repo/core/modules/flow/commands/discard-new-flow/discard-new-flow.command";
 import { FlowLocalNotDiscardedException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import { GetFlowQuery } from "@repo/core/modules/flow/queries/get-flow/get-flow.query";
 import type { LocalFileResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
+import { GetNewFlowQuery } from "@repo/core/modules/flow/queries/get-new-flow/get-new-flow.query";
 import { SkillService } from "@repo/core/modules/skill/skill.service";
 import { realFlowDisks } from "@repo/core/test-utils/flow-testing";
 import {
@@ -68,6 +71,7 @@ describe("the local changes of a flow, in a real repo", () => {
   let top: string;
   let root: string;
   let id: string;
+  let repoId: string;
   let processes: RealProcessBed;
   let bed: TaskCreationBed;
 
@@ -148,7 +152,7 @@ describe("the local changes of a flow, in a real repo", () => {
         ...realFlowDisks(),
       ],
     });
-    await bed.addRepo({ root });
+    ({ id: repoId } = await bed.addRepo({ root }));
     id = `project:${root}:ship`;
   });
 
@@ -390,6 +394,60 @@ describe("the local changes of a flow, in a real repo", () => {
     );
   });
 
+  it("never puts a file back over one the disk holds under a name in another case", async () => {
+    git(root, "mv", `${SKILLS}/review`, `${SKILLS}/moving`);
+    git(root, "mv", `${SKILLS}/moving`, `${SKILLS}/Review`);
+    const mine = "---\nname: review\n---\nReview twice.\n";
+    await put(`${SKILLS}/Review/SKILL.md`, mine);
+    const oneFile = existsSync(join(root, REVIEW));
+
+    const files = (await listed()).filter(({ discarded }) => discarded);
+
+    expect(files.map(({ path }) => path)).toEqual(oneFile ? [] : [REVIEW]);
+    await expect(textAt(`${SKILLS}/Review/SKILL.md`)).resolves.toBe(mine);
+  });
+
+  it("touches nothing of a new flow whose file is a link", async () => {
+    const created = await bed.commands.execute(
+      new CreateFlowFileCommand({ repoId, level: "project", name: "release" }),
+    );
+    await rm(join(root, ".verdikt/flows/release.yaml"));
+    await put("kept/release.yaml", "steps:\n  - run: ./scripts/new.sh\n");
+    await put("scripts/new.sh", "echo new\n");
+    await symlink(
+      "../../kept/release.yaml",
+      join(root, ".verdikt/flows/release.yaml"),
+    );
+    const files =
+      (await bed.queries.execute(new GetNewFlowQuery({ id: created.id })))
+        ?.files ?? [];
+
+    await expect(
+      bed.commands.execute(
+        new DiscardNewFlowCommand({ id: created.id, files }),
+      ),
+    ).rejects.toThrow(FlowLocalNotDiscardedException);
+
+    await expect(textAt("scripts/new.sh")).resolves.toBe("echo new\n");
+  });
+
+  it("knows a file whose accents the disk writes in another form", async () => {
+    const composed = `${SKILLS}/review/\u00e9t\u00e9.md`;
+    const decomposed = composed.normalize("NFD");
+    await put(decomposed, "one\n");
+    git(root, "-c", "core.precomposeunicode=true", "add", "--all");
+    shared();
+    if (!existsSync(join(root, composed))) {
+      return;
+    }
+
+    await expect(shown()).resolves.toEqual([]);
+    await put(decomposed, "two\n");
+    await expect(shown()).resolves.toEqual([`changed ${composed}`]);
+    await discardListed();
+    await expect(textAt(decomposed)).resolves.toBe("one\n");
+  });
+
   it("keeps the files a link the repo holds leads to, changed or deleted", async () => {
     await put("packages/lib/api.ts", "one\n");
     await put("packages/lib/old.ts", "old\n");
@@ -589,6 +647,15 @@ describe("the local changes of a flow, in a real repo", () => {
         kept: 1,
       });
       await expect(textAt(REVIEW)).resolves.toBe(BASE[REVIEW]);
+    });
+
+    it("lists no change of a file git was told to look past, when only the base ref changed it", async () => {
+      await behind({ [RUN]: "echo main\n" });
+      git(root, "update-index", "--skip-worktree", RUN);
+
+      await expect(shown()).resolves.toEqual([]);
+      await put(RUN, "echo mine\n");
+      await expect(shown()).resolves.toEqual([`kept changed ${RUN}`]);
     });
 
     it("discards nothing while git cannot tell which side changed a file", async () => {

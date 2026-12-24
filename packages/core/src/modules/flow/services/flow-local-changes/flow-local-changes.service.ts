@@ -22,6 +22,7 @@ export interface LocalFilesAt {
 export interface LocalFilesToDiscard extends Omit<LocalFilesAt, "base"> {
   base: RepoBase | null;
   listed: readonly ListedLocalFile[];
+  onlyWith: string | null;
 }
 
 export interface LocalFilesDiscarded {
@@ -93,6 +94,7 @@ export class FlowLocalChangesService {
     base,
     files,
     listed,
+    onlyWith,
   }: LocalFilesToDiscard): Promise<LocalFilesDiscarded | null> {
     const now = new Map(
       (await this.listed({ root, files })).map((file) => [file.path, file]),
@@ -101,6 +103,9 @@ export class FlowLocalChangesService {
       const file = now.get(path);
       return file?.change === change && file.digest === digest;
     });
+    if (!(await this.mayTouch({ root, touched, onlyWith }))) {
+      return null;
+    }
     const restore = touched
       .filter((file) => file.change !== "new")
       .map((file) => file.path);
@@ -128,6 +133,26 @@ export class FlowLocalChangesService {
       deleted: removed.length,
       kept: listed.length - touched.length,
     };
+  }
+
+  private async mayTouch({
+    root,
+    touched,
+    onlyWith,
+  }: {
+    root: string;
+    touched: readonly ListedLocalFile[];
+    onlyWith: string | null;
+  }): Promise<boolean> {
+    if (onlyWith === null) {
+      return true;
+    }
+    const needed = touched.find(({ path }) => path === onlyWith);
+    if (needed?.change !== "new") {
+      return needed !== undefined;
+    }
+    const { kind } = await this.disk.scriptAt({ place: root, path: onlyWith });
+    return kind === "file";
   }
 
   private async diffOf(

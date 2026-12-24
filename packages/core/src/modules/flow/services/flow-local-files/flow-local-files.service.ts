@@ -194,21 +194,25 @@ export class FlowLocalFilesService {
     if (fork === base.commit) {
       return all("changed");
     }
-    const changed =
+    const paths = files.map(pathOf);
+    const [changed, setAside] = await Promise.all([
       fork === null
         ? null
-        : await this.repos.changedFiles({
-            root,
-            commit: fork,
-            paths: files.map(pathOf),
-          });
-    if (fork === null || changed === null) {
+        : this.repos.changedFiles({ root, commit: fork, paths }),
+      this.repos.setAsideFiles({ root, paths }),
+    ]);
+    if (fork === null || changed === null || setAside === null) {
       return all("unknown");
     }
     return new Map(
       await Promise.all(
         files.map(async ({ path, change }): Promise<[string, SinceFork]> => {
-          if (changed.has(path)) {
+          if (
+            changed.has(path) &&
+            (!setAside.has(path) ||
+              (await this.compared({ place: root, commit: fork, path })) !==
+                null)
+          ) {
             return [path, "changed"];
           }
           if (change === "deleted") {

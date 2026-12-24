@@ -26,7 +26,7 @@ Keep one file per name: when both `<name>.yaml` and `<name>.yml` exist, the flow
 
 **New flow**, on the Flows page, starts a flow from nothing. Give it a name, choose where it is saved (a repository's `.verdikt/flows/`, or your `~/.verdikt/flows/`, offered in all of them), choose the repository when you have several, start it empty or from a copy of a flow, and say what it should do: **Ask Claude** opens a task in your checkout of the repository, on the branch it is on, where Claude writes the file and its scripts, in the place you chose. Nothing is pushed. The New-flow screen draws the graph as the file fills, then shows Verdikt's check of the file: passed, or failed at its line. **Or write it yourself**: **Open an empty file** creates the empty file and opens it in your editor.
 
-**Discard** lists the files it deletes, the flow and the scripts only it runs, and keeps the task.
+**Discard** lists the files it deletes, the flow and the scripts only it runs, and keeps the task. If the flow was edited since the list was shown, it deletes nothing.
 
 ### Your local copy of a flow
 

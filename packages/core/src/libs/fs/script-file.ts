@@ -58,6 +58,10 @@ function failedKind(error: unknown): "link" | "missing" | "unreadable" {
   return LINK_CODES.has(code) ? "link" : "unreadable";
 }
 
+export function sameName(one: string, other: string): boolean {
+  return one.normalize("NFC") === other.normalize("NFC");
+}
+
 function segmentsBelow(path: string): string[] | null {
   if (isAbsolute(path)) {
     return null;
@@ -109,6 +113,17 @@ export async function scriptPresenceAt(
   }
 }
 
+async function isNamedSo(
+  root: string,
+  segments: readonly string[],
+): Promise<boolean> {
+  const [real, realRoot] = await Promise.all([
+    realpath(join(root, ...segments)),
+    realpath(root),
+  ]);
+  return sameName(relative(realRoot, real), join(...segments));
+}
+
 export async function isReplaceableFileAt({
   root,
   path,
@@ -117,17 +132,19 @@ export async function isReplaceableFileAt({
   if (segments === null) {
     return false;
   }
-  for (const at of segments.keys()) {
-    try {
+  let linked = false;
+  try {
+    for (const at of segments.keys()) {
       const info = await lstat(join(root, ...segments.slice(0, at + 1)));
       if (info.isDirectory() === (at === segments.length - 1)) {
         return false;
       }
-    } catch (error) {
-      return failedKind(error) === "missing";
+      linked ||= info.isSymbolicLink();
     }
+    return linked || (await isNamedSo(root, segments));
+  } catch (error) {
+    return failedKind(error) === "missing";
   }
-  return true;
 }
 
 interface OpenedScript {

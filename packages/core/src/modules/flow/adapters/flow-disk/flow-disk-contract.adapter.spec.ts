@@ -164,6 +164,17 @@ describe.each([
     ).resolves.toEqual([true, true, true, false]);
   });
 
+  it("puts nothing over a file the disk holds under a name in another case", async () => {
+    const place = join(disk.root, "place");
+    await disk.writeScript(place, { "scripts/Run.sh": "echo\n" });
+    const path = "scripts/run.sh";
+    const { kind } = await disk.port.scriptAt({ place, path });
+
+    await expect(disk.port.canReplace({ place, path })).resolves.toBe(
+      kind === "missing",
+    );
+  });
+
   it("knows the home folder of the user", () => {
     expect(disk.port.home()).toBe(disk.home);
   });

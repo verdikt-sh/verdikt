@@ -1,6 +1,9 @@
 import { CreateFlowFileCommand } from "@repo/core/modules/flow/commands/create-flow-file/create-flow-file.command";
 import { DiscardNewFlowCommand } from "@repo/core/modules/flow/commands/discard-new-flow/discard-new-flow.command";
-import { FlowNotFoundException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
+import {
+  FlowLocalNotDiscardedException,
+  FlowNotFoundException,
+} from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import { GetNewFlowQuery } from "@repo/core/modules/flow/queries/get-new-flow/get-new-flow.query";
 import {
   bootFlows,
@@ -8,7 +11,7 @@ import {
   FLOW_BED_ROOT,
   type FlowBed,
 } from "@repo/core/test-utils/flow-testing";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const VERDIKT_HOME = `${FAKE_HOME}/.verdikt`;
 const PERSONAL_FLOWS = `${VERDIKT_HOME}/flows`;
@@ -195,6 +198,49 @@ describe("DiscardNewFlowCommand", () => {
     expect((await newFlow("personal::triage"))?.files).toMatchObject([
       { path: "flows/triage.yaml", change: "new" },
     ]);
+  });
+
+  it("touches nothing and keeps the flow new when its file was rewritten since the list", async () => {
+    await create("personal", "triage");
+    const text = "steps:\n  - run: ./scripts/check.sh\n";
+    bed.flowDisk.put(PERSONAL_FLOWS, [{ name: "triage", text }]);
+    bed.flowDisk.putScripts(VERDIKT_HOME, { "scripts/check.sh": "echo\n" });
+    const files = (await newFlow("personal::triage"))?.files ?? [];
+    expect(files).toHaveLength(2);
+    bed.flowDisk.put(PERSONAL_FLOWS, [
+      { name: "triage", text: `${text}  - ask: Go?\n` },
+    ]);
+
+    await expect(
+      bed.commands.execute(
+        new DiscardNewFlowCommand({ id: "personal::triage", files }),
+      ),
+    ).rejects.toThrow(FlowLocalNotDiscardedException);
+
+    await expect(
+      bed.flowDisk.scriptAt({ place: VERDIKT_HOME, path: "scripts/check.sh" }),
+    ).resolves.toEqual({ kind: "file" });
+    await expect(discard("personal::triage")).resolves.toMatchObject({
+      deleted: 2,
+    });
+  });
+
+  it("keeps the flow new while git cannot read the base ref", async () => {
+    bed.git.addRepository({ root: FLOW_BED_ROOT, originHead: "origin/main" });
+    bed.git.commitBase({ root: FLOW_BED_ROOT, commit: BASE_COMMIT, tree: {} });
+    const { id } = await create("project", "release");
+    const listed = (await newFlow(id))?.files ?? [];
+    const read = vi.spyOn(bed.git, "treeFiles").mockResolvedValue(null);
+
+    for (const files of [listed, []]) {
+      await expect(
+        bed.commands.execute(new DiscardNewFlowCommand({ id, files })),
+      ).rejects.toThrow(FlowLocalNotDiscardedException);
+    }
+
+    read.mockRestore();
+    await expect(bed.flowDisk.files(PROJECT_FLOWS)).resolves.toHaveLength(1);
+    await expect(discard(id)).resolves.toMatchObject({ deleted: 1 });
   });
 
   it("refuses a flow that is not new, and keeps its file", async () => {

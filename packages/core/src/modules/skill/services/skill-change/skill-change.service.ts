@@ -208,8 +208,11 @@ export class SkillChangeService {
     if (now.kind !== "files" && found) {
       return none;
     }
-    const files = (now.kind === "files" ? now.files : []).filter(
-      ({ source }) => !source.startsWith("../"),
+    const files = await this.namedAsHeld(
+      { root, known },
+      (now.kind === "files" ? now.files : []).filter(
+        ({ source }) => !source.startsWith("../"),
+      ),
     );
     const folders = [
       ...none.folders,
@@ -242,6 +245,26 @@ export class SkillChangeService {
       ]),
       folders,
     };
+  }
+
+  private async namedAsHeld(
+    { root, known }: { root: string; known: readonly string[] },
+    files: readonly PlacedSkillFile[],
+  ): Promise<PlacedSkillFile[]> {
+    const held = new Set(known);
+    const heldAs = new Map(
+      known.map((source) => [source.normalize("NFC"), source]),
+    );
+    return Promise.all(
+      files.map(async (file) => {
+        const source = heldAs.get(file.source.normalize("NFC"));
+        return source !== undefined &&
+          !held.has(file.source) &&
+          (await this.disk.mayHoldFile({ root, path: source }))
+          ? { ...file, source }
+          : file;
+      }),
+    );
   }
 
   private async changesOf(
