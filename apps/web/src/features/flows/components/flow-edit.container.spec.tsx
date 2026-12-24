@@ -799,6 +799,9 @@ it.each([
     expect(
       screen.getAllByRole("button", { name: "Fix with Claude" }),
     ).toHaveLength(1);
+    expect(
+      screen.getByText("Fix the file: the steps come back on their own."),
+    ).toBeVisible();
   },
 );
 

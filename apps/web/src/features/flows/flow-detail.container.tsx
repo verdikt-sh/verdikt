@@ -19,7 +19,7 @@ import { LocalChangesCard } from "~/features/flows/components/local-changes";
 import { StepCard } from "~/features/flows/components/step-card";
 import { StepTestPanel } from "~/features/flows/components/step-test";
 import { StepTransition } from "~/features/flows/components/step-transition";
-import { workingProblemOf } from "~/lib/flow-change";
+import { workingStepCountOf } from "~/lib/flow-change";
 import { MESSAGES } from "~/lib/messages";
 
 type FlowStepsProps = {
@@ -63,7 +63,10 @@ function FlowSteps({ flow, models }: FlowStepsProps) {
 
 function FlowReader({ flow }: { flow: FlowDetail }) {
   const models = useClaudeModels().data?.models;
-  const problem = workingProblemOf(flow) ?? flow.problemDetail;
+  const localProblem = flow.localChanges?.problemDetail ?? null;
+  const problem = localProblem ?? flow.problemDetail;
+  const problemStepCount =
+    localProblem === null ? flow.stepCount : workingStepCountOf(flow);
   const stepsShown = flow.problemDetail === null || flow.stepCount > 0;
   return (
     <div className="mx-auto flex w-full max-w-180 flex-col gap-6 px-6 pt-10 pb-16">
@@ -71,7 +74,7 @@ function FlowReader({ flow }: { flow: FlowDetail }) {
       {problem !== null && (
         <FlowProblem
           problem={problem}
-          stepsShown={stepsShown}
+          stepsShown={problemStepCount > 0}
           fix={
             flow.level === "organisation" ? null : (
               <FixWithClaude flowId={flow.id} />
