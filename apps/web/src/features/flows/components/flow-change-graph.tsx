@@ -231,7 +231,7 @@ export function FlowChangeGraph({
     })),
   );
   const picked = steps.find((step) => step.id === pickedId) ?? null;
-  const compared = hasChange(comparison);
+  const compared = layout === "framed" || hasChange(comparison);
   const canvas = (
     <FlowGraphFrame
       graph={graph}

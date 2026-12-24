@@ -950,6 +950,20 @@ it("shows the local changes of a flow as a graph against its base, and as a text
   ).not.toBeInTheDocument();
 });
 
+it("dims every step of the local changes when only a script of the flow changed, as its legend says", async () => {
+  host.changes.mockResolvedValue({
+    ...CHANGES,
+    base: {
+      steps: [stepOf({ id: "research", change: "same" })],
+      count: { added: 0, changed: 0, removed: 0, linksChanged: 0 },
+    },
+  });
+  renderAt(detailOf(SHIP_ID));
+
+  await screen.findByLabelText("What changed");
+  expect(nodeOf("research")).toHaveAttribute("data-dimmed", "true");
+});
+
 it("says there is no graph when one version of the file does not read", async () => {
   host.changes.mockResolvedValue({ ...CHANGES, base: null });
   renderAt(detailOf(SHIP_ID));
