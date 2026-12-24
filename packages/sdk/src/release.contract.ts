@@ -1,6 +1,8 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
+import { UPDATE_BLOCKS } from "./electron-bridge.js";
+
 export const publishedReleaseSchema = z.strictObject({
   version: z.string(),
   url: z.url(),
@@ -8,10 +10,7 @@ export const publishedReleaseSchema = z.strictObject({
 
 export const newerReleaseSchema = publishedReleaseSchema.nullable();
 
-export const updateBlockSchema = z.enum([
-  "outside-applications",
-  "notice-only",
-]);
+export const updateBlockSchema = z.enum(UPDATE_BLOCKS);
 
 export const releaseCheckSchema = z.strictObject({
   status: z.enum(["newer", "current", "unread", "unchecked"]),

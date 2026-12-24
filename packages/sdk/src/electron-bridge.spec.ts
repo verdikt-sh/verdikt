@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { isAppLink, isReleaseVersion } from "./electron-bridge.js";
+import {
+  isAppLink,
+  isNotification,
+  isReleaseVersion,
+  isUpdateBlock,
+} from "./electron-bridge.js";
+import { notificationSchema } from "./notification.contract.js";
+import { updateBlockSchema } from "./release.contract.js";
 
 const DOC = {
   kind: "doc",
@@ -76,4 +83,53 @@ describe("isReleaseVersion", () => {
   ])("refuses %s, which no release feed is under", (_label, version) => {
     expect(isReleaseVersion(version)).toBe(false);
   });
+});
+
+const NOTIFICATION = {
+  id: "comment:1",
+  kind: "comment",
+  title: "Alex commented",
+  subtitle: "plan.md",
+  body: "",
+  target: {
+    kind: "session",
+    taskId: DOC.taskId,
+    sessionId: ORG,
+  },
+  sound: false,
+};
+
+describe("isNotification", () => {
+  it.each<[string, unknown]>([
+    ["a whole notification", NOTIFICATION],
+    ["the longest id", { ...NOTIFICATION, id: "a".repeat(200) }],
+    ["an id too long", { ...NOTIFICATION, id: "a".repeat(201) }],
+    ["an empty id", { ...NOTIFICATION, id: "" }],
+    ["an unknown kind", { ...NOTIFICATION, kind: "launch-rockets" }],
+    ["the longest title", { ...NOTIFICATION, title: "a".repeat(2000) }],
+    ["a title too long", { ...NOTIFICATION, title: "a".repeat(2001) }],
+    ["a subtitle that is no text", { ...NOTIFICATION, subtitle: null }],
+    ["a body that is no text", { ...NOTIFICATION, body: 4 }],
+    ["a target it does not know", { ...NOTIFICATION, target: { kind: "x" } }],
+    ["a sound that is no boolean", { ...NOTIFICATION, sound: "on" }],
+    ["an unknown field", { ...NOTIFICATION, extra: true }],
+    ["a missing field", { id: "comment:1", kind: "comment" }],
+    ["null", null],
+    ["a text", "comment"],
+  ])("judges %s as the contract does", (_case, notification) => {
+    expect(isNotification(notification)).toBe(
+      notificationSchema.safeParse(notification).success,
+    );
+  });
+});
+
+describe("isUpdateBlock", () => {
+  it.each(["outside-applications", "notice-only", "elsewhere", null, 1])(
+    "judges %s as the contract does",
+    (block) => {
+      expect(isUpdateBlock(block)).toBe(
+        updateBlockSchema.safeParse(block).success,
+      );
+    },
+  );
 });

@@ -1,13 +1,13 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
-export const notificationKindSchema = z.enum([
-  "reply-finished",
-  "needs-you",
-  "step-failed",
-  "comment",
-  "storage",
-]);
+import {
+  NOTIFICATION_ID_MAX_LENGTH,
+  NOTIFICATION_KINDS,
+  NOTIFICATION_TEXT_MAX_LENGTH,
+} from "./electron-bridge.js";
+
+export const notificationKindSchema = z.enum(NOTIFICATION_KINDS);
 
 export const sessionNotificationTargetSchema = z.strictObject({
   kind: z.literal("session"),
@@ -44,11 +44,11 @@ export const notificationTargetSchema = z.discriminatedUnion("kind", [
 ]);
 
 export const notificationSchema = z.strictObject({
-  id: z.string().min(1).max(200),
+  id: z.string().min(1).max(NOTIFICATION_ID_MAX_LENGTH),
   kind: notificationKindSchema,
-  title: z.string().max(2000),
-  subtitle: z.string().max(2000),
-  body: z.string().max(2000),
+  title: z.string().max(NOTIFICATION_TEXT_MAX_LENGTH),
+  subtitle: z.string().max(NOTIFICATION_TEXT_MAX_LENGTH),
+  body: z.string().max(NOTIFICATION_TEXT_MAX_LENGTH),
   target: notificationTargetSchema,
   sound: z.boolean(),
 });

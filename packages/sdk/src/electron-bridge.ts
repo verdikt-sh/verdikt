@@ -1,4 +1,8 @@
-import type { NotificationTarget } from "./notification.contract.js";
+import type {
+  Notification,
+  NotificationTarget,
+} from "./notification.contract.js";
+import type { UpdateBlock } from "./release.contract.js";
 
 export type {
   Notification,
@@ -134,6 +138,45 @@ export function isNotificationTarget(
   );
 }
 
+export const NOTIFICATION_KINDS = [
+  "reply-finished",
+  "needs-you",
+  "step-failed",
+  "comment",
+  "storage",
+] as const;
+
+export const NOTIFICATION_ID_MAX_LENGTH = 200;
+
+export const NOTIFICATION_TEXT_MAX_LENGTH = 2000;
+
+const NOTIFICATION_FIELDS = 7;
+
+function isNotificationText(value: unknown): boolean {
+  return (
+    typeof value === "string" && value.length <= NOTIFICATION_TEXT_MAX_LENGTH
+  );
+}
+
+export function isNotification(value: unknown): value is Notification {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const id: unknown = Reflect.get(value, "id");
+  const kind: unknown = Reflect.get(value, "kind");
+  return (
+    Object.keys(value).length === NOTIFICATION_FIELDS &&
+    isText(id) &&
+    id.length <= NOTIFICATION_ID_MAX_LENGTH &&
+    NOTIFICATION_KINDS.some((known) => known === kind) &&
+    isNotificationText(Reflect.get(value, "title")) &&
+    isNotificationText(Reflect.get(value, "subtitle")) &&
+    isNotificationText(Reflect.get(value, "body")) &&
+    isNotificationTarget(Reflect.get(value, "target")) &&
+    typeof Reflect.get(value, "sound") === "boolean"
+  );
+}
+
 function isNotificationAppLink(value: object): boolean {
   return (
     Reflect.get(value, "kind") === "notification" &&
@@ -165,6 +208,12 @@ const RELEASE_VERSION = /^\d+\.\d+\.\d+(?:-beta\.\d+)?$/;
 
 export function isReleaseVersion(value: unknown): value is string {
   return typeof value === "string" && RELEASE_VERSION.test(value);
+}
+
+export const UPDATE_BLOCKS = ["outside-applications", "notice-only"] as const;
+
+export function isUpdateBlock(value: unknown): value is UpdateBlock {
+  return UPDATE_BLOCKS.some((block) => block === value);
 }
 
 export const QUIT_ANSWERS = ["quit", "keep", "asking"] as const;
