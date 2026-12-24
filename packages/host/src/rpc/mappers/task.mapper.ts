@@ -394,6 +394,7 @@ export function toRestoreOutcome(
     path: settled.outcome === "done" ? settled.path : null,
     shown: settled.outcome === "done" ? settled.shown : null,
     step: settled.outcome === "failed" ? settled.step : null,
+    conflict: settled.conflict,
   };
 }
 

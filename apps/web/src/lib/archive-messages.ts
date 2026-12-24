@@ -7,9 +7,11 @@ export type ArchiveCode =
   | "SESSION.NOT_ARCHIVED"
   | "SESSION.RESTORED"
   | "TASK.RESTORED"
+  | "TASK.RESTORED_OVER"
   | "TASK.RESTORE_INCOMPLETE"
   | "RESTORE.BRANCH_ELSEWHERE"
   | "RESTORE.BRANCH_MISSING"
+  | "RESTORE.BRANCH_MISSING_KEPT"
   | "RESTORE.LOCKED_BY_OTHER"
   | "RESTORE.UNCOMMITTED_NOT_PUT_BACK"
   | "RESTORE.INTERRUPTED"
@@ -60,6 +62,11 @@ export const ARCHIVE_MESSAGES = {
     detail: "{title} · back under {task}",
   },
   "TASK.RESTORED": { text: "Task restored", detail: "Worktree back at {path}" },
+  "TASK.RESTORED_OVER": {
+    text: "Your uncommitted changes replaced another version",
+    detail:
+      "{title} · {files}. The other version is kept in commit {commit}: run git diff {commit} in the worktree to see it.",
+  },
   "TASK.RESTORE_INCOMPLETE": {
     text: "The task could not be restored",
     detail: "It stopped at: {step}",
@@ -69,6 +76,9 @@ export const ARCHIVE_MESSAGES = {
   },
   "RESTORE.BRANCH_MISSING": {
     text: "Its branch no longer exists in the repository.",
+  },
+  "RESTORE.BRANCH_MISSING_KEPT": {
+    text: "Its branch no longer exists in the repository. The uncommitted files are kept in commit {commit}. To get them back, run git branch {branch} {commit}^ in the repository, then try again.",
   },
   "RESTORE.LOCKED_BY_OTHER": {
     text: "Another Git process holds the repository.",

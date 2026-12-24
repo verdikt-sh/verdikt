@@ -115,24 +115,30 @@ it("gives a restore run and each restore outcome back as the contract names them
       outcome: "done",
       path: "/Users/ada/Verdikt/worktrees/fix",
       shown: "~/Verdikt/worktrees/fix",
+      conflict: { paths: ["logo.png"], commit: "c0ffee" },
     }),
   ).toEqual({
     outcome: "done",
     path: "/Users/ada/Verdikt/worktrees/fix",
     shown: "~/Verdikt/worktrees/fix",
     step: null,
+    conflict: { paths: ["logo.png"], commit: "c0ffee" },
   });
-  expect(toRestoreOutcome({ outcome: "failed", step: "launch" })).toEqual({
+  expect(
+    toRestoreOutcome({ outcome: "failed", step: "launch", conflict: null }),
+  ).toEqual({
     outcome: "failed",
     path: null,
     shown: null,
     step: "launch",
+    conflict: null,
   });
-  expect(toRestoreOutcome({ outcome: "none" })).toEqual({
+  expect(toRestoreOutcome({ outcome: "none", conflict: null })).toEqual({
     outcome: "none",
     path: null,
     shown: null,
     step: null,
+    conflict: null,
   });
 });
 

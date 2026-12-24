@@ -48,6 +48,7 @@ const host = vi.hoisted(() => ({
   worktreePresence: vi.fn<(input: RestoreInput) => Promise<unknown>>(),
   notify: vi.fn<(code: string, values?: Record<string, string>) => void>(),
   notifySaveRefused: vi.fn<() => void>(),
+  notifyUntilDismissed: vi.fn<(code: string, options: unknown) => void>(),
 }));
 
 vi.mock("~/lib/notify", async () => {
@@ -55,6 +56,7 @@ vi.mock("~/lib/notify", async () => {
   return {
     notify: host.notify,
     notifySaveRefused: host.notifySaveRefused,
+    notifyUntilDismissed: host.notifyUntilDismissed,
     notifyFailure: failureNoticeOn(host.notify),
   };
 });
@@ -109,6 +111,7 @@ const DONE: RestoreOutcome = {
   path: "/Users/ada/Verdikt/worktrees/platform/rate-limiting",
   shown: "~/Verdikt/worktrees/platform/rate-limiting",
   step: null,
+  conflict: null,
 };
 
 let queryClient: QueryClient;
@@ -150,6 +153,11 @@ async function mount(path: string) {
   const root = createRootRoute({ component: Restorer });
   const router = createRouter({
     routeTree: root.addChildren([
+      createRoute({
+        getParentRoute: () => root,
+        path: "/tasks/$taskId",
+        component: () => <p>task page</p>,
+      }),
       createRoute({
         getParentRoute: () => root,
         path: "/tasks/$taskId/work",
@@ -260,7 +268,9 @@ it("takes the row out of Archived at the click, then puts the task first in the 
   expect(idsShown()).toEqual([RESTORED, OTHER]);
 });
 
-it("opens the work of a task that has no session to resume", async () => {
+it("opens the work of a task that has no session to resume, then its page once it is restored", async () => {
+  const held = Promise.withResolvers<RestoreOutcome>();
+  host.restoreSettled.mockReturnValue(held.promise);
   host.restore.mockResolvedValue(answer(null));
   const router = await mount("/archived");
 
@@ -269,7 +279,67 @@ it("opens the work of a task that has no session to resume", async () => {
   await vi.waitFor(() => {
     expect(router.state.location.pathname).toBe(`/tasks/${RESTORED}/work`);
   });
+  held.resolve(DONE);
+
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(`/tasks/${RESTORED}`);
+  });
 });
+
+it("stays where the user went when the restore of a task without a session ends", async () => {
+  const held = Promise.withResolvers<RestoreOutcome>();
+  host.restoreSettled.mockReturnValue(held.promise);
+  host.restore.mockResolvedValue(answer(null));
+  const router = await mount("/archived");
+  restore(TARGET);
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(`/tasks/${RESTORED}/work`);
+  });
+
+  await router.navigate({ to: "/archived" });
+  held.resolve(DONE);
+
+  await vi.waitFor(() => {
+    expect(host.notify).toHaveBeenCalledWith(
+      "TASK.RESTORED",
+      expect.anything(),
+    );
+  });
+  await settled();
+  expect(router.state.location.pathname).toBe("/archived");
+});
+
+it.each(["done", "failed"] as const)(
+  "says which files replaced another version, and the commit that keeps it, when the restore is %s",
+  async (outcome) => {
+    host.restoreSettled.mockResolvedValue({
+      ...DONE,
+      outcome,
+      conflict: {
+        paths: ["logo.png", "src/limit.ts"],
+        commit: "0123456789abcdef0123456789abcdef01234567",
+      },
+    });
+    host.restore.mockResolvedValue(answer(SESSION));
+    await mount("/archived");
+
+    restore(TARGET);
+
+    await vi.waitFor(() => {
+      expect(host.notifyUntilDismissed).toHaveBeenCalledWith(
+        "TASK.RESTORED_OVER",
+        {
+          about: RESTORED,
+          values: {
+            title: "rate-limiting",
+            files: "logo.png, src/limit.ts",
+            commit: "0123456789",
+          },
+        },
+      );
+    });
+  },
+);
 
 it("says the task is restored, and where its worktree is back, once the restore is over", async () => {
   host.restore.mockResolvedValue(answer(SESSION));
@@ -405,6 +475,7 @@ it("says at which step a restore stopped when the task is no longer on screen", 
     path: null,
     shown: null,
     step: "documents",
+    conflict: null,
   });
 
   await vi.waitFor(() => {
@@ -420,6 +491,7 @@ it("leaves a failed restore to the screen of the task when it is on screen", asy
     path: null,
     shown: null,
     step: "worktree",
+    conflict: null,
   });
   host.restore.mockResolvedValue(answer(SESSION));
   await mount("/archived");
@@ -698,6 +770,7 @@ describe("restoring the missing worktree of a task", () => {
   });
 
   it("opens the work of the task when there is no session to resume", async () => {
+    host.restoreSettled.mockReturnValue(new Promise(() => undefined));
     host.restoreWorktree.mockResolvedValue(answer(null));
     const router = await mount(`/tasks/${RESTORED}/sessions/${SESSION}`);
 

@@ -15,6 +15,7 @@ import {
   changesOf,
   mergeOf,
   nestedIn,
+  takenEntries,
   WORKTREE_START,
 } from "@repo/core/modules/git/adapters/git/git-commit.mapper";
 import type { GitInternalOptions } from "@repo/core/modules/git/adapters/git/git-executable.client";
@@ -38,6 +39,7 @@ import type {
   GitRevisionInput,
   GitSetRefInput,
   GitSnapshotInput,
+  GitTakePathsInput,
 } from "@repo/core/modules/git/adapters/git/git.port";
 import type { RunOutput } from "@repo/core/modules/process/process.service";
 
@@ -213,6 +215,34 @@ export class GitCommitClient {
       return { kind: "failed" };
     }
     return mergeOf({ code: ran.exit.code, output: ran.output });
+  }
+
+  public async takePaths({
+    tree,
+    from,
+    paths,
+    ...repo
+  }: GitTakePathsInput): Promise<string | null> {
+    const listed = await this.write(repo, ["ls-tree", "-r", "-z", from]);
+    if (!succeeded(listed)) {
+      return null;
+    }
+    const folder = await mkdtemp(join(tmpdir(), "verdikt-index-"));
+    const env = { GIT_INDEX_FILE: join(folder, "index") };
+    try {
+      const read = await this.write(repo, { args: ["read-tree", tree], env });
+      const updated = await this.write(repo, {
+        args: ["update-index", "--replace", "-z", "--index-info"],
+        input: takenEntries({ tree, listed: listed.output, paths }),
+        env,
+      });
+      const written = await this.write(repo, { args: ["write-tree"], env });
+      return [read, updated, written].every(succeeded)
+        ? text(written.output)
+        : null;
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
   }
 
   public async writeTree(input: GitBetweenInput): Promise<boolean> {

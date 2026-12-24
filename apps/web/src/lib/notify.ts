@@ -148,6 +148,20 @@ export function notifyReportable(
   );
 }
 
+export function notifyUntilDismissed(
+  code: MessageCode,
+  { about, values }: { about: string; values: MessageValues },
+): void {
+  show(({ showNotice }) =>
+    showNotice({
+      ...messageOf(code, values),
+      id: `${code}:${about}`,
+      tone: "warning",
+      stays: true,
+    }),
+  );
+}
+
 export function notifyDismissible(code: MessageCode): () => void {
   return showDismissible(({ showNotice }) => showNotice(messageOf(code)));
 }

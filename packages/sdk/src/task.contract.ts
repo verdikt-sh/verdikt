@@ -259,6 +259,9 @@ export const restoreOutcomeSchema = z.strictObject({
   path: z.string().nullable(),
   shown: z.string().nullable(),
   step: restoreStepSchema.nullable(),
+  conflict: z
+    .strictObject({ paths: z.array(z.string()), commit: z.string() })
+    .nullable(),
 });
 
 export const restoreWorktreeInputSchema = z.object({

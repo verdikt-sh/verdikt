@@ -16,7 +16,25 @@ import { WorktreeLineService } from "@repo/core/modules/worktree/services/worktr
 
 const ARCHIVED_REFS = "refs/verdikt/archived";
 
-const CONFLICTED_REFS = "refs/verdikt/conflicted";
+const REPLACED_REFS = "refs/verdikt/replaced";
+
+export interface UncommittedConflict {
+  paths: string[];
+  commit: string;
+}
+
+export type UncommittedPutBack =
+  | { kind: "put-back"; conflict: UncommittedConflict | null }
+  | { kind: "failed" };
+
+export interface UncommittedCopyInput {
+  taskId: string;
+  repoRoot: string;
+}
+
+const FAILED = { kind: "failed" } as const;
+
+const NOTHING_THERE = { kind: "put-back", conflict: null } as const;
 
 interface UncommittedPlace {
   taskId: string;
@@ -40,30 +58,51 @@ export class WorktreeUncommittedService {
     this.logger = logging.child({ context: "worktree" });
   }
 
-  public keep(taskId: string): Promise<boolean> {
+  public async keep(taskId: string): Promise<boolean> {
+    const kept = await this.inLine(taskId, async (place) => {
+      const before = await this.applied(place, { overwrites: false });
+      if (before === "left") {
+        return NOTHING_THERE;
+      }
+      return before.kind === "put-back" && (await this.copied(place))
+        ? NOTHING_THERE
+        : FAILED;
+    });
+    return kept.kind === "put-back";
+  }
+
+  public putBack(taskId: string): Promise<UncommittedPutBack> {
     return this.inLine(taskId, async (place) => {
-      if (!(await this.applied(place))) {
-        return false;
-      }
-      const { root, ref, head } = place;
-      const commit = await this.snapshotOf(place);
-      if (commit === null) {
-        return false;
-      }
-      const changes = await this.git.changesBetween({
-        root,
-        from: head,
-        to: commit,
-      });
-      if (changes === null) {
-        return false;
-      }
-      return changes.length === 0 || this.git.setRef({ root, ref, commit });
+      const applied = await this.applied(place, { overwrites: true });
+      return applied === "left" ? FAILED : applied;
     });
   }
 
-  public putBack(taskId: string): Promise<boolean> {
-    return this.inLine(taskId, (place) => this.applied(place));
+  public copyOf({
+    taskId,
+    repoRoot,
+  }: UncommittedCopyInput): Promise<string | null> {
+    return this.git.commitOf({
+      root: repoRoot,
+      revision: `${ARCHIVED_REFS}/${taskId}`,
+    });
+  }
+
+  private async copied(place: UncommittedPlace): Promise<boolean> {
+    const { root, ref, head } = place;
+    const commit = await this.snapshotOf(place);
+    if (commit === null) {
+      return false;
+    }
+    const changes = await this.git.changesBetween({
+      root,
+      from: head,
+      to: commit,
+    });
+    return (
+      changes !== null &&
+      (changes.length === 0 || this.git.setRef({ root, ref, commit }))
+    );
   }
 
   private snapshotOf({ root, head }: UncommittedPlace): Promise<string | null> {
@@ -76,16 +115,19 @@ export class WorktreeUncommittedService {
     });
   }
 
-  private async applied(place: UncommittedPlace): Promise<boolean> {
+  private async applied(
+    place: UncommittedPlace,
+    { overwrites }: { overwrites: boolean },
+  ): Promise<UncommittedPutBack | "left"> {
     const { root, ref } = place;
     const kept = await this.git.commitOf({ root, revision: ref });
     if (kept === null) {
-      return true;
+      return NOTHING_THERE;
     }
     const base = await this.git.commitOf({ root, revision: `${kept}^` });
     const onDisk = await this.snapshotOf(place);
     if (base === null || onDisk === null) {
-      return false;
+      return FAILED;
     }
     const merge = await this.git.mergeTrees({
       root,
@@ -93,56 +135,111 @@ export class WorktreeUncommittedService {
       ours: onDisk,
       theirs: kept,
     });
+    if (merge.kind === "failed") {
+      return FAILED;
+    }
+    if (merge.kind === "merged") {
+      return (await this.written(place, { from: onDisk, to: merge.tree }))
+        ? NOTHING_THERE
+        : FAILED;
+    }
+    if (!overwrites) {
+      return (await this.holdsNothingNew(place, onDisk)) ? "left" : FAILED;
+    }
+    const { paths } = merge;
+    const conflict = await this.setAside(place, { onDisk, kept, paths });
+    const tree = await this.git.takePaths({
+      root,
+      tree: merge.tree,
+      from: kept,
+      paths,
+    });
+    return conflict !== null &&
+      tree !== null &&
+      (await this.written(place, { from: onDisk, to: tree }))
+      ? { kind: "put-back", conflict }
+      : FAILED;
+  }
+
+  private async written(
+    { root, ref }: UncommittedPlace,
+    { from, to }: { from: string; to: string },
+  ): Promise<boolean> {
     return (
-      merge.kind !== "failed" &&
-      (merge.kind === "merged" || (await this.keptAside(place, kept))) &&
-      (await this.git.writeTree({ root, from: onDisk, to: merge.tree })) &&
+      (await this.git.writeTree({ root, from, to })) &&
       this.git.deleteRefs({ root, prefix: ref })
     );
   }
 
-  private async keptAside(
-    { root, taskId }: UncommittedPlace,
-    commit: string,
+  private async holdsNothingNew(
+    { root, head }: UncommittedPlace,
+    onDisk: string,
   ): Promise<boolean> {
-    const ref = `${CONFLICTED_REFS}/${taskId}/${commit}`;
+    const changes = await this.git.changesBetween({
+      root,
+      from: head,
+      to: onDisk,
+    });
+    return changes?.every(({ change }) => change === "deleted") === true;
+  }
+
+  private async setAside(
+    { root, taskId, head }: UncommittedPlace,
+    { onDisk, kept, paths }: { onDisk: string; kept: string; paths: string[] },
+  ): Promise<UncommittedConflict | null> {
+    const [replaced, uncommitted] = await Promise.all([
+      this.git.changesBetween({ root, from: onDisk, to: kept }),
+      this.git.changesBetween({ root, from: head, to: onDisk }),
+    ]);
+    if (replaced === null || uncommitted === null) {
+      return null;
+    }
+    const both = new Set(paths);
+    const files = replaced
+      .map(({ path }) => path)
+      .filter((path) => both.has(path));
     this.logger.warn(
-      "uncommitted files put back conflict with the worktree, their commit is kept",
-      { taskId, ref },
+      "uncommitted files put back replace another version of them",
+      { taskId, files: files.length },
     );
-    return this.git.setRef({ root, ref, commit });
+    if (!uncommitted.some(({ path }) => both.has(path))) {
+      return { paths: files, commit: head };
+    }
+    const ref = `${REPLACED_REFS}/${taskId}/${onDisk}`;
+    return (await this.git.setRef({ root, ref, commit: onDisk }))
+      ? { paths: files, commit: onDisk }
+      : null;
   }
 
   private async inLine(
     taskId: string,
-    work: (place: UncommittedPlace) => Promise<boolean>,
-  ): Promise<boolean> {
+    work: (place: UncommittedPlace) => Promise<UncommittedPutBack>,
+  ): Promise<UncommittedPutBack> {
     const queued = await this.folderOf(taskId);
     if (queued === null) {
-      return true;
+      return NOTHING_THERE;
     }
     return this.line.run(dirname(queued), async () => {
       const root = await this.folderOf(taskId);
       if (root === null || (await this.disk.presence(root)) === "missing") {
-        return true;
+        return NOTHING_THERE;
       }
       try {
         const head = await this.git.head(root);
-        return (
-          head !== null &&
-          (await work({
-            taskId,
-            root,
-            ref: `${ARCHIVED_REFS}/${taskId}`,
-            head,
-          }))
-        );
+        return head === null
+          ? FAILED
+          : await work({
+              taskId,
+              root,
+              ref: `${ARCHIVED_REFS}/${taskId}`,
+              head,
+            });
       } catch (error) {
         this.logger.error(
           "the uncommitted files of a worktree could not be kept or put back",
           { taskId, err: error },
         );
-        return false;
+        return FAILED;
       }
     });
   }

@@ -90,7 +90,11 @@ import {
   type WorktreeRemoval,
   WorktreeRemovalService,
 } from "@repo/core/modules/worktree/services/worktree-removal/worktree-removal.service";
-import { WorktreeUncommittedService } from "@repo/core/modules/worktree/services/worktree-uncommitted/worktree-uncommitted.service";
+import {
+  type UncommittedCopyInput,
+  type UncommittedPutBack,
+  WorktreeUncommittedService,
+} from "@repo/core/modules/worktree/services/worktree-uncommitted/worktree-uncommitted.service";
 import type { WorktreeView } from "@repo/core/modules/worktree/services/worktree-view/worktree-view.service";
 import { WorktreeWaitService } from "@repo/core/modules/worktree/services/worktree-wait/worktree-wait.service";
 
@@ -103,6 +107,7 @@ export type {
   SkippedReason,
 } from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
 export type { LanePlace, LaneStep, TaskFolderName, WorktreeFileListing };
+export type { UncommittedConflict } from "@repo/core/modules/worktree/services/worktree-uncommitted/worktree-uncommitted.service";
 export type { CreateWorktreeInput } from "@repo/core/modules/worktree/services/worktree-creation/worktree-creation.service";
 export type {
   KeepTaskDocumentsInput,
@@ -319,8 +324,14 @@ export class WorktreeService implements OnApplicationBootstrap {
     return this.uncommitted.keep(taskId);
   }
 
-  public putBackUncommitted(taskId: string): Promise<boolean> {
+  public putBackUncommitted(taskId: string): Promise<UncommittedPutBack> {
     return this.uncommitted.putBack(taskId);
+  }
+
+  public uncommittedCopyOf(
+    input: UncommittedCopyInput,
+  ): Promise<string | null> {
+    return this.uncommitted.copyOf(input);
   }
 
   public recreate(input: RecreateWorktreeInput): Promise<WorktreeRecreation> {

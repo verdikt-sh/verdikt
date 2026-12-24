@@ -8,6 +8,7 @@ import {
   type FakeWorktree,
   failureOf,
   fakeRepositoryOf,
+  MODIFIED,
   placeOf,
   type RegisteredWorktree,
   registeredIn,
@@ -45,6 +46,7 @@ import type {
   GitRevisionInput,
   GitSetRefInput,
   GitSnapshotInput,
+  GitTakePathsInput,
   GitTreeBlob,
   GitTreeFile,
   GitTreeFileInput,
@@ -68,12 +70,6 @@ const FAKE_VERSION = "git version 2.50.0";
 const LISTED_FILES = 200;
 export { FAKE_HEAD } from "@repo/core/modules/git/adapters/git/fake-git-tree.mapper";
 const FAILED: GitMerge = { kind: "failed" };
-const MODIFIED: UncommittedFile = {
-  path: "file.txt",
-  status: "modified",
-  added: 1,
-  removed: 1,
-};
 
 export class FakeGitAdapter implements GitPort {
   public readonly executables = new Map<string, string | null>([
@@ -434,6 +430,11 @@ export class FakeGitAdapter implements GitPort {
     return Promise.resolve(known ? this.commits.merge(input) : FAILED);
   }
 
+  public takePaths(input: GitTakePathsInput): Promise<string | null> {
+    const known = this.known(input.root, input.from);
+    return Promise.resolve(known ? this.commits.takePaths(input) : null);
+  }
+
   public writeTree(input: GitBetweenInput): Promise<boolean> {
     const known = this.known(input.root, input.from);
     return Promise.resolve(known && this.commits.writeTree(input.root, input));
@@ -441,9 +442,7 @@ export class FakeGitAdapter implements GitPort {
 
   public commitTree(input: GitCommitTreeInput): Promise<string | null> {
     const known = this.known(input.root, input.parent);
-    return Promise.resolve(
-      known ? this.commits.commitTree(input.tree, input.parent) : null,
-    );
+    return Promise.resolve(known ? this.commits.commitTree(input) : null);
   }
 
   public resetHead({ root, commit }: GitResetHeadInput): Promise<boolean> {

@@ -50,10 +50,25 @@ const CAUSES: Readonly<Record<RestoreFailureCause, MessageCode>> = {
   unknown: "RESTORE.UNKNOWN",
 };
 
+const SHORT_COMMIT_LENGTH = 10;
+
+const FILES_NAMED = 5;
+
 const PLURAL = new Intl.PluralRules("en");
 
 export function restoreStepLabel(step: RestoreStep): string {
   return LABELS[step].now;
+}
+
+export function shortCommit(commit: string): string {
+  return commit.slice(0, SHORT_COMMIT_LENGTH);
+}
+
+export function namedFiles(paths: readonly string[]): string {
+  const more = paths.length - FILES_NAMED;
+  return more > 0
+    ? `${paths.slice(0, FILES_NAMED).join(", ")} and ${formatCount(more)} more`
+    : paths.join(", ");
 }
 
 function code(text: string): RestoreDetailPart {
@@ -127,6 +142,18 @@ function stateOf(
   return failed ? "failed" : "now";
 }
 
+function failureText(
+  { cause, detail }: NonNullable<RestoreRun["failure"]>,
+  branch: string,
+): string {
+  return cause === "branch-missing" && detail !== null
+    ? messageOf("RESTORE.BRANCH_MISSING_KEPT", {
+        branch,
+        commit: shortCommit(detail),
+      }).text
+    : messageOf(CAUSES[cause], { path: detail ?? "" }).text;
+}
+
 function labelsOf(
   step: RestoreStep,
   kind: RestoreRun["kind"],
@@ -161,12 +188,7 @@ export function restoreStepsOf(
     const state = stateOf(at, { current, failed: failure !== null });
     const detail =
       state === "failed" && failure !== null
-        ? [
-            prose(
-              messageOf(CAUSES[failure.cause], { path: failure.detail ?? "" })
-                .text,
-            ),
-          ]
+        ? [prose(failureText(failure, run.worktree.branch))]
         : detailOf(step, { run, sessionTitle });
     return {
       step,

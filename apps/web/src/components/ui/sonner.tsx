@@ -94,6 +94,7 @@ type Notice = {
   action?: string | undefined;
   id?: string | undefined;
   tone?: "neutral" | "success" | "warning" | "error" | undefined;
+  stays?: boolean | undefined;
   blurOnAction?: boolean | undefined;
   onAction?: (() => void) | undefined;
   reportLabel?: string | undefined;
@@ -173,6 +174,7 @@ function showNotice({
   action,
   id,
   tone = "neutral",
+  stays = false,
   blurOnAction,
   onAction,
   reportLabel = "Report",
@@ -226,6 +228,7 @@ function showNotice({
   );
   const shown = POSTS[tone](text, {
     ...(toastId === undefined ? {} : { id: toastId }),
+    ...(stays ? { duration: Number.POSITIVE_INFINITY } : {}),
     description: detail,
     onAutoClose: closing,
     onDismiss: closing,

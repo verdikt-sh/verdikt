@@ -2,6 +2,7 @@ import type { RestoreRun } from "@repo/sdk";
 import { describe, expect, it } from "vitest";
 
 import {
+  namedFiles,
   restoreStepLabel,
   type RestoreStepView,
   restoreStepsOf,
@@ -249,6 +250,31 @@ describe("restoreStepsOf", () => {
 
     expect(steps[1]?.state).toBe("failed");
     expect(detailText(steps, 1)).toBe(text);
+  });
+});
+
+it("says where the uncommitted files are kept, and how to get them back, when the branch is gone", () => {
+  const steps = restoreStepsOf(
+    runAt("worktree", {
+      failure: {
+        cause: "branch-missing",
+        detail: "0123456789abcdef0123456789abcdef01234567",
+      },
+    }),
+    null,
+  );
+
+  expect(detailText(steps, 0)).toBe(
+    "Its branch no longer exists in the repository. The uncommitted files are kept in commit 0123456789. To get them back, run git branch fix-auth 0123456789^ in the repository, then try again.",
+  );
+});
+
+describe("namedFiles", () => {
+  it("names every file up to five, then counts the others", () => {
+    expect(namedFiles(["a", "b"])).toBe("a, b");
+    expect(namedFiles(["a", "b", "c", "d", "e", "f", "g"])).toBe(
+      "a, b, c, d, e and 2 more",
+    );
   });
 });
 

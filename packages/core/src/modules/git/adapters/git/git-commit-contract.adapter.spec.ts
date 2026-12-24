@@ -383,6 +383,30 @@ describe.each([
       );
     });
 
+    it("takes paths of a commit into a tree, one gone there included, and leaves the others and the index", async () => {
+      const repo = await repository({ "a.txt": "a\n", "b.txt": "b\n" });
+      const start = await snapshotOf(repo);
+      await world.write(repo.root, { "a.txt": "mine\n", "c.txt": "c\n" });
+      await world.remove(repo.root, "b.txt");
+      const mine = await snapshotOf(repo);
+      await world.port.writeTree({ ...repo, from: mine, to: start });
+
+      const tree = await world.port.takePaths({
+        ...repo,
+        tree: start,
+        from: mine,
+        paths: ["a.txt", "b.txt", "nowhere.txt"],
+      });
+
+      expect(
+        await world.port.writeTree({ ...repo, from: start, to: tree ?? "" }),
+      ).toBe(true);
+      expect(await world.read(repo.root, "a.txt")).toBe("mine\n");
+      expect(await world.read(repo.root, "b.txt")).toBeNull();
+      expect(await world.read(repo.root, "c.txt")).toBeNull();
+      expect(world.staged(repo.root)).toEqual([]);
+    });
+
     it("commits a merged tree on a parent without moving HEAD or the index", async () => {
       const repo = await repository({ "a.txt": "a\n", "b.txt": "b\n" });
       const head = await world.port.head(repo);

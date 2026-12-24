@@ -448,7 +448,7 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the tokens of a session stay uncounted",
   "the uncommitted files could not be read",
   "the uncommitted files of a worktree could not be kept or put back",
-  "uncommitted files put back conflict with the worktree, their commit is kept",
+  "uncommitted files put back replace another version of them",
   "the unfinished runs stay as the app left them",
   "the user name could not be read",
   "the viewed session could not be forgotten",

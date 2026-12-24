@@ -151,6 +151,12 @@ export interface GitMergeInput extends GitRepositoryInput {
   theirs: string;
 }
 
+export interface GitTakePathsInput extends GitRepositoryInput {
+  tree: string;
+  from: string;
+  paths: readonly string[];
+}
+
 export interface GitCommitTreeInput extends GitRepositoryInput {
   tree: string;
   parent: string;
@@ -209,6 +215,7 @@ export interface GitPort {
   deleteRefs(input: GitRefPrefixInput): Promise<boolean>;
   changesBetween(input: GitBetweenInput): Promise<GitChange[] | null>;
   mergeTrees(input: GitMergeInput): Promise<GitMerge>;
+  takePaths(input: GitTakePathsInput): Promise<string | null>;
   writeTree(input: GitBetweenInput): Promise<boolean>;
   commitTree(input: GitCommitTreeInput): Promise<string | null>;
   resetHead(input: GitResetHeadInput): Promise<boolean>;

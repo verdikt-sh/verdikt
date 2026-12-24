@@ -12,9 +12,11 @@ const KINDS: Readonly<Record<string, GitChangeKind>> = {
 };
 
 const CONFLICT_EXIT = 1;
+const SIDE_NAME = /~[0-9a-f]{40,64}(?:_\d+)?$/u;
 const NESTED_REPOSITORY = "160000 ";
 
 const decoder = new TextDecoder();
+const encoder = new TextEncoder();
 
 function fieldsOf(output: Uint8Array): string[] {
   return decoder.decode(output).split("\0");
@@ -33,6 +35,31 @@ export function nestedIn(tree: Uint8Array): string[] {
       ? [path]
       : [];
   });
+}
+
+export function takenEntries({
+  tree,
+  listed,
+  paths,
+}: {
+  tree: string;
+  listed: Uint8Array;
+  paths: readonly string[];
+}): Uint8Array {
+  const wanted = new Set(paths);
+  const nothing = "0".repeat(tree.length);
+  const gone = paths.map((path) => `0 ${nothing}\t${path}`);
+  const taken = fieldsOf(listed).filter((entry) => {
+    const path = entry.slice(entry.indexOf("\t") + 1);
+    return (
+      entry !== "" &&
+      (wanted.has(path) ||
+        paths.some((folder) => path.startsWith(`${folder}/`)))
+    );
+  });
+  return encoder.encode(
+    [...gone, ...taken].map((entry) => `${entry}\0`).join(""),
+  );
 }
 
 export function changesOf({
@@ -84,5 +111,6 @@ export function mergeOf({
   if (!/^[0-9a-f]+$/u.test(tree)) {
     return { kind: "failed" };
   }
-  return { kind: "conflict", paths: [...new Set(paths)].toSorted(), tree };
+  const named = paths.flatMap((path) => [path, path.replace(SIDE_NAME, "")]);
+  return { kind: "conflict", paths: [...new Set(named)].toSorted(), tree };
 }
