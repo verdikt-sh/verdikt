@@ -13,6 +13,7 @@ import type {
   PlacedSkillFile,
   SkillDifferences,
   SkillFileChange,
+  SkillFolderRead,
 } from "@repo/core/modules/skill/domain/skill/skill-version.types";
 import {
   PROJECT_SKILLS,
@@ -30,6 +31,8 @@ interface RepoAt {
   root: string;
   commit: string;
 }
+
+type IgnoredPaths = () => Promise<ReadonlySet<string> | null>;
 
 interface SkillPlaces {
   skill: string;
@@ -100,7 +103,8 @@ export class SkillChangeService {
         before: there === undefined ? [] : (before?.get(there) ?? null),
       };
     });
-    const ignored = await this.ignoredIn(root, places);
+    let asked: Promise<ReadonlySet<string> | null> | null = null;
+    const ignored = () => (asked ??= this.ignoredIn(root, places));
     const compared = await Promise.all(
       places.map((place) => this.comparedOf({ root, ignored }, place)),
     );
@@ -180,7 +184,7 @@ export class SkillChangeService {
   }
 
   private async comparedOf(
-    { root, ignored }: { root: string; ignored: ReadonlySet<string> | null },
+    { root, ignored }: { root: string; ignored: IgnoredPaths },
     { skill, folder, found, before }: SkillPlaces,
   ): Promise<Compared> {
     const known = (before ?? []).map(({ source }) => source);
@@ -194,16 +198,11 @@ export class SkillChangeService {
     if (folder === null) {
       return none;
     }
-    const now = await this.disk.folder({
+    const now = await this.folderOnDisk({
+      root,
       path: join(root, PROJECT_SKILLS, folder),
-      linksWithin: root,
-      leavesOut: (source, kind) => {
-        const path = kind === "folder" ? `${source}/` : source;
-        return (
-          !known.some((held) => held === source || held.startsWith(path)) &&
-          (ignored === null || isUnder(path, ignored))
-        );
-      },
+      known,
+      ignored,
     });
     if (now.kind !== "files" && found) {
       return none;
@@ -245,6 +244,41 @@ export class SkillChangeService {
       ]),
       folders,
     };
+  }
+
+  private async folderOnDisk({
+    root,
+    path,
+    known,
+    ignored,
+  }: {
+    root: string;
+    path: string;
+    known: readonly string[];
+    ignored: IgnoredPaths;
+  }): Promise<SkillFolderRead> {
+    const read = (leavesOutUnheld: (at: string) => boolean) =>
+      this.disk.folder({
+        path,
+        linksWithin: root,
+        leavesOut: (source, kind) => {
+          const at = kind === "folder" ? `${source}/` : source;
+          return (
+            !known.some((held) => held === source || held.startsWith(at)) &&
+            leavesOutUnheld(at)
+          );
+        },
+      });
+    const unheld = new Set<string>();
+    const held = await read((at) => {
+      unheld.add(at);
+      return true;
+    });
+    if (unheld.size === 0) {
+      return held;
+    }
+    const left = await ignored();
+    return read((at) => left === null || isUnder(at, left));
   }
 
   private async namedAsHeld(
