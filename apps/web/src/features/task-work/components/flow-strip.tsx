@@ -60,6 +60,7 @@ import { notifyFailure } from "~/lib/notify";
 import {
   againOffered,
   isOver,
+  isStepCut,
   pauseOffered,
   playedSteps,
   restartOffered,
@@ -387,7 +388,7 @@ function FlowProgress({
   const next = upcomingStepOf(run);
   const position = <StepPosition taskId={taskId} run={run} />;
   const goesOn = run.steps[run.stepIndex]?.transition === "goes-on";
-  if (run.status === "failed" || retryOffered(run)) {
+  if (run.status === "failed" || isStepCut(run) || retryOffered(run)) {
     return position;
   }
   if (run.done && run.suspension === null) {

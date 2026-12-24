@@ -1706,17 +1706,29 @@ it("asks where the flow goes when what follows a skipped step depends on its ans
   });
 });
 
-it("says nothing is interrupted on a variant that ended while the others were cut", async () => {
-  host.runStep.mockResolvedValue({
-    run: heldScriptRun({ status: "interrupted", skipTo: null }),
-    seq: 1,
-    taskId: TASK_ID,
-  });
-  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+it.each([
+  [
+    "another variant follows it",
+    { next: { kind: "step" as const, runId: "run-1", seq: 2 }, upcoming: 2 },
+  ],
+  ["its step is the last of the flow", { done: true }],
+  ["it is the last variant", {}],
+])(
+  "keeps only the place of the step on a variant that ended while the others were cut, when %s",
+  async (_, change) => {
+    host.runStep.mockResolvedValue({
+      run: heldScriptRun({ status: "interrupted", skipTo: null, ...change }),
+      seq: 1,
+      taskId: TASK_ID,
+    });
+    renderStrip({ kind: "step", runId: "run-1", seq: 1 });
 
-  expect(await screen.findByText("Step 2 of 3")).toBeVisible();
-  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-});
+    expect(await screen.findByText("Step 2 of 3")).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    const strip = screen.getByRole("region", { name: "Flow" });
+    expect(strip).not.toHaveTextContent(/Goes on by itself|Done|Open step/u);
+  },
+);
 
 it("offers Continue first on an interrupted agent step, which goes on in its own session", async () => {
   host.runStep.mockResolvedValue({

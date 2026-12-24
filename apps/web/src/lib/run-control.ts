@@ -22,12 +22,15 @@ export function isOver(status: RunStatus): boolean {
   return statusLook(status).over;
 }
 
-function isInterruptedHere(flow: FlowRun): boolean {
+export function isStepCut(flow: FlowRun): boolean {
   return (
     flow.status === "interrupted" &&
-    flow.skipTo !== null &&
     flow.steps[flow.stepIndex]?.status === "interrupted"
   );
+}
+
+function isInterruptedHere(flow: FlowRun): boolean {
+  return isStepCut(flow) && flow.skipTo !== null;
 }
 
 export function retryOffered(flow: FlowRun): boolean {
