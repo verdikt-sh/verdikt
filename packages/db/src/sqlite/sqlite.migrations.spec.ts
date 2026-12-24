@@ -1115,6 +1115,43 @@ describe("the SQLite migrations, for the flow conversations", () => {
     ).resolves.toEqual([{ last_session_id: `first-${CHANGE}` }]);
   });
 
+  it("keeps the last screen of each session with the conversation it becomes", async () => {
+    await keepTask(CHANGE, {
+      prompt: changePrompt("Add a judge"),
+      kind: "checkout",
+      more: [laterSession("second")],
+    });
+    await db
+      .insertInto("session_screen")
+      .values(
+        [`first-${CHANGE}`, "second"].map((id) => ({
+          session_id: id,
+          task_id: CHANGE,
+          screen: `screen of ${id}`,
+          created_at: AT,
+          updated_at: AT,
+        })),
+      )
+      .execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(
+      db
+        .selectFrom("session_screen")
+        .select(["session_id", "task_id", "screen"])
+        .orderBy("session_id")
+        .execute(),
+    ).resolves.toEqual([
+      {
+        session_id: `first-${CHANGE}`,
+        task_id: CHANGE,
+        screen: `screen of first-${CHANGE}`,
+      },
+      { session_id: "second", task_id: "second", screen: "screen of second" },
+    ]);
+  });
+
   it("archives the conversation of a first session that was archived, and leaves the other open", async () => {
     await keepTask(CHANGE, {
       prompt: changePrompt("Add a judge"),
