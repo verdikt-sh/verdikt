@@ -245,13 +245,22 @@ function problemOf({
   return own ?? repoProblemOf(known, chosen);
 }
 
-function launchLabelOf(
-  known: FlowDetail | FlowSummary | null,
-  from: LaunchFrom,
-): string {
-  return from === "local" && known !== null && hasLocalCopy(known)
-    ? `Launch from ${LOCAL_COPY}`
-    : "Launch";
+function LaunchLabel({
+  known,
+  from,
+}: {
+  known: FlowDetail | FlowSummary | null;
+  from: LaunchFrom;
+}) {
+  if (from !== "local" || known === null || !hasLocalCopy(known)) {
+    return "Launch";
+  }
+  return (
+    <span>
+      Launch{" "}
+      <span className="sr-only @2xl/launch:not-sr-only">from {LOCAL_COPY}</span>
+    </span>
+  );
 }
 
 function FormBody({
@@ -437,7 +446,7 @@ export function FlowForm({
                 disabled={problem !== null || (flow === null && !reading)}
                 aria-disabled={starting ? true : undefined}
               >
-                {launchLabelOf(known, from)}
+                <LaunchLabel known={known} from={from} />
                 <ShortcutHint
                   id="confirm"
                   tone="on-primary"

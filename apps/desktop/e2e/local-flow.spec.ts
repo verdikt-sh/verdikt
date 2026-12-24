@@ -202,6 +202,9 @@ test("a flow whose skill alone was edited says so, and runs the version picked, 
         .getByRole("button", { name: /1 file differs/u })
         .click();
       await expect(page.getByRole("status")).toContainText(REVIEW_FILE);
+      await page
+        .getByRole("textbox", { name: /What should it work on/u })
+        .fill("the logout");
       await scanBothThemes(page);
       await page
         .getByRole("button", { name: /^Launch from your local copy/u })
@@ -218,6 +221,34 @@ test("a flow whose skill alone was edited says so, and runs the version picked, 
       await page.getByRole("button", { name: /^Launch/u }).click();
       await expect(flowStrip(page)).toContainText("origin/main");
       expect(await skillVersionOf(page)).not.toBe(edited);
+    },
+    { env: fakeClaude() },
+  );
+});
+
+test("a flow typed in the prompt of New task says the version it runs, and runs the one picked", async () => {
+  const platform = repoWithAnEditedSkill();
+  scratch.push(platform);
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, platform.root);
+      await expect(runFrom(page)).toHaveCount(0);
+
+      await prompt(page).fill("/reviewed the logout");
+
+      await expect(
+        runFrom(page).getByRole("button", { name: /^origin\/main/u }),
+      ).toHaveAttribute("aria-current", "page");
+      await runFrom(page)
+        .getByRole("button", { name: /1 file differs/u })
+        .click();
+      await expect(page.getByRole("status")).toContainText(REVIEW_FILE);
+      await scanBothThemes(page);
+      await page.getByRole("button", { name: /^Launch/u }).click();
+      await expect(flowStrip(page)).toContainText("working tree");
     },
     { env: fakeClaude() },
   );

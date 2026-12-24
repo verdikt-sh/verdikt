@@ -54,7 +54,9 @@ export function FlowPaneHeader({
       <span className="shrink-0 text-note-muted">
         {stepCountOf(flow.stepCount)}
       </span>
-      <FlowVersionBadge flow={flow} />
+      <span className="hidden shrink-0 @2xl/launch:inline-flex">
+        <FlowVersionBadge flow={flow} />
+      </span>
       <SegmentedControl
         size="label"
         aria-label="Show the steps as"
