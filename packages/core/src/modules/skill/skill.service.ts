@@ -18,6 +18,7 @@ import {
 import { SkillLevelDomainService } from "@repo/core/modules/skill/domain/services/skill-level/skill-level.domain-service";
 import type { FrozenSkillsPlugin } from "@repo/core/modules/skill/domain/skill/frozen-skill.catalog";
 import type {
+  ChangedSkills,
   FrozenSkill,
   FrozenSkills,
 } from "@repo/core/modules/skill/domain/skill/skill-version.types";
@@ -35,6 +36,7 @@ import {
   SkillFilesService,
 } from "@repo/core/modules/skill/services/skill-files/skill-files.service";
 import {
+  type ChangedSkillsInput,
   type FreezeSkillsInput,
   type OpenSkillsInput,
   SkillVersionService,
@@ -43,6 +45,7 @@ import {
 export type { FrozenSkillsPlugin, ProjectSkillsInput };
 
 export type {
+  ChangedSkills,
   FrozenSkill,
   FrozenSkills,
   SkillShelf,
@@ -161,6 +164,10 @@ export class SkillService {
 
   public frozen(input: FreezeSkillsInput): Promise<FrozenSkills> {
     return this.versions.frozen(input);
+  }
+
+  public changedIn(input: ChangedSkillsInput): Promise<ChangedSkills> {
+    return this.versions.changedIn(input);
   }
 
   public keepVersions(skills: readonly FrozenSkill[]): Promise<void> {

@@ -103,10 +103,17 @@ export class FlowNewPlaceService {
       change: "new",
     };
     if (place.level === "project" && place.repoPath !== null) {
+      const scripts = this.copies.scriptsRunBy(flow.definition, place.level);
       const local = locals.get(flow.ref.name) ?? null;
       return local === null || base === null
         ? { root: place.repoPath, base: null, files: [own] }
-        : { root: place.repoPath, base, files: local.files };
+        : {
+            root: place.repoPath,
+            base,
+            files: local.files.filter(
+              ({ path }) => path === own.path || scripts.includes(path),
+            ),
+          };
     }
     const { flows } = await this.catalog.read(place);
     const runByOthers = new Set(

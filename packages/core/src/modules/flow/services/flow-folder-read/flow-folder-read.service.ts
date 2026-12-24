@@ -42,6 +42,7 @@ export interface FlowsRead {
   base: RepoBase | null;
   locals: ReadonlyMap<string, CheckedOutLocalFlow>;
   deleted: ReadonlySet<string>;
+  skillFolders: readonly string[];
 }
 
 type ScriptChanges = ReadonlyMap<string, LocalFileChange["change"]>;
@@ -126,19 +127,24 @@ export class FlowFolderReadService {
         base: null,
         locals: NO_LOCALS,
         deleted: NONE_DELETED,
+        skillFolders: [],
       };
     }
     const at = { root: input.repoPath, commit: atBase.base.commit };
-    const [local, localServers, inBase, changedScripts] = await Promise.all([
-      this.skills.projectAt({ root: input.repoPath, commit: null }),
-      this.mcp.projectAt({ root: input.repoPath, commit: null }),
-      this.scriptsAtBase({ at, files: atBase.files, level: input.level }),
-      this.changedScripts({
-        input,
-        at,
-        files: [...atBase.files, ...workingTree],
-      }),
-    ]);
+    const files = [...atBase.files, ...workingTree];
+    const [local, localServers, inBase, changedScripts, skillsRun] =
+      await Promise.all([
+        this.skills.projectAt({ root: input.repoPath, commit: null }),
+        this.mcp.projectAt({ root: input.repoPath, commit: null }),
+        this.scriptsAtBase({ at, files: atBase.files, level: input.level }),
+        this.changedScripts({ input, at, files }),
+        this.skills.changedIn({
+          ...at,
+          names: files.flatMap((file) =>
+            this.copies.skillsRunBy(file.definition),
+          ),
+        }),
+      ]);
     const { flows, locals } = this.resolution.atBase({
       ...sources,
       base: {
@@ -154,6 +160,7 @@ export class FlowFolderReadService {
         servers: this.mcp.merged([input.servers, localServers]),
       },
       changedScripts,
+      changedSkills: skillsRun.changes,
     });
     return {
       flows,
@@ -163,6 +170,7 @@ export class FlowFolderReadService {
         root: input.repoPath,
         ...atBase,
       }),
+      skillFolders: skillsRun.folders,
     };
   }
 

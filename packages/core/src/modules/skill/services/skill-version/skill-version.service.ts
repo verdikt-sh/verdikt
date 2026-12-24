@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
@@ -23,8 +23,11 @@ import {
   frozenSkillFolderOf,
 } from "@repo/core/modules/skill/domain/skill/frozen-skill.catalog";
 import type {
+  ChangedSkills,
   FrozenSkill,
   FrozenSkills,
+  PlacedSkillFile,
+  SkillFileChange,
   SkillFolderRead,
   SkillShelf,
   SkillVersion,
@@ -48,6 +51,12 @@ const NO_SOURCES: SkillSources = {
 export interface FreezeSkillsInput {
   names: readonly string[];
   shelves: readonly SkillShelf[];
+}
+
+export interface ChangedSkillsInput {
+  names: readonly string[];
+  root: string;
+  commit: string;
 }
 
 export interface OpenSkillsInput {
@@ -97,6 +106,78 @@ export class SkillVersionService {
       skills: read.filter((one) => "digest" in one),
       unread: read.filter((one) => "reason" in one),
     };
+  }
+
+  public async changedIn({
+    names,
+    root,
+    commit,
+  }: ChangedSkillsInput): Promise<ChangedSkills> {
+    if (names.length === 0) {
+      return { changes: new Map(), folders: [] };
+    }
+    const [workingTree, base] = await Promise.all(
+      [null, commit].map(async (at): Promise<Listed> => {
+        const shelf: SkillShelf = { level: "project", root, commit: at };
+        return { shelf, sources: await this.sourcesOf(shelf) };
+      }),
+    );
+    const compared = await Promise.all(
+      [...new Set(names)].map(async (skill) => {
+        const [is, was] = await Promise.all(
+          [workingTree, base].map(async (listed) => {
+            const placed =
+              listed === undefined ? null : this.placedOf(skill, [listed]);
+            return placed === null ? null : this.folderOf(placed);
+          }),
+        );
+        return { skill, ...this.comparedOf(is ?? null, was ?? null) };
+      }),
+    );
+    const added = compared.flatMap(({ changes }) =>
+      changes.filter(({ change }) => change === "new").map(({ path }) => path),
+    );
+    const ignored =
+      added.length === 0
+        ? null
+        : await this.repos.ignoredFiles({ root, paths: added });
+    return {
+      changes: new Map(
+        compared
+          .map(({ skill, changes }): [string, SkillFileChange[]] => [
+            skill,
+            changes.filter(
+              ({ path, change }) =>
+                change !== "new" || ignored?.has(path) !== true,
+            ),
+          ])
+          .filter(([, changes]) => changes.length > 0),
+      ),
+      folders: [
+        ...new Set([
+          PROJECT_SKILLS,
+          ...compared.flatMap(({ folders }) => folders),
+        ]),
+      ],
+    };
+  }
+
+  private comparedOf(
+    is: SkillFolderRead | null,
+    was: SkillFolderRead | null,
+  ): { changes: SkillFileChange[]; folders: string[] } {
+    const now = this.inRepoOf(is);
+    const before = this.inRepoOf(was);
+    const folders = [...now, ...before].map(({ source }) => dirname(source));
+    return is?.kind === "files" && (was === null || was.kind === "files")
+      ? { changes: this.versions.changesBetween(before, now), folders }
+      : { changes: [], folders };
+  }
+
+  private inRepoOf(read: SkillFolderRead | null): PlacedSkillFile[] {
+    return read?.kind === "files"
+      ? read.files.filter(({ source }) => !source.startsWith("../"))
+      : [];
   }
 
   public async keep(skills: readonly FrozenSkill[]): Promise<void> {
@@ -220,8 +301,9 @@ export class SkillVersionService {
     return read === null
       ? { kind: "unreadable" }
       : this.versions.bounded(
-          read.map(({ path, bytes, executable }) => ({
+          read.map(({ path, source, bytes, executable }) => ({
             path: path.slice(inside.length),
+            source,
             bytes,
             executable,
           })),

@@ -6,8 +6,22 @@ export interface SkillFolderFile {
   executable: boolean;
 }
 
+export interface PlacedSkillFile extends SkillFolderFile {
+  source: string;
+}
+
+export interface SkillFileChange {
+  path: string;
+  change: "changed" | "new" | "deleted";
+}
+
+export interface ChangedSkills {
+  changes: ReadonlyMap<string, SkillFileChange[]>;
+  folders: string[];
+}
+
 export type SkillFolderRead =
-  | { kind: "files"; files: SkillFolderFile[] }
+  | { kind: "files"; files: PlacedSkillFile[] }
   | { kind: "too-big" }
   | { kind: "unreadable" };
 

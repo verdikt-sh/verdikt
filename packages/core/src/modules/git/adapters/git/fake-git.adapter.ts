@@ -7,6 +7,7 @@ import {
   type FakeGitRepositoryInput,
   type FakeRepository,
   type FakeWorktree,
+  entriesIn,
   failureOf,
   fakeRepositoryOf,
   mergeBaseIn,
@@ -49,6 +50,7 @@ import type {
   GitSetRefInput,
   GitSnapshotInput,
   GitTreeBlob,
+  GitIgnoredInput,
   GitTreeFile,
   GitTreeFileInput,
   GitRestoreInput,
@@ -87,6 +89,7 @@ export class FakeGitAdapter implements GitPort {
   private readonly repositories = new Map<string, FakeRepository>();
   private readonly heads = new Map<string, string>();
   private readonly commits = new FakeGitCommits();
+  private readonly ignored = new Map<string, ReadonlySet<string>>();
   private readonly fetches = new Map<string, number>();
   public readonly restored: Omit<GitRestoreInput, "git">[] = [];
 
@@ -248,29 +251,7 @@ export class FakeGitAdapter implements GitPort {
   public worktrees({
     root,
   }: GitRepositoryInput): Promise<GitWorktreeEntry[] | null> {
-    const repository = repositoryIn(this.repositories, root);
-    if (repository === null) {
-      return Promise.resolve(null);
-    }
-    const linked = repository.worktrees
-      .map((worktree) => ({
-        path: worktree.path,
-        branch: worktree.branch,
-        main: false,
-        locked: worktree.lockReason,
-        prunable: !worktree.folder && worktree.lockReason === null,
-      }))
-      .toSorted((left, right) => left.path.localeCompare(right.path));
-    return Promise.resolve([
-      {
-        path: repository.root,
-        branch: repository.current,
-        main: true,
-        locked: null,
-        prunable: false,
-      },
-      ...linked,
-    ]);
+    return Promise.resolve(entriesIn(this.repositories, root));
   }
 
   public lockWorktree({ root, path, reason }: GitLockInput): Promise<boolean> {
@@ -368,6 +349,22 @@ export class FakeGitAdapter implements GitPort {
 
   public treeFiles(input: GitTreeFilesInput): Promise<GitTreeFile[] | null> {
     return Promise.resolve(filesAt(this.repositories, input));
+  }
+
+  public ignore(root: string, paths: readonly string[]): void {
+    this.ignored.set(root, new Set(paths));
+  }
+
+  public ignoredFiles({
+    root,
+    paths,
+  }: GitIgnoredInput): Promise<Set<string> | null> {
+    const ignored = this.ignored.get(root);
+    return Promise.resolve(
+      this.repositories.has(root)
+        ? new Set(paths.filter((path) => ignored?.has(path) === true))
+        : null,
+    );
   }
 
   public treeFile(input: GitTreeFileInput): Promise<GitTreeBlob | null> {

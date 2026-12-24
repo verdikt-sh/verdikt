@@ -149,6 +149,7 @@ export interface BaseSources {
   base: FlowFolderAt;
   workingTree: FlowFolderAt;
   changedScripts: ReadonlyMap<string, LocalFileChange["change"]>;
+  changedSkills: ReadonlyMap<string, readonly LocalFileChange[]>;
 }
 
 export interface FlowsAtBase {
@@ -260,12 +261,14 @@ export class FlowResolutionDomainService {
     base,
     workingTree,
     changedScripts,
+    changedSkills,
     ...place
   }: BaseSources): FlowsAtBase {
     const drafts = this.copies.changedNamesOf({
       base: base.files,
       workingTree: workingTree.files,
       changedScripts,
+      changedSkills,
       level: place.level,
     });
     const shared = new Set(base.files.map((file) => file.name));
@@ -299,6 +302,7 @@ export class FlowResolutionDomainService {
                 (file) => file.name === name,
               ),
               changedScripts,
+              changedSkills,
               level: place.level,
             }),
           },

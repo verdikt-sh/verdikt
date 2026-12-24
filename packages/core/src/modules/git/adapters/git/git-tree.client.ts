@@ -15,6 +15,7 @@ import {
 } from "@repo/core/modules/git/adapters/git/git-tree.mapper";
 import type { GitReadInvocation } from "@repo/core/modules/git/adapters/git/git-uncommitted.client";
 import type {
+  GitIgnoredInput,
   GitRepositoryInput,
   GitTreeBlob,
   GitTreeFile,
@@ -38,6 +39,7 @@ interface TreeVisit {
 
 interface FoundFile {
   path: string;
+  source: string;
   executable: boolean;
   object: string;
 }
@@ -52,7 +54,10 @@ const BLOB_KEPT_MAX_BYTES = 1024 * 1024;
 
 type Listing = Promise<GitTreeEntry[] | null>;
 
+const NONE_IGNORED = 1;
+
 const encoder = new TextEncoder();
+const decoder = new TextDecoder();
 
 function shownPath(shownAs: string, inside: string): string {
   if (shownAs === "") {
@@ -85,9 +90,15 @@ export class GitTreeClient {
     if (blobs === null) {
       return null;
     }
-    return found.map(({ path, object, executable }) => {
+    return found.map(({ path, source, object, executable }) => {
       const bytes = blobs.get(object) ?? new Uint8Array();
-      return { path, text: textOf(bytes, input.maxBytes), bytes, executable };
+      return {
+        path,
+        source,
+        text: textOf(bytes, input.maxBytes),
+        bytes,
+        executable,
+      };
     });
   }
 
@@ -109,6 +120,28 @@ export class GitTreeClient {
       mode: "file",
       bytes: bytes.length > input.maxBytes ? null : bytes,
     };
+  }
+
+  public async ignored({
+    git,
+    root,
+    paths,
+  }: GitIgnoredInput): Promise<Set<string> | null> {
+    const ran = await this.reads.read(
+      { git, args: ["check-ignore", "--stdin", "-z"], cwd: root },
+      { input: encoder.encode(paths.map((path) => `${path}\0`).join("")) },
+    );
+    if (ran.exit.code === NONE_IGNORED) {
+      return new Set();
+    }
+    return succeeded(ran)
+      ? new Set(
+          decoder
+            .decode(ran.output)
+            .split("\0")
+            .filter((path) => path !== ""),
+        )
+      : null;
   }
 
   private async visited(
@@ -140,6 +173,7 @@ export class GitTreeClient {
         .filter((entry) => isFileEntry(entry) && input.keep(entry.shown))
         .map((entry) => ({
           path: entry.shown,
+          source: entry.path,
           object: entry.object,
           executable: isExecutableEntry(entry),
         })),

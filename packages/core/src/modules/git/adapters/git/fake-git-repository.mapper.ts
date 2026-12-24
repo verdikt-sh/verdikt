@@ -10,6 +10,7 @@ import type {
   GitFailure,
   GitRemoval,
   GitRemoveInput,
+  GitWorktreeEntry,
   UncommittedFile,
 } from "@repo/core/modules/git/adapters/git/git.port";
 
@@ -257,4 +258,33 @@ export function detachedIn(
     files: [],
   });
   return repository !== null;
+}
+
+export function entriesIn(
+  repositories: ReadonlyMap<string, FakeRepository>,
+  root: string,
+): GitWorktreeEntry[] | null {
+  const repository = repositoryIn(repositories, root);
+  if (repository === null) {
+    return null;
+  }
+  const linked = repository.worktrees
+    .map((worktree) => ({
+      path: worktree.path,
+      branch: worktree.branch,
+      main: false,
+      locked: worktree.lockReason,
+      prunable: !worktree.folder && worktree.lockReason === null,
+    }))
+    .toSorted((left, right) => left.path.localeCompare(right.path));
+  return [
+    {
+      path: repository.root,
+      branch: repository.current,
+      main: true,
+      locked: null,
+      prunable: false,
+    },
+    ...linked,
+  ];
 }

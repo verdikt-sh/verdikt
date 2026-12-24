@@ -1,3 +1,5 @@
+import { basename, dirname, join, relative } from "node:path";
+
 import {
   SKILL_FILE_MAX_BYTES,
   type SkillDiskPort,
@@ -11,6 +13,7 @@ export const IN_MEMORY_HOME = "/fake/home";
 export class InMemorySkillDiskAdapter implements SkillDiskPort {
   private readonly folders = new Map<string, readonly SkillFile[]>();
   private readonly whole = new Map<string, Readonly<Record<string, string>>>();
+  private readonly sources = new Map<string, string>();
 
   public put(skillsFolder: string, files: readonly SkillFile[]): void {
     this.folders.set(skillsFolder, files);
@@ -23,7 +26,14 @@ export class InMemorySkillDiskAdapter implements SkillDiskPort {
     this.whole.set(path, files);
   }
 
-  public folder({ path }: SkillFolderInput): Promise<SkillFolderRead> {
+  public linkFolder(path: string, source: string): void {
+    this.sources.set(path, source);
+  }
+
+  public folder({
+    path,
+    linksWithin,
+  }: SkillFolderInput): Promise<SkillFolderRead> {
     const at = path.lastIndexOf("/");
     const skill = this.folders
       .get(path.slice(0, at))
@@ -32,6 +42,8 @@ export class InMemorySkillDiskAdapter implements SkillDiskPort {
       ...(skill === undefined ? {} : { "SKILL.md": skill.text }),
       ...this.whole.get(path),
     };
+    const source =
+      this.sources.get(path) ?? relative(linksWithin ?? path, path);
     return Promise.resolve(
       Object.keys(files).length === 0
         ? { kind: "unreadable" }
@@ -39,6 +51,7 @@ export class InMemorySkillDiskAdapter implements SkillDiskPort {
             kind: "files",
             files: Object.entries(files).map(([name, text]) => ({
               path: name,
+              source: join(source, name),
               bytes: new Uint8Array(Buffer.from(text)),
               executable: false,
             })),
@@ -51,7 +64,15 @@ export class InMemorySkillDiskAdapter implements SkillDiskPort {
   }
 
   public files(skillsFolder: string): Promise<SkillFile[]> {
-    const files = this.folders.get(skillsFolder) ?? [];
+    const put = this.folders.get(skillsFolder) ?? [];
+    const whole = [...this.whole].flatMap(([path, { "SKILL.md": text }]) =>
+      dirname(path) === skillsFolder &&
+      text !== undefined &&
+      !put.some(({ folder }) => folder === basename(path))
+        ? [{ folder: basename(path), text }]
+        : [],
+    );
+    const files = [...put, ...whole];
     return Promise.resolve(
       files.map(({ folder, text }) => ({
         folder,

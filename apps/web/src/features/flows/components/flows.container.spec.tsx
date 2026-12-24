@@ -718,7 +718,7 @@ it("discards a flow's local changes once the dialog is confirmed", async () => {
   expect(host.discardLocal).toHaveBeenCalledWith({ id: SHIP_ID });
 });
 
-it("offers no discard for a local draft, which the base ref lacks", async () => {
+it("shows a flow the base ref lacks like any other, with no local changes to compare", async () => {
   host.get.mockResolvedValue({
     ...LOCAL_SHIP,
     local: { files: 2, only: true, branch: "feat/ship" },
@@ -726,9 +726,9 @@ it("offers no discard for a local draft, which the base ref lacks", async () => 
   });
   renderAt(detailOf(SHIP_ID));
 
-  await screen.findByRole("region", { name: "Local changes" });
+  await screen.findByRole("heading", { level: 1, name: "/ship" });
   expect(
-    screen.queryByRole("button", { name: "Discard local changes" }),
+    screen.queryByRole("region", { name: "Local changes" }),
   ).not.toBeInTheDocument();
 });
 

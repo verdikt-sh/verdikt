@@ -47,9 +47,12 @@ export class GitBaseClient {
 
   public async defaultBase(input: GitRepositoryInput): Promise<string | null> {
     return (
-      (await this.baseRef(input))?.name ??
-      (await this.pointedBy(input, ["--quiet", "--short", "HEAD"]))
+      (await this.baseRef(input))?.name ?? (await this.currentBranch(input))
     );
+  }
+
+  public currentBranch(input: GitRepositoryInput): Promise<string | null> {
+    return this.pointedBy(input, ["--quiet", "--short", "HEAD"]);
   }
 
   public async remoteRefsFolder({

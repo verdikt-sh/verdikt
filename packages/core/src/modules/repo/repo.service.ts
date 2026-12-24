@@ -10,6 +10,7 @@ import {
   type GitCommitFileInput,
   type GitCommitsInput,
   type GitFilesRestoreInput,
+  type GitIgnoredFilesInput,
   GitService,
   type GitTreeBlob,
   type GitTreeFile,
@@ -126,6 +127,15 @@ export class RepoService implements OnApplicationBootstrap {
     return this.unlessGitFails(
       "the files of a repo's base ref could not be read",
       () => this.git.treeFiles(input),
+    );
+  }
+
+  public ignoredFiles(
+    input: GitIgnoredFilesInput,
+  ): Promise<Set<string> | null> {
+    return this.unlessGitFails(
+      "the files git ignores in a repo could not be told",
+      () => this.git.ignoredFiles(input),
     );
   }
 

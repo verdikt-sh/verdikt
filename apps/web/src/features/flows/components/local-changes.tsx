@@ -21,7 +21,7 @@ import { FlowProblem } from "~/features/flows/components/flow-problem";
 import { useNow } from "~/hooks/use-now";
 import { formatAgo } from "~/lib/date-format";
 import { baseRefLabel } from "~/lib/flow-change";
-import { hasLocalCopy } from "~/lib/flow-launch-from";
+import { hasLocalCopy, isLocalDraft } from "~/lib/flow-launch-from";
 import { stepCountOf } from "~/lib/flow-node";
 import { formatChange } from "~/lib/format";
 import { notifyFailure } from "~/lib/notify";
@@ -156,7 +156,7 @@ export function DiscardLocalButton({
       {opener !== null && (
         <ConfirmDialog
           title={`Discard the local changes to ${flow.token}?`}
-          description="The flow file and its scripts go back to the base ref; new files are deleted. This can't be undone."
+          description="The flow file, its scripts and its skills go back to the base ref; new files are deleted. This can't be undone."
           confirmLabel="Discard"
           focus={{ opener, moveOn: () => undefined }}
           onClose={() => {
@@ -182,7 +182,7 @@ export function LocalChangesCard({ flow }: { flow: FlowDetail }) {
   const changes = flow.localChanges;
   const [chosen, setChosen] = useState<string | null>(null);
   const [view, setView] = useState<View>("graph");
-  if (changes === null || changes.files.length === 0) {
+  if (changes === null || changes.files.length === 0 || isLocalDraft(flow)) {
     return null;
   }
   const shown =

@@ -335,14 +335,20 @@ export class FlowCatalogService implements IEventHandler<
     if (repoPath === null) {
       return [];
     }
-    const { flows, locals } = await this.read(place);
+    const { flows, locals, skillFolders } = await this.read(place);
     const paths = [...flows, ...[...locals.values()].map(({ flow }) => flow)]
       .flatMap(({ definition }) => this.copies.scriptsRunBy(definition, level))
       .map((path) => join(repoPath, path));
-    return [...Map.groupBy(paths, dirname)].map(([folder, scripts]) => ({
-      folder,
-      files: [...new Set(scripts.map((path) => basename(path)))].toSorted(),
-    }));
+    return [
+      ...[...Map.groupBy(paths, dirname)].map(([folder, scripts]) => ({
+        folder,
+        files: [...new Set(scripts.map((path) => basename(path)))].toSorted(),
+      })),
+      ...skillFolders.map((folder): FlowWatchTarget => ({
+        folder: join(repoPath, folder),
+        files: "any",
+      })),
+    ];
   }
 
   private detailOf({

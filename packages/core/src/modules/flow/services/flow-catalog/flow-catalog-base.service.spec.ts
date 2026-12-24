@@ -116,7 +116,7 @@ describe("the project flows of a repo read at its base ref", () => {
       {
         name: "tidy",
         launchable: true,
-        local: { files: 1, only: true, branch: "feat/ship" },
+        local: { files: 2, only: true, branch: "feat/ship" },
       },
     ]);
     await expect(
@@ -124,10 +124,13 @@ describe("the project flows of a repo read at its base ref", () => {
         new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:tidy`, from: "base" }),
       ),
     ).resolves.toMatchObject({
-      local: { files: 1, only: true, branch: "feat/ship" },
+      local: { files: 2, only: true, branch: "feat/ship" },
       source: { kind: "working-tree" },
       localChanges: {
-        files: [{ path: ".verdikt/flows/tidy.yaml", change: "new" }],
+        files: [
+          { path: ".verdikt/flows/tidy.yaml", change: "new" },
+          { path: ".claude/skills/polish/SKILL.md", change: "new" },
+        ],
       },
     });
   });
@@ -300,6 +303,95 @@ describe("the project flows of a repo read at its base ref", () => {
     expect(bed.git.restored).toEqual([
       { root: FLOW_BED_ROOT, commit: BASE_COMMIT, paths: ["scripts/build.sh"] },
     ]);
+  });
+
+  it("makes a local copy of a flow whose skill differs from the base ref, names its files where git holds them, and puts them back on discard", async () => {
+    bed.flowDisk.put(PROJECT_FLOWS, [{ name: "ship", text: SHIP }]);
+    bed.skillDisk.putFolder(`${PROJECT_SKILLS}/review`, {
+      "SKILL.md": "---\ndescription: Reviews twice\n---\n",
+      "lib/run.sh": "echo",
+      "lib/run.log": "noise",
+    });
+    bed.skillDisk.linkFolder(
+      `${PROJECT_SKILLS}/review`,
+      ".agents/skills/review",
+    );
+    bed.git.ignore(FLOW_BED_ROOT, [".agents/skills/review/lib/run.log"]);
+    const id = `project:${FLOW_BED_ROOT}:ship`;
+
+    await expect(offered()).resolves.toEqual([
+      {
+        name: "ship",
+        launchable: true,
+        local: { files: 2, only: false, branch: "feat/ship" },
+      },
+    ]);
+    await expect(
+      bed.queries.execute(new GetFlowQuery({ id, from: "base" })),
+    ).resolves.toMatchObject({
+      steps: [{ skill: "review", description: "Reviews" }],
+      localChanges: {
+        files: [
+          { path: ".agents/skills/review/lib/run.sh", change: "new" },
+          { path: ".agents/skills/review/SKILL.md", change: "changed" },
+        ],
+      },
+    });
+    await expect(
+      bed.queries.execute(new GetFlowQuery({ id, from: "local" })),
+    ).resolves.toMatchObject({
+      steps: [{ skill: "review", description: "Reviews twice" }],
+    });
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, {
+      ".agents/skills/review/lib/run.sh": "echo",
+    });
+    await expect(
+      bed.commands.execute(new DiscardLocalCommand({ id })),
+    ).resolves.toEqual({ restored: 1, deleted: 1 });
+    expect(bed.git.restored).toEqual([
+      {
+        root: FLOW_BED_ROOT,
+        commit: BASE_COMMIT,
+        paths: [".agents/skills/review/SKILL.md"],
+      },
+    ]);
+  });
+
+  it("makes no local copy for a skill the working tree lacks, which a launch from it reads at the base ref", async () => {
+    bed.flowDisk.put(PROJECT_FLOWS, [{ name: "ship", text: SHIP }]);
+
+    await expect(offered()).resolves.toEqual([
+      { name: "ship", launchable: true, local: null },
+    ]);
+  });
+
+  it("watches the skills a project flow runs, so an edit of one alone shows as a local change", async () => {
+    bed.flowDisk.put(PROJECT_FLOWS, [{ name: "ship", text: SHIP }]);
+    bed.skillDisk.putFolder(`${PROJECT_SKILLS}/review`, {
+      "SKILL.md": "---\ndescription: Reviews\n---\n",
+    });
+    bed.skillDisk.linkFolder(
+      `${PROJECT_SKILLS}/review`,
+      ".agents/skills/review",
+    );
+    const stop = new AbortController();
+    const changes = bed.module
+      .get(FlowService)
+      .watchCatalog({ signal: stop.signal });
+    const first = changes.next();
+    await vi.waitFor(() => {
+      expect(bed.watcher.watched).toEqual(
+        expect.arrayContaining([
+          PROJECT_SKILLS,
+          `${FLOW_BED_ROOT}/.agents/skills/review`,
+        ]),
+      );
+    }, WAIT);
+
+    bed.watcher.write(`${FLOW_BED_ROOT}/.agents/skills/review/SKILL.md`);
+
+    await expect(first).resolves.toEqual({ done: false, value: {} });
+    stop.abort();
   });
 
   it("refuses to discard a local draft, which has no base to put back, and keeps its file", async () => {

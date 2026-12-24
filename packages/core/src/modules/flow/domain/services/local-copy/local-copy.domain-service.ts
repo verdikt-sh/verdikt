@@ -7,12 +7,15 @@ import type {
   FlowLevel,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { LocalFileChange } from "@repo/core/modules/flow/domain/flow/local-flow.types";
+import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
+import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 
 export interface LocalSources {
   base: readonly FlowFile[];
   workingTree: readonly FlowFile[];
   changedScripts: ReadonlyMap<string, LocalFileChange["change"]>;
+  changedSkills: ReadonlyMap<string, readonly LocalFileChange[]>;
   level: FlowLevel;
 }
 
@@ -20,6 +23,8 @@ export interface LocalSources {
 export class LocalCopyDomainService {
   public constructor(
     private readonly workflowSteps: WorkflowStepDomainService,
+    private readonly references: FlowReferenceDomainService,
+    private readonly overrides: ItemOverrideDomainService,
   ) {}
 
   private contentOf({ definition, problem }: FlowFile): string {
@@ -72,10 +77,31 @@ export class LocalCopyDomainService {
     ];
   }
 
+  public skillsRunBy(definition: FlowDefinition | null): string[] {
+    return [
+      ...new Set(
+        (definition?.steps ?? []).flatMap((step) =>
+          step.kind === "skill"
+            ? [
+                step.skill,
+                ...(step.foreach === null
+                  ? []
+                  : this.references
+                      .itemsOf(step.foreach)
+                      .map((item) => this.overrides.overrideOf(item).skill)
+                      .filter((skill) => skill !== null)),
+              ]
+            : [],
+        ),
+      ),
+    ];
+  }
+
   public changedNamesOf({
     base,
     workingTree,
     changedScripts,
+    changedSkills,
     level,
   }: LocalSources): Set<string> {
     const merged = new Map(
@@ -93,7 +119,11 @@ export class LocalCopyDomainService {
                 atBase.get(file.name)?.definition ?? null,
                 level,
               ),
-            ].some((path) => changedScripts.has(path)),
+            ].some((path) => changedScripts.has(path)) ||
+            [
+              ...this.skillsRunBy(file.definition),
+              ...this.skillsRunBy(atBase.get(file.name)?.definition ?? null),
+            ].some((skill) => changedSkills.has(skill)),
         )
         .map((file) => file.name),
     );
@@ -103,6 +133,7 @@ export class LocalCopyDomainService {
     base,
     workingTree,
     changedScripts,
+    changedSkills,
     level,
   }: LocalSources): LocalFileChange[] {
     const before = new Map(
@@ -137,6 +168,17 @@ export class LocalCopyDomainService {
         const change = changedScripts.get(path);
         return change === undefined ? [] : [{ path, change }];
       });
-    return [...flowFiles, ...scripts];
+    const skills = [
+      ...new Set(
+        [...base, ...workingTree].flatMap((file) =>
+          this.skillsRunBy(file.definition),
+        ),
+      ),
+    ].flatMap((skill) => changedSkills.get(skill) ?? []);
+    return [
+      ...new Map(
+        [...flowFiles, ...scripts, ...skills].map((file) => [file.path, file]),
+      ).values(),
+    ];
   }
 }

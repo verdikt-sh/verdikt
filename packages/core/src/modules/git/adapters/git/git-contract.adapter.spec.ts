@@ -55,6 +55,7 @@ interface World {
   place: (name: string) => string;
   worktree: (root: string, path: string) => Promise<Worktree | null>;
   commitOf: (root: string) => string;
+  ignore: (root: string, paths: readonly string[]) => Promise<void>;
   commitBase: (root: string, tree: FakeTree) => Promise<string>;
   cloned: () => Promise<{ root: string; push: (tree: FakeTree) => string }>;
   close: () => Promise<void>;
@@ -292,6 +293,8 @@ async function onDisk(): Promise<World> {
       };
     },
     commitOf: (root) => git(root, "rev-parse", "HEAD").trim(),
+    ignore: (root, paths) =>
+      writeFile(join(root, ".gitignore"), `${paths.join("\n")}\n`),
     commitBase: async (root, tree) => {
       git(root, "switch", "--quiet", "-c", "base-tree");
       await writeTree(root, tree);
@@ -388,6 +391,10 @@ function inMemory(): Promise<World> {
       );
     },
     commitOf: (root) => port.headOf(root) ?? "",
+    ignore: (root, paths) => {
+      port.ignore(root, paths);
+      return Promise.resolve();
+    },
     commitBase: (root, tree) => {
       const commit = "b".repeat(40);
       port.commitBase({ root, commit, tree });
@@ -654,6 +661,46 @@ describe.each([
         folder: ".verdikt/flows",
         keep: () => true,
       }),
+    ).resolves.toBeNull();
+  });
+
+  it("says where git holds a file read through a link", async () => {
+    const root = await repository({ origin: true });
+    const commit = await world.commitBase(root, BASE_TREE);
+
+    const skills = await world.port.treeFiles({
+      git: world.git,
+      root,
+      commit,
+      maxBytes: 1024,
+      folder: ".claude/skills",
+      keep: IS_SKILL_FILE,
+    });
+
+    expect(skills?.map(({ source }) => source).toSorted()).toEqual([
+      ".agents/skills/review/SKILL.md",
+      ".claude/skills/plan/SKILL.md",
+    ]);
+  });
+
+  it("tells the files git ignores from the others, and null in a plain folder", async () => {
+    const root = await repository();
+    const plain = await world.plainFolder();
+    await world.ignore(root, ["build/run.log"]);
+    const paths = ["build/run.log", "build/run.sh"];
+
+    await expect(
+      world.port.ignoredFiles({ git: world.git, root, paths }),
+    ).resolves.toEqual(new Set(["build/run.log"]));
+    await expect(
+      world.port.ignoredFiles({
+        git: world.git,
+        root,
+        paths: ["build/run.sh"],
+      }),
+    ).resolves.toEqual(new Set());
+    await expect(
+      world.port.ignoredFiles({ git: world.git, root: plain, paths }),
     ).resolves.toBeNull();
   });
 

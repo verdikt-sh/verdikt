@@ -230,6 +230,13 @@ describe("NodeSkillDiskAdapter on a real disk", () => {
       "lib/run.sh": "echo",
       "shared/notes.md": "Shared.\n",
     });
+    expect(
+      within.kind === "files" && within.files.map(({ source }) => source),
+    ).toEqual([
+      "skills/tdd/SKILL.md",
+      "skills/tdd/lib/run.sh",
+      "shared/notes.md",
+    ]);
     expect(textsOf(anywhere)).toMatchObject({ secret: "mine" });
     expect(
       within.kind === "files" &&

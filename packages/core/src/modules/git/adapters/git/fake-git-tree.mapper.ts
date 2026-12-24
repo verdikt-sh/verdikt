@@ -44,6 +44,7 @@ export function filesIn(
           const bytes = Buffer.from(entry);
           found.push({
             path: shown,
+            source: path,
             text: bytes.subarray(0, maxBytes).toString("utf8"),
             bytes: new Uint8Array(bytes),
             executable: false,

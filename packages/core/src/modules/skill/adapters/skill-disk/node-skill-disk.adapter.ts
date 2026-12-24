@@ -1,6 +1,6 @@
 import { open, readdir, readFile, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join, sep } from "node:path";
+import { join, relative, sep } from "node:path";
 
 import { isNotThere } from "@repo/core/libs/fs/fs-errors";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -15,7 +15,7 @@ import {
   SKILL_FOLDER_MAX_FILES,
 } from "@repo/core/modules/skill/domain/services/skill-version/skill-version.domain-service";
 import type {
-  SkillFolderFile,
+  PlacedSkillFile,
   SkillFolderRead,
 } from "@repo/core/modules/skill/domain/skill/skill-version.types";
 import type { SkillFile } from "@repo/core/modules/skill/domain/skill/skill.types";
@@ -72,9 +72,9 @@ export class NodeSkillDiskAdapter implements SkillDiskPort {
   }: SkillFolderInput): Promise<SkillFolderRead> {
     try {
       const top = await realpath(path);
-      const allowed =
-        linksWithin === null ? null : [top, await realpath(linksWithin)];
-      const files: SkillFolderFile[] = [];
+      const within = linksWithin === null ? null : await realpath(linksWithin);
+      const allowed = within === null ? null : [top, within];
+      const files: PlacedSkillFile[] = [];
       let size = 0;
       const visits: FolderVisit[] = [{ at: top, shownAs: "", above: [] }];
       for (let visit = visits.shift(); visit; visit = visits.shift()) {
@@ -103,6 +103,9 @@ export class NodeSkillDiskAdapter implements SkillDiskPort {
             }
             files.push({
               path: shown,
+              source: relative(within ?? top, real)
+                .split(sep)
+                .join("/"),
               bytes: new Uint8Array(await readFile(real)),
               executable: Math.floor(info.mode / OWNER_RUNS) % 2 === 1,
             });

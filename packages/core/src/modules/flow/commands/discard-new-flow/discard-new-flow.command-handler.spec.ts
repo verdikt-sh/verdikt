@@ -82,6 +82,30 @@ describe("DiscardNewFlowCommand", () => {
     await expect(newFlow(id)).resolves.toBeNull();
   });
 
+  it("leaves the skills a new project flow calls as they are, new or changed", async () => {
+    bed.git.addRepository({ root: FLOW_BED_ROOT, originHead: "origin/main" });
+    bed.git.commitBase({
+      root: FLOW_BED_ROOT,
+      commit: BASE_COMMIT,
+      tree: { ".claude/skills/review/SKILL.md": "Review.\n" },
+    });
+    bed.skillDisk.put(`${FLOW_BED_ROOT}/.claude/skills`, [
+      { folder: "review", text: "Review twice.\n" },
+      { folder: "polish", text: "Polish.\n" },
+    ]);
+    const { id } = await create("project", "release");
+    bed.flowDisk.put(PROJECT_FLOWS, [
+      {
+        name: "release",
+        text: "steps:\n  - skill: review\n  - skill: polish\n",
+      },
+    ]);
+
+    await expect(discard(id)).resolves.toEqual({ restored: 0, deleted: 1 });
+
+    expect(bed.git.restored).toEqual([]);
+  });
+
   it("refuses a flow that is not new, and keeps its file", async () => {
     bed.flowDisk.put(PERSONAL_FLOWS, [
       { name: "solo", text: "steps:\n  - skill: research\n" },

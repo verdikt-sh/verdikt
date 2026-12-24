@@ -33,10 +33,10 @@ Keep one file per name: when both `<name>.yaml` and `<name>.yml` exist, the flow
 Verdikt reads the flows and skills of a repository on the main branch of its remote, as of the last `git fetch`: the branch `origin/HEAD` names, or else `origin/main`, then `origin/master`. It also reads the flows of your checkout, and marks in the list what differs:
 
 - **New**: the flow is only on this computer;
-- **local changes**: the flow, or a script it runs, differs from the main branch; **Run from** picks the version to launch;
+- **local changes**: the flow, or a script or a skill it runs, differs from the main branch; **Run from** picks the version to launch;
 - **Deleted locally**: you deleted the flow, and it still runs from the main branch until you push. A checkout that is only behind the main branch does not get this mark.
 
-A local flow launches without a commit: Verdikt puts the scripts it runs into the task's worktree.
+A local flow launches without a commit: Verdikt puts the scripts it runs into the task's worktree, and keeps the skills it calls for the run.
 
 ## Example
 
