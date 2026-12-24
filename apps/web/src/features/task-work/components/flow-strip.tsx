@@ -142,10 +142,10 @@ export function FlowStrip({
           aria-hidden="true"
           className="size-4 shrink-0 text-muted-foreground"
         />
-        <span className="flex min-w-24 flex-1 items-baseline @2xl:min-w-48 gap-2">
+        <span className="flex h-lh min-w-24 flex-1 flex-wrap items-baseline gap-x-2 overflow-hidden">
           <SubStepHeading run={run} phase={phase} />
           {run.source !== null && (
-            <span className="hidden shrink-0 font-mono text-note-muted @2xl:inline">
+            <span className="shrink-0 font-mono text-note-muted">
               {shortSourceOf(run.source)}
             </span>
           )}
@@ -329,7 +329,7 @@ function LogBadge() {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Badge variant="hint" tabIndex={0}>
+        <Badge variant="hint" tabIndex={0} className="hidden @xl:flex">
           <Lock aria-hidden="true" />
           Log
         </Badge>
@@ -356,6 +356,11 @@ function RunOver({ status }: { status: "canceled" | "success" }) {
   );
 }
 
+function playsByItself(run: FlowRun): boolean {
+  const current = run.steps[run.stepIndex];
+  return current?.transition === "goes-on" && current.status === "running";
+}
+
 function FlowProgress({
   taskId,
   run,
@@ -371,18 +376,15 @@ function FlowProgress({
 }) {
   const next = upcomingStepOf(run);
   const position = <RunPlace taskId={taskId} run={run} />;
-  const current = run.steps[run.stepIndex];
-  const goesOn =
-    current?.transition === "goes-on" &&
-    current.status === "running" &&
-    !run.paused;
+  const playing = playsByItself(run);
+  const goesOn = playing && !run.paused;
   if (run.status === "failed" || retryOffered(run)) {
     return position;
   }
   if (run.status === "canceled" && run.next === null) {
     return position;
   }
-  if (run.done && run.suspension === null) {
+  if (run.done && run.suspension === null && !playing) {
     return <RunOver status="success" />;
   }
   if (run.stop !== null || run.suspension !== null) {

@@ -377,7 +377,7 @@ export function OutputChipButton({
       </span>
       <PopoverContent
         align="start"
-        className="w-80"
+        className="max-h-(--radix-popover-content-available-height) w-80 overflow-y-auto"
         onOpenAutoFocus={(event) => {
           if (!detail.byKey) event.preventDefault();
         }}

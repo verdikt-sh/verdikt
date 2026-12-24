@@ -694,6 +694,26 @@ it("keeps the place of the step, with no button, no Done and no word on how it g
   expect(screen.queryByRole("link")).not.toBeInTheDocument();
 });
 
+it.each([
+  { paused: false, goesOn: true },
+  { paused: true, goesOn: false },
+])(
+  "keeps the place of a last step that still runs, instead of Done (paused: $paused)",
+  async ({ paused, goesOn }) => {
+    host.runStep.mockResolvedValue({
+      run: { ...scriptRun(null), done: true, paused },
+      seq: 1,
+      taskId: TASK_ID,
+    });
+    renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+    const strip = await screen.findByRole("region", { name: "Flow" });
+    expect(strip).toHaveTextContent("Step 2 of 3");
+    expect(strip).not.toHaveTextContent("Done");
+    expect(strip.textContent.includes("Goes on by itself")).toBe(goesOn);
+  },
+);
+
 it("does not say a step goes on by itself while its flow is paused", async () => {
   host.runStep.mockResolvedValue({
     run: { ...scriptRun(null), paused: true },
