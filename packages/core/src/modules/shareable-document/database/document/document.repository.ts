@@ -138,9 +138,20 @@ export class DocumentRepository implements DocumentRepositoryPort {
   }
 
   public async followTasks(tasks: readonly TaskWriter[]): Promise<void> {
+    const writers = new Map(tasks.map((task) => [task.taskId, task]));
     const moved: string[] = [];
     await this.db.transaction().execute(async (trx) => {
-      for (const { taskId, orgId, owner } of tasks) {
+      const placed = await trx
+        .selectFrom("document")
+        .select(["task_id", "org_id"])
+        .distinct()
+        .execute();
+      for (const { task_id: taskId, org_id: placedIn } of placed) {
+        const writer = writers.get(taskId) ?? null;
+        if (writer === null || writer.orgId === placedIn) {
+          continue;
+        }
+        const { orgId, owner } = writer;
         const documents = await trx
           .updateTable("document")
           .set({ org_id: orgId, owner })

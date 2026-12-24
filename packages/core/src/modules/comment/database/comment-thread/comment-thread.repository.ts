@@ -10,6 +10,7 @@ import {
   liveThreadEntry,
   myThreadsMatching,
   replyEntry,
+  tasksToMove,
   theirThreadsMatching,
   type ThreadFilter,
   updateComment,
@@ -313,7 +314,12 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
   public async followTasks(tasks: readonly TaskWriter[]): Promise<void> {
     const moved: string[] = [];
     await this.db.transaction().execute(async (trx) => {
-      for (const { taskId, orgId, owner } of tasks) {
+      const placed = await trx
+        .selectFrom("comment_thread")
+        .select(["task_id", "org_id"])
+        .distinct()
+        .execute();
+      for (const { taskId, orgId, owner } of tasksToMove(tasks, placed)) {
         const threads = await trx
           .updateTable("comment_thread")
           .set(writtenBy({ orgId, owner }))

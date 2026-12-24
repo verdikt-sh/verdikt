@@ -1,4 +1,7 @@
-import type { CommentWriter } from "@repo/core/modules/comment/database/comment-thread/comment-thread.repository.port";
+import type {
+  CommentWriter,
+  TaskWriter,
+} from "@repo/core/modules/comment/database/comment-thread/comment-thread.repository.port";
 import type { CommentDb } from "@repo/core/modules/comment/database/comment.tables";
 import type { MemberCommentThreadTable } from "@repo/db/sqlite/tables/member-comment-thread.table";
 import type { MemberCommentTable } from "@repo/db/sqlite/tables/member-comment.table";
@@ -200,6 +203,18 @@ export function liveThreadEntry(
           .where("deleted_at", "is", null),
       ),
     );
+}
+
+type ThreadPlace = Pick<Selectable<CommentThreadTable>, "task_id" | "org_id">;
+
+export function tasksToMove(
+  tasks: readonly TaskWriter[],
+  placed: readonly ThreadPlace[],
+): TaskWriter[] {
+  const orgIds = Map.groupBy(placed, ({ task_id }) => task_id);
+  return tasks.filter(({ taskId, orgId }) =>
+    (orgIds.get(taskId) ?? []).some(({ org_id }) => org_id !== orgId),
+  );
 }
 
 export async function commentsIn(

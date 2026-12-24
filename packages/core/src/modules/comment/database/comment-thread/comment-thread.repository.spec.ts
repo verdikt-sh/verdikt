@@ -26,6 +26,7 @@ import type { CommentEntity } from "@repo/core/modules/comment/domain/comment-th
 import { CommentThreadMapper } from "@repo/core/modules/comment/mappers/comment-thread.mapper";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
+import { countQueries } from "@repo/core/test-utils/count-queries";
 import {
   startDatabaseUnderTest,
   testDatabaseKind,
@@ -546,6 +547,51 @@ describe.runIf(testDatabaseKind() === "sqlite")(
 
       await expect(threads.getById(thread.id)).resolves.toBeNull();
       expect(seen).toEqual([]);
+    });
+
+    it("asks the database as often for fifty tasks already in their organisation as for one, and moves the threads of a task that left it", async () => {
+      const home = { taskId: TASK_ID, ...AUTHOR };
+      const moved = CommentThreadAggregate.open(
+        opening({ taskId: OTHER_TASK_ID }),
+      );
+      await threads.save([CommentThreadAggregate.open(opening()), moved]);
+      const settled = Array.from({ length: 49 }, () => ({
+        taskId: nextId(),
+        ...AUTHOR,
+      }));
+      await threads.save(
+        settled.map(({ taskId }) =>
+          CommentThreadAggregate.open(opening({ taskId })),
+        ),
+      );
+      const queries = countQueries();
+      const counted = new CommentThreadRepository(
+        db.withPlugin(queries.plugin),
+        module.get(EventBus),
+      );
+      const seen = announced();
+
+      await counted.followTasks([home]);
+      const forOne = queries.taken();
+      await counted.followTasks([home, ...settled]);
+
+      expect(queries.taken()).toBe(forOne);
+      expect(seen).toEqual([]);
+
+      const elsewhere = { orgId: nextId(), owner: nextId() };
+      await counted.followTasks([
+        home,
+        ...settled,
+        { taskId: OTHER_TASK_ID, ...elsewhere },
+      ]);
+
+      expect(seen).toEqual([moved.id]);
+      const followed = await threads.getById(moved.id);
+      expect([
+        followed?.orgId,
+        followed?.owner,
+        followed?.comments[0]?.owner,
+      ]).toEqual([elsewhere.orgId, elsewhere.owner, elsewhere.owner]);
     });
 
     describe("keeping the threads of another member apart", () => {

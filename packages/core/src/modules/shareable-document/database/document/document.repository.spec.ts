@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { CqrsModule } from "@nestjs/cqrs";
+import { CqrsModule, EventBus } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { DocumentRepository } from "@repo/core/modules/shareable-document/database/document/document.repository";
@@ -13,6 +13,7 @@ import {
 } from "@repo/core/modules/shareable-document/database/shareable-document.tables";
 import { DocumentAggregate } from "@repo/core/modules/shareable-document/domain/document/document.aggregate";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
+import { countQueries } from "@repo/core/test-utils/count-queries";
 import {
   type DatabaseUnderTest,
   startDatabaseUnderTest,
@@ -131,6 +132,24 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         { org_id: ORG_ID, document_id: moved.id, revision: expect.any(Number) },
       ]);
       await expect(entries()).resolves.toEqual(queued);
+    });
+
+    it("asks the database as often for two tasks already in their organisation as for one", async () => {
+      await documents.save([document(1), document(2, OTHER_TASK_ID)]);
+      const queries = countQueries();
+      const counted = new DocumentRepository(
+        db.withPlugin(queries.plugin),
+        module.get(EventBus),
+      );
+
+      await counted.followTasks([{ taskId: TASK_ID, ...IDENTITY }]);
+      const forOne = queries.taken();
+      await counted.followTasks([
+        { taskId: TASK_ID, ...IDENTITY },
+        { taskId: OTHER_TASK_ID, ...IDENTITY },
+      ]);
+
+      expect(queries.taken()).toBe(forOne);
     });
 
     it("gives back a saved document with its synced columns, and queues it at a new revision each time", async () => {
