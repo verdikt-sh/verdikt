@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import {
   fakeAgent,
+  HOST_EXEC_ARGV,
   reportedAgents,
   reportedArgv,
 } from "@repo/host/test/process-probe";
@@ -57,4 +58,50 @@ describe("the fake claude's log", () => {
   it("reads nothing from a log that does not exist", () => {
     expect(reportedArgv(join(directory, "missing.log"))).toEqual([]);
   });
+});
+
+describe("the Node flags the specs start a host with", () => {
+  const STARTS = 32;
+  const AT_ONCE = 8;
+  const STUCK_AFTER_MS = 5_000;
+  const EXIT_WHILE_V8_ALLOCATES = `
+    const kept = [];
+    for (let i = 0; i < 100_000; i += 1) kept.push({ i });
+    setTimeout(() => process.exit(1), 100 + Math.random() * 200);
+  `;
+
+  function exitOfOne(): Promise<number | NodeJS.Signals | null> {
+    const child = spawn(
+      process.execPath,
+      [
+        ...HOST_EXEC_ARGV,
+        "--stress-concurrent-allocation",
+        "-e",
+        EXIT_WHILE_V8_ALLOCATES,
+      ],
+      { stdio: "ignore" },
+    );
+    const stuck = setTimeout(() => child.kill("SIGKILL"), STUCK_AFTER_MS);
+    return new Promise((resolve) => {
+      child.once("exit", (code, signal) => {
+        clearTimeout(stuck);
+        resolve(code ?? signal);
+      });
+    });
+  }
+
+  it(
+    "let every process exit while the threads of V8 still allocate",
+    async () => {
+      const exits: (number | NodeJS.Signals | null)[] = [];
+      for (let started = 0; started < STARTS; started += AT_ONCE) {
+        exits.push(
+          ...(await Promise.all(Array.from({ length: AT_ONCE }, exitOfOne))),
+        );
+      }
+
+      expect(exits).toEqual(Array.from({ length: STARTS }, () => 1));
+    },
+    TEST_TIMEOUT_MS * 2,
+  );
 });

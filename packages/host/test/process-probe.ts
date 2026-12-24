@@ -27,6 +27,12 @@ export const electronParentPort = fileURLToPath(
   new URL("electron-parent-port.mts", import.meta.url),
 );
 
+export const HOST_EXEC_ARGV: readonly string[] = [
+  "--single-threaded",
+  "--import",
+  "tsx",
+];
+
 export const PARENT_PORT_SEND_CHANNEL = "test:send-channel";
 export const PARENT_PORT_CHANNEL_CLOSED = "test:channel-closed";
 export const PARENT_PORT_OPEN_TERMINAL = "test:open-terminal";

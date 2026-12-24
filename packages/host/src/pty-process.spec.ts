@@ -10,6 +10,7 @@ import {
 } from "@repo/host/pty-process-protocol";
 import {
   electronParentPort,
+  HOST_EXEC_ARGV,
   PARENT_PORT_SEND_CHANNEL,
 } from "@repo/host/test/process-probe";
 import { afterEach, describe, expect, it } from "vitest";
@@ -35,7 +36,7 @@ const started: ChildProcess[] = [];
 function startPtyProcess(preload: string[] = []): RunningPtyProcess {
   const child = fork(entry, [], {
     cwd: packageRoot,
-    execArgv: ["--import", "tsx", ...preload],
+    execArgv: [...HOST_EXEC_ARGV, ...preload],
     env: { ...process.env, [HOST_ENV.runId]: "run-7" },
     stdio: ["ignore", "pipe", "pipe", "ipc"],
   });

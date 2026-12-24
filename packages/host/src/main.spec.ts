@@ -30,6 +30,7 @@ import {
 import type { HostToParentMessage } from "@repo/host/host-protocol";
 import {
   electronParentPort,
+  HOST_EXEC_ARGV,
   hostEnv,
   PARENT_PORT_CHANNEL_CLOSED,
   PARENT_PORT_EARLY_MESSAGE,
@@ -66,7 +67,7 @@ function startHost(
 ): RunningHost {
   const child = fork(entry, [], {
     cwd: packageRoot,
-    execArgv: ["--import", "tsx", ...preload],
+    execArgv: [...HOST_EXEC_ARGV, ...preload],
     env: { ...hostEnv(directory), ...env },
     stdio: ["ignore", "pipe", "pipe", "ipc"],
   });
@@ -113,7 +114,7 @@ function startHost(
 const intermediateParent = `
 const { fork } = require("node:child_process");
 const host = fork(process.argv[1], [], {
-  execArgv: ["--import", "tsx"],
+  execArgv: ${JSON.stringify(HOST_EXEC_ARGV)},
   stdio: ["ignore", "inherit", "inherit", "ipc"],
 });
 host.on("message", (message) => process.send({ hostPid: host.pid, message }));
