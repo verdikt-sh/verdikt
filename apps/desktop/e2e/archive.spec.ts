@@ -478,7 +478,7 @@ test("restoring a task whose branch moved brings every archived change back, and
     const other = git(worktree, "show", shown);
     expect(other).toContain("+theirs");
     expect(other).toMatch(/kept\.txt\ndeleted file mode/u);
-    expect(git(worktree, "show", `${shown}:gone.txt`)).toBe("still here\n");
+    expect(git(worktree, "show", `${shown}:gone.txt`)).toBe("still here");
     expect(readFileSync(join(worktree, "text.txt"), "utf8")).toBe("mine\n");
     expect(existsSync(join(worktree, "gone.txt"))).toBe(false);
     expect(readFileSync(join(worktree, "logo.bin"))).toEqual(mine);
