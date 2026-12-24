@@ -13,7 +13,7 @@ type VirtualColumnsProps<T> = {
 
 type VirtualColumnListProps = {
   ids: readonly string[];
-  estimate: number;
+  estimate: (id: string) => number;
   gap: number;
   scrollParent: HTMLElement;
   "aria-label": string;
@@ -145,7 +145,10 @@ export function VirtualColumnList({
     getScrollElement: () => scrollParent,
     initialOffset: () => scrollParent.scrollTop,
     scrollMargin,
-    estimateSize: () => estimate,
+    estimateSize: (index) => {
+      const id = ids[index];
+      return id === undefined ? 0 : estimate(id);
+    },
     gap,
     overscan: ROW_OVERSCAN,
     getItemKey: (index) => ids[index] ?? index,

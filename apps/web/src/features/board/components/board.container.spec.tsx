@@ -344,3 +344,26 @@ it("puts the scroll down back once the columns are tall enough to hold it", asyn
     expect(scrollerOf().scrollTop).toBe(90);
   });
 });
+
+it("counts the activity line in the height of the cards it has not shown yet", async () => {
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(89);
+  sendBoard(
+    [ME],
+    Array.from({ length: 100 }, (_, index) => ({
+      ...card(`m-${index}`, "me"),
+      activity: {
+        flow: null,
+        sessions: 1,
+        working: 1,
+        needsInput: 0,
+        failed: 0,
+        unread: 0,
+      },
+    })),
+  );
+  renderBoard();
+
+  expect(
+    await screen.findByRole("list", { name: "Alex Martin's tasks" }),
+  ).toHaveStyle({ "--list-height": `${100 * 89 + 99 * 6}px` });
+});

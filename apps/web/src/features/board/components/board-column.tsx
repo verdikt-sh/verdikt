@@ -3,14 +3,22 @@ import type { BoardMember } from "@repo/sdk";
 import { MemberAvatar } from "~/components/member-avatar";
 import { VirtualColumnList } from "~/components/virtual-columns";
 import { BoardCard } from "~/features/board/components/board-card";
-import { useBoardColumn } from "~/features/board/stores/board";
+import { showsActivity } from "~/features/board/lib/card-activity";
+import { readBoardCard, useBoardColumn } from "~/features/board/stores/board";
 import { formatCount } from "~/lib/count";
 
 type BoardColumnProps = { member: BoardMember; scrollParent: HTMLElement };
 
-const CARD_ESTIMATE = 60;
+const CARD_HEIGHT = 60;
+
+const ACTIVITY_HEIGHT = 29;
 
 const CARD_GAP = 6;
+
+function estimateCard(taskId: string): number {
+  const activity = readBoardCard(taskId)?.activity ?? null;
+  return showsActivity(activity) ? CARD_HEIGHT + ACTIVITY_HEIGHT : CARD_HEIGHT;
+}
 
 export function BoardColumn({ member, scrollParent }: BoardColumnProps) {
   const ids = useBoardColumn(member.id);
@@ -26,7 +34,7 @@ export function BoardColumn({ member, scrollParent }: BoardColumnProps) {
       </div>
       <VirtualColumnList
         ids={ids}
-        estimate={CARD_ESTIMATE}
+        estimate={estimateCard}
         gap={CARD_GAP}
         scrollParent={scrollParent}
         aria-label={`${member.name}'s tasks`}

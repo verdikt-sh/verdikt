@@ -42,7 +42,7 @@ function Board({ columns }: { columns: readonly Column[] }) {
             <section aria-label={column.id}>
               <VirtualColumnList
                 ids={column.ids}
-                estimate={60}
+                estimate={() => 60}
                 gap={6}
                 scrollParent={scroll}
                 aria-label={`${column.id} cards`}
