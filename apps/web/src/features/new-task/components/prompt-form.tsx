@@ -122,7 +122,7 @@ export function PromptForm({
                 onAdd={addRepository}
               />
             </div>
-            <Button size="sm" onClick={launch}>
+            <Button size="sm" disabled={prompt.trim() === ""} onClick={launch}>
               Launch
               <ShortcutHint
                 id="confirm"

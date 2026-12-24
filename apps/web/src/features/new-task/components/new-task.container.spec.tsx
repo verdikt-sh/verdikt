@@ -805,16 +805,17 @@ it("says it needs Claude Code in place of its form when Claude Code is missing, 
   expect(host.create).not.toHaveBeenCalled();
 });
 
-it("launches nothing without a prompt, or without a repo, and keeps Launch looking ready as the mockup does", async () => {
+it("launches nothing without a prompt, its Launch disabled until one is written, or without a repo", async () => {
   const { prompt } = await openNewTask({ repos: { repos: [] } });
 
-  fireEvent.click(launchButton());
+  expect(launchButton()).toBeDisabled();
   pressConfirm();
+  expect(await screen.findByRole("alert")).toBeVisible();
   fireEvent.change(prompt, { target: { value: "Fix the login" } });
+  expect(launchButton()).toBeEnabled();
   fireEvent.click(launchButton());
   pressConfirm();
 
-  expect(launchButton()).not.toHaveAttribute("aria-disabled");
   expect(host.create).not.toHaveBeenCalled();
   expect(
     screen.getByRole("button", { name: "Repository: No repository" }),
