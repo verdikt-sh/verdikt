@@ -36,7 +36,7 @@ import {
 } from "~/features/task-work/components/run-again-menu";
 import { ShownWithRoom } from "~/features/task-work/components/shown-with-room";
 import { SubStepHeading } from "~/features/task-work/components/sub-step-heading";
-import { SuspendedStep } from "~/features/task-work/components/suspended-step";
+import { AnsweredStep } from "~/features/task-work/components/suspended-step";
 import { WaitingSubFlowBanner } from "~/features/task-work/components/waiting-sub-flow-banner";
 import { useFollowsTheNextStep } from "~/features/task-work/hooks/use-follows-the-next-step";
 import { useAdvanceFlow } from "~/hooks/use-advance-flow";
@@ -110,7 +110,6 @@ export function FlowStrip({
   const current = run.steps[run.stepIndex];
   return (
     <>
-      {earlier ? null : <SuspendedStep taskId={taskId} run={run} />}
       <section
         aria-label="Flow"
         className="@container flex h-header-row shrink-0 items-center gap-3 border-b px-4 text-row"
@@ -155,6 +154,7 @@ export function FlowStrip({
           }}
         />
       </section>
+      {earlier ? null : <AnsweredStep run={run} />}
       {earlier ? null : <HeldStepBanner taskId={taskId} run={run} />}
       {earlier || run.parent === null || !isOver(run.status) ? null : (
         <EndedSubFlowBanner taskId={taskId} parent={run.parent} />

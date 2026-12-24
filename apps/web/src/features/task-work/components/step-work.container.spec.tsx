@@ -616,7 +616,7 @@ it("says the script of the step could not be loaded when the host fails to read 
   ).toBeInTheDocument();
 });
 
-it("shows a suspended ask step with its question above, and says the run waits for the answer", async () => {
+it("shows a suspended ask step with its question", async () => {
   host.runStep.mockResolvedValue({
     run: {
       ...RUN,
@@ -651,15 +651,10 @@ it("shows a suspended ask step with its question above, and says the run waits f
     await screen.findByRole("form", { name: "Answer the step" }),
   ).toHaveTextContent("Which scope?");
   expect(screen.getByRole("banner")).toHaveTextContent("scope");
-  expect(
-    screen.getByText(
-      "The run waits for your answer to this question before it goes on.",
-    ),
-  ).toBeInTheDocument();
   expect(host.step).not.toHaveBeenCalled();
 });
 
-it("says the run waits for a variant under the choice card, and nothing of an approval", async () => {
+it("shows the choice card of a suspended choose step, and nothing of an approval", async () => {
   host.runStep.mockResolvedValue({
     run: {
       ...RUN,
@@ -692,9 +687,7 @@ it("says the run waits for a variant under the choice card, and nothing of an ap
   openStep({ tasks: [task()], flowConversations: [] });
 
   expect(
-    await screen.findByText(
-      "The run waits for you to choose a variant before it goes on.",
-    ),
+    await screen.findByRole("group", { name: "Choose a variant" }),
   ).toBeInTheDocument();
   expect(screen.queryByText(/approve/u)).not.toBeInTheDocument();
 });

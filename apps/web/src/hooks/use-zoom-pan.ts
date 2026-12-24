@@ -4,6 +4,7 @@ import { formatPercent } from "~/lib/format";
 import {
   fit,
   type FitMargin,
+  clearRoom,
   KEY_IN,
   KEY_OUT,
   opening,
@@ -22,6 +23,7 @@ type ZoomPanTargets = {
   layer: RefObject<HTMLElement | null>;
   keys: RefObject<HTMLElement | null>;
   level: RefObject<HTMLElement | null>;
+  over?: RefObject<HTMLElement | null> | undefined;
 };
 
 type ZoomPanOptions = {
@@ -34,9 +36,11 @@ type ZoomPanOptions = {
   fitMargin?: FitMargin;
 };
 
-type Opening = { readable: number; start: Point };
+type Opening = { readable: number; start: Point; centred?: boolean };
 
 type Wheel = "zooms" | "zooms-with-a-modifier" | "pans";
+
+const NARROWEST_ROOM = 240;
 
 type Drawn = Parameters<typeof fit>[1] & { opensAt?: Opening | undefined };
 
@@ -51,6 +55,7 @@ type Elements = {
   layer: HTMLElement;
   keys: HTMLElement;
   level: HTMLElement;
+  over: HTMLElement | null;
 };
 
 type Controller = {
@@ -75,6 +80,7 @@ function elementsOf({
   layer,
   keys,
   level,
+  over,
 }: ZoomPanTargets): Elements | null {
   if (
     canvas.current === null ||
@@ -89,6 +95,7 @@ function elementsOf({
     layer: layer.current,
     keys: keys.current,
     level: level.current,
+    over: over?.current ?? null,
   };
 }
 
@@ -100,10 +107,20 @@ function sizeOf(element: HTMLElement): Size {
   return { width: element.clientWidth, height: element.clientHeight };
 }
 
+function roomOf({ canvas, over }: Elements): Size {
+  return over === null
+    ? sizeOf(canvas)
+    : clearRoom({
+        canvas: canvas.getBoundingClientRect(),
+        over: over.getBoundingClientRect(),
+        narrowest: NARROWEST_ROOM,
+      });
+}
+
 function controllerOf(elements: Elements, drawing: Drawn): Controller {
   const { opensAt } = drawing;
   const opened = (): View => {
-    const canvas = sizeOf(elements.canvas);
+    const canvas = roomOf(elements);
     return opensAt === undefined
       ? fit(canvas, drawing)
       : opening(canvas, { ...drawing, ...opensAt });
@@ -124,7 +141,7 @@ function controllerOf(elements: Elements, drawing: Drawn): Controller {
     },
     refit: () => {
       fitted = true;
-      settle = () => fit(sizeOf(elements.canvas), drawing);
+      settle = () => fit(roomOf(elements), drawing);
       show(settle());
     },
     zoomBy: (factor, at) => {
@@ -249,6 +266,7 @@ function listen(
   canvas.addEventListener("dblclick", doubleClick);
   keys.addEventListener("keydown", key);
   resized.observe(canvas);
+  if (elements.over !== null) resized.observe(elements.over);
   return () => {
     canvas.removeEventListener("wheel", wheel);
     canvas.removeEventListener("dblclick", doubleClick);
@@ -270,16 +288,17 @@ export function useZoomPan(
     fitMargin = "fixed",
   }: ZoomPanOptions,
 ): ZoomPan {
-  const { canvas, layer, keys, level } = targets;
+  const { canvas, layer, keys, level, over } = targets;
   const controller = useRef<Controller | null>(null);
   const width = drawing?.width ?? null;
   const height = drawing?.height ?? null;
   const readable = opensAt?.readable ?? null;
   const startX = opensAt?.start.x ?? 0;
   const startY = opensAt?.start.y ?? 0;
+  const centred = opensAt?.centred ?? false;
 
   useLayoutEffect(() => {
-    const elements = elementsOf({ canvas, layer, keys, level });
+    const elements = elementsOf({ canvas, layer, keys, level, over });
     if (!enabled || width === null || height === null || elements === null) {
       clearLevel(level);
       return;
@@ -291,7 +310,7 @@ export function useZoomPan(
       opensAt:
         readable === null
           ? undefined
-          : { readable, start: { x: startX, y: startY } },
+          : { readable, start: { x: startX, y: startY }, centred },
       margin: fitMargin,
     });
     controller.current = zoom;
@@ -309,12 +328,14 @@ export function useZoomPan(
     readable,
     startX,
     startY,
+    centred,
     wheel,
     besideList,
     canvas,
     layer,
     keys,
     level,
+    over,
   ]);
 
   return {

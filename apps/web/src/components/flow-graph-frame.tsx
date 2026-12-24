@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef } from "react";
 
 import { FlowGraphEdges } from "~/components/flow-graph-edges";
 import { PlacedBox } from "~/components/placed-box";
@@ -20,6 +20,8 @@ type FlowGraphFrameProps = {
   layout?: FlowGraphLayout;
   besideList?: boolean;
   readable?: number;
+  opensOn?: string | null;
+  over?: RefObject<HTMLElement | null> | undefined;
   children: ReactNode;
 };
 
@@ -27,7 +29,18 @@ const LARGEST_FIT = 1;
 
 const READABLE = 0.85;
 
-function openingOf({ nodes }: FlowGraph, readable: number) {
+function openingOf(
+  { nodes }: FlowGraph,
+  { readable, opensOn }: { readable: number; opensOn: string | null },
+) {
+  const on = nodes.find(({ id }) => id === opensOn);
+  if (on !== undefined) {
+    return {
+      readable,
+      start: { x: on.x + on.width / 2, y: on.y + on.height / 2 },
+      centred: true,
+    };
+  }
   const [first] = nodes;
   return {
     readable,
@@ -69,6 +82,8 @@ export function FlowGraphFrame({
   layout = "framed",
   besideList = false,
   readable = READABLE,
+  opensOn = null,
+  over,
   children,
 }: FlowGraphFrameProps) {
   const filled = layout === "filled";
@@ -76,13 +91,13 @@ export function FlowGraphFrame({
   const layer = useRef<HTMLDivElement>(null);
   const level = useRef<HTMLSpanElement>(null);
   const zoom = useZoomPan(
-    { canvas, layer, keys: canvas, level },
+    { canvas, layer, keys: canvas, level, over },
     {
       drawing: graph,
       enabled: true,
       wheel: filled ? "pans" : "zooms-with-a-modifier",
       largestFit: LARGEST_FIT,
-      opensAt: filled ? openingOf(graph, readable) : undefined,
+      opensAt: filled ? openingOf(graph, { readable, opensOn }) : undefined,
       fitMargin: filled ? "shrinks" : "fixed",
       besideList,
     },
@@ -101,7 +116,13 @@ export function FlowGraphFrame({
       )}
     >
       {filled ? (
-        <Card size="list" className="absolute right-2 bottom-2 z-10">
+        <Card
+          size="list"
+          className={cn(
+            "absolute bottom-2 z-10",
+            over === undefined ? "right-2" : "left-2 hidden @2xl:flex",
+          )}
+        >
           <div className="px-1 py-0.5">
             <ZoomControls zoom={zoom} level={level} />
           </div>

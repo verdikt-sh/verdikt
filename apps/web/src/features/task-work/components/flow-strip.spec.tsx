@@ -25,8 +25,10 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { useFlowRunAt } from "~/api/flow.queries";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
+import { DecisionStage } from "~/features/task-work/components/decision-stage";
 import { FlowStrip } from "~/features/task-work/components/flow-strip";
 import { flowRunQuery } from "~/lib/host-queries";
 import { stepLines } from "~/lib/step-runs";
@@ -323,6 +325,13 @@ function press(id: ShortcutFired["id"]): void {
   });
 }
 
+function Stage({ target }: { target: StepTarget }) {
+  const { run } = useFlowRunAt(target);
+  return (run?.suspension ?? null) === null || run === null ? null : (
+    <DecisionStage taskId={TASK_ID} run={run} />
+  );
+}
+
 function renderStrip(
   target: StepTarget = { kind: "session", sessionId: SESSION_ID },
   queryClient = new QueryClient({
@@ -335,6 +344,7 @@ function renderStrip(
         <QueryClientProvider client={queryClient}>
           <TooltipProvider>
             <FlowStrip taskId={TASK_ID} target={target} offersNextStep />
+            <Stage target={target} />
           </TooltipProvider>
           <ToasterMount />
         </QueryClientProvider>
@@ -1302,7 +1312,7 @@ function renderSuspended(suspension: FlowRun["suspension"]) {
   return renderStrip({ kind: "step", runId: "run-1", seq: 1 });
 }
 
-it("asks the question of a suspended step above the strip, and answers it with a button its next: names and the fields filled", async () => {
+it("asks the question of a suspended step under the strip, and answers it with a button its next: names and the fields filled", async () => {
   host.answerStep.mockResolvedValue({ handled: true });
   renderSuspended({
     kind: "ask",

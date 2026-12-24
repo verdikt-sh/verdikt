@@ -401,7 +401,7 @@ export function stepLines({
         waiting?.look.label ?? variantPlaying(step) ?? stepState(step, last),
       note:
         step.session === null
-          ? live || last === undefined
+          ? live || last === undefined || variantsOf(step) !== null
             ? null
             : exitText(
                 scriptRunAt(joined, { stepRun: last, attempt: null })

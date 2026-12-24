@@ -30,12 +30,12 @@ export function StepCard({
   children,
 }: StepCardProps) {
   return (
-    <div className="flex min-h-0 shrink flex-col items-center border-b px-4 py-6">
+    <div className="flex min-h-0 flex-col">
       <Card
         role={label === undefined ? undefined : "group"}
         aria-label={label}
         lift="raised"
-        className="w-full max-w-xl"
+        className="min-h-0 w-full"
       >
         <div className="flex min-h-0 flex-col gap-4 overflow-y-auto">
           <CardHeader>

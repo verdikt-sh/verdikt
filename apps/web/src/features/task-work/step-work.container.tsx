@@ -1,10 +1,4 @@
-import type {
-  FlowRun,
-  FlowRunStep,
-  StepScriptRun,
-  Suspension,
-  Task,
-} from "@repo/sdk";
+import type { FlowRun, FlowRunStep, StepScriptRun, Task } from "@repo/sdk";
 import { Navigate, useParams, useSearch } from "@tanstack/react-router";
 
 import {
@@ -23,6 +17,7 @@ import { StatusGlyph } from "~/components/status-glyph";
 import { WorkTitle } from "~/components/work-title";
 import { WorktreeFailed } from "~/components/worktree-failed";
 import { useStepScriptRun } from "~/features/task-work/api/script.queries";
+import { DecisionStage } from "~/features/task-work/components/decision-stage";
 import { FlowStrip } from "~/features/task-work/components/flow-strip";
 import { JoinBlock } from "~/features/task-work/components/join-block";
 import { MergeHeldBanner } from "~/features/task-work/components/merge-held-banner";
@@ -46,12 +41,6 @@ import { leftVariantAt, mergeAt, variantPartAt } from "~/lib/step-runs";
 type ScriptStep = Extract<FlowRunStep, { kind: "script" }>;
 type NeverRan = "FLOW_STEP.STOPPED" | "FLOW_STEP.NEVER_RAN";
 type SubFlowStep = Extract<FlowRunStep, { kind: "flow" }>;
-
-const SUSPENDED_MESSAGES = {
-  ask: "FLOW_STEP.ASKS",
-  approval: "FLOW_STEP.AWAITS_APPROVAL",
-  choice: "FLOW_STEP.CHOOSES",
-} as const satisfies Record<Suspension["kind"], string>;
 
 function headOf(step: StepScriptRun, portShown: boolean): string | null {
   if (step.worktree === null) {
@@ -171,11 +160,8 @@ export function StepWorkContainer() {
         runId={params.runId}
         seq={seq}
         step={step}
-        message={
-          neverAnswered
-            ? MESSAGES["FLOW_STEP.STOPPED"].text
-            : suspendedMessageOf(run)
-        }
+        suspended={run.suspension === null ? null : run}
+        message={askedMessageOf(run, neverAnswered)}
       />
     );
   }
@@ -352,16 +338,16 @@ function missingOf({
     : MESSAGES[neverRan].text;
 }
 
-function suspendedMessageOf({
-  suspension,
-  stop,
-}: Pick<FlowRun, "suspension" | "stop">): string {
-  if (suspension === null) {
-    return MESSAGES[
-      stop?.kind === "needs" ? "FLOW_STEP.NOT_ASKED" : "FLOW_STEP.ASKED"
-    ].text;
+function askedMessageOf(
+  { stop }: Pick<FlowRun, "stop">,
+  neverAnswered: boolean,
+): string {
+  if (neverAnswered) {
+    return MESSAGES["FLOW_STEP.STOPPED"].text;
   }
-  return MESSAGES[SUSPENDED_MESSAGES[suspension.kind]].text;
+  return MESSAGES[
+    stop?.kind === "needs" ? "FLOW_STEP.NOT_ASKED" : "FLOW_STEP.ASKED"
+  ].text;
 }
 
 function subFlowMessageOf(step: SubFlowStep): string {
@@ -416,6 +402,7 @@ function StepNotice({
   seq,
   step,
   message,
+  suspended = null,
 }: {
   taskId: string;
   taskTitle: string;
@@ -423,6 +410,7 @@ function StepNotice({
   seq: number;
   step: FlowRunStep;
   message: string;
+  suspended?: FlowRun | null;
 }) {
   return (
     <>
@@ -435,9 +423,13 @@ function StepNotice({
         target={{ kind: "step", runId, seq }}
         offersNextStep={false}
       />
-      <section aria-label="Step" className="flex min-h-0 flex-1 flex-col">
-        <WorkLine>{message}</WorkLine>
-      </section>
+      {suspended === null ? (
+        <section aria-label="Step" className="flex min-h-0 flex-1 flex-col">
+          <WorkLine>{message}</WorkLine>
+        </section>
+      ) : (
+        <DecisionStage taskId={taskId} run={suspended} />
+      )}
     </>
   );
 }

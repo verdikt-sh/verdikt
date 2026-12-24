@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 
 import {
+  clearRoom,
   fit,
   KEY_IN,
   KEY_OUT,
@@ -152,6 +153,38 @@ it("opens a drawing that fits at a readable size as a whole", () => {
   expect(
     opening(canvas, { ...drawing, readable: 0.85, start: { x: 0, y: 0 } }),
   ).toEqual(fit(canvas, drawing));
+});
+
+it("opens a drawing too big to read on the middle of the step it is given", () => {
+  const view = opening(
+    { width: 600, height: 300 },
+    {
+      width: 400,
+      height: 2000,
+      readable: 0.85,
+      start: { x: 200, y: 1000 },
+      centred: true,
+    },
+  );
+
+  expect(view.y + 1000 * view.k).toBeCloseTo(150, 6);
+});
+
+it("keeps to the room beside what covers the canvas, or above it when that is too narrow", () => {
+  const canvas = { left: 260, top: 84, width: 720, height: 716 };
+
+  expect(
+    clearRoom({ canvas, over: { left: 600, top: 200 }, narrowest: 240 }),
+  ).toEqual({
+    width: 340,
+    height: 716,
+  });
+  expect(
+    clearRoom({ canvas, over: { left: 276, top: 484 }, narrowest: 240 }),
+  ).toEqual({
+    width: 720,
+    height: 400,
+  });
 });
 
 it("moves a view against the wheel", () => {

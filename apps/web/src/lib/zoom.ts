@@ -19,6 +19,8 @@ const FIT_MARGIN = 112;
 const OPENING_TOP = 34;
 const SHRUNK_SHARE = 3;
 
+type Edges = { left: number; top: number };
+
 export type FitMargin = "fixed" | "shrinks";
 
 const WHEEL_RATE = 0.0022;
@@ -31,6 +33,21 @@ function room(side: number, margin: FitMargin): number {
       ? Math.min(FIT_MARGIN, side / SHRUNK_SHARE)
       : FIT_MARGIN;
   return Math.max(side - spared, 1);
+}
+
+export function clearRoom({
+  canvas,
+  over,
+  narrowest,
+}: {
+  canvas: Size & Edges;
+  over: Edges;
+  narrowest: number;
+}): Size {
+  const beside = over.left - canvas.left;
+  return beside >= narrowest
+    ? { width: beside, height: canvas.height }
+    : { width: canvas.width, height: Math.max(over.top - canvas.top, 1) };
 }
 
 function bounded(k: number, fitK: number): number {
@@ -60,8 +77,13 @@ export function opening(
   {
     readable,
     start,
+    centred = false,
     ...drawing
-  }: { readable: number; start: Point } & Parameters<typeof fit>[1],
+  }: {
+    readable: number;
+    start: Point;
+    centred?: boolean | undefined;
+  } & Parameters<typeof fit>[1],
 ): View {
   const whole = fit(canvas, drawing);
   if (whole.k >= readable) {
@@ -74,7 +96,9 @@ export function opening(
       width <= canvas.width
         ? (canvas.width - width) / 2
         : canvas.width / 2 - start.x * readable,
-    y: OPENING_TOP - start.y * readable,
+    y: centred
+      ? canvas.height / 2 - start.y * readable
+      : OPENING_TOP - start.y * readable,
   };
 }
 

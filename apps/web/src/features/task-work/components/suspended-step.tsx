@@ -37,12 +37,22 @@ import {
 } from "~/features/task-work/components/choice-card";
 import { StepCard } from "~/features/task-work/components/step-card";
 import { messageText } from "~/lib/message-text";
+import { MESSAGES } from "~/lib/messages";
 import { notifyFailure } from "~/lib/notify";
 import { stepLink } from "~/lib/step-link";
 
 const CONTINUE_LABEL = "Continue";
 
 type Filled = Readonly<Record<string, string>>;
+
+export function AnsweredStep({ run }: { run: FlowRun }) {
+  return run.suspension !== null || run.answer === null ? null : (
+    <AnsweredLine
+      answer={run.answer}
+      asked={run.steps[run.stepIndex]?.kind ?? null}
+    />
+  );
+}
 
 export function SuspendedStep({
   taskId,
@@ -52,12 +62,7 @@ export function SuspendedStep({
   run: FlowRun;
 }) {
   if (run.suspension === null) {
-    return run.answer === null ? null : (
-      <AnsweredLine
-        answer={run.answer}
-        asked={run.steps[run.stepIndex]?.kind ?? null}
-      />
-    );
+    return null;
   }
   if (run.suspension.kind === "choice") {
     return (
@@ -299,6 +304,7 @@ function ApprovalCard({
       label="Approve the step"
       icon={ShieldQuestion}
       title="Run this step?"
+      description={MESSAGES["FLOW_STEP.AWAITS_APPROVAL"].text}
       notify={<NotifyLine choice={approval} />}
       buttons={
         <>

@@ -7,7 +7,7 @@ import type {
 } from "@repo/sdk";
 import { expect, it } from "vitest";
 
-import { childrenOf, nodesOf } from "~/features/task-view/lib/sub-flow-graph";
+import { childrenOf, nodesOf } from "~/lib/sub-flow-graph";
 
 function child(runId: string): SubFlowRun {
   return {

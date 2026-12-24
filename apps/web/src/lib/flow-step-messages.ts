@@ -22,10 +22,8 @@ export type FlowStepCode =
   | "FLOW_STEP.LIMIT"
   | "FLOW_STEP.NO_ANSWER"
   | "FLOW_STEP.UNLISTED_ANSWER"
-  | "FLOW_STEP.ASKS"
   | "FLOW_STEP.ASKED"
   | "FLOW_STEP.NOT_ASKED"
-  | "FLOW_STEP.CHOOSES"
   | "FLOW_STEP.FILL_FIRST"
   | "FLOW_STEP.AWAITS_APPROVAL"
   | "FLOW_STEP.NOTIFY_FAILED"
@@ -111,9 +109,6 @@ export const FLOW_STEP_MESSAGES = {
     text: "Read-only log. This step runs a command; there is nothing to answer.",
   },
   "FLOW_STEP.NOT_LOADED": { text: "This step could not be loaded." },
-  "FLOW_STEP.ASKS": {
-    text: "The run waits for your answer to this question before it goes on.",
-  },
   "FLOW_STEP.SKIP_TO": {
     text: "Skip step {step}. Where does the flow go next?",
   },
@@ -123,9 +118,6 @@ export const FLOW_STEP_MESSAGES = {
   "FLOW_STEP.ASKED": { text: "This step asked a question; it is over." },
   "FLOW_STEP.NOT_ASKED": {
     text: "This step has not asked its question yet.",
-  },
-  "FLOW_STEP.CHOOSES": {
-    text: "The run waits for you to choose a variant before it goes on.",
   },
   "FLOW_STEP.FILL_FIRST": { text: "Fill in {fields} first." },
   "FLOW_STEP.NOTIFY_FAILED": {
