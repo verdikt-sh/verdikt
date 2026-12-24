@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { TASK_RUNS_AT_MOST } from "./task-title.js";
+
 export const transitionSchema = z.enum(["goes-on", "waits"]);
 
 export const runStatusSchema = z.enum([
@@ -159,7 +161,7 @@ export const budgetSchema = z.strictObject({
 });
 
 export const taskRunsInputSchema = z.object({
-  taskIds: z.array(z.uuid()).max(1000),
+  taskIds: z.array(z.uuid()).max(TASK_RUNS_AT_MOST),
 });
 
 export const stepsOfRunInputSchema = z.object({ runId: z.string().min(1) });
