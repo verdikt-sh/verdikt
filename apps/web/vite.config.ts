@@ -41,13 +41,30 @@ export default defineConfig({
     assetsInlineLimit: (filePath) => (FONT.test(filePath) ? false : undefined),
   },
   test: {
-    ...isolatedVitest([
-      fileURLToPath(new URL("vitest.setup.ts", import.meta.url)),
-    ]),
+    ...isolatedVitest(),
     fsModuleCachePath: fileURLToPath(
       new URL("node_modules/.vitest-cache", import.meta.url),
     ),
-    environment: "jsdom",
-    include: ["src/**/*.spec.{ts,tsx}"],
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "node",
+          environment: "node",
+          include: ["src/**/*.spec.ts"],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "page",
+          environment: "jsdom",
+          include: ["src/**/*.spec.tsx"],
+          setupFiles: [
+            fileURLToPath(new URL("vitest.setup.ts", import.meta.url)),
+          ],
+        },
+      },
+    ],
   },
 });
