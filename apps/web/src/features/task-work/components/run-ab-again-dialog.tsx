@@ -79,7 +79,7 @@ export function RunAbAgainDialog({
         showCloseButton={false}
         initialFocus={cancel}
         returnFocusTo={opener}
-        className="sm:max-w-160"
+        className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-160"
       >
         <DialogHeader>
           <DialogTitle scale="dialog">
@@ -92,7 +92,7 @@ export function RunAbAgainDialog({
           </DialogDescription>
         </DialogHeader>
         {view === null || ab === null ? (
-          <DialogBody>
+          <DialogBody className="min-h-0 overflow-y-auto">
             <p className="text-muted-foreground">
               {view === null
                 ? `Reading ${runNumberLabel(earlier)}…`
@@ -164,7 +164,7 @@ function AbForm({
   const offered = checked > 0 && refused === null;
   return (
     <>
-      <DialogBody>
+      <DialogBody className="min-h-0 overflow-y-auto">
         <div className="flex flex-col gap-4">
           <AgainComparedWith view={view} from={from} onChange={onFrom} />
           {ab.goal === "" ? null : (

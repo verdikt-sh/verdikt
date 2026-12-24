@@ -220,7 +220,11 @@ export class FlowRunAgainService {
     });
     await this.queue.queued(next.id, async () => {
       const current = next.currentStep();
-      if (current !== null && !next.isOver()) {
+      if (
+        current !== null &&
+        !next.isOver() &&
+        next.variantRequest()?.kind !== "starting"
+      ) {
         await this.scriptSteps.opened(next, { from: null, next: current, at });
       }
       this.notice.runChanged(next);

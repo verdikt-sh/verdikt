@@ -4,6 +4,7 @@ import { StopRunCommand } from "@repo/core/modules/flow/commands/stop-run/stop-r
 import { TrustFlowScriptsCommand } from "@repo/core/modules/flow/commands/trust-flow-scripts/trust-flow-scripts.command";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
+import { FlowVariantsStartingEvent } from "@repo/core/modules/flow/domain/flow-run/flow-variants-starting.event";
 import {
   FlowScriptUnreadableException,
   FlowScriptsNotTrustedException,
@@ -61,6 +62,19 @@ const SHIPPED = `steps:
   - run: ./scripts/check.sh
   - run: ./scripts/ship.sh
 `;
+
+function lanes(items: string): string {
+  return `steps:
+  - run: ./scripts/ship.sh
+    id: try
+    workspace: own
+    foreach: |
+${items}  - choose: \${{ steps.try.outputs }}
+    id: pick
+    ask: Which one?
+    merge: winner
+`;
+}
 
 describe("FlowRunAgainService", () => {
   let bed: FlowBed;
@@ -306,6 +320,43 @@ describe("FlowRunAgainService", () => {
       rows: [],
     });
     expect(view.refused).toMatch(/^\/shipped cannot run: Line 1: unknown key/u);
+  });
+
+  it("starts a step whose items run each in its own lane by asking for the lanes, not by running the step once", async () => {
+    const asked: FlowVariantsStartingEvent[] = [];
+    bed.module
+      .get(EventBus)
+      .pipe(ofType(FlowVariantsStartingEvent))
+      .subscribe((event) => asked.push(event));
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "shipped", text: lanes("      api\n      ui\n") },
+    ]);
+    await createFlowTask(bed, {
+      inputs: null,
+      from: "base",
+      orgId: null,
+      id: TASK_ID,
+      prompt: "/shipped",
+      session: firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),
+    });
+    await vi.waitFor(() => {
+      expect(asked).toHaveLength(1);
+    });
+    const { runId } = asked[0]?.props ?? { runId: "" };
+    await bed.commands.execute(new StopRunCommand({ runId }));
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "shipped", text: lanes("      api\n      ui\n      docs\n") },
+    ]);
+
+    await bed.commands.execute(
+      new RunFlowAgainCommand({ runId, from: "base", ab: null }),
+    );
+
+    await vi.waitFor(() => {
+      expect(asked).toHaveLength(2);
+    });
+    expect(asked[1]?.props.places).toHaveLength(3);
+    expect(scriptSteps).toEqual([]);
   });
 
   it("never writes over a script the task changed since the run again was asked", async () => {

@@ -66,7 +66,7 @@ export function RunAgainDialog({
         showCloseButton={false}
         initialFocus={cancel}
         returnFocusTo={opener}
-        className="sm:max-w-120"
+        className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-120"
       >
         <DialogHeader>
           <DialogTitle scale="dialog">
@@ -78,7 +78,7 @@ export function RunAgainDialog({
               : againSummaryOf(view, earlier)}
           </DialogDescription>
         </DialogHeader>
-        <DialogBody>
+        <DialogBody className="min-h-0 overflow-y-auto">
           <div className="flex flex-col gap-4">
             {view === null ? null : (
               <AgainComparedWith view={view} from={from} onChange={setFrom} />

@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
@@ -17,6 +17,7 @@ import type {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { CheckedOutLocalFlow } from "@repo/core/modules/flow/domain/flow/local-flow.types";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
+import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
 import { SubFlowDomainService } from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
 import type { FlowDetailResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import type { FlowGroupResponseDto } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.response.dto";
@@ -27,7 +28,10 @@ import {
   type FlowsRead,
   flowDirOf,
 } from "@repo/core/modules/flow/services/flow-folder-read/flow-folder-read.service";
-import { FlowFolderWatchService } from "@repo/core/modules/flow/services/flow-folder-watch/flow-folder-watch.service";
+import {
+  FlowFolderWatchService,
+  type FlowWatchTarget,
+} from "@repo/core/modules/flow/services/flow-folder-watch/flow-folder-watch.service";
 import { FlowLocalChangesService } from "@repo/core/modules/flow/services/flow-local-changes/flow-local-changes.service";
 import {
   FlowPlaceService,
@@ -111,6 +115,7 @@ export class FlowCatalogService implements IEventHandler<
     private readonly localChanges: FlowLocalChangesService,
     private readonly entries: FlowEntryService,
     private readonly subFlows: SubFlowDomainService,
+    private readonly copies: LocalCopyDomainService,
   ) {
     this.folders.onChanged(() => {
       this.changed();
@@ -315,12 +320,28 @@ export class FlowCatalogService implements IEventHandler<
         return [];
       }
       const targets = await Promise.all(
-        (await this.placesService.all()).map((place) =>
-          this.placesService.watchTargetsOf(place),
-        ),
+        (await this.placesService.all()).map(async (place) => [
+          ...(await this.placesService.watchTargetsOf(place)),
+          ...(await this.scriptTargetsOf(place)),
+        ]),
       );
       return this.readers === 0 ? [] : targets.flat();
     });
+  }
+
+  private async scriptTargetsOf(place: Place): Promise<FlowWatchTarget[]> {
+    const { repoPath, level } = place;
+    if (repoPath === null) {
+      return [];
+    }
+    const { flows, locals } = await this.read(place);
+    const paths = [...flows, ...[...locals.values()].map(({ flow }) => flow)]
+      .flatMap(({ definition }) => this.copies.scriptsRunBy(definition, level))
+      .map((path) => join(repoPath, path));
+    return [...Map.groupBy(paths, dirname)].map(([folder, scripts]) => ({
+      folder,
+      files: [...new Set(scripts.map((path) => basename(path)))].toSorted(),
+    }));
   }
 
   private detailOf({

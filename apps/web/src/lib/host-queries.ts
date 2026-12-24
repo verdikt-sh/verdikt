@@ -324,6 +324,7 @@ export function runAgainQuery(runId: string, from: LaunchFrom | null) {
   return queryOptions({
     queryKey: orpc.flow.runAgainView.queryKey({ input }),
     queryFn: () => orpc.flow.runAgainView.call(input),
+    gcTime: 0,
   });
 }
 

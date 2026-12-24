@@ -97,7 +97,9 @@ beforeEach(() => {
   );
 });
 
-async function openDialog() {
+async function openDialog(
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   const onStart = vi.fn<(from: LaunchFrom) => void>();
   const root = createRootRoute({
     component: () => (
@@ -110,12 +112,8 @@ async function openDialog() {
       />
     ),
   });
-  render(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
+  const { unmount } = render(
+    <QueryClientProvider client={client}>
       <RouterProvider
         router={createRouter({
           routeTree: root,
@@ -125,7 +123,7 @@ async function openDialog() {
     </QueryClientProvider>,
   );
   await screen.findByRole("dialog");
-  return { onStart };
+  return { onStart, unmount };
 }
 
 it("compares with the version the earlier run came from, and starts it", async () => {
@@ -196,4 +194,26 @@ it("says that what changed is not reached rather than that nothing changed", asy
     ),
   ).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Start run 2" })).toBeDisabled();
+});
+
+it("never opens on what it compared the last time", async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const { unmount } = await openDialog(client);
+  await screen.findByText("tag");
+  const read = client.getQueryCache().getAll().length;
+  unmount();
+  await vi.waitFor(() => {
+    expect(client.getQueryCache().getAll()).toHaveLength(read - 1);
+  });
+  const next = Promise.withResolvers<RunAgainView>();
+  host.runAgainView.mockReturnValue(next.promise);
+
+  await openDialog(client);
+
+  expect(screen.queryByText("tag")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /^Start run/u })).toBeDisabled();
+  next.resolve(viewFrom("local", { rows: [KEPT], unchanged: true }));
+  expect(await screen.findByText("check")).toBeInTheDocument();
 });
