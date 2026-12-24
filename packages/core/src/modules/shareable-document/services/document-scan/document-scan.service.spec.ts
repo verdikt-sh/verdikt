@@ -6,6 +6,7 @@ import {
   DOCUMENT_REPOSITORY,
   type DocumentRepositoryPort,
 } from "@repo/core/modules/shareable-document/database/document/document.repository.port";
+import { DocumentFilesService } from "@repo/core/modules/shareable-document/services/document-files/document-files.service";
 import { DocumentScanService } from "@repo/core/modules/shareable-document/services/document-scan/document-scan.service";
 import type { DocumentSaveArgs } from "@repo/core/modules/shareable-document/shareable-document.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
@@ -14,6 +15,7 @@ import {
   type DocumentBed,
   documentTaskId,
 } from "@repo/core/test-utils/document-testing";
+import { queriesOn } from "@repo/core/test-utils/query-count";
 import {
   DEFAULT_DOCUMENT_SETTINGS,
   type DocumentSettings,
@@ -23,6 +25,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const TASK_ID = documentTaskId(1);
 const SLUG = "fix-the-login";
 const ORG_ID = "0190a3c2-7b1e-7c00-8000-00000000a001";
+const OTHER_ORG_ID = "0190a3c2-7b1e-7c00-8000-00000000a002";
 const OWNER = "0190a3c2-7b1e-7c00-8000-00000000b001";
 const PICKED_UP_ID = documentTaskId(9);
 const EARLIER = new Date("2026-11-01T10:00:00.000Z");
@@ -400,6 +403,37 @@ describe("DocumentScanService", () => {
       "task.md",
     ]);
     await expect(bed.shareable.sharingFor(TASK_ID)).resolves.toEqual([]);
+  });
+
+  it("asks once whose the tasks with a held back file are, and forgets only those of the organisation", async () => {
+    await connect();
+    await bed.shareable.follow(ORG_ID, WITHOUT_PDF);
+    await bed.shareable.follow(OTHER_ORG_ID, WITHOUT_PDF);
+    const others = [2, 3, 4, 5].map((index) => ({
+      index,
+      title: `Task ${String(index)}`,
+      orgId: index === 5 ? OTHER_ORG_ID : ORG_ID,
+    }));
+    for (const task of others) {
+      await bed.createTask(task);
+    }
+    const scan = bed.module.get(DocumentScanService);
+    const refused = [1, 2, 3, 4, 5].map((index) => documentTaskId(index));
+    for (const taskId of refused) {
+      await bed.module
+        .get(DocumentFilesService)
+        .stamp(taskId, [{ path: "spec.pdf", stamp: "1", state: "refused" }]);
+    }
+    const rescan = vi.spyOn(scan, "rescan").mockResolvedValue();
+
+    const asked = await queriesOn("task", () =>
+      scan.follow(ORG_ID, DEFAULT_DOCUMENT_SETTINGS),
+    );
+
+    expect(asked).toHaveLength(2);
+    expect(rescan.mock.calls).toEqual(
+      refused.slice(0, 4).map((taskId) => [taskId]),
+    );
   });
 
   it("shares a file it held back for its size once the settings raise the limit", async () => {
