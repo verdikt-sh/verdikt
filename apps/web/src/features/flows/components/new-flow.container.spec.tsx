@@ -649,6 +649,9 @@ it("discards the new flow once confirmed, then goes back to the flows", async ()
   expect(
     await screen.findByText("Discard /release-notes?"),
   ).toBeInTheDocument();
+  expect(screen.getByRole("dialog")).toHaveTextContent(
+    "Only its file: a script it runs stays",
+  );
   expect(host.discardNew).not.toHaveBeenCalled();
   await user.click(
     within(screen.getByRole("dialog")).getByRole("button", {
@@ -663,6 +666,23 @@ it("discards the new flow once confirmed, then goes back to the flows", async ()
     id: FLOW_ID,
     files: NEW_FLOW.files,
   });
+});
+
+it("says the scripts only it runs go with a new flow, when they are listed", async () => {
+  host.newFlow.mockResolvedValue({
+    ...NEW_FLOW,
+    files: [
+      ...NEW_FLOW.files,
+      { path: "scripts/notes.sh", change: "new", digest: "d2" },
+    ],
+  });
+  renderAt(WRITING_AT);
+
+  await userEvent.click(await screen.findByRole("button", { name: "Discard" }));
+
+  expect(await screen.findByRole("dialog")).toHaveTextContent(
+    "Its file and the scripts only it runs.",
+  );
 });
 
 it("says a flow is no longer new once launched", async () => {

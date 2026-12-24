@@ -68,7 +68,11 @@ function DiscardButton({ flowId, newFlow }: Writing) {
     <DiscardFilesButton
       label="Discard"
       title={`Discard /${newFlow.name}?`}
-      description="Its file and the scripts only it runs. The task that wrote it stays. This can't be undone."
+      description={(files) =>
+        files.length > 1
+          ? "Its file and the scripts only it runs. The task that wrote it stays. This can't be undone."
+          : "Only its file: a script it runs stays, as does the task that wrote it. This can't be undone."
+      }
       files={newFlow.files}
       pending={discard.isPending}
       onDiscard={(files) => {

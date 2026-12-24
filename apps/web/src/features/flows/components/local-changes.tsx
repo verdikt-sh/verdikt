@@ -151,7 +151,7 @@ export function DiscardLocalButton({
     <DiscardFilesButton
       label={label}
       title={`Discard the local changes to ${flow.token}?`}
-      description={
+      description={() =>
         files.length === listed.length
           ? "These files go back to the base ref. This can't be undone."
           : "These files go back to the base ref; the files marked left as is do not change. This can't be undone."

@@ -239,16 +239,30 @@ test("New flow opens an empty file of the project in the default editor, and the
       await expect(row.getByText("New", { exact: true })).toBeVisible();
 
       await page.goBack();
-      await page.getByRole("button", { name: "Discard" }).click();
-      await page
-        .getByRole("dialog")
-        .getByRole("button", { name: /^Discard/u })
-        .click();
+      const discard = page.getByRole("button", { name: "Discard" });
+      await expect(discard).toBeVisible();
+      const script = join(platform.root, "scripts", "notes.sh");
+      mkdirSync(join(platform.root, "scripts"), { recursive: true });
+      writeFileSync(script, "echo notes\n");
+      writeFileSync(file, "steps:\n  - run: ./scripts/notes.sh\n");
+      const dialog = page.getByRole("dialog");
+      await expect(async () => {
+        await discard.click();
+        await expect(dialog).toBeVisible();
+        const files = await dialog.getByRole("listitem").allTextContents();
+        if (files.length !== 2) {
+          await page.keyboard.press("Escape");
+          await expect(dialog).toHaveCount(0);
+        }
+        expect(files).toHaveLength(2);
+      }).toPass({ timeout: 30_000 });
+      await dialog.getByRole("button", { name: /^Discard/u }).click();
       await expect(group.getByRole("link", { name: /^\/ship/u })).toBeVisible();
       await expect(
         group.getByRole("link", { name: /^\/release-notes/u }),
       ).toHaveCount(0);
       expect(existsSync(file)).toBe(false);
+      expect(existsSync(script)).toBe(false);
     },
     { env: fake.env },
   );

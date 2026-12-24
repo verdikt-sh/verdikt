@@ -369,6 +369,7 @@ function rereadCatalog(queryClient: QueryClient): void {
     orpc.flow.get.key(),
     orpc.flow.changes.key(),
     orpc.flow.list.key(),
+    orpc.flow.newFlow.key(),
     orpc.flow.runAgainView.key(),
     orpc.skill.list.key(),
   ]) {

@@ -1,5 +1,9 @@
-import type { FlowDetail, FlowSummary } from "@repo/sdk";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { FlowDetail, FlowSummary, NewFlow } from "@repo/sdk";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from "@tanstack/react-query";
 import { renderHook } from "@testing-library/react";
 import type { PropsWithChildren } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,17 +13,22 @@ import {
   useFlowCatalogFeed,
   usePreloadedFlows,
 } from "~/api/flow.queries";
-import { flowQuery } from "~/lib/host-queries";
+import { flowQuery, newFlowQuery } from "~/lib/host-queries";
 
 const host = vi.hoisted(() => ({
   get: vi.fn<(input: { id: string }) => Promise<FlowDetail>>(),
+  newFlow: vi.fn<(input: { id: string }) => Promise<NewFlow | null>>(),
   watchCatalog: vi.fn<() => Promise<AsyncGenerator<Record<string, never>>>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   return fakeHost({
-    flow: { get: host.get, watchCatalog: () => host.watchCatalog() as never },
+    flow: {
+      get: host.get,
+      newFlow: host.newFlow,
+      watchCatalog: () => host.watchCatalog() as never,
+    },
   });
 });
 
@@ -118,6 +127,47 @@ describe("usePreloadedFlows", () => {
 });
 
 describe("useFlowCatalogFeed", () => {
+  it("lists the files of a new flow on the page left open while they are written", async () => {
+    const change = Promise.withResolvers<Record<string, never>>();
+    host.watchCatalog.mockResolvedValue(
+      (async function* changes() {
+        yield await change.promise;
+        await new Promise(() => undefined);
+      })(),
+    );
+    const empty = {
+      id: "ship",
+      name: "ship",
+      path: ".verdikt/flows/ship.yaml",
+      request: null,
+      taskId: null,
+      sessionId: null,
+      files: [],
+    } satisfies NewFlow;
+    const written: NewFlow = {
+      ...empty,
+      files: [{ path: empty.path, change: "new", digest: "d1" }],
+    };
+    host.newFlow.mockResolvedValueOnce(empty);
+    host.newFlow.mockResolvedValue(written);
+    const { result } = renderHook(
+      () => {
+        useFlowCatalogFeed();
+        return useQuery(newFlowQuery("ship")).data;
+      },
+      { wrapper },
+    );
+    await vi.waitFor(() => {
+      expect(result.current).toEqual(empty);
+    });
+
+    change.resolve({});
+
+    await vi.waitFor(() => {
+      expect(result.current).toEqual(written);
+    });
+  });
+
   it("reads a flow again when the catalog changed while it was still being read ahead", async () => {
     const change = Promise.withResolvers<Record<string, never>>();
     host.watchCatalog.mockResolvedValue(
