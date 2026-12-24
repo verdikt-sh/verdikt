@@ -194,6 +194,7 @@ export interface FlowRunView {
   parent: RunParentView | null;
   continues: boolean;
   skipTo: SkipTargetView[] | null;
+  reruns: string[];
 }
 
 export interface SkipTargetView {

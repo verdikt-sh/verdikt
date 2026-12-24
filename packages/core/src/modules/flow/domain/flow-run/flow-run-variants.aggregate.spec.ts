@@ -293,6 +293,67 @@ describe("FlowRunAggregate, a variant step", () => {
     ]);
   });
 
+  it.each(["success", "failed"] as const)(
+    "offers no Skip on a variant that ended in %s while the next one was cut",
+    (status) => {
+      const run = launched(TRY, PICK, SHIP);
+      ready(run);
+      ended(run, { seq: 1, status });
+      setAside(run, 1);
+      run.interrupt(LATER);
+
+      expect(run.skipTargetsAt(1)).toBeNull();
+      expect(run.skipTargetsAt(2)).toStrictEqual([]);
+      expect(run.rerunVariantsAt(1)).toStrictEqual([]);
+    },
+  );
+
+  it("starts nothing after a variant skipped during a pause, until Resume", () => {
+    const run = launched(TRY, PICK, SHIP);
+    ready(run);
+    run.pause(LATER);
+    run.interrupt(LATER);
+
+    skipped(run, 1);
+
+    expect(run.stepAt(1)?.skippedAt).toStrictEqual(LATER);
+    expect(run.status).toBe("waiting");
+    expect(run.isPaused()).toBe(true);
+    expect(run.variantRequest()).toBeNull();
+
+    expect(run.resume({ nextSessionId: null, at: LATER })).toStrictEqual({
+      kind: "held",
+    });
+
+    expect(run.status).toBe("running");
+    expect(run.variantRequest()).toMatchObject({
+      kind: "setting-aside",
+      seq: 1,
+    });
+    setAside(run, 1);
+    expect(run.currentStep()?.item?.value).toBe("terse");
+  });
+
+  it("starts nothing after a step stopped on a failed variant is skipped during a pause, until Resume", () => {
+    const run = launched(TRY, PICK, SHIP);
+    ready(run);
+    ended(run, { seq: 1, status: "failed" });
+    run.variantSetAside({
+      seq: 1,
+      outcome: { kind: "failed", reason: "git refused" },
+      nextSessionId: null,
+      at: LATER,
+    });
+    run.pause(LATER);
+
+    skipped(run, 1);
+
+    expect(run.status).toBe("waiting");
+    expect(run.variantRequest()).toBeNull();
+    run.resume({ nextSessionId: null, at: LATER });
+    expect(run.variantRequest()).toMatchObject({ kind: "setting-aside" });
+  });
+
   it("skips the whole step once its variants all failed", () => {
     const run = allFailed();
 

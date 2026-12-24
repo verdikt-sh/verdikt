@@ -239,12 +239,10 @@ export class SessionConversationService {
 
   public async continuable(sessionId: string): Promise<boolean> {
     const session = await this.sessions.getById(sessionId);
-    if (session === null) {
-      return false;
-    }
     return (
-      !session.started ||
-      (session.conversationFile !== null && (await this.ready(session)))
+      session !== null &&
+      session.conversationFile !== null &&
+      (await this.ready(session))
     );
   }
 

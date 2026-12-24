@@ -5,10 +5,11 @@ import {
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
 import { FlowTaskTurnService } from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
 
 @Injectable()
-export class FlowVariantTurnOffService {
+export class FlowStepTurnOffService {
   public constructor(
     @Inject(FLOW_RUN_REPOSITORY) private readonly runs: FlowRunRepositoryPort,
     private readonly turns: FlowTaskTurnService,
@@ -20,7 +21,8 @@ export class FlowVariantTurnOffService {
     seq: number,
   ): Promise<boolean> {
     return (
-      (await this.playsVariant(run, seq)) &&
+      (runsInSession(run.path().snapshotStep(seq)) ||
+        (await this.playsVariant(run, seq))) &&
       !(await this.turns.isOn(run.taskId)) &&
       run.interruptAt(seq, this.clock.now())
     );

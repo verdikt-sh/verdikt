@@ -509,6 +509,7 @@ describe("FlowService", () => {
         parent: null,
         continues: false,
         skipTo: [],
+        reruns: [],
       });
     });
     await expect(taskTitles(bed)).resolves.toEqual(["add a button"]);

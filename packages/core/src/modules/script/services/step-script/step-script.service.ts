@@ -38,7 +38,6 @@ import { StepContractService } from "@repo/core/modules/script/services/step-con
 import { StepPlaceService } from "@repo/core/modules/script/services/step-place/step-place.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
-import { TaskService } from "@repo/core/modules/task/task.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import {
   type WorktreePlace,
@@ -104,7 +103,6 @@ export class StepScriptService
     private readonly gate: FrozenScriptGateService,
     private readonly flows: FlowService,
     private readonly worktrees: WorktreeService,
-    private readonly tasks: TaskService,
     private readonly repos: RepoService,
     private readonly lanes: LanePlaceService,
     private readonly trust: TrustService,
@@ -150,6 +148,7 @@ export class StepScriptService
 
   public async handle(event: StepEvent): Promise<void> {
     if (event instanceof TaskStateChangedEvent) {
+      this.places.turned(event);
       if (event.state === "off") {
         await this.stop(this.keysOf(event.taskId));
       }
@@ -260,11 +259,9 @@ export class StepScriptService
     if (after.kind === "worktree-failed") {
       return { ending: "worktree-failed", ...NOT_RUN };
     }
-    if (
-      after.kind === "off" ||
-      (await this.tasks.stateOf(step.taskId)) === "off"
-    ) {
-      return { ending: "stopped", ...NOT_RUN };
+    if (after.kind === "off") {
+      const stopped = this.watch.stopped(run.id);
+      return { ending: stopped ? "stopped" : after.ending, ...NOT_RUN };
     }
     const place = await this.lanes.placeFor(step, after.place);
     if (place === null) {
@@ -482,7 +479,9 @@ export class StepScriptService
         seq,
         status: failure === null ? run.result() : "error",
         outputs,
-        ...(run.ending === "stopped" ? { stopped: true } : {}),
+        ...(run.ending === "stopped" || run.ending === "interrupted"
+          ? { stopped: true }
+          : {}),
         ...(failure === null ? {} : { failure }),
       })
       .catch((error: unknown) =>

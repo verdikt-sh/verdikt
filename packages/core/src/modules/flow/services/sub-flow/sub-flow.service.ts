@@ -26,7 +26,7 @@ import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
 import { FlowStepFailureService } from "@repo/core/modules/flow/services/flow-step-failure/flow-step-failure.service";
-import { FlowVariantTurnOffService } from "@repo/core/modules/flow/services/flow-variant-turn-off/flow-variant-turn-off.service";
+import { FlowStepTurnOffService } from "@repo/core/modules/flow/services/flow-step-turn-off/flow-step-turn-off.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 
@@ -72,7 +72,7 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
     private readonly inputs: FlowInputDomainService,
     private readonly subFlows: SubFlowDomainService,
     private readonly clock: ClockService,
-    private readonly turnOffs: FlowVariantTurnOffService,
+    private readonly turnOffs: FlowStepTurnOffService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });

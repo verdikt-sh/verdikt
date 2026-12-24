@@ -393,6 +393,22 @@ describe("FlowRunAggregate, the own lanes of a foreach: step", () => {
     expect(run.stepAt(3)?.endedAt).toEqual(LATER);
   });
 
+  it("tells which lanes a Retry reruns, the failed one beside those that were cut, and none on a lane that worked", () => {
+    const run = launched(PARTS, PICK, SHIP);
+    ready(run);
+    ended(run, { seq: 1, status: "failed" });
+    ended(run, { seq: 2 });
+    expect(run.rerunVariantsAt(3)).toEqual([]);
+
+    run.interrupt(LATER);
+
+    const seqs = (seq: number) =>
+      run.rerunVariantsAt(seq).map((lane) => lane.seq);
+    expect(seqs(3)).toEqual([1, 3]);
+    expect(seqs(1)).toEqual([1, 3]);
+    expect(seqs(2)).toEqual([]);
+  });
+
   it("cancels the lanes still running on Skip of the step, and goes on below the step, held at the choose step that needed them", () => {
     const run = launched(PARTS, PICK, SHIP);
     ready(run);

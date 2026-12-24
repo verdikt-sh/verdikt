@@ -107,11 +107,11 @@ describe("a flow step answered on a task that is off", () => {
     return run?.steps.map(({ status }) => status) ?? [];
   }
 
-  async function variantSession(): Promise<string> {
+  async function lastSession(): Promise<string> {
     const [run] = await bed.module.get(FlowService).taskRuns([TASK_ID]);
     const target = run?.steps.at(-1)?.target;
     if (target?.kind !== "session") {
-      throw new Error("the variant has no session yet");
+      throw new Error("the step has no session yet");
     }
     return target.sessionId;
   }
@@ -211,7 +211,7 @@ describe("a flow step answered on a task that is off", () => {
       status: "success",
       outputs: {},
     });
-    const sessionId = await vi.waitFor(() => variantSession());
+    const sessionId = await vi.waitFor(() => lastSession());
     await tasks.turnOff(TASK_ID);
 
     await flows.sessionTurnedOff(sessionId);
@@ -219,8 +219,60 @@ describe("a flow step answered on a task that is off", () => {
     await expect(statusesOf()).resolves.toEqual(["success", "interrupted"]);
     await bed.module.get(FlowStepOutputService).rerun({ runId, seq: 2 });
     await expect(tasks.stateOf(TASK_ID)).resolves.toBe("on");
-    await flows.sessionTurnedOff(await variantSession());
+    await flows.sessionTurnedOff(await lastSession());
     expect((await statusesOf())[1]).toBe("failed");
+  });
+
+  it("interrupts an agent step its task turns off, with Continue, and fails one whose session alone is turned off", async () => {
+    const runId = await launched("/ship add a button");
+    const flows = bed.module.get(FlowService);
+    const sessionId = await lastSession();
+    await bed.module
+      .get(SessionService)
+      .start({ sessionId }, () => Promise.resolve(null));
+    await conversationBegun(bed, sessionId);
+    await tasks.turnOff(TASK_ID);
+
+    await flows.sessionTurnedOff(sessionId);
+
+    const view = await flows.runStep({ runId, seq: 0 });
+    expect(view?.run).toMatchObject({
+      status: "interrupted",
+      continues: true,
+      stop: null,
+    });
+    await bed.module.get(FlowRunControlService).continue({ runId, seq: 0 });
+    await expect(tasks.stateOf(TASK_ID)).resolves.toBe("on");
+    await expect(statusesOf()).resolves.toEqual(["running"]);
+    await flows.sessionTurnedOff(sessionId);
+    await expect(statusesOf()).resolves.toEqual(["failed"]);
+  });
+
+  it("fails a script step alone whose script its task stops", async () => {
+    const runId = await launched("/checked add a button");
+    await tasks.turnOff(TASK_ID);
+
+    await bed.module.get(FlowService).scriptStepEnded({
+      runId,
+      seq: 0,
+      status: "failed",
+      outputs: {},
+      stopped: true,
+    });
+
+    await expect(statusesOf()).resolves.toEqual(["failed"]);
+  });
+
+  it("offers no Continue on an agent step cut before its session first started", async () => {
+    const runId = await launched("/ship add a button");
+    await bed.module.get(FlowRunRecoveryService).recovered(runId);
+
+    const view = await bed.module.get(FlowService).runStep({ runId, seq: 0 });
+
+    expect(view?.run).toMatchObject({
+      status: "interrupted",
+      continues: false,
+    });
   });
 
   it("asks nothing again when the task turned on by its answer opens", async () => {

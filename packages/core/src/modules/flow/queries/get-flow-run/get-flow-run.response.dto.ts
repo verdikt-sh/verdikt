@@ -144,6 +144,7 @@ export interface FlowRunResponseDto {
   parent: RunParentResponseDto | null;
   continues: boolean;
   skipTo: SkipTargetResponseDto[] | null;
+  reruns: string[];
 }
 
 export interface SkipTargetResponseDto {

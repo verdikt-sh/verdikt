@@ -116,6 +116,7 @@ const RUN = {
   source: null,
   continues: false,
   skipTo: [],
+  reruns: [],
 } satisfies FlowRun;
 
 const ATTEMPT = {

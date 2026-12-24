@@ -56,6 +56,7 @@ function finalRun(parent: FlowRun["parent"]): FlowRun {
     missing: [],
     continues: false,
     skipTo: [],
+    reruns: [],
     stop: null,
     suspension: null,
     answer: null,

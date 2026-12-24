@@ -543,12 +543,15 @@ describe("StepTerminalService", () => {
     },
   );
 
-  it("fails the step of a task turned off before its first start, and starts it on a retry", async () => {
+  it("interrupts the step of a task turned off before its first start, and starts it on a retry", async () => {
     const pass = await createTaskAskingToLaunch();
     const runId = await runIdOf();
 
     await bed.turnTask(TASK_ID, "off");
-    await expect(failure()).resolves.toBe(TURNED_OFF);
+    await vi.waitFor(async () => {
+      const step = await bed.flows.runStep({ runId, seq: 0 });
+      expect(step?.run.status).toBe("interrupted");
+    });
     expect(bed.ptys.spawned).toEqual([]);
 
     await bed.flows.rerunStep({ runId, seq: 0 });

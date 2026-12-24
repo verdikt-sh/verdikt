@@ -29,6 +29,7 @@ import { ScriptWatchService } from "@repo/core/modules/script/services/script-wa
 import { StepScriptViewService } from "@repo/core/modules/script/services/step-script/step-script-view.service";
 import { StepScriptService } from "@repo/core/modules/script/services/step-script/step-script.service";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
+import { TaskService } from "@repo/core/modules/task/task.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
@@ -1029,6 +1030,27 @@ describe("StepScriptService", () => {
       status: "success",
       ending: "budget",
     });
+  });
+
+  it("says Verdikt stopped, not that the task turned off, for a script it starts on a task the app left off", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+    vi.spyOn(bed.module.get(TaskService), "stateOf").mockResolvedValue("off");
+
+    start(script);
+
+    expect(await settled()).toMatchObject({
+      status: "failed",
+      ending: "interrupted",
+    });
+    expect(ended).toHaveBeenCalledWith(
+      expect.objectContaining({ runId: RUN_ID, seq: 1, stopped: true }),
+    );
+    expect(bed.processes.spawned.map((spawn) => spawn.args)).not.toContainEqual(
+      ["bash", COPY],
+    );
   });
 
   it("runs nothing for a task that is off", async () => {

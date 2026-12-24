@@ -207,6 +207,7 @@ describe("the flow routes", () => {
       parent: null,
       continues: false,
       skipTo: [],
+      reruns: [],
     });
     const ended = await client.flow.next({ sessionId: SESSION, fromStep: 0 });
     expect(ended).toEqual(

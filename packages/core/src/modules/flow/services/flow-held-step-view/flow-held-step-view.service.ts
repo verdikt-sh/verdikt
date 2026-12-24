@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import type { EarlierAttempt } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.types";
+import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { FlowRunRowService } from "@repo/core/modules/flow/services/flow-run-row/flow-run-row.service";
@@ -19,14 +20,18 @@ export class FlowHeldStepViewService {
     private readonly agents: StepAgentDomainService,
     private readonly rows: FlowRunRowService,
     private readonly sessions: SessionService,
+    private readonly references: FlowReferenceDomainService,
   ) {}
 
   public viewOf(
     run: FlowRunAggregate,
     seq: number,
-  ): Pick<FlowRunView, "continues" | "skipTo"> {
+  ): Pick<FlowRunView, "continues" | "skipTo" | "reruns"> {
     return {
       continues: this.isContinuable(run, seq),
+      reruns: run
+        .rerunVariantsAt(seq)
+        .map(({ item }) => this.references.labelOf(item?.value ?? "")),
       skipTo:
         run.skipTargetsAt(seq)?.map(({ to, answers }) => {
           const index = run.snapshot.steps.findIndex(({ id }) => id === to);

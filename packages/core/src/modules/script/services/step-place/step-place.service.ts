@@ -1,5 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { LaunchWaitService } from "@repo/core/modules/script/services/launch-wait/launch-wait.service";
+import type { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
+import { TaskService } from "@repo/core/modules/task/task.service";
 import {
   type WorktreePlace,
   WorktreeService,
@@ -7,17 +9,27 @@ import {
 
 export type StepPlace =
   | { kind: "ready"; place: WorktreePlace }
-  | { kind: "off" }
+  | { kind: "off"; ending: "stopped" | "interrupted" }
   | { kind: "worktree-failed" };
 
 @Injectable()
 export class StepPlaceService {
   private readonly waits = new Map<string, AbortController>();
+  private readonly turnedOff = new Set<string>();
 
   public constructor(
     private readonly worktrees: WorktreeService,
     private readonly launches: LaunchWaitService,
+    private readonly tasks: TaskService,
   ) {}
+
+  public turned({ taskId, state }: TaskStateChangedEvent): void {
+    if (state === "off") {
+      this.turnedOff.add(taskId);
+    } else {
+      this.turnedOff.delete(taskId);
+    }
+  }
 
   public leave(key: string): void {
     this.waits.get(key)?.abort();
@@ -27,6 +39,20 @@ export class StepPlaceService {
     key: string,
     taskId: string,
   ): Promise<StepPlace> {
+    const found = await this.launched(key, taskId);
+    const off =
+      found.kind === "ready" && (await this.tasks.stateOf(taskId)) === "off";
+    return off ? this.offOf(taskId) : found;
+  }
+
+  private offOf(taskId: string): StepPlace {
+    return {
+      kind: "off",
+      ending: this.turnedOff.has(taskId) ? "stopped" : "interrupted",
+    };
+  }
+
+  private async launched(key: string, taskId: string): Promise<StepPlace> {
     const place = await this.worktrees.placeOf(taskId);
     if (place !== null) {
       return { kind: "ready", place };
@@ -36,7 +62,7 @@ export class StepPlaceService {
     try {
       const settled = await this.worktrees.settled(taskId, waiting.signal);
       if (settled === null) {
-        return { kind: "off" };
+        return this.offOf(taskId);
       }
       if (settled.kind === "failed") {
         return { kind: "worktree-failed" };
@@ -46,10 +72,12 @@ export class StepPlaceService {
         start: () => Promise.resolve(),
       });
       const ready = end === "off" ? null : await this.worktrees.placeOf(taskId);
-      return ready === null ? { kind: "off" } : { kind: "ready", place: ready };
+      return ready === null
+        ? this.offOf(taskId)
+        : { kind: "ready", place: ready };
     } catch (error) {
       if (waiting.signal.aborted) {
-        return { kind: "off" };
+        return this.offOf(taskId);
       }
       throw error;
     } finally {

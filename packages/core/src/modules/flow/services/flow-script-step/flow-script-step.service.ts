@@ -27,7 +27,7 @@ import { FlowLeftSkillService } from "@repo/core/modules/flow/services/flow-left
 import { FlowMergeStepService } from "@repo/core/modules/flow/services/flow-merge-step/flow-merge-step.service";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowStepEnvironmentService } from "@repo/core/modules/flow/services/flow-step-environment/flow-step-environment.service";
-import { FlowVariantTurnOffService } from "@repo/core/modules/flow/services/flow-variant-turn-off/flow-variant-turn-off.service";
+import { FlowStepTurnOffService } from "@repo/core/modules/flow/services/flow-step-turn-off/flow-step-turn-off.service";
 import { FlowWorkflowStepService } from "@repo/core/modules/flow/services/flow-workflow-step/flow-workflow-step.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -97,7 +97,7 @@ export class FlowScriptStepService {
     private readonly workflowSteps: FlowWorkflowStepService,
     private readonly leftSkills: FlowLeftSkillService,
     private readonly environments: FlowStepEnvironmentService,
-    private readonly turnOffs: FlowVariantTurnOffService,
+    private readonly turnOffs: FlowStepTurnOffService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });

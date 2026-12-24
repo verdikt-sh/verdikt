@@ -76,6 +76,7 @@ export function toFlowRun(run: FlowRunResponseDto): FlowRun {
     parent: run.parent === null ? null : toRunParent(run.parent),
     continues: run.continues,
     skipTo: run.skipTo?.map(toSkipTarget) ?? null,
+    reruns: [...run.reruns],
   };
 }
 
@@ -115,5 +116,6 @@ export function toFlowRunRead(run: FlowRunResponseDto | null): FlowRunRead {
     parent: run.parent === null ? null : toRunParent(run.parent),
     continues: run.continues,
     skipTo: run.skipTo?.map(toSkipTarget) ?? null,
+    reruns: [...run.reruns],
   };
 }
