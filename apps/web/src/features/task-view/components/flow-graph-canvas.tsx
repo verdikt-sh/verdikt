@@ -72,8 +72,8 @@ function subtitleClass({ look }: StepLine): string {
 
 function lastSessionOf(line: StepLine): StepTarget | null {
   return (
-    line.stepRuns.findLast(({ target }) => target.kind === "session")?.target ??
-    null
+    line.stepRuns.findLast(({ target }) => target?.kind === "session")
+      ?.target ?? null
   );
 }
 

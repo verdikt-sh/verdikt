@@ -543,7 +543,7 @@ test("a flow goes from a skill step to a script step that exits 0, then to one t
     expect(claudeStarts()).toHaveLength(1);
 
     await expect(flowStrip(page)).toContainText("Step 3 of 3");
-    await expect(flowStrip(page)).toContainText("Goes on by itself");
+    await expect(flowStrip(page)).not.toContainText("Goes on by itself");
     await expect(flowStrip(page)).not.toContainText("Done");
     await expect(
       flowStrip(page).getByText("Log", { exact: true }),

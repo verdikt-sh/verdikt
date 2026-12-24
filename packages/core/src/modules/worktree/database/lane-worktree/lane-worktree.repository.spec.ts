@@ -42,6 +42,7 @@ function lane(seq: number, taskId = TASK): LaneWorktreeAggregate {
     id: `lane-${taskId.slice(-1)}-${String(seq)}`,
     taskId,
     runId: `run-${taskId.slice(-1)}`,
+    parentSeq: 0,
     seq,
     name: `parts-${String(seq)}`,
     path: `/work/fix.lanes/run-1/parts-${String(seq)}`,

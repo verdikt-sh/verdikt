@@ -131,6 +131,17 @@ export const answerStepInputSchema = runStepInputSchema.extend({
   fields: z.record(z.string(), z.string()),
 });
 
+export const skipStepInputSchema = runStepInputSchema.extend({
+  to: z.string().min(1).nullable(),
+});
+
+export const skipTargetSchema = z.strictObject({
+  to: z.string(),
+  does: z.string().nullable(),
+  stepIndex: z.number().int().nonnegative().nullable(),
+  answers: z.array(z.string()),
+});
+
 export const flowRunSchema = z.strictObject({
   runId: z.string(),
   status: runStatusSchema,
@@ -149,6 +160,9 @@ export const flowRunSchema = z.strictObject({
   upcoming: z.number().int().nonnegative().nullable(),
   next: stepTargetSchema.nullable(),
   parent: runParentSchema.nullable(),
+  continues: z.boolean(),
+  skipTo: z.array(skipTargetSchema).nullable(),
+  reruns: z.array(z.string()),
 });
 
 export const runStopSchema = flowRunSchema.pick({ stop: true });
@@ -180,11 +194,23 @@ export const taskRunsSchema = z.strictObject({
   runs: z.array(taskRunSchema),
 });
 
+export const stepAttemptSchema = z.strictObject({
+  attempt: z.number().int().nonnegative(),
+  sessionId: z.string().nullable(),
+  status: runStatusSchema.nullable(),
+  failure: z.string().nullable(),
+  exitCode: z.number().int().nullable(),
+  signal: z.string().nullable(),
+  startedAt: z.string(),
+  endedAt: z.string().nullable(),
+});
+
 export const stepRunSchema = subStepSchema.extend({
   outputs: z.array(stepOutputSchema),
   answer: z.string().nullable(),
   startedAt: z.string(),
   endedAt: z.string().nullable(),
+  attempts: z.array(stepAttemptSchema),
 });
 
 export const stepEdgeSchema = z.strictObject({
@@ -359,7 +385,8 @@ export const flowContract = {
   answerStep: oc.input(answerStepInputSchema).output(stepHandledSchema),
   approveStep: oc.input(runStepInputSchema).output(stepRerunSchema),
   rejectStep: oc.input(runStepInputSchema).output(stepHandledSchema),
-  skipStep: oc.input(runStepInputSchema).output(stepRerunSchema),
+  continueStep: oc.input(runStepInputSchema).output(stepRerunSchema),
+  skipStep: oc.input(skipStepInputSchema).output(stepRerunSchema),
   restartRun: oc.input(restartRunInputSchema).output(stepRerunSchema),
   pauseRun: oc.input(runInputSchema).output(stepHandledSchema),
   resumeRun: oc.input(runInputSchema).output(stepRerunSchema),
@@ -422,6 +449,7 @@ export type RunItem = z.infer<typeof runItemSchema>;
 export type RunLane = z.infer<typeof runLaneSchema>;
 export type Budget = z.infer<typeof budgetSchema>;
 export type StepsOfRunInput = z.infer<typeof stepsOfRunInputSchema>;
+export type StepAttempt = z.infer<typeof stepAttemptSchema>;
 export type StepRun = z.infer<typeof stepRunSchema>;
 export type StepEdge = z.infer<typeof stepEdgeSchema>;
 export type StepWithRuns = z.infer<typeof stepWithRunsSchema>;
@@ -432,6 +460,8 @@ export type StepTarget = z.infer<typeof stepTargetSchema>;
 export type SessionTarget = z.infer<typeof sessionTargetSchema>;
 export type StepRunTarget = z.infer<typeof stepRunTargetSchema>;
 export type RunStepInput = z.infer<typeof runStepInputSchema>;
+export type SkipStepInput = z.infer<typeof skipStepInputSchema>;
+export type SkipTarget = z.infer<typeof skipTargetSchema>;
 export type RunInput = z.infer<typeof runInputSchema>;
 export type RestartRunInput = z.infer<typeof restartRunInputSchema>;
 export type EnterOutputInput = z.infer<typeof enterOutputInputSchema>;

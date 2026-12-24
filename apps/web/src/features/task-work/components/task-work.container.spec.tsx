@@ -26,6 +26,7 @@ const host = vi.hoisted(() => ({
   run: vi.fn<(input: unknown) => Promise<unknown>>(),
   trust: vi.fn<(input: unknown) => Promise<unknown>>(),
   decline: vi.fn<(input: unknown) => Promise<unknown>>(),
+  stop: vi.fn<(input: unknown) => Promise<unknown>>(),
   notify: vi.fn<(code: string) => void>(),
 }));
 
@@ -55,6 +56,7 @@ vi.mock("~/lib/host", async () => {
       run: (input: unknown) => host.run(input),
       trust: (input: unknown) => host.trust(input),
       decline: (input: unknown) => host.decline(input),
+      stop: (input: unknown) => host.stop(input),
     },
   };
   return {
@@ -98,7 +100,13 @@ function scriptRun(
     worktree: "~/Verdikt/worktrees/platform/fix-the-login",
     file: ".verdikt/launch.sh",
     port: 4310,
-    state: { status: "passed", question: null, end: null, ...state },
+    state: {
+      status: "passed",
+      question: null,
+      runningSince: null,
+      end: null,
+      ...state,
+    },
     lines: [],
     dropped: 0,
     next: 0,
@@ -342,6 +350,56 @@ it("shows the log of a failed launch, says the agent has not started, and runs i
   ).toBeInTheDocument();
 });
 
+it("says after ten minutes that launch.sh is still running, and stops it", async () => {
+  const runningSince = new Date(Date.now() - 11 * 60_000).toISOString();
+  host.get.mockResolvedValue(scriptRun({ status: "running", runningSince }));
+  host.stop.mockResolvedValue(
+    scriptRun({
+      status: "failed",
+      end: {
+        failure: "stopped",
+        exitCode: null,
+        signal: "SIGTERM",
+        startedAt: runningSince,
+        endedAt: new Date().toISOString(),
+        pathSeen: null,
+      },
+    }),
+  );
+
+  await openWork({ tasks: [task(READY)] });
+
+  expect(
+    await screen.findByText(
+      "launch.sh is still running, after more than 10 minutes.",
+    ),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Stop it" }));
+  await vi.waitFor(() => {
+    expect(host.stop).toHaveBeenCalledWith({
+      taskId: TASK_ID,
+      script: "launch",
+    });
+  });
+  expect(await screen.findByRole("alert")).toHaveTextContent("launch failed");
+});
+
+it("offers no stop before ten minutes", async () => {
+  const runningSince = new Date(Date.now() - 9 * 60_000).toISOString();
+  host.get.mockResolvedValue(scriptRun({ status: "running", runningSince }));
+
+  await openWork({ tasks: [task(READY)] });
+
+  expect(
+    await screen.findByText(
+      "Running launch.sh. The agent starts when it passes.",
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Stop it" }),
+  ).not.toBeInTheDocument();
+});
+
 it("shows a launch the host never ran on a ready worktree as failed, and runs it again", async () => {
   host.get.mockResolvedValue(scriptRun({ status: "idle" }));
   host.run.mockResolvedValue(scriptRun({ status: "running" }));
@@ -400,7 +458,12 @@ it("follows what a running launch writes", async () => {
         next: 1,
       },
       {
-        state: { status: "running", question: null, end: null },
+        state: {
+          status: "running",
+          question: null,
+          runningSince: null,
+          end: null,
+        },
         port: 4310,
         lines: [{ n: 1, stream: "out", text: "linking" }],
         dropped: 0,

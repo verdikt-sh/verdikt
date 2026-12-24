@@ -244,6 +244,19 @@ export class SessionService implements OnApplicationBootstrap {
     return this.prompts.firstPromptOf(taskId);
   }
 
+  public async unstartedTaskIds(): Promise<string[]> {
+    return (await this.sessions.findNeverStarted()).map(({ taskId }) => taskId);
+  }
+
+  public async forgetUnstarted(taskId: string): Promise<void> {
+    const unstarted = await this.sessions.findNeverStarted();
+    for (const session of unstarted) {
+      if (session.taskId === taskId) {
+        await this.sessions.delete(session);
+      }
+    }
+  }
+
   public async titleOf(sessionId: string): Promise<string | null> {
     return (await this.sessions.getById(sessionId))?.title ?? null;
   }
@@ -301,6 +314,22 @@ export class SessionService implements OnApplicationBootstrap {
       });
     });
     return created;
+  }
+
+  public async continueStep(sessionId: string, prompt: string): Promise<void> {
+    await this.programs.turnOff(sessionId);
+    await this.writer.run(sessionId, async (queued) => {
+      await this.refuseIfLocked((await this.writer.found(sessionId)).taskId);
+      await this.conversations.requireKept(sessionId);
+      await this.writer.write(queued, (found, at) => {
+        found.continueStep(prompt, at);
+        return true;
+      });
+    });
+  }
+
+  public canContinue(sessionId: string): Promise<boolean> {
+    return this.conversations.continuable(sessionId);
   }
 
   public limitTokens(sessionId: string, tokens: number): void {

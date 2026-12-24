@@ -1,5 +1,4 @@
 import type {
-  RunStatus,
   StepRun,
   StepScriptRunRow,
   StepsOfRun,
@@ -12,15 +11,22 @@ import type {
   TaskRunStep,
 } from "@repo/sdk";
 
+import { capitalized } from "~/lib/capitalized";
 import {
   formatCount,
   formatCounted,
   formatDuration,
   type Noun,
 } from "~/lib/format";
+import { messageText } from "~/lib/message-text";
 import { stepLook, waitingSubFlowOf } from "~/lib/run-look";
 import { formatSessions, sessionsOf } from "~/lib/run-sessions";
 import { type RunLook, statusLook } from "~/lib/run-status";
+import {
+  hasEarlierAttempts,
+  playedAttempts,
+  type PlayedAttempt,
+} from "~/lib/step-attempts";
 import {
   joinOf,
   lastRoundOf,
@@ -33,13 +39,15 @@ import {
 } from "~/lib/step-variants";
 
 export type StepRunLine = {
+  key: string;
   seq: number;
+  attempt: number | null;
   label: string;
   pick: string;
   note: string;
-  status: RunStatus;
+  status: StepStatus;
   look: RunLook;
-  target: StepTarget;
+  target: StepTarget | null;
   live: boolean;
   at: string;
 };
@@ -65,6 +73,7 @@ export type StepRunsAt = {
   stepId: string;
   kind: StepLine["kind"];
   title: string;
+  shown: string;
   stepRuns: StepRunLine[];
 };
 
@@ -72,15 +81,11 @@ export type LeftVariant = { variant: RunVariant; target: StepTarget };
 
 type Joined = {
   stepRuns: readonly StepRun[];
-  scripts: ReadonlyMap<number, StepScriptRunRow>;
+  scripts: readonly StepScriptRunRow[];
   subFlows: ReadonlyMap<number, SubFlowRun>;
 };
 
-type Placed = {
-  step: StepWithRuns;
-  stepRun: StepRun;
-  place: number;
-};
+type Placed = { step: StepWithRuns; played: PlayedAttempt };
 
 const ITEM: Noun = { one: "item", other: "items" };
 const RUN: Noun = { one: "run", other: "runs" };
@@ -127,10 +132,19 @@ function shares(step: StepWithRuns, other: StepWithRuns): boolean {
   return [...sessionsOf(other.stepRuns)].some((session) => mine.has(session));
 }
 
-function exitText(script: StepScriptRunRow | undefined): string | null {
-  return script?.exitCode === null || script === undefined
-    ? null
-    : `exit ${formatCount(script.exitCode)}`;
+function exitText(exitCode: number | null): string | null {
+  return exitCode === null ? null : `exit ${formatCount(exitCode)}`;
+}
+
+function scriptRunAt(
+  { scripts }: Pick<Joined, "scripts">,
+  { stepRun, attempt }: Pick<PlayedAttempt, "stepRun" | "attempt">,
+): StepScriptRunRow | undefined {
+  return scripts.findLast(
+    (script) =>
+      script.seq === stepRun.seq &&
+      (attempt === null || script.attempt === attempt),
+  );
 }
 
 function sessionNote(
@@ -224,12 +238,14 @@ function keepFailureOf(step: StepWithRuns): string | null {
 function pillOf(step: StepWithRuns): string | null {
   const variants = variantsOf(step);
   if (variants !== null) return variantCountOf(variants, joinOf(step));
-  const count = step.stepRuns.length;
+  const count = playedAttempts(step).length;
   if (step.stepRuns.some((stepRun) => stepRun.item !== null)) {
-    return formatCounted(count, ITEM);
+    return formatCounted(step.stepRuns.length, ITEM);
   }
   if (count < 2) return null;
-  if (step.session === null) return formatCounted(count, RUN);
+  if (step.session === null || hasEarlierAttempts(step)) {
+    return formatCounted(count, RUN);
+  }
   const sessions = sessionCount(step);
   return sessions > 1 ? formatSessions(sessions) : formatCounted(count, ROUND);
 }
@@ -245,71 +261,95 @@ export function stepState(
   return round === "" ? statusLook(step.status).label : round;
 }
 
-function stepRunNote(
-  { step, stepRun }: Placed,
-  { stepRuns, scripts }: Joined,
+function endedNote(
+  { status, exitCode, startedAt, endedAt }: PlayedAttempt,
+  script: StepScriptRunRow | undefined,
 ): string {
-  if (stepRun.status === "running") return statusLook(stepRun.status).label;
+  const exit = exitText(script?.exitCode ?? exitCode);
+  if (status === null) {
+    return exit ?? messageText("FLOW_STEP.END_NOT_KEPT");
+  }
+  const ran = script ?? { startedAt, endedAt };
+  const end = exit ?? statusLook(status).label;
+  return status === "failed" && exit !== null && ran.endedAt !== null
+    ? `${end} · ${durationText(ran.startedAt, ran.endedAt)}`
+    : end;
+}
+
+function stepRunNote({ step, played }: Placed, joined: Joined): string {
+  const { stepRun, status, attempt } = played;
+  if (status === "running") return statusLook(status).label;
   if (step.session === null) {
-    const script = scripts.get(stepRun.seq);
-    const exit = exitText(script) ?? statusLook(stepRun.status).label;
-    return stepRun.status === "failed" &&
-      script !== undefined &&
-      script.endedAt !== null
-      ? `${exit} · ${durationText(script.startedAt, script.endedAt)}`
-      : exit;
+    return endedNote(played, scriptRunAt(joined, played));
+  }
+  if (attempt !== null || hasEarlierAttempts(step)) {
+    return stepRun.answer !== null && attempt === null
+      ? stepRun.answer
+      : endedNote(played, undefined);
   }
   if (sessionCount(step) > 1 || stepRun.item !== null) {
-    return stepRun.answer ?? statusLook(stepRun.status).label;
+    return stepRun.answer ?? statusLook(status).label;
   }
-  const before = stepRuns.findLast((other) => other.seq < stepRun.seq);
-  if (before === undefined) return statusLook(stepRun.status).label;
+  const before = joined.stepRuns.findLast((other) => other.seq < stepRun.seq);
+  if (before === undefined) return statusLook(status).label;
   const after = `after ${stepLabel(before.stepId, before)}`;
   return before.answer === null ? after : `${after} asked for ${before.answer}`;
 }
 
-function placeLabel({ step, stepRun, place }: Placed): string {
-  if (stepRun.item !== null) return stepLabel(step.id, stepRun);
-  return `${step.session === null ? "Run" : "Round"} ${formatCount(place + 1)}`;
+function placeLabel({ step, played }: Placed): string {
+  const { stepRun, number } = played;
+  const run = `run ${formatCount(number)}`;
+  if (stepRun.item !== null) {
+    const label = stepLabel(step.id, stepRun);
+    return stepRun.attempts.length > 1 ? `${label} · ${run}` : label;
+  }
+  return step.session === null || hasEarlierAttempts(step)
+    ? capitalized(run)
+    : `Round ${formatCount(number)}`;
 }
 
 function stepRunLabel(placed: Placed): string {
-  const { step, stepRun } = placed;
+  const { step, played } = placed;
   if (
-    stepRun.item === null &&
+    played.stepRun.item === null &&
     step.session !== null &&
+    !hasEarlierAttempts(step) &&
     sessionCount(step) > 1
   ) {
-    return stepLabel(step.id, stepRun);
+    return stepLabel(step.id, played.stepRun);
   }
   return placeLabel(placed);
 }
 
-function listsRuns(step: StepWithRuns): boolean {
-  return (
-    variantsOf(step) === null &&
-    (step.stepRuns.length > 1 ||
-      step.stepRuns.some((stepRun) => stepRun.item !== null))
-  );
-}
-
 function stepRunLines(step: StepWithRuns, joined: Joined): StepRunLine[] {
-  return step.stepRuns.map((stepRun, place) => {
-    const sub = joined.subFlows.get(stepRun.seq) ?? null;
-    const waiting = waitingSubFlowOf([{ ...stepRun, sub }]);
+  return playedAttempts(step).map((played) => {
+    const { stepRun, attempt, status } = played;
+    const sub =
+      attempt === null ? (joined.subFlows.get(stepRun.seq) ?? null) : null;
+    const waiting =
+      status === null ? null : waitingSubFlowOf([{ status, sub }]);
     return {
+      key: `${formatCount(stepRun.seq)}/${attempt === null ? "last" : String(attempt)}`,
       seq: stepRun.seq,
-      label: stepRunLabel({ step, stepRun, place }),
-      pick: placeLabel({ step, stepRun, place }),
-      note:
-        waiting?.look.label ?? stepRunNote({ step, stepRun, place }, joined),
-      status: stepRun.status,
-      look: stepLook({ ...stepRun, sub }),
-      target: stepRun.target,
-      live: stepRun.status === "running" && waiting === null,
-      at: stepRun.endedAt ?? stepRun.startedAt,
+      attempt,
+      label: stepRunLabel({ step, played }),
+      pick: placeLabel({ step, played }),
+      note: waiting?.look.label ?? stepRunNote({ step, played }, joined),
+      status,
+      look: status === null ? statusLook(null) : stepLook({ status, sub }),
+      target: played.target,
+      live: status === "running" && waiting === null,
+      at: played.endedAt ?? played.startedAt,
     };
   });
+}
+
+function listsRuns(step: StepWithRuns, stepRuns: readonly StepRunLine[]) {
+  return (
+    variantsOf(step) === null &&
+    (stepRuns.length > 1 ||
+      step.stepRuns.some((stepRun) => stepRun.item !== null))
+  );
 }
 
 export function stepLines({
@@ -325,7 +365,7 @@ export function stepLines({
     stepRuns: run.steps
       .flatMap((step) => step.stepRuns)
       .toSorted((one, other) => one.seq - other.seq),
-    scripts: new Map(scripts.map((script) => [script.seq, script])),
+    scripts,
     subFlows: new Map(
       runSteps.flatMap(({ seq, sub }) => (sub === null ? [] : [[seq, sub]])),
     ),
@@ -341,6 +381,7 @@ export function stepLines({
           })),
         );
     const live = step.status === "running" && waiting === null;
+    const stepRuns = stepRunLines(step, joined);
     return {
       index,
       id: step.id,
@@ -353,7 +394,10 @@ export function stepLines({
         step.session === null
           ? live || last === undefined
             ? null
-            : exitText(joined.scripts.get(last.seq))
+            : exitText(
+                scriptRunAt(joined, { stepRun: last, attempt: null })
+                  ?.exitCode ?? null,
+              )
           : sessionNote(run.steps, index),
       pill: pillOf(step),
       live,
@@ -363,12 +407,25 @@ export function stepLines({
           : live
             ? last.startedAt
             : (last.endedAt ?? last.startedAt),
-      stepRuns: stepRunLines(step, joined),
-      listsRuns: listsRuns(step),
+      stepRuns,
+      listsRuns: listsRuns(step, stepRuns),
       variants: variantLines(step, joined.subFlows),
       keepFailure: keepFailureOf(step),
     };
   });
+}
+
+function latestAttempts(run: StepsOfRun): StepsOfRun {
+  return {
+    ...run,
+    steps: run.steps.map((step) => ({
+      ...step,
+      stepRuns: step.stepRuns.map((stepRun) => ({
+        ...stepRun,
+        attempts: stepRun.attempts.slice(-1),
+      })),
+    })),
+  };
 }
 
 export function stepRunsAt({
@@ -384,7 +441,9 @@ export function stepRunsAt({
     step.stepRuns.some((stepRun) => stepRun.seq === seq),
   );
   const step = run.steps[index];
-  const line = stepLines({ run, scripts, runSteps: [] })[index];
+  const line = stepLines({ run: latestAttempts(run), scripts, runSteps: [] })[
+    index
+  ];
   const viewed = step?.stepRuns.find((stepRun) => stepRun.seq === seq);
   const shown = line?.stepRuns.find((stepRun) => stepRun.seq === seq);
   if (
@@ -401,6 +460,7 @@ export function stepRunsAt({
     stepId: step.id,
     kind: line.kind,
     title: round === "" ? shown.label : withRound(step.id, round),
+    shown: shown.key,
     stepRuns: line.stepRuns,
   };
 }

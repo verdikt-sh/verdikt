@@ -12,7 +12,14 @@ const STEP = ".verdikt/runs/ship-1/pick";
 const PLAN = `${STEP}/careful/plan.md`;
 const VARIANT: Pick<
   ChoiceVariant,
-  "kind" | "agent" | "durationMs" | "score" | "why" | "flow" | "stepCount"
+  | "kind"
+  | "agent"
+  | "durationMs"
+  | "score"
+  | "why"
+  | "flow"
+  | "stepCount"
+  | "ruledOut"
 > = {
   kind: "skill",
   agent: "claude",
@@ -21,6 +28,7 @@ const VARIANT: Pick<
   durationMs: null,
   score: null,
   why: [],
+  ruledOut: null,
 };
 
 const variants = vi.hoisted(() => {

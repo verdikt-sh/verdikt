@@ -7,6 +7,7 @@ import {
   toRunAgainView,
   toRunFlowAgainCommand,
   toResumeRunCommand,
+  toContinueStepCommand,
   toSkipStepCommand,
   toStopRunCommand,
   toLeaveLaneOutCommand,
@@ -109,6 +110,9 @@ export const flowRouter = {
   ),
   rejectStep: os.flow.rejectStep.handler(async ({ context, input }) =>
     toStepHandled(await context.commandBus.execute(toRejectStepCommand(input))),
+  ),
+  continueStep: os.flow.continueStep.handler(async ({ context, input }) =>
+    toStepRerun(await context.commandBus.execute(toContinueStepCommand(input))),
   ),
   skipStep: os.flow.skipStep.handler(async ({ context, input }) =>
     toStepRerun(await context.commandBus.execute(toSkipStepCommand(input))),

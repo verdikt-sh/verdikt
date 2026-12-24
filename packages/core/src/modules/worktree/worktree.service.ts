@@ -238,6 +238,10 @@ export class WorktreeService implements OnApplicationBootstrap {
     return this.makings.forTasks(taskIds);
   }
 
+  public cutBeforeMaking(taskId: string): void {
+    this.makings.cutBeforeMaking(taskId);
+  }
+
   public whenMade(taskId: string, signal: AbortSignal): Promise<void> {
     return this.makings.whenMade(taskId, signal);
   }

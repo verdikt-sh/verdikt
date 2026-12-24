@@ -18,20 +18,44 @@ export type RestartPlan = {
   confirm: string;
 };
 
-function isOver(status: RunStatus): boolean {
+export function isOver(status: RunStatus): boolean {
   return statusLook(status).over;
 }
 
+export function isStepCut(flow: FlowRun): boolean {
+  return (
+    flow.status === "interrupted" &&
+    flow.steps[flow.stepIndex]?.status === "interrupted"
+  );
+}
+
+function isInterruptedHere(flow: FlowRun): boolean {
+  return isStepCut(flow) && flow.skipTo !== null;
+}
+
 export function retryOffered(flow: FlowRun): boolean {
-  return flow.stop?.kind === "failed" || flow.status === "interrupted";
+  return flow.stop?.kind === "failed" || isInterruptedHere(flow);
 }
 
 export function skipOffered(flow: FlowRun): boolean {
   return retryOffered(flow) || flow.stop?.kind === "needs";
 }
 
+export function retriedWithOthers(flow: FlowRun): boolean {
+  return (
+    flow.status === "interrupted" &&
+    flow.skipTo === null &&
+    flow.reruns.length > 0
+  );
+}
+
 export function pauseOffered(flow: FlowRun): boolean {
-  return !isOver(flow.status) && !flow.paused && !skipOffered(flow);
+  return (
+    !isOver(flow.status) &&
+    flow.status !== "interrupted" &&
+    !flow.paused &&
+    !skipOffered(flow)
+  );
 }
 
 export function resumeOffered(flow: FlowRun): boolean {

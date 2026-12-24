@@ -178,6 +178,7 @@ describe("FlowScriptStepService, through FlowService", () => {
       runId,
       seq: 1,
       round: 0,
+      attempt: 0,
       taskId: TASK_ID,
       flow: "checked",
       script: {

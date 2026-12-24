@@ -157,7 +157,7 @@ describe("ArchiveService", () => {
   it("cancels the unfinished flow run of the task it archives, before its sessions turn off", async () => {
     await boot();
     await readyTask();
-    await seedFlowRun(bed.module, { runId: RUN_ID, taskId: TASK });
+    await seedFlowRun(bed.module, { runId: RUN_ID, taskId: TASK, steps: 0 });
     const flows = bed.module.get(FlowService);
     const turnedOff = vi.spyOn(bed.module.get(TaskService), "archive");
     const stopped = vi.spyOn(flows, "stopRunsOf");

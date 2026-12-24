@@ -205,6 +205,9 @@ describe("the flow routes", () => {
       missing: [],
       answer: null,
       parent: null,
+      continues: false,
+      skipTo: [],
+      reruns: [],
     });
     const ended = await client.flow.next({ sessionId: SESSION, fromStep: 0 });
     expect(ended).toEqual(
@@ -263,6 +266,7 @@ describe("the flow routes", () => {
               stepId: "research",
               round: 0,
               looped: false,
+              earlierSessionIds: [],
               kept: false,
               status: "success",
               target: { kind: "session", sessionId: SESSION },
@@ -283,6 +287,7 @@ describe("the flow routes", () => {
               stepId: "implement",
               round: 0,
               looped: false,
+              earlierSessionIds: [],
               kept: false,
               status: "running",
               target: { kind: "session", sessionId: nextId },
@@ -324,6 +329,19 @@ describe("the flow routes", () => {
               stepId: "research",
               round: 0,
               looped: false,
+              earlierSessionIds: [],
+              attempts: [
+                {
+                  attempt: 0,
+                  status: "success",
+                  sessionId: SESSION,
+                  exitCode: null,
+                  signal: null,
+                  failure: null,
+                  startedAt: expect.any(String),
+                  endedAt: expect.any(String),
+                },
+              ],
               kept: false,
               status: "success",
               target: { kind: "session", sessionId: SESSION },
@@ -560,6 +578,7 @@ describe("the flow routes", () => {
           stepId: "implement",
           round: 0,
           looped: false,
+          earlierSessionIds: [],
           status: "running",
           target: { kind: "session", sessionId: expect.any(String) },
           item: null,
@@ -582,6 +601,7 @@ describe("the flow routes", () => {
     });
     expect(read?.run.parent).toEqual({
       runId,
+      seq: 1,
       flowName: "release",
       stepId: "final",
       stepIndex: 1,
@@ -678,7 +698,12 @@ describe("the flow routes", () => {
     await expect(client.flow.resumeRun({ runId })).resolves.toEqual({
       target: { kind: "session", sessionId: SESSION },
     });
-    await expect(client.flow.skipStep({ runId, seq: 0 })).resolves.toEqual({
+    await expect(
+      client.flow.skipStep({ runId, seq: 0, to: null }),
+    ).resolves.toEqual({
+      target: null,
+    });
+    await expect(client.flow.continueStep({ runId, seq: 0 })).resolves.toEqual({
       target: null,
     });
     await expect(

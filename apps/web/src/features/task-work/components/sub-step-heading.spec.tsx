@@ -9,6 +9,7 @@ import {
 
 const PARENT = {
   runId: "run-parent",
+  seq: 3,
   flowName: "ship-compare",
   stepId: "final",
   stepIndex: 3,
@@ -53,6 +54,9 @@ function finalRun(parent: FlowRun["parent"]): FlowRun {
     stepIndex: 2,
     round: 0,
     missing: [],
+    continues: false,
+    skipTo: [],
+    reruns: [],
     stop: null,
     suspension: null,
     answer: null,

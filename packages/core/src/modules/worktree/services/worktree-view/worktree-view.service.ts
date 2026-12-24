@@ -28,6 +28,10 @@ export const NEVER_STARTED: WorktreeView = {
   branch: null,
   failure: "never-made",
 };
+export const CUT_BEFORE_MAKING: WorktreeView = {
+  ...NEVER_STARTED,
+  failure: "interrupted",
+};
 export const LEFT_WITHOUT_CHECKOUT: WorktreeView = {
   ...NEVER_STARTED,
   kind: "checkout",

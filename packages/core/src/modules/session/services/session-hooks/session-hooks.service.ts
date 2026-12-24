@@ -41,6 +41,7 @@ import {
 import { hookEventsOf } from "@repo/core/modules/session/mappers/session-hook-events.mapper";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
+import { SessionLastReplyService } from "@repo/core/modules/session/services/session-last-reply/session-last-reply.service";
 import { SessionReplyFinishService } from "@repo/core/modules/session/services/session-reply-finish/session-reply-finish.service";
 import { SessionStatusReportService } from "@repo/core/modules/session/services/session-status-report/session-status-report.service";
 import { SessionStatusService } from "@repo/core/modules/session/services/session-status/session-status.service";
@@ -122,6 +123,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     private readonly clock: ClockService,
     private readonly reports: SessionStatusReportService,
     private readonly finishes: SessionReplyFinishService,
+    private readonly lastReplies: SessionLastReplyService,
     private readonly asks: SessionAskDomainService,
     private readonly skillCalls: SkillCallDomainService,
     private readonly sentences: FrictionSentenceDomainService,
@@ -194,6 +196,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     this.sessionOfToken.delete(start.token);
     this.starts.delete(sessionId);
     this.finishes.forget(sessionId);
+    this.lastReplies.close(sessionId);
     this.usage.forget(sessionId);
   }
 
@@ -301,6 +304,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
       const startsWork = this.status.startsWork({ event: report.event, facts });
       if (startsWork) {
         this.reports.forget(sessionId);
+        this.lastReplies.forget(sessionId);
       }
       if (report.event !== SUBAGENT_STOP) {
         this.finishes.heard(sessionId, { n: report.n, startsWork });
@@ -382,6 +386,15 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     }
     if (report.event === "Stop") {
       this.conversations.replied(queued.sessionId);
+      if (
+        facts.conversationFile !== null &&
+        facts.lastAssistantMessage !== null
+      ) {
+        this.lastReplies.ended(queued.sessionId, {
+          file: facts.conversationFile,
+          text: facts.lastAssistantMessage.trim(),
+        });
+      }
     }
     const source = { ...start, sessionId: queued.sessionId };
     for (const event of hookEventsOf(report.event, { source, facts })) {

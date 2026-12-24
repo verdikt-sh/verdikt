@@ -131,7 +131,10 @@ export class FlowStepHandoverService {
       return true;
     }
     this.waits.over(sessionId);
-    await this.scriptSteps.ended(outcome.end);
+    await this.scriptSteps.ended({
+      ...outcome.end,
+      stopped: reply.waited && outcome.end.status !== "success",
+    });
     return true;
   }
 

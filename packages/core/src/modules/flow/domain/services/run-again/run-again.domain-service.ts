@@ -2,10 +2,8 @@ import { Injectable } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { RunPathVO } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
-import type {
-  KeptItem,
-  StepRunEntity,
-} from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
+import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
+import type { KeptItem } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.types";
 import type {
   FlowSnapshot,
   ItemValue,

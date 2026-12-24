@@ -20,6 +20,8 @@ import {
   type ScriptActions,
   useScriptActions,
 } from "~/features/task-work/hooks/use-script-actions";
+import { isLongLaunch } from "~/features/task-work/lib/long-launch";
+import { useNow } from "~/hooks/use-now";
 import { useRestore } from "~/hooks/use-restore";
 import { useRetryWorktree } from "~/hooks/use-retry-worktree";
 import { MESSAGES } from "~/lib/messages";
@@ -116,6 +118,7 @@ function ReadyWork({
   const launch = useScriptRun(task.id, LAUNCH);
   const actions = useScriptActions(task.id, LAUNCH);
   const waking = session?.waking ?? null;
+  const now = useNow();
   if (launch.data === undefined) {
     return launch.isError || waking === null ? (
       <ScriptNotLoaded failed={launch.isError} />
@@ -124,7 +127,11 @@ function ReadyWork({
     );
   }
   const run: ScriptRun = launch.data;
-  if (run.state.status === "running" && waking !== null) {
+  if (
+    run.state.status === "running" &&
+    waking !== null &&
+    !isLongLaunch(run, now)
+  ) {
     return waking;
   }
   switch (run.state.status) {
@@ -148,6 +155,8 @@ function ReadyWork({
           <LaunchBar
             run={run}
             onRunAgain={actions.runAgain}
+            onStop={actions.stop}
+            stopping={actions.stopping}
             newConversation={session?.newConversation}
           />
         </section>
@@ -169,7 +178,12 @@ export function OffWork({ task }: { task: Task }) {
     <section aria-label="Task" className="flex min-h-0 flex-1 flex-col">
       <OffScript run={run} readAt={teardown.dataUpdatedAt} actions={actions} />
       {run.state.status === "failed" && (
-        <LaunchBar run={run} onRunAgain={actions.runAgain} />
+        <LaunchBar
+          run={run}
+          onRunAgain={actions.runAgain}
+          onStop={actions.stop}
+          stopping={actions.stopping}
+        />
       )}
       <OffBar />
     </section>

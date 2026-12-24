@@ -12,10 +12,8 @@ import type {
   ScriptEndStatus,
   StepFailInput,
 } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
-import type {
-  StepOutputs,
-  StepRunEntity,
-} from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
+import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
+import type { StepOutputs } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.types";
 import type {
   StepStart,
   StepTarget,
@@ -25,22 +23,20 @@ import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.
 import type { WorkflowResume } from "@repo/core/modules/flow/domain/flow/workflow-step.types";
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
+import { FlowLeftSkillService } from "@repo/core/modules/flow/services/flow-left-skill/flow-left-skill.service";
 import { FlowMergeStepService } from "@repo/core/modules/flow/services/flow-merge-step/flow-merge-step.service";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
+import { FlowStepEnvironmentService } from "@repo/core/modules/flow/services/flow-step-environment/flow-step-environment.service";
+import { FlowStepTurnOffService } from "@repo/core/modules/flow/services/flow-step-turn-off/flow-step-turn-off.service";
 import { FlowWorkflowStepService } from "@repo/core/modules/flow/services/flow-workflow-step/flow-workflow-step.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { SessionConversationNotFoundException } from "@repo/core/modules/session/domain/session/session.exceptions";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import {
-  type SkillLeaving,
-  SkillService,
-} from "@repo/core/modules/skill/skill.service";
-import {
   type LanePlace,
   WorktreeService,
 } from "@repo/core/modules/worktree/worktree.service";
-import { absoluteVariantDirOf } from "@repo/sdk/variant-path";
 
 export interface HandOverInput {
   run: FlowRunAggregate;
@@ -54,6 +50,7 @@ export interface ScriptStepEndInput {
   status: ScriptEndStatus;
   outputs: StepOutputs;
   failure?: string | null;
+  stopped?: boolean;
 }
 
 interface SessionOpenInput {
@@ -76,14 +73,13 @@ export interface OpenInput {
 
 const SESSION_NOT_CREATED = "The session of this step could not be created.";
 
-const LEFT_SKILL: Record<SkillLeaving, (skill: string) => string> = {
-  plugin: (skill) =>
-    `This step calls /${skill}, a skill of the organisation plugin this device does not have now. Connect to the organisation, then retry the step.`,
-  skill: (skill) =>
-    `This step calls /${skill}, which the organisation plugin no longer has. Put the skill back in the plugin, then retry the step.`,
-};
+const SESSION_NOT_CONTINUED =
+  "The conversation of this step could not be resumed.";
 
 const WORKFLOW_NOT_APPROVED = "The workflow of this step is not approved.";
+
+const CONTINUE_PROMPT =
+  "Verdikt stopped you in the middle of this step. Continue where you left off.";
 
 @Injectable()
 export class FlowScriptStepService {
@@ -99,7 +95,9 @@ export class FlowScriptStepService {
     private readonly mergeSteps: FlowMergeStepService,
     private readonly clock: ClockService,
     private readonly workflowSteps: FlowWorkflowStepService,
-    private readonly skills: SkillService,
+    private readonly leftSkills: FlowLeftSkillService,
+    private readonly environments: FlowStepEnvironmentService,
+    private readonly turnOffs: FlowStepTurnOffService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -141,9 +139,15 @@ export class FlowScriptStepService {
     status,
     outputs,
     failure = null,
+    stopped = false,
   }: ScriptStepEndInput): Promise<void> {
     const run = await this.runs.getById(runId);
     if (run === null) {
+      return;
+    }
+    if (stopped && (await this.turnOffs.interrupts(run, seq))) {
+      await this.runs.save(run);
+      this.notice.runChanged(run);
       return;
     }
     const at = this.clock.now();
@@ -279,6 +283,36 @@ export class FlowScriptStepService {
     });
   }
 
+  public async continued(
+    run: FlowRunAggregate,
+    steps: readonly StepRunEntity[],
+  ): Promise<void> {
+    for (const { seq, sessionId, workflowRun } of steps) {
+      try {
+        const start =
+          workflowRun === null
+            ? null
+            : await this.stepStartOf(run, { seq, resume: workflowRun });
+        if (sessionId !== null) {
+          await this.sessions.continueStep(
+            sessionId,
+            start?.prompt ?? CONTINUE_PROMPT,
+          );
+        }
+      } catch (error) {
+        this.logger.error("the session of a flow step could not go on", {
+          runId: run.id,
+          seq,
+          err: error,
+        });
+        const at = this.clock.now();
+        if (run.stepFailed({ seq, reason: SESSION_NOT_CONTINUED, at })) {
+          await this.runs.save(run);
+        }
+      }
+    }
+  }
+
   public async resumed(
     run: FlowRunAggregate,
     { from, next }: Omit<OpenInput, "at">,
@@ -387,7 +421,7 @@ export class FlowScriptStepService {
     const reason =
       lane === null && run.isLaneAt(seq)
         ? LANE_GONE
-        : await this.leftSkillAt(run, seq);
+        : await this.leftSkills.leftAt(run, seq);
     if (reason !== null) {
       await this.startFailed(run, { seq, reason, at: this.clock.now() });
       return;
@@ -407,7 +441,7 @@ export class FlowScriptStepService {
     }
     const step = {
       ...start,
-      environment: await this.contractOf(run, { seq, lane }),
+      environment: await this.environments.of(run, { seq, lane }),
     };
     const laneId = lane?.laneId ?? null;
     if (from !== null) {
@@ -436,22 +470,6 @@ export class FlowScriptStepService {
     );
   }
 
-  private async leftSkillAt(
-    run: FlowRunAggregate,
-    seq: number,
-  ): Promise<string | null> {
-    const step = run.path().snapshotStep(seq);
-    if (step?.kind !== "skill") {
-      return null;
-    }
-    const item = run.stepAt(seq)?.item?.value ?? null;
-    const { skill } = this.overrides.applied(step, item);
-    const place = await this.worktrees.placeOf(run.taskId);
-    const leaving =
-      place === null ? null : await this.skills.leavingOf(skill, place);
-    return leaving === null ? null : LEFT_SKILL[leaving](skill);
-  }
-
   private async laneAt(
     run: FlowRunAggregate,
     seq: number,
@@ -460,29 +478,6 @@ export class FlowScriptStepService {
       return null;
     }
     return this.worktrees.laneAt({ taskId: run.taskId, runId: run.id, seq });
-  }
-
-  private async contractOf(
-    run: FlowRunAggregate,
-    { seq, lane }: { seq: number; lane: LanePlace | null },
-  ): Promise<Record<string, string>> {
-    const variant = run.variantOf(seq);
-    const worktree =
-      variant === null
-        ? null
-        : (lane?.path ??
-          (await this.worktrees.placeOf(run.taskId))?.path ??
-          null);
-    return {
-      ...(run.key === null ? {} : { VERDIKT_RUN: run.key }),
-      VERDIKT_STEP: run.path().snapshotStep(seq)?.id ?? "",
-      VERDIKT_VARIANT: variant?.label ?? "",
-      ...(variant === null || worktree === null
-        ? {}
-        : {
-            VERDIKT_ARTIFACTS_DIR: absoluteVariantDirOf(worktree, variant),
-          }),
-    };
   }
 
   private async suspendedAgain(

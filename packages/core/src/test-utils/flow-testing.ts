@@ -15,6 +15,11 @@ import { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hoo
 import { HOOK_RECEIVER_PORT } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import { FakeWorkflowRunAdapter } from "@repo/core/modules/session/adapters/workflow-run/fake-workflow-run.adapter";
 import { WORKFLOW_RUN_PORT } from "@repo/core/modules/session/adapters/workflow-run/workflow-run.port";
+import {
+  SESSION_REPOSITORY,
+  type SessionRepositoryPort,
+} from "@repo/core/modules/session/database/session/session.repository.port";
+import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 import { CLAUDE_PLUGINS_PORT } from "@repo/core/modules/skill/adapters/claude-plugins/claude-plugins.port";
 import { InMemoryClaudePluginsAdapter } from "@repo/core/modules/skill/adapters/claude-plugins/in-memory-claude-plugins.adapter";
 import { InMemorySkillDiskAdapter } from "@repo/core/modules/skill/adapters/skill-disk/in-memory-skill-disk.adapter";
@@ -175,4 +180,28 @@ export async function putOnBranch(
     return ready;
   });
   bed.flowDisk.putScripts(place.path, scripts);
+}
+
+export function storedSession(
+  bed: FlowBed,
+  sessionId: string,
+): Promise<SessionAggregate | null> {
+  return bed.module
+    .get<symbol, SessionRepositoryPort>(SESSION_REPOSITORY)
+    .getById(sessionId);
+}
+
+export async function conversationBegun(
+  bed: FlowBed,
+  sessionId: string,
+): Promise<void> {
+  const file = `/home/.claude/projects/${sessionId}.jsonl`;
+  bed.module
+    .get<symbol, InMemoryConversationStoreAdapter>(CONVERSATION_STORE_PORT)
+    .write(file, "{}\n");
+  const session = await storedSession(bed, sessionId);
+  session?.locate(file, new Date());
+  await bed.module
+    .get<symbol, SessionRepositoryPort>(SESSION_REPOSITORY)
+    .save(session ?? []);
 }

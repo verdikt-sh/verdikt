@@ -279,7 +279,7 @@ A step that declares outputs refuses any other key; one that declares none takes
 
 A step whose session or script ends without a required output does not finish: its flow waits, and the task shows `pr_url missing` above the conversation or the log, instead of Next step. **Rerun the step** plays it again, a new session for a skill step or its script again, as the same step and round; **Enter the value** records the output by hand, and the next step starts once nothing is missing.
 
-Exit code 0 starts the next step, unless a required output is missing. Any other ending fails the step and stops the flow, which waits for you (see [When a step fails](#when-a-step-fails)): an exit code, a signal, its time limit, a script changed or not trusted, a task whose worktree could not be created, or the task turning off. A script Verdikt quit while it ran reads Interrupted once Verdikt starts again. The flow strip opens the step's page while it runs: a read-only log, streamed line by line, and how the step ended; a script that exits 127 also shows the command it could not find, when its shell named it, and the `PATH` it ran with.
+Exit code 0 starts the next step, unless a required output is missing. Any other ending fails the step and stops the flow, which waits for you (see [When a step fails](#when-a-step-fails)): an exit code, a signal, its time limit, a script changed or not trusted, a task whose worktree could not be created, or the task turning off, which only interrupts a variant a `choose:` step reads. A script Verdikt quit while it ran reads Interrupted once Verdikt starts again. The flow strip opens the step's page while it runs: a read-only log, streamed line by line, and how the step ended; a script that exits 127 also shows the command it could not find, when its shell named it, and the `PATH` it ran with.
 
 #### Outputs on the task
 
@@ -407,12 +407,14 @@ Each next skill step starts a new session of the task, with its own model and ef
 
 ## When a step fails
 
-A step that fails stops the flow: the step shows in red with its log and, in the task view, the reason it could not go on, and the task shows `Step 2 failed` with **Retry** and **Skip**. Nothing goes on by itself: no step is retried, and there is no way to carry on past a failure without saying so. A notification says a step failed, and another that a run finished or failed: **A flow fails or finishes**, in the notification settings, turns both off. The one of a failed step leaves the system once the run goes on, with **Retry** or **Skip**, or ends; if the step fails again, a new one shows. **Stop** clears what the steps of the run told, and leaves the notifications of its sessions that are still open. Turning the task off, or archiving it, clears those of its steps and of its sessions, and a task that is off tells nothing.
+A step that fails stops the flow: the step shows in red with its log and, in the task view, the reason it could not go on, and the task shows `Step 2 failed` with **Retry** and **Skip**. A variant is the exception: one that fails [leaves the choice](#each-variant-from-the-same-start), and the others go on. Nothing goes on by itself: no step is retried, and there is no way to carry on past a failure without saying so. A notification says a step failed, and another that a run finished or failed: **A flow fails or finishes**, in the notification settings, turns both off. The one of a failed step leaves the system once the run goes on, with **Retry** or **Skip**, or ends; if the step fails again, a new one shows. **Stop** clears what the steps of the run told, and leaves the notifications of its sessions that are still open. Turning the task off, or archiving it, clears those of its steps and of its sessions, and a task that is off tells nothing.
 
-- **Retry** plays the step again, as the same step run and round. A script gets the same `VERDIKT_STEP_RUN_ID`, so it can tell it already ran and avoid acting twice.
-- **Skip** ends the step as skipped, with no outputs, and goes on to the step below it in the file; skipping the last step ends the run. A later step that reads an output of a skipped step does not start: the task shows `Step 4 needs the outputs of open-pr, which did not run`, with **Skip**.
+- **Retry** plays the step again, as the same step run and round. A script gets the same `VERDIKT_STEP_RUN_ID`, so it can tell it already ran and avoid acting twice. The earlier attempts stay on the step, each with its log or its conversation, its exit code and its dates: the arrow beside the step's name and the step's panel in the graph list them as runs. Retry, like an answer, an approval or a variant kept, turns on a task that is off.
+- **Skip** ends the step as skipped, with no outputs, and goes on where its `next:` leads. When that depends on the step's answer, Verdikt asks: `Skip step 3. Where does the flow go next?`, with a button for each step `next:` names. A step with no `next:` goes on to the step below it in the file, and skipping the last step ends the run. On a paused run, Skip passes the step and the run stays paused until **Resume**. A later step that reads an output of a skipped step does not start: the task shows `Step 4 needs the outputs of open-pr, which did not run`, with **Skip**.
 
-A step found running when Verdikt starts, with no process left behind it, reads `Step 2 was interrupted`, with **Retry** and **Skip**. Verdikt never starts a script again by itself; for a script step the banner adds `This step may already have acted.`
+A step found running when Verdikt starts, with no process left behind it, reads `Step 2 was interrupted`, with **Retry** and **Skip**. A step an agent plays offers **Continue** first: the same conversation goes on where it was cut, while **Retry** starts from scratch in a new one. A step that runs with Codex has no **Continue**. Verdikt never starts a script again by itself; for a script step the banner adds `This step may already have acted.`, and the step's page keeps the log the script had written.
+
+Quitting Verdikt, or closing its window, while an agent works or a script runs, a step's or `launch.sh`, asks first and lists them.
 
 ## Taking a run in hand
 
@@ -522,7 +524,7 @@ steps:
 
 Who answers depends on the keys:
 
-- `ask:` alone: you pick, from a card that lists the variants, each with the time its last start took.
+- `ask:` alone: you pick, from a card that lists the variants, each with the time its last start took. A variant that failed or was skipped is on the card too, `failed, set aside` or `skipped, set aside`, and cannot be picked.
 - `ask:` and `suggest:`: the judge's ranking orders the card, its first variant is preselected, and you confirm or pick another.
 - `answer:` alone: the judge picks and the run goes on without asking anyone. `answer:` takes no `ask:`, `suggest:` or `notify:`.
 
@@ -535,7 +537,8 @@ The variant kept gives its outputs to the step run, with its label as `outcome`:
 A `foreach:` step that a `choose:` step reads plays every variant from the same start, and only the kept one reaches the steps after the choice:
 
 - Before the first variant, Verdikt snapshots the worktree, tracked files and new ones alike, minus what git ignores, into a ref of its own, `refs/verdikt/runs/<task>/<run>/<step>/start`. Your branch, `HEAD` and the index do not move.
-- After each variant, however it ended, its changes are set aside on a ref beside the start, and the worktree, the task folder and the `state:` paths go back to the start, so the next variant sees none of them.
+- After each variant, however it ended, its changes are set aside on a ref beside the start, and the worktree, the task folder and the `state:` paths go back to the start, so the next variant sees none of them. The task's own documents, such as `task.md`, are not counted in a variant's changed files.
+- A variant that fails leaves the choice and the others go on; the step fails only when no variant succeeded. A sub-flow played as a variant fails as soon as one of its steps does. **Skip** on a variant passes that variant alone.
 - **Keep** merges the kept variant into the worktree as it is, against the start, and brings back its task documents and `state:` paths. If the merge conflicts, the choose step fails and nothing is written; **Retry** tries the Keep again.
 
 Each step a flow plays gets `VERDIKT_RUN` (the run, `r1` for the task's first flow run, `r2` for the next, whatever the flow), `VERDIKT_STEP` (the step id) and `VERDIKT_VARIANT` (the variant's label, empty outside a variant). A variant also gets `VERDIKT_ARTIFACTS_DIR`, the absolute path of its own folder, `.verdikt/runs/<run>/<step>/<slug>` in the worktree, where it writes what a judge should read: a summary, a benchmark, a screenshot. Git ignores `.verdikt/runs/`. The `<slug>` is the label folded to lowercase letters, digits, `.`, `_` and `-`, so `Très rapide` writes to `tres-rapide`, and a slug over 64 characters is cut short and ends with a fingerprint of the whole; two labels with the same slug, or a label with no letter or digit, fail the step before its first variant. A skill session keeps these values for every later launch, a resume included.
@@ -579,7 +582,7 @@ steps:
     tokens: 400000
 ```
 
-When a variant reaches its budget, it is stopped: its session is turned off, or its script ended. It ends without its required outputs, is set aside like the others, and the run goes on with the next variant. The run records a `budget-reached` event, and a notification, **Budget reached · careful**, opens the variant (behind **A session needs you** too). The budget is a limit, never a measure: Verdikt shows what you set, `30 min, 400k tokens`, and never what a variant spent.
+When a variant reaches its budget, it is stopped: its session is turned off, or its script ended. It ends without its required outputs, is set aside like the others, and the run goes on with the next variant. A notification, **Budget reached · careful**, opens the variant (behind **A session needs you** too). The budget is a limit, never a measure: Verdikt shows what you set, `30 min, 400k tokens`, and never what a variant spent.
 
 ### Launch and follow the variants
 

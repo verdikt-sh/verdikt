@@ -24,9 +24,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
+import { AttemptsRow } from "~/features/task-work/components/attempts-row";
 import { HeldStepBanner } from "~/features/task-work/components/held-step-banner";
 import { LaneBar } from "~/features/task-work/components/lane-bar";
 import { RoundsMenu } from "~/features/task-work/components/rounds-menu";
+import { RuledOutSubFlowBanner } from "~/features/task-work/components/ruled-out-sub-flow-banner";
 import {
   RunAgainDialogs,
   RunAgainItems,
@@ -58,6 +60,8 @@ import { formatCount } from "~/lib/format";
 import { notifyFailure } from "~/lib/notify";
 import {
   againOffered,
+  isOver,
+  isStepCut,
   pauseOffered,
   playedSteps,
   restartOffered,
@@ -66,6 +70,7 @@ import {
   stepName,
   stopOffered,
 } from "~/lib/run-control";
+import { isEarlierSession } from "~/lib/step-attempts";
 import { stepLink } from "~/lib/step-link";
 import { stepLines, stepState } from "~/lib/step-runs";
 import { graphLink } from "~/lib/task-view-search";
@@ -75,6 +80,7 @@ type FlowStripProps = {
   taskId: string;
   target: StepTarget;
   offersNextStep: boolean;
+  attempt?: number | null;
   phase?: PhaseShown | undefined;
 };
 
@@ -108,13 +114,18 @@ export function FlowStrip({
   taskId,
   target,
   offersNextStep,
+  attempt = null,
   phase,
 }: FlowStripProps) {
   const { run, next } = useFlowRunAt(target);
   const { advancing, advance } = useAdvanceFlow();
   const navigate = useNavigate();
-  useFollowsTheNextStep({ taskId, target, next });
-  const canAdvance = offersNextStep && target.kind === "session";
+  const runs = useTaskRuns([taskId]);
+  const earlier =
+    attempt !== null ||
+    (target.kind === "session" && isEarlierSession(runs, target.sessionId));
+  useFollowsTheNextStep({ taskId, target, next: earlier ? undefined : next });
+  const canAdvance = offersNextStep && !earlier && target.kind === "session";
   const entries = flowEntriesOf({ taskId, flow: run, canAdvance });
   const onNext = (): void => {
     if (run !== null && canAdvance && target.kind === "session") {
@@ -133,12 +144,15 @@ export function FlowStrip({
   const current = run.steps[run.stepIndex];
   return (
     <>
-      <SuspendedStepBanner taskId={taskId} run={run} />
+      {earlier ? null : <SuspendedStepBanner taskId={taskId} run={run} />}
       <section
         aria-label="Flow"
         className="flex h-header-row shrink-0 items-center gap-3 border-b px-4 text-row"
       >
-        <Workflow aria-hidden="true" className="size-4 text-muted-foreground" />
+        <Workflow
+          aria-hidden="true"
+          className="size-4 shrink-0 text-muted-foreground"
+        />
         <span className="flex min-w-48 flex-1 items-baseline gap-2">
           <SubStepHeading run={run} phase={phase} />
           {run.source !== null && (
@@ -170,9 +184,19 @@ export function FlowStrip({
           }}
         />
       </section>
-      <HeldStepBanner taskId={taskId} run={run} />
+      {earlier ? null : <HeldStepBanner taskId={taskId} run={run} />}
+      {earlier || run.parent === null || !isOver(run.status) ? null : (
+        <RuledOutSubFlowBanner taskId={taskId} parent={run.parent} />
+      )}
       <WaitingSubFlowBanner taskId={taskId} runId={run.runId} />
       <LaneBar runId={run.runId} seq={run.seq} />
+      <AttemptsRow
+        taskId={taskId}
+        runId={run.runId}
+        seq={run.seq}
+        attempt={attempt}
+        sessionId={target.kind === "session" ? target.sessionId : null}
+      />
     </>
   );
 }
@@ -370,13 +394,8 @@ function FlowProgress({
   const next = upcomingStepOf(run);
   const position = <StepPosition taskId={taskId} run={run} />;
   const goesOn = run.steps[run.stepIndex]?.transition === "goes-on";
-  if (run.status === "failed" || retryOffered(run)) {
-    return (
-      <>
-        {position}
-        {goesOn ? <GoesOnByItself /> : null}
-      </>
-    );
+  if (run.status === "failed" || isStepCut(run) || retryOffered(run)) {
+    return position;
   }
   if (run.done && run.suspension === null) {
     return <span className="shrink-0 text-muted-foreground">Done</span>;
@@ -389,9 +408,16 @@ function FlowProgress({
       <>
         {position}
         <WithPrompt step={next}>
-          <Button asChild size="sm" variant="outline">
+          <Button
+            asChild
+            size="sm"
+            variant="outline"
+            className="min-w-0 shrink"
+          >
             <NextLink taskId={taskId} target={run.next}>
-              Open step {formatCount(run.upcoming + 1)}: {stepLabel(next)}
+              <span className="truncate">
+                Open step {formatCount(run.upcoming + 1)}: {stepLabel(next)}
+              </span>
             </NextLink>
           </Button>
         </WithPrompt>

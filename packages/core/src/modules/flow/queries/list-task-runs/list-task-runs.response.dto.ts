@@ -49,6 +49,7 @@ export interface SubStepResponseDto {
   looped: boolean;
   status: RunStatus;
   target: StepTargetResponseDto;
+  earlierSessionIds: string[];
   item: TaskRunItemResponseDto | null;
   kept: boolean;
   variants: RunVariantResponseDto[] | null;

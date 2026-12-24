@@ -1,0 +1,195 @@
+import type { FlowRun, SkipTarget, StepTarget } from "@repo/sdk";
+import { useNavigate } from "@tanstack/react-router";
+import { CircleAlert, FastForward, TriangleAlert } from "lucide-react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+
+import { useContinueStep, useSkipStep } from "~/api/flow.mutations";
+import { Banner } from "~/components/ui/banner";
+import { useRerunAction } from "~/features/task-work/hooks/use-rerun-action";
+import { formatCount, formatNames } from "~/lib/format";
+import { messageText } from "~/lib/message-text";
+import { notifyFailure } from "~/lib/notify";
+import { retryOffered } from "~/lib/run-control";
+import { stepLink } from "~/lib/step-link";
+
+function skipLabel({ to, stepIndex, answers }: SkipTarget): string {
+  const place = stepIndex === null ? "End the run" : to;
+  return answers.length === 0 ? place : `${answers.join(", ")} → ${place}`;
+}
+
+function retryText(
+  run: FlowRun,
+): Pick<React.ComponentProps<typeof Banner>, "fit" | "note" | "detail"> {
+  if (run.stop?.kind === "failed") {
+    return {};
+  }
+  const acted =
+    run.steps[run.stepIndex]?.kind === "script"
+      ? messageText("FLOW_STEP.MAY_HAVE_ACTED")
+      : undefined;
+  if (run.reruns.length < 2) {
+    return { detail: acted };
+  }
+  const reruns = messageText("FLOW_STEP.RETRY_RERUNS", {
+    variants: formatNames(run.reruns),
+  });
+  return {
+    fit: "wrap",
+    note: acted === undefined ? reruns : `${acted} ${reruns}`,
+  };
+}
+
+function SkipQuestion({
+  step,
+  targets,
+  busy,
+  onPick,
+  onCancel,
+}: {
+  step: string;
+  targets: readonly SkipTarget[];
+  busy: boolean;
+  onPick: (to: string) => void;
+  onCancel: () => void;
+}) {
+  const question = useRef<HTMLDivElement>(null);
+  const cancel = useEffectEvent(onCancel);
+  useEffect(() => {
+    const node = question.current;
+    node?.querySelector("button")?.focus();
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        cancel();
+      }
+    };
+    node?.addEventListener("keydown", onKeyDown);
+    return () => {
+      node?.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+  return (
+    <div ref={question}>
+      <Banner
+        tone="warning"
+        fit="wrap"
+        role="status"
+        icon={<FastForward aria-hidden="true" />}
+        title={messageText("FLOW_STEP.SKIP_TO", { step })}
+        actions={[
+          ...targets.map((target) => ({
+            label: skipLabel(target),
+            disabled: busy,
+            onClick: () => {
+              onPick(target.to);
+            },
+          })),
+          { label: "Cancel", disabled: busy, onClick: onCancel },
+        ]}
+      />
+    </div>
+  );
+}
+
+export function StoppedStepBanner({
+  taskId,
+  run,
+}: {
+  taskId: string;
+  run: FlowRun;
+}) {
+  const [asked, setAsked] = useState(false);
+  const continueStep = useContinueStep();
+  const rerunAction = useRerunAction(taskId, run);
+  const skip = useSkipStep();
+  const navigate = useNavigate();
+  const goTo = (target: StepTarget | null) => {
+    if (target !== null) {
+      void navigate(stepLink(taskId, target));
+    }
+  };
+  const step = formatCount(run.stepIndex + 1);
+  const targets = run.skipTo ?? [];
+  const skipTo = (to: string | null) => {
+    void skip.mutateAsync({ runId: run.runId, seq: run.seq, to }).then(
+      ({ target }) => {
+        setAsked(false);
+        goTo(target);
+      },
+      (error: unknown) => {
+        notifyFailure(error, "FLOW.STEP_NOT_SKIPPED");
+      },
+    );
+  };
+  const skipAction = {
+    label: "Skip",
+    busy: skip.isPending,
+    onClick: () => {
+      if (targets.length > 1) {
+        setAsked(true);
+        return;
+      }
+      skipTo(null);
+    },
+  };
+  const continueAction = {
+    label: "Continue",
+    busy: continueStep.isPending,
+    onClick: () => {
+      void continueStep.mutateAsync({ runId: run.runId, seq: run.seq }).then(
+        ({ target }) => {
+          goTo(target);
+        },
+        (error: unknown) => {
+          notifyFailure(error, "FLOW.STEP_NOT_CONTINUED");
+        },
+      );
+    },
+  };
+  if (asked) {
+    return (
+      <SkipQuestion
+        step={step}
+        targets={targets}
+        busy={skip.isPending}
+        onPick={skipTo}
+        onCancel={() => {
+          setAsked(false);
+        }}
+      />
+    );
+  }
+  if (retryOffered(run)) {
+    const interrupted = run.stop?.kind !== "failed";
+    return (
+      <Banner
+        tone="destructive"
+        role="alert"
+        icon={<CircleAlert aria-hidden="true" />}
+        title={messageText(
+          interrupted ? "FLOW_STEP.STEP_INTERRUPTED" : "FLOW_STEP.FAILED",
+          { step },
+        )}
+        {...retryText(run)}
+        actions={[
+          ...(run.continues ? [continueAction] : []),
+          { ...rerunAction, label: "Retry" },
+          ...(run.skipTo === null ? [] : [skipAction]),
+        ]}
+      />
+    );
+  }
+  const needed = run.stop?.kind === "needs" ? run.stop.steps : [];
+  return (
+    <Banner
+      tone="warning"
+      role="status"
+      icon={<TriangleAlert aria-hidden="true" />}
+      title={messageText("FLOW_STEP.NEEDS", {
+        step,
+        steps: needed.join(", "),
+      })}
+      actions={[skipAction]}
+    />
+  );
+}

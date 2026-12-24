@@ -25,6 +25,7 @@ import { SessionConversationService } from "@repo/core/modules/session/services/
 import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
 import { SessionHooksService } from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
+import { SessionLastReplyService } from "@repo/core/modules/session/services/session-last-reply/session-last-reply.service";
 import { SessionStatusReportService } from "@repo/core/modules/session/services/session-status-report/session-status-report.service";
 import { SessionStatusService } from "@repo/core/modules/session/services/session-status/session-status.service";
 import {
@@ -53,6 +54,7 @@ export class SessionProgramService {
     private readonly reports: SessionStatusReportService,
     private readonly agents: SessionAgentService,
     private readonly environments: SessionEnvironmentService,
+    private readonly lastReplies: SessionLastReplyService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session" });
@@ -169,6 +171,9 @@ export class SessionProgramService {
     id: string,
     leave: (session: SessionAggregate, at: Date) => boolean,
   ): Promise<TurnedSession> {
+    if (this.isLive(id)) {
+      await this.lastReplies.written(id);
+    }
     const before = { awaited: false };
     const session = await this.writer.change(id, (found, at) => {
       this.endedByTurn.add(id);

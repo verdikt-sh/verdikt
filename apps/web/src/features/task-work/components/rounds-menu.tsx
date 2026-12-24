@@ -16,7 +16,7 @@ import {
 import { useNow } from "~/hooks/use-now";
 import { formatAge } from "~/lib/age";
 import { MESSAGES } from "~/lib/messages";
-import { stepLink } from "~/lib/step-link";
+import { attemptLink } from "~/lib/step-link";
 import { stepRunsAt, type StepRunLine } from "~/lib/step-runs";
 
 type RoundsMenuProps = {
@@ -44,7 +44,11 @@ export function RoundsMenu({
     );
   }
   if (read.steps === null || scripts.loading) return null;
-  const rounds = stepRunsAt({ run: read.steps, scripts: scripts.runs, seq });
+  const rounds = stepRunsAt({
+    run: read.steps,
+    scripts: scripts.runs,
+    seq,
+  });
   if (rounds === null) return null;
   return (
     <DropdownMenu modal={false}>
@@ -52,7 +56,7 @@ export function RoundsMenu({
         <Button
           variant="ghost-muted"
           size="xs"
-          className="group/rounds min-w-0 shrink"
+          className="group/rounds max-w-48 shrink-0"
         >
           <span className="truncate">{rounds.title}</span>
           <ChevronDown
@@ -65,16 +69,26 @@ export function RoundsMenu({
         <DropdownMenuLabel>
           {rounds.kind === "log" ? "Runs" : "Sessions"} of {rounds.stepId}
         </DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={String(seq)}>
+        <DropdownMenuRadioGroup value={rounds.shown}>
           {rounds.stepRuns.map((stepRun) => (
             <DropdownMenuRadioItem
-              key={stepRun.seq}
-              value={String(stepRun.seq)}
-              asChild
+              key={stepRun.key}
+              value={stepRun.key}
+              disabled={stepRun.target === null}
+              asChild={stepRun.target !== null}
             >
-              <Link {...stepLink(taskId, stepRun.target)}>
+              {stepRun.target === null ? (
                 <StepRunItem stepRun={stepRun} now={now} />
-              </Link>
+              ) : (
+                <Link
+                  {...attemptLink(taskId, {
+                    target: stepRun.target,
+                    attempt: stepRun.attempt,
+                  })}
+                >
+                  <StepRunItem stepRun={stepRun} now={now} />
+                </Link>
+              )}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

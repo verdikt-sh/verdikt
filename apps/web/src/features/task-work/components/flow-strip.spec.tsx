@@ -46,6 +46,7 @@ const NEXT_ID = "0190a4c0-0000-7000-9000-000000000002";
 const PLAYED = {
   round: 0,
   looped: false,
+  earlierSessionIds: [],
   kept: false,
   item: null,
   lane: null,
@@ -80,6 +81,13 @@ const host = vi.hoisted(() => ({
       }) => Promise<{ handled: boolean }>
     >(),
   rerunStep:
+    vi.fn<
+      (input: {
+        runId: string;
+        seq: number;
+      }) => Promise<{ target: StepTarget | null }>
+    >(),
+  continueStep:
     vi.fn<
       (input: {
         runId: string;
@@ -169,6 +177,7 @@ vi.mock("~/lib/host", async () => {
         runStep: host.runStep,
         enterOutput: host.enterOutput,
         rerunStep: host.rerunStep,
+        continueStep: host.continueStep,
         oneMoreRound: host.oneMoreRound,
         answerStep: host.answerStep,
         approveStep: host.approveStep,
@@ -252,6 +261,9 @@ function runAt({
     stepIndex,
     round: 0,
     missing,
+    continues: false,
+    skipTo: [],
+    reruns: [],
     stop: null,
     suspension: null,
     answer: null,
@@ -272,6 +284,7 @@ beforeEach(() => {
   host.runStep.mockReset();
   host.enterOutput.mockReset();
   host.rerunStep.mockReset();
+  host.continueStep.mockReset();
   host.oneMoreRound.mockReset();
   host.answerStep.mockReset();
   host.approveStep.mockReset();
@@ -557,6 +570,9 @@ function argsRun(): FlowRun {
     stepIndex: 1,
     round: 0,
     missing: [],
+    continues: false,
+    skipTo: [],
+    reruns: [],
     stop: null,
     suspension: null,
     answer: null,
@@ -656,6 +672,9 @@ function scriptRun(next: StepTarget | null): FlowRun {
     stepIndex: 1,
     round: 0,
     missing: [],
+    continues: false,
+    skipTo: [],
+    reruns: [],
     stop: null,
     suspension: null,
     answer: null,
@@ -667,7 +686,7 @@ function scriptRun(next: StepTarget | null): FlowRun {
   };
 }
 
-it("keeps the place of the step and how it goes on, with no button and no Done, when a script step failed the run", async () => {
+it("keeps the place of the step, with no button and no Done, when a script step failed the run", async () => {
   host.runStep.mockResolvedValue({
     run: { ...scriptRun(null), status: "failed", done: true },
     seq: 1,
@@ -677,7 +696,7 @@ it("keeps the place of the step and how it goes on, with no button and no Done, 
 
   const strip = await screen.findByRole("region", { name: "Flow" });
   await expect.poll(() => strip.textContent).toContain("Step 2 of 3");
-  expect(strip).toHaveTextContent("Goes on by itself");
+  expect(strip).not.toHaveTextContent("Goes on by itself");
   expect(strip).not.toHaveTextContent("Done");
   expect(
     screen.queryByRole("button", { name: /next step/iu }),
@@ -896,6 +915,8 @@ const RESEARCH_ROUNDS: StepsOfRun = {
         stepId: "research",
         round,
         looped: true,
+        earlierSessionIds: [],
+        attempts: [],
         kept: false,
         variants: null,
         keepFailure: null,
@@ -1282,6 +1303,7 @@ const CHOICE = {
       score: 0.82,
       why: ["Smallest diff"],
       dir: null,
+      ruledOut: null,
     },
     {
       agent: "claude",
@@ -1294,6 +1316,7 @@ const CHOICE = {
       score: 0.4,
       why: [],
       dir: null,
+      ruledOut: null,
     },
   ],
   suggested: "careful",
@@ -1590,7 +1613,14 @@ function heldScriptRun(over: Partial<FlowRun>): FlowRun {
     status: "waiting",
     steps: run.steps.map((step, index) => ({
       ...step,
-      status: (["success", "failed", null] as const)[index] ?? null,
+      status:
+        (
+          [
+            "success",
+            over.status === "interrupted" ? "interrupted" : "failed",
+            null,
+          ] as const
+        )[index] ?? null,
     })),
     upcoming: null,
     ...over,
@@ -1633,6 +1663,109 @@ it("stops the flow on a failed step, retries it, or skips it to the step below",
   expect(host.skipStep).toHaveBeenCalledExactlyOnceWith({
     runId: "run-1",
     seq: 1,
+    to: null,
+  });
+});
+
+it("asks where the flow goes when what follows a skipped step depends on its answer", async () => {
+  host.runStep.mockResolvedValue({
+    run: heldScriptRun({
+      stop: { kind: "failed" },
+      skipTo: [
+        { to: "fix", does: "/fix", stepIndex: 2, answers: ["failed"] },
+        { to: "end", does: null, stepIndex: null, answers: ["ok"] },
+      ],
+    }),
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  host.skipStep.mockResolvedValue({ target: null });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
+
+  expect(
+    await screen.findByText("Skip step 2. Where does the flow go next?"),
+  ).toBeVisible();
+  expect(host.skipStep).not.toHaveBeenCalled();
+  expect(
+    screen.getByRole("button", { name: "ok → End the run" }),
+  ).toBeVisible();
+  expect(screen.getByRole("button", { name: "failed → fix" })).toHaveFocus();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Step 2 failed");
+  fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+  fireEvent.keyDown(
+    await screen.findByRole("button", { name: "failed → fix" }),
+    {
+      key: "Escape",
+    },
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent("Step 2 failed");
+  fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+  fireEvent.click(await screen.findByRole("button", { name: "failed → fix" }));
+
+  await vi.waitFor(() => {
+    expect(host.skipStep).toHaveBeenCalledExactlyOnceWith({
+      runId: "run-1",
+      seq: 1,
+      to: "fix",
+    });
+  });
+});
+
+it.each([
+  [
+    "another variant follows it",
+    { next: { kind: "step" as const, runId: "run-1", seq: 2 }, upcoming: 2 },
+  ],
+  ["its step is the last of the flow", { done: true }],
+  ["it is the last variant", {}],
+])(
+  "keeps only the place of the step on a variant that ended while the others were cut, when %s",
+  async (_, change) => {
+    host.runStep.mockResolvedValue({
+      run: heldScriptRun({ status: "interrupted", skipTo: null, ...change }),
+      seq: 1,
+      taskId: TASK_ID,
+    });
+    renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+    expect(await screen.findByText("Step 2 of 3")).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    const strip = screen.getByRole("region", { name: "Flow" });
+    expect(strip).not.toHaveTextContent(/Goes on by itself|Done|Open step/u);
+  },
+);
+
+it("offers Continue first on an interrupted agent step, which goes on in its own session", async () => {
+  host.runStep.mockResolvedValue({
+    run: heldScriptRun({ status: "interrupted", continues: true }),
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  host.continueStep.mockResolvedValue({
+    target: { kind: "session", sessionId: NEXT_ID },
+  });
+  const { router } = renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  await screen.findByRole("alert");
+  expect(
+    screen
+      .getAllByRole("button")
+      .map(({ textContent }) => textContent)
+      .filter((text) => ["Continue", "Retry", "Skip"].includes(text)),
+  ).toEqual(["Continue", "Retry", "Skip"]);
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(
+      `/tasks/${TASK_ID}/sessions/${NEXT_ID}`,
+    );
+  });
+  expect(host.continueStep).toHaveBeenCalledExactlyOnceWith({
+    runId: "run-1",
+    seq: 1,
   });
 });
 
@@ -1646,7 +1779,7 @@ it("keeps the place of a failed last step, with no Done, while its run waits for
 
   const strip = await screen.findByRole("region", { name: "Flow" });
   await expect.poll(() => strip.textContent).toContain("Step 2 of 3");
-  expect(strip).toHaveTextContent("Goes on by itself");
+  expect(strip).not.toHaveTextContent("Goes on by itself");
   expect(strip).not.toHaveTextContent("Done");
 });
 
@@ -1663,6 +1796,48 @@ it("warns that an interrupted script step may already have acted before it is re
   expect(banner).toHaveTextContent("This step may already have acted.");
   expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Skip" })).toBeInTheDocument();
+});
+
+it("says which variants Retry runs again on an interrupted variant that others stand beside", async () => {
+  host.runStep.mockResolvedValue({
+    run: heldScriptRun({
+      status: "interrupted",
+      reruns: ["bad", "left", "right"],
+    }),
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "This step may already have acted. Retry runs bad, left and right again.",
+  );
+  expect(screen.getByText(/Retry runs bad/u)).not.toHaveClass("hidden");
+});
+
+it("says on a failed variant, which has no Retry of its own, that Retry on an interrupted one runs it again", async () => {
+  host.runStep.mockResolvedValue({
+    run: heldScriptRun({
+      status: "interrupted",
+      skipTo: null,
+      reruns: ["bad", "left", "right"],
+    }),
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  expect(
+    await screen.findByText(
+      "This variant failed. Retry on an interrupted variant runs bad, left and right again.",
+    ),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: "Retry" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Skip" }),
+  ).not.toBeInTheDocument();
 });
 
 it("says which skipped step a step needs the outputs of, and offers only to skip it too", async () => {
@@ -1792,6 +1967,7 @@ it("says in the stop dialog that the lane worktrees go when the run has some", a
             stepId: "try",
             round: 0,
             looped: false,
+            earlierSessionIds: [],
             status: "running",
             target: { kind: "step", runId: "run-1", seq: 1 },
             item: null,
@@ -2024,6 +2200,7 @@ it("says in the steps of the run what the sub-flow of a step waits for", async (
             seq: 1,
             stepId: "research",
             target: { kind: "step", runId: "run-1", seq: 1 },
+            attempts: [],
             outputs: [],
             answer: null,
             startedAt: "2026-12-18T10:00:00.000Z",
@@ -2467,6 +2644,7 @@ function listsVariantsDoneAndAChoice(): void {
   const played = {
     round: 0,
     looped: false,
+    earlierSessionIds: [],
     kept: false,
     item: null,
     sub: null,
@@ -2563,6 +2741,7 @@ it("heads a sub-step with its parent flow and flow: step, and counts both", asyn
     flowName: "final",
     parent: {
       runId: "run-parent",
+      seq: 3,
       flowName: "ship-compare",
       stepId: "final",
       stepIndex: 3,
@@ -2574,6 +2753,71 @@ it("heads a sub-step with its parent flow and flow: step, and counts both", asyn
   const strip = await screen.findByRole("region", { name: "Flow" });
   expect(strip).toHaveTextContent("/ship-compare › final › implement");
   expect(strip).toHaveTextContent("Step 4 of 4 · sub-step 2 of 3");
+});
+
+const PARENT_RUN = {
+  agent: "claude" as const,
+  taskId: TASK_ID,
+  runId: "run-parent",
+  flowName: "ship-compare",
+  number: 1,
+  keptFrom: null,
+  numbered: false,
+  status: "waiting" as const,
+  stop: { kind: "failed" as const },
+  paused: false,
+  stepIndex: 1,
+  stepCount: 3,
+};
+
+it("offers Retry and Skip of the step above on the sub-steps of every variant, once all of them failed", async () => {
+  host.runStep.mockImplementation((input: unknown) => {
+    const { runId } = input as { runId: string };
+    return Promise.resolve({
+      run:
+        runId === "run-parent"
+          ? { ...heldScriptRun({ stop: { kind: "failed" } }), runId, seq: 2 }
+          : {
+              ...heldScriptRun({ status: "failed" }),
+              parent: {
+                runId: "run-parent",
+                seq: 1,
+                flowName: "ship-compare",
+                stepId: "try",
+                stepIndex: 1,
+                stepCount: 3,
+              },
+            },
+      seq: 1,
+      taskId: TASK_ID,
+    });
+  });
+  host.taskRuns.mockResolvedValue({
+    runs: [
+      {
+        ...PARENT_RUN,
+        outputs: [],
+        steps: [1, 2].map((seq) => ({
+          ...PLAYED,
+          seq,
+          stepId: "try",
+          target: { kind: "step" as const, runId: "run-parent", seq },
+          sub: null,
+        })),
+      },
+    ],
+  });
+  host.rerunStep.mockResolvedValue({ target: null });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  expect(await screen.findByRole("button", { name: "Skip" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  await vi.waitFor(() => {
+    expect(host.rerunStep).toHaveBeenCalledExactlyOnceWith({
+      runId: "run-parent",
+      seq: 2,
+    });
+  });
 });
 
 it("shows no sub-step heading on a top-level step", async () => {

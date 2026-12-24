@@ -166,15 +166,6 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await module.close();
     });
 
-    async function eventsOf(runId: string) {
-      return db
-        .selectFrom("flow_event")
-        .select(["seq", "type"])
-        .where("run_id", "=", runId)
-        .orderBy("id")
-        .execute();
-    }
-
     it("gives back a saved flow run with its key, its source, its snapshot, its steps and its dates", async () => {
       const saved = run(1);
       await runs.save(saved);
@@ -183,7 +174,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       expect((await runs.getById(idOf(1)))?.key).toBe("r1");
     });
 
-    it("writes the run, its steps and its events together, and finds the run by the session of any step", async () => {
+    it("writes the run and its steps together, and finds the run by the session of any step", async () => {
       const saved = run(1);
       await runs.save(saved);
       saved.advance({ fromSeq: 0, nextSessionId: idOf(201), at: LATER });
@@ -199,12 +190,36 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         id: idOf(1),
       });
       await expect(runs.bySessionId("no-such-session")).resolves.toBeNull();
-      await expect(eventsOf(idOf(1))).resolves.toEqual([
-        { seq: 0, type: "step-start" },
-        { seq: 0, type: "step-result" },
-        { seq: 1, type: "step-start" },
-      ]);
-      expect(saved.pendingEvents).toEqual([]);
+    });
+
+    it("gives back every attempt of a step, and finds the run by the session of an earlier one", async () => {
+      const saved = run(1);
+      saved.exited({
+        sessionId: idOf(101),
+        exit: { code: 1, signal: null },
+        at: LATER,
+      });
+      saved.sessionEnded({ seq: 0, reason: "claude stopped", at: LATER });
+      await runs.save(saved);
+      saved.rerun({ seq: 0, sessionId: idOf(201), at: LATER });
+      await runs.save(saved);
+
+      await expect(runs.getById(idOf(1))).resolves.toEqual(saved);
+      expect((await runs.bySessionId(idOf(101)))?.id).toBe(idOf(1));
+      expect(saved.stepAt(0)?.earlier).toHaveLength(1);
+    });
+
+    it("keeps where a skipped step goes while the flow is paused", async () => {
+      const saved = run(1);
+      saved.interrupt(LATER);
+      saved.pause(LATER);
+      saved.skip({ seq: 0, nextSessionId: null, at: LATER });
+      await runs.save(saved);
+
+      const found = await runs.getById(idOf(1));
+
+      expect(found?.stepAt(0)?.skippedTo).toBe("build");
+      expect(found?.isPaused()).toBe(true);
     });
 
     it("refuses a copy of the run read before another one was saved, and keeps what that one wrote", async () => {
@@ -317,7 +332,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       });
     });
 
-    it("writes when a variant reached its budget, with its budget-reached event", async () => {
+    it("writes when a variant reached its budget", async () => {
       const saved = FlowRunAggregate.start({
         id: idOf(1),
         taskId: "task-1",
@@ -375,13 +390,9 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       const found = await runs.getById(idOf(1));
       expect(found?.stepAt(1)?.budgetReachedAt).toEqual(LATER);
       expect(found?.snapshot).toEqual(saved.snapshot);
-      await expect(eventsOf(idOf(1))).resolves.toContainEqual({
-        seq: 1,
-        type: "budget-reached",
-      });
     });
 
-    it("deletes a taken-back step with its start and the result of the step before", async () => {
+    it("deletes a taken-back step", async () => {
       const saved = run(1);
       saved.advance({ fromSeq: 0, nextSessionId: idOf(201), at: LATER });
       await runs.save(saved);
@@ -395,12 +406,9 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         [0, "waiting"],
       ]);
       await expect(runs.bySessionId(idOf(201))).resolves.toBeNull();
-      await expect(eventsOf(idOf(1))).resolves.toEqual([
-        { seq: 0, type: "step-start" },
-      ]);
     });
 
-    it("lists every run, the oldest first, and deletes one with its steps and events", async () => {
+    it("lists every run, the oldest first, and deletes one with its steps", async () => {
       await runs.save([run(2, { at: LATER }), run(1)]);
 
       expect((await runs.findAll()).map((found) => found.id)).toEqual([
@@ -410,7 +418,6 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await expect(runs.delete(run(1))).resolves.toBe(true);
       await expect(runs.delete(run(1))).resolves.toBe(false);
       await expect(runs.getById(idOf(1))).resolves.toBeNull();
-      await expect(eventsOf(idOf(1))).resolves.toEqual([]);
     });
 
     it("lists the runs of a task without the child runs its flow steps started", async () => {

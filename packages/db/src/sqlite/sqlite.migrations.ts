@@ -64,6 +64,7 @@ import * as copyFlowRunChainsAndSessions from "@repo/db/sqlite/migrations/0062-c
 import * as replaceFlowRunChainAndSession from "@repo/db/sqlite/migrations/0063-replace-flow-run-chain-and-session";
 import * as addMemberDirectoryEmail from "@repo/db/sqlite/migrations/0064-add-member-directory-email";
 import * as versionFlowRun from "@repo/db/sqlite/migrations/0065-version-flow-run";
+import * as attachAttemptsToTheirStep from "@repo/db/sqlite/migrations/0066-attach-attempts-to-their-step";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -132,4 +133,5 @@ export const sqliteMigrations: Migrations = {
   "0063-replace-flow-run-chain-and-session": replaceFlowRunChainAndSession,
   "0064-add-member-directory-email": addMemberDirectoryEmail,
   "0065-version-flow-run": versionFlowRun,
+  "0066-attach-attempts-to-their-step": attachAttemptsToTheirStep,
 };

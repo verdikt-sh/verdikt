@@ -75,18 +75,6 @@ export const OVER_RUN_STATUSES = [
   "canceled",
 ] as const satisfies readonly RunStatus[];
 
-export const FLOW_EVENT_TYPES = [
-  "step-start",
-  "step-output",
-  "step-result",
-  "suspended",
-  "resumed",
-  "finish",
-  "budget-reached",
-] as const;
-
-export type FlowEventType = (typeof FLOW_EVENT_TYPES)[number];
-
 export const INPUT_TYPES = [
   "prompt",
   "text",

@@ -1,6 +1,6 @@
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import {
-  FLOW_EVENT_TYPES,
+  FLOW_LEVELS,
   RUN_STATUSES,
   type SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
@@ -18,14 +18,15 @@ import { VariantStepDomainService } from "@repo/core/modules/flow/domain/service
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import { FlowRunMapper } from "@repo/core/modules/flow/mappers/flow-run.mapper";
 import { flowRunCopiedFromChain } from "@repo/core/test-utils/flow-run-migration-testing";
-import { FLOW_EVENT_TYPES as STORED_EVENT_TYPES } from "@repo/db/sqlite/tables/flow-event.table";
-import { FLOW_RUN_STATUSES as STORED_RUN_STATUSES } from "@repo/db/sqlite/tables/flow-run.table";
+import {
+  FLOW_RUN_LEVELS,
+  FLOW_RUN_STATUSES as STORED_RUN_STATUSES,
+} from "@repo/db/sqlite/tables/flow-run.table";
 import { describe, expect, it } from "vitest";
 
 const AT = new Date("2026-12-03T10:00:00.123Z");
 const LATER = new Date("2026-12-03T10:05:00.000Z");
 const RUN_ID = "0190a3c2-7b1e-7c00-9000-000000000001";
-const REF = { level: "project", repoPath: "/code/platform", name: "ship" };
 
 function storedWith(flowSnapshot: string) {
   return {
@@ -33,7 +34,8 @@ function storedWith(flowSnapshot: string) {
       id: RUN_ID,
       task_id: "task-1",
       flow_name: "ship",
-      flow_ref: JSON.stringify({ v: 1, value: REF }),
+      flow_level: "project" as const,
+      flow_repo_path: "/code/platform",
       flow_source: null,
       flow_snapshot: flowSnapshot,
       status: "running" as const,
@@ -45,7 +47,6 @@ function storedWith(flowSnapshot: string) {
       version: 1,
       parent_run_id: null,
       parent_seq: null,
-      created_at: AT,
       updated_at: AT,
     },
     steps: [
@@ -61,7 +62,9 @@ function storedWith(flowSnapshot: string) {
         answer_json: null,
         status: "running" as const,
         started_at: AT,
-        rerun_at: null,
+        attempt: 0,
+        exit_code: null,
+        signal: null,
         ended_at: null,
         notify_failed_at: null,
         budget_reached_at: null,
@@ -71,8 +74,10 @@ function storedWith(flowSnapshot: string) {
         workflow_run_id: null,
         workflow_session_id: null,
         skipped_at: null,
+        skipped_to: null,
       },
     ],
+    attempts: [],
   };
 }
 
@@ -155,9 +160,9 @@ describe("FlowRunMapper", () => {
     new FlowReferenceDomainService(),
   );
 
-  it("names the same run statuses and event types as the columns the database checks", () => {
+  it("names the same run statuses and flow levels as the columns the database checks", () => {
     expect(RUN_STATUSES).toEqual(STORED_RUN_STATUSES);
-    expect(FLOW_EVENT_TYPES).toEqual(STORED_EVENT_TYPES);
+    expect(FLOW_LEVELS).toEqual(FLOW_RUN_LEVELS);
   });
 
   it("reads a run saved before steps had args as steps with no args, which still receive the flow's text", () => {
@@ -805,40 +810,7 @@ describe("FlowRunMapper", () => {
     );
   });
 
-  it("writes one event row per pending event, with its payload", () => {
-    const run = FlowRunAggregate.start({
-      id: RUN_ID,
-      taskId: "task-1",
-      parent: null,
-      sessionId: "session-0",
-      ref: { level: "project", repoPath: "/code/platform", name: "ship" },
-      source: null,
-      snapshot: mapper.toDomain(storedWith(SAVED_BEFORE_IDS)).snapshot,
-      at: AT,
-    });
-
-    const [event] = mapper.eventRowsOf(run);
-
-    expect(mapper.eventRowsOf(run)).toHaveLength(1);
-    expect(event).toMatchObject({
-      run_id: RUN_ID,
-      seq: 0,
-      type: "step-start",
-      created_at: AT,
-    });
-    expect(JSON.parse(event?.payload_json ?? "null")).toEqual({
-      v: 1,
-      value: { stepId: "implement", round: 0, sessionId: "session-0" },
-    });
-  });
-});
-
-describe("FlowRunMapper, on the workflow run a step run keeps", () => {
   it("gives it the session kept with it, or the step's own when the row was written before one was kept", () => {
-    const mapper = new FlowRunMapper(
-      new StepIdDomainService(),
-      new FlowReferenceDomainService(),
-    );
     const row = storedWith(SAVED_BEFORE_IDS);
     const keptBy = (workflow_session_id: string | null) =>
       mapper.toDomain({

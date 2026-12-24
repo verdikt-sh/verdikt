@@ -1175,6 +1175,7 @@ describe("FlowRunViewService, a flow: step", () => {
               stepId: "open-pr",
               round: 0,
               looped: false,
+              earlierSessionIds: [],
               status: "running",
               target: { kind: "session", sessionId: "run-2-session-0" },
               item: null,
@@ -1321,6 +1322,7 @@ describe("FlowRunViewService, a flow: step", () => {
 
     expect(view.of(child, { seq: 0, parent: run }).parent).toEqual({
       runId: "run-1",
+      seq: 1,
       flowName: "ship",
       stepId: "final",
       stepIndex: 1,

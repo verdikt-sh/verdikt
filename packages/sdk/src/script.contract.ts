@@ -65,6 +65,7 @@ export const scriptRunEndSchema = z.strictObject({
 export const scriptRunStateSchema = z.strictObject({
   status: scriptRunStatusSchema,
   question: trustQuestionSchema.nullable(),
+  runningSince: z.string().nullable(),
   end: scriptRunEndSchema.nullable(),
 });
 
@@ -87,6 +88,16 @@ export const scriptRunChangeSchema = z.strictObject({
   lines: z.array(scriptLogLineSchema),
   dropped: z.number().int(),
   next: z.number().int(),
+});
+
+export const liveScriptSchema = z.strictObject({
+  id: z.string(),
+  taskId: z.string(),
+  script: z.string(),
+});
+
+export const liveScriptsSchema = z.strictObject({
+  scripts: z.array(liveScriptSchema),
 });
 
 export const scriptInputSchema = z.object({
@@ -144,9 +155,10 @@ export const stepScriptRunSchema = z.strictObject({
   id: z.string(),
   runId: z.string(),
   seq: z.number().int().nonnegative(),
-  round: z.number().int().nonnegative(),
+  attempt: z.number().int().nonnegative(),
   script: z.string(),
   status: z.enum(["running", "success", "failed"]),
+  starting: z.boolean(),
   ending: stepScriptEndingSchema.nullable(),
   exitCode: z.number().int().nullable(),
   signal: z.string().nullable(),
@@ -169,6 +181,7 @@ export const stepScriptReadSchema = stepScriptRunSchema.nullable();
 export const stepScriptInputSchema = z.object({
   runId: z.string().min(1),
   seq: z.number().int().min(0),
+  attempt: z.number().int().min(0).nullable(),
 });
 
 export const watchStepScriptInputSchema = stepScriptInputSchema.extend({
@@ -181,7 +194,7 @@ export const stepScriptRunsInputSchema = z.object({
 
 export const stepScriptRunRowSchema = z.strictObject({
   seq: z.number().int().nonnegative(),
-  round: z.number().int().nonnegative(),
+  attempt: z.number().int().nonnegative(),
   ending: stepScriptEndingSchema.nullable(),
   exitCode: z.number().int().nullable(),
   startedAt: z.string(),
@@ -386,6 +399,8 @@ export const scriptContract = {
   run: oc.input(scriptInputSchema).output(scriptRunSchema),
   trust: oc.input(trustScriptInputSchema).output(scriptRunSchema),
   decline: oc.input(scriptInputSchema).output(scriptRunSchema),
+  stop: oc.input(scriptInputSchema).output(scriptRunSchema),
+  watchLive: oc.output(eventIterator(liveScriptsSchema)),
   trusted: oc.output(trustedReposSchema),
   revoke: oc.input(revokeTrustInputSchema).output(scriptDoneSchema),
   step: oc.input(stepScriptInputSchema).output(stepScriptReadSchema),
@@ -414,6 +429,8 @@ export type ScriptRunEnd = z.infer<typeof scriptRunEndSchema>;
 export type ScriptRunState = z.infer<typeof scriptRunStateSchema>;
 export type ScriptRun = z.infer<typeof scriptRunSchema>;
 export type ScriptRunChange = z.infer<typeof scriptRunChangeSchema>;
+export type LiveScript = z.infer<typeof liveScriptSchema>;
+export type LiveScripts = z.infer<typeof liveScriptsSchema>;
 export type ScriptInput = z.infer<typeof scriptInputSchema>;
 export type WatchScriptRunInput = z.infer<typeof watchScriptRunInputSchema>;
 export type TrustScriptInput = z.infer<typeof trustScriptInputSchema>;
@@ -424,6 +441,7 @@ export type RevokeTrustInput = z.infer<typeof revokeTrustInputSchema>;
 export type ScriptDone = z.infer<typeof scriptDoneSchema>;
 export type StepScriptRun = z.infer<typeof stepScriptRunSchema>;
 export type StepScriptRead = z.infer<typeof stepScriptReadSchema>;
+export type StepScriptInput = z.infer<typeof stepScriptInputSchema>;
 export type StepScriptRunsInput = z.infer<typeof stepScriptRunsInputSchema>;
 export type StepScriptRunRow = z.infer<typeof stepScriptRunRowSchema>;
 export type StepScriptRuns = z.infer<typeof stepScriptRunsSchema>;

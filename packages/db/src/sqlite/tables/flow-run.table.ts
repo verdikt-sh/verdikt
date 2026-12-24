@@ -13,11 +13,16 @@ export const FLOW_RUN_STATUSES = [
 
 export type FlowRunStatus = (typeof FLOW_RUN_STATUSES)[number];
 
+export const FLOW_RUN_LEVELS = ["organisation", "project", "personal"] as const;
+
+export type FlowRunLevel = (typeof FLOW_RUN_LEVELS)[number];
+
 export interface FlowRunTable {
   id: string;
   task_id: string;
   flow_name: string;
-  flow_ref: string;
+  flow_level: FlowRunLevel;
+  flow_repo_path: string | null;
   flow_source: string | null;
   flow_snapshot: string;
   status: FlowRunStatus;
@@ -28,7 +33,6 @@ export interface FlowRunTable {
   run_key: string | null;
   parent_run_id: string | null;
   parent_seq: number | null;
-  created_at: Date;
   updated_at: Date;
   version: Generated<number>;
 }
@@ -37,7 +41,8 @@ export const FLOW_RUN_COLUMNS = {
   id: { kind: "text", nullable: false, optional: false },
   task_id: { kind: "text", nullable: false, optional: false },
   flow_name: { kind: "text", nullable: false, optional: false },
-  flow_ref: { kind: "text", nullable: false, optional: false },
+  flow_level: { kind: "text", nullable: false, optional: false },
+  flow_repo_path: { kind: "text", nullable: true, optional: true },
   flow_source: { kind: "text", nullable: true, optional: true },
   flow_snapshot: { kind: "text", nullable: false, optional: false },
   status: { kind: "text", nullable: false, optional: false },
@@ -48,7 +53,6 @@ export const FLOW_RUN_COLUMNS = {
   run_key: { kind: "text", nullable: true, optional: true },
   parent_run_id: { kind: "text", nullable: true, optional: true },
   parent_seq: { kind: "number", nullable: true, optional: true },
-  created_at: { kind: "timestamp", nullable: false, optional: false },
   updated_at: { kind: "timestamp", nullable: false, optional: false },
   version: { kind: "number", nullable: false, optional: true },
 } as const satisfies TableColumns<FlowRunTable>;

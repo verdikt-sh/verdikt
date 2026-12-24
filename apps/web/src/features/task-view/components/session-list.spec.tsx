@@ -111,6 +111,7 @@ function stepIn(seq: number, sessionId: string | null): TaskRunStep {
     stepId: `step-${String(seq)}`,
     round: 0,
     looped: false,
+    earlierSessionIds: [],
     kept: false,
     variants: null,
     keepFailure: null,

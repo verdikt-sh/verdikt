@@ -178,13 +178,13 @@ export class SkillUseFiguresRepository {
     return rows.map((row) => ({
       flow: row.flow,
       level: row.flow_level,
-      run: row.run,
+      run: row.flow_run,
       task: row.task_id,
       memberId: row.member_id,
       repo: row.repo,
-      step: row.step,
-      steps: row.steps,
-      highestStep: row.step,
+      step: row.flow_step,
+      steps: row.flow_steps,
+      highestStep: row.flow_step,
       at: row.at,
       kind: "flow step start",
     }));

@@ -275,6 +275,12 @@ export class SessionAggregate extends Entity<SessionProps> {
     this.touch(at);
   }
 
+  public continueStep(prompt: string, at: Date): void {
+    this.props.pendingPrompt ??= prompt;
+    this.props.state = "on";
+    this.touch(at);
+  }
+
   public resumeConversation(
     { kind, conversationId }: ResumedConversation,
     at: Date,

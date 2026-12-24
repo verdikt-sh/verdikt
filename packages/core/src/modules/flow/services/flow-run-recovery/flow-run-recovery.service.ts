@@ -5,6 +5,7 @@ import {
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
@@ -50,6 +51,16 @@ export class FlowRunRecoveryService {
     }
   }
 
+  public async unfinishedTaskIds(): Promise<string[]> {
+    return (await this.runs.unfinished()).map(({ taskId }) => taskId);
+  }
+
+  public async forgetRunsOf(taskId: string): Promise<void> {
+    for (const run of await this.runs.ofTasks([taskId])) {
+      await this.runs.delete(run);
+    }
+  }
+
   public async recovered(runId: string): Promise<void> {
     try {
       const failed = await this.queue.queued(runId, () => this.pickedUp(runId));
@@ -71,6 +82,10 @@ export class FlowRunRecoveryService {
       return [];
     }
     try {
+      if (await this.neverLaunched(run)) {
+        await this.runs.delete(run);
+        return [];
+      }
       if (await this.subFlows.stoppedWithParent(run)) {
         return [];
       }
@@ -87,6 +102,22 @@ export class FlowRunRecoveryService {
     }
   }
 
+  private async neverLaunched(run: FlowRunAggregate): Promise<boolean> {
+    const [head, ...rest] = run.steps;
+    const sessionId = head?.sessionId ?? null;
+    return (
+      run.parent() === null &&
+      sessionId !== null &&
+      rest.length === 0 &&
+      !this.wasPlayed(head) &&
+      (await this.sessions.titleOf(sessionId)) === null
+    );
+  }
+
+  private wasPlayed(step: StepRunEntity | undefined): boolean {
+    return step !== undefined && (step.attempt > 0 || step.answer !== null);
+  }
+
   private async askedAgain(runId: string): Promise<void> {
     const run = await this.runs.getById(runId);
     if (run !== null) {
@@ -100,6 +131,7 @@ export class FlowRunRecoveryService {
     if (
       current?.endedAt === null &&
       current.seq > 0 &&
+      !this.wasPlayed(current) &&
       !run.isLaneAt(current.seq) &&
       runsInSession(run.path().snapshotStep(current.seq)) &&
       (current.sessionId === null ||
@@ -122,7 +154,17 @@ export class FlowRunRecoveryService {
         .filter((seq) => run.stepAt(seq)?.isIn("running") === true)
         .map((seq) => ({ runId: run.id, seq, reason: LANE_GONE, err: null }));
     }
-    if (run.interrupt(this.clock.now())) {
+    const at = this.clock.now();
+    for (const seq of live) {
+      const sessionId = run.stepAt(seq)?.sessionId ?? null;
+      if (
+        sessionId !== null &&
+        (await this.sessions.titleOf(sessionId)) === null
+      ) {
+        run.losesSessionAt(seq, at);
+      }
+    }
+    if (run.interrupt(at)) {
       await this.runs.save(run);
       this.notice.runChanged(run);
     }

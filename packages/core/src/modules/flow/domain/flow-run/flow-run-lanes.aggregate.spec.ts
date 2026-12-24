@@ -6,6 +6,7 @@ import type {
   SnapshotSkillStep,
   SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { SnapshotMergeStep } from "@repo/core/modules/flow/domain/flow/merge.types";
 import { describe, expect, it } from "vitest";
 
 const LAUNCHED = new Date("2026-12-01T10:00:00.000Z");
@@ -60,6 +61,18 @@ const PICK: SnapshotChooseStep = {
 };
 
 const SHIP = script("ship");
+
+const JOIN: SnapshotMergeStep = {
+  kind: "merge",
+  id: "join",
+  joins: "parts",
+  resolve: { model: "sonnet", effort: "medium", always: false },
+  transition: "goes-on",
+  foreach: null,
+  outputs: null,
+  route: null,
+  notify: null,
+};
 
 function skill(id: string): SnapshotSkillStep {
   return {
@@ -245,8 +258,44 @@ describe("FlowRunAggregate, the own lanes of a foreach: step", () => {
     expect(run.variantPhase()).toBeNull();
   });
 
-  it("lets the other lanes finish when one fails, then fails the step, held, and replays only the failed lane on Retry", () => {
+  it("goes on to the choose step without the lane that failed", () => {
     const run = launched(PARTS, PICK, SHIP);
+    ready(run);
+    ended(run, { seq: 1, status: "failed" });
+    ended(run, { seq: 2 });
+    ended(run, { seq: 3 });
+
+    setAside(run, 0);
+
+    expect(run.stepAt(0)?.status).toBe("success");
+    expect(run.currentStep()?.stepId).toBe("pick");
+    expect(
+      run.choiceAt(4)?.variants.map(({ label, ruledOut: why }) => [label, why]),
+    ).toEqual([
+      ["api", "failed"],
+      ["web", null],
+      ["docs", null],
+    ]);
+  });
+
+  it("fails the step, held, when every lane of a choose step failed, and reruns them all on Retry", () => {
+    const run = launched(PARTS, PICK, SHIP);
+    ready(run);
+    for (const seq of [1, 2, 3]) {
+      ended(run, { seq, status: "failed" });
+    }
+    setAside(run, 0);
+
+    expect(run.stepAt(0)?.status).toBe("failed");
+    expect(run.status).toBe("waiting");
+
+    run.rerun({ seq: 0, sessionId: null, at: LATER });
+
+    expect(run.runningLanes().map(({ seq }) => seq)).toEqual([1, 2, 3]);
+  });
+
+  it("lets the other lanes of a merge finish when one fails, then fails the step, held, and reruns only the failed lane on Retry", () => {
+    const run = launched(PARTS, JOIN, SHIP);
     ready(run);
 
     ended(run, { seq: 1, status: "failed" });
@@ -279,7 +328,7 @@ describe("FlowRunAggregate, the own lanes of a foreach: step", () => {
   });
 
   it("gives the stop to each lane that failed and to the last one, once every lane ended, never to a lane that worked", () => {
-    const run = launched(PARTS, PICK, SHIP);
+    const run = launched(PARTS, JOIN, SHIP);
     ready(run);
     ended(run, { seq: 1, status: "failed" });
 
@@ -344,7 +393,23 @@ describe("FlowRunAggregate, the own lanes of a foreach: step", () => {
     expect(run.stepAt(3)?.endedAt).toEqual(LATER);
   });
 
-  it("cancels the lanes still running on Skip, and goes on below the step, held at the choose step that needed them", () => {
+  it("tells which lanes a Retry reruns, the failed one beside those that were cut, and none on a lane that worked", () => {
+    const run = launched(PARTS, PICK, SHIP);
+    ready(run);
+    ended(run, { seq: 1, status: "failed" });
+    ended(run, { seq: 2 });
+    expect(run.rerunVariantsAt(3)).toEqual([]);
+
+    run.interrupt(LATER);
+
+    const seqs = (seq: number) =>
+      run.rerunVariantsAt(seq).map((lane) => lane.seq);
+    expect(seqs(3)).toEqual([1, 3]);
+    expect(seqs(1)).toEqual([1, 3]);
+    expect(seqs(2)).toEqual([]);
+  });
+
+  it("cancels the lanes still running on Skip of the step, and goes on below the step, held at the choose step that needed them", () => {
     const run = launched(PARTS, PICK, SHIP);
     ready(run);
     ended(run, { seq: 1, status: "failed" });
@@ -356,7 +421,7 @@ describe("FlowRunAggregate, the own lanes of a foreach: step", () => {
       [3, "interrupted"],
     ]);
 
-    const gone = run.skip({ seq: 3, nextSessionId: null, at: LATER });
+    const gone = run.skip({ seq: 0, nextSessionId: null, at: LATER });
 
     expect(gone?.kind).toBe("held");
     expect(statuses(run).slice(0, 4)).toEqual([
@@ -367,6 +432,45 @@ describe("FlowRunAggregate, the own lanes of a foreach: step", () => {
     ]);
     expect(run.currentStep()?.stepId).toBe("pick");
     expect(run.liveSeqs()).toEqual([4]);
+  });
+
+  it("skips the one lane asked, and goes on with the others", () => {
+    const run = launched(PARTS, PICK, SHIP);
+    ready(run);
+    ended(run, { seq: 1 });
+    run.interrupt(LATER);
+
+    expect(run.skip({ seq: 3, nextSessionId: null, at: LATER })?.kind).toBe(
+      "held",
+    );
+    expect(run.status).toBe("interrupted");
+    expect(run.stepAt(2)?.status).toBe("interrupted");
+    expect(run.stepAt(3)?.skippedAt).toEqual(LATER);
+    expect(run.stepToOpen()?.seq).toBe(2);
+
+    run.skip({ seq: 2, nextSessionId: null, at: LATER });
+
+    expect(run.variantPhase()).toStrictEqual({ kind: "setting-aside", seq: 0 });
+    setAside(run, 0);
+    expect(run.currentStep()?.stepId).toBe("pick");
+    expect(run.choiceAt(4)?.variants.map(({ ruledOut: why }) => why)).toEqual([
+      null,
+      "skipped",
+      "skipped",
+    ]);
+  });
+
+  it("skips nothing from a lane that ended, and leaves the others to go on", () => {
+    const run = launched(PARTS, PICK, SHIP);
+    ready(run);
+    ended(run, { seq: 1 });
+    run.interrupt(LATER);
+
+    expect(run.skipTargetsAt(1)).toBeNull();
+    expect(run.skip({ seq: 1, nextSessionId: null, at: LATER })).toBeNull();
+
+    expect(run.stepAt(0)?.endedAt).toBeNull();
+    expect(run.stepAt(2)?.status).toBe("interrupted");
   });
 
   it("fails a step whose referenced list gives more than 6 lanes before any worktree is made", () => {

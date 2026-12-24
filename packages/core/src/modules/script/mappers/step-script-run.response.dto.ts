@@ -17,9 +17,10 @@ export interface StepScriptRunResponseDto {
   id: string;
   runId: string;
   seq: number;
-  round: number;
+  attempt: number;
   script: string;
   status: StepScriptRunStatus;
+  starting: boolean;
   ending: StepScriptEnding | null;
   exitCode: number | null;
   signal: string | null;
@@ -35,7 +36,7 @@ export interface StepScriptRunResponseDto {
 
 export interface StepScriptRunRowResponseDto {
   seq: number;
-  round: number;
+  attempt: number;
   ending: StepScriptEnding | null;
   exitCode: number | null;
   startedAt: string;

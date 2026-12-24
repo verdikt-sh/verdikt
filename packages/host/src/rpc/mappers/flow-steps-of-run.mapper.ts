@@ -58,6 +58,7 @@ export function toStepsOfRun(
           stepRun.target.kind === "session"
             ? toSessionTarget(stepRun.target)
             : toStepRunTarget(stepRun.target),
+        earlierSessionIds: stepRun.earlierSessionIds,
         item: stepRun.item,
         kept: stepRun.kept,
         variants: stepRun.variants,
@@ -73,6 +74,16 @@ export function toStepsOfRun(
         answer: stepRun.answer,
         startedAt: stepRun.startedAt,
         endedAt: stepRun.endedAt,
+        attempts: stepRun.attempts.map((one) => ({
+          attempt: one.attempt,
+          sessionId: one.sessionId,
+          status: one.status,
+          failure: one.failure,
+          exitCode: one.exitCode,
+          signal: one.signal,
+          startedAt: one.startedAt,
+          endedAt: one.endedAt,
+        })),
       })),
     })),
   };

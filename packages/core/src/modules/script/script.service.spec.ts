@@ -150,6 +150,7 @@ describe("ScriptService", () => {
     const [lane] = await worktrees.addLanes([
       {
         state: [],
+        parentSeq: 0,
         taskId: scriptTaskId(1),
         runId: "run-1",
         seq: 1,
@@ -191,7 +192,12 @@ describe("ScriptService", () => {
       worktree: "~/Verdikt/worktrees/platform/fix-the-login",
       file: ".verdikt/launch.sh",
       port: null,
-      state: { status: "absent", question: null, end: null },
+      state: {
+        status: "absent",
+        question: null,
+        runningSince: null,
+        end: null,
+      },
       lines: [],
     });
     expect(bed.processes.spawned).toEqual([]);
@@ -212,6 +218,7 @@ describe("ScriptService", () => {
         content: LAUNCH,
         diff: null,
       },
+      runningSince: null,
       end: null,
     });
     expect(view.port).toBeNull();
@@ -341,6 +348,7 @@ describe("ScriptService", () => {
     expect(declined.state).toEqual({
       status: "declined",
       question: null,
+      runningSince: null,
       end: null,
     });
     expect(again.state.status).toBe("waiting");
@@ -671,8 +679,14 @@ describe("ScriptService", () => {
       at: bed.clock.now(),
     });
     left.start({ fingerprint: "f".repeat(64), at: bed.clock.now() });
-    await runs.save(left);
     bed.clock.advance(1000);
+    const lastSeen = bed.clock.now();
+    left.progresses({
+      log: { lines: [{ n: 0, stream: "out", text: "installing" }], dropped: 0 },
+      at: lastSeen,
+    });
+    await runs.save(left);
+    bed.clock.advance(60_000);
 
     await bed.module.get(ScriptRunnerService).failInterrupted();
 
@@ -682,7 +696,8 @@ describe("ScriptService", () => {
       status: "failed",
       end: { failure: "interrupted", exitCode: null, signal: null },
     });
-    expect(interrupted.state.end?.endedAt).toBe(bed.clock.now().toISOString());
+    expect(interrupted.state.end?.endedAt).toBe(lastSeen.toISOString());
+    expect(interrupted.lines).toMatchObject([{ text: "installing" }]);
     expect(absent.state.status).toBe("absent");
   });
 
@@ -784,7 +799,12 @@ describe("ScriptService", () => {
     const done = await changes.next();
 
     expect(first.value).toEqual({
-      state: { status: "running", question: null, end: null },
+      state: {
+        status: "running",
+        question: null,
+        runningSince: "2026-01-01T00:00:00.000Z",
+        end: null,
+      },
       port: 4300,
       lines: [{ n: 1, stream: "out", text: "two" }],
       dropped: 0,
@@ -803,6 +823,67 @@ describe("ScriptService", () => {
       next: 3,
     });
     expect(done.done).toBe(true);
+  });
+
+  it("never cuts a launch by itself, says since when it runs, and stops it when asked", async () => {
+    bed = await bootScripts();
+    bed.scripts.write(bed.launchOf(WORKTREE), LAUNCH);
+    const asked = await startTask();
+    const live = bed.service.watchLive({});
+    await expect(live.next()).resolves.toMatchObject({
+      value: { scripts: [] },
+    });
+    await bed.service.approve({
+      taskId: scriptTaskId(1),
+      script: "launch",
+      fingerprint: asked.state.question?.fingerprint ?? "",
+    });
+    const started = bed.clock.now().toISOString();
+    bed.clock.advance(3 * 60 * 60_000);
+
+    const running = await bed.views.view(scriptTaskId(1), "launch");
+    const listed = await live.next();
+    const stopped = await bed.service.stopped({
+      taskId: scriptTaskId(1),
+      script: "launch",
+    });
+    const after = await live.next();
+
+    expect(bed.processes.spawned[0]).not.toHaveProperty("timeoutMs");
+    expect(running.state).toMatchObject({
+      status: "running",
+      runningSince: started,
+    });
+    expect(listed.value).toEqual({
+      scripts: [
+        {
+          id: expect.any(String),
+          taskId: scriptTaskId(1),
+          script: ".verdikt/launch.sh",
+        },
+      ],
+    });
+    expect(stopped.state).toMatchObject({
+      status: "failed",
+      runningSince: null,
+      end: { failure: "stopped" },
+    });
+    expect(after.value).toEqual({ scripts: [] });
+  });
+
+  it("stops nothing when the script asked for is not running", async () => {
+    bed = await bootScripts();
+    bed.scripts.write(bed.launchOf(WORKTREE), LAUNCH);
+    await startTask();
+    const other = vi.spyOn(bed.module.get(ProcessService), "reapOwner");
+
+    const asked = await bed.service.stopped({
+      taskId: scriptTaskId(1),
+      script: "launch",
+    });
+
+    expect(asked.state.status).toBe("waiting");
+    expect(other).not.toHaveBeenCalled();
   });
 
   it("fails launch as not prepared, logs why and does not throw, when it cannot run on a ready worktree", async () => {
@@ -911,6 +992,65 @@ describe("ScriptService", () => {
       await expect(shellPlaceOf(1)).rejects.toMatchObject(refused);
     });
 
+    it("stops the launch the user asks to stop, and leaves the terminals of its worktree alone", async () => {
+      bed = await bootScripts();
+      bed.scripts.write(bed.launchOf(WORKTREE), LAUNCH);
+      await startTask(1, "Fix the login");
+      await trustLaunch(1);
+      const processes = bed.module.get(ProcessService);
+      const shell = await processes.start({
+        owner: { kind: "worktree", id: scriptTaskId(1) },
+        command: "zsh",
+        args: ["-l"],
+        cwd: WORKTREE,
+      });
+      let shellEnded = false;
+      void shell.exited.then(() => {
+        shellEnded = true;
+      });
+
+      const stopped = await bed.service.stopped({
+        taskId: scriptTaskId(1),
+        script: "launch",
+      });
+
+      expect(stopped.state).toMatchObject({
+        status: "failed",
+        end: { failure: "stopped" },
+      });
+      expect(shellEnded).toBe(false);
+    });
+
+    it("stops a launch asked to stop while its process was still starting", async () => {
+      bed = await bootScripts();
+      bed.scripts.write(bed.launchOf(WORKTREE), LAUNCH);
+      await startTask(1, "Fix the login");
+      const spawnFollowing = bed.processes.spawnFollowing.bind(bed.processes);
+      const gate = Promise.withResolvers<void>();
+      const held = Promise.withResolvers<void>();
+      vi.spyOn(bed.processes, "spawnFollowing").mockImplementationOnce(
+        async (input) => {
+          held.resolve();
+          await gate.promise;
+          return spawnFollowing(input);
+        },
+      );
+      const trusting = trustLaunch(1);
+      await held.promise;
+
+      const stopping = bed.service.stopped({
+        taskId: scriptTaskId(1),
+        script: "launch",
+      });
+      gate.resolve();
+      const [stopped] = await Promise.all([stopping, trusting]);
+
+      expect(stopped.state).toMatchObject({
+        status: "failed",
+        end: { failure: "stopped" },
+      });
+    });
+
     type HeldStep = "read" | "trust";
 
     function holdOnce(step: HeldStep): {
@@ -996,6 +1136,7 @@ describe("ScriptService", () => {
         expect(stopped.state).toMatchObject({
           status: "failed",
           question: null,
+          runningSince: null,
           end: { failure: "stopped", exitCode: null, signal: null },
         });
         expect(stopped.port).toBeNull();
@@ -1128,7 +1269,12 @@ describe("ScriptService", () => {
 
       const view = await bed.service.run(scriptTaskId(1), "teardown");
 
-      expect(view.state).toEqual({ status: "idle", question: null, end: null });
+      expect(view.state).toEqual({
+        status: "idle",
+        question: null,
+        runningSince: null,
+        end: null,
+      });
       expect(bed.processes.spawned).toEqual([]);
     });
   });

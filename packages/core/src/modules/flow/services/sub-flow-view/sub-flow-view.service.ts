@@ -56,6 +56,7 @@ export class SubFlowViewService {
     }
     return {
       runId: parent.id,
+      seq: step.seq,
       flowName: parent.snapshot.name,
       stepId: step.stepId,
       stepIndex: parent.path().placeOf(step.seq),

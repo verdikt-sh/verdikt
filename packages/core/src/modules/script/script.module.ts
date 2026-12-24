@@ -16,6 +16,7 @@ import { DeclineScriptCommandHandler } from "@repo/core/modules/script/commands/
 import { RefreshStepOutputCommandHandler } from "@repo/core/modules/script/commands/refresh-step-output/refresh-step-output.command-handler";
 import { RevokeTrustCommandHandler } from "@repo/core/modules/script/commands/revoke-trust/revoke-trust.command-handler";
 import { RunScriptCommandHandler } from "@repo/core/modules/script/commands/run-script/run-script.command-handler";
+import { StopScriptCommandHandler } from "@repo/core/modules/script/commands/stop-script/stop-script.command-handler";
 import { SuggestFlowInputCommandHandler } from "@repo/core/modules/script/commands/suggest-flow-input/suggest-flow-input.command-handler";
 import { TestStepCommandHandler } from "@repo/core/modules/script/commands/test-step/test-step.command-handler";
 import { TrustScriptCommandHandler } from "@repo/core/modules/script/commands/trust-script/trust-script.command-handler";
@@ -41,8 +42,10 @@ import { FrozenScriptGateService } from "@repo/core/modules/script/services/froz
 import { LanePlaceService } from "@repo/core/modules/script/services/lane-place/lane-place.service";
 import { LaneScriptService } from "@repo/core/modules/script/services/lane-script/lane-script.service";
 import { LaunchWaitService } from "@repo/core/modules/script/services/launch-wait/launch-wait.service";
+import { LiveScriptService } from "@repo/core/modules/script/services/live-script/live-script.service";
 import { NotifyScriptService } from "@repo/core/modules/script/services/notify-script/notify-script.service";
 import { OutputRefreshService } from "@repo/core/modules/script/services/output-refresh/output-refresh.service";
+import { ScriptProgressService } from "@repo/core/modules/script/services/script-progress/script-progress.service";
 import { ScriptRunnerService } from "@repo/core/modules/script/services/script-runner/script-runner.service";
 import { ScriptRunningService } from "@repo/core/modules/script/services/script-running/script-running.service";
 import { ScriptTrustService } from "@repo/core/modules/script/services/script-trust/script-trust.service";
@@ -99,6 +102,8 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     ScriptLogDomainService,
     WorktreeEnvironmentDomainService,
     ScriptWatchService,
+    ScriptProgressService,
+    LiveScriptService,
     ScriptViewService,
     ScriptRunnerService,
     ScriptTrustService,
@@ -112,6 +117,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     RunScriptCommandHandler,
     TrustScriptCommandHandler,
     DeclineScriptCommandHandler,
+    StopScriptCommandHandler,
     RevokeTrustCommandHandler,
     GetScriptRunQueryHandler,
     ListTrustedReposQueryHandler,

@@ -450,6 +450,7 @@ describe("LaneMergeService", () => {
     const [outer] = await worktrees.addLanes([
       {
         state: [],
+        parentSeq: 0,
         taskId: TASK_ID,
         runId: RUN_ID,
         seq: 0,

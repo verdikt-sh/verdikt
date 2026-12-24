@@ -108,7 +108,7 @@ export async function bootStepTerminals({
       }
       return bed.commands.execute(
         answer === "skip"
-          ? new SkipStepCommand({ runId, seq })
+          ? new SkipStepCommand({ runId, seq, to: null })
           : new ApproveStepCommand({ runId, seq }),
       );
     },

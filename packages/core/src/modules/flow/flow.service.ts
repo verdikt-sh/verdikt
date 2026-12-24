@@ -62,6 +62,7 @@ import type {
   PlayedStep,
   RunningStep,
   RunStepInput,
+  StepPlayPlace,
   StepsOfRunView,
   TaskRunView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
@@ -96,7 +97,6 @@ import { FlowStepHandoverService } from "@repo/core/modules/flow/services/flow-s
 import {
   type EnterOutputInput,
   FlowStepOutputService,
-  type FlowTasks,
 } from "@repo/core/modules/flow/services/flow-step-output/flow-step-output.service";
 import {
   FlowStepTestService,
@@ -108,6 +108,10 @@ import {
   type SuggesterInput,
   type SuggesterTrustInput,
 } from "@repo/core/modules/flow/services/flow-suggest/flow-suggest.service";
+import {
+  type FlowTasks,
+  FlowTaskTurnService,
+} from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
 import {
   FlowVariantStepService,
   type VariantOutcomeInput,
@@ -205,6 +209,7 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly startCheck: FlowStartCheckService,
     private readonly queue: FlowRunQueueService,
     private readonly stepOutputs: FlowStepOutputService,
+    private readonly taskTurns: FlowTaskTurnService,
     private readonly suggesters: FlowSuggestService,
     private readonly control: FlowRunControlService,
     private readonly stops: FlowRunStopService,
@@ -350,8 +355,8 @@ export class FlowService implements OnApplicationBootstrap {
     return this.reads.runStep(input);
   }
 
-  public playedInLane(input: RunStepInput): Promise<boolean> {
-    return this.reads.playedInLane(input);
+  public placeOfStep(input: RunStepInput): Promise<StepPlayPlace | null> {
+    return this.reads.placeOfStep(input);
   }
 
   public trailOf(input: RunStepInput): Promise<string[]> {
@@ -371,7 +376,7 @@ export class FlowService implements OnApplicationBootstrap {
   }
 
   public turnTasksWith(tasks: FlowTasks): void {
-    this.stepOutputs.turnTasksWith(tasks);
+    this.taskTurns.turnTasksWith(tasks);
   }
 
   public rerunStep(input: RunStepInput): Promise<StepTarget | null> {
@@ -495,6 +500,14 @@ export class FlowService implements OnApplicationBootstrap {
     return this.queued(found.id, () =>
       this.handover.workStarted(sessionId, stepIndex),
     );
+  }
+
+  public unfinishedTaskIds(): Promise<string[]> {
+    return this.recovery.unfinishedTaskIds();
+  }
+
+  public forgetRunsOf(taskId: string): Promise<void> {
+    return this.recovery.forgetRunsOf(taskId);
   }
 
   public watchRuns(options: WatchRunsOptions): AsyncGenerator<FlowRunChange> {

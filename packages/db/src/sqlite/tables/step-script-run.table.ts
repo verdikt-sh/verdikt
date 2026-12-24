@@ -23,11 +23,9 @@ export const STEP_SCRIPT_ENDINGS = [
 export type StepScriptEnding = (typeof STEP_SCRIPT_ENDINGS)[number];
 
 export interface StepScriptRunTable {
-  id: string;
   run_id: string;
   seq: number;
-  round: number;
-  task_id: string;
+  attempt: number;
   script: string;
   status: StepScriptRunStatus;
   ending: StepScriptEnding | null;
@@ -39,14 +37,13 @@ export interface StepScriptRunTable {
   diff: string | null;
   started_at: Date;
   ended_at: Date | null;
+  updated_at: Date;
 }
 
 export const STEP_SCRIPT_RUN_COLUMNS = {
-  id: { kind: "text", nullable: false, optional: false },
   run_id: { kind: "text", nullable: false, optional: false },
   seq: { kind: "number", nullable: false, optional: false },
-  round: { kind: "number", nullable: false, optional: false },
-  task_id: { kind: "text", nullable: false, optional: false },
+  attempt: { kind: "number", nullable: false, optional: false },
   script: { kind: "text", nullable: false, optional: false },
   status: { kind: "text", nullable: false, optional: false },
   ending: { kind: "text", nullable: true, optional: true },
@@ -58,4 +55,5 @@ export const STEP_SCRIPT_RUN_COLUMNS = {
   diff: { kind: "text", nullable: true, optional: true },
   started_at: { kind: "timestamp", nullable: false, optional: false },
   ended_at: { kind: "timestamp", nullable: true, optional: true },
+  updated_at: { kind: "timestamp", nullable: false, optional: false },
 } as const satisfies TableColumns<StepScriptRunTable>;

@@ -94,6 +94,7 @@ vi.mock("~/lib/host", async () => {
       run: (input: unknown) => host.run(input),
       trust: () => host.get({}),
       decline: () => host.get({}),
+      stop: () => Promise.resolve(null),
     },
   };
   return fakeHost(client as never);
@@ -153,6 +154,9 @@ const SHIP_AT_FIRST_STEP = {
   next: null,
   parent: null,
   source: null,
+  continues: false,
+  skipTo: [],
+  reruns: [],
 } satisfies FlowRun;
 
 const PRESENT = {
@@ -203,7 +207,7 @@ function scriptRun(status: ScriptRun["state"]["status"]): ScriptRun {
     worktree: "~/Verdikt/worktrees/platform/fix-the-login",
     file: ".verdikt/launch.sh",
     port: 4310,
-    state: { status, question: null, end: null },
+    state: { status, question: null, runningSince: null, end: null },
     lines: [],
     dropped: 0,
     next: 0,
@@ -992,6 +996,24 @@ it("keeps the last screen and says Waking, with no button, while launch runs for
     ),
   ).not.toBeInTheDocument();
   expect(host.turnSession).toHaveBeenCalledOnce();
+});
+
+it("shows a launch that takes more than ten minutes, with its stop, even for a session it wakes", async () => {
+  const run = scriptRun("running");
+  const runningSince = new Date(Date.now() - 11 * 60_000).toISOString();
+  host.get.mockResolvedValue({
+    ...run,
+    state: { ...run.state, runningSince },
+  });
+  openSession({ tasks: [task({ state: "off", sessions: [session("off")] })] });
+  host.list.mockResolvedValue({ tasks: [task()] });
+
+  fireEvent.click(await resumeButton());
+
+  expect(
+    await screen.findByRole("button", { name: "Stop it" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("Waking…")).not.toBeInTheDocument();
 });
 
 it("shows launch running, not Waking, for a session nobody woke", async () => {

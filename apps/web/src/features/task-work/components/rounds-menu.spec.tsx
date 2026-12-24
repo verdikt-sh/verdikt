@@ -43,6 +43,8 @@ function stepRun(
     stepId: more.stepId,
     round: more.round ?? 0,
     looped: more.looped ?? true,
+    earlierSessionIds: [],
+    attempts: more.attempts ?? [],
     kept: false,
     variants: null,
     keepFailure: null,
@@ -160,7 +162,10 @@ function renderMenu(seq: number, round = 1) {
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
   render(<RouterProvider router={router} />);
-  return { pathname: () => router.state.location.pathname };
+  return {
+    pathname: () => router.state.location.pathname,
+    search: () => router.state.location.search,
+  };
 }
 
 async function openMenu(name: RegExp): Promise<void> {
@@ -268,4 +273,41 @@ it("says nothing when the host fails to read the runs of a step played once, whi
   expect(
     screen.queryByText("The other runs of this step could not be loaded."),
   ).not.toBeInTheDocument();
+});
+
+const ATTEMPT = {
+  sessionId: null,
+  failure: null,
+  signal: null,
+  startedAt: "2026-12-18T10:00:00.000Z",
+  endedAt: "2026-12-18T10:00:02.000Z",
+};
+
+it("has no menu for a step played once, however many attempts it took", async () => {
+  host.stepsOfRun.mockResolvedValue({
+    ...ONCE,
+    steps: [
+      row({
+        id: "check",
+        session: null,
+        stepRuns: [
+          stepRun(0, {
+            stepId: "check",
+            sessionId: null,
+            attempts: [
+              { ...ATTEMPT, attempt: 0, status: "failed", exitCode: 1 },
+              { ...ATTEMPT, attempt: 1, status: "success", exitCode: 0 },
+            ],
+          }),
+        ],
+      }),
+    ],
+  });
+  renderMenu(0, 0);
+
+  await vi.waitFor(() => {
+    expect(host.stepsOfRun).toHaveBeenCalledWith({ runId: "run-1" });
+  });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });

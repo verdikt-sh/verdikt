@@ -507,6 +507,9 @@ describe("FlowService", () => {
         next: null,
         missing: [],
         parent: null,
+        continues: false,
+        skipTo: [],
+        reruns: [],
       });
     });
     await expect(taskTitles(bed)).resolves.toEqual(["add a button"]);
@@ -609,6 +612,7 @@ describe("FlowService", () => {
             stepId: "research",
             round: 0,
             looped: false,
+            earlierSessionIds: [],
             kept: false,
             status: "success",
             target: { kind: "session", sessionId: SESSION_ID },
@@ -629,6 +633,7 @@ describe("FlowService", () => {
             stepId: "implement",
             round: 0,
             looped: false,
+            earlierSessionIds: [],
             kept: false,
             status: "running",
             target: { kind: "session", sessionId: second },
@@ -674,6 +679,7 @@ describe("FlowService", () => {
         stepId: "implement",
         round: 0,
         looped: false,
+        earlierSessionIds: [],
         kept: false,
         status: "success",
         target: { kind: "session", sessionId: SESSION_ID },
@@ -694,6 +700,7 @@ describe("FlowService", () => {
         stepId: "implement",
         round: 0,
         looped: false,
+        earlierSessionIds: [],
         kept: false,
         status: "running",
         target: { kind: "session", sessionId: second },
@@ -816,22 +823,6 @@ describe("FlowService", () => {
       },
       { seq: 1, step_id: "implement", session_id: second, status: "success" },
       { seq: 2, step_id: "review", session_id: third, status: "success" },
-    ]);
-    await expect(
-      db
-        .selectFrom("flow_event")
-        .select(["seq", "type"])
-        .where("run_id", "=", run.id)
-        .orderBy("id")
-        .execute(),
-    ).resolves.toEqual([
-      { seq: 0, type: "step-start" },
-      { seq: 0, type: "step-result" },
-      { seq: 1, type: "step-start" },
-      { seq: 1, type: "step-result" },
-      { seq: 2, type: "step-start" },
-      { seq: 2, type: "step-result" },
-      { seq: null, type: "finish" },
     ]);
   });
 
@@ -2321,6 +2312,22 @@ describe("FlowService", () => {
         fields: expect.objectContaining({ runId: unreadable }),
       }),
     );
+  });
+
+  it("keeps no run whose first session was never created before the app stopped", async () => {
+    const cut = new Error("the app stopped here");
+    vi.spyOn(bed.module.get(SessionService), "create").mockRejectedValue(cut);
+    const repository =
+      bed.module.get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY);
+    vi.spyOn(repository, "delete").mockRejectedValueOnce(cut);
+    await expect(launch("/ship add a button")).rejects.toThrow(
+      "the app stopped here",
+    );
+    await expect(repository.findAll()).resolves.toHaveLength(1);
+
+    await bed.module.get(FlowService).onApplicationBootstrap();
+
+    await expect(repository.findAll()).resolves.toEqual([]);
   });
 
   it("fails the step it could not pick up at start-up, with a reason the run shows", async () => {

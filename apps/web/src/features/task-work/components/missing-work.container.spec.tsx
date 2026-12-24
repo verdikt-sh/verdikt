@@ -60,6 +60,7 @@ vi.mock("~/lib/host", async () => {
       run: () => new Promise(() => undefined),
       trust: () => new Promise(() => undefined),
       decline: () => new Promise(() => undefined),
+      stop: () => Promise.resolve(null),
     },
   };
   return {
@@ -129,7 +130,7 @@ function scriptRun(): ScriptRun {
     worktree: PATH,
     file: ".verdikt/teardown.sh",
     port: null,
-    state: { status: "absent", question: null, end: null },
+    state: { status: "absent", question: null, runningSince: null, end: null },
     lines: [],
     dropped: 0,
     next: 0,

@@ -11,6 +11,7 @@ import type {
   RunAgainInput,
   RunInput,
   RunStepInput,
+  SkipStepInput,
   SignInServerAgainInput,
   SignInServerInput,
   TrustFlowInput,
@@ -174,7 +175,22 @@ export function useSkipStep() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: orpc.flow.skipStep.mutationKey(),
-    mutationFn: (input: RunStepInput) => orpc.flow.skipStep.call(input),
+    mutationFn: (input: SkipStepInput) => orpc.flow.skipStep.call(input),
+    onSuccess: async ({ target }) => {
+      if (target?.kind === "session") {
+        await queryClient.invalidateQueries({
+          queryKey: taskListQuery().queryKey,
+        });
+      }
+    },
+  });
+}
+
+export function useContinueStep() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: orpc.flow.continueStep.mutationKey(),
+    mutationFn: (input: RunStepInput) => orpc.flow.continueStep.call(input),
     onSuccess: async ({ target }) => {
       if (target?.kind === "session") {
         await queryClient.invalidateQueries({

@@ -14,11 +14,15 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import { useConfirm } from "~/hooks/use-confirm";
-import { formatCount } from "~/lib/number-format";
+import { formatCounted, type Noun, pluralOf } from "~/lib/format";
 
 const LISTED = 5;
 
-const PLURAL = new Intl.PluralRules("en");
+const AGENT: Noun = { one: "agent", other: "agents" };
+
+const SCRIPT: Noun = { one: "script", other: "scripts" };
+
+const BE: Noun = { one: "is", other: "are" };
 
 const WORDING: Record<
   QuitSubject,
@@ -44,23 +48,40 @@ export type WorkingSession = {
   taskTitle: string;
 };
 
+export type RunningScript = {
+  id: string;
+  name: string;
+  taskTitle: string;
+};
+
 type QuitConfirmDialogProps = {
   subject: QuitSubject;
   sessions: readonly WorkingSession[];
+  scripts: readonly RunningScript[];
   onShown: () => void;
   onKeep: () => void;
   onQuit: () => void;
 };
 
-function titleOf(ask: string, count: number): string {
-  return PLURAL.select(count) === "one"
-    ? `${ask} while ${formatCount(count)} agent is working?`
-    : `${ask} while ${formatCount(count)} agents are working?`;
+function titleOf(
+  ask: string,
+  { agents, scripts }: { agents: number; scripts: number },
+): string {
+  const be = pluralOf(agents + scripts, BE);
+  if (scripts === 0) {
+    return `${ask} while ${formatCounted(agents, AGENT)} ${be} working?`;
+  }
+  const running = [
+    ...(agents === 0 ? [] : [formatCounted(agents, AGENT)]),
+    formatCounted(scripts, SCRIPT),
+  ].join(" and ");
+  return `${ask} while ${running} ${be} running?`;
 }
 
 export function QuitConfirmDialog({
   subject,
   sessions,
+  scripts,
   onShown,
   onKeep,
   onQuit,
@@ -97,30 +118,41 @@ export function QuitConfirmDialog({
       >
         <DialogHeader>
           <DialogTitle scale="dialog">
-            {titleOf(wording.ask, sessions.length)}
+            {titleOf(wording.ask, {
+              agents: sessions.length,
+              scripts: scripts.length,
+            })}
           </DialogTitle>
           <DialogDescription scale="dialog">
-            {wording.doing} stops them in the middle of their turn. Their
-            conversations are kept, and each session resumes where it was when
-            you reopen it.
+            {sessions.length > 0 &&
+              `${wording.doing} stops ${scripts.length === 0 ? "them" : "agents"} in the middle of their turn. Their conversations are kept, and each session resumes where it was when you reopen it.`}
+            {sessions.length > 0 && scripts.length > 0 && " "}
+            {scripts.length > 0 &&
+              "Scripts are cut in the middle, and do not resume by themselves."}
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
           <ul
-            aria-label="Working sessions"
+            aria-label={
+              scripts.length === 0
+                ? "Working sessions"
+                : "Running agents and scripts"
+            }
             className="overflow-hidden rounded-lg border"
           >
             {sessions.slice(0, LISTED).map((session) => (
-              <li
+              <RunningRow
                 key={session.id}
-                className="flex h-9 items-center gap-2.5 border-b px-3 text-item last:border-b-0"
-              >
-                <StatusGlyph status="working" />
-                <span className="min-w-0 shrink truncate">{session.title}</span>
-                <span className="min-w-0 shrink-3 truncate text-note-muted">
-                  {session.taskTitle}
-                </span>
-              </li>
+                name={session.title}
+                taskTitle={session.taskTitle}
+              />
+            ))}
+            {scripts.slice(0, LISTED).map((script) => (
+              <RunningRow
+                key={script.id}
+                name={script.name}
+                taskTitle={script.taskTitle}
+              />
             ))}
           </ul>
         </DialogBody>
@@ -135,5 +167,15 @@ export function QuitConfirmDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function RunningRow({ name, taskTitle }: { name: string; taskTitle: string }) {
+  return (
+    <li className="flex h-9 items-center gap-2.5 border-b px-3 text-item last:border-b-0">
+      <StatusGlyph status="working" />
+      <span className="max-w-2/3 shrink-0 truncate">{name}</span>
+      <span className="min-w-0 truncate text-note-muted">{taskTitle}</span>
+    </li>
   );
 }
