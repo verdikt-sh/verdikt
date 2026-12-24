@@ -66,7 +66,11 @@ function Bar({
           </span>
         </p>
       ) : (
-        <p aria-label="What changed" className="truncate text-note-muted">
+        <p
+          role="note"
+          aria-label="What changed"
+          className="truncate text-note-muted"
+        >
           {line}
         </p>
       )}

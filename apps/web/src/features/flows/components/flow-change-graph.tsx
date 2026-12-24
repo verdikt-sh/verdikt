@@ -54,7 +54,7 @@ function ChangeLegend({ comparison }: { comparison: FlowComparison }) {
         <ChangeBadge change="removed">− removed</ChangeBadge> · a new link
         starts with a dot · the rest is dimmed · click a step to see its change
       </p>
-      <p aria-label="What changed" className="text-note-muted">
+      <p role="note" aria-label="What changed" className="text-note-muted">
         {countLineOf(comparison)}
       </p>
     </div>
