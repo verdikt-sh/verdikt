@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0247 — A named flow step titles its session, and a bare command takes no short title
+# 0248 — A named flow step titles its session, and a bare command takes no short title
 
 [ADR-0187](0187-a-flow-steps-session-is-titled-by-its-step.md) titled the session of every flow step by the first line of its pending prompt, `/<skill> …`. Two steps that play the same skill then read alike in the sidebar though their flow names them apart, a workflow step's session read as the instruction written for the agent, and a task started with `/<flow>` alone was renamed by the few words a small model made of that name.
 
