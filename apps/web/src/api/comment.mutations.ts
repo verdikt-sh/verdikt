@@ -95,7 +95,7 @@ function threadWrite<TInput>({
     const mutation = optimisticMutation(queryClient, {
       queryKey,
       mutationKey: queryKey,
-      serialized: true,
+      serializedBy: () => document.path,
       ...write,
     });
     return {

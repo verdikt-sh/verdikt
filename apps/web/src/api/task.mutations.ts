@@ -90,7 +90,7 @@ export function useTurnTask() {
     ...optimisticMutation(queryClient, {
       queryKey: taskListQuery().queryKey,
       mutationKey: orpc.task.turn.mutationKey(),
-      serialized: true,
+      serializedBy: ({ taskId }) => taskId,
       call: (turn: TurnTaskInput) => orpc.task.turn.call(turn),
       apply: (list: TaskList, { taskId, state }) =>
         withTaskState(list, { taskId, from: null, to: state }),
@@ -117,7 +117,7 @@ export function usePinTask() {
     optimisticMutation(queryClient, {
       queryKey: taskListQuery().queryKey,
       mutationKey: orpc.task.pin.mutationKey(),
-      serialized: true,
+      serializedBy: ({ taskId }) => taskId,
       call: ({ taskId, pinned }: TaskPin) =>
         pinned
           ? orpc.task.pin.call({ taskId })

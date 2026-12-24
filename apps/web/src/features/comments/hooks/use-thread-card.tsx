@@ -37,7 +37,7 @@ type NewLine = { threadId: string | null; from: string | null };
 
 function useOpenedThreadRead(
   selected: string | null,
-  threads: readonly CommentThread[],
+  { taskId, threads }: { taskId: string; threads: readonly CommentThread[] },
 ) {
   const { markRead, markUnread } = useCommentReads();
   const firstUnread = useUnreadThread(selected ?? "")?.firstUnreadId ?? null;
@@ -60,8 +60,8 @@ function useOpenedThreadRead(
     const key = `${selected}\n${upTo}`;
     if (read.current === key) return;
     read.current = key;
-    markRead({ threadId: selected, upTo });
-  }, [selected, upTo, markRead]);
+    markRead({ taskId, threadId: selected, upTo });
+  }, [taskId, selected, upTo, markRead]);
   const newFrom = (threadId: string): string | null =>
     line.threadId === threadId ? line.from : null;
   const unreadFrom = (threadId: string, commentId: string): void => {
@@ -87,7 +87,10 @@ export function useThreadCard({
   const author = useCommentAuthor();
   const now = useNow();
   const threads = useCommentThreads(surface.taskId, surface.path);
-  const { newFrom, unreadFrom } = useOpenedThreadRead(selected, threads);
+  const { newFrom, unreadFrom } = useOpenedThreadRead(selected, {
+    taskId: surface.taskId,
+    threads,
+  });
   const nextAfter = (threadId: string): string | null => {
     if (surface.placed === null) return null;
     const shown = threadsOfPassage({

@@ -8,7 +8,6 @@ import {
   useClaudeModels,
 } from "~/api/claude-code.queries";
 import { useFlowRun, useWorkflowPhases } from "~/api/flow.queries";
-import { useTurnSession } from "~/api/session.mutations";
 import { useTaskList } from "~/api/task.queries";
 import { useMissingWorktree } from "~/api/worktree-presence.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
@@ -28,6 +27,7 @@ import {
   WorkLine,
   WorkSwitch,
 } from "~/features/task-work/components/work-switch";
+import { useResumeSession } from "~/features/task-work/hooks/use-resume-session";
 import { useSessionsFailed } from "~/hooks/use-session-statuses";
 import { useSessionWaking } from "~/hooks/use-session-waking";
 import { useWakeAsked, type WakeAnswer } from "~/hooks/use-wake-asked";
@@ -48,7 +48,7 @@ type SessionAreaProps = {
 type WakeFacts = {
   resumable: boolean;
   blocked: boolean;
-  turning: boolean | null;
+  resuming: boolean;
 };
 
 type OffCode = "SESSION.OFF" | "TASK.OFF";
@@ -63,10 +63,9 @@ type OffBarFacts = {
 
 type FailureFacts = {
   off: boolean;
-  sessionId: string;
   taskOn: boolean;
   sessionFailed: boolean;
-  turn: ReturnType<typeof useTurnSession>;
+  refusal: { error: unknown } | null;
 };
 
 function useOpenPhase(sessionId: string) {
@@ -99,22 +98,21 @@ function SessionArea({ terminal, bar }: SessionAreaProps) {
   );
 }
 
-function wakeAnswerOf({ resumable, blocked, turning }: WakeFacts): WakeAnswer {
-  if (!resumable || turning === true) {
+function wakeAnswerOf({ resumable, blocked, resuming }: WakeFacts): WakeAnswer {
+  if (!resumable || resuming) {
     return "forget";
   }
-  return blocked || turning === false ? "wait" : "wake";
+  return blocked ? "wait" : "wake";
 }
 
 function failureOf({
   off,
-  sessionId,
   taskOn,
   sessionFailed,
-  turn,
+  refusal,
 }: FailureFacts): { text: string } | null {
-  if (off && turn.isError && turn.variables.sessionId === sessionId) {
-    return MESSAGES[exceptionCodeOf(turn.error) ?? "SESSION.NOT_RESUMED"];
+  if (off && refusal !== null) {
+    return MESSAGES[exceptionCodeOf(refusal.error) ?? "SESSION.NOT_RESUMED"];
   }
   return taskOn && sessionFailed ? MESSAGES["SESSION.FAILED"] : null;
 }
@@ -187,42 +185,35 @@ function SessionWork({
 }: SessionSlots & { task: Task; session: Session }) {
   const taskId = task.id;
   const sessionId = session.id;
-  const turnSession = useTurnSession();
+  const { resuming, refusal, resume } = useResumeSession(taskId, sessionId);
   const agentLaunchBlock = useAgentLaunchBlock();
   const models = useClaudeModels();
   const waking = useSessionWaking(sessionId);
   const sessionFailed = useSessionsFailed([session]);
-  const turning = turnSession.isPending
-    ? turnSession.variables.sessionId
-    : null;
   const off = session.state === "off";
   const ending = pickedUpEndingOf(task);
   const worktreeMissing = useMissingWorktree(task) !== null;
   const phase = useOpenPhase(sessionId);
-  const resume = (): void => {
-    turnSession.mutate({ taskId, sessionId, state: "on" });
-  };
   useWakeAsked(sessionId, {
     answer: wakeAnswerOf({
       resumable: off && !session.conversationMissing && ending === null,
       blocked: agentLaunchBlock !== null,
-      turning: turning === null ? null : turning === sessionId,
+      resuming,
     }),
     wake: resume,
   });
   const failure = failureOf({
     off,
-    sessionId,
     taskOn: task.state === "on",
     sessionFailed,
-    turn: turnSession,
+    refusal,
   });
   const barOf = (code: OffCode) =>
     offBarOf(code, {
       failure,
       taskId,
       disabledReason: agentLaunchBlock,
-      resuming: turnSession.isPending,
+      resuming,
       resume,
     });
   const ended = endedAreaOf(ending, terminal);
@@ -232,7 +223,7 @@ function SessionWork({
         title={session.title}
         taskId={task.id}
         disabledReason={agentLaunchBlock}
-        retrying={turnSession.isPending}
+        retrying={resuming}
         onRetry={resume}
       />
     ) : null;

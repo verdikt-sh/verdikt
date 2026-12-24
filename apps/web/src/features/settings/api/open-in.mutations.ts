@@ -23,7 +23,7 @@ export function useSaveOpenIn() {
     optimisticMutation(queryClient, {
       queryKey: openInQuery().queryKey,
       mutationKey: orpc.openIn.save.mutationKey(),
-      serialized: true,
+      serializedBy: () => "list",
       call: async (change: OpenInChange, cached: OpenInList | null) => {
         const list =
           cached ?? apply(await queryClient.query(openInQuery()), change);

@@ -121,7 +121,7 @@ export function useTurnSession() {
   const write = optimisticMutation(queryClient, {
     queryKey,
     mutationKey: orpc.session.turn.mutationKey(),
-    serialized: true,
+    serializedBy: ({ sessionId }) => sessionId,
     call: ({ sessionId, state }: SessionTurn) =>
       orpc.session.turn.call({ sessionId, state }),
     apply: turned,
@@ -236,7 +236,7 @@ export function useRestoreSession() {
   });
 }
 
-function restoresSession(variables: unknown, sessionId: string): boolean {
+function namesSession(variables: unknown, sessionId: string): boolean {
   return (
     typeof variables === "object" &&
     variables !== null &&
@@ -250,12 +250,17 @@ export function useSessionRestoring(): (sessionId: string) => boolean {
   return (sessionId) =>
     queryClient.isMutating({
       mutationKey: orpc.session.restore.mutationKey(),
-      predicate: ({ state }) => restoresSession(state.variables, sessionId),
+      predicate: ({ state }) => namesSession(state.variables, sessionId),
     }) > 0;
 }
 
-export function useSessionTurning(): boolean {
-  return useIsMutating({ mutationKey: orpc.session.turn.mutationKey() }) > 0;
+export function useSessionTurning(sessionId: string): boolean {
+  return (
+    useIsMutating({
+      mutationKey: orpc.session.turn.mutationKey(),
+      predicate: ({ state }) => namesSession(state.variables, sessionId),
+    }) > 0
+  );
 }
 
 function idOf(value: unknown): unknown {

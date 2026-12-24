@@ -3,7 +3,7 @@ import type { MutationKey, QueryClient, QueryKey } from "@tanstack/react-query";
 export type OptimisticWrite<Input, Data, Output> = {
   queryKey: QueryKey;
   mutationKey: MutationKey;
-  serialized?: boolean;
+  serializedBy?: (input: Input) => string;
   call: (input: Input, cached: Data | null) => Promise<Output>;
   apply: (data: Data, input: Input) => Data;
   revert: (data: Data, change: { input: Input; before: Data }) => Data;
@@ -25,9 +25,12 @@ function lineOf(queryClient: QueryClient): Map<string, Promise<void>> {
   return line;
 }
 
-function takeTurn(queryClient: QueryClient, mutationKey: MutationKey): Turn {
+function takeTurn(
+  queryClient: QueryClient,
+  { mutationKey, item }: { mutationKey: MutationKey; item: string },
+): Turn {
   const line = lineOf(queryClient);
-  const id = JSON.stringify(mutationKey);
+  const id = JSON.stringify([mutationKey, item]);
   const previous = line.get(id) ?? Promise.resolve();
   const finished = Promise.withResolvers<void>();
   const last = previous.then(() => finished.promise);
@@ -44,12 +47,14 @@ export function optimisticMutation<Input, Data, Output>(
   queryClient: QueryClient,
   write: OptimisticWrite<Input, Data, Output>,
 ) {
-  const { queryKey, mutationKey, serialized, call, apply, revert } = write;
+  const { queryKey, mutationKey, serializedBy, call, apply, revert } = write;
   return {
     mutationKey,
     mutationFn: async (input: Input): Promise<Output> => {
       const turn =
-        serialized === true ? takeTurn(queryClient, mutationKey) : NO_WAIT;
+        serializedBy === undefined
+          ? NO_WAIT
+          : takeTurn(queryClient, { mutationKey, item: serializedBy(input) });
       try {
         await queryClient.cancelQueries({ queryKey });
         const before = queryClient.getQueryData<Data>(queryKey) ?? null;

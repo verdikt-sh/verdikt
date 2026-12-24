@@ -141,7 +141,7 @@ export function SessionTerminalContainer({
   const ending = useTerminalEnding(sessionId);
   const actions = useTerminalActions();
   const hostStatus = useHostConnectionStatus();
-  const turning = useSessionTurning();
+  const turning = useSessionTurning(sessionId);
   const creating = useSessionCreating(sessionId);
   const waking = useWakingUntilDrawn(sessionId, shownId);
   const agentLaunchBlock = useAgentLaunchBlock();

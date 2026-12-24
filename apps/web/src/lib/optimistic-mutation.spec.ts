@@ -44,7 +44,7 @@ function serializedMutation(
     optimisticMutation(queryClient, {
       queryKey: QUERY_KEY,
       mutationKey: MUTATION_KEY,
-      serialized: true,
+      serializedBy: () => "counter",
       call,
       apply,
       revert: (counter, { input }) => ({ total: counter.total - input }),
@@ -229,6 +229,42 @@ describe("optimisticMutation", () => {
       first.resolve(null);
       await Promise.all([adding, third]);
       expect(sent).toEqual([1, 3]);
+    });
+
+    it("sends the change of one item while another item's waits, and refetches once both are settled", async () => {
+      const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+      const first = Promise.withResolvers<null>();
+      const call = vi.fn(({ item, step }: { item: string; step: number }) =>
+        item === "a" && step === 1 ? first.promise : Promise.resolve(null),
+      );
+      const send = (item: string, step: number) =>
+        new MutationObserver(
+          queryClient,
+          optimisticMutation(queryClient, {
+            queryKey: QUERY_KEY,
+            mutationKey: MUTATION_KEY,
+            serializedBy: (input: { item: string; step: number }) => input.item,
+            call,
+            apply: (counter: Counter) => counter,
+            revert: (counter) => counter,
+          }),
+        ).mutate({ item, step });
+
+      const slow = [send("a", 1), send("a", 2)];
+      await send("b", 1);
+
+      expect(call.mock.calls.map(([input]) => input)).toEqual([
+        { item: "a", step: 1 },
+        { item: "b", step: 1 },
+      ]);
+      expect(invalidate).not.toHaveBeenCalled();
+      first.resolve(null);
+      await Promise.all(slow);
+
+      expect(call).toHaveBeenLastCalledWith({ item: "a", step: 2 }, null);
+      expect(invalidate).toHaveBeenCalledExactlyOnceWith({
+        queryKey: QUERY_KEY,
+      });
     });
   });
 });
