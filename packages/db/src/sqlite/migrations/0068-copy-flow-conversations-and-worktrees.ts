@@ -59,6 +59,35 @@ function editSessions(db: Kysely<any>): Promise<EditSession[]> {
     .execute();
 }
 
+async function heldByRuns(
+  db: Kysely<any>,
+): Promise<{ played: Set<string>; tasks: Set<string> }> {
+  const runs = await db.selectFrom("flow_run").select("task_id").execute();
+  const steps = await db
+    .selectFrom("flow_run_step")
+    .select("session_id")
+    .where("session_id", "is not", null)
+    .execute();
+  const inStep = await db
+    .selectFrom("session")
+    .select(["id", "task_id"])
+    .where("step_index", "is not", null)
+    .execute();
+  const inLane = await db
+    .selectFrom("session")
+    .select(["id", "task_id"])
+    .where("lane_id", "is not", null)
+    .execute();
+  const marked = [...inStep, ...inLane];
+  return {
+    played: new Set([
+      ...steps.map((step) => String(step.session_id)),
+      ...marked.map((session) => String(session.id)),
+    ]),
+    tasks: new Set([...runs, ...marked].map((row) => String(row.task_id))),
+  };
+}
+
 function conversationOf(task: EditSession, change: FlowChange | null) {
   const { verb, name, request } = ASKED.exec(task.prompt)?.groups ?? {};
   if (verb === undefined || name === undefined || request === undefined) {
@@ -162,46 +191,63 @@ async function archiveWithItsSession(
     .execute();
 }
 
+async function convert(
+  db: Kysely<any>,
+  sessions: readonly EditSession[],
+  { change, hasRun }: { change: FlowChange | null; hasRun: boolean },
+): Promise<void> {
+  const asked = sessions.find((each) => conversationOf(each, null) !== null);
+  const written = asked === undefined ? null : conversationOf(asked, change);
+  if (asked === undefined || written === null) {
+    return;
+  }
+  const later = sessions.filter((each) => each !== asked);
+  const moved = hasRun ? sessions : later;
+  const first = hasRun ? { ...written, task_id: asked.session_id } : written;
+  for (const session of moved) {
+    await giveOwnTask(db, session);
+  }
+  await db
+    .insertInto("flow_conversation")
+    .values([
+      first,
+      ...later.map((session) => laterConversationOf(session, first)),
+    ])
+    .execute();
+  for (const { session_id: sessionId, archived_at: at } of sessions) {
+    if (at !== null) {
+      const taskId = sessionId === first.session_id ? first.task_id : sessionId;
+      await archiveWithItsSession(db, { taskId, sessionId, at });
+    }
+  }
+  await db
+    .updateTable("task_panel")
+    .set({ last_session_id: hasRun ? null : first.session_id })
+    .where("task_id", "=", asked.task_id)
+    .where(
+      "last_session_id",
+      "in",
+      moved.map((session) => session.session_id),
+    )
+    .execute();
+}
+
 async function copyConversations(db: Kysely<any>): Promise<void> {
   const changes: FlowChange[] = await db
     .selectFrom("flow_change")
     .select(["task_id", "flow_id", "before"])
     .execute();
   const changeOf = new Map(changes.map((change) => [change.task_id, change]));
+  const { played, tasks } = await heldByRuns(db);
   const sessionsOf = Map.groupBy(
-    await editSessions(db),
+    (await editSessions(db)).filter(({ session_id: id }) => !played.has(id)),
     (session) => session.task_id,
   );
   for (const [taskId, sessions] of sessionsOf) {
-    const change = changeOf.get(taskId) ?? null;
-    const asked = sessions.find((each) => conversationOf(each, null) !== null);
-    const first = asked === undefined ? null : conversationOf(asked, change);
-    if (first === null) {
-      continue;
-    }
-    const later = sessions.filter((each) => each !== asked);
-    for (const session of later) {
-      await giveOwnTask(db, session);
-    }
-    const conversations = [
-      first,
-      ...later.map((session) => laterConversationOf(session, first)),
-    ];
-    await db.insertInto("flow_conversation").values(conversations).execute();
-    for (const { session_id: id, archived_at: at } of sessions) {
-      if (at !== null) {
-        await archiveWithItsSession(db, {
-          taskId: id === first.session_id ? taskId : id,
-          sessionId: id,
-          at,
-        });
-      }
-    }
-    await db
-      .updateTable("task_panel")
-      .set({ last_session_id: first.session_id })
-      .where("task_id", "=", taskId)
-      .execute();
+    await convert(db, sessions, {
+      change: changeOf.get(taskId) ?? null,
+      hasRun: tasks.has(taskId),
+    });
   }
 }
 
