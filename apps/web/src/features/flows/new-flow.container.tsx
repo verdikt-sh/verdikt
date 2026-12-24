@@ -13,7 +13,11 @@ import {
   PlaceField,
   RepositoryField,
 } from "~/features/flows/components/new-flow-fields";
-import { NewFlowForm } from "~/features/flows/components/new-flow-form";
+import {
+  EMPTY_DRAFT,
+  type NewFlowDraft,
+  NewFlowForm,
+} from "~/features/flows/components/new-flow-form";
 import { NoRepository } from "~/features/flows/components/no-repository";
 import { chosenRepoOf } from "~/lib/chosen-repo";
 import { MESSAGES } from "~/lib/messages";
@@ -29,6 +33,7 @@ function NewFlowBody() {
   const preferences = usePreferences();
   const [level, setLevel] = useState<NewFlowLevel>("project");
   const [picked, setPicked] = useState<string | null>(null);
+  const [draft, setDraft] = useState<NewFlowDraft>(EMPTY_DRAFT);
   if (list.isPending || preferences.isPending) {
     return <LoadingIndicator />;
   }
@@ -57,7 +62,13 @@ function NewFlowBody() {
     );
   }
   return (
-    <NewFlowForm place={{ level, repo }}>
+    <NewFlowForm
+      place={{ level, repo }}
+      draft={draft}
+      onDraft={(change) => {
+        setDraft((kept) => ({ ...kept, ...change }));
+      }}
+    >
       {place}
       {repo !== null && (
         <RepositoryField repos={repos} repo={repo} onRepo={setPicked} />

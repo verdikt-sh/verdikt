@@ -583,3 +583,24 @@ it("offers to add a repository when none is connected, and still writes a Person
     await screen.findByRole("combobox", { name: "Repository" }),
   ).toHaveTextContent("platform");
 });
+
+it("keeps the name and the request typed while the user goes through a place with no repository", async () => {
+  const user = userEvent.setup();
+  host.repos.mockResolvedValue({ repos: [] });
+  renderAt("/flows/new");
+  await user.click(await screen.findByRole("button", { name: /^Personal/u }));
+  await user.type(screen.getByRole("textbox", { name: "Name" }), "notes");
+  await user.type(
+    screen.getByRole("textbox", { name: "What the flow should do" }),
+    "Draft release notes.",
+  );
+
+  await user.click(screen.getByRole("button", { name: /^A repository/u }));
+  expect(screen.getByText("No repository connected")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: /^Personal/u }));
+
+  expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("notes");
+  expect(
+    screen.getByRole("textbox", { name: "What the flow should do" }),
+  ).toHaveValue("Draft release notes.");
+});

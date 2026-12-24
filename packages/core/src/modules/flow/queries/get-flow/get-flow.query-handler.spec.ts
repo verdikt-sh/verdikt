@@ -128,6 +128,13 @@ describe("GetFlowQuery", () => {
       marked: "${{ steps.nope.outputs.x }}",
     },
     {
+      what: "a value of no earlier step, also written in a comment above it",
+      text: "steps:\n  - skill: review\n    # reads ${{ steps.nope.outputs.x }}\n    args: |\n      Look at it.\n      ${{ steps.nope.outputs.x }}\n",
+      reason: expect.any(String) as string,
+      line: 6,
+      marked: "${{ steps.nope.outputs.x }}",
+    },
+    {
       what: "an id two steps share",
       text: "steps:\n  - skill: review\n    id: a\n  - skill: rpi\n    id: a\n",
       reason: expect.any(String) as string,

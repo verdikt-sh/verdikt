@@ -28,13 +28,16 @@ function organisation(orgId: string, attached: boolean) {
   };
 }
 
-function changePrompt(request: string): string {
+function changePrompt(
+  request: string,
+  path = ".verdikt/flows/change.yaml",
+): string {
   return [
     "You are changing the Verdikt flow /change. The user asked:",
     "",
     ...request.split("\n").map((line) => `> ${line}`),
     "",
-    "Files: .verdikt/flows/change.yaml and the scripts its steps run: none yet.",
+    `Files: ${path} and the scripts its steps run: none yet.`,
   ].join("\n");
 }
 
@@ -939,6 +942,24 @@ describe("the SQLite migrations, for the flow conversations", () => {
         before: null,
         written_at: AT,
         created_at: AT,
+      },
+    ]);
+  });
+
+  it("keeps the file the flow was changed in when it is a .yml one", async () => {
+    await keepTask(CHANGE, {
+      prompt: changePrompt("Add a judge", ".verdikt/flows/change.yml"),
+      kind: "checkout",
+    });
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(
+      db.selectFrom("flow_conversation").select(["flow_id", "path"]).execute(),
+    ).resolves.toEqual([
+      {
+        flow_id: "project:/code/platform:change",
+        path: ".verdikt/flows/change.yml",
       },
     ]);
   });

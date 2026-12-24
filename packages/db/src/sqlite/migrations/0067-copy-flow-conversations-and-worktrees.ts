@@ -17,6 +17,9 @@ const ASKED =
 
 const WRITTEN_IN = /^Write it in (?<path>.+), at .+\. A script it runs$/mu;
 
+const CHANGED_FILE =
+  /^Files: (?<path>.+?\.ya?ml) and the scripts its steps run: /mu;
+
 const PERSONAL = "~/.verdikt/";
 
 interface EditTask {
@@ -57,8 +60,10 @@ function conversationOf(task: EditTask, change: FlowChange | null) {
   if (verb === undefined || name === undefined || request === undefined) {
     return null;
   }
+  const isNew = verb.startsWith("writing");
   const path =
-    WRITTEN_IN.exec(task.prompt)?.groups?.path ?? `.verdikt/flows/${name}.yaml`;
+    (isNew ? WRITTEN_IN : CHANGED_FILE).exec(task.prompt)?.groups?.path ??
+    `.verdikt/flows/${name}.yaml`;
   const level = path.startsWith(PERSONAL) ? "personal" : "project";
   const folder = level === "personal" ? "" : task.repo_root;
   return {
@@ -73,7 +78,7 @@ function conversationOf(task: EditTask, change: FlowChange | null) {
       .split("\n")
       .map((line) => line.replace(/^> ?/u, ""))
       .join("\n"),
-    purpose: verb.startsWith("writing") ? "new" : "change",
+    purpose: isNew ? "new" : "change",
     before: change?.before ?? null,
     written_at: task.created_at,
     created_at: task.created_at,

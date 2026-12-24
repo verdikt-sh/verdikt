@@ -122,20 +122,29 @@ function referencesIn(
   index: number,
   { document, source }: Placing,
 ): WrittenReference[] {
-  const step = nodeSpot(document, ["steps", index]);
-  if (step === null) {
+  const step: unknown = document.getIn(["steps", index], true);
+  if (!isNode(step)) {
     return [];
   }
-  const text = source.text.slice(step.offset, step.end ?? undefined);
-  return [...text.matchAll(REFERENCE)].map((match) => {
-    const offset = step.offset + match.index;
-    const [written] = match;
-    return {
-      step: index,
-      written,
-      place: spotOrNull(source, { offset, end: offset + written.length }),
-    };
+  const found: WrittenReference[] = [];
+  visit(step, {
+    Scalar: (_key, { range }) => {
+      if (!range) {
+        return;
+      }
+      const [start, end] = range;
+      for (const match of source.text.slice(start, end).matchAll(REFERENCE)) {
+        const offset = start + match.index;
+        const [written] = match;
+        found.push({
+          step: index,
+          written,
+          place: spotOrNull(source, { offset, end: offset + written.length }),
+        });
+      }
+    },
   });
+  return found;
 }
 
 interface Placing {

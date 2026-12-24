@@ -1,7 +1,7 @@
 import type { NewFlowLevel, Repo } from "@repo/sdk";
 import { useNavigate } from "@tanstack/react-router";
 import { SquareArrowOutUpRight } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 
 import { useCreateFlowFile } from "~/api/flow.mutations";
 import { useFlowGroups } from "~/api/flow.queries";
@@ -23,6 +23,20 @@ import { flowsOfPlace, newFlowNameProblem } from "~/lib/new-flow-name";
 import { notifyFailure } from "~/lib/notify";
 
 type Place = { level: NewFlowLevel; repo: Repo | null };
+
+export type NewFlowDraft = {
+  typed: string;
+  wanted: StartFrom;
+  picked: string | null;
+  request: string;
+};
+
+export const EMPTY_DRAFT: NewFlowDraft = {
+  typed: "",
+  wanted: "empty",
+  picked: null,
+  request: "",
+};
 
 function whereWritten(repo: Repo | null): string {
   return repo === null
@@ -83,19 +97,20 @@ function WriteItYourself({
 
 export function NewFlowForm({
   place,
+  draft,
+  onDraft,
   children,
 }: {
   place: Place;
+  draft: NewFlowDraft;
+  onDraft: (change: Partial<NewFlowDraft>) => void;
   children: ReactNode;
 }) {
   const { level, repo } = place;
   const conversation = useOpenFlowConversation();
   const { blocked, lock } = conversation;
   const ask = useAskNewFlow();
-  const [typed, setTyped] = useState("");
-  const [wanted, setWanted] = useState<StartFrom>("empty");
-  const [picked, setPicked] = useState<string | null>(null);
-  const [request, setRequest] = useState("");
+  const { typed, wanted, picked, request } = draft;
   const { groups } = useFlowGroups();
   const here = flowsOfPlace(groups, { level, root: repo?.root ?? null });
   const start = here.length === 0 ? "empty" : wanted;
@@ -129,13 +144,23 @@ export function NewFlowForm({
     <>
       <div className="flex flex-col gap-3">
         {children}
-        <NameField name={typed} problem={problem} onName={setTyped} />
+        <NameField
+          name={typed}
+          problem={problem}
+          onName={(next) => {
+            onDraft({ typed: next });
+          }}
+        />
         <StartField
           start={start}
-          onStart={setWanted}
+          onStart={(next) => {
+            onDraft({ wanted: next });
+          }}
           flows={here}
           from={copied}
-          onFrom={setPicked}
+          onFrom={(id) => {
+            onDraft({ picked: id });
+          }}
         />
       </div>
       <Card edge="border" size="sm">
@@ -154,7 +179,7 @@ export function NewFlowForm({
             placeholder="e.g. list the PRs merged since the last tag, draft release notes, ask me to approve them, then publish the GitHub release."
             value={request}
             onChange={(event) => {
-              setRequest(event.target.value);
+              onDraft({ request: event.target.value });
             }}
           />
           <p className="text-note-muted">{whereWritten(repo)}</p>
