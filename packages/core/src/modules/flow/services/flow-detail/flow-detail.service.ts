@@ -1,5 +1,4 @@
 import { Injectable } from "@nestjs/common";
-import { LAUNCH_TEXT_PLACEHOLDER } from "@repo/core/modules/flow/domain/flow/flow.catalog";
 import type {
   FlowInput,
   ItemValue,
@@ -9,6 +8,7 @@ import type { Budget } from "@repo/core/modules/flow/domain/flow/variant.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { stepLabelOf } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
+import { LaunchAskDomainService } from "@repo/core/modules/flow/domain/services/launch-ask/launch-ask.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import { StepOrderVO } from "@repo/core/modules/flow/domain/step-order/step-order.vo";
@@ -23,12 +23,14 @@ function stepOf({
   order,
   problem,
   descriptions,
+  takesLaunchText,
 }: {
   step: Step;
   index: number;
   order: StepOrderVO;
   problem: string | null;
   descriptions: ReadonlyMap<string, string | null>;
+  takesLaunchText: boolean;
 }): FlowStepResponseDto {
   const placed = {
     id: order.idAt(index),
@@ -36,7 +38,7 @@ function stepOf({
     next: order.edgesFrom(index, step.kind === "unknown" ? null : step.route),
     problem,
     place: step.kind === "unknown" ? null : step.place,
-    takesLaunchText: takesLaunchText(step),
+    takesLaunchText,
   };
   return step.kind === "skill"
     ? {
@@ -69,24 +71,6 @@ function argsOf(step: Step): string | null {
   return step.kind === "workflow" ? step.args : null;
 }
 
-function takesLaunchText(step: Step): boolean {
-  switch (step.kind) {
-    case "skill":
-      return step.args?.includes(LAUNCH_TEXT_PLACEHOLDER) ?? true;
-    case "workflow":
-      return step.args?.includes(LAUNCH_TEXT_PLACEHOLDER) ?? false;
-    case "flow":
-      return step.argument === null;
-    case "script":
-    case "ask":
-    case "choose":
-    case "merge":
-    case "unknown":
-    default:
-      return false;
-  }
-}
-
 @Injectable()
 export class FlowDetailService {
   public constructor(
@@ -94,6 +78,7 @@ export class FlowDetailService {
     private readonly variantSteps: VariantStepDomainService,
     private readonly references: FlowReferenceDomainService,
     private readonly overrides: ItemOverrideDomainService,
+    private readonly asks: LaunchAskDomainService,
   ) {}
 
   public stepsOf({
@@ -116,6 +101,7 @@ export class FlowDetailService {
         order,
         descriptions,
         problem: problemOf(step, index),
+        takesLaunchText: this.asks.takesText(step),
       }),
     );
   }

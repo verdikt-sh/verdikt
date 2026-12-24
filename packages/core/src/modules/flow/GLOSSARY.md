@@ -398,6 +398,10 @@ _Avoid_: diff graph, change map
 The text a flow is launched with, typed after its token or in the New task form.
 _Avoid_: starting text, prompt of the flow
 
+**Launch ask**:
+What a flow asks for before it starts: its flow inputs, a launch text when it declares none and a step takes one, or nothing.
+_Avoid_: launch form, launch prompt
+
 **Checkout flow**:
 A flow whose steps work in the repo's own checkout, in a checkout task, as its `task: false` asks (ADR-0247).
 _Avoid_: worktree-less flow, in-place flow

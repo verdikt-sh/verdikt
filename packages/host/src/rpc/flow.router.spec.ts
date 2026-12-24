@@ -129,6 +129,7 @@ describe("the flow routes", () => {
           level: "project",
           repoPath: ROOT,
           stepCount: 2,
+          launchAsk: "text",
           onCheckout: false,
           launchable: true,
           problem: null,
@@ -142,6 +143,7 @@ describe("the flow routes", () => {
           level: "personal",
           repoPath: null,
           stepCount: 1,
+          launchAsk: "text",
           onCheckout: false,
           launchable: false,
           problem: "Step 1 calls /deploy, a skill this repo does not have.",
@@ -886,6 +888,7 @@ describe("the flow routes", () => {
     ).resolves.toEqual(
       expect.objectContaining({
         local: null,
+        launchAsk: "text",
         onCheckout: false,
         launchable: true,
         source: {

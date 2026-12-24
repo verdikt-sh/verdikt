@@ -1,4 +1,5 @@
 import type { FlowLevel } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { LaunchAsk } from "@repo/core/modules/flow/domain/flow/launch-ask.types";
 
 export interface FlowSummaryResponseDto {
   id: string;
@@ -8,6 +9,7 @@ export interface FlowSummaryResponseDto {
   level: FlowLevel;
   repoPath: string | null;
   stepCount: number;
+  launchAsk: LaunchAsk;
   onCheckout: boolean;
   launchable: boolean;
   problem: string | null;

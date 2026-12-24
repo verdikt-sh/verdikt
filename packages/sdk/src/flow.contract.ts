@@ -82,6 +82,8 @@ export const flowPermissionSchema = z.enum([
   "full-access",
 ]);
 
+export const launchAskSchema = z.enum(["inputs", "text", "nothing"]);
+
 export const listFlowsInputSchema = z.object({ repoId: z.uuid() });
 
 export const flowSummarySchema = z.strictObject({
@@ -92,6 +94,7 @@ export const flowSummarySchema = z.strictObject({
   level: flowLevelSchema,
   repoPath: z.string().nullable(),
   stepCount: z.number().int().nonnegative(),
+  launchAsk: launchAskSchema,
   onCheckout: z.boolean(),
   launchable: z.boolean(),
   problem: z.string().nullable(),
