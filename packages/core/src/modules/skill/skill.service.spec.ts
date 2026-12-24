@@ -1,4 +1,5 @@
 import { RepoGoneException } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
+import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { SkillService } from "@repo/core/modules/skill/skill.service";
 import {
   PLUGIN_CLONE,
@@ -12,7 +13,7 @@ import {
   SKILL_BED_ROOT,
   type SkillBed,
 } from "@repo/core/test-utils/skill-testing";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const UNKNOWN_REPO = "0190a3c2-7b1e-7c00-8000-0000000000ff";
 
@@ -81,6 +82,31 @@ describe("SkillService", () => {
 
     await expect(bed.module.get(SkillService).organisation()).resolves.toEqual([
       { name: "northwind:review", description: null },
+    ]);
+  });
+
+  it("gives the personal skills alone, and one skill per name among several lists, by name", async () => {
+    bed = await bootSkills();
+    bed.disk.put(`${SKILL_BED_ROOT}/.claude/skills`, [
+      { folder: "deploy", text: "" },
+    ]);
+    bed.disk.put(`${IN_MEMORY_HOME}/.claude/skills`, [
+      { folder: "tdd", text: "Personal TDD.\n" },
+    ]);
+    const skills = bed.module.get(SkillService);
+
+    const personal = await skills.personal();
+
+    expect(personal).toEqual([{ name: "tdd", description: "Personal TDD." }]);
+    expect(
+      skills.unique([
+        { name: "tdd", description: "Project TDD." },
+        { name: "deploy", description: null },
+        ...personal,
+      ]),
+    ).toEqual([
+      { name: "deploy", description: null },
+      { name: "tdd", description: "Personal TDD." },
     ]);
   });
 
@@ -198,6 +224,70 @@ describe("SkillService", () => {
     });
   });
 
+  describe("the project skills of a repo with a base ref", () => {
+    const commit = "abc1234def5678abc1234def5678abc1234def56";
+
+    async function bootAtBase(
+      tree: Readonly<Record<string, string>> | null,
+    ): Promise<SkillService> {
+      bed = await bootSkills();
+      const repos = bed.module.get(RepoService);
+      vi.spyOn(repos, "base").mockResolvedValue({
+        ref: "origin/main",
+        commit,
+        refFile: `${SKILL_BED_ROOT}/.git/refs/remotes/origin/main`,
+      });
+      vi.spyOn(repos, "baseFiles").mockImplementation((input) =>
+        Promise.resolve(
+          tree === null || input.commit !== commit
+            ? null
+            : Object.entries(tree)
+                .filter(([path]) => path.startsWith(`${input.folder}/`))
+                .map(([path, text]) => ({
+                  path: path.slice(input.folder.length + 1),
+                  source: `${input.folder}/${path}`,
+                  text,
+                  bytes: Buffer.from(text),
+                  executable: false,
+                }))
+                .filter(({ path }) => input.keep(path)),
+        ),
+      );
+      bed.disk.put(`${SKILL_BED_ROOT}/.claude/skills`, [
+        { folder: "draft", text: "On a branch.\n" },
+      ]);
+      return bed.module.get(SkillService);
+    }
+
+    it("are the SKILL.md of each folder at that ref, whatever the working tree holds", async () => {
+      const skills = await bootAtBase({
+        ".claude/skills/deploy/SKILL.md": "Ship it.\n",
+        ".claude/skills/deploy/notes.md": "Not a skill.\n",
+        ".claude/skills/deploy/nested/SKILL.md": "Too deep.\n",
+        ".claude/skills/SKILL.md": "In no folder.\n",
+        "docs/SKILL.md": "Elsewhere.\n",
+      });
+
+      await expect(skills.list(bed.repoId)).resolves.toEqual([
+        { name: "deploy", description: "Ship it." },
+      ]);
+      await expect(skills.levelOf(bed.repoId, "deploy")).resolves.toBe(
+        "project",
+      );
+      await expect(skills.levelOf(bed.repoId, "draft")).resolves.toBe(
+        "personal",
+      );
+    });
+
+    it("are those of the working tree when git cannot read the ref", async () => {
+      const skills = await bootAtBase(null);
+
+      await expect(skills.list(bed.repoId)).resolves.toEqual([
+        { name: "draft", description: "On a branch." },
+      ]);
+    });
+  });
+
   describe("the level of a skill called by name", () => {
     it("tells a project skill, a personal one, which wins a shared name, and one it does not know", async () => {
       bed = await bootSkills({ plugin: { namespace: "northwind" } });
@@ -281,6 +371,37 @@ describe("SkillService", () => {
       );
       await expect(skills.levelOf(bed.repoId, "okapi")).resolves.toBe(
         "personal",
+      );
+    });
+
+    it("tells the level of a skill the user cannot invoke, which an agent may still call", async () => {
+      const hidden = "---\nuser-invocable: false\n---\n";
+      bed = await bootSkills({ plugin: { namespace: "northwind" } });
+      bed.disk.put(`${SKILL_BED_ROOT}/.claude/skills`, [
+        { folder: "conventions", text: hidden },
+        { folder: "notes", text: "" },
+      ]);
+      bed.disk.put(`${IN_MEMORY_HOME}/.claude/skills`, [
+        { folder: "notes", text: hidden },
+        { folder: "triage", text: hidden },
+      ]);
+      bed.disk.put(`${PLUGIN_CLONE}/skills`, [
+        { folder: "triage", text: "" },
+        { folder: "style", text: hidden },
+      ]);
+      const skills = bed.module.get(SkillService);
+
+      await expect(skills.levelOf(bed.repoId, "conventions")).resolves.toBe(
+        "project",
+      );
+      await expect(skills.levelOf(bed.repoId, "notes")).resolves.toBe(
+        "personal",
+      );
+      await expect(skills.levelOf(bed.repoId, "triage")).resolves.toBe(
+        "personal",
+      );
+      await expect(skills.levelOf(bed.repoId, "style")).resolves.toBe(
+        "organisation",
       );
     });
 

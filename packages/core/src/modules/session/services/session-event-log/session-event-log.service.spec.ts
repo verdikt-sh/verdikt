@@ -1,3 +1,5 @@
+import { setImmediate } from "node:timers/promises";
+
 import { Module } from "@nestjs/common";
 import type { TestingModule } from "@nestjs/testing";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
@@ -310,6 +312,58 @@ describe("SessionEventLogService", () => {
     booted.log.record(record(2));
 
     expect(await booted.repository.findAll()).toHaveLength(2);
+  });
+
+  it("stops only once the write under way ends, then writes what came during it", async () => {
+    const booted = await boot({ batch: 2 });
+    opened.push(booted.module);
+    booted.repository.hold();
+    booted.log.record(record(0));
+    booted.log.record(record(1));
+    booted.log.record(record(2));
+
+    const stopped = booted.log.beforeApplicationShutdown();
+    await setImmediate();
+    const savesDuringTheWrite = [...booted.repository.saves];
+    booted.repository.release();
+    await stopped;
+
+    expect(savesDuringTheWrite).toEqual([2]);
+    expect(await booted.repository.findAll()).toHaveLength(3);
+  });
+
+  it("deletes the oldest events once each time enough of them were written, not at every write after", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const booted = await boot({ batch: 1, trimEvery: 3 });
+    opened.push(booted.module);
+
+    for (let index = 0; index < 5; index += 1) {
+      booted.log.record(record(index));
+      await settled();
+    }
+
+    expect(booted.repository.saves).toEqual([1, 1, 1, 1, 1]);
+    expect(booted.repository.trims).toEqual([100_000, 100_000]);
+  });
+
+  it("says each run of dropped events once, with its own count", async () => {
+    const booted = await boot({ batch: 1, buffered: 1 });
+    opened.push(booted.module);
+    booted.repository.hold();
+    for (let index = 0; index < 4; index += 1) {
+      booted.log.record(record(index));
+    }
+    booted.repository.release();
+    await vi.waitFor(() => {
+      expect(booted.repository.saves).toHaveLength(2);
+    });
+    await booted.log.beforeApplicationShutdown();
+
+    expect(
+      booted.logger.entries
+        .filter((entry) => entry.level === "warn")
+        .map((entry) => entry.fields),
+    ).toEqual([expect.objectContaining({ count: 2 })]);
   });
 
   it("counts the events that arrive once it closed, and warns once with their count", async () => {

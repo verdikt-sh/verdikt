@@ -1,5 +1,8 @@
 import { Injectable } from "@nestjs/common";
-import { frontmatterOf } from "@repo/core/libs/frontmatter/frontmatter";
+import {
+  type Frontmatter,
+  frontmatterOf,
+} from "@repo/core/libs/frontmatter/frontmatter";
 import type {
   Skill,
   SkillFile,
@@ -79,6 +82,12 @@ export class SkillCatalogDomainService {
     return byName;
   }
 
+  public namesOf(files: readonly SkillFile[]): string[] {
+    return files
+      .map(({ folder, text }) => this.nameOf(folder, frontmatterOf(text)))
+      .filter((name) => name !== null);
+  }
+
   private byFolder(files: readonly SkillFile[]): SkillFile[] {
     return files.toSorted((a, b) => {
       if (a.folder === b.folder) {
@@ -89,22 +98,27 @@ export class SkillCatalogDomainService {
   }
 
   private skillOf({ folder, text }: SkillFile): Skill | null {
-    const { fields, body } = frontmatterOf(text);
-    const field = (key: string): string | null => fields.get(key) ?? null;
-    if (field("user-invocable")?.trim().toLowerCase() === "false") {
-      return null;
-    }
-    const name = this.filled(field("name")) ?? folder;
-    if (name.length > NAME_MAX || REFUSED_IN_A_NAME.test(name)) {
+    const frontmatter = frontmatterOf(text);
+    const { fields, body } = frontmatter;
+    const name = this.nameOf(folder, frontmatter);
+    if (
+      name === null ||
+      fields.get("user-invocable")?.trim().toLowerCase() === "false"
+    ) {
       return null;
     }
     const description =
-      this.filled(field("description")) ?? this.firstLineOf(body);
+      this.filled(fields.get("description") ?? null) ?? this.firstLineOf(body);
     return {
       name,
       description:
         description === null ? null : description.slice(0, DESCRIPTION_MAX),
     };
+  }
+
+  private nameOf(folder: string, { fields }: Frontmatter): string | null {
+    const name = this.filled(fields.get("name") ?? null) ?? folder;
+    return name.length > NAME_MAX || REFUSED_IN_A_NAME.test(name) ? null : name;
   }
 
   private filled(value: string | null): string | null {

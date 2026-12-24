@@ -1,8 +1,13 @@
+import { setImmediate } from "node:timers/promises";
+
 import {
   SESSION_REPOSITORY,
   type SessionRepositoryPort,
 } from "@repo/core/modules/session/database/session/session.repository.port";
-import type { HookFacts } from "@repo/core/modules/session/domain/session/session.types";
+import type {
+  HookFacts,
+  SettledStatusReport,
+} from "@repo/core/modules/session/domain/session/session.types";
 import { SessionStatusService } from "@repo/core/modules/session/services/session-status/session-status.service";
 import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -14,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK = "0190a3c2-7b1e-7c00-8000-000000000001";
 const SESSION = "0190a3c2-7b1e-7c00-9000-000000000001";
+const OTHER = "0190a3c2-7b1e-7c00-9000-000000000002";
 const NO_FACTS: HookFacts = {
   conversationId: null,
   conversationFile: null,
@@ -45,8 +51,16 @@ describe("SessionStatusService", () => {
     repository = bed.module.get<symbol, SessionRepositoryPort>(
       SESSION_REPOSITORY,
     );
-    await bed.module.get(SessionService).create({
-      id: SESSION,
+    await create(SESSION);
+  });
+
+  afterEach(async () => {
+    await bed.module.close();
+  });
+
+  function create(id: string) {
+    return bed.module.get(SessionService).create({
+      id,
       taskId: TASK,
       prompt: "Fix the login",
       model: "opus",
@@ -54,18 +68,26 @@ describe("SessionStatusService", () => {
       permissionMode: "own",
       fastMode: false,
     });
-  });
+  }
 
-  afterEach(async () => {
-    await bed.module.close();
-  });
-
-  function report(event: string, facts: Partial<HookFacts> = {}) {
+  function report(
+    event: string,
+    {
+      session = SESSION,
+      ...facts
+    }: Partial<HookFacts> & { session?: string } = {},
+  ) {
     return bed.module
       .get(SessionWriteService)
-      .run(SESSION, (queued) =>
+      .run(session, (queued) =>
         status.report(queued, { event, facts: { ...NO_FACTS, ...facts } }),
       );
+  }
+
+  function settle(id: string, told: SettledStatusReport) {
+    return bed.module
+      .get(SessionWriteService)
+      .run(id, (queued) => status.settled(queued, told));
   }
 
   it("writes the status only when it changes, never for each tool", async () => {
@@ -221,5 +243,101 @@ describe("SessionStatusService", () => {
     await expect(
       status.view("0190a3c2-7b1e-7c00-9000-00000000000f"),
     ).resolves.toBeUndefined();
+  });
+
+  it("sends a watcher only the sessions that changed since its last batch", async () => {
+    await create(OTHER);
+    const stream = status.watch({});
+    await expect(stream.next()).resolves.toEqual({
+      done: false,
+      value: { changes: [] },
+    });
+    await report("UserPromptSubmit");
+    await stream.next();
+
+    const next = stream.next();
+    const early = await Promise.race([next, setImmediate("nothing yet")]);
+    await status.markUnread(OTHER);
+
+    expect(early).toBe("nothing yet");
+    await expect(next).resolves.toEqual({
+      done: false,
+      value: {
+        changes: [{ sessionId: OTHER, status: "idle", markedUnread: true }],
+      },
+    });
+    await stream.return(undefined);
+  });
+
+  it("gives a new watcher every session that changed before it came", async () => {
+    await report("UserPromptSubmit");
+    const stream = status.watch({});
+
+    await expect(stream.next()).resolves.toEqual({
+      done: false,
+      value: {
+        changes: [
+          { sessionId: SESSION, status: "working", markedUnread: false },
+        ],
+      },
+    });
+    await stream.return(undefined);
+  });
+
+  it.each([
+    { when: "before its first batch", abortsFirst: true },
+    { when: "while it waits", abortsFirst: false },
+  ])(
+    "ends the stream of a watcher that left $when",
+    async ({ abortsFirst }) => {
+      const watcher = new AbortController();
+      if (abortsFirst) {
+        watcher.abort();
+      }
+      const stream = status.watch({ signal: watcher.signal });
+      await stream.next();
+
+      const next = stream.next();
+      watcher.abort();
+
+      await expect(next).resolves.toEqual({ done: true, value: undefined });
+    },
+  );
+
+  it("reads a reply told by a status report on the viewed session, and leaves it unread elsewhere", async () => {
+    await create(OTHER);
+    await status.view(SESSION);
+    await report("UserPromptSubmit");
+    await report("UserPromptSubmit", { session: OTHER });
+
+    await expect(settle(SESSION, "done")).resolves.toBe("idle");
+    await expect(settle(OTHER, "done")).resolves.toBe("unread");
+  });
+
+  it("leaves nothing unread when a status report says the reply was interrupted", async () => {
+    await report("UserPromptSubmit");
+
+    await expect(settle(SESSION, "idle")).resolves.toBe("idle");
+  });
+
+  it("keeps the last activity of a session the user only reads", async () => {
+    await report("UserPromptSubmit");
+    await report("Stop");
+    const before = await repository.getById(SESSION);
+    bed.clock.advance(60_000);
+
+    await status.view(SESSION);
+
+    const after = await repository.getById(SESSION);
+    expect(after?.status).toBe("idle");
+    expect(after?.lastActiveAt).toEqual(before?.lastActiveAt);
+  });
+
+  it("says when the read of a session could not be written", async () => {
+    await report("UserPromptSubmit");
+    await report("Stop");
+    vi.spyOn(repository, "save").mockRejectedValueOnce(new Error("disk full"));
+
+    await expect(status.view(SESSION)).rejects.toThrow("disk full");
   });
 });

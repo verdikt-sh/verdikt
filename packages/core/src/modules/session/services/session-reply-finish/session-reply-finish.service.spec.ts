@@ -138,4 +138,39 @@ describe("SessionReplyFinishService", () => {
 
     expect(published).toEqual([]);
   });
+
+  it("says nothing for a Stop of a claude that ended, applied once its hooks closed", () => {
+    finishes.heard(SESSION, { n: 1, startsWork: false });
+    finishes.forget(SESSION);
+    finishes.stopped({
+      taskId: TASK,
+      sessionId: SESSION,
+      n: 1,
+      stop: { lastMessage: "reply 1", waitsOnWork: false },
+    });
+
+    vi.advanceTimersByTime(QUIET_MS);
+
+    expect(published).toEqual([]);
+  });
+
+  it("says the first reply of the next claude finished, though the one before ended on a finished reply", () => {
+    stop(1);
+    vi.advanceTimersByTime(QUIET_MS);
+    finishes.forget(SESSION);
+
+    stop(1);
+    vi.advanceTimersByTime(QUIET_MS);
+
+    expect(published).toHaveLength(2);
+  });
+
+  it("never says a reply finished once the host stops", () => {
+    stop(1);
+    finishes.beforeApplicationShutdown();
+
+    vi.advanceTimersByTime(QUIET_MS * 2);
+
+    expect(published).toEqual([]);
+  });
 });

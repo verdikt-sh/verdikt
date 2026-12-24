@@ -11,6 +11,21 @@ function nested(depth: number): unknown {
   return value;
 }
 
+const NESTED = { kept: "s".repeat(40) };
+
+function filled(last: number, item: unknown): Record<string, unknown> {
+  return {
+    ...Object.fromEntries(
+      Array.from({ length: 7 }, (_, index) => [
+        `key${String(index)}`,
+        "s".repeat(500),
+      ]),
+    ),
+    last: "s".repeat(last),
+    item,
+  };
+}
+
 describe("SessionEventPayloadDomainService.truncated", () => {
   it("keeps a small body as it is", () => {
     const body = {
@@ -39,6 +54,15 @@ describe("SessionEventPayloadDomainService.truncated", () => {
     expect(payload.truncated({ items })).toEqual({
       items: [...items.slice(0, 20), "… (5 more items)"],
     });
+  });
+
+  it("counts the one item it dropped from an array of 21", () => {
+    const items = Array.from({ length: 21 }, (_, index) => index);
+
+    expect(payload.truncated(items)).toEqual([
+      ...items.slice(0, 20),
+      "… (1 more items)",
+    ]);
   });
 
   it("keeps an array of exactly 20 items whole", () => {
@@ -86,6 +110,54 @@ describe("SessionEventPayloadDomainService.truncated", () => {
 
     expect(Buffer.byteLength(JSON.stringify(cut))).toBeLessThanOrEqual(4096);
     expect(cut).toMatchObject({ key0: "s".repeat(500), "…": "13 more keys" });
+  });
+
+  it("keeps a body of exactly 4 KiB whole, and only its first level one byte above", () => {
+    const room = 4096 - payload.bytesOf(filled(0, NESTED));
+
+    expect(payload.bytesOf(filled(room, NESTED))).toBe(4096);
+    expect(payload.truncated(filled(room, NESTED))).toEqual(
+      filled(room, NESTED),
+    );
+    expect(payload.truncated(filled(room + 1, NESTED))).toEqual({
+      ...filled(room + 1, NESTED),
+      item: "… (object)",
+    });
+  });
+
+  it("keeps the first level whole when it weighs exactly 4 KiB once flattened", () => {
+    const room = 4096 - payload.bytesOf(filled(0, "… (array)"));
+    const list = Array.from({ length: 20 }, () => "item");
+
+    expect(payload.truncated(filled(room, list))).toEqual(
+      filled(room, "… (array)"),
+    );
+    expect(payload.truncated(filled(room + 1, list))).toMatchObject({
+      "…": "1 more keys",
+    });
+  });
+
+  it("keeps as many first-level keys as 4 KiB holds, whatever their size", () => {
+    for (let more = 0; more <= 200; more += 1) {
+      const entries = Array.from(
+        { length: 22 },
+        (_, index): [string, string] => [
+          `key${String(index).padStart(2, "0")}`,
+          "s".repeat(index === 0 ? 300 + more : 300),
+        ],
+      );
+      const holding = (kept: number): Record<string, string> => ({
+        ...Object.fromEntries(entries.slice(0, kept)),
+        "…": `${String(entries.length - kept)} more keys`,
+      });
+      const most = entries.findLastIndex(
+        (_, index) => payload.bytesOf(holding(index)) <= 4096,
+      );
+
+      expect(payload.truncated(Object.fromEntries(entries))).toEqual(
+        holding(most),
+      );
+    }
   });
 
   it("stays under 4 KiB for a large array at the top", () => {

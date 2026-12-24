@@ -91,6 +91,7 @@ describe("SkillCatalogDomainService", () => {
     expect(
       listed([
         file("hidden", "---\nuser-invocable: false\n---\n"),
+        file("hidden-too", "---\nuser-invocable: False\n---\n"),
         file("shown", "---\nuser-invocable: true\n---\n"),
       ]),
     ).toEqual([{ name: "shown", description: null }]);
@@ -169,5 +170,30 @@ describe("SkillCatalogDomainService", () => {
       folder: "review",
     });
     expect(catalog.placeOf(sources, "review")).toBeNull();
+  });
+
+  it("describes a skill whose quoted description starts below its key", () => {
+    expect(
+      listed([
+        file(
+          "olympiad",
+          "---\nname: olympiad\ndescription:\n  \"Solve problems (IMO, Putnam)\n  with 'proofs'.\"\n---\n# Olympiad\n",
+        ),
+      ]),
+    ).toEqual([
+      {
+        name: "olympiad",
+        description: "Solve problems (IMO, Putnam) with 'proofs'.",
+      },
+    ]);
+  });
+
+  it("reads the frontmatter of a file saved with a byte order mark", () => {
+    expect(
+      listed([
+        file("hidden", "\uFEFF---\nuser-invocable: false\n---\nHidden.\n"),
+        file("shown", "\uFEFF---\nname: deploy\n---\nDeploy.\n"),
+      ]),
+    ).toEqual([{ name: "deploy", description: "Deploy." }]);
   });
 });

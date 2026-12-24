@@ -217,7 +217,7 @@ export class SessionService implements OnApplicationBootstrap {
     if (step !== null) {
       await this.conversations.prepareStep(created, step);
     }
-    await this.sessions.save(created);
+    await this.writer.add(created, () => this.refuseIfLocked(created.taskId));
     this.titles.ask(created, session.taskTitled).catch((error: unknown) => {
       this.logger.warn("the short title of a session could not be written", {
         sessionId: created.id,
@@ -377,10 +377,7 @@ export class SessionService implements OnApplicationBootstrap {
   }
 
   public async turnOffAll(taskId: string): Promise<void> {
-    const sessions = await this.sessions.findByTasks([taskId]);
-    await Promise.all(
-      sessions.map((session) => this.programs.turnOff(session.id)),
-    );
+    await this.writer.eachOf(taskId, (id) => this.programs.turnOff(id));
   }
 
   public start<T>(

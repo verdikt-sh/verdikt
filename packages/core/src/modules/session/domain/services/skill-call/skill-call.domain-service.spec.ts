@@ -112,6 +112,17 @@ describe("SkillCallDomainService", () => {
       ).toEqual({ skill: "review", caller: "person" });
     });
 
+    it("gives a skill the person typed to the person when the report names no prompt", () => {
+      expect(
+        rule.callOf({
+          event: "UserPromptExpansion",
+          promptId: null,
+          skillCall: typed("review"),
+          step: NO_STEP,
+        }),
+      ).toEqual({ skill: "review", caller: "person" });
+    });
+
     it("gives a skill the agent called through the Skill tool to the agent, even in a step", () => {
       expect(
         rule.callOf({
@@ -140,9 +151,19 @@ describe("SkillCallDomainService", () => {
         skillCall: typed(""),
       },
       {
+        kind: "an expansion that names nothing",
+        event: "UserPromptExpansion",
+        skillCall: typed("", { commandName: null }),
+      },
+      {
         kind: "a Skill tool with no skill",
         event: "PreToolUse",
         skillCall: used(""),
+      },
+      {
+        kind: "another tool",
+        event: "PreToolUse",
+        skillCall: typed("review", { toolSkill: null }),
       },
       {
         kind: "the Skill tool after it ran",

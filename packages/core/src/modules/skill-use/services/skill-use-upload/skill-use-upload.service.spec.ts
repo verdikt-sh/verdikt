@@ -23,7 +23,7 @@ import {
   type SkillUseUploadBed,
   writeSkillUseScript,
 } from "@repo/core/test-utils/skill-use-upload-testing";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORG = "0193f5a0-7c1e-7a00-8000-0000000000f1";
 
@@ -159,15 +159,19 @@ describe("SkillUseUploadService", () => {
     await uploads.handle(new ServerCheckedEvent(orgId));
   }
 
+  async function boot(): Promise<void> {
+    bed = await bootSkillUseUploads(directory);
+    ({ module, api, file, tasks, sync } = bed);
+    server = module.get(ServerService);
+    uploads = module.get(SkillUseUploadService);
+  }
+
   beforeEach(async () => {
     directory = await mkdtemp(join(tmpdir(), "verdikt-skill-use-upload-"));
     await script();
     count = 0;
     orgId = "";
-    bed = await bootSkillUseUploads(directory);
-    ({ module, api, file, tasks, sync } = bed);
-    server = module.get(ServerService);
-    uploads = module.get(SkillUseUploadService);
+    await boot();
   });
 
   afterEach(async () => {
@@ -277,6 +281,11 @@ describe("SkillUseUploadService", () => {
 
     await recorded();
     expect(await offset()).toBe(kept);
+    expect(
+      bed.logger.entries.filter(({ level }) =>
+        ["warn", "error"].includes(level),
+      ),
+    ).toEqual([]);
 
     api.failing = false;
     await server.check(orgId);
@@ -329,6 +338,23 @@ describe("SkillUseUploadService", () => {
     expect(bed.logger.entries).toContainEqual(
       expect.objectContaining({ level: "warn" }),
     );
+  });
+
+  it("waits in front of a line a newer Verdikt wrote when it is the first of the file", async () => {
+    await connect();
+    record();
+    const text = file.text();
+    const newer = bed.file.text().replace('"v":2', '"v":3');
+    vi.spyOn(file, "readFrom").mockImplementation((from) =>
+      Promise.resolve(
+        from === 0 ? [{ text: newer.trimEnd(), end: text.length }] : [],
+      ),
+    );
+
+    await recorded();
+
+    expect(api.batches).toEqual([]);
+    expect(await offset()).toBeNull();
   });
 
   it("never sends a personal skill, and moves past it", async () => {
@@ -442,6 +468,12 @@ describe("SkillUseUploadService", () => {
 
     expect(api.batches).toHaveLength(1);
     expect(await offset()).toBeNull();
+    expect(bed.logger.entries).toContainEqual(
+      expect.objectContaining({
+        level: "error",
+        fields: expect.objectContaining({ err: api.broken }),
+      }),
+    );
   });
 
   it("sends nothing once the app is closing", async () => {
@@ -761,5 +793,64 @@ describe("SkillUseUploadService", () => {
 
     expect(usesTaken()).toEqual(new Set(uses.slice(1).map(({ id }) => id)));
     expect(await offset()).toBe(file.text().length);
+  });
+
+  function whileSending(act: () => void): void {
+    const take = api.skillUses.append.bind(api.skillUses);
+    vi.spyOn(api.skillUses, "append").mockImplementationOnce(
+      (session, uses) => {
+        act();
+        return take(session, uses);
+      },
+    );
+  }
+
+  it("sends once a call recorded while a batch is on its way", async () => {
+    await connect();
+    const first = record();
+    const next: { sent: Promise<void>; id: string }[] = [];
+    whileSending(() => {
+      const { id } = record();
+      next.push({ id, sent: recorded() });
+    });
+
+    await recorded();
+    await Promise.all(next.map((one) => one.sent));
+
+    expect(sent()).toEqual([first.id, ...next.map((one) => one.id)]);
+    expect(await offset()).toBe(file.text().length);
+  });
+
+  it("sends no other batch when the app closes while one is on its way", async () => {
+    await connect();
+    for (let index = 0; index < 501; index += 1) {
+      record();
+    }
+    whileSending(() => {
+      uploads.beforeApplicationShutdown();
+    });
+
+    await recorded();
+
+    expect(api.batches.map((batch) => batch.length)).toEqual([500]);
+  });
+
+  it("goes on after a restart from where it stopped, sending no call twice", async () => {
+    await connect();
+    record();
+    await recorded();
+    const next = record();
+    const kept = file.text();
+    await module.close();
+
+    await boot();
+    file.write(kept);
+    sync.orgId = orgId;
+    tasks.orgs.set(TASK, orgId);
+    await server.check(orgId);
+    await uploads.handle(new ServerCheckedEvent(orgId));
+
+    expect(sent()).toEqual([next.id]);
+    expect(await offset()).toBe(kept.length);
   });
 });

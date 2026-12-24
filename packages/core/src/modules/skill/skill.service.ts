@@ -93,8 +93,8 @@ export class SkillService {
     const root = repoId === null ? null : (await this.repos.get(repoId)).root;
     const [personal, project, organisation, installed, enabled] =
       await Promise.all([
-        this.personal(),
-        root === null ? Promise.resolve([]) : this.projectAtBase(root),
+        this.files.personal(),
+        root === null ? Promise.resolve([]) : this.files.projectAtBase(root),
         this.organisationFacts(),
         this.installedPlugins(),
         root === null
@@ -103,8 +103,8 @@ export class SkillService {
       ]);
     return this.levels.levelOf({
       name,
-      personal: personal.map((skill) => skill.name),
-      project: project.map((skill) => skill.name),
+      personal: this.catalog.namesOf(personal),
+      project: this.catalog.namesOf(project),
       organisation,
       installed,
       enabled,
@@ -242,7 +242,8 @@ export class SkillService {
         (candidate) =>
           candidate.name === plugin &&
           candidate.skills.includes(skill.join(NAMESPACE_SEPARATOR)),
-      ) || (await this.projectAtBase(root)).some((each) => each.name === name)
+      ) ||
+      this.catalog.namesOf(await this.files.projectAtBase(root)).includes(name)
     );
   }
 
@@ -254,25 +255,15 @@ export class SkillService {
     });
   }
 
-  private async projectAtBase(root: string): Promise<Skill[]> {
-    const base = await this.repos.base({ root });
-    return this.projectAt({ root, commit: base?.commit ?? null });
-  }
-
   private async organisationFacts(): Promise<OrganisationPluginFacts | null> {
     const plugin = await this.files.organisationFolder();
     if (plugin === null) {
       return null;
     }
-    const skills = this.catalog.listed({
-      project: await this.disk.files(plugin.folder),
-      personal: [],
-      organisation: null,
-    });
     return {
       namespace: plugin.namespace,
       repository: plugin.repository,
-      skills: skills.map((skill) => skill.name),
+      skills: this.catalog.namesOf(await this.disk.files(plugin.folder)),
     };
   }
 

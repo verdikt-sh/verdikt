@@ -46,6 +46,7 @@ export class SessionLaunchService {
       this.hooks.open(sessionId, {
         taskId: session.taskId,
         stepIndex: session.stepIndex,
+        playsStepPrompt: session.pendingPrompt !== null,
         model: session.model,
         effort: accepted.effort,
         claudeCodeVersion: accepted.version,

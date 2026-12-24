@@ -1,3 +1,5 @@
+import { setImmediate } from "node:timers/promises";
+
 import { EventBus } from "@nestjs/cqrs";
 import {
   CONVERSATION_STORE_PORT,
@@ -179,6 +181,19 @@ describe("SessionConversationService", () => {
     });
   });
 
+  it("keeps a conversation told under the real path of a linked config folder", async () => {
+    const linked = new InMemoryConversationStoreAdapter();
+    linked.realPath = () => Promise.resolve("/volume/claude/projects");
+    await boot({ port: linked });
+    const file = `/volume/claude/projects/-work/${CONVERSATION}.jsonl`;
+
+    await locate({ conversationId: CONVERSATION, file });
+    expect((await stored()).conversationFile).toBe(file);
+
+    await locate();
+    expect((await stored()).conversationFile).toBe(PLACE.file);
+  });
+
   describe("when the conversation is copied", () => {
     it("copies at the end of a reply at most every five minutes", async () => {
       await boot();
@@ -191,6 +206,8 @@ describe("SessionConversationService", () => {
       });
       bed.clock.advance(FIVE_MINUTES - 1);
       conversations.replied(SESSION);
+      await setImmediate();
+      expect(store.kept).toHaveLength(1);
       bed.clock.advance(1);
       conversations.replied(SESSION);
 
@@ -257,6 +274,19 @@ describe("SessionConversationService", () => {
 
       expect(gated.kept).toEqual([PLACE]);
       expect(gated.instants).toEqual([bed.clock.now()]);
+    });
+
+    it("quits only once the copies are done, when they end in time", async () => {
+      const gated = new GatedStore(new InMemoryConversationStoreAdapter());
+      await boot({ port: gated });
+      await locate();
+
+      const quit = conversations.quit(60_000).then(() => "quit");
+      const early = await Promise.race([quit, setImmediate("still copying")]);
+      gated.open();
+
+      expect(early).toBe("still copying");
+      await expect(quit).resolves.toBe("quit");
     });
 
     it("says when a copy fails, and keeps going", async () => {
@@ -380,6 +410,24 @@ describe("SessionConversationService", () => {
       await expect(conversations.ready(await stored())).resolves.toBe(true);
       expect(conversations.isMissing(SESSION)).toBe(false);
       expect(store.read(PLACE.file)).toBe("{}\n");
+    });
+
+    it("waits for the copy under way before it looks for the conversation", async () => {
+      const memory = new InMemoryConversationStoreAdapter();
+      const gated = new GatedStore(memory);
+      await boot({ port: gated });
+      memory.write(PLACE.file, "{}\n");
+      await locate();
+      conversations.stopped(SESSION);
+
+      const ready = conversations.ready(await stored());
+      await setImmediate();
+      const before = [...memory.putBacks];
+      gated.open();
+
+      await expect(ready).resolves.toBe(true);
+      expect(before).toEqual([]);
+      expect(memory.putBacks).toEqual([SESSION]);
     });
 
     it("counts a put back that fails as no copy, and says so", async () => {

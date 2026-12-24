@@ -27,9 +27,12 @@ import {
   SessionTaskPutDownException,
 } from "@repo/core/modules/session/domain/session/session.exceptions";
 import { CONVERSATION_QUEUE_TIMINGS } from "@repo/core/modules/session/services/conversation-queue/conversation-queue.config";
+import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
+import { SessionStatusService } from "@repo/core/modules/session/services/session-status/session-status.service";
 import {
   type NewSession,
   SessionService,
+  type TaskLock,
 } from "@repo/core/modules/session/session.service";
 import { archiveSession } from "@repo/core/test-utils/archive-testing";
 import {
@@ -987,6 +990,50 @@ describe("SessionService", () => {
       },
     );
 
+    it("keeps no session of a picked-up task whose member archived it while the session was created", async () => {
+      const lockOf = vi
+        .fn<LockedFolders["lockOf"]>()
+        .mockResolvedValue({ kind: "refused", reason: "archived" })
+        .mockResolvedValueOnce({ kind: "none" });
+      sessions.lockWith({ lockOf });
+
+      await expect(sessions.create(newSession())).rejects.toBeInstanceOf(
+        SessionMemberTaskGoneException,
+      );
+
+      await expect(firstListed()).resolves.toBeUndefined();
+    });
+
+    it("turns the sessions of a task off while one it found is refused and dropped", async () => {
+      const refusal = Promise.withResolvers<TaskLock>();
+      const lockOf = vi
+        .fn<LockedFolders["lockOf"]>()
+        .mockResolvedValueOnce({ kind: "none" })
+        .mockReturnValueOnce(refusal.promise);
+      sessions.lockWith({ lockOf });
+      const rows = bed.module.get<symbol, SessionRepositoryPort>(
+        SESSION_REPOSITORY,
+        { strict: false },
+      );
+      const created = sessions.create(newSession());
+      await vi.waitFor(() => {
+        expect(lockOf).toHaveBeenCalledTimes(2);
+      });
+      const findByTasks = rows.findByTasks.bind(rows);
+      vi.spyOn(rows, "findByTasks").mockImplementationOnce(async (ids) => {
+        const found = await findByTasks(ids);
+        expect(found).toHaveLength(1);
+        refusal.resolve({ kind: "refused", reason: "put-down" });
+        await Promise.allSettled([created]);
+        return found;
+      });
+
+      await expect(sessions.turnOffAll(TASK)).resolves.toBeUndefined();
+      await expect(created).rejects.toBeInstanceOf(SessionTaskPutDownException);
+
+      await expect(firstListed()).resolves.toBeUndefined();
+    });
+
     it("refuses to start a session whose claude is still running", async () => {
       await sessions.create(newSession());
       await runClaude(FIRST);
@@ -1123,6 +1170,25 @@ describe("SessionService", () => {
       );
       await sessions.turn(FIRST, "on");
       expect((await sessions.startOf(FIRST)).args[0]).toBe("--resume");
+    });
+
+    it("logs the status its end led to, when the failure before it could not be saved", async () => {
+      await sessions.create(newSession());
+      vi.spyOn(
+        bed.module.get(SessionStatusService),
+        "exited",
+      ).mockResolvedValueOnce("failed");
+      const recorded = vi.spyOn(
+        bed.module.get(SessionEventLogService),
+        "recordExit",
+      );
+
+      await sessions.ended(FIRST, CLEAN);
+
+      expect(recorded).toHaveBeenCalledWith(
+        expect.objectContaining({ id: FIRST }),
+        expect.objectContaining({ exit: CLEAN, status: "failed" }),
+      );
     });
 
     it("keeps changing a session after a change failed", async () => {
@@ -1765,6 +1831,23 @@ describe("SessionService", () => {
       ).rejects.toThrow("no pty");
 
       expect(receiver.admitted()).toEqual([]);
+    });
+
+    it("forgets the environment names of a claude that ended, and of a start that failed", async () => {
+      const names = [sessions.environmentNamesOf(FIRST)];
+      await sessions.ended(FIRST, CLEAN);
+      names.push(sessions.environmentNamesOf(FIRST));
+      await sessions.turn(FIRST, "on");
+      await expect(
+        sessions.start({ sessionId: FIRST }, () =>
+          Promise.reject(new Error("no pty")),
+        ),
+      ).rejects.toThrow("no pty");
+      names.push(sessions.environmentNamesOf(FIRST));
+
+      expect(
+        names.map((given) => given.includes("VERDIKT_HOOK_TOKEN")),
+      ).toEqual([true, false, false]);
     });
 
     it("writes nothing for a claude that ends once the app quits", async () => {

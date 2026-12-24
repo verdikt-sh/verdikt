@@ -114,7 +114,13 @@ export class SessionProgramService {
   ): Promise<void> {
     const ending = await this.writer.run(sessionId, async (queued) => {
       if (this.isQuitting) {
-        return { quit: true, exit: null };
+        return null;
+      }
+      if (this.isLive(sessionId)) {
+        const live = await this.writer.found(sessionId);
+        const at = this.clock.now();
+        this.log.recordExit(live, { exit, status: live.status, at });
+        return null;
       }
       this.hooks.close(sessionId);
       this.environments.forget(sessionId);
@@ -125,23 +131,18 @@ export class SessionProgramService {
         exit,
         asked: turnedOff || exit === null,
       });
-      this.log.recordExit({
-        sessionId,
-        conversationId: (await this.writer.found(sessionId)).conversationId,
-        exit,
-        status,
-        at: this.clock.now(),
-      });
+      const ended = await this.writer.found(sessionId);
+      this.log.recordExit(ended, { exit, status, at: this.clock.now() });
       if (turnedOff) {
         this.logger.info("the claude of a session turned off ended", {
           sessionId,
         });
-        return { quit: false, exit: null };
+        return { exit: null };
       }
       await this.writer.write(queued, (session, at) => session.turn("off", at));
-      return { quit: false, exit };
+      return { exit };
     });
-    if (!ending.quit) {
+    if (ending !== null) {
       await this.agents.ended(await this.writer.found(sessionId), ending.exit);
     }
   }

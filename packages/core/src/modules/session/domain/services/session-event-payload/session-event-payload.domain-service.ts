@@ -30,7 +30,7 @@ export class SessionEventPayloadDomainService {
       return cut;
     }
     if (!isObject(cut)) {
-      return Array.isArray(cut) ? "… (array)" : "… (object)";
+      return "… (array)";
     }
     return this.fitted(this.flattened(cut));
   }

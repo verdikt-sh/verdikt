@@ -66,6 +66,7 @@ interface ReceivedReport {
 export interface HooksOwner {
   taskId: string;
   stepIndex: number | null;
+  playsStepPrompt: boolean;
   model: string | null;
   effort: string | null;
   claudeCodeVersion: string | null;
@@ -154,7 +155,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     this.starts.set(sessionId, {
       ...owner,
       token,
-      stepPrompt: { pending: owner.stepIndex !== null, promptId: null },
+      stepPrompt: { pending: owner.playsStepPrompt, promptId: null },
       lastN: 0,
       reportedConversationId: null,
       conversationId: null,
@@ -242,7 +243,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     }
     this.writer
       .run(sessionId, (queued) =>
-        fresh
+        fresh && this.starts.get(sessionId) === start
           ? this.apply({ queued, start, report, facts, at })
           : this.recordStale({ queued, report, facts, at }),
       )
