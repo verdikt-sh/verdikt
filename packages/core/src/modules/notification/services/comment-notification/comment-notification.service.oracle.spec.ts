@@ -5,6 +5,10 @@ import { join } from "node:path";
 import type { CommentArrival } from "@repo/core/modules/comment/comment.service";
 import { CommentsPulledEvent } from "@repo/core/modules/comment/domain/comment-thread/comments-pulled.event";
 import {
+  NOTIFICATION_DB,
+  type NotificationDb,
+} from "@repo/core/modules/notification/database/notification.tables";
+import {
   NOTIFIED_COMMENT_CURSOR_REPOSITORY,
   type NotifiedCommentCursorRepositoryPort,
 } from "@repo/core/modules/notification/database/notified-comment-cursor/notified-comment-cursor.repository.port";
@@ -35,6 +39,7 @@ type Action =
   | { kind: "leave" }
   | { kind: "come-back" }
   | { kind: "pull"; size: number; again: boolean; pages: number }
+  | { kind: "miss"; size: number }
   | { kind: "replay" }
   | { kind: "toggle" };
 
@@ -54,14 +59,14 @@ const LAWS: Law[] = [
   {
     id: "tells-each-comment-that-concerns-me-once",
     statement:
-      "every later comment that concerns the user is told exactly once, in the order the server numbered them, whatever the pages, their replays, a pull cut short, a later edit and its task leaving the sync window and coming back; one pulled while the preference is off is never told",
+      "every later comment that concerns the user is told exactly once, in the order the server numbered them, whatever the pages, their replays, a pull cut short, a page the notifications missed, and a later edit, even one that comes in the pull that brings its task back into the sync window; one pulled while the preference is off is never told",
     authority:
-      'ADR-0154: "Every later pull tells only the comments past the cursor that concern the user, in the order the server numbered them", "turning them back on brings no flood"; notification GLOSSARY: "A comment is told once"',
+      'ADR-0154: "Every later pull tells only the comments past the cursor that concern the user, in the order the server numbered them", "turning them back on brings no flood"; ADR-0248: "A comment already announced on this device is never announced again"; notification GLOSSARY: "A comment is told once"',
   },
 ];
 
 const LIMITS =
-  "The pages come from a small model of the server and of the comments this device keeps, not from the sync module. A comment pulled while its task is out of the sync window counts as taken into account, so it is not told when the task comes back. A task never comes back in the pull that also brings an edit made while it was out: the cursor holds a number, so it would tell that comment again. One module serves every history, each under its own organisation: the restart is in the hand-written spec.";
+  "The pages come from a small model of the server and of the comments this device keeps, not from the sync module. A comment pulled while its task is out of the sync window counts as taken into account, so it is not told when the task comes back, unless an edit gave it a new number since: it was never told. Leaving an organisation is not played. The upgrade of an existing install and a stop between keeping a comment and showing it are in the hand-written specs. One module serves every history, each under its own organisation: the restart is in the hand-written spec.";
 
 const RUNS = 60;
 
@@ -95,6 +100,10 @@ const histories: fc.Arbitrary<History> = fc.record({
           pages: fc.integer({ min: 1, max: 4 }),
         }),
       },
+      fc.record({
+        kind: fc.constant("miss" as const),
+        size: fc.integer({ min: 1, max: 4 }),
+      }),
       fc.record({ kind: fc.constant("replay" as const) }),
       fc.record({ kind: fc.constant("toggle" as const) }),
     ),
@@ -116,6 +125,7 @@ interface Page {
   brought: Written[];
   arrivals: Written[];
   wanted: boolean;
+  missed: boolean;
 }
 
 class World {
@@ -158,7 +168,7 @@ class World {
   }
 
   public comeBack(): void {
-    if (!this.away || this.after < this.head) return;
+    if (!this.away) return;
     this.away = false;
     this.replay();
   }
@@ -169,6 +179,12 @@ class World {
 
   public toggle(): void {
     this.wanted = !this.wanted;
+  }
+
+  public miss({ size }: ActionOf<Action, "miss">): void {
+    const from = this.pages.length;
+    this.pull({ kind: "pull", size, again: false, pages: 1 });
+    for (const page of this.pages.slice(from)) page.missed = true;
   }
 
   public pull({ size, again, pages }: ActionOf<Action, "pull">): void {
@@ -190,6 +206,7 @@ class World {
         brought,
         arrivals,
         wanted: this.wanted,
+        missed: false,
       };
       this.pages.push(page, ...(again ? [page] : []));
       if (!more) return;
@@ -213,6 +230,9 @@ const PLAYED: Handlers<Action, World, void> = {
   pull: (world, action) => {
     world.pull(action);
   },
+  miss: (world, action) => {
+    world.miss(action);
+  },
   replay: (world) => {
     world.replay();
   },
@@ -235,20 +255,29 @@ function simulate(history: History): {
   observations: Observation[];
   states: string[];
 } {
-  const [first, ...later] = pagesOf(history);
+  const all = pagesOf(history);
+  const [first, ...later] = all.filter(({ missed }) => !missed);
   if (first === undefined) {
     return { observations: [], states: ["never pulled"] };
   }
   const states: string[] = [
     first.cursor < first.reached ? "a first pull cut in pages" : "a first pull",
   ];
+  if (all.some(({ missed }) => missed)) states.push("a missed page");
   const observations: Observation[] = [{ checkpoint: "first-page", value: [] }];
   const seen = new Map(first.brought.map(({ id, seq }) => [id, seq]));
+  const notified = new Set(
+    first.arrivals.filter(({ concerns }) => concerns).map(({ id }) => id),
+  );
+  let accounted = first.reached;
   for (const page of later) {
-    const mine = page.arrivals.filter(
-      ({ id, seq, concerns }) =>
-        concerns && seq > first.reached && !seen.has(id),
+    const past = page.arrivals.filter(
+      ({ seq, concerns }) => concerns && seq > accounted,
     );
+    const mine = past.filter(({ id }) => !notified.has(id));
+    if (past.length > mine.length) {
+      states.push("a notified comment back under a new number");
+    }
     if (mine.length > 0) {
       states.push(page.wanted ? "told" : "silenced by the preference");
       if (page.cursor < page.reached) {
@@ -268,6 +297,10 @@ function simulate(history: History): {
       states.push("an edited comment kept anew");
     }
     for (const { id, seq } of page.brought) seen.set(id, seq);
+    for (const { id, concerns } of page.arrivals) {
+      if (concerns) notified.add(id);
+    }
+    accounted = Math.max(accounted, page.cursor);
     observations.push({
       checkpoint: "later-page",
       value: page.wanted ? mine.map(({ id }) => `comment ${String(id)}`) : [],
@@ -314,7 +347,9 @@ function driverWith(
     organisations += 1;
     const orgId = `org-${String(organisations)}`;
     const service = bed.module.get(CommentNotificationService);
-    for (const [index, page] of pagesOf(history).entries()) {
+    for (const [index, page] of pagesOf(history)
+      .filter(({ missed }) => !missed)
+      .entries()) {
       await bed.module
         .get(PreferenceService)
         .set("notifyComments", page.wanted);
@@ -400,6 +435,42 @@ const ORACLE: Oracle<History> = {
         { kind: "pull", size: 1, again: false, pages: 4 },
       ],
     },
+    "a told comment edited while its task is out, both back in one pull": {
+      before: 1,
+      actions: [
+        { kind: "pull", size: 4, again: false, pages: 1 },
+        { kind: "write", concerns: [true, true], memberTask: true },
+        { kind: "pull", size: 4, again: false, pages: 1 },
+        { kind: "leave" },
+        { kind: "edit", which: 1 },
+        { kind: "come-back" },
+        { kind: "pull", size: 1, again: false, pages: 4 },
+      ],
+    },
+    "a told comment whose edit came in a missed page": {
+      before: 1,
+      actions: [
+        { kind: "pull", size: 4, again: false, pages: 1 },
+        { kind: "write", concerns: [true], memberTask: true },
+        { kind: "pull", size: 4, again: false, pages: 1 },
+        { kind: "edit", which: 1 },
+        { kind: "miss", size: 4 },
+        { kind: "leave" },
+        { kind: "come-back" },
+        { kind: "pull", size: 4, again: false, pages: 1 },
+      ],
+    },
+    "a comment pulled while its task is out, back unedited": {
+      before: 1,
+      actions: [
+        { kind: "pull", size: 4, again: false, pages: 1 },
+        { kind: "leave" },
+        { kind: "write", concerns: [true], memberTask: true },
+        { kind: "pull", size: 4, again: false, pages: 1 },
+        { kind: "come-back" },
+        { kind: "pull", size: 4, again: false, pages: 1 },
+      ],
+    },
     "nothing pulled": { before: 0, actions: [] },
   },
   model: (history) => simulate(history).observations,
@@ -415,10 +486,23 @@ const ORACLE: Oracle<History> = {
       "a comment again",
       "an edited comment",
       "an edited comment kept anew",
+      "a missed page",
+      "a notified comment back under a new number",
     ],
     classify: (history) => simulate(history).states,
   },
   calibrations: [
+    {
+      name: "a device that forgets the comments it told",
+      laws: ["tells-each-comment-that-concerns-me-once"],
+      driver: driverWith(async (orgId) => {
+        await bed.module
+          .get<symbol, NotificationDb>(NOTIFICATION_DB)
+          .deleteFrom("notified_comment")
+          .where("org_id", "=", orgId)
+          .execute();
+      }),
+    },
     {
       name: "a cursor that jumps to how far the server reached",
       laws: ["tells-each-comment-that-concerns-me-once"],
@@ -505,6 +589,7 @@ exhaustiveSuite<History, History, Action[]>(ORACLE, {
     "pull a page of 4 twice": [
       { kind: "pull", size: 4, again: true, pages: 1 },
     ],
+    "miss a page of 4": [{ kind: "miss", size: 4 }],
     "start over": [{ kind: "replay" }],
     "turn the preference": [{ kind: "toggle" }],
   },

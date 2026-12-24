@@ -264,6 +264,7 @@ const ORACLE: Oracle<History> = {
               branch: PLACE.branch,
               status: kind === "checkout" ? "ready" : "creating",
               kind,
+              detachedCommit: null,
               failure: null,
             },
             createdAt: at,
