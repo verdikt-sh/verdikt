@@ -1,5 +1,6 @@
 import { CommentService } from "@repo/core/modules/comment/comment.service";
 import { SyncLeaveService } from "@repo/core/modules/sync/services/sync-leave/sync-leave.service";
+import { SyncWithdrawalOutboxService } from "@repo/core/modules/sync/services/sync-withdrawal-outbox/sync-withdrawal-outbox.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import {
   deleteComment,
@@ -144,6 +145,38 @@ describe("the flow conversations an earlier version shared", () => {
         .where("id", "=", CONVERSATION)
         .execute(),
     ).resolves.toEqual([]);
+  });
+
+  it("sends no text of what it takes back: no title, path, quoted passage nor comment", async () => {
+    await shared();
+    const asked = bed.pushed.length;
+
+    await startedAgain();
+    await vi.waitFor(() => {
+      expect(deletedRows("taskActivity.save")).toEqual([CONVERSATION]);
+    });
+
+    const sent = bed.pushed
+      .slice(asked)
+      .flatMap(({ batch }) => batch.mutations)
+      .map(({ name, args }) => ({ name, args }));
+    const ofName = (name: string) =>
+      sent.filter((mutation) => mutation.name === name);
+    const anchor = { unit: "block", exact: "…", prefix: null, suffix: null };
+    expect(ofName("task.save")).toMatchObject([
+      { args: { title: "…", repoName: "…", repoRemote: null, branch: null } },
+    ]);
+    expect(ofName("commentThread.save")).toMatchObject([
+      { args: { path: "…", anchor } },
+    ]);
+    expect(ofName("comment.save")).toMatchObject([{ args: { body: "" } }]);
+    expect(
+      new Set(
+        ofName("document.save").map(({ args }) =>
+          "path" in args ? args.path : null,
+        ),
+      ),
+    ).toEqual(new Set(["…"]));
   });
 
   it("asks for it once, and keeps asking until the server answered", async () => {
@@ -369,6 +402,75 @@ describe("the flow conversations an earlier version shared", () => {
     await expect(
       bed.module.get(CommentService).threadsOf(CONVERSATION),
     ).resolves.toEqual(before);
+  });
+
+  it("keeps the task here when its withdrawal comes back before it could be given back to Personal", async () => {
+    await shared();
+    const { owner: me } = await bed.preferences.writeIdentity(
+      bed.clock.now(),
+      NORTHWIND_ID,
+    );
+    vi.spyOn(
+      bed.module.get(TaskService),
+      "returnToPersonal",
+    ).mockRejectedValueOnce(new Error("disk I/O error"));
+    await startedAgain();
+
+    const at = "2027-01-01T10:00:00.000Z";
+    await pullPage(bed, [
+      {
+        table: "task",
+        row: {
+          id: CONVERSATION,
+          owner: me,
+          visibility: "organization",
+          createdAt: at,
+          updatedAt: at,
+          deletedAt: at,
+          title: "…",
+          repoName: "…",
+          repoRemote: null,
+          branch: null,
+          position: 1,
+          state: "on",
+          pinned: false,
+          archivedAt: null,
+          archivedDocuments: null,
+        },
+      },
+    ]);
+    await bed.module.get(SyncLeaveService).resume();
+
+    const { orgId, owner } = await bed.personal();
+    await expect(
+      bed.module.get(TaskService).ownerOf(CONVERSATION),
+    ).resolves.toEqual({ orgId, owner });
+    await expect(
+      bed.module.get(TaskService).titleOf(CONVERSATION),
+    ).resolves.toBe("Fix the login");
+  });
+
+  it("keeps the withdrawals of more rows than one statement can take", async () => {
+    await bed.connect();
+    const writer = await bed.preferences.writeIdentity(
+      bed.clock.now(),
+      NORTHWIND_ID,
+    );
+    const at = bed.clock.now();
+    const rows = Array.from({ length: 6000 }, (_, index) => ({
+      id: `comment-${index}`,
+      updatedAt: at.toISOString(),
+    }));
+
+    await bed.module
+      .get(SyncWithdrawalOutboxService)
+      .keep(writer, { name: "comment.save", rows, at });
+
+    const kept = await tables.sync
+      .selectFrom("sync_withdrawal")
+      .select("row_id")
+      .execute();
+    expect(kept).toHaveLength(rows.length);
   });
 
   it("reads the withdrawals once while there is none, however often the sync runs", async () => {

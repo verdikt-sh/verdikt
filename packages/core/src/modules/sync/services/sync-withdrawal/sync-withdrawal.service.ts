@@ -16,9 +16,19 @@ import { TaskActivityService } from "@repo/core/modules/task-activity/task-activ
 import { TaskService } from "@repo/core/modules/task/task.service";
 import {
   SYNC_MUTATION_NAMES,
+  type CommentThreadSaveArgs,
   type SyncMutationName,
   type TaskActivitySaveArgs,
 } from "@repo/server-contract/sync.contract";
+
+const WITHDRAWN_TEXT = "…";
+
+const WITHDRAWN_ANCHOR: CommentThreadSaveArgs["anchor"] = {
+  unit: "block",
+  exact: WITHDRAWN_TEXT,
+  prefix: null,
+  suffix: null,
+};
 
 function activityOf(id: string, at: string): TaskActivitySaveArgs {
   return {
@@ -96,15 +106,35 @@ export class SyncWithdrawalService {
       outboxes,
       SYNC_MUTATION_NAMES.COMMENT_THREAD_RESOLVE,
     ).drop(writer, resolutionIds);
+    const tasks = await this.tasks.rowsOfTasks(writer, taskIds);
     const documents = await this.documents.rowsOfTasks(writer, taskIds);
     const withdrawn: readonly [SyncMutationName, readonly SyncRow[]][] = [
       [
         SYNC_MUTATION_NAMES.TASK_SAVE,
-        await this.tasks.rowsOfTasks(writer, taskIds),
+        tasks.map((task) => ({
+          ...task,
+          title: WITHDRAWN_TEXT,
+          repoName: WITHDRAWN_TEXT,
+          repoRemote: null,
+          branch: null,
+        })),
       ],
-      [SYNC_MUTATION_NAMES.COMMENT_THREAD_SAVE, threads],
-      [SYNC_MUTATION_NAMES.COMMENT_SAVE, comments],
-      [SYNC_MUTATION_NAMES.DOCUMENT_SAVE, documents],
+      [
+        SYNC_MUTATION_NAMES.COMMENT_THREAD_SAVE,
+        threads.map((thread) => ({
+          ...thread,
+          path: WITHDRAWN_TEXT,
+          anchor: WITHDRAWN_ANCHOR,
+        })),
+      ],
+      [
+        SYNC_MUTATION_NAMES.COMMENT_SAVE,
+        comments.map((comment) => ({ ...comment, body: "" })),
+      ],
+      [
+        SYNC_MUTATION_NAMES.DOCUMENT_SAVE,
+        documents.map((document) => ({ ...document, path: WITHDRAWN_TEXT })),
+      ],
       [
         SYNC_MUTATION_NAMES.TASK_ACTIVITY_SAVE,
         taskIds.map((id) => activityOf(id, deletedAt)),

@@ -20,6 +20,8 @@ import { z } from "zod";
 
 const WITHDRAWN_REVISION = 0;
 
+const KEPT_AT_ONCE = 200;
+
 const WITHDRAWN_ROW = versionedJson(
   z.looseObject({ id: z.string(), updatedAt: z.string() }),
 );
@@ -46,22 +48,24 @@ export class SyncWithdrawalOutboxService {
     if (rows.length === 0) {
       return;
     }
-    await this.db
-      .insertInto("sync_withdrawal")
-      .values(
-        rows.map((row) => ({
-          org_id: orgId,
-          name,
-          row_id: row.id,
-          owner,
-          args_json: WITHDRAWN_ROW.stringify(row),
-          created_at: at,
-        })),
-      )
-      .onConflict((conflict) =>
-        conflict.columns(["org_id", "name", "row_id"]).doNothing(),
-      )
-      .execute();
+    for (let from = 0; from < rows.length; from += KEPT_AT_ONCE) {
+      await this.db
+        .insertInto("sync_withdrawal")
+        .values(
+          rows.slice(from, from + KEPT_AT_ONCE).map((row) => ({
+            org_id: orgId,
+            name,
+            row_id: row.id,
+            owner,
+            args_json: WITHDRAWN_ROW.stringify(row),
+            created_at: at,
+          })),
+        )
+        .onConflict((conflict) =>
+          conflict.columns(["org_id", "name", "row_id"]).doNothing(),
+        )
+        .execute();
+    }
     (await this.organisations()).add(orgId);
   }
 
