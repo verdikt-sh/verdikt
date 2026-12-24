@@ -334,12 +334,19 @@ test("Test on a script step not yet approved asks to approve it on the spot, run
     await page.getByRole("button", { name: "Test check" }).click();
 
     const card = page.getByRole("region", { name: "Test check" });
-    await expect(card).toContainText("Needs you");
-    await expect(card).toContainText("Run this script?");
-    await expect(card.getByRole("alert")).toHaveCount(0);
-    await card.getByRole("button", { name: "Review and run" }).click();
+    await expect(card).toContainText("Runs the script for real");
+    await card.getByRole("button", { name: "Run test" }).click();
     const review = page.getByRole("dialog", { name: "Run this script?" });
     await expect(review).toContainText("echo checked");
+    await page.keyboard.press("Escape");
+    await expect(card).toContainText("Needs you");
+    await expect(card).toContainText("./scripts/check.sh is not approved yet");
+    await expect(
+      card.getByRole("button", { name: "Review and run" }),
+    ).toBeFocused();
+    await expectNoAccessibilityViolations(page, { electron: true });
+    await page.keyboard.press("Enter");
+    await expect(review).toBeVisible();
     await page.keyboard.press("ControlOrMeta+Enter");
     await expect(card).toContainText("Passed");
     await expect(card.getByRole("button", { name: "Run again" })).toBeVisible();

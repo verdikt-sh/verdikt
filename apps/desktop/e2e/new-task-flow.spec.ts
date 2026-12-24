@@ -61,6 +61,28 @@ function repoWithScriptFlow(name: string, flow: readonly string[]): string {
   return repo;
 }
 
+async function readFlowsSlowly(page: Page, ms: number): Promise<void> {
+  await page.evaluate((delay) => {
+    const { prototype } = MessagePort;
+    const send = Reflect.get(prototype, "postMessage") as (
+      ...sent: unknown[]
+    ) => void;
+    Reflect.set(
+      prototype,
+      "postMessage",
+      function slowly(this: MessagePort, ...sent: unknown[]) {
+        if (JSON.stringify(sent[0]).includes("/flow/get")) {
+          setTimeout(() => {
+            send.apply(this, sent);
+          }, delay);
+          return;
+        }
+        send.apply(this, sent);
+      },
+    );
+  }, ms);
+}
+
 function placeOfPanel(page: Page) {
   return page.evaluate(() => {
     const panel = document.querySelector("main [data-slot=card]");
@@ -115,6 +137,43 @@ test("New task lists the flows of the repository, opens one with ↵, and asks o
       await page.keyboard.press("Enter");
       await expect(form.getByLabel(/^Issue/u)).toHaveValue("NW-482");
 
+      await page.keyboard.press("ControlOrMeta+Enter");
+      await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}\/sessions\//u);
+    },
+    { env: fakeClaude() },
+  );
+});
+
+test("what is typed after ↵ is kept while the flow is read, ⌘↵ included", async () => {
+  const repo = repoWithShipFlow();
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, repo);
+      await page.reload();
+      await readFlowsSlowly(page, 2000);
+      await pressNewTask(app);
+      await expect(flowOption(page, "/ship-feature")).toBeVisible();
+
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("NW-482");
+      const form = page.getByRole("form", { name: "Inputs of /ship-feature" });
+      await expect(
+        form.getByRole("button", { name: /^Launch/u }),
+      ).toBeEnabled();
+      await expect(form.getByRole("status")).toHaveText("Reading the flow…");
+      await scanBothThemes(page);
+      await expect(form.getByLabel(/^Issue/u)).toBeFocused();
+      await expect(form.getByLabel(/^Issue/u)).toHaveValue("NW-482");
+
+      await page.reload();
+      await readFlowsSlowly(page, 2000);
+      await pressNewTask(app);
+      await expect(flowOption(page, "/ship-feature")).toBeVisible();
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("NW-483");
       await page.keyboard.press("ControlOrMeta+Enter");
       await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}\/sessions\//u);
     },
@@ -239,6 +298,9 @@ test("a flow with task: false runs in the checkout with no worktree, says so in 
       await pressNewTask(app);
       await expect(flowOption(page, "/here")).toBeVisible();
       await page.keyboard.press("Enter");
+      await expect(
+        page.getByRole("button", { name: /^Launch/u }),
+      ).toBeFocused();
       await expect(
         page.getByText("Runs in your checkout, with no worktree."),
       ).toBeVisible();
