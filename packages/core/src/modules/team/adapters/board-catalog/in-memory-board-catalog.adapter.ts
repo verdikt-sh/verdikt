@@ -112,6 +112,7 @@ const ACTIVITIES: readonly (TaskActivity | null)[] = [
       round: 2,
       index: 4,
       count: 8,
+      paused: false,
     },
     sessions: 3,
     working: 1,
@@ -128,6 +129,7 @@ const ACTIVITIES: readonly (TaskActivity | null)[] = [
       round: 0,
       index: 1,
       count: 2,
+      paused: false,
     },
     sessions: 2,
     working: 0,
@@ -144,6 +146,7 @@ const ACTIVITIES: readonly (TaskActivity | null)[] = [
       round: 0,
       index: 5,
       count: 8,
+      paused: false,
     },
     sessions: 2,
     working: 0,
@@ -168,6 +171,7 @@ const ACTIVITIES: readonly (TaskActivity | null)[] = [
       round: 0,
       index: 8,
       count: 8,
+      paused: false,
     },
     sessions: 1,
     working: 0,
@@ -184,6 +188,7 @@ const ACTIVITIES: readonly (TaskActivity | null)[] = [
       round: 0,
       index: 1,
       count: 4,
+      paused: false,
     },
     sessions: 1,
     working: 1,
@@ -204,7 +209,6 @@ export class InMemoryBoardCatalogAdapter
   readonly #members: CatalogMember[];
   readonly #cards: Card[];
   readonly #bornAt: Date;
-  #pulses = 0;
 
   public constructor(
     count: number,
@@ -224,7 +228,6 @@ export class InMemoryBoardCatalogAdapter
       memberId: this.#members[index % this.#members.length]?.id ?? "",
       title: taskTitle(index),
       documents: 1 + (index % DOCUMENT_TEXTS.length),
-      openComments: index % 3,
       changedAt: this.minutesAgo(index),
       activity: activityOf(index),
     }));
@@ -257,6 +260,7 @@ export class InMemoryBoardCatalogAdapter
         archivedAt: null,
       },
       member: { id: card.memberId, name: member?.name ?? "" },
+      activity: card.activity,
       documents: this.documentsOf({ card, index }),
     };
   }
@@ -273,8 +277,6 @@ export class InMemoryBoardCatalogAdapter
     if (card === undefined) {
       return [];
     }
-    this.#pulses += 1;
-    card.openComments = this.#pulses % 4;
     card.changedAt = this.clock.now();
     return [card.taskId];
   }
@@ -292,7 +294,7 @@ export class InMemoryBoardCatalogAdapter
       kind: documentKindOf(text.path) ?? "other-file",
       size: text.bytes.length,
       updatedAt: position === 0 ? card.changedAt : this.minutesAgo(index + 1),
-      openComments: position === 0 ? card.openComments : 0,
+      openComments: position === 0 ? index % 3 : 0,
       contentHash: text.contentHash,
       title: null,
       excerpt: null,

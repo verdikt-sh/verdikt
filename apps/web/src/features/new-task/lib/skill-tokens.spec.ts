@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   localDraftOf,
-  matching,
   menuOf,
   segmentsOf,
   tokenAt,
@@ -57,45 +56,6 @@ describe("tokenAt", () => {
     expect(tokenAt("/tdd ", 5)).toBeNull();
     expect(tokenAt("", 0)).toBeNull();
     expect(tokenAt("Fix /tdd", 3)).toBeNull();
-  });
-});
-
-describe("matching", () => {
-  it("lists every skill, in the host's order, when nothing is typed", () => {
-    expect(matching(SKILLS, "").map((skill) => skill.name)).toEqual([
-      "code-review",
-      "create-plan",
-      "research-codebase",
-      "tdd",
-    ]);
-  });
-
-  it("keeps the skills that hold what was typed, whatever its case, those that start with it first", () => {
-    expect(matching(SKILLS, "RE").map((skill) => skill.name)).toEqual([
-      "research-codebase",
-      "code-review",
-      "create-plan",
-    ]);
-  });
-
-  it("keeps the host's order within each group, without sorting again", () => {
-    const unsorted = [
-      { name: "tdd-b", description: null },
-      { name: "x-tdd", description: null },
-      { name: "tdd-a", description: null },
-      { name: "a-tdd", description: null },
-    ];
-
-    expect(matching(unsorted, "tdd").map((skill) => skill.name)).toEqual([
-      "tdd-b",
-      "tdd-a",
-      "x-tdd",
-      "a-tdd",
-    ]);
-  });
-
-  it("finds nothing when no name holds what was typed", () => {
-    expect(matching(SKILLS, "deploy")).toEqual([]);
   });
 });
 
@@ -194,22 +154,28 @@ describe("menuOf", () => {
     name: "ship",
     description: "Research then build.",
     stepCount: 2,
+    onCheckout: false,
     launchable: true,
     local: null,
+    deletedLocally: false,
   };
   const REVIEW_FLOW = {
     name: "code-review",
     description: null,
     stepCount: 3,
+    onCheckout: false,
     launchable: true,
-    local: { files: 1, only: true, branch: "feat/ship" },
+    local: { files: 1, only: true, outdated: false, branch: "feat/ship" },
+    deletedLocally: false,
   };
   const BROKEN = {
     name: "broken",
     description: null,
     stepCount: 1,
+    onCheckout: false,
     launchable: false,
     local: null,
+    deletedLocally: false,
   };
   const FLOWS = [SHIP, REVIEW_FLOW, BROKEN];
 
@@ -223,13 +189,15 @@ describe("menuOf", () => {
         description: "Research then build.",
         stepCount: 2,
         local: null,
+        deletedLocally: false,
       },
       {
         kind: "flow",
         name: "code-review",
         description: null,
         stepCount: 3,
-        local: { files: 1, only: true, branch: "feat/ship" },
+        local: { files: 1, only: true, outdated: false, branch: "feat/ship" },
+        deletedLocally: false,
       },
       { kind: "skill", name: "create-plan", description: null },
       { kind: "skill", name: "research-codebase", description: null },
@@ -246,7 +214,8 @@ describe("menuOf", () => {
         name: "code-review",
         description: null,
         stepCount: 3,
-        local: { files: 1, only: true, branch: "feat/ship" },
+        local: { files: 1, only: true, outdated: false, branch: "feat/ship" },
+        deletedLocally: false,
       },
       { kind: "skill", name: "research-codebase", description: null },
       { kind: "skill", name: "create-plan", description: null },
@@ -270,7 +239,10 @@ describe("menuOf", () => {
 describe("localDraftOf", () => {
   const FLOWS = [
     { name: "ship", local: null },
-    { name: "spike", local: { files: 1, only: true, branch: "feat/ship" } },
+    {
+      name: "spike",
+      local: { files: 1, only: true, outdated: false, branch: "feat/ship" },
+    },
   ];
 
   it("names the local draft a prompt starts with", () => {

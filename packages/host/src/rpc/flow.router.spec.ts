@@ -129,9 +129,13 @@ describe("the flow routes", () => {
           level: "project",
           repoPath: ROOT,
           stepCount: 2,
+          launchAsk: "text",
+          inputs: [],
+          onCheckout: false,
           launchable: true,
           problem: null,
           local: null,
+          deletedLocally: false,
         },
         {
           id: "personal::solo",
@@ -141,9 +145,14 @@ describe("the flow routes", () => {
           level: "personal",
           repoPath: null,
           stepCount: 1,
+          launchAsk: "text",
+          inputs: [],
+          onCheckout: false,
           launchable: false,
-          problem: "Step 1 calls /deploy, a skill this repo does not have.",
+          problem:
+            "Line 2: step 1 calls /deploy, a skill this repo does not have.",
           local: null,
+          deletedLocally: false,
         },
       ],
     });
@@ -176,7 +185,13 @@ describe("the flow routes", () => {
       steps: [
         {
           kind: "skill",
+          id: "research",
           skill: "research",
+          version: {
+            skill: "research",
+            level: "project",
+            digest: expect.any(String),
+          },
           args: null,
           prompt: "/research add a button",
           transition: "waits",
@@ -185,7 +200,13 @@ describe("the flow routes", () => {
         },
         {
           kind: "skill",
+          id: "implement",
           skill: "implement",
+          version: {
+            skill: "implement",
+            level: "project",
+            digest: expect.any(String),
+          },
           args: null,
           prompt: "/implement add a button",
           transition: "waits",
@@ -205,6 +226,9 @@ describe("the flow routes", () => {
       missing: [],
       answer: null,
       parent: null,
+      continues: false,
+      skipTo: [],
+      reruns: [],
     });
     const ended = await client.flow.next({ sessionId: SESSION, fromStep: 0 });
     expect(ended).toEqual(
@@ -263,6 +287,7 @@ describe("the flow routes", () => {
               stepId: "research",
               round: 0,
               looped: false,
+              earlierSessionIds: [],
               kept: false,
               status: "success",
               target: { kind: "session", sessionId: SESSION },
@@ -283,6 +308,7 @@ describe("the flow routes", () => {
               stepId: "implement",
               round: 0,
               looped: false,
+              earlierSessionIds: [],
               kept: false,
               status: "running",
               target: { kind: "session", sessionId: nextId },
@@ -312,6 +338,7 @@ describe("the flow routes", () => {
       steps: [
         {
           id: "research",
+          kind: "skill",
           does: "research",
           next: [{ answer: null, to: "implement", taken: true }],
           status: "success",
@@ -324,6 +351,19 @@ describe("the flow routes", () => {
               stepId: "research",
               round: 0,
               looped: false,
+              earlierSessionIds: [],
+              attempts: [
+                {
+                  attempt: 0,
+                  status: "success",
+                  sessionId: SESSION,
+                  exitCode: null,
+                  signal: null,
+                  failure: null,
+                  startedAt: expect.any(String),
+                  endedAt: expect.any(String),
+                },
+              ],
               kept: false,
               status: "success",
               target: { kind: "session", sessionId: SESSION },
@@ -346,6 +386,7 @@ describe("the flow routes", () => {
         },
         {
           id: "implement",
+          kind: "skill",
           does: "implement",
           next: [{ answer: null, to: null, taken: false }],
           status: "running",
@@ -401,9 +442,6 @@ describe("the flow routes", () => {
     await expect(
       client.flow.suggest({ ...field, query: "login" }),
     ).resolves.toEqual({ answer: null });
-    await expect(
-      client.flow.trustSuggest({ ...field, fingerprint: "sha256:none" }),
-    ).resolves.toEqual({ trusted: false });
     const [task] = (await client.task.list()).tasks;
     expect(task?.sessions.map(({ id }) => id).toSorted()).toEqual(
       [SESSION, nextId].toSorted(),
@@ -560,6 +598,7 @@ describe("the flow routes", () => {
           stepId: "implement",
           round: 0,
           looped: false,
+          earlierSessionIds: [],
           status: "running",
           target: { kind: "session", sessionId: expect.any(String) },
           item: null,
@@ -582,6 +621,7 @@ describe("the flow routes", () => {
     });
     expect(read?.run.parent).toEqual({
       runId,
+      seq: 1,
       flowName: "release",
       stepId: "final",
       stepIndex: 1,
@@ -678,7 +718,12 @@ describe("the flow routes", () => {
     await expect(client.flow.resumeRun({ runId })).resolves.toEqual({
       target: { kind: "session", sessionId: SESSION },
     });
-    await expect(client.flow.skipStep({ runId, seq: 0 })).resolves.toEqual({
+    await expect(
+      client.flow.skipStep({ runId, seq: 0, to: null }),
+    ).resolves.toEqual({
+      target: null,
+    });
+    await expect(client.flow.continueStep({ runId, seq: 0 })).resolves.toEqual({
       target: null,
     });
     await expect(
@@ -811,7 +856,10 @@ describe("the flow routes", () => {
             expect.objectContaining({
               id: `project:${ROOT}:ship`,
               inputCount: 0,
-              chain: ["research", "implement"],
+              chain: [
+                { label: "research", path: null },
+                { label: "implement", path: null },
+              ],
             }),
           ],
         }),
@@ -823,7 +871,7 @@ describe("the flow routes", () => {
           flows: [
             expect.objectContaining({
               id: "personal::solo",
-              chain: ["deploy"],
+              chain: [{ label: "deploy", path: null }],
             }),
           ],
         }),
@@ -849,8 +897,7 @@ describe("the flow routes", () => {
             transition: "waits",
             model: null,
             effort: null,
-            variantStep: false,
-            listInput: null,
+            takesLaunchText: true,
             problem: "Step 1 calls /deploy, a skill this repo does not have.",
             place: {
               line: 2,
@@ -888,6 +935,9 @@ describe("the flow routes", () => {
     ).resolves.toEqual(
       expect.objectContaining({
         local: null,
+        launchAsk: "text",
+        inputs: [],
+        onCheckout: false,
         launchable: true,
         source: {
           kind: "base",
@@ -956,7 +1006,10 @@ describe("the flow routes", () => {
       },
     });
 
-    const changes = await client.flow.changes({ id: `project:${ROOT}:ship` });
+    const changes = await client.flow.changes({
+      id: `project:${ROOT}:ship`,
+      taskId: null,
+    });
 
     expect(changes).toEqual({
       baseRef: "origin/main",
@@ -967,11 +1020,11 @@ describe("the flow routes", () => {
         ],
         count: { added: 1, changed: 0, removed: 0, linksChanged: 0 },
       }),
-      lastChange: null,
+      sinceRequest: null,
     });
     await expect(
-      client.flow.changes({ id: "personal::solo" }),
-    ).resolves.toBeNull();
+      client.flow.changes({ id: "personal::solo", taskId: null }),
+    ).resolves.toEqual({ baseRef: null, base: null, sinceRequest: null });
   });
 
   it("asks for a fetch of the organisation plugin and answers at once", async () => {

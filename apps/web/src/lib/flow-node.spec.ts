@@ -2,11 +2,9 @@ import { expect, it } from "vitest";
 
 import { nextText, nodeTitle, stepCountOf } from "~/lib/flow-node";
 
-it("titles a skill step by its slash command and a script step by its path", () => {
+it("titles a skill step by its slash command, though its flow gives it an id, and any other step by its name", () => {
   expect(nodeTitle({ does: "plan", session: "new" })).toBe("/plan");
-  expect(nodeTitle({ does: "scripts/test.sh", session: null })).toBe(
-    "scripts/test.sh",
-  );
+  expect(nodeTitle({ does: "test", session: null })).toBe("test");
 });
 
 it("says where a step goes, on which answer, and which way the run took", () => {

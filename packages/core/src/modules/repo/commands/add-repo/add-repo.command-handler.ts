@@ -47,7 +47,7 @@ export class AddRepoCommandHandler implements ICommandHandler<AddRepoCommand> {
     const at = this.clock.now();
     const repo =
       known ?? RepoAggregate.add({ id: uuidV7(at), root: found.root, at });
-    if (known === null) {
+    if (known === null || known.reconnect(at)) {
       await this.repos.save(repo);
       this.events.publish(new RepoAddedEvent(repo.id));
     }

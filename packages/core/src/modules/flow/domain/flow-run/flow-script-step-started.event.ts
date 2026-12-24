@@ -12,6 +12,7 @@ export class FlowScriptStepStartedEvent {
       runId: string;
       seq: number;
       round: number;
+      attempt: number;
       taskId: string;
       flow: string;
       script: FrozenScript;

@@ -3,6 +3,7 @@ import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/f
 import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import type {
   ItemValue,
+  SnapshotSkillStep,
   SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
@@ -17,9 +18,11 @@ import { FlowRunMergeViewService } from "@repo/core/modules/flow/services/flow-r
 import type {
   LanedRun,
   RunVariantView,
+  StepOutputView,
   SubStepView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
 import type { AgentName } from "@repo/core/modules/session/session.service";
+import type { SkillVersion } from "@repo/core/modules/skill/skill.service";
 import { variantDirOf } from "@repo/sdk/variant-path";
 import { variantDocumentsOf } from "@repo/server-contract/document-path";
 
@@ -41,6 +44,14 @@ export class FlowRunRowService {
       return this.agents.agentOf(this.overrides.applied(step, item).agent);
     }
     return runsInSession(step) ? this.agents.agentOf(step.agent) : null;
+  }
+
+  public skillVersionOf(
+    { snapshot }: FlowRunAggregate,
+    { step, item }: { step: SnapshotSkillStep; item: ItemValue | null },
+  ): SkillVersion | null {
+    const { skill } = this.overrides.applied(step, item);
+    return snapshot.skillVersions.find((one) => one.skill === skill) ?? null;
   }
 
   public rowOf(
@@ -68,6 +79,9 @@ export class FlowRunRowService {
       ),
       status: run.shownStatusOf(step.seq) ?? step.status,
       target,
+      earlierSessionIds: step.earlier.flatMap(({ sessionId }) =>
+        sessionId === null || sessionId === step.sessionId ? [] : [sessionId],
+      ),
       kept: step.isKept(),
       agent: this.agentOf(played, step.item?.value ?? null),
       workflow: played?.kind === "workflow" ? played.workflow : null,
@@ -90,6 +104,23 @@ export class FlowRunRowService {
         doesOf: (next) => this.resolution.doesOf(next),
       }),
     };
+  }
+
+  public outputsOf(step: SnapshotStep, play: StepRunEntity): StepOutputView[] {
+    return (step.outputs ?? []).flatMap((declared) => {
+      const value = play.outputs[declared.key] ?? null;
+      return declared.secret || value === null || value === ""
+        ? []
+        : [
+            {
+              key: declared.key,
+              value,
+              type: declared.type,
+              refresh: declared.refresh?.path ?? null,
+              show: declared.show,
+            },
+          ];
+    });
   }
 
   private failureOf(run: FlowRunAggregate, step: StepRunEntity): string | null {

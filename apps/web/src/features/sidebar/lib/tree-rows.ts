@@ -1,5 +1,6 @@
 import type { Session, SubStep, Task, TaskRun } from "@repo/sdk";
 
+import type { PhaseRow } from "~/features/sidebar/lib/phase-rows";
 import {
   type NewSessionRowKey,
   newSessionRowKey,
@@ -18,11 +19,7 @@ import {
   runsAttention,
   type StepsAttention,
 } from "~/features/sidebar/lib/run-attention";
-import {
-  type PhaseRow,
-  type RunsShown,
-  runRows,
-} from "~/features/sidebar/lib/run-rows";
+import { type RunsShown, runRows } from "~/features/sidebar/lib/run-rows";
 import type { AgentLabel } from "~/lib/agent";
 import { showsOff } from "~/lib/missing-worktree";
 import { startsStandalone } from "~/lib/new-session-label";
@@ -319,7 +316,7 @@ function taskRows(
             kind: "new-session",
             key: newSessionRowKey(task.id),
             taskId: task.id,
-            standalone: startsStandalone(runs.runs),
+            standalone: startsStandalone(task, runs.runs),
             setSize,
             posInSet: setSize,
           } satisfies TreeRow,

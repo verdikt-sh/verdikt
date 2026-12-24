@@ -2,6 +2,11 @@ import { Inject, Injectable } from "@nestjs/common";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { messageSaidIn } from "@repo/core/modules/session/adapters/transcript/transcript-message.mapper";
+import {
+  TRANSCRIPT_PORT,
+  type TranscriptPort,
+} from "@repo/core/modules/session/adapters/transcript/transcript.port";
 import {
   SESSION_SCREEN_REPOSITORY,
   type SessionScreenRepositoryPort,
@@ -10,10 +15,13 @@ import {
   SESSION_REPOSITORY,
   type SessionRepositoryPort,
 } from "@repo/core/modules/session/database/session/session.repository.port";
+import { ConversationScreenDomainService } from "@repo/core/modules/session/domain/services/conversation-screen/conversation-screen.domain-service";
 import { SessionScreenAggregate } from "@repo/core/modules/session/domain/session-screen/session-screen.aggregate";
 import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
 
 const SESSION_SCREEN_MAX_CHARS = 256 * 1024;
+
+const CONVERSATION_END_BYTES = 1024 * 1024;
 
 @Injectable()
 export class SessionScreenService {
@@ -24,6 +32,8 @@ export class SessionScreenService {
     private readonly screens: SessionScreenRepositoryPort,
     @Inject(SESSION_REPOSITORY)
     private readonly sessions: SessionRepositoryPort,
+    @Inject(TRANSCRIPT_PORT) private readonly transcript: TranscriptPort,
+    private readonly conversations: ConversationScreenDomainService,
     private readonly writer: SessionWriteService,
     private readonly clock: ClockService,
     logging: LoggingService,
@@ -63,7 +73,10 @@ export class SessionScreenService {
   }
 
   public async last(sessionId: string): Promise<string | null> {
-    return (await this.screens.getById(sessionId))?.screen ?? null;
+    const kept = await this.screens.getById(sessionId);
+    return kept === null || kept.isBlank()
+      ? this.ofConversation(sessionId)
+      : kept.screen;
   }
 
   public async forget(sessionId: string): Promise<void> {
@@ -75,5 +88,28 @@ export class SessionScreenService {
 
   public forgetTask(taskId: string): Promise<void> {
     return this.screens.deleteByTask(taskId);
+  }
+
+  private async ofConversation(sessionId: string): Promise<string | null> {
+    const session = await this.sessions.getById(sessionId);
+    const file = session?.conversationFile ?? null;
+    if (file === null || session?.isArchived() === true) {
+      return null;
+    }
+    try {
+      const lines = await this.transcript.lastLines({
+        file,
+        maxBytes: CONVERSATION_END_BYTES,
+      });
+      return this.conversations.of(
+        lines.flatMap((line) => messageSaidIn(line) ?? []),
+      );
+    } catch (error) {
+      this.logger.warn("the conversation of a session could not be shown", {
+        sessionId,
+        err: error,
+      });
+      return null;
+    }
   }
 }

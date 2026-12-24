@@ -1,8 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import {
-  CommentService,
-  type OpenThreadCounts,
-} from "@repo/core/modules/comment/comment.service";
+import { CommentService } from "@repo/core/modules/comment/comment.service";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import { ShareableDocumentService } from "@repo/core/modules/shareable-document/shareable-document.service";
 import { TaskActivityService } from "@repo/core/modules/task-activity/task-activity.service";
@@ -30,10 +27,6 @@ import type {
 import { documentKindOf } from "@repo/server-contract/document-path";
 
 const YOU = "You";
-
-function openOn(counts: OpenThreadCounts, taskId: string): Iterable<number> {
-  return counts.get(taskId)?.values() ?? [];
-}
 
 @Injectable()
 export class StoredBoardService implements BoardPort {
@@ -79,9 +72,10 @@ export class StoredBoardService implements BoardPort {
     if (task === undefined) {
       return null;
     }
-    const [names, counts] = await Promise.all([
+    const [names, counts, activities] = await Promise.all([
       this.server.memberNames(viewer.orgId),
       this.comments.openThreadCounts([taskId]),
+      this.activities.ofMemberTasks(viewer.orgId, [taskId]),
     ]);
     const name = names.get(task.owner) ?? null;
     if (name === null) {
@@ -99,6 +93,7 @@ export class StoredBoardService implements BoardPort {
         archivedAt: task.archivedAt,
       },
       member: { id: task.owner, name },
+      activity: activities.get(taskId) ?? null,
       documents: task.documents
         .map((document) => ({
           id: document.id,
@@ -118,13 +113,14 @@ export class StoredBoardService implements BoardPort {
   private async myCards({ viewer, taskIds }: BoardCardsQuery): Promise<Card[]> {
     const asked = taskIds === null ? null : new Set(taskIds);
     const tasks = (await this.tasks.summaries()).filter(
-      ({ taskId, archived }) =>
-        !archived && (asked === null || asked.has(taskId)),
+      ({ taskId, orgId, archived }) =>
+        orgId === viewer.orgId &&
+        !archived &&
+        (asked === null || asked.has(taskId)),
     );
     const ids = tasks.map(({ taskId }) => taskId);
-    const [updatedAts, counts, activities] = await Promise.all([
+    const [updatedAts, activities] = await Promise.all([
       this.documents.updatedAts(ids),
-      this.comments.openThreadCounts(ids),
       this.activities.ofTasks(ids),
     ]);
     return tasks.map((task) =>
@@ -134,7 +130,6 @@ export class StoredBoardService implements BoardPort {
         title: task.title,
         createdAt: task.createdAt,
         documentsUpdatedAt: updatedAts.get(task.taskId) ?? [],
-        openThreads: openOn(counts, task.taskId),
         activity: activities.get(task.taskId) ?? null,
       }),
     );
@@ -176,10 +171,10 @@ export class StoredBoardService implements BoardPort {
       dates.push(document.updated_at);
       updatedAts.set(document.task_id, dates);
     }
-    const [counts, activities] = await Promise.all([
-      this.comments.openThreadCounts(taskIds),
-      this.activities.ofMemberTasks(viewer.orgId, taskIds),
-    ]);
+    const activities = await this.activities.ofMemberTasks(
+      viewer.orgId,
+      taskIds,
+    );
     return tasks.map((task) =>
       this.cardRule.card({
         taskId: task.id,
@@ -187,7 +182,6 @@ export class StoredBoardService implements BoardPort {
         title: task.title,
         createdAt: task.created_at,
         documentsUpdatedAt: updatedAts.get(task.id) ?? [],
-        openThreads: openOn(counts, task.id),
         activity: activities.get(task.id) ?? null,
       }),
     );

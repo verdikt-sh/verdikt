@@ -1,10 +1,15 @@
 import { TASK_TITLE_LENGTH } from "@repo/sdk/task-title";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, GripVertical } from "lucide-react";
+import { ChevronRight, FolderGit2, GripVertical } from "lucide-react";
 
 import { useTaskUnreadComments } from "~/api/comment.queries";
 import { CreatorAvatar } from "~/components/creator-avatar";
 import { Input } from "~/components/ui/input";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "~/components/ui/tooltip";
 import {
   AttentionMarks,
   needsYou,
@@ -57,8 +62,16 @@ function titleNameOf(row: TaskRowProps["row"]): string {
       );
 }
 
+function worksInCheckout({ task }: TaskRowProps["row"]): boolean {
+  return task.worktree.kind === "checkout";
+}
+
 function nameOf(row: TaskRowProps["row"], waiting: Waiting): string {
-  const title = titleNameOf(row);
+  const title = worksInCheckout(row)
+    ? MESSAGES["RUN_PLACE.CHECKOUT_NAME"].text.replace("{title}", () =>
+        titleNameOf(row),
+      )
+    : titleNameOf(row);
   return waitingCount(waiting) > 0
     ? `${title}, ${waitingName(waiting)}`
     : title;
@@ -160,6 +173,21 @@ export function TaskRow({
         >
           {row.task.title}
         </Link>
+      )}
+      {worksInCheckout(row) && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span
+              aria-hidden="true"
+              className="relative z-10 shrink-0 text-muted-foreground group-data-dim/row:opacity-65"
+            >
+              <FolderGit2 className="size-3.5" />
+            </span>
+          </TooltipTrigger>
+          <TooltipContent side="right">
+            {MESSAGES["RUN_PLACE.CHECKOUT"].text}
+          </TooltipContent>
+        </Tooltip>
       )}
       {row.task.pickedUp !== null && (
         <CreatorAvatar

@@ -30,6 +30,7 @@ import { taskRow } from "./session-status-screen.js";
 import { idsOf, leaveSettings, OWNER, rowsOf } from "./sync-screen.js";
 
 const CREATES_A_TASK = 120_000;
+const SECTION_GAP_PX = 32;
 
 const IN_NORTHWIND = "Rate card for Northwind";
 const IN_CONTOSO = "Onboarding for Contoso";
@@ -109,6 +110,17 @@ async function expectSpaces(
   ]);
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
+}
+
+async function gapBetween(above: Locator, below: Locator): Promise<number> {
+  const [upper, lower] = await Promise.all([
+    above.boundingBox(),
+    below.boundingBox(),
+  ]);
+  if (upper === null || lower === null) {
+    throw new Error("A section is not on screen");
+  }
+  return Math.round(lower.y - upper.y - upper.height);
 }
 
 test.describe("against two real servers", () => {
@@ -229,6 +241,15 @@ test.describe("against two real servers", () => {
             await switchFromFoot(page, { from: "Northwind", to: "Personal" });
             await expect(taskRow(page, IN_CONTOSO)).toBeVisible();
             await expect(taskRow(page, AFTER_LEAVING)).toHaveCount(0);
+
+            await openOrganization(app, page);
+            const gap = await gapBetween(
+              page.getByRole("region", { name: "Your organizations" }),
+              page.getByRole("region", {
+                name: "Connect with an existing account",
+              }),
+            );
+            expect(gap).toBe(SECTION_GAP_PX);
           });
         },
         { env: { VERDIKT_ORGANIZATION_NAME: "Contoso" } },

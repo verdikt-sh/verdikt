@@ -22,6 +22,10 @@ const CHOOSE_STEP_ID = "choose";
 
 const MERGE_STEP_ID = "merge";
 
+export function workflowNameOf({ workflow }: { workflow: string }): string {
+  return `workflow ${workflow}`;
+}
+
 @Injectable()
 export class StepIdDomainService {
   public sourceOf(step: Step): StepIdSource {

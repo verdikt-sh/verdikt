@@ -10,6 +10,7 @@ import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/f
 import type { GoneOn } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
 import type { StepTarget } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
+import { FlowHeldStepViewService } from "@repo/core/modules/flow/services/flow-held-step-view/flow-held-step-view.service";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import {
@@ -18,6 +19,11 @@ import {
 } from "@repo/core/modules/flow/services/flow-run-stop/flow-run-stop.service";
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
 import type { StepRunInput } from "@repo/core/modules/flow/services/flow-step-output/flow-step-output.service";
+import { FlowTaskTurnService } from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
+
+export interface SkipStepInput extends StepRunInput {
+  to?: string | null;
+}
 
 export interface RestartRunInput {
   runId: string;
@@ -47,11 +53,35 @@ export class FlowRunControlService {
     private readonly queue: FlowRunQueueService,
     private readonly clock: ClockService,
     private readonly workflowSteps: WorkflowStepDomainService,
+    private readonly turns: FlowTaskTurnService,
+    private readonly held: FlowHeldStepViewService,
   ) {}
 
-  public skip({ runId, seq }: StepRunInput): Promise<StepTarget | null> {
+  public skip({
+    runId,
+    seq,
+    to = null,
+  }: SkipStepInput): Promise<StepTarget | null> {
     return this.moved(runId, {
-      move: (run, at) => run.skip({ seq, nextSessionId: randomUUID(), at }),
+      move: (run, at) => run.skip({ seq, to, nextSessionId: randomUUID(), at }),
+    });
+  }
+
+  public continue({ runId, seq }: StepRunInput): Promise<StepTarget | null> {
+    return this.queue.queued(runId, async () => {
+      const run = await this.runs.getById(runId);
+      if (run === null || !(await this.held.continues(run, seq))) {
+        return null;
+      }
+      const steps = run.continues({ seq, at: this.clock.now() }) ?? [];
+      if (steps.length === 0) {
+        return null;
+      }
+      await this.turns.turnedOnFor(run);
+      await this.runs.save(run);
+      await this.scriptSteps.continued(run, steps);
+      this.notice.runChanged(run);
+      return run.runs().targetAt(seq);
     });
   }
 
@@ -202,6 +232,7 @@ export class FlowRunControlService {
       if (gone === null) {
         return null;
       }
+      await this.turns.turnedOnFor(run);
       await this.runs.save(run);
       if (
         askedSeq !== null &&
@@ -217,7 +248,7 @@ export class FlowRunControlService {
         });
       }
       this.notice.runChanged(run);
-      const current = run.currentStep();
+      const current = run.stepToOpen();
       return current === null ? null : run.runs().targetAt(current.seq);
     });
   }

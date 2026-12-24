@@ -32,7 +32,7 @@ export class LoadContextService {
           .filter((task) => task.state === "on")
           .map(async ({ taskId, branch }) => {
             const [place, ports] = await Promise.all([
-              this.worktrees.placeOf(taskId),
+              this.worktrees.repoPlaceOf(taskId),
               this.ports.find(taskId),
             ]);
             return { taskId, branch, place, ports };

@@ -23,6 +23,7 @@ const host = vi.hoisted(() => ({
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
+    team: { pickUp: () => new Promise(() => undefined) },
     task: {
       list: () => new Promise(() => undefined),
       create: () => new Promise(() => undefined),
@@ -32,6 +33,7 @@ vi.mock("~/lib/host", async () => {
       run: () => new Promise(() => undefined),
       trust: (input: unknown) => host.trust(input),
       decline: (input: unknown) => host.decline(input),
+      stop: () => Promise.resolve(null),
     },
   };
   return {
@@ -78,7 +80,13 @@ function teardown(state: Partial<ScriptRun["state"]>): ScriptRun {
     worktree: "~/Verdikt/worktrees/platform/fix-the-login",
     file: ".verdikt/teardown.sh",
     port: 4300,
-    state: { status: "waiting", question: QUESTION, end: null, ...state },
+    state: {
+      status: "waiting",
+      question: QUESTION,
+      runningSince: null,
+      end: null,
+      ...state,
+    },
     lines: [],
     dropped: 0,
     next: 0,
@@ -130,7 +138,7 @@ function openView(list: TaskList) {
 }
 
 it("asks nothing and reads nothing for a task that is on", async () => {
-  openView({ tasks: [task("on")] });
+  openView({ tasks: [task("on")], flowConversations: [] });
 
   expect(await screen.findByText("The task view")).toBeInTheDocument();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -139,7 +147,7 @@ it("asks nothing and reads nothing for a task that is on", async () => {
 
 it("asks to trust the teardown of a task that is off, and trusts the bytes shown", async () => {
   host.trust.mockResolvedValue(teardown({ status: "passed", question: null }));
-  openView({ tasks: [task("off")] });
+  openView({ tasks: [task("off")], flowConversations: [] });
 
   fireEvent.click(
     await screen.findByRole("button", { name: /Trust and run/u }),
@@ -165,7 +173,7 @@ it("declines the teardown of a task that is off, and closes the question", async
   host.decline.mockResolvedValue(
     teardown({ status: "declined", question: null }),
   );
-  openView({ tasks: [task("off")] });
+  openView({ tasks: [task("off")], flowConversations: [] });
 
   fireEvent.click(await screen.findByRole("button", { name: "Don't run" }));
 
@@ -182,7 +190,7 @@ it("declines the teardown of a task that is off, and closes the question", async
 
 it("asks nothing when teardown has nothing to ask", async () => {
   host.get.mockResolvedValue(teardown({ status: "absent", question: null }));
-  openView({ tasks: [task("off")] });
+  openView({ tasks: [task("off")], flowConversations: [] });
 
   await vi.waitFor(() => {
     expect(host.get).toHaveBeenCalled();

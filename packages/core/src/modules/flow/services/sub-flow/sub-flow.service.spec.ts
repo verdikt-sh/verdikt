@@ -21,6 +21,8 @@ import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
 import { FlowStepAnswerService } from "@repo/core/modules/flow/services/flow-step-answer/flow-step-answer.service";
+import { FlowStepOutputService } from "@repo/core/modules/flow/services/flow-step-output/flow-step-output.service";
+import { TaskService } from "@repo/core/modules/task/task.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import {
   bootFlows,
@@ -887,6 +889,76 @@ steps:
         runId: parentId,
         steps: { pick: { outputs: { tag: "terse-tag" } } },
       });
+    });
+
+    it("rules out the variant whose sub-flow has a failed step, and plays the next one", async () => {
+      await createFlowTask(bed, {
+        inputs: null,
+        from: "base",
+        orgId: null,
+        id: TASK_ID,
+        prompt: "/ship-compare",
+        session: firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),
+      });
+      const first = await scriptStarted("scripts/tag.sh");
+      await flows.scriptStepEnded({
+        runId: first.runId,
+        seq: 0,
+        status: "failed",
+        outputs: {},
+      });
+
+      const second = await scriptStarted("scripts/tag.sh", 2);
+      await flows.scriptStepEnded({
+        runId: second.runId,
+        seq: 0,
+        status: "success",
+        outputs: { tag: "terse-tag" },
+      });
+
+      const parentId = (await runsOf())[0]?.id ?? "";
+      await vi.waitFor(async () => {
+        const run = await flows.runStep({ runId: parentId, seq: 3 });
+        expect(run?.run.suspension).toMatchObject({
+          kind: "choice",
+          variants: [
+            { label: "careful", ruledOut: "failed" },
+            { label: "terse", ruledOut: null },
+          ],
+        });
+      });
+      await expect(runsOf()).resolves.toContainEqual(
+        expect.objectContaining({ id: first.runId, status: "failed" }),
+      );
+    });
+
+    it("rules no variant out when the task turns off, and plays the interrupted one again on a Retry", async () => {
+      await createFlowTask(bed, {
+        inputs: null,
+        from: "base",
+        orgId: null,
+        id: TASK_ID,
+        prompt: "/ship-compare",
+        session: firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),
+      });
+      const first = await scriptStarted("scripts/tag.sh");
+      await bed.module.get(TaskService).turnOff(TASK_ID);
+
+      await flows.scriptStepEnded({
+        runId: first.runId,
+        seq: 0,
+        status: "error",
+        outputs: {},
+        stopped: true,
+      });
+
+      const interrupted = await flows.runStep({ runId: first.runId, seq: 0 });
+      expect(interrupted?.run.status).toBe("interrupted");
+      await bed.module
+        .get(FlowStepOutputService)
+        .rerun({ runId: first.runId, seq: 0 });
+      const again = await scriptStarted("scripts/tag.sh", 2);
+      expect(again.runId).toBe(first.runId);
     });
 
     it("runs another A/B with the variants checked again only, keeping the others", async () => {

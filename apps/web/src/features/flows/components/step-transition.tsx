@@ -1,12 +1,9 @@
 import type { FlowStep } from "@repo/sdk";
 import { FastForward, Hand } from "lucide-react";
 
-type Transition = FlowStep["transition"];
+import { TRANSITIONS } from "~/lib/flow-step";
 
-const TRANSITION_LABELS: Record<Transition, string> = {
-  "goes-on": "Goes on by itself",
-  waits: "Waits for you",
-};
+type Transition = FlowStep["transition"];
 
 export function StepTransition({ transition }: { transition: Transition }) {
   return (
@@ -17,7 +14,7 @@ export function StepTransition({ transition }: { transition: Transition }) {
         ) : (
           <Hand aria-hidden="true" />
         )}
-        {TRANSITION_LABELS[transition]}
+        {TRANSITIONS[transition]}
       </span>
     </div>
   );

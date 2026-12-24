@@ -351,10 +351,7 @@ describe("StoredBoardService, through TeamService", () => {
       path: "plan.md",
       commentIds: ["0193f5a0-7c1e-7f00-8000-000000000002"],
     });
-    let commented = await reader.next();
-    while (commented.cards[0]?.openComments !== 1) {
-      commented = await reader.next();
-    }
+    const commented = await reader.next();
 
     for (const change of [created, documented, commented]) {
       expect(change.cards).toEqual([

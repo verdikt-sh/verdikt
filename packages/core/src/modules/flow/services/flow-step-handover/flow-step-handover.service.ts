@@ -20,6 +20,7 @@ import {
   FlowSummaryWaitService,
   type SummaryCheckTurn,
 } from "@repo/core/modules/flow/services/flow-summary-wait/flow-summary-wait.service";
+import { FlowTaskTurnService } from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
 import {
   FlowWorkflowStepService,
   type WorkflowReplyEnd,
@@ -45,6 +46,7 @@ export class FlowStepHandoverService {
     private readonly waits: FlowSummaryWaitService,
     private readonly queue: FlowRunQueueService,
     private readonly failures: FlowStepFailureService,
+    private readonly turns: FlowTaskTurnService,
   ) {}
 
   public async next({
@@ -58,6 +60,7 @@ export class FlowStepHandoverService {
       });
     }
     if (run.runs().stepOf(sessionId)?.seq === fromStep) {
+      await this.turns.turnedOnFor(run);
       await this.scriptSteps.handedOver({
         run,
         from: sessionId,
@@ -131,7 +134,10 @@ export class FlowStepHandoverService {
       return true;
     }
     this.waits.over(sessionId);
-    await this.scriptSteps.ended(outcome.end);
+    await this.scriptSteps.ended({
+      ...outcome.end,
+      stopped: reply.waited && outcome.end.status !== "success",
+    });
     return true;
   }
 

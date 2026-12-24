@@ -10,8 +10,13 @@ import {
 } from "~/components/ui/card";
 import { InlineCode } from "~/components/ui/inline-code";
 import { agentLabelOf } from "~/lib/agent-label";
-import { MERGE_ALL_PARTS } from "~/lib/flow-entries";
-import { formatCount, formatCounted, type Noun } from "~/lib/format";
+import { MERGE_ALL_PARTS } from "~/lib/flow-step";
+import {
+  formatCount,
+  formatCounted,
+  formatNames,
+  type Noun,
+} from "~/lib/format";
 import { heldOnAgent, LANE_OUTCOMES, mergeFailureText } from "~/lib/lanes";
 
 type StepState = "done" | "active" | "next";
@@ -33,13 +38,6 @@ function checkedOf({ lane, outcome, paths, hunks }: LaneMerge): string {
     return `${lane} clean`;
   }
   return `${lane}: ${formatCounted(hunks, CONFLICT)} in ${paths.join(", ")}`;
-}
-
-function namesOf(lanes: readonly string[]): string {
-  if (lanes.length < 2) {
-    return lanes.join("");
-  }
-  return `${lanes.slice(0, -1).join(", ")} and ${lanes.at(-1) ?? ""}`;
 }
 
 function agentStepOf(merge: RunMerge): JoinStep | null {
@@ -70,7 +68,7 @@ function stepsOf(merge: RunMerge): JoinStep[] {
       title:
         merged.length === 0
           ? "Nothing merged into the task"
-          : `${namesOf(merged)} merged into the task`,
+          : `${formatNames(merged)} merged into the task`,
       detail: "no agent: nothing rewritten, costs nothing",
     },
     ...(agent === null ? [] : [agent]),
@@ -81,7 +79,10 @@ function stepsOf(merge: RunMerge): JoinStep[] {
         ...steps,
         {
           title: `Then ${merge.next.id} runs`,
-          detail: `${merge.next.does}, the flow's next step`,
+          detail:
+            merge.next.does === merge.next.id
+              ? "the flow's next step"
+              : `${merge.next.does}, the flow's next step`,
         },
       ];
 }

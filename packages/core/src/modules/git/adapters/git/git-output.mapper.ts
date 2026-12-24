@@ -16,8 +16,23 @@ export function unreadError(message: string, ran: RunOutput): Error {
   });
 }
 
+export function pathsIn(ran: RunOutput): string[] {
+  return decoder
+    .decode(ran.output)
+    .split("\0")
+    .filter((path) => path !== "");
+}
+
 export function lines(ran: RunOutput): string[] {
   return text(ran.output)
     .split("\n")
     .filter((line) => line !== "");
+}
+
+export function literalPathInAnyCase(path: string): string {
+  return `:(icase,literal)${path}`;
+}
+
+export function literalPath(path: string): string {
+  return `:(literal)${path}`;
 }

@@ -89,7 +89,10 @@ test(
       );
       await again.keyboard.press("Enter");
       const second = await nextClaudeStart(1);
-      expect(second.args.slice(-2)).toEqual(["--", `/implement ${ARGUMENT}`]);
+      expect(second.args.slice(-2)).toEqual([
+        "--",
+        `/verdikt-flow:implement ${ARGUMENT}`,
+      ]);
     });
   },
 );

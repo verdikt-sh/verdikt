@@ -74,6 +74,24 @@ export class CommentResolutionOutboxService implements SyncOutbox<CommentResolve
     }));
   }
 
+  public async idsOfTasks(
+    orgId: string,
+    taskIds: readonly string[],
+  ): Promise<string[]> {
+    const rows = await this.db
+      .selectFrom("comment_resolution_outbox")
+      .innerJoin(
+        "member_comment_thread",
+        "member_comment_thread.id",
+        "comment_resolution_outbox.thread_id",
+      )
+      .select("comment_resolution_outbox.thread_id")
+      .where("comment_resolution_outbox.org_id", "=", orgId)
+      .where("member_comment_thread.task_id", "in", taskIds)
+      .execute();
+    return rows.map(({ thread_id: threadId }) => threadId);
+  }
+
   public async acknowledge(
     { orgId }: SyncWriter,
     sent: readonly SyncSent[],

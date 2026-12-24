@@ -1,12 +1,21 @@
 import { randomUUID } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
-import { type ElectronApplication, expect, test } from "@playwright/test";
+import {
+  type ElectronApplication,
+  expect,
+  type Page,
+  test,
+} from "@playwright/test";
 
+import { goBackTo } from "./created-task.js";
 import { withApp } from "./launch-app.js";
 import {
   addGitRepository,
   openNewTask,
   openTaskWork,
+  prompt,
   submitSession,
 } from "./new-task-screen.js";
 import {
@@ -17,7 +26,7 @@ import {
   useRealPostgres,
   withRealServer,
 } from "./real-server.js";
-import { repoWithoutLaunch, type ScriptRepo } from "./script-tasks.js";
+import { homeOf, repoWithoutLaunch, type ScriptRepo } from "./script-tasks.js";
 import {
   openApp,
   openOrganization,
@@ -31,6 +40,11 @@ import { expectTerminalText } from "./terminal-screen.js";
 const TITLE = "Fix the login";
 const ANSWER = "I changed the **redirect** after sign-in.";
 const PLAIN_ANSWER = "I changed the redirect after sign-in.";
+const FAILING_FLOW = `description: Check
+steps:
+  - run: ./scripts/check.sh
+`;
+const REPLY_ENDS_ON_THE_STEP_MS = 4000;
 const TWO_SERVERS = 180_000;
 const SHOWN = "__verdiktShownNotifications";
 
@@ -128,6 +142,75 @@ test("a finished reply shows one system notification in plain text, whose click 
       new RegExp(`/tasks/${taskId}/sessions/${sessionId}(?:\\?.*)?$`, "u"),
     );
     expect(await systemNotifications(app)).toHaveLength(1);
+  });
+});
+
+async function keepTheWindowFocused(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ BrowserWindow }) => {
+    for (const window of BrowserWindow.getAllWindows()) {
+      window.isFocused = () => true;
+    }
+  });
+}
+
+async function actionsUnder(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const stack = document.querySelector('[aria-label="Notifications"].fixed');
+    if (stack === null) throw new Error("No notification is on screen");
+    const at = stack.getBoundingClientRect();
+    return [...document.querySelectorAll("button, a[href], input, textarea")]
+      .filter((action) => {
+        const box = action.getBoundingClientRect();
+        return (
+          !stack.contains(action) &&
+          action.checkVisibility({ visibilityProperty: true }) &&
+          box.width > 0 &&
+          box.left < at.right &&
+          at.left < box.right &&
+          box.top < at.bottom &&
+          at.top < box.bottom
+        );
+      })
+      .map((action) => action.outerHTML);
+  });
+}
+
+test("a notification covers neither Retry nor Skip nor any other action of a step that failed", async () => {
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await keepTheWindowFocused(app);
+    const platform = repoWithoutLaunch();
+    scratch.push(platform);
+    const verdikt = join(await homeOf(app), ".verdikt");
+    mkdirSync(join(verdikt, "flows"), { recursive: true });
+    mkdirSync(join(verdikt, "scripts"), { recursive: true });
+    writeFileSync(join(verdikt, "flows", "failing.yaml"), FAILING_FLOW);
+    writeFileSync(join(verdikt, "scripts", "check.sh"), "#!/bin/sh\nexit 1\n", {
+      mode: 0o755,
+    });
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+    await prompt(page).fill("/failing the build");
+    await page.keyboard.press("ControlOrMeta+Enter");
+    const retry = page.getByRole("button", { name: "Retry" });
+    await expect(retry).toBeVisible();
+    const failedStep = page.url();
+    await openNewTask(app, page);
+    await submitSession(page, TITLE);
+    await expectTerminalText(page, "fake claude");
+    await comeBackToTheApp(page);
+    await typeHook(page, "UserPromptSubmit", { prompt: TITLE });
+    await page.keyboard.type(
+      `hook-later ${String(REPLY_ENDS_ON_THE_STEP_MS)} Stop`,
+    );
+    await page.keyboard.press("Enter");
+
+    await goBackTo(page, failedStep);
+    await expect(retry).toBeVisible();
+    const notification = page.getByRole("region", { name: "Notifications" });
+    await expect(notification.getByText(TITLE).first()).toBeVisible();
+
+    expect(await actionsUnder(page)).toEqual([]);
   });
 });
 

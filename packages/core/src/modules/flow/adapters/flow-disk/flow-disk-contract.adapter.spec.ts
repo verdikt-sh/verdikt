@@ -17,7 +17,10 @@ import {
   type FakeScriptEntry,
   type FlowTextInput,
 } from "@repo/core/modules/flow/adapters/flow-disk/fake-flow-disk.adapter";
-import type { FlowDiskPort } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
+import {
+  ABSENT_DIGEST,
+  type FlowDiskPort,
+} from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import { FsFlowDiskAdapter } from "@repo/core/modules/flow/adapters/flow-disk/fs-flow-disk.adapter";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -133,6 +136,45 @@ describe.each([
     await disk.close();
   });
 
+  it("tells the content of a file apart, its absence, and a place no file can take", async () => {
+    const place = join(disk.root, "told");
+    await disk.writeScript(place, {
+      "a.sh": "echo a\n",
+      "same.sh": "echo a\n",
+      "b.sh": "echo b\n",
+      "linked.sh": { link: "a.sh" },
+      folder: { folder: true },
+    });
+    const [a, same, b, absent, folder] = await Promise.all(
+      ["a.sh", "same.sh", "b.sh", "missing.sh", "folder"].map((path) =>
+        disk.port.digestOf({ place, path }),
+      ),
+    );
+
+    expect(a).toBe(same);
+    expect(b).not.toBe(a);
+    expect(absent).toBe(ABSENT_DIGEST);
+    expect(folder).toBeNull();
+    await expect(
+      Promise.all(
+        ["a.sh", "missing.sh", "linked.sh", "folder"].map((path) =>
+          disk.port.canReplace({ place, path }),
+        ),
+      ),
+    ).resolves.toEqual([true, true, true, false]);
+  });
+
+  it("puts nothing over a file the disk holds under a name in another case", async () => {
+    const place = join(disk.root, "place");
+    await disk.writeScript(place, { "scripts/Run.sh": "echo\n" });
+    const path = "scripts/run.sh";
+    const { kind } = await disk.port.scriptAt({ place, path });
+
+    await expect(disk.port.canReplace({ place, path })).resolves.toBe(
+      kind === "missing",
+    );
+  });
+
   it("knows the home folder of the user", () => {
     expect(disk.port.home()).toBe(disk.home);
   });
@@ -160,7 +202,13 @@ describe.each([
           effort: null,
           permissions: "auto",
           inputs: [],
+          onCheckout: false,
           requires: [],
+          places: {
+            steps: expect.objectContaining({ line: 5 }) as unknown,
+            ids: [null, null, null],
+            references: [],
+          },
           keep: null,
           steps: [
             {
@@ -207,7 +255,23 @@ describe.each([
               place: expect.objectContaining({ line: 8 }),
               route: null,
             },
-            { kind: "unknown", type: "bash" },
+            {
+              kind: "unknown",
+              type: "bash",
+              place: {
+                line: 9,
+                column: null,
+                excerpt: [
+                  { number: 7, text: "    effort: high", mark: null },
+                  { number: 8, text: "  - skill: implement", mark: null },
+                  {
+                    number: 9,
+                    text: "  - bash: pnpm test",
+                    mark: { start: 4, end: 8 },
+                  },
+                ],
+              },
+            },
           ],
         },
       },
@@ -243,6 +307,23 @@ describe.each([
           step: null,
           files: null,
         },
+      },
+    ]);
+  });
+
+  it("reads task: false as a flow that runs in the checkout, and refuses any other word there", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      { name: "here", text: "task: false\nsteps:\n  - skill: tidy\n" },
+      { name: "maybe", text: "task: maybe\nsteps:\n  - skill: tidy\n" },
+    ]);
+
+    await expect(disk.port.files(flows)).resolves.toMatchObject([
+      { name: "here", definition: { onCheckout: true }, problem: null },
+      {
+        name: "maybe",
+        definition: null,
+        problem: { place: { line: 1 } },
       },
     ]);
   });
@@ -866,7 +947,9 @@ describe.each([
           effort: null,
           permissions: null,
           inputs: [],
+          onCheckout: false,
           requires: [],
+          places: { steps: null, ids: [], references: [] },
           keep: null,
           steps: [],
         },
@@ -1239,6 +1322,64 @@ describe.each([
         [
           "empty",
           "The flow is not valid at steps.1.foreach: a foreach: list is not empty.",
+        ],
+      ]),
+    );
+  });
+
+  it("reads a foreach: written as a YAML list, of texts and of objects, and refuses an empty one or an empty item", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "list",
+        text: afterPlan([
+          "  - skill: upgrade",
+          "    foreach: [api, 2]",
+          "  - skill: upgrade",
+          "    foreach:",
+          "      - label: careful",
+          "        model: opus",
+          "        budget: { minutes: 30 }",
+          "      - label: terse",
+          "        args: Say ${{ steps.plan.outputs.packages }}",
+        ]),
+      },
+      {
+        name: "empty",
+        text: afterPlan(["  - skill: upgrade", "    foreach: []"]),
+      },
+      {
+        name: "hole",
+        text: afterPlan(["  - skill: upgrade", "    foreach:", "      -"]),
+      },
+    ]);
+
+    const files = await disk.port.files(flows);
+    const list = files.find(({ name }) => name === "list");
+
+    expect(list?.problem).toBeNull();
+    expect(
+      list?.definition?.steps.map((step) =>
+        step.kind === "skill" ? step.foreach : null,
+      ),
+    ).toEqual([
+      null,
+      '["api",2]',
+      '[{"label":"careful","model":"opus","budget":{"minutes":30}},{"label":"terse","args":"Say ${{ steps.plan.outputs.packages }}"}]',
+    ]);
+    expect(
+      files
+        .filter(({ name }) => name !== "list")
+        .map(({ name, problem }) => [name, problem?.reason]),
+    ).toEqual(
+      expect.arrayContaining([
+        [
+          "empty",
+          "The flow is not valid at steps.1.foreach: a foreach: list is not empty.",
+        ],
+        [
+          "hole",
+          "The flow is not valid at steps.1.foreach.0: a foreach: item is text or a set of fields.",
         ],
       ]),
     );

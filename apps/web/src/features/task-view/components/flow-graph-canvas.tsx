@@ -3,26 +3,29 @@ import { Link } from "@tanstack/react-router";
 import { type ReactNode, useId, useState } from "react";
 
 import { useFlowRunStep } from "~/api/flow.queries";
-import { FlowGraphFrame, GraphFrameBox } from "~/components/flow-graph-frame";
+import { FlowGraphFrame } from "~/components/flow-graph-frame";
 import { PlacedBox } from "~/components/placed-box";
 import { RestartRunDialog } from "~/components/restart-run-dialog";
 import { RunGlyph } from "~/components/run-glyph";
-import { Button, buttonVariants } from "~/components/ui/button";
+import {
+  SubFlowNodes,
+  subtitleClass,
+  subtitleOf,
+} from "~/components/run-graph-nodes";
+import { Button } from "~/components/ui/button";
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuTrigger,
 } from "~/components/ui/context-menu";
-import type { SubFlowSteps } from "~/features/task-view/lib/sub-flow-graph";
 import { useRestartFrom } from "~/hooks/use-restart-from";
-import { cn } from "~/lib/cn";
-import type { FlowGraph, GraphFrame, GraphNode } from "~/lib/flow-graph";
+import type { FlowGraph, GraphNode } from "~/lib/flow-graph";
 import { nextText, nodeTitle } from "~/lib/flow-node";
 import { restartOffered } from "~/lib/run-control";
-import { failureClass, statusLook } from "~/lib/run-status";
 import { stepLink } from "~/lib/step-link";
-import { stepLines, type StepLine } from "~/lib/step-runs";
+import type { StepLine } from "~/lib/step-runs";
+import type { SubFlowSteps } from "~/lib/sub-flow-graph";
 
 export type RunAt = { runId: string; seq: number; status: RunStatus };
 
@@ -52,28 +55,10 @@ type NodeProps = {
   onRestart: (() => void) | null;
 };
 
-const KEEPS_ONE = "keeps one · merge: winner";
-
-const KEEPS_ALL = "keeps all · merge: all";
-
-const MERGE_STEP = "merge";
-
-function subtitleOf(
-  { line, step }: { line: StepLine; step: StepWithRuns },
-  joins: boolean,
-): string {
-  if (joins) return step.does === MERGE_STEP ? KEEPS_ALL : KEEPS_ONE;
-  return [line.state, line.note].filter((part) => part !== null).join(" · ");
-}
-
-function subtitleClass({ look }: StepLine): string {
-  return cn("truncate text-detail-muted", failureClass(look));
-}
-
 function lastSessionOf(line: StepLine): StepTarget | null {
   return (
-    line.stepRuns.findLast(({ target }) => target.kind === "session")?.target ??
-    null
+    line.stepRuns.findLast(({ target }) => target?.kind === "session")
+      ?.target ?? null
   );
 }
 
@@ -187,88 +172,6 @@ function StepNode({
         {nextText(step.next)}
       </span>
     </PlacedBox>
-  );
-}
-
-function SubStepNode({
-  taskId,
-  box,
-  step,
-  line,
-  current,
-}: Omit<NodeProps, "joins" | "picked" | "onPick" | "onRestart">) {
-  const id = useId();
-  const target = line.stepRuns.at(-1)?.target ?? null;
-  const body = (
-    <>
-      <span className="flex min-w-0 items-center gap-1.5">
-        <RunGlyph look={line.look} />
-        <span className="min-w-0 truncate font-mono text-item">
-          {nodeTitle(step)}
-        </span>
-      </span>
-      <span className={subtitleClass(line)}>
-        {subtitleOf({ line, step }, false)}
-      </span>
-    </>
-  );
-  const look = buttonVariants({ variant: "graph-node", size: "graph-node" });
-  return (
-    <PlacedBox box={box}>
-      {target === null ? (
-        <span data-step={step.id} data-reached="false" className={look}>
-          {body}
-        </span>
-      ) : (
-        <Link
-          {...stepLink(taskId, target)}
-          data-step={step.id}
-          data-reached="true"
-          aria-describedby={id}
-          aria-current={current ? "step" : undefined}
-          className={look}
-        >
-          {body}
-        </Link>
-      )}
-      <span id={id} className="sr-only">
-        {nextText(step.next)}
-      </span>
-    </PlacedBox>
-  );
-}
-
-function SubFlowNodes({
-  taskId,
-  frame,
-  subFlow,
-}: {
-  taskId: string;
-  frame: GraphFrame;
-  subFlow: SubFlowSteps;
-}) {
-  const lines = stepLines({ run: subFlow.steps, scripts: [], runSteps: [] });
-  const current = statusLook(subFlow.sub.status).over
-    ? null
-    : subFlow.sub.stepIndex;
-  return (
-    <GraphFrameBox frame={frame}>
-      {frame.nodes.map((box, index) => {
-        const step = subFlow.steps.steps[index];
-        const line = lines[index];
-        if (step === undefined || line === undefined) return null;
-        return (
-          <SubStepNode
-            key={box.id}
-            taskId={taskId}
-            box={box}
-            step={step}
-            line={line}
-            current={index === current}
-          />
-        );
-      })}
-    </GraphFrameBox>
   );
 }
 

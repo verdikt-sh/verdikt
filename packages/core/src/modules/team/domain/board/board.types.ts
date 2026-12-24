@@ -20,6 +20,7 @@ export interface CardFlow {
   round: number;
   index: number;
   count: number;
+  paused: boolean;
 }
 
 export interface CardActivity {
@@ -36,7 +37,6 @@ export interface Card {
   memberId: string;
   title: string;
   documents: number;
-  openComments: number;
   changedAt: Date;
   activity: CardActivity | null;
 }
@@ -80,6 +80,7 @@ export interface MemberDocumentFacts {
 export interface MemberTaskDetail {
   task: MemberTaskFacts;
   member: { id: string; name: string };
+  activity: CardActivity | null;
   documents: MemberDocumentFacts[];
 }
 
@@ -113,6 +114,7 @@ export interface MemberDocumentFactsView extends Omit<
 export interface MemberTaskView {
   task: MemberTaskFactsView;
   member: { id: string; name: string };
+  activity: CardActivity | null;
   documents: MemberDocumentFactsView[];
   next: number;
 }

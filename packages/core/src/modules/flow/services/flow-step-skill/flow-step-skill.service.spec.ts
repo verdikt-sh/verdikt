@@ -109,12 +109,6 @@ describe("FlowStepSkillService, through FlowService", () => {
       await expect(runOf()).resolves.not.toBeNull();
     });
     hookToken = (await started(SESSION_ID)).env.VERDIKT_HOOK_TOKEN ?? "";
-    const place = await bed.module.get(WorktreeService).placeOf(TASK_ID);
-    const workTree = place?.path ?? "";
-    bed.skillDisk.put(`${workTree}/.claude/skills`, [
-      { folder: "review", text: "" },
-    ]);
-
     bed.receiver.deliver({
       token: hookToken,
       event: "Stop",
@@ -128,7 +122,7 @@ describe("FlowStepSkillService, through FlowService", () => {
 
     expect(codex.command).toBe("/fake/bin/codex");
     expect(codex.args.at(-1)).toContain(
-      `its instructions are in ${workTree}/.claude/skills/review/SKILL.md.`,
+      `its instructions are in /fake/run-skills/${(await runOf(review))?.runId ?? ""}/skills/review/SKILL.md.`,
     );
     fakeCodexOf(bed.module).closesWith(
       review,
@@ -147,7 +141,7 @@ describe("FlowStepSkillService, through FlowService", () => {
     });
   });
 
-  it("runs a variant whose item names Codex and a skill of its own, on the file of that skill in its lane, with its variant's folder in reach", async () => {
+  it("runs a variant whose item names Codex and a skill of its own, on the file of that skill the run froze, with its variant's folder in reach", async () => {
     const steps = vi.spyOn(sessions, "startStep");
     await createFlowTask(bed, {
       inputs: null,
@@ -182,16 +176,10 @@ describe("FlowStepSkillService, through FlowService", () => {
     const other = variants.find(({ step }) => step.agent === "codex");
     const lanes = await bed.module.get(WorktreeService).lanesOfTask(TASK_ID);
     const lane = lanes.find(({ laneId }) => laneId === other?.laneId);
-    bed.skillDisk.put(`${lane?.path ?? ""}/.claude/skills`, [
-      { folder: "review", text: "" },
-    ]);
-
     const codex = await started(other?.sessionId ?? "");
 
     expect(codex.command).toBe("/fake/bin/codex");
-    expect(codex.args.at(-1)).toContain(
-      `its instructions are in ${lane?.path ?? ""}/.claude/skills/review/SKILL.md.`,
-    );
+    expect(codex.args.at(-1)).toContain("/skills/review/SKILL.md.");
     expect(codex.env.VERDIKT_ARTIFACTS_DIR).toContain(lane?.path);
     expect(codex.env.VERDIKT_VARIANT).toBe("codex");
     await expect(runOf(other?.sessionId)).resolves.toMatchObject({

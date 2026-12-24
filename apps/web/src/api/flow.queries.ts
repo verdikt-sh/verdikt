@@ -1,4 +1,5 @@
 import type {
+  FlowChangesInput,
   FlowChangesRead,
   FlowDetail,
   FlowGroup,
@@ -6,7 +7,7 @@ import type {
   FlowRunStepRead,
   FlowSummary,
   LaunchFrom,
-  NewFlow,
+  ListedLocalFile,
   RunAgainView,
   StepsOfRunRead,
   StepTarget,
@@ -19,6 +20,7 @@ import type {
 import {
   keepPreviousData,
   type QueryClient,
+  type QueryKey,
   useQueries,
   useQuery,
   useQueryClient,
@@ -26,17 +28,18 @@ import {
 import { useEffect } from "react";
 
 import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
+import { hasLocalCopy } from "~/lib/flow-launch-from";
 import { followAgainOnce } from "~/lib/follow-again-once";
 import { orpc } from "~/lib/host";
 import {
   flowGroupsQuery,
   flowListQuery,
   flowChangesQuery,
+  flowDeletionQuery,
   flowQuery,
   flowRunQuery,
   flowRunStepQuery,
   flowSuggestQuery,
-  newFlowQuery,
   runAgainQuery,
   stepsOfRunQuery,
   taskListQuery,
@@ -84,12 +87,18 @@ export function useFlowGroups(): {
   return { groups: query.data?.groups ?? null, failed: query.isError };
 }
 
-export function useFlow(id: string | null): {
+export function useFlow(
+  id: string | null,
+  from: LaunchFrom = "base",
+): {
   flow: FlowDetail | null;
   loading: boolean;
   failed: boolean;
 } {
-  const query = useQuery({ ...flowQuery(id ?? ""), enabled: id !== null });
+  const query = useQuery({
+    ...flowQuery(id ?? "", from),
+    enabled: id !== null,
+  });
   return {
     flow: query.data ?? null,
     loading: id !== null && query.isPending,
@@ -97,27 +106,51 @@ export function useFlow(id: string | null): {
   };
 }
 
-export function useFlowChanges(id: string): {
+function versionsOf(flow: FlowSummary): LaunchFrom[] {
+  return hasLocalCopy(flow) ? ["base", "local"] : ["base"];
+}
+
+async function preloadFlows(
+  queryClient: QueryClient,
+  { flows, signal }: { flows: readonly FlowSummary[]; signal: AbortSignal },
+): Promise<void> {
+  for (const flow of flows) {
+    for (const from of versionsOf(flow)) {
+      if (signal.aborted) {
+        return;
+      }
+      await queryClient.query(flowQuery(flow.id, from)).catch(() => null);
+    }
+  }
+}
+
+export function usePreloadedFlows(flows: readonly FlowSummary[]): void {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const stop = new AbortController();
+    void preloadFlows(queryClient, { flows, signal: stop.signal });
+    return () => {
+      stop.abort();
+    };
+  }, [flows, queryClient]);
+}
+
+export function useFlowDeletion({
+  id,
+  deletable,
+}: Pick<FlowDetail, "id" | "deletable">): ListedLocalFile[] | null {
+  const read = useQuery({ ...flowDeletionQuery(id), enabled: deletable });
+  return read.data?.files ?? null;
+}
+
+export function useFlowChanges(input: FlowChangesInput): {
   changes: FlowChangesRead;
   loading: boolean;
   failed: boolean;
 } {
-  const query = useQuery(flowChangesQuery(id));
+  const query = useQuery(flowChangesQuery(input));
   return {
     changes: query.data ?? null,
-    loading: query.isPending,
-    failed: query.isError,
-  };
-}
-
-export function useNewFlow(id: string): {
-  newFlow: NewFlow | null;
-  loading: boolean;
-  failed: boolean;
-} {
-  const query = useQuery(newFlowQuery(id));
-  return {
-    newFlow: query.data ?? null,
     loading: query.isPending,
     failed: query.isError,
   };
@@ -153,7 +186,7 @@ export function useFlowRunStep({
 
 export function useRunAgainView(
   runId: string,
-  from: LaunchFrom,
+  from: LaunchFrom | null,
 ): { view: RunAgainView | null; failed: boolean } {
   const query = useQuery({
     ...runAgainQuery(runId, from),
@@ -318,15 +351,25 @@ export function useFlowRunFeed(): void {
   }, [connection, queryClient]);
 }
 
+async function rereadEvenIfPreloading(
+  queryClient: QueryClient,
+  queryKey: QueryKey,
+): Promise<void> {
+  await queryClient.cancelQueries({ queryKey, type: "inactive" });
+  await queryClient.invalidateQueries({ queryKey });
+}
+
 function rereadCatalog(queryClient: QueryClient): void {
   for (const queryKey of [
     orpc.flow.groups.key(),
     orpc.flow.get.key(),
     orpc.flow.changes.key(),
+    orpc.flow.deletion.key(),
     orpc.flow.list.key(),
+    orpc.flow.runAgainView.key(),
     orpc.skill.list.key(),
   ]) {
-    void queryClient.invalidateQueries({ queryKey });
+    void rereadEvenIfPreloading(queryClient, queryKey);
   }
 }
 

@@ -39,10 +39,10 @@ export function useRowAttention(
   attention: RunAttention | null,
   { comments = 0, worktreeFailed = false } = {},
 ): RowAttention {
-  const { steps, failed, sessions } = attention ?? NO_ATTENTION;
+  const { steps, failed, sessions, past } = attention ?? NO_ATTENTION;
   const waiting = {
     comments,
-    sessions: useSessionsWaitingOnYou(sessions),
+    sessions: useSessionsWaitingOnYou(sessions, past),
     steps,
   };
   const sessionFailed = useSessionsFailed(sessions);

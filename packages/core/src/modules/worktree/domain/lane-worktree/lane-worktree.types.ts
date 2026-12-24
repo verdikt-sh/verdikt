@@ -13,6 +13,7 @@ export interface LaneSteps {
 }
 
 export interface LaneRequest extends LaneStep {
+  parentSeq: number;
   name: string;
   commit: string;
   state: readonly string[];

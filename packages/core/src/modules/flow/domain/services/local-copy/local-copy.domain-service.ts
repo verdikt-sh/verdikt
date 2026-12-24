@@ -7,19 +7,37 @@ import type {
   FlowLevel,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { LocalFileChange } from "@repo/core/modules/flow/domain/flow/local-flow.types";
+import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
+import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 
 export interface LocalSources {
   base: readonly FlowFile[];
   workingTree: readonly FlowFile[];
-  changedScripts: ReadonlyMap<string, LocalFileChange["change"]>;
+  changedScripts: ReadonlyMap<string, LocalFileChange>;
+  changedSkills: ReadonlyMap<string, readonly LocalFileChange[]>;
   level: FlowLevel;
 }
+
+interface FlowScriptsInput {
+  definition: FlowDefinition | null;
+  text: string;
+  level: FlowLevel;
+}
+
+const COMMENT = /(?:^|\s)#.*$/u;
+
+const SCRIPT_NAMED =
+  /\b(?:run|suggest|refresh|notify|path):\s*["']?\.\/(?<path>[^\s"',{}[\]]+)/gu;
+
+const WORKFLOW_NAMED = /\bworkflow:\s*["']?(?<name>[^\s"',{}[\]/]+)/gu;
 
 @Injectable()
 export class LocalCopyDomainService {
   public constructor(
     private readonly workflowSteps: WorkflowStepDomainService,
+    private readonly references: FlowReferenceDomainService,
+    private readonly overrides: ItemOverrideDomainService,
   ) {}
 
   private contentOf({ definition, problem }: FlowFile): string {
@@ -72,10 +90,81 @@ export class LocalCopyDomainService {
     ];
   }
 
+  public skillsRunBy(definition: FlowDefinition | null): string[] {
+    return [
+      ...new Set(
+        (definition?.steps ?? []).flatMap((step) =>
+          step.kind === "skill"
+            ? [
+                step.skill,
+                ...(step.foreach === null
+                  ? []
+                  : this.references
+                      .itemsOf(step.foreach)
+                      .map((item) => this.overrides.overrideOf(item).skill)
+                      .filter((skill) => skill !== null)),
+              ]
+            : [],
+        ),
+      ),
+    ];
+  }
+
+  public mayRunAnySkill(definition: FlowDefinition | null): boolean {
+    return (definition?.steps ?? []).some(
+      (step) =>
+        step.kind === "skill" &&
+        step.foreach !== null &&
+        this.references.referencesOf(step.foreach).length > 0,
+    );
+  }
+
+  private skillFilesOf(
+    definitions: readonly (FlowDefinition | null)[],
+    changed: ReadonlyMap<string, readonly LocalFileChange[]>,
+  ): LocalFileChange[] {
+    const named = definitions.flatMap((each) => this.skillsRunBy(each));
+    const files = named.flatMap((skill) => changed.get(skill) ?? []);
+    const paths = new Set(files.map(({ path }) => path));
+    const possible = definitions.some((each) => this.mayRunAnySkill(each))
+      ? [...changed.values()].flat().filter(({ path }) => !paths.has(path))
+      : [];
+    return [
+      ...files,
+      ...possible.map((file) => ({ ...file, discarded: false })),
+    ];
+  }
+
+  public scriptsOf({ definition, text, level }: FlowScriptsInput): string[] {
+    return [
+      ...new Set([
+        ...this.scriptsRunBy(definition, level),
+        ...this.scriptsNamedIn(text, level),
+      ]),
+    ];
+  }
+
+  private scriptsNamedIn(text: string, level: FlowLevel): string[] {
+    const code = text
+      .split("\n")
+      .map((line) => line.replace(COMMENT, ""))
+      .join("\n");
+    const scripts = [...code.matchAll(SCRIPT_NAMED)].map(
+      ({ groups }) => groups?.path ?? "",
+    );
+    const workflows = [...code.matchAll(WORKFLOW_NAMED)].map(({ groups }) =>
+      this.workflowSteps.pathOf({ workflow: groups?.name ?? "", level }),
+    );
+    return [...scripts, ...workflows].filter(
+      (path) => !path.split("/").includes(".."),
+    );
+  }
+
   public changedNamesOf({
     base,
     workingTree,
     changedScripts,
+    changedSkills,
     level,
   }: LocalSources): Set<string> {
     const merged = new Map(
@@ -93,7 +182,11 @@ export class LocalCopyDomainService {
                 atBase.get(file.name)?.definition ?? null,
                 level,
               ),
-            ].some((path) => changedScripts.has(path)),
+            ].some((path) => changedScripts.has(path)) ||
+            this.skillFilesOf(
+              [file.definition, atBase.get(file.name)?.definition ?? null],
+              changedSkills,
+            ).length > 0,
         )
         .map((file) => file.name),
     );
@@ -103,6 +196,7 @@ export class LocalCopyDomainService {
     base,
     workingTree,
     changedScripts,
+    changedSkills,
     level,
   }: LocalSources): LocalFileChange[] {
     const before = new Map(
@@ -121,9 +215,15 @@ export class LocalCopyDomainService {
         }
         const path = `${FLOWS_FOLDER}/${file}`;
         if (was === undefined) {
-          return [{ path, change: "new" }];
+          return [{ path, change: "new", discarded: true }];
         }
-        return [{ path, change: is === undefined ? "deleted" : "changed" }];
+        return [
+          {
+            path,
+            change: is === undefined ? "deleted" : "changed",
+            discarded: true,
+          },
+        ];
       });
     const scripts = [
       ...new Set(
@@ -135,8 +235,15 @@ export class LocalCopyDomainService {
       .toSorted((a, b) => a.localeCompare(b, "en"))
       .flatMap((path): LocalFileChange[] => {
         const change = changedScripts.get(path);
-        return change === undefined ? [] : [{ path, change }];
+        return change === undefined ? [] : [change];
       });
-    return [...flowFiles, ...scripts];
+    const skills = this.skillFilesOf(
+      [...base, ...workingTree].map((file) => file.definition),
+      changedSkills,
+    );
+    const files = [...flowFiles, ...scripts, ...skills];
+    return files.filter(
+      ({ path }, at) => files.findIndex((file) => file.path === path) === at,
+    );
   }
 }

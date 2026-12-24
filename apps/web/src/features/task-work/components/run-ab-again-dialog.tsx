@@ -1,7 +1,11 @@
-import type { AbAgain, AbAgainView, LaunchFrom } from "@repo/sdk";
+import type { AbAgain, AbAgainView, LaunchFrom, RunAgainView } from "@repo/sdk";
 import { useRef, useState } from "react";
 
 import { useRunAgainView } from "~/api/flow.queries";
+import {
+  AgainComparedWith,
+  WORKTREE_STAYS,
+} from "~/components/app-shell/run-again-dialog";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -23,10 +27,6 @@ import {
   SelectValue,
 } from "~/components/ui/select";
 import { VariantTable } from "~/components/variant-table";
-import {
-  AgainRunFrom,
-  WORKTREE_STAYS,
-} from "~/features/task-work/components/run-again-dialog";
 import { useVariantRows } from "~/hooks/use-variant-rows";
 import { formatCount } from "~/lib/format";
 import { messageOf } from "~/lib/messages";
@@ -62,7 +62,7 @@ export function RunAbAgainDialog({
       ? document.activeElement
       : null,
   );
-  const [from, setFrom] = useState<LaunchFrom>("base");
+  const [from, setFrom] = useState<LaunchFrom | null>(null);
   const { view } = useRunAgainView(runId, from);
   const ab = view?.ab ?? null;
   return (
@@ -79,7 +79,7 @@ export function RunAbAgainDialog({
         showCloseButton={false}
         initialFocus={cancel}
         returnFocusTo={opener}
-        className="sm:max-w-160"
+        className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-160"
       >
         <DialogHeader>
           <DialogTitle scale="dialog">
@@ -92,7 +92,7 @@ export function RunAbAgainDialog({
           </DialogDescription>
         </DialogHeader>
         {view === null || ab === null ? (
-          <DialogBody>
+          <DialogBody className="min-h-0 overflow-y-auto">
             <p className="text-muted-foreground">
               {view === null
                 ? `Reading ${runNumberLabel(earlier)}…`
@@ -102,23 +102,23 @@ export function RunAbAgainDialog({
           </DialogBody>
         ) : (
           <AbForm
-            key={ab.stepId}
+            key={JSON.stringify([ab.stepId, ab.starts, ab.variants])}
             ab={ab}
             earlier={earlier}
+            view={view}
             from={from}
-            flowId={view.flowId}
             sameCommit={view.commitBefore === view.commitAfter}
             refused={launchRefusalOf(view)}
             starting={starting}
             cancel={cancel}
             onFrom={setFrom}
             onStart={(chosen) => {
-              onStart(from, chosen);
+              onStart(from ?? view.from, chosen);
             }}
           />
         )}
         {ab === null ? (
-          <DialogFooter className="mt-0">
+          <DialogFooter>
             <DialogClose asChild>
               <Button ref={cancel} variant="ghost" size="sm">
                 Cancel
@@ -134,8 +134,8 @@ export function RunAbAgainDialog({
 function AbForm({
   ab,
   earlier,
+  view,
   from,
-  flowId,
   sameCommit,
   refused,
   starting,
@@ -145,8 +145,8 @@ function AbForm({
 }: {
   ab: AbAgainView;
   earlier: number;
-  from: LaunchFrom;
-  flowId: string;
+  view: RunAgainView;
+  from: LaunchFrom | null;
   sameCommit: boolean;
   refused: string | null;
   starting: boolean;
@@ -155,7 +155,9 @@ function AbForm({
   onStart: (ab: AbAgain) => void;
 }) {
   const [goal, setGoal] = useState(ab.goal);
-  const [start, setStart] = useState(ab.stepId);
+  const [start, setStart] = useState(
+    ab.starts.includes(ab.stepId) ? ab.stepId : (ab.starts.at(-1) ?? ab.stepId),
+  );
   const { launched, table } = useVariantRows({
     start: () => variantRowsOf(ab),
     budget: null,
@@ -164,9 +166,9 @@ function AbForm({
   const offered = checked > 0 && refused === null;
   return (
     <>
-      <DialogBody>
+      <DialogBody className="min-h-0 overflow-y-auto">
         <div className="flex flex-col gap-4">
-          <AgainRunFrom flowId={flowId} from={from} onChange={onFrom} />
+          <AgainComparedWith view={view} from={from} onChange={onFrom} />
           {ab.goal === "" ? null : (
             <Field>
               <FieldLabel htmlFor="ab-again-goal">Goal</FieldLabel>
@@ -225,7 +227,7 @@ function AbForm({
           )}
         </div>
       </DialogBody>
-      <DialogFooter className="mt-0">
+      <DialogFooter>
         <DialogClose asChild>
           <Button ref={cancel} variant="ghost" size="sm">
             Cancel

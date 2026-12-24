@@ -27,6 +27,7 @@ import {
 import { usePanel, usePanelsActions } from "~/features/shell/stores/panels";
 import { useFullScreen } from "~/hooks/use-full-screen";
 import { useShortcut } from "~/hooks/use-shortcut";
+import { useUserPlace } from "~/hooks/use-user-place";
 import { hostPlatform } from "~/lib/host";
 import { isFullPage, withFullPage } from "~/lib/panel-search";
 
@@ -55,6 +56,7 @@ export function ShellContainer({
   const actions = usePanelsActions();
   const fullScreen = useFullScreen();
   useKeepTaskPanels();
+  useUserPlace();
   const navigate = useNavigate();
   const rightFolded = usePanel("right").folded;
   const taskId = useParams({

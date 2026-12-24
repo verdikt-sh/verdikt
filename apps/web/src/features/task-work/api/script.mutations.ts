@@ -26,6 +26,17 @@ export function useRunScript() {
   });
 }
 
+export function useStopScript() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: orpc.script.stop.mutationKey(),
+    mutationFn: (input: ScriptInput) => orpc.script.stop.call(input),
+    onSuccess: (run) => {
+      keep(queryClient, run);
+    },
+  });
+}
+
 export function useTrustScript() {
   const queryClient = useQueryClient();
   return useMutation({

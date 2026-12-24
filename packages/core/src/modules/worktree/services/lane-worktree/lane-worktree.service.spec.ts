@@ -80,6 +80,7 @@ function savedLane(input: {
 }): LaneWorktreeAggregate {
   return LaneWorktreeAggregate.start({
     state: [],
+    parentSeq: 0,
     taskId: TASK,
     seq: 2,
     name: "parts-api",
@@ -144,6 +145,7 @@ describe("WorktreeService lanes, on this device's git and disk", () => {
     return {
       taskId: TASK,
       runId: RUN,
+      parentSeq: 0,
       seq,
       name,
       commit: first,
@@ -981,6 +983,7 @@ describe("WorktreeService lanes, on this device's git and disk", () => {
     const path = `${taskPath}.lanes/0000000000f1/parts-api`;
     const left = LaneWorktreeAggregate.start({
       state: [],
+      parentSeq: 0,
       id: "0190a3c2-7b1e-7c00-8000-0000000000c1",
       taskId: TASK,
       runId: RUN,
@@ -1040,6 +1043,7 @@ describe("WorktreeService lanes, on this device's git and disk", () => {
     await writeFile(join(elsewhere, "keep.txt"), "keep\n");
     const stray = LaneWorktreeAggregate.start({
       state: [],
+      parentSeq: 0,
       id: "0190a3c2-7b1e-7c00-8000-0000000000c2",
       taskId: TASK,
       runId: RUN,

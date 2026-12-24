@@ -4,11 +4,11 @@ import {
   type FlowDefinition,
   type FlowProblem,
   OK_ANSWER,
-  type ProblemPlace,
   type RouteTarget,
   type StepNext,
   type StepRoute,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { ProblemPlace } from "@repo/core/modules/flow/domain/flow/problem-place.types";
 import { z } from "zod";
 
 const MAX_ROUNDS = 99;

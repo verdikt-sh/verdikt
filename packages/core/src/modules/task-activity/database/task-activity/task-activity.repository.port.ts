@@ -5,4 +5,5 @@ export const TASK_ACTIVITY_REPOSITORY = Symbol("TASK_ACTIVITY_REPOSITORY");
 
 export interface TaskActivityRepositoryPort extends RepositoryPort<TaskActivityAggregate> {
   forgetOrganisation(orgId: string): Promise<void>;
+  forgetTasks(taskIds: readonly string[]): Promise<void>;
 }

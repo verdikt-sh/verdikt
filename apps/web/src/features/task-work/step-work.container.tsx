@@ -1,7 +1,12 @@
-import type { FlowRunStep, StepScriptRun, Suspension } from "@repo/sdk";
-import { Navigate, useParams } from "@tanstack/react-router";
+import type { FlowRun, FlowRunStep, StepScriptRun, Task } from "@repo/sdk";
+import { Navigate, useParams, useSearch } from "@tanstack/react-router";
 
-import { useFlowRunStep, useSubFlowOf, useTaskRuns } from "~/api/flow.queries";
+import {
+  useFlowRunStep,
+  useStepsOfRun,
+  useSubFlowOf,
+  useTaskRuns,
+} from "~/api/flow.queries";
 import { useTaskList } from "~/api/task.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { NotFound } from "~/components/app-shell/not-found";
@@ -10,43 +15,46 @@ import { TaskOpenIn } from "~/components/app-shell/task-open-in";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { StatusGlyph } from "~/components/status-glyph";
 import { WorkTitle } from "~/components/work-title";
+import { WorktreeFailed } from "~/components/worktree-failed";
 import { useStepScriptRun } from "~/features/task-work/api/script.queries";
+import { DecisionStage } from "~/features/task-work/components/decision-stage";
 import { FlowStrip } from "~/features/task-work/components/flow-strip";
 import { JoinBlock } from "~/features/task-work/components/join-block";
 import { MergeHeldBanner } from "~/features/task-work/components/merge-held-banner";
 import { ScriptLog } from "~/features/task-work/components/script-log";
+import { StepLaunchBar } from "~/features/task-work/components/step-launch-bar";
 import { StepLogBar } from "~/features/task-work/components/step-log-bar";
 import { StepScriptDiff } from "~/features/task-work/components/step-script-diff";
 import { VariantLeft } from "~/features/task-work/components/variant-left";
 import { WorkLine } from "~/features/task-work/components/work-switch";
 import { stepScriptEnding } from "~/features/task-work/lib/script-end";
+import { useRetryWorktree } from "~/hooks/use-retry-worktree";
 import { runStepTitleOf } from "~/lib/flow-step";
 import { formatCount } from "~/lib/format";
 import { itemPlayedAt } from "~/lib/item-runs";
+import { laneAt } from "~/lib/lanes";
 import { MESSAGES } from "~/lib/messages";
 import { statusLook } from "~/lib/run-status";
 import { stepLink } from "~/lib/step-link";
 import { leftVariantAt, mergeAt, variantPartAt } from "~/lib/step-runs";
 
 type ScriptStep = Extract<FlowRunStep, { kind: "script" }>;
+type NeverRan = "FLOW_STEP.STOPPED" | "FLOW_STEP.NEVER_RAN";
 type SubFlowStep = Extract<FlowRunStep, { kind: "flow" }>;
 
-const SUSPENDED_MESSAGES = {
-  ask: "FLOW_STEP.ASKS",
-  approval: "FLOW_STEP.AWAITS_APPROVAL",
-  choice: "FLOW_STEP.CHOOSES",
-} as const satisfies Record<Suspension["kind"], string>;
-
-function headOf(step: StepScriptRun): string | null {
+function headOf(step: StepScriptRun, portShown: boolean): string | null {
   if (step.worktree === null) {
     return null;
   }
-  const port = step.port === null ? "" : ` · VERDIKT_PORT=${String(step.port)}`;
+  const port =
+    step.port === null || portShown
+      ? ""
+      : ` · VERDIKT_PORT=${String(step.port)}`;
   return `${step.worktree}${port}`;
 }
 
-function runOf(script: StepScriptRun): string {
-  return ` · run ${formatCount(script.round + 1)}`;
+function runOf(round: number): string {
+  return ` · run ${formatCount(round + 1)}`;
 }
 
 function glyphOf(step: StepScriptRun | null): "working" | "failed" | "idle" {
@@ -91,6 +99,10 @@ export function StepWorkContainer() {
     from: "/_app/tasks/$taskId/runs/$runId/steps/$seq",
   });
   const seq = Number(params.seq);
+  const attempt = useSearch({
+    from: "/_app/tasks/$taskId/runs/$runId/steps/$seq",
+    select: (search) => search.attempt ?? null,
+  });
   const taskList = useTaskList();
   const read = useFlowRunStep({ runId: params.runId, seq });
   const runs = useTaskRuns([params.taskId]);
@@ -135,6 +147,7 @@ export function StepWorkContainer() {
   if (task === undefined || run === undefined || step === undefined) {
     return <NotFound />;
   }
+  const neverAnswered = step.status === "canceled" && run.answer === null;
   if (
     run.suspension !== null ||
     step.kind === "ask" ||
@@ -147,7 +160,8 @@ export function StepWorkContainer() {
         runId={params.runId}
         seq={seq}
         step={step}
-        message={suspendedMessageOf(run.suspension)}
+        suspended={run.suspension === null ? null : run}
+        message={askedMessageOf(run, neverAnswered)}
       />
     );
   }
@@ -156,8 +170,11 @@ export function StepWorkContainer() {
       task={task}
       runId={params.runId}
       seq={seq}
+      attempt={attempt}
+      run={run}
       step={step}
       merge={mergeAt(runs, { runId: params.runId, seq })}
+      neverAnswered={neverAnswered}
     />
   );
 }
@@ -166,14 +183,20 @@ function RunStepWork({
   task,
   runId,
   seq,
+  attempt,
+  run,
   step,
   merge,
+  neverAnswered,
 }: {
-  task: { id: string; title: string };
+  task: Task;
   runId: string;
   seq: number;
+  attempt: number | null;
+  run: FlowRun;
   step: FlowRunStep;
   merge: ReturnType<typeof mergeAt>;
+  neverAnswered: boolean;
 }) {
   if (step.kind === "flow") {
     return (
@@ -216,66 +239,115 @@ function RunStepWork({
         runId={runId}
         seq={seq}
         step={step}
-        message={MESSAGES["FLOW_STEP.NO_SESSION"].text}
+        message={
+          MESSAGES[neverAnswered ? "FLOW_STEP.STOPPED" : "FLOW_STEP.NO_SESSION"]
+            .text
+        }
       />
     );
   }
   return (
     <StepWork
-      taskId={task.id}
-      taskTitle={task.title}
+      task={task}
       runId={runId}
       seq={seq}
+      attempt={attempt}
+      run={run}
       step={step}
+      neverRan={neverAnswered ? "FLOW_STEP.STOPPED" : "FLOW_STEP.NEVER_RAN"}
     />
   );
 }
 
 function StepWork({
-  taskId,
-  taskTitle,
+  task,
   runId,
   seq,
+  attempt,
+  run,
   step,
+  neverRan,
 }: {
-  taskId: string;
-  taskTitle: string;
+  task: Task;
   runId: string;
   seq: number;
+  attempt: number | null;
+  run: FlowRun;
   step: ScriptStep;
+  neverRan: NeverRan;
 }) {
-  const { script, loading, failed } = useStepScriptRun(runId, seq);
+  const { id: taskId, title: taskTitle, worktree } = task;
+  const worktreeRetry = useRetryWorktree(task);
+  const { script, loading, failed } = useStepScriptRun({ runId, seq, attempt });
   return (
     <>
       <StepHeader taskId={taskId} taskTitle={taskTitle}>
         <HeaderTitle>
           {step.id}
-          {script === null ? null : runOf(script)}
+          {script === null ? null : runOf(run.round)}
         </HeaderTitle>
-        <StatusGlyph status={glyphOf(script)} />
+        <StatusGlyph
+          status={
+            run.stop?.kind === "limit" && attempt === null
+              ? "needs-input"
+              : glyphOf(script)
+          }
+        />
       </StepHeader>
       <FlowStrip
         taskId={taskId}
         target={{ kind: "step", runId, seq }}
+        attempt={attempt}
         offersNextStep={false}
       />
       <section aria-label="Step" className="flex min-h-0 flex-1 flex-col">
-        <StepScriptBody
-          script={script}
-          loading={loading}
-          failed={failed}
-          neverRan={step.status !== null && step.status !== "running"}
-        />
+        {worktree.status === "failed" ? (
+          <WorkLine>
+            <WorktreeFailed failure={worktree.failure} {...worktreeRetry} />
+          </WorkLine>
+        ) : (
+          <StepScriptBody
+            script={script}
+            loading={loading}
+            failed={failed}
+            missing={missingOf({ step, attempt, neverRan })}
+          />
+        )}
+        {step.status === "running" && attempt === null ? (
+          <StepLaunchBar taskId={taskId} starting={script?.starting === true} />
+        ) : null}
       </section>
     </>
   );
 }
 
-function suspendedMessageOf(suspension: Suspension | null): string {
-  if (suspension === null) {
-    return MESSAGES["FLOW_STEP.ASKED"].text;
+function missingOf({
+  step,
+  attempt,
+  neverRan,
+}: {
+  step: ScriptStep;
+  attempt: number | null;
+  neverRan: NeverRan;
+}): string | null {
+  if (attempt !== null) {
+    return MESSAGES["FLOW_STEP.LOG_NOT_KEPT"].text;
   }
-  return MESSAGES[SUSPENDED_MESSAGES[suspension.kind]].text;
+  return step.status === null || step.status === "running"
+    ? null
+    : MESSAGES[neverRan].text;
+}
+
+function askedMessageOf(
+  { stop }: Pick<FlowRun, "stop">,
+  neverAnswered: boolean,
+): string {
+  if (neverAnswered) {
+    return MESSAGES["FLOW_STEP.STOPPED"].text;
+  }
+  return MESSAGES[
+    stop?.kind === "needs" ? "FLOW_STEP.NOT_ASKED" : "FLOW_STEP.ASKED"
+  ].text;
 }
 
 function subFlowMessageOf(step: SubFlowStep): string {
@@ -330,6 +402,7 @@ function StepNotice({
   seq,
   step,
   message,
+  suspended = null,
 }: {
   taskId: string;
   taskTitle: string;
@@ -337,6 +410,7 @@ function StepNotice({
   seq: number;
   step: FlowRunStep;
   message: string;
+  suspended?: FlowRun | null;
 }) {
   return (
     <>
@@ -349,9 +423,13 @@ function StepNotice({
         target={{ kind: "step", runId, seq }}
         offersNextStep={false}
       />
-      <section aria-label="Step" className="flex min-h-0 flex-1 flex-col">
-        <WorkLine>{message}</WorkLine>
-      </section>
+      {suspended === null ? (
+        <section aria-label="Step" className="flex min-h-0 flex-1 flex-col">
+          <WorkLine>{message}</WorkLine>
+        </section>
+      ) : (
+        <DecisionStage taskId={taskId} run={suspended} />
+      )}
     </>
   );
 }
@@ -360,12 +438,12 @@ function StepScriptBody({
   script,
   loading,
   failed,
-  neverRan,
+  missing,
 }: {
   script: StepScriptRun | null;
   loading: boolean;
   failed: boolean;
-  neverRan: boolean;
+  missing: string | null;
 }) {
   if (script !== null) {
     return <StepScriptArea script={script} />;
@@ -373,14 +451,16 @@ function StepScriptBody({
   if (failed) {
     return <WorkLine>{MESSAGES["FLOW_STEP.NOT_LOADED"].text}</WorkLine>;
   }
-  return !loading && neverRan ? (
-    <WorkLine>{MESSAGES["FLOW_STEP.NEVER_RAN"].text}</WorkLine>
-  ) : (
+  return loading || missing === null ? (
     <LoadingIndicator />
+  ) : (
+    <WorkLine>{missing}</WorkLine>
   );
 }
 
 function StepScriptArea({ script }: { script: StepScriptRun }) {
+  const { steps } = useStepsOfRun(script.runId);
+  const inLane = (laneAt(steps, script.seq)?.port ?? null) !== null;
   return (
     <>
       {script.ending === "changed" && script.diff !== null ? (
@@ -391,7 +471,7 @@ function StepScriptArea({ script }: { script: StepScriptRun }) {
             name: `./${script.script}`,
             command: `./${script.script}`,
             log: script.log,
-            head: headOf(script),
+            head: headOf(script, inLane),
             ending: stepScriptEnding(script),
             running: script.status === "running",
           }}

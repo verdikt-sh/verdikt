@@ -46,6 +46,7 @@ const NEW_SESSION: NewSession = {
 function stepOf(agent: StepStart["agent"]): StepStart {
   return {
     seq: 1,
+    title: null,
     prompt: "/review the login",
     agent,
     model: "gpt-5.5",

@@ -1,7 +1,10 @@
-import type { ChangedStep, FlowComparison } from "@repo/sdk";
+import type { ChangedStep, FlowComparison, ProblemPlace } from "@repo/sdk";
 import { type ReactNode, useState } from "react";
 
-import { FlowGraphFrame } from "~/components/flow-graph-frame";
+import {
+  FlowGraphFrame,
+  type FlowGraphLayout,
+} from "~/components/flow-graph-frame";
 import { PlacedBox } from "~/components/placed-box";
 import { ScriptLines } from "~/components/script-lines";
 import { Badge } from "~/components/ui/badge";
@@ -13,11 +16,14 @@ import {
 import {
   CHANGE_TONES,
   countLineOf,
+  hasChange,
   isDimmed,
   STEP_CHANGE_LABELS,
 } from "~/lib/flow-change";
 import { flowGraph } from "~/lib/flow-graph";
-import { STEP_KINDS, stepTitleOf } from "~/lib/flow-step";
+import { stepNameOf, STEP_KINDS } from "~/lib/flow-step";
+
+const SMALLEST_READ = 0.5;
 
 const LINK_CHANGED = "link changed";
 
@@ -50,31 +56,79 @@ function ChangeLegend({ comparison }: { comparison: FlowComparison }) {
         <ChangeBadge change="removed">− removed</ChangeBadge> · a new link
         starts with a dot · the rest is dimmed · click a step to see its change
       </p>
-      <p aria-label="What changed" className="text-note-muted">
+      <p role="note" aria-label="What changed" className="text-note-muted">
         {countLineOf(comparison)}
       </p>
     </div>
   );
 }
 
+function InTheFile({ place }: { place: ProblemPlace }) {
+  return (
+    <ol
+      aria-label="Lines of the step"
+      className="overflow-x-auto rounded-md bg-code py-2 font-mono text-detail"
+    >
+      {place.excerpt.map((line) => (
+        <li
+          key={line.number}
+          aria-current={line.number === place.line ? "true" : undefined}
+          className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-2 px-3 aria-current:bg-accent"
+        >
+          <span className="text-right text-muted-foreground tabular-nums">
+            {line.number}
+          </span>
+          <span className="whitespace-pre">{line.text}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function StepLines({ step }: { step: ChangedStep }) {
+  if (step.diff.added > 0 || step.diff.removed > 0) {
+    return (
+      <div className="flex max-h-72 min-h-0 flex-col overflow-hidden rounded-md border">
+        <ScriptLines label={step.id} content="" diff={step.diff} />
+      </div>
+    );
+  }
+  return step.place === null ? (
+    <p className="text-note-muted">Its lines are the same.</p>
+  ) : (
+    <InTheFile place={step.place} />
+  );
+}
+
 function StepChangePanel({
   flowId,
   step,
+  layout,
 }: {
   flowId: string;
   step: ChangedStep;
+  layout: FlowGraphLayout;
 }) {
+  const [testing, setTesting] = useState(false);
   const testable = step.kind === "script" && step.change !== "removed";
-  const hasLines = step.diff.added > 0 || step.diff.removed > 0;
   return (
     <section
-      aria-label={`Change of ${stepTitleOf(step)}`}
-      className="flex w-80 shrink-0 flex-col gap-3 overflow-y-auto border-l p-4"
+      aria-label={`Change of ${stepNameOf(step)}`}
+      data-layout={layout}
+      className="flex shrink-0 flex-col gap-3 overflow-y-auto p-4 data-[layout=filled]:max-h-1/2 data-[layout=filled]:border-t data-[layout=framed]:w-80 data-[layout=framed]:border-l"
     >
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
           <p className="truncate font-mono text-item">{step.id}</p>
-          {testable && <StepTestButton flowId={flowId} stepId={step.id} />}
+          {testable && (
+            <StepTestButton
+              stepId={step.id}
+              open={testing}
+              onToggle={() => {
+                setTesting(!testing);
+              }}
+            />
+          )}
         </div>
         <p className="text-detail-muted">{STEP_KINDS[step.kind]}</p>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -90,26 +144,36 @@ function StepChangePanel({
         <p className="text-note">{step.description}</p>
       )}
       <div className="flex flex-col gap-1.5">
-        <p className="text-detail-muted">In the file · what changed</p>
-        {hasLines ? (
-          <div className="flex max-h-72 min-h-0 flex-col overflow-hidden rounded-md border">
-            <ScriptLines label={step.id} content="" diff={step.diff} />
-          </div>
-        ) : (
-          <p className="text-note-muted">Its lines are the same.</p>
-        )}
+        <p className="text-detail-muted">
+          {step.change === "same"
+            ? "In the file"
+            : "In the file · what changed"}
+        </p>
+        <StepLines step={step} />
       </div>
-      {testable && <StepTestPanel flowId={flowId} stepId={step.id} />}
+      {testable && testing && (
+        <StepTestPanel
+          flowId={flowId}
+          stepId={step.id}
+          onClose={() => {
+            setTesting(false);
+          }}
+        />
+      )}
     </section>
   );
 }
 
 function ChangeNode({
   step,
+  dimmed,
   picked,
+  toned,
   onPick,
 }: {
   step: ChangedStep;
+  dimmed: boolean;
+  toned: boolean;
   picked: boolean;
   onPick: () => void;
 }) {
@@ -119,14 +183,14 @@ function ChangeNode({
       size="graph-node"
       data-step={step.id}
       data-change={step.change}
-      data-tone={CHANGE_TONES[step.change]}
+      data-tone={toned ? CHANGE_TONES[step.change] : undefined}
       aria-pressed={picked}
-      data-dimmed={isDimmed(step)}
+      data-dimmed={dimmed}
       onClick={onPick}
     >
       <span className="flex min-w-0 items-center gap-1.5">
         <span className="min-w-0 truncate font-mono text-item group-data-[change=removed]/button:line-through">
-          {stepTitleOf(step)}
+          {stepNameOf(step)}
         </span>
         {step.change !== "same" && (
           <ChangeBadge change={step.change} className="ml-auto">
@@ -152,9 +216,11 @@ function ChangeNode({
 export function FlowChangeGraph({
   flowId,
   comparison,
+  layout = "framed",
 }: {
   flowId: string;
   comparison: FlowComparison;
+  layout?: FlowGraphLayout;
 }) {
   const [pickedId, setPickedId] = useState<string | null>(null);
   const { steps } = comparison;
@@ -165,6 +231,49 @@ export function FlowChangeGraph({
     })),
   );
   const picked = steps.find((step) => step.id === pickedId) ?? null;
+  const compared = layout === "framed" || hasChange(comparison);
+  const canvas = (
+    <FlowGraphFrame
+      graph={graph}
+      focusOnShow={false}
+      layout={layout}
+      readable={SMALLEST_READ}
+    >
+      {graph.nodes.map((box, index) => {
+        const step = steps[index];
+        return step === undefined ? null : (
+          <PlacedBox key={box.id} box={box}>
+            <ChangeNode
+              step={step}
+              dimmed={compared && isDimmed(step)}
+              picked={step.id === pickedId}
+              toned={layout === "framed"}
+              onPick={() => {
+                setPickedId(step.id === pickedId ? null : step.id);
+              }}
+            />
+          </PlacedBox>
+        );
+      })}
+    </FlowGraphFrame>
+  );
+  const panel =
+    picked === null ? null : (
+      <StepChangePanel
+        key={picked.id}
+        flowId={flowId}
+        step={picked}
+        layout={layout}
+      />
+    );
+  if (layout === "filled") {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="min-h-0 flex-1">{canvas}</div>
+        {panel}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-2">
       <ChangeLegend comparison={comparison} />
@@ -174,25 +283,8 @@ export function FlowChangeGraph({
         </p>
       ) : (
         <div className="flex min-h-80 overflow-hidden rounded-lg border">
-          <div className="min-w-0 flex-1">
-            <FlowGraphFrame graph={graph} focusOnShow={false}>
-              {graph.nodes.map((box, index) => {
-                const step = steps[index];
-                return step === undefined ? null : (
-                  <PlacedBox key={box.id} box={box}>
-                    <ChangeNode
-                      step={step}
-                      picked={step.id === pickedId}
-                      onPick={() => {
-                        setPickedId(step.id === pickedId ? null : step.id);
-                      }}
-                    />
-                  </PlacedBox>
-                );
-              })}
-            </FlowGraphFrame>
-          </div>
-          {picked !== null && <StepChangePanel flowId={flowId} step={picked} />}
+          <div className="min-w-0 flex-1">{canvas}</div>
+          {panel}
         </div>
       )}
     </div>

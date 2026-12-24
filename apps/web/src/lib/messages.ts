@@ -19,6 +19,10 @@ import {
   PAGE_MESSAGES,
   type PageCode,
 } from "~/lib/page-messages";
+import {
+  RUN_PLACE_MESSAGES,
+  type RunPlaceCode,
+} from "~/lib/run-place-messages";
 import { SECRET_MESSAGES, type SecretCode } from "~/lib/secret-messages";
 import { SESSION_EXCEPTION_MESSAGES } from "~/lib/session-messages";
 import {
@@ -118,6 +122,7 @@ export type MessageCode =
   | FlowFormCode
   | FlowStepCode
   | FlowRunCode
+  | RunPlaceCode
   | StepTestCode
   | StorageCode
   | InsightsCode
@@ -283,16 +288,16 @@ const EXCEPTION_MESSAGES = {
   },
   "TEAM.MEMBER_TASK_GONE": {
     text: "This task is no longer shared with you.",
-    detail: "It was archived or removed before you could pick it up.",
+    detail: "It was archived or removed before your session could start.",
   },
   "TEAM.PICK_UP_REPO_UNKNOWN": {
-    text: "Verdikt found no repository on this device that matches it.",
-    detail: "Choose the repository to pick the task up in.",
+    text: "The repository of this task is not on this device.",
+    detail: "Choose the repository to run in.",
   },
-  "TEAM.NOT_PICKED_UP": { text: "This task is not picked up anymore." },
+  "TEAM.NOT_PICKED_UP": { text: "This task is not in your sidebar anymore." },
   "TASK.PICKED_UP_WORKTREE_NOT_READY": {
     text: "The worktree of this task is not ready.",
-    detail: "Pick it up again once it is.",
+    detail: "Start the session again once it is.",
   },
   "FLOW.NOT_FOUND": { text: "This flow is no longer there." },
   "FLOW_START.NOT_TRUSTED": {
@@ -323,8 +328,8 @@ const EXCEPTION_MESSAGES = {
     detail: "Sign in to it, then start the flow again.",
   },
   "FLOW_START.REFUSED": {
-    text: "This flow cannot start with what you typed",
-    detail: "Type what it asks for after its name, then start it again.",
+    text: "This flow cannot start as it is",
+    detail: "Settle what stops it, then start it again.",
   },
   "FLOW.VALUE_REFUSED": {
     text: "This value cannot be recorded",
@@ -338,7 +343,19 @@ const EXCEPTION_MESSAGES = {
   "FLOW.LOCAL_NOT_DISCARDED": {
     text: "Some local changes are still there",
     detail:
-      "Git could not put every file back as it is on the base branch. Look at the files, then try again.",
+      "They changed since you looked, or Git could not put them back. Look at the files, then try again.",
+  },
+  "FLOW.NOT_DELETED": {
+    text: "This flow cannot be deleted here",
+    detail: "It is committed: delete its file in the repository.",
+  },
+  "FLOW.FILE_NOT_DELETED": {
+    text: "This flow could not be deleted",
+    detail: "Its file is still there. Try again in a moment.",
+  },
+  "FLOW.FOLDER_NOT_MADE": {
+    text: "Your flows folder could not be made",
+    detail: "Verdikt writes your flows in ~/.verdikt/flows/.",
   },
   "FLOW.NAME_REFUSED": {
     text: "A flow cannot have this name",
@@ -375,6 +392,7 @@ export const MESSAGES = {
   ...FLOW_FORM_MESSAGES,
   ...FLOW_STEP_MESSAGES,
   ...FLOW_RUN_MESSAGES,
+  ...RUN_PLACE_MESSAGES,
   ...STEP_TEST_MESSAGES,
   ...STORAGE_MESSAGES,
   ...INSIGHTS_MESSAGES,

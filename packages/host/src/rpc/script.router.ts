@@ -17,6 +17,7 @@ import {
   toStepScriptRuns,
   toStepTest,
   toStepTestRead,
+  toStopScriptCommand,
   toTestStepCommand,
   toTrustedRepos,
   toTrustScriptCommand,
@@ -42,6 +43,12 @@ export const scriptRouter = {
     toScriptRun(
       await context.commandBus.execute(toDeclineScriptCommand(input)),
     ),
+  ),
+  stop: os.script.stop.handler(async ({ context, input }) =>
+    toScriptRun(await context.commandBus.execute(toStopScriptCommand(input))),
+  ),
+  watchLive: os.script.watchLive.handler(({ context, signal }) =>
+    context.scripts.watchLive({ signal }),
   ),
   trusted: os.script.trusted.handler(async ({ context }) =>
     toTrustedRepos(await context.queryBus.execute(toListTrustedReposQuery())),

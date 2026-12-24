@@ -36,6 +36,8 @@ function snapshotOf(...transitions: Transition[]): FlowSnapshot {
     })),
     launch: null,
     skills: null,
+    brought: [],
+    skillVersions: [],
   };
 }
 
@@ -108,16 +110,8 @@ function stepsOf(run: FlowRunAggregate) {
   }));
 }
 
-function eventsOf(run: FlowRunAggregate) {
-  return run.pendingEvents.map(({ seq, content: { type, payload } }) => ({
-    seq,
-    type,
-    payload,
-  }));
-}
-
 describe("FlowRunAggregate", () => {
-  it("starts running on its first step, in the launching session, and records the step's start", () => {
+  it("starts running on its first step, in the launching session", () => {
     const run = launched("goes-on", "waits");
 
     expect(run.status).toBe("running");
@@ -129,13 +123,6 @@ describe("FlowRunAggregate", () => {
         sessionId: "session-0",
         status: "running",
         endedAt: null,
-      },
-    ]);
-    expect(eventsOf(run)).toEqual([
-      {
-        seq: 0,
-        type: "step-start",
-        payload: { stepId: "step-0", round: 0, sessionId: "session-0" },
       },
     ]);
   });
@@ -168,18 +155,8 @@ describe("FlowRunAggregate", () => {
         endedAt: null,
       },
     ]);
-    expect(eventsOf(run)).toEqual([
-      { seq: 0, type: "step-result", payload: { status: "success" } },
-      {
-        seq: 1,
-        type: "step-start",
-        payload: { stepId: "step-1", round: 0, sessionId: "session-1" },
-      },
-    ]);
     expect(run.runs().stepOf("session-1")?.seq).toBe(1);
     expect(run.runs().stepOf("session-0")?.seq).toBe(0);
-    const ids = run.pendingEvents.map(({ id }) => id);
-    expect(ids).toEqual(ids.toSorted());
   });
 
   it("hands over only from its current step, and never past its last one", () => {
@@ -204,10 +181,9 @@ describe("FlowRunAggregate", () => {
 
     expect(run.status).toBe("waiting");
     expect(run.steps[0]?.status).toBe("waiting");
-    expect(eventsOf(run)).toEqual([]);
   });
 
-  it("succeeds when the reply of its last step that waits ends, and records the step's result and the run's finish", () => {
+  it("succeeds when the reply of its last step that waits ends", () => {
     const run = launched("goes-on", "waits");
     run.advance({ fromSeq: 0, nextSessionId: "session-1", at: HANDED });
     run.saved();
@@ -220,10 +196,6 @@ describe("FlowRunAggregate", () => {
       status: "success",
       endedAt: ENDED,
     });
-    expect(eventsOf(run)).toEqual([
-      { seq: 1, type: "step-result", payload: { status: "success" } },
-      { seq: null, type: "finish", payload: { status: "success" } },
-    ]);
   });
 
   it("succeeds on a last step that goes on only once its reply ends with the marker", () => {
@@ -247,25 +219,16 @@ describe("FlowRunAggregate", () => {
     run.saved();
     expect(run.replyEnded({ seq: 1, marker: false, at: ENDED })).toBe(false);
     expect(run.status).toBe("success");
-    expect(eventsOf(run)).toEqual([]);
   });
 
-  it("takes back a hand-over whose session could not start: drops the step and its start, and the step before waits again", () => {
+  it("takes back a hand-over whose session could not start: drops the step, and the step before waits again", () => {
     const run = launched("goes-on", "waits");
     run.advance({ fromSeq: 0, nextSessionId: "session-1", at: HANDED });
     run.saved();
 
     expect(run.takeBack(1, ENDED)).toBe(true);
 
-    expect(run.takenBack).toEqual([
-      {
-        seq: 1,
-        events: [
-          { type: "step-start", seq: 1 },
-          { type: "step-result", seq: 0 },
-        ],
-      },
-    ]);
+    expect(run.takenBack).toEqual([1]);
     expect(run.status).toBe("waiting");
     expect(stepsOf(run)).toEqual([
       {
@@ -297,19 +260,18 @@ describe("FlowRunAggregate", () => {
     ).toThrow("a flow run starts no step its flow does not have");
   });
 
-  it("drops a pending start it takes back before it was saved, and never takes back its first step", () => {
+  it("never takes back its first step, nor a step it does not have", () => {
     const run = launched("goes-on", "waits");
     run.saved();
     run.advance({ fromSeq: 0, nextSessionId: "session-1", at: HANDED });
 
     run.takeBack(1, ENDED);
 
-    expect(eventsOf(run)).toEqual([]);
     expect(run.takeBack(0, ENDED)).toBe(false);
     expect(run.takeBack(5, ENDED)).toBe(false);
   });
 
-  it("runs again when work starts on its current step after its reply ended, and records no event", () => {
+  it("runs again when work starts on its current step after its reply ended", () => {
     const run = launched("goes-on", "waits");
     run.replyEnded({ seq: 0, marker: false, at: HANDED });
     run.saved();
@@ -318,7 +280,6 @@ describe("FlowRunAggregate", () => {
 
     expect(run.status).toBe("running");
     expect(stepsOf(run)[0]).toMatchObject({ status: "running", endedAt: null });
-    expect(eventsOf(run)).toEqual([]);
     expect(run.workStarted({ seq: 0, at: ENDED })).toBe(false);
   });
 
@@ -346,7 +307,6 @@ describe("FlowRunAggregate", () => {
       "success",
       "interrupted",
     ]);
-    expect(eventsOf(run)).toEqual([]);
     expect(run.interrupt(ENDED)).toBe(false);
     const waiting = launched("goes-on", "waits");
     waiting.replyEnded({ seq: 0, marker: false, at: HANDED });
@@ -382,11 +342,6 @@ describe("FlowRunAggregate", () => {
 
     expect(step?.sessionId).toBeNull();
     expect(run.status).toBe("running");
-    expect(eventsOf(run).at(-1)).toEqual({
-      seq: 1,
-      type: "step-start",
-      payload: { stepId: "check", round: 0, sessionId: null },
-    });
   });
 
   it("goes on to the next step when its script ends well", () => {
@@ -406,14 +361,6 @@ describe("FlowRunAggregate", () => {
       "success",
       "running",
     ]);
-    expect(eventsOf(run)).toEqual([
-      { seq: 1, type: "step-result", payload: { status: "success" } },
-      {
-        seq: 2,
-        type: "step-start",
-        payload: { stepId: "step-1", round: 0, sessionId: "session-2" },
-      },
-    ]);
   });
 
   it("ends the run well when its last step is a script that ends well", () => {
@@ -432,7 +379,7 @@ describe("FlowRunAggregate", () => {
     expect(run.endedAt).toEqual(ENDED);
   });
 
-  it("stops the run when its script fails, with the step's result and no finish", () => {
+  it("stops the run when its script fails, without finishing it", () => {
     const run = onScript("waits");
 
     const ended = run.scriptEnded({
@@ -451,9 +398,6 @@ describe("FlowRunAggregate", () => {
       status: "failed",
       endedAt: ENDED,
     });
-    expect(eventsOf(run)).toEqual([
-      { seq: 1, type: "step-result", payload: { status: "failed" } },
-    ]);
   });
 
   it("ignores the end of a script that is not the running step", () => {

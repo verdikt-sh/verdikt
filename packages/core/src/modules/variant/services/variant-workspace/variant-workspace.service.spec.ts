@@ -563,7 +563,7 @@ describe("VariantWorkspaceService", () => {
       {
         taskId: other,
         repoId: bed.repoId,
-        repoRoot: FLOW_BED_ROOT,
+        folder: FLOW_BED_ROOT,
         branch: "main",
       },
       () => Promise.resolve(),

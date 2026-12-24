@@ -12,7 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog";
-import { useConfirm } from "~/hooks/use-confirm";
+import { useConfirmDialog } from "~/hooks/use-confirm";
 import { formatCount } from "~/lib/format";
 import { LANES_LOST } from "~/lib/lanes";
 
@@ -22,6 +22,7 @@ type ArchiveConfirmDialogProps = {
   task: Task;
   documents: number | null;
   uncommitted: Uncommitted | undefined;
+  teardown: boolean;
   unfinished: UnfinishedFlows | null;
   onClose: () => void;
   onConfirm: () => void;
@@ -49,18 +50,20 @@ function stopOf(unfinished: UnfinishedFlows | null): string | null {
   return lanes ? `${stop} ${LANES_LOST}` : stop;
 }
 
-function lossOf(uncommitted: Uncommitted | undefined): string | null {
+function keptOf(uncommitted: Uncommitted | undefined): string | null {
   if (uncommitted === undefined || uncommitted.kind === "none") {
     return null;
   }
   if (uncommitted.kind === "unknown") {
-    return "Uncommitted files could not be listed: anything uncommitted will be lost.";
+    return "Uncommitted files are kept, and come back if you restore the task.";
   }
   const { total } = uncommitted;
   if (total === 0) {
     return null;
   }
-  return `${formatCount(total)} uncommitted ${total === 1 ? "file" : "files"} will be lost.`;
+  return total === 1
+    ? "1 uncommitted file is kept, and comes back if you restore the task."
+    : `${formatCount(total)} uncommitted files are kept, and come back if you restore the task.`;
 }
 
 function StopWarning({
@@ -100,19 +103,26 @@ function TaskDescription({
   task,
   documents,
   uncommitted,
+  teardown,
   unfinished,
 }: Pick<
   ArchiveConfirmDialogProps,
-  "task" | "documents" | "uncommitted" | "unfinished"
+  "task" | "documents" | "uncommitted" | "teardown" | "unfinished"
 >) {
   if (task.worktree.kind === "checkout") {
     return <CheckoutDescription task={task} unfinished={unfinished} />;
   }
-  const loss = lossOf(uncommitted);
+  const kept = keptOf(uncommitted);
   return (
     <>
-      Runs <span className="font-mono text-code-line">teardown</span>, keeps a
-      copy of its {documentsOf(documents)} and deletes the worktree.
+      {teardown ? (
+        <>
+          Runs <span className="font-mono text-code-line">teardown</span>, keeps
+        </>
+      ) : (
+        "Keeps"
+      )}{" "}
+      a copy of its {documentsOf(documents)} and deletes the worktree.
       {task.branch !== null && (
         <>
           {" "}
@@ -124,12 +134,7 @@ function TaskDescription({
         </>
       )}
       <StopWarning unfinished={unfinished} />
-      {loss !== null && (
-        <>
-          {" "}
-          <span className="text-destructive">{loss}</span>
-        </>
-      )}
+      {kept !== null && ` ${kept}`}
     </>
   );
 }
@@ -138,6 +143,7 @@ export function ArchiveConfirmDialog({
   task,
   documents,
   uncommitted,
+  teardown,
   unfinished,
   onClose,
   onConfirm,
@@ -148,7 +154,7 @@ export function ArchiveConfirmDialog({
       ? document.activeElement
       : null,
   );
-  useConfirm(onConfirm, true);
+  useConfirmDialog(onConfirm, true);
 
   return (
     <Dialog
@@ -175,6 +181,7 @@ export function ArchiveConfirmDialog({
               task={task}
               documents={documents}
               uncommitted={uncommitted}
+              teardown={teardown}
               unfinished={unfinished}
             />
           </DialogDescription>

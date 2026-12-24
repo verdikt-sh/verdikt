@@ -7,6 +7,7 @@ import {
   toRunAgainView,
   toRunFlowAgainCommand,
   toResumeRunCommand,
+  toContinueStepCommand,
   toSkipStepCommand,
   toStopRunCommand,
   toLeaveLaneOutCommand,
@@ -15,12 +16,12 @@ import {
   toRejectStepCommand,
   toCreateFlowFileCommand,
   toDiscardLocalCommand,
-  toDiscardNewFlowCommand,
+  toDeleteFlowCommand,
+  toFlowDeletionRead,
+  toGetFlowDeletionQuery,
   toFlowFileCreated,
-  toGetNewFlowQuery,
   toFlowChangesRead,
   toGetFlowChangesQuery,
-  toNewFlowRead,
   toFlowDetailRead,
   toLocalDiscarded,
   toFlowGroups,
@@ -31,8 +32,6 @@ import {
   toFlowRunStepRead,
   toFlowSuggested,
   toSuggestFlowInputCommand,
-  toSuggestTrusted,
-  toTrustSuggestScriptCommand,
   toFlowTrusted,
   toGetFlowQuery,
   toGetFlowRunQuery,
@@ -50,6 +49,9 @@ import {
   toRerunStepCommand,
   toOpenFlowCommand,
   toPrepareFlowQuery,
+  toPrepareStepTestQuery,
+  toStepTestPreparedRead,
+  toTrustStepTestCommand,
   toPrepareRunAgainQuery,
   toPrepareStepQuery,
   toStartCheck,
@@ -110,6 +112,9 @@ export const flowRouter = {
   rejectStep: os.flow.rejectStep.handler(async ({ context, input }) =>
     toStepHandled(await context.commandBus.execute(toRejectStepCommand(input))),
   ),
+  continueStep: os.flow.continueStep.handler(async ({ context, input }) =>
+    toStepRerun(await context.commandBus.execute(toContinueStepCommand(input))),
+  ),
   skipStep: os.flow.skipStep.handler(async ({ context, input }) =>
     toStepRerun(await context.commandBus.execute(toSkipStepCommand(input))),
   ),
@@ -141,6 +146,16 @@ export const flowRouter = {
   ),
   trustStep: os.flow.trustStep.handler(async ({ context, input }) =>
     toFlowTrusted(await context.commandBus.execute(toTrustStepCommand(input))),
+  ),
+  prepareStepTest: os.flow.prepareStepTest.handler(async ({ context, input }) =>
+    toStepTestPreparedRead(
+      await context.queryBus.execute(toPrepareStepTestQuery(input)),
+    ),
+  ),
+  trustStepTest: os.flow.trustStepTest.handler(async ({ context, input }) =>
+    toFlowTrusted(
+      await context.commandBus.execute(toTrustStepTestCommand(input)),
+    ),
   ),
   stopRun: os.flow.stopRun.handler(async ({ context, input }) =>
     toStepHandled(await context.commandBus.execute(toStopRunCommand(input))),
@@ -178,17 +193,19 @@ export const flowRouter = {
       await context.commandBus.execute(toCreateFlowFileCommand(input)),
     ),
   ),
-  newFlow: os.flow.newFlow.handler(async ({ context, input }) =>
-    toNewFlowRead(await context.queryBus.execute(toGetNewFlowQuery(input))),
-  ),
   changes: os.flow.changes.handler(async ({ context, input }) =>
     toFlowChangesRead(
       await context.queryBus.execute(toGetFlowChangesQuery(input)),
     ),
   ),
-  discardNew: os.flow.discardNew.handler(async ({ context, input }) =>
+  deletion: os.flow.deletion.handler(async ({ context, input }) =>
+    toFlowDeletionRead(
+      await context.queryBus.execute(toGetFlowDeletionQuery(input)),
+    ),
+  ),
+  delete: os.flow.delete.handler(async ({ context, input }) =>
     toLocalDiscarded(
-      await context.commandBus.execute(toDiscardNewFlowCommand(input)),
+      await context.commandBus.execute(toDeleteFlowCommand(input)),
     ),
   ),
   trust: os.flow.trust.handler(async ({ context, input }) =>
@@ -199,11 +216,6 @@ export const flowRouter = {
   suggest: os.flow.suggest.handler(async ({ context, input }) =>
     toFlowSuggested(
       await context.commandBus.execute(toSuggestFlowInputCommand(input)),
-    ),
-  ),
-  trustSuggest: os.flow.trustSuggest.handler(async ({ context, input }) =>
-    toSuggestTrusted(
-      await context.commandBus.execute(toTrustSuggestScriptCommand(input)),
     ),
   ),
 };

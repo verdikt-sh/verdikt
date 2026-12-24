@@ -15,10 +15,11 @@ import { useSessionStatus } from "~/hooks/use-session-statuses";
 import { formatAge } from "~/lib/age";
 import { formatCount, type Noun, pluralOf } from "~/lib/format";
 import { MESSAGES } from "~/lib/messages";
-import { newSessionLabel, startsStandalone } from "~/lib/new-session-label";
+import { newSessionLabel } from "~/lib/new-session-label";
 import { endedNoteOf, type PickedUpEnding } from "~/lib/picked-up-task";
 import { formatSessions, standaloneSessions } from "~/lib/run-sessions";
 import { askWake } from "~/lib/session-wake";
+import { askTerminalOf } from "~/lib/terminal-focus";
 
 type SessionListProps = {
   taskId: string;
@@ -29,6 +30,8 @@ type SessionListProps = {
   runs: readonly TaskRun[];
   shown: TaskRun | null;
   now: Date;
+  standalone: boolean;
+  note: string | null;
 };
 
 const IS: Noun = { one: "is", other: "are" };
@@ -48,6 +51,8 @@ export function SessionList({
   runs,
   shown,
   now,
+  standalone,
+  note,
 }: SessionListProps) {
   const sessions = standaloneSessions(all, runs);
   const inFlow = all.length - sessions.length;
@@ -84,9 +89,10 @@ export function SessionList({
           <>
             <NewSessionButton
               taskId={taskId}
-              label={newSessionLabel(startsStandalone(runs))}
+              label={newSessionLabel(standalone)}
               disabledReason={newSessionDisabledReason}
             />
+            {note !== null && <p className="mt-2 text-note-muted">{note}</p>}
             {taskOff && (
               <p className="mt-2 text-note-muted">
                 {MESSAGES["SESSIONS.TASK_OFF"].text}
@@ -119,6 +125,7 @@ function SessionLine({
       params={{ taskId, sessionId: session.id }}
       data-off={off || undefined}
       onClick={() => {
+        askTerminalOf(session.id);
         askWake(session.id);
       }}
       className="group/session flex h-10 items-center gap-2.5 px-3 text-item hover:bg-accent/50"

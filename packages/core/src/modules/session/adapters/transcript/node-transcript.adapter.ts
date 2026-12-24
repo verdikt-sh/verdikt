@@ -1,5 +1,6 @@
-import { fileLinesFrom } from "@repo/core/libs/fs/file-lines";
+import { fileLinesFrom, lastFileLines } from "@repo/core/libs/fs/file-lines";
 import type {
+  TranscriptEnd,
   TranscriptLine,
   TranscriptPort,
   TranscriptRead,
@@ -12,5 +13,12 @@ export class NodeTranscriptAdapter implements TranscriptPort {
     maxLines,
   }: TranscriptRead): Promise<readonly TranscriptLine[]> {
     return fileLinesFrom(file, { offset, maxLines });
+  }
+
+  public lastLines({
+    file,
+    maxBytes,
+  }: TranscriptEnd): Promise<readonly string[]> {
+    return lastFileLines(file, { maxBytes });
   }
 }

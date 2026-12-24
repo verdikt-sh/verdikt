@@ -115,6 +115,10 @@ export function runRowHolding(
   return run === undefined ? null : runRowKey(run.taskId, run.runId);
 }
 
+export function runAt(runs: readonly TaskRun[], key: string): TaskRun | null {
+  return runs.find((run) => runRowKey(run.taskId, run.runId) === key) ?? null;
+}
+
 export function stepRowHolding(
   runs: readonly TaskRun[],
   key: string | null,

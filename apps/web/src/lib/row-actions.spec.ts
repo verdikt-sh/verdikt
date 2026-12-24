@@ -357,7 +357,7 @@ describe("a picked-up task", () => {
   });
   const PUT_DOWN = {
     id: "put-down",
-    label: "Put down",
+    label: "Remove from sidebar",
     shortcut: null,
     disabled: false,
     detail: null,
@@ -371,7 +371,7 @@ describe("a picked-up task", () => {
     detail: null,
   };
 
-  it("offers Turn off then Put down on its sidebar row, as a task of mine that is on", () => {
+  it("offers Turn off then Remove from sidebar on its sidebar row, as a task of mine that is on", () => {
     expect(
       rowActions(
         { kind: "task", task: pickedUp },
@@ -409,7 +409,7 @@ describe("a picked-up task", () => {
     }
   });
 
-  it("keeps the command menu's actions, Mark as unread for its session on screen, and adds Put down", () => {
+  it("keeps the command menu's actions, Mark as unread for its session on screen, and adds Remove from sidebar", () => {
     const actions = rowActions(
       { kind: "task", task: pickedUp },
       { ...PALETTE, shownSessionId: SESSION_ID },
@@ -419,7 +419,7 @@ describe("a picked-up task", () => {
       "Open in Finder",
       "Mark as unread",
       "Copy branch name",
-      "Put down",
+      "Remove from sidebar",
     ]);
     expect(markUnreadOf(actions)).toMatchObject({
       disabled: false,

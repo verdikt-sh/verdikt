@@ -3,18 +3,15 @@ import {
   type VersionedJson,
   versionedJson,
 } from "@repo/core/libs/json/versioned-json";
-import type {
-  FlowEventPayload,
-  FlowEventVO,
-} from "@repo/core/modules/flow/domain/flow-run/flow-event/flow-event.vo";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
+import type {
+  AttemptExit,
+  EarlierAttempt,
+} from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.types";
 import {
-  FLOW_LEVELS,
-  type FlowRef,
   type FlowSnapshot,
   type FlowSource,
-  RUN_STATUSES,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
   type FlowReferenceDomainService,
@@ -38,15 +35,16 @@ import {
   workflowRunOf,
 } from "@repo/core/modules/flow/mappers/flow-run-step.mapper";
 import { flowSnapshotJson } from "@repo/core/modules/flow/mappers/flow-snapshot.mapper";
-import type { FlowEventTable } from "@repo/db/sqlite/tables/flow-event.table";
 import type { FlowRunStepTable } from "@repo/db/sqlite/tables/flow-run-step.table";
 import type { FlowRunTable } from "@repo/db/sqlite/tables/flow-run.table";
-import type { Insertable, Selectable } from "kysely";
+import type { FlowStepAttemptTable } from "@repo/db/sqlite/tables/flow-step-attempt.table";
+import type { Selectable } from "kysely";
 import { z } from "zod";
 
 export interface StoredFlowRun {
   run: Selectable<FlowRunTable>;
   steps: readonly Selectable<FlowRunStepTable>[];
+  attempts: readonly Selectable<FlowStepAttemptTable>[];
 }
 
 export interface HiddenFlowRun {
@@ -55,13 +53,12 @@ export interface HiddenFlowRun {
   originals: Record<string, string>;
 }
 
-const FLOW_REF_JSON = versionedJson<FlowRef>(
-  z.object({
-    level: z.enum(FLOW_LEVELS),
-    repoPath: z.string().nullable(),
-    name: z.string(),
-  }),
-);
+function exitOf({
+  exit_code: code,
+  signal,
+}: Pick<FlowStepAttemptTable, "exit_code" | "signal">): AttemptExit | null {
+  return code === null && signal === null ? null : { code, signal };
+}
 
 const FLOW_SOURCE_JSON = versionedJson<FlowSource>(
   z.discriminatedUnion("kind", [
@@ -71,17 +68,6 @@ const FLOW_SOURCE_JSON = versionedJson<FlowSource>(
       commit: z.string(),
     }),
     z.object({ kind: z.literal("working-tree") }),
-  ]),
-);
-
-const FLOW_EVENT_PAYLOAD_JSON = versionedJson<FlowEventPayload>(
-  z.union([
-    z.object({
-      stepId: z.string(),
-      round: z.number().int(),
-      sessionId: z.string().nullable(),
-    }),
-    z.object({ status: z.enum(RUN_STATUSES) }),
   ]),
 );
 
@@ -213,6 +199,7 @@ export class FlowRunMapper implements PersistenceMapper<
               : KEPT_RESULTS_JSON.stringify(keptHidden),
         },
         steps,
+        attempts: real.attempts,
       },
       secrets,
       originals,
@@ -223,7 +210,7 @@ export class FlowRunMapper implements PersistenceMapper<
     stored: StoredFlowRun,
     originals: Readonly<Record<string, string>> = {},
   ): FlowRunAggregate {
-    const { run, steps } = stored;
+    const { run, steps, attempts } = stored;
     const { flow_source: flowSource, kept_results: keptResults } = run;
     const snapshot = columnOf({
       runId: run.id,
@@ -247,11 +234,11 @@ export class FlowRunMapper implements PersistenceMapper<
           run.parent_run_id === null || run.parent_seq === null
             ? null
             : { runId: run.parent_run_id, seq: run.parent_seq },
-        ref: columnOf({
-          runId: run.id,
-          column: "flow_run.flow_ref",
-          read: () => FLOW_REF_JSON.parse(run.flow_ref),
-        }),
+        ref: {
+          level: run.flow_level,
+          repoPath: run.flow_repo_path,
+          name: run.flow_name,
+        },
         source:
           flowSource === null
             ? null
@@ -275,7 +262,12 @@ export class FlowRunMapper implements PersistenceMapper<
         status: run.status,
         steps: steps
           .toSorted((a, b) => a.seq - b.seq)
-          .map((step) => this.stepOf(step, originals)),
+          .map((step) =>
+            this.stepOf(step, {
+              originals,
+              attempts: attempts.filter(({ seq }) => seq === step.seq),
+            }),
+          ),
         kept:
           kept === null
             ? null
@@ -300,7 +292,7 @@ export class FlowRunMapper implements PersistenceMapper<
         pausedAt: run.paused_at,
         version: run.version,
       },
-      createdAt: run.created_at,
+      createdAt: run.started_at,
       updatedAt: run.updated_at,
     });
   }
@@ -312,8 +304,9 @@ export class FlowRunMapper implements PersistenceMapper<
         task_id: run.taskId,
         parent_run_id: run.parent()?.runId ?? null,
         parent_seq: run.parent()?.seq ?? null,
-        flow_name: run.snapshot.name,
-        flow_ref: FLOW_REF_JSON.stringify(run.ref),
+        flow_name: run.ref.name,
+        flow_level: run.ref.level,
+        flow_repo_path: run.ref.repoPath,
         flow_source:
           run.source === null ? null : FLOW_SOURCE_JSON.stringify(run.source),
         flow_snapshot: this.#snapshotJson.stringify(run.snapshot),
@@ -324,7 +317,6 @@ export class FlowRunMapper implements PersistenceMapper<
         kept_results:
           run.kept === null ? null : KEPT_RESULTS_JSON.stringify(run.kept),
         run_key: run.key,
-        created_at: run.createdAt,
         updated_at: run.updatedAt,
         version: run.version + 1,
       },
@@ -356,10 +348,13 @@ export class FlowRunMapper implements PersistenceMapper<
             ? null
             : RECORDED_ANSWER_JSON.stringify(step.answer),
         status: step.status,
-        started_at: step.startedAt,
-        rerun_at: step.rerunAt,
+        started_at: step.lastStartedAt,
+        attempt: step.attempt,
+        exit_code: step.exit?.code ?? null,
+        signal: step.exit?.signal ?? null,
         ended_at: step.endedAt,
         skipped_at: step.skippedAt,
+        skipped_to: step.skippedTo,
         notify_failed_at: step.notifyFailedAt,
         budget_reached_at: step.budgetReachedAt,
         failure: step.failure,
@@ -369,31 +364,44 @@ export class FlowRunMapper implements PersistenceMapper<
         workflow_run_id: step.workflowRun?.runId ?? null,
         workflow_session_id: step.workflowRun?.sessionId ?? null,
       })),
+      attempts: run.steps.flatMap((step) =>
+        step.earlier.map((earlier) => ({
+          run_id: run.id,
+          seq: step.seq,
+          attempt: earlier.attempt,
+          session_id: earlier.sessionId,
+          status: earlier.status,
+          failure: earlier.failure,
+          exit_code: earlier.exit?.code ?? null,
+          signal: earlier.exit?.signal ?? null,
+          started_at: earlier.startedAt,
+          ended_at: earlier.endedAt,
+        })),
+      ),
     };
   }
 
-  public eventRowsOf(run: FlowRunAggregate): Insertable<FlowEventTable>[] {
-    return run.pendingEvents.map((event) => this.eventRowOf(run.id, event));
-  }
-
-  private eventRowOf(
-    runId: string,
-    event: FlowEventVO,
-  ): Insertable<FlowEventTable> {
-    const { type, payload } = event.content;
+  private earlierOf(row: Selectable<FlowStepAttemptTable>): EarlierAttempt {
     return {
-      id: event.id,
-      run_id: runId,
-      seq: event.seq,
-      type,
-      payload_json: FLOW_EVENT_PAYLOAD_JSON.stringify(payload),
-      created_at: event.at,
+      attempt: row.attempt,
+      sessionId: row.session_id,
+      status: row.status,
+      failure: row.failure,
+      exit: exitOf(row),
+      startedAt: row.started_at,
+      endedAt: row.ended_at,
     };
   }
 
   private stepOf(
     row: Selectable<FlowRunStepTable>,
-    originals: Readonly<Record<string, string>>,
+    {
+      originals,
+      attempts,
+    }: {
+      originals: Readonly<Record<string, string>>;
+      attempts: StoredFlowRun["attempts"];
+    },
   ): StepRunEntity {
     const {
       output_json: outputJson,
@@ -401,6 +409,7 @@ export class FlowRunMapper implements PersistenceMapper<
       answer_json: answerJson,
       merge_json: mergeJson,
     } = row;
+    const earlier = attempts.toSorted((a, b) => a.attempt - b.attempt);
     const input =
       inputJson === null
         ? { items: null, item: null, args: null, keptFrom: null }
@@ -467,12 +476,15 @@ export class FlowRunMapper implements PersistenceMapper<
                 read: () => MERGE_JSON.parse(mergeJson),
               }),
         workflowRun: workflowRunOf(row),
+        attempt: row.attempt,
+        earlier: earlier.map((attempt) => this.earlierOf(attempt)),
+        exit: exitOf(row),
         startedAt: row.started_at,
-        rerunAt: row.rerun_at ?? null,
         endedAt: row.ended_at,
         skippedAt: row.skipped_at ?? null,
+        skippedTo: row.skipped_to ?? null,
       },
-      createdAt: row.started_at,
+      createdAt: earlier.at(0)?.started_at ?? row.started_at,
       updatedAt: row.ended_at ?? row.started_at,
     });
   }

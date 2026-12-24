@@ -5,7 +5,7 @@ import { isPickedUp } from "~/lib/picked-up-task";
 export const SIDEBAR_SECTIONS = [
   { key: "label:pinned", text: "Pinned" },
   { key: "label:tasks", text: "Tasks" },
-  { key: "label:picked-up", text: "Picked up" },
+  { key: "label:picked-up", text: "Teammates' tasks" },
 ] as const;
 
 export type SidebarSectionKey = (typeof SIDEBAR_SECTIONS)[number]["key"];

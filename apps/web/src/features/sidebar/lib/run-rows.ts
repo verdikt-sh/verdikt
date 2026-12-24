@@ -4,13 +4,10 @@ import type {
   Task,
   TaskRun,
   TaskRunStep,
-  WorkflowPhase,
 } from "@repo/sdk";
 
 import {
   heldRowKey,
-  type PhaseRowKey,
-  phaseRowKey,
   rowKeysOf,
   type RunRowKey,
   runRowKey,
@@ -23,6 +20,7 @@ import {
   variantsRowKey,
 } from "~/features/sidebar/lib/row-keys";
 import {
+  atLoopLimit,
   attentionOf,
   groupAttention,
   NO_ATTENTION,
@@ -32,8 +30,12 @@ import {
 import type { TreeRow, VariantOpen } from "~/features/sidebar/lib/tree-rows";
 import { type AgentLabel, agentLabel } from "~/lib/agent";
 import { agentLabelOf } from "~/lib/agent-label";
-import { flowStepLabel, MERGE_ALL_PARTS } from "~/lib/flow-entries";
 import { STEP } from "~/lib/flow-node";
+import {
+  flowStepLabel,
+  MERGE_ALL_PARTS,
+  workflowStepName,
+} from "~/lib/flow-step";
 import { formatCounted } from "~/lib/format";
 import { LANE_OUTCOMES } from "~/lib/lanes";
 import { runNumberLabel } from "~/lib/run-again";
@@ -54,27 +56,12 @@ export type RunsShown = {
   open: string | null;
 };
 
-export type PhaseRow = {
-  kind: "phase";
-  key: PhaseRowKey;
-  parent: SessionRowKey;
-  level: 4;
-  taskId: string;
-  sessionId: string;
-  taskOff: boolean;
-  phase: WorkflowPhase;
-  setSize: number;
-  posInSet: number;
-};
-
-type PhasesOf = (step: {
-  runId: string;
-  seq: number;
-}) => readonly WorkflowPhase[];
-
 type RunLine = { step: TaskRunStep; label: string | null; kept: boolean };
 
-type RowRun = Pick<TaskRun, "runId" | "taskId" | "agent" | "keptFrom"> & {
+type RowRun = Pick<
+  TaskRun,
+  "runId" | "taskId" | "agent" | "keptFrom" | "stop"
+> & {
   steps: readonly TaskRunStep[];
   on: boolean;
   sessions: readonly Task["sessions"][number][];
@@ -331,7 +318,7 @@ function stepRowsOf(
         label: stepLabel(
           step.workflow === null
             ? session.title
-            : `${step.stepId} · workflow ${step.workflow}`,
+            : workflowStepName(step.workflow),
           step,
         ),
         agent: agentShown(run, step),
@@ -364,7 +351,7 @@ function stepRowsOf(
         label ?? (sub === null ? title : flowStepLabel(title, sub.flowName)),
       agent: label === null ? agentShown(run, step) : null,
       runId: run.runId,
-      step,
+      step: atLoopLimit(step, run) ? { ...step, status: "waiting" } : step,
       kept,
       expanded: open,
       attention:
@@ -420,8 +407,8 @@ function subRunOf(run: RowRun, sub: SubFlowRun): RowRun {
     taskId: run.taskId,
     agent: run.agent,
     keptFrom: null,
-    steps: sub.steps.map((subStep) => ({ ...subStep, sub: null })),
     ...scopeIn(run, sub),
+    steps: sub.steps.map((subStep) => ({ ...subStep, sub: null })),
   };
 }
 
@@ -458,42 +445,4 @@ function workflowOpen(
       shown.open !== key &&
       heldRowKey(shown.open) === key)
   );
-}
-
-export function phasesShown(rows: readonly TreeRow[]): WorkflowStepShown[] {
-  return rows.flatMap((row) =>
-    row.kind === "session" && row.expanded === true && row.workflow !== null
-      ? [row.workflow]
-      : [],
-  );
-}
-
-export function withPhaseRows(
-  rows: readonly TreeRow[],
-  phasesOf: PhasesOf,
-): TreeRow[] {
-  return rows.flatMap((row): TreeRow[] => {
-    if (row.kind !== "session" || row.expanded !== true) return [row];
-    if (row.workflow === null) return [row];
-    const phases = phasesOf(row.workflow);
-    return [
-      row,
-      ...phases.map((phase, index): PhaseRow => ({
-        kind: "phase",
-        key: phaseRowKey({
-          taskId: row.taskId,
-          sessionId: row.session.id,
-          index: phase.index,
-        }),
-        parent: row.key,
-        level: 4,
-        taskId: row.taskId,
-        sessionId: row.session.id,
-        taskOff: row.taskOff,
-        phase,
-        setSize: phases.length,
-        posInSet: index + 1,
-      })),
-    ];
-  });
 }

@@ -28,27 +28,37 @@ export function RunFrom({ flow, from, onChange }: RunFromProps) {
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-note-muted">Run from</span>
-        <SegmentedControl size="label" aria-label="Run from">
+        <SegmentedControl
+          size="label"
+          aria-label="Run from"
+          className="max-w-full flex-wrap"
+        >
           <SegmentedControlItem
             type="button"
             size="label"
+            className="max-w-full whitespace-nowrap"
             aria-current={from === "base" ? "page" : undefined}
             onClick={() => {
               onChange("base");
             }}
           >
-            <span className="font-mono">{shortSourceOf(flow.source)}</span>
+            <span className="truncate font-mono">
+              {shortSourceOf(flow.source)}
+            </span>
           </SegmentedControlItem>
           <SegmentedControlItem
             type="button"
             size="label"
+            className="max-w-full whitespace-nowrap"
             aria-current={from === "local" ? "page" : undefined}
             onClick={() => {
               onChange("local");
             }}
           >
-            <span className="font-mono">{localSourceOf(flow.local)}</span> ·{" "}
-            {filesDiffer(flow.local.files)}
+            <span className="truncate">
+              <span className="font-mono">{localSourceOf(flow.local)}</span> ·{" "}
+              {filesDiffer(flow.local.files)}
+            </span>
           </SegmentedControlItem>
         </SegmentedControl>
         <Link

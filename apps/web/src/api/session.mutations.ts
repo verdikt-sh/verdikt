@@ -7,7 +7,6 @@ import type {
   SessionState,
   TaskList,
 } from "@repo/sdk";
-import { taskTitleOf } from "@repo/sdk/task-title";
 import {
   type QueryClient,
   useIsMutating,
@@ -26,10 +25,13 @@ import {
 } from "~/lib/host-queries";
 import { optimisticMutation } from "~/lib/optimistic-mutation";
 import {
+  creatingSession,
+  everyTask,
   relightingTask,
   relit,
   unrelit,
   withoutArchivedSession,
+  withEveryTask,
   withoutSession,
   withSessionBack,
   withSessionUnder,
@@ -52,28 +54,26 @@ function withSessionState(
     to: SessionState;
   },
 ): TaskList {
-  return {
-    tasks: list.tasks.map((task) =>
-      task.id === change.taskId
-        ? {
-            ...task,
-            sessions: task.sessions.map((session) =>
-              session.id === change.sessionId &&
-              (change.from === null || session.state === change.from)
-                ? { ...session, state: change.to }
-                : session,
-            ),
-          }
-        : task,
-    ),
-  };
+  return withEveryTask(list, (task) =>
+    task.id === change.taskId
+      ? {
+          ...task,
+          sessions: task.sessions.map((session) =>
+            session.id === change.sessionId &&
+            (change.from === null || session.state === change.from)
+              ? { ...session, state: change.to }
+              : session,
+          ),
+        }
+      : task,
+  );
 }
 
 function sessionOf(
   list: TaskList,
   { taskId, sessionId }: SessionTurn,
 ): Session | undefined {
-  return list.tasks
+  return everyTask(list)
     .find((one) => one.id === taskId)
     ?.sessions.find((one) => one.id === sessionId);
 }
@@ -151,26 +151,12 @@ export function useTurnSession() {
   });
 }
 
-function creatingSession({ id, prompt }: CreateSessionInput): Session {
-  return {
-    id,
-    title: taskTitleOf(prompt),
-    status: "idle",
-    markedUnread: false,
-    state: "on",
-    lastActiveAt: new Date().toISOString(),
-    conversationMissing: false,
-  };
-}
-
 function created(list: TaskList, input: CreateSessionInput): TaskList {
-  const withSession = {
-    tasks: list.tasks.map((task) =>
-      task.id === input.taskId
-        ? { ...task, sessions: [creatingSession(input), ...task.sessions] }
-        : task,
-    ),
-  };
+  const withSession = withEveryTask(list, (task) =>
+    task.id === input.taskId
+      ? { ...task, sessions: [creatingSession(input), ...task.sessions] }
+      : task,
+  );
   return relit(withSession, input.taskId);
 }
 
@@ -272,21 +258,29 @@ export function useSessionTurning(): boolean {
   return useIsMutating({ mutationKey: orpc.session.turn.mutationKey() }) > 0;
 }
 
-function createsSession(variables: unknown, sessionId: string): boolean {
-  return (
-    typeof variables === "object" &&
+function idOf(value: unknown): unknown {
+  return typeof value === "object" && value !== null && "id" in value
+    ? value.id
+    : null;
+}
+
+function firstSessionOf(variables: unknown): unknown {
+  return typeof variables === "object" &&
     variables !== null &&
-    "id" in variables &&
-    variables.id === sessionId
-  );
+    "session" in variables
+    ? variables.session
+    : null;
 }
 
 export function useSessionCreating(sessionId: string): boolean {
-  return (
-    useIsMutating({
-      mutationKey: orpc.session.create.mutationKey(),
-      predicate: (mutation) =>
-        createsSession(mutation.state.variables, sessionId),
-    }) > 0
-  );
+  const added = useIsMutating({
+    mutationKey: orpc.session.create.mutationKey(),
+    predicate: ({ state }) => idOf(state.variables) === sessionId,
+  });
+  const started = useIsMutating({
+    mutationKey: orpc.team.pickUp.mutationKey(),
+    predicate: ({ state }) =>
+      idOf(firstSessionOf(state.variables)) === sessionId,
+  });
+  return added + started > 0;
 }

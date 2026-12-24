@@ -18,7 +18,6 @@ describe("BoardViewDomainService", () => {
             memberId: "grace",
             title: "Their task",
             documents: 2,
-            openComments: 1,
             changedAt: new Date(EDITED),
             activity: null,
           },
@@ -34,7 +33,6 @@ describe("BoardViewDomainService", () => {
           memberId: "grace",
           title: "Their task",
           documents: 2,
-          openComments: 1,
           changedAt: EDITED,
           activity: null,
         },
@@ -58,6 +56,7 @@ describe("BoardViewDomainService", () => {
           archivedAt: new Date(ARCHIVED),
         },
         member: { id: "grace", name: "Grace" },
+        activity: null,
         documents: [
           {
             id: "plan",
@@ -106,6 +105,7 @@ describe("BoardViewDomainService", () => {
           archivedAt: null,
         },
         member: { id: "grace", name: "Grace" },
+        activity: null,
         documents: [pdf],
         next: 1,
       })?.documents,

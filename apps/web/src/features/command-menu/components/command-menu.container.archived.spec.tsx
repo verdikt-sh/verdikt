@@ -70,7 +70,10 @@ vi.mock("~/lib/host", async (importOriginal) => {
       },
       repo: { list: () => new Promise(() => undefined) },
       claudeCode: { find: () => new Promise(() => undefined) },
-      team: { putDown: () => new Promise(() => undefined) },
+      team: {
+        pickUp: () => new Promise(() => undefined),
+        putDown: () => new Promise(() => undefined),
+      },
       flow: {
         list: () => new Promise(() => undefined),
         taskRuns: () => new Promise(() => undefined),
@@ -88,8 +91,10 @@ const ARCHIVED: ArchivedList = {
       id: "0190a4c0-0000-7000-8000-000000000001",
       title: "Rate card export",
       repoName: "platform",
+      flowName: null,
       sessionCount: 2,
       documentCount: null,
+      onCheckout: false,
       archivedAt: "2026-11-12T12:00:00.000Z",
     },
   ],
@@ -103,6 +108,7 @@ const ARCHIVED: ArchivedList = {
       archivedAt: "2026-11-14T12:00:00.000Z",
     },
   ],
+  flowConversations: [],
 };
 
 const scrollIntoView = Object.getOwnPropertyDescriptor(
@@ -186,7 +192,10 @@ async function renderHome() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  queryClient.setQueryData(taskListQuery().queryKey, { tasks: [] });
+  queryClient.setQueryData(taskListQuery().queryKey, {
+    tasks: [],
+    flowConversations: [],
+  });
   queryClient.setQueryData(openInQuery().queryKey, {
     items: [],
     detected: true,
@@ -273,7 +282,7 @@ it("opens the Archived page searched on the archived row's name on Enter", async
   expect(await screen.findByText("Archived page")).toBeInTheDocument();
   expect(location()).toEqual({
     pathname: "/archived",
-    search: { aq: "Benchmark against staging" },
+    search: { aq: "Benchmark against staging", show: "all" },
   });
 });
 
@@ -286,6 +295,6 @@ it("opens the Archived page searched on the archived row's name on a click", asy
   expect(await screen.findByText("Archived page")).toBeInTheDocument();
   expect(location()).toEqual({
     pathname: "/archived",
-    search: { aq: "Benchmark against staging" },
+    search: { aq: "Benchmark against staging", show: "all" },
   });
 });

@@ -1,4 +1,5 @@
 import {
+  FlowFolderNotMadeException,
   FlowNameRefusedException,
   FlowNameTakenException,
 } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
@@ -10,7 +11,7 @@ import {
   FAKE_HOME,
   FLOW_BED_ROOT,
   type FlowBed,
-  newFlowOf,
+  flowConversationsOf,
 } from "@repo/core/test-utils/flow-testing";
 import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -61,8 +62,7 @@ describe("NewFlowCommand", () => {
     return bed.commands.execute(
       new NewFlowCommand({
         id: TASK_ID,
-        orgId: null,
-        repoId: bed.repoId,
+        repoId: level === "personal" ? null : bed.repoId,
         level,
         name,
         from,
@@ -93,36 +93,38 @@ describe("NewFlowCommand", () => {
         "> Tag the release",
         "> then publish the notes",
         "",
-        `Write it in .verdikt/flows/release.yaml, at ${FLOW_BED_ROOT}/.verdikt/flows/release.yaml. A script it runs`,
-        `lives beside it, its path relative to ${FLOW_BED_ROOT}.`,
-        `You are in ${FLOW_BED_ROOT}, on the branch ada/tidy.`,
+        `Write it in .verdikt/flows/release.yaml, at ${FLOW_BED_ROOT}/.verdikt/flows/release.yaml.`,
+        `You are in ${FLOW_BED_ROOT}, on the branch ada/tidy: the user's own checkout.`,
       ].join("\n"),
     );
-    await expect(newFlowOf(bed, task.flowId)).resolves.toEqual({
-      id: task.flowId,
-      name: "release",
-      path: ".verdikt/flows/release.yaml",
-      request: "Tag the release\nthen publish the notes",
-      taskId: TASK_ID,
-      sessionId: expect.any(String),
-    });
+    await expect(flowConversationsOf(bed)).resolves.toMatchObject([
+      {
+        flowId: task.flowId,
+        flowName: "release",
+        path: ".verdikt/flows/release.yaml",
+        request: "Tag the release\nthen publish the notes",
+        purpose: "new",
+        written: false,
+        task: { id: TASK_ID },
+      },
+    ]);
   });
 
-  it("asks for a personal flow in the home folder, from a copy of a flow and the scripts it runs", async () => {
+  it("asks for a personal flow with no repository, in the home folder it makes, from a copy of a flow and the scripts it runs", async () => {
     await ask({
       level: "personal",
       from: `project:${FLOW_BED_ROOT}:build`,
     });
 
     const prompt = await firstPrompt();
-    expect(prompt).toContain(`title: "Fix #\${{ inputs.issue }}"`);
+    expect([...bed.flowDisk.madeFolders]).toEqual([`${FAKE_HOME}/.verdikt`]);
     expect(prompt).toContain(
       `Write it in ~/.verdikt/flows/release.yaml, at ${FAKE_HOME}/.verdikt/flows/release.yaml.`,
     );
     expect(prompt).toContain(
       [
         `Start from a copy of the flow .verdikt/flows/build.yaml (${FLOW_BED_ROOT}/.verdikt/flows/build.yaml).`,
-        "Copy the scripts it runs too: scripts/build.sh.",
+        `Copy the scripts it runs too, from ${FLOW_BED_ROOT}: scripts/build.sh.`,
       ].join("\n"),
     );
   });
@@ -132,12 +134,20 @@ describe("NewFlowCommand", () => {
 
     await expect(ask()).rejects.toThrow("full");
 
-    await expect(
-      newFlowOf(bed, `project:${FLOW_BED_ROOT}:release`),
-    ).resolves.toBeNull();
+    await expect(flowConversationsOf(bed)).resolves.toEqual([]);
   });
 
-  it("tries a new flow left without a worktree again on the repo's checkout", async () => {
+  it("starts nothing for a personal flow whose folder cannot be made", async () => {
+    vi.spyOn(bed.flowDisk, "makeFolder").mockResolvedValue(false);
+
+    await expect(ask({ level: "personal" })).rejects.toBeInstanceOf(
+      FlowFolderNotMadeException,
+    );
+
+    await expect(flowConversationsOf(bed)).resolves.toEqual([]);
+  });
+
+  it("tries a new flow left without a worktree again in the folder it is written in", async () => {
     await ask({ level: "personal" });
     const row = await bed.worktreeRows.getById(TASK_ID);
     if (row === null) {
@@ -147,7 +157,11 @@ describe("NewFlowCommand", () => {
 
     await bed.commands.execute(new RetryWorktreeCommand({ taskId: TASK_ID }));
 
-    expect((await bed.worktreeRows.getById(TASK_ID))?.kind).toBe("checkout");
+    expect(await bed.worktreeRows.getById(TASK_ID)).toMatchObject({
+      kind: "checkout",
+      repoId: null,
+      path: `${FAKE_HOME}/.verdikt`,
+    });
     expect(bed.git.worktreesOf(FLOW_BED_ROOT)).toEqual([]);
   });
 

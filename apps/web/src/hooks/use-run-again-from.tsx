@@ -9,12 +9,10 @@ import {
   useSignInServerAgain,
   useTrustRunAgain,
 } from "~/api/flow.mutations";
-import {
-  FlowScriptsTrustDialog,
-  startsWithQuestion,
-} from "~/components/flow-scripts-trust-dialog";
+import { FlowScriptsTrustDialog } from "~/components/flow-scripts-trust-dialog";
 import { notify, notifyFailure } from "~/lib/notify";
 import { openOutside } from "~/lib/open-outside";
+import { startsWithQuestion, unsignedServersOf } from "~/lib/start-check";
 import { stepLink } from "~/lib/step-link";
 
 export type RunAgainFrom = {
@@ -89,8 +87,12 @@ export function useRunAgainFrom(taskId: string): RunAgainFrom {
   };
 
   const trusted = async ({ check, again }: Asked): Promise<void> => {
-    await trust.mutateAsync({ ...again.input, questions: check.questions });
-    await go(again);
+    if (check.questions.length > 0) {
+      await trust.mutateAsync({ ...again.input, questions: check.questions });
+    }
+    await (unsignedServersOf(check).length > 0
+      ? checked(again, () => true)
+      : go(again));
   };
 
   const signedIn = async (
@@ -153,7 +155,6 @@ export function useRunAgainFrom(taskId: string): RunAgainFrom {
             });
           }}
           onCancel={closed}
-          onAddSecret={closed}
           signingIn={signingIn}
           onSignIn={(server) => {
             signingInTo(asked, server);

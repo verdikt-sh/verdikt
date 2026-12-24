@@ -147,6 +147,24 @@ it("lets its text wrap and hides its detail in a narrow container when it fits b
   );
 });
 
+it("keeps its note in a narrow container, with or without a detail", () => {
+  render(
+    <Banner
+      tone="warning"
+      fit="wrap"
+      role="alert"
+      icon={null}
+      title="Update Verdikt."
+      note="Sharing is paused."
+    />,
+  );
+
+  expect(screen.getByRole("paragraph")).toHaveTextContent(
+    "Update Verdikt. Sharing is paused.",
+  );
+  expect(screen.getByText(/Sharing is paused/u)).not.toHaveClass("hidden");
+});
+
 it("shows its actions in order, the first outlined and the others ghost", () => {
   const onGet = vi.fn();
   const onDocs = vi.fn();

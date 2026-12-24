@@ -86,7 +86,6 @@ afterEach(async () => {
 describe("the variants", () => {
   it("answers what a variant changed, its files lettered A, M or D", async () => {
     const execute = vi.spyOn(app.get(QueryBus), "execute").mockResolvedValue({
-      ref: `refs/verdikt/runs/${TASK}/r1/try/careful`,
       added: 3,
       removed: 1,
       files: [
@@ -107,7 +106,6 @@ describe("the variants", () => {
     await expect(
       client.variant.changes({ taskId: TASK, dir: DIR }),
     ).resolves.toEqual({
-      ref: `refs/verdikt/runs/${TASK}/r1/try/careful`,
       added: 3,
       removed: 1,
       files: [

@@ -30,6 +30,7 @@ const host = vi.hoisted(() => ({
   notify: vi.fn<(code: string, values?: Record<string, string>) => void>(),
   checkPaths: vi.fn<(input: unknown) => Promise<unknown>>(),
   show: vi.fn<(tab: { path: string; lines?: string }) => void>(),
+  flowConversations: [],
 }));
 
 vi.mock("~/hooks/use-show-in-reader", () => ({
@@ -44,6 +45,7 @@ vi.mock("~/lib/notify", async () => {
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
+    team: { pickUp: () => new Promise(() => undefined) },
     task: { list: () => host.tasks(), create: () => host.tasks() },
     document: { checkPaths: (input: unknown) => host.checkPaths(input) },
     openIn: {
@@ -86,6 +88,7 @@ function listWith(worktree: TaskList["tasks"][number]["worktree"]): TaskList {
         state: "on",
       },
     ],
+    flowConversations: [],
   };
 }
 

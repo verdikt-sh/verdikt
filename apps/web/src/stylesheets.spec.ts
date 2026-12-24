@@ -1,10 +1,15 @@
+import { globSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { expect, it } from "vitest";
 
-const sheets = import.meta.glob<string>("./**/*.css", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-});
+const SOURCES = join(process.cwd(), "src");
+const sheets = Object.fromEntries(
+  globSync("**/*.css", { cwd: SOURCES }).map((path) => [
+    `./${path}`,
+    readFileSync(join(SOURCES, path), "utf8"),
+  ]),
+);
 
 const COMMENT = /\/\*[\s\S]*?\*\//gu;
 const PRELUDE = /[^{};]+(?=\{)/gu;
@@ -94,6 +99,20 @@ it("no stylesheet makes every change of the page restyle the whole document thro
   expect(
     Object.entries(sheets).flatMap(([path, css]) =>
       documentWideHasRules(css).map((rule) => `${path}: ${rule}`),
+    ),
+  ).toEqual([]);
+});
+
+it("no stylesheet restyles the lines of a diff, which carry their change as an attribute", () => {
+  const row = document.createElement("div");
+  row.dataset.change = "removed";
+  const attribute = /\[data-change(?:[~|^$*]?=[^\]]*)?\]/u;
+  expect(
+    Object.entries(sheets).flatMap(([path, css]) =>
+      (css.replace(COMMENT, "").match(PRELUDE) ?? [])
+        .flatMap((prelude) => selectorsOf(prelude))
+        .filter((selector) => attribute.test(selector) && row.matches(selector))
+        .map((selector) => `${path}: ${selector}`),
     ),
   ).toEqual([]);
 });

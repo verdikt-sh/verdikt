@@ -53,6 +53,7 @@ function view(title: string, next: number): MemberTaskView {
       archivedAt: null,
     },
     member: { id: "lea", name: "Léa Moreau" },
+    activity: null,
     documents: [],
     next,
   };

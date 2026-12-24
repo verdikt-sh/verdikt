@@ -1,18 +1,17 @@
 import { CreateFlowFileCommand } from "@repo/core/modules/flow/commands/create-flow-file/create-flow-file.command";
 import type { CreateFlowFileResponseDto } from "@repo/core/modules/flow/commands/create-flow-file/create-flow-file.response.dto";
+import { DeleteFlowCommand } from "@repo/core/modules/flow/commands/delete-flow/delete-flow.command";
 import { DiscardLocalCommand } from "@repo/core/modules/flow/commands/discard-local/discard-local.command";
 import type { DiscardLocalResponseDto } from "@repo/core/modules/flow/commands/discard-local/discard-local.response.dto";
-import { DiscardNewFlowCommand } from "@repo/core/modules/flow/commands/discard-new-flow/discard-new-flow.command";
 import { NextStepCommand } from "@repo/core/modules/flow/commands/next-step/next-step.command";
 import { OneMoreRoundCommand } from "@repo/core/modules/flow/commands/one-more-round/one-more-round.command";
 import { OpenFlowCommand } from "@repo/core/modules/flow/commands/open-flow/open-flow.command";
 import type { OpenFlowResponseDto } from "@repo/core/modules/flow/commands/open-flow/open-flow.response.dto";
 import { RerunStepCommand } from "@repo/core/modules/flow/commands/rerun-step/rerun-step.command";
 import { TrustFlowScriptsCommand } from "@repo/core/modules/flow/commands/trust-flow-scripts/trust-flow-scripts.command";
-import type {
-  StartCheck as StartCheckDto,
-  StepTarget as StepTargetDto,
-} from "@repo/core/modules/flow/flow.service";
+import type { StepTarget as StepTargetDto } from "@repo/core/modules/flow/flow.service";
+import { GetFlowDeletionQuery } from "@repo/core/modules/flow/queries/get-flow-deletion/get-flow-deletion.query";
+import type { FlowDeletionResponseDto } from "@repo/core/modules/flow/queries/get-flow-deletion/get-flow-deletion.response.dto";
 import { GetFlowRunStepQuery } from "@repo/core/modules/flow/queries/get-flow-run-step/get-flow-run-step.query";
 import type { FlowRunStepResponseDto } from "@repo/core/modules/flow/queries/get-flow-run-step/get-flow-run-step.response.dto";
 import { GetFlowRunQuery } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query";
@@ -21,8 +20,6 @@ import type {
   FlowDetailResponseDto,
   LocalChangesResponseDto,
 } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
-import { GetNewFlowQuery } from "@repo/core/modules/flow/queries/get-new-flow/get-new-flow.query";
-import type { NewFlowResponseDto } from "@repo/core/modules/flow/queries/get-new-flow/get-new-flow.response.dto";
 import { ListFlowGroupsQuery } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.query";
 import type { ListFlowGroupsResponseDto } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.response.dto";
 import { ListFlowsQuery } from "@repo/core/modules/flow/queries/list-flows/list-flows.query";
@@ -51,11 +48,13 @@ import { toScriptDiff } from "@repo/host/rpc/mappers/script.mapper";
 import type {
   CreateFlowFileInput,
   FlowFileCreated,
-  NewFlowRead,
+  FlowDeletionRead,
   FlowDefaults,
   FlowDetailRead,
   FlowGroups,
+  DiscardFlowFilesInput,
   FlowIdInput,
+  GetFlowInput,
   FlowList,
   FlowOpened,
   FlowProblemDetail,
@@ -66,7 +65,6 @@ import type {
   StepRerun,
   PrepareFlowInput,
   RunStepInput,
-  StartCheck,
   TrustFlowInput,
   ListFlowsInput,
   LocalChanges,
@@ -120,6 +118,9 @@ export function toFlowList(list: ListFlowsResponseDto): FlowList {
       level: flow.level,
       repoPath: flow.repoPath,
       stepCount: flow.stepCount,
+      launchAsk: flow.launchAsk,
+      inputs: flow.inputs.map(toFlowInput),
+      onCheckout: flow.onCheckout,
       launchable: flow.launchable,
       problem: flow.problem,
       local:
@@ -128,8 +129,10 @@ export function toFlowList(list: ListFlowsResponseDto): FlowList {
           : {
               files: flow.local.files,
               only: flow.local.only,
+              outdated: flow.local.outdated,
               branch: flow.local.branch,
             },
+      deletedLocally: flow.deletedLocally,
     })),
   };
 }
@@ -153,8 +156,8 @@ export function toListFlowGroupsQuery(): ListFlowGroupsQuery {
   return new ListFlowGroupsQuery();
 }
 
-export function toGetFlowQuery(input: FlowIdInput): GetFlowQuery {
-  return new GetFlowQuery({ id: input.id });
+export function toGetFlowQuery(input: GetFlowInput): GetFlowQuery {
+  return new GetFlowQuery({ id: input.id, from: input.from });
 }
 
 export function toOpenFlowCommand(input: FlowIdInput): OpenFlowCommand {
@@ -181,26 +184,25 @@ export function toFlowFileCreated(
   return { id: created.id, opened: toFlowOpened(created.opened) };
 }
 
-export function toGetNewFlowQuery(input: FlowIdInput): GetNewFlowQuery {
-  return new GetNewFlowQuery({ id: input.id });
+export function toGetFlowDeletionQuery(
+  input: FlowIdInput,
+): GetFlowDeletionQuery {
+  return new GetFlowDeletionQuery({ id: input.id });
 }
 
-export function toNewFlowRead(flow: NewFlowResponseDto | null): NewFlowRead {
-  if (flow === null) return null;
+export function toFlowDeletionRead(
+  files: FlowDeletionResponseDto | null,
+): FlowDeletionRead {
+  if (files === null) return null;
   return {
-    id: flow.id,
-    name: flow.name,
-    path: flow.path,
-    request: flow.request,
-    taskId: flow.taskId,
-    sessionId: flow.sessionId,
+    files: files.map(({ path, change, digest }) => ({ path, change, digest })),
   };
 }
 
-export function toDiscardNewFlowCommand(
-  input: FlowIdInput,
-): DiscardNewFlowCommand {
-  return new DiscardNewFlowCommand({ id: input.id });
+export function toDeleteFlowCommand(
+  input: DiscardFlowFilesInput,
+): DeleteFlowCommand {
+  return new DeleteFlowCommand({ id: input.id, files: input.files });
 }
 
 export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
@@ -219,8 +221,11 @@ export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
         repoPath: flow.repoPath,
         stepCount: flow.stepCount,
         inputCount: flow.inputCount,
-        chain: flow.chain,
+        chain: flow.chain.map(({ label, path }) => ({ label, path })),
         extension: flow.extension,
+        launchAsk: flow.launchAsk,
+        inputs: flow.inputs.map(toFlowInput),
+        onCheckout: flow.onCheckout,
         launchable: flow.launchable,
         problem: flow.problem,
         local:
@@ -229,9 +234,10 @@ export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
             : {
                 files: flow.local.files,
                 only: flow.local.only,
+                outdated: flow.local.outdated,
                 branch: flow.local.branch,
               },
-        isNew: flow.isNew,
+        deletedLocally: flow.deletedLocally,
       })),
     })),
   };
@@ -284,6 +290,8 @@ function toLocalChanges(changes: LocalChangesResponseDto): LocalChanges {
     files: changes.files.map((file) => ({
       path: file.path,
       change: file.change,
+      discarded: file.discarded,
+      digest: file.digest,
       diff: file.diff === null ? null : toScriptDiff(file.diff),
     })),
     stepCount: changes.stepCount,
@@ -295,14 +303,20 @@ function toLocalChanges(changes: LocalChangesResponseDto): LocalChanges {
   };
 }
 
-export function toDiscardLocalCommand(input: FlowIdInput): DiscardLocalCommand {
-  return new DiscardLocalCommand({ id: input.id });
+export function toDiscardLocalCommand(
+  input: DiscardFlowFilesInput,
+): DiscardLocalCommand {
+  return new DiscardLocalCommand({ id: input.id, files: input.files });
 }
 
 export function toLocalDiscarded(
   discarded: DiscardLocalResponseDto,
 ): LocalDiscarded {
-  return { restored: discarded.restored, deleted: discarded.deleted };
+  return {
+    restored: discarded.restored,
+    deleted: discarded.deleted,
+    kept: discarded.kept,
+  };
 }
 
 export function toFlowDetailRead(
@@ -317,6 +331,9 @@ export function toFlowDetailRead(
     level: flow.level,
     repoPath: flow.repoPath,
     stepCount: flow.stepCount,
+    launchAsk: flow.launchAsk,
+    inputs: flow.inputs.map(toFlowInput),
+    onCheckout: flow.onCheckout,
     launchable: flow.launchable,
     problem: flow.problem,
     local:
@@ -325,15 +342,17 @@ export function toFlowDetailRead(
         : {
             files: flow.local.files,
             only: flow.local.only,
+            outdated: flow.local.outdated,
             branch: flow.local.branch,
           },
+    deletedLocally: flow.deletedLocally,
     source: flow.source === null ? null : { ...flow.source },
     localChanges:
       flow.localChanges === null ? null : toLocalChanges(flow.localChanges),
+    deletable: flow.deletable,
     label: flow.label,
     path: flow.path,
     defaults: toFlowDefaults(flow.defaults),
-    inputs: flow.inputs.map(toFlowInput),
     steps: flow.steps.map(toFlowStep),
     problemDetail:
       flow.problemDetail === null
@@ -356,45 +375,6 @@ export function toPrepareFlowQuery(input: PrepareFlowInput): PrepareFlowQuery {
     },
     taskId: input.taskId,
   });
-}
-
-export function toStartCheck(check: StartCheckDto): StartCheck {
-  return {
-    flow: check.flow,
-    refused: check.refused,
-    missing: [...check.missing],
-    secrets: check.secrets.map(({ name, found, ready }) => ({
-      name,
-      found,
-      ready,
-    })),
-    signIns: check.signIns.map(({ server, url, signedIn }) => ({
-      server,
-      url,
-      signedIn,
-    })),
-    questions: check.questions.map((question) => ({
-      level: question.level,
-      root: question.root,
-      script: question.script,
-      reason: question.reason,
-      fingerprint: question.fingerprint,
-      content: question.content,
-      diff:
-        question.diff === null
-          ? null
-          : {
-              added: question.diff.added,
-              removed: question.diff.removed,
-              lines: question.diff.lines.map((line) => ({
-                change: line.change,
-                before: line.before,
-                after: line.after,
-                text: line.text,
-              })),
-            },
-    })),
-  };
 }
 
 export function toTrustFlowScriptsCommand(
@@ -425,8 +405,6 @@ export function toFlowTrusted(trusted: number): FlowTrusted {
 export {
   toFlowSuggested,
   toSuggestFlowInputCommand,
-  toSuggestTrusted,
-  toTrustSuggestScriptCommand,
 } from "@repo/host/rpc/mappers/flow-suggest.mapper";
 
 export {
@@ -447,6 +425,7 @@ export {
   toPrepareStepQuery,
   toRestartRunCommand,
   toResumeRunCommand,
+  toContinueStepCommand,
   toSkipStepCommand,
   toStopRunCommand,
   toTrustStepCommand,
@@ -480,3 +459,11 @@ export {
   toSessionTarget,
   toStepRunTarget,
 };
+
+export { toStartCheck } from "@repo/host/rpc/mappers/start-check.mapper";
+
+export {
+  toPrepareStepTestQuery,
+  toStepTestPreparedRead,
+  toTrustStepTestCommand,
+} from "@repo/host/rpc/mappers/flow-step-test.mapper";

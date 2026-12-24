@@ -9,7 +9,7 @@ import { cn } from "~/lib/cn";
 import { formatCount } from "~/lib/format";
 import { type OutputChipEntry, outputEntryKey } from "~/lib/output-chips";
 import { failureClass } from "~/lib/run-status";
-import { stepLink } from "~/lib/step-link";
+import { attemptLink } from "~/lib/step-link";
 import type { StepLine, StepRunLine } from "~/lib/step-runs";
 
 type FlowNodePanelProps = {
@@ -40,11 +40,18 @@ function RunRow({
       <span className="shrink-0 text-detail-muted tabular-nums">
         {stepRun.live ? "now" : formatAge(new Date(stepRun.at), now)}
       </span>
-      <Button asChild variant="outline" size="sm">
-        <Link {...stepLink(taskId, stepRun.target)}>
-          Open<span className="sr-only"> {stepRun.label}</span>
-        </Link>
-      </Button>
+      {stepRun.target === null ? null : (
+        <Button asChild variant="outline" size="sm">
+          <Link
+            {...attemptLink(taskId, {
+              target: stepRun.target,
+              attempt: stepRun.attempt,
+            })}
+          >
+            Open<span className="sr-only"> {stepRun.label}</span>
+          </Link>
+        </Button>
+      )}
     </li>
   );
 }
@@ -82,10 +89,12 @@ export function FlowNodePanel({
   return (
     <section
       aria-label={`Step ${line.id}`}
-      className="flex min-w-0 flex-col border-t md:w-80 md:shrink-0 md:border-t-0 md:border-l"
+      className="flex min-w-0 flex-col border-t @2xl:w-80 @2xl:shrink-0 @2xl:border-t-0 @2xl:border-l"
     >
       <div className="flex flex-col gap-1 p-3">
-        <p className="truncate font-mono font-semibold text-item">{line.id}</p>
+        <p className="truncate font-mono font-semibold text-item">
+          {line.name}
+        </p>
         <p className="flex items-center gap-1.5 text-detail-muted">
           <Icon aria-hidden="true" className="size-3.5 shrink-0" />
           <span>{log ? "Log" : "Session"}</span>
@@ -102,7 +111,7 @@ export function FlowNodePanel({
       <ul aria-label={log ? "Runs" : "Sessions"}>
         {line.stepRuns.map((stepRun) => (
           <RunRow
-            key={stepRun.seq}
+            key={stepRun.key}
             taskId={taskId}
             stepRun={stepRun}
             now={now}

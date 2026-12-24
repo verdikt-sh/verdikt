@@ -4,6 +4,7 @@ import type { GetStepScriptRunResponseDto } from "@repo/core/modules/script/quer
 export interface GetStepScriptRunProps {
   runId: string;
   seq: number;
+  attempt: number | null;
 }
 
 export class GetStepScriptRunQuery extends Query<GetStepScriptRunResponseDto | null> {

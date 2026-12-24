@@ -3,11 +3,12 @@ import type {
   FlowInput,
   FlowRef,
   FlowSource,
-  ProblemPlace,
   SnapshotStep,
   StepRoute,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { ProblemPlace } from "@repo/core/modules/flow/domain/flow/problem-place.types";
 import type { VariantStep } from "@repo/core/modules/flow/domain/flow/variant.types";
+import type { SkillVersion } from "@repo/core/modules/skill/domain/skill/skill-version.types";
 
 export interface FlowStep {
   kind: "flow";
@@ -27,6 +28,7 @@ export interface FrozenFlow {
   inputs: FlowInput[];
   requires: string[];
   steps: FrozenStep[];
+  skillVersions: SkillVersion[];
 }
 
 export interface SnapshotFlowStep {

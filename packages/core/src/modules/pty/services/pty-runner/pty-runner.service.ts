@@ -20,17 +20,12 @@ import {
   type PtySpawnRequest,
 } from "@repo/core/modules/pty/adapters/pty-runtime/pty-process.schema";
 import type {
-  PtyExitFrame,
   PtyRuntimeSpawnInput,
   SpawnedPty,
   TerminalPort,
 } from "@repo/core/modules/pty/adapters/pty-runtime/pty-runtime.port";
+import type { PtyScreenPort } from "@repo/core/modules/pty/adapters/pty-screen/pty-screen.port";
 import type {
-  PtyScreen,
-  PtyScreenPort,
-} from "@repo/core/modules/pty/adapters/pty-screen/pty-screen.port";
-import type {
-  Pty,
   PtyPort,
   PtySize,
 } from "@repo/core/modules/pty/adapters/pty/pty.port";
@@ -40,39 +35,16 @@ import {
   isVisibility,
 } from "@repo/core/modules/pty/pty.config";
 import { PtyLastScreen } from "@repo/core/modules/pty/services/pty-runner/pty-last-screen.service";
+import type {
+  PageOutput,
+  ServedChannel,
+  ServedPty,
+} from "@repo/core/modules/pty/services/pty-runner/pty-runner.types";
 import {
   type HeldOutput,
   PtySnapshot,
 } from "@repo/core/modules/pty/services/pty-runner/pty-snapshot.service";
 import { PtyStatusFollower } from "@repo/core/modules/pty/services/pty-runner/pty-status-report.service";
-
-interface PageOutput {
-  terminalId: string;
-  onPortClosed: () => void;
-  onReleased: () => void;
-  refused: number;
-  port: TerminalPort | null;
-  pty: Pty;
-  screen: PtyScreen;
-  exit: PtyExitFrame | null;
-  portOpen: boolean;
-  disposed: boolean;
-  released: boolean;
-  unparsed: number;
-  tail: string;
-  snapshot: PtySnapshot;
-  last: PtyLastScreen | null;
-}
-
-interface ServedPty {
-  spawned: SpawnedPty;
-  attach(terminalPort: TerminalPort, attachId: string): void;
-}
-
-interface ServedChannel {
-  running: Map<string, ServedPty>;
-  reply: (message: PtyProcessToHost) => void;
-}
 
 function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -135,6 +107,7 @@ export class PtyRunnerService {
       tail: "",
       snapshot: new PtySnapshot(screen),
       last: onLastScreen ? new PtyLastScreen(screen, onLastScreen) : null,
+      frozen: false,
     };
     this.flows.open(output);
     if (terminalPort === null) {
@@ -161,6 +134,7 @@ export class PtyRunnerService {
     return {
       pid: pty.pid,
       exited,
+      beforeStop: () => this.freeze(output),
       resize: (size) => {
         this.resize(output, size);
       },
@@ -202,6 +176,10 @@ export class PtyRunnerService {
       const spawned = running.get(request.terminalId)?.spawned ?? null;
       if (request.type === "resize") {
         spawned?.resize(request.size);
+      } else if (request.type === "freeze") {
+        void spawned?.beforeStop().then(() => {
+          reply({ type: "frozen", terminalId: request.terminalId });
+        });
       } else {
         spawned?.dispose();
       }
@@ -236,7 +214,9 @@ export class PtyRunnerService {
 
   private receiveFrame(output: PageOutput, frame: unknown): void {
     if (isAcceptedInput(frame)) {
-      output.pty.write(frame);
+      if (!output.frozen) {
+        output.pty.write(frame);
+      }
       return;
     }
     if (isAcknowledgement(frame)) {
@@ -317,7 +297,30 @@ export class PtyRunnerService {
     });
   }
 
+  private async freeze(output: PageOutput): Promise<void> {
+    const { last } = output;
+    if (last === null) {
+      return;
+    }
+    output.pty.resume();
+    await last.frameEnded();
+    if (output.exit === null && !output.frozen) {
+      const held = output.snapshot.drop();
+      this.resend(output, held);
+      output.frozen = true;
+      last.capture();
+      output.pty.resume();
+      if (held !== null) {
+        this.takeSnapshot(output);
+      }
+    }
+    await last.handedOver;
+  }
+
   private receive(output: PageOutput, text: string): void {
+    if (output.frozen) {
+      return;
+    }
     output.unparsed += text.length;
     if (output.snapshot.running) {
       output.snapshot.hold(text);
@@ -326,6 +329,7 @@ export class PtyRunnerService {
       this.apply(this.flows.enqueue(output, text));
     }
     this.apply(this.flows.screenWaiting(output, output.unparsed));
+    output.last?.changed();
   }
 
   private toScreen(output: PageOutput, text: string): void {
@@ -385,7 +389,7 @@ export class PtyRunnerService {
       if (chunk !== "") {
         post(key, chunk);
       }
-      if (producer === "pause") {
+      if (producer === "pause" && !key.frozen) {
         key.pty.pause();
       } else if (producer === "resume") {
         key.pty.resume();

@@ -119,6 +119,7 @@ beforeEach(() => {
   host.get.mockResolvedValue(connected());
   host.list.mockResolvedValue({
     tasks: [{ id: MINE, title: "Fix the login" }],
+    flowConversations: [],
   });
   host.checkPaths.mockImplementation(() =>
     Promise.resolve({ paths: [{ path: PLAN, kind: "markdown" }] }),
@@ -190,7 +191,10 @@ it("finds a task of mine the cached task list does not hold yet", async () => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  queryClient.setQueryData(orpc.task.list.queryKey(), { tasks: [] });
+  queryClient.setQueryData(orpc.task.list.queryKey(), {
+    tasks: [],
+    flowConversations: [],
+  });
 
   await expect(
     resolver(queryClient)({ server: SERVER, taskId: MINE, path: PLAN }),

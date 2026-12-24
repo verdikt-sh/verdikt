@@ -366,6 +366,7 @@ describe("OpenTerminalCommandHandler", () => {
       const [lane] = await bed.module.get(WorktreeService).addLanes([
         {
           state: [],
+          parentSeq: 0,
           taskId,
           runId: "run-1",
           seq: 1,
@@ -379,6 +380,7 @@ describe("OpenTerminalCommandHandler", () => {
         laneId,
         step: {
           seq: 1,
+          title: null,
           prompt: "/implement the api",
           model: "opus",
           effort: "high",

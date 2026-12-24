@@ -1,6 +1,6 @@
 import type { FlowRun, FlowRunStep, RunStatus } from "@repo/sdk";
 
-import { runsInSession } from "~/lib/flow-step";
+import { runsInSession, runStepTitleOf } from "~/lib/flow-step";
 import { formatCount } from "~/lib/format";
 import { statusLook } from "~/lib/run-status";
 
@@ -18,31 +18,60 @@ export type RestartPlan = {
   confirm: string;
 };
 
-function isOver(status: RunStatus): boolean {
+type RunControlled = Pick<FlowRun, "status" | "stop" | "paused">;
+
+export function isOver(status: RunStatus): boolean {
   return statusLook(status).over;
 }
 
+export function isStepCut(flow: FlowRun): boolean {
+  return (
+    flow.status === "interrupted" &&
+    flow.steps[flow.stepIndex]?.status === "interrupted"
+  );
+}
+
+function isInterruptedHere(flow: FlowRun): boolean {
+  return isStepCut(flow) && flow.skipTo !== null;
+}
+
 export function retryOffered(flow: FlowRun): boolean {
-  return flow.stop?.kind === "failed" || flow.status === "interrupted";
+  return flow.stop?.kind === "failed" || isInterruptedHere(flow);
 }
 
 export function skipOffered(flow: FlowRun): boolean {
   return retryOffered(flow) || flow.stop?.kind === "needs";
 }
 
-export function pauseOffered(flow: FlowRun): boolean {
-  return !isOver(flow.status) && !flow.paused && !skipOffered(flow);
+export function retriedWithOthers(flow: FlowRun): boolean {
+  return (
+    flow.status === "interrupted" &&
+    flow.skipTo === null &&
+    flow.reruns.length > 0
+  );
 }
 
-export function resumeOffered(flow: FlowRun): boolean {
+export function pauseOffered(flow: RunControlled): boolean {
+  return (
+    !isOver(flow.status) &&
+    flow.status !== "interrupted" &&
+    !flow.paused &&
+    flow.stop?.kind !== "failed" &&
+    flow.stop?.kind !== "needs"
+  );
+}
+
+export function resumeOffered(flow: RunControlled): boolean {
   return flow.paused;
 }
 
-export function stopOffered(flow: FlowRun): boolean {
+export function stopOffered(flow: RunControlled): boolean {
   return !isOver(flow.status);
 }
 
-export function againOffered(flow: FlowRun): boolean {
+export function againOffered(
+  flow: Pick<FlowRun, "status" | "parent">,
+): boolean {
   return isOver(flow.status) && flow.parent === null;
 }
 
@@ -59,10 +88,8 @@ export function playedSteps(
 }
 
 export function stepName(step: FlowRunStep): string {
-  if (step.kind === "workflow") {
-    return step.workflow;
-  }
-  return step.kind === "skill" ? step.skill : step.id;
+  if (step.kind === "skill") return step.skill;
+  return step.kind === "workflow" ? runStepTitleOf(step) : step.id;
 }
 
 function noteOf(step: FlowRunStep, first: boolean): string {

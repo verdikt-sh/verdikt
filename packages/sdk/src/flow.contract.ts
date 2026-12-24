@@ -10,12 +10,15 @@ import {
   localChangesSchema,
   listedItemSchema,
   localCopySchema,
+  discardFlowFilesInputSchema,
+  flowDeletionReadSchema,
   localDiscardedSchema,
-  newFlowReadSchema,
   prepareFlowInputSchema,
+  flowLevelSchema,
   runAgainInputSchema,
-  runAgainTargetSchema,
+  runAgainPreviewSchema,
   runAgainViewSchema,
+  launchFromSchema,
 } from "./flow-local.js";
 import {
   agentNameSchema,
@@ -41,7 +44,7 @@ import {
   recordedAnswerSchema,
   type sessionTargetSchema,
   type stepRunTargetSchema,
-  stepStatusSchema,
+  type stepStatusSchema,
   stepTargetSchema,
   subFlowRunSchema,
   subStepSchema,
@@ -56,22 +59,26 @@ import {
   flowChangesReadSchema,
   type flowChangesSchema,
   type flowStepEdgeSchema,
-  type lastFlowChangeSchema,
+  flowChangesInputSchema,
   flowStepSchema,
+  type stepAttemptSchema,
+  type stepEdgeSchema,
+  type stepRunSchema,
+  type stepsOfRunSchema,
+  stepsOfRunReadSchema,
+  type stepWithRunsSchema,
 } from "./flow-step.js";
 import { startSignInSchema } from "./mcp-server.contract.js";
 import { effortSchema } from "./preference.contract.js";
 import {
   flowSuggestedSchema,
   scriptDiffSchema,
-  stepOutputSchema,
+  stepTestFromSchema,
+  stepTestInputValueSchema,
+  stepTestTargetSchema,
   suggestInputSchema,
-  suggestTrustedSchema,
   taskOutputSchema,
-  trustSuggestInputSchema,
 } from "./script.contract.js";
-
-export const flowLevelSchema = z.enum(["organisation", "project", "personal"]);
 
 export const flowPermissionSchema = z.enum([
   "default",
@@ -80,6 +87,42 @@ export const flowPermissionSchema = z.enum([
   "auto",
   "full-access",
 ]);
+
+export const inputTypeSchema = z.enum([
+  "prompt",
+  "text",
+  "number",
+  "choice",
+  "path",
+  "member",
+  "model",
+  "date",
+  "url",
+  "list",
+  "switch",
+  "file",
+  "branch",
+]);
+
+export const flowInputSchema = z.strictObject({
+  name: z.string(),
+  types: z.array(inputTypeSchema),
+  required: z.boolean(),
+  default: z.string().nullable(),
+  label: z.string().nullable(),
+  description: z.string().nullable(),
+  options: z.array(z.string()),
+  many: z.boolean(),
+  min: z.number().nullable(),
+  max: z.number().nullable(),
+  suggests: z.boolean(),
+  strict: z.boolean(),
+  secret: z.boolean(),
+  items: z.array(listedItemSchema).nullable(),
+  budget: budgetSchema.nullable(),
+});
+
+export const launchAskSchema = z.enum(["inputs", "text", "nothing"]);
 
 export const listFlowsInputSchema = z.object({ repoId: z.uuid() });
 
@@ -91,9 +134,13 @@ export const flowSummarySchema = z.strictObject({
   level: flowLevelSchema,
   repoPath: z.string().nullable(),
   stepCount: z.number().int().nonnegative(),
+  launchAsk: launchAskSchema,
+  inputs: z.array(flowInputSchema),
+  onCheckout: z.boolean(),
   launchable: z.boolean(),
   problem: z.string().nullable(),
   local: localCopySchema.nullable(),
+  deletedLocally: z.boolean(),
 });
 
 export const flowListSchema = z.strictObject({
@@ -131,6 +178,17 @@ export const answerStepInputSchema = runStepInputSchema.extend({
   fields: z.record(z.string(), z.string()),
 });
 
+export const skipStepInputSchema = runStepInputSchema.extend({
+  to: z.string().min(1).nullable(),
+});
+
+export const skipTargetSchema = z.strictObject({
+  to: z.string(),
+  does: z.string().nullable(),
+  stepIndex: z.number().int().nonnegative().nullable(),
+  answers: z.array(z.string()),
+});
+
 export const flowRunSchema = z.strictObject({
   runId: z.string(),
   status: runStatusSchema,
@@ -149,6 +207,9 @@ export const flowRunSchema = z.strictObject({
   upcoming: z.number().int().nonnegative().nullable(),
   next: stepTargetSchema.nullable(),
   parent: runParentSchema.nullable(),
+  continues: z.boolean(),
+  skipTo: z.array(skipTargetSchema).nullable(),
+  reruns: z.array(z.string()),
 });
 
 export const runStopSchema = flowRunSchema.pick({ stop: true });
@@ -180,38 +241,6 @@ export const taskRunsSchema = z.strictObject({
   runs: z.array(taskRunSchema),
 });
 
-export const stepRunSchema = subStepSchema.extend({
-  outputs: z.array(stepOutputSchema),
-  answer: z.string().nullable(),
-  startedAt: z.string(),
-  endedAt: z.string().nullable(),
-});
-
-export const stepEdgeSchema = z.strictObject({
-  answer: z.string().nullable(),
-  to: z.string().nullable(),
-  taken: z.boolean(),
-});
-
-export const stepWithRunsSchema = z.strictObject({
-  id: z.string(),
-  does: z.string(),
-  next: z.array(stepEdgeSchema),
-  status: stepStatusSchema,
-  session: z.enum(["new", "reuse", "fork"]).nullable(),
-  max: z.number().int().nonnegative().nullable(),
-  stepRuns: z.array(stepRunSchema),
-  agent: agentNameSchema.nullable(),
-});
-
-export const stepsOfRunSchema = z.strictObject({
-  startedAt: z.string(),
-  source: flowSourceSchema.nullable(),
-  steps: z.array(stepWithRunsSchema),
-});
-
-export const stepsOfRunReadSchema = stepsOfRunSchema.nullable();
-
 export const flowRunStepReadSchema = z
   .strictObject({
     run: flowRunSchema,
@@ -228,9 +257,10 @@ export const flowFileExtensionSchema = z.enum([".yaml", ".yml"]);
 
 export const flowEntrySchema = flowSummarySchema.extend({
   inputCount: z.number().int().nonnegative(),
-  chain: z.array(z.string()),
+  chain: z.array(
+    z.strictObject({ label: z.string(), path: z.string().nullable() }),
+  ),
   extension: flowFileExtensionSchema,
-  isNew: z.boolean(),
 });
 
 export const flowGroupSchema = z.strictObject({
@@ -247,53 +277,23 @@ export const flowGroupsSchema = z.strictObject({
 
 export const flowIdInputSchema = z.object({ id: z.string().min(1) });
 
+export const getFlowInputSchema = flowIdInputSchema.extend({
+  from: launchFromSchema,
+});
+
 export const flowDefaultsSchema = z.strictObject({
   model: z.string().nullable(),
   effort: effortSchema.nullable(),
   permissions: flowPermissionSchema.nullable(),
 });
 
-export const inputTypeSchema = z.enum([
-  "prompt",
-  "text",
-  "number",
-  "choice",
-  "path",
-  "member",
-  "model",
-  "date",
-  "url",
-  "list",
-  "switch",
-  "file",
-  "branch",
-]);
-
-export const flowInputSchema = z.strictObject({
-  name: z.string(),
-  types: z.array(inputTypeSchema),
-  required: z.boolean(),
-  default: z.string().nullable(),
-  label: z.string().nullable(),
-  description: z.string().nullable(),
-  options: z.array(z.string()),
-  many: z.boolean(),
-  min: z.number().nullable(),
-  max: z.number().nullable(),
-  suggests: z.boolean(),
-  strict: z.boolean(),
-  secret: z.boolean(),
-  items: z.array(listedItemSchema).nullable(),
-  budget: budgetSchema.nullable(),
-});
-
 export const flowDetailSchema = flowSummarySchema.extend({
   source: flowSourceSchema.nullable(),
   localChanges: localChangesSchema.nullable(),
+  deletable: z.boolean(),
   label: z.string(),
   path: z.string(),
   defaults: flowDefaultsSchema,
-  inputs: z.array(flowInputSchema),
   steps: z.array(flowStepSchema),
   problemDetail: flowProblemDetailSchema.nullable(),
 });
@@ -333,6 +333,20 @@ export const trustStepInputSchema = flowRunInputSchema.extend({
   questions: z.array(startQuestionSchema),
 });
 
+export const stepTestPreparedSchema = z.strictObject({
+  script: z.string(),
+  inputs: z.array(stepTestInputValueSchema),
+  argument: z.string(),
+  from: stepTestFromSchema,
+  check: startCheckSchema,
+});
+
+export const stepTestPreparedReadSchema = stepTestPreparedSchema.nullable();
+
+export const trustStepTestInputSchema = stepTestTargetSchema.extend({
+  questions: z.array(startQuestionSchema),
+});
+
 export const stepHandledSchema = z.strictObject({
   handled: z.boolean(),
 });
@@ -359,32 +373,38 @@ export const flowContract = {
   answerStep: oc.input(answerStepInputSchema).output(stepHandledSchema),
   approveStep: oc.input(runStepInputSchema).output(stepRerunSchema),
   rejectStep: oc.input(runStepInputSchema).output(stepHandledSchema),
-  skipStep: oc.input(runStepInputSchema).output(stepRerunSchema),
+  continueStep: oc.input(runStepInputSchema).output(stepRerunSchema),
+  skipStep: oc.input(skipStepInputSchema).output(stepRerunSchema),
   restartRun: oc.input(restartRunInputSchema).output(stepRerunSchema),
   pauseRun: oc.input(runInputSchema).output(stepHandledSchema),
   resumeRun: oc.input(runInputSchema).output(stepRerunSchema),
-  runAgainView: oc.input(runAgainTargetSchema).output(runAgainViewSchema),
+  runAgainView: oc.input(runAgainPreviewSchema).output(runAgainViewSchema),
   runAgain: oc.input(runAgainInputSchema).output(stepRerunSchema),
   prepareAgain: oc.input(runAgainInputSchema).output(startCheckSchema),
   trustAgain: oc.input(trustRunAgainInputSchema).output(flowTrustedSchema),
   prepareStep: oc.input(flowRunInputSchema).output(startCheckSchema),
   trustStep: oc.input(trustStepInputSchema).output(flowTrustedSchema),
+  prepareStepTest: oc
+    .input(stepTestTargetSchema)
+    .output(stepTestPreparedReadSchema),
+  trustStepTest: oc.input(trustStepTestInputSchema).output(flowTrustedSchema),
   stopRun: oc.input(runInputSchema).output(stepHandledSchema),
   leaveLaneOut: oc.input(leaveLaneOutInputSchema).output(stepHandledSchema),
   watchRuns: oc.output(eventIterator(flowRunChangeSchema)),
   groups: oc.output(flowGroupsSchema),
-  get: oc.input(flowIdInputSchema).output(flowDetailReadSchema),
+  get: oc.input(getFlowInputSchema).output(flowDetailReadSchema),
   open: oc.input(flowIdInputSchema).output(flowOpenedSchema),
   watchCatalog: oc.output(eventIterator(flowCatalogChangeSchema)),
   prepare: oc.input(prepareFlowInputSchema).output(startCheckSchema),
-  discardLocal: oc.input(flowIdInputSchema).output(localDiscardedSchema),
+  discardLocal: oc
+    .input(discardFlowFilesInputSchema)
+    .output(localDiscardedSchema),
   createFile: oc.input(createFlowFileInputSchema).output(flowFileCreatedSchema),
-  newFlow: oc.input(flowIdInputSchema).output(newFlowReadSchema),
-  changes: oc.input(flowIdInputSchema).output(flowChangesReadSchema),
-  discardNew: oc.input(flowIdInputSchema).output(localDiscardedSchema),
+  changes: oc.input(flowChangesInputSchema).output(flowChangesReadSchema),
+  deletion: oc.input(flowIdInputSchema).output(flowDeletionReadSchema),
+  delete: oc.input(discardFlowFilesInputSchema).output(localDiscardedSchema),
   trust: oc.input(trustFlowInputSchema).output(flowTrustedSchema),
   suggest: oc.input(suggestInputSchema).output(flowSuggestedSchema),
-  trustSuggest: oc.input(trustSuggestInputSchema).output(suggestTrustedSchema),
 };
 
 export type RunStatus = z.infer<typeof runStatusSchema>;
@@ -422,6 +442,7 @@ export type RunItem = z.infer<typeof runItemSchema>;
 export type RunLane = z.infer<typeof runLaneSchema>;
 export type Budget = z.infer<typeof budgetSchema>;
 export type StepsOfRunInput = z.infer<typeof stepsOfRunInputSchema>;
+export type StepAttempt = z.infer<typeof stepAttemptSchema>;
 export type StepRun = z.infer<typeof stepRunSchema>;
 export type StepEdge = z.infer<typeof stepEdgeSchema>;
 export type StepWithRuns = z.infer<typeof stepWithRunsSchema>;
@@ -432,6 +453,8 @@ export type StepTarget = z.infer<typeof stepTargetSchema>;
 export type SessionTarget = z.infer<typeof sessionTargetSchema>;
 export type StepRunTarget = z.infer<typeof stepRunTargetSchema>;
 export type RunStepInput = z.infer<typeof runStepInputSchema>;
+export type SkipStepInput = z.infer<typeof skipStepInputSchema>;
+export type SkipTarget = z.infer<typeof skipTargetSchema>;
 export type RunInput = z.infer<typeof runInputSchema>;
 export type RestartRunInput = z.infer<typeof restartRunInputSchema>;
 export type EnterOutputInput = z.infer<typeof enterOutputInputSchema>;
@@ -441,6 +464,7 @@ export type FlowEntry = z.infer<typeof flowEntrySchema>;
 export type FlowGroups = z.infer<typeof flowGroupsSchema>;
 export type FlowGroup = z.infer<typeof flowGroupSchema>;
 export type FlowIdInput = z.infer<typeof flowIdInputSchema>;
+export type GetFlowInput = z.infer<typeof getFlowInputSchema>;
 export type FlowPermission = z.infer<typeof flowPermissionSchema>;
 export type FlowDefaults = z.infer<typeof flowDefaultsSchema>;
 export type FlowDetail = z.infer<typeof flowDetailSchema>;
@@ -456,12 +480,15 @@ export type StartCheck = z.infer<typeof startCheckSchema>;
 export type TrustFlowInput = z.infer<typeof trustFlowInputSchema>;
 export type TrustRunAgainInput = z.infer<typeof trustRunAgainInputSchema>;
 export type TrustStepInput = z.infer<typeof trustStepInputSchema>;
+export type StepTestPrepared = z.infer<typeof stepTestPreparedSchema>;
+export type StepTestPreparedRead = z.infer<typeof stepTestPreparedReadSchema>;
+export type TrustStepTestInput = z.infer<typeof trustStepTestInputSchema>;
 export type FlowTrusted = z.infer<typeof flowTrustedSchema>;
 export type StepHandled = z.infer<typeof stepHandledSchema>;
 export type StepRerun = z.infer<typeof stepRerunSchema>;
 export type FlowChanges = z.infer<typeof flowChangesSchema>;
 export type FlowChangesRead = z.infer<typeof flowChangesReadSchema>;
 export type FlowComparison = z.infer<typeof flowComparisonSchema>;
-export type LastFlowChange = z.infer<typeof lastFlowChangeSchema>;
+export type FlowChangesInput = z.infer<typeof flowChangesInputSchema>;
 export type ChangedStep = z.infer<typeof changedStepSchema>;
 export type ChangedEdge = z.infer<typeof changedEdgeSchema>;

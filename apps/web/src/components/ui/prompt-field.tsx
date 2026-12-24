@@ -1,17 +1,28 @@
+import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
 
 import { DropHint } from "~/components/ui/drop-hint";
 import { InputGroupMirroredTextarea } from "~/components/ui/input-group";
 import { cn } from "~/lib/cn";
 
-function PromptFieldRoot({ className, ...props }: React.ComponentProps<"div">) {
+const promptFieldVariants = cva(
+  "group/prompt-field relative flex w-full [anchor-scope:--prompt-token]",
+  {
+    variants: { size: { grow: "", fill: "h-full" } },
+    defaultVariants: { size: "grow" },
+  },
+);
+
+function PromptFieldRoot({
+  className,
+  size = "grow",
+  ...props
+}: React.ComponentProps<"div"> & VariantProps<typeof promptFieldVariants>) {
   return (
     <div
       data-slot="prompt-field"
-      className={cn(
-        "relative flex w-full [anchor-scope:--prompt-token]",
-        className,
-      )}
+      data-size={size}
+      className={cn(promptFieldVariants({ size }), className)}
       {...props}
     />
   );
@@ -53,7 +64,10 @@ function PromptFieldTextarea({
   return (
     <InputGroupMirroredTextarea
       size="prompt"
-      className={cn("max-h-[40vh] overflow-y-auto", className)}
+      className={cn(
+        "max-h-[40vh] overflow-y-auto group-data-[size=fill]/prompt-field:max-h-none",
+        className,
+      )}
       {...props}
     />
   );

@@ -72,6 +72,7 @@ export interface StepFailedText extends StepText {
   step: string;
   item: string | null;
   failure: string | null;
+  limit: { max: number; target: string } | null;
 }
 
 export interface RunEndedText extends StepText {
@@ -298,14 +299,16 @@ export class NotificationTextDomainService {
 
   public stepFailed(text: StepFailedText): Notification {
     const flow = titleOf(text);
-    const failure = flatten(text.failure ?? "");
+    const { limit } = text;
+    const failure =
+      limit === null ? flatten(text.failure ?? "") : limitOf(limit);
     return {
       id: `step-failed:${text.runId}:${text.seq}`,
-      kind: "step-failed",
+      kind: limit === null ? "step-failed" : "needs-you",
       title: flow,
       subtitle: whatHappens({
         happens: naming(
-          `Failed · ${flatten(text.step)}`,
+          `${limit === null ? "Failed" : "Needs you"} · ${flatten(text.step)}`,
           text.trail.length > 0 ? null : text.item,
         ),
         task: text.task,
@@ -379,6 +382,10 @@ export class NotificationTextDomainService {
       sound: text.sound,
     };
   }
+}
+
+function limitOf({ max, target }: { max: number; target: string }): string {
+  return `Went back to ${flatten(target)} ${String(max)} ${max === 1 ? "time" : "times"}, the most this flow allows.`;
 }
 
 function titleOf({ flow, trail }: StepText): string {

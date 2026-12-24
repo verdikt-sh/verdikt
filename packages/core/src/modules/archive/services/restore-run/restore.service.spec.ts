@@ -47,6 +47,7 @@ describe("RestoreService.settled", () => {
     await bed.restore(1);
     await expect(bed.restoreSettled(1)).resolves.toEqual({
       outcome: "failed",
+      conflict: null,
       step: "worktree",
     });
     vi.spyOn(bed.module.get(TaskService), "restore").mockRejectedValueOnce(
@@ -55,7 +56,10 @@ describe("RestoreService.settled", () => {
 
     await expect(bed.restore(1)).rejects.toThrow("the database is locked");
 
-    await expect(bed.restoreSettled(1)).resolves.toEqual({ outcome: "none" });
+    await expect(bed.restoreSettled(1)).resolves.toEqual({
+      outcome: "none",
+      conflict: null,
+    });
   });
 });
 
@@ -110,6 +114,7 @@ describe("RestoreService.load after a stop", () => {
       ]);
       await expect(bed.restoreSettled(1)).resolves.toEqual({
         outcome: "failed",
+        conflict: null,
         step,
       });
     },
@@ -121,7 +126,10 @@ describe("RestoreService.load after a stop", () => {
       await stoppedAt(step);
 
       await expect(bed.restoreRuns.findAll()).resolves.toEqual([]);
-      await expect(bed.restoreSettled(1)).resolves.toEqual({ outcome: "none" });
+      await expect(bed.restoreSettled(1)).resolves.toEqual({
+        outcome: "none",
+        conflict: null,
+      });
     },
   );
 
@@ -207,6 +215,7 @@ describe("RestoreService.startWorktree", () => {
 
     await expect(bed.restoreSettled(1)).resolves.toMatchObject({
       outcome: "done",
+      conflict: null,
     });
     expect(recreate).toHaveBeenCalledTimes(1);
     await expect(bed.worktreePresence(1)).resolves.toEqual({
@@ -263,6 +272,7 @@ describe("RestoreService.startWorktree", () => {
     teardown.resolve(undefined);
     await expect(bed.restoreSettled(1)).resolves.toMatchObject({
       outcome: "done",
+      conflict: null,
     });
     expect(recreate).toHaveBeenCalledTimes(1);
   });
@@ -284,6 +294,7 @@ describe("RestoreService.startWorktree", () => {
 
     await expect(bed.restoreSettled(1)).resolves.toMatchObject({
       outcome: "done",
+      conflict: null,
     });
     expect(recreate).toHaveBeenCalledTimes(1);
   });
@@ -308,6 +319,7 @@ describe("RestoreService.startWorktree", () => {
     await bed.restoreWorktree(1, "kept");
     await expect(bed.restoreSettled(1)).resolves.toEqual({
       outcome: "failed",
+      conflict: null,
       step: "worktree",
     });
     await expect(bed.restoreRun(1)).resolves.toMatchObject({
@@ -334,6 +346,7 @@ describe("RestoreService.startWorktree", () => {
     teardown.resolve(undefined);
     await expect(bed.restoreSettled(1)).resolves.toMatchObject({
       outcome: "done",
+      conflict: null,
     });
   });
 });
@@ -380,6 +393,7 @@ describe("RestoreService with a live run no runner holds", () => {
 
     await expect(bed.restoreSettled(1)).resolves.toEqual({
       outcome: "failed",
+      conflict: null,
       step: "worktree",
     });
     await expect(bed.restoreRuns.findAll()).resolves.toMatchObject([
@@ -417,6 +431,7 @@ describe("RestoreService with a live run no runner holds", () => {
 
     await expect(bed.restoreSettled(1)).resolves.toMatchObject({
       outcome: "done",
+      conflict: null,
     });
     expect(recreate).toHaveBeenCalledTimes(1);
   });
@@ -446,6 +461,7 @@ describe("RestoreService with a live run no runner holds", () => {
 
     await expect(bed.restoreSettled(1)).resolves.toMatchObject({
       outcome: "done",
+      conflict: null,
     });
   });
 
@@ -461,6 +477,7 @@ describe("RestoreService with a live run no runner holds", () => {
 
     await expect(bed.restoreSettled(1)).resolves.toEqual({
       outcome: "failed",
+      conflict: null,
       step: "worktree",
     });
   });

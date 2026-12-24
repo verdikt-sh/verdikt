@@ -1,8 +1,11 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { EventBus } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
 import type {
+  SessionStatus,
   SettledStatusReport,
   StatusReportState,
 } from "@repo/core/modules/session/domain/session/session.types";
@@ -19,6 +22,9 @@ import {
 
 const STATUS_REPORT_EVENT = "StatusReport";
 
+const BLOCKED_START_REQUEST =
+  "Claude Code waits for an answer in its terminal before it starts";
+
 @Injectable()
 export class SessionStatusReportService {
   private readonly logger: LoggerPort;
@@ -30,6 +36,7 @@ export class SessionStatusReportService {
     private readonly writer: SessionWriteService,
     private readonly log: SessionEventLogService,
     private readonly clock: ClockService,
+    private readonly events: EventBus,
     @Inject(STATUS_REPORT_TIMINGS)
     private readonly timings: StatusReportTimings,
     logging: LoggingService,
@@ -39,7 +46,11 @@ export class SessionStatusReportService {
 
   public reported(sessionId: string, state: StatusReportState): void {
     this.forget(sessionId);
-    if (this.stopped || state === "working" || state === "blocked") {
+    if (this.stopped) {
+      return;
+    }
+    this.atStart(sessionId, state);
+    if (state === "working" || state === "blocked") {
       return;
     }
     const timer = setTimeout(
@@ -69,16 +80,50 @@ export class SessionStatusReportService {
     this.waiting.clear();
   }
 
+  private atStart(sessionId: string, state: StatusReportState): void {
+    this.inTurn({ sessionId, state }, (queued) =>
+      state === "blocked"
+        ? this.blockedAtStart(queued)
+        : this.status.wentOn(queued),
+    );
+  }
+
+  private async blockedAtStart(queued: QueuedSession): Promise<void> {
+    if (this.stopped) {
+      return;
+    }
+    const before = await this.status.current(queued);
+    const status = await this.status.blocked(queued);
+    if (status === before) {
+      return;
+    }
+    const { sessionId } = queued;
+    this.record(queued, { state: "blocked", status });
+    this.events.publish(
+      new SessionInputNeededEvent(
+        (await this.writer.found(sessionId)).taskId,
+        sessionId,
+        "permission",
+        BLOCKED_START_REQUEST,
+      ),
+    );
+  }
+
   private settle(sessionId: string, state: SettledStatusReport): void {
-    this.writer
-      .run(sessionId, (queued) => this.apply(queued, state))
-      .catch((error: unknown) => {
-        this.logger.error("a status report could not be applied", {
-          sessionId,
-          state,
-          err: error,
-        });
+    this.inTurn({ sessionId, state }, (queued) => this.apply(queued, state));
+  }
+
+  private inTurn(
+    { sessionId, state }: { sessionId: string; state: StatusReportState },
+    run: (queued: QueuedSession) => Promise<unknown>,
+  ): void {
+    this.writer.run(sessionId, run).catch((error: unknown) => {
+      this.logger.error("a status report could not be applied", {
+        sessionId,
+        state,
+        err: error,
       });
+    });
   }
 
   private async apply(
@@ -98,6 +143,13 @@ export class SessionStatusReportService {
       state,
       status,
     });
+    this.record(queued, { state, status });
+  }
+
+  private record(
+    queued: QueuedSession,
+    { state, status }: { state: StatusReportState; status: SessionStatus },
+  ): void {
     this.log.record({
       sessionId: queued.sessionId,
       conversationId: null,

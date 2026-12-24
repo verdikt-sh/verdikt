@@ -11,6 +11,11 @@ import {
   isTaskDocument,
 } from "@repo/server-contract/document-path";
 
+export interface NamedBytes {
+  path: string;
+  bytes: Uint8Array;
+}
+
 @Injectable()
 export class DocumentListService {
   public constructor(
@@ -44,13 +49,14 @@ export class DocumentListService {
     };
   }
 
-  public readingOf({
-    path,
-    bytes,
-  }: {
-    path: string;
-    bytes: Uint8Array;
-  }): DocumentReading | null {
+  public isCommandAlone({ path, bytes }: NamedBytes): boolean {
+    return this.documentList.isCommandAlone({
+      initialPrompt: this.worktrees.isInitialPrompt(path),
+      head: this.headOf(bytes),
+    });
+  }
+
+  public readingOf({ path, bytes }: NamedBytes): DocumentReading | null {
     const name = basename(path);
     const kind = documentKindOf(name);
     if (kind === null) {
@@ -59,10 +65,14 @@ export class DocumentListService {
     return this.documentList.reading({
       kind,
       name,
-      head: new StringDecoder("utf8").write(
-        Buffer.from(bytes.subarray(0, this.documentList.headBytes)),
-      ),
+      head: this.headOf(bytes),
       initialPrompt: false,
     });
+  }
+
+  private headOf(bytes: Uint8Array): string {
+    return new StringDecoder("utf8").write(
+      Buffer.from(bytes.subarray(0, this.documentList.headBytes)),
+    );
   }
 }

@@ -106,6 +106,8 @@ function launched(...steps: SnapshotStep[]): FlowRunAggregate {
     steps,
     launch: null,
     skills: null,
+    brought: [],
+    skillVersions: [],
   };
   const run = FlowRunAggregate.start({
     id: "run-1",
@@ -127,18 +129,13 @@ function suspendedOn(...steps: SnapshotStep[]): FlowRunAggregate {
   return run;
 }
 
-function typesOf(run: FlowRunAggregate) {
-  return run.pendingEvents.map(({ seq, content: { type } }) => ({ seq, type }));
-}
-
 describe("FlowRunAggregate, an ask step", () => {
-  it("suspends the run on it, with no session, and records that it did", () => {
+  it("suspends the run on it, with no session", () => {
     const run = suspendedOn(skill("plan"), ASK, skill("ship"));
 
     expect(run.status).toBe("suspended");
     expect(run.stepAt(1)?.status).toBe("suspended");
     expect(run.stepAt(1)?.sessionId).toBeNull();
-    expect(typesOf(run)).toContainEqual({ seq: 1, type: "suspended" });
   });
 
   it("neither hands over from it nor takes it back while it waits", () => {
@@ -196,7 +193,6 @@ describe("FlowRunAggregate, an ask step", () => {
     });
     expect(run.path().answerAt(1)).toBe("go");
     expect(run.currentStep()?.stepId).toBe("ship");
-    expect(typesOf(run)).toContainEqual({ seq: 1, type: "resumed" });
   });
 
   it("ends the run when the answer's row goes to end", () => {
@@ -257,8 +253,7 @@ describe("FlowRunAggregate, a step with confirm: true", () => {
     expect(run.status).toBe("running");
     expect(run.stepAt(1)?.status).toBe("running");
     expect(run.stepAt(1)?.sessionId).toBe("session-2");
-    expect(run.stepAt(1)?.rerunAt).toBeNull();
-    expect(typesOf(run)).toContainEqual({ seq: 1, type: "resumed" });
+    expect(run.stepAt(1)?.attempt).toBe(0);
     expect(
       run.approved({
         answerer: PERSON,
@@ -310,7 +305,6 @@ describe("FlowRunAggregate, a step with confirm: true", () => {
     expect(run.stepAt(1)?.status).toBe("suspended");
     expect(run.stepAt(1)?.sessionId).toBeNull();
     expect(run.takenBack).toEqual([]);
-    expect(typesOf(run)).toContainEqual({ seq: 1, type: "suspended" });
     expect(run.approvalFailed(1, ANSWERED)).toBe(false);
   });
 

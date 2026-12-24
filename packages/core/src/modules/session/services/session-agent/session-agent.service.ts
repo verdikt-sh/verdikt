@@ -20,7 +20,7 @@ import {
 } from "@repo/core/modules/session/domain/session/session.exceptions";
 import type { SessionExit } from "@repo/core/modules/session/domain/session/session.types";
 import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
-import type { StepOutputSink } from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
+import type { StepOutputSink } from "@repo/core/modules/session/services/session-hook-answers/session-hook-answers.service";
 import { SessionLaunchService } from "@repo/core/modules/session/services/session-launch/session-launch.service";
 import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
 

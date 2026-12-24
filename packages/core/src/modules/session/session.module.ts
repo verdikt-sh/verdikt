@@ -53,6 +53,7 @@ import { SESSION_REPOSITORY } from "@repo/core/modules/session/database/session/
 import { CodexStartDomainService } from "@repo/core/modules/session/domain/services/codex-start/codex-start.domain-service";
 import { ConversationChainDomainService } from "@repo/core/modules/session/domain/services/conversation-chain/conversation-chain.domain-service";
 import { ConversationFileDomainService } from "@repo/core/modules/session/domain/services/conversation-file/conversation-file.domain-service";
+import { ConversationScreenDomainService } from "@repo/core/modules/session/domain/services/conversation-screen/conversation-screen.domain-service";
 import { FrictionSentenceDomainService } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
 import { SessionAskDomainService } from "@repo/core/modules/session/domain/services/session-ask/session-ask.domain-service";
 import { SessionEventPayloadDomainService } from "@repo/core/modules/session/domain/services/session-event-payload/session-event-payload.domain-service";
@@ -77,7 +78,13 @@ import {
   SESSION_EVENT_LOG_LIMITS,
 } from "@repo/core/modules/session/services/session-event-log/session-event-log.config";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
+import { SessionHookAnswersService } from "@repo/core/modules/session/services/session-hook-answers/session-hook-answers.service";
 import { SessionHooksService } from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
+import {
+  DEFAULT_LAST_REPLY_TIMINGS,
+  LAST_REPLY_TIMINGS,
+} from "@repo/core/modules/session/services/session-last-reply/session-last-reply.config";
+import { SessionLastReplyService } from "@repo/core/modules/session/services/session-last-reply/session-last-reply.service";
 import { SessionLaunchService } from "@repo/core/modules/session/services/session-launch/session-launch.service";
 import { SessionPluginsService } from "@repo/core/modules/session/services/session-plugins/session-plugins.service";
 import { SessionProgramService } from "@repo/core/modules/session/services/session-program/session-program.service";
@@ -119,6 +126,10 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     {
       provide: STATUS_REPORT_TIMINGS,
       useValue: DEFAULT_STATUS_REPORT_TIMINGS,
+    },
+    {
+      provide: LAST_REPLY_TIMINGS,
+      useValue: DEFAULT_LAST_REPLY_TIMINGS,
     },
     {
       provide: REPLY_FINISH_TIMINGS,
@@ -182,6 +193,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     },
     ConversationFileDomainService,
     ConversationChainDomainService,
+    ConversationScreenDomainService,
     SessionStartDomainService,
     CodexStartDomainService,
     SessionStatusDomainService,
@@ -205,7 +217,9 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionViewService,
     SessionStatusReportService,
     SessionReplyFinishService,
+    SessionLastReplyService,
     SessionUsageService,
+    SessionHookAnswersService,
     SessionHooksService,
     SessionWorkflowRunService,
     SessionCommandChannelService,

@@ -9,7 +9,6 @@ import {
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const DIR = ".verdikt/runs/r1/try";
-const REFS = `refs/verdikt/runs/${TASK_ID}/r1/try`;
 const OTHER_TASK = "0190a3c2-7b1e-7c00-8000-0000000000ff";
 
 function dirOf(slug: string): { key: string; folder: string; slug: string } {
@@ -53,7 +52,7 @@ describe("VariantViewService", () => {
     );
   }
 
-  it("lists what a variant changed since the start, with its ref and its artifacts", async () => {
+  it("lists what a variant changed since the start, with its artifacts", async () => {
     await playCareful();
 
     const changes = await view.changes({
@@ -62,7 +61,6 @@ describe("VariantViewService", () => {
     });
 
     expect(changes).toEqual({
-      ref: `${REFS}/careful`,
       added: 3,
       removed: 1,
       files: [
@@ -85,6 +83,27 @@ describe("VariantViewService", () => {
         },
       ],
     });
+  });
+
+  it("counts none of the task's documents among the files a variant changed", async () => {
+    const folder = variants.documents.slice(variants.worktree.length + 1);
+    variants.bed.git
+      .filesOf(variants.worktree)
+      .set(`${folder}/task.md`, "# Task\n");
+    await variants.play(TERSE, {
+      file: "terse.ts",
+      text: "t\n",
+      plan: "terse plan\n",
+    });
+
+    const changes = await view.changes({
+      taskId: TASK_ID,
+      dir: dirOf("terse"),
+    });
+
+    expect(changes).toMatchObject({ added: 1, removed: 0 });
+    expect(changes?.files.map(({ path }) => path)).toEqual(["terse.ts"]);
+    expect(changes?.artifacts.map(({ name }) => name)).toEqual(["plan.md"]);
   });
 
   it("lists no artifact for a variant that wrote none and left the documents as they were", async () => {
@@ -119,7 +138,6 @@ describe("VariantViewService", () => {
       dir: dirOf("careful"),
     });
 
-    expect(changes?.ref).toBeNull();
     expect(changes?.files).toEqual([]);
     expect(changes?.artifacts.map((artifact) => artifact.name)).toEqual([
       "notes.txt",

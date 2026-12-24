@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 
-import { LocalCopyBadge } from "~/components/local-copy-badge";
+import { FlowVersionBadge } from "~/components/flow-version-badge";
 import { Kbd } from "~/components/ui/kbd";
 import {
   PromptFieldDropHint,
@@ -48,6 +48,8 @@ type PromptFieldProps = {
   pathOfFile: PathOfFile;
   onNoPath: () => void;
   placeholder: string;
+  size?: "grow" | "fill";
+  errorId?: string | null;
 };
 
 type Caret = { at: number | null; focused: boolean };
@@ -133,6 +135,8 @@ export function PromptField({
   pathOfFile,
   onNoPath,
   placeholder,
+  size = "grow",
+  errorId = null,
 }: PromptFieldProps) {
   const listId = useId();
   const [caret, setCaret] = useState<Caret>({ at: null, focused: false });
@@ -249,6 +253,7 @@ export function PromptField({
 
   return (
     <PromptFieldRoot
+      size={size}
       onDragEnter={onDragOver}
       onDragOver={onDragOver}
       onDragLeave={(event) => {
@@ -266,6 +271,8 @@ export function PromptField({
         ))}
         aria-label="Prompt"
         aria-autocomplete="list"
+        aria-invalid={errorId === null ? undefined : true}
+        aria-describedby={errorId ?? undefined}
         aria-haspopup="listbox"
         aria-controls={open ? listId : undefined}
         aria-activedescendant={open ? optionId(active) : undefined}
@@ -314,9 +321,7 @@ export function PromptField({
                 label={`${SKILL_PREFIX}${row.name}`}
                 description={descriptionOf(row)}
                 badge={
-                  row.kind === "flow" ? (
-                    <LocalCopyBadge local={row.local} />
-                  ) : null
+                  row.kind === "flow" ? <FlowVersionBadge flow={row} /> : null
                 }
                 selected={index === active}
                 onMouseMove={(event) => {

@@ -3,9 +3,6 @@ import { Entity } from "@repo/core/libs/ddd/entity.base";
 export interface NewFlowProps {
   name: string;
   path: string;
-  request: string | null;
-  taskId: string | null;
-  sessionId: string | null;
 }
 
 export interface NewFlowInput extends NewFlowProps {
@@ -33,17 +30,5 @@ export class NewFlowAggregate extends Entity<NewFlowProps> {
 
   public get path(): string {
     return this.props.path;
-  }
-
-  public get request(): string | null {
-    return this.props.request;
-  }
-
-  public get taskId(): string | null {
-    return this.props.taskId;
-  }
-
-  public get sessionId(): string | null {
-    return this.props.sessionId;
   }
 }

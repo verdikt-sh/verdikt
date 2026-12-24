@@ -2,7 +2,6 @@ import { Injectable } from "@nestjs/common";
 import type { FrozenScript } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { FlowScriptReadService } from "@repo/core/modules/flow/services/flow-script-read/flow-script-read.service";
-import { TrustService } from "@repo/core/modules/trust/trust.service";
 
 export interface SuggesterInput {
   repoId: string;
@@ -10,16 +9,11 @@ export interface SuggesterInput {
   input: string;
 }
 
-export interface SuggesterTrustInput extends SuggesterInput {
-  fingerprint: string;
-}
-
 @Injectable()
 export class FlowSuggestService {
   public constructor(
     private readonly catalog: FlowCatalogService,
     private readonly scripts: FlowScriptReadService,
-    private readonly trusts: TrustService,
   ) {}
 
   public async suggester({
@@ -38,22 +32,5 @@ export class FlowSuggestService {
       return null;
     }
     return this.scripts.one({ flow, origin, path });
-  }
-
-  public async trust({
-    fingerprint,
-    ...input
-  }: SuggesterTrustInput): Promise<boolean> {
-    const script = await this.suggester(input);
-    if (script === null) {
-      return false;
-    }
-    const answer = await this.trusts.approve({
-      root: script.root,
-      script: script.path,
-      content: script.content,
-      fingerprint,
-    });
-    return answer.question === null;
   }
 }

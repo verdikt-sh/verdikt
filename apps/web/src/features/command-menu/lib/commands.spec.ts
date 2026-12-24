@@ -35,8 +35,12 @@ const ARCHIVED: ArchivedList = {
     id: `a${index}`,
     title: `Rate card export ${index}`,
     repoName: "platform",
+    flowName: null,
     sessionCount: 0,
     documentCount: null,
+    launchAsk: "inputs",
+    inputs: [],
+    onCheckout: false,
     archivedAt: `2026-11-0${index + 1}T12:00:00.000Z`,
   })),
   sessions: [
@@ -49,6 +53,7 @@ const ARCHIVED: ArchivedList = {
       archivedAt: "2026-11-14T12:00:00.000Z",
     },
   ],
+  flowConversations: [],
 };
 
 function session(
@@ -813,9 +818,13 @@ function flowSummary(name: string, launchable = true): FlowSummary {
     level: "project",
     repoPath: "/repo",
     stepCount: 3,
+    launchAsk: "inputs",
+    inputs: [],
+    onCheckout: false,
     launchable,
     problem: launchable ? null : "Its step 2 is missing",
     local: null,
+    deletedLocally: false,
   };
 }
 
@@ -859,11 +868,13 @@ it("offers a flow whose working tree differs from its base twice, the base first
     flows: [
       {
         ...flowSummary("ship"),
-        local: { files: 2, only: false, branch: "feat/ship" },
+        local: { files: 2, only: false, outdated: false, branch: "feat/ship" },
+        deletedLocally: false,
       },
       {
         ...flowSummary("spike"),
-        local: { files: 1, only: true, branch: "feat/ship" },
+        local: { files: 1, only: true, outdated: false, branch: "feat/ship" },
+        deletedLocally: false,
       },
     ],
   };

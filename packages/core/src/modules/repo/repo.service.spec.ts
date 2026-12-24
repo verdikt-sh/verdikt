@@ -1,4 +1,5 @@
 import { AddRepoCommand } from "@repo/core/modules/repo/commands/add-repo/add-repo.command";
+import { DisconnectRepoCommand } from "@repo/core/modules/repo/commands/disconnect-repo/disconnect-repo.command";
 import { RepoGoneException } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import {
@@ -6,6 +7,10 @@ import {
   type TaskCreationBed,
 } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+function namesOf(views: { name: string }[]): string[] {
+  return views.map(({ name }) => name);
+}
 
 describe("RepoService", () => {
   let bed: TaskCreationBed;
@@ -38,19 +43,27 @@ describe("RepoService", () => {
     ).rejects.toBeInstanceOf(RepoGoneException);
   });
 
-  it("gives every known repo, by name", async () => {
+  it("gives the connected repos by name, and still knows a disconnected one", async () => {
     for (const root of ["/code/widget", "/code/platform"]) {
       bed.git.addRepository({ root });
       bed.picker.answer(root);
       await bed.commands.execute(new AddRepoCommand());
     }
 
-    const repos = await bed.module.get(RepoService).all();
+    const repos = await bed.module.get(RepoService).connected();
 
     expect(repos.map(({ root, name }) => [root, name])).toEqual([
       ["/code/platform", "platform"],
       ["/code/widget", "widget"],
     ]);
+
+    await bed.commands.execute(
+      new DisconnectRepoCommand({ repoId: repos[0]?.id ?? "" }),
+    );
+
+    const service = bed.module.get(RepoService);
+    expect(namesOf(await service.connected())).toEqual(["widget"]);
+    expect(namesOf(await service.known())).toEqual(["platform", "widget"]);
   });
 
   it("matches the one repo of a remote before one of the same name, and none when two clones could be it", async () => {

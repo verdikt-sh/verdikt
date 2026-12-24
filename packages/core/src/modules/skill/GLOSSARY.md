@@ -1,6 +1,6 @@
 # Skill
 
-A skill is a named set of instructions a coding agent follows, which a prompt calls with `/` and its name. `ListSkillsQuery` lists the skills offered for a repo from three sources: `SkillService` reads the project skills of the repo at its base ref, through `RepoService.baseFiles`, or under its root when it has none (ADR-0190), the personal skills under the user's Claude Code folder and the organisation skills in the plugin clone `OrganisationPluginService` gives, through `SkillDiskPort`, which only reads files, and `SkillCatalogDomainService` holds the rules: which name a skill takes, which ones are left out, and which one wins when two share a name (ADR-0047). `SkillService.levelOf` tells a called skill's level from the same folders and from Claude Code's plugin files, which `ClaudePluginsPort` reads, through the rule of `SkillLevelDomainService` (ADR-0180). `SkillService.fileOf` names the `SKILL.md` of a skill called by name, for a Codex step: the file of the skill `SkillCatalogDomainService` keeps for that name from the same three sources, the project ones read on disk in the worktree the step runs in (ADR-0227).
+A skill is a named set of instructions a coding agent follows, which a prompt calls with `/` and its name. `ListSkillsQuery` lists the skills offered for a repo from three sources: `SkillService` reads the project skills of the repo at its base ref, through `RepoService.baseFiles`, or under its root when it has none (ADR-0190), the personal skills under the user's Claude Code folder and the organisation skills in the plugin clone `OrganisationPluginService` gives, through `SkillDiskPort`, which only reads files, and `SkillCatalogDomainService` holds the rules: which name a skill takes, which ones are left out, and which one wins when two share a name (ADR-0047). `SkillService.levelOf` tells a called skill's level from the same folders and from Claude Code's plugin files, which `ClaudePluginsPort` reads, through the rule of `SkillLevelDomainService` (ADR-0180). `SkillService.frozen` reads the whole folder of the skills a flow launch names, the first shelf that has one winning, and `SkillVersionDomainService` gives each its digest; `SkillStorePort` keeps each **Skill version** once and lays those of a run in a plugin folder for Claude Code (ADR-0252). `SkillService.changedIn` compares the project skills of the working tree with those of a commit, file by file, for the local copy of a flow. `SkillService.fileOf` names the `SKILL.md` of a skill called by name, for a Codex step of a run launched before skills were frozen: the file of the skill `SkillCatalogDomainService` keeps for that name from the same three sources, the project ones read on disk in the worktree the step runs in (ADR-0227).
 
 ## Language
 
@@ -23,6 +23,14 @@ _Avoid_: team skill, shared skill, plugin skill
 **Installed plugin**:
 A Claude Code plugin the user installed from a marketplace, whose skills a session may call beside Verdikt's own (ADR-0180).
 _Avoid_: marketplace plugin, third-party plugin, extension
+
+**Skill version**:
+The whole folder of a skill as it was when a flow was launched, named by the digest of its files, so runs that share it keep one copy (ADR-0252).
+_Avoid_: skill copy, skill snapshot
+
+**Skill shelf**:
+A place a launch looks for a skill in, such as a repo at a commit, its working tree, the personal folder or the organisation plugin.
+_Avoid_: skill root, skill location
 
 **Skill level**:
 Where a called skill comes from, organisation, project or personal, which decides whether its use may leave the device (ADR-0180).

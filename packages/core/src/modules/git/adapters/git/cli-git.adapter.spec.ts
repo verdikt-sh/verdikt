@@ -151,8 +151,8 @@ describe("CliGitAdapter's restore", () => {
         "--source=abc123",
         "--worktree",
         "--",
-        "-x.sh",
-        ".verdikt/flows/ship.yml",
+        ":(literal)-x.sh",
+        ":(literal).verdikt/flows/ship.yml",
       ]),
     );
   });

@@ -20,6 +20,8 @@ export type ScriptBytes =
   | { kind: "file"; bytes: Uint8Array }
   | { kind: "link" | "missing" | "other" | "too-big" | "unreadable" };
 
+export const ABSENT_DIGEST = "absent";
+
 export interface FlowText {
   file: string;
   text: string;
@@ -32,6 +34,9 @@ export interface FlowDiskPort {
   stepTexts(flow: FlowText): string[];
   scriptAt(input: ScriptAtInput): Promise<ScriptFound>;
   readScript(input: ScriptAtInput): Promise<ScriptBytes>;
+  digestOf(input: ScriptAtInput): Promise<string | null>;
+  canReplace(input: ScriptAtInput): Promise<boolean>;
   removeFile(input: ScriptAtInput): Promise<boolean>;
+  makeFolder(path: string): Promise<boolean>;
   createFile(input: ScriptAtInput): Promise<boolean>;
 }

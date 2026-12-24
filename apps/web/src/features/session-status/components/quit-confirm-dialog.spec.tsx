@@ -9,10 +9,13 @@ import { expect, it, vi } from "vitest";
 
 import {
   QuitConfirmDialog,
+  type RunningScript,
   type WorkingSession,
 } from "~/features/session-status/components/quit-confirm-dialog";
 
 vi.mock("~/lib/host", () => ({ hostPlatform: "darwin" }));
+
+const SLOW = { id: "s1", name: "slow.sh", taskTitle: "Fix the login" };
 
 function working(count: number): WorkingSession[] {
   return Array.from({ length: count }, (_, index) => ({
@@ -24,7 +27,13 @@ function working(count: number): WorkingSession[] {
 
 function open(
   sessions: readonly WorkingSession[],
-  subject: "app" | "window" = "app",
+  {
+    subject = "app",
+    scripts = [],
+  }: {
+    subject?: "app" | "window";
+    scripts?: readonly RunningScript[];
+  } = {},
 ) {
   const onShown = vi.fn();
   const onKeep = vi.fn();
@@ -33,6 +42,7 @@ function open(
     <QuitConfirmDialog
       subject={subject}
       sessions={sessions}
+      scripts={scripts}
       onShown={onShown}
       onKeep={onKeep}
       onQuit={onQuit}
@@ -47,6 +57,44 @@ function open(
     }),
   };
 }
+
+it("counts the scripts beside the agents, lists both, and says what a cut script loses", () => {
+  const { dialog } = open(working(1), { scripts: [SLOW] });
+
+  expect(dialog).toHaveTextContent(
+    "Quit while 1 agent and 1 script are running?",
+  );
+  expect(dialog).toHaveTextContent(
+    "Quitting stops agents in the middle of their turn. Their conversations are kept, and each session resumes where it was when you reopen it. Scripts are cut in the middle, and do not resume by themselves.",
+  );
+  const rows = within(screen.getByRole("list")).getAllByRole("listitem");
+  expect(rows.map((row) => row.textContent)).toEqual([
+    "Session 1Task 1",
+    "slow.shFix the login",
+  ]);
+});
+
+it.each([
+  [1, "Quit while 1 script is running?"],
+  [2, "Quit while 2 scripts are running?"],
+])("asks about %i scripts alone", (count, title) => {
+  const scripts = [SLOW, { ...SLOW, id: "s2" }].slice(0, count);
+
+  const { dialog } = open([], { scripts });
+
+  expect(dialog).toHaveTextContent(title);
+  expect(dialog).toHaveTextContent(
+    "Scripts are cut in the middle, and do not resume by themselves.",
+  );
+  expect(dialog).not.toHaveTextContent("conversations");
+});
+
+it("still lists the script when many agents work", () => {
+  const { dialog } = open(working(9), { scripts: [SLOW] });
+
+  expect(dialog).toHaveTextContent("9 agents and 1 script are running?");
+  expect(dialog).toHaveTextContent("slow.sh");
+});
 
 it("asks about the one agent working, says its conversation is kept, and starts on Keep working", async () => {
   const { dialog } = open(working(1));
@@ -103,7 +151,7 @@ it("quits on its button and on ⌘↵", () => {
 });
 
 it("asks about closing the window, says what it stops and keeps, and closes on Close window and on ⌘↵", async () => {
-  const { dialog, onKeep, onQuit } = open(working(2), "window");
+  const { dialog, onKeep, onQuit } = open(working(2), { subject: "window" });
 
   expect(dialog).toHaveTextContent(
     "Close the window while 2 agents are working?",
@@ -126,7 +174,7 @@ it("asks about closing the window, says what it stops and keeps, and closes on C
 });
 
 it("asks about the one agent working when the window closes", () => {
-  const { dialog } = open(working(1), "window");
+  const { dialog } = open(working(1), { subject: "window" });
 
   expect(dialog).toHaveTextContent(
     "Close the window while 1 agent is working?",

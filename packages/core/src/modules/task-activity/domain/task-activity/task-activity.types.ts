@@ -20,6 +20,7 @@ export interface ActivityFlow {
   round: number;
   index: number;
   count: number;
+  paused: boolean;
 }
 
 export interface TaskActivity {
@@ -42,6 +43,7 @@ export interface ActivityRun {
   personal: boolean;
   status: RunStatus;
   failedStop: boolean;
+  paused: boolean;
   currentSeq: number | null;
   stepIndex: number;
   stepCount: number;

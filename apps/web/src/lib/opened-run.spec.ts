@@ -20,6 +20,8 @@ function stepRun(seq: number, over: Partial<StepRun> = {}): StepRun {
     stepId: "join",
     round: 0,
     looped: false,
+    earlierSessionIds: [],
+    attempts: [],
     kept: false,
     status: "success",
     target: { kind: "step", runId: "run-1", seq },
@@ -46,6 +48,7 @@ function opened(
   const target = openedRunOf({
     agent: null,
     id: "join",
+    kind: "merge",
     does: "merge all",
     next: [],
     status,

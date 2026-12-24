@@ -1,0 +1,272 @@
+import type { FlowDetail, FlowStep } from "@repo/sdk";
+import { ChevronRight, X } from "lucide-react";
+import { type ReactNode, useId, useRef, useState } from "react";
+
+import { useClaudeModels } from "~/api/claude-code.queries";
+import { FlowGraphFrame } from "~/components/flow-graph-frame";
+import { PlacedBox } from "~/components/placed-box";
+import { Button } from "~/components/ui/button";
+import { flowGraph } from "~/lib/flow-graph";
+import {
+  routesOf,
+  runsInSession,
+  STEP_KINDS,
+  stepNameOf,
+  stepSubjectOf,
+  TRANSITIONS,
+  withShownReferences,
+} from "~/lib/flow-step";
+import type { FlowView } from "~/lib/flow-view-storage";
+import { stepSettingsOf } from "~/lib/step-settings";
+
+const DOES = {
+  skill: "Prompt",
+  workflow: "Prompt",
+  script: "Runs",
+  flow: "Runs",
+  ask: "Asks",
+  choose: "Asks",
+  merge: "Merges",
+  unknown: "Does",
+} as const satisfies Record<FlowStep["kind"], string>;
+
+type FlowStepsProps = {
+  flow: Pick<FlowDetail, "steps" | "defaults">;
+  view: FlowView;
+  besideList?: boolean;
+};
+
+type StepProps = { step: FlowStep; defaults: FlowDetail["defaults"] };
+
+function summaryOf(step: FlowStep): string | null {
+  const text = step.kind === "skill" ? step.args : stepSubjectOf(step);
+  return text === null ? null : withShownReferences(text);
+}
+
+function Detail({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-2">
+      <dt className="text-note-muted">{label}</dt>
+      <dd className="text-note-muted wrap-anywhere text-foreground whitespace-pre-wrap">
+        {children}
+      </dd>
+    </div>
+  );
+}
+
+function doesOf({ kind, skill, args, description }: FlowStep): string | null {
+  if (kind === "script" || kind === "flow") {
+    return skill;
+  }
+  return args ?? (kind === "skill" ? null : description);
+}
+
+function StepDetail({ step, defaults, id }: StepProps & { id: string }) {
+  const models = useClaudeModels();
+  const session = runsInSession(step);
+  const does = doesOf(step);
+  const routes = routesOf(step);
+  return (
+    <dl id={id} className="flex flex-col gap-1">
+      {does !== null && (
+        <Detail label={DOES[step.kind]}>
+          <span className={step.kind === "script" ? "font-mono" : undefined}>
+            {withShownReferences(does)}
+          </span>
+        </Detail>
+      )}
+      {session && (
+        <Detail label="Model">
+          {stepSettingsOf({ step, defaults, models: models.data?.models })}
+        </Detail>
+      )}
+      <Detail label="Then">
+        {routes === null
+          ? TRANSITIONS[step.transition]
+          : `${TRANSITIONS[step.transition]}: ${routes}`}
+      </Detail>
+    </dl>
+  );
+}
+
+function StepRow({
+  step,
+  defaults,
+  index,
+  summary,
+  open,
+  onToggle,
+}: StepProps & {
+  index: number;
+  summary: string | null;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const id = useId();
+  return (
+    <li
+      data-open={open || undefined}
+      className="rounded-lg data-open:bg-muted/60"
+    >
+      <Button
+        variant="step-row"
+        size="step-row"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        onClick={onToggle}
+      >
+        <span className="flex size-5 shrink-0 items-center justify-center rounded-full border text-detail-muted tabular-nums">
+          {index + 1}
+        </span>
+        <span className="max-w-3/5 min-w-0 truncate font-mono text-item">
+          {stepNameOf(step)}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-note-muted">
+          {summary}
+        </span>
+        <span className="shrink-0 text-detail-muted">
+          {STEP_KINDS[step.kind]}
+        </span>
+        <ChevronRight
+          aria-hidden="true"
+          className="size-3.5 shrink-0 text-muted-foreground group-aria-expanded/button:rotate-90"
+        />
+      </Button>
+      {open && (
+        <div className="pt-1 pr-3 pb-3 pl-9.5">
+          <StepDetail id={id} step={step} defaults={defaults} />
+        </div>
+      )}
+    </li>
+  );
+}
+
+function StepsList({ flow }: Pick<FlowStepsProps, "flow">) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  return (
+    <ol aria-label="Steps" className="flex flex-col p-2">
+      {flow.steps.map((step, index) => (
+        <StepRow
+          key={step.id}
+          step={step}
+          index={index}
+          defaults={flow.defaults}
+          summary={summaryOf(step)}
+          open={openId === step.id}
+          onToggle={() => {
+            setOpenId(openId === step.id ? null : step.id);
+          }}
+        />
+      ))}
+    </ol>
+  );
+}
+
+function StepBox({
+  step,
+  picked,
+  onPick,
+}: {
+  step: FlowStep;
+  picked: boolean;
+  onPick: () => void;
+}) {
+  return (
+    <Button
+      variant="graph-box"
+      size="graph-node"
+      data-step={step.id}
+      aria-pressed={picked}
+      onClick={onPick}
+    >
+      <span className="min-w-0 truncate font-mono text-item">
+        {stepNameOf(step)}
+      </span>
+      <span className="truncate text-detail-muted">
+        {STEP_KINDS[step.kind]}
+      </span>
+    </Button>
+  );
+}
+
+function StepsGraph({
+  flow: { steps, defaults },
+  besideList,
+}: Pick<FlowStepsProps, "flow"> & { besideList: boolean }) {
+  const id = useId();
+  const area = useRef<HTMLDivElement>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const picked = steps.find((step) => step.id === openId) ?? null;
+  const close = (): void => {
+    area.current
+      ?.querySelector<HTMLElement>("[data-step][aria-pressed=true]")
+      ?.focus();
+    setOpenId(null);
+  };
+  const graph = flowGraph(
+    steps.map(({ id: stepId, next }) => ({
+      id: stepId,
+      next: next.map((edge) => ({ ...edge, taken: false })),
+    })),
+  );
+  return (
+    <div
+      ref={area}
+      className="flex h-full min-h-0 flex-col @xl/launch:flex-row"
+    >
+      <FlowGraphFrame
+        graph={graph}
+        focusOnShow={false}
+        layout="filled"
+        besideList={besideList}
+      >
+        {graph.nodes.map((box, index) => {
+          const step = steps[index];
+          return step === undefined ? null : (
+            <PlacedBox key={box.id} box={box}>
+              <StepBox
+                step={step}
+                picked={step === picked}
+                onPick={() => {
+                  setOpenId(step === picked ? null : step.id);
+                }}
+              />
+            </PlacedBox>
+          );
+        })}
+      </FlowGraphFrame>
+      {picked !== null && (
+        <section
+          aria-label={`Step ${stepNameOf(picked)}`}
+          className="flex max-h-2/5 shrink-0 flex-col gap-3 overflow-y-auto border-t py-3 pr-2 pl-3 @xl/launch:max-h-none @xl/launch:w-2/5 @xl/launch:border-t-0 @xl/launch:border-l"
+        >
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <p className="font-mono text-item wrap-anywhere">
+                {stepNameOf(picked)}
+              </p>
+              <p className="text-note-muted">{STEP_KINDS[picked.kind]}</p>
+            </div>
+            <Button
+              variant="ghost-muted"
+              size="icon-xs"
+              aria-label="Close the step"
+              onClick={close}
+            >
+              <X aria-hidden="true" />
+            </Button>
+          </div>
+          <StepDetail id={id} step={picked} defaults={defaults} />
+        </section>
+      )}
+    </div>
+  );
+}
+
+export function FlowSteps({ flow, view, besideList = false }: FlowStepsProps) {
+  return view === "graph" ? (
+    <StepsGraph flow={flow} besideList={besideList} />
+  ) : (
+    <StepsList flow={flow} />
+  );
+}

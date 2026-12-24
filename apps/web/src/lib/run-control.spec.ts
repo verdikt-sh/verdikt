@@ -10,6 +10,7 @@ import {
   resumeOffered,
   retryOffered,
   skipOffered,
+  stepName,
   stopOffered,
 } from "~/lib/run-control";
 
@@ -22,7 +23,9 @@ function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
     steps: [
       {
         kind: "skill",
+        id: "plan",
         skill: "plan",
+        version: null,
         args: "the bug",
         prompt: "/plan the bug",
         transition: "waits",
@@ -40,7 +43,9 @@ function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
       },
       {
         kind: "skill",
+        id: "review",
         skill: "review",
+        version: null,
         args: null,
         prompt: "/review",
         transition: "waits",
@@ -52,6 +57,9 @@ function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
     stepIndex: 1,
     round: 0,
     missing: [],
+    continues: false,
+    skipTo: [],
+    reruns: [],
     stop: null,
     suspension: null,
     answer: null,
@@ -64,7 +72,27 @@ function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
   };
 }
 
+function interruptedRun(status: "interrupted" | "success"): FlowRun {
+  const run = flowRun({ status: "interrupted" });
+  return {
+    ...run,
+    steps: run.steps.map((step, index) =>
+      index === run.stepIndex ? { ...step, status } : step,
+    ),
+  };
+}
+
 describe("the controls of a run", () => {
+  it("names a skill step by its skill, though its flow gives it an id, and a script by its id", () => {
+    const { steps } = flowRun();
+
+    expect(
+      steps.map((step) =>
+        stepName(step.kind === "skill" ? { ...step, id: "draft" } : step),
+      ),
+    ).toEqual(["plan", "tests", "review"]);
+  });
+
   it("runs again a run that is over, but never a child run: its parent's flow: step runs it again", () => {
     expect(againOffered(flowRun({ status: "success" }))).toBe(true);
     expect(againOffered(flowRun())).toBe(false);
@@ -72,6 +100,7 @@ describe("the controls of a run", () => {
       status: "success",
       parent: {
         runId: "run-0",
+        seq: 0,
         flowName: "ship",
         stepId: "final",
         stepIndex: 1,
@@ -83,7 +112,11 @@ describe("the controls of a run", () => {
 
   it("retries and skips a failed or interrupted step, and only skips one that needs a skipped step", () => {
     expect(retryOffered(flowRun({ stop: { kind: "failed" } }))).toBe(true);
-    expect(retryOffered(flowRun({ status: "interrupted" }))).toBe(true);
+    expect(retryOffered(interruptedRun("interrupted"))).toBe(true);
+    expect(retryOffered(interruptedRun("success"))).toBe(false);
+    expect(
+      retryOffered({ ...interruptedRun("interrupted"), skipTo: null }),
+    ).toBe(false);
     expect(retryOffered(flowRun())).toBe(false);
     const needs = flowRun({ stop: { kind: "needs", steps: ["tests"] } });
     expect(retryOffered(needs)).toBe(false);

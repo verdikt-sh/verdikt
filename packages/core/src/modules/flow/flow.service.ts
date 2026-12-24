@@ -9,6 +9,7 @@ import {
   FLOW_RUN_REPOSITORY,
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
+import type { FlowTarget } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.types";
 import type {
   FlowLaunch,
   FrozenScript,
@@ -22,21 +23,21 @@ import type {
 } from "@repo/core/modules/flow/domain/flow/variant.types";
 import type { StepAddition } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { StepDoneMarkerVO } from "@repo/core/modules/flow/domain/step-done-marker/step-done-marker.vo";
+import type { PrepareStepTestResponseDto } from "@repo/core/modules/flow/queries/prepare-step-test/prepare-step-test.response.dto";
 import {
   FlowCatalogService,
   type LaunchableFlows,
   type WatchCatalogOptions,
 } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
+import { FlowChangesService } from "@repo/core/modules/flow/services/flow-changes/flow-changes.service";
 import {
-  type FlowChangeAsked,
-  FlowChangesService,
-  type FlowChangeTarget,
-} from "@repo/core/modules/flow/services/flow-changes/flow-changes.service";
+  type FlowConversationStart,
+  type FlowConversationView,
+  FlowConversationsService,
+} from "@repo/core/modules/flow/services/flow-conversations/flow-conversations.service";
 import { FlowLaunchService } from "@repo/core/modules/flow/services/flow-launch/flow-launch.service";
 import {
-  type NewFlowAsked,
   FlowNewService,
-  type NewFlowTarget,
   type NewFlowTargetInput,
 } from "@repo/core/modules/flow/services/flow-new/flow-new.service";
 import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
@@ -62,6 +63,7 @@ import type {
   PlayedStep,
   RunningStep,
   RunStepInput,
+  StepPlayPlace,
   StepsOfRunView,
   TaskRunView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
@@ -96,29 +98,35 @@ import { FlowStepHandoverService } from "@repo/core/modules/flow/services/flow-s
 import {
   type EnterOutputInput,
   FlowStepOutputService,
-  type FlowTasks,
 } from "@repo/core/modules/flow/services/flow-step-output/flow-step-output.service";
 import {
   FlowStepTestService,
+  type StepTestTrustInput,
   type StepTestPlan,
   type StepTestTarget,
 } from "@repo/core/modules/flow/services/flow-step-test/flow-step-test.service";
 import {
   FlowSuggestService,
   type SuggesterInput,
-  type SuggesterTrustInput,
 } from "@repo/core/modules/flow/services/flow-suggest/flow-suggest.service";
+import {
+  type FlowTasks,
+  FlowTaskTurnService,
+} from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
 import {
   FlowVariantStepService,
   type VariantOutcomeInput,
 } from "@repo/core/modules/flow/services/flow-variant-step/flow-variant-step.service";
+import { TaskScriptsService } from "@repo/core/modules/flow/services/task-scripts/task-scripts.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
   type NewSession,
   SessionService,
 } from "@repo/core/modules/session/session.service";
+import type { BroughtFile } from "@repo/core/modules/worktree/worktree.service";
 
+export { FLOW_FORMAT } from "@repo/core/modules/flow/domain/flow/flow-format.catalog";
 export { LANE_GONE } from "@repo/core/modules/flow/domain/flow/lane-failure.catalog";
 export type {
   KeepRule,
@@ -129,6 +137,12 @@ export type {
   VariantSetAside,
   VariantsReady,
 } from "@repo/core/modules/flow/domain/flow/variant.types";
+export type { FlowConversationPurpose } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.aggregate";
+export type {
+  FlowCopySource,
+  FlowTarget,
+} from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.types";
+export type { FlowConversationView } from "@repo/core/modules/flow/services/flow-conversations/flow-conversations.service";
 export type { VariantOutcomeInput } from "@repo/core/modules/flow/services/flow-variant-step/flow-variant-step.service";
 export type {
   Flow,
@@ -166,10 +180,7 @@ export type {
   StepStatus,
 } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
 export type { EnterOutputInput } from "@repo/core/modules/flow/services/flow-step-output/flow-step-output.service";
-export type {
-  SuggesterInput,
-  SuggesterTrustInput,
-} from "@repo/core/modules/flow/services/flow-suggest/flow-suggest.service";
+export type { SuggesterInput } from "@repo/core/modules/flow/services/flow-suggest/flow-suggest.service";
 export type {
   StepTestFrom,
   StepTestPlan,
@@ -205,6 +216,7 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly startCheck: FlowStartCheckService,
     private readonly queue: FlowRunQueueService,
     private readonly stepOutputs: FlowStepOutputService,
+    private readonly taskTurns: FlowTaskTurnService,
     private readonly suggesters: FlowSuggestService,
     private readonly control: FlowRunControlService,
     private readonly stops: FlowRunStopService,
@@ -212,11 +224,13 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly answers: FlowStepAnswerService,
     private readonly newFlows: FlowNewService,
     private readonly flowChanges: FlowChangesService,
+    private readonly flowConversations: FlowConversationsService,
     private readonly stepTests: FlowStepTestService,
     private readonly handover: FlowStepHandoverService,
     private readonly sessionStarts: FlowSessionStartService,
     private readonly variantSteps: FlowVariantStepService,
     private readonly failures: FlowStepFailureService,
+    private readonly taskScripts: TaskScriptsService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -251,26 +265,32 @@ export class FlowService implements OnApplicationBootstrap {
     return this.catalog.launchable(repoId, "base");
   }
 
-  public changeTargetOf(id: string): Promise<FlowChangeTarget> {
+  public changeTargetOf(id: string): Promise<FlowTarget> {
     return this.flowChanges.targetOf(id);
   }
 
-  public newTargetOf(input: NewFlowTargetInput): Promise<NewFlowTarget> {
+  public newTargetOf(input: NewFlowTargetInput): Promise<FlowTarget> {
     return this.newFlows.targetOf(input);
   }
 
-  public newFlowAsked(input: NewFlowAsked): Promise<void> {
-    return this.newFlows.asked(input);
+  public conversationFolderReady(target: FlowTarget): Promise<void> {
+    return this.flowConversations.folderReady(target);
   }
 
-  public flowChangeAsked(input: FlowChangeAsked): Promise<void> {
-    return this.flowChanges.asked(input);
+  public conversationStarted(start: FlowConversationStart): Promise<void> {
+    return this.flowConversations.started(start);
   }
 
-  public async editTaskIds(): Promise<ReadonlySet<string>> {
-    const asked = [this.flowChanges, this.newFlows];
-    const ids = await Promise.all(asked.map((each) => each.askedTaskIds()));
-    return new Set(ids.flat());
+  public personalFolder(): string {
+    return this.flowConversations.personalFolder();
+  }
+
+  public conversations(): Promise<FlowConversationView[]> {
+    return this.flowConversations.all();
+  }
+
+  public conversationOf(taskId: string): Promise<FlowConversationView | null> {
+    return this.flowConversations.of(taskId);
   }
 
   public stepAddition(): StepAddition {
@@ -279,6 +299,16 @@ export class FlowService implements OnApplicationBootstrap {
 
   public stepTestOf(target: StepTestTarget): Promise<StepTestPlan | null> {
     return this.stepTests.planOf(target);
+  }
+
+  public prepareStepTest(
+    target: StepTestTarget,
+  ): Promise<PrepareStepTestResponseDto | null> {
+    return this.stepTests.prepare(target);
+  }
+
+  public trustStepTest(input: StepTestTrustInput): Promise<number> {
+    return this.stepTests.trust(input);
   }
 
   public expand(input: ExpandInput): Promise<FlowLaunch | null> {
@@ -309,6 +339,14 @@ export class FlowService implements OnApplicationBootstrap {
     return launch === null ? 0 : this.startCheck.trust({ launch, questions });
   }
 
+  public broughtIn(launch: FlowLaunch): BroughtFile[] {
+    return this.taskScripts.filesIn(launch.flow);
+  }
+
+  public broughtOf(taskId: string): Promise<BroughtFile[]> {
+    return this.taskScripts.filesOf(taskId);
+  }
+
   public createSession(
     session: NewSession,
     launch: FlowLaunch,
@@ -318,6 +356,12 @@ export class FlowService implements OnApplicationBootstrap {
 
   public run(sessionId: string): Promise<FlowRunView | null> {
     return this.reads.run(sessionId);
+  }
+
+  public flowNamesOf(
+    taskIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    return this.reads.flowNamesOf(taskIds);
   }
 
   public taskRuns(taskIds: readonly string[]): Promise<TaskRunView[]> {
@@ -350,8 +394,8 @@ export class FlowService implements OnApplicationBootstrap {
     return this.reads.runStep(input);
   }
 
-  public playedInLane(input: RunStepInput): Promise<boolean> {
-    return this.reads.playedInLane(input);
+  public placeOfStep(input: RunStepInput): Promise<StepPlayPlace | null> {
+    return this.reads.placeOfStep(input);
   }
 
   public trailOf(input: RunStepInput): Promise<string[]> {
@@ -371,7 +415,7 @@ export class FlowService implements OnApplicationBootstrap {
   }
 
   public turnTasksWith(tasks: FlowTasks): void {
-    this.stepOutputs.turnTasksWith(tasks);
+    this.taskTurns.turnTasksWith(tasks);
   }
 
   public rerunStep(input: RunStepInput): Promise<StepTarget | null> {
@@ -384,10 +428,6 @@ export class FlowService implements OnApplicationBootstrap {
 
   public suggester(input: SuggesterInput): Promise<FrozenScript | null> {
     return this.suggesters.suggester(input);
-  }
-
-  public trustSuggester(input: SuggesterTrustInput): Promise<boolean> {
-    return this.suggesters.trust(input);
   }
 
   public openAsksAgain(taskId: string): Promise<void> {
@@ -495,6 +535,14 @@ export class FlowService implements OnApplicationBootstrap {
     return this.queued(found.id, () =>
       this.handover.workStarted(sessionId, stepIndex),
     );
+  }
+
+  public unfinishedTaskIds(): Promise<string[]> {
+    return this.recovery.unfinishedTaskIds();
+  }
+
+  public forgetRunsOf(taskId: string): Promise<void> {
+    return this.recovery.forgetRunsOf(taskId);
   }
 
   public watchRuns(options: WatchRunsOptions): AsyncGenerator<FlowRunChange> {

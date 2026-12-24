@@ -2,6 +2,7 @@ import {
   SHAREABLE_DOCUMENT_DB,
   type ShareableDocumentDb,
 } from "@repo/core/modules/shareable-document/database/shareable-document.tables";
+import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
   bootDocuments,
   type DocumentBed,
@@ -30,11 +31,13 @@ describe("DocumentService.updatedAts", () => {
     taskId,
     updatedAt,
     deletedAt = null,
+    path = `.verdikt/tasks/a/${String(index)}.md`,
   }: {
     index: number;
     taskId: string;
     updatedAt: Date;
     deletedAt?: Date | null;
+    path?: string;
   }): Promise<void> {
     await bed.module
       .get<symbol, ShareableDocumentDb>(SHAREABLE_DOCUMENT_DB)
@@ -44,7 +47,7 @@ describe("DocumentService.updatedAts", () => {
         org_id: ORG,
         owner: OWNER,
         task_id: taskId,
-        path: `.verdikt/tasks/a/${String(index)}.md`,
+        path,
         content_hash: "hash",
         size: 10,
         created_at: FIRST,
@@ -79,5 +82,27 @@ describe("DocumentService.updatedAts", () => {
       [empty, []],
     ]);
     await expect(bed.shareable.updatedAts([])).resolves.toEqual(new Map());
+  });
+
+  it("leaves out the prompt of a task that is a command alone, as the page of the task does", async () => {
+    await bed.createTask({ index: 1, title: "/ship" });
+    await bed.createTask({ index: 2, title: "/ship the new toolbar" });
+    const alone = documentTaskId(1);
+    const asked = documentTaskId(2);
+    for (const [index, taskId] of [alone, asked].entries()) {
+      await expect(bed.documents.archivableCount(taskId)).resolves.toBe(index);
+      const folder = await bed.module.get(WorktreeService).taskFolderOf(taskId);
+      await row({
+        index: index + 1,
+        taskId,
+        path: `${folder ?? ""}/task.md`,
+        updatedAt: FIRST,
+      });
+    }
+
+    const dates = await bed.shareable.updatedAts([alone, asked]);
+
+    expect(dates.get(alone)).toHaveLength(0);
+    expect(dates.get(asked)).toHaveLength(1);
   });
 });

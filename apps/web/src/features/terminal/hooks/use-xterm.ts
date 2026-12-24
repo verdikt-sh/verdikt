@@ -1,5 +1,11 @@
 import type { TerminalHandle } from "@repo/sdk/terminal-channel";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { usePageVisibility } from "~/features/terminal/hooks/use-page-visibility";
 import { Acknowledger } from "~/features/terminal/lib/acknowledger";
@@ -19,7 +25,7 @@ import type { HoveredLink } from "~/features/terminal/lib/xterm-links";
 import { xtermTheme } from "~/features/terminal/lib/xterm-theme";
 import type { OpenPath } from "~/hooks/use-open-path";
 import { hostPlatform } from "~/lib/host";
-import { showTerminalOf } from "~/lib/terminal-focus";
+import { showTerminalOf, userLeftTerminalOf } from "~/lib/terminal-focus";
 
 type PendingPaste = { shown: readonly PastePart[]; paste(): void };
 
@@ -42,7 +48,11 @@ type XtermPlace = {
   surface: TerminalSurface;
 };
 
-type XtermInput = { paths: OpenPath; shiftEnter?: string | null };
+type XtermInput = {
+  paths: OpenPath;
+  shiftEnter?: string | null;
+  onDrawn?: (() => void) | undefined;
+};
 
 function heldXterm(
   {
@@ -82,6 +92,7 @@ export function useXterm(
     surface,
     paths,
     shiftEnter = null,
+    onDrawn,
   }: XtermPlace & XtermInput,
 ): XtermView {
   const [resizeRefused, setResizeRefused] = useState(false);
@@ -93,6 +104,9 @@ export function useXterm(
   const visible = usePageVisibility();
   useLayoutEffect(() => {
     latestPaths.current = paths;
+  });
+  const drawn = useEffectEvent(() => {
+    onDrawn?.();
   });
   useLayoutEffect(() => {
     if (handle === undefined || container === null) {
@@ -125,8 +139,12 @@ export function useXterm(
     const stopOutput = handle.onOutput((text) => {
       acknowledger.write(xterm, text);
     });
+    const stopDrawn = xterm.whenDrawn(() => {
+      drawn();
+    });
     terminal.current = xterm;
-    if (!keepsFocusOutside(container)) {
+    const left = keep !== null && userLeftTerminalOf(keep);
+    if (!left && !keepsFocusOutside(container)) {
       xterm.focus();
     }
     const stopFocusRequests =
@@ -142,6 +160,7 @@ export function useXterm(
       handle.setVisible(false);
       stopSnapshots();
       stopOutput();
+      stopDrawn();
       leave();
       setResizeRefused(false);
       setHoveredLink(undefined);

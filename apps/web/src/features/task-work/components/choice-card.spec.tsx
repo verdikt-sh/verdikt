@@ -42,7 +42,9 @@ const RUN: FlowRun = {
   steps: [
     {
       kind: "skill",
+      id: "plan",
       skill: "plan",
+      version: null,
       args: null,
       prompt: "/plan",
       transition: "goes-on",
@@ -62,6 +64,9 @@ const RUN: FlowRun = {
   stepIndex: 1,
   round: 0,
   missing: [],
+  continues: false,
+  skipTo: [],
+  reruns: [],
   stop: null,
   suspension: null,
   answer: null,
@@ -80,6 +85,7 @@ function variant(over: Partial<Variant> & { label: string }): Variant {
     score: null,
     why: [],
     dir: `${STEP}/${over.label}`,
+    ruledOut: null,
     flow: null,
     stepCount: null,
     ...over,
@@ -139,6 +145,7 @@ function taskRunOf(variants: RunVariant[]): TaskRun {
         workflow: null,
         round: 0,
         looped: false,
+        earlierSessionIds: [],
         status: "success",
         target: { kind: "step", runId: "run-1", seq: 1 },
         item: null,
@@ -159,7 +166,6 @@ function taskRunOf(variants: RunVariant[]): TaskRun {
 
 function changesOf(over: Partial<VariantChanges>): VariantChanges {
   return {
-    ref: null,
     added: 0,
     removed: 0,
     files: [],
@@ -269,4 +275,20 @@ it("says a variant stopped by its budget reached it, with no elapsed time", asyn
   });
   expect(card).not.toHaveTextContent("2m");
   expect(card).toHaveTextContent("fullScript · 42s");
+});
+
+it("shows a variant that failed as set aside, and lets no one pick it", async () => {
+  const card = await show(
+    choiceOf([
+      variant({ label: "terse", rank: 1 }),
+      variant({ label: "broken", rank: 2, score: 0, ruledOut: "failed" }),
+      variant({ label: "late", rank: 3, ruledOut: "skipped" }),
+    ]),
+  );
+
+  expect(card).toHaveTextContent("failed, set aside");
+  expect(card).toHaveTextContent("skipped, set aside");
+  expect(screen.getByRole("radio", { name: "terse" })).toBeEnabled();
+  expect(screen.getByRole("radio", { name: "broken" })).toBeDisabled();
+  expect(screen.getByRole("radio", { name: "late" })).toBeDisabled();
 });

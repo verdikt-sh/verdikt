@@ -3,7 +3,7 @@ import type { Repo } from "@repo/sdk";
 import { useFlows } from "~/api/flow.queries";
 import { usePreferences } from "~/api/preference.queries";
 import { useRepos } from "~/api/repo.queries";
-import { chosenRepoOf, repoOfFlow } from "~/lib/chosen-repo";
+import { chosenRepoOf, keptRepoOf, repoOfFlow } from "~/lib/chosen-repo";
 
 type ChosenRepo = {
   repos: ReturnType<typeof useRepos>;
@@ -14,7 +14,10 @@ type ChosenRepo = {
   flows: ReturnType<typeof useFlows>;
 };
 
-export function useChosenRepo(flowId = "", repoId = ""): ChosenRepo {
+export function useChosenRepo(
+  flowId = "",
+  named: string | null = null,
+): ChosenRepo {
   const repos = useRepos();
   const preferences = usePreferences();
   const lastRepo = preferences.data?.lastRepo ?? null;
@@ -22,8 +25,9 @@ export function useChosenRepo(flowId = "", repoId = ""): ChosenRepo {
   const home = repoOfFlow(known, flowId);
   const repo =
     home ??
-    known.find((one) => one.id === repoId) ??
-    chosenRepoOf(known, lastRepo);
+    (named === null
+      ? chosenRepoOf(known, lastRepo)
+      : keptRepoOf(known, { named, lastRepo }));
   const flows = useFlows(repo?.id ?? null);
   return {
     repos,

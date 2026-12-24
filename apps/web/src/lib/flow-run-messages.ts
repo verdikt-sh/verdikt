@@ -3,10 +3,12 @@ export type FlowRunCode =
   | "FLOW.STEP_NOT_RERUN"
   | "FLOW.ROUND_NOT_STARTED"
   | "FLOW.STEP_NOT_SKIPPED"
+  | "FLOW.STEP_NOT_CONTINUED"
   | "FLOW.RUN_NOT_RESTARTED"
   | "FLOW.RUN_NOT_STARTED_AGAIN"
   | "FLOW_STEP.NOT_REVIEWED"
   | "FLOW.RUN_AGAIN_FLOW_GONE"
+  | "FLOW.RUN_AGAIN_NOT_REACHED"
   | "FLOW.RUN_AGAIN_UNCHANGED"
   | "FLOW.RUN_AGAIN_NO_VARIANTS"
   | "FLOW.RUN_NOT_PAUSED"
@@ -25,7 +27,9 @@ export type FlowRunCode =
   | "FLOW.SUB_FLOW_STATE_NAME";
 
 export const FLOW_RUN_MESSAGES = {
-  "FLOW.STEP_FAILED": { text: "A flow step failed or stopped at its budget" },
+  "FLOW.STEP_FAILED": {
+    text: "A flow step failed, was interrupted or stopped at its budget",
+  },
   "FLOW.STEP_FAILED_NAME": { text: "Step failed" },
   "FLOW.PAUSED_NAME": { text: "Paused" },
   "FLOW.PAUSING_NAME": { text: "Pausing" },
@@ -35,11 +39,15 @@ export const FLOW_RUN_MESSAGES = {
   "FLOW.STEP_NOT_RERUN": { text: "The step could not run again." },
   "FLOW.ROUND_NOT_STARTED": { text: "One more round could not start." },
   "FLOW.STEP_NOT_SKIPPED": { text: "The step could not be skipped." },
+  "FLOW.STEP_NOT_CONTINUED": { text: "The step could not go on." },
   "FLOW.RUN_NOT_RESTARTED": { text: "The run could not restart." },
   "FLOW.RUN_NOT_STARTED_AGAIN": { text: "The flow could not run again." },
   "FLOW_STEP.NOT_REVIEWED": { text: "The step could not start." },
   "FLOW.RUN_AGAIN_FLOW_GONE": {
     text: "/{flow} cannot be launched from here any more.",
+  },
+  "FLOW.RUN_AGAIN_NOT_REACHED": {
+    text: "{run} ended before the steps that changed: nothing runs again.",
   },
   "FLOW.RUN_AGAIN_UNCHANGED": { text: "Nothing changed since {run}." },
   "FLOW.RUN_AGAIN_NO_VARIANTS": {

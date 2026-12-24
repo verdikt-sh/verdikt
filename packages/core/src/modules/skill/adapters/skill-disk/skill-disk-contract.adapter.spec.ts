@@ -5,6 +5,7 @@ import {
   realpath,
   rm,
   symlink,
+  truncate,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -19,9 +20,22 @@ import {
   SKILL_FILE_MAX_BYTES,
   type SkillDiskPort,
 } from "@repo/core/modules/skill/adapters/skill-disk/skill-disk.port";
+import { SKILL_FOLDER_MAX_BYTES } from "@repo/core/modules/skill/domain/services/skill-version/skill-version.domain-service";
+import type { SkillFolderRead } from "@repo/core/modules/skill/domain/skill/skill-version.types";
 import type { SkillFile } from "@repo/core/modules/skill/domain/skill/skill.types";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+function textsOf(read: SkillFolderRead): Record<string, string> | null {
+  return read.kind === "files"
+    ? Object.fromEntries(
+        read.files.map(({ path, bytes }) => [
+          path,
+          new TextDecoder().decode(bytes),
+        ]),
+      )
+    : null;
+}
 
 interface Disk {
   port: SkillDiskPort;
@@ -80,6 +94,34 @@ describe.each([
     expect(disk.port.home()).toBe(disk.home);
   });
 
+  it("says where a skill sits, whether a file may be there, and leaves out what it is told to", async () => {
+    const root = disk.root;
+    await disk.write(join(root, "skills"), [
+      { folder: "tdd", text: "Red, then green.\n" },
+    ]);
+    const file = "skills/tdd/SKILL.md";
+
+    await expect(
+      disk.port.sourceOf({ root, path: "skills/tdd" }),
+    ).resolves.toBe("skills/tdd");
+    await expect(
+      disk.port.sourceOf({ root, path: "skills/none" }),
+    ).resolves.toBeNull();
+    await expect(disk.port.mayHoldFile({ root, path: file })).resolves.toBe(
+      true,
+    );
+    await expect(
+      disk.port.mayHoldFile({ root, path: "skills/tdd/none.md" }),
+    ).resolves.toBe(false);
+    await expect(
+      disk.port.folder({
+        path: join(root, "skills/tdd"),
+        linksWithin: root,
+        leavesOut: (source) => source === file,
+      }),
+    ).resolves.toEqual({ kind: "files", files: [] });
+  });
+
   it("finds no skill in a folder that does not exist", async () => {
     await expect(disk.port.files(join(disk.root, "nowhere"))).resolves.toEqual(
       [],
@@ -113,6 +155,22 @@ describe.each([
     await expect(disk.port.files(skills)).resolves.toEqual([
       { folder: "big", text: "a".repeat(SKILL_FILE_MAX_BYTES) },
     ]);
+  });
+
+  it("reads a whole skill folder, however long its SKILL.md is", async () => {
+    const skills = join(disk.root, "skills");
+    const text = "a".repeat(SKILL_FILE_MAX_BYTES + 100);
+    await disk.write(skills, [{ folder: "big", text }]);
+
+    const read = await disk.port.folder({
+      path: join(skills, "big"),
+      linksWithin: skills,
+    });
+
+    expect(textsOf(read)).toEqual({ "SKILL.md": text });
+    await expect(
+      disk.port.folder({ path: join(skills, "gone"), linksWithin: null }),
+    ).resolves.toEqual({ kind: "unreadable" });
   });
 });
 
@@ -171,6 +229,60 @@ describe("NodeSkillDiskAdapter on a real disk", () => {
         message: "skills folder unreadable",
       }),
     ]);
+  });
+
+  it("reads every file of a skill folder, its links and what may run, without git's own files", async () => {
+    const skill = join(root, "repo", "skills", "tdd");
+    const shared = join(root, "repo", "shared");
+    await mkdir(join(skill, ".git"), { recursive: true });
+    await mkdir(join(skill, "lib"));
+    await mkdir(shared);
+    await writeFile(join(skill, "SKILL.md"), "TDD.\n");
+    await writeFile(join(skill, ".git", "HEAD"), "ref");
+    await writeFile(join(skill, "lib", "run.sh"), "echo", { mode: 0o755 });
+    await writeFile(join(shared, "notes.md"), "Shared.\n");
+    await writeFile(join(root, "secret"), "mine");
+    await symlink(shared, join(skill, "shared"));
+    await symlink(skill, join(skill, "lib", "loop"));
+    await symlink(join(root, "nowhere"), join(skill, "dangling"));
+    await symlink(join(root, "secret"), join(skill, "secret"));
+
+    const within = await port.folder({
+      path: skill,
+      linksWithin: join(root, "repo"),
+    });
+    const anywhere = await port.folder({ path: skill, linksWithin: null });
+
+    expect(textsOf(within)).toEqual({
+      "SKILL.md": "TDD.\n",
+      "lib/run.sh": "echo",
+      "shared/notes.md": "Shared.\n",
+    });
+    expect(
+      within.kind === "files" && within.files.map(({ source }) => source),
+    ).toEqual([
+      "skills/tdd/SKILL.md",
+      "skills/tdd/lib/run.sh",
+      "shared/notes.md",
+    ]);
+    expect(textsOf(anywhere)).toMatchObject({ secret: "mine" });
+    expect(
+      within.kind === "files" &&
+        within.files
+          .filter(({ executable }) => executable)
+          .map(({ path }) => path),
+    ).toEqual(["lib/run.sh"]);
+  });
+
+  it("refuses a skill folder that is too big to keep", async () => {
+    const skill = join(root, "skills", "big");
+    await mkdir(skill, { recursive: true });
+    await writeFile(join(skill, "SKILL.md"), "Big.\n");
+    await truncate(join(skill, "SKILL.md"), SKILL_FOLDER_MAX_BYTES + 1);
+
+    await expect(
+      port.folder({ path: skill, linksWithin: null }),
+    ).resolves.toEqual({ kind: "too-big" });
   });
 
   it("skips a SKILL.md it cannot read, and says so", async () => {

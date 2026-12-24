@@ -11,6 +11,7 @@ export const NOTIFICATION_BURST_MS = 2_000;
 const TEST_ANSWER_WITHIN_MS = 5_000;
 const REMEMBERED_IDS = 500;
 const HELD_NOTIFICATIONS = 50;
+const STEP_FAILED_ID = "step-failed:";
 
 export const NOTIFICATION_SETTINGS_PANE =
   "x-apple.systempreferences:com.apple.Notifications-Settings.extension";
@@ -270,7 +271,7 @@ function dropOldest<Key>(
 }
 
 function isWithin(
-  { id, kind, target }: HeldNotification,
+  { id, target }: HeldNotification,
   scope: NotificationScope,
 ): boolean {
   if (scope.kind === "notification") {
@@ -288,7 +289,7 @@ function isWithin(
   return (
     target.kind === "step" &&
     target.runId === scope.runId &&
-    (scope.kind === "run" || kind === "step-failed")
+    (scope.kind === "run" || id.startsWith(STEP_FAILED_ID))
   );
 }
 

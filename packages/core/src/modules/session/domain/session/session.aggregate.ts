@@ -1,4 +1,6 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
+import { isBareCommand } from "@repo/core/libs/text/bare-command";
+import { titleOf } from "@repo/core/libs/text/title";
 import {
   type AgentName,
   TASK_AGENT,
@@ -12,16 +14,6 @@ import type {
   SessionWording,
   StepStart,
 } from "@repo/core/modules/session/domain/session/session.types";
-
-const TITLE_LENGTH = 120;
-
-function titleOf(prompt: string): string {
-  const firstLine = prompt.split("\n").find((line) => line.trim() !== "");
-  return Array.from((firstLine ?? "").trim())
-    .slice(0, TITLE_LENGTH)
-    .join("")
-    .trimEnd();
-}
 
 const QUOTED = /^(["'`“‘«])(.*)(["'`”’»])$/su;
 
@@ -190,7 +182,9 @@ export class SessionAggregate extends Entity<SessionProps> {
   }
 
   public asksShortTitle(): boolean {
-    return this.props.stepIndex === null || this.props.stepIndex === 0;
+    const titlesTask =
+      this.props.stepIndex === null || this.props.stepIndex === 0;
+    return titlesTask && !isBareCommand(this.props.prompt);
   }
 
   public get model(): string {
@@ -266,12 +260,18 @@ export class SessionAggregate extends Entity<SessionProps> {
   public prepareStep(step: StepStart, at: Date): void {
     this.props.stepIndex = step.seq;
     this.props.pendingPrompt = step.prompt;
-    this.props.title = titleOf(step.prompt);
+    this.props.title = step.title ?? titleOf(step.prompt);
     this.props.stepInstruction = step.instruction;
     this.props.stepEnvironment = step.environment;
     this.props.model = step.model;
     this.props.effort = step.effort;
     this.props.agent = step.agent;
+    this.touch(at);
+  }
+
+  public continueStep(prompt: string, at: Date): void {
+    this.props.pendingPrompt ??= prompt;
+    this.props.state = "on";
     this.touch(at);
   }
 

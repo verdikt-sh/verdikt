@@ -18,6 +18,7 @@ import {
 } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.types";
 import { SyncDocumentCarryService } from "@repo/core/modules/sync/services/sync-document-carry/sync-document-carry.service";
 import type { Carried } from "@repo/core/modules/sync/services/sync-engine/sync-engine.types";
+import { SyncWithdrawalOutboxService } from "@repo/core/modules/sync/services/sync-withdrawal-outbox/sync-withdrawal-outbox.service";
 import { TaskActivityService } from "@repo/core/modules/task-activity/task-activity.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import type { DocumentSettings } from "@repo/server-contract/document-path";
@@ -47,13 +48,19 @@ export class SyncOutboxesService {
     private readonly documents: ShareableDocumentService,
     private readonly carrier: SyncDocumentCarryService,
     activities: TaskActivityService,
+    withdrawals: SyncWithdrawalOutboxService,
   ) {
-    this.outboxes = [
+    const outboxes = [
       ...tasks.syncOutboxes(),
       ...comments.syncOutboxes(),
       ...documents.syncOutboxes(),
       ...activities.syncOutboxes(),
     ];
+    this.outboxes = outboxes.map((outbox, index) =>
+      outboxes.findIndex(({ name }) => name === outbox.name) === index
+        ? withdrawals.before(outbox)
+        : outbox,
+    );
     if (this.outboxes.length !== SYNC_UPLOAD_PHASES.length) {
       throw new Error("each upload phase needs exactly one outbox");
     }
@@ -65,6 +72,10 @@ export class SyncOutboxesService {
       throw new Error(`no outbox for the ${phase} phase`);
     }
     return outbox;
+  }
+
+  public all(): readonly SyncOutbox[] {
+    return this.outboxes;
   }
 
   public follow(orgId: string, settings: DocumentSettings): Promise<void> {

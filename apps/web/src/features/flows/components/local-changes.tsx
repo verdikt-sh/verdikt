@@ -2,26 +2,23 @@ import type { FlowDetail, LocalChanges, LocalFile } from "@repo/sdk";
 import { useState } from "react";
 
 import { useDiscardLocal } from "~/api/flow.mutations";
-import { useFlowChanges } from "~/api/flow.queries";
 import { PageSection } from "~/components/app-shell/page";
-import { ConfirmDialog } from "~/components/confirm-dialog";
 import { ScriptLines } from "~/components/script-lines";
-import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import {
   SegmentedControl,
   SegmentedControlItem,
 } from "~/components/ui/segmented-control";
 import {
-  ComparisonGraph,
+  DiscardFilesButton,
+  notifyKept,
+} from "~/features/flows/components/discard-files-dialog";
+import {
+  BaseComparison,
   FlowChangesState,
-  OpenSessionLink,
 } from "~/features/flows/components/flow-changes";
-import { FlowProblem } from "~/features/flows/components/flow-problem";
-import { useNow } from "~/hooks/use-now";
-import { formatAgo } from "~/lib/date-format";
 import { baseRefLabel } from "~/lib/flow-change";
-import { hasLocalCopy } from "~/lib/flow-launch-from";
+import { hasLocalCopy, isLocalDraft } from "~/lib/flow-launch-from";
 import { stepCountOf } from "~/lib/flow-node";
 import { formatChange } from "~/lib/format";
 import { notifyFailure } from "~/lib/notify";
@@ -107,32 +104,13 @@ function ChangesGraph({ flow }: { flow: FlowDetail }) {
   return (
     <div className="px-4 pb-3">
       <FlowChangesState flowId={flow.id}>
-        {(changes) => (
-          <ComparisonGraph flowId={flow.id} changes={changes} side="base" />
-        )}
+        {(changes) => <BaseComparison flowId={flow.id} changes={changes} />}
       </FlowChangesState>
     </div>
   );
 }
 
-function LastChangeLine({ flowId }: { flowId: string }) {
-  const now = useNow().getTime();
-  const last = useFlowChanges(flowId).changes?.lastChange ?? null;
-  if (last === null) {
-    return null;
-  }
-  return (
-    <>
-      <p className="mr-auto text-note-muted">
-        From the last Change this flow ·{" "}
-        {formatAgo(now - Date.parse(last.askedAt))}
-      </p>
-      <OpenSessionLink last={last} />
-    </>
-  );
-}
-
-export function DiscardLocalButton({
+function DiscardLocalButton({
   flow,
   label,
 }: {
@@ -140,53 +118,48 @@ export function DiscardLocalButton({
   label: string;
 }) {
   const discard = useDiscardLocal();
-  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const listed = flow.localChanges?.files ?? [];
+  const files = listed.filter((file) => file.discarded);
+  if (files.length === 0) {
+    return null;
+  }
   return (
-    <>
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={discard.isPending}
-        onClick={(event) => {
-          setOpener(event.currentTarget);
-        }}
-      >
-        {label}
-      </Button>
-      {opener !== null && (
-        <ConfirmDialog
-          title={`Discard the local changes to ${flow.token}?`}
-          description="The flow file and its scripts go back to the base ref; new files are deleted. This can't be undone."
-          confirmLabel="Discard"
-          focus={{ opener, moveOn: () => undefined }}
-          onClose={() => {
-            setOpener(null);
-          }}
-          onConfirm={() => {
-            discard.mutate(
-              { id: flow.id },
-              {
-                onError: (error) => {
-                  notifyFailure(error, "FLOW.LOCAL_NOT_DISCARDED");
-                },
-              },
-            );
-          }}
-        />
-      )}
-    </>
+    <DiscardFilesButton
+      label={label}
+      title={`Discard the local changes to ${flow.token}?`}
+      description={() =>
+        files.length === listed.length
+          ? "These files go back to the base ref. This can't be undone."
+          : "These files go back to the base ref; the files marked left as is do not change. This can't be undone."
+      }
+      files={files}
+      pending={discard.isPending}
+      onDiscard={(asked) => {
+        discard.mutate(
+          { id: flow.id, files: asked },
+          {
+            onSuccess: notifyKept,
+            onError: (error) => {
+              notifyFailure(error, "FLOW.LOCAL_NOT_DISCARDED");
+            },
+          },
+        );
+      }}
+    />
   );
 }
 
 export function LocalChangesCard({ flow }: { flow: FlowDetail }) {
   const changes = flow.localChanges;
   const [chosen, setChosen] = useState<string | null>(null);
-  const [view, setView] = useState<View>("graph");
-  if (changes === null || changes.files.length === 0) {
+  const [chosenView, setView] = useState<View | null>(null);
+  if (changes === null || changes.files.length === 0 || isLocalDraft(flow)) {
     return null;
   }
   const shown =
     changes.files.find((file) => file.path === chosen) ?? changes.files[0];
+  const stepsMayDiffer = changes.files.some(({ path }) => path === flow.path);
+  const view = chosenView ?? (stepsMayDiffer ? "graph" : "text");
   const base = baseRefLabel(flow);
   return (
     <PageSection
@@ -200,22 +173,26 @@ export function LocalChangesCard({ flow }: { flow: FlowDetail }) {
           <SegmentedControl
             size="label"
             aria-label="Files"
-            className="self-start"
+            className="max-h-40 flex-wrap self-start overflow-y-auto"
           >
             {changes.files.map((file) => (
               <SegmentedControlItem
                 key={file.path}
                 type="button"
                 size="label"
+                title={file.path}
+                className="max-w-full"
                 aria-current={file.path === shown?.path ? "page" : undefined}
                 onClick={() => {
                   setChosen(file.path);
                   setView("text");
                 }}
               >
-                <span className="font-mono">{file.path}</span>
-                <span className="ml-1.5 text-detail-muted">
-                  {countsOf(file)}
+                <span className="min-w-0 truncate font-mono">{file.path}</span>
+                <span className="ml-1.5 shrink-0 text-detail-muted">
+                  {file.discarded
+                    ? countsOf(file)
+                    : `${countsOf(file)} · left as is`}
                 </span>
               </SegmentedControlItem>
             ))}
@@ -228,17 +205,11 @@ export function LocalChangesCard({ flow }: { flow: FlowDetail }) {
           shown !== undefined && <FileDiff file={shown} />
         )}
         <div className="flex flex-wrap items-center justify-end gap-2 px-4 py-3">
-          <LastChangeLine flowId={flow.id} />
           {hasLocalCopy(flow) && (
             <DiscardLocalButton flow={flow} label="Discard local changes" />
           )}
         </div>
       </Card>
-      {changes.problemDetail !== null && (
-        <div className="mt-4">
-          <FlowProblem problem={changes.problemDetail} />
-        </div>
-      )}
     </PageSection>
   );
 }

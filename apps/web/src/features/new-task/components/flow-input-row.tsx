@@ -6,6 +6,7 @@ import { ChoiceMenu } from "~/components/choice-menu";
 import { Button } from "~/components/ui/button";
 import {
   Field,
+  FieldContent,
   FieldDescription,
   FieldError,
   FieldLabel,
@@ -26,10 +27,10 @@ import { modelChoicesOf, olderModelChoicesOf } from "~/lib/choices";
 import {
   asksValue,
   defaultOf,
-  inputNeedLabel,
   inputNeedOf,
+  NEED_LABELS,
 } from "~/lib/flow-input";
-import { listedRowsOf, listValueOf } from "~/lib/run-again";
+import { keptRowsOf, listValueOf } from "~/lib/run-again";
 
 const SWITCH_ON = "true";
 
@@ -43,6 +44,7 @@ type FlowInputRowProps = {
   error: string | undefined;
   suggestions: readonly { value: string; label: string }[];
   onAsk: () => void;
+  onEdited?: (() => void) | undefined;
   note: ReactNode;
 };
 
@@ -52,7 +54,15 @@ type ControlProps = Omit<FlowInputRowProps, "id" | "error" | "note"> & {
   invalid: boolean;
 };
 
-function ChoiceControl({ input, value, onChange, id }: ControlProps) {
+type SharedProps = {
+  id: string;
+  value: string;
+  "aria-describedby": string | undefined;
+  "aria-invalid": true | undefined;
+  "aria-required": true | undefined;
+};
+
+function ChoiceControl({ input, value, onChange, id, invalid }: ControlProps) {
   if (input.many) {
     const picked = new Set(pickedOf(value));
     return (
@@ -60,9 +70,11 @@ function ChoiceControl({ input, value, onChange, id }: ControlProps) {
         {input.options.map((option) => (
           <Button
             key={option}
+            type="button"
             variant="choice-card"
             size="sm"
             aria-pressed={picked.has(option)}
+            aria-invalid={invalid || undefined}
             onClick={() => {
               onChange(toggled({ value, option, options: input.options }));
             }}
@@ -74,9 +86,9 @@ function ChoiceControl({ input, value, onChange, id }: ControlProps) {
     );
   }
   return (
-    <RadioGroup id={id} value={value} onValueChange={onChange}>
+    <RadioGroup id={id} value={value} onValueChange={onChange} layout="row">
       {input.options.map((option) => (
-        <RadioGroupItem key={option} value={option} variant="card">
+        <RadioGroupItem key={option} value={option} variant="chip">
           {option}
         </RadioGroupItem>
       ))}
@@ -94,12 +106,14 @@ function submitOnEnter(event: KeyboardEvent<HTMLTextAreaElement>): void {
     return;
   }
   event.preventDefault();
-  event.currentTarget.form?.requestSubmit();
+  if (!event.repeat) {
+    event.currentTarget.form?.requestSubmit();
+  }
 }
 
-function VariantsControl({ input, onChange, id }: ControlProps) {
+function VariantsControl({ input, value, onChange, id }: ControlProps) {
   const { table } = useVariantRows({
-    start: () => listedRowsOf(input.items ?? []),
+    start: () => keptRowsOf(input.items ?? [], value),
     budget: input.budget,
     onChange: (rows) => {
       onChange(listValueOf(rows));
@@ -140,86 +154,42 @@ function ModelControl({ input, value, onChange, id }: ControlProps) {
   );
 }
 
-function Control(props: ControlProps) {
-  const { input, value, onChange, id, described, invalid, suggestions } = props;
-  const listId = `${id}-suggestions`;
-  const shared = {
-    id,
-    value,
-    "aria-describedby": described === "" ? undefined : described,
-    "aria-invalid": invalid || undefined,
-    "aria-required": asksValue(input) || undefined,
-  };
+function lineTypeOf(
+  input: FlowInput,
+): "password" | "number" | "date" | "url" | "text" {
+  if (input.secret) {
+    return "password";
+  }
   const control = controlOf(input);
-  if (control === "switch") {
-    return (
-      <div>
-        <Switch
-          id={id}
-          aria-describedby={described === "" ? undefined : described}
-          checked={value === SWITCH_ON}
-          onCheckedChange={(checked) => {
-            onChange(String(checked));
-          }}
-        />
-      </div>
-    );
-  }
-  if (control === "choice") {
-    return <ChoiceControl {...props} />;
-  }
-  if (control === "model") {
-    return (
-      <div>
-        <ModelControl {...props} />
-      </div>
-    );
-  }
-  if (control === "textarea") {
-    return (
-      <Textarea
-        {...shared}
-        text="body"
-        className="max-h-80"
-        placeholder={defaultOf(input) ?? undefined}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
-      />
-    );
-  }
-  if (control === "text" && !input.suggests) {
-    return (
-      <Textarea
-        {...shared}
-        text="body"
-        rows={1}
-        size="line"
-        autoComplete="off"
-        onKeyDown={submitOnEnter}
-        onChange={(event) => {
-          onChange(event.target.value.replace(LINE_BREAKS, " "));
-        }}
-      />
-    );
-  }
-  const variant = control === "code" ? "code" : "default";
+  return control === "number" || control === "date" || control === "url"
+    ? control
+    : "text";
+}
+
+function LineControl({
+  input,
+  suggestions,
+  onAsk,
+  onEdited,
+  onChange,
+  shared,
+}: ControlProps & { shared: SharedProps }) {
+  const listId = `${shared.id}-suggestions`;
+  const variant = controlOf(input) === "code" ? "code" : "default";
   return (
     <>
       <Input
         {...shared}
-        type={
-          control === "number" || control === "date" || control === "url"
-            ? control
-            : "text"
-        }
+        type={lineTypeOf(input)}
         variant={variant}
         min={input.min ?? undefined}
         max={input.max ?? undefined}
         list={input.suggests ? listId : undefined}
         autoComplete="off"
-        spellCheck={control === "text"}
-        onFocus={props.onAsk}
+        spellCheck={controlOf(input) === "text"}
+        onFocus={onAsk}
+        onKeyUp={onEdited}
+        onBlur={onEdited}
         onChange={(event) => {
           onChange(event.target.value);
         }}
@@ -235,6 +205,87 @@ function Control(props: ControlProps) {
       )}
     </>
   );
+}
+
+function Control(props: ControlProps) {
+  const { input, value, onChange, id, described, invalid } = props;
+  const shared: SharedProps = {
+    id,
+    value,
+    "aria-describedby": described === "" ? undefined : described,
+    "aria-invalid": invalid || undefined,
+    "aria-required": asksValue(input) || undefined,
+  };
+  const control = controlOf(input);
+  if (control === "switch") {
+    return (
+      <Switch
+        id={id}
+        aria-describedby={described === "" ? undefined : described}
+        checked={value === SWITCH_ON}
+        onCheckedChange={(checked) => {
+          onChange(String(checked));
+        }}
+      />
+    );
+  }
+  if (control === "choice") {
+    return <ChoiceControl {...props} />;
+  }
+  if (control === "model") {
+    return (
+      <div>
+        <ModelControl {...props} />
+      </div>
+    );
+  }
+  if (control === "textarea" && !input.secret) {
+    return (
+      <Textarea
+        {...shared}
+        text="body"
+        className="min-h-32 resize-y"
+        placeholder={defaultOf(input) ?? undefined}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+      />
+    );
+  }
+  if (control === "text" && !input.suggests && !input.secret) {
+    return (
+      <Textarea
+        {...shared}
+        text="body"
+        className="min-h-32 resize-y"
+        autoComplete="off"
+        onKeyDown={submitOnEnter}
+        onChange={(event) => {
+          onChange(event.target.value.replace(LINE_BREAKS, " "));
+        }}
+      />
+    );
+  }
+  return <LineControl {...props} shared={shared} />;
+}
+
+function NeedMark({ input }: { input: FlowInput }) {
+  switch (inputNeedOf(input).kind) {
+    case "required":
+      return (
+        <span aria-hidden="true" className="text-destructive">
+          *
+        </span>
+      );
+    case "optional":
+      return (
+        <span className="font-normal text-detail-muted">
+          {NEED_LABELS.optional}
+        </span>
+      );
+    case "default":
+      return null;
+  }
 }
 
 export function FlowInputRow({
@@ -267,31 +318,38 @@ export function FlowInputRow({
   ]
     .filter((one) => one !== null)
     .join(" ");
+  const control = (
+    <Control
+      {...props}
+      id={id}
+      described={described}
+      invalid={error !== undefined}
+    />
+  );
+  const about = input.description !== null && (
+    <FieldDescription id={`${id}-about`} scale="note">
+      {input.description}
+    </FieldDescription>
+  );
+  if (controlOf(input) === "switch") {
+    return (
+      <Field orientation="horizontal">
+        <FieldContent>
+          <FieldLabel htmlFor={id}>{label}</FieldLabel>
+          {about}
+        </FieldContent>
+        {control}
+      </Field>
+    );
+  }
   return (
     <Field data-invalid={error !== undefined || undefined}>
       <FieldLabel htmlFor={id}>
         {label}
-        {asksValue(input) ? (
-          <span aria-hidden="true" className="text-destructive">
-            *
-          </span>
-        ) : (
-          <span className="font-normal text-detail-muted">
-            {inputNeedLabel(inputNeedOf(input))}
-          </span>
-        )}
+        <NeedMark input={input} />
       </FieldLabel>
-      {input.description !== null && (
-        <FieldDescription id={`${id}-about`}>
-          {input.description}
-        </FieldDescription>
-      )}
-      <Control
-        {...props}
-        id={id}
-        described={described}
-        invalid={error !== undefined}
-      />
+      {about}
+      {control}
       {note}
       <FieldError id={`${id}-error`}>{error}</FieldError>
     </Field>

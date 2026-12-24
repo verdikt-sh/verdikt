@@ -15,6 +15,7 @@ import { GetRestoreRunQueryHandler } from "@repo/core/modules/archive/queries/ge
 import { GetWorktreePresenceQueryHandler } from "@repo/core/modules/archive/queries/get-worktree-presence/get-worktree-presence.query-handler";
 import { ListUncommittedQueryHandler } from "@repo/core/modules/archive/queries/list-uncommitted/list-uncommitted.query-handler";
 import { ArchiveRunService } from "@repo/core/modules/archive/services/archive-run/archive-run.service";
+import { DeletedFlowService } from "@repo/core/modules/archive/services/deleted-flow/deleted-flow.service";
 import { RestoreRunService } from "@repo/core/modules/archive/services/restore-run/restore-run.service";
 import { RestoreWatchService } from "@repo/core/modules/archive/services/restore-run/restore-watch.service";
 import { RestoreService } from "@repo/core/modules/archive/services/restore-run/restore.service";
@@ -52,6 +53,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     WorktreePresenceService,
     RestoreService,
     ArchiveService,
+    DeletedFlowService,
     ArchiveTaskCommandHandler,
     AwaitArchiveQueryHandler,
     ListUncommittedQueryHandler,

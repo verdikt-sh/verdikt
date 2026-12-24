@@ -15,6 +15,8 @@ type RepositoryMenuProps = {
   chosen: string | null;
   onChoose: (repoId: string) => void;
   onAdd: () => void;
+  placeholder?: string;
+  opened?: React.ComponentProps<typeof ChoiceMenu>["opened"];
 };
 
 const ADD_REPOSITORY = "Add a repository…";
@@ -27,6 +29,8 @@ export function RepositoryMenu({
   chosen,
   onChoose,
   onAdd,
+  placeholder = NO_REPOSITORY,
+  opened,
 }: RepositoryMenuProps) {
   return (
     <ChoiceMenu
@@ -35,7 +39,7 @@ export function RepositoryMenu({
       placeholder={
         repos.data === undefined
           ? placeholderOf(repos, REPOS_LOAD)
-          : NO_REPOSITORY
+          : placeholder
       }
       choices={(repos.data?.repos ?? []).map((candidate) => ({
         value: candidate.id,
@@ -44,6 +48,7 @@ export function RepositoryMenu({
       }))}
       chosen={chosen}
       onChoose={onChoose}
+      {...(opened !== undefined && { opened })}
       extras={[
         ...retryOf(repos, REPOS_LOAD.failed),
         { label: ADD_REPOSITORY, onSelect: onAdd },

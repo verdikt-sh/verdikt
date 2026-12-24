@@ -10,11 +10,14 @@ import type {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { FlowSourceResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import type { AgentName } from "@repo/core/modules/session/session.service";
+import type { SkillVersion } from "@repo/core/modules/skill/skill.service";
 
 export type FlowRunStepResponseDto =
   | {
       kind: "skill";
+      id: string;
       skill: string;
+      version: SkillVersion | null;
       args: string | null;
       prompt: string;
       transition: Transition;
@@ -102,6 +105,7 @@ export type SuspensionResponseDto =
         score: number | null;
         why: string[];
         dir: string | null;
+        ruledOut: "failed" | "skipped" | null;
       }[];
       suggested: string | null;
       reasons: string[];
@@ -141,10 +145,21 @@ export interface FlowRunResponseDto {
   upcoming: number | null;
   next: StepTargetResponseDto | null;
   parent: RunParentResponseDto | null;
+  continues: boolean;
+  skipTo: SkipTargetResponseDto[] | null;
+  reruns: string[];
+}
+
+export interface SkipTargetResponseDto {
+  to: string;
+  does: string | null;
+  stepIndex: number | null;
+  answers: string[];
 }
 
 export interface RunParentResponseDto {
   runId: string;
+  seq: number;
   flowName: string;
   stepId: string;
   stepIndex: number;

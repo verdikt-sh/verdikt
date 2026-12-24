@@ -36,6 +36,7 @@ type Shown = {
   task?: Task;
   documents?: number | null;
   uncommitted?: Uncommitted | undefined;
+  teardown?: boolean;
   unfinished?: { flows: string[]; lanes: boolean } | null;
 };
 
@@ -55,6 +56,7 @@ function Screen({ shown, onConfirm }: { shown: Shown; onConfirm: () => void }) {
           task={shown.task ?? TASK}
           documents={shown.documents ?? null}
           uncommitted={shown.uncommitted}
+          teardown={shown.teardown ?? false}
           unfinished={
             shown.unfinished === undefined
               ? { flows: [], lanes: false }
@@ -91,7 +93,7 @@ it("asks to archive the task by its title, says what happens and that the branch
     }),
   ).toBeInTheDocument();
   expect(dialog).toHaveTextContent(
-    "Runs teardown, keeps a copy of its 4 documents and deletes the worktree. The branch verdikt/rate-limiting is kept.",
+    "”?Keeps a copy of its 4 documents and deletes the worktree. The branch verdikt/rate-limiting is kept.",
   );
   expect(within(dialog).getByText("verdikt/rate-limiting")).toHaveClass(
     "font-mono",
@@ -114,7 +116,7 @@ it("asks to archive the task by its title, says what happens and that the branch
 it("says one document in the singular", () => {
   openDialog({ documents: 1 });
   expect(screen.getByRole("dialog")).toHaveTextContent(
-    "keeps a copy of its 1 document and",
+    "Keeps a copy of its 1 document and",
   );
 });
 
@@ -122,7 +124,7 @@ it("leaves the number of documents and of uncommitted files out while they are u
   const { dialog } = openDialog({ documents: null, uncommitted: undefined });
 
   expect(dialog).toHaveTextContent(
-    "Runs teardown, keeps a copy of its documents and deletes the worktree. The branch verdikt/rate-limiting is kept.",
+    "”?Keeps a copy of its documents and deletes the worktree. The branch verdikt/rate-limiting is kept.",
   );
   expect(dialog).not.toHaveTextContent("uncommitted");
   expect(dialog).not.toHaveAttribute("aria-busy");
@@ -165,16 +167,19 @@ it("says nothing of a branch when the task has none", () => {
   const { dialog } = openDialog({ task: { ...TASK, branch: null } });
 
   expect(screen.getByRole("paragraph")).toHaveTextContent(
-    /^Runs teardown, keeps a copy of its documents and deletes the worktree\.$/,
+    /^Keeps a copy of its documents and deletes the worktree\.$/,
   );
   expect(dialog).not.toHaveTextContent("is kept");
 });
 
 it.each([
-  [2_310, "2,310 uncommitted files will be lost."],
-  [1, "1 uncommitted file will be lost."],
+  [
+    2_310,
+    "2,310 uncommitted files are kept, and come back if you restore the task.",
+  ],
+  [1, "1 uncommitted file is kept, and comes back if you restore the task."],
 ])(
-  "ends the description with how many uncommitted files will be lost (%i)",
+  "ends the description with how many uncommitted files are kept (%i)",
   (total, sentence) => {
     openDialog({
       uncommitted: {
@@ -190,9 +195,7 @@ it.each([
     expect(description).toHaveTextContent(
       `The branch verdikt/rate-limiting is kept. ${sentence}`,
     );
-    expect(within(description).getByText(sentence)).toHaveClass(
-      "text-destructive",
-    );
+    expect(description).not.toHaveTextContent("lost");
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
     expect(description).not.toHaveTextContent("package.json");
   },
@@ -208,15 +211,19 @@ it.each<[string, Uncommitted]>([
   expect(dialog).not.toHaveTextContent(/uncommitted|nothing is lost/i);
 });
 
-it("warns, at the end of the description, when the uncommitted files could not be listed", () => {
+it("says the uncommitted files are kept, without a number, when they could not be listed", () => {
   openDialog({ uncommitted: { kind: "unknown" } });
 
-  const warning =
-    "Uncommitted files could not be listed: anything uncommitted will be lost.";
-  const description = screen.getByRole("paragraph");
-  expect(description).toHaveTextContent(`is kept. ${warning}`);
-  expect(within(description).getByText(warning)).toHaveClass(
-    "text-destructive",
+  expect(screen.getByRole("paragraph")).toHaveTextContent(
+    "is kept. Uncommitted files are kept, and come back if you restore the task.",
+  );
+});
+
+it("says teardown runs only when the repository has one", () => {
+  openDialog({ documents: 2, teardown: true });
+
+  expect(screen.getByRole("paragraph")).toHaveTextContent(
+    /^Runs teardown, keeps a copy of its 2 documents and deletes the worktree\./,
   );
 });
 

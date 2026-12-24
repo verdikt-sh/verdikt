@@ -35,6 +35,7 @@ import { BranchNameDomainService } from "@repo/core/modules/worktree/domain/serv
 import { LaneFolderDomainService } from "@repo/core/modules/worktree/domain/services/lane-folder/lane-folder.domain-service";
 import { WorktreePathDomainService } from "@repo/core/modules/worktree/domain/services/worktree-path/worktree-path.domain-service";
 import { WorktreeRemovalDomainService } from "@repo/core/modules/worktree/domain/services/worktree-removal/worktree-removal.domain-service";
+import { BroughtFilesService } from "@repo/core/modules/worktree/services/brought-files/brought-files.service";
 import { LaneRemovalService } from "@repo/core/modules/worktree/services/lane-removal/lane-removal.service";
 import { LaneWorktreeService } from "@repo/core/modules/worktree/services/lane-worktree/lane-worktree.service";
 import { LockedCopiesPathService } from "@repo/core/modules/worktree/services/locked-copies-path/locked-copies-path.service";
@@ -46,6 +47,7 @@ import { WorktreeLockedCopiesService } from "@repo/core/modules/worktree/service
 import { WorktreeMakingService } from "@repo/core/modules/worktree/services/worktree-making/worktree-making.service";
 import { WorktreeRecreationService } from "@repo/core/modules/worktree/services/worktree-recreation/worktree-recreation.service";
 import { WorktreeRemovalService } from "@repo/core/modules/worktree/services/worktree-removal/worktree-removal.service";
+import { WorktreeUncommittedService } from "@repo/core/modules/worktree/services/worktree-uncommitted/worktree-uncommitted.service";
 import { WorktreeViewService } from "@repo/core/modules/worktree/services/worktree-view/worktree-view.service";
 import { WorktreeWaitService } from "@repo/core/modules/worktree/services/worktree-wait/worktree-wait.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
@@ -102,6 +104,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
     WorktreeRemovalService,
     WorktreeRecreationService,
     WorktreeDocumentsService,
+    WorktreeUncommittedService,
     WorktreeService,
     {
       provide: LOCKED_COPIES_DISK_PORT,
@@ -120,6 +123,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
     WorktreeWaitService,
     LaneRemovalService,
     LaneWorktreeService,
+    BroughtFilesService,
   ],
   exports: [WorktreeService],
 })

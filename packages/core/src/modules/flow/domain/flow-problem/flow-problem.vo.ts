@@ -1,5 +1,8 @@
 import { ValueObject } from "@repo/core/libs/ddd/value-object.base";
-import type { FlowProblem } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type {
+  FlowProblem,
+  ScriptPresence,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
 
 function plain(text: string): string {
   return text.replaceAll("`", "");
@@ -26,6 +29,25 @@ export class FlowProblemVO extends ValueObject<FlowProblem> {
 
   public static noSkillReason(step: number): string {
     return `Step ${String(step + 1)} has no skill.`;
+  }
+
+  public static scriptReason(
+    path: string,
+    { index, presence }: { index: number; presence: ScriptPresence | null },
+  ): string | null {
+    const runs = `Step ${String(index + 1)} runs ./${path}`;
+    switch (presence) {
+      case "file":
+        return null;
+      case "link":
+        return `${runs}, a symbolic link; a run: step runs a regular file.`;
+      case "other":
+        return `${runs}, which is not a regular file.`;
+      case "missing":
+      case null:
+        break;
+    }
+    return `${runs}, which does not exist.`;
   }
 
   public static nameWithSpace(suggested: string): FlowProblem {

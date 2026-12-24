@@ -162,6 +162,50 @@ describe("ChannelPtyRuntimeAdapter", () => {
     });
   });
 
+  it("has the last screen of a pty before it is stopped, and nothing its program writes from then on", async () => {
+    const ptys = new FakePtyAdapter();
+    const runtime = new ChannelPtyRuntimeAdapter(new FakeLoggerAdapter());
+    runtime.connect(ptyProcess(ptys));
+    const screens: string[] = [];
+    const spawned = await runtime.spawn({
+      ...spawnInput(),
+      onLastScreen: (screen) => {
+        screens.push(screen);
+      },
+    });
+    ptys.spawned[0]?.emit("the answer");
+
+    await spawned.beforeStop();
+
+    expect(screens).toEqual(["the answer"]);
+    ptys.spawned[0]?.emit("Resume this session with:");
+    ptys.spawned[0]?.exit({ code: 129, signal: null, error: null });
+    await spawned.exited;
+    await expect(spawned.beforeStop()).resolves.toBeUndefined();
+    expect(screens).toEqual(["the answer"]);
+  });
+
+  it("holds the stop of a pty back neither for a pty process that does not answer, nor for a pty that keeps no last screen", async () => {
+    const channel = answeringChannel();
+    const runtime = new ChannelPtyRuntimeAdapter(new FakeLoggerAdapter(), {
+      freezeWaitMs: WAIT_MS,
+    });
+    runtime.connect(channel);
+    const kept = await runtime.spawn({
+      ...spawnInput("kept"),
+      onLastScreen: () => {},
+    });
+    const shell = await runtime.spawn(spawnInput("shell"));
+
+    await kept.beforeStop();
+    await shell.beforeStop();
+
+    const frozen = channel.postMessage.mock.calls
+      .map(([message]: unknown[]) => message)
+      .filter((message) => Reflect.get(Object(message), "type") === "freeze");
+    expect(frozen).toEqual([{ type: "freeze", terminalId: "kept" }]);
+  });
+
   it("ends every pty in flight when the channel closes, and says so", async () => {
     const ptys = new FakePtyAdapter();
     const logger = new FakeLoggerAdapter();

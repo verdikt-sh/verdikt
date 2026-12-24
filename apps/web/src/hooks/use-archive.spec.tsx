@@ -120,6 +120,7 @@ const LIST: TaskList = {
     task(SECOND, "login-page"),
     { ...task(THIRD, "billing"), pinned: true },
   ],
+  flowConversations: [],
 };
 
 function Archiver() {
@@ -232,6 +233,7 @@ it("leaves for the first task of the sidebar, says so, then asks the host, the t
 it("goes to New task when the last task on screen is archived", async () => {
   queryClient.setQueryData(taskListQuery().queryKey, {
     tasks: [task(FIRST, "rate-limiting")],
+    flowConversations: [],
   });
   host.archive.mockResolvedValue(null);
   const router = await mount(`/tasks/${FIRST}`);
@@ -423,12 +425,40 @@ it("says the worktree could not be deleted when the cleanup fails, and never put
   expect(host.notifyRetryable).not.toHaveBeenCalled();
 });
 
+it("says nothing of a worktree nor of a branch when the cleanup of a task in the checkout fails", async () => {
+  host.archive.mockResolvedValue(null);
+  host.archiveSettled.mockResolvedValue({ outcome: "failed" });
+  await mount(`/tasks/${SECOND}`);
+  const target = targetOf(FIRST);
+
+  archive({
+    ...target,
+    task: {
+      ...target.task,
+      worktree: { ...target.task.worktree, kind: "checkout" },
+    },
+  });
+
+  await vi.waitFor(() => {
+    expect(host.notify).toHaveBeenCalledWith(
+      "TASK.CHECKOUT_ARCHIVE_INCOMPLETE",
+    );
+  });
+  expect(host.notifyUndoable).toHaveBeenCalledWith(
+    "TASK.CHECKOUT_ARCHIVED",
+    expect.objectContaining({
+      detail: "rate-limiting · your checkout is unchanged",
+    }),
+  );
+});
+
 it("rereads the archived list once the host has archived the task", async () => {
   host.archive.mockResolvedValue(null);
   await mount(`/tasks/${SECOND}`);
   queryClient.setQueryData(archivedQuery().queryKey, {
     tasks: [],
     sessions: [],
+    flowConversations: [],
   });
 
   archive(targetOf(FIRST));
@@ -496,6 +526,7 @@ describe("a session", () => {
   beforeEach(() => {
     queryClient.setQueryData(taskListQuery().queryKey, {
       tasks: [WITH_SESSIONS, task(SECOND, "login-page")],
+      flowConversations: [],
     });
   });
 
@@ -506,6 +537,7 @@ describe("a session", () => {
     queryClient.setQueryData(archivedQuery().queryKey, {
       tasks: [],
       sessions: [],
+      flowConversations: [],
     });
     openRequest(WITH_SESSIONS);
     await vi.waitFor(() => {
@@ -686,6 +718,7 @@ describe("asking to archive", () => {
   beforeEach(() => {
     queryClient.setQueryData(taskListQuery().queryKey, {
       tasks: [WITH_SESSIONS, task(SECOND, "login-page")],
+      flowConversations: [],
     });
   });
 

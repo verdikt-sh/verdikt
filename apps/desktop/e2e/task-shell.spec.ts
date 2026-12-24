@@ -87,6 +87,7 @@ test("after launch passes, the task's shell opens by itself in the worktree with
       await openNewTask(app, page);
       await expect(taskShell(page)).toHaveCount(0);
       await page.goBack();
+      await page.goBack();
       await expect(taskShell(page)).toBeVisible();
       await expect(terminalScreen(page)).toContainText(`pid:${String(shell)}`);
       await runInShell(page, 'echo "again:$$"');

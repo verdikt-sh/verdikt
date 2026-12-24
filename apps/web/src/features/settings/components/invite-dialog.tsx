@@ -17,7 +17,7 @@ import {
 } from "~/components/ui/dialog";
 import { LinkBox } from "~/features/settings/components/link-box";
 import { useIssuedLink } from "~/features/settings/hooks/use-issued-link";
-import { useConfirm } from "~/hooks/use-confirm";
+import { useConfirmDialog } from "~/hooks/use-confirm";
 import { type MessageValues, messageOf } from "~/lib/messages";
 import { notifyFailure } from "~/lib/notify";
 
@@ -56,7 +56,7 @@ export function InviteDialog({
       notifyFailure(null, "ACCESS_LINK.NOT_COPIED");
     });
   };
-  useConfirm(copy, link !== null);
+  useConfirmDialog(copy, link !== null);
 
   return (
     <Dialog

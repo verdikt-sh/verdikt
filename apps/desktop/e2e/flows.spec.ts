@@ -21,7 +21,12 @@ import {
   useRealPostgres,
   withRealServer,
 } from "./real-server.js";
-import { homeOf, repoWithoutLaunch, type ScriptRepo } from "./script-tasks.js";
+import {
+  commitAll,
+  homeOf,
+  repoWithoutLaunch,
+  type ScriptRepo,
+} from "./script-tasks.js";
 import { createPassword, followLink, openApp } from "./server-screen.js";
 
 const SHIP = `description: Research then implement
@@ -144,9 +149,9 @@ test("the Flows tab lists the flows of each repo with the inputs they ask, shows
       await group.getByRole("link", { name: /^\/fix/u }).click();
       const inputs = page.getByRole("list", { name: "Inputs" });
       await expect(inputs.getByRole("listitem")).toHaveText([
-        "goalpromptrequired",
-        "issue[url, text]optional",
-        "basebranchdefault main",
+        "goalLong textRequired",
+        "issueLink or textOptional",
+        "baseBranchDefault main",
       ]);
       await expect(page.getByRole("list", { name: "Steps" })).toContainText(
         "Session",
@@ -155,11 +160,9 @@ test("the Flows tab lists the flows of each repo with the inputs they ask, shows
 
       await openFlows(page);
       await ship.hover();
-      const newTask = group
-        .getByRole("listitem")
-        .filter({ has: page.getByRole("link", { name: /^\/ship/u }) })
-        .getByRole("link", { name: "New task" });
-      await expect(newTask).toBeVisible();
+      await expect(group.getByRole("link", { name: "New task" })).toHaveCount(
+        0,
+      );
       await ship.click();
       await expect(
         page.getByRole("heading", { level: 1, name: "/ship" }),
@@ -172,7 +175,7 @@ test("the Flows tab lists the flows of each repo with the inputs they ask, shows
       await expect(page.getByText("Goes on by itself")).toBeVisible();
       await expect(page.getByRole("textbox")).toHaveCount(0);
       await expect(
-        page.getByRole("link", { name: "Edit this flow" }),
+        page.getByRole("link", { name: "Edit with Claude" }),
       ).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Edit on GitHub" }),
@@ -189,9 +192,11 @@ test("the Flows tab lists the flows of each repo with the inputs they ask, shows
   );
 });
 
-test("New flow opens an empty file of the project in the default editor, and the Flows tab marks it New until it is discarded", async () => {
+test("New flow opens an empty file of the project in the default editor, and the Flows tab marks it New until it is deleted", async () => {
   const platform = repoWithShipFlow();
   scratch.push(platform);
+  commitAll(platform.root, "add the flows");
+  git(platform.root, "update-ref", "refs/remotes/origin/main", "HEAD");
   const fake = installFakeOpen(test.info().outputPath("fake-open"));
   await withApp(
     test.info().outputPath("user-data"),
@@ -232,22 +237,39 @@ test("New flow opens an empty file of the project in the default editor, and the
       await expect(row.getByText("New", { exact: true })).toBeVisible();
 
       await page.goBack();
-      await page.getByRole("button", { name: "Discard" }).click();
-      await page
-        .getByRole("dialog")
-        .getByRole("button", { name: /^Discard/u })
-        .click();
+      const more = page.getByRole("button", { name: "More actions" });
+      await expect(more).toBeVisible();
+      const script = join(platform.root, "scripts", "notes.sh");
+      mkdirSync(join(platform.root, "scripts"), { recursive: true });
+      writeFileSync(script, "echo notes\n");
+      writeFileSync(file, "steps:\n  - run: ./scripts/notes.sh\n");
+      const dialog = page.getByRole("dialog", {
+        name: "Delete /release-notes?",
+      });
+      await expect(async () => {
+        await more.click();
+        await page.getByRole("menuitem", { name: "Delete" }).click();
+        await expect(dialog).toBeVisible();
+        const files = await dialog.getByRole("listitem").allTextContents();
+        if (files.length !== 2) {
+          await page.keyboard.press("Escape");
+          await expect(dialog).toHaveCount(0);
+        }
+        expect(files).toHaveLength(2);
+      }).toPass({ timeout: 30_000 });
+      await dialog.getByRole("button", { name: /^Delete/u }).click();
       await expect(group.getByRole("link", { name: /^\/ship/u })).toBeVisible();
       await expect(
         group.getByRole("link", { name: /^\/release-notes/u }),
       ).toHaveCount(0);
       expect(existsSync(file)).toBe(false);
+      expect(existsSync(script)).toBe(false);
     },
     { env: fake.env },
   );
 });
 
-test("Edit this flow shows the graph of what the working tree changed in a flow against its base ref, and the change of a step once it is clicked", async () => {
+test("Edit with Claude shows the graph of what the working tree changed in a flow against its base ref, and the change of a step once it is clicked", async () => {
   const platform = repoWithShipFlow();
   scratch.push(platform);
   git(platform.root, "add", "--all");
@@ -287,12 +309,11 @@ test("Edit this flow shows the graph of what the working tree changed in a flow 
       "1 step added",
     );
 
-    await page.getByRole("link", { name: "Edit this flow" }).click();
-    const edit = page.getByRole("main", { name: "Edit flow" });
-    await expect(edit).toContainText("local changes, not pushed");
+    await page.getByRole("link", { name: "Edit with Claude" }).click();
+    const edit = page.getByRole("main", { name: "Edit with Claude" });
     await expect(edit.getByLabel("What changed")).toContainText("1 step added");
     await expect(edit.getByRole("textbox")).toHaveAccessibleName(
-      "What to change in /ship",
+      "What should change in /ship?",
     );
     await expectNoAccessibilityViolations(page, { electron: true });
 
@@ -302,14 +323,14 @@ test("Edit this flow shows the graph of what the working tree changed in a flow 
     ).toContainText("Added");
     await expectNoAccessibilityViolations(page, { electron: true });
 
-    await edit.getByRole("link", { name: "Done" }).click();
+    await edit.getByRole("link", { name: "Open the flow" }).click();
     await expect(
       page.getByRole("heading", { level: 1, name: "/ship" }),
     ).toBeVisible();
   });
 });
 
-test("Test on a script step not yet approved refuses it, as a launch would, without running it, and leaves no worktree behind", async () => {
+test("Test on a script step not yet approved asks to approve it on the spot, runs it once approved, and leaves no worktree behind", async () => {
   const platform = repoWithoutLaunch();
   scratch.push(platform);
   const flows = join(platform.root, ".verdikt", "flows");
@@ -334,12 +355,36 @@ test("Test on a script step not yet approved refuses it, as a launch would, with
     await page.getByRole("button", { name: "Test check" }).click();
 
     const card = page.getByRole("region", { name: "Test check" });
-    await expect(card.getByRole("alert")).toContainText("is not approved yet");
-    await expect(card).toContainText("Failed");
+    const says = await card.getByText("Runs the script for real").boundingBox();
+    const run = card.getByRole("button", { name: "Run test" });
+    const button = await run.boundingBox();
+    expect(button?.x).toBeGreaterThan((says?.x ?? 0) + (says?.width ?? 0));
+    expect(button?.y).toBeLessThan((says?.y ?? 0) + (says?.height ?? 0));
+    await run.click();
+    const review = page.getByRole("dialog", { name: "Run this script?" });
+    await expect(review).toContainText("echo checked");
+    await page.keyboard.press("Escape");
+    await expect(card).toContainText("Needs you");
+    await expect(card).toContainText("./scripts/check.sh is not approved yet");
+    await expect(
+      card.getByRole("button", { name: "Review and run" }),
+    ).toBeFocused();
+    await expectNoAccessibilityViolations(page, { electron: true });
+    await page.keyboard.press("Enter");
+    await expect(review).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(card).toContainText("Passed");
+    await expect(card.getByRole("button", { name: "Run again" })).toBeVisible();
     await expect
       .poll(() => git(platform.root, "worktree", "list").split("\n").length)
       .toBe(1);
     await expectNoAccessibilityViolations(page, { electron: true });
+
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "/check" }),
+    ).toBeVisible();
   });
 });
 

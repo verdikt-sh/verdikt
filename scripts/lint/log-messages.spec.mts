@@ -2,8 +2,14 @@ import assert from "node:assert/strict";
 import { join, relative } from "node:path";
 import { describe, it } from "node:test";
 
+import { FLOW_LOG_MESSAGES } from "../../packages/core/src/modules/problem-report/domain/diagnostics/flow-log-messages.catalog.ts";
 import { LOG_MESSAGES } from "../../packages/core/src/modules/problem-report/domain/diagnostics/log-messages.catalog.ts";
 import { loggedBy, loggedIn, sourcesUnder } from "./log-messages.mts";
+
+const ALL_MESSAGES: ReadonlySet<string> = new Set([
+  ...LOG_MESSAGES,
+  ...FLOW_LOG_MESSAGES,
+]);
 
 const ROOT = join(import.meta.dirname, "../..");
 
@@ -67,7 +73,7 @@ describe("the log messages a problem report may show", () => {
       [...messages.literals]
         .filter(
           (message) =>
-            !LOG_MESSAGES.has(message) && !LEFT_OUT_OF_DIAGNOSTICS.has(message),
+            !ALL_MESSAGES.has(message) && !LEFT_OUT_OF_DIAGNOSTICS.has(message),
         )
         .map((message) => `${file}: ${message}`),
     );
@@ -83,7 +89,7 @@ describe("the log messages a problem report may show", () => {
       messages.templates
         .filter(
           ({ pattern }) =>
-            ![...LOG_MESSAGES].some((message) => pattern.test(message)),
+            ![...ALL_MESSAGES].some((message) => pattern.test(message)),
         )
         .map(({ text }) => `${file}: ${text}`),
     );
@@ -98,7 +104,7 @@ describe("the log messages a problem report may show", () => {
     const inVariables = logged.filter(({ file }) =>
       MESSAGE_IN_A_VARIABLE.includes(file),
     );
-    const stale = [...LOG_MESSAGES].filter(
+    const stale = [...ALL_MESSAGES].filter(
       (message) =>
         !logged.some(
           ({ messages }) =>

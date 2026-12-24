@@ -39,6 +39,7 @@
     "@tanstack/react-virtual": "3.14.26",
     "@xterm/addon-fit": "catalog:",
     "@xterm/addon-search": "catalog:",
+    "@xterm/addon-serialize": "catalog:",
     "@xterm/addon-unicode11": "catalog:",
     "@xterm/addon-webgl": "catalog:",
     "@xterm/xterm": "catalog:",

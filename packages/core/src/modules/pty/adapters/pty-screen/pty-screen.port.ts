@@ -10,7 +10,7 @@ export interface PtyScreen {
   write(text: string, parsed: () => void): void;
   resize(size: PtySize): void;
   snapshot(): Iterator<string, void>;
-  last(): string;
+  last(): string | null;
   dispose(): void;
 }
 

@@ -21,7 +21,7 @@ import { messageText } from "~/lib/message-text";
 import { openedRunOf } from "~/lib/opened-run";
 import { type OutputChipEntry, stepOutputsOf } from "~/lib/output-chips";
 import { failureClass, statusLook } from "~/lib/run-status";
-import { stepLink } from "~/lib/step-link";
+import { attemptLink, stepLink } from "~/lib/step-link";
 import {
   failureOf,
   stepLabel,
@@ -43,7 +43,10 @@ type StepRunListProps = {
 
 const VARIANT_ROW = "flex h-9 items-center gap-3 border-t pr-3 pl-9 text-item";
 
-type RunRow = Pick<StepRunLine, "label" | "note" | "look" | "target"> & {
+type RunRow = Pick<
+  StepRunLine,
+  "label" | "note" | "look" | "target" | "attempt"
+> & {
   live: boolean;
   at: string | null;
 };
@@ -101,14 +104,12 @@ function StepRunRow({
   now: Date;
   indent: keyof typeof INDENT;
 }) {
-  return (
-    <Link
-      {...stepLink(taskId, row.target)}
-      className={cn(
-        "flex h-9 items-center gap-3 border-t pr-3 text-item hover:bg-accent/50",
-        INDENT[indent].row,
-      )}
-    >
+  const className = cn(
+    "flex h-9 items-center gap-3 border-t pr-3 text-item",
+    INDENT[indent].row,
+  );
+  const content = (
+    <>
       <span className="flex size-3.5 shrink-0 items-center justify-center">
         <RunGlyph look={row.look} />
       </span>
@@ -126,6 +127,16 @@ function StepRunRow({
       <span className="shrink-0 text-detail-muted tabular-nums">
         {ageText(row, now)}
       </span>
+    </>
+  );
+  return row.target === null ? (
+    <div className={className}>{content}</div>
+  ) : (
+    <Link
+      {...attemptLink(taskId, { target: row.target, attempt: row.attempt })}
+      className={cn(className, "hover:bg-accent/50")}
+    >
+      {content}
     </Link>
   );
 }
@@ -194,6 +205,7 @@ function SubSteps({
               note: statusLook(step.status).label,
               look: statusLook(step.status),
               target: step.target,
+              attempt: null,
               live: false,
               at: null,
             }}
@@ -265,8 +277,10 @@ function StepRow({
           {formatCount(line.index + 1)}
         </span>
         <KindIcon kind={line.kind} />
-        <span className="w-36 shrink-0 truncate font-mono">{line.id}</span>
-        <span className="flex min-w-0 flex-1 items-center gap-1.5 text-detail-muted">
+        <span className="max-w-64 min-w-36 shrink-9999 truncate font-mono">
+          {line.name}
+        </span>
+        <span className="flex min-w-0 flex-auto items-center gap-1.5 text-detail-muted">
           <RunGlyph look={line.look} />
           <span className="truncate">
             <span className={cn(failureClass(line.look))}>{line.state}</span>
@@ -288,7 +302,7 @@ function StepRow({
       </StepHead>
       {line.listsRuns
         ? line.stepRuns.map((stepRun) => (
-            <Fragment key={stepRun.seq}>
+            <Fragment key={stepRun.key}>
               <StepRunRow
                 taskId={taskId}
                 row={stepRun}
@@ -298,14 +312,14 @@ function StepRow({
               <SubSteps
                 taskId={taskId}
                 stepId={stepRun.label}
-                sub={subOf(stepRun.seq)}
+                sub={stepRun.attempt === null ? subOf(stepRun.seq) : null}
                 now={now}
               />
             </Fragment>
           ))
         : line.stepRuns.map((stepRun) => (
             <SubSteps
-              key={stepRun.seq}
+              key={stepRun.key}
               taskId={taskId}
               stepId={line.id}
               sub={subOf(stepRun.seq)}

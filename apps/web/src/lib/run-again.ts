@@ -129,6 +129,46 @@ export function listedRowsOf(items: readonly ListedItem[]): VariantRow[] {
   }));
 }
 
+function sameValue(
+  one: VariantRow["value"],
+  other: VariantRow["value"],
+): boolean {
+  return JSON.stringify(one) === JSON.stringify(other);
+}
+
+function isVariantValue(value: unknown): value is VariantRow["value"] {
+  return (
+    typeof value === "string" ||
+    (typeof value === "object" && value !== null && !Array.isArray(value))
+  );
+}
+
+export function keptRowsOf(
+  items: readonly ListedItem[],
+  kept: string,
+): VariantRow[] {
+  const listed = listedRowsOf(items);
+  if (kept === "") return listed;
+  const parsed: unknown = JSON.parse(kept);
+  const values = Array.isArray(parsed) ? parsed.filter(isVariantValue) : [];
+  const typed = values.filter(
+    (value) => !listed.some((row) => sameValue(row.value, value)),
+  );
+  return [
+    ...listed.map((row) => ({
+      ...row,
+      checked: values.some((value) => sameValue(row.value, value)),
+    })),
+    ...typed.map((value) => ({
+      value,
+      label: typeof value === "string" ? value : Object.values(value).join(" "),
+      ran: false,
+      checked: true,
+      budget: null,
+    })),
+  ];
+}
+
 export function toggledRows(
   rows: readonly VariantRow[],
   at: number,
@@ -207,16 +247,6 @@ export function listValueOf(rows: readonly VariantRow[]): string {
   return JSON.stringify(
     rows.filter(({ checked }) => checked).map(({ value }) => value),
   );
-}
-
-export function listCountOf(value: string): number {
-  if (value === "") return 0;
-  const listed: unknown = JSON.parse(value);
-  return Array.isArray(listed) ? listed.length : 0;
-}
-
-export function variantStepLineOf(count: number): string {
-  return `the ${formatCounted(count, VARIANT)} below, one after another, each from the same start`;
 }
 
 export function abSummaryOf({

@@ -72,7 +72,6 @@ function sameCard(one: Card, other: Card): boolean {
     one.memberId === other.memberId &&
     one.title === other.title &&
     one.documents === other.documents &&
-    one.openComments === other.openComments &&
     one.changedAt === other.changedAt &&
     sameActivity(one.activity, other.activity)
   );
@@ -89,7 +88,8 @@ function sameFlow(one: ActivityFlow | null, other: ActivityFlow | null) {
     one.step === other.step &&
     one.round === other.round &&
     one.index === other.index &&
-    one.count === other.count
+    one.count === other.count &&
+    one.paused === other.paused
   );
 }
 

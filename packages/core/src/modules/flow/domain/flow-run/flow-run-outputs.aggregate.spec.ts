@@ -103,6 +103,8 @@ function launched(...steps: SnapshotStep[]): FlowRunAggregate {
     steps,
     launch: null,
     skills: null,
+    brought: [],
+    skillVersions: [],
   };
   const run = FlowRunAggregate.start({
     id: "run-1",
@@ -116,14 +118,6 @@ function launched(...steps: SnapshotStep[]): FlowRunAggregate {
   });
   run.saved();
   return run;
-}
-
-function eventsOf(run: FlowRunAggregate) {
-  return run.pendingEvents.map(({ seq, content: { type, payload } }) => ({
-    seq,
-    type,
-    payload,
-  }));
 }
 
 describe("FlowRunAggregate, its step outputs", () => {
@@ -295,13 +289,6 @@ describe("FlowRunAggregate, its step outputs", () => {
     });
     expect(run.status).toBe("running");
     expect(run.steps).toHaveLength(1);
-    expect(eventsOf(run)).toEqual([
-      {
-        seq: 0,
-        type: "step-start",
-        payload: { stepId: "impl", round: 0, sessionId: "session-0b" },
-      },
-    ]);
   });
 
   it("reruns nothing but its current step held for a missing output", () => {

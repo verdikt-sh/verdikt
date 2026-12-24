@@ -1,8 +1,9 @@
 import type { Comment } from "@repo/sdk";
-import { ChevronDown, ChevronUp, Ellipsis, Pencil, Trash2 } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { Ellipsis, Pencil, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
 
 import { MemberAvatar } from "~/components/member-avatar";
+import { ShowMore } from "~/components/show-more";
 import { Button } from "~/components/ui/button";
 import {
   DropdownMenu,
@@ -13,6 +14,7 @@ import {
 import { CommentBody } from "~/features/comments/components/comment-body";
 import { CommentField } from "~/features/comments/components/thread/comment-field";
 import { useCommentViewActions } from "~/hooks/use-comment-view";
+import { useFold } from "~/hooks/use-fold";
 import { formatAge } from "~/lib/age";
 
 type CommentRowProps = {
@@ -85,48 +87,19 @@ function CommentMenu({ onEdit, onAskDelete }: MenuProps) {
 }
 
 function FoldableText({ body }: { body: string }) {
-  const paragraph = useRef<HTMLParagraphElement>(null);
-  const [unfolded, setUnfolded] = useState(false);
-  const [overflows, setOverflows] = useState(false);
-  useLayoutEffect(() => {
-    const element = paragraph.current;
-    if (element === null || unfolded) return;
-    const measure = () => {
-      setOverflows(element.scrollHeight > element.clientHeight);
-    };
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const resizes = new ResizeObserver(measure);
-    resizes.observe(element);
-    return () => {
-      resizes.disconnect();
-    };
-  }, [unfolded]);
+  const { setElement, unfolded, overflows, toggle } = useFold();
   const folded = overflows && !unfolded;
   return (
     <>
       <p
-        ref={paragraph}
+        ref={setElement}
         className={`${COMMENT_TEXT} ${unfolded ? "" : "max-h-[6lh] overflow-hidden"} ${folded ? FADE_LAST_LINES : ""}`}
       >
         <CommentBody body={body} links />
       </p>
       {overflows ? (
         <div className="pl-5.5">
-          <Button
-            variant="ghost-muted"
-            size="xs"
-            onClick={() => {
-              setUnfolded(!unfolded);
-            }}
-          >
-            {unfolded ? (
-              <ChevronUp aria-hidden="true" data-icon="inline-start" />
-            ) : (
-              <ChevronDown aria-hidden="true" data-icon="inline-start" />
-            )}
-            {unfolded ? "Show less" : "Show more"}
-          </Button>
+          <ShowMore unfolded={unfolded} onToggle={toggle} />
         </div>
       ) : null}
     </>

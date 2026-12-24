@@ -10,6 +10,6 @@ export class GetFlowQueryHandler implements IQueryHandler<GetFlowQuery> {
   public constructor(private readonly catalog: FlowCatalogService) {}
 
   public execute(query: GetFlowQuery): Promise<FlowDetailResponseDto | null> {
-    return this.catalog.get(query.props.id);
+    return this.catalog.get(query.props);
   }
 }

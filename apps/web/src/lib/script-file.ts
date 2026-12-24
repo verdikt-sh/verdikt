@@ -1,3 +1,7 @@
+export function fileNameOf(path: string): string {
+  return path.slice(path.lastIndexOf("/") + 1);
+}
+
 export function scriptFileName(script: { file: string }): string {
-  return script.file.slice(script.file.lastIndexOf("/") + 1);
+  return fileNameOf(script.file);
 }

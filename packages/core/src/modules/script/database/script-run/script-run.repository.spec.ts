@@ -114,6 +114,18 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await runs.save([]);
     });
 
+    it("moves the date of a run under way without writing its log again", async () => {
+      const started = run(1);
+      started.start({ fingerprint: "abc", at: STARTED });
+      await runs.save(started);
+
+      await runs.stillRuns(started.id, ENDED);
+
+      const stored = await runs.getById(started.id);
+      expect(stored?.updatedAt).toEqual(ENDED);
+      expect(stored?.log).toEqual(started.log);
+    });
+
     it("keeps a declined run, and deletes it", async () => {
       const declined = run(1);
       declined.decline(STARTED);

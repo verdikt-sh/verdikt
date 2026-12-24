@@ -33,13 +33,9 @@ import {
   type DocumentOutboxTargetTable,
 } from "@repo/db/sqlite/tables/document-outbox.table";
 import {
-  FLOW_CHANGE_COLUMNS,
-  type FlowChangeTable,
-} from "@repo/db/sqlite/tables/flow-change.table";
-import {
-  FLOW_EVENT_COLUMNS,
-  type FlowEventTable,
-} from "@repo/db/sqlite/tables/flow-event.table";
+  FLOW_CONVERSATION_COLUMNS,
+  type FlowConversationTable,
+} from "@repo/db/sqlite/tables/flow-conversation.table";
 import {
   FLOW_RUN_STEP_COLUMNS,
   type FlowRunStepTable,
@@ -48,6 +44,10 @@ import {
   FLOW_RUN_COLUMNS,
   type FlowRunTable,
 } from "@repo/db/sqlite/tables/flow-run.table";
+import {
+  FLOW_STEP_ATTEMPT_COLUMNS,
+  type FlowStepAttemptTable,
+} from "@repo/db/sqlite/tables/flow-step-attempt.table";
 import {
   FRICTION_UPLOAD_COLUMNS,
   type FrictionUploadTable,
@@ -165,6 +165,10 @@ import {
   type SyncOrganisationTable,
 } from "@repo/db/sqlite/tables/sync-organisation.table";
 import {
+  SYNC_WITHDRAWAL_COLUMNS,
+  type SyncWithdrawalTable,
+} from "@repo/db/sqlite/tables/sync-withdrawal.table";
+import {
   TASK_ACTIVITY_OUTBOX_TARGET_COLUMNS,
   type TaskActivityOutboxTargetTable,
 } from "@repo/db/sqlite/tables/task-activity-outbox-target.table";
@@ -218,6 +222,7 @@ export interface HostTables {
   document_outbox_target: DocumentOutboxTargetTable;
   document_file: DocumentFileTable;
   sync_organisation: SyncOrganisationTable;
+  sync_withdrawal: SyncWithdrawalTable;
   member_directory: MemberDirectoryTable;
   member_task: MemberTaskTable;
   member_document: MemberDocumentTable;
@@ -234,7 +239,7 @@ export interface HostTables {
   task_panel: TaskPanelTable;
   flow_run: FlowRunTable;
   flow_run_step: FlowRunStepTable;
-  flow_event: FlowEventTable;
+  flow_step_attempt: FlowStepAttemptTable;
   load_minute: LoadMinuteTable;
   load_hour: LoadHourTable;
   load_annotation: LoadAnnotationTable;
@@ -243,7 +248,7 @@ export interface HostTables {
   friction_upload: FrictionUploadTable;
   notified_storage_alert: NotifiedStorageAlertTable;
   new_flow: NewFlowTable;
-  flow_change: FlowChangeTable;
+  flow_conversation: FlowConversationTable;
   step_script_run: StepScriptRunTable;
   task_activity_outbox: TaskActivityOutboxTable;
   task_activity_outbox_target: TaskActivityOutboxTargetTable;
@@ -273,6 +278,7 @@ export const SQLITE_COLUMNS = {
   document_outbox_target: DOCUMENT_OUTBOX_TARGET_COLUMNS,
   document_file: DOCUMENT_FILE_COLUMNS,
   sync_organisation: SYNC_ORGANISATION_COLUMNS,
+  sync_withdrawal: SYNC_WITHDRAWAL_COLUMNS,
   member_directory: MEMBER_DIRECTORY_COLUMNS,
   member_task: MEMBER_TASK_COLUMNS,
   member_document: MEMBER_DOCUMENT_COLUMNS,
@@ -289,7 +295,7 @@ export const SQLITE_COLUMNS = {
   task_panel: TASK_PANEL_COLUMNS,
   flow_run: FLOW_RUN_COLUMNS,
   flow_run_step: FLOW_RUN_STEP_COLUMNS,
-  flow_event: FLOW_EVENT_COLUMNS,
+  flow_step_attempt: FLOW_STEP_ATTEMPT_COLUMNS,
   load_minute: LOAD_MINUTE_COLUMNS,
   load_hour: LOAD_HOUR_COLUMNS,
   load_annotation: LOAD_ANNOTATION_COLUMNS,
@@ -298,7 +304,7 @@ export const SQLITE_COLUMNS = {
   friction_upload: FRICTION_UPLOAD_COLUMNS,
   notified_storage_alert: NOTIFIED_STORAGE_ALERT_COLUMNS,
   new_flow: NEW_FLOW_COLUMNS,
-  flow_change: FLOW_CHANGE_COLUMNS,
+  flow_conversation: FLOW_CONVERSATION_COLUMNS,
   step_script_run: STEP_SCRIPT_RUN_COLUMNS,
   task_activity_outbox: TASK_ACTIVITY_OUTBOX_COLUMNS,
   task_activity_outbox_target: TASK_ACTIVITY_OUTBOX_TARGET_COLUMNS,

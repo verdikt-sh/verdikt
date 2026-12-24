@@ -13,7 +13,11 @@ import { fakeShellEnv, installFakeClaude } from "./fake-claude.js";
 import { fakeGhOf } from "./fake-gh.js";
 import { type KeyEvent, sendKeys, shortcut } from "./key-events.js";
 import { MACOS_TAG, withApp } from "./launch-app.js";
-import { NEW_TASK_URL } from "./new-task-screen.js";
+import {
+  continueWithoutFlow,
+  flowOption,
+  NEW_TASK_URL,
+} from "./new-task-screen.js";
 import { expectTerminalText, terminalScreen } from "./terminal-screen.js";
 
 const APP_URL = "verdikt-app://app/";
@@ -134,6 +138,11 @@ test("each section has its link and its address, and ⌘, reopens the last one v
   });
 });
 
+async function openWithoutFlow(page: Page): Promise<void> {
+  await flowOption(page, "No flow").click();
+  await continueWithoutFlow(page).click();
+}
+
 test("the effort picked in Settings is the one New task proposes, and an effort picked in New task changes that launch only", async () => {
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await openApp(app);
@@ -149,6 +158,7 @@ test("the effort picked in Settings is the one New task proposes, and an effort 
       page.getByRole("radio", { name: "Extra high", exact: true }),
     ).toBeChecked();
     await page.getByRole("link", { name: "Back to app" }).click();
+    await openWithoutFlow(page);
 
     const effort = page.getByRole("button", { name: /^Effort: /u });
     await expect(effort).toHaveAccessibleName("Effort: Extra high");
@@ -168,6 +178,7 @@ test("the effort picked in Settings is the one New task proposes, and an effort 
       page.getByRole("radio", { name: "Extra high", exact: true }),
     ).toBeChecked();
     await page.getByRole("link", { name: "Back to app" }).click();
+    await openWithoutFlow(page);
     await expect(effort).toHaveAccessibleName("Effort: Extra high");
   });
 });

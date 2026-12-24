@@ -13,6 +13,7 @@ function run(overrides: Partial<ActivityRun> = {}): ActivityRun {
     personal: false,
     status: "running",
     failedStop: false,
+    paused: false,
     currentSeq: 6,
     stepIndex: 5,
     stepCount: 8,
@@ -55,6 +56,7 @@ describe("the activity of a task", () => {
         round: 1,
         index: 5,
         count: 8,
+        paused: false,
       },
       sessions: 7,
       working: 2,
@@ -74,6 +76,19 @@ describe("the activity of a task", () => {
     );
 
     expect(shown).toEqual(["failed", "waiting"]);
+  });
+
+  it("says its flow is paused on this device, and shares it as before with the others", () => {
+    const activity = rule.of({
+      runs: [run({ status: "waiting", paused: true })],
+      sessions: [],
+    });
+
+    expect(activity.flow).toMatchObject({ status: "waiting", paused: true });
+    expect(rule.shared(activity).flow).toMatchObject({
+      status: "waiting",
+      paused: false,
+    });
   });
 
   it("has no flow when the task never ran one, and no step when its run has none current, a finished run counting every step done", () => {
@@ -113,6 +128,7 @@ describe("the activity of a task", () => {
         round: 1,
         index: 5,
         count: 8,
+        paused: false,
       },
       sessions: 2,
       working: 1,

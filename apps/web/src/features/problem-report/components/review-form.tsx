@@ -28,7 +28,7 @@ import {
   hasDiagnostics,
   postedReport,
 } from "~/features/problem-report/lib/posted-report";
-import { useConfirm } from "~/hooks/use-confirm";
+import { useConfirmDialog } from "~/hooks/use-confirm";
 import {
   useProblemReportActions,
   useReportEdits,
@@ -185,7 +185,7 @@ export function ReviewForm({
   };
   const inBrowser = posting === "signed-out" || posting === "turned-off";
   const confirm = inBrowser ? openBrowser : createIssue;
-  useConfirm(confirm, posting !== "unknown");
+  useConfirmDialog(confirm, posting !== "unknown");
   const notes = notesOn(writing, draft);
   const section = (of: RenderedSection) =>
     of.kind === "duplicates" ? (

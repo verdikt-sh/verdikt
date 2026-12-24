@@ -1,6 +1,7 @@
 import type { FlowRun, FlowRunStep, TaskRun, TaskRunStep } from "@repo/sdk";
 import type { ShortcutId } from "@repo/sdk/electron-bridge";
 
+import { runStepTitleOf } from "~/lib/flow-step";
 import { graphLink } from "~/lib/task-view-search";
 
 export type FlowEntryId =
@@ -20,14 +21,14 @@ export type FlowEntry = {
 
 const ARGS_SHOWN = 40;
 
+const REFERENCE = /\$ARGUMENTS|\$\{\{.*?\}\}/gu;
+
 const RERUN_STEP: FlowEntry = {
   id: "rerun-step",
   label: "Run this step again",
   shortcut: null,
   link: null,
 };
-
-export const MERGE_ALL_PARTS = "merge · all parts";
 
 function openGraph(taskId: string): FlowEntry {
   return {
@@ -48,40 +49,17 @@ function showInGraph(taskId: string, stepId: string): FlowEntry {
 }
 
 function argsShown(args: string): string {
-  const shown = args.replaceAll("$ARGUMENTS", "…");
+  const shown = args.replaceAll(REFERENCE, "…");
   return shown.length > ARGS_SHOWN
     ? `${shown.slice(0, ARGS_SHOWN - 1).trimEnd()}…`
     : shown;
 }
 
-export function flowStepLabel(step: string, flowName: string): string {
-  return `${step} · /${flowName}`;
-}
-
 export function stepLabel(step: FlowRunStep): string {
-  if (step.kind === "script") {
-    return `./${step.path}`;
-  }
-  if (step.kind === "ask") {
-    return step.question;
-  }
-  if (step.kind === "choose") {
-    return step.question ?? step.id;
-  }
-  if (step.kind === "merge") {
-    return MERGE_ALL_PARTS;
-  }
-  if (step.kind === "flow") {
-    return flowStepLabel(step.id, step.flow);
-  }
-  if (step.kind === "workflow") {
-    return step.args === null
-      ? `workflow ${step.workflow}`
-      : `workflow ${step.workflow} ${argsShown(step.args)}`;
-  }
-  return step.args === null
-    ? `/${step.skill}`
-    : `/${step.skill} ${argsShown(step.args)}`;
+  const title = runStepTitleOf(step);
+  return step.kind === "skill" && step.args !== null
+    ? `${title} ${argsShown(step.args)}`
+    : title;
 }
 
 export function upcomingStepOf(flow: FlowRun): FlowRunStep | undefined {
@@ -96,6 +74,7 @@ export function nextStepLabel(flow: FlowRun): string {
 export function nextStepOffered(flow: FlowRun): boolean {
   return (
     flow.status !== "failed" &&
+    flow.status !== "canceled" &&
     !flow.done &&
     flow.stop === null &&
     !(flow.next !== null && upcomingStepOf(flow) !== undefined) &&

@@ -84,6 +84,7 @@ function NewVariantRow({
       {withBudget ? <TableCell /> : null}
       <TableCell className="text-right">
         <Button
+          type="button"
           size="xs"
           variant="outline"
           disabled={isBlankVariant(cells)}
@@ -190,6 +191,7 @@ export function VariantTable({
       {typed === null ? (
         <Button
           ref={opener}
+          type="button"
           size="xs"
           variant="ghost-muted"
           className="self-start"

@@ -28,6 +28,7 @@ function stepOf({
     stepId,
     round: 0,
     looped: false,
+    earlierSessionIds: [],
     kept: false,
     variants: null,
     keepFailure: null,
@@ -83,7 +84,9 @@ function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
     steps: [
       {
         kind: "skill",
+        id: "plan",
         skill: "plan",
+        version: null,
         args: null,
         prompt: "/plan",
         transition: "waits",
@@ -92,7 +95,9 @@ function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
       },
       {
         kind: "skill",
+        id: "review",
         skill: "review",
+        version: null,
         args: null,
         prompt: "/review",
         transition: "waits",
@@ -101,7 +106,9 @@ function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
       },
       {
         kind: "skill",
+        id: "open-pr",
         skill: "open-pr",
+        version: null,
         args: null,
         prompt: "/open-pr",
         transition: "waits",
@@ -113,6 +120,9 @@ function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
     stepIndex: 1,
     round: 0,
     missing: [],
+    continues: false,
+    skipTo: [],
+    reruns: [],
     stop: null,
     suspension: null,
     answer: null,
@@ -239,13 +249,29 @@ describe("the next step", () => {
   it("is offered while the flow waits on its current step", () => {
     expect(nextStepOffered(flowRun())).toBe(true);
     expect(nextStepOffered(flowRun({ done: true }))).toBe(false);
+    expect(nextStepOffered(flowRun({ status: "canceled" }))).toBe(false);
   });
 
-  it("reads a skill with its arguments, and a script by its path", () => {
+  it("reads a skill with its arguments, its references cut out, though its flow gives it an id, and any other step by its name", () => {
+    const judge = {
+      kind: "skill" as const,
+      id: "judge-2",
+      skill: "judge",
+      version: null,
+      args: "Compare ${{ steps.try.dir }}: ${{ steps.try.variants }}",
+      prompt: "/judge",
+      transition: "goes-on" as const,
+      status: null,
+      round: 0,
+    };
+    expect(stepLabel(judge)).toBe("/judge Compare …: …");
+    expect(stepLabel({ ...judge, id: "rank" })).toBe("/judge Compare …: …");
     expect(
       stepLabel({
         kind: "skill",
+        id: "fix",
         skill: "fix",
+        version: null,
         args: "the $ARGUMENTS",
         prompt: "/fix",
         transition: "waits",
@@ -263,7 +289,7 @@ describe("the next step", () => {
         status: null,
         round: 0,
       }),
-    ).toBe("./scripts/lint.sh");
+    ).toBe("lint");
   });
 });
 

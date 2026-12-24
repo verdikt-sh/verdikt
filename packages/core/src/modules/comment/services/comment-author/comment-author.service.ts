@@ -26,6 +26,11 @@ export interface TaskNamingInput {
   taskId: string;
 }
 
+export interface ThreadNamingInput {
+  at: Date;
+  thread: { taskId: string; orgId: string };
+}
+
 @Injectable()
 export class CommentAuthorService {
   public constructor(
@@ -55,6 +60,14 @@ export class CommentAuthorService {
     const owner = await this.tasks.ownerOf(taskId);
     const orgId = owner?.orgId ?? (await this.server.shownOrganisation());
     return this.naming({ at, orgId });
+  }
+
+  public async namingInThread({
+    at,
+    thread,
+  }: ThreadNamingInput): Promise<CommentNaming> {
+    const owner = await this.tasks.ownerOf(thread.taskId);
+    return this.naming({ at, orgId: owner?.orgId ?? thread.orgId });
   }
 
   public async current(at: Date): Promise<CommentAuthor> {

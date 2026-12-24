@@ -10,9 +10,10 @@ import {
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import { ChildRunDueEvent } from "@repo/core/modules/flow/domain/flow-run/child-run-due.event";
 import { ChildRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/child-run-ended.event";
+import { ChildStepFailedEvent } from "@repo/core/modules/flow/domain/flow-run/child-step-failed.event";
 import { FlowRunStoppedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-stopped.event";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
-import type { StepOutputs } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
+import type { StepOutputs } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.types";
 import type {
   FlowSnapshot,
   ItemValue,
@@ -25,10 +26,15 @@ import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
 import { FlowStepFailureService } from "@repo/core/modules/flow/services/flow-step-failure/flow-step-failure.service";
+import { FlowStepTurnOffService } from "@repo/core/modules/flow/services/flow-step-turn-off/flow-step-turn-off.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 
-type SubFlowEvent = ChildRunDueEvent | ChildRunEndedEvent | FlowRunStoppedEvent;
+type SubFlowEvent =
+  | ChildRunDueEvent
+  | ChildRunEndedEvent
+  | ChildStepFailedEvent
+  | FlowRunStoppedEvent;
 
 interface EndedChild {
   seq: number;
@@ -46,7 +52,12 @@ interface DueChild {
   item: ItemValue | null;
 }
 
-@EventsHandler(ChildRunDueEvent, ChildRunEndedEvent, FlowRunStoppedEvent)
+@EventsHandler(
+  ChildRunDueEvent,
+  ChildRunEndedEvent,
+  ChildStepFailedEvent,
+  FlowRunStoppedEvent,
+)
 @Injectable()
 export class SubFlowService implements IEventHandler<SubFlowEvent> {
   private readonly logger: LoggerPort;
@@ -61,6 +72,7 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
     private readonly inputs: FlowInputDomainService,
     private readonly subFlows: SubFlowDomainService,
     private readonly clock: ClockService,
+    private readonly turnOffs: FlowStepTurnOffService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -133,10 +145,10 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
       ]);
       if (
         run !== null &&
-        child?.isOver() === true &&
+        child !== null &&
         (await this.childOf(run, parent.seq))?.id === child.id
       ) {
-        await this.wentOver(run, { seq: parent.seq, child });
+        await this.caughtUp(run, { seq: parent.seq, item: null });
       }
     });
   }
@@ -164,7 +176,19 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
       await this.started(run, due);
     } else if (child.isOver()) {
       await this.wentOver(run, { seq: due.seq, child });
+    } else if (await this.turnOffs.playsVariant(run, due.seq)) {
+      await this.gaveUp(child.id);
     }
+  }
+
+  private gaveUp(runId: string): Promise<void> {
+    return this.queue.queued(runId, async () => {
+      const child = await this.runs.getById(runId);
+      if (child?.givesUp(this.clock.now()) === true) {
+        await this.runs.save(child);
+        this.notice.runChanged(child);
+      }
+    });
   }
 
   private async childOf(
@@ -253,6 +277,8 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
         steps: step.flow.steps,
         launch: run.snapshot.launch,
         skills: run.snapshot.skills,
+        brought: [],
+        skillVersions: step.flow.skillVersions,
       },
     };
   }

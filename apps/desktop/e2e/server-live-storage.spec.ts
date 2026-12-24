@@ -13,6 +13,7 @@ import { cleanCreatedTasks, createTask } from "./created-task.js";
 import {
   installHostClientProbe,
   probedTeamBoard,
+  probedTeamTask,
 } from "./host-client-probe.js";
 import { withApp } from "./launch-app.js";
 import {
@@ -132,14 +133,11 @@ async function samComments(
 
 async function expectSharedWithSam(
   page: Page,
-  {
-    taskId,
-    ...card
-  }: { taskId: string; documents: number; openComments: number },
+  shared: { taskId: string; documents: number },
 ): Promise<void> {
   await expect
     .poll(async () => (await probedTeamBoard(page)).cards)
-    .toContainEqual(expect.objectContaining({ taskId, ...card }));
+    .toContainEqual(expect.objectContaining(shared));
 }
 
 async function stopKeeping(
@@ -199,8 +197,13 @@ test("a policy that keeps no document and no comment takes them from the server 
         await expectSharedWithSam(samPage, {
           taskId,
           documents: SHARED_DOCUMENTS.length,
-          openComments: 1,
         });
+        await expect
+          .poll(
+            async () =>
+              (await probedTeamTask(samPage, taskId))?.documents ?? [],
+          )
+          .toContainEqual(expect.objectContaining({ path, openComments: 1 }));
         expect(await sharedNames(server, taskId)).toEqual(SHARED_DOCUMENTS);
         expect(holdsThePlan(server)).toBe(true);
 
@@ -211,7 +214,6 @@ test("a policy that keeps no document and no comment takes them from the server 
         await expectSharedWithSam(samPage, {
           taskId,
           documents: 0,
-          openComments: 0,
         });
       });
 

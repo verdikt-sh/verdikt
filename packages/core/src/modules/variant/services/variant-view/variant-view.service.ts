@@ -31,7 +31,6 @@ export interface VariantArtifact {
 }
 
 export interface VariantChanges {
-  ref: string | null;
   added: number;
   removed: number;
   files: VariantChangedFile[];
@@ -62,6 +61,10 @@ export type VariantDiff = ScriptDiff;
 interface Commits {
   start: string;
   variant: string;
+}
+
+interface ChangedFilesInput extends Commits {
+  taskId: string;
 }
 
 const DIFFED_FILE_MAX_BYTES = 4 * 1024 * 1024;
@@ -103,9 +106,10 @@ export class VariantViewService {
       return null;
     }
     const files =
-      commits === null ? [] : await this.changedFiles(place, commits);
+      commits === null
+        ? []
+        : await this.changedFiles(place, { taskId, ...commits });
     return {
-      ref: commits === null ? null : this.places.refOf(place.step, place.slug),
       added: total(files, "added"),
       removed: total(files, "removed"),
       files: files.map(({ path, change, added, removed }) => ({
@@ -127,7 +131,10 @@ export class VariantViewService {
     if (place === null || commits === null) {
       return null;
     }
-    const changed = await this.changedFiles(place, commits);
+    const changed = await this.changedFiles(place, {
+      taskId: input.taskId,
+      ...commits,
+    });
     if (!changed.some((file) => file.path === path)) {
       return null;
     }
@@ -217,15 +224,21 @@ export class VariantViewService {
 
   private async changedFiles(
     { step }: VariantDirPlace,
-    { start, variant }: Commits,
+    { taskId, start, variant }: ChangedFilesInput,
   ): Promise<GitChange[]> {
-    const files =
-      (await this.git.changesBetween({
+    const [files, documents] = await Promise.all([
+      this.git.changesBetween({
         root: step.worktree,
         from: start,
         to: variant,
-      })) ?? [];
-    return files.toSorted((left, right) => left.path.localeCompare(right.path));
+      }),
+      this.worktrees.taskFolderOf(taskId),
+    ]);
+    return (files ?? [])
+      .filter(
+        ({ path }) => documents === null || !path.startsWith(`${documents}/`),
+      )
+      .toSorted((left, right) => left.path.localeCompare(right.path));
   }
 
   private async artifactsOf({

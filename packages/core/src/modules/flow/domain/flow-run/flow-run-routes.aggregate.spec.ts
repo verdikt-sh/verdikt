@@ -93,6 +93,8 @@ function launched(...steps: SnapshotStep[]): FlowRunAggregate {
     steps,
     launch: null,
     skills: null,
+    brought: [],
+    skillVersions: [],
   };
   const run = FlowRunAggregate.start({
     id: "run-1",
@@ -177,6 +179,26 @@ describe("FlowRunAggregate, its routes", () => {
     expect(path(run)).toEqual(["implement", "check", "ship"]);
   });
 
+  it("tells the step that failed at the limit with where it went back to, and how often", () => {
+    const run = launched(
+      skill("implement"),
+      script(
+        "check",
+        table({ pass: BELOW, fail: to("implement") }, { max: 1 }),
+      ),
+    );
+    handsOver(run);
+    scriptEnds(run, { status: "failed", outputs: { outcome: "fail" } });
+    run.saved();
+    handsOver(run);
+    scriptEnds(run, { status: "failed", outputs: { outcome: "fail" } });
+
+    expect(run.path().stop()).toMatchObject({ kind: "limit" });
+    expect(run.endsToTell()).toMatchObject([
+      { props: { step: "check", limit: { max: 1, target: "implement" } } },
+    ]);
+  });
+
   it("goes back at most max: times, then holds the run saying the limit was reached, and one more round re-enters once", () => {
     const run = launched(...CHECKED);
 
@@ -228,27 +250,13 @@ describe("FlowRunAggregate, its routes", () => {
     ).toBe("held");
   });
 
-  it("counts the rounds of each step and records them with its start", () => {
+  it("counts the rounds of each step", () => {
     const run = launched(...CHECKED);
 
     handsOver(run);
     scriptEnds(run, { status: "success", outputs: { outcome: "fail" } });
 
     expect(run.steps.map(({ round }) => round)).toEqual([0, 0, 1]);
-    expect(
-      run.pendingEvents
-        .filter(({ content }) => content.type === "step-start")
-        .map(({ seq, content }) => ({ seq, payload: content.payload })),
-    ).toEqual([
-      {
-        seq: 1,
-        payload: { stepId: "check", round: 0, sessionId: null },
-      },
-      {
-        seq: 2,
-        payload: { stepId: "implement", round: 1, sessionId: "session-2" },
-      },
-    ]);
   });
 
   it("resets the count of a loop entered again from outside it", () => {

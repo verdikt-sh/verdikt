@@ -69,16 +69,20 @@ const ARCHIVED: ArchivedList = {
       id: "0190a4c0-0000-7000-8000-000000000001",
       title: "Rate card export",
       repoName: "platform",
+      flowName: null,
       sessionCount: 2,
       documentCount: 4,
+      onCheckout: false,
       archivedAt: "2026-11-12T12:00:00.000Z",
     },
     {
       id: "0190a4c0-0000-7000-8000-000000000002",
       title: "Fix login redirect loop",
       repoName: "widget",
+      flowName: null,
       sessionCount: 1,
       documentCount: 3,
+      onCheckout: false,
       archivedAt: "2026-11-08T12:00:00.000Z",
     },
   ],
@@ -92,6 +96,7 @@ const ARCHIVED: ArchivedList = {
       archivedAt: "2026-11-14T12:00:00.000Z",
     },
   ],
+  flowConversations: [],
 };
 
 beforeEach(() => {
@@ -255,7 +260,11 @@ describe("ArchivedContainer", () => {
   });
 
   it("says nothing is archived when there is nothing", async () => {
-    host.archived.mockResolvedValue({ tasks: [], sessions: [] });
+    host.archived.mockResolvedValue({
+      tasks: [],
+      sessions: [],
+      flowConversations: [],
+    });
     renderAt("/archived");
 
     expect(await screen.findByText("Nothing archived")).toBeInTheDocument();
@@ -349,6 +358,72 @@ describe("ArchivedContainer", () => {
       expect(
         screen.getAllByRole("button", { name: "Restore" })[0],
       ).toHaveAttribute("aria-disabled", "true");
+    });
+  });
+
+  const MIXED: ArchivedList = {
+    ...ARCHIVED,
+    tasks: ARCHIVED.tasks.map((task, index) =>
+      index === 0 ? { ...task, flowName: "ship" } : task,
+    ),
+    flowConversations: [
+      {
+        id: "0190a4c0-0000-7000-8000-000000000031",
+        flowId: "project:/code/platform:ship",
+        flowName: "ship",
+        request: "add a judge step",
+        place: "platform",
+        archivedAt: "2026-11-13T12:00:00.000Z",
+      },
+    ],
+  };
+
+  it("sets the flow runs and the flow conversations apart, and names the flow of each", async () => {
+    host.archived.mockResolvedValue(MIXED);
+    renderAt("/archived");
+
+    await screen.findByRole("heading", { name: "Archived tasks" });
+    expect(names()).toEqual([
+      "Tasks 1",
+      expect.stringContaining("Fix login redirect loop"),
+      "Flow runs 1",
+      expect.stringContaining("Rate card export/ship"),
+      "Flow conversations 1",
+      expect.stringContaining("/shipadd a judge step"),
+      "Sessions 1",
+      expect.stringContaining("Benchmark against staging"),
+    ]);
+  });
+
+  it("shows only the kind the filter keeps, and holds it in the URL", async () => {
+    host.archived.mockResolvedValue(MIXED);
+    const { router } = renderAt("/archived");
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Flow conversations" }),
+    );
+
+    await waitFor(() => {
+      expect(names()).toEqual([
+        "Flow conversations 1",
+        expect.stringContaining("/shipadd a judge step"),
+      ]);
+    });
+    expect(router.state.location.search).toEqual({ show: "conversations" });
+    expect(
+      screen.getByRole("button", { name: "Flow conversations" }),
+    ).toHaveAttribute("aria-current", "page");
+  });
+
+  it("restores a flow conversation from its row", async () => {
+    host.archived.mockResolvedValue(MIXED);
+    renderAt("/archived?show=conversations");
+    fireEvent.click(await screen.findByRole("button", { name: "Restore" }));
+
+    await waitFor(() => {
+      expect(host.restore).toHaveBeenCalledWith({
+        taskId: "0190a4c0-0000-7000-8000-000000000031",
+      });
     });
   });
 });

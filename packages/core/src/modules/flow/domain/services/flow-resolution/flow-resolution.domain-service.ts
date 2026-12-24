@@ -17,12 +17,13 @@ import type {
   SnapshotStep,
   Step,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
-import { OUTCOME_OUTPUT } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type {
   LocalFileChange,
   LocalFlow,
 } from "@repo/core/modules/flow/domain/flow/local-flow.types";
 import {
+  answersOf,
+  argsOf,
   declaredOf,
   foreachOf,
   FlowJoinDomainService,
@@ -35,7 +36,10 @@ import {
   type SkillStepCheck,
   SkillStepDomainService,
 } from "@repo/core/modules/flow/domain/services/skill-step/skill-step.domain-service";
-import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import {
+  StepIdDomainService,
+  workflowNameOf,
+} from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import type { McpDeclarations } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
 
@@ -46,31 +50,6 @@ const ASK_LABEL = "ask";
 const CHOOSE_LABEL = "choose";
 
 const MERGE_STEP_LABEL = "merge";
-
-function argsOf(step: Step): string | null {
-  if (step.kind === "skill") {
-    return step.args;
-  }
-  if (step.kind === "choose") {
-    return step.question;
-  }
-  return step.kind === "ask" ? step.question : null;
-}
-
-function answersOf(
-  step: Step,
-  { steps, ids }: { steps: readonly Step[]; ids: readonly string[] },
-): string[] | null {
-  if (step.kind === "ask") {
-    return [...step.fields.map(({ name }) => name), OUTCOME_OUTPUT];
-  }
-  if (step.kind !== "choose") {
-    return null;
-  }
-  const variants = steps[ids.indexOf(step.variants)];
-  const declared = declaredOf(variants) ?? [];
-  return [...declared.map(({ key }) => key), OUTCOME_OUTPUT];
-}
 
 function rankOf({ file }: FlowFile): number {
   const extension = new FlowFileNameVO({ file }).extension();
@@ -123,32 +102,14 @@ export function stepLabelOf(step: Step): string {
   return step.kind === "script" ? `./${step.path}` : step.type;
 }
 
-function scriptReason(
-  step: ScriptStep,
-  { index, presence }: { index: number; presence: ScriptPresence | null },
-): string | null {
-  const runs = `Step ${String(index + 1)} runs ./${step.path}`;
-  switch (presence) {
-    case "file":
-      return null;
-    case "link":
-      return `${runs}, a symbolic link; a run: step runs a regular file.`;
-    case "other":
-      return `${runs}, which is not a regular file.`;
-    case "missing":
-    case null:
-      break;
-  }
-  return `${runs}, which does not exist.`;
-}
-
 export interface BaseSources {
   level: FlowLevel;
   repoPath: string | null;
   namespace: string | null;
   base: FlowFolderAt;
   workingTree: FlowFolderAt;
-  changedScripts: ReadonlyMap<string, LocalFileChange["change"]>;
+  changedScripts: ReadonlyMap<string, LocalFileChange>;
+  changedSkills: ReadonlyMap<string, readonly LocalFileChange[]>;
 }
 
 export interface FlowsAtBase {
@@ -172,8 +133,15 @@ export class FlowResolutionDomainService {
   ) {}
 
   public doesOf(step: SnapshotStep): string {
-    return step.kind === "script"
-      ? step.script.path
+    if (
+      step.kind === "script" ||
+      step.kind === "ask" ||
+      step.kind === "choose"
+    ) {
+      return step.id;
+    }
+    return step.kind === "workflow"
+      ? workflowNameOf(step)
       : this.snapshotLabelOf(step);
   }
 
@@ -260,12 +228,14 @@ export class FlowResolutionDomainService {
     base,
     workingTree,
     changedScripts,
+    changedSkills,
     ...place
   }: BaseSources): FlowsAtBase {
     const drafts = this.copies.changedNamesOf({
       base: base.files,
       workingTree: workingTree.files,
       changedScripts,
+      changedSkills,
       level: place.level,
     });
     const shared = new Set(base.files.map((file) => file.name));
@@ -276,13 +246,25 @@ export class FlowResolutionDomainService {
       scripts: base.scripts,
       servers: base.servers,
     });
-    const local = this.inFolder({
-      ...place,
-      files: workingTree.files.filter((file) => drafts.has(file.name)),
-      skills: [...base.skills, ...workingTree.skills],
-      scripts: workingTree.scripts,
-      servers: workingTree.servers,
-    }).map((flow) => ({ ...flow, draft: true }));
+    const offered = [...base.skills, ...workingTree.skills];
+    const here = new Set(workingTree.skills);
+    const local = [true, false]
+      .flatMap((copy) =>
+        this.inFolder({
+          ...place,
+          files: workingTree.files.filter(
+            (file) => drafts.has(file.name) && shared.has(file.name) === copy,
+          ),
+          skills: copy
+            ? offered.filter(
+                (skill) => here.has(skill) || !changedSkills.has(skill),
+              )
+            : offered,
+          scripts: workingTree.scripts,
+          servers: workingTree.servers,
+        }),
+      )
+      .map((flow) => ({ ...flow, draft: true }));
     const onlyLocal = local.filter(
       (flow) => !shared.has(this.copies.fileNameOf(flow)),
     );
@@ -299,6 +281,7 @@ export class FlowResolutionDomainService {
                 (file) => file.name === name,
               ),
               changedScripts,
+              changedSkills,
               level: place.level,
             }),
           },
@@ -359,13 +342,28 @@ export class FlowResolutionDomainService {
 
   private problemOf(
     definition: FlowDefinition | null,
+    sources: KnownSources,
+  ): FlowProblem | null {
+    const problem = this.firstProblemOf(definition, sources);
+    if (problem === null) {
+      return null;
+    }
+    const step = definition?.steps[problem.step ?? -1] ?? null;
+    return { ...problem, place: problem.place ?? step?.place ?? null };
+  }
+
+  private firstProblemOf(
+    definition: FlowDefinition | null,
     { known, scripts, level, servers }: KnownSources,
   ): FlowProblem | null {
     if (definition === null) {
       return FlowProblemVO.ofReason(NOT_READ);
     }
     if (definition.steps.length === 0) {
-      return FlowProblemVO.ofReason(NO_STEP);
+      return {
+        ...FlowProblemVO.ofReason(NO_STEP),
+        place: definition.places.steps,
+      };
     }
     for (const [index, step] of definition.steps.entries()) {
       const problem =
@@ -392,7 +390,10 @@ export class FlowResolutionDomainService {
     const sources = definition.steps.map((step) => this.ids.sourceOf(step));
     const clash = this.ids.clash(sources);
     if (clash !== null) {
-      return FlowProblemVO.ofStep(this.ids.clashReason(clash), clash.step);
+      return {
+        ...FlowProblemVO.ofStep(this.ids.clashReason(clash), clash.step),
+        place: definition.places.ids[clash.step] ?? null,
+      };
     }
     const ids = this.ids.idsOf(sources);
     const wrong = this.references.problem({
@@ -408,7 +409,14 @@ export class FlowResolutionDomainService {
       })),
     });
     if (wrong !== null) {
-      return FlowProblemVO.ofStep(wrong.reason, wrong.step);
+      return {
+        ...FlowProblemVO.ofStep(wrong.reason, wrong.step),
+        place:
+          definition.places.references.find(
+            ({ step, written }) =>
+              step === wrong.step && written === wrong.written,
+          )?.place ?? null,
+      };
     }
     const unchosen =
       this.joins.problemOf(definition.steps, ids) ??
@@ -418,7 +426,7 @@ export class FlowResolutionDomainService {
     }
     const routed = definition.steps.map((step, index) => ({
       id: ids[index] ?? "",
-      place: step.kind === "unknown" ? null : step.place,
+      place: step.place,
       route: step.kind === "unknown" ? null : step.route,
       outputs: (declaredOf(step) ?? []).map(({ key }) => key),
     }));
@@ -457,22 +465,14 @@ export class FlowResolutionDomainService {
           : [],
       ),
     );
-    const problem = problems[0] ?? null;
-    if (problem === null) {
-      return null;
-    }
-    const step = steps[problem.step ?? -1] ?? null;
-    return {
-      ...problem,
-      place: step === null || step.kind === "unknown" ? null : step.place,
-    };
+    return problems[0] ?? null;
   }
 
   private scriptProblem(
     step: ScriptStep,
     { index, scripts }: { index: number; scripts: ScriptPresences },
   ): FlowProblem | null {
-    const reason = scriptReason(step, {
+    const reason = FlowProblemVO.scriptReason(step.path, {
       index,
       presence: scripts.get(step.path) ?? null,
     });

@@ -1,6 +1,6 @@
 import type { ClaudeModel, FlowDetail } from "@repo/sdk";
-import { useParams } from "@tanstack/react-router";
-import { Fragment } from "react";
+import { useNavigate, useParams } from "@tanstack/react-router";
+import { Fragment, useState } from "react";
 
 import { useClaudeModels } from "~/api/claude-code.queries";
 import { useFlow } from "~/api/flow.queries";
@@ -8,6 +8,7 @@ import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { PageSection } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
+import { FixWithClaude } from "~/features/flows/components/fix-with-claude";
 import { FlowDefaults } from "~/features/flows/components/flow-defaults";
 import { FlowHeading } from "~/features/flows/components/flow-heading";
 import { FlowInputs } from "~/features/flows/components/flow-inputs";
@@ -18,6 +19,8 @@ import { LocalChangesCard } from "~/features/flows/components/local-changes";
 import { StepCard } from "~/features/flows/components/step-card";
 import { StepTestPanel } from "~/features/flows/components/step-test";
 import { StepTransition } from "~/features/flows/components/step-transition";
+import { useClose } from "~/hooks/use-close";
+import { workingStepCountOf } from "~/lib/flow-change";
 import { MESSAGES } from "~/lib/messages";
 
 type FlowStepsProps = {
@@ -26,6 +29,10 @@ type FlowStepsProps = {
 };
 
 function FlowSteps({ flow, models }: FlowStepsProps) {
+  const [testing, setTesting] = useState<string | null>(null);
+  const close = (): void => {
+    setTesting(null);
+  };
   return (
     <PageSection title="Steps">
       <ol aria-label="Steps" className="flex flex-col">
@@ -33,16 +40,22 @@ function FlowSteps({ flow, models }: FlowStepsProps) {
           <Fragment key={`${String(index)}-${step.skill}`}>
             <li>
               <StepCard
-                flowId={flow.id}
+                test={{
+                  open: testing === step.id,
+                  onToggle: () => {
+                    setTesting((open) => (open === step.id ? null : step.id));
+                  },
+                }}
                 index={index}
                 step={step}
                 defaults={flow.defaults}
                 models={models}
               />
-              {step.kind === "script" && (
+              {step.kind === "script" && testing === step.id && (
                 <StepTestPanel
                   flowId={flow.id}
                   stepId={step.id}
+                  onClose={close}
                   className="mt-2"
                 />
               )}
@@ -61,18 +74,37 @@ function FlowSteps({ flow, models }: FlowStepsProps) {
 
 function FlowReader({ flow }: { flow: FlowDetail }) {
   const models = useClaudeModels().data?.models;
+  const localProblem = flow.localChanges?.problemDetail ?? null;
+  const problem = localProblem ?? flow.problemDetail;
+  const problemStepCount =
+    localProblem === null ? flow.stepCount : workingStepCountOf(flow);
+  const fixedLocally =
+    flow.localChanges !== null &&
+    localProblem === null &&
+    flow.localChanges.stepCount > 0;
+  const stepsShown = flow.problemDetail === null || flow.stepCount > 0;
   return (
-    <div className="mx-auto flex w-full max-w-156 flex-col gap-6 px-6 pt-10 pb-16">
+    <div className="mx-auto flex w-full max-w-180 flex-col gap-6 px-6 pt-10 pb-16">
       <FlowHeading flow={flow} />
+      {problem !== null && (
+        <FlowProblem
+          problem={problem}
+          stepsShown={problemStepCount > 0}
+          fixedLocally={fixedLocally}
+          fix={
+            flow.level === "organisation" || fixedLocally ? null : (
+              <FixWithClaude flowId={flow.id} />
+            )
+          }
+        />
+      )}
       <LocalChangesCard flow={flow} />
-      {flow.problemDetail === null ? (
+      {stepsShown && (
         <>
           {flow.inputs.length > 0 && <FlowInputs inputs={flow.inputs} />}
           <FlowDefaults defaults={flow.defaults} models={models} />
           <FlowSteps flow={flow} models={models} />
         </>
-      ) : (
-        <FlowProblem problem={flow.problemDetail} />
       )}
     </div>
   );
@@ -84,13 +116,17 @@ export function FlowDetailContainer() {
     select: (params) => params.flowId,
   });
   const { flow, loading, failed } = useFlow(flowId);
+  const navigate = useNavigate();
+  useClose(() => {
+    void navigate({ to: "/flows" });
+  });
   return (
     <main
       aria-label="Flow"
       className="flex h-full min-w-0 flex-1 flex-col overflow-y-auto bg-background"
     >
       <HeaderPortal slot="title">
-        <FlowsBreadcrumb name={flow?.name ?? null} />
+        <FlowsBreadcrumb here={flow?.name ?? null} />
       </HeaderPortal>
       {flow !== null && (
         <HeaderPortal slot="actions">

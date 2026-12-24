@@ -33,12 +33,11 @@ const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
 const STARTED = new Date("2026-11-15T10:00:01.000Z");
 const ENDED = new Date("2026-11-15T10:00:49.000Z");
 
-function step(round: number, seq = 1): StepScriptRunAggregate {
+function step(attempt: number, seq = 1): StepScriptRunAggregate {
   return StepScriptRunAggregate.open({
     runId: RUN_ID,
     seq,
-    round,
-    taskId: TASK_ID,
+    attempt,
     script: "scripts/check.sh",
     at: STARTED,
   });
@@ -68,7 +67,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
     });
 
     it("keeps how a step script ended, with its log and its diff", async () => {
-      const changed = step(1);
+      const changed = step(0);
       changed.end({
         ending: "changed",
         exitCode: null,
@@ -85,10 +84,10 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       });
 
       await runs.save(changed);
-      const read = await runs.getById(`${RUN_ID}/1/1`);
+      const read = await runs.getById(`${RUN_ID}/1/0`);
 
       expect(read).toMatchObject({
-        id: `${RUN_ID}/1/1`,
+        id: `${RUN_ID}/1/0`,
         status: "failed",
         ending: "changed",
         log: { lines: [{ n: 0, stream: "err", text: "nope" }], dropped: 2 },
@@ -99,7 +98,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
     });
 
     it("keeps the command a step script could not find and the PATH it ran with", async () => {
-      const missing = step(1);
+      const missing = step(0);
       missing.end({
         ending: "code",
         exitCode: 127,
@@ -113,7 +112,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
 
       await runs.save(missing);
 
-      expect(await runs.getById(`${RUN_ID}/1/1`)).toMatchObject({
+      expect(await runs.getById(`${RUN_ID}/1/0`)).toMatchObject({
         status: "failed",
         exitCode: 127,
         pathSeen: "/usr/bin:/bin",
@@ -121,62 +120,70 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       });
     });
 
-    it("keeps the last start when a step script runs again in the same round", async () => {
-      await runs.save(step(1));
-      const again = StepScriptRunAggregate.open({
-        runId: RUN_ID,
-        seq: 1,
-        round: 1,
-        taskId: TASK_ID,
-        script: "scripts/check.sh",
-        at: ENDED,
-      });
-
-      await runs.save(again);
-
-      expect((await runs.getById(`${RUN_ID}/1/1`))?.startedAt).toEqual(ENDED);
-    });
-
-    it("finds the last round of a step and the ones still running", async () => {
-      const first = step(1);
+    it("keeps every attempt of a step, with its own log and its own end", async () => {
+      const first = step(0);
       first.end({
         ending: "code",
-        exitCode: 0,
+        exitCode: 1,
         signal: null,
         pathSeen: null,
         missingCommand: null,
-        log: { lines: [], dropped: 0 },
+        log: { lines: [{ n: 0, stream: "err", text: "red" }], dropped: 0 },
         diff: null,
         at: ENDED,
       });
-      await runs.save([first, step(2)]);
+      await runs.save(first);
+      await runs.save(step(1));
 
-      const last = await runs.lastOf({ runId: RUN_ID, seq: 1 });
+      const earlier = await runs.ofStep({ runId: RUN_ID, seq: 1, attempt: 0 });
+      const last = await runs.ofStep({ runId: RUN_ID, seq: 1, attempt: null });
       const running = await runs.findRunning();
 
-      expect(last?.round).toBe(2);
-      expect(running.map((run) => run.id)).toEqual([`${RUN_ID}/1/2`]);
-      expect(await runs.lastOf({ runId: RUN_ID, seq: 2 })).toBeNull();
+      expect(earlier).toMatchObject({
+        exitCode: 1,
+        endedAt: ENDED,
+        log: { lines: [{ text: "red" }] },
+      });
+      expect(last?.attempt).toBe(1);
+      expect(running.map((run) => run.id)).toEqual([`${RUN_ID}/1/1`]);
+      expect(
+        await runs.ofStep({ runId: RUN_ID, seq: 2, attempt: null }),
+      ).toBeNull();
     });
 
-    it("finds the last round of each step a run played, in the order it played them", async () => {
-      await runs.save([step(1, 4), step(2, 4), step(1, 2), step(3, 2)]);
+    it("lists every attempt of each step a run played, in the order it played them", async () => {
+      await runs.save([step(0, 4), step(1, 4), step(0, 2)]);
 
-      const last = await runs.ofRun(RUN_ID);
+      const played = await runs.ofRun(RUN_ID);
 
-      expect(last.map((run) => run.id)).toEqual([
-        `${RUN_ID}/2/3`,
-        `${RUN_ID}/4/2`,
+      expect(played.map((run) => run.id)).toEqual([
+        `${RUN_ID}/2/0`,
+        `${RUN_ID}/4/0`,
+        `${RUN_ID}/4/1`,
       ]);
       expect(await runs.ofRun("0190a3c2-7b1e-7c00-8000-00000000ffff")).toEqual(
         [],
       );
     });
 
-    it("deletes a step script run", async () => {
-      await runs.save(step(1));
+    it("refuses an attempt whose step does not exist", async () => {
+      await expect(runs.save(step(0, 99))).rejects.toThrow(/FOREIGN KEY/u);
+    });
 
-      expect(await runs.delete(step(1))).toBe(true);
+    it("moves the date of a running attempt without writing its log again", async () => {
+      await runs.save(step(0));
+
+      await runs.stillRuns(step(0).id, ENDED);
+
+      const stored = await runs.getById(step(0).id);
+      expect(stored?.updatedAt).toEqual(ENDED);
+      expect(stored?.log).toEqual(step(0).log);
+    });
+
+    it("deletes a step script run", async () => {
+      await runs.save(step(0));
+
+      expect(await runs.delete(step(0))).toBe(true);
       expect(await runs.findAll()).toEqual([]);
     });
   },

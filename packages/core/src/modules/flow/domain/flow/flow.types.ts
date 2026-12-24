@@ -1,7 +1,12 @@
+import type { BroughtScript } from "@repo/core/modules/flow/domain/flow/brought-script.types";
 import type {
   MergeStep,
   SnapshotMergeStep,
 } from "@repo/core/modules/flow/domain/flow/merge.types";
+import type {
+  DefinitionPlaces,
+  ProblemPlace,
+} from "@repo/core/modules/flow/domain/flow/problem-place.types";
 import type {
   FlowStep,
   SnapshotFlowStep,
@@ -16,16 +21,17 @@ import type {
   FlowWorkflowStep,
   SnapshotWorkflowStep,
 } from "@repo/core/modules/flow/domain/flow/workflow-step.types";
-import type {
-  McpDeclarations,
-  McpServer,
-} from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
+import type { McpServer } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
 import type { AgentName } from "@repo/core/modules/session/domain/session/agent.catalog";
 import type {
   SessionEffort,
   SessionPermissionMode,
   StepConversation,
 } from "@repo/core/modules/session/domain/session/session.types";
+import type {
+  FrozenSkill,
+  SkillVersion,
+} from "@repo/core/modules/skill/domain/skill/skill-version.types";
 import {
   SKILL_LEVELS,
   type SkillLevel,
@@ -74,18 +80,6 @@ export const OVER_RUN_STATUSES = [
   "failed",
   "canceled",
 ] as const satisfies readonly RunStatus[];
-
-export const FLOW_EVENT_TYPES = [
-  "step-start",
-  "step-output",
-  "step-result",
-  "suspended",
-  "resumed",
-  "finish",
-  "budget-reached",
-] as const;
-
-export type FlowEventType = (typeof FLOW_EVENT_TYPES)[number];
 
 export const INPUT_TYPES = [
   "prompt",
@@ -260,6 +254,7 @@ export interface ChooseStep {
 export interface UnknownStep {
   kind: "unknown";
   type: string;
+  place: ProblemPlace | null;
 }
 
 export type Step =
@@ -283,28 +278,13 @@ export interface FlowDefaults {
 export interface FlowDefinition extends FlowDefaults {
   version: FlowVersion;
   keep: KeepRule | null;
+  onCheckout: boolean;
   description: string | null;
   title: string | null;
   inputs: FlowInput[];
   requires: string[];
   steps: Step[];
-}
-
-export interface SourceMark {
-  start: number;
-  end: number;
-}
-
-export interface SourceLine {
-  number: number;
-  text: string;
-  mark: SourceMark | null;
-}
-
-export interface ProblemPlace {
-  line: number;
-  column: number | null;
-  excerpt: SourceLine[];
+  places: DefinitionPlaces;
 }
 
 export interface FlowProblem {
@@ -454,10 +434,13 @@ export interface FlowSnapshot {
   steps: SnapshotStep[];
   launch: FlowSnapshotLaunch | null;
   skills: string[] | null;
+  brought: BroughtScript[];
+  skillVersions: SkillVersion[];
 }
 
 export interface StepStart {
   seq: number;
+  title: string | null;
   prompt: string;
   model: string;
   effort: SessionEffort;
@@ -471,13 +454,6 @@ export type FlowSource =
   | { kind: "base"; ref: string; commit: string }
   | { kind: "working-tree" };
 
-export interface FlowOrigin {
-  source: FlowSource | null;
-  dir: string;
-  servers: McpDeclarations;
-  skills: string[];
-}
-
 export interface FlowLaunch {
   flow: FlowSnapshot;
   ref: FlowRef;
@@ -486,9 +462,12 @@ export interface FlowLaunch {
   title: string;
   taskTitle: string | null;
   permissionMode: SessionPermissionMode;
+  onCheckout: boolean;
   requires: string[];
   refused: string | null;
   serverScripts: FrozenScript[];
+  suggestScripts: FrozenScript[];
+  skills: FrozenSkill[];
   unread: UnreadScript[];
 }
 

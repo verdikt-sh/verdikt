@@ -2,6 +2,7 @@ import type { FlowInput } from "@repo/sdk";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
+import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { FlowInputRow } from "~/features/new-task/components/flow-input-row";
 
 function listInput(
@@ -197,4 +198,51 @@ it("adds the variant typed on ↵ instead of launching", () => {
 
   expect(screen.getByRole("checkbox", { name: "Run deep" })).toBeChecked();
   expect(onChange).toHaveBeenLastCalledWith('["careful","deep"]');
+});
+
+it("never sends the form from the buttons of a field, only changes the value", () => {
+  vi.stubGlobal("ResizeObserver", NoResizeObserver);
+  const onSubmit = vi.fn<(event: { preventDefault: () => void }) => void>(
+    (event) => {
+      event.preventDefault();
+    },
+  );
+  const onChange = vi.fn<(value: string) => void>();
+  const choice: FlowInput = {
+    ...listInput(null),
+    types: ["choice"],
+    name: "tags",
+    options: ["api", "web"],
+    many: true,
+  };
+  const variants = listInput([
+    { value: "careful", label: "careful", budget: null },
+  ]);
+  render(
+    <form onSubmit={onSubmit}>
+      {[choice, variants].map((input) => (
+        <FlowInputRow
+          key={input.name}
+          input={input}
+          value=""
+          onChange={onChange}
+          error={undefined}
+          suggestions={[]}
+          onAsk={() => {}}
+          note={null}
+        />
+      ))}
+    </form>,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "api" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add a variant" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "New variant value" }), {
+    target: { value: "deep" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Add" }));
+
+  expect(onChange).toHaveBeenCalledWith("api");
+  expect(onChange).toHaveBeenCalledWith('["careful","deep"]');
+  expect(onSubmit).not.toHaveBeenCalled();
 });

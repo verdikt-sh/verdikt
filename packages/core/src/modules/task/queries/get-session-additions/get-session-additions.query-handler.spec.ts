@@ -1,3 +1,4 @@
+import { FLOW_FORMAT } from "@repo/core/modules/flow/flow.service";
 import { GetSessionAdditionsQuery } from "@repo/core/modules/task/queries/get-session-additions/get-session-additions.query";
 import { bootFlows, type FlowBed } from "@repo/core/test-utils/flow-testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -58,7 +59,7 @@ describe("GetSessionAdditionsQuery", () => {
     );
   });
 
-  it("answers the first message of a Change this flow session, its fields in braces", async () => {
+  it("answers the first message of a conversation that changes a flow, its fields in braces, with the whole format", async () => {
     const addition = await additionOf("flow-change");
 
     expect(addition?.parts).toEqual([
@@ -70,13 +71,19 @@ describe("GetSessionAdditionsQuery", () => {
         "",
         "> {request}",
         "",
-        "Files: {flow_file} and the scripts its steps run: {scripts}.",
-        "You are in {checkout}, on the branch {branch}. Change only these, plus a",
+        "Its file is {place}, at {flow_file}.",
+        "The scripts it runs: {scripts}.",
+        "{for a flow of a repository}",
+        "You are in {checkout}, on the branch {branch}: the user's own checkout. Write only the",
       ].join("\n"),
+    );
+    expect(addition?.parts[0]?.text).toContain(FLOW_FORMAT);
+    expect(addition?.parts[0]?.text).toContain(
+      'Run `"$VERDIKT_COMMAND" flow check {flow}`.',
     );
   });
 
-  it("answers the first message of a New flow session, the copy's lines under their condition", async () => {
+  it("answers the first message of a conversation that writes a flow, the copy's lines under their condition", async () => {
     const addition = await additionOf("flow-new");
 
     expect(addition?.parts).toEqual([
@@ -84,12 +91,23 @@ describe("GetSessionAdditionsQuery", () => {
     ]);
     expect(addition?.parts[0]?.text).toContain(
       [
-        "Write it in {place}, at {flow_file}. A script it runs",
-        "lives beside it, its path relative to {flow_folder}.",
+        "Write it in {place}, at {flow_file}.",
         "{only when the flow starts from a copy}",
         "Start from a copy of the flow {copied_flow} ({copied_file}).",
-        "Copy the scripts it runs too: {copied_scripts}.",
+        "Copy the scripts it runs too, from {copied_folder}: {copied_scripts}.",
       ].join("\n"),
     );
+    expect(addition?.parts[0]?.text).toContain(FLOW_FORMAT);
   });
+
+  it.each(["flow-change", "flow-new"] as const)(
+    "tells the agent of a %s session about task: false, to write only when the user asks for it",
+    async (id) => {
+      const addition = await additionOf(id);
+
+      expect(addition?.parts[0]?.text).toContain(
+        "- `task: false`: runs the flow in the user's checkout. Without it, each task the flow starts gets a worktree and a branch of its own. Write it only when the user asks for it.",
+      );
+    },
+  );
 });

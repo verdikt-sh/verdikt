@@ -31,6 +31,9 @@ export const PREFERENCES_LOAD: LoadCodes = {
   failed: "PREFERENCES.NOT_LOADED",
 };
 
+export const PROMPT_PLACEHOLDER =
+  "Describe the task. Type / for skills, drop a file to insert its path.";
+
 export const PROMPT_LIMIT = formatCount(PROMPT_MAX_LENGTH);
 
 export const TOO_LONG = messageOf("PROMPT.TOO_LONG", { limit: PROMPT_LIMIT });

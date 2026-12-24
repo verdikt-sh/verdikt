@@ -4,7 +4,10 @@ import {
   type StepScriptDiff,
   StepScriptRunAggregate,
 } from "@repo/core/modules/script/domain/step-script-run/step-script-run.aggregate";
-import { isStepScriptEnding } from "@repo/core/modules/script/domain/step-script-run/step-script-run.types";
+import {
+  isStepScriptEnding,
+  stepScriptRunIdOf,
+} from "@repo/core/modules/script/domain/step-script-run/step-script-run.types";
 import { SCRIPT_LOG_JSON } from "@repo/core/modules/script/mappers/script-run.mapper";
 import type { StepScriptRunTable } from "@repo/db/sqlite/tables/step-script-run.table";
 import type { Insertable, Selectable } from "kysely";
@@ -32,12 +35,15 @@ export class StepScriptRunMapper implements PersistenceMapper<
   public toDomain(row: Selectable<StepScriptRunTable>): StepScriptRunAggregate {
     const { ending } = row;
     return new StepScriptRunAggregate({
-      id: row.id,
+      id: stepScriptRunIdOf({
+        runId: row.run_id,
+        seq: row.seq,
+        attempt: row.attempt,
+      }),
       props: {
         runId: row.run_id,
         seq: row.seq,
-        round: row.round,
-        taskId: row.task_id,
+        attempt: row.attempt,
         script: row.script,
         status: row.status,
         ending: ending === null || !isStepScriptEnding(ending) ? null : ending,
@@ -51,7 +57,7 @@ export class StepScriptRunMapper implements PersistenceMapper<
         endedAt: row.ended_at,
       },
       createdAt: row.started_at,
-      updatedAt: row.ended_at ?? row.started_at,
+      updatedAt: row.updated_at,
     });
   }
 
@@ -59,11 +65,9 @@ export class StepScriptRunMapper implements PersistenceMapper<
     run: StepScriptRunAggregate,
   ): Insertable<StepScriptRunTable> {
     return {
-      id: run.id,
       run_id: run.runId,
       seq: run.seq,
-      round: run.round,
-      task_id: run.taskId,
+      attempt: run.attempt,
       script: run.script,
       status: run.status,
       ending: run.ending,
@@ -75,6 +79,7 @@ export class StepScriptRunMapper implements PersistenceMapper<
       diff: run.diff === null ? null : DIFF.stringify(run.diff),
       started_at: run.startedAt,
       ended_at: run.endedAt,
+      updated_at: run.updatedAt,
     };
   }
 }

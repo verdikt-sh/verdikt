@@ -7,7 +7,11 @@ export class RepoMapper implements PersistenceMapper<RepoAggregate, RepoTable> {
   public toDomain(row: Selectable<RepoTable>): RepoAggregate {
     return new RepoAggregate({
       id: row.id,
-      props: { root: row.root, name: row.name },
+      props: {
+        root: row.root,
+        name: row.name,
+        disconnectedAt: row.disconnected_at,
+      },
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     });
@@ -20,6 +24,7 @@ export class RepoMapper implements PersistenceMapper<RepoAggregate, RepoTable> {
       name: repo.name,
       created_at: repo.createdAt,
       updated_at: repo.updatedAt,
+      disconnected_at: repo.disconnectedAt,
     };
   }
 }

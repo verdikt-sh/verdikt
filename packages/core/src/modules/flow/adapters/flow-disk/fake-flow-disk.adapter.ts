@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
 import { basename, dirname, join } from "node:path";
 
 import { SCRIPT_MAX_BYTES } from "@repo/core/libs/fs/script-file";
 import {
+  ABSENT_DIGEST,
   type FlowDiskPort,
   type FlowText,
   type ScriptAtInput,
@@ -32,6 +34,8 @@ export type FakeScriptEntry =
 
 export class FakeFlowDiskAdapter implements FlowDiskPort {
   private readonly folders = new Map<string, Map<string, FlowTextInput>>();
+
+  public readonly madeFolders = new Set<string>();
 
   private readonly scripts = new Map<string, FakeScriptEntry>();
 
@@ -105,6 +109,25 @@ export class FakeFlowDiskAdapter implements FlowDiskPort {
     );
   }
 
+  public digestOf(input: ScriptAtInput): Promise<string | null> {
+    const entry = this.entryAt(input);
+    if (entry === null) {
+      return Promise.resolve(ABSENT_DIGEST);
+    }
+    return Promise.resolve(
+      typeof entry === "string"
+        ? createHash("sha256").update(entry).digest("hex")
+        : null,
+    );
+  }
+
+  public canReplace(input: ScriptAtInput): Promise<boolean> {
+    const entry = this.entryAt(input);
+    return Promise.resolve(
+      entry === null || typeof entry === "string" || "link" in entry,
+    );
+  }
+
   public removeFile(input: ScriptAtInput): Promise<boolean> {
     const at = join(input.place, input.path);
     if (this.scripts.delete(at)) {
@@ -112,6 +135,11 @@ export class FakeFlowDiskAdapter implements FlowDiskPort {
     }
     const files = this.folders.get(dirname(at));
     return Promise.resolve(files?.delete(basename(at)) ?? false);
+  }
+
+  public makeFolder(path: string): Promise<boolean> {
+    this.madeFolders.add(path);
+    return Promise.resolve(true);
   }
 
   public createFile(input: ScriptAtInput): Promise<boolean> {

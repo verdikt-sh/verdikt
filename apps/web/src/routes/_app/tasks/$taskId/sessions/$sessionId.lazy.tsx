@@ -11,10 +11,11 @@ export const Route = createLazyFileRoute(
 });
 
 function Session() {
+  const place = Route.useParams();
   return (
     <SessionWorkContainer
-      terminal={<SessionTerminalContainer />}
-      kept={<KeptScreenContainer />}
+      terminal={<SessionTerminalContainer {...place} />}
+      kept={<KeptScreenContainer sessionId={place.sessionId} />}
     />
   );
 }

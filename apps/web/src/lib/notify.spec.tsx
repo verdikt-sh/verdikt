@@ -13,6 +13,7 @@ import {
   notifyRetryable,
   notifySaveRefused,
   notifyUndoable,
+  notifyUntilDismissed,
   notifyWithAction,
   onToasterRequested,
   toasterRequested,
@@ -527,4 +528,30 @@ it.each([
   );
 
   expect(await screen.findByText(text)).toBeInTheDocument();
+});
+
+it("keeps a notice about each task on screen until it is dismissed", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  render(<Toaster />);
+
+  for (const title of ["billing", "limits"]) {
+    notifyUntilDismissed("TASK.RESTORED_OVER", {
+      about: title,
+      values: { title, files: "logo.png", commit: "0123456789" },
+    });
+  }
+  await screen.findByText(/^limits/);
+  await vi.advanceTimersByTimeAsync(60_000);
+
+  expect(toastSaying("billing · logo.png")).toBeInTheDocument();
+  fireEvent.click(
+    within(toastSaying("limits · logo.png")).getByRole("button", {
+      name: "Dismiss",
+    }),
+  );
+  await vi.advanceTimersByTimeAsync(1000);
+
+  expect(screen.queryByText(/^limits/)).not.toBeInTheDocument();
+  expect(toastSaying("billing · logo.png")).toBeInTheDocument();
+  vi.useRealTimers();
 });

@@ -31,9 +31,13 @@ export class TaskActivityDomainService {
     return {
       ...activity,
       flow:
-        flow === null || !flow.personal
-          ? flow
-          : { ...flow, name: null, step: null },
+        flow === null
+          ? null
+          : {
+              ...flow,
+              ...(flow.personal ? { name: null, step: null } : {}),
+              paused: false,
+            },
       unread: 0,
     };
   }
@@ -48,6 +52,7 @@ export class TaskActivityDomainService {
       round: current?.round ?? 0,
       index: run.status === "success" ? run.stepCount : run.stepIndex,
       count: run.stepCount,
+      paused: run.paused,
     };
   }
 }

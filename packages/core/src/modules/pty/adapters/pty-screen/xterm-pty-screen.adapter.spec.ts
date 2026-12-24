@@ -200,6 +200,77 @@ describe("XtermPtyScreenAdapter", () => {
     expect(cells(inParts)).toEqual(cells(whole));
   });
 
+  async function shownBy(last: string | null): Promise<string[]> {
+    const { terminal } = replica({ cols: 40, rows: 10 });
+    opened.push(terminal);
+    await written(terminal, last ?? "");
+    const { active } = terminal.buffer;
+    return Array.from({ length: active.length }, (_, row) =>
+      (active.getLine(row)?.translateToString(true) ?? "").trimEnd(),
+    ).filter((row) => row !== "");
+  }
+
+  describe("giving the last screen", () => {
+    const size = { cols: 40, rows: 6 };
+
+    it("gives what a program drew in the alternate screen, and not the screen behind it", async () => {
+      const screen = open(size);
+      await parsed(screen, "behind\u001B[?1049h\u001B[Hthe conversation");
+
+      expect(await shownBy(screen.last())).toEqual(["the conversation"]);
+    });
+
+    it("gives what a program drew in the alternate screen once it left it to exit", async () => {
+      const screen = open(size);
+      await parsed(
+        screen,
+        "\u001B[?1049h\u001B[Hthe conversation\u001B[6;1H> \u001B[2;1H\u001B[?1006l\u001B[?1049l\u001B[?25h",
+      );
+
+      expect(await shownBy(screen.last())).toEqual(["the conversation", ">"]);
+    });
+
+    it("gives what a program said after leaving the alternate screen below what it drew there", async () => {
+      const screen = open(size);
+      await parsed(
+        screen,
+        "\u001B[?1049h\u001B[Hthe conversation\u001B[?1049lIt crashed",
+      );
+
+      expect(await shownBy(screen.last())).toEqual([
+        "the conversation",
+        "It crashed",
+      ]);
+    });
+
+    it("leaves out how to resume the session, which Claude Code says as it exits", async () => {
+      const screen = open(size);
+      await parsed(
+        screen,
+        "\u001B[?1049h\u001B[Hthe conversation\u001B[?1049l\r\nResume this session with:\r\nclaude --resume 0190a4c0-0000-7000-9000-000000000001\r\n",
+      );
+
+      expect(await shownBy(screen.last())).toEqual(["the conversation"]);
+    });
+
+    it("forgets the alternate screen left before once the program enters it again", async () => {
+      const screen = open(size);
+      await parsed(
+        screen,
+        "\u001B[?1049h\u001B[Hone\u001B[?1049l\u001B[?1049h\u001B[H\u001B[2Jtwo",
+      );
+
+      expect(await shownBy(screen.last())).toEqual(["two"]);
+    });
+
+    it("gives nothing while the program showed nothing", async () => {
+      const screen = open(size);
+      await parsed(screen, "\u001B[?25l\r\n  ");
+
+      expect(screen.last()).toBeNull();
+    });
+  });
+
   it("counts wide characters, emoji and ZWJ sequences as the page does, so its snapshot replays to the same cells and cursor", async () => {
     const size = { cols: 20, rows: 6 };
     const screen = open(size);

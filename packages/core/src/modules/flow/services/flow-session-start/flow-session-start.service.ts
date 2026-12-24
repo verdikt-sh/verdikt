@@ -16,6 +16,7 @@ import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-q
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
 import { FlowStartCheckService } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
 import type { FlowStart } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
+import { TaskScriptsService } from "@repo/core/modules/flow/services/task-scripts/task-scripts.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
@@ -23,6 +24,7 @@ import {
   SessionService,
   type SessionView,
 } from "@repo/core/modules/session/session.service";
+import { SkillService } from "@repo/core/modules/skill/skill.service";
 
 @Injectable()
 export class FlowSessionStartService {
@@ -39,6 +41,8 @@ export class FlowSessionStartService {
     private readonly newFlows: FlowNewService,
     private readonly queue: FlowRunQueueService,
     private readonly keys: FlowRunKeyService,
+    private readonly taskScripts: TaskScriptsService,
+    private readonly skills: SkillService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -57,6 +61,7 @@ export class FlowSessionStartService {
         },
       );
     }
+    await this.skills.keepVersions(launch.skills);
     const run = await this.queue.startsIn(session.taskId, () =>
       this.recorded(session, launch),
     );
@@ -88,6 +93,7 @@ export class FlowSessionStartService {
     if (refusal !== null) {
       throw new ArgumentInvalidException(refusal);
     }
+    await this.taskScripts.bring(session.taskId, launch.flow);
     await this.runs.save(run);
     return run;
   }
@@ -97,7 +103,7 @@ export class FlowSessionStartService {
     { session, launch }: { session: NewSession; launch: FlowLaunch },
   ): Promise<FlowStart> {
     const at = run.startedAt;
-    await this.newFlows.launched(this.catalog.idOf(launch.ref));
+    await this.newFlows.forget(this.catalog.idOf(launch.ref));
     const head = run.currentStep();
     if (head === null || head.sessionId !== session.id) {
       return { session: null, flowStep: this.scriptSteps.startedHead(run, at) };

@@ -19,7 +19,7 @@ const RUN: ScriptRun = {
   worktree: "~/Verdikt/worktrees/platform/fix-the-login",
   file: ".verdikt/launch.sh",
   port: 4310,
-  state: { status: "waiting", question: null, end: null },
+  state: { status: "waiting", question: null, runningSince: null, end: null },
   lines: [],
   dropped: 0,
   next: 0,

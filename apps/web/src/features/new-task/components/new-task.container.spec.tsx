@@ -1,7 +1,9 @@
 import { ORPCError } from "@orpc/client";
 import type {
   ClaudeModels,
+  FlowDetail,
   FlowList,
+  FlowSummary,
   Preferences,
   RepoList,
   SkillList,
@@ -17,7 +19,7 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
@@ -50,6 +52,7 @@ const host = vi.hoisted(() => ({
   signIn: vi.fn<(input: unknown) => Promise<unknown>>(),
   signInSettled: vi.fn<(input: unknown) => Promise<unknown>>(),
   listFlows: vi.fn<() => Promise<unknown>>(),
+  getFlow: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -73,6 +76,7 @@ vi.mock("~/lib/host", async () => {
     organisationPlugin: { refresh: () => host.refreshPlugin() },
     flow: {
       list: () => host.listFlows(),
+      get: (input: unknown) => host.getFlow(input),
       prepare: (input: unknown) => host.prepare(input),
       trust: (input: unknown) => host.trust(input),
     },
@@ -176,6 +180,7 @@ beforeEach(() => {
   });
   host.listRepos.mockReturnValue(new Promise(() => undefined));
   host.listFlows.mockResolvedValue({ flows: [] });
+  host.getFlow.mockResolvedValue(null);
   host.getPreferences.mockReturnValue(new Promise(() => undefined));
   host.setPreference.mockResolvedValue(null);
   host.refreshPlugin.mockResolvedValue(null);
@@ -215,7 +220,7 @@ async function openNewTask({
   models = MODELS,
   flows = null,
   draft = "emptied",
-  search = "",
+  search = "?flow=none",
 }: Opening = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -235,7 +240,10 @@ async function openNewTask({
   if (flows !== null) {
     queryClient.setQueryData(flowListQuery(PLATFORM.id).queryKey, flows);
   }
-  queryClient.setQueryData<TaskList>(taskListQuery().queryKey, { tasks: [] });
+  queryClient.setQueryData<TaskList>(taskListQuery().queryKey, {
+    tasks: [],
+    flowConversations: [],
+  });
   const rootRoute = createRootRoute({
     component: () => (
       <TooltipProvider>
@@ -289,6 +297,7 @@ async function openNewTask({
   return {
     prompt,
     leave: view.unmount,
+    search: () => router.state.location.search,
     pathname: () => router.state.location.pathname,
     tasks: () => queryClient.getQueryData<TaskList>(taskListQuery().queryKey),
     repos: () => queryClient.getQueryData<RepoList>(repoListQuery().queryKey),
@@ -359,19 +368,22 @@ it("warns that a local draft may be missing from the task's worktree, and still 
     level: "project",
     repoPath: "/code/platform",
     stepCount: 1,
+    launchAsk: "text",
+    inputs: [],
+    onCheckout: false,
     launchable: true,
     problem: null,
-    local: { files: 1, only: true, branch: "feat/ship" },
-  } as const;
+    local: { files: 1, only: true, outdated: false, branch: "feat/ship" },
+    deletedLocally: false,
+  } satisfies FlowSummary;
   host.create.mockReturnValue(new Promise(() => undefined));
   const { prompt } = await openNewTask({
     flows: { flows: [spike] },
-    search: "?flow=none",
   });
   fireEvent.change(prompt, { target: { value: "/spike the cache" } });
 
   expect(screen.getByRole("status")).toHaveTextContent(
-    "/spike is a local draft: the task's worktree may not have it or the skills it calls.",
+    "/spike is a local draft: it runs as it is on this computer, with its scripts and skills.",
   );
   fireEvent.click(launchButton());
   await vi.waitFor(() => {
@@ -381,7 +393,7 @@ it("warns that a local draft may be missing from the task's worktree, and still 
   });
 });
 
-const CHECKED = {
+const CHECKED: FlowSummary = {
   id: "project:/code/platform:checked",
   token: "/checked",
   name: "checked",
@@ -389,10 +401,83 @@ const CHECKED = {
   level: "project",
   repoPath: "/code/platform",
   stepCount: 2,
+  launchAsk: "text",
+  inputs: [],
+  onCheckout: false,
   launchable: true,
   problem: null,
   local: null,
-} as const;
+  deletedLocally: false,
+};
+
+const CHECKED_DETAIL: FlowDetail = {
+  ...CHECKED,
+  deletable: false,
+  source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5" },
+  label: "platform",
+  path: ".verdikt/flows/checked.yaml",
+  defaults: { model: null, effort: null, permissions: null },
+  problemDetail: null,
+  localChanges: null,
+  steps: [],
+};
+
+it("says which version a flow typed in the prompt runs, and nothing for a plain prompt", async () => {
+  host.getFlow.mockResolvedValue(CHECKED_DETAIL);
+  const { prompt } = await openNewTask({ flows: { flows: [CHECKED] } });
+  fireEvent.change(prompt, { target: { value: "fix the logout" } });
+  expect(screen.queryByText(/runs from/u)).not.toBeInTheDocument();
+
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+
+  expect(
+    await screen.findByText(/runs from/u, { selector: "p" }),
+  ).toHaveTextContent("/checked runs from origin/main · a1b2c3d.");
+});
+
+it("offers the local copy of a flow typed in the prompt, and launches the version picked", async () => {
+  const local = {
+    files: 1,
+    only: false,
+    outdated: false,
+    branch: "feat/logout",
+  };
+  host.create.mockReturnValue(new Promise(() => undefined));
+  host.getFlow.mockResolvedValue({
+    ...CHECKED_DETAIL,
+    local,
+    localChanges: {
+      files: [],
+      stepCount: 2,
+      problem: null,
+      problemDetail: null,
+    },
+  } satisfies FlowDetail);
+  const { prompt } = await openNewTask({
+    flows: { flows: [{ ...CHECKED, local }] },
+  });
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+
+  const runFrom = await screen.findByRole("group", { name: "Run from" });
+  expect(
+    within(runFrom).getByRole("button", { name: "origin/main · a1b2c3d" }),
+  ).toHaveAttribute("aria-current", "page");
+  fireEvent.click(
+    within(runFrom).getByRole("button", {
+      name: "feat/logout · 1 file differs",
+    }),
+  );
+  fireEvent.click(launchButton());
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledWith(
+      expect.objectContaining({ prompt: "/checked the logout", from: "local" }),
+    );
+  });
+  expect(host.prepare).toHaveBeenCalledWith(
+    expect.objectContaining({ from: "local" }),
+  );
+});
 
 const CHECK_QUESTION = {
   level: "project",
@@ -421,7 +506,6 @@ it("asks once about the scripts of a flow, then approves them, creates the task 
   );
   const { prompt, pathname } = await openNewTask({
     flows: { flows: [CHECKED] },
-    search: "?flow=none",
   });
   fireEvent.change(prompt, { target: { value: "/checked the logout" } });
   fireEvent.click(launchButton());
@@ -476,7 +560,7 @@ it.each([
       signIns: [],
       questions: [CHECK_QUESTION],
     });
-    const { prompt } = await openNewTask({ search: "?flow=none" });
+    const { prompt } = await openNewTask();
     fireEvent.change(prompt, { target: { value: "/checked the logout" } });
     fireEvent.click(launchButton());
 
@@ -492,7 +576,7 @@ it("starts a skill typed while the flow list still loads, once the host says it 
   host.create.mockImplementation((input) =>
     Promise.resolve({ ...(input as object), flowStep: null }),
   );
-  const { prompt, pathname } = await openNewTask({ search: "?flow=none" });
+  const { prompt, pathname } = await openNewTask();
   fireEvent.change(prompt, { target: { value: "/tdd the logout" } });
   fireEvent.click(launchButton());
 
@@ -506,7 +590,7 @@ it("starts a skill typed while the flow list still loads, once the host says it 
 it("opens the session of a plain prompt at once while the flow list still loads", async () => {
   host.listFlows.mockReturnValue(new Promise(() => undefined));
   host.create.mockReturnValue(new Promise(() => undefined));
-  const { prompt, pathname } = await openNewTask({ search: "?flow=none" });
+  const { prompt, pathname } = await openNewTask();
   fireEvent.change(prompt, { target: { value: "Fix the logout" } });
   fireEvent.click(launchButton());
 
@@ -526,7 +610,6 @@ it("creates nothing and gives the prompt back when the question of a flow is can
   });
   const { prompt } = await openNewTask({
     flows: { flows: [CHECKED] },
-    search: "?flow=none",
   });
   fireEvent.change(prompt, { target: { value: "/checked the logout" } });
   fireEvent.click(launchButton());
@@ -577,7 +660,6 @@ it("opens the sign-in page of an MCP server a flow uses, then creates the task o
   const opened = vi.spyOn(window, "open").mockReturnValue(null);
   const { prompt, pathname } = await openNewTask({
     flows: { flows: [CHECKED] },
-    search: "?flow=none",
   });
   fireEvent.change(prompt, { target: { value: "/checked the logout" } });
   fireEvent.click(launchButton());
@@ -603,6 +685,109 @@ it("opens the sign-in page of an MCP server a flow uses, then creates the task o
   );
 });
 
+it("gives the prompt back when the screen is left while a server signs in", async () => {
+  const linear = { server: "linear", url: "https://mcp.linear.app/mcp" };
+  const checkOf = (signedIn: boolean) => ({
+    refused: null,
+    missing: [],
+    secrets: [],
+    signIns: [{ ...linear, signedIn }],
+    questions: [],
+  });
+  const settled = Promise.withResolvers<unknown>();
+  host.prepare
+    .mockResolvedValueOnce(checkOf(false))
+    .mockResolvedValueOnce(checkOf(true));
+  host.signIn.mockResolvedValue({ state: "opened", url: "https://a.example" });
+  host.signInSettled.mockReturnValue(settled.promise);
+  vi.spyOn(window, "open").mockReturnValue(null);
+  const { prompt, leave } = await openNewTask({ flows: { flows: [CHECKED] } });
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+  fireEvent.click(launchButton());
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Sign in to linear" }),
+  );
+  await vi.waitFor(() => {
+    expect(host.signInSettled).toHaveBeenCalledOnce();
+  });
+
+  leave();
+  expect(localStorage.getItem("verdikt:new-task-draft")).toBe(
+    "/checked the logout",
+  );
+  await act(async () => {
+    settled.resolve({ signedIn: true });
+    await settled.promise;
+  });
+
+  expect(host.create).not.toHaveBeenCalled();
+});
+
+it("opens no sign-in page once the screen was left", async () => {
+  const start = Promise.withResolvers<unknown>();
+  host.prepare.mockResolvedValue({
+    refused: null,
+    missing: [],
+    secrets: [],
+    signIns: [
+      {
+        server: "linear",
+        url: "https://mcp.linear.app/mcp",
+        signedIn: false,
+      },
+    ],
+    questions: [],
+  });
+  host.signIn.mockReturnValue(start.promise);
+  const opened = vi.spyOn(window, "open").mockReturnValue(null);
+  const { prompt, leave } = await openNewTask({ flows: { flows: [CHECKED] } });
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+  fireEvent.click(launchButton());
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Sign in to linear" }),
+  );
+  await vi.waitFor(() => {
+    expect(host.signIn).toHaveBeenCalledOnce();
+  });
+
+  leave();
+  await act(async () => {
+    start.resolve({ state: "opened", url: "https://a.example" });
+    await start.promise;
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+  });
+
+  expect(opened).not.toHaveBeenCalled();
+});
+
+it("says a flow could not be launched even once the screen was left while it was sent", async () => {
+  const sent = Promise.withResolvers<unknown>();
+  host.prepare.mockResolvedValue({
+    refused: null,
+    missing: [],
+    secrets: [],
+    signIns: [],
+    questions: [],
+  });
+  host.create.mockReturnValue(sent.promise);
+  const { prompt } = await openNewTask({ flows: { flows: [CHECKED] } });
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+  fireEvent.click(launchButton());
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledOnce();
+  });
+
+  pressEscape(prompt);
+  await screen.findByRole("listbox", { name: "Flows" });
+  sent.reject(new ORPCError("REPO.GONE", { message: "REPO.GONE" }));
+
+  expect(
+    await screen.findByText("Verdikt no longer knows that repository."),
+  ).toBeInTheDocument();
+});
+
 it("says it needs Claude Code in place of its form when Claude Code is missing, and launches nothing", async () => {
   host.findClaudeCode.mockResolvedValue({ installation: null });
   const { prompt } = await openNewTask();
@@ -620,16 +805,17 @@ it("says it needs Claude Code in place of its form when Claude Code is missing, 
   expect(host.create).not.toHaveBeenCalled();
 });
 
-it("launches nothing without a prompt, or without a repo, and keeps Launch looking ready as the mockup does", async () => {
+it("launches nothing without a prompt, its Launch disabled until one is written, or without a repo", async () => {
   const { prompt } = await openNewTask({ repos: { repos: [] } });
 
-  fireEvent.click(launchButton());
+  expect(launchButton()).toBeDisabled();
   pressConfirm();
+  expect(await screen.findByRole("alert")).toBeVisible();
   fireEvent.change(prompt, { target: { value: "Fix the login" } });
+  expect(launchButton()).toBeEnabled();
   fireEvent.click(launchButton());
   pressConfirm();
 
-  expect(launchButton()).not.toHaveAttribute("aria-disabled");
   expect(host.create).not.toHaveBeenCalled();
   expect(
     screen.getByRole("button", { name: "Repository: No repository" }),
@@ -815,7 +1001,7 @@ it("takes the task out of the list, says why, comes back to New task and gives t
 });
 
 it("says the repositories are loading, without offering a repo yet", async () => {
-  await openNewTask({ repos: null, search: "?flow=none" });
+  await openNewTask({ repos: null });
 
   expect(
     screen.getByRole("button", { name: "Repository: Loading repositories…" }),
@@ -921,17 +1107,29 @@ it("proposes the last repo the host kept, marked Last used", async () => {
   ).not.toBeChecked();
 });
 
-it("falls back on the first repository when the last one is gone", async () => {
-  await openNewTask({
+it("chooses no other repository in place of one that was disconnected, and launches in the one the user picks", async () => {
+  host.create.mockReturnValue(new Promise(() => undefined));
+  const { prompt } = await openNewTask({
     preferences: {
       ...PREFERENCES,
       lastRepo: "0190a4c0-0000-7000-8000-0000000000ff",
     },
   });
+  fireEvent.change(prompt, { target: { value: "Dark mode" } });
 
-  expect(
-    screen.getByRole("button", { name: "Repository: platform" }),
-  ).toBeInTheDocument();
+  fireEvent.click(launchButton());
+  expect(host.create).not.toHaveBeenCalled();
+
+  openMenu("Repository: No repository");
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: "widget" }));
+  await screen.findByRole("button", { name: "Repository: widget" });
+  fireEvent.click(launchButton());
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledWith(
+      expect.objectContaining({ repoId: WIDGET.id }),
+    );
+  });
 });
 
 it("shows the model, the effort and the permission mode the host kept", async () => {
@@ -1070,35 +1268,24 @@ it("comes back with the draft it left", async () => {
   expect(prompt).toHaveValue("Half a thought");
 });
 
-it("goes back with Esc while the prompt is empty", async () => {
-  const { prompt, pathname } = await openNewTask();
+it.each(["", "Fix the login"])(
+  "comes back to the list with Esc, with %j in the prompt",
+  async (typed) => {
+    const { prompt, pathname, search } = await openNewTask();
+    fireEvent.change(prompt, { target: { value: typed } });
 
-  pressEscape(prompt);
+    pressEscape(prompt);
 
-  await vi.waitFor(() => {
-    expect(pathname()).toBe("/");
-  });
-});
-
-it("stays with Esc while the focused prompt holds text, and goes back once the focus left it", async () => {
-  const { prompt, pathname } = await openNewTask();
-  fireEvent.change(prompt, { target: { value: "Fix the login" } });
-
-  pressEscape(prompt);
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  expect(pathname()).toBe("/new-task");
-
-  act(() => {
-    prompt.blur();
-  });
-  pressEscape(screen.getByRole("heading", { name: "What are we working on?" }));
-  await vi.waitFor(() => {
-    expect(pathname()).toBe("/");
-  });
-});
+    expect(
+      await screen.findByRole("listbox", { name: "Flows" }),
+    ).toBeInTheDocument();
+    expect(pathname()).toBe("/new-task");
+    expect(search()).toMatchObject({ flow: "", pick: "none" });
+  },
+);
 
 it("closes an open menu with Esc and stays on New task", async () => {
-  const { pathname } = await openNewTask();
+  const { pathname, search } = await openNewTask();
   openMenu("Model: Opus");
 
   pressEscape(await screen.findByRole("menu"));
@@ -1107,6 +1294,7 @@ it("closes an open menu with Esc and stays on New task", async () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
   expect(pathname()).toBe("/new-task");
+  expect(search()).toMatchObject({ flow: "none" });
 });
 
 it("gives the focus back to the menu button once a choice closed its menu", async () => {
@@ -1188,16 +1376,6 @@ it("closes an open menu when its button is pressed again", async () => {
     "false",
   );
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-});
-
-it("names Launch and its shortcut in its tooltip", async () => {
-  await openNewTask();
-
-  act(() => {
-    launchButton().focus();
-  });
-
-  expect(await screen.findByRole("tooltip")).toHaveTextContent(/^Launch⌘↵$/u);
 });
 
 it("launches with ⌘↵ while a menu button has the focus, instead of opening its menu", async () => {

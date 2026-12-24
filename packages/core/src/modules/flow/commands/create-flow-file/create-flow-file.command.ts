@@ -3,7 +3,7 @@ import type { CreateFlowFileResponseDto } from "@repo/core/modules/flow/commands
 import type { NewFlowLevel } from "@repo/core/modules/flow/domain/flow/flow.types";
 
 export interface CreateFlowFileProps {
-  repoId: string;
+  repoId: string | null;
   level: NewFlowLevel;
   name: string;
 }

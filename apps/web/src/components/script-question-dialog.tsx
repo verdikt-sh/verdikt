@@ -1,5 +1,5 @@
 import { ShieldQuestion } from "lucide-react";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, type RefObject, useRef, useState } from "react";
 
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
@@ -10,7 +10,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "~/components/ui/dialog";
-import { useConfirm } from "~/hooks/use-confirm";
+import { useConfirmDialog } from "~/hooks/use-confirm";
 
 type ScriptQuestionDialogProps = {
   title: ReactNode;
@@ -18,6 +18,8 @@ type ScriptQuestionDialogProps = {
   children: ReactNode;
   safe: { label: string; onClick: () => void };
   trust: { label: string; onClick: () => void } | null;
+  initialFocus?: RefObject<HTMLElement | null>;
+  focusWithoutOpener?: RefObject<HTMLElement | null> | undefined;
 };
 
 export function ScriptQuestionDialog({
@@ -26,9 +28,16 @@ export function ScriptQuestionDialog({
   children,
   safe,
   trust,
+  initialFocus,
+  focusWithoutOpener,
 }: ScriptQuestionDialogProps) {
   const safeButton = useRef<HTMLButtonElement>(null);
-  useConfirm(trust?.onClick ?? safe.onClick, trust !== null);
+  const [opener] = useState(() =>
+    document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null,
+  );
+  useConfirmDialog(trust?.onClick ?? safe.onClick, trust !== null);
   return (
     <Dialog
       open
@@ -39,9 +48,16 @@ export function ScriptQuestionDialog({
       <DialogContent
         size="script"
         showCloseButton={false}
+        returnFocusTo={opener}
+        onCloseAutoFocus={(event) => {
+          if (opener?.isConnected !== true && focusWithoutOpener?.current) {
+            event.preventDefault();
+            focusWithoutOpener.current.focus();
+          }
+        }}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
-          safeButton.current?.focus();
+          (initialFocus?.current ?? safeButton.current)?.focus();
         }}
       >
         <div className="flex shrink-0 gap-3 px-5 py-4">

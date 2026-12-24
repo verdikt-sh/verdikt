@@ -77,7 +77,7 @@ beforeEach(() => {
   });
   host.restoreRun.mockReset();
   host.watchRestore.mockReset();
-  host.list.mockReset().mockResolvedValue({ tasks: [] });
+  host.list.mockReset().mockResolvedValue({ tasks: [], flowConversations: [] });
 });
 
 afterEach(() => {
@@ -126,7 +126,7 @@ it("reads the task list again before it says the restore is over", async () => {
   host.list.mockImplementation(async () => {
     await Promise.resolve();
     lists += 1;
-    return { tasks: [] };
+    return { tasks: [], flowConversations: [] };
   });
   host.restoreRun.mockResolvedValue({ run: runAt("resume"), next: 5 });
   host.watchRestore.mockResolvedValue(snapshots({ run: null, next: 6 }));

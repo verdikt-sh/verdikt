@@ -4,7 +4,8 @@ import {
   asksValue,
   inputNeedLabel,
   inputNeedOf,
-  inputTypeOf,
+  inputTypeWords,
+  inputValueWords,
 } from "~/lib/flow-input";
 
 it("says an input with no default is required or optional, as the flow declares it", () => {
@@ -24,7 +25,20 @@ it("says a required input with a default fills itself, as the New task form trea
   expect(asksValue({ required: true, default: "" })).toBe(true);
 });
 
-it("gives one type alone, and several as a list", () => {
-  expect(inputTypeOf({ types: ["prompt"] })).toBe("prompt");
-  expect(inputTypeOf({ types: ["url", "text"] })).toBe("[url, text]");
+it("says the type of an input in plain words, with its choices", () => {
+  const free = { options: [], many: false };
+  expect(inputTypeWords({ ...free, types: ["prompt"] })).toBe("Long text");
+  expect(inputTypeWords({ ...free, types: ["switch"] })).toBe("On or off");
+  expect(inputTypeWords({ ...free, types: ["url", "text"] })).toBe(
+    "Link or text",
+  );
+  const sizes = { types: ["choice" as const], options: ["small", "large"] };
+  expect(inputTypeWords({ ...sizes, many: false })).toBe("One of small, large");
+  expect(inputTypeWords({ ...sizes, many: true })).toBe("Any of small, large");
+});
+
+it("says the default of an on or off input as On or Off, and any other as written", () => {
+  expect(inputValueWords({ types: ["switch"] }, "true")).toBe("On");
+  expect(inputValueWords({ types: ["switch"] }, "false")).toBe("Off");
+  expect(inputValueWords({ types: ["text"] }, "true")).toBe("true");
 });

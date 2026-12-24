@@ -1,24 +1,36 @@
 import type { Message } from "~/lib/page-messages";
 
 export type FlowCode =
+  | "FLOW.FILES_CHANGED_SINCE"
   | "FLOWS.NOT_LOADED"
-  | "FLOWS.EMPTY"
   | "FLOW_START.QUESTION"
+  | "FLOW_START.TEST_QUESTION"
   | "FLOW_STEP.NOT_TRUSTED"
   | "FLOW_START.SIGN_IN_UNAVAILABLE"
   | "FLOW_START.SIGN_IN_NOT_OPENED"
   | "FLOW.CHANGES_NOT_LOADED"
   | "FLOW.NO_CHANGES"
   | "FLOW.CHANGE_UNREADABLE"
-  | "FLOW.NO_BASE_REF";
+  | "FLOW.NO_BASE_REF"
+  | "FLOW.NOT_WRITTEN_YET"
+  | "FLOW.READ_ONLY"
+  | "FLOW_CONVERSATION.LOST"
+  | "FLOW_CONVERSATION.ARCHIVED"
+  | "FLOW_CONVERSATION.NOT_ARCHIVED";
 
 export const FLOW_MESSAGES = {
-  "FLOWS.NOT_LOADED": { text: "Your flows could not be loaded." },
-  "FLOWS.EMPTY": {
-    text: "No flow yet. Write one in .verdikt/flows/ of a repo or of your home folder.",
+  "FLOW.FILES_CHANGED_SINCE": {
+    text: "Some files were left as they are",
+    detail: "They changed after Discard listed them, so it did not touch them.",
   },
+  "FLOWS.NOT_LOADED": { text: "Your flows could not be loaded." },
   "FLOW_START.QUESTION": {
     text: "Each script runs as you, with the network.",
+  },
+  "FLOW_START.TEST_QUESTION": {
+    text: "Run this script?",
+    detail:
+      "It runs on this device, with your rights, for this test and for the runs of this flow.",
   },
   "FLOW_STEP.NOT_TRUSTED": {
     text: "An MCP server of this step runs something you have not approved.",
@@ -43,5 +55,24 @@ export const FLOW_MESSAGES = {
   },
   "FLOW.NO_BASE_REF": {
     text: "This repo has no base ref to compare the flow with.",
+  },
+  "FLOW.NOT_WRITTEN_YET": {
+    text: "The first step shows here once it is written.",
+  },
+  "FLOW.READ_ONLY": {
+    text: "A flow of the organisation is read-only here.",
+  },
+  "FLOW_CONVERSATION.LOST": {
+    text: "This conversation is no longer on this computer.",
+  },
+  "FLOW_CONVERSATION.ARCHIVED": {
+    text: "Conversation archived",
+    detail: "{flow} · {request} · find it in Archived",
+    action: "Undo",
+  },
+  "FLOW_CONVERSATION.NOT_ARCHIVED": {
+    text: "Couldn't archive the conversation",
+    detail: "{flow} · try again in a moment.",
+    action: "Try again",
   },
 } as const satisfies Record<FlowCode, Message>;

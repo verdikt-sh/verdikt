@@ -119,11 +119,21 @@ export interface PutBackFilesInput {
   files: readonly PutBackFile[];
 }
 
+export interface BroughtFile {
+  path: string;
+  content: string;
+}
+
+export interface BringFileInput extends BroughtFile {
+  worktree: string;
+}
+
 export interface WorktreeDiskPort {
   worktreesFolder(): string;
   osUserName(): string | null;
   folders(path: string): Promise<string[]>;
   writeTaskFile(input: TaskFileInput): Promise<void>;
+  bringFile(input: BringFileInput): Promise<void>;
   restoreTaskFile(input: TaskFileInput): Promise<boolean>;
   readTaskFolder(input: TaskFolderInput): Promise<TaskFolderHead[]>;
   taskFolderNames(input: TaskFolderNamesInput): Promise<string[]>;

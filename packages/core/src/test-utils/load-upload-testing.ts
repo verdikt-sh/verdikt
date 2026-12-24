@@ -102,7 +102,7 @@ class LoadServer extends RecordingServer {
 }
 
 class StubRepos {
-  public all() {
+  public known() {
     return Promise.resolve([
       { id: UPLOAD_REPO, root: "/work/shop", name: "shop" },
     ]);

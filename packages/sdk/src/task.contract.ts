@@ -65,16 +65,32 @@ export const taskSchema = z.strictObject({
   state: taskStateSchema,
 });
 
+export const flowConversationSchema = z.strictObject({
+  task: taskSchema,
+  sessionId: z.uuid(),
+  flowId: z.string(),
+  flowName: z.string(),
+  level: newFlowLevelSchema,
+  path: z.string(),
+  request: z.string(),
+  purpose: z.enum(["new", "change"]),
+  written: z.boolean(),
+  startedAt: z.iso.datetime(),
+});
+
 export const taskListSchema = z.strictObject({
   tasks: z.array(taskSchema),
+  flowConversations: z.array(flowConversationSchema),
 });
 
 export const archivedTaskSchema = z.strictObject({
   id: z.uuid(),
   title: z.string(),
+  flowName: z.string().nullable(),
   repoName: z.string(),
   sessionCount: z.number().int().nonnegative(),
   documentCount: z.number().int().nonnegative().nullable(),
+  onCheckout: z.boolean(),
   archivedAt: z.iso.datetime(),
 });
 
@@ -87,8 +103,18 @@ export const archivedSessionSchema = z.strictObject({
   archivedAt: z.iso.datetime(),
 });
 
+export const archivedFlowConversationSchema = z.strictObject({
+  id: z.uuid(),
+  flowId: z.string(),
+  flowName: z.string(),
+  request: z.string(),
+  place: z.string(),
+  archivedAt: z.iso.datetime(),
+});
+
 export const archivedListSchema = z.strictObject({
   tasks: z.array(archivedTaskSchema),
+  flowConversations: z.array(archivedFlowConversationSchema),
   sessions: z.array(archivedSessionSchema),
 });
 
@@ -112,7 +138,6 @@ export const createTaskInputSchema = z.object({
 });
 
 export const changeFlowInputSchema = z.object({
-  orgId: z.uuid().nullable(),
   id: z.uuidv7(),
   flowId: z.string().min(1),
   request: z.string().trim().min(1).max(PROMPT_MAX_LENGTH),
@@ -120,9 +145,8 @@ export const changeFlowInputSchema = z.object({
 });
 
 export const newFlowInputSchema = z.object({
-  orgId: z.uuid().nullable(),
   id: z.uuidv7(),
-  repoId: z.uuid(),
+  repoId: z.uuid().nullable(),
   level: newFlowLevelSchema,
   name: flowNameSchema,
   from: z.string().min(1).nullable(),
@@ -130,7 +154,7 @@ export const newFlowInputSchema = z.object({
   session: sessionChoicesSchema.extend({ id: z.uuidv7() }),
 });
 
-export const newFlowTaskSchema = createdTaskSchema.extend({
+export const flowConversationTaskSchema = createdTaskSchema.extend({
   flowId: z.string(),
 });
 
@@ -184,6 +208,7 @@ export const uncommittedSchema = z.discriminatedUnion("kind", [
 
 export const taskUncommittedSchema = z.strictObject({
   uncommitted: uncommittedSchema,
+  teardown: z.boolean(),
 });
 
 export const taskDoneSchema = z.null();
@@ -215,6 +240,7 @@ export const restoreFailureCauseSchema = z.enum([
   "git-missing",
   "git-too-old",
   "timed-out",
+  "uncommitted-not-put-back",
   "interrupted",
   "unknown",
 ]);
@@ -257,6 +283,9 @@ export const restoreOutcomeSchema = z.strictObject({
   path: z.string().nullable(),
   shown: z.string().nullable(),
   step: restoreStepSchema.nullable(),
+  conflict: z
+    .strictObject({ paths: z.array(z.string()), commit: z.string() })
+    .nullable(),
 });
 
 export const restoreWorktreeInputSchema = z.object({
@@ -285,8 +314,10 @@ export const taskContract = {
   archived: oc.output(archivedListSchema),
   move: oc.input(moveTaskInputSchema).output(taskDoneSchema),
   create: oc.input(createTaskInputSchema).output(createdTaskSchema),
-  changeFlow: oc.input(changeFlowInputSchema).output(createdTaskSchema),
-  newFlow: oc.input(newFlowInputSchema).output(newFlowTaskSchema),
+  changeFlow: oc
+    .input(changeFlowInputSchema)
+    .output(flowConversationTaskSchema),
+  newFlow: oc.input(newFlowInputSchema).output(flowConversationTaskSchema),
   rename: oc.input(renameTaskInputSchema).output(taskDoneSchema),
   turn: oc.input(turnTaskInputSchema).output(taskDoneSchema),
   pin: oc.input(pinTaskInputSchema).output(taskDoneSchema),
@@ -325,7 +356,11 @@ export type MoveTaskInput = z.infer<typeof moveTaskInputSchema>;
 export type CreateTaskInput = z.infer<typeof createTaskInputSchema>;
 export type ChangeFlowInput = z.infer<typeof changeFlowInputSchema>;
 export type NewFlowInput = z.infer<typeof newFlowInputSchema>;
-export type NewFlowTask = z.infer<typeof newFlowTaskSchema>;
+export type FlowConversation = z.infer<typeof flowConversationSchema>;
+export type FlowConversationTask = z.infer<typeof flowConversationTaskSchema>;
+export type ArchivedFlowConversation = z.infer<
+  typeof archivedFlowConversationSchema
+>;
 export type CreatedTask = z.infer<typeof createdTaskSchema>;
 export type TaskDone = z.infer<typeof taskDoneSchema>;
 export type RenameTaskInput = z.infer<typeof renameTaskInputSchema>;

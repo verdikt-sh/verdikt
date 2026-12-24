@@ -69,6 +69,15 @@ export class SessionRepository implements SessionRepositoryPort {
     return rows.map((row) => this.#mapper.toDomain(row));
   }
 
+  public async findNeverStarted(): Promise<SessionAggregate[]> {
+    const rows = await this.db
+      .selectFrom("session")
+      .selectAll()
+      .where("started", "=", false)
+      .execute();
+    return rows.map((row) => this.#mapper.toDomain(row));
+  }
+
   public async getById(id: AggregateID): Promise<SessionAggregate | null> {
     const row = await this.db
       .selectFrom("session")

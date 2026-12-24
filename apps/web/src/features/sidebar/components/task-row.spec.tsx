@@ -16,6 +16,7 @@ import {
 } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import type * as TooltipModule from "~/components/ui/tooltip";
 import type * as Component from "~/features/sidebar/components/task-row";
 import { toTreeRows } from "~/features/sidebar/lib/tree-rows";
 import type * as SessionStatuses from "~/hooks/use-session-statuses";
@@ -31,6 +32,7 @@ vi.mock("~/lib/host", async () => {
 });
 
 let TaskRow: typeof Component.TaskRow;
+let TooltipProvider: typeof TooltipModule.TooltipProvider;
 let hooks: typeof SessionStatuses;
 let memory: typeof TaskPanels;
 
@@ -40,6 +42,7 @@ beforeEach(async () => {
   localStorage.clear();
   vi.resetModules();
   ({ TaskRow } = await import("~/features/sidebar/components/task-row"));
+  ({ TooltipProvider } = await import("~/components/ui/tooltip"));
   hooks = await import("~/hooks/use-session-statuses");
   memory = await import("~/lib/task-panels");
 });
@@ -79,9 +82,11 @@ function renderRow(
     renaming = NOT_RENAMING,
     pickedUp = null,
     stepsWaiting = 0,
+    past = [],
   }: Pick<Partial<Task>, "state" | "sessions" | "pickedUp"> & {
     renaming?: Renaming;
     stepsWaiting?: number;
+    past?: readonly string[];
   } = {},
 ): void {
   const [, row] = toTreeRows(
@@ -102,21 +107,23 @@ function renderRow(
     { expanded: new Set() },
   );
   if (row?.kind !== "task") throw new Error("no task row");
-  row.steps = { ...row.steps, steps: stepsWaiting };
+  row.steps = { ...row.steps, steps: stepsWaiting, past };
   const rootRoute = createRootRoute({
     component: () => (
-      <div role="tree">
-        <TaskRow
-          row={row}
-          selected={false}
-          dragging={false}
-          drop={null}
-          menu={false}
-          renaming={renaming.renaming}
-          onRename={renaming.onRename}
-          onRenameEnd={renaming.onRenameEnd}
-        />
-      </div>
+      <TooltipProvider>
+        <div role="tree">
+          <TaskRow
+            row={row}
+            selected={false}
+            dragging={false}
+            drop={null}
+            menu={false}
+            renaming={renaming.renaming}
+            onRename={renaming.onRename}
+            onRenameEnd={renaming.onRenameEnd}
+          />
+        </div>
+      </TooltipProvider>
     ),
   });
   const router = createRouter({
@@ -165,6 +172,21 @@ it("names a task whose worktree is being created by its title alone, with no mar
   expect(
     screen.queryByRole("img", { name: "Needs you" }),
   ).not.toBeInTheDocument();
+});
+
+it("says in its name that a task works in the checkout", async () => {
+  renderRow({
+    kind: "checkout",
+    status: "ready",
+    path: "/code/app",
+    failure: null,
+  });
+
+  expect(
+    await screen.findByRole("treeitem", {
+      name: "Fix the login, in your checkout",
+    }),
+  ).toBeInTheDocument();
 });
 
 it("links its title to the task's view, out of the tab order and not draggable, while the row drags", async () => {
@@ -463,6 +485,33 @@ it("keeps the old title on Escape", async () => {
 
   expect(renaming.onRename).not.toHaveBeenCalled();
   expect(renaming.onRenameEnd).toHaveBeenCalledOnce();
+});
+
+it("counts a session its flow went past only when it asks for something or the user marked it unread", async () => {
+  renderRow(
+    { kind: "worktree", status: "ready", path: "/w", failure: null },
+    { sessions: [session("unread")], past: [SESSION_ID] },
+  );
+  await screen.findByRole("treeitem", { name: "Fix the login" });
+  const { result } = renderHook(() => hooks.useSessionStatusActions());
+  const says = (status: Session["status"], markedUnread: boolean): void => {
+    act(() => {
+      result.current.apply([{ sessionId: SESSION_ID, status, markedUnread }]);
+    });
+  };
+
+  says("needs-input", false);
+  expect(
+    screen.getByRole("img", { name: "1 session needs you" }),
+  ).toBeVisible();
+  says("unread", false);
+  expect(
+    screen.queryByRole("img", { name: "1 session needs you" }),
+  ).not.toBeInTheDocument();
+  says("idle", true);
+  expect(
+    screen.getByRole("img", { name: "1 session needs you" }),
+  ).toBeVisible();
 });
 
 it("counts a suspended step of its flow in the task's pill, next to a session that needs you", async () => {

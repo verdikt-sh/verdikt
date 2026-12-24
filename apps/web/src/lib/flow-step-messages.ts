@@ -22,17 +22,23 @@ export type FlowStepCode =
   | "FLOW_STEP.LIMIT"
   | "FLOW_STEP.NO_ANSWER"
   | "FLOW_STEP.UNLISTED_ANSWER"
-  | "FLOW_STEP.ASKS"
   | "FLOW_STEP.ASKED"
-  | "FLOW_STEP.CHOOSES"
+  | "FLOW_STEP.NOT_ASKED"
   | "FLOW_STEP.FILL_FIRST"
   | "FLOW_STEP.AWAITS_APPROVAL"
   | "FLOW_STEP.NOTIFY_FAILED"
+  | "FLOW_STEP.LOG_NOT_KEPT"
   | "FLOW_STEP.NEVER_RAN"
   | "FLOW_STEP.NO_SESSION"
   | "FLOW_STEP.FAILED"
   | "FLOW_STEP.STEP_INTERRUPTED"
   | "FLOW_STEP.MAY_HAVE_ACTED"
+  | "FLOW_STEP.RETRY_RERUNS"
+  | "FLOW_STEP.RETRIED_WITH_OTHERS"
+  | "FLOW_STEP.SKIP_TO"
+  | "FLOW_STEP.END_NOT_KEPT"
+  | "FLOW_STEP.VARIANT_FAILED"
+  | "FLOW_STEP.VARIANT_SKIPPED"
   | "FLOW_STEP.NEEDS"
   | "FLOW_STEP.PAUSED"
   | "FLOW_STEP.PAUSING"
@@ -88,7 +94,7 @@ export const FLOW_STEP_MESSAGES = {
   "FLOW_STEP.INTERRUPTED": {
     text: "Verdikt stopped while this step ran.",
   },
-  "FLOW_STEP.STOPPED": { text: "Stopped when the task turned off." },
+  "FLOW_STEP.STOPPED": { text: "Stopped before it ended." },
   "FLOW_STEP.BUDGET": {
     text: "Stopped when this variant reached its budget; the run went on.",
   },
@@ -103,12 +109,15 @@ export const FLOW_STEP_MESSAGES = {
     text: "Read-only log. This step runs a command; there is nothing to answer.",
   },
   "FLOW_STEP.NOT_LOADED": { text: "This step could not be loaded." },
-  "FLOW_STEP.ASKS": {
-    text: "The run waits for your answer to this question before it goes on.",
+  "FLOW_STEP.SKIP_TO": {
+    text: "Skip step {step}. Where does the flow go next?",
   },
+  "FLOW_STEP.END_NOT_KEPT": { text: "how it ended was not kept" },
+  "FLOW_STEP.VARIANT_FAILED": { text: "failed, set aside" },
+  "FLOW_STEP.VARIANT_SKIPPED": { text: "skipped, set aside" },
   "FLOW_STEP.ASKED": { text: "This step asked a question; it is over." },
-  "FLOW_STEP.CHOOSES": {
-    text: "The run waits for you to choose a variant before it goes on.",
+  "FLOW_STEP.NOT_ASKED": {
+    text: "This step has not asked its question yet.",
   },
   "FLOW_STEP.FILL_FIRST": { text: "Fill in {fields} first." },
   "FLOW_STEP.NOTIFY_FAILED": {
@@ -120,15 +129,16 @@ export const FLOW_STEP_MESSAGES = {
   "FLOW_STEP.NEVER_RAN": {
     text: "This step ended its run before it ran.",
   },
+  "FLOW_STEP.LOG_NOT_KEPT": { text: "The log of this run was not kept." },
   "FLOW_STEP.NO_SESSION": { text: "This step has no session to open." },
   "FLOW_STEP.RUNS_NOT_LOADED": {
     text: "The other runs of this step could not be loaded.",
   },
   "FLOW_STEP.LIMIT_ONCE": {
-    text: "Went back to {target} 1 time, as many as its max: allows",
+    text: "Went back to {target} 1 time, the most this flow allows",
   },
   "FLOW_STEP.LIMIT": {
-    text: "Went back to {target} {max} times, as many as its max: allows",
+    text: "Went back to {target} {max} times, the most this flow allows",
   },
   "FLOW_STEP.NO_ANSWER": { text: "Step {step} gave no answer" },
   "FLOW_STEP.UNLISTED_ANSWER": {
@@ -138,6 +148,10 @@ export const FLOW_STEP_MESSAGES = {
   "FLOW_STEP.STEP_INTERRUPTED": { text: "Step {step} was interrupted" },
   "FLOW_STEP.MAY_HAVE_ACTED": {
     text: "This step may already have acted.",
+  },
+  "FLOW_STEP.RETRY_RERUNS": { text: "Retry runs {variants} again." },
+  "FLOW_STEP.RETRIED_WITH_OTHERS": {
+    text: "This variant failed. Retry on an interrupted variant runs {variants} again.",
   },
   "FLOW_STEP.NEEDS": {
     text: "Step {step} needs the outputs of {steps}, which did not run",

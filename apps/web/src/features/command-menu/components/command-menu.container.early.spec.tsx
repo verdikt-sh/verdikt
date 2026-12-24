@@ -48,7 +48,10 @@ it("opens on a ⌘K pressed while the menu was still loading, once it has loaded
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
   const queryClient = new QueryClient();
-  queryClient.setQueryData(taskListQuery().queryKey, { tasks: [] });
+  queryClient.setQueryData(taskListQuery().queryKey, {
+    tasks: [],
+    flowConversations: [],
+  });
   render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

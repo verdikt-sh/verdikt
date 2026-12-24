@@ -3,8 +3,9 @@ import { Link } from "@tanstack/react-router";
 import { SquareArrowOutUpRight } from "lucide-react";
 
 import { PageHeader } from "~/components/app-shell/page";
-import { LocalCopyBadge } from "~/components/local-copy-badge";
+import { FlowVersionBadge } from "~/components/flow-version-badge";
 import { Button, buttonVariants } from "~/components/ui/button";
+import { LongText } from "~/features/flows/components/long-text";
 import { useOpenFlowInEditor } from "~/features/flows/hooks/use-open-flow-in-editor";
 
 function OpenInEditor({ id }: { id: string }) {
@@ -27,31 +28,32 @@ function OpenInEditor({ id }: { id: string }) {
 
 export function FlowHeading({ flow }: { flow: FlowDetail }) {
   return (
-    <div className="flex items-start gap-4">
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex items-center gap-2 font-mono">
+    <div className="flex flex-col gap-1">
+      <div className="flex items-start gap-4">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 font-mono">
           <PageHeader scale="view" title={flow.token} />
-          <LocalCopyBadge local={flow.local} />
+          <FlowVersionBadge flow={flow} />
         </div>
-        {flow.description !== null && (
-          <p className="text-intro-muted">{flow.description}</p>
-        )}
-        <p className="font-mono text-note-muted">
-          {flow.label} · {flow.path}
-        </p>
+        <div className="flex shrink-0 items-center gap-2">
+          <OpenInEditor id={flow.id} />
+          {flow.level !== "organisation" && (
+            <Link
+              to="/flows/$flowId/edit"
+              params={{ flowId: flow.id }}
+              className={buttonVariants()}
+            >
+              Edit with Claude
+            </Link>
+          )}
+        </div>
       </div>
-      <div className="flex shrink-0 items-center gap-2">
-        <OpenInEditor id={flow.id} />
-        {flow.level === "project" && (
-          <Link
-            to="/flows/$flowId/edit"
-            params={{ flowId: flow.id }}
-            className={buttonVariants()}
-          >
-            Edit this flow
-          </Link>
-        )}
-      </div>
+      {flow.description !== null && (
+        <LongText className="text-intro-muted">{flow.description}</LongText>
+      )}
+      <p className="font-mono text-note-muted">
+        {flow.label} · {flow.path}
+        {flow.onCheckout && " · runs in your checkout"}
+      </p>
     </div>
   );
 }

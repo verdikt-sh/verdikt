@@ -3,7 +3,10 @@ import type { DocumentReading } from "@repo/core/modules/document/domain/documen
 import type { WorktreeFileListResponseDto } from "@repo/core/modules/document/queries/list-worktree-files/list-worktree-files.response.dto";
 import type { DocumentBytesResponseDto } from "@repo/core/modules/document/queries/read-document-bytes/read-document-bytes.response.dto";
 import type { FileContentResponseDto } from "@repo/core/modules/document/queries/read-document/read-document.response.dto";
-import { DocumentListService } from "@repo/core/modules/document/services/document-list/document-list.service";
+import {
+  DocumentListService,
+  type NamedBytes,
+} from "@repo/core/modules/document/services/document-list/document-list.service";
 import {
   type DocumentListChangeResponseDto,
   DocumentWatchService,
@@ -88,6 +91,10 @@ export class DocumentService {
 
   public fileOf(file: FileBytes): Promise<FileContent> {
     return this.contents.fileOf(file);
+  }
+
+  public isCommandAlone(file: NamedBytes): boolean {
+    return this.list.isCommandAlone(file);
   }
 
   public readingOf(

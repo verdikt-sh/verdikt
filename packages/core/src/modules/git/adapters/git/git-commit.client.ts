@@ -1,18 +1,24 @@
-import { lstat, mkdtemp, rm, rmdir } from "node:fs/promises";
+import { copyFile, mkdtemp, rm, rmdir, stat, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import { isMissing } from "@repo/core/libs/fs/fs-errors";
 import {
   changesOf,
   mergeOf,
-  nestedIn,
-  WORKTREE_START,
+  takenEntries,
 } from "@repo/core/modules/git/adapters/git/git-commit.mapper";
 import type { GitInternalOptions } from "@repo/core/modules/git/adapters/git/git-executable.client";
 import { GitLeftWorkClient } from "@repo/core/modules/git/adapters/git/git-left-work.client";
 import {
+  GitNestedClient,
+  LIST_MAX_BYTES,
+  WRITE_TIMEOUT_MS,
+} from "@repo/core/modules/git/adapters/git/git-nested.client";
+import {
   lines,
+  literalPath,
+  pathsIn,
   succeeded,
   text,
 } from "@repo/core/modules/git/adapters/git/git-output.mapper";
@@ -20,6 +26,7 @@ import type { GitReadInvocation } from "@repo/core/modules/git/adapters/git/git-
 import type {
   GitBetweenInput,
   GitChange,
+  GitChangedFilesInput,
   GitCommitTreeInput,
   GitMerge,
   GitMergeInput,
@@ -30,6 +37,7 @@ import type {
   GitRevisionInput,
   GitSetRefInput,
   GitSnapshotInput,
+  GitTakePathsInput,
 } from "@repo/core/modules/git/adapters/git/git.port";
 import type { RunOutput } from "@repo/core/modules/process/process.service";
 
@@ -41,9 +49,6 @@ export interface GitCommitRuns {
   filters(invocation: GitReadInvocation): Promise<string[]>;
 }
 
-const WRITE_TIMEOUT_MS = 120_000;
-const LIST_MAX_BYTES = 16 * 1024 * 1024;
-
 const SNAPSHOT_AUTHOR = {
   GIT_AUTHOR_NAME: "Verdikt",
   GIT_AUTHOR_EMAIL: "verdikt@verdikt.invalid",
@@ -52,19 +57,6 @@ const SNAPSHOT_AUTHOR = {
 };
 
 const encoder = new TextEncoder();
-
-function literal(path: string): string {
-  return `:(literal)${path}`;
-}
-
-async function isMade(path: string): Promise<"made" | "missing" | "unknown"> {
-  try {
-    await lstat(path);
-    return "made";
-  } catch (error) {
-    return isMissing(error) ? "missing" : "unknown";
-  }
-}
 
 type WriteCall = Omit<GitInternalOptions, "timeoutMs" | "maxBytes"> & {
   args: string[];
@@ -79,17 +71,29 @@ export class GitCommitClient {
     this.write(repo, call),
   );
 
-  public constructor(private readonly runs: GitCommitRuns) {}
+  private readonly nested: GitNestedClient;
+
+  public constructor(private readonly runs: GitCommitRuns) {
+    this.nested = new GitNestedClient({
+      write: (repo, args) => this.write(repo, args),
+      run: runs,
+      commitOf: (input) => this.commitOf(input),
+      leftWork: this.leftWork,
+    });
+  }
 
   public async snapshot(input: GitSnapshotInput): Promise<string | null> {
     const folder = await mkdtemp(join(tmpdir(), "verdikt-index-"));
     try {
-      const env = { GIT_INDEX_FILE: join(folder, "index") };
-      const tree = await this.treeOf(input, env);
+      const index = join(folder, "index");
+      const env = { GIT_INDEX_FILE: index };
+      const known =
+        input.fromIndex === true && (await this.copiedIndex(input, index));
+      const tree = await this.treeOf(input, { env, known });
       if (
         tree === null ||
         (input.whole !== undefined &&
-          !(await this.nestedAreElsewhere(input, tree)))
+          !(await this.nested.areElsewhere(input, tree)))
       ) {
         return null;
       }
@@ -204,6 +208,34 @@ export class GitCommitClient {
     return mergeOf({ code: ran.exit.code, output: ran.output });
   }
 
+  public async takePaths({
+    tree,
+    from,
+    paths,
+    ...repo
+  }: GitTakePathsInput): Promise<string | null> {
+    const listed = await this.write(repo, ["ls-tree", "-r", "-z", from]);
+    if (!succeeded(listed)) {
+      return null;
+    }
+    const folder = await mkdtemp(join(tmpdir(), "verdikt-index-"));
+    const env = { GIT_INDEX_FILE: join(folder, "index") };
+    try {
+      const read = await this.write(repo, { args: ["read-tree", tree], env });
+      const updated = await this.write(repo, {
+        args: ["update-index", "--replace", "-z", "--index-info"],
+        input: takenEntries({ tree, listed: listed.output, paths }),
+        env,
+      });
+      const written = await this.write(repo, { args: ["write-tree"], env });
+      return [read, updated, written].every(succeeded)
+        ? text(written.output)
+        : null;
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  }
+
   public async writeTree(input: GitBetweenInput): Promise<boolean> {
     const changes = await this.changesBetween(input);
     if (changes === null) {
@@ -236,7 +268,7 @@ export class GitCommitClient {
     const ran = await this.runs.run(invocation, {
       timeoutMs: WRITE_TIMEOUT_MS,
       overrides: await this.runs.filters(invocation),
-      input: nulList(written),
+      input: nulList(written.map(literalPath)),
     });
     return succeeded(ran);
   }
@@ -252,10 +284,44 @@ export class GitCommitClient {
     const args = ["restore", `--source=${commit}`, "--worktree", "--"];
     return succeeded(
       await this.runs.run(
-        { git: repo.git, args: [...args, ...paths], cwd: repo.root },
+        {
+          git: repo.git,
+          args: [...args, ...paths.map(literalPath)],
+          cwd: repo.root,
+        },
         {},
       ),
     );
+  }
+
+  public async changedFiles({
+    commit,
+    paths,
+    git,
+    root,
+  }: GitChangedFilesInput): Promise<Set<string> | null> {
+    if (paths.length === 0) {
+      return new Set();
+    }
+    const invocation = {
+      git,
+      args: [
+        "diff",
+        "--name-only",
+        "--no-ext-diff",
+        "--no-renames",
+        "-z",
+        commit,
+        "--",
+        ...paths.map(literalPath),
+      ],
+      cwd: root,
+    };
+    const ran = await this.runs.run(invocation, {
+      maxBytes: LIST_MAX_BYTES,
+      overrides: await this.runs.filters(invocation),
+    });
+    return succeeded(ran) ? new Set(pathsIn(ran)) : null;
   }
 
   public async resetHead({
@@ -281,12 +347,34 @@ export class GitCommitClient {
     return succeeded(ran) ? text(ran.output) : null;
   }
 
+  private async copiedIndex(
+    repo: GitRepositoryInput,
+    index: string,
+  ): Promise<boolean> {
+    const found = await this.write(repo, ["rev-parse", "--git-path", "index"]);
+    if (!succeeded(found)) {
+      return false;
+    }
+    const from = resolve(repo.root, text(found.output));
+    try {
+      const { atime, mtimeMs } = await stat(from);
+      await copyFile(from, index);
+      await utimes(index, atime, Math.floor(mtimeMs / 1000));
+      return true;
+    } catch (error) {
+      if (isMissing(error)) {
+        return false;
+      }
+      throw error;
+    }
+  }
+
   private async treeOf(
     input: GitSnapshotInput,
-    env: Record<string, string>,
+    { env, known }: { env: Record<string, string>; known: boolean },
   ): Promise<string | null> {
     const read = await this.write(input, {
-      args: ["read-tree", input.parent],
+      args: ["read-tree", ...(known ? ["--reset"] : []), input.parent],
       env,
     });
     if (!succeeded(read)) {
@@ -315,7 +403,7 @@ export class GitCommitClient {
     }
     const invocation = {
       git: input.git,
-      args: ["add", "--force", "--", ...ignored.map(literal)],
+      args: ["add", "--force", "--", ...ignored.map(literalPath)],
       cwd: input.root,
     };
     return succeeded(
@@ -324,86 +412,6 @@ export class GitCommitClient {
         overrides: await this.runs.filters(invocation),
         env,
       }),
-    );
-  }
-
-  private async nestedAreElsewhere(
-    { git, root }: GitSnapshotInput,
-    tree: string,
-  ): Promise<boolean> {
-    const listed = await this.write({ git, root }, [
-      "ls-tree",
-      "-r",
-      "-z",
-      tree,
-    ]);
-    if (!succeeded(listed) || listed.truncated) {
-      return false;
-    }
-    for (const path of nestedIn(listed.output)) {
-      const nested = join(root, path);
-      const at = { git, root: nested };
-      const made = await isMade(join(nested, ".git"));
-      if (
-        made === "unknown" ||
-        (made === "made" &&
-          !(await this.isElsewhere(
-            at,
-            await this.startedAt({ git, root }, path),
-          )))
-      ) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  private async startedAt(
-    repo: GitRepositoryInput,
-    path: string,
-  ): Promise<string | null> {
-    const ran = await this.write(repo, [
-      "rev-parse",
-      "--verify",
-      "--quiet",
-      "--end-of-options",
-      `${WORKTREE_START}:${path}`,
-    ]);
-    return succeeded(ran) ? text(ran.output) : null;
-  }
-
-  private async isElsewhere(
-    nested: GitRepositoryInput,
-    start: string | null,
-  ): Promise<boolean> {
-    const status = {
-      git: nested.git,
-      args: [
-        "status",
-        "--porcelain",
-        "-z",
-        "--ignore-submodules=none",
-        "--untracked-files=all",
-      ],
-      cwd: nested.root,
-    };
-    const changed = await this.runs.run(status, {
-      timeoutMs: WRITE_TIMEOUT_MS,
-      maxBytes: LIST_MAX_BYTES,
-      overrides: await this.runs.filters(status),
-    });
-    const known =
-      start === null
-        ? null
-        : await this.commitOf({ ...nested, revision: start });
-    const unpushed = await this.leftWork.unpushedTips(nested, known);
-    const stash = await this.write(nested, ["for-each-ref", "refs/stash"]);
-    return (
-      succeeded(changed) &&
-      succeeded(stash) &&
-      changed.output.length === 0 &&
-      unpushed?.length === 0 &&
-      stash.output.length === 0
     );
   }
 

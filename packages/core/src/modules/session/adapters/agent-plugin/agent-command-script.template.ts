@@ -7,6 +7,7 @@ export const AGENT_COMMAND_USAGE = [
   'Usage: "$VERDIKT_COMMAND" friction "<one sentence on what slowed you down>"',
   '       "$VERDIKT_COMMAND" diagnostics',
   '       "$VERDIKT_COMMAND" output <key>=<value>...',
+  '       "$VERDIKT_COMMAND" flow check <flow name>',
   '       "$VERDIKT_COMMAND" flow answer --ask <id> --choice <choice> [--by <who>] [--via <where>] [--note <text>]',
 ].join("\n");
 
@@ -163,6 +164,25 @@ async function flowAnswer(answer) {
   return 1;
 }
 
+async function flowCheck(name) {
+  const response = await posted("/flow-check", name);
+  if (response === null) {
+    return 1;
+  }
+  const message = (await response.text()).trim();
+  if (response.status === 200) {
+    said(process.stdout, message);
+    return 0;
+  }
+  said(
+    process.stderr,
+    message === ""
+      ? "Verdikt could not check the flow (HTTP " + response.status + ")."
+      : message,
+  );
+  return 1;
+}
+
 async function main(args) {
   const [command, ...words] = args;
   if (command === "friction") {
@@ -173,6 +193,9 @@ async function main(args) {
   }
   if (command === "output" && words.length > 0) {
     return output(words);
+  }
+  if (command === "flow" && words[0] === "check" && words.length === 2) {
+    return flowCheck(words[1]);
   }
   if (command === "flow" && words[0] === "answer") {
     const answer = answerOf(words.slice(1));

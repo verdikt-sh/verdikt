@@ -2,6 +2,7 @@ import type {
   ScriptName,
   ScriptRun,
   ScriptRunChange,
+  StepScriptInput,
   StepScriptRun,
 } from "@repo/sdk";
 import {
@@ -112,19 +113,17 @@ function stepApplied(
 
 async function followStep({
   queryClient,
-  runId,
-  seq,
+  input,
   signal,
 }: {
   queryClient: QueryClient;
-  runId: string;
-  seq: number;
+  input: StepScriptInput;
   signal: AbortSignal;
 }): Promise<void> {
-  const { queryKey } = stepScriptRunQuery(runId, seq);
+  const { queryKey } = stepScriptRunQuery(input);
   const after = queryClient.getQueryData(queryKey)?.log.next ?? 0;
   const changes = await orpc.script.watchStep.call(
-    { runId, seq, after },
+    { ...input, after },
     { signal },
   );
   for await (const change of changes) {
@@ -136,12 +135,13 @@ async function followStep({
   }
 }
 
-export function useStepScriptRun(
-  runId: string,
-  seq: number,
-): { script: StepScriptRun | null; loading: boolean; failed: boolean } {
+export function useStepScriptRun({ runId, seq, attempt }: StepScriptInput): {
+  script: StepScriptRun | null;
+  loading: boolean;
+  failed: boolean;
+} {
   const queryClient = useQueryClient();
-  const query = useQuery(stepScriptRunQuery(runId, seq));
+  const query = useQuery(stepScriptRunQuery({ runId, seq, attempt }));
   const live = query.data?.status === "running";
   const fetchedAt = query.dataUpdatedAt;
   useEffect(() => {
@@ -149,17 +149,18 @@ export function useStepScriptRun(
       return;
     }
     const stop = new AbortController();
-    followStep({ queryClient, runId, seq, signal: stop.signal }).catch(() => {
+    const input = { runId, seq, attempt };
+    followStep({ queryClient, input, signal: stop.signal }).catch(() => {
       if (!stop.signal.aborted) {
         void queryClient.invalidateQueries({
-          queryKey: stepScriptRunQuery(runId, seq).queryKey,
+          queryKey: stepScriptRunQuery(input).queryKey,
         });
       }
     });
     return () => {
       stop.abort();
     };
-  }, [live, fetchedAt, runId, seq, queryClient]);
+  }, [live, fetchedAt, runId, seq, attempt, queryClient]);
   return {
     script: query.data ?? null,
     loading: query.isPending,

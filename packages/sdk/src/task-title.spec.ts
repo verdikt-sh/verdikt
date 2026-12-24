@@ -9,10 +9,21 @@ describe("taskTitleOf", () => {
     );
   });
 
-  it("cuts at 120 characters, without splitting a character", () => {
-    expect(taskTitleOf("é".repeat(130))).toBe("é".repeat(120));
-    expect(taskTitleOf(`${"a".repeat(119)} b`)).toBe("a".repeat(119));
-    expect(taskTitleOf("😀".repeat(121))).toBe("😀".repeat(120));
+  it("cuts at the last whole word within 120 characters, and says so", () => {
+    const words = `Write a flow that ${"reads each file, ".repeat(8)}`;
+
+    const title = taskTitleOf(words);
+
+    expect(title).toBe(
+      "Write a flow that reads each file, reads each file, reads each file, reads each file, reads each file, reads each file…",
+    );
+    expect(Array.from(title).length).toBeLessThanOrEqual(120);
+  });
+
+  it("cuts one long word where the length ends, without splitting a character", () => {
+    expect(taskTitleOf("é".repeat(130))).toBe(`${"é".repeat(119)}…`);
+    expect(taskTitleOf(`${"a".repeat(119)} b`)).toBe(`${"a".repeat(119)}…`);
+    expect(taskTitleOf("😀".repeat(121))).toBe(`${"😀".repeat(119)}…`);
   });
 
   it("is empty for a blank prompt", () => {

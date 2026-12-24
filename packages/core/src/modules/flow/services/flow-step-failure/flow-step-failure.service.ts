@@ -8,6 +8,7 @@ import {
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
+import { FlowStepTurnOffService } from "@repo/core/modules/flow/services/flow-step-turn-off/flow-step-turn-off.service";
 import { FlowSummaryWaitService } from "@repo/core/modules/flow/services/flow-summary-wait/flow-summary-wait.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -36,7 +37,7 @@ interface SessionStep {
   seq: number;
 }
 
-type Fail = (run: FlowRunAggregate, at: Date) => boolean;
+type Fail = (run: FlowRunAggregate, at: Date) => boolean | Promise<boolean>;
 
 function endingOf(exit: SessionExit | null): string {
   if (exit === null) {
@@ -61,13 +62,16 @@ export class FlowStepFailureService implements IEventHandler<SessionEndedEvent> 
     private readonly queue: FlowRunQueueService,
     private readonly clock: ClockService,
     private readonly waits: FlowSummaryWaitService,
+    private readonly turnOffs: FlowStepTurnOffService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
   }
 
-  public handle({ sessionId, exit }: SessionEndedEvent): Promise<void> {
-    return this.sessionEnded(sessionId, exit);
+  public async handle({ sessionId, exit }: SessionEndedEvent): Promise<void> {
+    if ((await this.sessions.firstStartOf(sessionId)) !== "awaited") {
+      await this.sessionEnded(sessionId, exit);
+    }
   }
 
   public async sessionEnded(
@@ -84,13 +88,22 @@ export class FlowStepFailureService implements IEventHandler<SessionEndedEvent> 
       await this.queue.queued(runId, () => Promise.resolve());
       await this.waits.checksLast(sessionId);
       const reason = endingOf(exit);
-      const failed = await this.applied(
-        runId,
-        (run, at) =>
+      const ended = { early: false };
+      await this.applied(runId, async (run, at) => {
+        if (
+          exit === null &&
           this.worksIn(run, { seq, sessionId }) &&
-          run.sessionEnded({ seq, reason, at }),
-      );
-      if (failed) {
+          (await this.turnOffs.interrupts(run, seq))
+        ) {
+          return true;
+        }
+        const exited = exit !== null && run.exited({ sessionId, exit, at });
+        ended.early =
+          this.worksIn(run, { seq, sessionId }) &&
+          run.sessionEnded({ seq, reason, at });
+        return exited || ended.early;
+      });
+      if (ended.early) {
         this.logger.warn("the session of a flow step ended before the step", {
           runId,
           seq,
@@ -192,7 +205,7 @@ export class FlowStepFailureService implements IEventHandler<SessionEndedEvent> 
   private applied(runId: string, fail: Fail): Promise<boolean> {
     return this.queue.queued(runId, async () => {
       const run = await this.runs.getById(runId);
-      if (run === null || !fail(run, this.clock.now())) {
+      if (run === null || !(await fail(run, this.clock.now()))) {
         return false;
       }
       await this.runs.save(run);

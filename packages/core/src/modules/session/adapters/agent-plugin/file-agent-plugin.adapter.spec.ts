@@ -133,6 +133,14 @@ describe("FileAgentPluginAdapter", () => {
           fails
             ? Promise.reject(new Error("no diagnostics"))
             : Promise.resolve("## Versions\né"),
+        onFlowCheck: ({ name }) =>
+          fails
+            ? Promise.reject(new Error("no flow"))
+            : Promise.resolve(
+                name === "good"
+                  ? { passed: true, text: "/good passes the check." }
+                  : { passed: false, text: "/bad cannot be launched." },
+              ),
         onOutput: () =>
           Promise.resolve({
             accepted: false,
@@ -258,6 +266,29 @@ describe("FileAgentPluginAdapter", () => {
         code: 1,
         stdout: "",
         stderr: "Verdikt could not gather the diagnostics (HTTP 500).\n",
+      });
+    });
+
+    function check(name: string) {
+      return run(command, { args: ["flow", "check", name], env: session() });
+    }
+
+    it("prints the check of a flow, and fails on one that cannot be launched", async () => {
+      await expect(check("good")).resolves.toEqual({
+        code: 0,
+        stdout: "/good passes the check.\n",
+        stderr: "",
+      });
+      await expect(check("bad")).resolves.toEqual({
+        code: 1,
+        stdout: "",
+        stderr: "/bad cannot be launched.\n",
+      });
+      fails = true;
+      await expect(check("good")).resolves.toEqual({
+        code: 1,
+        stdout: "",
+        stderr: "Verdikt could not check the flow (HTTP 500).\n",
       });
     });
 

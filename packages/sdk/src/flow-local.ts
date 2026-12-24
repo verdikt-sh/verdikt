@@ -41,17 +41,32 @@ export const flowSourceSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("working-tree") }),
 ]);
 
-export const launchFromSchema = z.enum(["base", "local"]).default("base");
+export const flowLevelSchema = z.enum(["organisation", "project", "personal"]);
+
+const flowVersionSchema = z.enum(["base", "local"]);
+
+export const launchFromSchema = flowVersionSchema.default("base");
 
 export const localCopySchema = z.strictObject({
   files: z.number().int().positive(),
   only: z.boolean(),
+  outdated: z.boolean(),
   branch: z.string().nullable(),
 });
 
-export const localFileSchema = z.strictObject({
+const listedLocalFileSchema = z.strictObject({
   path: z.string(),
   change: z.enum(["changed", "new", "deleted"]),
+  digest: z.string().nullable(),
+});
+
+export const discardFlowFilesInputSchema = z.strictObject({
+  id: z.string().min(1),
+  files: z.array(listedLocalFileSchema),
+});
+
+export const localFileSchema = listedLocalFileSchema.extend({
+  discarded: z.boolean(),
   diff: scriptDiffSchema.nullable(),
 });
 
@@ -62,9 +77,14 @@ export const localChangesSchema = z.strictObject({
   problemDetail: flowProblemDetailSchema.nullable(),
 });
 
+export const flowDeletionReadSchema = z
+  .strictObject({ files: z.array(listedLocalFileSchema) })
+  .nullable();
+
 export const localDiscardedSchema = z.strictObject({
   restored: z.number().int().nonnegative(),
   deleted: z.number().int().nonnegative(),
+  kept: z.number().int().nonnegative(),
 });
 
 export const flowOpenedSchema = z.strictObject({
@@ -82,21 +102,10 @@ export const newFlowLevelSchema = z.enum(["project", "personal"]);
 export const flowNameSchema = z.string().trim().min(1).max(64);
 
 export const createFlowFileInputSchema = z.object({
-  repoId: z.uuid(),
+  repoId: z.uuid().nullable(),
   level: newFlowLevelSchema,
   name: flowNameSchema,
 });
-
-export const newFlowSchema = z.strictObject({
-  id: z.string(),
-  name: z.string(),
-  path: z.string(),
-  request: z.string().nullable(),
-  taskId: z.string().nullable(),
-  sessionId: z.string().nullable(),
-});
-
-export const newFlowReadSchema = newFlowSchema.nullable();
 
 export const filledInputsSchema = z
   .record(z.string().min(1), z.string().max(PROMPT_MAX_LENGTH))
@@ -115,9 +124,14 @@ export const prepareFlowInputSchema = z.object({
   taskId: z.uuid().nullable().default(null),
 });
 
-export const runAgainTargetSchema = z.object({
+const runAgainTargetSchema = z.object({
   runId: z.string().min(1),
   from: launchFromSchema,
+});
+
+export const runAgainPreviewSchema = z.object({
+  runId: z.string().min(1),
+  from: flowVersionSchema.nullable().default(null),
 });
 
 const itemValueSchema = z.union([
@@ -180,6 +194,9 @@ export const runAgainViewSchema = z.strictObject({
   flowId: z.string(),
   flowName: z.string(),
   number: z.number().int().positive(),
+  from: flowVersionSchema,
+  level: flowLevelSchema,
+  source: flowSourceSchema.nullable(),
   commitBefore: z.string().nullable(),
   commitAfter: z.string().nullable(),
   refused: z.string().nullable(),
@@ -195,20 +212,21 @@ export type FlowFileCreated = z.infer<typeof flowFileCreatedSchema>;
 export type FlowOpened = z.infer<typeof flowOpenedSchema>;
 export type FlowProblemDetail = z.infer<typeof flowProblemDetailSchema>;
 export type FlowSource = z.infer<typeof flowSourceSchema>;
+export type DiscardFlowFilesInput = z.infer<typeof discardFlowFilesInputSchema>;
+export type ListedLocalFile = z.infer<typeof listedLocalFileSchema>;
 export type LaunchFrom = z.infer<typeof launchFromSchema>;
 export type LocalChanges = z.infer<typeof localChangesSchema>;
 export type LocalCopy = z.infer<typeof localCopySchema>;
+export type FlowDeletionRead = z.infer<typeof flowDeletionReadSchema>;
 export type LocalDiscarded = z.infer<typeof localDiscardedSchema>;
 export type LocalFile = z.infer<typeof localFileSchema>;
 export type NewFlowLevel = z.infer<typeof newFlowLevelSchema>;
-export type NewFlowRead = z.infer<typeof newFlowReadSchema>;
-export type NewFlow = z.infer<typeof newFlowSchema>;
 export type PrepareFlowInput = z.infer<typeof prepareFlowInputSchema>;
 export type AbAgain = z.infer<typeof abAgainSchema>;
 export type AbAgainView = z.infer<typeof abAgainViewSchema>;
 export type CheckedVariant = z.infer<typeof checkedVariantSchema>;
 export type RunAgainInput = z.infer<typeof runAgainInputSchema>;
-export type RunAgainTarget = z.infer<typeof runAgainTargetSchema>;
+export type RunAgainPreview = z.infer<typeof runAgainPreviewSchema>;
 export type RunAgainView = z.infer<typeof runAgainViewSchema>;
 export type ProblemPlace = z.infer<typeof problemPlaceSchema>;
 export type SourceLine = z.infer<typeof sourceLineSchema>;

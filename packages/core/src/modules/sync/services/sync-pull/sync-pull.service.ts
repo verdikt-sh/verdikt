@@ -141,9 +141,17 @@ export class SyncPullService {
       ),
     });
     const here = new Set(
-      (await this.tasks.shareable()).map(({ taskId }) => taskId),
+      (await this.tasks.owners())
+        .filter(({ orgId }) => orgId === identity.orgId)
+        .map(({ taskId }) => taskId),
+    );
+    const flowConversations = new Set(
+      (await this.tasks.flowConversationOwners()).map(({ taskId }) => taskId),
     );
     const tasks = rowsOf(mine, "task").filter((row) => {
+      if (typeof row.id === "string" && flowConversations.has(row.id)) {
+        return false;
+      }
       if (typeof row.id === "string" && !here.has(row.id)) {
         this.logger.info("a pulled task is not on this device, it is skipped", {
           taskId: row.id,
@@ -183,6 +191,7 @@ export class SyncPullService {
               (id) => applied.dropped.has(id) || team.outside.has(id),
             ),
           ),
+          flowConversations,
           mine: new Set(taskIds.filter((id) => here.has(id))),
         };
       },

@@ -61,6 +61,8 @@ import {
 import {
   toAddedRepo,
   toAddRepoCommand,
+  toDisconnectRepoCommand,
+  toRepoDone,
   toAgentFileOpened,
   toAgentFiles,
   toListAgentFilesQuery,
@@ -105,9 +107,9 @@ import {
   toArchiveTaskCommand,
   toAwaitArchiveQuery,
   toChangeFlowCommand,
-  toCreateTaskCommand,
+  toFlowConversationTask,
   toNewFlowCommand,
-  toNewFlowTask,
+  toCreateTaskCommand,
   toListArchivedQuery,
   toListTasksQuery,
   toListUncommittedQuery,
@@ -213,12 +215,14 @@ export const hostRouter = os.router({
       ),
     ),
     changeFlow: os.task.changeFlow.handler(async ({ context, input }) =>
-      toCreatedTask(
+      toFlowConversationTask(
         await context.commandBus.execute(toChangeFlowCommand(input)),
       ),
     ),
     newFlow: os.task.newFlow.handler(async ({ context, input }) =>
-      toNewFlowTask(await context.commandBus.execute(toNewFlowCommand(input))),
+      toFlowConversationTask(
+        await context.commandBus.execute(toNewFlowCommand(input)),
+      ),
     ),
     rename: os.task.rename.handler(async ({ context, input }) =>
       toTaskDone(await context.commandBus.execute(toRenameTaskCommand(input))),
@@ -270,6 +274,11 @@ export const hostRouter = os.router({
     ),
     add: os.repo.add.handler(async ({ context }) =>
       toAddedRepo(await context.commandBus.execute(toAddRepoCommand())),
+    ),
+    disconnect: os.repo.disconnect.handler(async ({ context, input }) =>
+      toRepoDone(
+        await context.commandBus.execute(toDisconnectRepoCommand(input)),
+      ),
     ),
     agentFiles: os.repo.agentFiles.handler(async ({ context, input }) =>
       toAgentFiles(

@@ -116,7 +116,7 @@ test("a workflow: step asks about its .js at Start, runs it in a session allowed
       });
       const step = tasksTree(page).getByRole("treeitem", {
         level: 3,
-        name: /deep · workflow ship-deep/u,
+        name: /workflow ship-deep/u,
       });
       await expect(step).toHaveAttribute("aria-expanded", "true");
       await expect(

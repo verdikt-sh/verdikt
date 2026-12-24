@@ -27,6 +27,8 @@ export const PTY_PROCESS_WAIT_MS = 10_000;
 
 export const PTY_PROCESS_SILENCE_MS = 6000;
 
+export const FREEZE_WAIT_MS = 250;
+
 const PTY_WATCH_CLOCK_TOLERANCE_MS = 1000;
 
 export const PTY_PROCESS_GONE = "the pty process is gone";
@@ -34,6 +36,7 @@ export const PTY_PROCESS_GONE = "the pty process is gone";
 export interface ChannelPtyRuntimeOptions {
   waitMs?: number;
   silenceMs?: number;
+  freezeWaitMs?: number;
 }
 
 type PtyAnswer = Extract<PtyProcessToHost, { requestId: string }>;
@@ -48,6 +51,7 @@ interface RunningPty {
   portClosed: () => void;
   statusReported: ((report: PtyStatusReport) => void) | null;
   lastScreen: ((screen: string) => void) | null;
+  frozen: PromiseWithResolvers<void>;
   attachId: string | null;
 }
 
@@ -68,16 +72,19 @@ export class ChannelPtyRuntimeAdapter
   private readonly waiting = new Set<(link: PtyProcessLink) => void>();
   private readonly waitMs: number;
   private readonly silenceMs: number;
+  private readonly freezeWaitMs: number;
 
   public constructor(
     private readonly logger: Pick<LoggerPort, "info" | "warn">,
     {
       waitMs = PTY_PROCESS_WAIT_MS,
       silenceMs = PTY_PROCESS_SILENCE_MS,
+      freezeWaitMs = FREEZE_WAIT_MS,
     }: ChannelPtyRuntimeOptions = {},
   ) {
     this.waitMs = waitMs;
     this.silenceMs = silenceMs;
+    this.freezeWaitMs = freezeWaitMs;
   }
 
   public connect(channel: MessagePortEnd): void {
@@ -131,6 +138,7 @@ export class ChannelPtyRuntimeAdapter
       portClosed: onPortClosed,
       statusReported: onStatusReport ?? null,
       lastScreen: onLastScreen ?? null,
+      frozen: Promise.withResolvers<void>(),
       attachId: null,
     };
     link.running.set(terminalId, running);
@@ -156,6 +164,10 @@ export class ChannelPtyRuntimeAdapter
       return {
         pid,
         exited: exited.promise,
+        beforeStop: () =>
+          onLastScreen === undefined
+            ? Promise.resolve()
+            : this.freeze(link, terminalId),
         resize: (size) => {
           this.send(link, { type: "resize", terminalId, size });
         },
@@ -180,6 +192,20 @@ export class ChannelPtyRuntimeAdapter
       link.running.delete(terminalId);
       throw error;
     }
+  }
+
+  private async freeze(
+    link: PtyProcessLink,
+    terminalId: string,
+  ): Promise<void> {
+    const running = link.running.get(terminalId);
+    if (link.closed || running === undefined) {
+      return;
+    }
+    const timer = setTimeout(running.frozen.resolve, this.freezeWaitMs);
+    this.send(link, { type: "freeze", terminalId });
+    await running.frozen.promise;
+    clearTimeout(timer);
   }
 
   private awaitSpawn(link: PtyProcessLink, requestId: string): Promise<number> {
@@ -229,7 +255,8 @@ export class ChannelPtyRuntimeAdapter
     link.pending.clear();
     const running = [...link.running.values()];
     link.running.clear();
-    for (const { finish } of running) {
+    for (const { finish, frozen } of running) {
+      frozen.resolve();
       finish({ code: null, signal: null, error: PTY_PROCESS_GONE });
     }
     this.logger.warn("the pty process channel closed", {
@@ -296,8 +323,14 @@ export class ChannelPtyRuntimeAdapter
       return;
     }
     if (message.type === "exited") {
-      link.running.get(message.terminalId)?.finish(message.exit);
+      const running = link.running.get(message.terminalId);
+      running?.frozen.resolve();
+      running?.finish(message.exit);
       link.running.delete(message.terminalId);
+      return;
+    }
+    if (message.type === "frozen") {
+      link.running.get(message.terminalId)?.frozen.resolve();
       return;
     }
     if (message.type === "status-report") {

@@ -11,8 +11,13 @@ import { cn } from "~/lib/cn";
 import { formatCount } from "~/lib/number-format";
 
 const SECTIONS = {
-  tasks: { text: "Tasks", name: "Archived tasks", slot: "" },
-  sessions: { text: "Sessions", name: "Archived sessions", slot: "pt-3" },
+  tasks: { text: "Tasks", name: "Archived tasks" },
+  runs: { text: "Flow runs", name: "Archived flow runs" },
+  conversations: {
+    text: "Flow conversations",
+    name: "Archived flow conversations",
+  },
+  sessions: { text: "Sessions", name: "Archived sessions" },
 } as const;
 
 const NOTHING_KEPT: readonly string[] = [];
@@ -23,6 +28,8 @@ function rowKey(row: ListRow): string {
       return `label-${row.section}`;
     case "task":
       return `task-${row.task.id}`;
+    case "conversation":
+      return `conversation-${row.conversation.id}`;
     case "session":
       return `session-${row.session.id}`;
   }
@@ -34,7 +41,10 @@ function renderRow(row: ListRow, restore: RowRestore): React.ReactNode {
   }
   const section = SECTIONS[row.section];
   return (
-    <div role="listitem" className={cn("h-full border-b", section.slot)}>
+    <div
+      role="listitem"
+      className={cn("h-full border-b", !row.first && "pt-3")}
+    >
       <div
         role="heading"
         aria-level={2}

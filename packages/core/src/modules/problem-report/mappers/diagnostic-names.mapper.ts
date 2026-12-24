@@ -1,3 +1,4 @@
+import { FLOW_LOG_MESSAGES } from "@repo/core/modules/problem-report/domain/diagnostics/flow-log-messages.catalog";
 import { LOG_DETAILS } from "@repo/core/modules/problem-report/domain/diagnostics/log-details.catalog";
 import { LOG_MESSAGES } from "@repo/core/modules/problem-report/domain/diagnostics/log-messages.catalog";
 import { SCREENS } from "@repo/core/modules/problem-report/domain/diagnostics/screens.catalog";
@@ -72,7 +73,9 @@ export function serviceOf(text: string): string {
 }
 
 export function messageOf(text: string): string {
-  return LOG_MESSAGES.has(text) ? text : OTHER_MESSAGE;
+  return LOG_MESSAGES.has(text) || FLOW_LOG_MESSAGES.has(text)
+    ? text
+    : OTHER_MESSAGE;
 }
 
 export function detailsOf(

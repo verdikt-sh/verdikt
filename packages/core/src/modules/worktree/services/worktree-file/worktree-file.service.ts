@@ -97,9 +97,13 @@ export class WorktreeFileService {
     });
     return heads.map((head) => ({
       ...head,
-      initialPrompt: head.name === INITIAL_PROMPT_FILE,
+      initialPrompt: this.isInitialPrompt(head.name),
       path: `${this.paths.taskFolder(slug)}/${head.name}`,
     }));
+  }
+
+  public isInitialPrompt(path: string): boolean {
+    return basename(path) === INITIAL_PROMPT_FILE;
   }
 
   public async taskFolderNames({

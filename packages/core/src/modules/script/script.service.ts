@@ -31,6 +31,11 @@ import {
   type LaunchWait,
   LaunchWaitService,
 } from "@repo/core/modules/script/services/launch-wait/launch-wait.service";
+import {
+  LiveScriptService,
+  type LiveScripts,
+  type WatchLiveOptions,
+} from "@repo/core/modules/script/services/live-script/live-script.service";
 import { ScriptRunnerService } from "@repo/core/modules/script/services/script-runner/script-runner.service";
 import {
   ScriptRunningService,
@@ -133,6 +138,7 @@ export class ScriptService implements IEventHandler<
     private readonly launches: LaunchWaitService,
     private readonly teardowns: TeardownWaitService,
     private readonly running: ScriptRunningService,
+    private readonly live: LiveScriptService,
     private readonly steps: StepScriptViewService,
     private readonly tests: StepTestService,
     private readonly shells: ShellPlaceService,
@@ -236,11 +242,34 @@ export class ScriptService implements IEventHandler<
     return this.runner.stop(taskId);
   }
 
+  public async stopped({
+    taskId,
+    script,
+  }: ScriptInput): Promise<ScriptRunResponseDto> {
+    const id = scriptRunIdOf(taskId, script);
+    if (this.watch.status(id) !== null) {
+      await this.runner.stopScript(id);
+    }
+    return this.views.view(taskId, script);
+  }
+
   public teardownEnded(
     taskId: string,
     wait: { signal: AbortSignal },
   ): Promise<TeardownEnd> {
     return this.teardowns.ended(taskId, wait);
+  }
+
+  public async isThere({ taskId, script }: ScriptInput): Promise<boolean> {
+    const place = await this.worktrees.placeOf(taskId);
+    if (place === null || !(await this.worktrees.ownsFolder(taskId))) {
+      return false;
+    }
+    const file = await this.disk.read({
+      worktree: place.path,
+      path: this.interpreters.pathOf(script),
+    });
+    return file.kind !== "absent";
   }
 
   public shellPlace(input: ShellPlaceInput): Promise<ShellPlace> {
@@ -259,6 +288,10 @@ export class ScriptService implements IEventHandler<
     options: WatchRunningOptions,
   ): AsyncGenerator<TaskRunningChanges> {
     return this.running.changes(options);
+  }
+
+  public watchLive(options: WatchLiveOptions): AsyncGenerator<LiveScripts> {
+    return this.live.watchLive(options);
   }
 
   public launchEnded(taskId: string, wait: LaunchWait): Promise<LaunchEnd> {
@@ -378,14 +411,7 @@ export class ScriptService implements IEventHandler<
     }
     try {
       const run = await this.runOf(input);
-      run.fail({
-        failure: "prepare",
-        exitCode: null,
-        signal: null,
-        pathSeen: null,
-        log: null,
-        at: this.clock.now(),
-      });
+      run.fail({ failure: "prepare", at: this.clock.now() });
       await this.save(run);
     } catch (error) {
       this.logger.error("a script that could not be prepared was not kept", {
@@ -400,14 +426,7 @@ export class ScriptService implements IEventHandler<
     if (!this.watch.stopped(run.id)) {
       return false;
     }
-    run.fail({
-      failure: "stopped",
-      exitCode: null,
-      signal: null,
-      pathSeen: null,
-      log: null,
-      at: this.clock.now(),
-    });
+    run.fail({ failure: "stopped", at: this.clock.now() });
     await this.save(run);
     this.watch.end(run.id);
     return true;
@@ -419,18 +438,10 @@ export class ScriptService implements IEventHandler<
   }
 
   private close(run: ScriptRunAggregate, absent: boolean): void {
-    const at = this.clock.now();
     if (absent) {
-      run.miss(at);
+      run.miss(this.clock.now());
     } else {
-      run.fail({
-        failure: "unreadable",
-        exitCode: null,
-        signal: null,
-        pathSeen: null,
-        log: null,
-        at,
-      });
+      run.fail({ failure: "unreadable", at: this.clock.now() });
     }
   }
 
@@ -444,7 +455,7 @@ export class ScriptService implements IEventHandler<
       if (other.script !== script || other.taskId === taskId) {
         continue;
       }
-      const place = await this.worktrees.placeOf(other.taskId);
+      const place = await this.worktrees.repoPlaceOf(other.taskId);
       if (place === null) {
         continue;
       }
@@ -464,14 +475,17 @@ export class ScriptService implements IEventHandler<
 
   private async read({ taskId, script }: ScriptInput): Promise<ScriptPlace> {
     const place = await this.views.placeOf(taskId);
-    const repo = await this.repos.get(place.repoId);
+    const root =
+      place.repoId === null
+        ? place.path
+        : (await this.repos.get(place.repoId)).root;
     const file: ScriptFile = (await this.worktrees.ownsFolder(taskId))
       ? await this.disk.read({
           worktree: place.path,
           path: this.interpreters.pathOf(script),
         })
       : { kind: "absent" };
-    return { place, root: repo.root, file };
+    return { place, root, file };
   }
 
   private async runOf({

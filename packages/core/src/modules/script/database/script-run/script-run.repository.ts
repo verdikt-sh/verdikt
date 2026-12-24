@@ -83,6 +83,19 @@ export class ScriptRunRepository implements ScriptRunRepositoryPort {
     return rows.map((row) => this.#mapper.toDomain(row));
   }
 
+  public async stillRuns(id: AggregateID, at: Date): Promise<void> {
+    await this.db
+      .transaction()
+      .execute(async (trx) =>
+        trx
+          .updateTable("script_run")
+          .set({ updated_at: at })
+          .where("id", "=", id)
+          .where("status", "=", "running")
+          .execute(),
+      );
+  }
+
   public async delete(run: ScriptRunAggregate): Promise<boolean> {
     const result = await this.db
       .transaction()

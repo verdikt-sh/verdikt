@@ -1,45 +1,18 @@
-import type { ActivityFlow, SessionStatus, TaskActivity } from "@repo/sdk";
+import type { ActivityFlow, TaskActivity } from "@repo/sdk";
 import { SquareTerminal, Workflow } from "lucide-react";
 
+import { RunGlyph } from "~/components/run-glyph";
 import { StatusDot, StatusGlyph } from "~/components/status-glyph";
 import { cn } from "~/lib/cn";
-import { formatCount } from "~/lib/format";
-import { statusLook, stepPlace } from "~/lib/run-status";
+import { stepPlace } from "~/lib/run-status";
+import {
+  flowLook,
+  flowStateParts,
+  PERSONAL_FLOW,
+  sessionsShownOf,
+} from "~/lib/task-activity";
 
 type CardActivityProps = { activity: TaskActivity };
-
-const SESSION_COUNTS: readonly {
-  status: Exclude<SessionStatus, "idle">;
-  word: string;
-  count: (activity: TaskActivity) => number;
-}[] = [
-  { status: "failed", word: "failed", count: ({ failed }) => failed },
-  {
-    status: "needs-input",
-    word: "needs input",
-    count: ({ needsInput }) => needsInput,
-  },
-  { status: "unread", word: "unread", count: ({ unread }) => unread },
-  { status: "working", word: "working", count: ({ working }) => working },
-];
-
-function stateOf({ status, step, round }: ActivityFlow): string {
-  if (status === "success") return "done";
-  const look = statusLook(status);
-  const label = look.label.toLocaleLowerCase("en");
-  if (look.stopped) {
-    return step === null ? label : `${step} ${label}`;
-  }
-  const said =
-    status === "waiting"
-      ? "waiting for input"
-      : status === "suspended"
-        ? label
-        : round > 0
-          ? `round ${formatCount(round)}`
-          : null;
-  return [step, said].filter((part) => part !== null).join(" · ");
-}
 
 function StepDots({ flow }: { flow: ActivityFlow }) {
   const current = flow.status === "success" ? null : flow.index;
@@ -54,7 +27,7 @@ function StepDots({ flow }: { flow: ActivityFlow }) {
           <StatusDot
             key={index}
             data-testid="step-dot"
-            tone={statusLook(flow.status).current}
+            tone={flowLook(flow).current}
             className="size-1"
           />
         ) : (
@@ -74,20 +47,37 @@ function StepDots({ flow }: { flow: ActivityFlow }) {
   );
 }
 
+function FlowName({ name, flow }: { name: string; flow: ActivityFlow }) {
+  const { step, said } = flowStateParts(flow);
+  return (
+    <span className="flex min-w-0 items-center gap-1">
+      <span className="mr-0.5 min-w-8 truncate font-mono text-foreground">
+        /{name}
+      </span>
+      {step !== null && (
+        <>
+          <span className="min-w-0 shrink-9999 truncate">{step}</span>{" "}
+        </>
+      )}
+      {said !== null && <span className="shrink-0">{said}</span>}
+    </span>
+  );
+}
+
 function FlowLine({ flow }: { flow: ActivityFlow }) {
+  const look = flowLook(flow);
   return (
     <>
-      <StatusGlyph status={statusLook(flow.status).glyph} />
+      {look.glyph === "paused" ? (
+        <RunGlyph look={look} />
+      ) : (
+        <StatusGlyph status={look.glyph} />
+      )}
       <Workflow aria-hidden="true" className="size-3 shrink-0" />
       {flow.name === null ? (
-        <span className="min-w-0 truncate">A personal flow</span>
+        <span className="min-w-0 truncate">{PERSONAL_FLOW}</span>
       ) : (
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span className="shrink-0 font-mono text-foreground">
-            /{flow.name}
-          </span>
-          <span className="min-w-0 truncate">{stateOf(flow)}</span>
-        </span>
+        <FlowName name={flow.name} flow={flow} />
       )}
       <StepDots flow={flow} />
     </>
@@ -95,17 +85,12 @@ function FlowLine({ flow }: { flow: ActivityFlow }) {
 }
 
 function SessionsLine({ activity }: { activity: TaskActivity }) {
-  const shown = SESSION_COUNTS.find(({ count }) => count(activity) > 0);
-  const sessions = `${formatCount(activity.sessions)} ${activity.sessions === 1 ? "session" : "sessions"}`;
+  const { status, text } = sessionsShownOf(activity);
   return (
     <>
-      <StatusGlyph status={shown?.status ?? "idle"} />
+      <StatusGlyph status={status} />
       <SquareTerminal aria-hidden="true" className="size-3 shrink-0" />
-      <span className="min-w-0 truncate">
-        {shown === undefined
-          ? sessions
-          : `${sessions} · ${formatCount(shown.count(activity))} ${shown.word}`}
-      </span>
+      <span className="min-w-0 truncate">{text}</span>
     </>
   );
 }

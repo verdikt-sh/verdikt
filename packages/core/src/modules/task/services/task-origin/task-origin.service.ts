@@ -67,7 +67,7 @@ export class TaskOriginService {
   }
 
   private async remoteOf(taskId: string): Promise<string | null> {
-    const place = await this.worktrees.placeOf(taskId);
+    const place = await this.worktrees.repoPlaceOf(taskId);
     if (place === null) {
       return null;
     }

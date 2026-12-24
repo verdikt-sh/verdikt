@@ -12,6 +12,7 @@ import { ScriptWorktreeNotReadyException } from "@repo/core/modules/script/domai
 import type { ScriptName } from "@repo/core/modules/script/domain/script-run/script-run.types";
 import { ScriptInterpreterDomainService } from "@repo/core/modules/script/domain/services/script-interpreter/script-interpreter.domain-service";
 import { WorktreeEnvironmentDomainService } from "@repo/core/modules/script/domain/services/worktree-environment/worktree-environment.domain-service";
+import { LiveScriptService } from "@repo/core/modules/script/services/live-script/live-script.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import {
   type LanePlace,
@@ -36,6 +37,7 @@ export class LaneScriptService implements OnModuleInit {
     @Inject(SCRIPT_DISK_PORT) private readonly disk: ScriptDiskPort,
     private readonly interpreters: ScriptInterpreterDomainService,
     private readonly environments: WorktreeEnvironmentDomainService,
+    private readonly live: LiveScriptService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "script" });
@@ -98,10 +100,17 @@ export class LaneScriptService implements OnModuleInit {
       ...command,
       afterExit: "keep",
     });
+    this.live.started({
+      id: lane.laneId,
+      taskId: lane.taskId,
+      script: this.interpreters.pathOf("launch"),
+    });
     if (this.closed.has(lane.laneId)) {
       await this.processes.reap(started.id);
     }
-    const { error } = await started.exited;
+    const { error } = await started.exited.finally(() => {
+      this.live.ended(lane.laneId);
+    });
     if (error !== null) {
       throw new Error(`The launch of the lane did not start: ${error}`);
     }
@@ -109,7 +118,7 @@ export class LaneScriptService implements OnModuleInit {
 
   private async tornDown(lane: LanePlace): Promise<void> {
     this.launches.delete(lane.laneId);
-    const place = await this.worktrees.placeOf(lane.taskId);
+    const place = await this.worktrees.repoPlaceOf(lane.taskId);
     const command =
       place === null
         ? null

@@ -1,20 +1,11 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
+import { titleOf } from "@repo/core/libs/text/title";
 import {
   readVisibility,
   type Visibility,
 } from "@repo/core/libs/visibility/visibility";
 import { TaskNotPersonalException } from "@repo/core/modules/task/domain/task/task.exceptions";
 import type { TaskState } from "@repo/core/modules/task/domain/task/task.types";
-
-const TITLE_LENGTH = 120;
-
-export function taskTitleOf(prompt: string, reserved = 0): string {
-  const firstLine = prompt.split("\n").find((line) => line.trim() !== "");
-  return Array.from((firstLine ?? "").trim())
-    .slice(0, TITLE_LENGTH - reserved)
-    .join("")
-    .trimEnd();
-}
 
 export interface TaskRetitling {
   from: string;
@@ -68,7 +59,7 @@ export class TaskAggregate extends Entity<TaskProps> {
         orgId: input.ownership.orgId,
         owner: input.ownership.owner,
         visibility: "organization",
-        title: taskTitleOf(input.prompt),
+        title: titleOf(input.prompt),
         repoName: input.repoName,
         repoRemote: input.repoRemote,
         branch: null,
@@ -157,7 +148,7 @@ export class TaskAggregate extends Entity<TaskProps> {
   }
 
   public rename(title: string, at: Date): void {
-    const next = taskTitleOf(title);
+    const next = titleOf(title);
     if (next === "" || this.props.title === next) {
       return;
     }
@@ -169,7 +160,7 @@ export class TaskAggregate extends Entity<TaskProps> {
     title: string,
     { from, to }: TaskRetitling,
   ): string | null {
-    const next = taskTitleOf(to);
+    const next = titleOf(to);
     return title !== from || next === "" || next === from ? null : next;
   }
 

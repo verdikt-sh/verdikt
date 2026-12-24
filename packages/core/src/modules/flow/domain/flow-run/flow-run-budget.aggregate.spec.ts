@@ -68,6 +68,8 @@ function playing(): FlowRunAggregate {
     steps: [TRY, PICK],
     launch: null,
     skills: null,
+    brought: [],
+    skillVersions: [],
   };
   const run = FlowRunAggregate.start({
     id: "run-1",
@@ -88,14 +90,6 @@ function playing(): FlowRunAggregate {
   });
   run.saved();
   return run;
-}
-
-function eventsOf(run: FlowRunAggregate) {
-  return run.pendingEvents.map(({ seq, content: { type, payload } }) => ({
-    seq,
-    type,
-    payload,
-  }));
 }
 
 describe("FlowRunAggregate, a variant at its budget", () => {
@@ -127,10 +121,6 @@ describe("FlowRunAggregate, a variant at its budget", () => {
     expect(run.stepAt(1)?.status).toBe("success");
     expect(run.stepAt(1)?.budgetReachedAt).toEqual(REACHED);
     expect(run.variantPhase()).toStrictEqual({ kind: "setting-aside", seq: 1 });
-    expect(eventsOf(run)).toEqual([
-      { seq: 1, type: "budget-reached", payload: { status: "success" } },
-      { seq: 1, type: "step-result", payload: { status: "success" } },
-    ]);
 
     run.variantSetAside({
       seq: 1,
@@ -194,6 +184,5 @@ describe("FlowRunAggregate, a variant at its budget", () => {
 
     expect(gone.kind).toBe("ignored");
     expect(run.stepAt(1)?.budgetReachedAt).toBeNull();
-    expect(eventsOf(run)).toEqual([]);
   });
 });

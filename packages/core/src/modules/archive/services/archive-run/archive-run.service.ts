@@ -137,6 +137,9 @@ export class ArchiveRunService implements BeforeApplicationShutdown {
       if (!(await this.keptEveryDocument(run.taskId))) {
         return { kind: "failed", failure: "documents" };
       }
+      if (!(await this.worktrees.keepUncommitted(run.taskId))) {
+        return { kind: "failed", failure: "uncommitted" };
+      }
       if (this.shutdown.signal.aborted) {
         return { kind: "stopped" };
       }
@@ -193,7 +196,7 @@ export class ArchiveRunService implements BeforeApplicationShutdown {
   }
 
   private async repoRootOf(taskId: string): Promise<string | StepsResult> {
-    const place = await this.worktrees.placeOf(taskId);
+    const place = await this.worktrees.repoPlaceOf(taskId);
     if (place === null) {
       return { kind: "done" };
     }

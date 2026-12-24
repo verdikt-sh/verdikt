@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   outputLabel,
   outputLink,
-  shownOutputsByTask,
+  outputText,
   shownOutputsOf,
   stepOutputsOf,
 } from "~/lib/output-chips";
@@ -16,33 +16,6 @@ function output(partial: Partial<StepOutput> & { key: string }): StepOutput {
     type: partial.type ?? "text",
     refresh: partial.refresh ?? null,
     show: partial.show ?? true,
-  };
-}
-
-function runOf({
-  runId,
-  taskId,
-  key,
-}: {
-  runId: string;
-  taskId: string;
-  key: string;
-}): TaskRun {
-  return {
-    agent: "claude",
-    taskId,
-    runId,
-    flowName: "ship",
-    number: 1,
-    keptFrom: null,
-    numbered: false,
-    status: "success",
-    stop: null,
-    paused: false,
-    stepIndex: 0,
-    stepCount: 1,
-    steps: [],
-    outputs: [{ ...output({ key }), seq: 0, stepId: "a", stepIndex: 0 }],
   };
 }
 
@@ -69,10 +42,47 @@ describe("outputLabel", () => {
     ).toBe("Fixed it");
   });
 
+  it.each([
+    {
+      value: '[{"label":"a"},{"label":"b"},{"label":"c"}]',
+      label: "runs · 3 items",
+    },
+    { value: "[ 1 ]\n", label: "runs · 1 item" },
+    { value: "[]", label: "runs · 0 items" },
+    { value: '{"score":0.9,"why":"clear"}', label: "runs · 2 fields" },
+    { value: "[draft] first", label: "[draft] first" },
+    { value: "42", label: "42" },
+  ])(
+    "names a JSON output by its key and how much it holds: $label",
+    ({ value, label }) => {
+      expect(outputLabel(output({ key: "runs", value }))).toBe(label);
+    },
+  );
+
+  it("keeps the count of a JSON output whose key is long", () => {
+    expect(
+      outputLabel(output({ key: "k".repeat(60), value: "[1,2]" })),
+    ).toMatch(/^k+… · 2 items$/u);
+  });
+
   it("cuts a long text with an ellipsis", () => {
     expect(
       outputLabel(output({ key: "notes", value: "a".repeat(60) })),
     ).toHaveLength(32);
+  });
+});
+
+describe("outputText", () => {
+  it("lays a JSON value out over lines, and leaves any other text as it is", () => {
+    expect(outputText(output({ key: "runs", value: '[{"a":1}]' }))).toBe(
+      '[\n  {\n    "a": 1\n  }\n]',
+    );
+    expect(
+      outputText(output({ key: "notes", value: "[draft] one\ntwo" })),
+    ).toBe("[draft] one\ntwo");
+    expect(
+      outputText(output({ key: "file", type: "file", value: "[id]" })),
+    ).toBe("[id]");
   });
 });
 
@@ -135,25 +145,12 @@ describe("shownOutputsOf", () => {
   });
 });
 
-describe("shownOutputsByTask", () => {
-  it("takes the outputs of each task's last run", () => {
-    const byTask = shownOutputsByTask([
-      runOf({ runId: "old", taskId: "t1", key: "first" }),
-      runOf({ runId: "new", taskId: "t1", key: "second" }),
-      runOf({ runId: "other", taskId: "t2", key: "third" }),
-    ]);
-    expect(byTask.get("t1")?.map((entry) => entry.output.key)).toEqual([
-      "second",
-    ]);
-    expect(byTask.get("t2")?.map((entry) => entry.runId)).toEqual(["other"]);
-  });
-});
-
 describe("stepOutputsOf", () => {
   it("takes every output of the step's last round, hidden ones too", () => {
     const step: StepWithRuns = {
       agent: null,
       id: "open-pr",
+      kind: "skill",
       does: "Opens the pull request",
       next: [],
       status: "success",
@@ -166,6 +163,8 @@ describe("stepOutputsOf", () => {
         stepId: "open-pr",
         round,
         looped: false,
+        earlierSessionIds: [],
+        attempts: [],
         kept: false,
         variants: null,
         keepFailure: null,

@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { isBareCommand } from "@repo/core/libs/text/bare-command";
 import {
   type Document,
   type DocumentHead,
@@ -17,6 +18,10 @@ const ATX_HEADING = /^ {0,3}#{1,6}(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
 const RULE = /^ {0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$/;
 const LINE_MARKS =
   /^[ \t]*(?:>[ \t]?)*[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?/;
+const QUOTE_MARKS = /^[ \t]*(?:>[ \t]?)+/;
+const TABLE_DELIMITER = /^[ \t:|-]+$/;
+const CELL_END = /(?<!\\)\|/;
+const CELL_SEPARATOR = " · ";
 const IMAGE = /!\[([^\]]*)\]\([^)]*\)/g;
 const LINK = /\[([^\]]*)\]\([^)]*\)/g;
 const INLINE_CODE = /`([^`]*)`/g;
@@ -58,6 +63,7 @@ export class DocumentListDomainService {
 
   public of(heads: readonly DocumentHead[]): Document[] {
     return heads
+      .filter((head) => !this.isCommandAlone(head))
       .map((head) => this.toDocument(head))
       .toSorted((one, other) => this.compare(one, other));
   }
@@ -71,6 +77,13 @@ export class DocumentListDomainService {
       title: this.cut(reading.title ?? file.name, TITLE_LENGTH),
       excerpt: this.cut(reading.excerpt, EXCERPT_LENGTH),
     };
+  }
+
+  public isCommandAlone({
+    initialPrompt,
+    head,
+  }: Pick<DocumentHead, "initialPrompt" | "head">): boolean {
+    return initialPrompt && isBareCommand(head);
   }
 
   private readingOfKind(
@@ -108,7 +121,19 @@ export class DocumentListDomainService {
     let title: string | null = null;
     let lines: string[] = [];
     let fenced = false;
-    for (const line of this.withoutFrontMatter(head).split(/\r?\n/)) {
+    let cells: string[] | null = null;
+    const source = this.withoutFrontMatter(head).split(/\r?\n/);
+    for (const [index, line] of source.entries()) {
+      const inTable =
+        cells !== null || this.isTableDelimiter(source[index + 1] ?? "");
+      if (!fenced && inTable && line.includes("|")) {
+        cells = [...(cells ?? []), ...this.cellsOf(line)];
+        continue;
+      }
+      if (cells !== null) {
+        lines.push(cells.join(CELL_SEPARATOR));
+        cells = null;
+      }
       if (FENCE.test(line)) {
         fenced = !fenced;
         continue;
@@ -127,10 +152,29 @@ export class DocumentListDomainService {
       }
       lines.push(text);
     }
+    if (cells !== null) {
+      lines.push(cells.join(CELL_SEPARATOR));
+    }
     if (title === null && initialPrompt) {
       return this.titledByFirstLine(lines);
     }
     return { title, excerpt: this.collapse(lines.join(" ")) };
+  }
+
+  private isTableDelimiter(line: string): boolean {
+    const row = line.replace(QUOTE_MARKS, "");
+    return TABLE_DELIMITER.test(row) && row.includes("|") && row.includes("-");
+  }
+
+  private cellsOf(line: string): string[] {
+    if (this.isTableDelimiter(line)) {
+      return [];
+    }
+    return line
+      .replace(QUOTE_MARKS, "")
+      .split(CELL_END)
+      .map((cell) => this.markdownText(cell).replaceAll(String.raw`\|`, "|"))
+      .filter((cell) => cell !== "");
   }
 
   private titledByFirstLine(lines: readonly string[]): Reading {

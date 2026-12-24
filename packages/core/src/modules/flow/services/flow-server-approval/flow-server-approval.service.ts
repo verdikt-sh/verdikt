@@ -153,7 +153,9 @@ export class FlowServerApprovalService {
       if (blob.mode === "other") {
         return { kind: "other" };
       }
-      return blob.bytes === null ? { kind: "unreadable" } : codeOf(blob.bytes);
+      return blob.mode === "unread" || blob.bytes === null
+        ? { kind: "unreadable" }
+        : codeOf(blob.bytes);
     };
   }
 }

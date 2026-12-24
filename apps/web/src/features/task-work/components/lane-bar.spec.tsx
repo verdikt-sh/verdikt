@@ -21,6 +21,8 @@ function stepRun(seq: number, more: Partial<StepRun>): StepRun {
     workflow: null,
     round: 0,
     looped: false,
+    earlierSessionIds: [],
+    attempts: [],
     kept: false,
     variants: null,
     keepFailure: null,
@@ -48,6 +50,7 @@ function stepsWith(...stepRuns: StepRun[]): StepsOfRun {
       {
         id: "parts",
         agent: null,
+        kind: "script",
         does: "scripts/dev.sh",
         next: [],
         status: "running",

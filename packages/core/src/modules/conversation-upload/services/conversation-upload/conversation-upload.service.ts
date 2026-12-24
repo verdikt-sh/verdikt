@@ -20,24 +20,18 @@ import {
   type ConversationLimits,
   type FollowStep,
 } from "@repo/core/modules/conversation-upload/domain/services/conversation-follow/conversation-follow.domain-service";
+import { ChunkDeliveryService } from "@repo/core/modules/conversation-upload/services/chunk-delivery/chunk-delivery.service";
 import { MaskedChunkService } from "@repo/core/modules/conversation-upload/services/masked-chunk/masked-chunk.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-import type { SentConversationChunk } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
-import {
-  ServerAppTooOldException,
-  ServerSessionEndedException,
-  ServerTooManyAttemptsException,
-  ServerTooOldException,
-  ServerUnreachableException,
-} from "@repo/core/modules/server/domain/server/server.exceptions";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import { ConversationKeptEvent } from "@repo/core/modules/session/domain/session/conversation-kept.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { OrganisationLeftEvent } from "@repo/core/modules/sync/domain/sync-organisation/organisation-left.event";
 import { TaskMovedToOrganisationEvent } from "@repo/core/modules/task/domain/task/task-moved-to-organisation.event";
+import { TaskReturnedToPersonalEvent } from "@repo/core/modules/task/domain/task/task-returned-to-personal.event";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import {
   CONVERSATION_CHUNK_LARGEST_BYTES,
@@ -54,20 +48,13 @@ const LIMITS: ConversationLimits = {
   chunkLargestBytes: CONVERSATION_CHUNK_LARGEST_BYTES,
 };
 
-const SERVER_WIDE = [
-  ServerUnreachableException,
-  ServerSessionEndedException,
-  ServerTooManyAttemptsException,
-  ServerAppTooOldException,
-  ServerTooOldException,
-];
-
 type UploadEvent =
   | ConversationKeptEvent
   | ServerStateChangedEvent
   | ServerCheckedEvent
   | OrganisationLeftEvent
-  | TaskMovedToOrganisationEvent;
+  | TaskMovedToOrganisationEvent
+  | TaskReturnedToPersonalEvent;
 
 type Kept = Pick<
   ConversationKeptEvent,
@@ -90,6 +77,7 @@ function keyOf({ orgId, owner }: ConversationUploadOwner): string {
   ServerCheckedEvent,
   OrganisationLeftEvent,
   TaskMovedToOrganisationEvent,
+  TaskReturnedToPersonalEvent,
 )
 @Injectable()
 export class ConversationUploadService implements IEventHandler<UploadEvent> {
@@ -100,6 +88,7 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
   private readonly due = new Map<string, string>();
   private readonly reconciled = new Set<string>();
   private readonly left = new Set<string>();
+  private readonly returned = new Map<string, string>();
   private swept = false;
   private readonly storeFull = new Set<string>();
   private closed = false;
@@ -117,6 +106,7 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
     private readonly sessions: SessionService,
     private readonly clock: ClockService,
     private readonly masked: MaskedChunkService,
+    private readonly delivery: ChunkDeliveryService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "conversation-upload" });
@@ -137,6 +127,9 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
     }
     if (event instanceof TaskMovedToOrganisationEvent) {
       this.moved.add(event.taskId);
+    }
+    if (event instanceof TaskReturnedToPersonalEvent) {
+      this.returned.set(event.taskId, event.orgId);
     }
     return this.nextRound();
   }
@@ -199,6 +192,7 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
 
   private async drain(): Promise<void> {
     await this.forgetLeft();
+    await this.forgetReturned();
     await this.followMoved();
     await this.keepAll();
     for (const { orgId } of await this.server.connections()) {
@@ -253,6 +247,13 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
         }
       }
       this.left.delete(orgId);
+    }
+  }
+
+  private async forgetReturned(): Promise<void> {
+    for (const [taskId, orgId] of this.returned) {
+      await this.uploads.deleteOfTask({ taskId, orgId });
+      this.returned.delete(taskId);
     }
   }
 
@@ -409,7 +410,14 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
     if (chunk === "changed" || chunk === "undated") {
       return "changed";
     }
-    const answer = await this.answerTo(upload, { start, raw: chunk.raw });
+    const answer = await this.delivery.deliver(upload, {
+      start,
+      raw: chunk.raw,
+    });
+    if (answer === "task-elsewhere") {
+      await this.uploads.delete(upload);
+      return "settled";
+    }
     if (answer === "stored") {
       const hash = this.chunks.hashOf(chunk.tail);
       await this.change(upload, (at) =>
@@ -417,8 +425,11 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
       );
       return "again";
     }
-    if (answer === null || answer === "conflict") {
-      return answer ?? "stop";
+    if (answer === "server-away") {
+      return "stop";
+    }
+    if (answer === "conflict") {
+      return answer;
     }
     if (answer === "store-full") {
       this.storeFull.add(upload.orgId);
@@ -432,36 +443,6 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
       answer === "too-large" ? upload.tooLarge(at) : upload.refuse(answer, at),
     );
     return "settled";
-  }
-
-  private async answerTo(
-    upload: ConversationUploadAggregate,
-    { start, raw }: { start: number; raw: Uint8Array },
-  ): Promise<SentConversationChunk | null> {
-    const packed = await this.chunks.pack(raw);
-    try {
-      return await this.server.putConversationChunk({
-        orgId: upload.orgId,
-        chunk: {
-          copyId: upload.copyId,
-          conversationId: upload.conversationId,
-          sessionId: upload.sessionId,
-          taskId: upload.taskId,
-          seq: upload.nextSeq,
-          start,
-          ...packed,
-        },
-      });
-    } catch (error) {
-      if (!SERVER_WIDE.some((exception) => error instanceof exception)) {
-        throw error;
-      }
-      this.logger.info("a conversation upload waits for the server", {
-        conversationId: upload.conversationId,
-        err: error,
-      });
-      return null;
-    }
   }
 
   private async change(
@@ -484,7 +465,7 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
   private async ownerOf(
     taskId: string,
   ): Promise<ConversationUploadOwner | null> {
-    const task = await this.tasks.ownerOf(taskId);
+    const task = await this.tasks.sharedOwnerOf(taskId);
     return task === null ? null : this.memberOf(task.orgId);
   }
 

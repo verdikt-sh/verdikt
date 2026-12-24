@@ -2,6 +2,7 @@ import type {
   AnswerStepInput,
   CreateFlowFileInput,
   EnterOutputInput,
+  DiscardFlowFilesInput,
   FlowIdInput,
   LeaveLaneOutInput,
   NextStepInput,
@@ -11,17 +12,22 @@ import type {
   RunAgainInput,
   RunInput,
   RunStepInput,
+  SkipStepInput,
   SignInServerAgainInput,
   SignInServerInput,
   TrustFlowInput,
   TrustRunAgainInput,
   TrustStepInput,
-  TrustSuggestInput,
+  TrustStepTestInput,
 } from "@repo/sdk";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { orpc } from "~/lib/host";
-import { flowRunQuery, taskListQuery } from "~/lib/host-queries";
+import {
+  flowRunQuery,
+  taskListQuery,
+  invalidateArchived,
+} from "~/lib/host-queries";
 
 export function useNextStep() {
   const queryClient = useQueryClient();
@@ -69,9 +75,27 @@ export function useFlowSignInSettled() {
 }
 
 export function useTrustFlowScripts() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationKey: orpc.flow.trust.mutationKey(),
     mutationFn: (input: TrustFlowInput) => orpc.flow.trust.call(input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: orpc.flow.suggest.key() });
+    },
+  });
+}
+
+export function useTrustStepTest() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: orpc.flow.trustStepTest.mutationKey(),
+    mutationFn: (input: TrustStepTestInput) =>
+      orpc.flow.trustStepTest.call(input),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: orpc.flow.prepareStepTest.key(),
+      });
+    },
   });
 }
 
@@ -119,20 +143,6 @@ export function useSignInSettledAgain() {
   });
 }
 
-export function useTrustSuggest() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationKey: orpc.flow.trustSuggest.mutationKey(),
-    mutationFn: (input: TrustSuggestInput) =>
-      orpc.flow.trustSuggest.call(input),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: orpc.flow.suggest.key(),
-      });
-    },
-  });
-}
-
 export function useEnterOutput() {
   return useMutation({
     mutationKey: orpc.flow.enterOutput.mutationKey(),
@@ -174,7 +184,22 @@ export function useSkipStep() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: orpc.flow.skipStep.mutationKey(),
-    mutationFn: (input: RunStepInput) => orpc.flow.skipStep.call(input),
+    mutationFn: (input: SkipStepInput) => orpc.flow.skipStep.call(input),
+    onSuccess: async ({ target }) => {
+      if (target?.kind === "session") {
+        await queryClient.invalidateQueries({
+          queryKey: taskListQuery().queryKey,
+        });
+      }
+    },
+  });
+}
+
+export function useContinueStep() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: orpc.flow.continueStep.mutationKey(),
+    mutationFn: (input: RunStepInput) => orpc.flow.continueStep.call(input),
     onSuccess: async ({ target }) => {
       if (target?.kind === "session") {
         await queryClient.invalidateQueries({
@@ -304,7 +329,8 @@ export function useDiscardLocal() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: orpc.flow.discardLocal.mutationKey(),
-    mutationFn: (input: FlowIdInput) => orpc.flow.discardLocal.call(input),
+    mutationFn: (input: DiscardFlowFilesInput) =>
+      orpc.flow.discardLocal.call(input),
     onSettled: async () => {
       await queryClient.invalidateQueries({ queryKey: orpc.flow.key() });
     },
@@ -323,13 +349,17 @@ export function useCreateFlowFile() {
   });
 }
 
-export function useDiscardNewFlow() {
+export function useDeleteFlow() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationKey: orpc.flow.discardNew.mutationKey(),
-    mutationFn: (input: FlowIdInput) => orpc.flow.discardNew.call(input),
+    mutationKey: orpc.flow.delete.mutationKey(),
+    mutationFn: (input: DiscardFlowFilesInput) => orpc.flow.delete.call(input),
     onSettled: async () => {
-      await queryClient.invalidateQueries({ queryKey: orpc.flow.key() });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: orpc.flow.key() }),
+        queryClient.invalidateQueries({ queryKey: taskListQuery().queryKey }),
+        invalidateArchived(queryClient),
+      ]);
     },
   });
 }

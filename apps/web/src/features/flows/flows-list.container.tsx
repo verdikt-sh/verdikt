@@ -1,19 +1,24 @@
 import { Link } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
+import { FolderPlus, Plus } from "lucide-react";
 
 import { useFlowGroups } from "~/api/flow.queries";
 import { useOrganisationPluginRefresh } from "~/api/organisation-plugin.mutations";
+import { useRepos } from "~/api/repo.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { HeaderTitle } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
-import { buttonVariants } from "~/components/ui/button";
+import { Button, buttonVariants } from "~/components/ui/button";
+import { Stage } from "~/components/ui/stage";
 import { FlowGroup } from "~/features/flows/components/flow-group";
+import { NoRepository } from "~/features/flows/components/no-repository";
+import { useConnectRepo } from "~/hooks/use-connect-repo";
 import { MESSAGES } from "~/lib/messages";
 import { formatCount } from "~/lib/number-format";
 
 function FlowGroups() {
   const { groups, failed } = useFlowGroups();
+  const repos = useRepos().data?.repos ?? [];
   if (groups === null) {
     return failed ? (
       <div className="px-4 py-3">
@@ -25,9 +30,9 @@ function FlowGroups() {
   }
   if (groups.length === 0) {
     return (
-      <p className="px-4 py-3 text-note-muted">
-        {MESSAGES["FLOWS.EMPTY"].text}
-      </p>
+      <Stage>
+        <NoRepository />
+      </Stage>
     );
   }
   return (
@@ -36,6 +41,7 @@ function FlowGroups() {
         <FlowGroup
           key={`${group.kind}:${group.repoPath ?? ""}`}
           group={group}
+          repoId={repos.find(({ root }) => root === group.repoPath)?.id ?? null}
         />
       ))}
     </div>
@@ -55,6 +61,7 @@ function FlowCount() {
 
 export function FlowsListContainer() {
   useOrganisationPluginRefresh();
+  const connect = useConnectRepo();
   return (
     <main
       aria-label="Flows"
@@ -65,6 +72,10 @@ export function FlowsListContainer() {
         <FlowCount />
       </HeaderPortal>
       <HeaderPortal slot="actions">
+        <Button variant="ghost" size="sm" onClick={connect}>
+          <FolderPlus aria-hidden="true" data-icon="inline-start" />
+          Add repository
+        </Button>
         <Link
           to="/flows/new"
           className={buttonVariants({ variant: "outline", size: "sm" })}

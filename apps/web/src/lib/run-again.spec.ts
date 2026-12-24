@@ -11,6 +11,7 @@ import {
   cellOf,
   checkedVariantsOf,
   launchLabelOf,
+  keptRowsOf,
   listedRowsOf,
   listValueOf,
   newVariantOf,
@@ -45,6 +46,9 @@ function view(rows: RunAgainView["rows"]): RunAgainView {
     flowId: "project:/code:ship",
     flowName: "ship",
     number: 2,
+    from: "base",
+    level: "project",
+    source: null,
     commitBefore: "a1b2c3d",
     commitAfter: "a1b2c3d",
     refused: null,
@@ -211,5 +215,29 @@ describe("run another A/B", () => {
     expect(abSummaryOf({ ...base, sameCommit: true, sameGoal: false })).toMatch(
       /Another goal than run 1/,
     );
+  });
+});
+
+describe("keptRowsOf", () => {
+  const items = [
+    { value: "careful", label: "careful", budget: null },
+    { value: "fast", label: "fast", budget: null },
+  ];
+
+  it("checks every item of the file while nothing was kept", () => {
+    expect(keptRowsOf(items, "")).toEqual(listedRowsOf(items));
+  });
+
+  it("comes back with the items checked and the ones typed", () => {
+    expect(
+      keptRowsOf(items, '["fast","deep"]').map(({ label, checked }) => [
+        label,
+        checked,
+      ]),
+    ).toEqual([
+      ["careful", false],
+      ["fast", true],
+      ["deep", true],
+    ]);
   });
 });

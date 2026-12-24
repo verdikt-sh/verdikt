@@ -81,7 +81,9 @@ export function toFlowRunSkillStep(
 ): FlowRunSkillStep {
   return {
     kind: "skill",
+    id: step.id,
     skill: step.skill,
+    version: step.version === null ? null : { ...step.version },
     args: step.args,
     prompt: step.prompt,
     transition: step.transition,
@@ -215,6 +217,7 @@ export function toChoiceSuspension(
       score: variant.score,
       why: [...variant.why],
       dir: variant.dir,
+      ruledOut: variant.ruledOut,
     })),
     suggested: suspension.suggested,
     reasons: [...suspension.reasons],

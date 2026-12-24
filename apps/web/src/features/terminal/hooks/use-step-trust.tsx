@@ -2,11 +2,9 @@ import type { StartCheck } from "@repo/sdk";
 import { type ReactNode, useState } from "react";
 
 import { usePrepareStep, useTrustStep } from "~/api/flow.mutations";
-import {
-  FlowScriptsTrustDialog,
-  startsWithQuestion,
-} from "~/components/flow-scripts-trust-dialog";
+import { FlowScriptsTrustDialog } from "~/components/flow-scripts-trust-dialog";
 import { notifyFailure } from "~/lib/notify";
+import { startsWithQuestion } from "~/lib/start-check";
 
 export type StepTrust = {
   reviewing: boolean;
@@ -36,7 +34,9 @@ export function useStepTrust(
   };
 
   const trusted = async ({ questions }: StartCheck): Promise<void> => {
-    await trust.mutateAsync({ sessionId, questions });
+    if (questions.length > 0) {
+      await trust.mutateAsync({ sessionId, questions });
+    }
     onTrusted();
   };
 
@@ -58,7 +58,6 @@ export function useStepTrust(
             trusted(check).catch(notStarted);
           }}
           onCancel={closed}
-          onAddSecret={closed}
           signingIn={null}
           onSignIn={closed}
         />

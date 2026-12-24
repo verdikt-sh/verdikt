@@ -1,6 +1,7 @@
 import { dirname, resolve } from "node:path";
 
 import { GitAddFailureClient } from "@repo/core/modules/git/adapters/git/git-add-failure.client";
+import { GitBaseClient } from "@repo/core/modules/git/adapters/git/git-base.client";
 import { GitCommitClient } from "@repo/core/modules/git/adapters/git/git-commit.client";
 import { GitDetachedWorktreeClient } from "@repo/core/modules/git/adapters/git/git-detached-worktree.client";
 import {
@@ -12,17 +13,14 @@ import {
   lines,
   succeeded,
   text,
-  unreadError,
 } from "@repo/core/modules/git/adapters/git/git-output.mapper";
 import {
-  branchRefsOf,
   originUrlOf,
   remoteUrlsOf,
 } from "@repo/core/modules/git/adapters/git/git-remotes.mapper";
 import { GitTreeClient } from "@repo/core/modules/git/adapters/git/git-tree.client";
 import { GitUncommittedClient } from "@repo/core/modules/git/adapters/git/git-uncommitted.client";
 import {
-  branchPlaceOf,
   entriesOf,
   removalOf,
 } from "@repo/core/modules/git/adapters/git/git-worktree.mapper";
@@ -33,6 +31,7 @@ import type {
   GitBetweenInput,
   GitCommitTreeInput,
   GitChange,
+  GitChangedFilesInput,
   GitMerge,
   GitMergeInput,
   GitRefPrefixInput,
@@ -40,6 +39,7 @@ import type {
   GitRevisionInput,
   GitSetRefInput,
   GitSnapshotInput,
+  GitTakePathsInput,
   GitBranchInput,
   GitBaseRef,
   GitBranchPlace,
@@ -51,6 +51,7 @@ import type {
   GitRepository,
   GitRepositoryInput,
   GitTreeBlob,
+  GitPathsInput,
   GitTreeFile,
   GitTreeFileInput,
   GitRestoreInput,
@@ -91,6 +92,7 @@ export class CliGitAdapter implements GitPort {
 
   private readonly changes: GitUncommittedClient;
 
+  private readonly bases: GitBaseClient;
   private readonly trees: GitTreeClient;
 
   private readonly executable: GitExecutableClient;
@@ -129,6 +131,9 @@ export class CliGitAdapter implements GitPort {
       filters: (invocation, timeoutMs) =>
         this.executable.filters(invocation, timeoutMs),
       read: (invocation, read) => this.executable.internal(invocation, read),
+    });
+    this.bases = new GitBaseClient({
+      read: (invocation) => this.executable.internal(invocation),
     });
     this.trees = new GitTreeClient({
       read: (invocation, read) =>
@@ -211,21 +216,11 @@ export class CliGitAdapter implements GitPort {
     return originUrlOf(await this.executable.internal({ git, args, cwd }));
   }
 
-  public async defaultBase({
-    git,
-    root,
-  }: GitRepositoryInput): Promise<string | null> {
-    for (const ref of ["refs/remotes/origin/HEAD", "HEAD"]) {
-      const ran = await this.executable.internal({
-        git,
-        args: ["symbolic-ref", "--quiet", "--short", ref],
-        cwd: root,
-      });
-      if (succeeded(ran)) {
-        return text(ran.output);
-      }
-    }
-    return (await this.resolves({ git, root }, "HEAD")) ? "HEAD" : null;
+  public async defaultBase(input: GitRepositoryInput): Promise<string | null> {
+    return (
+      (await this.bases.defaultBase(input)) ??
+      ((await this.resolves(input, "HEAD")) ? "HEAD" : null)
+    );
   }
 
   public async branches({ git, root }: GitRepositoryInput): Promise<string[]> {
@@ -362,48 +357,16 @@ export class CliGitAdapter implements GitPort {
     return this.changes.list(input);
   }
 
-  public async branchPlace({
-    git,
-    root,
-    branch,
-  }: GitBranchInput): Promise<GitBranchPlace | null> {
-    const listed = await this.executable.internal({
-      git,
-      args: ["remote"],
-      cwd: root,
-    });
-    const remotes = succeeded(listed) ? lines(listed) : null;
-    const refs = branchRefsOf(branch, remotes ?? []);
-    const ran = await this.executable.internal({
-      git,
-      args: ["for-each-ref", "--format=%(refname)", ...refs],
-      cwd: root,
-    });
-    if (remotes === null || !succeeded(ran)) {
-      throw unreadError("git could not read where the branch is", ran);
-    }
-    return branchPlaceOf({ branch, remotes, found: lines(ran) });
+  public branchPlace(input: GitBranchInput): Promise<GitBranchPlace | null> {
+    return this.bases.branchPlace(input);
   }
 
-  public async head({ git, root }: GitRepositoryInput): Promise<string | null> {
-    const ran = await this.executable.internal({
-      git,
-      args: ["rev-parse", "--verify", "--quiet", "HEAD"],
-      cwd: root,
-    });
-    return succeeded(ran) ? text(ran.output) : null;
+  public head(input: GitRepositoryInput): Promise<string | null> {
+    return this.bases.head(input);
   }
 
-  public async currentBranch({
-    git,
-    root,
-  }: GitRepositoryInput): Promise<string | null> {
-    const ran = await this.executable.internal({
-      git,
-      args: ["symbolic-ref", "--short", "--quiet", "HEAD"],
-      cwd: root,
-    });
-    return succeeded(ran) ? text(ran.output) : null;
+  public currentBranch(input: GitRepositoryInput): Promise<string | null> {
+    return this.bases.currentBranch(input);
   }
 
   public restoreFiles(input: GitRestoreInput): Promise<boolean> {
@@ -411,11 +374,47 @@ export class CliGitAdapter implements GitPort {
   }
 
   public baseRef(input: GitRepositoryInput): Promise<GitBaseRef | null> {
-    return this.trees.baseRef(input);
+    return this.bases.baseRef(input);
+  }
+
+  public mergeBase(input: GitBetweenInput): Promise<string | null> {
+    return this.bases.mergeBase(input);
+  }
+
+  public remoteRefsFolder(input: GitRepositoryInput): Promise<string | null> {
+    return this.bases.remoteRefsFolder(input);
   }
 
   public treeFiles(input: GitTreeFilesInput): Promise<GitTreeFile[] | null> {
     return this.trees.files(input);
+  }
+
+  public ignoredPaths(input: GitPathsInput): Promise<Set<string> | null> {
+    return this.trees.ignored(input);
+  }
+
+  public heldFiles(input: GitPathsInput): Promise<Set<string> | null> {
+    return this.trees.held(input);
+  }
+
+  public setAsideFiles(input: GitPathsInput): Promise<Set<string> | null> {
+    return this.trees.setAside(input);
+  }
+
+  public recasedFiles(
+    input: GitChangedFilesInput,
+  ): Promise<Set<string> | null> {
+    return this.trees.recased(input);
+  }
+
+  public async changedFiles(
+    input: GitChangedFilesInput,
+  ): Promise<Set<string> | null> {
+    const [changed, setAside] = await Promise.all([
+      this.commits.changedFiles(input),
+      this.trees.setAside(input),
+    ]);
+    return changed && setAside && new Set([...changed, ...setAside]);
   }
 
   public treeFile(input: GitTreeFileInput): Promise<GitTreeBlob | null> {
@@ -462,6 +461,10 @@ export class CliGitAdapter implements GitPort {
 
   public mergeTrees(input: GitMergeInput): Promise<GitMerge> {
     return this.commits.mergeTrees(input);
+  }
+
+  public takePaths(input: GitTakePathsInput): Promise<string | null> {
+    return this.commits.takePaths(input);
   }
 
   public writeTree(input: GitBetweenInput): Promise<boolean> {

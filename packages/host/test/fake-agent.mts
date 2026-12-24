@@ -72,6 +72,17 @@ const BRACKETED_PASTE_ON = "\u001B[?2004h";
 const MOUSE_COMMAND = "mouse-reports";
 const MOUSE_CLICKS_ON = "\u001B[?1000h\u001B[?1006h";
 const MOUSE_REPORTS_ON = `\u001B[?1049h${MOUSE_CLICKS_ON}`;
+const FULL_SCREEN_ON =
+  "\u001B[?1049h\u001B[2J\u001B[H\u001B[?1004h\u001B[?2004h\u001B[?1000h\u001B[?1006h";
+const FULL_SCREEN_OFF =
+  "\u001B[?1006l\u001B[?1000l\u001B[?25h\u001B[?1004l\u001B[?1049l\u001B[?2004l";
+const FULL_SCREEN_ANSWER = "the answer of the fake claude";
+const EXIT_LINES_AFTER_MS = 250;
+const END_HOOK_AFTER_MS = 600;
+const END_AFTER_HOOK_MS = 250;
+const END_POLL_MS = 20;
+const HANGUP_EXIT_CODE = 129;
+const TERMINATED_EXIT_CODE = 143;
 const LINE_DIGITS = 6;
 const YES_LINES_PER_WRITE = 4096;
 const STOPPED_MARKER = "stopped-by-ctrl-c";
@@ -776,6 +787,60 @@ function typedLine(line: string): void {
   }
 }
 
+function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+async function endFullScreen(code: number): Promise<void> {
+  process.stdout.write(FULL_SCREEN_OFF);
+  await pause(EXIT_LINES_AFTER_MS);
+  setRaw(false);
+  process.stdout.write(
+    `\r\nResume this session with:\r\nclaude --resume ${conversationId() ?? ""}\r\n`,
+  );
+  await pause(END_HOOK_AFTER_MS);
+  const url = hookHandler("SessionEnd")?.url ?? "";
+  if ((await postHook("SessionEnd", { reason: "other" })) === "failed") {
+    process.stdout.write(
+      `SessionEnd hook [${url}] failed: connect ECONNREFUSED\r\n`,
+    );
+  }
+  await pause(END_AFTER_HOOK_MS);
+  while (!existsSync(process.env.FAKE_AGENT_ENDS_ONCE ?? self)) {
+    await pause(END_POLL_MS);
+  }
+  exitWith(code);
+}
+
+function runFullScreen(): void {
+  let ending = false;
+  const end = (code: number): void => {
+    if (!ending) {
+      ending = true;
+      void endFullScreen(code);
+    }
+  };
+  process.on("SIGHUP", () => {
+    end(HANGUP_EXIT_CODE);
+  });
+  process.on("SIGTERM", () => {
+    end(TERMINATED_EXIT_CODE);
+  });
+  setRaw(true);
+  process.stdout.write(
+    `${FULL_SCREEN_ON}fake claude fullscreen\r\n${FULL_SCREEN_ANSWER}\r\n`,
+  );
+  let typed = "";
+  process.stdin.on("data", (chunk: Buffer) => {
+    typed += chunk.toString("latin1");
+    if (typed.endsWith("/exit\r")) {
+      end(0);
+    }
+  });
+}
+
 function runInPty(): void {
   reportArgv();
   report("pty");
@@ -797,6 +862,10 @@ function runInPty(): void {
       Number(process.env.FAKE_AGENT_FLOOD_BYTES),
       Number(process.env.FAKE_AGENT_TAIL_BYTES),
     );
+    return;
+  }
+  if (mode === "fullscreen") {
+    runFullScreen();
     return;
   }
   process.stdout.write(`fake claude ${mode}\r\n`);

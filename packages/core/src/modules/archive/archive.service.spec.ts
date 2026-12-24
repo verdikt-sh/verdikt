@@ -5,11 +5,13 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { EventBus, ofType } from "@nestjs/cqrs";
 import { ArchiveTaskCommand } from "@repo/core/modules/archive/commands/archive-task/archive-task.command";
+import { RestoreTaskCommand } from "@repo/core/modules/archive/commands/restore-task/restore-task.command";
 import {
   ArchiveRunAggregate,
   type ArchiveStep,
 } from "@repo/core/modules/archive/domain/archive-run/archive-run.aggregate";
 import { AwaitArchiveQuery } from "@repo/core/modules/archive/queries/await-archive/await-archive.query";
+import { AwaitRestoreQuery } from "@repo/core/modules/archive/queries/await-restore/await-restore.query";
 import { ArchiveRunService } from "@repo/core/modules/archive/services/archive-run/archive-run.service";
 import { FlowRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-ended.event";
 import { FlowStepFailedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-failed.event";
@@ -32,6 +34,7 @@ import {
   bootFlowArchives,
 } from "@repo/core/test-utils/archive-run-testing";
 import {
+  archivedTasks,
   createFlowTask,
   type FlowBed,
 } from "@repo/core/test-utils/flow-testing";
@@ -157,7 +160,7 @@ describe("ArchiveService", () => {
   it("cancels the unfinished flow run of the task it archives, before its sessions turn off", async () => {
     await boot();
     await readyTask();
-    await seedFlowRun(bed.module, { runId: RUN_ID, taskId: TASK });
+    await seedFlowRun(bed.module, { runId: RUN_ID, taskId: TASK, steps: 0 });
     const flows = bed.module.get(FlowService);
     const turnedOff = vi.spyOn(bed.module.get(TaskService), "archive");
     const stopped = vi.spyOn(flows, "stopRunsOf");
@@ -1199,5 +1202,46 @@ describe("ArchiveService, on a task whose flow runs", () => {
     const [run] = await flows.taskRuns([TASK]);
     expect(run?.status).toBe("canceled");
     expect(run?.steps.map(({ status }) => status)).toEqual(["canceled"]);
+  });
+
+  it("archives and restores a task whose flow runs in the checkout, and leaves its folder as it is", async () => {
+    bed = await bootFlowArchives();
+    bed.skillDisk.put(`${ROOT}/.claude/skills`, [
+      { folder: "implement", text: "" },
+    ]);
+    bed.flowDisk.put(`${ROOT}/.verdikt/flows`, [
+      { name: "tidy", text: "task: false\nsteps:\n  - skill: implement\n" },
+    ]);
+    const removed = vi.spyOn(bed.git, "removeWorktree");
+    const made = vi.spyOn(bed.git, "addWorktree");
+    const copied = vi.spyOn(bed.git, "snapshot");
+    const written = vi.spyOn(bed.git, "writeTree");
+    await createFlowTask(bed, {
+      inputs: null,
+      from: "base",
+      orgId: null,
+      id: TASK,
+      prompt: "/tidy the readme",
+      session: firstSessionOf(TASK),
+    });
+
+    await bed.commands.execute(new ArchiveTaskCommand({ taskId: TASK }));
+
+    await expect(
+      bed.queries.execute(new AwaitArchiveQuery({ taskId: TASK })),
+    ).resolves.toEqual({ outcome: "done" });
+    await expect(archivedTasks(bed)).resolves.toMatchObject([
+      { id: TASK, onCheckout: true },
+    ]);
+
+    await bed.commands.execute(new RestoreTaskCommand({ taskId: TASK }));
+
+    await expect(
+      bed.queries.execute(new AwaitRestoreQuery({ taskId: TASK })),
+    ).resolves.toMatchObject({ outcome: "done", path: ROOT });
+    expect(removed).not.toHaveBeenCalled();
+    expect(made).not.toHaveBeenCalled();
+    expect(copied).not.toHaveBeenCalled();
+    expect(written).not.toHaveBeenCalled();
   });
 });

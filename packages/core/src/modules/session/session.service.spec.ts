@@ -1,3 +1,5 @@
+import { setTimeout as delay } from "node:timers/promises";
+
 import { ofType } from "@nestjs/cqrs";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { ProcessService } from "@repo/core/modules/process/process.service";
@@ -6,6 +8,8 @@ import { CONVERSATION_STORE_PORT } from "@repo/core/modules/session/adapters/con
 import { InMemoryConversationStoreAdapter } from "@repo/core/modules/session/adapters/conversation-store/in-memory-conversation-store.adapter";
 import { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
 import { HOOK_RECEIVER_PORT } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
+import type { InMemoryTranscriptAdapter } from "@repo/core/modules/session/adapters/transcript/in-memory-transcript.adapter";
+import { TRANSCRIPT_PORT } from "@repo/core/modules/session/adapters/transcript/transcript.port";
 import {
   SESSION_REPOSITORY,
   type SessionRepositoryPort,
@@ -41,6 +45,7 @@ import {
   NO_CLAUDE,
   type TaskCreationBed,
 } from "@repo/core/test-utils/task-creation-testing";
+import { firstValueFrom } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK = "0190a3c2-7b1e-7c00-8000-000000000001";
@@ -370,6 +375,7 @@ describe("SessionService", () => {
     it("starts a session made for a step on the step's prompt and choices, titles it by that prompt, then forgets the prompt once started", async () => {
       await sessions.create(newSession({ prompt: "add a button" }), {
         seq: 0,
+        title: null,
         prompt: "/research add a button",
         agent: "claude",
         model: "haiku",
@@ -389,6 +395,22 @@ describe("SessionService", () => {
       expect((await firstListed())?.title).toBe("/research add a button");
     });
 
+    it("titles a session made for a step by the title the step gives, when its prompt is written for the agent", async () => {
+      await sessions.create(newSession({ prompt: "/ship" }), {
+        seq: 0,
+        title: "workflow ship-deep",
+        prompt: "This session runs one step of a Verdikt flow.",
+        agent: "claude",
+        model: "haiku",
+        effort: "low",
+        instruction: null,
+        conversation: { kind: "new" },
+        environment: {},
+      });
+
+      expect((await firstListed())?.title).toBe("workflow ship-deep");
+    });
+
     it("starts a step in a new session of the same task, with a fresh conversation, the step's prompt, model and effort, and the previous session's permission mode and fast mode", async () => {
       await sessions.create(
         newSession({ permissionMode: "ask", fastMode: true }),
@@ -400,6 +422,7 @@ describe("SessionService", () => {
         sessionId: SECOND,
         step: {
           seq: 1,
+          title: null,
           prompt: "/implement add a button",
           agent: "claude",
           model: "sonnet",
@@ -443,6 +466,7 @@ describe("SessionService", () => {
         laneId: "lane-1",
         step: {
           seq: 1,
+          title: null,
           prompt: "/implement",
           model: "opus",
           effort: "high",
@@ -471,6 +495,7 @@ describe("SessionService", () => {
         sessionId: SECOND,
         step: {
           seq: 1,
+          title: null,
           prompt: "/implement",
           agent: "claude",
           model: "opus",
@@ -497,6 +522,7 @@ describe("SessionService", () => {
     it("tells the first step of a flow waiting for its start too", async () => {
       await sessions.create(newSession(), {
         seq: 0,
+        title: null,
         prompt: "/implement",
         agent: "claude",
         model: "opus",
@@ -515,6 +541,7 @@ describe("SessionService", () => {
         sessionId: SECOND,
         step: {
           seq: 1,
+          title: null,
           prompt: "/implement",
           agent: "claude",
           model: "opus",
@@ -539,6 +566,7 @@ describe("SessionService", () => {
         sessionId: SECOND,
         step: {
           seq: 1,
+          title: null,
           prompt: "/review",
           agent: "claude",
           model: "opus",
@@ -561,6 +589,7 @@ describe("SessionService", () => {
         sessionId: SECOND,
         step: {
           seq: 1,
+          title: null,
           prompt: "/review",
           agent: "claude",
           model: "opus",
@@ -585,6 +614,7 @@ describe("SessionService", () => {
         sessionId: SECOND,
         step: {
           seq: 1,
+          title: null,
           prompt: "/review",
           agent: "claude",
           model: "opus",
@@ -623,6 +653,7 @@ describe("SessionService", () => {
           sessionId: SECOND,
           step: {
             seq: 1,
+            title: null,
             prompt: "/review",
             agent: "claude",
             model: "opus",
@@ -758,6 +789,7 @@ describe("SessionService", () => {
         sessionId: SECOND,
         step: {
           seq: 1,
+          title: null,
           prompt: "/implement",
           agent: "claude",
           model: "opus",
@@ -783,6 +815,7 @@ describe("SessionService", () => {
         sessionId: SECOND,
         step: {
           seq: 1,
+          title: null,
           prompt: "/review",
           agent: "claude",
           model: "opus",
@@ -813,6 +846,7 @@ describe("SessionService", () => {
           sessionId: SECOND,
           step: {
             seq: 1,
+            title: null,
             prompt: "/review",
             agent: "claude",
             model: "opus",
@@ -834,6 +868,7 @@ describe("SessionService", () => {
           sessionId: SECOND,
           step: {
             seq: 1,
+            title: null,
             prompt: "/review",
             agent: "claude",
             model: "opus",
@@ -853,6 +888,7 @@ describe("SessionService", () => {
           sessionId: SECOND,
           step: {
             seq: 1,
+            title: null,
             prompt: "/implement",
             agent: "claude",
             model: "opus",
@@ -1398,6 +1434,7 @@ describe("SessionService", () => {
         sessionId: SECOND,
         step: {
           seq: 1,
+          title: null,
           prompt: "/implement add a button",
           agent: "claude",
           model: "sonnet",
@@ -1602,6 +1639,40 @@ describe("SessionService", () => {
           ),
         ]);
       });
+    });
+
+    it("closes the claude of a session only once its last reply is in the conversation", async () => {
+      const file = "/home/.claude/projects/x.jsonl";
+      const transcript = bed.module.get<symbol, InMemoryTranscriptAdapter>(
+        TRANSCRIPT_PORT,
+      );
+      transcript.append(
+        file,
+        `${JSON.stringify({ type: "user", message: { content: "Go." } })}\n`,
+      );
+      const { args } = await sessions.startOf(FIRST);
+      token = (await sessions.startOf(FIRST)).env.VERDIKT_HOOK_TOKEN ?? "";
+      await runClaude(FIRST);
+      const ended = firstValueFrom(
+        bed.events.pipe(ofType(SessionReplyEndedEvent)),
+      );
+      deliver("Stop", {
+        session_id: args[1],
+        transcript_path: file,
+        last_assistant_message: "All done.",
+      });
+      await ended;
+
+      const closed = sessions.turn(FIRST, "off").then(() => "closed");
+      await expect(Promise.race([closed, delay(150, "open")])).resolves.toBe(
+        "open",
+      );
+      transcript.append(
+        file,
+        `${JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: "All done." }] } })}\n`,
+      );
+
+      await expect(closed).resolves.toBe("closed");
     });
 
     it("announces the end of a reply with the conversation the prompt just moved to", async () => {

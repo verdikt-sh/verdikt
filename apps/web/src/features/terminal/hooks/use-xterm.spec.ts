@@ -13,6 +13,7 @@ const NO_PATHS: OpenPath = {
 };
 
 const focus = vi.hoisted(() => vi.fn<() => void>());
+const drawings = vi.hoisted(() => new Set<() => void>());
 const themes = vi.hoisted(() => [] as (() => unknown)[]);
 const platforms = vi.hoisted(() => [] as unknown[]);
 const hovers = vi.hoisted(
@@ -57,6 +58,10 @@ vi.mock("~/features/terminal/lib/xterm-factory", () => ({
       dispose: () => undefined,
       park: () => undefined,
       shelve: () => undefined,
+      whenDrawn: (listener: () => void) => {
+        drawings.add(listener);
+        return () => drawings.delete(listener);
+      },
     };
   },
 }));
@@ -66,6 +71,7 @@ let useXterm: typeof Hook.useXterm;
 beforeEach(async () => {
   vi.resetModules();
   focus.mockReset();
+  drawings.clear();
   themes.length = 0;
   platforms.length = 0;
   hovers.length = 0;
@@ -107,6 +113,28 @@ function attach(
   ).unmount;
 }
 
+it("says when the terminal has drawn, for as long as it is shown", () => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const shown = handle();
+  const onDrawn = vi.fn();
+  const { unmount } = renderHook(() =>
+    useXterm(shown, {
+      container,
+      paths: NO_PATHS,
+      keep: null,
+      surface: "page",
+      onDrawn,
+    }),
+  );
+
+  for (const listener of drawings) listener();
+  expect(onDrawn).toHaveBeenCalledOnce();
+
+  unmount();
+  expect(drawings.size).toBe(0);
+});
+
 it("takes the focus when the terminal opens", () => {
   attach();
 
@@ -125,6 +153,19 @@ it("takes the focus again when the place it is kept for is asked to, for as long
 
   leave();
   expect(focusTerminalOf("session-1")).toBe(false);
+});
+
+it("leaves the focus where the user went since they asked for the terminal, until they ask for one again", async () => {
+  const { askTerminalOf, noteUserAt } = await import("~/lib/terminal-focus");
+
+  askTerminalOf("session-1");
+  noteUserAt("elsewhere");
+  attach({ keep: "session-1", surface: "page" });
+  expect(focus).not.toHaveBeenCalled();
+
+  askTerminalOf("session-2");
+  attach({ keep: "session-2", surface: "page" });
+  expect(focus).toHaveBeenCalledOnce();
 });
 
 it("leaves the focus in a field the user types in elsewhere, such as a session being renamed", () => {

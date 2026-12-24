@@ -1,4 +1,5 @@
 const GONE_CODES: ReadonlySet<unknown> = new Set(["ENOENT", "ELOOP"]);
+const NOT_THERE_CODES: ReadonlySet<unknown> = new Set(["ENOENT", "ENOTDIR"]);
 const OUT_OF_REACH_CODES: ReadonlySet<unknown> = new Set([
   "ENOENT",
   "ELOOP",
@@ -20,6 +21,12 @@ export function isMissing(error: unknown): boolean {
 
 export function isGone(error: unknown): boolean {
   return error instanceof Error && GONE_CODES.has(Reflect.get(error, "code"));
+}
+
+export function isNotThere(error: unknown): boolean {
+  return (
+    error instanceof Error && NOT_THERE_CODES.has(Reflect.get(error, "code"))
+  );
 }
 
 export function isOutOfReach(error: unknown): boolean {

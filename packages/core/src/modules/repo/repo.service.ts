@@ -8,9 +8,13 @@ import { GitMissingException } from "@repo/core/libs/exceptions/exception";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
   type GitCommitFileInput,
+  type GitCommitsInput,
   type GitFilesRestoreInput,
+  type GitFilePathsInput,
+  type GitFilesChangedInput,
   GitService,
   type GitTreeBlob,
+  type GitTreeFile,
 } from "@repo/core/modules/git/git.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -19,6 +23,7 @@ import {
   type RepoRepositoryPort,
 } from "@repo/core/modules/repo/database/repo/repo.repository.port";
 import { RepoBaseMovedEvent } from "@repo/core/modules/repo/domain/repo/repo-base-moved.event";
+import type { RepoAggregate } from "@repo/core/modules/repo/domain/repo/repo.aggregate";
 import { RepoGoneException } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
 import { RepoRemoteDomainService } from "@repo/core/modules/repo/domain/services/repo-remote/repo-remote.domain-service";
 
@@ -47,12 +52,30 @@ export interface RepoBaseFilesInput {
   maxBytes: number;
 }
 
-export interface RepoBaseFile {
-  path: string;
-  text: string;
+export type RepoBaseFile = GitTreeFile;
+
+export interface RepoForkInput {
+  root: string;
+  base: Pick<RepoBase, "commit">;
 }
 
+export interface RepoWorktreeInput {
+  root: string;
+  worktree: string;
+}
+
+export interface RepoFork {
+  head: string | null;
+  fork: string | null;
+}
+
+const UNREAD: GitTreeBlob = { mode: "unread", bytes: null };
+
 export const BASE_FETCH_INTERVAL_MS = 5 * 60 * 1000;
+
+function viewOf({ id, root, name }: RepoAggregate): RepoView {
+  return { id, root, name };
+}
 
 @Injectable()
 export class RepoService implements OnApplicationBootstrap {
@@ -82,6 +105,39 @@ export class RepoService implements OnApplicationBootstrap {
       : { ref: found.name, commit: found.commit, refFile: found.refFile };
   }
 
+  public async forkOf({ root, base }: RepoForkInput): Promise<RepoFork> {
+    const head = await this.headOf(root);
+    return {
+      head,
+      fork:
+        head === null
+          ? null
+          : await this.mergeBase({ root, from: head, to: base.commit }),
+    };
+  }
+
+  public async startOf({
+    root,
+    worktree,
+  }: RepoWorktreeInput): Promise<string | null> {
+    const [from, to] = await Promise.all([
+      this.headOf(worktree),
+      this.base({ root }).then((base) => base?.commit ?? this.headOf(root)),
+    ]);
+    return from === null || to === null
+      ? null
+      : this.mergeBase({ root, from, to });
+  }
+
+  public async remoteRefsFolder({
+    root,
+  }: Pick<RepoView, "root">): Promise<string | null> {
+    return this.unlessGitFails(
+      "the folder of a repo's remote refs could not be found",
+      () => this.git.remoteRefsFolder(root),
+    );
+  }
+
   public baseFiles(input: RepoBaseFilesInput): Promise<RepoBaseFile[] | null> {
     return this.unlessGitFails(
       "the files of a repo's base ref could not be read",
@@ -89,11 +145,73 @@ export class RepoService implements OnApplicationBootstrap {
     );
   }
 
-  public baseFile(input: GitCommitFileInput): Promise<GitTreeBlob | null> {
+  public async committedFiles({
+    root,
+    folder,
+  }: Pick<
+    RepoBaseFilesInput,
+    "root" | "folder"
+  >): Promise<ReadonlySet<string> | null> {
+    const files = await this.baseFiles({
+      root,
+      folder,
+      commit: "HEAD",
+      keep: () => true,
+      maxBytes: 0,
+    });
+    if (files !== null) {
+      return new Set(files.map(({ path }) => path));
+    }
+    return (await this.hasNoCommit(root)) ? new Set() : null;
+  }
+
+  public ignoredPaths(input: GitFilePathsInput): Promise<Set<string> | null> {
     return this.unlessGitFails(
-      "a file of a repo's base ref could not be read",
-      () => this.git.treeFile(input),
+      "the files git ignores in a repo could not be told",
+      () => this.git.ignoredPaths(input),
     );
+  }
+
+  public setAsideFiles(input: GitFilePathsInput): Promise<Set<string> | null> {
+    return this.unlessGitFails(
+      "the files git leaves alone in a repo could not be told",
+      () => this.git.setAsideFiles(input),
+    );
+  }
+
+  public recasedFiles(
+    input: GitFilesChangedInput,
+  ): Promise<Set<string> | null> {
+    return this.unlessGitFails(
+      "the files a repo's base ref names in another case could not be told",
+      () => this.git.recasedFiles(input),
+    );
+  }
+
+  public heldFiles(input: GitFilePathsInput): Promise<Set<string> | null> {
+    return this.unlessGitFails(
+      "the files git holds in a repo could not be told",
+      () => this.git.heldFiles(input),
+    );
+  }
+
+  public changedFiles(
+    input: GitFilesChangedInput,
+  ): Promise<Set<string> | null> {
+    return this.unlessGitFails(
+      "the files that differ from a repo's base ref could not be told",
+      () => this.git.changedFiles(input),
+    );
+  }
+
+  public async baseFile(
+    input: GitCommitFileInput,
+  ): Promise<GitTreeBlob | null> {
+    const read = await this.unlessGitFails(
+      "a file of a repo's base ref could not be read",
+      async () => ({ blob: await this.git.treeFile(input) }),
+    );
+    return read === null ? UNREAD : read.blob;
   }
 
   public currentBranch({
@@ -116,7 +234,7 @@ export class RepoService implements OnApplicationBootstrap {
 
   public async onApplicationBootstrap(): Promise<void> {
     try {
-      for (const repo of await this.all()) {
+      for (const repo of await this.connected()) {
         this.fetchBase(repo);
       }
     } catch (error) {
@@ -159,7 +277,7 @@ export class RepoService implements OnApplicationBootstrap {
         metadata: { id },
       });
     }
-    return { id: repo.id, root: repo.root, name: repo.name };
+    return viewOf(repo);
   }
 
   public async matching(identity: RepoIdentity): Promise<RepoView | null> {
@@ -175,7 +293,7 @@ export class RepoService implements OnApplicationBootstrap {
     remote,
     name,
   }: RepoIdentity): Promise<RepoView[]> {
-    const repos = await this.all();
+    const repos = await this.connected();
     if (remote !== null) {
       const remotes = await Promise.all(
         repos.map((repo) => this.remoteOf(repo).catch(() => null)),
@@ -190,13 +308,42 @@ export class RepoService implements OnApplicationBootstrap {
     return repos.filter((repo) => repo.name === name);
   }
 
-  public async all(): Promise<RepoView[]> {
+  public async connected(): Promise<RepoView[]> {
     const repos = await this.repos.findAll();
-    return repos.map((repo) => ({
-      id: repo.id,
-      root: repo.root,
-      name: repo.name,
-    }));
+    return repos.filter((repo) => repo.isConnected()).map(viewOf);
+  }
+
+  public async known(): Promise<RepoView[]> {
+    return (await this.repos.findAll()).map(viewOf);
+  }
+
+  public async atRoot(root: string): Promise<RepoView | null> {
+    const repo = await this.repos.findByRoot(root);
+    return repo === null ? null : viewOf(repo);
+  }
+
+  private async hasNoCommit(root: string): Promise<boolean> {
+    const [head, branch] = await Promise.all([
+      this.unlessGitFails("the commit of a repo could not be read", () =>
+        this.git.head(root),
+      ),
+      this.currentBranch({ root }),
+    ]);
+    return head === null && branch !== null;
+  }
+
+  private headOf(root: string): Promise<string | null> {
+    return this.unlessGitFails(
+      "the commit a checkout is on could not be read",
+      () => this.git.head(root),
+    );
+  }
+
+  private mergeBase(input: GitCommitsInput): Promise<string | null> {
+    return this.unlessGitFails(
+      "the commit two branches left each other at could not be read",
+      () => this.git.mergeBase(input),
+    );
   }
 
   private async unlessGitFails<T>(

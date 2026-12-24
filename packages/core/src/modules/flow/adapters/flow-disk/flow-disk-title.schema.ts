@@ -1,22 +1,21 @@
+import { LAUNCH_TEXT_PLACEHOLDER } from "@repo/core/modules/flow/domain/flow/flow.catalog";
 import type {
   FlowDefinition,
   FlowProblem,
-  ProblemPlace,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { ProblemPlace } from "@repo/core/modules/flow/domain/flow/problem-place.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 
 const references = new FlowReferenceDomainService();
 
 const REFERENCE_START = "${{";
 
-const ARGUMENTS = "$ARGUMENTS";
-
 function unreadIn(title: string): string | null {
   const rest = references
     .referencesOf(title)
     .reduce((text, { written }) => text.replace(written, () => ""), title);
-  if (rest.includes(ARGUMENTS)) {
-    return ARGUMENTS;
+  if (rest.includes(LAUNCH_TEXT_PLACEHOLDER)) {
+    return LAUNCH_TEXT_PLACEHOLDER;
   }
   const start = rest.indexOf(REFERENCE_START);
   return start === -1 ? null : rest.slice(start).trim();

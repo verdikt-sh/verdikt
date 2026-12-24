@@ -2,7 +2,7 @@ import type { FlowDetail } from "@repo/sdk";
 import { expect, it } from "vitest";
 
 import {
-  continueLabelOf,
+  continuesWith,
   filesDiffer,
   launchFromOf,
   launchProblemOf,
@@ -17,14 +17,14 @@ const BASE = {
   ref: "origin/main",
   commit: "a1b2c3d4e5",
 } as const;
-const CHANGED = { files: 2, only: false, branch: "feat/ship" };
+const CHANGED = { files: 2, only: false, outdated: false, branch: "feat/ship" };
 
 it("offers Local only for a flow at its base whose working tree differs", () => {
   expect(offersLocal({ local: CHANGED, source: BASE })).toBe(true);
   expect(offersLocal({ local: null, source: BASE })).toBe(false);
   expect(
     offersLocal({
-      local: { files: 1, only: true, branch: "feat/ship" },
+      local: { files: 1, only: true, outdated: false, branch: "feat/ship" },
       source: null,
     }),
   ).toBe(false);
@@ -33,7 +33,7 @@ it("offers Local only for a flow at its base whose working tree differs", () => 
 it("runs a flow only the working tree has from there, and otherwise what was chosen", () => {
   expect(
     launchFromOf(
-      { local: { files: 1, only: true, branch: "feat/ship" } },
+      { local: { files: 1, only: true, outdated: false, branch: "feat/ship" } },
       "base",
     ),
   ).toBe("local");
@@ -58,19 +58,31 @@ it("tells why the version launched cannot start, the local copy's own reason whe
 });
 
 it("names the version on the button and the files a local launch takes", () => {
-  expect(continueLabelOf({ token: "/ship", local: CHANGED }, "local")).toBe(
-    "Continue with /ship from feat/ship",
+  expect(continuesWith({ token: "/ship", local: CHANGED }, "local")).toBe(
+    "with /ship from your local copy",
   );
-  expect(continueLabelOf({ token: "/ship", local: CHANGED }, "base")).toBe(
-    "Continue with /ship",
+  expect(continuesWith({ token: "/ship", local: CHANGED }, "base")).toBe(
+    "with /ship",
   );
   const flow: Pick<FlowDetail, "token" | "local" | "localChanges"> = {
     token: "/ship",
     local: CHANGED,
     localChanges: {
       files: [
-        { path: ".verdikt/flows/ship.yaml", change: "changed", diff: null },
-        { path: "scripts/judge.sh", change: "new", diff: null },
+        {
+          path: ".verdikt/flows/ship.yaml",
+          change: "changed",
+          discarded: true,
+          digest: "d1",
+          diff: null,
+        },
+        {
+          path: "scripts/judge.sh",
+          change: "new",
+          discarded: true,
+          digest: "d1",
+          diff: null,
+        },
       ],
       stepCount: 9,
       problem: null,

@@ -13,6 +13,12 @@ export type NewTaskSearch = {
 
 export const NO_FLOW = "none";
 
+export const NO_FLOW_NAME = "No flow";
+
+export const NO_FLOW_SUMMARY = "A plain session with Claude.";
+
+export const PLAIN_SESSION = "A plain session: just you and Claude, no steps.";
+
 export const newTaskSearchMiddlewares = [
   stripSearchParams<NewTaskSearch>({
     flow: "",

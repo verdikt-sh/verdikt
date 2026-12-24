@@ -19,21 +19,21 @@ export function NewTaskNote({
   }
   if (tooLong) {
     return (
-      <p role="alert" className="mt-3 text-center text-note-muted">
+      <p role="alert" className="text-note-muted">
         {TOO_LONG.text} {TOO_LONG.detail}
       </p>
     );
   }
   if (localDraftName !== null) {
     return (
-      <p role="status" className="mt-3 text-center text-note-muted">
+      <p role="status" className="text-note-muted">
         <span className="font-mono">/{localDraftName}</span> is a local draft:
-        the task&apos;s worktree may not have it or the skills it calls.
+        it runs as it is on this computer, with its scripts and skills.
       </p>
     );
   }
   return (
-    <p className="mt-3 text-center text-note-muted">
+    <p className="text-note-muted">
       A new worktree on{" "}
       <span className="font-mono">{firstName ?? "you"}/…</span>, then{" "}
       <span className="font-mono">.verdikt/launch.sh</span>, then Claude.

@@ -12,8 +12,6 @@ import {
 import { useNotShared } from "~/api/document-sharing.queries";
 import { useDocumentList } from "~/api/document.queries";
 import { useTaskRuns } from "~/api/flow.queries";
-import { useMemberTask } from "~/api/member-task.queries";
-import { useAnyConnection } from "~/api/server.queries";
 import { useRenameTask } from "~/api/task.mutations";
 import { useTaskList } from "~/api/task.queries";
 import { useWorktreePresence } from "~/api/worktree-presence.queries";
@@ -29,8 +27,11 @@ import {
   type GraphAskProps,
 } from "~/features/task-view/components/flow-run-line";
 import { HeaderOutputs } from "~/features/task-view/components/header-outputs";
-import { MemberDocumentList } from "~/features/task-view/components/member-document-list";
 import { MemberOwner } from "~/features/task-view/components/member-owner";
+import {
+  PickedUpActivity,
+  PickedUpDocuments,
+} from "~/features/task-view/components/picked-up-task";
 import { SessionList } from "~/features/task-view/components/session-list";
 import { TaskBreadcrumb } from "~/features/task-view/components/task-breadcrumb";
 import { TaskMenu } from "~/features/task-view/components/task-menu";
@@ -48,12 +49,10 @@ import { useMoveToOrganisation } from "~/hooks/use-move-to-organisation";
 import { useNow } from "~/hooks/use-now";
 import { useRestore } from "~/hooks/use-restore";
 import { useRetryWorktree } from "~/hooks/use-retry-worktree";
-import { useSharingPause } from "~/hooks/use-sharing-pause";
 import { useShortcut } from "~/hooks/use-shortcut";
 import { useTaskRunning } from "~/hooks/use-task-running";
 import { useTurnTaskWithNotice } from "~/hooks/use-turn-task";
 import { copyBranch } from "~/lib/copy-branch";
-import type { DocumentView } from "~/lib/document-view";
 import { restoreRunQuery } from "~/lib/host-queries";
 import { MESSAGES } from "~/lib/messages";
 import {
@@ -62,14 +61,23 @@ import {
   restoreChoiceOf,
   showsOff,
 } from "~/lib/missing-worktree";
+import { startsStandalone } from "~/lib/new-session-label";
 import { notifySaveRefused } from "~/lib/notify";
 import {
   isPickedUp,
   pickedUpEndingOf,
+  pickedUpNoteOf,
   pickedUpTurns,
 } from "~/lib/picked-up-task";
 import { canArchive } from "~/lib/row-actions";
 import { documentViewOf, type GraphAsk } from "~/lib/task-view-search";
+
+type WorktreeStateProps = {
+  task: Task;
+  presence: WorktreePresence | undefined;
+  blockReason: string | null;
+  onTurn: (state: TaskState) => void;
+};
 
 export function TaskViewContainer({ question }: { question: React.ReactNode }) {
   const taskId = useParams({
@@ -104,7 +112,11 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
     enabled: task !== null && !pickedUp,
   });
   const runs = useTaskRuns([taskId]);
-  const shownRun = shownRunOf(runs);
+  const runAsked = useSearch({
+    from: "/_app/tasks/$taskId/",
+    select: (search) => search.run ?? null,
+  });
+  const shownRun = shownRunOf(runs, runAsked);
   const flowEntries = useFlowEntries({ taskId, sessionId: null }, runs);
   useShortcut("next-flow-step", () => {
     flowEntries.run("next-step");
@@ -192,22 +204,14 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
             onRenamingChange={setRenaming}
           />
           <TaskMeta repoName={task.repoName} branch={task.branch}>
-            {task.worktree.status === "ready" &&
-              (pickedUp ? (
-                <PickedUpState
-                  task={task}
-                  blockReason={agentLaunchBlock}
-                  onTurn={onTurn}
-                />
-              ) : (
-                <WorktreeState
-                  task={task}
-                  presence={presence}
-                  blockReason={agentLaunchBlock}
-                  onTurn={onTurn}
-                />
-              ))}
+            <ReadyState
+              task={task}
+              presence={presence}
+              blockReason={agentLaunchBlock}
+              onTurn={onTurn}
+            />
           </TaskMeta>
+          {pickedUp && <PickedUpActivity taskId={task.id} />}
           <HeaderOutputs run={shownRun} />
           <LastRunLine
             run={shownRun}
@@ -257,6 +261,8 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
                   runs={runs}
                   shown={shownRun}
                   now={new Date(taskList.dataUpdatedAt)}
+                  standalone={startsStandalone(task, runs)}
+                  note={pickedUpNoteOf(task)}
                 />
               }
             />
@@ -282,8 +288,11 @@ function useGraphAsk(): GraphAsk | null {
   return graphAsked ? { step: graphStep } : null;
 }
 
-function shownRunOf(runs: readonly TaskRun[]): TaskRun | null {
-  return runs.at(-1) ?? null;
+function shownRunOf(
+  runs: readonly TaskRun[],
+  asked: string | null,
+): TaskRun | null {
+  return runs.find(({ runId }) => runId === asked) ?? runs.at(-1) ?? null;
 }
 
 function LastRunLine({
@@ -342,35 +351,14 @@ function TaskTitle({
   );
 }
 
-function PickedUpDocuments({
-  taskId,
-  view,
-  scrollParent,
-  taskTitle,
-}: {
-  taskId: string;
-  view: DocumentView;
-  scrollParent: HTMLElement | null;
-  taskTitle: string;
-}) {
-  const organisation = useAnyConnection() === true;
-  const pause = useSharingPause();
-  const memberTask = useMemberTask(taskId, {
-    follow: organisation && pause === null,
-  });
-  const now = useNow();
-  const unreadComments = useUnreadCommentsByPath(taskId);
-  return (
-    <MemberDocumentList
-      layoutFrom="/tasks/$taskId/"
-      memberTask={memberTask.data ?? null}
-      failed={memberTask.isError || memberTask.data === null}
-      view={view}
-      scrollParent={scrollParent}
-      taskTitle={taskTitle}
-      readAt={now}
-      unreadComments={unreadComments}
-    />
+function ReadyState({ presence, ...state }: WorktreeStateProps) {
+  if (state.task.worktree.status !== "ready") {
+    return null;
+  }
+  return isPickedUp(state.task) ? (
+    <PickedUpState {...state} />
+  ) : (
+    <WorktreeState presence={presence} {...state} />
   );
 }
 
@@ -379,12 +367,7 @@ function WorktreeState({
   presence,
   blockReason,
   onTurn,
-}: {
-  task: Task;
-  presence: WorktreePresence | undefined;
-  blockReason: string | null;
-  onTurn: (state: TaskState) => void;
-}) {
+}: WorktreeStateProps) {
   const running = useTaskRunning(task.id);
   const run = useQuery({
     ...restoreRunQuery(task.id),
@@ -420,11 +403,7 @@ function PickedUpState({
   task,
   blockReason,
   onTurn,
-}: {
-  task: Task;
-  blockReason: string | null;
-  onTurn: (state: TaskState) => void;
-}) {
+}: Omit<WorktreeStateProps, "presence">) {
   const running = useTaskRunning(task.id);
   return (
     <TaskStateSwitch

@@ -19,12 +19,10 @@ import type {
   ListUncommittedResponseDto,
 } from "@repo/core/modules/archive/queries/list-uncommitted/list-uncommitted.response.dto";
 import { MoveTaskToOrganisationCommand } from "@repo/core/modules/sync/commands/move-task-to-organisation/move-task-to-organisation.command";
-import { ChangeFlowCommand } from "@repo/core/modules/task/commands/change-flow/change-flow.command";
+import type { FlowConversationTaskResponseDto } from "@repo/core/modules/task/commands/change-flow/change-flow.response.dto";
 import { CreateTaskCommand } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import type { CreateTaskResponseDto } from "@repo/core/modules/task/commands/create-task/create-task.response.dto";
 import { MoveTaskCommand } from "@repo/core/modules/task/commands/move-task/move-task.command";
-import { NewFlowCommand } from "@repo/core/modules/task/commands/new-flow/new-flow.command";
-import type { NewFlowTaskResponseDto } from "@repo/core/modules/task/commands/new-flow/new-flow.response.dto";
 import { PinTaskCommand } from "@repo/core/modules/task/commands/pin-task/pin-task.command";
 import { RenameTaskCommand } from "@repo/core/modules/task/commands/rename-task/rename-task.command";
 import { RetryWorktreeCommand } from "@repo/core/modules/task/commands/retry-worktree/retry-worktree.command";
@@ -32,12 +30,14 @@ import { TurnTaskCommand } from "@repo/core/modules/task/commands/turn-task/turn
 import { UnpinTaskCommand } from "@repo/core/modules/task/commands/unpin-task/unpin-task.command";
 import { ListArchivedQuery } from "@repo/core/modules/task/queries/list-archived/list-archived.query";
 import type {
+  ArchivedFlowConversation as CoreArchivedFlowConversation,
   ArchivedSession as CoreArchivedSession,
   ArchivedTask as CoreArchivedTask,
   ListArchivedResponseDto,
 } from "@repo/core/modules/task/queries/list-archived/list-archived.response.dto";
 import { ListTasksQuery } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query";
 import type {
+  FlowConversationResponseDto,
   ListTasksResponseDto,
   ListTasksTaskDto,
 } from "@repo/core/modules/task/queries/list-tasks/list-tasks.response.dto";
@@ -76,10 +76,15 @@ import type {
   WorktreePresence,
 } from "@repo/sdk";
 import type {
-  ChangeFlowInput,
-  NewFlowInput,
-  NewFlowTask,
+  ArchivedFlowConversation,
+  FlowConversation,
+  FlowConversationTask,
 } from "@repo/sdk/task";
+
+export {
+  toChangeFlowCommand,
+  toNewFlowCommand,
+} from "@repo/host/rpc/mappers/flow-conversation.mapper";
 
 type CoreWorktree = ListTasksTaskDto["worktree"];
 
@@ -146,8 +151,54 @@ export function toCreatedTask(task: CreateTaskResponseDto): CreatedTask {
   };
 }
 
+export function toFlowConversationTask(
+  task: FlowConversationTaskResponseDto,
+): FlowConversationTask {
+  return {
+    id: task.id,
+    title: task.title,
+    orgId: task.orgId,
+    pinned: task.pinned,
+    pickedUp: task.pickedUp,
+    sessions: task.sessions.map((session) => toTaskSession(session)),
+    repoName: task.repoName,
+    branch: task.branch,
+    worktree: toWorktree(task.worktree),
+    state: task.state,
+    flowStep:
+      task.flowStep === null
+        ? null
+        : task.flowStep.kind === "session"
+          ? toSessionTarget(task.flowStep)
+          : toStepRunTarget(task.flowStep),
+    flowId: task.flowId,
+  };
+}
+
 export function toTaskList(list: ListTasksResponseDto): TaskList {
-  return { tasks: list.tasks.map((task) => toTask(task)) };
+  return {
+    tasks: list.tasks.map((task) => toTask(task)),
+    flowConversations: list.flowConversations.map((conversation) =>
+      toFlowConversation(conversation),
+    ),
+  };
+}
+
+function toFlowConversation(
+  conversation: FlowConversationResponseDto,
+): FlowConversation {
+  return {
+    task: toTask(conversation.task),
+    sessionId: conversation.sessionId,
+    flowId: conversation.flowId,
+    flowName: conversation.flowName,
+    level: conversation.level,
+    path: conversation.path,
+    request: conversation.request,
+    purpose: conversation.purpose,
+    written: conversation.written,
+    startedAt: conversation.startedAt.toISOString(),
+  };
 }
 
 export function toListArchivedQuery(): ListArchivedQuery {
@@ -158,9 +209,11 @@ function toArchivedTask(task: CoreArchivedTask): ArchivedTask {
   return {
     id: task.id,
     title: task.title,
+    flowName: task.flowName,
     repoName: task.repoName,
     sessionCount: task.sessionCount,
     documentCount: task.documentCount,
+    onCheckout: task.onCheckout,
     archivedAt: task.archivedAt.toISOString(),
   };
 }
@@ -176,9 +229,25 @@ function toArchivedSession(session: CoreArchivedSession): ArchivedSession {
   };
 }
 
+function toArchivedFlowConversation(
+  conversation: CoreArchivedFlowConversation,
+): ArchivedFlowConversation {
+  return {
+    id: conversation.id,
+    flowId: conversation.flowId,
+    flowName: conversation.flowName,
+    request: conversation.request,
+    place: conversation.place,
+    archivedAt: conversation.archivedAt.toISOString(),
+  };
+}
+
 export function toArchived(list: ListArchivedResponseDto): ArchivedList {
   return {
     tasks: list.tasks.map((task) => toArchivedTask(task)),
+    flowConversations: list.flowConversations.map((conversation) =>
+      toArchivedFlowConversation(conversation),
+    ),
     sessions: list.sessions.map((session) => toArchivedSession(session)),
   };
 }
@@ -206,63 +275,6 @@ export function toCreateTaskCommand(input: CreateTaskInput): CreateTaskCommand {
       fastMode: input.session.fastMode,
     },
   });
-}
-
-export function toChangeFlowCommand(input: ChangeFlowInput): ChangeFlowCommand {
-  return new ChangeFlowCommand({
-    orgId: input.orgId,
-    id: input.id,
-    flowId: input.flowId,
-    request: input.request,
-    session: {
-      id: input.session.id,
-      model: input.session.model,
-      effort: input.session.effort,
-      permissionMode: input.session.permissionMode,
-      fastMode: input.session.fastMode,
-    },
-  });
-}
-
-export function toNewFlowCommand(input: NewFlowInput): NewFlowCommand {
-  return new NewFlowCommand({
-    orgId: input.orgId,
-    id: input.id,
-    repoId: input.repoId,
-    level: input.level,
-    name: input.name,
-    from: input.from,
-    request: input.request,
-    session: {
-      id: input.session.id,
-      model: input.session.model,
-      effort: input.session.effort,
-      permissionMode: input.session.permissionMode,
-      fastMode: input.session.fastMode,
-    },
-  });
-}
-
-export function toNewFlowTask(task: NewFlowTaskResponseDto): NewFlowTask {
-  return {
-    id: task.id,
-    title: task.title,
-    orgId: task.orgId,
-    pinned: task.pinned,
-    pickedUp: task.pickedUp,
-    sessions: task.sessions.map((session) => toTaskSession(session)),
-    repoName: task.repoName,
-    branch: task.branch,
-    worktree: toWorktree(task.worktree),
-    state: task.state,
-    flowStep:
-      task.flowStep === null
-        ? null
-        : task.flowStep.kind === "session"
-          ? toSessionTarget(task.flowStep)
-          : toStepRunTarget(task.flowStep),
-    flowId: task.flowId,
-  };
 }
 
 export function toRenameTaskCommand(input: RenameTaskInput): RenameTaskCommand {
@@ -394,6 +406,7 @@ export function toRestoreOutcome(
     path: settled.outcome === "done" ? settled.path : null,
     shown: settled.outcome === "done" ? settled.shown : null,
     step: settled.outcome === "failed" ? settled.step : null,
+    conflict: settled.conflict,
   };
 }
 
@@ -470,6 +483,7 @@ export function toTaskUncommitted(
             total: listed.uncommitted.total,
           }
         : { kind: listed.uncommitted.kind },
+    teardown: listed.teardown,
   };
 }
 

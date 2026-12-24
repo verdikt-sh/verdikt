@@ -4,12 +4,13 @@ import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { usePickUpTask } from "~/api/team.mutations";
+import { useStartMemberSession } from "~/api/team.mutations";
 import { taskListQuery } from "~/lib/host-queries";
 
 const host = vi.hoisted(() => ({
   list: vi.fn<() => Promise<unknown>>(),
   pickUp: vi.fn<(input: unknown) => Promise<unknown>>(),
+  createSession: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -17,6 +18,7 @@ vi.mock("~/lib/host", async () => {
   const client = {
     task: { list: () => host.list() },
     team: { pickUp: (input: unknown) => host.pickUp(input) },
+    session: { create: (input: unknown) => host.createSession(input) },
     server: { get: () => new Promise(() => undefined) },
     preference: { get: () => new Promise(() => undefined) },
   };
@@ -45,12 +47,24 @@ const MINE: Task = {
   state: "on",
 };
 
-const PICK_UP = {
+const SESSION = {
+  id: "0190a4c0-0000-7000-9000-0000000000c1",
+  taskId: PICKED_UP_ID,
+  prompt: "Review the plan",
+  from: "base",
+  model: "opus",
+  effort: "high",
+  permissionMode: "own",
+  fastMode: false,
+} as const;
+
+const START = {
   taskId: PICKED_UP_ID,
   repoId: REPO_ID,
   title: "Fix the login",
   memberName: "Léa Moreau",
   repoName: "platform",
+  session: SESSION,
 } as const;
 
 let queryClient: QueryClient;
@@ -75,15 +89,18 @@ beforeEach(() => {
   });
   queryClient.setQueryData<TaskList>(taskListQuery().queryKey, {
     tasks: [MINE],
+    flowConversations: [],
   });
 });
 
-it("shows the picked up task at once, with its id and its member, and asks the host to pick it up", async () => {
-  host.pickUp.mockReturnValue(new Promise(() => undefined));
-  const { result } = renderHook(() => usePickUpTask(), { wrapper });
+it("shows the task of the member at once, with its session, then asks the host to pick it up and to create the session", async () => {
+  const picked = Promise.withResolvers<unknown>();
+  host.pickUp.mockReturnValue(picked.promise);
+  host.createSession.mockReturnValue(new Promise(() => undefined));
+  const { result } = renderHook(() => useStartMemberSession(), { wrapper });
 
   act(() => {
-    result.current.mutate(PICK_UP);
+    result.current.mutate(START);
   });
 
   await vi.waitFor(() => {
@@ -94,20 +111,26 @@ it("shows the picked up task at once, with its id and its member, and asks the h
     repoName: "platform",
     pickedUp: { memberName: "Léa Moreau", memberTaskState: "on" },
     worktree: { status: "creating" },
-    sessions: [],
+    sessions: [{ id: SESSION.id, title: "Review the plan", state: "on" }],
   });
+  expect(host.createSession).not.toHaveBeenCalled();
   expect(host.pickUp).toHaveBeenCalledWith({
     taskId: PICKED_UP_ID,
     repoId: REPO_ID,
+  });
+
+  picked.resolve({});
+  await vi.waitFor(() => {
+    expect(host.createSession).toHaveBeenCalledWith(SESSION);
   });
 });
 
 it("takes the task away when the host refuses", async () => {
   host.pickUp.mockRejectedValue(new Error("TEAM.PICK_UP_REPO_UNKNOWN"));
-  const { result } = renderHook(() => usePickUpTask(), { wrapper });
+  const { result } = renderHook(() => useStartMemberSession(), { wrapper });
 
   await act(async () => {
-    await result.current.mutateAsync(PICK_UP).catch(() => undefined);
+    await result.current.mutateAsync(START).catch(() => undefined);
   });
 
   expect(tasks().map(({ id }) => id)).toEqual([MINE_ID]);

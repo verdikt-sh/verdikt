@@ -8,6 +8,12 @@ import {
   type ProblemReportCode,
 } from "~/lib/problem-report-messages";
 import { READER_MESSAGES, type ReaderCode } from "~/lib/reader-messages";
+import { REPO_MESSAGES, type RepoCode } from "~/lib/repo-messages";
+import { SCRIPT_MESSAGES, type ScriptCode } from "~/lib/script-messages";
+import {
+  SESSION_NOTE_MESSAGES,
+  type SessionNoteCode,
+} from "~/lib/session-note-messages";
 import { SYNC_MESSAGES, type SyncCode } from "~/lib/sync-messages";
 
 export type Message = { text: string; detail?: string; action?: string };
@@ -17,6 +23,9 @@ export type PageCode =
   | FlowRunCode
   | ReaderCode
   | ProblemReportCode
+  | ScriptCode
+  | SessionNoteCode
+  | RepoCode
   | SyncCode
   | "HOST.STARTING_SLOWLY"
   | "HOST.RECONNECTING"
@@ -36,9 +45,6 @@ export type PageCode =
   | "TASK.SESSION_FAILED_NAME"
   | "TASK.TURNED_OFF"
   | "TASK.TURNING_ON"
-  | "REPO.NOT_ADDED"
-  | "REPOS.LOADING"
-  | "REPOS.NOT_LOADED"
   | "PREFERENCES.LOADING"
   | "PREFERENCES.NOT_LOADED"
   | "WORKTREE.CREATING"
@@ -96,32 +102,11 @@ export type PageCode =
   | "SHARING.NEEDS_SERVER_MEMBER_SERVER"
   | "DROP.NO_PATH"
   | "UNEXPECTED"
-  | "SCRIPT.NOT_LOADED"
-  | "SCRIPT.WAITING"
-  | "SCRIPT.LAUNCH_DECLINED"
-  | "SCRIPT.TEARDOWN_DECLINED"
-  | "SCRIPT.RUNNING"
-  | "SCRIPT.LAUNCH_FAILED"
-  | "SCRIPT.TEARDOWN_FAILED"
-  | "SCRIPT.EXITED"
-  | "SCRIPT.STOPPED_EARLY"
-  | "SCRIPT.DROPPED"
-  | "SCRIPT.SIGNALED"
-  | "SCRIPT.NOT_STARTED"
-  | "SCRIPT.UNREADABLE"
-  | "SCRIPT.INTERRUPTED"
-  | "SCRIPT.STOPPED"
-  | "SCRIPT.NEVER_RAN"
-  | "SCRIPT.PATH_SEEN"
-  | "SCRIPT.TRUSTED_NOT_LOADED"
-  | "SCRIPT.NOT_PREPARED"
   | "SHELL.SIGNALED"
   | "SHELL.EXITED"
   | "SHELL.ENDED"
   | "TASK.BRANCH_COPIED"
   | "TASK.BRANCH_NOT_COPIED"
-  | "TEAM.CLONE_COMMAND_COPIED"
-  | "TEAM.CLONE_COMMAND_NOT_COPIED"
   | "OPEN_IN.FILE_NOT_FOUND"
   | "DOCUMENTS.NOT_LOADED"
   | "SESSION.NOT_RESUMED"
@@ -143,12 +128,6 @@ export type PageCode =
   | "COMMENTS.COPIED"
   | "COMMENTS.NOT_COPIED"
   | DocLinkCode;
-
-const SCRIPT_DECLINED_DETAIL =
-  "You chose not to run {file}. Nothing ran. The worktree is ready at {worktree}.";
-
-const SCRIPT_FAILED_DETAIL =
-  "Fix the script or what it needs, then run it again.";
 
 export const PAGE_MESSAGES = {
   "HOST.STARTING_SLOWLY": {
@@ -238,12 +217,6 @@ export const PAGE_MESSAGES = {
     text: "Task turned off. Worktree and branch are kept.",
   },
   "TASK.TURNING_ON": { text: "Turning on…" },
-  "REPO.NOT_ADDED": { text: "The repository could not be added." },
-  "REPOS.LOADING": { text: "Loading repositories…" },
-  "REPOS.NOT_LOADED": {
-    text: "Repositories could not be loaded",
-    action: "Try again",
-  },
   "PREFERENCES.LOADING": { text: "Loading…" },
   "PREFERENCES.NOT_LOADED": {
     text: "Could not be loaded",
@@ -382,66 +355,11 @@ export const PAGE_MESSAGES = {
   },
   "DROP.NO_PATH": { text: "That item has no path on this device." },
   UNEXPECTED: { text: "Something went wrong" },
-  "SCRIPT.NOT_LOADED": { text: "The scripts of this task could not be read." },
-  "SCRIPT.WAITING": {
-    text: "Waiting for your decision on {file}",
-    detail: "The worktree is ready. The script runs only once you trust it.",
-  },
-  "SCRIPT.LAUNCH_DECLINED": {
-    text: "launch did not run, so the agent has not started",
-    detail: SCRIPT_DECLINED_DETAIL,
-  },
-  "SCRIPT.TEARDOWN_DECLINED": {
-    text: "teardown did not run",
-    detail: SCRIPT_DECLINED_DETAIL,
-  },
-  "SCRIPT.RUNNING": {
-    text: "Running {file}. The agent starts when it passes.",
-  },
-  "SCRIPT.LAUNCH_FAILED": {
-    text: "launch failed, so the agent has not started.",
-    detail: SCRIPT_FAILED_DETAIL,
-    action: "Run again",
-  },
-  "SCRIPT.TEARDOWN_FAILED": {
-    text: "teardown failed.",
-    detail: SCRIPT_FAILED_DETAIL,
-    action: "Run again",
-  },
-  "SCRIPT.EXITED": { text: "{file} exited with code {code} after {seconds}s" },
-  "SCRIPT.STOPPED_EARLY": { text: "{file} stopped before it could end" },
-  "SCRIPT.DROPPED": { text: "earlier lines of the log were dropped" },
-  "SCRIPT.SIGNALED": {
-    text: "{file} was ended by {signal} after {seconds}s",
-  },
-  "SCRIPT.NOT_STARTED": {
-    text: "{file} could not be started: the interpreter on its first line was not found",
-  },
-  "SCRIPT.UNREADABLE": {
-    text: "{file} could not be read: it must be a regular file of at most 256 KB, in UTF-8",
-  },
-  "SCRIPT.INTERRUPTED": { text: "{file} was cut short when Verdikt quit" },
-  "SCRIPT.STOPPED": { text: "{file} was stopped" },
-  "SCRIPT.NEVER_RAN": {
-    text: "{file} never ran: Verdikt quit before it could start",
-  },
-  "SCRIPT.PATH_SEEN": { text: "PATH seen by {file}:" },
-  "SCRIPT.TRUSTED_NOT_LOADED": {
-    text: "The repositories you trust could not be read.",
-  },
-  "SCRIPT.NOT_PREPARED": {
-    text: "{file} could not be prepared to run",
-  },
   "SHELL.SIGNALED": { text: "The shell was stopped by a signal." },
   "SHELL.EXITED": { text: "The shell exited with code {code}." },
   "SHELL.ENDED": { text: "The shell ended." },
   "TASK.BRANCH_COPIED": { text: "Branch name copied" },
   "TASK.BRANCH_NOT_COPIED": { text: "Couldn't copy the branch name" },
-  "TEAM.CLONE_COMMAND_COPIED": { text: "Clone command copied" },
-  "TEAM.CLONE_COMMAND_NOT_COPIED": {
-    text: "Couldn't copy the clone command",
-    detail: "Select it on the card and copy it yourself.",
-  },
   "OPEN_IN.FILE_NOT_FOUND": { text: "{path} is not in this task" },
   "DOCUMENTS.NOT_LOADED": { text: "Documents could not be loaded." },
   "SESSION.NOT_RESUMED": { text: "The session could not be resumed." },
@@ -496,5 +414,8 @@ export const PAGE_MESSAGES = {
   ...FLOW_RUN_MESSAGES,
   ...READER_MESSAGES,
   ...PROBLEM_REPORT_MESSAGES,
+  ...SCRIPT_MESSAGES,
+  ...SESSION_NOTE_MESSAGES,
+  ...REPO_MESSAGES,
   ...SYNC_MESSAGES,
 } as const satisfies Record<PageCode, Message>;

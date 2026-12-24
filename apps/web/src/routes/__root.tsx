@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-router";
 
 import { useFlowCatalogFeed, useFlowRunFeed } from "~/api/flow.queries";
+import { useLiveScriptsFeed } from "~/api/live-scripts.queries";
 import { useTaskRunningFeed } from "~/api/task-running.queries";
 import { BannerSlotProvider } from "~/components/app-shell/banner-slot";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
@@ -37,6 +38,7 @@ const OPEN_APP_ROUTES: ReadonlySet<string> = new Set(["/_app", "/settings"]);
 
 function OpenAppFeeds() {
   useTaskRunningFeed();
+  useLiveScriptsFeed();
   useFlowRunFeed();
   useFlowCatalogFeed();
 

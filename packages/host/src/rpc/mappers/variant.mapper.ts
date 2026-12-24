@@ -36,7 +36,6 @@ export function toVariantChanges(
 ): VariantChangesRead {
   if (changes === null) return null;
   return {
-    ref: changes.ref,
     added: changes.added,
     removed: changes.removed,
     files: changes.files.map((file) => ({

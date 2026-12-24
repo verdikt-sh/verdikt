@@ -15,8 +15,10 @@ const TASK: ArchivedTask = {
   id: "0190a4c0-0000-7000-8000-000000000001",
   title: "Rate card export",
   repoName: "platform",
+  flowName: null,
   sessionCount: 2,
   documentCount: 4,
+  onCheckout: false,
   archivedAt: "2026-11-12T12:00:00.000Z",
 };
 
@@ -51,7 +53,7 @@ describe("ArchivedRow", () => {
     show(
       <ArchivedRow
         restore={RESTORE}
-        row={{ kind: "task", task: TASK, nameMarks: [] }}
+        row={{ kind: "task", task: TASK, nameMarks: [], contextMarks: [] }}
       />,
     );
 
@@ -68,8 +70,9 @@ describe("ArchivedRow", () => {
         restore={RESTORE}
         row={{
           kind: "task",
-          task: { ...TASK, sessionCount: 1, documentCount: 1 },
+          task: { ...TASK, flowName: null, sessionCount: 1, documentCount: 1 },
           nameMarks: [],
+          contextMarks: [],
         }}
       />,
     );
@@ -87,6 +90,7 @@ describe("ArchivedRow", () => {
           kind: "task",
           task: { ...TASK, documentCount: null },
           nameMarks: [],
+          contextMarks: [],
         }}
       />,
     );
@@ -100,7 +104,12 @@ describe("ArchivedRow", () => {
     show(
       <ArchivedRow
         restore={RESTORE}
-        row={{ kind: "task", task: TASK, nameMarks: [[0, 4]] }}
+        row={{
+          kind: "task",
+          task: TASK,
+          nameMarks: [[0, 4]],
+          contextMarks: [],
+        }}
       />,
     );
 
@@ -128,12 +137,34 @@ describe("ArchivedRow", () => {
     expect(screen.getByTitle("Archived")).toHaveTextContent("1mo");
   });
 
+  it("says a task of the checkout goes back to it, with nothing said of a worktree", async () => {
+    show(
+      <ArchivedRow
+        restore={RESTORE}
+        row={{
+          kind: "task",
+          task: { ...TASK, onCheckout: true },
+          nameMarks: [],
+          contextMarks: [],
+        }}
+      />,
+    );
+
+    act(() => {
+      screen.getByRole("button", { name: "Restore" }).focus();
+    });
+
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      /^Go back to your checkout and resume$/,
+    );
+  });
+
   it("restores a task from its Restore button, which says what it does", async () => {
     const onRestore = vi.fn<RowRestore["onRestore"]>();
     show(
       <ArchivedRow
         restore={{ blockReason: null, onRestore }}
-        row={{ kind: "task", task: TASK, nameMarks: [] }}
+        row={{ kind: "task", task: TASK, nameMarks: [], contextMarks: [] }}
       />,
     );
     const button = screen.getByRole("button", { name: "Restore" });
@@ -150,6 +181,7 @@ describe("ArchivedRow", () => {
       kind: "task",
       task: TASK,
       nameMarks: [],
+      contextMarks: [],
     });
   });
 
@@ -158,7 +190,7 @@ describe("ArchivedRow", () => {
     show(
       <ArchivedRow
         restore={{ blockReason: NO_CLAUDE, onRestore }}
-        row={{ kind: "task", task: TASK, nameMarks: [] }}
+        row={{ kind: "task", task: TASK, nameMarks: [], contextMarks: [] }}
       />,
     );
     const button = screen.getByRole("button", { name: "Restore" });

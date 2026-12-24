@@ -1,4 +1,5 @@
 import type {
+  StepAttempt,
   StepRun,
   StepWithRuns,
   StepsOfRun,
@@ -35,6 +36,8 @@ function sessionStepRun(
     stepId: stepRun.stepId,
     round: stepRun.round ?? 0,
     looped: stepRun.looped ?? false,
+    earlierSessionIds: stepRun.earlierSessionIds ?? [],
+    attempts: stepRun.attempts ?? [],
     kept: false,
     variants: null,
     keepFailure: null,
@@ -70,6 +73,7 @@ function row(step: Partial<StepWithRuns> & { id: string }): StepWithRuns {
   return {
     agent: "claude",
     id: step.id,
+    kind: step.kind ?? (step.session === null ? "script" : "skill"),
     does: step.does ?? step.id,
     next: step.next ?? [],
     status: step.status === undefined ? "success" : step.status,
@@ -82,7 +86,7 @@ function row(step: Partial<StepWithRuns> & { id: string }): StepWithRuns {
 function script(seq: number, exitCode: number | null): StepScriptRunRow {
   return {
     seq,
-    round: 0,
+    attempt: 0,
     ending: exitCode === null ? null : "code",
     exitCode,
     startedAt: `2026-12-18T10:0${seq}:00.000Z`,
@@ -132,6 +136,7 @@ const LOOPED: StepsOfRun = {
           stepId: "review",
           sessionId: "s-review-1",
           looped: true,
+          earlierSessionIds: [],
           answer: "rework",
         }),
         sessionStepRun(6, {
@@ -139,6 +144,7 @@ const LOOPED: StepsOfRun = {
           sessionId: "s-review-2",
           round: 1,
           looped: true,
+          earlierSessionIds: [],
           status: "running",
           endedAt: null,
         }),
@@ -180,6 +186,22 @@ describe("stepLines", () => {
       ["review", "session"],
       ["ship", "session"],
     ]);
+  });
+
+  it("names a workflow step by its workflow, as the session it opens", () => {
+    const workflow = row({
+      id: "agents",
+      kind: "workflow",
+      does: "workflow ship-deep",
+      session: null,
+    });
+
+    expect(
+      shownLines({ ...LOOPED, steps: [workflow] }, []).map((line) => [
+        line.name,
+        line.kind,
+      ]),
+    ).toEqual([["workflow ship-deep", "session"]]);
   });
 
   it("names each status, a running step by its round", () => {
@@ -667,6 +689,7 @@ describe("leftVariantAt", () => {
         workflow: null,
         round: 0,
         looped: false,
+        earlierSessionIds: [],
         sub: null,
         kept: false,
         variants,
@@ -737,6 +760,7 @@ describe("runSummary", () => {
       text: "review · round 2 of 3",
       place: "Step 4 of 5",
       open: { kind: "session", sessionId: "s-review-2" },
+      answers: false,
     });
   });
 
@@ -766,7 +790,12 @@ describe("runSummary", () => {
         },
         LOOPED,
       ),
-    ).toEqual({ text: "Failed at plan", place: null, open: plan.target });
+    ).toEqual({
+      text: "Failed at plan",
+      place: null,
+      open: plan.target,
+      answers: false,
+    });
     expect(
       runSummary(
         {
@@ -780,6 +809,7 @@ describe("runSummary", () => {
       text: "plan · sub-flow waits for a decision",
       place: "Step 1 of 5",
       open: { kind: "step", runId: "child", seq: 0 },
+      answers: false,
     });
   });
 
@@ -814,6 +844,7 @@ describe("runSummary", () => {
       text: "Done",
       place: null,
       open: null,
+      answers: false,
     });
   });
 
@@ -824,6 +855,7 @@ describe("runSummary", () => {
       text: "Failed at tests",
       place: null,
       open: { kind: "step", runId: "run-1", seq: 5 },
+      answers: false,
     });
   });
 });
@@ -838,6 +870,7 @@ describe("stepLabel", () => {
           sessionId: "s",
           round: 1,
           looped: true,
+          earlierSessionIds: [],
           item: { index: 0, count: 2, label: "a.ts" },
         }),
       ),
@@ -896,6 +929,107 @@ function laneRun(
     agent: null,
   });
 }
+
+function attempt(over: Partial<StepAttempt>): StepAttempt {
+  return {
+    attempt: 0,
+    sessionId: null,
+    status: "failed",
+    failure: null,
+    exitCode: null,
+    signal: null,
+    startedAt: "2026-12-18T10:00:00.000Z",
+    endedAt: "2026-12-18T10:00:04.000Z",
+    ...over,
+  };
+}
+
+describe("the attempts of a step run", () => {
+  const RETRIED: StepsOfRun = {
+    ...LOOPED,
+    steps: [
+      row({
+        id: "check",
+        session: null,
+        stepRuns: [
+          scriptStepRun(0, {
+            stepId: "check",
+            attempts: [
+              attempt({ exitCode: 1 }),
+              attempt({ attempt: 1, status: null, endedAt: null }),
+              attempt({ attempt: 2, status: "success", exitCode: 0 }),
+            ],
+          }),
+          scriptStepRun(3, {
+            stepId: "check",
+            round: 1,
+            attempts: [attempt({ status: "success", exitCode: 0 })],
+          }),
+        ],
+      }),
+      row({
+        id: "fix",
+        status: "failed",
+        stepRuns: [
+          sessionStepRun(1, {
+            stepId: "fix",
+            sessionId: "s-second",
+            status: "failed",
+            attempts: [
+              attempt({ sessionId: "s-first", exitCode: 143 }),
+              attempt({ attempt: 1, sessionId: "s-second" }),
+            ],
+          }),
+        ],
+      }),
+    ],
+  };
+  const lines = shownLines(RETRIED, [{ ...script(0, 0), attempt: 2 }]);
+
+  it("lists every attempt of a script with its round's, numbered as one series, each with how it ended", () => {
+    expect(
+      lines[0]?.stepRuns.map(({ pick, attempt: at, note, target }) => [
+        pick,
+        at,
+        note,
+        target,
+      ]),
+    ).toEqual([
+      ["Run 1", 0, "exit 1 · 4s", { kind: "step", runId: "run-1", seq: 0 }],
+      [
+        "Run 2",
+        1,
+        "how it ended was not kept",
+        { kind: "step", runId: "run-1", seq: 0 },
+      ],
+      ["Run 3", null, "exit 0", { kind: "step", runId: "run-1", seq: 0 }],
+      ["Run 4", null, "exit 0", { kind: "step", runId: "run-1", seq: 3 }],
+    ]);
+    expect(lines[0]?.pill).toBe("4 runs");
+  });
+
+  it("opens an earlier attempt of an agent in the session it had", () => {
+    expect(
+      lines[1]?.stepRuns.map(({ label, note, target }) => [
+        label,
+        note,
+        target,
+      ]),
+    ).toEqual([
+      ["Run 1", "exit 143 · 4s", { kind: "session", sessionId: "s-first" }],
+      ["Run 2", "Failed", { kind: "session", sessionId: "s-second" }],
+    ]);
+  });
+
+  it("lists one entry per round in the menu of the step, which leaves its attempts to the row above the log", () => {
+    const shown = stepRunsAt({ run: RETRIED, scripts: [], seq: 0 });
+    expect(shown?.stepRuns.map((one) => [one.seq, one.attempt])).toEqual([
+      [0, null],
+      [3, null],
+    ]);
+    expect(shown?.shown).toBe(shown?.stepRuns[0]?.key);
+  });
+});
 
 describe("lanesOf", () => {
   it("names each lane worktree a step played in, with the lane's name and what it runs, and falls back on the item's label before the lane has a worktree", () => {

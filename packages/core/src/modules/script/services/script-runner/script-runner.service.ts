@@ -14,12 +14,15 @@ import {
 } from "@repo/core/modules/script/database/script-run/script-run.repository.port";
 import { ScriptRunStartedEvent } from "@repo/core/modules/script/domain/script-run/script-run-started.event";
 import {
+  type ScriptLog,
   type ScriptRunAggregate,
   scriptRunIdOf,
 } from "@repo/core/modules/script/domain/script-run/script-run.aggregate";
 import { CommandNotFoundDomainService } from "@repo/core/modules/script/domain/services/command-not-found/command-not-found.domain-service";
 import { ScriptInterpreterDomainService } from "@repo/core/modules/script/domain/services/script-interpreter/script-interpreter.domain-service";
 import { SCRIPT_NAMES } from "@repo/core/modules/script/script.config";
+import { LiveScriptService } from "@repo/core/modules/script/services/live-script/live-script.service";
+import { ScriptProgressService } from "@repo/core/modules/script/services/script-progress/script-progress.service";
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
 import type { TrustedWorkspace } from "@repo/core/modules/trust/trust.service";
 
@@ -53,12 +56,15 @@ function scriptExitOf(exit: ProcessExit): ScriptExit {
 @Injectable()
 export class ScriptRunnerService implements OnModuleInit {
   private readonly logger: LoggerPort;
+  private readonly processIds = new Map<string, string>();
 
   public constructor(
     private readonly processes: ProcessService,
     private readonly interpreters: ScriptInterpreterDomainService,
     private readonly notFound: CommandNotFoundDomainService,
     private readonly watch: ScriptWatchService,
+    private readonly progress: ScriptProgressService,
+    private readonly live: LiveScriptService,
     @Inject(SCRIPT_RUN_REPOSITORY)
     private readonly runs: ScriptRunRepositoryPort,
     private readonly clock: ClockService,
@@ -84,18 +90,24 @@ export class ScriptRunnerService implements OnModuleInit {
     if (left.length === 0) {
       return;
     }
-    const at = this.clock.now();
     for (const run of left) {
-      run.fail({
-        failure: "interrupted",
-        exitCode: null,
-        signal: null,
-        pathSeen: null,
-        log: run.log,
-        at,
-      });
+      this.interrupted(run, { log: run.log, at: run.updatedAt });
     }
     await this.runs.save(left);
+  }
+
+  private interrupted(
+    run: ScriptRunAggregate,
+    { log, at }: { log: ScriptLog | null; at: Date },
+  ): void {
+    run.fail({
+      failure: "interrupted",
+      exitCode: null,
+      signal: null,
+      pathSeen: null,
+      log,
+      at,
+    });
   }
 
   public async stop(taskId: string): Promise<void> {
@@ -104,6 +116,15 @@ export class ScriptRunnerService implements OnModuleInit {
     );
     await this.processes.reapOwner({ kind: "worktree", id: taskId });
     await Promise.all(ends);
+  }
+
+  public async stopScript(id: string): Promise<void> {
+    const ended = this.watch.stop(id);
+    const processId = this.processIds.get(id);
+    if (processId !== undefined) {
+      await this.processes.reap(processId);
+    }
+    await ended;
   }
 
   public async launch(
@@ -122,6 +143,24 @@ export class ScriptRunnerService implements OnModuleInit {
     await this.runs.save(run);
     this.watch.written(run.id);
     this.watch.run(run.id);
+    if (run.script === "launch") {
+      this.live.started({
+        id: run.id,
+        taskId: run.taskId,
+        script: this.interpreters.pathOf(run.script),
+      });
+    }
+    this.progress.keep(run.id, {
+      progressed: async (log) => {
+        run.progresses({ log, at: this.clock.now() });
+        await this.runs.save(run);
+      },
+      stillRuns: () => this.runs.stillRuns(run.id, this.clock.now()),
+      interrupted: async (log) => {
+        this.interrupted(run, { log, at: this.clock.now() });
+        await this.runs.save(run);
+      },
+    });
     try {
       const started = await this.processes.start({
         owner: { kind: "worktree", id: run.taskId },
@@ -134,6 +173,7 @@ export class ScriptRunnerService implements OnModuleInit {
           this.watch.take(run.id, piece);
         },
       });
+      this.processIds.set(run.id, started.id);
       if (this.watch.stopped(run.id)) {
         this.processes.reap(started.id).catch((error: unknown) => {
           this.logger.error(
@@ -170,6 +210,13 @@ export class ScriptRunnerService implements OnModuleInit {
     run: ScriptRunAggregate,
     exit: ScriptEnd,
   ): Promise<void> {
+    this.live.ended(run.id);
+    this.processIds.delete(run.id);
+    if (this.progress.isQuitting()) {
+      this.watch.end(run.id);
+      return;
+    }
+    await this.progress.forget(run.id);
     const log = this.watch.close(run.id);
     const stopped = this.watch.stopped(run.id);
     const at = this.clock.now();
@@ -192,6 +239,9 @@ export class ScriptRunnerService implements OnModuleInit {
   }
 
   private async endUnread(run: ScriptRunAggregate): Promise<void> {
+    this.live.ended(run.id);
+    this.processIds.delete(run.id);
+    await this.progress.forget(run.id);
     run.fail({
       failure: "exit",
       exitCode: null,

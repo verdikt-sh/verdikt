@@ -63,6 +63,8 @@ function snapshotOf(variants: string, steps: SnapshotStep[]): FlowSnapshot {
     steps,
     launch: null,
     skills: null,
+    brought: [],
+    skillVersions: [],
   };
 }
 
@@ -160,7 +162,6 @@ describe("FlowRunAggregate, a run started again from an earlier run", () => {
     ]);
     expect(run.steps[0]?.outputs).toEqual({ done: "research-0" });
     expect(run.status).toBe("running");
-    expect(run.pendingEvents.map(({ seq }) => seq)).toEqual([2]);
   });
 
   it("starts from the step asked, and keeps the results of the variants left out of this run", () => {
@@ -208,7 +209,6 @@ describe("FlowRunAggregate, a run started again from an earlier run", () => {
       { stepId: "plan", item: "A", status: "success", keptFrom: "run-1/2" },
       { stepId: "plan", item: "C", status: "running", keptFrom: null },
     ]);
-    expect(run.pendingEvents.map(({ seq }) => seq)).toEqual([1, 3]);
 
     run.scriptEnded({
       seq: 3,

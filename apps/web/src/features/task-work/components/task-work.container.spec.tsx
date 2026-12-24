@@ -26,6 +26,7 @@ const host = vi.hoisted(() => ({
   run: vi.fn<(input: unknown) => Promise<unknown>>(),
   trust: vi.fn<(input: unknown) => Promise<unknown>>(),
   decline: vi.fn<(input: unknown) => Promise<unknown>>(),
+  stop: vi.fn<(input: unknown) => Promise<unknown>>(),
   notify: vi.fn<(code: string) => void>(),
 }));
 
@@ -37,6 +38,7 @@ vi.mock("~/lib/notify", async () => {
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
+    team: { pickUp: () => new Promise(() => undefined) },
     task: {
       list: () => host.list(),
       create: () => host.list(),
@@ -55,6 +57,7 @@ vi.mock("~/lib/host", async () => {
       run: (input: unknown) => host.run(input),
       trust: (input: unknown) => host.trust(input),
       decline: (input: unknown) => host.decline(input),
+      stop: (input: unknown) => host.stop(input),
     },
   };
   return {
@@ -98,7 +101,13 @@ function scriptRun(
     worktree: "~/Verdikt/worktrees/platform/fix-the-login",
     file: ".verdikt/launch.sh",
     port: 4310,
-    state: { status: "passed", question: null, end: null, ...state },
+    state: {
+      status: "passed",
+      question: null,
+      runningSince: null,
+      end: null,
+      ...state,
+    },
     lines: [],
     dropped: 0,
     next: 0,
@@ -176,7 +185,7 @@ async function openWork(list: TaskList | null, taskId = TASK_ID) {
 }
 
 it("heads the route with the task's title, which opens the task", async () => {
-  await openWork({ tasks: [task(READY)] });
+  await openWork({ tasks: [task(READY)], flowConversations: [] });
 
   const title = within(screen.getByRole("banner")).getByRole("link", {
     name: "Fix the login",
@@ -191,13 +200,17 @@ it("says the worktree is being created", async () => {
     tasks: [
       task({ kind: "worktree", status: "creating", path: null, failure: null }),
     ],
+    flowConversations: [],
   });
 
   expect(screen.getByText("Creating the worktree…")).toBeInTheDocument();
 });
 
 it("shows the task's shell once launch passed", async () => {
-  await openWork({ tasks: [task(READY, "ada/fix-the-login")] });
+  await openWork({
+    tasks: [task(READY, "ada/fix-the-login")],
+    flowConversations: [],
+  });
 
   expect(await screen.findByText("The task shell")).toBeInTheDocument();
   expect(host.get).toHaveBeenCalledWith({ taskId: TASK_ID, script: "launch" });
@@ -206,7 +219,7 @@ it("shows the task's shell once launch passed", async () => {
 it("shows the task's shell when the repo has no launch.sh", async () => {
   host.get.mockResolvedValue(scriptRun({ status: "absent" }));
 
-  await openWork({ tasks: [task(READY)] });
+  await openWork({ tasks: [task(READY)], flowConversations: [] });
 
   expect(await screen.findByText("The task shell")).toBeInTheDocument();
 });
@@ -215,7 +228,7 @@ it("waits while launch is starting", async () => {
   host.get.mockResolvedValue(scriptRun({ status: "starting" }));
   host.watchRun.mockReturnValue(new Promise(() => undefined));
 
-  await openWork({ tasks: [task(READY)] });
+  await openWork({ tasks: [task(READY)], flowConversations: [] });
 
   await vi.waitFor(() => {
     expect(host.watchRun).toHaveBeenCalledWith({
@@ -240,7 +253,7 @@ it("asks to trust a new launch.sh behind the screen that waits for it, and trust
   host.get.mockResolvedValue(scriptRun({ status: "waiting", question }));
   host.trust.mockResolvedValue(scriptRun({ status: "running" }));
 
-  await openWork({ tasks: [task(READY)] });
+  await openWork({ tasks: [task(READY)], flowConversations: [] });
   fireEvent.click(
     await screen.findByRole("button", { name: /Trust and run/u }),
   );
@@ -263,7 +276,7 @@ it("reads launch.sh again, without saying it did not run, when the run waits on 
   const answer = Promise.withResolvers<ScriptRun>();
   host.run.mockReturnValue(answer.promise);
 
-  await openWork({ tasks: [task(READY)] });
+  await openWork({ tasks: [task(READY)], flowConversations: [] });
 
   await vi.waitFor(() => {
     expect(host.run).toHaveBeenCalledWith({
@@ -292,7 +305,7 @@ it("declines from the question, and says launch did not run, with the way to rev
   host.decline.mockResolvedValue(scriptRun({ status: "declined" }));
   host.run.mockResolvedValue(scriptRun({ status: "waiting", question }));
 
-  await openWork({ tasks: [task(READY)] });
+  await openWork({ tasks: [task(READY)], flowConversations: [] });
   fireEvent.click(await screen.findByRole("button", { name: "Don't run" }));
 
   expect(
@@ -326,7 +339,7 @@ it("shows the log of a failed launch, says the agent has not started, and runs i
   );
   host.run.mockResolvedValue(scriptRun({ status: "running" }));
 
-  await openWork({ tasks: [task(READY)] });
+  await openWork({ tasks: [task(READY)], flowConversations: [] });
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "launch failed, so the agent has not started. Fix the script or what it needs, then run it again.",
@@ -342,11 +355,61 @@ it("shows the log of a failed launch, says the agent has not started, and runs i
   ).toBeInTheDocument();
 });
 
+it("says after ten minutes that launch.sh is still running, and stops it", async () => {
+  const runningSince = new Date(Date.now() - 11 * 60_000).toISOString();
+  host.get.mockResolvedValue(scriptRun({ status: "running", runningSince }));
+  host.stop.mockResolvedValue(
+    scriptRun({
+      status: "failed",
+      end: {
+        failure: "stopped",
+        exitCode: null,
+        signal: "SIGTERM",
+        startedAt: runningSince,
+        endedAt: new Date().toISOString(),
+        pathSeen: null,
+      },
+    }),
+  );
+
+  await openWork({ tasks: [task(READY)], flowConversations: [] });
+
+  expect(
+    await screen.findByText(
+      "launch.sh is still running, after more than 10 minutes.",
+    ),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Stop it" }));
+  await vi.waitFor(() => {
+    expect(host.stop).toHaveBeenCalledWith({
+      taskId: TASK_ID,
+      script: "launch",
+    });
+  });
+  expect(await screen.findByRole("alert")).toHaveTextContent("launch failed");
+});
+
+it("offers no stop before ten minutes", async () => {
+  const runningSince = new Date(Date.now() - 9 * 60_000).toISOString();
+  host.get.mockResolvedValue(scriptRun({ status: "running", runningSince }));
+
+  await openWork({ tasks: [task(READY)], flowConversations: [] });
+
+  expect(
+    await screen.findByText(
+      "Running launch.sh. The agent starts when it passes.",
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Stop it" }),
+  ).not.toBeInTheDocument();
+});
+
 it("shows a launch the host never ran on a ready worktree as failed, and runs it again", async () => {
   host.get.mockResolvedValue(scriptRun({ status: "idle" }));
   host.run.mockResolvedValue(scriptRun({ status: "running" }));
 
-  await openWork({ tasks: [task(READY)] });
+  await openWork({ tasks: [task(READY)], flowConversations: [] });
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "launch failed, so the agent has not started.",
@@ -378,7 +441,7 @@ it("shows the PATH launch.sh saw when a command was not found", async () => {
     }),
   );
 
-  await openWork({ tasks: [task(READY)] });
+  await openWork({ tasks: [task(READY)], flowConversations: [] });
 
   const log = await screen.findByRole("log");
   expect(log).toHaveTextContent("launch.sh exited with code 127 after 0.2s");
@@ -400,7 +463,12 @@ it("follows what a running launch writes", async () => {
         next: 1,
       },
       {
-        state: { status: "running", question: null, end: null },
+        state: {
+          status: "running",
+          question: null,
+          runningSince: null,
+          end: null,
+        },
         port: 4310,
         lines: [{ n: 1, stream: "out", text: "linking" }],
         dropped: 0,
@@ -409,7 +477,7 @@ it("follows what a running launch writes", async () => {
     ),
   );
 
-  await openWork({ tasks: [task(READY)] });
+  await openWork({ tasks: [task(READY)], flowConversations: [] });
 
   expect(await screen.findByText("linking")).toBeInTheDocument();
   expect(screen.getByText("installing")).toBeInTheDocument();
@@ -419,7 +487,7 @@ it("tells why the host refused to run launch again", async () => {
   host.get.mockResolvedValue(scriptRun({ status: "declined" }));
   host.run.mockRejectedValue(new ORPCError("SCRIPT.WORKTREE_NOT_READY"));
 
-  await openWork({ tasks: [task(READY)] });
+  await openWork({ tasks: [task(READY)], flowConversations: [] });
   fireEvent.click(
     await screen.findByRole("button", { name: "Review the script" }),
   );
@@ -432,7 +500,7 @@ it("tells why the host refused to run launch again", async () => {
 it("says when the scripts could not be read", async () => {
   host.get.mockRejectedValueOnce(new Error("refused"));
 
-  await openWork({ tasks: [task(READY)] });
+  await openWork({ tasks: [task(READY)], flowConversations: [] });
 
   expect(
     await screen.findByText("The scripts of this task could not be read."),
@@ -449,6 +517,7 @@ it("says why the worktree failed, and tries it again", async () => {
         failure: "base-missing",
       }),
     ],
+    flowConversations: [],
   });
 
   expect(screen.getByRole("alert")).toHaveTextContent(
@@ -470,6 +539,7 @@ it("offers no other try for a worktree that was never made", async () => {
         failure: "never-made",
       }),
     ],
+    flowConversations: [],
   });
 
   expect(screen.getByRole("alert")).toBeVisible();
@@ -479,7 +549,7 @@ it("offers no other try for a worktree that was never made", async () => {
 });
 
 it("shows the page is not found for a task it does not know", async () => {
-  await openWork({ tasks: [] });
+  await openWork({ tasks: [], flowConversations: [] });
 
   expect(await screen.findByText("Page not found")).toBeInTheDocument();
 });
@@ -527,7 +597,7 @@ it("shows what teardown did on a task that is off, above the bar that says so, a
     ),
   );
 
-  await openWork({ tasks: [OFF_TASK] });
+  await openWork({ tasks: [OFF_TASK], flowConversations: [] });
 
   expect(
     await screen.findByRole("log", { name: "teardown log" }),
@@ -549,7 +619,7 @@ it.each([["absent" as const], ["idle" as const]])(
   async (status) => {
     host.get.mockResolvedValue(teardownRun({ status }));
 
-    await openWork({ tasks: [OFF_TASK] });
+    await openWork({ tasks: [OFF_TASK], flowConversations: [] });
 
     expect(await screen.findByText(OFF_BAR)).toBeInTheDocument();
     expect(screen.queryByRole("log")).not.toBeInTheDocument();
@@ -561,7 +631,7 @@ it("waits while teardown is starting on a task that is off", async () => {
   host.get.mockResolvedValue(teardownRun({ status: "starting" }));
   host.watchRun.mockReturnValue(new Promise(() => undefined));
 
-  await openWork({ tasks: [OFF_TASK] });
+  await openWork({ tasks: [OFF_TASK], flowConversations: [] });
 
   await vi.waitFor(() => {
     expect(host.watchRun).toHaveBeenCalledWith({
@@ -589,7 +659,7 @@ it("asks to trust teardown on a task that is off, and trusts it, or says it did 
   host.run.mockResolvedValue(teardownRun({ status: "waiting", question }));
   host.trust.mockResolvedValue(teardownRun({ status: "running" }));
 
-  await openWork({ tasks: [OFF_TASK] });
+  await openWork({ tasks: [OFF_TASK], flowConversations: [] });
   expect(
     await screen.findByText("Waiting for your decision on teardown.sh"),
   ).toBeInTheDocument();
@@ -624,7 +694,7 @@ it("reads teardown.sh again when its run waits on a question the host no longer 
   );
   host.run.mockResolvedValue(teardownRun({ status: "absent" }));
 
-  await openWork({ tasks: [OFF_TASK] });
+  await openWork({ tasks: [OFF_TASK], flowConversations: [] });
 
   await vi.waitFor(() => {
     expect(host.run).toHaveBeenCalledWith({
@@ -650,7 +720,7 @@ it("says teardown failed above the bar that still says the task is off, and runs
   );
   host.run.mockRejectedValue(new ORPCError("SCRIPT.WORKTREE_NOT_READY"));
 
-  await openWork({ tasks: [OFF_TASK] });
+  await openWork({ tasks: [OFF_TASK], flowConversations: [] });
 
   const failed = await screen.findByRole("alert");
   expect(failed).toHaveTextContent("teardown failed.");

@@ -56,6 +56,7 @@ vi.mock("~/lib/host", async () => {
       get: () => new Promise(() => undefined),
       set: (input: unknown) => host.setPreference(input),
     },
+    team: { pickUp: () => new Promise(() => undefined) },
     task: {
       list: () => new Promise(() => undefined),
       create: () => new Promise(() => undefined),
@@ -443,6 +444,7 @@ it("marks another organisation where a comment waits unread, not the shown one",
           orgId: CONTOSO.orgId,
         }),
       ],
+      flowConversations: [],
     } as never);
     queryClient.setQueryData(unreadCommentsQuery().queryKey, {
       threads: [
@@ -481,6 +483,7 @@ it("marks each other space where a session waits on me, Personal included, and t
           sessions: [{ status: "idle", markedUnread: true }],
         }),
       ],
+      flowConversations: [],
     } as never);
   });
 
@@ -514,6 +517,7 @@ it("marks no space for a session that failed or only works, nor the footer", asy
           sessions: [{ status: "working" }],
         }),
       ],
+      flowConversations: [],
     } as never);
   });
 

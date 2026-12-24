@@ -214,6 +214,10 @@ describe("CommentService", () => {
     const ME = "0190a3c2-7b1e-7c00-8000-0000000000e1";
 
     async function theirThread(): Promise<void> {
+      await bed.module
+        .get(PreferenceService)
+        .attachOrganisation({ orgId: ORG, owner: ME });
+      await createTaskOwnedBy(bed, { taskId: COMMENT_TASK_ID, orgId: ORG });
       await outbox("comment.save").open(ORG);
       await comments.applyRemote({
         orgId: ORG,

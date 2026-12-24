@@ -3,6 +3,10 @@ import type { Message } from "~/lib/page-messages";
 export type SecretCode =
   | "SECRET.NAME"
   | "SECRET.SHORT"
+  | "SECRET.ASKED"
+  | "SECRET.TOO_SHORT"
+  | "SECRET.KEPT"
+  | "SECRET.OPENED"
   | "SECRET.FLOWS"
   | "SECRET.NOT_SAVED"
   | "SECRET.NO_PLACE"
@@ -20,6 +24,18 @@ export const SECRET_MESSAGES = {
   },
   "SECRET.SHORT": {
     text: "Shorter than {shortest} characters is refused: it could not be masked.",
+  },
+  "SECRET.ASKED": {
+    text: "Paste it once: next runs find it. Change it any time in Settings › Secrets.",
+  },
+  "SECRET.TOO_SHORT": {
+    text: "A secret holds at least {shortest} characters, so it can be masked.",
+  },
+  "SECRET.KEPT": {
+    text: "Kept on {device} only, never shown again. Agents never get it.",
+  },
+  "SECRET.OPENED": {
+    text: "Kept for other flows only: saving it here opens it to every flow.",
   },
   "SECRET.FLOWS": {
     text: "That flow is not one of yours anymore: pick another.",

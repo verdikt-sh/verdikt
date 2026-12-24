@@ -11,13 +11,31 @@ import { formatCounted, pluralOf } from "~/lib/format";
 const FILE = { one: "file", other: "files" };
 const DIFFER = { one: "differs", other: "differ" };
 
-const SHORT_COMMIT = 7;
+const SHORT = 7;
 const WORKING_TREE = "working tree";
+
+export const LOCAL_COPY = "your local copy";
+
+export function shortDigestOf(digest: string): string {
+  return digest.slice(0, SHORT);
+}
 
 export function shortSourceOf(source: FlowSource): string {
   return source.kind === "base"
-    ? `${source.ref} · ${source.commit.slice(0, SHORT_COMMIT)}`
+    ? `${source.ref} · ${shortDigestOf(source.commit)}`
     : WORKING_TREE;
+}
+
+export function versionNameOf({
+  source,
+  level,
+}: Pick<FlowDetail, "source" | "level">): string {
+  if (source !== null) {
+    return source.kind === "base" ? shortSourceOf(source) : LOCAL_COPY;
+  }
+  return level === "organisation"
+    ? "the flow of your organisation"
+    : "your personal flow";
 }
 
 export function localSourceOf(local: LocalCopy): string {
@@ -60,13 +78,13 @@ export function launchProblemOf(
     : flow.problem;
 }
 
-export function continueLabelOf(
+export function continuesWith(
   flow: Pick<FlowDetail, "token" | "local">,
   from: LaunchFrom,
 ): string {
-  return from === "local" && flow.local !== null
-    ? `Continue with ${flow.token} from ${localSourceOf(flow.local)}`
-    : `Continue with ${flow.token}`;
+  return from === "local" && hasLocalCopy(flow)
+    ? `with ${flow.token} from ${LOCAL_COPY}`
+    : `with ${flow.token}`;
 }
 
 export function localNoteOf(

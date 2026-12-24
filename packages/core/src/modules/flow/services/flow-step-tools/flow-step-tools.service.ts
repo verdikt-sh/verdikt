@@ -17,6 +17,7 @@ import {
 import { FlowStepFailureService } from "@repo/core/modules/flow/services/flow-step-failure/flow-step-failure.service";
 import { FlowStepTrustService } from "@repo/core/modules/flow/services/flow-step-trust/flow-step-trust.service";
 import { FlowWorkflowStepService } from "@repo/core/modules/flow/services/flow-workflow-step/flow-workflow-step.service";
+import { RunSkillsService } from "@repo/core/modules/flow/services/run-skills/run-skills.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
   type McpServer,
@@ -49,6 +50,7 @@ export class FlowStepToolsService
     private readonly workflowSteps: FlowWorkflowStepService,
     private readonly trust: FlowStepTrustService,
     private readonly failures: FlowStepFailureService,
+    private readonly runSkills: RunSkillsService,
     private readonly logging: LoggingService,
   ) {}
 
@@ -90,12 +92,19 @@ export class FlowStepToolsService
       const script = await this.workflowSteps.scriptOf({ run, seq: step.seq });
       return script === null
         ? null
-        : { config: null, env: {}, workflowScript: script };
+        : { config: null, env: {}, workflowScript: script, skills: null };
     }
-    if (snapshot?.kind !== "skill" || snapshot.mcp.length === 0) {
+    if (snapshot?.kind !== "skill") {
       return null;
     }
-    return this.grantedTo({ run, sessionId, servers: snapshot.mcp });
+    const servers =
+      snapshot.mcp.length === 0
+        ? null
+        : await this.grantedTo({ run, sessionId, servers: snapshot.mcp });
+    const skills = await this.runSkills.pluginOf(run);
+    return servers === null && skills === null
+      ? null
+      : { config: null, env: {}, workflowScript: null, ...servers, skills };
   }
 
   private async grantedTo({
@@ -106,8 +115,8 @@ export class FlowStepToolsService
     run: FlowRunAggregate;
     sessionId: string;
     servers: readonly McpServer[];
-  }): Promise<SessionToolGrant | null> {
-    const place = await this.worktrees.placeOf(run.taskId);
+  }): Promise<Pick<SessionToolGrant, "config" | "env"> | null> {
+    const place = await this.worktrees.repoPlaceOf(run.taskId);
     if (place === null) {
       throw new ScriptWorktreeNotReadyException(
         "a step's MCP servers wait for its worktree",
@@ -163,7 +172,7 @@ export class FlowStepToolsService
         { metadata: { runId: run.id, sessionId } },
       );
     }
-    return { config: grant.config, env: grant.env, workflowScript: null };
+    return { config: grant.config, env: grant.env };
   }
 
   private async isOver(sessionId: string): Promise<boolean> {

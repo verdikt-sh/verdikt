@@ -147,9 +147,25 @@ function waitsOnYou(
   return status !== "failed" && SESSION_STATUS_LOOK[status].needsYou;
 }
 
-export function useSessionsWaitingOnYou(sessions: readonly Session[]): number {
+function onlyFinished(
+  state: SessionStatusState,
+  session: ListedSession,
+): boolean {
+  const { status, markedUnread } = latestIn(state, session);
+  return status === "unread" && !markedUnread;
+}
+
+export function useSessionsWaitingOnYou(
+  sessions: readonly Session[],
+  past: readonly string[] = [],
+): number {
   return useSessionStatusStore(
-    (state) => sessions.filter((session) => waitsOnYou(state, session)).length,
+    (state) =>
+      sessions.filter(
+        (session) =>
+          waitsOnYou(state, session) &&
+          !(past.includes(session.id) && onlyFinished(state, session)),
+      ).length,
   );
 }
 
@@ -169,6 +185,19 @@ export function useSessionsFailed(sessions: readonly Session[]): boolean {
   return useSessionStatusStore((state) =>
     sessions.some((session) => statusIn(state, session) === "failed"),
   );
+}
+
+export function useSessionsNeed(
+  sessions: readonly Session[],
+): "needs-input" | "working" | null {
+  return useSessionStatusStore((state) => {
+    const statuses = sessions.map((session) => latestIn(state, session).status);
+    return statuses.includes("needs-input")
+      ? "needs-input"
+      : statuses.includes("working")
+        ? "working"
+        : null;
+  });
 }
 
 export function readSessionStatusEpoch(): number {

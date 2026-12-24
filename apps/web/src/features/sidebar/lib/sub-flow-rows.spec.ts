@@ -8,6 +8,7 @@ import type {
 } from "@repo/sdk";
 import { describe, expect, it } from "vitest";
 
+import { phasesShown, withPhaseRows } from "~/features/sidebar/lib/phase-rows";
 import {
   phaseRowKey,
   runRowHolding,
@@ -17,7 +18,6 @@ import {
   stepRowKey,
   taskRowKey,
 } from "~/features/sidebar/lib/row-keys";
-import { phasesShown, withPhaseRows } from "~/features/sidebar/lib/run-rows";
 import {
   moveSelection,
   toggleTask,
@@ -78,6 +78,7 @@ function sub(options: Partial<SubFlowRun> = {}): SubFlowRun {
         stepId: "open-pr",
         round: 0,
         looped: false,
+        earlierSessionIds: [],
         kept: false,
         status: "success",
         target: { kind: "session", sessionId: "open-pr" },
@@ -97,6 +98,7 @@ function sub(options: Partial<SubFlowRun> = {}): SubFlowRun {
         stepId: "check",
         round: 0,
         looped: false,
+        earlierSessionIds: [],
         kept: false,
         status: "running",
         target: { kind: "step", runId: "child", seq: 1 },
@@ -122,6 +124,7 @@ function finalStep(child: SubFlowRun | null): TaskRunStep {
     stepId: "final",
     round: 0,
     looped: false,
+    earlierSessionIds: [],
     kept: false,
     status: child === null ? "running" : child.status,
     target: { kind: "step", runId: "r", seq: 1 },
@@ -160,6 +163,7 @@ function run(child: SubFlowRun | null, options: Partial<TaskRun> = {}) {
         stepId: "plan",
         round: 0,
         looped: false,
+        earlierSessionIds: [],
         kept: false,
         status: "success",
         target: { kind: "session", sessionId: "plan" },
@@ -547,6 +551,29 @@ function waitingSub(status: TaskRunStep["status"] = "suspended") {
   };
 }
 
+function plays(seq: number, sessionId: string): TaskRunStep {
+  return {
+    ...finalStep(null),
+    seq,
+    stepId: sessionId,
+    target: { kind: "session", sessionId },
+  };
+}
+
+function cutRows(steps: TaskRunStep[]) {
+  return toTreeRows([flowTask], {
+    expanded,
+    runs: [run(null, { status: "interrupted", steps })],
+  });
+}
+
+function rowsWith(steps: TaskRunStep[]) {
+  return toTreeRows([flowTask], {
+    expanded: new Set(),
+    runs: [run(null, { steps })],
+  });
+}
+
 function attentionAt(rows: readonly TreeRow[], key: string) {
   const row = rowOf(rows, key);
   if (row?.kind === "task") return row.steps;
@@ -562,6 +589,18 @@ describe("a step that needs you deep in a run", () => {
     });
 
     expect(row).toMatchObject({ kind: "task", steps: { steps: 1 } });
+  });
+
+  it("counts a step that stands still for want of the outputs of a skipped step", () => {
+    const [, row] = toTreeRows([flowTask], {
+      expanded: new Set(),
+      runs: [run(null, { stop: { kind: "needs", steps: ["check"] } })],
+    });
+
+    expect(row).toMatchObject({
+      kind: "task",
+      steps: { steps: 1, failed: false },
+    });
   });
 
   it("counts on the folded run row, and on nothing once the run is open", () => {
@@ -627,7 +666,97 @@ describe("a step that needs you deep in a run", () => {
     expect(attentionAt(over, RUN)).toMatchObject({ failed: false });
   });
 
-  it("marks a variant stopped at its budget like a failure", () => {
+  it("marks nothing for a failure the run went past", () => {
+    const check = {
+      ...finalStep(null),
+      stepId: "check",
+      status: "failed" as const,
+    };
+    const fix = {
+      ...finalStep(null),
+      seq: check.seq + 1,
+      stepId: "fix",
+      status: "running" as const,
+    };
+    expect(attentionAt(rowsWith([check]), "task:f")).toMatchObject({
+      failed: true,
+    });
+    expect(attentionAt(rowsWith([check, fix]), "task:f")).toMatchObject({
+      failed: false,
+    });
+  });
+
+  it("tells the sessions the run went past, and every one once it is over", () => {
+    const pastOf = (
+      status: TaskRun["status"],
+      steps = [plays(1, "plan"), plays(2, "open-pr")],
+    ) =>
+      attentionAt(
+        toTreeRows([flowTask], {
+          expanded: new Set(),
+          runs: [run(null, { steps, status })],
+        }),
+        "task:f",
+      );
+
+    expect(pastOf("running")).toMatchObject({ past: ["plan"] });
+    expect(pastOf("success")).toMatchObject({ past: ["plan", "open-pr"] });
+    expect(
+      pastOf("running", [plays(1, "plan"), plays(2, "plan")]),
+    ).toMatchObject({ past: [] });
+  });
+
+  it("marks a step, and the variants, that were cut while they ran", () => {
+    const step = { ...finalStep(null), status: "interrupted" as const };
+    const deep = { ...careful, label: "deep", rank: 2, seq: 2 };
+    const variants = [careful, deep];
+    const cut = [1, 2].map((seq) => ({
+      ...step,
+      seq,
+      stepId: "try",
+      target: { kind: "step" as const, runId: "r", seq },
+      variants,
+    }));
+
+    expect(attentionAt(cutRows([step]), "task:f")).toMatchObject({
+      failed: true,
+    });
+    expect(attentionAt(cutRows(cut), "task:f")).toMatchObject({ failed: true });
+    expect(
+      cutRows(cut)
+        .filter((row) => row.kind === "variant")
+        .map(({ attention }) => attention.failed),
+    ).toEqual([true, true]);
+  });
+
+  it("says a step that failed at the limit of its loop waits for the user, not that it failed", () => {
+    const check = {
+      ...finalStep(null),
+      seq: 2,
+      stepId: "check",
+      status: "failed" as const,
+    };
+    const rows = toTreeRows([flowTask], {
+      expanded,
+      runs: [
+        run(null, {
+          status: "waiting",
+          stop: { kind: "limit", max: 1, target: "fix" },
+          steps: [{ ...check, seq: 1 }, check],
+        }),
+      ],
+    });
+
+    expect(attentionAt(rows, "task:f")).toMatchObject({
+      steps: 1,
+      failed: false,
+    });
+    expect(
+      rows.flatMap((row) => (row.kind === "step" ? [row.step.status] : [])),
+    ).toEqual(["failed", "waiting"]);
+  });
+
+  it("marks a variant stopped at its budget like a failure, once its run stands still on it", () => {
     const step = {
       ...finalStep(null),
       stepId: "try",
@@ -635,16 +764,19 @@ describe("a step that needs you deep in a run", () => {
     };
     const [, row] = toTreeRows([flowTask], {
       expanded: new Set(),
-      runs: [run(null, { steps: [step] })],
+      runs: [run(null, { steps: [step], stop: { kind: "failed" } })],
     });
 
     expect(row).toMatchObject({ steps: { failed: true } });
   });
 
-  it("marks the variant that failed or reached its budget and the line of its step, never the variants beside it", () => {
+  it("marks the variant that failed or reached its budget and the line of its step once the run stands still on them, never the variants beside it nor one set aside", () => {
     const deep = { ...careful, label: "deep", rank: 2, seq: 2 };
     const terse = { ...careful, label: "terse", rank: 3, seq: 3 };
-    const marksOf = (over: Partial<typeof deep>) => {
+    const marksOf = (
+      over: Partial<typeof deep>,
+      stop: TaskRun["stop"] = { kind: "failed" },
+    ) => {
       const variants = [careful, { ...deep, ...over }, terse];
       const steps = [1, 2, 3].map((seq) => ({
         ...finalStep(null),
@@ -653,7 +785,10 @@ describe("a step that needs you deep in a run", () => {
         target: { kind: "step" as const, runId: "r", seq },
         variants,
       }));
-      return toTreeRows([flowTask], { expanded, runs: [run(null, { steps })] })
+      return toTreeRows([flowTask], {
+        expanded,
+        runs: [run(null, { steps, stop })],
+      })
         .filter((row) => row.kind === "variants" || row.kind === "variant")
         .map(({ label, attention }) => ({ label, failed: attention.failed }));
     };
@@ -667,6 +802,9 @@ describe("a step that needs you deep in a run", () => {
     expect(marksOf({ budgetReached: true })).toEqual(marked);
     expect(marksOf({ status: "failed" })).toEqual(marked);
     expect(marksOf({}).filter(({ failed }) => failed)).toEqual([]);
+    expect(
+      marksOf({ status: "failed" }, null).filter(({ failed }) => failed),
+    ).toEqual([]);
   });
 
   it("marks the line of a step none of whose variants could start", () => {

@@ -1,8 +1,10 @@
 import type {
+  FlowChangesInput,
   LaunchFrom,
   MemberDocumentPathInput,
   RefreshOutputInput,
   ScriptName,
+  StepScriptInput,
   StepTestTarget,
   SuggestInput,
   WorktreePresence,
@@ -319,11 +321,12 @@ export function taskRunsQuery(taskIds: readonly string[]) {
   });
 }
 
-export function runAgainQuery(runId: string, from: LaunchFrom) {
+export function runAgainQuery(runId: string, from: LaunchFrom | null) {
   const input = { runId, from };
   return queryOptions({
     queryKey: orpc.flow.runAgainView.queryKey({ input }),
     queryFn: () => orpc.flow.runAgainView.call(input),
+    gcTime: 0,
   });
 }
 
@@ -372,8 +375,7 @@ export function scriptRunsQuery(runId: string) {
   });
 }
 
-export function stepScriptRunQuery(runId: string, seq: number) {
-  const input = { runId, seq };
+export function stepScriptRunQuery(input: StepScriptInput) {
   return queryOptions({
     queryKey: orpc.script.step.queryKey({ input }),
     queryFn: () => orpc.script.step.call(input),
@@ -385,8 +387,11 @@ export function flowGroupsQuery() {
   return orpc.flow.groups.queryOptions({ staleTime: Infinity });
 }
 
-export function flowQuery(id: string) {
-  return orpc.flow.get.queryOptions({ input: { id }, staleTime: Infinity });
+export function flowQuery(id: string, from: LaunchFrom = "base") {
+  return orpc.flow.get.queryOptions({
+    input: { id, from },
+    staleTime: Infinity,
+  });
 }
 
 export function stepTestQuery(target: StepTestTarget) {
@@ -396,12 +401,18 @@ export function stepTestQuery(target: StepTestTarget) {
   });
 }
 
-export function flowChangesQuery(id: string) {
-  return orpc.flow.changes.queryOptions({ input: { id } });
+export function stepTestPreparedQuery(target: StepTestTarget) {
+  return orpc.flow.prepareStepTest.queryOptions({
+    input: { flowId: target.flowId, stepId: target.stepId },
+  });
 }
 
-export function newFlowQuery(id: string) {
-  return orpc.flow.newFlow.queryOptions({ input: { id } });
+export function flowDeletionQuery(id: string) {
+  return orpc.flow.deletion.queryOptions({ input: { id } });
+}
+
+export function flowChangesQuery(input: FlowChangesInput) {
+  return orpc.flow.changes.queryOptions({ input });
 }
 
 export function flowSuggestQuery(input: SuggestInput | null) {

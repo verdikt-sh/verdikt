@@ -104,6 +104,7 @@ export class LaneWorkspaceService
       props.places.map((place, index) => ({
         taskId,
         runId,
+        parentSeq: seq,
         seq: laneSeqOf(seq, index),
         name: `${place.folder}-${place.slug}`,
         state: props.variantStep.state,

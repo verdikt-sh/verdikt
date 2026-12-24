@@ -15,6 +15,7 @@ import {
 import {
   isTerminalPortFrame,
   isAcknowledgement,
+  isResumeHint,
   isToPage,
   attachTerminal,
   openTerminal,
@@ -878,5 +879,66 @@ describe("terminal frames", () => {
     expect(isToPage({ snapshot: "screen" })).toBe(true);
     expect(isToPage({ snapshot: 3 })).toBe(false);
     expect(isToPage(3)).toBe(false);
+  });
+});
+
+const RESUMED = "0190a4c0-0000-7000-9000-000000000001";
+
+function rowsOf(...rows: string[]) {
+  return rows.map((row) => ({
+    isWrapped: row.startsWith("+"),
+    translateToString: () => row.replace(/^\+/u, ""),
+  }));
+}
+
+describe("isResumeHint", () => {
+  it("knows what Claude Code says when it exits, whatever the width", () => {
+    expect(
+      isResumeHint(
+        rowsOf(
+          "",
+          "Resume this session with:",
+          `claude --resume ${RESUMED}`,
+          "",
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      isResumeHint(
+        rowsOf(
+          "Resume this session with:",
+          `claude --resume ${RESUMED.slice(0, 10)}`,
+          `+${RESUMED.slice(10)}`,
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      isResumeHint(
+        rowsOf("Resume this session with:", 'claude --resume "fix the login"'),
+      ),
+    ).toBe(true);
+  });
+
+  it("does not take anything said beside it for the hint", () => {
+    expect(isResumeHint(rowsOf("", ""))).toBe(false);
+    expect(isResumeHint(rowsOf("It crashed"))).toBe(false);
+    expect(
+      isResumeHint(
+        rowsOf(
+          "It crashed",
+          "Resume this session with:",
+          `claude --resume ${RESUMED}`,
+        ),
+      ),
+    ).toBe(false);
+    expect(
+      isResumeHint(
+        rowsOf(
+          "Resume this session with:",
+          `claude --resume ${RESUMED}`,
+          "It crashed",
+        ),
+      ),
+    ).toBe(false);
   });
 });

@@ -1,14 +1,24 @@
 import { expect, it } from "vitest";
 
 import {
+  clearRoom,
   fit,
   KEY_IN,
   KEY_OUT,
+  opening,
   pan,
   PAN_STEP,
   wheelFactor,
+  wheelPan,
   zoomAt,
 } from "~/lib/zoom";
+
+it("leaves a smaller margin in a small canvas when the margin shrinks", () => {
+  const canvas = { width: 460, height: 180 };
+  const drawing = { width: 200, height: 360 };
+  expect(fit(canvas, { ...drawing, margin: "shrinks" }).k).toBeCloseTo(1 / 3);
+  expect(fit(canvas, drawing).k).toBeCloseTo(68 / 360);
+});
 
 it("fits a small drawing above its natural size, centred with 56 px to spare", () => {
   const view = fit({ width: 1358, height: 774 }, { width: 699, height: 171 });
@@ -118,4 +128,65 @@ it("zooms faster on a pinch than on a wheel", () => {
   expect(wheelFactor({ deltaY: -10, ctrlKey: true })).toBeGreaterThan(
     wheelFactor({ deltaY: -10, ctrlKey: false }),
   );
+});
+
+it("opens a drawing too big to read at a readable size, on where it starts", () => {
+  const view = opening(
+    { width: 600, height: 300 },
+    {
+      width: 400,
+      height: 2000,
+      readable: 0.85,
+      start: { x: 200, y: 10 },
+    },
+  );
+
+  expect(view.k).toBe(0.85);
+  expect(view.x).toBeCloseTo((600 - 400 * 0.85) / 2, 6);
+  expect(view.y).toBeCloseTo(34 - 8.5, 6);
+});
+
+it("opens a drawing that fits at a readable size as a whole", () => {
+  const canvas = { width: 600, height: 300 };
+  const drawing = { width: 300, height: 100, largest: 1 };
+
+  expect(
+    opening(canvas, { ...drawing, readable: 0.85, start: { x: 0, y: 0 } }),
+  ).toEqual(fit(canvas, drawing));
+});
+
+it("opens a drawing too big to read on the middle of the step it is given", () => {
+  const view = opening(
+    { width: 600, height: 300 },
+    {
+      width: 400,
+      height: 2000,
+      readable: 0.85,
+      start: { x: 200, y: 1000 },
+      centred: true,
+    },
+  );
+
+  expect(view.y + 1000 * view.k).toBeCloseTo(150, 6);
+});
+
+it("keeps to the room beside what covers the canvas, or above it when that is too narrow", () => {
+  const canvas = { left: 260, top: 84, width: 720, height: 716 };
+
+  expect(
+    clearRoom({ canvas, over: { left: 600, top: 200 }, narrowest: 240 }),
+  ).toEqual({
+    width: 340,
+    height: 716,
+  });
+  expect(
+    clearRoom({ canvas, over: { left: 276, top: 484 }, narrowest: 240 }),
+  ).toEqual({
+    width: 720,
+    height: 400,
+  });
+});
+
+it("moves a view against the wheel", () => {
+  expect(wheelPan({ deltaX: 10, deltaY: -20 })).toEqual({ x: -10, y: 20 });
 });

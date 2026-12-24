@@ -1,5 +1,6 @@
 import type {
   ArchivedList,
+  CreateSessionInput,
   CreateTaskInput,
   PickUpInput,
   Session,
@@ -23,6 +24,55 @@ export type PickUp = PickUpInput & {
   repoName: string;
 };
 
+export function creatingSession({
+  id,
+  prompt,
+}: Pick<CreateSessionInput, "id" | "prompt">): Session {
+  return {
+    id,
+    title: taskTitleOf(prompt),
+    status: "idle",
+    markedUnread: false,
+    state: "on",
+    lastActiveAt: new Date().toISOString(),
+    conversationMissing: false,
+  };
+}
+
+export function everyTask(list: TaskList): Task[] {
+  return [
+    ...list.tasks,
+    ...list.flowConversations.map((conversation) => conversation.task),
+  ];
+}
+
+export function withEveryTask(
+  list: TaskList,
+  change: (task: Task) => Task,
+): TaskList {
+  return keptUnlessChanged(list, {
+    tasks: mapped(list.tasks, change),
+    flowConversations: mapped(list.flowConversations, (conversation) => {
+      const task = change(conversation.task);
+      return task === conversation.task
+        ? conversation
+        : { ...conversation, task };
+    }),
+  });
+}
+
+function mapped<T>(items: T[], change: (item: T) => T): T[] {
+  const next = items.map((item) => change(item));
+  return next.some((item, index) => item !== items[index]) ? next : items;
+}
+
+function keptUnlessChanged(list: TaskList, next: TaskList): TaskList {
+  return next.tasks === list.tasks &&
+    next.flowConversations === list.flowConversations
+    ? list
+    : next;
+}
+
 export function creatingTask({
   id,
   orgId,
@@ -37,17 +87,7 @@ export function creatingTask({
     orgId,
     pinned: false,
     pickedUp: null,
-    sessions: [
-      {
-        id: session.id,
-        title,
-        status: "idle",
-        markedUnread: false,
-        state: "on",
-        lastActiveAt: new Date().toISOString(),
-        conversationMissing: false,
-      },
-    ],
+    sessions: [creatingSession({ id: session.id, prompt })],
     repoName,
     branch: null,
     worktree: {
@@ -90,57 +130,61 @@ export function withTaskState(
   list: TaskList,
   change: { taskId: string; from: TaskState | null; to: TaskState },
 ): TaskList {
-  return {
-    tasks: list.tasks.map((task) =>
-      task.id === change.taskId &&
-      (change.from === null || task.state === change.from)
-        ? { ...task, state: change.to }
-        : task,
-    ),
-  };
+  return withEveryTask(list, (task) =>
+    task.id === change.taskId &&
+    (change.from === null || task.state === change.from)
+      ? { ...task, state: change.to }
+      : task,
+  );
 }
 
 export function withPinned(
   list: TaskList,
   { taskId, pinned }: { taskId: string; pinned: boolean },
 ): TaskList {
-  return {
-    tasks: list.tasks.map((task) =>
-      task.id === taskId ? { ...task, pinned } : task,
-    ),
-  };
+  return withEveryTask(list, (task) =>
+    task.id === taskId ? { ...task, pinned } : task,
+  );
 }
 
 export function withOrganisation(
   list: TaskList,
   { taskId, orgId }: { taskId: string; orgId: string | null },
 ): TaskList {
+  return withEveryTask(list, (task) =>
+    task.id === taskId ? { ...task, orgId } : task,
+  );
+}
+
+export function withoutTask(list: TaskList, taskId: string): TaskList {
   return {
-    tasks: list.tasks.map((task) =>
-      task.id === taskId ? { ...task, orgId } : task,
+    tasks: list.tasks.filter((task) => task.id !== taskId),
+    flowConversations: list.flowConversations.filter(
+      ({ task }) => task.id !== taskId,
     ),
   };
 }
 
-export function withoutTask(list: TaskList, taskId: string): TaskList {
-  return { tasks: list.tasks.filter((task) => task.id !== taskId) };
-}
-
 export function withTaskOnTop(list: TaskList, task: Task): TaskList {
-  return { tasks: [task, ...list.tasks.filter(({ id }) => id !== task.id)] };
+  return {
+    ...list,
+    tasks: [task, ...list.tasks.filter(({ id }) => id !== task.id)],
+  };
 }
 
 export function withTask(list: TaskList, task: Task): TaskList {
-  return {
-    tasks: list.tasks.map((known) => (known.id === task.id ? task : known)),
-  };
+  return withEveryTask(list, (known) => (known.id === task.id ? task : known));
 }
 
 export function withoutArchivedTask(
   list: ArchivedList,
   taskId: string,
 ): ArchivedList {
-  return { ...list, tasks: list.tasks.filter(({ id }) => id !== taskId) };
+  return {
+    ...list,
+    tasks: list.tasks.filter(({ id }) => id !== taskId),
+    flowConversations: list.flowConversations.filter(({ id }) => id !== taskId),
+  };
 }
 
 export function withoutArchivedSession(
@@ -157,77 +201,84 @@ export function withSessionUnder(
   list: TaskList,
   { taskId, session }: { taskId: string; session: Session },
 ): TaskList {
-  return {
-    tasks: list.tasks.map((task) => {
-      if (task.id !== taskId) {
-        return task;
-      }
-      const others = task.sessions.filter(({ id }) => id !== session.id);
-      const at = others.findIndex(({ id }) => id < session.id);
-      return {
-        ...task,
-        sessions: others.toSpliced(at === -1 ? others.length : at, 0, session),
-      };
-    }),
-  };
+  return withEveryTask(list, (task) => {
+    if (task.id !== taskId) {
+      return task;
+    }
+    const others = task.sessions.filter(({ id }) => id !== session.id);
+    const at = others.findIndex(({ id }) => id < session.id);
+    return {
+      ...task,
+      sessions: others.toSpliced(at === -1 ? others.length : at, 0, session),
+    };
+  });
 }
 
 export function withTaskBack(
   list: TaskList,
   { taskId, before }: { taskId: string; before: TaskList },
 ): TaskList {
-  const tasks = withBack(list.tasks, { id: taskId, before: before.tasks });
-  return tasks === list.tasks ? list : { tasks };
+  return keptUnlessChanged(list, {
+    tasks: withBack(list.tasks, { id: taskId, before: before.tasks, idOf }),
+    flowConversations: withBack(list.flowConversations, {
+      id: taskId,
+      before: before.flowConversations,
+      idOf: ({ task }) => task.id,
+    }),
+  });
 }
 
 export function withoutSession(
   list: TaskList,
   { taskId, sessionId }: SessionPlace,
 ): TaskList {
-  return {
-    tasks: list.tasks.map((task) =>
-      task.id === taskId
-        ? {
-            ...task,
-            sessions: task.sessions.filter(({ id }) => id !== sessionId),
-          }
-        : task,
-    ),
-  };
+  return withEveryTask(list, (task) =>
+    task.id === taskId
+      ? {
+          ...task,
+          sessions: task.sessions.filter(({ id }) => id !== sessionId),
+        }
+      : task,
+  );
 }
 
 export function withSessionBack(
   list: TaskList,
   { place, before }: { place: SessionPlace; before: TaskList },
 ): TaskList {
-  const task = list.tasks.find(({ id }) => id === place.taskId);
-  if (task === undefined) {
-    return list;
-  }
-  const sessions = withBack(task.sessions, {
-    id: place.sessionId,
-    before: before.tasks.find(({ id }) => id === place.taskId)?.sessions ?? [],
+  const kept = everyTask(before).find(({ id }) => id === place.taskId);
+  return withEveryTask(list, (task) => {
+    if (task.id !== place.taskId) {
+      return task;
+    }
+    const sessions = withBack(task.sessions, {
+      id: place.sessionId,
+      before: kept?.sessions ?? [],
+      idOf,
+    });
+    return sessions === task.sessions ? task : { ...task, sessions };
   });
-  return sessions === task.sessions
-    ? list
-    : {
-        tasks: list.tasks.map((one) =>
-          one.id === place.taskId ? { ...one, sessions } : one,
-        ),
-      };
 }
 
-function withBack<T extends { id: string }>(
+function idOf({ id }: { id: string }): string {
+  return id;
+}
+
+function withBack<T>(
   items: T[],
-  { id, before }: { id: string; before: T[] },
+  {
+    id,
+    before,
+    idOf: idIn,
+  }: { id: string; before: T[]; idOf: (item: T) => string },
 ): T[] {
-  const at = before.findIndex((item) => item.id === id);
+  const at = before.findIndex((item) => idIn(item) === id);
   const item = before[at];
-  if (item === undefined || items.some((one) => one.id === id)) {
+  if (item === undefined || items.some((one) => idIn(one) === id)) {
     return items;
   }
-  const previousIds = new Set(before.slice(0, at).map((one) => one.id));
-  const after = items.findLastIndex((one) => previousIds.has(one.id));
+  const previousIds = new Set(before.slice(0, at).map((one) => idIn(one)));
+  const after = items.findLastIndex((one) => previousIds.has(idIn(one)));
   return items.toSpliced(after + 1, 0, item);
 }
 
@@ -241,7 +292,11 @@ export function forgetScriptRuns(
 }
 
 function isTaskOff(list: TaskList | null | undefined, taskId: string): boolean {
-  return list?.tasks.find((task) => task.id === taskId)?.state === "off";
+  return (
+    list !== null &&
+    list !== undefined &&
+    everyTask(list).find((task) => task.id === taskId)?.state === "off"
+  );
 }
 
 export function relit(list: TaskList, taskId: string): TaskList {

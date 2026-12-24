@@ -221,8 +221,10 @@ const ARCHIVED: ArchivedList = {
       id: "a1",
       title: "Rate card export",
       repoName: "platform",
+      flowName: null,
       sessionCount: 2,
       documentCount: null,
+      onCheckout: false,
       archivedAt: "2026-11-12T12:00:00.000Z",
     },
   ],
@@ -236,6 +238,7 @@ const ARCHIVED: ArchivedList = {
       archivedAt: "2026-11-14T12:00:00.000Z",
     },
   ],
+  flowConversations: [],
 };
 
 function archivedFound(query: string): MenuItem[] {

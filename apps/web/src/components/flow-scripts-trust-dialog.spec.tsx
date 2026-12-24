@@ -1,4 +1,5 @@
 import type { StartCheck, StartQuestion } from "@repo/sdk";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -11,7 +12,29 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FlowScriptsTrustDialog } from "~/components/flow-scripts-trust-dialog";
 import { MESSAGES } from "~/lib/messages";
 
-vi.mock("~/lib/host", () => ({ hostPlatform: "darwin" }));
+const host = vi.hoisted(() => ({
+  set: vi.fn<(input: unknown) => Promise<unknown>>(),
+}));
+
+vi.mock("~/lib/host", async () => {
+  const { fakeHost } = await import("~/__tests__/fake-host");
+  return fakeHost({
+    flowSecret: {
+      set: host.set,
+      list: () =>
+        Promise.resolve({
+          place: "keychain",
+          fileOffered: false,
+          file: "",
+          unreadable: false,
+          kept: [],
+          shell: [],
+          flows: [],
+          shortest: 8,
+        }),
+    },
+  } as never);
+});
 
 const CHECK_SCRIPT = "#!/bin/sh\njq --version\n";
 
@@ -29,6 +52,8 @@ function question(over: Partial<StartQuestion> = {}): StartQuestion {
 }
 
 beforeEach(() => {
+  host.set.mockReset();
+  host.set.mockResolvedValue({ state: "set", refusal: null });
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(200);
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(600);
 });
@@ -40,20 +65,25 @@ afterEach(() => {
 type CheckOf = Omit<StartCheck, "signIns"> &
   Partial<Pick<StartCheck, "signIns">>;
 
-async function open(given: CheckOf, signingIn: string | null = null) {
+async function open(
+  given: CheckOf,
+  {
+    signingIn = null,
+    about = "start",
+  }: { signingIn?: string | null; about?: "start" | "test" } = {},
+) {
   const check: StartCheck = { signIns: [], ...given };
   const onTrust = vi.fn();
   const onCancel = vi.fn();
-  const onAddSecret = vi.fn();
   const onSignIn = vi.fn();
   const router = createRouter({
     routeTree: createRootRoute({
       component: () => (
         <FlowScriptsTrustDialog
           check={check}
+          about={about}
           onTrust={onTrust}
           onCancel={onCancel}
-          onAddSecret={onAddSecret}
           onSignIn={onSignIn}
           signingIn={signingIn}
         />
@@ -61,9 +91,13 @@ async function open(given: CheckOf, signingIn: string | null = null) {
     }),
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
-  render(<RouterProvider router={router} />);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
   await screen.findByRole("dialog");
-  return { onTrust, onCancel, onAddSecret, onSignIn };
+  return { onTrust, onCancel, onSignIn };
 }
 
 it("lists every script of the flow it has not run yet, with its place and its whole text", async () => {
@@ -184,7 +218,7 @@ it("names the missing commands and offers no way to start", async () => {
   expect(onTrust).not.toHaveBeenCalled();
 });
 
-it("says why a flow cannot start with what was typed, and offers no way to start", async () => {
+it("says why a flow cannot start as it is, and offers no way to start", async () => {
   const { onTrust } = await open({
     flow: "ship-compare",
     refused: "/ship needs its issue: type it after /ship.",
@@ -194,9 +228,7 @@ it("says why a flow cannot start with what was typed, and offers no way to start
   });
 
   const dialog = screen.getByRole("dialog");
-  expect(dialog).toHaveTextContent(
-    "This flow cannot start with what you typed",
-  );
+  expect(dialog).toHaveTextContent("This flow cannot start as it is");
   expect(dialog).toHaveTextContent(
     "/ship needs its issue: type it after /ship.",
   );
@@ -207,8 +239,8 @@ it("says why a flow cannot start with what was typed, and offers no way to start
   expect(onTrust).not.toHaveBeenCalled();
 });
 
-it("names the secrets a flow needs, where each was found, and offers no way to start while one is missing", async () => {
-  const { onTrust, onAddSecret } = await open({
+it("names the secrets of a flow when one cannot be read, and offers no way to start", async () => {
+  const { onTrust, onCancel } = await open({
     flow: "ship-compare",
     refused: null,
     missing: [],
@@ -223,7 +255,7 @@ it("names the secrets a flow needs, where each was found, and offers no way to s
   });
 
   const dialog = screen.getByRole("dialog");
-  expect(dialog).toHaveTextContent("/ship-compare needs 5 secrets");
+  expect(dialog).toHaveTextContent("/ship-compare needs 3 secrets");
   expect(dialog).toHaveTextContent(MESSAGES["FLOW_START.SECRETS"].detail);
   const rows = screen.getAllByRole("listitem");
   expect(rows.map((row) => row.textContent)).toEqual([
@@ -233,12 +265,8 @@ it("names the secrets a flow needs, where each was found, and offers no way to s
     "SENTRY_TOKENother flows onlyAdd",
     "SONAR_TOKENunreadableAdd",
   ]);
-  expect(dialog).toHaveTextContent(
-    "Looked up on this Mac, then in your shell.",
-  );
-  expect(dialog).not.toHaveTextContent("jq --version");
   expect(
-    screen.queryByRole("button", { name: /Trust and start/u }),
+    screen.queryByRole("button", { name: /start/u }),
   ).not.toBeInTheDocument();
   fireEvent.keyDown(window, { key: "Enter", code: "Enter", metaKey: true });
   expect(onTrust).not.toHaveBeenCalled();
@@ -246,7 +274,109 @@ it("names the secrets a flow needs, where each was found, and offers no way to s
   const add = screen.getByRole("link", { name: "Add NPM_TOKEN" });
   expect(add).toHaveAttribute("href", "/settings/secrets");
   fireEvent.click(add);
-  expect(onAddSecret).toHaveBeenCalledTimes(1);
+  expect(onCancel).toHaveBeenCalledTimes(1);
+});
+
+const NEEDS_TOKEN: CheckOf = {
+  flow: "t06-secrets",
+  refused: null,
+  missing: [],
+  secrets: [{ name: "PLAYGROUND_TOKEN", found: "missing", ready: false }],
+  questions: [],
+};
+
+it("asks for a missing secret in place, hidden and focused, then saves it and starts", async () => {
+  const { onTrust } = await open(NEEDS_TOKEN);
+  const dialog = screen.getByRole("dialog");
+  expect(dialog).toHaveTextContent("/t06-secrets needs a secret");
+  expect(dialog).toHaveTextContent(
+    "Paste it once: next runs find it. Change it any time in Settings › Secrets.",
+  );
+  const field = screen.getByLabelText("PLAYGROUND_TOKEN");
+  expect(field).toHaveFocus();
+  expect(field).toHaveAttribute("type", "password");
+
+  fireEvent.change(field, { target: { value: "long enough" } });
+  fireEvent.keyDown(field, { key: "Enter", code: "Enter", metaKey: true });
+
+  await vi.waitFor(() => {
+    expect(onTrust).toHaveBeenCalledOnce();
+  });
+  expect(host.set).toHaveBeenCalledExactlyOnceWith({
+    name: "PLAYGROUND_TOKEN",
+    value: "long enough",
+    flows: null,
+  });
+  expect(
+    screen.getByRole("button", { name: /^Save and start/u }),
+  ).toBeInTheDocument();
+});
+
+it("says that a secret kept for other flows opens to every flow once saved", async () => {
+  await open({
+    ...NEEDS_TOKEN,
+    secrets: [{ name: "PLAYGROUND_TOKEN", found: "limited", ready: false }],
+  });
+
+  expect(screen.getByRole("dialog")).toHaveTextContent(
+    MESSAGES["SECRET.OPENED"].text,
+  );
+  expect(screen.getByLabelText("PLAYGROUND_TOKEN")).toHaveFocus();
+});
+
+it("refuses a short secret on its field and starts nothing", async () => {
+  const { onTrust } = await open(NEEDS_TOKEN);
+  const field = screen.getByLabelText("PLAYGROUND_TOKEN");
+  fireEvent.change(field, { target: { value: "short" } });
+
+  fireEvent.click(screen.getByRole("button", { name: /^Save and start/u }));
+
+  await vi.waitFor(() => {
+    expect(field).toHaveAccessibleDescription(
+      "A secret holds at least 8 characters, so it can be masked.",
+    );
+  });
+  expect(field).toHaveFocus();
+  expect(host.set).not.toHaveBeenCalled();
+  expect(onTrust).not.toHaveBeenCalled();
+});
+
+it("says that a secret was not saved and starts nothing", async () => {
+  host.set.mockRejectedValue(new Error("lost"));
+  const { onTrust } = await open(NEEDS_TOKEN);
+  const field = screen.getByLabelText("PLAYGROUND_TOKEN");
+  fireEvent.change(field, { target: { value: "long enough" } });
+
+  fireEvent.click(screen.getByRole("button", { name: /^Save and start/u }));
+
+  await vi.waitFor(() => {
+    expect(field).toBeInvalid();
+  });
+  expect(onTrust).not.toHaveBeenCalled();
+});
+
+it("asks for the secret and shows the scripts in one window", async () => {
+  await open({ ...NEEDS_TOKEN, questions: [question()] });
+
+  expect(screen.getByLabelText("PLAYGROUND_TOKEN")).toBeVisible();
+  expect(screen.getByRole("dialog")).toHaveTextContent("scripts/check.sh");
+  expect(
+    screen.getByRole("button", { name: /^Save, trust and start/u }),
+  ).toBeVisible();
+});
+
+it("asks about the one script of a step test in its own words", async () => {
+  await open(
+    { ...NEEDS_TOKEN, secrets: [], questions: [question()] },
+    { about: "test" },
+  );
+
+  const dialog = screen.getByRole("dialog");
+  expect(dialog).toHaveTextContent("Run this script?");
+  expect(dialog).toHaveTextContent(
+    "It runs on this device, with your rights, for this test and for the runs of this flow.",
+  );
+  expect(screen.getByRole("button", { name: /^Trust and run/u })).toBeVisible();
 });
 
 it("asks only about the scripts when every secret of the flow is found", async () => {
@@ -317,7 +447,7 @@ it("waits on the sign-in it opened and offers no other meanwhile", async () => {
       ],
       questions: [],
     },
-    "linear",
+    { signingIn: "linear" },
   );
 
   expect(

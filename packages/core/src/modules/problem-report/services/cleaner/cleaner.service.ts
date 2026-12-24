@@ -115,7 +115,7 @@ export class CleanerService {
   }
 
   private async ofRepos(read: Read): Promise<KnownValue[]> {
-    const [repos = []] = await read(() => this.repos.all());
+    const [repos = []] = await read(() => this.repos.known());
     const values = await Promise.all(
       repos.map(async (repo) => {
         const [remotes = []] = await read(() => this.remotesOf(repo));

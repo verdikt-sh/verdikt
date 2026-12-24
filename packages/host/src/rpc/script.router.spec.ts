@@ -138,7 +138,7 @@ describe("the scripts of a task over the host router", () => {
     vi.spyOn(app.get(FlowService), "scriptStepEnded").mockResolvedValue();
     fakes.scripts.write(`${PERSONAL}/scripts/check.sh`, CHECK);
     await expect(
-      client.script.step({ runId: RUN_ID, seq: 1 }),
+      client.script.step({ runId: RUN_ID, seq: 1, attempt: null }),
     ).resolves.toBeNull();
     await expect(client.script.runs({ runId: RUN_ID })).resolves.toEqual({
       runs: [],
@@ -149,6 +149,7 @@ describe("the scripts of a task over the host router", () => {
         runId: RUN_ID,
         seq: 1,
         round: 1,
+        attempt: 0,
         taskId: TASK_ID,
         flow: "check",
         runKey: null,
@@ -179,6 +180,7 @@ describe("the scripts of a task over the host router", () => {
     const changes = await client.script.watchStep({
       runId: RUN_ID,
       seq: 1,
+      attempt: null,
       after: 0,
     });
     fakes.processes.write(pid, { stream: "out", text: "checked\n" });
@@ -201,14 +203,15 @@ describe("the scripts of a task over the host router", () => {
       }),
     );
     await expect(
-      client.script.step({ runId: RUN_ID, seq: 1 }),
+      client.script.step({ runId: RUN_ID, seq: 1, attempt: null }),
     ).resolves.toEqual({
-      id: `${RUN_ID}/1/1`,
+      id: `${RUN_ID}/1/0`,
       runId: RUN_ID,
       seq: 1,
-      round: 1,
+      attempt: 0,
       script: "scripts/check.sh",
       status: "success",
+      starting: false,
       ending: "code",
       exitCode: 0,
       signal: null,
@@ -229,7 +232,7 @@ describe("the scripts of a task over the host router", () => {
       runs: [
         {
           seq: 1,
-          round: 1,
+          attempt: 0,
           ending: "code",
           exitCode: 0,
           startedAt: expect.any(String),
@@ -256,6 +259,7 @@ describe("the scripts of a task over the host router", () => {
           content: LAUNCH,
           diff: null,
         },
+        runningSince: null,
         end: null,
       },
       lines: [],
@@ -299,7 +303,12 @@ describe("the scripts of a task over the host router", () => {
 
     expect(running.state.status).toBe("running");
     expect(seen.at(0)).toEqual({
-      state: { status: "running", question: null, end: null },
+      state: {
+        status: "running",
+        question: null,
+        runningSince: expect.any(String),
+        end: null,
+      },
       port: 4300,
       lines: [],
       dropped: 0,

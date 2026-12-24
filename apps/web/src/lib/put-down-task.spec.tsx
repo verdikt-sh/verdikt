@@ -1,4 +1,4 @@
-import type { MemberTaskView, Task, TaskList } from "@repo/sdk";
+import type { MemberTaskView, PickUpRepo, Task, TaskList } from "@repo/sdk";
 import { QueryClient } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -10,6 +10,7 @@ import {
 import { render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { orpc } from "~/lib/host";
 import {
   leavePutDownTask,
   leaveTaskWithoutNewSession,
@@ -18,19 +19,20 @@ import {
 const host = vi.hoisted(() => ({
   list: vi.fn<() => Promise<TaskList>>(),
   memberTask: vi.fn<() => Promise<MemberTaskView>>(),
+  pickUpRepo: vi.fn<(input: { taskId: string }) => Promise<PickUpRepo>>(),
 }));
 
 vi.mock("~/lib/host", async () =>
   (await import("~/__tests__/fake-host")).fakeHost({
     task: { list: host.list },
-    team: { task: host.memberTask },
+    team: { task: host.memberTask, pickUpRepo: host.pickUpRepo },
   }),
 );
 
 const TASK = "0190a4c0-0000-7000-8000-000000000001";
 const SESSION = "0190a4c0-0000-7000-9000-000000000001";
 
-const MEMBER_TASK: MemberTaskView = {
+const MEMBER_TASK: NonNullable<MemberTaskView> = {
   task: {
     taskId: TASK,
     title: "SSO for the console",
@@ -41,6 +43,7 @@ const MEMBER_TASK: MemberTaskView = {
     archivedAt: null,
   },
   member: { id: "lea", name: "Léa Moreau" },
+  activity: null,
   documents: [],
   next: 1,
 };
@@ -63,7 +66,12 @@ const PICKED_UP: Task = {
   state: "on",
 };
 
-async function open(path: string): Promise<string> {
+async function open(
+  path: string,
+  queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  }),
+): Promise<string> {
   const root = createRootRouteWithContext<{ queryClient: QueryClient }>()({});
   const router = createRouter({
     routeTree: root.addChildren([
@@ -80,11 +88,7 @@ async function open(path: string): Promise<string> {
       }),
     ]),
     history: createMemoryHistory({ initialEntries: [path] }),
-    context: {
-      queryClient: new QueryClient({
-        defaultOptions: { queries: { retry: false } },
-      }),
-    },
+    context: { queryClient },
   });
   const view = render(<RouterProvider router={router} />);
   await screen.findByText(/The session|The member task/u);
@@ -97,10 +101,12 @@ beforeEach(() => {
   host.list.mockReset();
   host.memberTask.mockReset();
   host.memberTask.mockResolvedValue(MEMBER_TASK);
+  host.pickUpRepo.mockReset();
+  host.pickUpRepo.mockResolvedValue({ repo: null, settled: false });
 });
 
 it("opens the member task on the Board in place of a session of a task put down", async () => {
-  host.list.mockResolvedValue({ tasks: [] });
+  host.list.mockResolvedValue({ tasks: [], flowConversations: [] });
 
   await expect(open(`/tasks/${TASK}/sessions/${SESSION}`)).resolves.toBe(
     `/board/tasks/${TASK}`,
@@ -108,7 +114,7 @@ it("opens the member task on the Board in place of a session of a task put down"
 });
 
 it("opens the session of a task still picked up, without asking for the member task", async () => {
-  host.list.mockResolvedValue({ tasks: [PICKED_UP] });
+  host.list.mockResolvedValue({ tasks: [PICKED_UP], flowConversations: [] });
 
   await expect(open(`/tasks/${TASK}/sessions/${SESSION}`)).resolves.toBe(
     `/tasks/${TASK}/sessions/${SESSION}`,
@@ -117,7 +123,7 @@ it("opens the session of a task still picked up, without asking for the member t
 });
 
 it("stays on the session of a task that is neither listed nor a member task", async () => {
-  host.list.mockResolvedValue({ tasks: [] });
+  host.list.mockResolvedValue({ tasks: [], flowConversations: [] });
   host.memberTask.mockResolvedValue(null);
 
   await expect(open(`/tasks/${TASK}/sessions/${SESSION}`)).resolves.toBe(
@@ -180,6 +186,7 @@ it("sends the new session page of a picked-up task its member archived or remove
           pickedUp: { memberName: "Léa Moreau", memberTaskState },
         },
       ],
+      flowConversations: [],
     });
 
     await expect(openNewSession()).resolves.toBe(`/tasks/${TASK}`);
@@ -187,13 +194,38 @@ it("sends the new session page of a picked-up task its member archived or remove
 });
 
 it("opens the new session page of a task picked up and still going", async () => {
-  host.list.mockResolvedValue({ tasks: [PICKED_UP] });
+  host.list.mockResolvedValue({ tasks: [PICKED_UP], flowConversations: [] });
 
   await expect(openNewSession()).resolves.toBe(`/tasks/${TASK}/new-session`);
 });
 
-it("sends the new session page of a task put down to the member task", async () => {
-  host.list.mockResolvedValue({ tasks: [] });
+it("opens the new session page of a member task that is not in the sidebar", async () => {
+  host.list.mockResolvedValue({ tasks: [], flowConversations: [] });
+
+  await expect(openNewSession()).resolves.toBe(`/tasks/${TASK}/new-session`);
+  expect(host.pickUpRepo).toHaveBeenCalledWith({ taskId: TASK });
+});
+
+it("sends the new session page of a member task archived meanwhile to the member task", async () => {
+  host.list.mockResolvedValue({ tasks: [], flowConversations: [] });
+  host.memberTask.mockResolvedValue({
+    ...MEMBER_TASK,
+    task: { ...MEMBER_TASK.task, archivedAt: "2026-11-25T10:00:00.000Z" },
+  });
 
   await expect(openNewSession()).resolves.toBe(`/board/tasks/${TASK}`);
+});
+
+it("stays on the session being started on a member task the list does not hold yet", async () => {
+  host.list.mockResolvedValue({ tasks: [], flowConversations: [] });
+  const queryClient = new QueryClient();
+  const start = queryClient.getMutationCache().build(queryClient, {
+    mutationKey: orpc.team.pickUp.mutationKey(),
+    mutationFn: () => new Promise(() => undefined),
+  });
+  void start.execute({ taskId: TASK });
+
+  await expect(
+    open(`/tasks/${TASK}/sessions/${SESSION}`, queryClient),
+  ).resolves.toBe(`/tasks/${TASK}/sessions/${SESSION}`);
 });

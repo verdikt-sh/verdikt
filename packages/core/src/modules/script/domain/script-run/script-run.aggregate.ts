@@ -48,10 +48,10 @@ export interface ScriptRunProps {
 
 export interface FailScriptRunInput {
   failure: ScriptFailure;
-  exitCode: number | null;
-  signal: string | null;
-  pathSeen: string | null;
-  log: ScriptLog | null;
+  exitCode?: number | null;
+  signal?: string | null;
+  pathSeen?: string | null;
+  log?: ScriptLog | null;
   at: Date;
 }
 
@@ -155,6 +155,14 @@ export class ScriptRunAggregate extends Entity<ScriptRunProps> {
     this.props.startedAt = at;
   }
 
+  public progresses({ log, at }: { log: ScriptLog; at: Date }): void {
+    if (this.props.status !== "running") {
+      return;
+    }
+    this.props.log = log;
+    this.touch(at);
+  }
+
   public pass({ log, at }: { log: ScriptLog; at: Date }): void {
     this.props.status = "passed";
     this.props.exitCode = 0;
@@ -165,10 +173,10 @@ export class ScriptRunAggregate extends Entity<ScriptRunProps> {
 
   public fail({
     failure,
-    exitCode,
-    signal,
-    pathSeen,
-    log,
+    exitCode = null,
+    signal = null,
+    pathSeen = null,
+    log = null,
     at,
   }: FailScriptRunInput): void {
     this.props.status = "failed";

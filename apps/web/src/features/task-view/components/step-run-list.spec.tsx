@@ -28,6 +28,8 @@ function itemRun(seq: number, item: string): StepRun {
     stepId: "try",
     round: 0,
     looped: false,
+    earlierSessionIds: [],
+    attempts: [],
     kept: false,
     status: "running",
     target: { kind: "step", runId: "run-1", seq },
@@ -63,6 +65,7 @@ function childOf(runId: string, flowName: string): SubFlowRun {
         stepId: "check",
         round: 0,
         looped: false,
+        earlierSessionIds: [],
         kept: false,
         status: "running",
         target: { kind: "step", runId, seq: 0 },
@@ -86,6 +89,7 @@ const STEPS: StepsOfRun = {
     {
       agent: null,
       id: "try",
+      kind: "flow",
       does: "/careful",
       next: [{ answer: null, to: null, taken: false }],
       status: "running",
@@ -148,6 +152,7 @@ function stepOf(over: Partial<StepWithRuns>): StepWithRuns {
   return {
     agent: null,
     id: "try",
+    kind: "script",
     does: "scripts/try.sh",
     next: [],
     status: "success",

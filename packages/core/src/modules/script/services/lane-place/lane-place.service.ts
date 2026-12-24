@@ -48,7 +48,7 @@ export class LanePlaceService implements IEventHandler<LaneWorktreeRemovedEvent>
     place: WorktreePlace,
   ): Promise<WorktreePlace | null> {
     const lane = await this.worktrees.laneAt(step);
-    if (lane === null) {
+    if (lane === null || place.repoId === null) {
       return step.lane ? null : place;
     }
     await this.launched(lane, place);
@@ -102,6 +102,9 @@ export class LanePlaceService implements IEventHandler<LaneWorktreeRemovedEvent>
     lane: LanePlace,
     { repoId }: WorktreePlace,
   ): Promise<void> {
+    if (repoId === null) {
+      return;
+    }
     try {
       await this.scripts.launched(lane, repoId);
     } catch (error) {

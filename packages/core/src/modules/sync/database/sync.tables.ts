@@ -3,4 +3,6 @@ import type { Kysely } from "kysely";
 
 export const SYNC_DB = Symbol("SYNC_DB");
 
-export type SyncDb = Kysely<ModuleTables<"sync_organisation">>;
+export type SyncDb = Kysely<
+  ModuleTables<"sync_organisation" | "sync_withdrawal">
+>;

@@ -7,5 +7,6 @@ export interface SessionRepositoryPort extends RepositoryPort<SessionAggregate> 
   findByTasks(taskIds: readonly string[]): Promise<SessionAggregate[]>;
   findEveryByTasks(taskIds: readonly string[]): Promise<SessionAggregate[]>;
   findArchived(): Promise<SessionAggregate[]>;
+  findNeverStarted(): Promise<SessionAggregate[]>;
   turnEveryOff(at: Date): Promise<void>;
 }

@@ -1,3 +1,4 @@
+import { ContinueStepCommand } from "@repo/core/modules/flow/commands/continue-step/continue-step.command";
 import { PauseRunCommand } from "@repo/core/modules/flow/commands/pause-run/pause-run.command";
 import { RestartRunCommand } from "@repo/core/modules/flow/commands/restart-run/restart-run.command";
 import { ResumeRunCommand } from "@repo/core/modules/flow/commands/resume-run/resume-run.command";
@@ -10,11 +11,22 @@ import type {
   RestartRunInput,
   RunInput,
   RunStepInput,
+  SkipStepInput,
   TrustStepInput,
 } from "@repo/sdk";
 
-export function toSkipStepCommand(input: RunStepInput): SkipStepCommand {
-  return new SkipStepCommand({ runId: input.runId, seq: input.seq });
+export function toContinueStepCommand(
+  input: RunStepInput,
+): ContinueStepCommand {
+  return new ContinueStepCommand({ runId: input.runId, seq: input.seq });
+}
+
+export function toSkipStepCommand(input: SkipStepInput): SkipStepCommand {
+  return new SkipStepCommand({
+    runId: input.runId,
+    seq: input.seq,
+    to: input.to,
+  });
 }
 
 export function toRestartRunCommand(input: RestartRunInput): RestartRunCommand {

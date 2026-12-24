@@ -1,5 +1,7 @@
 import type { ArchivedList, ArchivedSession, ArchivedTask } from "@repo/sdk";
+import type { ArchivedFlowConversation } from "@repo/sdk/task";
 
+import type { ArchivedFilter, ArchivedKind } from "~/lib/archived-search";
 import {
   type Candidate,
   type Filterable,
@@ -9,78 +11,159 @@ import {
 } from "~/lib/match";
 import { whenIdle } from "~/lib/when-idle";
 
+type Marks = { nameMarks: readonly Span[]; contextMarks: readonly Span[] };
+
 export type ArchivedRow =
-  | { kind: "label"; section: "tasks" | "sessions"; count: number }
-  | { kind: "task"; task: ArchivedTask; nameMarks: readonly Span[] }
-  | {
-      kind: "session";
-      session: ArchivedSession;
-      nameMarks: readonly Span[];
-      contextMarks: readonly Span[];
-    };
+  | { kind: "label"; section: ArchivedKind; count: number; first: boolean }
+  | ({ kind: "task"; task: ArchivedTask } & Marks)
+  | ({
+      kind: "conversation";
+      conversation: ArchivedFlowConversation;
+    } & Marks)
+  | ({ kind: "session"; session: ArchivedSession } & Marks);
+
+type ArchivedSources = {
+  tasks: Filterable<ArchivedTask>;
+  runs: Filterable<ArchivedTask>;
+  conversations: Filterable<ArchivedFlowConversation>;
+  sessions: Filterable<ArchivedSession>;
+};
+
+type SearchedArchive = { query: string; show: ArchivedFilter };
 
 const SLICE_MS = 8;
 
 const LABEL_HEIGHT = 32;
 const ROW_HEIGHT = 44;
-const SESSIONS_LABEL_GAP = 12;
+const SECTION_GAP = 12;
+
+const sourcesByArchive = new WeakMap<ArchivedList, ArchivedSources>();
 
 export function archivedRowHeight(row: ArchivedRow): number {
   if (row.kind !== "label") {
     return ROW_HEIGHT;
   }
-  return row.section === "sessions"
-    ? LABEL_HEIGHT + SESSIONS_LABEL_GAP
-    : LABEL_HEIGHT;
+  return row.first ? LABEL_HEIGHT : LABEL_HEIGHT + SECTION_GAP;
+}
+
+export function archivedCount(archived: ArchivedList): number {
+  return (
+    archived.tasks.length +
+    archived.flowConversations.length +
+    archived.sessions.length
+  );
+}
+
+export function flowToName({
+  title,
+  flowName,
+}: Pick<ArchivedTask, "title" | "flowName">): string | null {
+  if (flowName === null) {
+    return null;
+  }
+  const token = `/${flowName}`;
+  return title.split(/\s+/u).includes(token) ? null : token;
 }
 
 function taskCandidate(task: ArchivedTask): Candidate {
-  return { name: task.title, context: null };
+  return { name: task.title, context: flowToName(task) };
+}
+
+function conversationCandidate(
+  conversation: ArchivedFlowConversation,
+): Candidate {
+  return { name: conversation.request, context: `/${conversation.flowName}` };
 }
 
 function sessionCandidate(session: ArchivedSession): Candidate {
   return { name: session.title, context: session.taskTitle };
 }
 
-function tasksSource(archived: ArchivedList): Filterable<ArchivedTask> {
-  return { rows: archived.tasks, candidate: taskCandidate };
-}
-
-function sessionsSource(archived: ArchivedList): Filterable<ArchivedSession> {
-  return { rows: archived.sessions, candidate: sessionCandidate };
+function sourcesOf(archived: ArchivedList): ArchivedSources {
+  const known = sourcesByArchive.get(archived);
+  if (known !== undefined) {
+    return known;
+  }
+  const sources: ArchivedSources = {
+    tasks: {
+      rows: archived.tasks.filter(({ flowName }) => flowName === null),
+      candidate: taskCandidate,
+    },
+    runs: {
+      rows: archived.tasks.filter(({ flowName }) => flowName !== null),
+      candidate: taskCandidate,
+    },
+    conversations: {
+      rows: archived.flowConversations,
+      candidate: conversationCandidate,
+    },
+    sessions: { rows: archived.sessions, candidate: sessionCandidate },
+  };
+  sourcesByArchive.set(archived, sources);
+  return sources;
 }
 
 export function archivedRows(
   archived: ArchivedList,
-  query: string,
+  { query, show }: SearchedArchive,
 ): readonly ArchivedRow[] {
-  const tasks = filter(tasksSource(archived), query);
-  const sessions = filter(sessionsSource(archived), query);
+  const sources = sourcesOf(archived);
   const rows: ArchivedRow[] = [];
-  if (tasks.length > 0) {
-    rows.push({ kind: "label", section: "tasks", count: tasks.length });
-    for (const hit of tasks) {
-      rows.push({ kind: "task", task: hit.row, nameMarks: hit.nameMarks });
+  const add = (
+    section: ArchivedKind,
+    found: () => readonly ArchivedRow[],
+  ): void => {
+    if (show !== "all" && show !== section) {
+      return;
     }
-  }
-  if (sessions.length > 0) {
-    rows.push({ kind: "label", section: "sessions", count: sessions.length });
-    for (const hit of sessions) {
-      rows.push({
-        kind: "session",
-        session: hit.row,
-        nameMarks: hit.nameMarks,
-        contextMarks: hit.contextMarks,
-      });
+    const hits = found();
+    if (hits.length > 0) {
+      rows.push(
+        {
+          kind: "label",
+          section,
+          count: hits.length,
+          first: rows.length === 0,
+        },
+        ...hits,
+      );
     }
-  }
+  };
+  const taskRows =
+    (source: Filterable<ArchivedTask>) => (): readonly ArchivedRow[] =>
+      filter(source, query).map(({ row: task, ...marks }) => ({
+        kind: "task",
+        task,
+        ...marks,
+      }));
+  add("tasks", taskRows(sources.tasks));
+  add("runs", taskRows(sources.runs));
+  add("conversations", () =>
+    filter(sources.conversations, query).map(
+      ({ row: conversation, ...marks }) => ({
+        kind: "conversation",
+        conversation,
+        ...marks,
+      }),
+    ),
+  );
+  add("sessions", () =>
+    filter(sources.sessions, query).map(({ row: session, ...marks }) => ({
+      kind: "session",
+      session,
+      ...marks,
+    })),
+  );
   return rows;
 }
 
 function prepareArchived(archived: ArchivedList, more: () => boolean): boolean {
+  const { tasks, runs, conversations, sessions } = sourcesOf(archived);
   return (
-    prepare(tasksSource(archived), more) &&
-    prepare(sessionsSource(archived), more)
+    prepare(tasks, more) &&
+    prepare(runs, more) &&
+    prepare(conversations, more) &&
+    prepare(sessions, more)
   );
 }
 

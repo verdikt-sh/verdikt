@@ -18,6 +18,16 @@ import {
 import type { RowTarget } from "~/lib/row-actions";
 import { firstInSidebar } from "~/lib/sidebar-sections";
 
+const TASK_MESSAGES = {
+  archived: "TASK.ARCHIVED",
+  incomplete: "TASK.ARCHIVE_INCOMPLETE",
+} as const;
+
+const CHECKOUT_MESSAGES = {
+  archived: "TASK.CHECKOUT_ARCHIVED",
+  incomplete: "TASK.CHECKOUT_ARCHIVE_INCOMPLETE",
+} as const;
+
 type SessionTarget = Extract<RowTarget, { kind: "session" }>;
 type TaskTarget = Extract<RowTarget, { kind: "task" }>;
 
@@ -111,9 +121,11 @@ export function useArchive(): (target: RowTarget) => void {
     if (shown().taskId === task.id) {
       leave(task.id);
     }
+    const said =
+      task.worktree.kind === "checkout" ? CHECKOUT_MESSAGES : TASK_MESSAGES;
     const archived = archiveTask.mutateAsync({ taskId: task.id });
-    const dismiss = notifyUndoable("TASK.ARCHIVED", {
-      detail: messageOf("TASK.ARCHIVED", { title: task.title }).detail,
+    const dismiss = notifyUndoable(said.archived, {
+      detail: messageOf(said.archived, { title: task.title }).detail,
       onUndo: () => {
         archived.then(
           () => {
@@ -130,7 +142,7 @@ export function useArchive(): (target: RowTarget) => void {
             taskId: task.id,
           });
           if (outcome === "failed") {
-            notifyFailure(null, "TASK.ARCHIVE_INCOMPLETE");
+            notifyFailure(null, said.incomplete);
           }
         },
         (error: unknown) => {
@@ -148,7 +160,7 @@ export function useArchive(): (target: RowTarget) => void {
         },
       )
       .catch((error: unknown) => {
-        notifyFixedFailure(error, "TASK.ARCHIVE_INCOMPLETE");
+        notifyFixedFailure(error, said.incomplete);
       })
       .finally(() => {
         end(task.id);

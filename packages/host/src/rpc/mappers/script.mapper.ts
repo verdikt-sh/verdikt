@@ -6,6 +6,7 @@ import type {
 } from "@repo/core/modules/script/commands/refresh-step-output/refresh-step-output.response.dto";
 import { RevokeTrustCommand } from "@repo/core/modules/script/commands/revoke-trust/revoke-trust.command";
 import { RunScriptCommand } from "@repo/core/modules/script/commands/run-script/run-script.command";
+import { StopScriptCommand } from "@repo/core/modules/script/commands/stop-script/stop-script.command";
 import { TestStepCommand } from "@repo/core/modules/script/commands/test-step/test-step.command";
 import type { TestStepResponseDto } from "@repo/core/modules/script/commands/test-step/test-step.response.dto";
 import { TrustScriptCommand } from "@repo/core/modules/script/commands/trust-script/trust-script.command";
@@ -30,6 +31,7 @@ import type {
   ScriptInput,
   ScriptRun,
   ScriptDone,
+  StepScriptInput,
   StepScriptRead,
   StepScriptRuns,
   StepScriptRunsInput,
@@ -93,6 +95,13 @@ export function toDeclineScriptCommand(
   });
 }
 
+export function toStopScriptCommand(input: ScriptInput): StopScriptCommand {
+  return new StopScriptCommand({
+    taskId: input.taskId,
+    script: input.script,
+  });
+}
+
 export function toScriptRun(run: GetScriptRunResponseDto): ScriptRun {
   return {
     taskId: run.taskId,
@@ -102,6 +111,7 @@ export function toScriptRun(run: GetScriptRunResponseDto): ScriptRun {
     file: run.file,
     port: run.port,
     state: {
+      runningSince: run.state.runningSince,
       status: run.state.status,
       question:
         run.state.question === null
@@ -177,11 +187,14 @@ export function toScriptDone(_done: void): ScriptDone {
   return null;
 }
 
-export function toGetStepScriptRunQuery(input: {
-  runId: string;
-  seq: number;
-}): GetStepScriptRunQuery {
-  return new GetStepScriptRunQuery({ runId: input.runId, seq: input.seq });
+export function toGetStepScriptRunQuery(
+  input: StepScriptInput,
+): GetStepScriptRunQuery {
+  return new GetStepScriptRunQuery({
+    runId: input.runId,
+    seq: input.seq,
+    attempt: input.attempt,
+  });
 }
 
 export function toStepScriptRun(
@@ -194,9 +207,10 @@ export function toStepScriptRun(
     id: run.id,
     runId: run.runId,
     seq: run.seq,
-    round: run.round,
+    attempt: run.attempt,
     script: run.script,
     status: run.status,
+    starting: run.starting,
     ending: run.ending,
     exitCode: run.exitCode,
     signal: run.signal,
@@ -231,7 +245,7 @@ export function toStepScriptRuns(
   return {
     runs: read.runs.map((run) => ({
       seq: run.seq,
-      round: run.round,
+      attempt: run.attempt,
       ending: run.ending,
       exitCode: run.exitCode,
       startedAt: run.startedAt,

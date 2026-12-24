@@ -70,7 +70,7 @@ function LayoutLinks({ from }: { from: LayoutFrom }) {
               <Link
                 from={from}
                 to="."
-                search={{ view }}
+                search={(shown) => ({ ...shown, view })}
                 replace
                 preload={false}
                 onClick={() => {

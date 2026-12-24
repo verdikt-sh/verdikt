@@ -13,7 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog";
-import { useConfirm } from "~/hooks/use-confirm";
+import { useConfirmDialog } from "~/hooks/use-confirm";
 
 type DisconnectDialogProps = {
   organisation: string;
@@ -61,7 +61,7 @@ export function DisconnectDialog({
       ? document.activeElement
       : null,
   );
-  useConfirm(onConfirm, !busy);
+  useConfirmDialog(onConfirm, !busy);
 
   return (
     <Dialog

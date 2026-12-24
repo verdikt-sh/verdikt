@@ -15,6 +15,7 @@ function stepRun(seq: number, agent: "claude" | "codex" | null) {
     stepId: `step-${String(seq)}`,
     round: 0,
     looped: false,
+    earlierSessionIds: [],
     status: "success" as const,
     target: SESSION,
     item: null,
@@ -75,6 +76,7 @@ it("gives each step of a run's flow and each of its step runs its agent", () => 
     steps: [
       {
         id: "review",
+        kind: "skill",
         does: "review",
         next: [],
         status: "success",
@@ -88,11 +90,13 @@ it("gives each step of a run's flow and each of its step runs its agent", () => 
             answer: null,
             startedAt: "2026-12-01T10:00:00.000Z",
             endedAt: null,
+            attempts: [],
           },
         ],
       },
       {
         id: "check",
+        kind: "script",
         does: "scripts/check.sh",
         next: [],
         status: null,
@@ -126,6 +130,7 @@ it("gives each variant of a choice the agent that played it, and none for a scri
     score: null,
     why: [],
     dir: null,
+    ruledOut: null,
   };
 
   const choice = toChoiceSuspension({
@@ -163,6 +168,7 @@ it("writes the sub-flow and the step count of a flow variant of a choice", () =>
         score: 0.86,
         why: [],
         dir: ".verdikt/runs/r1/try/careful",
+        ruledOut: null,
       },
     ],
     suggested: "careful",
@@ -183,6 +189,7 @@ it("writes the sub-flow and the step count of a flow variant of a choice", () =>
       score: 0.86,
       why: [],
       dir: ".verdikt/runs/r1/try/careful",
+      ruledOut: null,
     },
   ]);
 });

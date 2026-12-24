@@ -17,14 +17,17 @@ function hasCreatingWorktree(list: TaskList | undefined): boolean {
 }
 
 export function useTaskList() {
-  const creating = useIsMutating({
+  const created = useIsMutating({
     mutationKey: orpc.task.create.mutationKey(),
+  });
+  const pickedUp = useIsMutating({
+    mutationKey: orpc.team.pickUp.mutationKey(),
   });
   return useQuery({
     ...taskListQuery(),
     refetchOnMount: false,
     refetchInterval: (query) =>
-      creating === 0 && hasCreatingWorktree(query.state.data)
+      created + pickedUp === 0 && hasCreatingWorktree(query.state.data)
         ? REREAD_MS
         : false,
   });
@@ -64,6 +67,15 @@ export function useUncommitted(
   return query.isError ? NOT_LISTED : query.data;
 }
 
+export function useHasTeardown(taskId: string, ready: boolean): boolean {
+  const query = useQuery({
+    ...uncommittedQuery(taskId),
+    enabled: ready,
+    select: ({ teardown }) => teardown,
+  });
+  return ready && (query.data ?? false);
+}
+
 export function useIsPickedUpTask(taskId: string | null): boolean | null {
   return (
     useQuery({
@@ -81,4 +93,16 @@ export function useSpaceOfTask(taskId: string | null): Space | undefined {
     refetchOnMount: false,
     select: (list) => list.tasks.find((task) => task.id === taskId)?.orgId,
   }).data;
+}
+
+export function useKnownConversationSession(
+  taskId: string | null,
+): string | null {
+  const { data } = useQuery({
+    ...taskListQuery(),
+    enabled: false,
+    select: (list) =>
+      list.flowConversations.find(({ task }) => task.id === taskId)?.sessionId,
+  });
+  return data ?? null;
 }

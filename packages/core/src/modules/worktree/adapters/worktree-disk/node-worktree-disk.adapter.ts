@@ -25,11 +25,13 @@ import {
   isReadOnly,
   isTaken,
 } from "@repo/core/libs/fs/fs-errors";
+import { writeScriptFile } from "@repo/core/libs/fs/script-file";
 import { KeptDocumentsClient } from "@repo/core/modules/worktree/adapters/worktree-disk/kept-documents.client";
 import { IGNORE_EVERYTHING } from "@repo/core/modules/worktree/adapters/worktree-disk/kept-documents.schema";
 import { LaneFoldersClient } from "@repo/core/modules/worktree/adapters/worktree-disk/lane-folders.client";
 import { TaskFolderNamesClient } from "@repo/core/modules/worktree/adapters/worktree-disk/task-folder-names.client";
 import {
+  type BringFileInput,
   type FolderPresence,
   INITIAL_PROMPT_FILE,
   type KeepDocumentsInput,
@@ -140,6 +142,10 @@ export class NodeWorktreeDiskAdapter implements WorktreeDiskPort {
 
   public writeTaskFile(input: TaskFileInput): Promise<void> {
     return this.taskFile(input, "w");
+  }
+
+  public bringFile({ worktree, ...file }: BringFileInput): Promise<void> {
+    return writeScriptFile({ root: worktree, ...file });
   }
 
   public async restoreTaskFile(input: TaskFileInput): Promise<boolean> {

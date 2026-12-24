@@ -8,13 +8,12 @@ import type { Budget } from "@repo/core/modules/flow/domain/flow/variant.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { stepLabelOf } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
+import { LaunchAskDomainService } from "@repo/core/modules/flow/domain/services/launch-ask/launch-ask.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import { StepOrderVO } from "@repo/core/modules/flow/domain/step-order/step-order.vo";
-import type {
-  FlowInputResponseDto,
-  FlowStepResponseDto,
-} from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
+import type { FlowStepResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
+import type { FlowInputResponseDto } from "@repo/core/modules/flow/queries/list-flows/list-flows.response.dto";
 
 function stepOf({
   step,
@@ -22,22 +21,22 @@ function stepOf({
   order,
   problem,
   descriptions,
-  variants,
+  takesLaunchText,
 }: {
   step: Step;
   index: number;
   order: StepOrderVO;
   problem: string | null;
   descriptions: ReadonlyMap<string, string | null>;
-  variants: Pick<FlowStepResponseDto, "variantStep" | "listInput">;
+  takesLaunchText: boolean;
 }): FlowStepResponseDto {
   const placed = {
     id: order.idAt(index),
     kind: step.kind,
     next: order.edgesFrom(index, step.kind === "unknown" ? null : step.route),
     problem,
-    place: step.kind === "unknown" ? null : step.place,
-    ...variants,
+    place: step.place,
+    takesLaunchText,
   };
   return step.kind === "skill"
     ? {
@@ -77,6 +76,7 @@ export class FlowDetailService {
     private readonly variantSteps: VariantStepDomainService,
     private readonly references: FlowReferenceDomainService,
     private readonly overrides: ItemOverrideDomainService,
+    private readonly asks: LaunchAskDomainService,
   ) {}
 
   public stepsOf({
@@ -92,10 +92,6 @@ export class FlowDetailService {
       steps.map((step) => this.stepIds.sourceOf(step)),
     );
     const order = new StepOrderVO({ ids });
-    const variantStepAt = this.variantSteps.variantStepsOf(
-      { keep: null },
-      { steps, ids },
-    );
     return steps.map((step, index) =>
       stepOf({
         step,
@@ -103,10 +99,7 @@ export class FlowDetailService {
         order,
         descriptions,
         problem: problemOf(step, index),
-        variants: {
-          variantStep: variantStepAt[index] !== null,
-          listInput: this.listInputOf(step),
-        },
+        takesLaunchText: this.asks.takesText(step),
       }),
     );
   }

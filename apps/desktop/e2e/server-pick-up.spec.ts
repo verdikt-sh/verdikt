@@ -19,7 +19,7 @@ import {
   test,
 } from "@playwright/test";
 
-import { board, boardColumns, memberTask, openBoard } from "./board-screen.js";
+import { memberTask, openBoard } from "./board-screen.js";
 import {
   cleanCreatedTasks,
   createTask,
@@ -29,6 +29,13 @@ import { fakeClaude } from "./fake-claude.js";
 import { createGitRepo, git } from "./git-repo.js";
 import { sendKeys, shortcut } from "./key-events.js";
 import { withApp } from "./launch-app.js";
+import {
+  chooseRepository,
+  launchOnMemberTask,
+  memberTaskLink,
+  newStandaloneSession,
+  openMemberTask,
+} from "./member-task-screen.js";
 import {
   addGitRepository,
   openNewTask,
@@ -213,10 +220,6 @@ function taskRow(page: Page, title: string): Locator {
     .getByRole("treeitem", { level: 1, name: title, exact: true });
 }
 
-function memberTaskLink(page: Page, title: string): Locator {
-  return board(page).getByRole("link").filter({ hasText: title });
-}
-
 async function worktreeIn(repo: string, taskId: string): Promise<string> {
   let worktree = "";
   await expect
@@ -230,10 +233,9 @@ async function worktreeIn(repo: string, taskId: string): Promise<string> {
 
 async function expectOwnTaskUntouched(page: Page): Promise<void> {
   await showTaskView(page, TITLE);
-  await expect(
-    page.getByRole("region", { name: /^Pick up .+ task$/u }),
-  ).toHaveCount(0);
-  await expect(page.getByText("Picked up", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Teammates' tasks", { exact: true })).toHaveCount(
+    0,
+  );
 }
 
 function taskView(page: Page): Locator {
@@ -283,17 +285,19 @@ async function closeMenu(page: Page): Promise<void> {
 
 async function pickUp(
   page: Page,
-  { repo, taskId, title }: { repo: string; taskId: string; title: string },
+  {
+    repo,
+    taskId,
+    title,
+  }: { repo: string | null; taskId: string; title: string },
 ): Promise<void> {
-  await openBoard(page);
-  await memberTaskLink(page, title).click();
-  await expect(page).toHaveURL(
-    new RegExp(`/board/tasks/${taskId}(?:\\?.*)?$`, "u"),
-  );
-  await memberTask(page)
-    .getByRole("region", { name: /^Pick up .+ task$/u })
-    .getByRole("button", { name: basename(repo), exact: true })
-    .click();
+  await launchOnMemberTask(page, {
+    repo,
+    taskId,
+    title,
+    prompt: SESSION_PROMPT,
+  });
+  await showTaskView(page, title);
   await expect(page).toHaveURL(
     new RegExp(`app/tasks/${taskId}(?:\\?.*)?$`, "u"),
   );
@@ -402,29 +406,12 @@ test("on a real server, a member task picked up keeps its id, gets read-only cop
           await connectAs(me, page, server, OWNER);
           const { repo } = await createTask(me, page, MY_TITLE);
 
-          await openBoard(page);
-          await boardColumns(page)
-            .nth(1)
-            .getByRole("link")
-            .filter({ hasText: TITLE })
-            .click();
-          await expect(page).toHaveURL(
-            new RegExp(`/board/tasks/${shared.taskId}$`, "u"),
-          );
-          const card = memberTask(page).getByRole("region", {
-            name: /^Pick up .+ task$/u,
-          });
-          await card
-            .getByRole("button", { name: basename(repo), exact: true })
-            .click();
-          await expect(page).toHaveURL(
-            new RegExp(`app/tasks/${shared.taskId}$`, "u"),
-          );
+          await pickUp(page, { repo, taskId: shared.taskId, title: TITLE });
           await expect(taskRow(page, TITLE)).toBeVisible();
           await expect(
             page
               .getByRole("tree", { name: "Tasks" })
-              .getByText("Picked up", { exact: true }),
+              .getByText("Teammates' tasks", { exact: true }),
           ).toBeVisible();
 
           let worktree = "";
@@ -476,7 +463,7 @@ test("on a real server, a member task picked up keeps its id, gets read-only cop
   });
 });
 
-test("on a real server, a member task whose repository I have not added offers to clone and add it, picks itself up once added, and the next one names that repository straight away", async () => {
+test("on a real server, a session on a member task whose repository I have not added asks for one, runs in the one I add, and the next task has it chosen straight away", async () => {
   test.setTimeout(TWO_APPS_IN_A_WHILE);
   await withRealServer(async (server) => {
     const ownerToken = await server.createOwner(OWNER);
@@ -501,43 +488,43 @@ test("on a real server, a member task whose repository I have not added offers t
           const page = await openApp(me, "light");
           await connectAs(me, page, server, OWNER);
 
-          await openBoard(page);
-          await memberTaskLink(page, TITLE).click();
-          const card = memberTask(page).getByRole("region", {
-            name: /^Pick up .+ task$/u,
-          });
-          const add = card.getByRole("button", { name: "Add a repository…" });
-          await expect(add).toBeVisible();
-          await expect(card.getByRole("listitem")).toHaveCount(1);
+          await openMemberTask(page, { taskId: first.taskId, title: TITLE });
+          await newStandaloneSession(memberTask(page)).click();
           await expect(
-            card.getByText("git clone https://github.com/northwind/platform", {
-              exact: true,
-            }),
+            page.getByText(
+              /^platform is not on this device\. Choose the repository to run in\.$/u,
+            ),
           ).toBeVisible();
+          await chooseRepository(page).click();
 
           const mine = cloneOfOrigin("token-store");
           await pickFolderWith(me, mine);
-          await add.click();
-          await expect(page).toHaveURL(
-            new RegExp(`app/tasks/${first.taskId}$`, "u"),
-          );
+          await page
+            .getByRole("menuitem", { name: "Add a repository…" })
+            .click();
+          await expect(
+            page.getByRole("button", { name: "Repository: token-store" }),
+          ).toBeVisible();
+          await submitSession(page, SESSION_PROMPT);
           await expect(taskRow(page, TITLE)).toBeVisible();
           const worktree = await worktreeIn(mine, first.taskId);
           await expect
             .poll(() => copiesIn(worktree, first.taskFolder))
             .toMatchObject({ "plan.md": PLAN });
+          await openMemberTask(page, { taskId: first.taskId, title: TITLE });
+          await expect(memberTask(page)).toContainText(
+            "Repository token-store",
+          );
 
-          await openBoard(page);
-          await memberTaskLink(page, OTHER_TITLE).click();
-          await expect(page).toHaveURL(
-            new RegExp(`/board/tasks/${second.taskId}$`, "u"),
-          );
-          await card
-            .getByRole("button", { name: "Pick up in token-store" })
-            .click();
-          await expect(page).toHaveURL(
-            new RegExp(`app/tasks/${second.taskId}$`, "u"),
-          );
+          await openMemberTask(page, {
+            taskId: second.taskId,
+            title: OTHER_TITLE,
+          });
+          await newStandaloneSession(memberTask(page)).click();
+          await expect(
+            page.getByRole("button", { name: "Repository: token-store" }),
+          ).toBeVisible();
+          await submitSession(page, SESSION_PROMPT);
           await expect(taskRow(page, OTHER_TITLE)).toBeVisible();
           await worktreeIn(mine, second.taskId);
         },
@@ -729,18 +716,15 @@ test("on a real server, a session of a task I picked up lists their documents re
           await pickUp(page, { repo, taskId: shared.taskId, title: TITLE });
           await expectNoTabs(page);
           const worktree = await worktreeIn(repo, shared.taskId);
-          await taskView(page)
-            .getByRole("link", { name: "New session" })
-            .click();
-          await submitSession(page, SESSION_PROMPT);
+          await sessionRow(page, SESSION_PROMPT).click();
 
           await expectNoTabs(page);
           await expect(
             taskDocumentList(page).getByRole("listitem"),
-          ).toHaveCount(2);
+          ).toHaveCount(3);
           await expect(taskDocumentRow(page, "plan.md")).toHaveCount(1);
           await expect(taskDocumentRow(page, "notes.md")).toHaveCount(1);
-          await expect(taskDocumentRow(page, "task.md")).toHaveCount(0);
+          await expect(taskDocumentRow(page, "task.md")).toHaveCount(1);
           await expect(
             taskPanel(page).getByText(
               git(worktree, "branch", "--show-current"),
@@ -804,7 +788,7 @@ test("on a real server, a picked-up task turns off and on from its page and its 
           await expect(rowMenu(page).getByRole("menuitem")).toHaveText([
             "Turn off",
             "Mark comments as read",
-            "Put down",
+            "Remove from sidebar",
           ]);
           await expect(menuItem(page, "Turn off")).toBeEnabled();
           await closeMenu(page);
@@ -821,16 +805,12 @@ test("on a real server, a picked-up task turns off and on from its page and its 
           await expect(rowMenu(page).getByRole("menuitem")).toHaveText([
             "Turn on",
             "Mark comments as read",
-            "Put down",
+            "Remove from sidebar",
           ]);
           await menuItem(page, "Turn on").click();
           await expect(turnButton(page, "Turn off")).toBeVisible();
 
-          await taskView(page)
-            .getByRole("link", { name: "New session" })
-            .click();
-          const session = await submitSession(page, SESSION_PROMPT);
-          expect(session.taskId).toBe(shared.taskId);
+          await sessionRow(page, SESSION_PROMPT).click();
           await expectTerminalText(page, "fake claude");
 
           await sessionRow(page, SESSION_PROMPT).click({ button: "right" });
@@ -838,7 +818,7 @@ test("on a real server, a picked-up task turns off and on from its page and its 
           await closeMenu(page);
           await row.click({ button: "right" });
           await expect(menuItem(page, "Turn off")).toBeEnabled();
-          await menuItem(page, "Put down").click();
+          await menuItem(page, "Remove from sidebar").click();
 
           await expect(page).toHaveURL(
             new RegExp(`/board/tasks/${shared.taskId}(?:\\?.*)?$`, "u"),
@@ -849,26 +829,26 @@ test("on a real server, a picked-up task turns off and on from its page and its 
           await expect(page).toHaveURL(
             new RegExp(`/board/tasks/${shared.taskId}(?:\\?.*)?$`, "u"),
           );
-          await expect(
-            memberTask(page).getByRole("region", {
-              name: /^Pick up .+ task$/u,
-            }),
-          ).toBeVisible();
+          await expect(newStandaloneSession(memberTask(page))).toBeVisible();
 
           await comeToTheFront(samPage);
           writeTaskDocument(shared.taskFolder, "plan.md", NEW_PLAN);
           await hashOnServer(server, shared.taskId, NEW_PLAN);
 
           await comeToTheFront(page);
-          await pickUp(page, { repo, taskId: shared.taskId, title: TITLE });
+          await pickUp(page, {
+            repo: null,
+            taskId: shared.taskId,
+            title: TITLE,
+          });
           await expect(row).toBeVisible();
-          await expect(sessionRow(page, /^Read their plan/u)).toHaveCount(1);
+          await expect(sessionRow(page, /^Read their plan/u)).toHaveCount(2);
           await expect(turnButton(page, "Turn off")).toBeVisible();
           await row.click({ button: "right" });
           await expect(rowMenu(page).getByRole("menuitem")).toHaveText([
             "Turn off",
             "Mark comments as read",
-            "Put down",
+            "Remove from sidebar",
           ]);
           await closeMenu(page);
           expect(await worktreeIn(repo, shared.taskId)).toBe(worktree);
@@ -913,10 +893,7 @@ test("on a real server, a picked-up task its member archives shows archived, kee
 
           await pickUp(page, { repo, taskId: shared.taskId, title: TITLE });
           await worktreeIn(repo, shared.taskId);
-          await taskView(page)
-            .getByRole("link", { name: "New session" })
-            .click();
-          await submitSession(page, SESSION_PROMPT);
+          await sessionRow(page, SESSION_PROMPT).click();
           await expectTerminalText(page, "fake claude");
 
           await comeToTheFront(samPage);
@@ -936,22 +913,16 @@ test("on a real server, a picked-up task its member archives shows archived, kee
           ).toBeVisible();
           await row.click();
           await expect(page).toHaveURL(
-            new RegExp(`/tasks/${shared.taskId}/sessions/[^/]+$`, "u"),
-          );
-          await page
-            .getByTitle(`Open the task: ${TITLE}`, { exact: true })
-            .click();
-          await expect(page).toHaveURL(
             new RegExp(`app/tasks/${shared.taskId}$`, "u"),
           );
           await expect(
             taskView(page).getByText(/archived this task\./u),
           ).toBeVisible();
+          await expect(newStandaloneSession(taskView(page))).toHaveCount(0);
           await expect(
-            taskView(page).getByRole("link", { name: "New session" }),
-          ).toHaveCount(0);
-          await expect(
-            taskView(page).getByRole("button", { name: "New session" }),
+            taskView(page).getByRole("button", {
+              name: "New standalone session",
+            }),
           ).toHaveCount(0);
           await expect(sessionRow(page, /^Read their plan/u)).toHaveCount(1);
 

@@ -5,17 +5,19 @@ import {
   FLOW_DISK_PORT,
   type FlowDiskPort,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
+import type { FlowCopySource } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.types";
 import { FlowNotFoundException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type { NewFlowLevel } from "@repo/core/modules/flow/domain/flow/flow.types";
-import type { LocalFileChange } from "@repo/core/modules/flow/domain/flow/local-flow.types";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
 import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { FlowEntryService } from "@repo/core/modules/flow/services/flow-entry/flow-entry.service";
-import { flowDirOf } from "@repo/core/modules/flow/services/flow-folder-read/flow-folder-read.service";
-import type { RepoBase } from "@repo/core/modules/repo/repo.service";
+import {
+  FlowFolderReadService,
+  flowDirOf,
+} from "@repo/core/modules/flow/services/flow-folder-read/flow-folder-read.service";
 
 export interface NewFlowPlaceInput {
-  repoId: string;
+  repoId: string | null;
   level: NewFlowLevel;
   name: string;
   file: string;
@@ -27,19 +29,7 @@ export interface NewFlowPlace {
   path: string;
   shown: string;
   taken: boolean;
-}
-
-export interface FlowCopySource {
-  file: string;
-  shown: string;
-  dir: string;
-  scripts: string[];
-}
-
-export interface NewFlowFiles {
-  root: string;
-  base: RepoBase | null;
-  files: LocalFileChange[];
+  skills: string[];
 }
 
 @Injectable()
@@ -48,6 +38,7 @@ export class FlowNewPlaceService {
     @Inject(FLOW_DISK_PORT) private readonly disk: FlowDiskPort,
     private readonly catalog: FlowCatalogService,
     private readonly entries: FlowEntryService,
+    private readonly reader: FlowFolderReadService,
     private readonly copies: LocalCopyDomainService,
   ) {}
 
@@ -63,18 +54,21 @@ export class FlowNewPlaceService {
         metadata: { repoId, level },
       });
     }
-    const [{ flows }, files] = await Promise.all([
+    const [{ flows }, files, skills] = await Promise.all([
       this.catalog.read(place),
       this.disk.files(place.folder),
+      this.reader.workingTreeSkillsOf(place),
     ]);
+    const wanted = name.toLowerCase();
     return {
       id: this.entries.idOf({ level, repoPath: place.repoPath, name }),
       dir: flowDirOf(place),
       path: relative(flowDirOf(place), join(place.folder, file)),
       shown: `${place.shown}${file}`,
+      skills: skills.map((skill) => skill.name),
       taken:
-        flows.some((flow) => flow.ref.name === name) ||
-        files.some((flow) => flow.name === name),
+        flows.some((flow) => flow.ref.name.toLowerCase() === wanted) ||
+        files.some((flow) => flow.name.toLowerCase() === wanted),
     };
   }
 
@@ -89,43 +83,6 @@ export class FlowNewPlaceService {
       shown: `${place.shown}${flow.file}`,
       dir: flowDirOf(place),
       scripts: this.copies.scriptsRunBy(flow.definition, place.level),
-    };
-  }
-
-  public async filesOf(id: string): Promise<NewFlowFiles | null> {
-    const found = await this.catalog.find(id);
-    if (found === null) {
-      return null;
-    }
-    const { place, flow, base, locals } = found;
-    const own: LocalFileChange = {
-      path: relative(flowDirOf(place), join(place.folder, flow.file)),
-      change: "new",
-    };
-    if (place.level === "project" && place.repoPath !== null) {
-      const local = locals.get(flow.ref.name) ?? null;
-      return local === null || base === null
-        ? { root: place.repoPath, base: null, files: [own] }
-        : { root: place.repoPath, base, files: local.files };
-    }
-    const { flows } = await this.catalog.read(place);
-    const runByOthers = new Set(
-      flows
-        .filter((other) => other.ref.name !== flow.ref.name)
-        .flatMap((other) =>
-          this.copies.scriptsRunBy(other.definition, place.level),
-        ),
-    );
-    return {
-      root: flowDirOf(place),
-      base: null,
-      files: [
-        own,
-        ...this.copies
-          .scriptsRunBy(flow.definition, place.level)
-          .filter((script) => !runByOthers.has(script))
-          .map((path): LocalFileChange => ({ path, change: "new" })),
-      ],
     };
   }
 }

@@ -31,7 +31,7 @@ export class BoardViewDomainService {
     if (read === null) {
       return null;
     }
-    const { task, member, documents, next } = read;
+    const { task, member, activity, documents, next } = read;
     return {
       task: {
         taskId: task.taskId,
@@ -43,6 +43,7 @@ export class BoardViewDomainService {
         archivedAt: task.archivedAt?.toISOString() ?? null,
       },
       member: { id: member.id, name: member.name },
+      activity,
       documents: documents.map((document) => ({
         id: document.id,
         path: document.path,
@@ -63,7 +64,6 @@ export class BoardViewDomainService {
       memberId: card.memberId,
       title: card.title,
       documents: card.documents,
-      openComments: card.openComments,
       changedAt: card.changedAt.toISOString(),
       activity: card.activity,
     };

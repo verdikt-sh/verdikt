@@ -100,7 +100,10 @@ async function openNewTask(models: ClaudeModels): Promise<void> {
   queryClient.setQueryData(skillListQuery(REPO.id).queryKey, { skills: [] });
   queryClient.setQueryData(claudeModelsQuery().queryKey, models);
   queryClient.setQueryData(flowListQuery(REPO.id).queryKey, { flows: [] });
-  queryClient.setQueryData(taskListQuery().queryKey, { tasks: [] });
+  queryClient.setQueryData(taskListQuery().queryKey, {
+    tasks: [],
+    flowConversations: [],
+  });
   const rootRoute = createRootRoute({
     component: () => (
       <TooltipProvider>
@@ -129,7 +132,7 @@ async function openNewTask(models: ClaudeModels): Promise<void> {
         component: () => <p>Session</p>,
       }),
     ]),
-    history: createMemoryHistory({ initialEntries: ["/new-task"] }),
+    history: createMemoryHistory({ initialEntries: ["/new-task?flow=none"] }),
   });
   render(
     <QueryClientProvider client={queryClient}>

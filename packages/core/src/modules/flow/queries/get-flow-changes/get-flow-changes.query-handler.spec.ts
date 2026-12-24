@@ -70,8 +70,8 @@ describe("GetFlowChangesQuery", () => {
     await bed.module.close();
   });
 
-  function changesOf(id: string) {
-    return bed.queries.execute(new GetFlowChangesQuery({ id }));
+  function changesOf(id: string, taskId: string | null = null) {
+    return bed.queries.execute(new GetFlowChangesQuery({ id, taskId }));
   }
 
   function working(text: string) {
@@ -83,7 +83,7 @@ describe("GetFlowChangesQuery", () => {
 
     const changes = await changesOf(ID);
 
-    expect(changes?.lastChange).toBeNull();
+    expect(changes?.sinceRequest).toBeNull();
     expect(stepsOf(changes?.base ?? null)).toEqual([
       { id: "test", change: "added" },
       { id: "build", change: "changed" },
@@ -111,33 +111,28 @@ describe("GetFlowChangesQuery", () => {
     );
   });
 
-  it("keeps the file as it was when Change this flow was asked, and compares the working tree with it", async () => {
+  it("keeps the file as it was when a conversation asked for its change, and compares the working tree with it", async () => {
     working(WITH_TEST);
     await changeFlow(bed, {
       id: TASK_ID,
-      orgId: null,
       flowId: ID,
       request: "Drop the ship step",
       session: firstSessionOf(TASK_ID),
     });
     working(WITHOUT_SHIP);
 
-    const changes = await changesOf(ID);
+    const changes = await changesOf(ID, TASK_ID);
 
-    expect(changes?.lastChange).toMatchObject({
-      taskId: TASK_ID,
-      askedAt: expect.any(Date),
-    });
-    expect(stepsOf(changes?.lastChange?.comparison ?? null)).toEqual([
+    expect(stepsOf(changes?.sinceRequest ?? null)).toEqual([
       { id: "test", change: "same" },
       { id: "build", change: "same" },
       { id: "ship", change: "removed" },
     ]);
-    const build = changes?.lastChange?.comparison?.steps.find(
+    const build = changes?.sinceRequest?.steps.find(
       (step) => step.id === "build",
     );
     expect(build?.linkChanged).toBe(true);
-    expect(changes?.lastChange?.comparison?.count).toEqual({
+    expect(changes?.sinceRequest?.count).toEqual({
       added: 0,
       changed: 0,
       removed: 1,
@@ -170,7 +165,7 @@ describe("GetFlowChangesQuery", () => {
     expect(changes).toEqual({
       baseRef: "origin/main",
       base: null,
-      lastChange: null,
+      sinceRequest: null,
     });
   });
 

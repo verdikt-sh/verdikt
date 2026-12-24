@@ -9,7 +9,6 @@ import {
   test,
 } from "@playwright/test";
 
-import { boardColumns, memberTask, openBoard } from "./board-screen.js";
 import {
   cleanCreatedTasks,
   createTask,
@@ -22,6 +21,7 @@ import {
   recordLongTasks,
   watchLongTasks,
 } from "./long-tasks.js";
+import { launchOnMemberTask } from "./member-task-screen.js";
 import { writeTaskDocument } from "./reader-screen.js";
 import {
   connectTo,
@@ -98,18 +98,12 @@ test(
             const page = await openApp(me, "light");
             await connectAs(me, page, server, OWNER);
             const { repo } = await createTask(me, page, "Throttle the tokens");
-            await openBoard(page);
-            await boardColumns(page)
-              .nth(1)
-              .getByRole("link")
-              .filter({ hasText: TITLE })
-              .click();
-            await memberTask(page)
-              .getByRole("button", { name: basename(repo), exact: true })
-              .click();
-            await expect(page).toHaveURL(
-              new RegExp(`/tasks/${shared.taskId}$`, "u"),
-            );
+            await launchOnMemberTask(page, {
+              taskId: shared.taskId,
+              title: TITLE,
+              prompt: "Read their plan",
+              repo,
+            });
             let worktree = "";
             await expect
               .poll(() => {

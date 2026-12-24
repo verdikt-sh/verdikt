@@ -17,6 +17,7 @@ export class LaneWorktreeMapper implements PersistenceMapper<
       props: {
         taskId: row.task_id,
         runId: row.run_id,
+        parentSeq: row.parent_seq,
         seq: row.seq,
         name: row.name,
         path: row.path,
@@ -37,6 +38,7 @@ export class LaneWorktreeMapper implements PersistenceMapper<
       id: lane.id,
       task_id: lane.taskId,
       run_id: lane.runId,
+      parent_seq: lane.parentSeq,
       seq: lane.seq,
       name: lane.name,
       path: lane.path,

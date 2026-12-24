@@ -1,10 +1,10 @@
 import type {
   DefinedRoute,
   FrozenScript,
-  ProblemPlace,
   SnapshotOutput,
   StepRoute,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { ProblemPlace } from "@repo/core/modules/flow/domain/flow/problem-place.types";
 import type { VariantStep } from "@repo/core/modules/flow/domain/flow/variant.types";
 import type { AgentName } from "@repo/core/modules/session/domain/session/agent.catalog";
 import type {

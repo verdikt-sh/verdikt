@@ -125,6 +125,7 @@ describe("restoring a session over the host router", () => {
     ]);
     await expect(client.task.archived()).resolves.toEqual({
       tasks: [],
+      flowConversations: [],
       sessions: [],
     });
   });
@@ -139,7 +140,10 @@ describe("restoring a session over the host router", () => {
     });
     const archived = await client.task.archived();
     expect(archived.tasks.map(({ id }) => id)).toEqual([TASK]);
-    await expect(client.task.list()).resolves.toEqual({ tasks: [] });
+    await expect(client.task.list()).resolves.toEqual({
+      tasks: [],
+      flowConversations: [],
+    });
   });
 
   it("refuses an unknown session", async () => {

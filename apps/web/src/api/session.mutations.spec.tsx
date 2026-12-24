@@ -87,6 +87,7 @@ function list(
         state: taskState,
       },
     ],
+    flowConversations: [],
   };
 }
 
@@ -287,6 +288,7 @@ it("puts back only its session and its task's state when the host refuses, and k
               one.id === OTHER_ID ? { ...one, state: "on" as const } : one,
             ),
           })),
+          flowConversations: [],
         },
   );
   await act(async () => {
@@ -443,6 +445,7 @@ describe("useCreateSession", () => {
     id: NEW_ID,
     taskId: TASK_ID,
     prompt: "\n  Add a test for the expiry\nthen more",
+    from: "base" as const,
     model: "opus",
     effort: "high" as const,
     permissionMode: "own" as const,

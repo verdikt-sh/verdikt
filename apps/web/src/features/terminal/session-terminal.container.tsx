@@ -5,12 +5,10 @@ import type {
   TerminalSize,
 } from "@repo/sdk";
 import type { TerminalHandle } from "@repo/sdk/terminal-channel";
-import { useParams } from "@tanstack/react-router";
 import { CircleCheck } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
-import { useLastSessionScreen } from "~/api/session-screen.queries";
 import { useSessionCreating, useSessionTurning } from "~/api/session.mutations";
 import { useTaskList, useTaskListRereadWhile } from "~/api/task.queries";
 import { LoadingIndicator } from "~/components/loading-indicator";
@@ -20,8 +18,10 @@ import { WakingBar } from "~/components/waking-bar";
 import { KeptScreen } from "~/features/terminal/components/kept-screen";
 import { LoadedTerminalView } from "~/features/terminal/components/loaded-terminal-view";
 import { endingText } from "~/features/terminal/components/shell-ended";
+import { WakingCover } from "~/features/terminal/components/waking-cover";
 import { useStepTrust } from "~/features/terminal/hooks/use-step-trust";
-import { hasKeptXterm, keptGrid } from "~/features/terminal/lib/xterm-keep";
+import { KeptScreenContainer } from "~/features/terminal/kept-screen.container";
+import { forgetLast, keptGrid } from "~/features/terminal/lib/xterm-keep";
 import {
   type TerminalEnding,
   useShownTerminalId,
@@ -30,13 +30,15 @@ import {
   useTerminalRestoring,
 } from "~/features/terminal/stores/terminal";
 import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
-import { useOpenPath } from "~/hooks/use-open-path";
+import { type OpenPath, useOpenPath } from "~/hooks/use-open-path";
 import {
   endWaking,
+  endWakingAtLatest,
   readSessionWaking,
   useSessionWaking,
 } from "~/hooks/use-session-waking";
 import { openHostTerminal } from "~/lib/host";
+import { everyTask } from "~/lib/task-cache";
 
 const LABEL = "Session";
 
@@ -86,14 +88,52 @@ function useRetryOnceRunning(
   }, [actions, sessionId, status, refused]);
 }
 
-export function SessionTerminalContainer() {
-  const { taskId, sessionId } = useParams({
-    from: "/_app/tasks/$taskId/sessions/$sessionId",
-  });
-  const taskList = useTaskList();
-  const session = taskList.data?.tasks
+function useWakingUntilDrawn(
+  sessionId: string,
+  shownId: string | undefined,
+): boolean {
+  const waking = useSessionWaking(sessionId);
+  const shownOf = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (shownId !== undefined) {
+      shownOf.current = sessionId;
+      endWakingAtLatest(sessionId);
+    } else if (shownOf.current === sessionId) {
+      shownOf.current = null;
+      endWaking(sessionId);
+    }
+  }, [sessionId, shownId]);
+
+  useEffect(() => {
+    if (!waking) {
+      forgetLast(sessionId);
+    }
+  }, [sessionId, waking]);
+
+  return waking;
+}
+
+function useSessionShown(
+  taskId: string,
+  sessionId: string,
+): { session: Session | undefined; reportedTaskId: string | null } {
+  const { data: list } = useTaskList();
+  const session = (list === undefined ? [] : everyTask(list))
     .find((task) => task.id === taskId)
     ?.sessions.find((one) => one.id === sessionId);
+  const listed = list?.tasks.some(({ id }) => id === taskId) ?? false;
+  return { session, reportedTaskId: listed ? taskId : null };
+}
+
+export function SessionTerminalContainer({
+  taskId,
+  sessionId,
+}: {
+  taskId: string;
+  sessionId: string;
+}) {
+  const { session, reportedTaskId } = useSessionShown(taskId, sessionId);
   const state: SessionState | undefined = session?.state;
   const paths = useOpenPath(taskId);
   const shownId = useShownTerminalId(sessionId);
@@ -103,7 +143,7 @@ export function SessionTerminalContainer() {
   const hostStatus = useHostConnectionStatus();
   const turning = useSessionTurning();
   const creating = useSessionCreating(sessionId);
-  const waking = useSessionWaking(sessionId);
+  const waking = useWakingUntilDrawn(sessionId, shownId);
   const agentLaunchBlock = useAgentLaunchBlock();
   const seenOff = useRef(false);
 
@@ -126,12 +166,6 @@ export function SessionTerminalContainer() {
     }
   }, [actions, sessionId, state, restoring, turning, creating]);
 
-  useEffect(() => {
-    if (shownId !== undefined) {
-      endWaking(sessionId);
-    }
-  }, [sessionId, shownId]);
-
   const endedWhileOff = state === "off" && ending !== undefined;
   useEffect(() => {
     if (endedWhileOff) {
@@ -151,18 +185,16 @@ export function SessionTerminalContainer() {
 
   if (shownId !== undefined) {
     return (
-      <LoadedTerminalView
+      <ShownSession
+        sessionId={sessionId}
         terminalId={shownId}
-        label={LABEL}
-        keep={sessionId}
-        surface="page"
         paths={paths}
-        shiftEnter={CLAUDE_CODE_NEW_LINE}
+        waking={waking}
       />
     );
   }
   if (state === "off") {
-    return <OffScreen sessionId={sessionId} />;
+    return <KeptScreenContainer sessionId={sessionId} />;
   }
   if (state !== "on" || hostStatus === "lost" || hostStatus === "restarting") {
     return null;
@@ -175,7 +207,7 @@ export function SessionTerminalContainer() {
       <NotOpened
         ending={ending}
         sessionId={sessionId}
-        taskId={taskId}
+        taskId={reportedTaskId}
         disabledReason={agentLaunchBlock}
         onRetry={() => {
           void actions.open(sessionId, claudeOf(sessionId));
@@ -183,7 +215,36 @@ export function SessionTerminalContainer() {
       />
     );
   }
-  return <Opening place={sessionId} woken={waking} />;
+  return <Opening sessionId={sessionId} woken={waking} />;
+}
+
+function ShownSession({
+  sessionId,
+  terminalId,
+  paths,
+  waking,
+}: {
+  sessionId: string;
+  terminalId: string;
+  paths: OpenPath;
+  waking: boolean;
+}) {
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <LoadedTerminalView
+        terminalId={terminalId}
+        label={LABEL}
+        keep={sessionId}
+        surface="page"
+        paths={paths}
+        shiftEnter={CLAUDE_CODE_NEW_LINE}
+        onDrawn={() => {
+          endWaking(sessionId);
+        }}
+      />
+      {waking && <WakingCover place={sessionId} terminalId={terminalId} />}
+    </div>
+  );
 }
 
 function NotOpened({
@@ -195,7 +256,7 @@ function NotOpened({
 }: {
   ending: TerminalEnding;
   sessionId: string;
-  taskId: string;
+  taskId: string | null;
   disabledReason: string | null;
   onRetry: () => void;
 }) {
@@ -237,7 +298,7 @@ function NotTrusted({
 }: {
   cause: string;
   sessionId: string;
-  taskId: string;
+  taskId: string | null;
   disabledReason: string | null;
   onTrusted: () => void;
 }) {
@@ -259,13 +320,6 @@ function NotTrusted({
   );
 }
 
-function OffScreen({ sessionId }: { sessionId: string }) {
-  const lastScreen = useLastSessionScreen(sessionId, {
-    enabled: !hasKeptXterm(sessionId),
-  });
-  return <KeptScreen place={sessionId} lastScreen={lastScreen} />;
-}
-
 function RanOnceScreen({
   sessionId,
   cause,
@@ -275,7 +329,7 @@ function RanOnceScreen({
 }) {
   return (
     <>
-      <OffScreen sessionId={sessionId} />
+      <KeptScreenContainer sessionId={sessionId} />
       <Banner
         tone="muted"
         role="status"
@@ -288,10 +342,10 @@ function RanOnceScreen({
   );
 }
 
-function Opening({ place, woken }: { place: string; woken: boolean }) {
+function Opening({ sessionId, woken }: { sessionId: string; woken: boolean }) {
   return woken ? (
     <>
-      <KeptScreen place={place} />
+      <KeptScreenContainer sessionId={sessionId} />
       <WakingBar />
     </>
   ) : (

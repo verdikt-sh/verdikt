@@ -1,4 +1,4 @@
-import type { PutDownInput, TaskList } from "@repo/sdk";
+import type { CreateSessionInput, PutDownInput, TaskList } from "@repo/sdk";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { useShownSpace } from "~/hooks/use-current-organisation";
@@ -6,6 +6,7 @@ import { orpc } from "~/lib/host";
 import { taskListQuery } from "~/lib/host-queries";
 import { optimisticMutation } from "~/lib/optimistic-mutation";
 import {
+  creatingSession,
   type PickUp,
   pickingUpTask,
   withoutTask,
@@ -13,17 +14,24 @@ import {
   withTaskOnTop,
 } from "~/lib/task-cache";
 
-export function usePickUpTask() {
+export type MemberSessionStart = PickUp & { session: CreateSessionInput };
+
+export function useStartMemberSession() {
   const queryClient = useQueryClient();
   const { current } = useShownSpace();
   return useMutation(
     optimisticMutation(queryClient, {
       queryKey: taskListQuery().queryKey,
       mutationKey: orpc.team.pickUp.mutationKey(),
-      call: ({ taskId, repoId }: PickUp) =>
-        orpc.team.pickUp.call({ taskId, repoId }),
-      apply: (list: TaskList, pickUp) =>
-        withTaskOnTop(list, pickingUpTask({ ...pickUp, orgId: current })),
+      call: async ({ taskId, repoId, session }: MemberSessionStart) => {
+        await orpc.team.pickUp.call({ taskId, repoId });
+        return orpc.session.create.call(session);
+      },
+      apply: (list: TaskList, { session, ...pickUp }) =>
+        withTaskOnTop(list, {
+          ...pickingUpTask({ ...pickUp, orgId: current }),
+          sessions: [creatingSession(session)],
+        }),
       revert: (list, { input, before }) =>
         before.tasks.some(({ id }) => id === input.taskId)
           ? list

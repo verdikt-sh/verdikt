@@ -9,7 +9,7 @@ import { useEffect } from "react";
 import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
 import { followAgainOnce } from "~/lib/follow-again-once";
 import { orpc } from "~/lib/host";
-import { stepTestQuery } from "~/lib/host-queries";
+import { stepTestPreparedQuery, stepTestQuery } from "~/lib/host-queries";
 
 async function follow({
   queryClient,
@@ -51,4 +51,8 @@ export function useStepTest({ flowId, stepId }: StepTestTarget): {
     };
   }, [following, flowId, stepId, queryClient]);
   return { test };
+}
+
+export function useStepTestPrepared(target: StepTestTarget) {
+  return useQuery(stepTestPreparedQuery(target));
 }

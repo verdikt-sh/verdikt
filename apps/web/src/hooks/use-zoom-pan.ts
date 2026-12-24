@@ -3,14 +3,18 @@ import { type RefObject, useLayoutEffect, useRef } from "react";
 import { formatPercent } from "~/lib/format";
 import {
   fit,
+  type FitMargin,
+  clearRoom,
   KEY_IN,
   KEY_OUT,
+  opening,
   pan,
   PAN_STEP,
   type Point,
   type Size,
   type View,
   wheelFactor,
+  wheelPan,
   zoomAt,
 } from "~/lib/zoom";
 
@@ -19,6 +23,7 @@ type ZoomPanTargets = {
   layer: RefObject<HTMLElement | null>;
   keys: RefObject<HTMLElement | null>;
   level: RefObject<HTMLElement | null>;
+  over?: RefObject<HTMLElement | null> | undefined;
 };
 
 type ZoomPanOptions = {
@@ -26,11 +31,18 @@ type ZoomPanOptions = {
   enabled: boolean;
   wheel?: Wheel | undefined;
   largestFit?: number | undefined;
+  opensAt?: Opening | undefined;
+  besideList?: boolean | undefined;
+  fitMargin?: FitMargin;
 };
 
-type Wheel = "zooms" | "zooms-with-a-modifier";
+type Opening = { readable: number; start: Point; centred?: boolean };
 
-type Drawn = Size & { largest?: number | undefined };
+type Wheel = "zooms" | "zooms-with-a-modifier" | "pans";
+
+const NARROWEST_ROOM = 240;
+
+type Drawn = Parameters<typeof fit>[1] & { opensAt?: Opening | undefined };
 
 export type ZoomPan = {
   zoomIn: () => void;
@@ -43,11 +55,13 @@ type Elements = {
   layer: HTMLElement;
   keys: HTMLElement;
   level: HTMLElement;
+  over: HTMLElement | null;
 };
 
 type Controller = {
   fitted(): boolean;
   refit(): void;
+  settleAgain(): void;
   zoomBy(factor: number, at?: Point): void;
   panBy(by: Point): void;
 };
@@ -59,11 +73,14 @@ const KEY_MOVES: Readonly<Record<string, Point>> = {
   ArrowDown: { x: 0, y: -PAN_STEP },
 };
 
+const LIST_KEYS: ReadonlySet<string> = new Set(["ArrowUp", "ArrowDown"]);
+
 function elementsOf({
   canvas,
   layer,
   keys,
   level,
+  over,
 }: ZoomPanTargets): Elements | null {
   if (
     canvas.current === null ||
@@ -78,6 +95,7 @@ function elementsOf({
     layer: layer.current,
     keys: keys.current,
     level: level.current,
+    over: over?.current ?? null,
   };
 }
 
@@ -89,8 +107,26 @@ function sizeOf(element: HTMLElement): Size {
   return { width: element.clientWidth, height: element.clientHeight };
 }
 
+function roomOf({ canvas, over }: Elements): Size {
+  return over === null
+    ? sizeOf(canvas)
+    : clearRoom({
+        canvas: canvas.getBoundingClientRect(),
+        over: over.getBoundingClientRect(),
+        narrowest: NARROWEST_ROOM,
+      });
+}
+
 function controllerOf(elements: Elements, drawing: Drawn): Controller {
-  let view = fit(sizeOf(elements.canvas), drawing);
+  const { opensAt } = drawing;
+  const opened = (): View => {
+    const canvas = roomOf(elements);
+    return opensAt === undefined
+      ? fit(canvas, drawing)
+      : opening(canvas, { ...drawing, ...opensAt });
+  };
+  let settle = opened;
+  let view = settle();
   let fitted = true;
   const show = (next: View) => {
     view = next;
@@ -100,9 +136,13 @@ function controllerOf(elements: Elements, drawing: Drawn): Controller {
   show(view);
   return {
     fitted: () => fitted,
+    settleAgain: () => {
+      show(settle());
+    },
     refit: () => {
       fitted = true;
-      show(fit(sizeOf(elements.canvas), drawing));
+      settle = () => fit(roomOf(elements), drawing);
+      show(settle());
     },
     zoomBy: (factor, at) => {
       const canvas = sizeOf(elements.canvas);
@@ -181,10 +221,19 @@ function dragOf(elements: Elements, zoom: Controller): () => void {
 
 function listen(
   elements: Elements,
-  { zoom, wheelZooms }: { zoom: Controller; wheelZooms: Wheel },
+  {
+    zoom,
+    wheelZooms,
+    besideList,
+  }: { zoom: Controller; wheelZooms: Wheel; besideList: boolean },
 ): () => void {
   const { canvas, keys } = elements;
   const wheel = (event: WheelEvent) => {
+    if (wheelZooms === "pans" && !event.metaKey && !event.ctrlKey) {
+      event.preventDefault();
+      zoom.panBy(wheelPan(event));
+      return;
+    }
     if (
       wheelZooms === "zooms-with-a-modifier" &&
       !event.metaKey &&
@@ -203,19 +252,21 @@ function listen(
     zoom.refit();
   };
   const key = (event: KeyboardEvent) => {
+    if (besideList && LIST_KEYS.has(event.key)) return;
     const action = keyAction(event);
     if (action === null) return;
     event.preventDefault();
     action(zoom);
   };
   const resized = new ResizeObserver(() => {
-    if (zoom.fitted()) zoom.refit();
+    if (zoom.fitted()) zoom.settleAgain();
   });
   const stopDrag = dragOf(elements, zoom);
   canvas.addEventListener("wheel", wheel, { passive: false });
   canvas.addEventListener("dblclick", doubleClick);
   keys.addEventListener("keydown", key);
   resized.observe(canvas);
+  if (elements.over !== null) resized.observe(elements.over);
   return () => {
     canvas.removeEventListener("wheel", wheel);
     canvas.removeEventListener("dblclick", doubleClick);
@@ -227,15 +278,27 @@ function listen(
 
 export function useZoomPan(
   targets: ZoomPanTargets,
-  { drawing, enabled, wheel = "zooms", largestFit }: ZoomPanOptions,
+  {
+    drawing,
+    enabled,
+    wheel = "zooms",
+    largestFit,
+    opensAt,
+    besideList = false,
+    fitMargin = "fixed",
+  }: ZoomPanOptions,
 ): ZoomPan {
-  const { canvas, layer, keys, level } = targets;
+  const { canvas, layer, keys, level, over } = targets;
   const controller = useRef<Controller | null>(null);
   const width = drawing?.width ?? null;
   const height = drawing?.height ?? null;
+  const readable = opensAt?.readable ?? null;
+  const startX = opensAt?.start.x ?? 0;
+  const startY = opensAt?.start.y ?? 0;
+  const centred = opensAt?.centred ?? false;
 
   useLayoutEffect(() => {
-    const elements = elementsOf({ canvas, layer, keys, level });
+    const elements = elementsOf({ canvas, layer, keys, level, over });
     if (!enabled || width === null || height === null || elements === null) {
       clearLevel(level);
       return;
@@ -244,14 +307,36 @@ export function useZoomPan(
       width,
       height,
       largest: largestFit,
+      opensAt:
+        readable === null
+          ? undefined
+          : { readable, start: { x: startX, y: startY }, centred },
+      margin: fitMargin,
     });
     controller.current = zoom;
-    const stop = listen(elements, { zoom, wheelZooms: wheel });
+    const stop = listen(elements, { zoom, wheelZooms: wheel, besideList });
     return () => {
       stop();
       controller.current = null;
     };
-  }, [enabled, width, height, largestFit, wheel, canvas, layer, keys, level]);
+  }, [
+    enabled,
+    width,
+    height,
+    largestFit,
+    fitMargin,
+    readable,
+    startX,
+    startY,
+    centred,
+    wheel,
+    besideList,
+    canvas,
+    layer,
+    keys,
+    level,
+    over,
+  ]);
 
   return {
     zoomIn: () => controller.current?.zoomBy(KEY_IN),

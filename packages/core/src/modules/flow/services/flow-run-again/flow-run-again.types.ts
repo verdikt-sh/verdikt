@@ -1,6 +1,8 @@
 import type {
   FlowLaunch,
   FlowLaunchFrom,
+  FlowLevel,
+  FlowSource,
   ItemValue,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type {
@@ -13,6 +15,11 @@ import type { ExpandInput } from "@repo/core/modules/flow/services/flow-start-ch
 export interface RunAgainTarget {
   runId: string;
   from: FlowLaunchFrom;
+}
+
+export interface RunAgainPreview {
+  runId: string;
+  from: FlowLaunchFrom | null;
 }
 
 export interface AbAgain {
@@ -36,6 +43,9 @@ export interface RunAgainView {
   flowId: string;
   flowName: string;
   number: number;
+  from: FlowLaunchFrom;
+  level: FlowLevel;
+  source: FlowSource | null;
   commitBefore: string | null;
   commitAfter: string | null;
   refused: string | null;
@@ -48,6 +58,17 @@ export interface RunAgainView {
 export interface AgainExpand {
   from: FlowLaunchFrom;
   goal: string | null;
+}
+
+export interface BrokenFlow {
+  source: FlowSource | null;
+  refusal: string;
+}
+
+export interface AgainPreviewed {
+  launch: FlowLaunch | null;
+  broken: BrokenFlow | null;
+  from: FlowLaunchFrom;
 }
 
 export interface AgainLaunch {

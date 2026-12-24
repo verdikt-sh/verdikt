@@ -121,7 +121,9 @@ describe("LoadAnnotationService", () => {
       steps: [
         {
           kind: "skill",
+          id: "research",
           skill: "research",
+          version: null,
           args: null,
           prompt: "/research",
           transition: "waits",
@@ -130,7 +132,9 @@ describe("LoadAnnotationService", () => {
         },
         {
           kind: "skill",
+          id: "outline",
           skill: "outline",
+          version: null,
           args: null,
           prompt: "/outline",
           transition: "waits",
@@ -150,6 +154,9 @@ describe("LoadAnnotationService", () => {
       upcoming: null,
       next: null,
       parent: null,
+      continues: false,
+      skipTo: [],
+      reruns: [],
     });
     bed.sources.flows.set("session-b", {
       runId: "run-1",
@@ -159,7 +166,9 @@ describe("LoadAnnotationService", () => {
       steps: [
         {
           kind: "skill",
+          id: "code-review",
           skill: "code-review",
+          version: null,
           args: null,
           prompt: "/code-review",
           transition: "waits",
@@ -179,6 +188,9 @@ describe("LoadAnnotationService", () => {
       upcoming: null,
       next: null,
       parent: null,
+      continues: false,
+      skipTo: [],
+      reruns: [],
     });
 
     await bed.history.flush();
@@ -201,7 +213,9 @@ describe("LoadAnnotationService", () => {
       steps: [
         {
           kind: "skill",
+          id: "plan,review",
           skill: "plan,review",
+          version: null,
           args: null,
           prompt: "/plan,review",
           transition: "waits",
@@ -221,6 +235,9 @@ describe("LoadAnnotationService", () => {
       upcoming: null,
       next: null,
       parent: null,
+      continues: false,
+      skipTo: [],
+      reruns: [],
     });
 
     await bed.history.flush();
@@ -241,7 +258,9 @@ describe("LoadAnnotationService", () => {
       steps: [
         {
           kind: "skill",
+          id: "research",
           skill: "research",
+          version: null,
           args: null,
           prompt: "/research",
           transition: "waits",
@@ -250,7 +269,9 @@ describe("LoadAnnotationService", () => {
         },
         {
           kind: "skill",
+          id: "outline",
           skill: "outline",
+          version: null,
           args: null,
           prompt: "/outline",
           transition: "waits",
@@ -270,6 +291,9 @@ describe("LoadAnnotationService", () => {
       upcoming: null,
       next: { kind: "session", sessionId: "session-b" },
       parent: null,
+      continues: false,
+      skipTo: [],
+      reruns: [],
     });
     bed.sources.flows.set("session-b", {
       runId: "run-1",
@@ -279,7 +303,9 @@ describe("LoadAnnotationService", () => {
       steps: [
         {
           kind: "skill",
+          id: "research",
           skill: "research",
+          version: null,
           args: null,
           prompt: "/research",
           transition: "waits",
@@ -288,7 +314,9 @@ describe("LoadAnnotationService", () => {
         },
         {
           kind: "skill",
+          id: "outline",
           skill: "outline",
+          version: null,
           args: null,
           prompt: "/outline",
           transition: "waits",
@@ -308,6 +336,9 @@ describe("LoadAnnotationService", () => {
       upcoming: null,
       next: null,
       parent: null,
+      continues: false,
+      skipTo: [],
+      reruns: [],
     });
 
     await bed.history.flush();
@@ -340,7 +371,9 @@ describe("LoadAnnotationService", () => {
       steps: [
         {
           kind: "skill",
+          id: "research",
           skill: "research",
+          version: null,
           args: null,
           prompt: "/research",
           transition: "waits",
@@ -360,6 +393,9 @@ describe("LoadAnnotationService", () => {
       upcoming: null,
       next: null,
       parent: null,
+      continues: false,
+      skipTo: [],
+      reruns: [],
     });
     await bed.history.flush();
     bed.clock.advance(1000);

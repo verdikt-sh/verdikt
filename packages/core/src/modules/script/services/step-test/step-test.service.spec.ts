@@ -17,6 +17,8 @@ import {
   createFlowTask,
   FLOW_BED_ROOT,
   type FlowBed,
+  prepareStepTest,
+  trustStepTest,
 } from "@repo/core/test-utils/flow-testing";
 import {
   fakeScriptsOf,
@@ -215,6 +217,43 @@ describe("StepTestService", () => {
     expect(
       bed.git.worktreesOf(FLOW_BED_ROOT).some(({ path }) => path === WORKTREE),
     ).toBe(false);
+  });
+
+  it("tells the input and the question of a test before it runs, and runs once that question is answered", async () => {
+    const before = await prepareStepTest(bed, TARGET);
+
+    expect(before).toMatchObject({
+      script: "scripts/notify.sh",
+      from: { kind: "example" },
+      inputs: [
+        { name: "channel", value: "#eng-ship", secret: false },
+        { name: "text", value: "", secret: false },
+        { name: "kind", value: "minor", secret: false },
+        { name: "token", value: "", secret: true },
+      ],
+      check: {
+        flow: "ship",
+        refused: null,
+        questions: [{ script: "scripts/notify.sh", reason: "new" }],
+        secrets: [{ name: "SLACK_BOT_TOKEN", found: "missing", ready: false }],
+      },
+    });
+    expect(fakes.processes.spawned).toEqual([]);
+
+    await expect(
+      trustStepTest(bed, {
+        ...TARGET,
+        questions: before?.check.questions ?? [],
+      }),
+    ).resolves.toBe(1);
+    const after = await prepareStepTest(bed, TARGET);
+    expect(after?.check.questions).toEqual([]);
+  });
+
+  it("prepares nothing for a step that is not a script", async () => {
+    await expect(
+      prepareStepTest(bed, { flowId: FLOW_ID, stepId: "implement" }),
+    ).resolves.toBeNull();
   });
 
   it("fails on a missing secret with the way to add it, and runs nothing", async () => {

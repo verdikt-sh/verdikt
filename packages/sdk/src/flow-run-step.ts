@@ -18,9 +18,17 @@ export const stepStatusSchema = z.union([
   z.null(),
 ]);
 
+const skillVersionSchema = z.strictObject({
+  skill: z.string(),
+  level: z.enum(["organisation", "project", "personal"]),
+  digest: z.string(),
+});
+
 export const flowRunSkillStepSchema = z.strictObject({
   kind: z.literal("skill"),
+  id: z.string(),
   skill: z.string(),
+  version: skillVersionSchema.nullable(),
   args: z.string().nullable(),
   prompt: z.string(),
   transition: transitionSchema,
@@ -142,6 +150,7 @@ const variantSchema = z.strictObject({
   score: z.number().nullable(),
   why: z.array(z.string()),
   dir: z.string().nullable(),
+  ruledOut: z.enum(["failed", "skipped"]).nullable(),
 });
 
 export const budgetSchema = z.strictObject({
@@ -315,6 +324,7 @@ export const subStepSchema = z.strictObject({
   looped: z.boolean(),
   status: runStatusSchema,
   target: stepTargetSchema,
+  earlierSessionIds: z.array(z.string()),
   item: runItemSchema.nullable(),
   kept: z.boolean(),
   variants: z.array(runVariantSchema).nullable(),
@@ -341,6 +351,7 @@ export const subFlowRunSchema = z.strictObject({
 
 export const runParentSchema = z.strictObject({
   runId: z.string(),
+  seq: z.number().int().nonnegative(),
   flowName: z.string(),
   stepId: z.string(),
   stepIndex: z.number().int().nonnegative(),

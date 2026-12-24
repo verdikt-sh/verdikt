@@ -20,7 +20,7 @@ describe("GetFlowQuery", () => {
   });
 
   async function detailOf(id: string) {
-    return bed.queries.execute(new GetFlowQuery({ id }));
+    return bed.queries.execute(new GetFlowQuery({ id, from: "base" }));
   }
 
   it("shows the problem of a flow whose file is not valid, with its line and the lines around it, in place of its steps", async () => {
@@ -98,17 +98,103 @@ describe("GetFlowQuery", () => {
     });
   });
 
-  it("leaves the problem of a missing skill to its step, with no problem shown in place of the steps", async () => {
+  it.each([
+    {
+      what: "a skill the repo does not have",
+      text: "steps:\n  - skill: nowhere\n",
+      reason: "Step 1 calls /nowhere, a skill this repo does not have.",
+      line: 2,
+      marked: "nowhere",
+    },
+    {
+      what: "a script that is not there",
+      text: "steps:\n  - skill: review\n  - run: ./gone.sh\n",
+      reason: expect.stringContaining("gone.sh") as string,
+      line: 3,
+      marked: "./gone.sh",
+    },
+    {
+      what: "a type of step it does not know",
+      text: "steps:\n  - bash: ls\n",
+      reason: expect.stringContaining("bash") as string,
+      line: 2,
+      marked: "bash",
+    },
+    {
+      what: "an output of a step it does not have",
+      text: "steps:\n  - skill: review\n    args: |\n      Read this:\n      ${{ steps.nope.outputs.x }}\n",
+      reason: expect.stringContaining('no step "nope"') as string,
+      line: 5,
+      marked: "${{ steps.nope.outputs.x }}",
+    },
+    {
+      what: "a value of no earlier step, also written in a comment above it",
+      text: "steps:\n  - skill: review\n    # reads ${{ steps.nope.outputs.x }}\n    args: |\n      Look at it.\n      ${{ steps.nope.outputs.x }}\n",
+      reason: expect.any(String) as string,
+      line: 6,
+      marked: "${{ steps.nope.outputs.x }}",
+    },
+    {
+      what: "an id two steps share",
+      text: "steps:\n  - skill: review\n    id: a\n  - skill: rpi\n    id: a\n",
+      reason: expect.any(String) as string,
+      line: 5,
+      marked: "a",
+    },
+  ])(
+    "shows the line of a step that names $what, and keeps the steps",
+    async ({ text, reason, line, marked }) => {
+      bed.skillDisk.put(`${FLOW_BED_ROOT}/.claude/skills`, [
+        { folder: "review", text: "" },
+        { folder: "rpi", text: "" },
+      ]);
+      bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+        { name: "ship", text },
+      ]);
+
+      const flow = await detailOf(`project:${FLOW_BED_ROOT}:ship`);
+
+      expect(flow?.problemDetail).toMatchObject({
+        reason,
+        files: ["ship.yaml"],
+        place: { line },
+      });
+      const faulty = flow?.problemDetail?.place?.excerpt.find(
+        ({ number }) => number === line,
+      );
+      expect(faulty?.text.slice(faulty.mark?.start, faulty.mark?.end)).toBe(
+        marked,
+      );
+      expect(flow?.stepCount).toBeGreaterThan(0);
+      expect(flow?.steps).toHaveLength(flow?.stepCount ?? 0);
+    },
+  );
+
+  it.each([
+    {
+      what: "a quote never closed",
+      text: 'description: "oops\nsteps:\n  - skill: review\n',
+      line: 1,
+    },
+    {
+      what: "a list never closed",
+      text: "description: a\nsteps: [review\n",
+      line: 2,
+    },
+    {
+      what: "a list of steps that is empty",
+      text: "description: a\nsteps: []\n",
+      line: 2,
+    },
+  ])("shows the line of $what", async ({ text, line }) => {
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
-      { name: "ship", text: "steps:\n  - skill: nowhere\n" },
+      { name: "ship", text },
     ]);
 
     const flow = await detailOf(`project:${FLOW_BED_ROOT}:ship`);
 
-    expect(flow?.problemDetail).toBeNull();
-    expect(flow?.steps.map((step) => step.problem)).toEqual([
-      "Step 1 calls /nowhere, a skill this repo does not have.",
-    ]);
+    expect(flow?.problemDetail?.place?.line).toBe(line);
+    expect(flow?.stepCount).toBe(0);
   });
 
   it("gives each step its args as written, and none to a step that has no args", async () => {
@@ -294,16 +380,52 @@ describe("GetFlowQuery", () => {
       },
       { name: "goal", items: null, budget: null },
     ]);
-    expect(
-      flow?.steps.map(({ id, variantStep, listInput }) => ({
-        id,
-        variantStep,
-        listInput,
-      })),
-    ).toEqual([
-      { id: "try", variantStep: true, listInput: "variants" },
-      { id: "pick", variantStep: false, listInput: null },
-      { id: "review", variantStep: false, listInput: "notes" },
+  });
+
+  it("tells which steps take the text the flow is launched with", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      {
+        name: "ship",
+        text: [
+          "version: 2",
+          "steps:",
+          "  - skill: research",
+          "  - skill: plan",
+          "    args: Plan $ARGUMENTS",
+          "  - skill: build",
+          "    args: Follow the plan",
+          "  - workflow: review",
+          "    args: Check $ARGUMENTS",
+          "  - workflow: polish",
+          "  - flow: /release",
+          "  - flow: /notes today",
+          "  - run: ./check.sh",
+          "  - ask: Ship it?",
+          "",
+        ].join("\n"),
+      },
     ]);
+
+    const flow = await detailOf(`project:${FLOW_BED_ROOT}:ship`);
+
+    expect(
+      flow?.steps
+        .filter(({ takesLaunchText }) => takesLaunchText)
+        .map(({ id }) => id),
+    ).toEqual(["research", "plan", "review", "release"]);
+  });
+
+  it("tells a flow that runs in the checkout from one that has its own worktree", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "here", text: `task: false\n${SHIP}` },
+      { name: "ship", text: SHIP },
+    ]);
+
+    await expect(
+      detailOf(`project:${FLOW_BED_ROOT}:here`),
+    ).resolves.toMatchObject({ onCheckout: true });
+    await expect(
+      detailOf(`project:${FLOW_BED_ROOT}:ship`),
+    ).resolves.toMatchObject({ onCheckout: false });
   });
 });

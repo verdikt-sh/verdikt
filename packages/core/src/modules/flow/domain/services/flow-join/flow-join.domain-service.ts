@@ -7,9 +7,12 @@ import type {
   ScriptStep,
   SkillStep,
   Step,
-  ProblemPlace,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
-import { JUDGE_CHOICE_OUTPUT } from "@repo/core/modules/flow/domain/flow/flow.types";
+import {
+  JUDGE_CHOICE_OUTPUT,
+  OUTCOME_OUTPUT,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { ProblemPlace } from "@repo/core/modules/flow/domain/flow/problem-place.types";
 import { WORKFLOW_OUTPUT } from "@repo/core/modules/flow/domain/flow/workflow-step.types";
 
 export function declaredOf(
@@ -36,6 +39,31 @@ interface JoinWalk {
   joined: ReadonlyMap<string, number>;
   joins: (string | null)[];
   problem: FlowProblem | null;
+}
+
+export function argsOf(step: Step): string | null {
+  if (step.kind === "skill") {
+    return step.args;
+  }
+  if (step.kind === "choose") {
+    return step.question;
+  }
+  return step.kind === "ask" ? step.question : null;
+}
+
+export function answersOf(
+  step: Step,
+  { steps, ids }: { steps: readonly Step[]; ids: readonly string[] },
+): string[] | null {
+  if (step.kind === "ask") {
+    return [...step.fields.map(({ name }) => name), OUTCOME_OUTPUT];
+  }
+  if (step.kind !== "choose") {
+    return null;
+  }
+  const variants = steps[ids.indexOf(step.variants)];
+  const declared = declaredOf(variants) ?? [];
+  return [...declared.map(({ key }) => key), OUTCOME_OUTPUT];
 }
 
 @Injectable()

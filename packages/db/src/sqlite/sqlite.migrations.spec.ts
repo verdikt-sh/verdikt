@@ -28,6 +28,19 @@ function organisation(orgId: string, attached: boolean) {
   };
 }
 
+function changePrompt(
+  request: string,
+  path = ".verdikt/flows/change.yaml",
+): string {
+  return [
+    "You are changing the Verdikt flow /change. The user asked:",
+    "",
+    ...request.split("\n").map((line) => `> ${line}`),
+    "",
+    `Files: ${path} and the scripts its steps run: none yet.`,
+  ].join("\n");
+}
+
 describe("the SQLite migrations, for several organisations (ADR-0183)", () => {
   let db: Kysely<any>;
 
@@ -179,6 +192,10 @@ function session(id: string) {
   };
 }
 
+function laterSession(id: string, over: object = {}) {
+  return { ...session(id), created_at: LATER, ...over };
+}
+
 function taskRow(id: string) {
   return {
     id,
@@ -308,7 +325,8 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         id: "s0",
         task_id: TASK,
         flow_name: "ship",
-        flow_ref: expect.stringContaining('"name":"ship"'),
+        flow_level: "project",
+        flow_repo_path: "/code/platform",
         flow_source: null,
         flow_snapshot: snapshotOf([
           "research",
@@ -325,7 +343,6 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         version: 1,
         parent_run_id: null,
         parent_seq: null,
-        created_at: AT,
         updated_at: LATEST,
       },
     ]);
@@ -350,8 +367,11 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         merge_json: null,
         workflow_run_id: null,
         workflow_session_id: null,
-        rerun_at: null,
+        attempt: 0,
+        exit_code: null,
+        signal: null,
         skipped_at: null,
+        skipped_to: null,
       },
       {
         run_id: "s0",
@@ -373,8 +393,11 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         merge_json: null,
         workflow_run_id: null,
         workflow_session_id: null,
-        rerun_at: null,
+        attempt: 0,
+        exit_code: null,
+        signal: null,
         skipped_at: null,
+        skipped_to: null,
       },
       {
         run_id: "s0",
@@ -396,8 +419,11 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         merge_json: null,
         workflow_run_id: null,
         workflow_session_id: null,
-        rerun_at: null,
+        attempt: 0,
+        exit_code: null,
+        signal: null,
         skipped_at: null,
+        skipped_to: null,
       },
     ]);
   });
@@ -472,13 +498,27 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
   });
 });
 
+function olderRun(id: string, ref: object | null) {
+  return {
+    id,
+    task_id: TASK,
+    flow_name: "ship",
+    flow_ref: JSON.stringify({ v: 1, value: ref }),
+    flow_snapshot: "{}",
+    status: "waiting",
+    run_key: id,
+    started_at: AT,
+    created_at: AT,
+    updated_at: LATER,
+    version: 7,
+  };
+}
+
 function stepScriptRun(ending: string | null) {
   return {
-    id: "run-1/1/0",
     run_id: "run-1",
     seq: 1,
-    round: 0,
-    task_id: TASK,
+    attempt: 0,
     script: "scripts/check.sh",
     status: ending === null ? "running" : "failed",
     ending,
@@ -489,6 +529,7 @@ function stepScriptRun(ending: string | null) {
     log: "",
     diff: null,
     started_at: AT,
+    updated_at: AT,
     ended_at: null,
   };
 }
@@ -498,13 +539,12 @@ function flowRunRow(id: string) {
     id,
     task_id: TASK,
     flow_name: "ship",
-    flow_ref: "{}",
+    flow_level: "project",
     flow_source: null,
     flow_snapshot: "{}",
     status: "running",
     started_at: AT,
     ended_at: null,
-    created_at: AT,
     updated_at: AT,
   };
 }
@@ -520,22 +560,12 @@ function stepRow(runId: string, seq: number) {
   };
 }
 
-function event(id: string, type: string) {
-  return {
-    id,
-    run_id: "run-1",
-    seq: 1,
-    type,
-    payload_json: "{}",
-    created_at: AT,
-  };
-}
-
 function laneRow(id: string, seq: number, status = "creating") {
   return {
     id,
     task_id: TASK,
     run_id: "run-1",
+    parent_seq: 1,
     seq,
     name: "parts-api",
     path: "/work/task.lanes/run-1/parts-api",
@@ -612,39 +642,61 @@ describe("the flow tables, as the app writes them", () => {
     ).resolves.toEqual([]);
   });
 
-  it("keeps the events and script runs of a run with it, and only the event types and endings it knows", async () => {
+  it("keeps the attempts of a step with it, and only the endings it knows", async () => {
     await db.insertInto("flow_run_step").values(stepRow("run-1", 1)).execute();
     await db
-      .insertInto("flow_event")
-      .values(event("e1", "budget-reached"))
+      .insertInto("step_script_run")
+      .values([stepScriptRun(null), { ...stepScriptRun("budget"), attempt: 1 }])
       .execute();
     await db
-      .insertInto("step_script_run")
-      .values(stepScriptRun(null))
-      .execute();
-    await db
-      .insertInto("step_script_run")
-      .values({ ...stepScriptRun("budget"), id: "run-1/1/1" })
+      .insertInto("flow_step_attempt")
+      .values({ run_id: "run-1", seq: 1, attempt: 0, started_at: AT })
       .execute();
 
     await expect(
-      db.insertInto("flow_event").values(event("e2", "spent")).execute(),
-    ).rejects.toThrow("CHECK constraint failed");
-    await expect(
       db
         .insertInto("step_script_run")
-        .values({ ...stepScriptRun("vanished"), id: "run-1/1/2" })
+        .values({ ...stepScriptRun("vanished"), attempt: 2 })
         .execute(),
     ).rejects.toThrow("CHECK constraint failed");
-    await db.deleteFrom("flow_run").execute();
-    for (const table of ["flow_run_step", "flow_event", "step_script_run"]) {
+    for (const table of ["step_script_run", "flow_step_attempt"]) {
+      await expect(
+        db
+          .insertInto(table)
+          .values({
+            ...(table === "step_script_run"
+              ? stepScriptRun(null)
+              : { run_id: "run-1", attempt: 0, started_at: AT }),
+            seq: 9,
+          })
+          .execute(),
+      ).rejects.toThrow(/FOREIGN KEY/u);
+    }
+    await db.deleteFrom("flow_run_step").where("seq", "=", 1).execute();
+    for (const table of ["flow_step_attempt", "step_script_run"]) {
       await expect(db.selectFrom(table).selectAll().execute()).resolves.toEqual(
         [],
       );
     }
   });
 
+  it("keeps a variant only under the step that plays it", async () => {
+    await db.insertInto("flow_run_step").values(stepRow("run-1", 0)).execute();
+    await db
+      .insertInto("flow_run_step")
+      .values({ ...stepRow("run-1", 1), parent_seq: 0 })
+      .execute();
+
+    await expect(
+      db
+        .insertInto("flow_run_step")
+        .values({ ...stepRow("run-1", 5), parent_seq: 4 })
+        .execute(),
+    ).rejects.toThrow(/FOREIGN KEY/u);
+  });
+
   it("keeps one lane worktree per step run of a run that exists, in a known status, and keeps the run while it has a lane", async () => {
+    await db.insertInto("flow_run_step").values(stepRow("run-1", 1)).execute();
     await db.insertInto("lane_worktree").values(laneRow("l1", 2)).execute();
 
     await expect(
@@ -665,55 +717,6 @@ describe("the flow tables, as the app writes them", () => {
     await expect(db.deleteFrom("flow_run").execute()).rejects.toThrow(
       /FOREIGN KEY/u,
     );
-  });
-
-  it("keeps a flow draft or a flow change only on a task that exists", async () => {
-    await db
-      .insertInto("new_flow")
-      .values([
-        { flow_id: "f1", name: "ship", path: "/f1", created_at: AT },
-        {
-          flow_id: "f2",
-          name: "ship",
-          path: "/f2",
-          task_id: TASK,
-          created_at: AT,
-        },
-      ])
-      .execute();
-    await db
-      .insertInto("flow_change")
-      .values({
-        flow_id: "f1",
-        task_id: TASK,
-        session_id: "s0",
-        created_at: AT,
-      })
-      .execute();
-
-    await expect(
-      db
-        .insertInto("new_flow")
-        .values({
-          flow_id: "f3",
-          name: "ship",
-          path: "/f3",
-          task_id: "gone",
-          created_at: AT,
-        })
-        .execute(),
-    ).rejects.toThrow(/FOREIGN KEY/u);
-    await expect(
-      db
-        .insertInto("flow_change")
-        .values({
-          flow_id: "f2",
-          task_id: "gone",
-          session_id: "s0",
-          created_at: AT,
-        })
-        .execute(),
-    ).rejects.toThrow(/FOREIGN KEY/u);
   });
 });
 
@@ -829,5 +832,939 @@ describe("the SQLite migrations, for the sessions and worktrees of a flow", () =
     await expect(
       db.selectFrom("worktree").select(["task_id", "kind"]).execute(),
     ).resolves.toEqual([{ task_id: TASK, kind: "worktree" }]);
+  });
+});
+
+describe("the SQLite migrations, for the runs an older app wrote", () => {
+  let db: Kysely<any>;
+
+  beforeEach(async () => {
+    db = new Kysely({
+      dialect: new SqliteDialect({ database: new Database(":memory:") }),
+    });
+    await new DatabaseMigrator(db, migrationsBefore("0066")).migrateToLatest();
+    await db
+      .insertInto("flow_run")
+      .values([
+        olderRun("run-1", { level: "personal", repoPath: null, name: "try" }),
+        olderRun("run-2", {
+          level: "project",
+          repoPath: "/code/platform",
+          name: "ship",
+        }),
+        { ...olderRun("run-3", null), flow_ref: "not json" },
+      ])
+      .execute();
+  });
+
+  afterEach(async () => {
+    await db.destroy();
+  });
+
+  it("reads where the flow of a run comes from in columns of its own", async () => {
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(
+      db
+        .selectFrom("flow_run")
+        .select(["id", "flow_name", "flow_level", "flow_repo_path", "version"])
+        .orderBy("id")
+        .execute(),
+    ).resolves.toEqual([
+      {
+        id: "run-1",
+        flow_name: "try",
+        flow_level: "personal",
+        flow_repo_path: null,
+        version: 7,
+      },
+      {
+        id: "run-2",
+        flow_name: "ship",
+        flow_level: "project",
+        flow_repo_path: "/code/platform",
+        version: 7,
+      },
+      {
+        id: "run-3",
+        flow_name: "ship",
+        flow_level: "project",
+        flow_repo_path: null,
+        version: 7,
+      },
+    ]);
+  });
+
+  it("keeps the log of every script under the attempt that wrote it, and says a step retried before had an earlier attempt", async () => {
+    await db
+      .insertInto("flow_run_step")
+      .values([
+        { ...stepRow("run-1", 0), status: "success" },
+        { ...stepRow("run-1", 1), rerun_at: LATER, status: "failed" },
+        { ...stepRow("run-1", 2), parent_seq: 1 },
+      ])
+      .execute();
+    await db
+      .insertInto("flow_event")
+      .values(
+        [
+          { id: "e1", type: "step-result", status: "failed", at: AT },
+          { id: "e2", type: "step-result", status: "success", at: LATEST },
+        ].map(({ status, at, ...event }) => ({
+          ...event,
+          run_id: "run-1",
+          seq: 1,
+          payload_json: JSON.stringify({ v: 1, value: { status } }),
+          created_at: at,
+        })),
+      )
+      .execute();
+    await db
+      .insertInto("step_script_run")
+      .values(
+        [0, 1, 7].map((seq) => ({
+          id: `run-1/${String(seq)}/0`,
+          run_id: "run-1",
+          seq,
+          round: 0,
+          task_id: TASK,
+          script: "check.sh",
+          status: "failed",
+          ending: "code",
+          exit_code: seq,
+          log: `log of ${String(seq)}`,
+          started_at: LATER,
+          ended_at: LATEST,
+        })),
+      )
+      .execute();
+    await db
+      .insertInto("lane_worktree")
+      .values({
+        id: "lane-1",
+        task_id: TASK,
+        run_id: "run-1",
+        seq: 2,
+        name: "api",
+        path: "/lanes/api",
+        status: "ready",
+        created_at: AT,
+        updated_at: AT,
+      })
+      .execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(
+      db
+        .selectFrom("flow_run_step")
+        .select(["seq", "attempt", "parent_seq", "started_at"])
+        .orderBy("seq")
+        .execute(),
+    ).resolves.toEqual([
+      { seq: 0, attempt: 0, parent_seq: null, started_at: AT },
+      { seq: 1, attempt: 1, parent_seq: null, started_at: LATER },
+      { seq: 2, attempt: 0, parent_seq: 1, started_at: AT },
+    ]);
+    await expect(
+      db
+        .selectFrom("flow_step_attempt")
+        .select(["seq", "attempt", "status", "started_at", "ended_at"])
+        .execute(),
+    ).resolves.toEqual([
+      { seq: 1, attempt: 0, status: "failed", started_at: AT, ended_at: AT },
+    ]);
+    await expect(
+      db
+        .selectFrom("step_script_run")
+        .select(["seq", "attempt", "exit_code", "log"])
+        .orderBy("seq")
+        .execute(),
+    ).resolves.toEqual([
+      { seq: 0, attempt: 0, exit_code: 0, log: "log of 0" },
+      { seq: 1, attempt: 1, exit_code: 1, log: "log of 1" },
+    ]);
+    await expect(
+      db.selectFrom("lane_worktree").select(["seq", "parent_seq"]).execute(),
+    ).resolves.toEqual([{ seq: 2, parent_seq: 1 }]);
+  });
+});
+
+describe("the SQLite migrations, for the flow conversations", () => {
+  const CHANGE = "0193f5a0-7c1e-7a00-8000-0000000000c1";
+  const EARLIER = "0193f5a0-7c1e-7a00-8000-0000000000c2";
+  const WRITTEN = "0193f5a0-7c1e-7a00-8000-0000000000c3";
+  const ORDINARY = "0193f5a0-7c1e-7a00-8000-0000000000c4";
+  let db: Kysely<any>;
+
+  const newPrompt = [
+    "You are writing a new Verdikt flow, /tidy. The user asked:",
+    "",
+    "> Tidy the branch",
+    "",
+    "Write it in ~/.verdikt/flows/tidy.yaml, at /home/ada/.verdikt/flows/tidy.yaml. A script it runs",
+    "lives beside it, its path relative to /home/ada/.verdikt.",
+  ].join("\n");
+
+  async function keepTask(
+    id: string,
+    {
+      prompt,
+      kind,
+      more = [],
+      task = {},
+    }: {
+      prompt: string;
+      kind: string;
+      more?: object[];
+      task?: object;
+    },
+  ): Promise<void> {
+    await db
+      .insertInto("task")
+      .values({
+        ...taskRow(id),
+        visibility: "organization",
+        created_at: AT,
+        updated_at: AT,
+        ...task,
+      })
+      .execute();
+    await db
+      .insertInto("worktree")
+      .values({
+        task_id: id,
+        repo_id: "repo-1",
+        path: `/code/platform#${id}`,
+        branch: "main",
+        status: "ready",
+        kind,
+        created_at: AT,
+        updated_at: AT,
+      })
+      .execute();
+    await db
+      .insertInto("session")
+      .values([
+        { ...session(`first-${id}`), task_id: id, prompt },
+        ...more.map((each) => ({ ...each, task_id: id })),
+      ])
+      .execute();
+  }
+
+  beforeEach(async () => {
+    db = new Kysely({
+      dialect: new SqliteDialect({ database: new Database(":memory:") }),
+    });
+    await new DatabaseMigrator(db, migrationsBefore("0066")).migrateToLatest();
+    await db
+      .insertInto("repo")
+      .values({
+        id: "repo-1",
+        root: "/code/platform",
+        name: "platform",
+        created_at: AT,
+        updated_at: AT,
+      })
+      .execute();
+  });
+
+  afterEach(async () => {
+    await db.destroy();
+  });
+
+  it("makes one of every task a published version made to change or write a flow, even those whose flow kept a later one", async () => {
+    await keepTask(CHANGE, {
+      prompt: changePrompt("Add a judge\n\nthat scores"),
+      kind: "checkout",
+    });
+    await keepTask(EARLIER, {
+      prompt: changePrompt("Add a review"),
+      kind: "checkout",
+    });
+    await keepTask(WRITTEN, { prompt: newPrompt, kind: "checkout" });
+    await keepTask(ORDINARY, {
+      prompt: changePrompt("Pasted by hand"),
+      kind: "worktree",
+    });
+    await db
+      .insertInto("flow_change")
+      .values({
+        flow_id: "project:/code/platform:change",
+        task_id: CHANGE,
+        session_id: `first-${CHANGE}`,
+        before: "steps: []",
+        created_at: AT,
+      })
+      .execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    const change = {
+      flow_id: "project:/code/platform:change",
+      flow_name: "change",
+      level: "project",
+      path: ".verdikt/flows/change.yaml",
+      purpose: "change",
+      written_at: AT,
+      created_at: AT,
+    };
+    await expect(
+      db
+        .selectFrom("flow_conversation")
+        .selectAll()
+        .orderBy("task_id")
+        .execute(),
+    ).resolves.toEqual([
+      {
+        ...change,
+        task_id: CHANGE,
+        session_id: `first-${CHANGE}`,
+        request: "Add a judge\n\nthat scores",
+        before: "steps: []",
+      },
+      {
+        ...change,
+        task_id: EARLIER,
+        session_id: `first-${EARLIER}`,
+        request: "Add a review",
+        before: null,
+      },
+      {
+        task_id: WRITTEN,
+        session_id: `first-${WRITTEN}`,
+        flow_id: "personal::tidy",
+        flow_name: "tidy",
+        level: "personal",
+        path: "~/.verdikt/flows/tidy.yaml",
+        request: "Tidy the branch",
+        purpose: "new",
+        before: null,
+        written_at: AT,
+        created_at: AT,
+      },
+    ]);
+  });
+
+  async function conversations(): Promise<unknown[]> {
+    return db
+      .selectFrom("flow_conversation")
+      .innerJoin("task", "task.id", "flow_conversation.task_id")
+      .innerJoin("session", "session.id", "flow_conversation.session_id")
+      .innerJoin("worktree", "worktree.task_id", "task.id")
+      .whereRef("session.task_id", "=", "task.id")
+      .select([
+        "task.id",
+        "task.org_id",
+        "task.owner",
+        "task.title",
+        "task.state",
+        "task.archived_at",
+        "session.id as session_id",
+        "session.state as session_state",
+        "session.archived_at as session_archived_at",
+        "worktree.path",
+        "worktree.kind",
+        "flow_conversation.flow_id",
+        "flow_conversation.request",
+        "flow_conversation.purpose",
+        "flow_conversation.before",
+      ])
+      .orderBy("flow_conversation.created_at", "desc")
+      .execute();
+  }
+
+  const kept = {
+    org_id: NORTHWIND,
+    owner: taskRow(CHANGE).owner,
+    state: "off",
+    archived_at: null,
+    session_state: "off",
+    session_archived_at: null,
+    kind: "checkout",
+    flow_id: "project:/code/platform:change",
+    purpose: "change",
+    before: "steps: []",
+  };
+
+  const firstKept = {
+    ...kept,
+    id: CHANGE,
+    title: "Add a button",
+    session_id: `first-${CHANGE}`,
+    path: `/code/platform#${CHANGE}`,
+    request: "Add a judge",
+  };
+
+  function splitOf(id: string) {
+    return {
+      ...kept,
+      id,
+      title: id,
+      session_id: id,
+      path: `/code/platform#${id}`,
+      request: id,
+    };
+  }
+
+  async function keepChange(before: string): Promise<void> {
+    await db
+      .insertInto("flow_change")
+      .values({
+        flow_id: "project:/code/platform:change",
+        task_id: CHANGE,
+        session_id: `first-${CHANGE}`,
+        before,
+        created_at: AT,
+      })
+      .execute();
+  }
+
+  it("makes a conversation of each session of a task that had two, the most recent first", async () => {
+    await keepTask(CHANGE, {
+      prompt: changePrompt("Add a judge"),
+      kind: "checkout",
+      task: { state: "off" },
+      more: [laterSession("second")],
+    });
+    await keepChange("steps: []");
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(conversations()).resolves.toEqual([
+      splitOf("second"),
+      firstKept,
+    ]);
+  });
+
+  it("keeps each session of a task that had three as it was: on, off or archived, with its upload", async () => {
+    await keepTask(CHANGE, {
+      prompt: changePrompt("Add a judge"),
+      kind: "checkout",
+      task: { state: "on" },
+      more: [
+        laterSession("second", { archived_at: LATER }),
+        laterSession("third", {
+          state: "on",
+          created_at: "2026-11-16T10:00:00.000Z",
+          title: "Say goodbye",
+          prompt: "",
+        }),
+      ],
+    });
+    await keepChange("steps: []");
+    await db
+      .insertInto("task_panel")
+      .values({
+        task_id: CHANGE,
+        panel: "{}",
+        last_session_id: "third",
+        saved_at: 1,
+        created_at: AT,
+        updated_at: AT,
+      })
+      .execute();
+    await db
+      .insertInto("conversation_upload")
+      .values({
+        id: "upload-1",
+        org_id: NORTHWIND,
+        owner: taskRow(CHANGE).owner,
+        conversation_id: "conversation-third",
+        session_id: "third",
+        task_id: CHANGE,
+        file: "/conversations/third.jsonl",
+        copy_id: "copy-1",
+        offset: 0,
+        next_seq: 0,
+        tail_start: 0,
+        state: "sending",
+        created_at: AT,
+        updated_at: AT,
+      })
+      .execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(conversations()).resolves.toEqual([
+      {
+        ...splitOf("third"),
+        state: "on",
+        session_state: "on",
+        title: "Say goodbye",
+        request: "Say goodbye",
+      },
+      { ...splitOf("second"), state: "archived", archived_at: LATER },
+      { ...firstKept, state: "on" },
+    ]);
+    await expect(
+      db.selectFrom("conversation_upload").select("task_id").execute(),
+    ).resolves.toEqual([{ task_id: "third" }]);
+    await expect(
+      db.selectFrom("task_panel").select("last_session_id").execute(),
+    ).resolves.toEqual([{ last_session_id: `first-${CHANGE}` }]);
+  });
+
+  const RUN_TABLES = [
+    "flow_run",
+    "flow_run_step",
+    "flow_step_attempt",
+    "step_script_run",
+    "lane_worktree",
+  ];
+
+  function runSession(id: string, over: object = {}) {
+    return laterSession(id, { task_id: CHANGE, step_index: 0, ...over });
+  }
+
+  async function keepRun(
+    run: object,
+    steps: readonly { id: string; step?: object; session?: object }[],
+  ): Promise<void> {
+    await db
+      .insertInto("flow_run")
+      .values({
+        ...olderRun("run-1", {
+          level: "project",
+          repoPath: "/code/platform",
+          name: "ship",
+        }),
+        run_key: Reflect.get(run, "id") ?? "run-1",
+        task_id: CHANGE,
+        ...run,
+      })
+      .execute();
+    const runId = String(Reflect.get(run, "id") ?? "run-1");
+    for (const [seq, { id, step, session: over }] of steps.entries()) {
+      await db
+        .insertInto("session")
+        .values(runSession(id, { step_index: seq, ...over }))
+        .execute();
+      await db
+        .insertInto("flow_run_step")
+        .values({ ...stepRow(runId, seq), session_id: id, ...step })
+        .execute();
+    }
+  }
+
+  const RUNS: Record<string, () => Promise<void>> = {
+    "waiting for an answer": () =>
+      keepRun({ status: "suspended" }, [
+        { id: "asks", step: { status: "suspended" } },
+      ]),
+    "running when the app closed": () =>
+      keepRun({ status: "running" }, [
+        { id: "plays", session: { state: "on", status: "working" } },
+      ]),
+    "of a script alone, with no session": async () => {
+      await keepRun({ status: "running" }, []);
+      await db
+        .insertInto("flow_run_step")
+        .values(stepRow("run-1", 1))
+        .execute();
+      await db
+        .insertInto("step_script_run")
+        .values({
+          id: "run-1/1/0",
+          run_id: "run-1",
+          seq: 1,
+          round: 0,
+          task_id: CHANGE,
+          script: "scripts/check.sh",
+          status: "running",
+          log: "",
+          started_at: AT,
+        })
+        .execute();
+    },
+    "that is over, one of its sessions archived": () =>
+      keepRun({ status: "success", ended_at: LATER }, [
+        { id: "plan", step: { status: "success" } },
+        {
+          id: "build",
+          step: { status: "success" },
+          session: { archived_at: LATER },
+        },
+      ]),
+    "with a step played again, its first session off the run": async () => {
+      await keepRun({ status: "failed" }, [
+        { id: "again", step: { status: "failed" } },
+      ]);
+      await db.insertInto("session").values(runSession("before")).execute();
+    },
+    "with variants, each in its lane": async () => {
+      await keepRun({ status: "waiting" }, [
+        { id: "plan", step: { status: "success" } },
+        {
+          id: "variant-a",
+          step: { parent_seq: 0 },
+          session: { lane_id: "lane-a" },
+        },
+        {
+          id: "variant-b",
+          step: { parent_seq: 0 },
+          session: { lane_id: "lane-b" },
+        },
+      ]);
+      await db
+        .insertInto("lane_worktree")
+        .values({
+          id: "lane-a",
+          task_id: CHANGE,
+          run_id: "run-1",
+          seq: 1,
+          name: "api",
+          path: "/lanes/api",
+          status: "ready",
+          created_at: AT,
+          updated_at: AT,
+        })
+        .execute();
+    },
+    "with a sub-flow": async () => {
+      await keepRun({ status: "running" }, [{ id: "parent-step" }]);
+      await keepRun({ id: "child", parent_run_id: "run-1", parent_seq: 0 }, [
+        { id: "child-step" },
+      ]);
+    },
+  };
+
+  async function rebuildRuns(): Promise<void> {
+    await new DatabaseMigrator(db, migrationsBefore("0067")).migrateToLatest();
+  }
+
+  async function runSessions(): Promise<unknown[]> {
+    return db
+      .selectFrom("session")
+      .selectAll()
+      .where("step_index", "is not", null)
+      .orderBy("id")
+      .execute();
+  }
+
+  async function runState(): Promise<unknown> {
+    const rows: Record<string, unknown> = { sessions: await runSessions() };
+    for (const table of [...RUN_TABLES, "comment_thread", "document"]) {
+      rows[table] = await db.selectFrom(table).selectAll().execute();
+    }
+    rows.task = await db
+      .selectFrom("task")
+      .selectAll()
+      .where("id", "=", CHANGE)
+      .execute();
+    rows.worktree = await db
+      .selectFrom("worktree")
+      .selectAll()
+      .where("task_id", "=", CHANGE)
+      .execute();
+    return rows;
+  }
+
+  async function strayRuns(): Promise<unknown[]> {
+    const { rows } = await sql`
+      select 'session of another task' as stray, session.id
+        from flow_run_step as step
+        join flow_run as run on run.id = step.run_id
+        join session on session.id = step.session_id
+       where session.task_id <> run.task_id
+      union all
+      select 'run in a conversation', run.id
+        from flow_run as run
+        join flow_conversation as talk on talk.task_id = run.task_id
+      union all
+      select 'step played by a conversation', step.step_id
+        from flow_run_step as step
+        join flow_conversation as talk on talk.session_id = step.session_id
+      union all
+      select 'child run of another task', child.id
+        from flow_run as child
+        join flow_run as parent on parent.id = child.parent_run_id
+       where child.task_id <> parent.task_id
+      union all
+      select 'lane of another task', lane.id
+        from lane_worktree as lane
+        join flow_run as run on run.id = lane.run_id
+       where lane.task_id <> run.task_id
+      union all
+      select 'session without a task', session.id
+        from session
+       where not exists (select 1 from task where task.id = session.task_id)`.execute(
+      db,
+    );
+    return rows;
+  }
+
+  async function keepAboutTask(): Promise<void> {
+    const synced = {
+      org_id: NORTHWIND,
+      owner: taskRow(CHANGE).owner,
+      visibility: "organization",
+      created_at: AT,
+      updated_at: AT,
+      task_id: CHANGE,
+    };
+    await db
+      .insertInto("comment_thread")
+      .values({ ...synced, id: "thread-1", path: "a.md", anchor_json: "{}" })
+      .execute();
+    await db
+      .insertInto("document")
+      .values({
+        ...synced,
+        id: "document-1",
+        path: "a.md",
+        content_hash: "hash",
+        size: 1,
+      })
+      .execute();
+  }
+
+  it.each(Object.keys(RUNS))(
+    "leaves a run %s in its task as it was, and gives each conversation beside it a task of its own",
+    async (name) => {
+      await keepTask(CHANGE, {
+        prompt: changePrompt("Add a judge"),
+        kind: "checkout",
+        task: { state: "on" },
+        more: [laterSession("second", { archived_at: LATER })],
+      });
+      await keepChange("steps: []");
+      await keepAboutTask();
+      await RUNS[name]?.();
+      await rebuildRuns();
+      const before = await runState();
+
+      await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+      await expect(runState()).resolves.toEqual(before);
+      await expect(strayRuns()).resolves.toEqual([]);
+      await expect(conversations()).resolves.toEqual([
+        { ...splitOf("second"), state: "archived", archived_at: LATER },
+        {
+          ...splitOf(`first-${CHANGE}`),
+          state: "on",
+          request: "Add a judge",
+        },
+      ]);
+    },
+  );
+
+  it.each(Object.keys(RUNS))(
+    "leaves a run %s in its archived task, and archives the conversation beside it",
+    async (name) => {
+      await keepTask(CHANGE, {
+        prompt: changePrompt("Add a judge"),
+        kind: "checkout",
+        task: { state: "archived", archived_at: LATER },
+      });
+      await keepChange("steps: []");
+      await RUNS[name]?.();
+      await rebuildRuns();
+      const before = await runState();
+
+      await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+      await expect(runState()).resolves.toEqual(before);
+      await expect(strayRuns()).resolves.toEqual([]);
+      await expect(conversations()).resolves.toEqual([
+        {
+          ...splitOf(`first-${CHANGE}`),
+          state: "archived",
+          archived_at: LATER,
+          request: "Add a judge",
+        },
+      ]);
+    },
+  );
+
+  it.each(Object.keys(RUNS))(
+    "makes no conversation of a task that holds only a run %s",
+    async (name) => {
+      await keepTask(CHANGE, {
+        prompt: changePrompt("Add a judge"),
+        kind: "checkout",
+      });
+      await db.deleteFrom("session").execute();
+      await RUNS[name]?.();
+      await rebuildRuns();
+      const before = await runState();
+
+      await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+      await expect(runState()).resolves.toEqual(before);
+      await expect(conversations()).resolves.toEqual([]);
+      await expect(
+        db.selectFrom("task").select("id").execute(),
+      ).resolves.toEqual([{ id: CHANGE }]);
+    },
+  );
+
+  it.each([
+    { last: "asks", kept: "asks" },
+    { last: "second", kept: null },
+  ])(
+    "opens the task of a run on $kept once its last session was $last",
+    async ({ last, kept: expected }) => {
+      await keepTask(CHANGE, {
+        prompt: changePrompt("Add a judge"),
+        kind: "checkout",
+        more: [laterSession("second")],
+      });
+      await RUNS["waiting for an answer"]?.();
+      await db
+        .insertInto("task_panel")
+        .values({
+          task_id: CHANGE,
+          panel: "{}",
+          last_session_id: last,
+          saved_at: 1,
+          created_at: AT,
+          updated_at: AT,
+        })
+        .execute();
+
+      await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+      await expect(
+        db.selectFrom("task_panel").select("last_session_id").execute(),
+      ).resolves.toEqual([{ last_session_id: expected }]);
+    },
+  );
+
+  it("keeps the last screen of each session with the conversation it becomes", async () => {
+    await keepTask(CHANGE, {
+      prompt: changePrompt("Add a judge"),
+      kind: "checkout",
+      more: [laterSession("second")],
+    });
+    await db
+      .insertInto("session_screen")
+      .values(
+        [`first-${CHANGE}`, "second"].map((id) => ({
+          session_id: id,
+          task_id: CHANGE,
+          screen: `screen of ${id}`,
+          created_at: AT,
+          updated_at: AT,
+        })),
+      )
+      .execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(
+      db
+        .selectFrom("session_screen")
+        .select(["session_id", "task_id", "screen"])
+        .orderBy("session_id")
+        .execute(),
+    ).resolves.toEqual([
+      {
+        session_id: `first-${CHANGE}`,
+        task_id: CHANGE,
+        screen: `screen of first-${CHANGE}`,
+      },
+      { session_id: "second", task_id: "second", screen: "screen of second" },
+    ]);
+  });
+
+  it("archives the conversation of a first session that was archived, and leaves the other open", async () => {
+    await keepTask(CHANGE, {
+      prompt: changePrompt("Add a judge"),
+      kind: "checkout",
+      task: { state: "off" },
+      more: [laterSession("second")],
+    });
+    await keepChange("steps: []");
+    await db
+      .updateTable("session")
+      .set({ archived_at: LATER })
+      .where("id", "=", `first-${CHANGE}`)
+      .execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(conversations()).resolves.toEqual([
+      splitOf("second"),
+      { ...firstKept, state: "archived", archived_at: LATER },
+    ]);
+  });
+
+  it("keeps every session of an archived task among the archived conversations", async () => {
+    await keepTask(CHANGE, {
+      prompt: changePrompt("Add a judge"),
+      kind: "checkout",
+      task: { state: "archived", archived_at: LATER },
+      more: [laterSession("second", { archived_at: AT })],
+    });
+    await keepChange("steps: []");
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    const archived = { state: "archived", archived_at: LATER };
+    await expect(conversations()).resolves.toEqual([
+      { ...splitOf("second"), ...archived },
+      { ...firstKept, ...archived },
+    ]);
+  });
+
+  it("keeps the file the flow was changed in when it is a .yml one", async () => {
+    await keepTask(CHANGE, {
+      prompt: changePrompt("Add a judge", ".verdikt/flows/change.yml"),
+      kind: "checkout",
+    });
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(
+      db.selectFrom("flow_conversation").select(["flow_id", "path"]).execute(),
+    ).resolves.toEqual([
+      {
+        flow_id: "project:/code/platform:change",
+        path: ".verdikt/flows/change.yml",
+      },
+    ]);
+  });
+
+  it("keeps the flows still new, and every worktree with its repo", async () => {
+    await keepTask(WRITTEN, { prompt: newPrompt, kind: "checkout" });
+    await db
+      .insertInto("new_flow")
+      .values({
+        flow_id: "personal::tidy",
+        name: "tidy",
+        path: "~/.verdikt/flows/tidy.yaml",
+        request: "Tidy the branch",
+        task_id: WRITTEN,
+        session_id: `first-${WRITTEN}`,
+        created_at: AT,
+      })
+      .execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(
+      db.selectFrom("new_flow").selectAll().execute(),
+    ).resolves.toEqual([
+      {
+        flow_id: "personal::tidy",
+        name: "tidy",
+        path: "~/.verdikt/flows/tidy.yaml",
+        created_at: AT,
+      },
+    ]);
+    await expect(
+      db
+        .selectFrom("worktree")
+        .select(["task_id", "repo_id", "path", "kind"])
+        .execute(),
+    ).resolves.toEqual([
+      {
+        task_id: WRITTEN,
+        repo_id: "repo-1",
+        path: `/code/platform#${WRITTEN}`,
+        kind: "checkout",
+      },
+    ]);
   });
 });

@@ -50,6 +50,8 @@ const buttonVariants = cva(
         "sidebar-entry": `text-sidebar-foreground/85 aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-foreground aria-disabled:hover:bg-transparent aria-disabled:hover:text-sidebar-foreground/85 ${SIDEBAR_NAV}`,
         "file-row":
           "text-foreground hover:bg-accent focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-ring/60 active:not-aria-[haspopup]:translate-y-0 data-open:bg-accent",
+        "step-row":
+          "text-foreground hover:bg-muted/60 focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-0",
         "file-band":
           "text-foreground hover:bg-accent/50 focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset active:not-aria-[haspopup]:translate-y-0 aria-pressed:bg-accent",
         "file-option":
@@ -61,6 +63,8 @@ const buttonVariants = cva(
           "text-transparent focus-visible:border-transparent active:not-aria-[haspopup]:translate-y-0",
         "graph-node":
           "border-border bg-card text-left font-normal hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60 active:not-aria-[haspopup]:translate-y-0 aria-pressed:ring-2 aria-pressed:ring-ring/60 aria-[current=step]:border-2 aria-[current=step]:border-foreground data-[reached=false]:border-dashed data-[reached=false]:text-muted-foreground data-[tone=success]:border-success/60 data-[tone=warning]:border-warning/60 data-[tone=destructive]:border-destructive/60 data-[change=removed]:border-dashed data-[dimmed=true]:not-aria-pressed:opacity-50",
+        "graph-box":
+          "border-foreground/25 bg-muted text-left font-normal text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 active:not-aria-[haspopup]:translate-y-0 aria-pressed:ring-2 aria-pressed:ring-ring/60",
         "output-chip":
           "border-border bg-card font-normal text-foreground hover:bg-muted aria-expanded:bg-muted active:not-aria-[haspopup]:translate-y-0",
         cover:
@@ -84,6 +88,8 @@ const buttonVariants = cva(
         "prompt-choice": `${SMALL} gap-1.5 font-normal`,
         "file-row":
           "h-8 w-full justify-start gap-2 rounded-md px-2 text-left font-normal transition-colors duration-75",
+        "step-row":
+          "h-9 w-full justify-start gap-2.5 px-2 text-left font-normal",
         "file-band":
           "h-7 w-full justify-start gap-2 rounded-none px-4 text-left font-normal transition-colors duration-75",
         "edge-handle": "h-16 w-3 text-sm",

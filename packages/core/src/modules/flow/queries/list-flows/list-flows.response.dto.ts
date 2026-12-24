@@ -1,4 +1,34 @@
-import type { FlowLevel } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type {
+  FlowLevel,
+  InputType,
+  ItemValue,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { LaunchAsk } from "@repo/core/modules/flow/domain/flow/launch-ask.types";
+import type { Budget } from "@repo/core/modules/flow/domain/flow/variant.types";
+
+export interface ListedItemResponseDto {
+  value: ItemValue;
+  label: string;
+  budget: Budget | null;
+}
+
+export interface FlowInputResponseDto {
+  name: string;
+  types: InputType[];
+  required: boolean;
+  default: string | null;
+  label: string | null;
+  description: string | null;
+  options: string[];
+  many: boolean;
+  min: number | null;
+  max: number | null;
+  suggests: boolean;
+  strict: boolean;
+  secret: boolean;
+  items: ListedItemResponseDto[] | null;
+  budget: Budget | null;
+}
 
 export interface FlowSummaryResponseDto {
   id: string;
@@ -8,14 +38,19 @@ export interface FlowSummaryResponseDto {
   level: FlowLevel;
   repoPath: string | null;
   stepCount: number;
+  launchAsk: LaunchAsk;
+  inputs: FlowInputResponseDto[];
+  onCheckout: boolean;
   launchable: boolean;
   problem: string | null;
   local: LocalCopyResponseDto | null;
+  deletedLocally: boolean;
 }
 
 export interface LocalCopyResponseDto {
   files: number;
   only: boolean;
+  outdated: boolean;
   branch: string | null;
 }
 

@@ -115,24 +115,30 @@ it("gives a restore run and each restore outcome back as the contract names them
       outcome: "done",
       path: "/Users/ada/Verdikt/worktrees/fix",
       shown: "~/Verdikt/worktrees/fix",
+      conflict: { paths: ["logo.png"], commit: "c0ffee" },
     }),
   ).toEqual({
     outcome: "done",
     path: "/Users/ada/Verdikt/worktrees/fix",
     shown: "~/Verdikt/worktrees/fix",
     step: null,
+    conflict: { paths: ["logo.png"], commit: "c0ffee" },
   });
-  expect(toRestoreOutcome({ outcome: "failed", step: "launch" })).toEqual({
+  expect(
+    toRestoreOutcome({ outcome: "failed", step: "launch", conflict: null }),
+  ).toEqual({
     outcome: "failed",
     path: null,
     shown: null,
     step: "launch",
+    conflict: null,
   });
-  expect(toRestoreOutcome({ outcome: "none" })).toEqual({
+  expect(toRestoreOutcome({ outcome: "none", conflict: null })).toEqual({
     outcome: "none",
     path: null,
     shown: null,
     step: null,
+    conflict: null,
   });
 });
 
@@ -154,8 +160,20 @@ it("gives the archives back as the contract names them, with their dates in ISO"
         id: "0190a3c2-7b1e-7c00-8000-000000000001",
         title: "Rate card export",
         repoName: "billing",
+        flowName: "ship",
         sessionCount: 2,
         documentCount: null,
+        onCheckout: false,
+        archivedAt: at,
+      },
+    ],
+    flowConversations: [
+      {
+        id: "0190a3c2-7b1e-7c00-8000-000000000003",
+        flowId: "personal::notes",
+        flowName: "notes",
+        request: "Add a judge step",
+        place: "Personal",
         archivedAt: at,
       },
     ],
@@ -177,8 +195,20 @@ it("gives the archives back as the contract names them, with their dates in ISO"
         id: "0190a3c2-7b1e-7c00-8000-000000000001",
         title: "Rate card export",
         repoName: "billing",
+        flowName: "ship",
         sessionCount: 2,
         documentCount: null,
+        onCheckout: false,
+        archivedAt: "2026-11-14T10:00:00.000Z",
+      },
+    ],
+    flowConversations: [
+      {
+        id: "0190a3c2-7b1e-7c00-8000-000000000003",
+        flowId: "personal::notes",
+        flowName: "notes",
+        request: "Add a judge step",
+        place: "Personal",
         archivedAt: "2026-11-14T10:00:00.000Z",
       },
     ],

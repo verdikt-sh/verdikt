@@ -1,14 +1,30 @@
-import type { FlowInput } from "@repo/sdk";
+import type { FlowInput, InputType } from "@repo/sdk";
 
 export type InputNeed =
   | { kind: "required" }
   | { kind: "optional" }
   | { kind: "default"; value: string };
 
-const NEED_LABELS = {
+export const NEED_LABELS = {
   required: "required",
   optional: "optional",
 } as const satisfies Record<Exclude<InputNeed["kind"], "default">, string>;
+
+const TYPE_WORDS = {
+  prompt: "Long text",
+  text: "Text",
+  number: "Number",
+  choice: "Choice",
+  path: "Path",
+  member: "Member",
+  model: "Model",
+  date: "Date",
+  url: "Link",
+  list: "List",
+  switch: "On or off",
+  file: "File",
+  branch: "Branch",
+} as const satisfies Record<InputType, string>;
 
 export function defaultOf(input: Pick<FlowInput, "default">): string | null {
   return input.default === "" ? null : input.default;
@@ -36,8 +52,22 @@ export function inputNeedLabel(need: InputNeed): string {
     : NEED_LABELS[need.kind];
 }
 
-export function inputTypeOf(input: Pick<FlowInput, "types">): string {
-  return input.types.length === 1
-    ? (input.types[0] ?? "")
-    : `[${input.types.join(", ")}]`;
+export function inputValueWords(
+  { types }: Pick<FlowInput, "types">,
+  value: string,
+): string {
+  if (!types.includes("switch") || (value !== "true" && value !== "false")) {
+    return value;
+  }
+  return value === "true" ? "On" : "Off";
+}
+
+export function inputTypeWords(
+  input: Pick<FlowInput, "types" | "options" | "many">,
+): string {
+  if (input.options.length > 0) {
+    return `${input.many ? "Any of" : "One of"} ${input.options.join(", ")}`;
+  }
+  const [first = "", ...others] = input.types.map((type) => TYPE_WORDS[type]);
+  return [first, ...others.map((words) => words.toLowerCase())].join(" or ");
 }

@@ -144,6 +144,7 @@ describe("archiving a task over the host router", () => {
     ).rejects.toMatchObject({ code: CORE_EXCEPTION_CODES.ARGUMENT_INVALID });
     await expect(client.task.archived()).resolves.toEqual({
       tasks: [],
+      flowConversations: [],
       sessions: [],
     });
   });
@@ -175,6 +176,7 @@ describe("archiving a task over the host router", () => {
         ],
         total: 2,
       },
+      teardown: false,
     });
   });
 
@@ -207,6 +209,7 @@ describe("archiving a task over the host router", () => {
 
     await expect(client.task.uncommitted({ taskId: TASK })).resolves.toEqual({
       uncommitted: { kind: "listed", files: [], total: 0 },
+      teardown: false,
     });
   });
 
@@ -223,6 +226,7 @@ describe("archiving a task over the host router", () => {
 
     await expect(client.task.uncommitted({ taskId: TASK })).resolves.toEqual({
       uncommitted: { kind: "unknown" },
+      teardown: false,
     });
   });
 
@@ -231,6 +235,6 @@ describe("archiving a task over the host router", () => {
 
     await expect(
       client.task.uncommitted({ taskId: UNKNOWN_TASK }),
-    ).resolves.toEqual({ uncommitted: { kind: "none" } });
+    ).resolves.toEqual({ uncommitted: { kind: "none" }, teardown: false });
   });
 });

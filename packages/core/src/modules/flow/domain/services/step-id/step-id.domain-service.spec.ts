@@ -86,7 +86,9 @@ describe("StepIdDomainService", () => {
         ].map((step) => ids.sourceOf(step)),
       ),
     ).toEqual(["check", "check-2", "deploy", ".env"]);
-    expect(ids.sourceOf({ kind: "unknown", type: "bash" })).toEqual({
+    expect(
+      ids.sourceOf({ kind: "unknown", type: "bash", place: null }),
+    ).toEqual({
       id: null,
       skill: "bash",
     });

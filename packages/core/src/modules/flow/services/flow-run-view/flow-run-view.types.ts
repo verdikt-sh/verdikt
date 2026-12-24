@@ -11,6 +11,7 @@ import type {
   FrozenScript,
   OutputType,
   RunStatus,
+  SnapshotStep,
   StepSession,
   StepTarget,
   Transition,
@@ -24,16 +25,22 @@ import type {
   Budget,
   StepWorkspace,
 } from "@repo/core/modules/flow/domain/flow/variant.types";
-import type { VariantKind } from "@repo/core/modules/flow/domain/services/step-choice/step-choice.domain-service";
+import type {
+  RuledOut,
+  VariantKind,
+} from "@repo/core/modules/flow/domain/services/step-choice/step-choice.domain-service";
 import type {
   RunLanes,
   RunLaneView,
 } from "@repo/core/modules/flow/services/flow-run-lane-view/flow-run-lane-view.service";
 import type { AgentName } from "@repo/core/modules/session/session.service";
+import type { SkillVersion } from "@repo/core/modules/skill/skill.service";
 
 export interface FlowRunSkillStepView {
   kind: "skill";
+  id: string;
   skill: string;
+  version: SkillVersion | null;
   args: string | null;
   prompt: string;
   transition: Transition;
@@ -138,6 +145,7 @@ export interface VariantView {
   score: number | null;
   why: string[];
   dir: string | null;
+  ruledOut: RuledOut | null;
 }
 
 export interface ChoiceSuspensionView {
@@ -188,10 +196,21 @@ export interface FlowRunView {
   upcoming: number | null;
   next: StepTarget | null;
   parent: RunParentView | null;
+  continues: boolean;
+  skipTo: SkipTargetView[] | null;
+  reruns: string[];
+}
+
+export interface SkipTargetView {
+  to: string;
+  does: string | null;
+  stepIndex: number | null;
+  answers: string[];
 }
 
 export interface RunParentView {
   runId: string;
+  seq: number;
   flowName: string;
   stepId: string;
   stepIndex: number;
@@ -227,6 +246,7 @@ export interface SubStepView {
   looped: boolean;
   status: RunStatus;
   target: StepTarget;
+  earlierSessionIds: string[];
   item: TaskRunItemView | null;
   kept: boolean;
   variants: RunVariantView[] | null;
@@ -324,6 +344,18 @@ export interface StepRunView extends SubStepView {
   answer: string | null;
   startedAt: string;
   endedAt: string | null;
+  attempts: StepAttemptView[];
+}
+
+export interface StepAttemptView {
+  attempt: number;
+  sessionId: string | null;
+  status: RunStatus | null;
+  failure: string | null;
+  exitCode: number | null;
+  signal: string | null;
+  startedAt: string;
+  endedAt: string | null;
 }
 
 export interface StepEdgeView {
@@ -334,6 +366,7 @@ export interface StepEdgeView {
 
 export interface StepWithRunsView {
   id: string;
+  kind: SnapshotStep["kind"];
   does: string;
   next: StepEdgeView[];
   status: StepStatus;
@@ -373,6 +406,11 @@ export interface FlowRunStepRead {
 export interface RunStepInput {
   runId: string;
   seq: number;
+}
+
+export interface StepPlayPlace {
+  taskId: string;
+  lane: boolean;
 }
 
 export type PlayedStep = RunStepInput | { sessionId: string };

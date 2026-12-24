@@ -31,6 +31,7 @@ export interface ScriptRunEndResponseDto {
 export interface ScriptRunStateResponseDto {
   status: ScriptRunViewStatus;
   question: TrustQuestionResponseDto | null;
+  runningSince: string | null;
   end: ScriptRunEndResponseDto | null;
 }
 

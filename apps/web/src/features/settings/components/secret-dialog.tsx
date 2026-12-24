@@ -1,6 +1,5 @@
 import {
   type KeptSecret,
-  type SecretRefusal,
   type SecretSet,
   type SetSecretInput,
 } from "@repo/sdk";
@@ -28,10 +27,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
-import { useConfirm } from "~/hooks/use-confirm";
+import { useConfirmDialog } from "~/hooks/use-confirm";
 import { formatCount } from "~/lib/format";
-import { type MessageCode, messageOf } from "~/lib/messages";
-import { flowListText, THIS_DEVICE } from "~/lib/secret-place";
+import { messageOf } from "~/lib/messages";
+import { flowListText } from "~/lib/secret-place";
+import {
+  notSetTextOf,
+  notSetOf,
+  type SecretNotSet,
+} from "~/lib/secret-refusal";
 
 type SecretDialogProps = {
   replacing: KeptSecret | null;
@@ -44,8 +48,6 @@ type SecretDialogProps = {
   onClose: () => void;
 };
 
-type NotSet = SecretSet & { state: Exclude<SecretSet["state"], "set"> };
-
 type Scope = { key: string; label: string; flows: string[] | null };
 
 const EVERY_FLOW: Scope = {
@@ -53,29 +55,6 @@ const EVERY_FLOW: Scope = {
   label: "Every flow",
   flows: null,
 };
-
-const REFUSALS = {
-  name: "SECRET.NAME",
-  short: "SECRET.SHORT",
-  flows: "SECRET.FLOWS",
-} as const satisfies Record<SecretRefusal, MessageCode>;
-
-const NOT_SET = {
-  refused: "SECRET.NOT_SAVED",
-  "no-place": "SECRET.NO_PLACE",
-  unreadable: "SECRET.UNREADABLE_NOT_SAVED",
-  unwritable: "SECRET.NOT_SAVED",
-} as const satisfies Record<Exclude<SecretSet["state"], "set">, MessageCode>;
-
-function textOf(result: NotSet, shortest: number): string {
-  const code =
-    result.refusal === null ? NOT_SET[result.state] : REFUSALS[result.refusal];
-  return messageOf(code, {
-    shortest: formatCount(shortest),
-    device: THIS_DEVICE.device,
-    keyring: THIS_DEVICE.keyring,
-  }).text;
-}
 
 function onlyFor(flows: string[]): Scope {
   return {
@@ -111,7 +90,7 @@ export function SecretDialog({
   const [scope, setScope] = useState(
     kept === null ? EVERY_FLOW.key : onlyFor(kept).key,
   );
-  const [refused, setRefused] = useState<NotSet | null>(null);
+  const [refused, setRefused] = useState<SecretNotSet | null>(null);
   const ready = name.trim().length > 0 && value.length > 0 && !pending;
   const save = (): void => {
     if (!ready) {
@@ -123,18 +102,19 @@ export function SecretDialog({
       flows: scopes.find(({ key }) => key === scope)?.flows ?? null,
     }).then(
       (result) => {
-        if (result.state === "set") {
+        const notSet = notSetOf(result);
+        if (notSet === null) {
           onClose();
           return;
         }
-        setRefused({ state: result.state, refusal: result.refusal });
+        setRefused(notSet);
       },
       () => {
         onClose();
       },
     );
   };
-  useConfirm(save, ready);
+  useConfirmDialog(save, ready);
 
   return (
     <Dialog
@@ -219,7 +199,10 @@ export function SecretDialog({
               </Select>
             </Field>
             {refused === null ? null : (
-              <ErrorLine id="secret-refused" text={textOf(refused, shortest)} />
+              <ErrorLine
+                id="secret-refused"
+                text={notSetTextOf(refused, shortest)}
+              />
             )}
             <p className="text-note-muted">
               {keptWhere}{" "}

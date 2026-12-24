@@ -114,7 +114,7 @@ export function ChangeCard({
     after: useTokens(colouring("after")),
   };
   return (
-    <section aria-label={`Changes to ${block.path}`} data-change="">
+    <section aria-label={`Changes to ${block.path}`} data-change-card="">
       <div data-change-head="">
         <FileCode
           aria-hidden="true"

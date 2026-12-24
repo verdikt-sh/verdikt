@@ -36,6 +36,8 @@ export class DiscardLocalCommandHandler implements ICommandHandler<DiscardLocalC
       root: local.root,
       base: local.base,
       files: local.local.files,
+      listed: props.files,
+      onlyWith: null,
     });
     if (discarded === null) {
       throw new FlowLocalNotDiscardedException(
