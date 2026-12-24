@@ -15,7 +15,7 @@ function Session() {
   return (
     <SessionWorkContainer
       terminal={<SessionTerminalContainer {...place} />}
-      kept={<KeptScreenContainer />}
+      kept={<KeptScreenContainer sessionId={place.sessionId} />}
     />
   );
 }

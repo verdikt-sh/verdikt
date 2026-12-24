@@ -194,7 +194,7 @@ export function SessionTerminalContainer({
     );
   }
   if (state === "off") {
-    return <KeptScreenContainer />;
+    return <KeptScreenContainer sessionId={sessionId} />;
   }
   if (state !== "on" || hostStatus === "lost" || hostStatus === "restarting") {
     return null;
@@ -215,7 +215,7 @@ export function SessionTerminalContainer({
       />
     );
   }
-  return <Opening woken={waking} />;
+  return <Opening sessionId={sessionId} woken={waking} />;
 }
 
 function ShownSession({
@@ -261,7 +261,7 @@ function NotOpened({
   onRetry: () => void;
 }) {
   if (ending.kind === "refused" && ending.code === "SESSION.RUNS_ONCE") {
-    return <RanOnceScreen cause={endingText(ending)} />;
+    return <RanOnceScreen sessionId={sessionId} cause={endingText(ending)} />;
   }
   if (ending.kind === "refused" && ending.code === "FLOW_START.NOT_TRUSTED") {
     return (
@@ -320,10 +320,16 @@ function NotTrusted({
   );
 }
 
-function RanOnceScreen({ cause }: { cause: string }) {
+function RanOnceScreen({
+  sessionId,
+  cause,
+}: {
+  sessionId: string;
+  cause: string;
+}) {
   return (
     <>
-      <KeptScreenContainer />
+      <KeptScreenContainer sessionId={sessionId} />
       <Banner
         tone="muted"
         role="status"
@@ -336,10 +342,10 @@ function RanOnceScreen({ cause }: { cause: string }) {
   );
 }
 
-function Opening({ woken }: { woken: boolean }) {
+function Opening({ sessionId, woken }: { sessionId: string; woken: boolean }) {
   return woken ? (
     <>
-      <KeptScreenContainer />
+      <KeptScreenContainer sessionId={sessionId} />
       <WakingBar />
     </>
   ) : (

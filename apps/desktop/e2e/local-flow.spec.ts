@@ -179,7 +179,7 @@ test("a local flow launches with a script nobody committed, and Run again lists 
   });
 });
 
-test("a flow whose skill alone was edited says so, and runs the version picked, from the Flows tab as in a task that exists", async () => {
+test("a flow whose skill alone was edited says so, and runs the version picked, from New task as in a task that exists", async () => {
   const platform = repoWithAnEditedSkill();
   scratch.push(platform);
   await withApp(
@@ -194,10 +194,9 @@ test("a flow whose skill alone was edited says so, and runs the version picked, 
         .click();
 
       await expect(flowRow(page, "/reviewed")).toContainText("local changes");
-      await flowRow(page, "/reviewed").hover();
-      await flowRow(page, "/reviewed")
-        .getByRole("link", { name: /^New task/u })
-        .click();
+      await pressNewTask(app);
+      await page.getByRole("option", { name: /^\/reviewed/u }).click();
+      await page.keyboard.press("Enter");
       await runFrom(page)
         .getByRole("button", { name: /1 file differs/u })
         .click();
