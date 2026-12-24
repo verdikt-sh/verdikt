@@ -314,6 +314,7 @@ describe("the flow routes", () => {
       steps: [
         {
           id: "research",
+          kind: "skill",
           does: "research",
           next: [{ answer: null, to: "implement", taken: true }],
           status: "success",
@@ -348,6 +349,7 @@ describe("the flow routes", () => {
         },
         {
           id: "implement",
+          kind: "skill",
           does: "implement",
           next: [{ answer: null, to: null, taken: false }],
           status: "running",
