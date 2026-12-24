@@ -45,7 +45,7 @@ function listen({ confirm, layer }: Press): (() => void) | undefined {
     ) {
       return;
     }
-    if (confirm()) {
+    if (event.repeat || confirm()) {
       event.preventDefault();
     }
   };

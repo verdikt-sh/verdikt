@@ -897,11 +897,41 @@ it("forgets a held ⌘↵ when the flow could not be read, and says so", async (
   expect(host.prepare).not.toHaveBeenCalled();
 });
 
-it("launches nothing from the form when ↵ is held down on Launch", async () => {
-  await openShip(READY_SHIP);
+it("forgets a held ⌘↵ once a second one is refused", async () => {
+  const view = openNewTask({ detail: null });
+  await screen.findByRole("option", { name: /^\/ship/u });
+  fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+  const goal = await screen.findByLabelText(/^Goal/u);
+  fireEvent.change(goal, { target: { value: "Fix" } });
+  pressConfirm();
+  fireEvent.change(goal, { target: { value: "" } });
+  pressConfirm();
+  expect(await screen.findByText("/ship needs its Goal.")).toBeVisible();
+  view.readShip(SHIP);
+  await screen.findByRole("list", { name: "Steps" });
+
+  expect(host.prepare).not.toHaveBeenCalled();
+  expect(host.create).not.toHaveBeenCalled();
+});
+
+it("launches nothing from the form when ↵ is held down, in a one-line field or on Launch", async () => {
+  await openShip(withInput({ types: ["number"], default: "2" }));
+  const goal = await screen.findByLabelText(/^Goal/u);
   const launch = screen.getByRole("button", { name: /^Launch/u });
 
+  expect(fireEvent.keyDown(goal, { key: "Enter", repeat: true })).toBe(false);
   expect(fireEvent.keyDown(launch, { key: "Enter", repeat: true })).toBe(false);
+  expect(fireEvent.keyDown(goal, { key: "Enter" })).toBe(true);
+});
+
+it("puts the cursor back in the form when the flow read no longer has the field that held it", async () => {
+  const view = openNewTask({ detail: null });
+  await screen.findByRole("option", { name: /^\/ship/u });
+  fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+  expect(await screen.findByLabelText(/^Goal/u)).toHaveFocus();
+  view.readShip(withInput({ name: "issue", label: "Issue" }));
+
+  expect(await screen.findByLabelText(/^Issue/u)).toHaveFocus();
 });
 
 it("shows the launch text field at once while its flow is read, and keeps the cursor in it", async () => {

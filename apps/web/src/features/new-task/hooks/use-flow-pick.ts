@@ -139,7 +139,7 @@ export function useFlowPick({
     }
   };
 
-  const pressLaunch = useHeldPress(
+  const { press: pressLaunch } = useHeldPress(
     { on: picked, loading: detail.loading || loading },
     launch,
   );

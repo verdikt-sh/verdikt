@@ -7,7 +7,7 @@ type Held<Given> = { on: string | null; given: Given };
 export function useHeldPress<Given = void>(
   { on, loading }: Awaited,
   act: (given: Given) => void,
-): (given: Given) => void {
+): { press: (given: Given) => void; forget: () => void } {
   const held = useRef<Held<Given> | null>(null);
   const actOnHeld = useEffectEvent(act);
   useEffect(() => {
@@ -20,11 +20,16 @@ export function useHeldPress<Given = void>(
       actOnHeld(current.given);
     }
   }, [on, loading]);
-  return (given) => {
-    if (loading) {
-      held.current = { on, given };
-    } else {
-      act(given);
-    }
+  return {
+    press: (given) => {
+      if (loading) {
+        held.current = { on, given };
+      } else {
+        act(given);
+      }
+    },
+    forget: () => {
+      held.current = null;
+    },
   };
 }

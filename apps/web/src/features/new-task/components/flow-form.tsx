@@ -3,6 +3,7 @@ import { useSearch } from "@tanstack/react-router";
 import { FolderGit2 } from "lucide-react";
 import {
   type RefObject,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -32,6 +33,7 @@ import { useAddRepository } from "~/features/new-task/hooks/use-add-repository";
 import { useChooseRepo } from "~/features/new-task/hooks/use-choose-repo";
 import { useFlowStart } from "~/features/new-task/hooks/use-flow-start";
 import { useHeldPress } from "~/features/new-task/hooks/use-held-press";
+import { useSingleEnter } from "~/features/new-task/hooks/use-single-enter";
 import type { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
 import { isTooLong, PROMPT_LIMIT } from "~/features/new-task/lib/composer";
 import {
@@ -171,7 +173,7 @@ function isUnreadable(id: string): boolean {
 }
 
 function useFirstFocus(
-  known: boolean,
+  { known, read }: { known: boolean; read: boolean },
   {
     fields,
     launch,
@@ -180,13 +182,21 @@ function useFirstFocus(
     launch: RefObject<HTMLButtonElement | null>;
   },
 ): void {
+  const focusFirst = useEffectEvent(() => {
+    const first = firstControlIn(fields.current) ?? launch.current;
+    first?.focus();
+    putCaretAtEnd(first);
+  });
   useLayoutEffect(() => {
     if (known) {
-      const first = firstControlIn(fields.current) ?? launch.current;
-      first?.focus();
-      putCaretAtEnd(first);
+      focusFirst();
     }
-  }, [known, fields, launch]);
+  }, [known]);
+  useLayoutEffect(() => {
+    if (read && document.activeElement === document.body) {
+      focusFirst();
+    }
+  }, [read]);
 }
 
 function shownFillOf(
@@ -334,7 +344,12 @@ export function FlowForm({
   const textId = `${formId}:text`;
   const fields = useRef<HTMLDivElement>(null);
   const launchButton = useRef<HTMLButtonElement>(null);
-  useFirstFocus(known !== null, { fields, launch: launchButton });
+  const form = useRef<HTMLFormElement>(null);
+  useSingleEnter(form);
+  useFirstFocus(
+    { known: known !== null, read: flow !== null },
+    { fields, launch: launchButton },
+  );
 
   const problem = problemOf({ flow, known, from, chosen });
 
@@ -385,12 +400,14 @@ export function FlowForm({
       onLaunch(start);
     }
   };
-  const press = useHeldPress<FlowFill>(
+  const { press, forget } = useHeldPress<FlowFill>(
     { on: repo, loading: reading || loading || chosen.flows.loading },
     launch,
   );
   const attempt = (): void => {
-    if (!refuses(kept)) {
+    if (refuses(kept)) {
+      forget();
+    } else {
       press(kept);
     }
   };
@@ -399,6 +416,7 @@ export function FlowForm({
   return (
     <>
       <form
+        ref={form}
         aria-label={known === null ? "Your inputs" : `Inputs of ${known.token}`}
         className="grid min-h-0 min-w-0"
         onSubmit={(event) => {
@@ -416,11 +434,6 @@ export function FlowForm({
                 ref={launchButton}
                 type="submit"
                 size="sm"
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && event.repeat) {
-                    event.preventDefault();
-                  }
-                }}
                 disabled={problem !== null || (flow === null && !reading)}
                 aria-disabled={starting ? true : undefined}
               >

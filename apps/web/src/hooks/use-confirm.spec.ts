@@ -155,3 +155,15 @@ it("confirms the dialog on top, never the page or the dialog behind it", () => {
   expect(onFirst).toHaveBeenCalledOnce();
   expect(onPage).not.toHaveBeenCalled();
 });
+
+it("confirms once while the shortcut is held down", () => {
+  const onConfirm = vi.fn();
+  renderHook(() => {
+    useConfirm(onConfirm, true);
+  });
+
+  press({ key: "Enter", code: "Enter", metaKey: true });
+  press({ key: "Enter", code: "Enter", metaKey: true, repeat: true });
+
+  expect(onConfirm).toHaveBeenCalledOnce();
+});
