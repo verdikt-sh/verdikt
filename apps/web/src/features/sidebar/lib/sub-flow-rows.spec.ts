@@ -560,6 +560,13 @@ function plays(seq: number, sessionId: string): TaskRunStep {
   };
 }
 
+function cutRows(steps: TaskRunStep[]) {
+  return toTreeRows([flowTask], {
+    expanded,
+    runs: [run(null, { status: "interrupted", steps })],
+  });
+}
+
 function rowsWith(steps: TaskRunStep[]) {
   return toTreeRows([flowTask], {
     expanded: new Set(),
@@ -697,6 +704,29 @@ describe("a step that needs you deep in a run", () => {
     expect(
       pastOf("running", [plays(1, "plan"), plays(2, "plan")]),
     ).toMatchObject({ past: [] });
+  });
+
+  it("marks a step, and the variants, that were cut while they ran", () => {
+    const step = { ...finalStep(null), status: "interrupted" as const };
+    const deep = { ...careful, label: "deep", rank: 2, seq: 2 };
+    const variants = [careful, deep];
+    const cut = [1, 2].map((seq) => ({
+      ...step,
+      seq,
+      stepId: "try",
+      target: { kind: "step" as const, runId: "r", seq },
+      variants,
+    }));
+
+    expect(attentionAt(cutRows([step]), "task:f")).toMatchObject({
+      failed: true,
+    });
+    expect(attentionAt(cutRows(cut), "task:f")).toMatchObject({ failed: true });
+    expect(
+      cutRows(cut)
+        .filter((row) => row.kind === "variant")
+        .map(({ attention }) => attention.failed),
+    ).toEqual([true, true]);
   });
 
   it("marks a variant stopped at its budget like a failure, once its run stands still on it", () => {

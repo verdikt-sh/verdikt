@@ -27,7 +27,9 @@ export type FlowRunCode =
   | "FLOW.SUB_FLOW_STATE_NAME";
 
 export const FLOW_RUN_MESSAGES = {
-  "FLOW.STEP_FAILED": { text: "A flow step failed or stopped at its budget" },
+  "FLOW.STEP_FAILED": {
+    text: "A flow step failed, was interrupted or stopped at its budget",
+  },
   "FLOW.STEP_FAILED_NAME": { text: "Step failed" },
   "FLOW.PAUSED_NAME": { text: "Paused" },
   "FLOW.PAUSING_NAME": { text: "Pausing" },

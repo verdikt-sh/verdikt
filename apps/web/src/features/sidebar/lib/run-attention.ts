@@ -74,6 +74,7 @@ function sessionLeftBy(
 
 function stoppedOn(step: SubStep, { stop, steps }: AttentionScope): boolean {
   if (wentPast(step, steps)) return false;
+  if (step.status === "interrupted") return true;
   const variant = step.variants?.find(({ seq }) => seq === step.seq);
   if (variant === undefined) return step.status === "failed";
   return (
