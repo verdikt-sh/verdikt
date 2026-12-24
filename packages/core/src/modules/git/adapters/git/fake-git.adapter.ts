@@ -254,7 +254,8 @@ export class FakeGitAdapter implements GitPort {
   public worktrees({
     root,
   }: GitRepositoryInput): Promise<GitWorktreeEntry[] | null> {
-    return Promise.resolve(entriesIn(this.repositories, root));
+    const headOf = (path: string) => this.headOf(path);
+    return Promise.resolve(entriesIn(this.repositories, { root, headOf }));
   }
 
   public lockWorktree({ root, path, reason }: GitLockInput): Promise<boolean> {

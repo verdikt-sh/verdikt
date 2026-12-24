@@ -5,7 +5,10 @@ import type { FakeClockAdapter } from "@repo/core/modules/clock/adapters/clock/f
 import { InMemoryDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/in-memory-database-dialect.adapter";
 import type { FlowRunView } from "@repo/core/modules/flow/flow.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
-import { GitService } from "@repo/core/modules/git/git.service";
+import {
+  GitService,
+  type GitWorktreeEntry,
+} from "@repo/core/modules/git/git.service";
 import { CONTAINER_PORT } from "@repo/core/modules/load/adapters/container/container.port";
 import { FakeContainerAdapter } from "@repo/core/modules/load/adapters/container/fake-container.adapter";
 import { FakeProcessUsageAdapter } from "@repo/core/modules/load/adapters/process-usage/fake-process-usage.adapter";
@@ -87,9 +90,17 @@ export class FakeLoadContext {
 export class FakeLoadSources {
   public readonly heads = new Map<string, string>();
   public readonly flows = new Map<string, FlowRunView>();
+  public readonly listed = new Map<string, GitWorktreeEntry[]>();
+  public readonly asked: string[] = [];
 
   public head(path: string): Promise<string | null> {
+    this.asked.push(`head ${path}`);
     return Promise.resolve(this.heads.get(path) ?? null);
+  }
+
+  public worktrees(root: string): Promise<GitWorktreeEntry[] | null> {
+    this.asked.push(`worktrees ${root}`);
+    return Promise.resolve(this.listed.get(root) ?? null);
   }
 
   public run(sessionId: string): Promise<FlowRunView | null> {

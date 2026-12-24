@@ -8,6 +8,8 @@ const RECORD_END = "\0\0";
 const PATH_FIELD = "worktree ";
 const BRANCH_FIELD = "branch refs/heads/";
 const DETACHED_BRANCH_FIELD = "branch ";
+const COMMIT_FIELD = "HEAD";
+const NO_COMMIT_YET = /^0+$/u;
 const LOCKED_FIELD = "locked";
 const PRUNABLE_FIELD = "prunable";
 const FILTER_SETTINGS = ["clean", "smudge", "process"] as const;
@@ -40,6 +42,11 @@ function branchOf(fields: string[]): string | null {
     : field.slice(DETACHED_BRANCH_FIELD.length);
 }
 
+function commitOf(fields: string[]): string | null {
+  const commit = valueOf(fields, COMMIT_FIELD);
+  return commit === null || NO_COMMIT_YET.test(commit) ? null : commit;
+}
+
 function entryOf(record: string, index: number): GitWorktreeEntry | null {
   const fields = record.split("\0");
   const [first] = fields;
@@ -49,6 +56,7 @@ function entryOf(record: string, index: number): GitWorktreeEntry | null {
   return {
     path: first.slice(PATH_FIELD.length),
     branch: branchOf(fields),
+    commit: commitOf(fields),
     main: index === 0,
     locked: valueOf(fields, LOCKED_FIELD),
     prunable: valueOf(fields, PRUNABLE_FIELD) !== null,

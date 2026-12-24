@@ -98,24 +98,60 @@ export class LoadAnnotationService
   }
 
   public async atFlush(context: LoadContext): Promise<void> {
+    const heads = await this.headsOf(context.tasks);
     await Promise.all(
       context.tasks.map(async (task) => {
         const sessions = [...context.sessionTask]
           .filter(([, taskId]) => taskId === task.taskId)
           .map(([sessionId]) => sessionId);
-        await this.atFlushOf(task, sessions);
+        await this.atFlushOf(task, {
+          head: heads.get(task.worktreePath) ?? null,
+          sessions,
+        });
       }),
+    );
+  }
+
+  private async headsOf(
+    tasks: readonly LoadTask[],
+  ): Promise<Map<string, string | null>> {
+    const byRepo = Map.groupBy(tasks, ({ repoId }) => repoId);
+    const heads = await Promise.all(
+      [...byRepo.values()].map((ofRepo) =>
+        this.headsIn([...new Set(ofRepo.map((task) => task.worktreePath))]),
+      ),
+    );
+    return new Map(heads.flat());
+  }
+
+  private async headsIn(
+    paths: readonly string[],
+  ): Promise<[string, string | null][]> {
+    const [first, ...others] = paths;
+    const entries =
+      first === undefined || others.length === 0
+        ? null
+        : await this.git.worktrees(first);
+    const known = new Map(
+      (entries ?? [])
+        .filter(({ prunable }) => !prunable)
+        .map(({ path, commit }) => [path, commit]),
+    );
+    return Promise.all(
+      paths.map(async (path): Promise<[string, string | null]> => [
+        path,
+        known.get(path) ?? (await this.git.head(path)),
+      ]),
     );
   }
 
   private async atFlushOf(
     task: LoadTask,
-    sessions: readonly string[],
+    { head, sessions }: { head: string | null; sessions: readonly string[] },
   ): Promise<void> {
-    const [head, runs] = await Promise.all([
-      this.git.head(task.worktreePath),
-      Promise.all(sessions.map(async (id) => this.flows.run(id))),
-    ]);
+    const runs = await Promise.all(
+      sessions.map(async (id) => this.flows.run(id)),
+    );
     const live = runs.flatMap((run) =>
       run === null || run.done || run.next !== null ? [] : [run],
     );

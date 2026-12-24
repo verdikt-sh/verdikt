@@ -157,11 +157,14 @@ describe.each([
     const held = await added("held");
     const open = await added("open");
     await world.port.unlockWorktree({ ...repository, path: open });
+    const commit = await world.port.head(repository);
 
+    expect(commit).not.toBeNull();
     await expect(world.port.worktrees(repository)).resolves.toEqual([
       {
         path: repository.root,
         branch: "main",
+        commit,
         main: true,
         locked: null,
         prunable: false,
@@ -169,6 +172,7 @@ describe.each([
       {
         path: held,
         branch: "ada/held",
+        commit,
         main: false,
         locked: "verdikt:held",
         prunable: false,
@@ -176,6 +180,7 @@ describe.each([
       {
         path: open,
         branch: "ada/open",
+        commit,
         main: false,
         locked: null,
         prunable: false,
@@ -428,6 +433,7 @@ describe.each([
       {
         path,
         branch: "ada/stale",
+        commit: await world.port.head({ ...repository, root: path }),
         main: false,
         locked: "verdikt:again",
         prunable: false,
@@ -473,6 +479,7 @@ describe("CliGitAdapter's worktrees on this device's git", () => {
     expect(entries?.[1]).toEqual({
       path,
       branch: null,
+      commit: git(repository.root, "rev-parse", "HEAD"),
       main: false,
       locked: null,
       prunable: false,

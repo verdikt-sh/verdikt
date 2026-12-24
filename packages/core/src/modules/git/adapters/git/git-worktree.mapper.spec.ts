@@ -31,6 +31,7 @@ describe("entriesOf", () => {
       {
         path: "/code/platform",
         branch: "main",
+        commit: "1111",
         main: true,
         locked: null,
         prunable: false,
@@ -38,6 +39,7 @@ describe("entriesOf", () => {
       {
         path: "/home/Verdikt/worktrees/platform/fix",
         branch: "ada/fix",
+        commit: "2222",
         main: false,
         locked: "verdikt:7",
         prunable: false,
@@ -45,6 +47,7 @@ describe("entriesOf", () => {
       {
         path: "/home/Verdikt/worktrees/platform/probe",
         branch: null,
+        commit: "3333",
         main: false,
         locked: null,
         prunable: false,
@@ -79,11 +82,22 @@ describe("entriesOf", () => {
     ]);
   });
 
+  it("reads no commit for a worktree whose branch has none yet", () => {
+    const printed = porcelain([
+      "worktree /code/new",
+      `HEAD ${"0".repeat(40)}`,
+      "branch refs/heads/main",
+    ]);
+
+    expect(entriesOf(printed)?.[0]?.commit).toBeNull();
+  });
+
   it("reads a bare main repository", () => {
     expect(entriesOf(porcelain(["worktree /code/bare.git", "bare"]))).toEqual([
       {
         path: "/code/bare.git",
         branch: null,
+        commit: null,
         main: true,
         locked: null,
         prunable: false,
