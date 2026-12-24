@@ -5,4 +5,13 @@ export const NOTIFIED_COMMENT_CURSOR_REPOSITORY = Symbol(
   "NOTIFIED_COMMENT_CURSOR_REPOSITORY",
 );
 
-export interface NotifiedCommentCursorRepositoryPort extends RepositoryPort<NotifiedCommentCursorAggregate> {}
+export interface CommentsOfOrganisation {
+  orgId: string;
+  commentIds: readonly string[];
+}
+
+export interface NotifiedCommentCursorRepositoryPort extends RepositoryPort<NotifiedCommentCursorAggregate> {
+  getKnowing(
+    comments: CommentsOfOrganisation,
+  ): Promise<NotifiedCommentCursorAggregate | null>;
+}

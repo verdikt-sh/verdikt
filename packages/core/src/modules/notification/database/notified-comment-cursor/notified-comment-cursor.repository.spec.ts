@@ -1,7 +1,10 @@
 import { Module } from "@nestjs/common";
 import type { TestingModule } from "@nestjs/testing";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
-import { NOTIFICATION_DB } from "@repo/core/modules/notification/database/notification.tables";
+import {
+  NOTIFICATION_DB,
+  type NotificationDb,
+} from "@repo/core/modules/notification/database/notification.tables";
 import { NotifiedCommentCursorRepository } from "@repo/core/modules/notification/database/notified-comment-cursor/notified-comment-cursor.repository";
 import {
   NOTIFIED_COMMENT_CURSOR_REPOSITORY,
@@ -14,6 +17,7 @@ import {
   testDatabaseKind,
 } from "@repo/core/test-utils/database-under-test";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
+import { sql } from "kysely";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 @Module({
@@ -83,6 +87,70 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         updatedAt: found?.updatedAt,
       }).toEqual({ seq: 52, createdAt: AT, updatedAt: LATER });
       expect(await cursors.findAll()).toHaveLength(1);
+    });
+
+    it("knows the notified comments among those it is asked about, each kept once and under its own organisation", async () => {
+      const cursor = NotifiedCommentCursorAggregate.start({
+        orgId: ORG,
+        seq: 40,
+        at: AT,
+      });
+      cursor.remember(["c-1", "c-2"]);
+      await cursors.save([
+        cursor,
+        NotifiedCommentCursorAggregate.start({
+          orgId: OTHER_ORG,
+          seq: 7,
+          at: AT,
+        }),
+      ]);
+      cursor.remember(["c-2", "c-3"]);
+      await cursors.save(cursor);
+
+      const commentIds = ["c-2", "c-3", "c-4"];
+      expect(
+        (await cursors.getKnowing({ orgId: ORG, commentIds }))?.notified,
+      ).toEqual(new Set(["c-2", "c-3"]));
+      expect(
+        (await cursors.getKnowing({ orgId: OTHER_ORG, commentIds }))?.notified,
+      ).toEqual(new Set());
+    });
+
+    it("moves the cursor only when the notified comments are kept too", async () => {
+      const cursor = NotifiedCommentCursorAggregate.start({
+        orgId: ORG,
+        seq: 40,
+        at: AT,
+      });
+      await cursors.save(cursor);
+      await sql`create trigger refuse_notified before insert on notified_comment begin select raise(abort, 'the disk is full'); end`.execute(
+        module.get<symbol, NotificationDb>(NOTIFICATION_DB),
+      );
+
+      cursor.advance(52, LATER);
+      cursor.remember(["c-1"]);
+
+      await expect(cursors.save(cursor)).rejects.toThrow("the disk is full");
+      expect((await cursors.getById(ORG))?.seq).toBe(40);
+    });
+
+    it("keeps the notified comments of a deleted cursor", async () => {
+      const cursor = NotifiedCommentCursorAggregate.start({
+        orgId: ORG,
+        seq: 40,
+        at: AT,
+      });
+      cursor.remember(["c-1"]);
+      await cursors.save(cursor);
+      await cursors.delete(cursor);
+      await cursors.save(
+        NotifiedCommentCursorAggregate.start({ orgId: ORG, seq: 60, at: AT }),
+      );
+
+      expect(
+        (await cursors.getKnowing({ orgId: ORG, commentIds: ["c-1"] }))
+          ?.notified,
+      ).toEqual(new Set(["c-1"]));
     });
 
     it("forgets a deleted cursor", async () => {
