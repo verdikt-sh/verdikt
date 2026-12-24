@@ -114,5 +114,5 @@ export function blobAt(
   input: GitTreeFileInput,
 ): GitTreeBlob | null {
   const tree = treeAt(repositories, input);
-  return tree === null ? null : blobIn(tree, input);
+  return tree === null ? { mode: "unread", bytes: null } : blobIn(tree, input);
 }

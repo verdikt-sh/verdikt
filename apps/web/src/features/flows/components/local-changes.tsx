@@ -4,14 +4,13 @@ import { useState } from "react";
 import { useDiscardLocal } from "~/api/flow.mutations";
 import { useFlowChanges } from "~/api/flow.queries";
 import { PageSection } from "~/components/app-shell/page";
-import { ConfirmDialog } from "~/components/confirm-dialog";
 import { ScriptLines } from "~/components/script-lines";
-import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import {
   SegmentedControl,
   SegmentedControlItem,
 } from "~/components/ui/segmented-control";
+import { DiscardFilesButton } from "~/features/flows/components/discard-files-dialog";
 import {
   ComparisonGraph,
   FlowChangesState,
@@ -140,41 +139,33 @@ export function DiscardLocalButton({
   label: string;
 }) {
   const discard = useDiscardLocal();
-  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const listed = flow.localChanges?.files ?? [];
+  const files = listed.filter((file) => file.discarded);
+  if (files.length === 0) {
+    return null;
+  }
   return (
-    <>
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={discard.isPending}
-        onClick={(event) => {
-          setOpener(event.currentTarget);
-        }}
-      >
-        {label}
-      </Button>
-      {opener !== null && (
-        <ConfirmDialog
-          title={`Discard the local changes to ${flow.token}?`}
-          description="The flow file, its scripts and its skills go back to the base ref; new files are deleted. This can't be undone."
-          confirmLabel="Discard"
-          focus={{ opener, moveOn: () => undefined }}
-          onClose={() => {
-            setOpener(null);
-          }}
-          onConfirm={() => {
-            discard.mutate(
-              { id: flow.id },
-              {
-                onError: (error) => {
-                  notifyFailure(error, "FLOW.LOCAL_NOT_DISCARDED");
-                },
-              },
-            );
-          }}
-        />
-      )}
-    </>
+    <DiscardFilesButton
+      label={label}
+      title={`Discard the local changes to ${flow.token}?`}
+      description={
+        files.length === listed.length
+          ? "These files go back to the base ref. This can't be undone."
+          : "These files go back to the base ref; the files marked kept stay as they are. This can't be undone."
+      }
+      files={files}
+      pending={discard.isPending}
+      onDiscard={(asked) => {
+        discard.mutate(
+          { id: flow.id, files: asked },
+          {
+            onError: (error) => {
+              notifyFailure(error, "FLOW.LOCAL_NOT_DISCARDED");
+            },
+          },
+        );
+      }}
+    />
   );
 }
 
@@ -202,22 +193,24 @@ export function LocalChangesCard({ flow }: { flow: FlowDetail }) {
           <SegmentedControl
             size="label"
             aria-label="Files"
-            className="self-start"
+            className="max-h-40 flex-wrap self-start overflow-y-auto"
           >
             {changes.files.map((file) => (
               <SegmentedControlItem
                 key={file.path}
                 type="button"
                 size="label"
+                title={file.path}
+                className="max-w-full"
                 aria-current={file.path === shown?.path ? "page" : undefined}
                 onClick={() => {
                   setChosen(file.path);
                   setView("text");
                 }}
               >
-                <span className="font-mono">{file.path}</span>
-                <span className="ml-1.5 text-detail-muted">
-                  {countsOf(file)}
+                <span className="min-w-0 truncate font-mono">{file.path}</span>
+                <span className="ml-1.5 shrink-0 text-detail-muted">
+                  {file.discarded ? countsOf(file) : `${countsOf(file)} · kept`}
                 </span>
               </SegmentedControlItem>
             ))}

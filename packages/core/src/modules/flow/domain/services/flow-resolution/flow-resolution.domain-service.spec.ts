@@ -242,7 +242,7 @@ function atBase({
 }: {
   base: { files: FlowFile[]; skills: string[] };
   workingTree: { files: FlowFile[]; skills: string[] };
-  changedScripts?: ReadonlyMap<string, LocalFileChange["change"]>;
+  changedScripts?: ReadonlyMap<string, LocalFileChange>;
   changedSkills?: ReadonlyMap<string, readonly LocalFileChange[]>;
 }) {
   const { flows, locals } = resolution.atBase({
@@ -1098,7 +1098,13 @@ describe("FlowResolutionDomainService", () => {
             name: "ship",
             draft: true,
             launchable: true,
-            files: [{ path: ".verdikt/flows/ship.yaml", change: "changed" }],
+            files: [
+              {
+                path: ".verdikt/flows/ship.yaml",
+                change: "changed",
+                discarded: true,
+              },
+            ],
           },
         ],
       });
@@ -1120,7 +1126,13 @@ describe("FlowResolutionDomainService", () => {
             name: "tidy",
             draft: true,
             launchable: true,
-            files: [{ path: ".verdikt/flows/tidy.yaml", change: "new" }],
+            files: [
+              {
+                path: ".verdikt/flows/tidy.yaml",
+                change: "new",
+                discarded: true,
+              },
+            ],
           },
         ],
       });
@@ -1136,12 +1148,19 @@ describe("FlowResolutionDomainService", () => {
         atBase({
           base: { files: [ship], skills: [] },
           workingTree: { files: [ship], skills: [] },
-          changedScripts: new Map([["scripts/build.sh", "changed"]]),
+          changedScripts: new Map([
+            [
+              "scripts/build.sh",
+              { path: "scripts/build.sh", change: "changed", discarded: true },
+            ],
+          ]),
         }).locals,
       ).toEqual([
         expect.objectContaining({
           name: "ship",
-          files: [{ path: "scripts/build.sh", change: "changed" }],
+          files: [
+            { path: "scripts/build.sh", change: "changed", discarded: true },
+          ],
         }),
       ]);
     });
@@ -1162,7 +1181,11 @@ describe("FlowResolutionDomainService", () => {
       const other = file("other", definition("plan"));
       const files = [ship, compare, other];
       const review: LocalFileChange[] = [
-        { path: ".claude/skills/review/SKILL.md", change: "changed" },
+        {
+          path: ".claude/skills/review/SKILL.md",
+          change: "changed",
+          discarded: true,
+        },
       ];
 
       expect(
@@ -1206,7 +1229,9 @@ describe("FlowResolutionDomainService", () => {
           name: "ship",
           draft: true,
           launchable: false,
-          files: [{ path: ".verdikt/flows/ship.yml", change: "new" }],
+          files: [
+            { path: ".verdikt/flows/ship.yml", change: "new", discarded: true },
+          ],
         },
       ]);
     });

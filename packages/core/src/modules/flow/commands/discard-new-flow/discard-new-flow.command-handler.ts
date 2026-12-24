@@ -12,6 +12,6 @@ export class DiscardNewFlowCommandHandler implements ICommandHandler<DiscardNewF
   public execute({
     props,
   }: DiscardNewFlowCommand): Promise<DiscardLocalResponseDto> {
-    return this.newFlows.discard(props.id);
+    return this.newFlows.discard(props);
   }
 }

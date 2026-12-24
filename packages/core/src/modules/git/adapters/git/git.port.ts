@@ -118,12 +118,16 @@ export interface GitTreeFileInput extends GitRepositoryInput {
 }
 
 export interface GitTreeBlob {
-  mode: "file" | "link" | "other";
+  mode: "file" | "link" | "other" | "unread";
   bytes: Uint8Array | null;
 }
 
-export interface GitIgnoredInput extends GitRepositoryInput {
+export interface GitPathsInput extends GitRepositoryInput {
   paths: readonly string[];
+}
+
+export interface GitChangedFilesInput extends GitPathsInput {
+  commit: string;
 }
 
 export interface GitRestoreInput extends GitRepositoryInput {
@@ -210,7 +214,9 @@ export interface GitPort {
   mergeBase(input: GitBetweenInput): Promise<string | null>;
   remoteRefsFolder(input: GitRepositoryInput): Promise<string | null>;
   treeFiles(input: GitTreeFilesInput): Promise<GitTreeFile[] | null>;
-  ignoredFiles(input: GitIgnoredInput): Promise<Set<string> | null>;
+  ignoredPaths(input: GitPathsInput): Promise<Set<string> | null>;
+  heldFiles(input: GitPathsInput): Promise<Set<string> | null>;
+  changedFiles(input: GitChangedFilesInput): Promise<Set<string> | null>;
   treeFile(input: GitTreeFileInput): Promise<GitTreeBlob | null>;
   fetch(input: GitRepositoryInput): Promise<boolean>;
   snapshot(input: GitSnapshotInput): Promise<string | null>;

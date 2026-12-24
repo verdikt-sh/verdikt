@@ -1,8 +1,13 @@
 import { posix } from "node:path";
 
 import { GatheredLoad } from "@repo/core/libs/async/gathered-load";
+import { inBatches } from "@repo/core/libs/async/in-batches";
 import { LruMap } from "@repo/core/libs/cache/lru-map";
-import { succeeded } from "@repo/core/modules/git/adapters/git/git-output.mapper";
+import {
+  literalPath,
+  pathsIn,
+  succeeded,
+} from "@repo/core/modules/git/adapters/git/git-output.mapper";
 import {
   blobsOf,
   type GitTreeEntry,
@@ -16,7 +21,7 @@ import {
 } from "@repo/core/modules/git/adapters/git/git-tree.mapper";
 import type { GitReadInvocation } from "@repo/core/modules/git/adapters/git/git-uncommitted.client";
 import type {
-  GitIgnoredInput,
+  GitPathsInput,
   GitRepositoryInput,
   GitTreeBlob,
   GitTreeFile,
@@ -41,6 +46,7 @@ const BLOB_KEPT_MAX_BYTES = 1024 * 1024;
 const LOADS_KEPT = 64;
 
 const UNREAD = "unread";
+const UNREAD_FILE: GitTreeBlob = { mode: "unread", bytes: null };
 
 interface TreeVisit {
   at: string;
@@ -63,10 +69,9 @@ const LISTINGS_KEPT = 512;
 
 type Listing = Promise<GitTreeEntry[] | null>;
 
-const NONE_IGNORED = 1;
+const PATHS_AT_ONCE = 500;
 
 const encoder = new TextEncoder();
-const decoder = new TextDecoder();
 
 function shownPath(shownAs: string, inside: string): string {
   if (shownAs === "") {
@@ -239,7 +244,10 @@ export class GitTreeClient {
       key: `file\0${input.path}`,
       read: () => this.objects.entry(input, input.path),
     });
-    const entry = listed?.find((found) => found.path === input.path);
+    if (listed === null) {
+      return UNREAD_FILE;
+    }
+    const entry = listed.find((found) => found.path === input.path);
     if (entry === undefined) {
       return null;
     }
@@ -249,7 +257,7 @@ export class GitTreeClient {
     const blobs = await this.objects.contents(input, [entry.object]);
     const bytes = blobs?.get(entry.object);
     if (bytes === undefined) {
-      return null;
+      return UNREAD_FILE;
     }
     return {
       mode: "file",
@@ -261,22 +269,60 @@ export class GitTreeClient {
     git,
     root,
     paths,
-  }: GitIgnoredInput): Promise<Set<string> | null> {
-    const ran = await this.reads.read(
-      { git, args: ["check-ignore", "--stdin", "-z"], cwd: root },
-      { input: encoder.encode(paths.map((path) => `${path}\0`).join("")) },
+  }: GitPathsInput): Promise<Set<string> | null> {
+    return this.listedFiles(
+      { git, root },
+      {
+        flags: ["--others", "--ignored", "--directory"],
+        paths,
+      },
     );
-    if (ran.exit.code === NONE_IGNORED) {
+  }
+
+  public async held({
+    git,
+    root,
+    paths,
+  }: GitPathsInput): Promise<Set<string> | null> {
+    const held = await inBatches(
+      Array.from({ length: Math.ceil(paths.length / PATHS_AT_ONCE) }, (_, at) =>
+        paths.slice(at * PATHS_AT_ONCE, (at + 1) * PATHS_AT_ONCE),
+      ),
+      {
+        size: 1,
+        map: (some) =>
+          this.listedFiles(
+            { git, root },
+            { flags: ["--cached", "--others"], paths: some },
+          ),
+      },
+    );
+    const known = held.filter((some) => some !== null);
+    return known.length === held.length
+      ? new Set(known.flatMap((some) => [...some]))
+      : null;
+  }
+
+  private async listedFiles(
+    { git, root }: GitRepositoryInput,
+    { flags, paths }: { flags: readonly string[]; paths: readonly string[] },
+  ): Promise<Set<string> | null> {
+    if (paths.length === 0) {
       return new Set();
     }
-    return succeeded(ran)
-      ? new Set(
-          decoder
-            .decode(ran.output)
-            .split("\0")
-            .filter((path) => path !== ""),
-        )
-      : null;
+    const ran = await this.reads.read({
+      git,
+      args: [
+        "ls-files",
+        "-z",
+        ...flags,
+        "--exclude-standard",
+        "--",
+        ...paths.map(literalPath),
+      ],
+      cwd: root,
+    });
+    return succeeded(ran) ? new Set(pathsIn(ran)) : null;
   }
 
   private async visited(

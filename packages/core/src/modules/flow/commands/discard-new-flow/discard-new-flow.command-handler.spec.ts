@@ -32,8 +32,9 @@ describe("DiscardNewFlowCommand", () => {
     );
   }
 
-  function discard(id: string) {
-    return bed.commands.execute(new DiscardNewFlowCommand({ id }));
+  async function discard(id: string) {
+    const files = (await newFlow(id))?.files ?? [];
+    return bed.commands.execute(new DiscardNewFlowCommand({ id, files }));
   }
 
   function newFlow(id: string) {
@@ -104,6 +105,45 @@ describe("DiscardNewFlowCommand", () => {
     await expect(discard(id)).resolves.toEqual({ restored: 0, deleted: 1 });
 
     expect(bed.git.restored).toEqual([]);
+  });
+
+  it("lists the exact files it deletes, and leaves one written since", async () => {
+    await create("personal", "triage");
+    const text = "steps:\n  - run: ./scripts/check.sh\n";
+    bed.flowDisk.put(PERSONAL_FLOWS, [{ name: "triage", text }]);
+    const files = (await newFlow("personal::triage"))?.files ?? [];
+    expect(files).toEqual([{ path: "flows/triage.yaml", change: "new" }]);
+    bed.flowDisk.putScripts(VERDIKT_HOME, { "scripts/check.sh": "echo\n" });
+
+    await expect(
+      bed.commands.execute(
+        new DiscardNewFlowCommand({ id: "personal::triage", files }),
+      ),
+    ).resolves.toEqual({ restored: 0, deleted: 1 });
+
+    await expect(
+      bed.flowDisk.scriptAt({ place: VERDIKT_HOME, path: "scripts/check.sh" }),
+    ).resolves.toEqual({ kind: "file" });
+  });
+
+  it("keeps the script of a new project flow another flow runs too", async () => {
+    bed.git.addRepository({ root: FLOW_BED_ROOT, originHead: "origin/main" });
+    bed.git.commitBase({ root: FLOW_BED_ROOT, commit: BASE_COMMIT, tree: {} });
+    const { id } = await create("project", "release");
+    bed.flowDisk.put(PROJECT_FLOWS, [
+      { name: "release", text: "steps:\n  - run: ./scripts/shared.sh\n" },
+      { name: "other", text: "steps:\n  - run: ./scripts/shared.sh\n" },
+    ]);
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/shared.sh": "echo\n" });
+
+    await expect(discard(id)).resolves.toEqual({ restored: 0, deleted: 1 });
+
+    await expect(
+      bed.flowDisk.scriptAt({
+        place: FLOW_BED_ROOT,
+        path: "scripts/shared.sh",
+      }),
+    ).resolves.toEqual({ kind: "file" });
   });
 
   it("refuses a flow that is not new, and keeps its file", async () => {

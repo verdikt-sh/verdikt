@@ -10,7 +10,8 @@ import {
   type GitCommitFileInput,
   type GitCommitsInput,
   type GitFilesRestoreInput,
-  type GitIgnoredFilesInput,
+  type GitFilePathsInput,
+  type GitFilesChangedInput,
   GitService,
   type GitTreeBlob,
   type GitTreeFile,
@@ -66,6 +67,8 @@ export interface RepoFork {
   head: string | null;
   fork: string | null;
 }
+
+const UNREAD: GitTreeBlob = { mode: "unread", bytes: null };
 
 export const BASE_FETCH_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -137,20 +140,37 @@ export class RepoService implements OnApplicationBootstrap {
     );
   }
 
-  public ignoredFiles(
-    input: GitIgnoredFilesInput,
-  ): Promise<Set<string> | null> {
+  public ignoredPaths(input: GitFilePathsInput): Promise<Set<string> | null> {
     return this.unlessGitFails(
       "the files git ignores in a repo could not be told",
-      () => this.git.ignoredFiles(input),
+      () => this.git.ignoredPaths(input),
     );
   }
 
-  public baseFile(input: GitCommitFileInput): Promise<GitTreeBlob | null> {
+  public heldFiles(input: GitFilePathsInput): Promise<Set<string> | null> {
     return this.unlessGitFails(
-      "a file of a repo's base ref could not be read",
-      () => this.git.treeFile(input),
+      "the files git holds in a repo could not be told",
+      () => this.git.heldFiles(input),
     );
+  }
+
+  public changedFiles(
+    input: GitFilesChangedInput,
+  ): Promise<Set<string> | null> {
+    return this.unlessGitFails(
+      "the files that differ from a repo's base ref could not be told",
+      () => this.git.changedFiles(input),
+    );
+  }
+
+  public async baseFile(
+    input: GitCommitFileInput,
+  ): Promise<GitTreeBlob | null> {
+    const read = await this.unlessGitFails(
+      "a file of a repo's base ref could not be read",
+      async () => ({ blob: await this.git.treeFile(input) }),
+    );
+    return read === null ? UNREAD : read.blob;
   }
 
   public currentBranch({

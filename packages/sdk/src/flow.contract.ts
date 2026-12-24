@@ -10,6 +10,7 @@ import {
   localChangesSchema,
   listedItemSchema,
   localCopySchema,
+  discardFlowFilesInputSchema,
   localDiscardedSchema,
   newFlowReadSchema,
   prepareFlowInputSchema,
@@ -383,11 +384,15 @@ export const flowContract = {
   open: oc.input(flowIdInputSchema).output(flowOpenedSchema),
   watchCatalog: oc.output(eventIterator(flowCatalogChangeSchema)),
   prepare: oc.input(prepareFlowInputSchema).output(startCheckSchema),
-  discardLocal: oc.input(flowIdInputSchema).output(localDiscardedSchema),
+  discardLocal: oc
+    .input(discardFlowFilesInputSchema)
+    .output(localDiscardedSchema),
   createFile: oc.input(createFlowFileInputSchema).output(flowFileCreatedSchema),
   newFlow: oc.input(flowIdInputSchema).output(newFlowReadSchema),
   changes: oc.input(flowIdInputSchema).output(flowChangesReadSchema),
-  discardNew: oc.input(flowIdInputSchema).output(localDiscardedSchema),
+  discardNew: oc
+    .input(discardFlowFilesInputSchema)
+    .output(localDiscardedSchema),
   trust: oc.input(trustFlowInputSchema).output(flowTrustedSchema),
   suggest: oc.input(suggestInputSchema).output(flowSuggestedSchema),
   trustSuggest: oc.input(trustSuggestInputSchema).output(suggestTrustedSchema),

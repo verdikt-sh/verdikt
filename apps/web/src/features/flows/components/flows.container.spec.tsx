@@ -4,6 +4,7 @@ import type {
   FlowEntry,
   FlowGroups,
   FlowOpened,
+  DiscardFlowFilesInput,
   LocalDiscarded,
   OpenInList,
 } from "@repo/sdk";
@@ -34,7 +35,8 @@ const host = vi.hoisted(() => ({
   get: vi.fn<(input: { id: string }) => Promise<FlowDetail | null>>(),
   open: vi.fn<(input: { id: string }) => Promise<FlowOpened>>(),
   refresh: vi.fn<() => Promise<null>>(),
-  discardLocal: vi.fn<(input: { id: string }) => Promise<LocalDiscarded>>(),
+  discardLocal:
+    vi.fn<(input: DiscardFlowFilesInput) => Promise<LocalDiscarded>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -708,6 +710,7 @@ const LOCAL_SHIP: FlowDetail = {
       {
         path: ".verdikt/flows/ship.yaml",
         change: "changed",
+        discarded: true,
         diff: {
           added: 1,
           removed: 1,
@@ -718,7 +721,7 @@ const LOCAL_SHIP: FlowDetail = {
           ],
         },
       },
-      { path: "scripts/judge.sh", change: "new", diff: null },
+      { path: "scripts/judge.sh", change: "new", discarded: true, diff: null },
     ],
     stepCount: 3,
     problem: null,
@@ -746,7 +749,12 @@ it("opens on the text of the change when only a script or a skill of the flow di
     ...LOCAL_SHIP,
     localChanges: {
       files: [
-        { path: ".claude/skills/plan/SKILL.md", change: "new", diff: null },
+        {
+          path: ".claude/skills/plan/SKILL.md",
+          change: "new",
+          discarded: true,
+          diff: null,
+        },
       ],
       stepCount: 3,
       problem: null,
@@ -777,7 +785,41 @@ it("discards a flow's local changes once the dialog is confirmed", async () => {
     screen.getByRole("button", { name: /^Discard(?! local)/ }),
   );
 
-  expect(host.discardLocal).toHaveBeenCalledWith({ id: SHIP_ID });
+  expect(host.discardLocal).toHaveBeenCalledWith({
+    id: SHIP_ID,
+    files: [
+      { path: ".verdikt/flows/ship.yaml", change: "changed" },
+      { path: "scripts/judge.sh", change: "new" },
+    ],
+  });
+});
+
+it("marks the files Discard keeps, and offers no Discard when it would touch none", async () => {
+  host.get.mockResolvedValue({
+    ...LOCAL_SHIP,
+    localChanges: {
+      files: [
+        {
+          path: ".claude/skills/plan/SKILL.md",
+          change: "deleted",
+          discarded: false,
+          diff: null,
+        },
+      ],
+      stepCount: 3,
+      problem: null,
+      problemDetail: null,
+    },
+  });
+  renderAt(detailOf(SHIP_ID));
+
+  const section = await screen.findByRole("region", { name: "Local changes" });
+  expect(
+    within(section).getByRole("group", { name: "Files" }),
+  ).toHaveTextContent(".claude/skills/plan/SKILL.mddeleted · kept");
+  expect(
+    screen.queryByRole("button", { name: "Discard local changes" }),
+  ).not.toBeInTheDocument();
 });
 
 it("shows a flow the base ref lacks like any other, with no local changes to compare", async () => {

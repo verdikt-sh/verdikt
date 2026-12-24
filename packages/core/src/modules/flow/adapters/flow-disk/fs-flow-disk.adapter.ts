@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { isNotThere } from "@repo/core/libs/fs/fs-errors";
 import {
   readScriptFile,
+  isReplaceableFileAt,
   scriptPresenceAt,
 } from "@repo/core/libs/fs/script-file";
 import {
@@ -86,6 +87,10 @@ export class FsFlowDiskAdapter implements FlowDiskPort {
 
   public readScript({ place, path }: ScriptAtInput): Promise<ScriptBytes> {
     return readScriptFile({ root: place, path });
+  }
+
+  public canReplace({ place, path }: ScriptAtInput): Promise<boolean> {
+    return isReplaceableFileAt({ root: place, path });
   }
 
   public async removeFile({ place, path }: ScriptAtInput): Promise<boolean> {

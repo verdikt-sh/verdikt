@@ -76,6 +76,7 @@ export type FlowSourceResponseDto =
 export interface LocalFileResponseDto {
   path: string;
   change: LocalFileChange["change"];
+  discarded: boolean;
   diff: ScriptDiff | null;
 }
 

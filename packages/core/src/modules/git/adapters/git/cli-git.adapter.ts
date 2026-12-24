@@ -34,6 +34,7 @@ import type {
   GitBetweenInput,
   GitCommitTreeInput,
   GitChange,
+  GitChangedFilesInput,
   GitMerge,
   GitMergeInput,
   GitRefPrefixInput,
@@ -52,7 +53,7 @@ import type {
   GitRepository,
   GitRepositoryInput,
   GitTreeBlob,
-  GitIgnoredInput,
+  GitPathsInput,
   GitTreeFile,
   GitTreeFileInput,
   GitRestoreInput,
@@ -381,13 +382,8 @@ export class CliGitAdapter implements GitPort {
     return branchPlaceOf({ branch, remotes, found: lines(ran) });
   }
 
-  public async head({ git, root }: GitRepositoryInput): Promise<string | null> {
-    const ran = await this.executable.internal({
-      git,
-      args: ["rev-parse", "--verify", "--quiet", "HEAD"],
-      cwd: root,
-    });
-    return succeeded(ran) ? text(ran.output) : null;
+  public head(input: GitRepositoryInput): Promise<string | null> {
+    return this.bases.head(input);
   }
 
   public currentBranch(input: GitRepositoryInput): Promise<string | null> {
@@ -414,8 +410,18 @@ export class CliGitAdapter implements GitPort {
     return this.trees.files(input);
   }
 
-  public ignoredFiles(input: GitIgnoredInput): Promise<Set<string> | null> {
+  public ignoredPaths(input: GitPathsInput): Promise<Set<string> | null> {
     return this.trees.ignored(input);
+  }
+
+  public heldFiles(input: GitPathsInput): Promise<Set<string> | null> {
+    return this.trees.held(input);
+  }
+
+  public changedFiles(
+    input: GitChangedFilesInput,
+  ): Promise<Set<string> | null> {
+    return this.commits.changedFiles(input);
   }
 
   public treeFile(input: GitTreeFileInput): Promise<GitTreeBlob | null> {

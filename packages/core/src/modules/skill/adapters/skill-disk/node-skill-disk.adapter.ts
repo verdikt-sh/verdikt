@@ -8,6 +8,7 @@ import {
   SKILL_FILE_MAX_BYTES,
   type SkillDiskPort,
   type SkillFolderInput,
+  type SkillPathInput,
 } from "@repo/core/modules/skill/adapters/skill-disk/skill-disk.port";
 import {
   isLeftOut,
@@ -45,6 +46,11 @@ interface FolderVisit {
   at: string;
   shownAs: string;
   above: readonly string[];
+  linked: boolean;
+}
+
+function shownFrom(folder: string, path: string): string {
+  return relative(folder, path).split(sep).join("/");
 }
 
 function isInside(folder: string, path: string): boolean {
@@ -69,6 +75,7 @@ export class NodeSkillDiskAdapter implements SkillDiskPort {
   public async folder({
     path,
     linksWithin,
+    leavesOut,
   }: SkillFolderInput): Promise<SkillFolderRead> {
     try {
       const top = await realpath(path);
@@ -76,23 +83,30 @@ export class NodeSkillDiskAdapter implements SkillDiskPort {
       const allowed = within === null ? null : [top, within];
       const files: PlacedSkillFile[] = [];
       let size = 0;
-      const visits: FolderVisit[] = [{ at: top, shownAs: "", above: [] }];
+      const visits: FolderVisit[] = [
+        { at: top, shownAs: "", above: [], linked: false },
+      ];
       for (let visit = visits.shift(); visit; visit = visits.shift()) {
         const { at, shownAs, above } = visit;
         for (const name of (await readdir(at)).toSorted()) {
-          const real = isLeftOut(name) ? null : await this.realOf(at, name);
-          if (
-            real === null ||
-            real === at ||
-            above.includes(real) ||
-            allowed?.some((folder) => isInside(folder, real)) === false
-          ) {
+          const real = await this.followed(visit, { name, allowed });
+          if (real === null) {
             continue;
           }
           const shown = shownAs === "" ? name : `${shownAs}/${name}`;
+          const source = shownFrom(within ?? top, real);
+          const linked = visit.linked || real !== join(at, name);
           const info = await stat(real);
+          if (leavesOut?.(source, info.isDirectory() ? "folder" : "file")) {
+            continue;
+          }
           if (info.isDirectory()) {
-            visits.push({ at: real, shownAs: shown, above: [...above, at] });
+            visits.push({
+              at: real,
+              shownAs: shown,
+              above: [...above, at],
+              linked,
+            });
           } else if (info.isFile()) {
             size += info.size;
             if (
@@ -103,9 +117,8 @@ export class NodeSkillDiskAdapter implements SkillDiskPort {
             }
             files.push({
               path: shown,
-              source: relative(within ?? top, real)
-                .split(sep)
-                .join("/"),
+              source,
+              linked,
               bytes: new Uint8Array(await readFile(real)),
               executable: Math.floor(info.mode / OWNER_RUNS) % 2 === 1,
             });
@@ -117,6 +130,46 @@ export class NodeSkillDiskAdapter implements SkillDiskPort {
       this.warn("skill folder unreadable", { path, error });
       return { kind: "unreadable" };
     }
+  }
+
+  public async sourceOf({
+    root,
+    path,
+  }: SkillPathInput): Promise<string | null> {
+    try {
+      const [within, real] = await Promise.all([
+        realpath(root),
+        realpath(join(root, path)),
+      ]);
+      return isInside(within, real) ? shownFrom(within, real) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  public async mayHoldFile({ root, path }: SkillPathInput): Promise<boolean> {
+    try {
+      const [within, real] = await Promise.all([
+        realpath(root),
+        realpath(join(root, path)),
+      ]);
+      return shownFrom(within, real) === path && (await stat(real)).isFile();
+    } catch (error) {
+      return !isNotThere(error);
+    }
+  }
+
+  private async followed(
+    { at, above }: FolderVisit,
+    { name, allowed }: { name: string; allowed: readonly string[] | null },
+  ): Promise<string | null> {
+    const real = isLeftOut(name) ? null : await this.realOf(at, name);
+    return real === null ||
+      real === at ||
+      above.includes(real) ||
+      allowed?.some((folder) => isInside(folder, real)) === false
+      ? null
+      : real;
   }
 
   private async realOf(at: string, name: string): Promise<string | null> {

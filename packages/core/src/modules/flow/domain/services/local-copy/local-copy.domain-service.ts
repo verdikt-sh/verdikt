@@ -14,7 +14,7 @@ import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/servic
 export interface LocalSources {
   base: readonly FlowFile[];
   workingTree: readonly FlowFile[];
-  changedScripts: ReadonlyMap<string, LocalFileChange["change"]>;
+  changedScripts: ReadonlyMap<string, LocalFileChange>;
   changedSkills: ReadonlyMap<string, readonly LocalFileChange[]>;
   level: FlowLevel;
 }
@@ -97,6 +97,31 @@ export class LocalCopyDomainService {
     ];
   }
 
+  public mayRunAnySkill(definition: FlowDefinition | null): boolean {
+    return (definition?.steps ?? []).some(
+      (step) =>
+        step.kind === "skill" &&
+        step.foreach !== null &&
+        this.references.referencesOf(step.foreach).length > 0,
+    );
+  }
+
+  private skillFilesOf(
+    definitions: readonly (FlowDefinition | null)[],
+    changed: ReadonlyMap<string, readonly LocalFileChange[]>,
+  ): LocalFileChange[] {
+    const named = definitions.flatMap((each) => this.skillsRunBy(each));
+    const files = named.flatMap((skill) => changed.get(skill) ?? []);
+    const paths = new Set(files.map(({ path }) => path));
+    const possible = definitions.some((each) => this.mayRunAnySkill(each))
+      ? [...changed.values()].flat().filter(({ path }) => !paths.has(path))
+      : [];
+    return [
+      ...files,
+      ...possible.map((file) => ({ ...file, discarded: false })),
+    ];
+  }
+
   public changedNamesOf({
     base,
     workingTree,
@@ -120,10 +145,10 @@ export class LocalCopyDomainService {
                 level,
               ),
             ].some((path) => changedScripts.has(path)) ||
-            [
-              ...this.skillsRunBy(file.definition),
-              ...this.skillsRunBy(atBase.get(file.name)?.definition ?? null),
-            ].some((skill) => changedSkills.has(skill)),
+            this.skillFilesOf(
+              [file.definition, atBase.get(file.name)?.definition ?? null],
+              changedSkills,
+            ).length > 0,
         )
         .map((file) => file.name),
     );
@@ -152,9 +177,15 @@ export class LocalCopyDomainService {
         }
         const path = `${FLOWS_FOLDER}/${file}`;
         if (was === undefined) {
-          return [{ path, change: "new" }];
+          return [{ path, change: "new", discarded: true }];
         }
-        return [{ path, change: is === undefined ? "deleted" : "changed" }];
+        return [
+          {
+            path,
+            change: is === undefined ? "deleted" : "changed",
+            discarded: true,
+          },
+        ];
       });
     const scripts = [
       ...new Set(
@@ -166,15 +197,12 @@ export class LocalCopyDomainService {
       .toSorted((a, b) => a.localeCompare(b, "en"))
       .flatMap((path): LocalFileChange[] => {
         const change = changedScripts.get(path);
-        return change === undefined ? [] : [{ path, change }];
+        return change === undefined ? [] : [change];
       });
-    const skills = [
-      ...new Set(
-        [...base, ...workingTree].flatMap((file) =>
-          this.skillsRunBy(file.definition),
-        ),
-      ),
-    ].flatMap((skill) => changedSkills.get(skill) ?? []);
+    const skills = this.skillFilesOf(
+      [...base, ...workingTree].map((file) => file.definition),
+      changedSkills,
+    );
     return [
       ...new Map(
         [...flowFiles, ...scripts, ...skills].map((file) => [file.path, file]),

@@ -4,6 +4,7 @@ import {
   SKILL_FILE_MAX_BYTES,
   type SkillDiskPort,
   type SkillFolderInput,
+  type SkillPathInput,
 } from "@repo/core/modules/skill/adapters/skill-disk/skill-disk.port";
 import type { SkillFolderRead } from "@repo/core/modules/skill/domain/skill/skill-version.types";
 import type { SkillFile } from "@repo/core/modules/skill/domain/skill/skill.types";
@@ -33,30 +34,65 @@ export class InMemorySkillDiskAdapter implements SkillDiskPort {
   public folder({
     path,
     linksWithin,
+    leavesOut,
   }: SkillFolderInput): Promise<SkillFolderRead> {
-    const at = path.lastIndexOf("/");
-    const skill = this.folders
-      .get(path.slice(0, at))
-      ?.find(({ folder }) => folder === path.slice(at + 1));
-    const files = {
-      ...(skill === undefined ? {} : { "SKILL.md": skill.text }),
-      ...this.whole.get(path),
-    };
-    const source =
-      this.sources.get(path) ?? relative(linksWithin ?? path, path);
+    const files = this.filesOf(path);
+    const source = this.sourceAt(linksWithin ?? path, path);
     return Promise.resolve(
       Object.keys(files).length === 0
         ? { kind: "unreadable" }
         : {
             kind: "files",
-            files: Object.entries(files).map(([name, text]) => ({
-              path: name,
-              source: join(source, name),
-              bytes: new Uint8Array(Buffer.from(text)),
-              executable: false,
-            })),
+            files: Object.entries(files)
+              .map(([name, text]) => ({
+                path: name,
+                source: join(source, name),
+                linked: false,
+                bytes: new Uint8Array(Buffer.from(text)),
+                executable: false,
+              }))
+              .filter((file) => leavesOut?.(file.source, "file") !== true),
           },
     );
+  }
+
+  public sourceOf({ root, path }: SkillPathInput): Promise<string | null> {
+    return Promise.resolve(
+      Object.keys(this.filesOf(join(root, path))).length === 0
+        ? null
+        : this.sourceAt(root, join(root, path)),
+    );
+  }
+
+  public mayHoldFile({ root, path }: SkillPathInput): Promise<boolean> {
+    const known = [
+      ...[...this.folders].flatMap(([folder, files]) =>
+        files.map((file) => join(folder, file.folder)),
+      ),
+      ...this.whole.keys(),
+    ];
+    return Promise.resolve(
+      known.some((folder) =>
+        Object.keys(this.filesOf(folder)).some(
+          (name) => join(this.sourceAt(root, folder), name) === path,
+        ),
+      ),
+    );
+  }
+
+  private filesOf(path: string): Record<string, string> {
+    const at = path.lastIndexOf("/");
+    const skill = this.folders
+      .get(path.slice(0, at))
+      ?.find(({ folder }) => folder === path.slice(at + 1));
+    return {
+      ...(skill === undefined ? {} : { "SKILL.md": skill.text }),
+      ...this.whole.get(path),
+    };
+  }
+
+  private sourceAt(root: string, path: string): string {
+    return this.sources.get(path) ?? relative(root, path);
   }
 
   public home(): string {

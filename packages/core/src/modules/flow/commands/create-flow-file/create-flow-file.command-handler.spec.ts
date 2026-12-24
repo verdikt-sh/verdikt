@@ -54,6 +54,7 @@ describe("CreateFlowFileCommand", () => {
     await expect(
       bed.queries.execute(new GetNewFlowQuery({ id: "personal::triage" })),
     ).resolves.toEqual({
+      files: [{ path: "flows/triage.yaml", change: "new" }],
       id: "personal::triage",
       name: "triage",
       path: "~/.verdikt/flows/triage.yaml",

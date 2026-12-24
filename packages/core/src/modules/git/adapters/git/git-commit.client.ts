@@ -13,6 +13,8 @@ import type { GitInternalOptions } from "@repo/core/modules/git/adapters/git/git
 import { GitLeftWorkClient } from "@repo/core/modules/git/adapters/git/git-left-work.client";
 import {
   lines,
+  literalPath,
+  pathsIn,
   succeeded,
   text,
 } from "@repo/core/modules/git/adapters/git/git-output.mapper";
@@ -20,6 +22,7 @@ import type { GitReadInvocation } from "@repo/core/modules/git/adapters/git/git-
 import type {
   GitBetweenInput,
   GitChange,
+  GitChangedFilesInput,
   GitCommitTreeInput,
   GitMerge,
   GitMergeInput,
@@ -52,10 +55,6 @@ const SNAPSHOT_AUTHOR = {
 };
 
 const encoder = new TextEncoder();
-
-function literal(path: string): string {
-  return `:(literal)${path}`;
-}
 
 async function isMade(path: string): Promise<"made" | "missing" | "unknown"> {
   try {
@@ -236,7 +235,7 @@ export class GitCommitClient {
     const ran = await this.runs.run(invocation, {
       timeoutMs: WRITE_TIMEOUT_MS,
       overrides: await this.runs.filters(invocation),
-      input: nulList(written),
+      input: nulList(written.map(literalPath)),
     });
     return succeeded(ran);
   }
@@ -252,10 +251,44 @@ export class GitCommitClient {
     const args = ["restore", `--source=${commit}`, "--worktree", "--"];
     return succeeded(
       await this.runs.run(
-        { git: repo.git, args: [...args, ...paths], cwd: repo.root },
+        {
+          git: repo.git,
+          args: [...args, ...paths.map(literalPath)],
+          cwd: repo.root,
+        },
         {},
       ),
     );
+  }
+
+  public async changedFiles({
+    commit,
+    paths,
+    git,
+    root,
+  }: GitChangedFilesInput): Promise<Set<string> | null> {
+    if (paths.length === 0) {
+      return new Set();
+    }
+    const invocation = {
+      git,
+      args: [
+        "diff",
+        "--name-only",
+        "--no-ext-diff",
+        "--no-renames",
+        "-z",
+        commit,
+        "--",
+        ...paths.map(literalPath),
+      ],
+      cwd: root,
+    };
+    const ran = await this.runs.run(invocation, {
+      maxBytes: LIST_MAX_BYTES,
+      overrides: await this.runs.filters(invocation),
+    });
+    return succeeded(ran) ? new Set(pathsIn(ran)) : null;
   }
 
   public async resetHead({
@@ -315,7 +348,7 @@ export class GitCommitClient {
     }
     const invocation = {
       git: input.git,
-      args: ["add", "--force", "--", ...ignored.map(literal)],
+      args: ["add", "--force", "--", ...ignored.map(literalPath)],
       cwd: input.root,
     };
     return succeeded(

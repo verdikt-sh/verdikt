@@ -11,11 +11,12 @@ import { SkillVersionDomainService } from "@repo/core/modules/skill/domain/servi
 import type {
   ChangedSkills,
   PlacedSkillFile,
+  SkillDifferences,
   SkillFileChange,
-  SkillFolderRead,
 } from "@repo/core/modules/skill/domain/skill/skill-version.types";
 import {
   PROJECT_SKILLS,
+  SKILL_FILE,
   SkillFilesService,
 } from "@repo/core/modules/skill/services/skill-files/skill-files.service";
 
@@ -25,10 +26,29 @@ export interface ChangedSkillsInput {
   commit: string;
 }
 
+interface RepoAt {
+  root: string;
+  commit: string;
+}
+
+interface SkillPlaces {
+  skill: string;
+  folder: string | null;
+  found: boolean;
+  before: PlacedSkillFile[] | null;
+}
+
 interface Compared {
   skill: string;
-  changes: SkillFileChange[];
+  differences: SkillDifferences;
+  ownFolders: ReadonlySet<string>;
   folders: string[];
+}
+
+const NO_DIFFERENCES: SkillDifferences = { added: [], gone: [], edited: [] };
+
+function folderOf({ source, path }: PlacedSkillFile): string {
+  return source.slice(0, -path.length - 1);
 }
 
 @Injectable()
@@ -57,29 +77,27 @@ export class SkillChangeService {
         ),
       ),
     );
+    const at = { root, commit };
     const before = await this.baseFoldersOf(
-      { root, commit },
+      at,
       new Set(called.flatMap((skill) => atBase?.get(skill) ?? [])),
     );
+    const places = called.map((skill): SkillPlaces => {
+      const there = atBase?.get(skill);
+      const here = inWorkingTree?.get(skill);
+      return {
+        skill,
+        folder: here ?? there ?? null,
+        found: here !== undefined,
+        before: there === undefined ? [] : (before?.get(there) ?? null),
+      };
+    });
+    const ignored = await this.ignoredIn(root, places);
     const compared = await Promise.all(
-      called.map(async (skill): Promise<Compared> => {
-        const here = inWorkingTree?.get(skill);
-        const there = atBase?.get(skill);
-        const now =
-          here === undefined
-            ? null
-            : await this.disk.folder({
-                path: join(root, PROJECT_SKILLS, here),
-                linksWithin: root,
-              });
-        return this.comparedOf(skill, {
-          now,
-          before: there === undefined ? [] : (before?.get(there) ?? null),
-        });
-      }),
+      places.map((place) => this.comparedOf({ root, ignored }, place)),
     );
     return {
-      changes: await this.withoutIgnored(root, compared),
+      changes: await this.changesOf(at, compared),
       folders: [
         ...new Set([
           PROJECT_SKILLS,
@@ -90,7 +108,7 @@ export class SkillChangeService {
   }
 
   private async baseFoldersOf(
-    at: { root: string; commit: string },
+    at: RepoAt,
     folders: ReadonlySet<string>,
   ): Promise<ReadonlyMap<string, PlacedSkillFile[]> | null> {
     const read = await this.repos.baseFiles({
@@ -99,67 +117,181 @@ export class SkillChangeService {
       keep: (path) => folders.has(path.slice(0, path.indexOf("/"))),
       maxBytes: 0,
     });
-    return (
-      read &&
-      Map.groupBy(
-        read.map(({ path, source, bytes, executable }) => ({
-          path,
+    if (read === null) {
+      return null;
+    }
+    const byFolder = Map.groupBy(read, ({ path }) =>
+      path.slice(0, path.indexOf("/")),
+    );
+    return new Map(
+      [...byFolder].map(([folder, files]) => [
+        folder,
+        files.map(({ path, source, bytes, executable }) => ({
+          path: path.slice(folder.length + 1),
           source,
+          linked: false,
           bytes,
           executable,
         })),
-        ({ path }) => path.slice(0, path.indexOf("/")),
-      )
+      ]),
     );
   }
 
-  private comparedOf(
-    skill: string,
-    {
-      now,
-      before,
-    }: { now: SkillFolderRead | null; before: PlacedSkillFile[] | null },
-  ): Compared {
-    const here =
-      now?.kind === "files"
-        ? now.files.filter(({ source }) => !source.startsWith("../"))
-        : [];
-    const inFolder = (before ?? []).map((file) => ({
-      ...file,
-      path: file.path.slice(file.path.indexOf("/") + 1),
-    }));
-    const there = this.versions.bounded(inFolder);
+  private async ignoredIn(
+    root: string,
+    places: readonly SkillPlaces[],
+  ): Promise<ReadonlySet<string> | null> {
+    const folders = await Promise.all(
+      places
+        .map(({ folder }) => folder)
+        .filter((folder) => folder !== null)
+        .map((folder) =>
+          this.disk.sourceOf({ root, path: `${PROJECT_SKILLS}/${folder}` }),
+        ),
+    );
+    return this.repos.ignoredPaths({
+      root,
+      paths: folders.filter((folder) => folder !== null),
+    });
+  }
+
+  private async comparedOf(
+    { root, ignored }: { root: string; ignored: ReadonlySet<string> | null },
+    { skill, folder, found, before }: SkillPlaces,
+  ): Promise<Compared> {
+    const known = (before ?? []).map(({ source }) => source);
+    const none = {
+      skill,
+      differences: NO_DIFFERENCES,
+      ownFolders: new Set<string>(),
+      folders: known.map((source) => dirname(source)),
+    };
+    if (folder === null) {
+      return none;
+    }
+    const now = await this.disk.folder({
+      path: join(root, PROJECT_SKILLS, folder),
+      linksWithin: root,
+      leavesOut: (source, kind) => {
+        const path = kind === "folder" ? `${source}/` : source;
+        return (
+          !known.some((held) => held === source || held.startsWith(path)) &&
+          (ignored === null || ignored.has(path))
+        );
+      },
+    });
+    if (now.kind !== "files" && found) {
+      return none;
+    }
+    const files = (now.kind === "files" ? now.files : []).filter(
+      ({ source }) => !source.startsWith("../"),
+    );
+    const folders = [
+      ...none.folders,
+      ...files.map(({ source }) => dirname(source)),
+    ];
+    const there = before === null ? null : this.versions.bounded(before);
+    if (there?.kind !== "files") {
+      return { ...none, folders };
+    }
+    const differences = this.versions.differencesBetween(there.files, files);
+    const stillThere = await Promise.all(
+      differences.gone.map((path) => this.disk.mayHoldFile({ root, path })),
+    );
     return {
       skill,
-      changes:
-        now?.kind === "files" && before !== null && there.kind === "files"
-          ? this.versions.changesBetween(there.files, here)
-          : [],
-      folders: [...here, ...inFolder].map(({ source }) => dirname(source)),
+      differences: {
+        ...differences,
+        gone: differences.gone.filter((_, at) => stillThere[at] !== true),
+      },
+      ownFolders: new Set([
+        `${PROJECT_SKILLS}/${folder}`,
+        ...there.files
+          .filter(({ path }) => path === SKILL_FILE)
+          .map((file) => folderOf(file)),
+      ]),
+      folders,
     };
   }
 
-  private async withoutIgnored(
-    root: string,
+  private async changesOf(
+    at: RepoAt,
     compared: readonly Compared[],
   ): Promise<ReadonlyMap<string, SkillFileChange[]>> {
-    const added = compared.flatMap(({ changes }) =>
-      changes.filter(({ change }) => change === "new").map(({ path }) => path),
+    const added = await this.addedIn(
+      at,
+      compared.flatMap(({ differences }) =>
+        differences.added.map(({ source }) => source),
+      ),
     );
-    const ignored =
-      added.length === 0
-        ? null
-        : await this.repos.ignoredFiles({ root, paths: added });
+    const edited = await this.repos.changedFiles({
+      ...at,
+      paths: [
+        ...compared.flatMap(({ differences }) => differences.edited),
+        ...[...added]
+          .filter(([, change]) => change === "changed")
+          .map(([path]) => path),
+      ],
+    });
     return new Map(
       compared
-        .map(({ skill, changes }): [string, SkillFileChange[]] => [
-          skill,
-          changes.filter(
-            ({ path, change }) =>
-              change !== "new" || ignored?.has(path) !== true,
-          ),
-        ])
+        .map(
+          ({ skill, differences, ownFolders }): [string, SkillFileChange[]] => [
+            skill,
+            [
+              ...differences.added.flatMap((file): SkillFileChange[] => {
+                const change = added.get(file.source);
+                return change === undefined
+                  ? []
+                  : [
+                      {
+                        path: file.source,
+                        change,
+                        discarded:
+                          !file.linked && ownFolders.has(folderOf(file)),
+                      },
+                    ];
+              }),
+              ...differences.gone.map((path): SkillFileChange => ({
+                path,
+                change: "deleted",
+                discarded: true,
+              })),
+              ...differences.edited.map((path): SkillFileChange => ({
+                path,
+                change: "changed",
+                discarded: true,
+              })),
+            ]
+              .filter(
+                ({ path, change }) =>
+                  change !== "changed" || edited?.has(path) !== false,
+              )
+              .toSorted((a, b) => a.path.localeCompare(b.path, "en")),
+          ],
+        )
         .filter(([, changes]) => changes.length > 0),
+    );
+  }
+
+  private async addedIn(
+    at: RepoAt,
+    paths: readonly string[],
+  ): Promise<ReadonlyMap<string, "new" | "changed">> {
+    const held =
+      paths.length === 0
+        ? null
+        : await this.repos.heldFiles({ root: at.root, paths });
+    const read = await Promise.all(
+      [...(held ?? [])].map(async (path) => ({
+        path,
+        blob: await this.repos.baseFile({ ...at, path, maxBytes: 0 }),
+      })),
+    );
+    return new Map(
+      read
+        .filter(({ blob }) => blob?.mode !== "unread")
+        .map(({ path, blob }) => [path, blob === null ? "new" : "changed"]),
     );
   }
 }

@@ -55,6 +55,7 @@ import type {
   FlowDefaults,
   FlowDetailRead,
   FlowGroups,
+  DiscardFlowFilesInput,
   FlowIdInput,
   GetFlowInput,
   FlowList,
@@ -197,13 +198,14 @@ export function toNewFlowRead(flow: NewFlowResponseDto | null): NewFlowRead {
     request: flow.request,
     taskId: flow.taskId,
     sessionId: flow.sessionId,
+    files: flow.files.map(({ path, change }) => ({ path, change })),
   };
 }
 
 export function toDiscardNewFlowCommand(
-  input: FlowIdInput,
+  input: DiscardFlowFilesInput,
 ): DiscardNewFlowCommand {
-  return new DiscardNewFlowCommand({ id: input.id });
+  return new DiscardNewFlowCommand({ id: input.id, files: input.files });
 }
 
 export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
@@ -288,6 +290,7 @@ function toLocalChanges(changes: LocalChangesResponseDto): LocalChanges {
     files: changes.files.map((file) => ({
       path: file.path,
       change: file.change,
+      discarded: file.discarded,
       diff: file.diff === null ? null : toScriptDiff(file.diff),
     })),
     stepCount: changes.stepCount,
@@ -299,8 +302,10 @@ function toLocalChanges(changes: LocalChangesResponseDto): LocalChanges {
   };
 }
 
-export function toDiscardLocalCommand(input: FlowIdInput): DiscardLocalCommand {
-  return new DiscardLocalCommand({ id: input.id });
+export function toDiscardLocalCommand(
+  input: DiscardFlowFilesInput,
+): DiscardLocalCommand {
+  return new DiscardLocalCommand({ id: input.id, files: input.files });
 }
 
 export function toLocalDiscarded(

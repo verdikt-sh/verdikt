@@ -105,6 +105,11 @@ export class FakeFlowDiskAdapter implements FlowDiskPort {
     );
   }
 
+  public canReplace(input: ScriptAtInput): Promise<boolean> {
+    const entry = this.entryAt(input);
+    return Promise.resolve(entry === null || typeof entry === "string");
+  }
+
   public removeFile(input: ScriptAtInput): Promise<boolean> {
     const at = join(input.place, input.path);
     if (this.scripts.delete(at)) {

@@ -380,8 +380,13 @@ const LOCAL_SHIP: FlowDetail = {
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5" },
   localChanges: {
     files: [
-      { path: ".verdikt/flows/ship.yaml", change: "changed", diff: null },
-      { path: "scripts/judge.sh", change: "new", diff: null },
+      {
+        path: ".verdikt/flows/ship.yaml",
+        change: "changed",
+        discarded: true,
+        diff: null,
+      },
+      { path: "scripts/judge.sh", change: "new", discarded: true, diff: null },
     ],
     stepCount: 2,
     problem: null,

@@ -4,7 +4,10 @@ import {
   FLOW_DISK_PORT,
   type FlowDiskPort,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
-import type { LocalFileChange } from "@repo/core/modules/flow/domain/flow/local-flow.types";
+import type {
+  ListedLocalFile,
+  LocalFileChange,
+} from "@repo/core/modules/flow/domain/flow/local-flow.types";
 import type { LocalFileResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import type { RepoBase } from "@repo/core/modules/repo/repo.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
@@ -18,11 +21,16 @@ export interface LocalFilesAt {
 
 export interface LocalFilesToDiscard extends Omit<LocalFilesAt, "base"> {
   base: RepoBase | null;
+  listed: readonly ListedLocalFile[];
 }
 
 export interface LocalFilesDiscarded {
   restored: number;
   deleted: number;
+}
+
+export function discardKeyOf({ path, change }: ListedLocalFile): string {
+  return `${change === "new" ? "remove" : "restore"}:${path}`;
 }
 
 const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true });
@@ -63,15 +71,15 @@ export class FlowLocalChangesService {
     root,
     base,
     files,
+    listed,
   }: LocalFilesToDiscard): Promise<LocalFilesDiscarded | null> {
-    const restore = files
+    const asked = new Set(listed.map(discardKeyOf));
+    const touched = files.filter(
+      (file) => file.discarded && asked.has(discardKeyOf(file)),
+    );
+    const restore = touched
       .filter((file) => file.change !== "new")
       .map((file) => file.path);
-    const removed = await Promise.all(
-      files
-        .filter((file) => file.change === "new")
-        .map((file) => this.disk.removeFile({ place: root, path: file.path })),
-    );
     const restored =
       restore.length === 0 ||
       (base !== null &&
@@ -80,7 +88,15 @@ export class FlowLocalChangesService {
           commit: base.commit,
           paths: restore,
         })));
-    if (!restored || removed.includes(false)) {
+    if (!restored) {
+      return null;
+    }
+    const removed = await Promise.all(
+      touched
+        .filter((file) => file.change === "new")
+        .map((file) => this.disk.removeFile({ place: root, path: file.path })),
+    );
+    if (removed.includes(false)) {
       return null;
     }
     return { restored: restore.length, deleted: removed.length };

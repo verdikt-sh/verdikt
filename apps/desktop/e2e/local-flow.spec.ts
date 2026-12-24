@@ -1,4 +1,10 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import { expect, type Locator, type Page, test } from "@playwright/test";
@@ -215,4 +221,85 @@ test("a flow whose skill alone was edited says so, and runs the version picked, 
     },
     { env: fakeClaude() },
   );
+});
+
+const SIZES = [
+  { width: 1280, height: 800 },
+  { width: 800, height: 600 },
+];
+
+async function isWhole(item: Locator): Promise<boolean> {
+  return item.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    const seen = document.elementFromPoint(
+      box.left + box.width / 2,
+      box.top + box.height / 2,
+    );
+    const holder = node.parentElement?.getBoundingClientRect();
+    return (
+      node.contains(seen) &&
+      holder !== undefined &&
+      box.left >= holder.left &&
+      box.right <= holder.right
+    );
+  });
+}
+
+test("every changed file of a flow is reached by mouse and by keyboard, and Discard touches the files its dialog lists", async () => {
+  const platform = repoWithAnEditedSkill();
+  scratch.push(platform);
+  const names = Array.from(
+    { length: 12 },
+    (_, at) => `.claude/skills/review/references/notes-${String(at + 10)}.md`,
+  );
+  for (const name of names) put(platform.root, name, "Notes.\n");
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+    await page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: "Flows" })
+      .click();
+    await page.getByRole("link", { name: "/reviewed" }).click();
+    const card = page.getByRole("region", { name: "Local changes" });
+    const files = card.getByRole("group", { name: "Files" });
+    const tabs = files.getByRole("button");
+    await expect(tabs).toHaveCount(names.length + 1);
+
+    for (const size of SIZES) {
+      await app.evaluate(({ BrowserWindow }, { width, height }) => {
+        BrowserWindow.getAllWindows()[0]?.setContentSize(width, height);
+      }, size);
+      await files.hover();
+      await page.mouse.wheel(0, 2000);
+      await expect.poll(() => isWhole(tabs.last())).toBe(true);
+      await tabs.first().focus();
+      for (let at = 0; at < names.length; at += 1) {
+        await page.keyboard.press("Tab");
+        await expect(tabs.nth(at + 1)).toBeFocused();
+        await expect.poll(() => isWhole(tabs.nth(at + 1))).toBe(true);
+      }
+    }
+
+    await card.getByRole("button", { name: "Discard local changes" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("listitem")).toHaveCount(names.length + 1);
+    await scanBothThemes(page);
+    const late = ".claude/skills/review/late.md";
+    put(platform.root, late, "Late.\n");
+    await dialog.getByRole("button", { name: /^Discard/u }).click();
+
+    await expect(tabs).toHaveCount(1);
+    await expect(tabs).toContainText("late.md");
+    expect(readFileSync(join(platform.root, REVIEW_FILE), "utf8")).toBe(
+      reviewSkill("Review once."),
+    );
+    expect(
+      names.filter((name) => existsSync(join(platform.root, name))),
+    ).toEqual([]);
+
+    rmSync(join(platform.root, ".claude/skills/review"), { recursive: true });
+    await expect(tabs).toContainText("SKILL.mddeleted");
+  });
 });

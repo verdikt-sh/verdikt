@@ -223,6 +223,7 @@ export class SkillVersionService {
           read.map(({ path, source, bytes, executable }) => ({
             path: path.slice(inside.length),
             source,
+            linked: false,
             bytes,
             executable,
           })),

@@ -148,7 +148,7 @@ export interface BaseSources {
   namespace: string | null;
   base: FlowFolderAt;
   workingTree: FlowFolderAt;
-  changedScripts: ReadonlyMap<string, LocalFileChange["change"]>;
+  changedScripts: ReadonlyMap<string, LocalFileChange>;
   changedSkills: ReadonlyMap<string, readonly LocalFileChange[]>;
 }
 
@@ -279,13 +279,25 @@ export class FlowResolutionDomainService {
       scripts: base.scripts,
       servers: base.servers,
     });
-    const local = this.inFolder({
-      ...place,
-      files: workingTree.files.filter((file) => drafts.has(file.name)),
-      skills: [...base.skills, ...workingTree.skills],
-      scripts: workingTree.scripts,
-      servers: workingTree.servers,
-    }).map((flow) => ({ ...flow, draft: true }));
+    const offered = [...base.skills, ...workingTree.skills];
+    const here = new Set(workingTree.skills);
+    const local = [true, false]
+      .flatMap((copy) =>
+        this.inFolder({
+          ...place,
+          files: workingTree.files.filter(
+            (file) => drafts.has(file.name) && shared.has(file.name) === copy,
+          ),
+          skills: copy
+            ? offered.filter(
+                (skill) => here.has(skill) || !changedSkills.has(skill),
+              )
+            : offered,
+          scripts: workingTree.scripts,
+          servers: workingTree.servers,
+        }),
+      )
+      .map((flow) => ({ ...flow, draft: true }));
     const onlyLocal = local.filter(
       (flow) => !shared.has(this.copies.fileNameOf(flow)),
     );

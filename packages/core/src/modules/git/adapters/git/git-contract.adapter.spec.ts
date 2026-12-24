@@ -55,6 +55,7 @@ interface World {
   place: (name: string) => string;
   worktree: (root: string, path: string) => Promise<Worktree | null>;
   commitOf: (root: string) => string;
+  write: (root: string, files: Record<string, string>) => Promise<void>;
   ignore: (root: string, paths: readonly string[]) => Promise<void>;
   commitBase: (root: string, tree: FakeTree) => Promise<string>;
   cloned: () => Promise<{ root: string; push: (tree: FakeTree) => string }>;
@@ -293,6 +294,7 @@ async function onDisk(): Promise<World> {
       };
     },
     commitOf: (root) => git(root, "rev-parse", "HEAD").trim(),
+    write: writeTree,
     ignore: (root, paths) =>
       writeFile(join(root, ".gitignore"), `${paths.join("\n")}\n`),
     commitBase: async (root, tree) => {
@@ -391,6 +393,7 @@ function inMemory(): Promise<World> {
       );
     },
     commitOf: (root) => port.headOf(root) ?? "",
+    write: () => Promise.resolve(),
     ignore: (root, paths) => {
       port.ignore(root, paths);
       return Promise.resolve();
@@ -683,24 +686,31 @@ describe.each([
     ]);
   });
 
-  it("tells the files git ignores from the others, and null in a plain folder", async () => {
+  it("tells the files git ignores from the ones it holds, and null in a plain folder", async () => {
     const root = await repository();
     const plain = await world.plainFolder();
+    await world.write(root, {
+      "build/run.log": "noise",
+      "build/run[1].sh": "echo",
+    });
     await world.ignore(root, ["build/run.log"]);
-    const paths = ["build/run.log", "build/run.sh"];
+    const read = {
+      git: world.git,
+      root,
+      paths: ["build/run.log", "build/run[1].sh"],
+    };
 
+    await expect(world.port.ignoredPaths(read)).resolves.toEqual(
+      new Set(["build/run.log"]),
+    );
+    await expect(world.port.heldFiles(read)).resolves.toEqual(
+      new Set(["build/run[1].sh"]),
+    );
     await expect(
-      world.port.ignoredFiles({ git: world.git, root, paths }),
-    ).resolves.toEqual(new Set(["build/run.log"]));
+      world.port.heldFiles({ ...read, root: plain }),
+    ).resolves.toBeNull();
     await expect(
-      world.port.ignoredFiles({
-        git: world.git,
-        root,
-        paths: ["build/run.sh"],
-      }),
-    ).resolves.toEqual(new Set());
-    await expect(
-      world.port.ignoredFiles({ git: world.git, root: plain, paths }),
+      world.port.ignoredPaths({ ...read, root: plain }),
     ).resolves.toBeNull();
   });
 
@@ -738,7 +748,7 @@ describe.each([
         commit: "f".repeat(40),
         path: ".agents/skills/review/run.sh",
       }),
-    ).resolves.toBeNull();
+    ).resolves.toEqual({ mode: "unread", bytes: null });
   });
 
   it("fetches origin, which moves the base ref to what was pushed there", async () => {

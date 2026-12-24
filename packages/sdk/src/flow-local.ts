@@ -54,9 +54,18 @@ export const localCopySchema = z.strictObject({
   branch: z.string().nullable(),
 });
 
-export const localFileSchema = z.strictObject({
+const listedLocalFileSchema = z.strictObject({
   path: z.string(),
   change: z.enum(["changed", "new", "deleted"]),
+});
+
+export const discardFlowFilesInputSchema = z.strictObject({
+  id: z.string().min(1),
+  files: z.array(listedLocalFileSchema),
+});
+
+export const localFileSchema = listedLocalFileSchema.extend({
+  discarded: z.boolean(),
   diff: scriptDiffSchema.nullable(),
 });
 
@@ -99,6 +108,7 @@ export const newFlowSchema = z.strictObject({
   request: z.string().nullable(),
   taskId: z.string().nullable(),
   sessionId: z.string().nullable(),
+  files: z.array(listedLocalFileSchema),
 });
 
 export const newFlowReadSchema = newFlowSchema.nullable();
@@ -208,6 +218,8 @@ export type FlowFileCreated = z.infer<typeof flowFileCreatedSchema>;
 export type FlowOpened = z.infer<typeof flowOpenedSchema>;
 export type FlowProblemDetail = z.infer<typeof flowProblemDetailSchema>;
 export type FlowSource = z.infer<typeof flowSourceSchema>;
+export type DiscardFlowFilesInput = z.infer<typeof discardFlowFilesInputSchema>;
+export type ListedLocalFile = z.infer<typeof listedLocalFileSchema>;
 export type LaunchFrom = z.infer<typeof launchFromSchema>;
 export type LocalChanges = z.infer<typeof localChangesSchema>;
 export type LocalCopy = z.infer<typeof localCopySchema>;

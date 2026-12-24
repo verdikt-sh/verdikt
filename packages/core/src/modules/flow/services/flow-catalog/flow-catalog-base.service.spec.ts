@@ -51,11 +51,25 @@ describe("the project flows of a repo read at its base ref", () => {
       commit: BASE_COMMIT,
       tree: MERGED,
     });
+    bed.skillDisk.putFolder(`${PROJECT_SKILLS}/review`, {
+      "SKILL.md": "---\ndescription: Reviews\n---\n",
+    });
+    bed.skillDisk.linkFolder(
+      `${PROJECT_SKILLS}/review`,
+      ".agents/skills/review",
+    );
   });
 
   afterEach(async () => {
     await bed.module.close();
   });
+
+  async function localFiles(id: string) {
+    const flow = await bed.queries.execute(
+      new GetFlowQuery({ id, from: "base" }),
+    );
+    return flow?.localChanges?.files ?? [];
+  }
 
   async function offered() {
     const { flows } = await bed.queries.execute(
@@ -298,7 +312,9 @@ describe("the project flows of a repo read at its base ref", () => {
       },
     ]);
     await expect(
-      bed.commands.execute(new DiscardLocalCommand({ id })),
+      bed.commands.execute(
+        new DiscardLocalCommand({ id, files: await localFiles(id) }),
+      ),
     ).resolves.toEqual({ restored: 1, deleted: 0 });
     expect(bed.git.restored).toEqual([
       { root: FLOW_BED_ROOT, commit: BASE_COMMIT, paths: ["scripts/build.sh"] },
@@ -346,7 +362,9 @@ describe("the project flows of a repo read at its base ref", () => {
       ".agents/skills/review/lib/run.sh": "echo",
     });
     await expect(
-      bed.commands.execute(new DiscardLocalCommand({ id })),
+      bed.commands.execute(
+        new DiscardLocalCommand({ id, files: await localFiles(id) }),
+      ),
     ).resolves.toEqual({ restored: 1, deleted: 1 });
     expect(bed.git.restored).toEqual([
       {
@@ -357,12 +375,21 @@ describe("the project flows of a repo read at its base ref", () => {
     ]);
   });
 
-  it("makes no local copy for a skill the working tree lacks, which a launch from it reads at the base ref", async () => {
+  it("says a skill the working tree lacks is deleted there, as it does a script, and refuses to run from there", async () => {
     bed.flowDisk.put(PROJECT_FLOWS, [{ name: "ship", text: SHIP }]);
+    bed.skillDisk.putFolder(`${PROJECT_SKILLS}/review`, {});
+    const id = `project:${FLOW_BED_ROOT}:ship`;
 
-    await expect(offered()).resolves.toEqual([
-      { name: "ship", launchable: true, local: null },
+    await expect(offered()).resolves.toMatchObject([
+      { name: "ship", launchable: true, local: { files: 1, only: false } },
     ]);
+    const flow = await bed.queries.execute(
+      new GetFlowQuery({ id, from: "base" }),
+    );
+    expect(flow?.localChanges).toMatchObject({
+      files: [{ path: ".agents/skills/review/SKILL.md", change: "deleted" }],
+      problem: expect.stringContaining("review"),
+    });
   });
 
   it("watches the skills a project flow runs, so an edit of one alone shows as a local change", async () => {
@@ -402,7 +429,9 @@ describe("the project flows of a repo read at its base ref", () => {
     const id = `project:${FLOW_BED_ROOT}:tidy`;
 
     await expect(
-      bed.commands.execute(new DiscardLocalCommand({ id })),
+      bed.commands.execute(
+        new DiscardLocalCommand({ id, files: await localFiles(id) }),
+      ),
     ).rejects.toThrow(FlowLocalNotDiscardedException);
     expect((await offered()).map(({ name }) => name)).toEqual(["ship", "tidy"]);
   });
@@ -410,7 +439,10 @@ describe("the project flows of a repo read at its base ref", () => {
   it("refuses to discard a flow with no local copy", async () => {
     await expect(
       bed.commands.execute(
-        new DiscardLocalCommand({ id: `project:${FLOW_BED_ROOT}:ship` }),
+        new DiscardLocalCommand({
+          id: `project:${FLOW_BED_ROOT}:ship`,
+          files: [],
+        }),
       ),
     ).rejects.toThrow(FlowNotFoundException);
   });

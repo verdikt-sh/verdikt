@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 
 import { Injectable } from "@nestjs/common";
+import { sameContent } from "@repo/core/libs/fs/same-content";
 import type {
   PlacedSkillFile,
-  SkillFileChange,
+  SkillDifferences,
   SkillFolderFile,
   SkillFolderRead,
 } from "@repo/core/modules/skill/domain/skill/skill-version.types";
@@ -35,28 +36,26 @@ export class SkillVersionDomainService {
     return hash.digest("hex");
   }
 
-  public changesBetween(
+  public differencesBetween(
     base: readonly PlacedSkillFile[],
     workingTree: readonly PlacedSkillFile[],
-  ): SkillFileChange[] {
-    const before = new Map(base.map((file) => [file.path, file]));
-    const after = new Map(workingTree.map((file) => [file.path, file]));
-    return [...new Set([...before.keys(), ...after.keys()])]
-      .toSorted((a, b) => a.localeCompare(b, "en"))
-      .flatMap((path): SkillFileChange[] => {
-        const was = before.get(path);
-        const is = after.get(path);
-        if (was === undefined) {
-          return is === undefined ? [] : [{ path: is.source, change: "new" }];
-        }
-        if (is === undefined) {
-          return [{ path: was.source, change: "deleted" }];
-        }
-        return is.executable === was.executable &&
-          Buffer.compare(is.bytes, was.bytes) === 0
-          ? []
-          : [{ path: is.source, change: "changed" }];
-      });
+  ): SkillDifferences {
+    const before = new Map(base.map((file) => [file.source, file]));
+    const after = new Map(workingTree.map((file) => [file.source, file]));
+    return {
+      added: [...after.values()].filter(({ source }) => !before.has(source)),
+      gone: [...before.keys()].filter((source) => !after.has(source)),
+      edited: [...before.values()]
+        .filter((was) => {
+          const is = after.get(was.source);
+          return (
+            is !== undefined &&
+            (is.executable !== was.executable ||
+              !sameContent(was.bytes, is.bytes))
+          );
+        })
+        .map(({ source }) => source),
+    };
   }
 
   public bounded(files: readonly PlacedSkillFile[]): SkillFolderRead {

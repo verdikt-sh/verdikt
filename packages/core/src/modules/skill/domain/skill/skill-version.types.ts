@@ -8,11 +8,19 @@ export interface SkillFolderFile {
 
 export interface PlacedSkillFile extends SkillFolderFile {
   source: string;
+  linked: boolean;
 }
 
 export interface SkillFileChange {
   path: string;
   change: "changed" | "new" | "deleted";
+  discarded: boolean;
+}
+
+export interface SkillDifferences {
+  added: PlacedSkillFile[];
+  gone: string[];
+  edited: string[];
 }
 
 export interface ChangedSkills {

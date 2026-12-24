@@ -109,6 +109,27 @@ export async function scriptPresenceAt(
   }
 }
 
+export async function isReplaceableFileAt({
+  root,
+  path,
+}: RootedScriptPath): Promise<boolean> {
+  const segments = segmentsBelow(path);
+  if (segments === null) {
+    return false;
+  }
+  for (const at of segments.keys()) {
+    try {
+      const info = await lstat(join(root, ...segments.slice(0, at + 1)));
+      if (info.isDirectory() === (at === segments.length - 1)) {
+        return false;
+      }
+    } catch (error) {
+      return failedKind(error) === "missing";
+    }
+  }
+  return true;
+}
+
 interface OpenedScript {
   handle: FileHandle;
   root: string;

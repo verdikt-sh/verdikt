@@ -26,17 +26,19 @@ Keep one file per name: when both `<name>.yaml` and `<name>.yml` exist, the flow
 
 **New flow**, on the Flows page, starts a flow from nothing. Give it a name, choose where it is saved (a repository's `.verdikt/flows/`, or your `~/.verdikt/flows/`, offered in all of them), choose the repository when you have several, start it empty or from a copy of a flow, and say what it should do: **Ask Claude** opens a task in your checkout of the repository, on the branch it is on, where Claude writes the file and its scripts, in the place you chose. Nothing is pushed. The New-flow screen draws the graph as the file fills, then shows Verdikt's check of the file: passed, or failed at its line. **Or write it yourself**: **Open an empty file** creates the empty file and opens it in your editor.
 
-**Discard** deletes what was written and keeps the task.
+**Discard** lists the files it deletes, the flow and the scripts only it runs, and keeps the task.
 
 ### Your local copy of a flow
 
 Verdikt reads the flows and skills of a repository on the main branch of its remote, as of the last `git fetch`: the branch `origin/HEAD` names, or else `origin/main`, then `origin/master`. It also reads the flows of your checkout, and marks in the list what differs:
 
 - **New**: the flow is only on this computer. A flow the main branch dropped since your checkout left it gets no mark;
-- **local changes**: the flow, or a script or a skill it runs, differs from the main branch; **Run from** picks the version to launch, in a new task, in a session added to a task or in a run again;
+- **local changes**: the flow, or a script or a skill it runs, was changed or deleted on this computer; **Run from** picks the version to launch, in a new task, in a session added to a task or in a run again;
 - **Deleted locally**: you deleted the flow, and it still runs from the main branch until you push. A checkout that is only behind the main branch does not get this mark.
 
 A local flow launches without a commit: Verdikt puts the scripts it runs into the task's worktree, and keeps the skills it calls for the run. The header of a step names the version of the skill it runs by the first characters of its digest.
+
+**Discard local changes**, on the page of a flow, lists each file it puts back to the main branch or deletes, and touches no other. It keeps the files marked **kept**: those of a skill the flow only may run, those git ignores, those reached through a link, and those only the main branch changed.
 
 ## Example
 

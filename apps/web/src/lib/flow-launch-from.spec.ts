@@ -69,8 +69,18 @@ it("names the version on the button and the files a local launch takes", () => {
     local: CHANGED,
     localChanges: {
       files: [
-        { path: ".verdikt/flows/ship.yaml", change: "changed", diff: null },
-        { path: "scripts/judge.sh", change: "new", diff: null },
+        {
+          path: ".verdikt/flows/ship.yaml",
+          change: "changed",
+          discarded: true,
+          diff: null,
+        },
+        {
+          path: "scripts/judge.sh",
+          change: "new",
+          discarded: true,
+          diff: null,
+        },
       ],
       stepCount: 9,
       problem: null,

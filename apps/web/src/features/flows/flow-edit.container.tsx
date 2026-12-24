@@ -167,7 +167,7 @@ function EditView({ flow }: { flow: FlowDetail }) {
   const { changes } = useFlowChanges(flow.id);
   const local = hasLocalCopy(flow)
     ? "local changes, not pushed"
-    : `same as ${baseRefLabel(flow)}`;
+    : "no local changes";
   return (
     <div className="mx-auto flex w-full max-w-240 flex-col gap-5 px-6 pt-10 pb-16">
       <div className="flex flex-col gap-1">

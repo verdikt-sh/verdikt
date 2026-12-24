@@ -8,10 +8,10 @@ import { useFlow, useNewFlow } from "~/api/flow.queries";
 import { useTaskList } from "~/api/task.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { PageHeader } from "~/components/app-shell/page";
-import { ConfirmDialog } from "~/components/confirm-dialog";
 import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
-import { Button, buttonVariants } from "~/components/ui/button";
+import { buttonVariants } from "~/components/ui/button";
+import { DiscardFilesButton } from "~/features/flows/components/discard-files-dialog";
 import { FlowProblem } from "~/features/flows/components/flow-problem";
 import { FlowsBreadcrumb } from "~/features/flows/components/flows-breadcrumb";
 import { NewFlowGraph } from "~/features/flows/components/new-flow-graph";
@@ -58,42 +58,25 @@ function OpenSession({ newFlow }: { newFlow: NewFlow }) {
   );
 }
 
-function DiscardButton({ flowId, token }: { flowId: string; token: string }) {
+function DiscardButton({ flowId, newFlow }: Writing) {
   const navigate = useNavigate();
   const discard = useDiscardNewFlow();
-  const [opener, setOpener] = useState<HTMLElement | null>(null);
   return (
-    <>
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={discard.isPending}
-        onClick={(event) => {
-          setOpener(event.currentTarget);
-        }}
-      >
-        Discard
-      </Button>
-      {opener !== null && (
-        <ConfirmDialog
-          title={`Discard ${token}?`}
-          description="Its file and the scripts only it runs are deleted. The task that wrote it stays. This can't be undone."
-          confirmLabel="Discard"
-          focus={{ opener, moveOn: () => undefined }}
-          onClose={() => {
-            setOpener(null);
-          }}
-          onConfirm={() => {
-            discard.mutateAsync({ id: flowId }).then(
-              () => navigate({ to: "/flows" }),
-              (error: unknown) => {
-                notifyFailure(error, "FLOW.LOCAL_NOT_DISCARDED");
-              },
-            );
-          }}
-        />
-      )}
-    </>
+    <DiscardFilesButton
+      label="Discard"
+      title={`Discard /${newFlow.name}?`}
+      description="Its file and the scripts only it runs. The task that wrote it stays. This can't be undone."
+      files={newFlow.files}
+      pending={discard.isPending}
+      onDiscard={(files) => {
+        discard.mutateAsync({ id: flowId, files }).then(
+          () => navigate({ to: "/flows" }),
+          (error: unknown) => {
+            notifyFailure(error, "FLOW.LOCAL_NOT_DISCARDED");
+          },
+        );
+      }}
+    />
   );
 }
 
@@ -164,7 +147,7 @@ function StatusBar({
       <div className="flex shrink-0 items-center gap-2">
         <OpenSession newFlow={newFlow} />
         <OpenFlowInEditor flowId={flowId} />
-        <DiscardButton flowId={flowId} token={`/${newFlow.name}`} />
+        <DiscardButton flowId={flowId} newFlow={newFlow} />
       </div>
     </div>
   );

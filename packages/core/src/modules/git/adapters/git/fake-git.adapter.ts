@@ -35,6 +35,7 @@ import type {
   GitCommitTreeInput,
   GitBranchPlace,
   GitChange,
+  GitChangedFilesInput,
   GitFailure,
   GitLockInput,
   GitMerge,
@@ -50,7 +51,7 @@ import type {
   GitSetRefInput,
   GitSnapshotInput,
   GitTreeBlob,
-  GitIgnoredInput,
+  GitPathsInput,
   GitTreeFile,
   GitTreeFileInput,
   GitRestoreInput,
@@ -318,15 +319,13 @@ export class FakeGitAdapter implements GitPort {
     return Promise.resolve(this.repositories.get(root)?.current ?? null);
   }
 
-  public restoreFiles({
-    root,
-    commit,
-    paths,
-  }: GitRestoreInput): Promise<boolean> {
-    if (!this.repositories.has(root)) {
+  public restoreFiles(input: GitRestoreInput): Promise<boolean> {
+    if (!this.repositories.has(input.root)) {
       return Promise.resolve(false);
     }
-    this.restored.push({ root, commit, paths });
+    const { git: _git, ...restored } = input;
+    this.restored.push(restored);
+    this.commits.restore(input.root, input);
     return Promise.resolve(true);
   }
 
@@ -355,16 +354,19 @@ export class FakeGitAdapter implements GitPort {
     this.ignored.set(root, new Set(paths));
   }
 
-  public ignoredFiles({
-    root,
-    paths,
-  }: GitIgnoredInput): Promise<Set<string> | null> {
-    const ignored = this.ignored.get(root);
+  public ignoredPaths({ root }: GitPathsInput): Promise<Set<string> | null> {
     return Promise.resolve(
-      this.repositories.has(root)
-        ? new Set(paths.filter((path) => ignored?.has(path) === true))
-        : null,
+      this.repositories.has(root) ? new Set(this.ignored.get(root)) : null,
     );
+  }
+
+  public async heldFiles(input: GitPathsInput): Promise<Set<string> | null> {
+    const ignored = await this.ignoredPaths(input);
+    return ignored && new Set(input.paths.filter((path) => !ignored.has(path)));
+  }
+
+  public changedFiles(input: GitChangedFilesInput): Promise<Set<string>> {
+    return Promise.resolve(new Set(input.paths));
   }
 
   public treeFile(input: GitTreeFileInput): Promise<GitTreeBlob | null> {

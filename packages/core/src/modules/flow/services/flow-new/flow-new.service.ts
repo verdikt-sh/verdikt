@@ -15,6 +15,7 @@ import {
   FlowNotFoundException,
 } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type { NewFlowLevel } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { ListedLocalFile } from "@repo/core/modules/flow/domain/flow/local-flow.types";
 import { NewFlowNameVO } from "@repo/core/modules/flow/domain/new-flow-name/new-flow-name.vo";
 import { NewFlowAggregate } from "@repo/core/modules/flow/domain/new-flow/new-flow.aggregate";
 import {
@@ -56,6 +57,12 @@ export interface NewFlowView {
   request: string | null;
   taskId: string | null;
   sessionId: string | null;
+  files: ListedLocalFile[];
+}
+
+export interface NewFlowDiscard {
+  id: string;
+  files: readonly ListedLocalFile[];
 }
 
 @Injectable()
@@ -147,6 +154,9 @@ export class FlowNewService {
     return record === null
       ? null
       : {
+          files: ((await this.places.filesOf(id))?.files ?? []).map(
+            ({ path, change }) => ({ path, change }),
+          ),
           id: record.flowId,
           name: record.name,
           path: record.path,
@@ -169,7 +179,10 @@ export class FlowNewService {
     }
   }
 
-  public async discard(id: string): Promise<LocalFilesDiscarded> {
+  public async discard({
+    id,
+    files: listed,
+  }: NewFlowDiscard): Promise<LocalFilesDiscarded> {
     const record = await this.records.getById(id);
     if (record === null) {
       throw new FlowNotFoundException("no new flow has this id", {
@@ -177,10 +190,13 @@ export class FlowNewService {
       });
     }
     const files = await this.places.filesOf(id);
+    const [own] = files?.files ?? [];
     const discarded =
-      files === null
+      files === null || own === undefined
         ? { restored: 0, deleted: 0 }
-        : await this.changes.discard(files);
+        : listed.some(({ path }) => path === own.path)
+          ? await this.changes.discard({ ...files, listed })
+          : null;
     if (discarded === null) {
       throw new FlowLocalNotDiscardedException(
         "some files of a new flow could not be removed",

@@ -51,6 +51,15 @@ export class GitBaseClient {
     );
   }
 
+  public async head({ git, root }: GitRepositoryInput): Promise<string | null> {
+    const ran = await this.reads.read({
+      git,
+      args: ["rev-parse", "--verify", "--quiet", "HEAD"],
+      cwd: root,
+    });
+    return succeeded(ran) ? text(ran.output) : null;
+  }
+
   public currentBranch(input: GitRepositoryInput): Promise<string | null> {
     return this.pointedBy(input, ["--quiet", "--short", "HEAD"]);
   }

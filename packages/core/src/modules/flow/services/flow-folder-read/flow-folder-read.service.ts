@@ -16,7 +16,6 @@ import type {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type {
   CheckedOutLocalFlow,
-  LocalFileChange,
   LocalFlow,
 } from "@repo/core/modules/flow/domain/flow/local-flow.types";
 import {
@@ -24,6 +23,8 @@ import {
   type ScriptPresences,
 } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
+import { FlowLocalFilesService } from "@repo/core/modules/flow/services/flow-local-files/flow-local-files.service";
+import type { GitTreeBlob } from "@repo/core/modules/git/git.service";
 import {
   type McpDeclarations,
   McpServerService,
@@ -33,6 +34,7 @@ import {
   RepoService,
 } from "@repo/core/modules/repo/repo.service";
 import {
+  type ChangedSkills,
   type Skill,
   SkillService,
 } from "@repo/core/modules/skill/skill.service";
@@ -50,12 +52,13 @@ interface NamesBefore {
   outdated: ReadonlySet<string>;
 }
 
-type ScriptChanges = ReadonlyMap<string, LocalFileChange["change"]>;
-
 const NO_LOCALS: ReadonlyMap<string, CheckedOutLocalFlow> = new Map();
 
-function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
-  return a.length === b.length && a.every((byte, index) => byte === b[index]);
+function presenceOf(blob: GitTreeBlob | null): ScriptPresence {
+  if (blob === null) {
+    return "missing";
+  }
+  return blob.mode === "unread" ? "other" : blob.mode;
 }
 
 export interface FlowFolder {
@@ -104,6 +107,7 @@ export class FlowFolderReadService {
     private readonly mcp: McpServerService,
     private readonly resolution: FlowResolutionDomainService,
     private readonly copies: LocalCopyDomainService,
+    private readonly localFiles: FlowLocalFilesService,
   ) {}
 
   public async read(input: FlowFolder): Promise<FlowsRead> {
@@ -140,15 +144,16 @@ export class FlowFolderReadService {
         this.skills.projectAt({ root: input.repoPath, commit: null }),
         this.mcp.projectAt({ root: input.repoPath, commit: null }),
         this.scriptsAtBase({ at, files: atBase.files, level: input.level }),
-        this.changedScripts({ input, at, files }),
-        this.skills.changedIn({
-          ...at,
-          names: files.flatMap((file) =>
-            this.copies.skillsRunBy(file.definition),
+        this.localFiles.changedScripts({
+          place: flowDirOf(input),
+          commit: at.commit,
+          paths: files.flatMap((file) =>
+            this.copies.scriptsRunBy(file.definition, input.level),
           ),
         }),
+        this.changedSkills({ at, files, offered: skills }),
       ]);
-    const { flows, locals } = this.resolution.atBase({
+    const { flows, locals: found } = this.resolution.atBase({
       ...sources,
       base: {
         files: atBase.files,
@@ -165,11 +170,17 @@ export class FlowFolderReadService {
       changedScripts,
       changedSkills: skillsRun.changes,
     });
-    const { deleted, outdated } = await this.namesBefore({
-      root: input.repoPath,
-      ...atBase,
-      workingTree,
-    });
+    const [{ deleted, outdated }, locals] = await Promise.all([
+      this.namesBefore({ root: input.repoPath, ...atBase, workingTree }),
+      this.localFiles.settled({
+        root: input.repoPath,
+        base: atBase.base,
+        locals: found,
+        onlyLocal: new Set(
+          flows.filter((flow) => flow.draft).map((flow) => flow.ref.name),
+        ),
+      }),
+    ]);
     return {
       flows,
       base: atBase.base,
@@ -177,6 +188,27 @@ export class FlowFolderReadService {
       deleted,
       skillFolders: skillsRun.folders,
     };
+  }
+
+  private async changedSkills({
+    at,
+    files,
+    offered,
+  }: {
+    at: { root: string; commit: string };
+    files: readonly FlowFile[];
+    offered: readonly string[];
+  }): Promise<ChangedSkills> {
+    const definitions = files.map((file) => file.definition);
+    const named = definitions.flatMap((each) => this.copies.skillsRunBy(each));
+    if (!definitions.some((each) => this.copies.mayRunAnySkill(each))) {
+      return this.skills.changedIn({ ...at, names: named });
+    }
+    const here = await this.skills.projectAt({ root: at.root, commit: null });
+    return this.skills.changedIn({
+      ...at,
+      names: [...named, ...offered, ...here.map(({ name }) => name)],
+    });
   }
 
   private async namesBefore({
@@ -279,49 +311,6 @@ export class FlowFolderReadService {
     );
   }
 
-  private async changedScripts({
-    input,
-    at,
-    files,
-  }: {
-    input: FlowFolder;
-    at: { root: string; commit: string };
-    files: readonly FlowFile[];
-  }): Promise<ScriptChanges> {
-    const place = flowDirOf(input);
-    const paths = [
-      ...new Set(
-        files.flatMap((file) =>
-          this.copies.scriptsRunBy(file.definition, input.level),
-        ),
-      ),
-    ];
-    const changes = await Promise.all(
-      paths.map(
-        async (path): Promise<[string, LocalFileChange["change"]][]> => {
-          const [onDisk, atBase] = await Promise.all([
-            this.disk.readScript({ place, path }),
-            this.repos.baseFile({ ...at, path, maxBytes: SCRIPT_MAX_BYTES }),
-          ]);
-          if (atBase === null) {
-            return onDisk.kind === "missing" ? [] : [[path, "new"]];
-          }
-          if (onDisk.kind === "missing") {
-            return [[path, "deleted"]];
-          }
-          const same =
-            onDisk.kind === "file"
-              ? atBase.mode === "file" &&
-                atBase.bytes !== null &&
-                sameBytes(onDisk.bytes, atBase.bytes)
-              : onDisk.kind === atBase.mode;
-          return same ? [] : [[path, "changed"]];
-        },
-      ),
-    );
-    return new Map(changes.flat());
-  }
-
   private async scriptsAtBase({
     at,
     files,
@@ -341,7 +330,7 @@ export class FlowFolderReadService {
               path,
               maxBytes: SCRIPT_MAX_BYTES,
             });
-            return [path, blob === null ? "missing" : blob.mode];
+            return [path, presenceOf(blob)];
           }),
       ),
     );
