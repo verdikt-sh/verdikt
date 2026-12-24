@@ -1965,6 +1965,7 @@ it("restarts the run from a step it played, with that step's input changed", asy
   expect(dialog).toHaveTextContent(
     "Steps 1 to 3 run again, with the flow as it was when the run started.",
   );
+  expect(dialog).toHaveTextContent("Scripts run for real again.");
   expect(
     within(dialog)
       .getAllByRole("listitem")
