@@ -395,6 +395,9 @@ it("shows the last screen the host kept of a session that is off when this page 
 });
 
 it("writes the last screen the host kept only once the terminal font has loaded, so its glyphs are not drawn blank", async () => {
+  await (
+    await import("~/features/terminal/components/loaded-terminal-view")
+  ).TERMINAL_VIEW.load();
   const fontLoads = Promise.withResolvers<undefined>();
   font.loaded = fontLoads.promise;
   host.lastScreen.mockResolvedValue({ screen: "Done." });

@@ -81,6 +81,27 @@ function claudeSlowToResume(): Record<string, string> {
   return { ...env, PATH: [bin, env.PATH].join(":") };
 }
 
+async function countBlankFrames(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const { body } = document;
+    body.dataset.blankFrames = "0";
+    let woke = false;
+    const look = (): void => {
+      const shown = document.querySelector(".xterm")?.closest("section");
+      woke ||= shown?.checkVisibility() === true;
+      if (woke && shown?.checkVisibility() !== true) {
+        body.dataset.blankFrames = String(Number(body.dataset.blankFrames) + 1);
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+}
+
+function blankFrames(page: Page): Promise<number> {
+  return page.evaluate(() => Number(document.body.dataset.blankFrames));
+}
+
 function claudes(): number[] {
   return reportedArgv(fakeClaudeState()).map(({ pid }) => pid);
 }
@@ -237,6 +258,7 @@ test("a click on a session that is off, in a page that never showed it, keeps it
       await page.reload();
       await expect(page).toHaveURL(TASK_VIEW);
 
+      await countBlankFrames(page);
       await page
         .getByRole("region", { name: "Sessions" })
         .getByRole("link", { name: TITLE })
@@ -254,6 +276,7 @@ test("a click on a session that is off, in a page that never showed it, keeps it
       await expect(waking).toHaveCount(0);
       await expect(conversation).toHaveCount(0);
       await expect(sessionTerminal(page)).toBeVisible();
+      expect(await blankFrames(page)).toBe(0);
     },
     { env: claudeSlowToResume() },
   );

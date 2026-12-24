@@ -286,6 +286,24 @@ it("opens the work of a task that has no session to resume, then its page once i
   });
 });
 
+it("says what it replaced after the task is restored, so that notice is the one in front", async () => {
+  host.restoreSettled.mockResolvedValue({
+    ...DONE,
+    conflict: { paths: ["logo.png"], commit: "0123456789abcdef" },
+  });
+  host.restore.mockResolvedValue(answer(SESSION));
+  await mount("/archived");
+
+  restore(TARGET);
+
+  await vi.waitFor(() => {
+    expect(host.notifyUntilDismissed).toHaveBeenCalled();
+  });
+  expect(host.notify.mock.invocationCallOrder[0]).toBeLessThan(
+    host.notifyUntilDismissed.mock.invocationCallOrder[0] ?? 0,
+  );
+});
+
 it("stays where the user went when the restore of a task without a session ends", async () => {
   const held = Promise.withResolvers<RestoreOutcome>();
   host.restoreSettled.mockReturnValue(held.promise);

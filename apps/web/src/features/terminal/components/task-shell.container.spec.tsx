@@ -41,6 +41,7 @@ vi.mock("~/lib/host", async () => {
 });
 
 vi.mock("~/features/terminal/components/terminal-view", () => ({
+  terminalFontLoaded: Promise.resolve(),
   TerminalView: ({
     label,
     surface,

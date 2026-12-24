@@ -121,6 +121,15 @@ export function useRestore(): (target: RestoreTarget) => void {
         taskId,
       },
     );
+    if (outcome === "done") {
+      notify("TASK.RESTORED", { path: shown ?? "" });
+    }
+    if (outcome === "failed" && step !== null && !isShown(taskId)) {
+      notifyFailure(null, {
+        code: "TASK.RESTORE_INCOMPLETE",
+        values: { step: restoreStepLabel(step) },
+      });
+    }
     if (conflict !== null) {
       notifyUntilDismissed("TASK.RESTORED_OVER", {
         about: taskId,
@@ -129,15 +138,6 @@ export function useRestore(): (target: RestoreTarget) => void {
           files: namedFiles(conflict.paths),
           commit: shortCommit(conflict.commit),
         },
-      });
-    }
-    if (outcome === "done") {
-      notify("TASK.RESTORED", { path: shown ?? "" });
-    }
-    if (outcome === "failed" && step !== null && !isShown(taskId)) {
-      notifyFailure(null, {
-        code: "TASK.RESTORE_INCOMPLETE",
-        values: { step: restoreStepLabel(step) },
       });
     }
     await invalidatePresence(queryClient, taskId);
