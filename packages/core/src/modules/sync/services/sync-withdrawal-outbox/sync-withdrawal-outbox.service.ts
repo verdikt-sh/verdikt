@@ -32,6 +32,8 @@ export interface WithdrawnRows {
 
 @Injectable()
 export class SyncWithdrawalOutboxService {
+  private pending: Promise<Set<string>> | null = null;
+
   public constructor(
     @Inject(SYNC_DB) private readonly db: SyncDb,
     private readonly server: ServerService,
@@ -60,6 +62,7 @@ export class SyncWithdrawalOutboxService {
         conflict.columns(["org_id", "name", "row_id"]).doNothing(),
       )
       .execute();
+    (await this.organisations()).add(orgId);
   }
 
   public async forget(orgId: string): Promise<void> {
@@ -67,6 +70,7 @@ export class SyncWithdrawalOutboxService {
       .deleteFrom("sync_withdrawal")
       .where("org_id", "=", orgId)
       .execute();
+    (await this.organisations()).delete(orgId);
   }
 
   public before(outbox: SyncOutbox): SyncOutbox {
@@ -105,7 +109,7 @@ export class SyncWithdrawalOutboxService {
     writer: SyncWriter,
     { name, limit }: { name: SyncMutationName; limit: number },
   ): Promise<SyncOutboxEntry[]> {
-    if (!this.taken(writer.orgId, name)) {
+    if (!(await this.sendable(writer.orgId, name))) {
       return [];
     }
     const rows = await this.of(writer, name)
@@ -123,7 +127,7 @@ export class SyncWithdrawalOutboxService {
     writer: SyncWriter,
     name: SyncMutationName,
   ): Promise<number> {
-    if (!this.taken(writer.orgId, name)) {
+    if (!(await this.sendable(writer.orgId, name))) {
       return 0;
     }
     const row = await this.of(writer, name)
@@ -136,7 +140,8 @@ export class SyncWithdrawalOutboxService {
     { orgId, owner }: SyncWriter,
     { name, ids }: { name: SyncMutationName; ids: readonly string[] },
   ): Promise<void> {
-    if (ids.length === 0) {
+    const pending = await this.organisations();
+    if (ids.length === 0 || !pending.has(orgId)) {
       return;
     }
     await this.db
@@ -146,13 +151,43 @@ export class SyncWithdrawalOutboxService {
       .where("name", "=", name)
       .where("row_id", "in", ids)
       .execute();
+    const left = await this.db
+      .selectFrom("sync_withdrawal")
+      .select("org_id")
+      .where("org_id", "=", orgId)
+      .limit(1)
+      .executeTakeFirst();
+    if (left === undefined) {
+      pending.delete(orgId);
+    }
   }
 
-  private taken(orgId: string, name: SyncMutationName): boolean {
+  private async sendable(
+    orgId: string,
+    name: SyncMutationName,
+  ): Promise<boolean> {
     return (
-      name !== SYNC_MUTATION_NAMES.TASK_ACTIVITY_SAVE ||
-      this.server.offers(orgId, TASK_ACTIVITY_FEATURE)
+      (await this.organisations()).has(orgId) &&
+      (name !== SYNC_MUTATION_NAMES.TASK_ACTIVITY_SAVE ||
+        this.server.offers(orgId, TASK_ACTIVITY_FEATURE))
     );
+  }
+
+  private organisations(): Promise<Set<string>> {
+    this.pending ??= this.stored().catch((error: unknown) => {
+      this.pending = null;
+      throw error;
+    });
+    return this.pending;
+  }
+
+  private async stored(): Promise<Set<string>> {
+    const rows = await this.db
+      .selectFrom("sync_withdrawal")
+      .select("org_id")
+      .distinct()
+      .execute();
+    return new Set(rows.map(({ org_id: orgId }) => orgId));
   }
 
   private of({ orgId, owner }: SyncWriter, name: SyncMutationName) {

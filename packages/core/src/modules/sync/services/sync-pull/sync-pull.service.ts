@@ -140,9 +140,15 @@ export class SyncPullService {
         ),
       ),
     });
+    const owned = await this.tasks.owners();
     const here = new Set(
-      (await this.tasks.owners())
+      owned
         .filter(({ orgId }) => orgId === identity.orgId)
+        .map(({ taskId }) => taskId),
+    );
+    const elsewhere = new Set(
+      owned
+        .filter(({ orgId }) => orgId !== identity.orgId)
         .map(({ taskId }) => taskId),
     );
     const tasks = rowsOf(mine, "task").filter((row) => {
@@ -185,6 +191,7 @@ export class SyncPullService {
               (id) => applied.dropped.has(id) || team.outside.has(id),
             ),
           ),
+          elsewhere,
           mine: new Set(taskIds.filter((id) => here.has(id))),
         };
       },

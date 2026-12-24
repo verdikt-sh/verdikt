@@ -114,11 +114,29 @@ export async function writeCommentThread(
       comment: { id: first, body: "Why now?" },
     }),
   );
-  for (const id of replies) {
-    await commands.execute(
-      new ReplyToCommentThreadCommand({ threadId, id, body: "Because." }),
-    );
+  for (const commentId of replies) {
+    await replyInThread(commands, { threadId, commentId });
   }
+}
+
+export async function replyInThread(
+  commands: CommandBus,
+  { threadId, commentId }: { threadId: string; commentId: string },
+): Promise<void> {
+  await commands.execute(
+    new ReplyToCommentThreadCommand({
+      threadId,
+      id: commentId,
+      body: "Because.",
+    }),
+  );
+}
+
+export async function resolveThread(
+  commands: CommandBus,
+  threadId: string,
+): Promise<void> {
+  await commands.execute(new ResolveCommentThreadCommand({ threadId }));
 }
 
 export async function deleteComment(
@@ -135,6 +153,7 @@ export function sharedTasks(
     Promise.resolve({
       shared: new Set(taskIds),
       away: new Set(),
+      elsewhere: new Set(),
       mine: new Set(taskIds),
     });
 }
@@ -185,10 +204,7 @@ export async function resolveTheirThread(
   pulling: TheirThreadPulling,
 ): Promise<void> {
   await pullTheirThread(app, pulling);
-  const { threadId } = pulling;
-  await app
-    .get(CommandBus)
-    .execute(new ResolveCommentThreadCommand({ threadId }));
+  await resolveThread(app.get(CommandBus), pulling.threadId);
 }
 
 export interface TheirCommentsInput {

@@ -1,7 +1,9 @@
 import type { CommentWriter } from "@repo/core/modules/comment/database/comment-thread/comment-thread.repository.port";
 import type { CommentDb } from "@repo/core/modules/comment/database/comment.tables";
 import type { MemberCommentThreadTable } from "@repo/db/sqlite/tables/member-comment-thread.table";
+import type { MemberCommentTable } from "@repo/db/sqlite/tables/member-comment.table";
 import type { CommentThreadTable } from "@repo/db/synced/tables/comment-thread.table";
+import type { CommentTable } from "@repo/db/synced/tables/comment.table";
 import {
   type Expression,
   type ExpressionBuilder,
@@ -151,4 +153,57 @@ export function theirThreadsMatching(
     .$if(filter.path !== null, (query) =>
       query.where("member_comment_thread.path", "=", filter.path ?? ""),
     );
+}
+
+export function liveThreadEntry(
+  trx: CommentDb,
+  thread: { id: string; orgId: string },
+): SelectQueryBuilder<
+  CommentTables,
+  "comment_outbox_target",
+  { org_id: string; kind: "thread"; row_id: string; revision: number }
+> {
+  return trx
+    .selectFrom("comment_outbox_target")
+    .select([
+      "org_id",
+      sql<"thread">`'thread'`.as("kind"),
+      sql<string>`${thread.id}`.as("row_id"),
+      sql.lit(1).as("revision"),
+    ])
+    .where("org_id", "=", thread.orgId)
+    .where((where) =>
+      where.exists(
+        where
+          .selectFrom("comment_thread")
+          .select("id")
+          .where("id", "=", thread.id)
+          .where("deleted_at", "is", null),
+      ),
+    );
+}
+
+export async function commentsIn(
+  db: CommentDb,
+  threadIds: readonly string[],
+): Promise<{
+  mine: Selectable<CommentTable>[];
+  theirs: Selectable<MemberCommentTable>[];
+}> {
+  const mine = await db
+    .selectFrom("comment")
+    .selectAll()
+    .where("thread_id", "in", threadIds)
+    .execute();
+  const theirs = await db
+    .selectFrom("member_comment")
+    .innerJoin(
+      "comment_outbox_target",
+      "comment_outbox_target.org_id",
+      "member_comment.org_id",
+    )
+    .selectAll("member_comment")
+    .where("member_comment.thread_id", "in", threadIds)
+    .execute();
+  return { mine, theirs };
 }

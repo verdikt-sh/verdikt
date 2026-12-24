@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
-import type { SyncOutbox } from "@repo/core/libs/sync/sync-outbox";
+import type { SyncOutbox, SyncWriter } from "@repo/core/libs/sync/sync-outbox";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
   COMMENT_THREAD_REPOSITORY,
@@ -31,6 +31,7 @@ import {
   type OpenThreadCounts,
 } from "@repo/core/modules/comment/services/comment-count/comment-count.service";
 import { CommentOutboxService } from "@repo/core/modules/comment/services/comment-outbox/comment-outbox.service";
+import type { CommentSaveArgs } from "@repo/core/modules/comment/services/comment-outbox/comment-outbox.types";
 import { CommentResolutionOutboxService } from "@repo/core/modules/comment/services/comment-resolution-outbox/comment-resolution-outbox.service";
 import { CommentThreadOutboxService } from "@repo/core/modules/comment/services/comment-thread-outbox/comment-thread-outbox.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -62,6 +63,7 @@ export interface CommentCountInput {
 export interface CommentTaskPlaces {
   shared: ReadonlySet<string>;
   away: ReadonlySet<string>;
+  elsewhere: ReadonlySet<string>;
   mine: ReadonlySet<string>;
 }
 
@@ -153,6 +155,13 @@ export class CommentService {
     const away: string[] = [];
     const arrivals: CommentArrival[] = [];
     for (const thread of found) {
+      if (places.elsewhere.has(thread.taskId)) {
+        this.logger.info(
+          "a pulled comment thread's task is no longer in this organisation, it is skipped",
+          { threadId: thread.id, taskId: thread.taskId },
+        );
+        continue;
+      }
       const lands =
         thread.owner === rows.owner
           ? places.shared.has(thread.taskId)
@@ -202,6 +211,13 @@ export class CommentService {
 
   public followTasks(tasks: readonly TaskWriter[]): Promise<void> {
     return this.threads.followTasks(tasks);
+  }
+
+  public repliesToOthers(
+    writer: SyncWriter,
+    taskIds: readonly string[],
+  ): Promise<CommentSaveArgs[]> {
+    return this.commentOutbox.repliesToOthers(writer, taskIds);
   }
 
   public syncOutboxes(): readonly SyncOutbox[] {

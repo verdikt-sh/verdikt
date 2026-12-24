@@ -95,6 +95,27 @@ export class CommentOutboxService implements SyncOutbox<CommentSaveArgs> {
     return rows.map(commentArgsOf);
   }
 
+  public async repliesToOthers(
+    { orgId, owner }: SyncWriter,
+    taskIds: readonly string[],
+  ): Promise<CommentSaveArgs[]> {
+    const rows = await this.db
+      .selectFrom("comment")
+      .innerJoin(
+        "member_comment_thread",
+        "member_comment_thread.id",
+        "comment.thread_id",
+      )
+      .select(COMMENT_FIELDS)
+      .where("comment.org_id", "=", orgId)
+      .where("comment.owner", "=", owner)
+      .where("comment.deleted_at", "is", null)
+      .where("member_comment_thread.task_id", "in", taskIds)
+      .orderBy("comment.id")
+      .execute();
+    return rows.map(commentArgsOf);
+  }
+
   public async uploadCount(scope: SyncUploadScope): Promise<number> {
     const row = await this.inScope(scope)
       .select((eb) => eb.fn.countAll<number | string>().as("count"))

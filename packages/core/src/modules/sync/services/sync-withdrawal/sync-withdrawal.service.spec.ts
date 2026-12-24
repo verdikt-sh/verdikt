@@ -1,6 +1,12 @@
+import { CommentService } from "@repo/core/modules/comment/comment.service";
 import { SyncLeaveService } from "@repo/core/modules/sync/services/sync-leave/sync-leave.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
-import { writeCommentThread } from "@repo/core/test-utils/comment-testing";
+import {
+  pullTheirThread,
+  replyInThread,
+  resolveThread,
+  writeCommentThread,
+} from "@repo/core/test-utils/comment-testing";
 import {
   documentRowsOf,
   documentTaskId,
@@ -22,6 +28,9 @@ const CONVERSATION = documentTaskId(1);
 const ORDINARY = documentTaskId(2);
 const THREAD_ID = "0190a3c2-7b1e-7c00-8000-0000000c0010";
 const COMMENT_ID = "0190a3c2-7b1e-7c00-8000-0000000c0011";
+const THEIR_THREAD_ID = "0190a3c2-7b1e-7c00-8000-0000000c0020";
+const REPLY_ID = "0190a3c2-7b1e-7c00-8000-0000000c0021";
+const LATER_REPLY_ID = "0190a3c2-7b1e-7c00-8000-0000000c0022";
 const PLAN = ".verdikt/tasks/fix-the-login/plan.md";
 
 describe("the flow conversations an earlier version shared", () => {
@@ -151,6 +160,87 @@ describe("the flow conversations an earlier version shared", () => {
     await startedAgain();
 
     expect(deletedRows("task.save", asked)).toEqual([]);
+  });
+
+  it("takes back my replies in a colleague's thread, leaves the colleague's thread alone, and sends nothing I add to it later", async () => {
+    await shared();
+    const { owner: me } = await bed.preferences.writeIdentity(
+      bed.clock.now(),
+      NORTHWIND_ID,
+    );
+    await pullTheirThread(bed.module, {
+      orgId: NORTHWIND_ID,
+      owner: me,
+      threadId: THEIR_THREAD_ID,
+      taskId: CONVERSATION,
+    });
+    const reply = (id: string) =>
+      replyInThread(bed.commands, {
+        threadId: THEIR_THREAD_ID,
+        commentId: id,
+      });
+    await reply(REPLY_ID);
+    await vi.waitFor(() => {
+      expect(pushedIds("comment.save")).toContain(REPLY_ID);
+    });
+
+    await startedAgain();
+    await vi.waitFor(() => {
+      expect(deletedRows("comment.save").toSorted()).toEqual([
+        COMMENT_ID,
+        REPLY_ID,
+      ]);
+    });
+    expect(deletedRows("commentThread.save")).toEqual([THREAD_ID]);
+
+    const asked = bed.pushed.length;
+    await reply(LATER_REPLY_ID);
+    await resolveThread(bed.commands, THEIR_THREAD_ID);
+    await bed.engine.wake(NORTHWIND_ID);
+
+    expect(bed.pushed.slice(asked)).toEqual([]);
+    const { orgId, owner } = await bed.personal();
+    await expect(
+      tables.comments
+        .selectFrom("comment")
+        .select(["id", "org_id", "owner", "deleted_at"])
+        .where("thread_id", "=", THEIR_THREAD_ID)
+        .orderBy("id")
+        .execute(),
+    ).resolves.toEqual(
+      [REPLY_ID, LATER_REPLY_ID].map((id) => ({
+        id,
+        org_id: orgId,
+        owner,
+        deleted_at: null,
+      })),
+    );
+    const threads = await bed.module
+      .get(CommentService)
+      .threadsOf(CONVERSATION);
+    expect(
+      threads.find(({ id }) => id === THEIR_THREAD_ID)?.resolvedAt,
+    ).toBeInstanceOf(Date);
+  });
+
+  it("reads the withdrawals once while there is none, however often the sync runs", async () => {
+    await bed.connect();
+    const read = vi.spyOn(tables.sync, "selectFrom");
+    const removed = vi.spyOn(tables.sync, "deleteFrom");
+
+    await bed.createTask({ index: 1, title: "Fix the login" });
+    await bed.createTask({ index: 2, title: "Ship the export" });
+    await bed.engine.wake(NORTHWIND_ID);
+    await vi.waitFor(() => {
+      expect(pushedIds("task.save")).toEqual(
+        expect.arrayContaining([CONVERSATION, ORDINARY]),
+      );
+    });
+
+    const asked = [...read.mock.calls, ...removed.mock.calls].filter(
+      ([table]) => table === "sync_withdrawal",
+    );
+    expect(asked).toEqual([]);
   });
 
   it("sends nothing of a Personal task, its comments and documents included", async () => {

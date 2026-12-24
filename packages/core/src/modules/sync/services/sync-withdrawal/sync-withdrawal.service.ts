@@ -5,6 +5,7 @@ import type {
   SyncWriter,
 } from "@repo/core/libs/sync/sync-outbox";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
+import { CommentService } from "@repo/core/modules/comment/comment.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
@@ -72,6 +73,7 @@ export class SyncWithdrawalService {
   public constructor(
     private readonly tasks: TaskService,
     private readonly activities: TaskActivityService,
+    private readonly comments: CommentService,
     private readonly documents: ShareableDocumentService,
     private readonly outboxes: SyncOutboxesService,
     private readonly withdrawals: SyncWithdrawalOutboxService,
@@ -134,6 +136,10 @@ export class SyncWithdrawalService {
         await keep(outbox.name, rows);
       }
     }
+    await keep(
+      SYNC_MUTATION_NAMES.COMMENT_SAVE,
+      await this.comments.repliesToOthers(writer, taskIds),
+    );
     await keep(
       SYNC_MUTATION_NAMES.DOCUMENT_SAVE,
       await this.documents.rowsOfTasks(writer, taskIds),

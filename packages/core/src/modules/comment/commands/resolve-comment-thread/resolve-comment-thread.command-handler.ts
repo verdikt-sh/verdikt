@@ -27,7 +27,8 @@ export class ResolveCommentThreadCommandHandler implements ICommandHandler<Resol
   }: ResolveCommentThreadCommand): Promise<ResolveCommentThreadResponseDto> {
     const at = this.clock.now();
     const thread = await this.threads.getByIdOrThrow(props.threadId);
-    const naming = await this.authors.naming({ at, orgId: thread.orgId });
+    const naming = await this.authors.namingInThread({ at, thread });
+    thread.writtenIn(naming.author.orgId);
     const { author } = naming;
     thread.resolve(author.id, at);
     await this.threads.save(thread);
