@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0248 — A session on a member task picks it up as it launches
+# 0256 — A session on a member task picks it up as it launches
 
 Working on a **Member task** took two steps: "Pick up" on its page, with a repository to choose there, then a new session. The first step named a mechanism, a worktree and copies of the member's documents, that nobody asks for: what they want is a session. The page also showed the documents alone, while the **Card** of the same task on the **Board** said more: its flow, its sessions, its outputs, its comments. This ADR amends [ADR-0133](0133-a-picked-up-task-keeps-its-id-and-locks-its-documents.md), [ADR-0144](0144-a-picked-up-task-shows-the-member-task-and-can-be-put-down.md), [ADR-0145](0145-a-picked-up-task-follows-the-state-of-its-member-task.md) and [ADR-0184](0184-a-picked-up-task-turns-on-and-off-with-a-state-kept-on-this-device.md) where they describe the page; what a **Picked-up task** is, its locked copies and its state stay.
 

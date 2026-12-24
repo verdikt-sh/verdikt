@@ -4,7 +4,7 @@ status: accepted
 
 # 0144 — A picked-up task shows the member task and can be put down
 
-[ADR-0248](0248-a-session-on-a-member-task-picks-it-up-as-it-launches.md) renames "Put down" on the row "Remove from sidebar", and shows the activity of the member task on its page.
+[ADR-0256](0256-a-session-on-a-member-task-picks-it-up-as-it-launches.md) renames "Put down" on the row "Remove from sidebar", and shows the activity of the member task on its page.
 
 [ADR-0133](0133-a-picked-up-task-keeps-its-id-and-locks-its-documents.md) kept a picked-up task under the member task's id, but its page read the documents of my worktree while the Board page of the same id read the member task's. One id showed two tasks: my own `task.md` prompt file next to the member's documents, the member's documents missing when the worktree's folder took a suffix, threads keyed by a path the owner never had, and a tab opened on one page showing "not in this task" on the other. Nor could a picked-up task leave my sidebar. This ADR replaces three points of ADR-0133 and keeps the rest.
 

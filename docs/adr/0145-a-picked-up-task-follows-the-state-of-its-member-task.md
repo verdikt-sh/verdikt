@@ -4,7 +4,7 @@ status: accepted
 
 # 0145 — A picked-up task follows the state of its member task
 
-[ADR-0248](0248-a-session-on-a-member-task-picks-it-up-as-it-launches.md) replaces the "New session" button with "New standalone session"; which tasks take one stays.
+[ADR-0256](0256-a-session-on-a-member-task-picks-it-up-as-it-launches.md) replaces the "New session" button with "New standalone session"; which tasks take one stays.
 
 [ADR-0144](0144-a-picked-up-task-shows-the-member-task-and-can-be-put-down.md) made a picked-up task show the member task, but not its state. When the member turned their task off, archived it or deleted it, the picked-up task stayed on and went on starting sessions on a task its owner had ended, and nothing on its row or page said so. This ADR adds that state and keeps the rest of ADR-0144.
 

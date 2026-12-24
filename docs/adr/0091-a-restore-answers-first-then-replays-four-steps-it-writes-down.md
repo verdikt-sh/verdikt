@@ -4,7 +4,7 @@ status: accepted
 
 # 0091 — A restore answers first, then replays four steps it writes down
 
-[ADR-0247](0247-an-archive-keeps-the-uncommitted-files-and-a-restore-puts-them-back.md) adds a step to the restore, which puts the uncommitted files back.
+[ADR-0255](0255-an-archive-keeps-the-uncommitted-files-and-a-restore-puts-them-back.md) adds a step to the restore, which puts the uncommitted files back.
 
 Restoring an archived task puts it back in the sidebar at once, then brings back its worktree at the same path on its kept branch, its kept documents, its `launch` and the session the user was in. The restore touches the task, the worktree, the script, the session, the port and the repo modules, may meet an archive cleanup still under way or a stop of the app, and must never leave a task that looks restored with no way to see why it is not. [ADR-0088](0088-git-alone-removes-a-worktree-and-nothing-prunes.md) gave the removal of a worktree, [ADR-0089](0089-an-archive-is-a-state-and-a-date-read-by-one-procedure.md) the archived state, [ADR-0090](0090-an-archive-writes-its-run-first-then-cleans-the-worktree-in-order.md) the archive run, [ADR-0049](0049-turning-a-task-off-or-on-is-an-event-the-script-module-applies.md) the scripts a turn runs. This ADR fixes how a restore runs.
 

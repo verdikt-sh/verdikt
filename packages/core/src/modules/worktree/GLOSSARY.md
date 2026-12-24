@@ -65,7 +65,7 @@ The uncommitted files a removal would take off the disk, with the lines each add
 _Avoid_: dirty files, diff, changes
 
 **Uncommitted copy**:
-The uncommitted files of an archived task's worktree, ignored ones left out, kept as a commit from its archive until its restore (ADR-0247).
+The uncommitted files of an archived task's worktree, ignored ones left out, kept as a commit from its archive until its restore (ADR-0255).
 _Avoid_: stash, autosave
 
 **Recreation**:

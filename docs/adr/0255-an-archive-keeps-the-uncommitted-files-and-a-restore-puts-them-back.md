@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0247 — An archive keeps the uncommitted files, and a restore puts them back
+# 0255 — An archive keeps the uncommitted files, and a restore puts them back
 
 Archiving a task deleted its worktree with whatever was not committed ([ADR-0088](0088-git-alone-removes-a-worktree-and-nothing-prunes.md), [ADR-0090](0090-an-archive-writes-its-run-first-then-cleans-the-worktree-in-order.md)), and a restore ([ADR-0091](0091-a-restore-answers-first-then-replays-four-steps-it-writes-down.md)) brought back the branch and the documents alone. Archiving is a tidying gesture: it must cost nothing.
 

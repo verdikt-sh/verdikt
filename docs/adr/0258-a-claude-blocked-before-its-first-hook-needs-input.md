@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0250 — A claude blocked before its first hook needs input
+# 0258 — A claude blocked before its first hook needs input
 
 In a repository it never ran in, Claude Code opens on "Trust this repository?" and waits. It calls no hook before the answer, so the session read as idle while nothing would happen without the user. [ADR-0060](0060-claude-code-status-reports-are-read-in-the-pty-process-and-end-a-reply-no-hook-ended.md) reads the reports `claude` writes in its terminal, and says that a report never makes a session need input: only a hook does. At that question `claude` 2.1.357 writes a `blocked` report of the kind `permission`, once the probe is answered.
 

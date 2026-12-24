@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0249 — A session shows its conversation however it was stopped
+# 0257 — A session shows its conversation however it was stopped
 
 [ADR-0113](0113-the-last-screen-of-a-session-is-kept.md) keeps the visible rows of a session when its program ends, so that a session that is off shows them after a relaunch. Two things emptied that screen. Claude Code now draws in the terminal's alternate screen and leaves it as it exits: what is visible once it ended is the blank screen behind, which is what was kept, and what the page's own xterm showed. And a host that is killed never sees the program end, so nothing was kept. A session that is off read as a black area. This ADR amends ADR-0113 on when the screen is taken and what is shown without one; the rest stays.
 

@@ -4,7 +4,7 @@ status: accepted
 
 # 0060 — Claude Code's status reports are read in the PTY process, and end a reply no hook ended
 
-[ADR-0250](0250-a-claude-blocked-before-its-first-hook-needs-input.md) lets a `blocked` report make a session need input while its `claude` has called no hook yet.
+[ADR-0258](0258-a-claude-blocked-before-its-first-hook-needs-input.md) lets a `blocked` report make a session need input while its `claude` has called no hook yet.
 
 A session's status comes from Claude Code's hooks ([ADR-0053](0053-claude-code-reports-to-a-loopback-hook-receiver-opened-at-the-first-start.md), [ADR-0054](0054-the-host-holds-each-session-status-and-the-viewed-session.md)). Claude Code calls no hook when the user interrupts a reply with Esc or Ctrl+C, or refuses a permission: 16 interruptions observed on `claude` 2.1.326 sent no hook at all, so the session stayed Working until the next prompt and the Quit warning counted it. Since 2.1.295, `claude` writes its own state in its terminal's output, as OSC 7501 sequences, to a terminal that answers its probe: `working`, `blocked`, `done` after each `Stop`, and `idle` 14 to 224 ms after an interruption or a refusal, never in the middle of a reply.
 

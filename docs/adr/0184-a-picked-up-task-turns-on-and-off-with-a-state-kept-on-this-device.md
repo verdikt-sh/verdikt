@@ -4,7 +4,7 @@ status: accepted
 
 # 0184 — A picked-up task turns on and off with a state kept on this device
 
-[ADR-0248](0248-a-session-on-a-member-task-picks-it-up-as-it-launches.md) renames "Put down" in the row menu "Remove from sidebar".
+[ADR-0256](0256-a-session-on-a-member-task-picks-it-up-as-it-launches.md) renames "Put down" in the row menu "Remove from sidebar".
 
 [ADR-0193](0193-a-task-is-on-or-off-and-one-left-on-turns-off-at-start.md) replaces how a picked-up task left on reads: it turns off when Verdikt starts, reads On, Ready or Off, and its menus offer Turn on or Turn off, never Resume.
 

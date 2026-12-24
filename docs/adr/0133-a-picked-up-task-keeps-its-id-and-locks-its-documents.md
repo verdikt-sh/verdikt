@@ -4,7 +4,7 @@ status: accepted
 
 # 0133 — A picked-up task keeps its id and locks its documents
 
-[ADR-0248](0248-a-session-on-a-member-task-picks-it-up-as-it-launches.md) amends how a member task is picked up: launching a session on it does, and the repository is chosen on the new session page; the sidebar group is "Teammates' tasks".
+[ADR-0256](0256-a-session-on-a-member-task-picks-it-up-as-it-launches.md) amends how a member task is picked up: launching a session on it does, and the repository is chosen on the new session page; the sidebar group is "Teammates' tasks".
 
 [ADR-0108](0108-a-shared-folder-copies-a-member-task-s-documents-into-my-worktree.md) let a member start a session from another member's task: "Start a session" created a task of mine, synced to the organisation like any task, tied to the member task by a row of the `shared_folder` table, with read-only copies of the member task's documents under `.verdikt/shared/<member task id>/` of my worktree. That made two tasks for one piece of work: the other member saw a second card on their Board, with its own title and documents, and nothing on either side said they were the same work. `0444` on the copies did not stop an agent either: Claude Code's `Edit` and `Write` change a file's mode or replace it. This ADR replaces all of ADR-0108.
 
