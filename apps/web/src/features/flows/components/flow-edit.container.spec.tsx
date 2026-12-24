@@ -578,6 +578,28 @@ it("shows what the conversation changed, each step marked, the rest dimmed", asy
   expect(screen.getByRole("button", { name: "Archive" })).toBeVisible();
 });
 
+it("names a script by its step id, and leaves the change to its badge", async () => {
+  host.changes.mockResolvedValue({
+    ...CHANGES,
+    sinceRequest: {
+      ...LAST,
+      steps: [
+        stepOf({
+          id: "print",
+          kind: "script",
+          skill: "./scripts/ship/print-winner.sh",
+          change: "added",
+        }),
+      ],
+    },
+  });
+  renderAt(editOf(SHIP_ID));
+
+  await screen.findByRole("button", { name: /^print/u });
+  expect(nodeOf("print")).toHaveTextContent("printaddedScript");
+  expect(nodeOf("print")).not.toHaveAttribute("data-tone");
+});
+
 it("starts each added link with a dot, so it does not differ by colour alone", async () => {
   host.changes.mockResolvedValue({ ...CHANGES, sinceRequest: LAST });
   renderAt(editOf(SHIP_ID));

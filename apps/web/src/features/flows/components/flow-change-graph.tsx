@@ -25,6 +25,10 @@ import { STEP_KINDS, stepTitleOf } from "~/lib/flow-step";
 
 const LINK_CHANGED = "link changed";
 
+function nodeTitleOf(step: ChangedStep): string {
+  return step.kind === "script" ? step.id : stepTitleOf(step);
+}
+
 function ChangeBadge({
   change,
   className,
@@ -110,7 +114,7 @@ function StepChangePanel({
   const testable = step.kind === "script" && step.change !== "removed";
   return (
     <section
-      aria-label={`Change of ${stepTitleOf(step)}`}
+      aria-label={`Change of ${nodeTitleOf(step)}`}
       data-layout={layout}
       className="flex shrink-0 flex-col gap-3 overflow-y-auto p-4 data-[layout=filled]:max-h-1/2 data-[layout=filled]:border-t data-[layout=framed]:w-80 data-[layout=framed]:border-l"
     >
@@ -149,10 +153,12 @@ function ChangeNode({
   step,
   dimmed,
   picked,
+  toned,
   onPick,
 }: {
   step: ChangedStep;
   dimmed: boolean;
+  toned: boolean;
   picked: boolean;
   onPick: () => void;
 }) {
@@ -162,14 +168,14 @@ function ChangeNode({
       size="graph-node"
       data-step={step.id}
       data-change={step.change}
-      data-tone={CHANGE_TONES[step.change]}
+      data-tone={toned ? CHANGE_TONES[step.change] : undefined}
       aria-pressed={picked}
       data-dimmed={dimmed}
       onClick={onPick}
     >
       <span className="flex min-w-0 items-center gap-1.5">
         <span className="min-w-0 truncate font-mono text-item group-data-[change=removed]/button:line-through">
-          {stepTitleOf(step)}
+          {nodeTitleOf(step)}
         </span>
         {step.change !== "same" && (
           <ChangeBadge change={step.change} className="ml-auto">
@@ -221,6 +227,7 @@ export function FlowChangeGraph({
               step={step}
               dimmed={compared && isDimmed(step)}
               picked={step.id === pickedId}
+              toned={layout === "framed"}
               onPick={() => {
                 setPickedId(step.id === pickedId ? null : step.id);
               }}

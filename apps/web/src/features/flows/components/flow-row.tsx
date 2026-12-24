@@ -17,13 +17,18 @@ import { formatCounted, type Noun } from "~/lib/format";
 
 const INPUT: Noun = { one: "input", other: "inputs" };
 
+function shortStepName(step: string): string {
+  return step.slice(step.lastIndexOf("/") + 1);
+}
+
 export function FlowRow({ flow }: { flow: FlowEntry }) {
   const editor = useOpenFlowInEditor();
+  const chain = flow.chain.map(shortStepName);
   const row = (
     <Link
       to="/flows/$flowId"
       params={{ flowId: flow.id }}
-      className="grid h-10 grid-cols-[minmax(0,12rem)_minmax(0,1fr)_auto] items-center gap-4 border-b px-4 text-item outline-none hover:bg-accent/50 focus-visible:bg-accent/50"
+      className="grid h-10 grid-cols-[minmax(0,12rem)_minmax(6rem,1fr)_minmax(0,auto)] items-center gap-4 border-b px-4 text-item outline-none hover:bg-accent/50 focus-visible:bg-accent/50"
     >
       <span className="flex min-w-0 items-center gap-1.5">
         <span className="truncate font-mono">{flow.token}</span>
@@ -50,18 +55,18 @@ export function FlowRow({ flow }: { flow: FlowEntry }) {
       </span>
       <span className="flex min-w-0 items-center gap-4">
         <span
-          aria-label={`Steps: ${flow.chain.join(", ")}`}
+          aria-label={`Steps: ${chain.join(", ")}`}
           className="flex min-w-0 items-center gap-1.5 font-mono text-note-muted"
         >
-          {flow.chain.map((skill, index) => (
-            <Fragment key={`${String(index)}-${skill}`}>
+          {chain.map((step, index) => (
+            <Fragment key={`${String(index)}-${step}`}>
               {index > 0 && (
                 <ChevronRight
                   aria-hidden="true"
                   className="size-3 shrink-0 opacity-60"
                 />
               )}
-              <span className="truncate">{skill}</span>
+              <span className="truncate">{step}</span>
             </Fragment>
           ))}
         </span>

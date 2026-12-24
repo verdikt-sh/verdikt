@@ -1,6 +1,9 @@
 import { useNavigate } from "@tanstack/react-router";
 
-import { useRestoreTask, useTaskRestoring } from "~/api/task.mutations";
+import {
+  useRestoreFlowConversationTask,
+  useTaskRestoring,
+} from "~/api/task.mutations";
 import { notifySaveRefused } from "~/lib/notify";
 
 export type RestoredConversation = { id: string; flowId: string };
@@ -9,7 +12,7 @@ export function useRestoreFlowConversation(): (
   conversation: RestoredConversation,
 ) => void {
   const navigate = useNavigate();
-  const restore = useRestoreTask();
+  const restore = useRestoreFlowConversationTask();
   const isRestoring = useTaskRestoring();
   return ({ id, flowId }) => {
     if (isRestoring(id)) {

@@ -63,7 +63,7 @@ function FlowSteps({ flow, models }: FlowStepsProps) {
 function FlowReader({ flow }: { flow: FlowDetail }) {
   const models = useClaudeModels().data?.models;
   return (
-    <div className="mx-auto flex w-full max-w-156 flex-col gap-6 px-6 pt-10 pb-16">
+    <div className="mx-auto flex w-full max-w-180 flex-col gap-6 px-6 pt-10 pb-16">
       <FlowHeading flow={flow} />
       <LocalChangesCard flow={flow} />
       {flow.problemDetail === null ? (

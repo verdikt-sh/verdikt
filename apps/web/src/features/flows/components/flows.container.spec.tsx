@@ -442,6 +442,26 @@ it("lists the flows grouped by place, with the path of each group, the chain of 
   );
 });
 
+it("names a script by its file and a sub-flow by its name in the chain of a flow", async () => {
+  host.groups.mockResolvedValue({
+    groups: GROUPS.groups.map((group) => ({
+      ...group,
+      flows: group.flows.map((flow) => ({
+        ...flow,
+        chain: ["./.verdikt/scripts/tests/triage.sh", "ask", "/child"],
+      })),
+    })),
+  });
+  renderAt("/flows");
+
+  const platform = await screen.findByRole("region", { name: /^platform/u });
+  expect(
+    within(rowOf(platform, "/ship")).getByLabelText(
+      "Steps: triage.sh, ask, child",
+    ),
+  ).toHaveTextContent("triage.shaskchild");
+});
+
 it("marks a flow written in Verdikt New until its first launch, in place of its local draft badge", async () => {
   host.groups.mockResolvedValue({
     groups: GROUPS.groups.map((group) =>

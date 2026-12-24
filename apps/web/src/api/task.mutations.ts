@@ -6,11 +6,16 @@ import type {
   RestoreTaskInput,
   RestoreWorktreeInput,
   RetryWorktreeInput,
+  Task,
   TaskList,
   TurnTaskInput,
 } from "@repo/sdk";
 import type { ChangeFlowInput, NewFlowInput } from "@repo/sdk/task";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 import { orpc } from "~/lib/host";
 import {
@@ -168,9 +173,11 @@ export function useArchiveSettled() {
   });
 }
 
-export function useRestoreTask() {
-  const queryClient = useQueryClient();
-  return useMutation({
+function restoreOptions(
+  queryClient: QueryClient,
+  putBack: (task: Task) => Promise<void>,
+) {
+  return {
     mutationKey: orpc.task.restore.mutationKey(),
     mutationFn: ({ taskId }: RestoreTaskInput) =>
       orpc.task.restore.call({ taskId }),
@@ -182,9 +189,7 @@ export function useRestoreTask() {
     },
     onSuccess: async ({ task }: RestoredTask) => {
       await cancelRestoreReads(queryClient);
-      queryClient.setQueryData(taskListQuery().queryKey, (list) =>
-        list === undefined ? list : withTaskOnTop(list, task),
-      );
+      await putBack(task);
       forgetScriptRuns(queryClient, task.id);
       void queryClient.resetQueries({
         queryKey: restoreRunQuery(task.id).queryKey,
@@ -196,7 +201,31 @@ export function useRestoreTask() {
       });
     },
     onSettled: () => invalidateArchived(queryClient),
-  });
+  };
+}
+
+export function useRestoreTask() {
+  const queryClient = useQueryClient();
+  return useMutation(
+    restoreOptions(queryClient, (task) => {
+      queryClient.setQueryData(taskListQuery().queryKey, (list) =>
+        list === undefined ? list : withTaskOnTop(list, task),
+      );
+      return Promise.resolve();
+    }),
+  );
+}
+
+export function useRestoreFlowConversationTask() {
+  const queryClient = useQueryClient();
+  return useMutation(
+    restoreOptions(queryClient, async () => {
+      await queryClient.invalidateQueries({
+        queryKey: taskListQuery().queryKey,
+        refetchType: "all",
+      });
+    }),
+  );
 }
 
 export function useRestoreWorktree() {

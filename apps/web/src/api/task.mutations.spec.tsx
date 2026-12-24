@@ -4,7 +4,11 @@ import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useMoveTaskToOrganisation, usePinTask } from "~/api/task.mutations";
+import {
+  useMoveTaskToOrganisation,
+  usePinTask,
+  useRestoreFlowConversationTask,
+} from "~/api/task.mutations";
 import { taskListQuery } from "~/lib/host-queries";
 
 const host = vi.hoisted(() => ({
@@ -12,6 +16,7 @@ const host = vi.hoisted(() => ({
   pin: vi.fn<(input: unknown) => Promise<unknown>>(),
   unpin: vi.fn<(input: unknown) => Promise<unknown>>(),
   moveToOrganisation: vi.fn<(input: unknown) => Promise<unknown>>(),
+  restore: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -22,7 +27,11 @@ vi.mock("~/lib/host", async () => {
       pin: (input: unknown) => host.pin(input),
       unpin: (input: unknown) => host.unpin(input),
       moveToOrganisation: (input: unknown) => host.moveToOrganisation(input),
+      restore: (input: unknown) => host.restore(input),
+      archived: () => new Promise(() => undefined),
+      restoreRun: () => new Promise(() => undefined),
     },
+    script: { get: () => new Promise(() => undefined) },
   };
   return { orpc: createTanstackQueryUtils(client as never) };
 });
@@ -217,5 +226,39 @@ describe("useMoveTaskToOrganisation", () => {
       expect(result.current.isError).toBe(true);
     });
     expect(spaces().every(({ orgId }) => orgId === null)).toBe(true);
+  });
+});
+
+describe("useRestoreFlowConversationTask", () => {
+  it("reads the lists again rather than putting the conversation among the tasks", async () => {
+    const back = task(THIRD_ID, false);
+    const list: TaskList = {
+      tasks: [task(FIRST_ID, true)],
+      flowConversations: [
+        {
+          task: back,
+          flowId: "personal::ship",
+          flowName: "ship",
+          request: "Add a judge",
+          level: "personal",
+          path: "~/.verdikt/flows/ship.yaml",
+          sessionId: SECOND_ID,
+          purpose: "change",
+          written: true,
+          startedAt: "2026-07-14T09:00:00.000Z",
+        },
+      ],
+    };
+    host.restore.mockResolvedValue({ task: back, sessionId: null });
+    host.list.mockResolvedValue(list);
+    const { result } = renderHook(() => useRestoreFlowConversationTask(), {
+      wrapper,
+    });
+
+    await act(async () => {
+      await result.current.mutateAsync({ taskId: THIRD_ID });
+    });
+
+    expect(queryClient.getQueryData(taskListQuery().queryKey)).toEqual(list);
   });
 });
