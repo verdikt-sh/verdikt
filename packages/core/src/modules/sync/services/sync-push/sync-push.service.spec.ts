@@ -53,6 +53,7 @@ describe("SyncPushService", () => {
   let organisations: SyncOrganisationRepositoryPort;
   let answers: SyncAnswer<SyncPushed>[];
   let sent: [number, string][][];
+  let onServer: Record<string, number> | null;
 
   beforeEach(async () => {
     bed = await bootSyncDelivery({ restarts: false });
@@ -66,6 +67,31 @@ describe("SyncPushService", () => {
     organisation = attached;
     answers = [];
     sent = [];
+    onServer = {};
+    vi.spyOn(
+      bed.core.module.get(SyncSessionService),
+      "pull",
+    ).mockImplementation(({ window }) =>
+      Promise.resolve(
+        onServer === null
+          ? { ok: false, failure: "unreachable" }
+          : {
+              ok: true,
+              value: {
+                changes: rowsAt(onServer).map((row, index) => ({
+                  seq: window.after + index + 1,
+                  table: "task",
+                  row,
+                })),
+                cursor: window.after + 10,
+                reached: window.after + 10,
+                more: false,
+                directory: null,
+                storage: null,
+              },
+            },
+      ),
+    );
     vi.spyOn(
       bed.core.module.get(SyncSessionService),
       "push",
@@ -88,6 +114,7 @@ describe("SyncPushService", () => {
 
   it("sends again, under new numbers, only the rows whose number carried another write, and answers each row with its own outcome", async () => {
     await push({ a: 1, b: 1, c: 1, d: 1 });
+    onServer = { a: 1 };
     answers = [
       answerOf(1, ["already-applied", "refused", "already-applied", "refused"]),
       answerOf(5, ["refused", "applied"]),
@@ -112,6 +139,86 @@ describe("SyncPushService", () => {
       outcomes: ["already-applied", "refused", "refused", "applied"],
       applied: true,
     });
+  });
+
+  it("sends again each new write whose number the server had already seen, and only those", async () => {
+    answers = [
+      answerOf(1, ["already-applied", "refused", "already-applied", "applied"]),
+      answerOf(5, ["applied", "applied", "refused"]),
+    ];
+
+    await expect(push({ a: 1, b: 1, c: 1, d: 1 })).resolves.toMatchObject({
+      lastMutationId: 7,
+      outcomes: ["applied", "applied", "refused", "applied"],
+    });
+
+    expect(sent.at(-1)).toEqual([
+      [5, "a"],
+      [6, "b"],
+      [7, "c"],
+    ]);
+  });
+
+  it("sends a new write once when the server refuses it and had seen no further", async () => {
+    answers = [answerOf(1, ["refused"])];
+
+    await expect(push({ a: 1 })).resolves.toMatchObject({
+      outcomes: ["refused"],
+    });
+
+    expect(sent).toHaveLength(1);
+  });
+
+  it("answers nothing, rather than taking a new write as applied or trying for ever, when the server had seen its second number too", async () => {
+    answers = [
+      answerOf(1, ["already-applied"]),
+      answerOf(2, ["already-applied"]),
+      answerOf(3, ["applied"]),
+    ];
+
+    await expect(push({ a: 1 })).resolves.toBeNull();
+    expect(sent).toHaveLength(2);
+
+    await expect(push({ a: 1 })).resolves.toMatchObject({
+      lastMutationId: 3,
+      outcomes: ["applied"],
+    });
+  });
+
+  it.each([
+    ["the same", 1],
+    ["a newer", 2],
+  ])(
+    "takes a write as applied when the server holds %s version of its row",
+    async (_name, version) => {
+      onServer = { a: version };
+      answers = [answerOf(1, ["already-applied"])];
+
+      await expect(push({ a: 1 })).resolves.toMatchObject({
+        outcomes: ["already-applied"],
+      });
+      expect(sent).toHaveLength(1);
+    },
+  );
+
+  it("sends a write again when the server holds an older version of its row, even when an earlier push had not been answered", async () => {
+    await push({ a: 2 });
+    onServer = { a: 1 };
+    answers = [answerOf(1, ["already-applied"]), answerOf(2, ["applied"])];
+
+    await expect(push({ a: 2 })).resolves.toMatchObject({
+      outcomes: ["applied"],
+    });
+  });
+
+  it("answers nothing and gives the same number again when it cannot read what the server holds", async () => {
+    onServer = null;
+    answers = [answerOf(1, ["already-applied"])];
+
+    await expect(push({ a: 1 })).resolves.toBeNull();
+    await push({ a: 1 });
+
+    expect(sent).toEqual([[[1, "a"]], [[1, "a"]]]);
   });
 
   it("marks a sync when only the first of the two pushes applied something", async () => {

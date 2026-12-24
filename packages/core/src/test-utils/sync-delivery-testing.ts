@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -40,6 +40,7 @@ import {
   RecordingServer,
 } from "@repo/core/test-utils/server-testing";
 import {
+  DATABASE_FILE,
   type Keychain,
   openDeliveryApp,
   type Outside,
@@ -56,6 +57,7 @@ import {
   OTHER_EMAIL,
 } from "@repo/core/test-utils/sync-delivery-server";
 import { fakeLockedCopiesDiskOf } from "@repo/core/test-utils/task-creation-testing";
+import { sql } from "kysely";
 import { vi } from "vitest";
 
 const NORTHWIND = "https://verdikt.northwind.dev";
@@ -108,10 +110,30 @@ export class SyncDeliveryBed {
     return this.app.module.get(SyncEngineService);
   }
 
-  public async restart(): Promise<void> {
+  public async backUp(): Promise<void> {
+    const backup = this.backupFile();
+    await rm(backup, { force: true });
+    await sql`vacuum into ${backup}`.execute(
+      this.app.module.get<symbol, TaskDb>(TASK_DB),
+    );
+  }
+
+  public restoreBackup(): Promise<void> {
+    return this.restart(async () => {
+      const database = join(this.outside.directory, DATABASE_FILE);
+      await rm(`${database}-wal`, { force: true });
+      await rm(`${database}-shm`, { force: true });
+      await copyFile(this.backupFile(), database);
+    });
+  }
+
+  public async restart(
+    whileStopped: () => Promise<void> = () => Promise.resolve(),
+  ): Promise<void> {
     const stopped = this.app.clock.now().getTime();
     const script = join(this.outside.directory, SCRIPT_FILE);
     await this.app.module.close();
+    await whileStopped();
     await writeFile(script, answering("unreachable"));
     this.app = await openDeliveryApp(this.outside, true);
     this.app.clock.advance(stopped - this.app.clock.now().getTime() + 1000);
@@ -328,6 +350,10 @@ export class SyncDeliveryBed {
   public async close(): Promise<void> {
     await this.app.module.close();
     await rm(this.outside.directory, { recursive: true, force: true });
+  }
+
+  private backupFile(): string {
+    return join(this.outside.directory, `${DATABASE_FILE}.bak`);
   }
 
   private poke(): void {

@@ -16,7 +16,7 @@ export interface Carried {
 export interface PushInput {
   name: SyncMutationName;
   rows: readonly SyncRow[];
-  realign?: boolean;
+  realigned?: boolean;
 }
 
 export interface PushAnswered {
@@ -36,6 +36,8 @@ export interface AnsweredPush {
   rows: readonly SyncRow[];
   answered: readonly AnsweredMutation[];
   pushed: Pushed;
+  firstGiven: readonly boolean[];
+  realigned: boolean;
 }
 
 export interface UploadPageInput {

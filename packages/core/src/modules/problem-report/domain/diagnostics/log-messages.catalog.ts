@@ -340,6 +340,7 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the server could not be checked after a wake",
   "the server could not be told whether the load is shared",
   "the server could not be watched for pokes",
+  "the server had already seen the number of a new change twice in a row, so the sync engine waits for the next trigger",
   "the server did not answer every change, so the sync engine waits for the next trigger",
   "the server did not give a document back",
   "the server did not give the member directory",

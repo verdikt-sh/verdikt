@@ -1060,13 +1060,19 @@ describe("SyncEngineService", () => {
       await bed.createTask({ index: 1, title: "Fix the login" });
       await bed.createTask({ index: 2, title: "Ship the export" });
       await connect();
+      pusher = async (batch, toServer) => {
+        await toServer(batch);
+        throw new ServerUnreachableException("the answer was lost");
+      };
+      await bed.turnTask({ index: 1, state: "off" });
+      await engine.wake(null);
+      await bed.turnTask({ index: 2, state: "off" });
+      await engine.wake(null);
       pusher = answeredEach((index) =>
         index === 0 ? "already-applied" : "applied",
       );
       attempts = [];
 
-      await bed.turnTask({ index: 1, state: "off" });
-      await bed.turnTask({ index: 2, state: "off" });
       await engine.wake(null);
 
       expect(rowsOf(attempts, "task.save")).toHaveLength(2);
@@ -1078,9 +1084,18 @@ describe("SyncEngineService", () => {
       await connect();
       const syncedAt = bed.clock.now();
       bed.clock.advance(60_000);
-      pusher = answeredEach(() => "already-applied");
-
+      pusher = async (batch, toServer) => {
+        await toServer(batch);
+        throw new ServerUnreachableException("the answer was lost");
+      };
       await bed.turnTask({ index: 1, state: "off" });
+      await engine.wake(null);
+      pusher = answeredEach(() => "already-applied");
+      const pull = server.pullChanges.bind(server);
+      vi.spyOn(server, "pullChanges")
+        .mockRejectedValue(new ServerUnreachableException("down"))
+        .mockImplementationOnce(pull);
+
       await engine.wake(null);
 
       await expect(attachedRow()).resolves.toMatchObject({

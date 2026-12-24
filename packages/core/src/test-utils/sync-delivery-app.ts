@@ -29,6 +29,8 @@ const OPEN = {
 
 export const SCRIPT_FILE = "test-server.json";
 
+export const DATABASE_FILE = "app.db";
+
 export interface Keychain {
   locked: boolean;
   held: Promise<void> | null;
@@ -55,7 +57,7 @@ export async function openDeliveryApp(
     ...(onDisk
       ? {
           dialect: new SqliteDatabaseDialectAdapter({
-            filename: join(directory, "app.db"),
+            filename: join(directory, DATABASE_FILE),
           }),
         }
       : {}),
