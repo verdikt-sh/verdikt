@@ -371,7 +371,7 @@
   border-bottom-right-radius: 6px;
 }
 
-[data-change] {
+[data-change-card] {
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--code);
@@ -430,7 +430,7 @@
   color: var(--muted-foreground);
 }
 
-[data-change] > [data-markdown] {
+[data-change-card] > [data-markdown] {
   padding: 9px 14px 10px;
   font-size: var(--text-prose-note);
   line-height: var(--text-prose-note--line-height);

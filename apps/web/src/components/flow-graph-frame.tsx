@@ -68,11 +68,11 @@ export function FlowGraphFrame({
     <div
       role="group"
       aria-label="Flow graph"
-      className="flex h-105 min-w-0 flex-1 flex-col"
+      className="@container flex h-105 min-w-0 flex-auto flex-col"
     >
       <div className="flex items-center justify-between gap-2 border-b px-2 py-1">
         <ReadOnlyBadge />
-        <p className="hidden text-detail-muted sm:block">
+        <p className="hidden text-detail-muted @lg:block">
           {`Drag to move · ${commandKeyOn(hostPlatform)} + scroll to zoom`}
         </p>
         <ZoomControls zoom={zoom} level={level} />

@@ -104,7 +104,11 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
     enabled: task !== null && !pickedUp,
   });
   const runs = useTaskRuns([taskId]);
-  const shownRun = shownRunOf(runs);
+  const runAsked = useSearch({
+    from: "/_app/tasks/$taskId/",
+    select: (search) => search.run ?? null,
+  });
+  const shownRun = shownRunOf(runs, runAsked);
   const flowEntries = useFlowEntries({ taskId, sessionId: null }, runs);
   useShortcut("next-flow-step", () => {
     flowEntries.run("next-step");
@@ -282,8 +286,11 @@ function useGraphAsk(): GraphAsk | null {
   return graphAsked ? { step: graphStep } : null;
 }
 
-function shownRunOf(runs: readonly TaskRun[]): TaskRun | null {
-  return runs.at(-1) ?? null;
+function shownRunOf(
+  runs: readonly TaskRun[],
+  asked: string | null,
+): TaskRun | null {
+  return runs.find(({ runId }) => runId === asked) ?? runs.at(-1) ?? null;
 }
 
 function LastRunLine({

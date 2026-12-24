@@ -89,6 +89,7 @@ const STEPS: StepsOfRun = {
     {
       agent: null,
       id: "try",
+      kind: "flow",
       does: "/careful",
       next: [{ answer: null, to: null, taken: false }],
       status: "running",
@@ -151,6 +152,7 @@ function stepOf(over: Partial<StepWithRuns>): StepWithRuns {
   return {
     agent: null,
     id: "try",
+    kind: "script",
     does: "scripts/try.sh",
     next: [],
     status: "success",

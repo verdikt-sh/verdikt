@@ -75,6 +75,7 @@ const RUN = {
   steps: [
     {
       kind: "skill",
+      id: "implement",
       skill: "implement",
       args: null,
       prompt: "/implement",
@@ -93,6 +94,7 @@ const RUN = {
     },
     {
       kind: "skill",
+      id: "fix",
       skill: "fix",
       args: null,
       prompt: "/fix",
@@ -133,6 +135,7 @@ const CHECKED_TWICE = {
   steps: [
     {
       id: "tests",
+      kind: "script",
       does: "scripts/check.sh",
       next: [],
       status: "failed",
@@ -743,6 +746,96 @@ it("says the log of an earlier run was not kept when there is none", async () =>
   ).toBeInTheDocument();
 });
 
+it.each([
+  ["a script waiting for approval", null],
+  [
+    "a question",
+    {
+      kind: "ask" as const,
+      id: "ask",
+      question: "Ship it?",
+      transition: "goes-on" as const,
+      status: "canceled" as const,
+      round: 0,
+    },
+  ],
+])(
+  "says %s stopped before it ended when its flow is stopped by hand",
+  async (_name, asked) => {
+    host.runStep.mockResolvedValue({
+      run: {
+        ...RUN,
+        status: "canceled",
+        done: true,
+        steps: RUN.steps.map((step, index) =>
+          index === 1 ? (asked ?? { ...step, status: "canceled" }) : step,
+        ),
+      },
+      seq: 1,
+      taskId: TASK_ID,
+    });
+    host.step.mockResolvedValue(null);
+    openStep({ tasks: [task()] });
+
+    expect(
+      await screen.findByText("Stopped before it ended."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Flow" })).toHaveTextContent(
+      "Canceled",
+    );
+  },
+);
+
+it("says a skill step waiting for approval stopped before it ended when its flow is stopped by hand", async () => {
+  host.runStep.mockResolvedValue({
+    run: {
+      ...RUN,
+      status: "canceled",
+      stepIndex: 0,
+      stop: null,
+      steps: RUN.steps.map((step, index) =>
+        index === 0 ? { ...step, status: "canceled" } : step,
+      ),
+    },
+    seq: 0,
+    taskId: TASK_ID,
+  });
+  openStep({ tasks: [task()] });
+
+  expect(
+    await screen.findByText("Stopped before it ended."),
+  ).toBeInTheDocument();
+});
+
+it("does not say a step asked when it waits for outputs it never got", async () => {
+  host.runStep.mockResolvedValue({
+    run: {
+      ...RUN,
+      status: "waiting",
+      stop: { kind: "needs", steps: ["implement"] },
+      steps: RUN.steps.map((step, index) =>
+        index === 1
+          ? {
+              kind: "ask",
+              id: "ask",
+              question: "Ship it?",
+              transition: "goes-on",
+              status: "waiting",
+              round: 0,
+            }
+          : step,
+      ),
+    },
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  openStep({ tasks: [task()] });
+
+  expect(
+    await screen.findByText("This step has not asked its question yet."),
+  ).toBeInTheDocument();
+});
+
 it("says a script step rejected before it ran ended its run, rather than loading a script run that never comes", async () => {
   host.runStep.mockResolvedValue({
     run: {
@@ -751,6 +844,15 @@ it("says a script step rejected before it ran ended its run, rather than loading
       steps: RUN.steps.map((step, index) =>
         index === 1 ? { ...step, status: "canceled" } : step,
       ),
+      answer: {
+        kind: "person",
+        by: null,
+        via: null,
+        note: null,
+        script: null,
+        choice: "rejected",
+        at: "2026-12-19T10:00:00.000Z",
+      },
     },
     seq: 1,
     taskId: TASK_ID,
@@ -1151,6 +1253,7 @@ it("says an item refused before its session has none to open, with Retry above, 
         index === 1
           ? {
               kind: "skill",
+              id: "upgrade",
               skill: "upgrade",
               args: null,
               prompt: "/upgrade",

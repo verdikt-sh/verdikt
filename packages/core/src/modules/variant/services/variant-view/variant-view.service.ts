@@ -31,7 +31,6 @@ export interface VariantArtifact {
 }
 
 export interface VariantChanges {
-  ref: string | null;
   added: number;
   removed: number;
   files: VariantChangedFile[];
@@ -111,7 +110,6 @@ export class VariantViewService {
         ? []
         : await this.changedFiles(place, { taskId, ...commits });
     return {
-      ref: commits === null ? null : this.places.refOf(place.step, place.slug),
       added: total(files, "added"),
       removed: total(files, "removed"),
       files: files.map(({ path, change, added, removed }) => ({

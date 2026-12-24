@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { isBareCommand } from "@repo/core/libs/text/bare-command";
 import {
   type Document,
   type DocumentHead,
@@ -58,6 +59,7 @@ export class DocumentListDomainService {
 
   public of(heads: readonly DocumentHead[]): Document[] {
     return heads
+      .filter((head) => !this.isCommandAlone(head))
       .map((head) => this.toDocument(head))
       .toSorted((one, other) => this.compare(one, other));
   }
@@ -71,6 +73,10 @@ export class DocumentListDomainService {
       title: this.cut(reading.title ?? file.name, TITLE_LENGTH),
       excerpt: this.cut(reading.excerpt, EXCERPT_LENGTH),
     };
+  }
+
+  private isCommandAlone({ initialPrompt, head }: DocumentHead): boolean {
+    return initialPrompt && isBareCommand(head);
   }
 
   private readingOfKind(

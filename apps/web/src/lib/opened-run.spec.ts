@@ -48,6 +48,7 @@ function opened(
   const target = openedRunOf({
     agent: null,
     id: "join",
+    kind: "merge",
     does: "merge all",
     next: [],
     status,

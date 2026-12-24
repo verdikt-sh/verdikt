@@ -19,7 +19,7 @@ A task the user set apart from the others, in the pinned section, until the user
 _Avoid_: favourite, starred task
 
 **Title**:
-What a task is read by: the first non-empty line of its prompt, cut at 120 characters, then the short title of the session born of that prompt, or the words the user renamed it to; a task started on a flow with a [Flow title](../flow/GLOSSARY.md) keeps that one until the user renames it.
+What a task is read by: the first non-empty line of its prompt, cut at 120 characters, then the short title of the session born of that prompt, when it has one, or the words the user renamed it to; a task started on a flow with a [Flow title](../flow/GLOSSARY.md) keeps that one until the user renames it.
 _Avoid_: name, subject, label
 
 **Position**:

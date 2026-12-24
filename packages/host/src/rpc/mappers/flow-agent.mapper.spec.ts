@@ -76,6 +76,7 @@ it("gives each step of a run's flow and each of its step runs its agent", () => 
     steps: [
       {
         id: "review",
+        kind: "skill",
         does: "review",
         next: [],
         status: "success",
@@ -95,6 +96,7 @@ it("gives each step of a run's flow and each of its step runs its agent", () => 
       },
       {
         id: "check",
+        kind: "script",
         does: "scripts/check.sh",
         next: [],
         status: null,

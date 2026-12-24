@@ -1,19 +1,17 @@
 import type { Task } from "@repo/sdk";
 import { FolderInput } from "lucide-react";
-import { Fragment, useLayoutEffect, useRef } from "react";
+import { Fragment, useRef } from "react";
 
 import { FlowEntryItems } from "~/components/flow-entry-items";
 import {
-  ContextMenu,
-  ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
   ContextMenuShortcut,
   ContextMenuSub,
   ContextMenuSubContent,
   ContextMenuSubTrigger,
-  ContextMenuTrigger,
 } from "~/components/ui/context-menu";
+import { MenuAtPoint } from "~/features/sidebar/components/menu-at-point";
 import { pressesRowShortcut } from "~/features/sidebar/lib/row-shortcut";
 import type { RowMenuPoint } from "~/features/sidebar/stores/sidebar";
 import type { MoveTarget } from "~/hooks/use-move-to-organisation";
@@ -96,7 +94,6 @@ export function RowMenu({
   flowEntries,
   onFlowEntry,
 }: RowMenuProps) {
-  const trigger = useRef<HTMLSpanElement>(null);
   const renaming = useRef(false);
 
   const moves =
@@ -138,70 +135,44 @@ export function RowMenu({
     if (run(pressed)) onClose();
   };
 
-  useLayoutEffect(() => {
-    if (menu === null) return;
-    trigger.current?.dispatchEvent(
-      new MouseEvent("contextmenu", {
-        bubbles: true,
-        cancelable: true,
-        clientX: menu.x,
-        clientY: menu.y,
-      }),
-    );
-  }, [menu]);
-
   return (
-    <ContextMenu
-      modal={false}
-      open={menu !== null}
-      onOpenChange={(open) => {
-        if (!open) onClose();
+    <MenuAtPoint
+      point={menu}
+      onClose={onClose}
+      onKeyDown={onKeyDown}
+      onCloseAutoFocus={(event) => {
+        if (!renaming.current) return;
+        renaming.current = false;
+        event.preventDefault();
       }}
     >
-      <ContextMenuTrigger asChild>
-        <span ref={trigger} hidden />
-      </ContextMenuTrigger>
-      <ContextMenuContent
-        side="bottom"
-        align="start"
-        sideOffset={4}
-        size="compact"
-        className="w-auto min-w-52"
-        onKeyDown={onKeyDown}
-        onCloseAutoFocus={(event) => {
-          if (!renaming.current) return;
-          renaming.current = false;
-          event.preventDefault();
-        }}
-      >
-        {target !== null &&
-          actions.map((action, index) => {
-            const Icon = rowActionIcon(action, null);
-            return (
-              <Fragment key={action.id}>
-                {index === movesBefore && moves}
-                {index === movesBefore && flowItems}
-                {endsTheMenu(action) && <ContextMenuSeparator />}
-                <ContextMenuItem
-                  disabled={action.disabled}
-                  onSelect={() => {
-                    run(action);
-                  }}
-                >
-                  <Icon aria-hidden="true" />
-                  {action.label}
-                  {action.shortcut === null || hostPlatform === null ? null : (
-                    <ContextMenuShortcut>
-                      {shortcutText(action.shortcut, hostPlatform)}
-                    </ContextMenuShortcut>
-                  )}
-                </ContextMenuItem>
-              </Fragment>
-            );
-          })}
-        {movesBefore === -1 && moves}
-        {movesBefore === -1 && flowItems}
-      </ContextMenuContent>
-    </ContextMenu>
+      {target !== null &&
+        actions.map((action, index) => {
+          const Icon = rowActionIcon(action, null);
+          return (
+            <Fragment key={action.id}>
+              {index === movesBefore && moves}
+              {index === movesBefore && flowItems}
+              {endsTheMenu(action) && <ContextMenuSeparator />}
+              <ContextMenuItem
+                disabled={action.disabled}
+                onSelect={() => {
+                  run(action);
+                }}
+              >
+                <Icon aria-hidden="true" />
+                {action.label}
+                {action.shortcut === null || hostPlatform === null ? null : (
+                  <ContextMenuShortcut>
+                    {shortcutText(action.shortcut, hostPlatform)}
+                  </ContextMenuShortcut>
+                )}
+              </ContextMenuItem>
+            </Fragment>
+          );
+        })}
+      {movesBefore === -1 && moves}
+      {movesBefore === -1 && flowItems}
+    </MenuAtPoint>
   );
 }

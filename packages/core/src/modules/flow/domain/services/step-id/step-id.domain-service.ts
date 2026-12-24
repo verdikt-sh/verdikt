@@ -1,7 +1,10 @@
 import { posix } from "node:path";
 
 import { Injectable } from "@nestjs/common";
-import type { Step } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type {
+  SnapshotStep,
+  Step,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
 
 export interface StepIdSource {
   id: string | null;
@@ -16,11 +19,27 @@ export interface StepIdClash {
 
 const FIRST_SUFFIX = 2;
 
+const DEFAULT_ID_END = /^(?:-\d+)?$/u;
+
 const ASK_STEP_ID = "ask";
 
 const CHOOSE_STEP_ID = "choose";
 
 const MERGE_STEP_ID = "merge";
+
+export function workflowNameOf({ workflow }: { workflow: string }): string {
+  return `workflow ${workflow}`;
+}
+
+export function givenIdOf({
+  id,
+  skill,
+}: Pick<Extract<SnapshotStep, { kind: "skill" }>, "id" | "skill">):
+  | string
+  | null {
+  const taken = id.startsWith(skill) ? id.slice(skill.length) : null;
+  return taken !== null && DEFAULT_ID_END.test(taken) ? null : id;
+}
 
 @Injectable()
 export class StepIdDomainService {

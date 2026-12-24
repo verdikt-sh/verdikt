@@ -35,7 +35,10 @@ import {
   type SkillStepCheck,
   SkillStepDomainService,
 } from "@repo/core/modules/flow/domain/services/skill-step/skill-step.domain-service";
-import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import {
+  StepIdDomainService,
+  workflowNameOf,
+} from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import type { McpDeclarations } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
 
@@ -172,8 +175,15 @@ export class FlowResolutionDomainService {
   ) {}
 
   public doesOf(step: SnapshotStep): string {
-    return step.kind === "script"
-      ? step.script.path
+    if (
+      step.kind === "script" ||
+      step.kind === "ask" ||
+      step.kind === "choose"
+    ) {
+      return step.id;
+    }
+    return step.kind === "workflow"
+      ? workflowNameOf(step)
       : this.snapshotLabelOf(step);
   }
 

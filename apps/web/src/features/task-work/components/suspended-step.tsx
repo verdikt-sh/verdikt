@@ -14,9 +14,9 @@ import {
   useApproveStep,
   useRejectStep,
 } from "~/api/flow.mutations";
-import { Badge } from "~/components/ui/badge";
-import { bannerVariants } from "~/components/ui/banner";
 import { Button } from "~/components/ui/button";
+import { Card } from "~/components/ui/card";
+import { Field, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import {
   Select,
@@ -35,6 +35,7 @@ import {
   ChoiceCard,
   NotifyLine,
 } from "~/features/task-work/components/choice-card";
+import { StepCard } from "~/features/task-work/components/step-card";
 import { messageText } from "~/lib/message-text";
 import { notifyFailure } from "~/lib/notify";
 import { stepLink } from "~/lib/step-link";
@@ -43,7 +44,7 @@ const CONTINUE_LABEL = "Continue";
 
 type Filled = Readonly<Record<string, string>>;
 
-export function SuspendedStepBanner({
+export function SuspendedStep({
   taskId,
   run,
 }: {
@@ -69,14 +70,14 @@ export function SuspendedStepBanner({
     );
   }
   return run.suspension.kind === "ask" ? (
-    <AskBanner
+    <AskCard
       key={`${run.runId}:${String(run.seq)}`}
       runId={run.runId}
       seq={run.seq}
       ask={run.suspension}
     />
   ) : (
-    <ApprovalBanner
+    <ApprovalCard
       taskId={taskId}
       runId={run.runId}
       seq={run.seq}
@@ -85,44 +86,44 @@ export function SuspendedStepBanner({
   );
 }
 
-function SuspendedBadge() {
-  return <Badge variant="hint">Suspended</Badge>;
-}
-
 function labelOf(field: AskField): string {
   return field.label ?? field.name;
 }
 
-function placeholderOf(field: AskField): string {
+function shownLabelOf(field: AskField): string {
   return `${labelOf(field)} ${field.required ? "*" : "(optional)"}`;
 }
 
 function AnswerButton({
   label,
+  primary,
   reason,
   pending,
   onSend,
 }: {
   label: string;
+  primary: boolean;
   reason: string | null;
   pending: boolean;
-  onSend: () => void;
+  onSend: (() => void) | null;
 }) {
   const reasonId = useId();
+  const variant = primary ? "default" : "outline";
+  const type = onSend === null ? "submit" : "button";
   return (
     <>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
-            size="xs"
-            variant="outline"
-            type="button"
+            size="sm"
+            variant={variant}
+            type={type}
             disabled={pending}
             aria-disabled={reason === null ? undefined : true}
             aria-describedby={reason === null ? undefined : reasonId}
             aria-busy={pending ? true : undefined}
             onClick={() => {
-              if (reason === null) onSend();
+              if (reason === null) onSend?.();
             }}
           >
             {label}
@@ -139,7 +140,7 @@ function AnswerButton({
   );
 }
 
-function AskBanner({
+function AskCard({
   runId,
   seq,
   ask,
@@ -150,6 +151,7 @@ function AskBanner({
 }) {
   const [filled, setFilled] = useState<Filled>({});
   const answer = useAnswerStep();
+  const lone = ask.buttons.length === 1 ? (ask.buttons[0] ?? null) : null;
   const missing = ask.fields.filter(
     (field) => field.required && (filled[field.name] ?? "").trim() === "",
   );
@@ -182,52 +184,51 @@ function AskBanner({
   return (
     <form
       aria-label="Answer the step"
-      className={bannerVariants({ tone: "warning", edge: "top", fit: "line" })}
+      className="contents"
       onSubmit={(event) => {
         event.preventDefault();
-        const [only] = ask.buttons;
-        if (ask.buttons.length === 1 && only !== undefined && reason === null) {
-          send(only);
-        }
+        if (lone !== null && reason === null) send(lone);
       }}
     >
-      <MessageSquare aria-hidden="true" className="text-warning" />
-      <SuspendedBadge />
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <p className="min-w-48 flex-1 truncate font-medium">{ask.question}</p>
-        </TooltipTrigger>
-        <TooltipContent className="max-w-md">{ask.question}</TooltipContent>
-      </Tooltip>
-      <NotifyLine choice={ask} />
-      {ask.fields.map((field) => (
-        <FieldInput
-          key={field.name}
-          field={field}
-          value={filled[field.name] ?? ""}
-          onChange={(value) => {
-            setFilled((before) => ({ ...before, [field.name]: value }));
-          }}
-        />
-      ))}
-      <div className="flex shrink-0 items-center gap-1.5">
-        {ask.buttons.map((button) => (
+      <StepCard
+        icon={MessageSquare}
+        title={ask.question}
+        notify={<NotifyLine choice={ask} />}
+        buttons={ask.buttons.map((button) => (
           <AnswerButton
             key={button}
             label={ask.continues ? CONTINUE_LABEL : button}
+            primary={ask.continues}
             reason={reason}
             pending={answer.isPending}
-            onSend={() => {
-              send(button);
-            }}
+            onSend={
+              lone === null
+                ? () => {
+                    send(button);
+                  }
+                : null
+            }
           />
         ))}
-      </div>
+      >
+        {ask.fields.length === 0
+          ? undefined
+          : ask.fields.map((field) => (
+              <AnswerField
+                key={field.name}
+                field={field}
+                value={filled[field.name] ?? ""}
+                onChange={(value) => {
+                  setFilled((before) => ({ ...before, [field.name]: value }));
+                }}
+              />
+            ))}
+      </StepCard>
     </form>
   );
 }
 
-function FieldInput({
+function AnswerField({
   field,
   value,
   onChange,
@@ -236,43 +237,44 @@ function FieldInput({
   value: string;
   onChange: (value: string) => void;
 }) {
-  const label = labelOf(field);
-  if (field.type === "choice") {
-    return (
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger
-          size="sm"
-          aria-label={label}
-          aria-required={field.required || undefined}
-          className="max-w-48"
-        >
-          <SelectValue placeholder={placeholderOf(field)} />
-        </SelectTrigger>
-        <SelectContent position="popper" align="start">
-          {field.options.map((option) => (
-            <SelectItem key={option} value={option}>
-              {option}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    );
-  }
+  const id = useId();
   return (
-    <Input
-      aria-label={label}
-      aria-required={field.required || undefined}
-      placeholder={placeholderOf(field)}
-      className="h-7 w-64 min-w-24 shrink"
-      value={value}
-      onChange={(event) => {
-        onChange(event.target.value);
-      }}
-    />
+    <Field>
+      <FieldLabel htmlFor={id} tone="muted">
+        {shownLabelOf(field)}
+      </FieldLabel>
+      {field.type === "choice" ? (
+        <Select value={value} onValueChange={onChange}>
+          <SelectTrigger
+            id={id}
+            size="sm"
+            aria-required={field.required || undefined}
+          >
+            <SelectValue placeholder="Choose…" />
+          </SelectTrigger>
+          <SelectContent position="popper" align="start">
+            {field.options.map((option) => (
+              <SelectItem key={option} value={option}>
+                {option}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : (
+        <Input
+          id={id}
+          aria-required={field.required || undefined}
+          value={value}
+          onChange={(event) => {
+            onChange(event.target.value);
+          }}
+        />
+      )}
+    </Field>
   );
 }
 
-function ApprovalBanner({
+function ApprovalCard({
   taskId,
   runId,
   seq,
@@ -293,74 +295,73 @@ function ApprovalBanner({
     }
   };
   return (
-    <div
-      role="group"
-      aria-label="Approve the step"
-      className={bannerVariants({ tone: "warning", edge: "top", fit: "line" })}
+    <StepCard
+      label="Approve the step"
+      icon={ShieldQuestion}
+      title="Run this step?"
+      notify={<NotifyLine choice={approval} />}
+      buttons={
+        <>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={busy}
+            aria-busy={reject.isPending ? true : undefined}
+            onClick={() => {
+              reject.mutate(
+                { runId, seq },
+                {
+                  onSuccess: ({ handled }) => {
+                    if (!handled) {
+                      notifyFailure(null, "FLOW.STEP_NOT_REJECTED");
+                    }
+                  },
+                  onError: (error) => {
+                    notifyFailure(error, "FLOW.STEP_NOT_REJECTED");
+                  },
+                },
+              );
+            }}
+          >
+            Reject
+          </Button>
+          <Button
+            size="sm"
+            disabled={busy}
+            aria-busy={approve.isPending ? true : undefined}
+            onClick={() => {
+              approve.mutate(
+                { runId, seq },
+                {
+                  onSuccess: ({ target }) => {
+                    if (target === null) {
+                      notifyFailure(null, "FLOW.STEP_NOT_APPROVED");
+                      return;
+                    }
+                    goTo(target);
+                  },
+                  onError: (error) => {
+                    notifyFailure(error, "FLOW.STEP_NOT_APPROVED");
+                  },
+                },
+              );
+            }}
+          >
+            Approve
+          </Button>
+        </>
+      }
     >
-      <ShieldQuestion aria-hidden="true" className="text-warning" />
-      <SuspendedBadge />
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <p className="min-w-0 flex-1 truncate font-mono">
-            {approval.payload}
-          </p>
-        </TooltipTrigger>
-        <TooltipContent className="max-w-lg whitespace-pre-wrap">
-          <span className="font-mono">{approval.payload}</span>
-        </TooltipContent>
-      </Tooltip>
-      <NotifyLine choice={approval} />
-      <div className="flex shrink-0 items-center gap-1.5">
-        <Button
-          size="xs"
-          variant="outline"
-          disabled={busy}
-          aria-busy={approve.isPending ? true : undefined}
-          onClick={() => {
-            approve.mutate(
-              { runId, seq },
-              {
-                onSuccess: ({ target }) => {
-                  if (target === null) {
-                    notifyFailure(null, "FLOW.STEP_NOT_APPROVED");
-                    return;
-                  }
-                  goTo(target);
-                },
-                onError: (error) => {
-                  notifyFailure(error, "FLOW.STEP_NOT_APPROVED");
-                },
-              },
-            );
-          }}
+      <Card tone="code" size="snippet">
+        <pre
+          role="region"
+          aria-label="What runs"
+          tabIndex={0}
+          className="px-3 py-2.5 font-mono wrap-anywhere whitespace-pre-wrap"
         >
-          Approve
-        </Button>
-        <Button
-          size="xs"
-          variant="ghost"
-          disabled={busy}
-          aria-busy={reject.isPending ? true : undefined}
-          onClick={() => {
-            reject.mutate(
-              { runId, seq },
-              {
-                onSuccess: ({ handled }) => {
-                  if (!handled) {
-                    notifyFailure(null, "FLOW.STEP_NOT_REJECTED");
-                  }
-                },
-                onError: (error) => {
-                  notifyFailure(error, "FLOW.STEP_NOT_REJECTED");
-                },
-              },
-            );
-          }}
-        >
-          Reject
-        </Button>
-      </div>
-    </div>
+          {approval.payload}
+        </pre>
+      </Card>
+    </StepCard>
   );
 }

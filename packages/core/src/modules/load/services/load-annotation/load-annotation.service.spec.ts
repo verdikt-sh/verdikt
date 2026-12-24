@@ -121,6 +121,7 @@ describe("LoadAnnotationService", () => {
       steps: [
         {
           kind: "skill",
+          id: "research",
           skill: "research",
           args: null,
           prompt: "/research",
@@ -130,6 +131,7 @@ describe("LoadAnnotationService", () => {
         },
         {
           kind: "skill",
+          id: "outline",
           skill: "outline",
           args: null,
           prompt: "/outline",
@@ -162,6 +164,7 @@ describe("LoadAnnotationService", () => {
       steps: [
         {
           kind: "skill",
+          id: "code-review",
           skill: "code-review",
           args: null,
           prompt: "/code-review",
@@ -207,6 +210,7 @@ describe("LoadAnnotationService", () => {
       steps: [
         {
           kind: "skill",
+          id: "plan,review",
           skill: "plan,review",
           args: null,
           prompt: "/plan,review",
@@ -250,6 +254,7 @@ describe("LoadAnnotationService", () => {
       steps: [
         {
           kind: "skill",
+          id: "research",
           skill: "research",
           args: null,
           prompt: "/research",
@@ -259,6 +264,7 @@ describe("LoadAnnotationService", () => {
         },
         {
           kind: "skill",
+          id: "outline",
           skill: "outline",
           args: null,
           prompt: "/outline",
@@ -291,6 +297,7 @@ describe("LoadAnnotationService", () => {
       steps: [
         {
           kind: "skill",
+          id: "research",
           skill: "research",
           args: null,
           prompt: "/research",
@@ -300,6 +307,7 @@ describe("LoadAnnotationService", () => {
         },
         {
           kind: "skill",
+          id: "outline",
           skill: "outline",
           args: null,
           prompt: "/outline",
@@ -355,6 +363,7 @@ describe("LoadAnnotationService", () => {
       steps: [
         {
           kind: "skill",
+          id: "research",
           skill: "research",
           args: null,
           prompt: "/research",

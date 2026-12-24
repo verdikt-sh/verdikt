@@ -24,6 +24,7 @@ export type FlowStepCode =
   | "FLOW_STEP.UNLISTED_ANSWER"
   | "FLOW_STEP.ASKS"
   | "FLOW_STEP.ASKED"
+  | "FLOW_STEP.NOT_ASKED"
   | "FLOW_STEP.CHOOSES"
   | "FLOW_STEP.FILL_FIRST"
   | "FLOW_STEP.AWAITS_APPROVAL"
@@ -95,7 +96,7 @@ export const FLOW_STEP_MESSAGES = {
   "FLOW_STEP.INTERRUPTED": {
     text: "Verdikt stopped while this step ran.",
   },
-  "FLOW_STEP.STOPPED": { text: "Stopped when the task turned off." },
+  "FLOW_STEP.STOPPED": { text: "Stopped before it ended." },
   "FLOW_STEP.BUDGET": {
     text: "Stopped when this variant reached its budget; the run went on.",
   },
@@ -120,6 +121,9 @@ export const FLOW_STEP_MESSAGES = {
   "FLOW_STEP.VARIANT_FAILED": { text: "failed, set aside" },
   "FLOW_STEP.VARIANT_SKIPPED": { text: "skipped, set aside" },
   "FLOW_STEP.ASKED": { text: "This step asked a question; it is over." },
+  "FLOW_STEP.NOT_ASKED": {
+    text: "This step has not asked its question yet.",
+  },
   "FLOW_STEP.CHOOSES": {
     text: "The run waits for you to choose a variant before it goes on.",
   },
@@ -139,10 +143,10 @@ export const FLOW_STEP_MESSAGES = {
     text: "The other runs of this step could not be loaded.",
   },
   "FLOW_STEP.LIMIT_ONCE": {
-    text: "Went back to {target} 1 time, as many as its max: allows",
+    text: "Went back to {target} 1 time, the most this flow allows",
   },
   "FLOW_STEP.LIMIT": {
-    text: "Went back to {target} {max} times, as many as its max: allows",
+    text: "Went back to {target} {max} times, the most this flow allows",
   },
   "FLOW_STEP.NO_ANSWER": { text: "Step {step} gave no answer" },
   "FLOW_STEP.UNLISTED_ANSWER": {

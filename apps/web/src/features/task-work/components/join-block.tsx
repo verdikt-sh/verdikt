@@ -10,7 +10,7 @@ import {
 } from "~/components/ui/card";
 import { InlineCode } from "~/components/ui/inline-code";
 import { agentLabelOf } from "~/lib/agent-label";
-import { MERGE_ALL_PARTS } from "~/lib/flow-entries";
+import { MERGE_ALL_PARTS } from "~/lib/flow-step";
 import {
   formatCount,
   formatCounted,
@@ -79,7 +79,10 @@ function stepsOf(merge: RunMerge): JoinStep[] {
         ...steps,
         {
           title: `Then ${merge.next.id} runs`,
-          detail: `${merge.next.does}, the flow's next step`,
+          detail:
+            merge.next.does === merge.next.id
+              ? "the flow's next step"
+              : `${merge.next.does}, the flow's next step`,
         },
       ];
 }

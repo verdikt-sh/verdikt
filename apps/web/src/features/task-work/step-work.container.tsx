@@ -1,4 +1,10 @@
-import type { FlowRunStep, StepScriptRun, Suspension, Task } from "@repo/sdk";
+import type {
+  FlowRun,
+  FlowRunStep,
+  StepScriptRun,
+  Suspension,
+  Task,
+} from "@repo/sdk";
 import { Navigate, useParams, useSearch } from "@tanstack/react-router";
 
 import { useFlowRunStep, useSubFlowOf, useTaskRuns } from "~/api/flow.queries";
@@ -32,6 +38,7 @@ import { stepLink } from "~/lib/step-link";
 import { leftVariantAt, mergeAt, variantPartAt } from "~/lib/step-runs";
 
 type ScriptStep = Extract<FlowRunStep, { kind: "script" }>;
+type NeverRan = "FLOW_STEP.STOPPED" | "FLOW_STEP.NEVER_RAN";
 type SubFlowStep = Extract<FlowRunStep, { kind: "flow" }>;
 
 const SUSPENDED_MESSAGES = {
@@ -142,6 +149,7 @@ export function StepWorkContainer() {
   if (task === undefined || run === undefined || step === undefined) {
     return <NotFound />;
   }
+  const neverAnswered = step.status === "canceled" && run.answer === null;
   if (
     run.suspension !== null ||
     step.kind === "ask" ||
@@ -154,7 +162,11 @@ export function StepWorkContainer() {
         runId={params.runId}
         seq={seq}
         step={step}
-        message={suspendedMessageOf(run.suspension)}
+        message={
+          neverAnswered
+            ? MESSAGES["FLOW_STEP.STOPPED"].text
+            : suspendedMessageOf(run)
+        }
       />
     );
   }
@@ -167,6 +179,7 @@ export function StepWorkContainer() {
       round={run.round}
       step={step}
       merge={mergeAt(runs, { runId: params.runId, seq })}
+      neverAnswered={neverAnswered}
     />
   );
 }
@@ -179,6 +192,7 @@ function RunStepWork({
   round,
   step,
   merge,
+  neverAnswered,
 }: {
   task: Task;
   runId: string;
@@ -187,6 +201,7 @@ function RunStepWork({
   round: number;
   step: FlowRunStep;
   merge: ReturnType<typeof mergeAt>;
+  neverAnswered: boolean;
 }) {
   if (step.kind === "flow") {
     return (
@@ -229,7 +244,10 @@ function RunStepWork({
         runId={runId}
         seq={seq}
         step={step}
-        message={MESSAGES["FLOW_STEP.NO_SESSION"].text}
+        message={
+          MESSAGES[neverAnswered ? "FLOW_STEP.STOPPED" : "FLOW_STEP.NO_SESSION"]
+            .text
+        }
       />
     );
   }
@@ -241,6 +259,7 @@ function RunStepWork({
       attempt={attempt}
       round={round}
       step={step}
+      neverRan={neverAnswered ? "FLOW_STEP.STOPPED" : "FLOW_STEP.NEVER_RAN"}
     />
   );
 }
@@ -252,6 +271,7 @@ function StepWork({
   attempt,
   round,
   step,
+  neverRan,
 }: {
   task: Task;
   runId: string;
@@ -259,6 +279,7 @@ function StepWork({
   attempt: number | null;
   round: number;
   step: ScriptStep;
+  neverRan: NeverRan;
 }) {
   const { id: taskId, title: taskTitle, worktree } = task;
   const worktreeRetry = useRetryWorktree(task);
@@ -288,7 +309,7 @@ function StepWork({
             script={script}
             loading={loading}
             failed={failed}
-            missing={missingOf(step, attempt)}
+            missing={missingOf({ step, attempt, neverRan })}
           />
         )}
         {step.status === "running" && attempt === null ? (
@@ -299,18 +320,31 @@ function StepWork({
   );
 }
 
-function missingOf(step: ScriptStep, attempt: number | null): string | null {
+function missingOf({
+  step,
+  attempt,
+  neverRan,
+}: {
+  step: ScriptStep;
+  attempt: number | null;
+  neverRan: NeverRan;
+}): string | null {
   if (attempt !== null) {
     return MESSAGES["FLOW_STEP.LOG_NOT_KEPT"].text;
   }
   return step.status === null || step.status === "running"
     ? null
-    : MESSAGES["FLOW_STEP.NEVER_RAN"].text;
+    : MESSAGES[neverRan].text;
 }
 
-function suspendedMessageOf(suspension: Suspension | null): string {
+function suspendedMessageOf({
+  suspension,
+  stop,
+}: Pick<FlowRun, "suspension" | "stop">): string {
   if (suspension === null) {
-    return MESSAGES["FLOW_STEP.ASKED"].text;
+    return MESSAGES[
+      stop?.kind === "needs" ? "FLOW_STEP.NOT_ASKED" : "FLOW_STEP.ASKED"
+    ].text;
   }
   return MESSAGES[SUSPENDED_MESSAGES[suspension.kind]].text;
 }

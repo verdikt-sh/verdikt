@@ -49,6 +49,7 @@ export type StepConversation =
 
 export interface StepStart {
   seq: number;
+  title: string | null;
   prompt: string;
   model: string;
   effort: SessionEffort;

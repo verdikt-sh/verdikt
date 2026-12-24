@@ -17,6 +17,7 @@ import { FlowRunMergeViewService } from "@repo/core/modules/flow/services/flow-r
 import type {
   LanedRun,
   RunVariantView,
+  StepOutputView,
   SubStepView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
 import type { AgentName } from "@repo/core/modules/session/session.service";
@@ -93,6 +94,23 @@ export class FlowRunRowService {
         doesOf: (next) => this.resolution.doesOf(next),
       }),
     };
+  }
+
+  public outputsOf(step: SnapshotStep, play: StepRunEntity): StepOutputView[] {
+    return (step.outputs ?? []).flatMap((declared) => {
+      const value = play.outputs[declared.key] ?? null;
+      return declared.secret || value === null || value === ""
+        ? []
+        : [
+            {
+              key: declared.key,
+              value,
+              type: declared.type,
+              refresh: declared.refresh?.path ?? null,
+              show: declared.show,
+            },
+          ];
+    });
   }
 
   private failureOf(run: FlowRunAggregate, step: StepRunEntity): string | null {

@@ -1,6 +1,7 @@
 import type { StepStatus } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
 import type {
   RunStatus,
+  SnapshotStep,
   StepSession,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { FlowSourceResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
@@ -37,6 +38,7 @@ export interface StepEdgeResponseDto {
 
 export interface StepWithRunsResponseDto {
   id: string;
+  kind: SnapshotStep["kind"];
   does: string;
   next: StepEdgeResponseDto[];
   status: StepStatus;

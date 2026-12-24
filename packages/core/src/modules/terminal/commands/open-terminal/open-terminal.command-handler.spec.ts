@@ -380,6 +380,7 @@ describe("OpenTerminalCommandHandler", () => {
         laneId,
         step: {
           seq: 1,
+          title: null,
           prompt: "/implement the api",
           model: "opus",
           effort: "high",

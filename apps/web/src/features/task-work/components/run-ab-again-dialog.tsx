@@ -2,6 +2,10 @@ import type { AbAgain, AbAgainView, LaunchFrom } from "@repo/sdk";
 import { useRef, useState } from "react";
 
 import { useRunAgainView } from "~/api/flow.queries";
+import {
+  AgainRunFrom,
+  WORKTREE_STAYS,
+} from "~/components/app-shell/run-again-dialog";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -23,10 +27,6 @@ import {
   SelectValue,
 } from "~/components/ui/select";
 import { VariantTable } from "~/components/variant-table";
-import {
-  AgainRunFrom,
-  WORKTREE_STAYS,
-} from "~/features/task-work/components/run-again-dialog";
 import { useVariantRows } from "~/hooks/use-variant-rows";
 import { formatCount } from "~/lib/format";
 import { messageOf } from "~/lib/messages";
@@ -118,7 +118,7 @@ export function RunAbAgainDialog({
           />
         )}
         {ab === null ? (
-          <DialogFooter className="mt-0">
+          <DialogFooter>
             <DialogClose asChild>
               <Button ref={cancel} variant="ghost" size="sm">
                 Cancel
@@ -225,7 +225,7 @@ function AbForm({
           )}
         </div>
       </DialogBody>
-      <DialogFooter className="mt-0">
+      <DialogFooter>
         <DialogClose asChild>
           <Button ref={cancel} variant="ghost" size="sm">
             Cancel

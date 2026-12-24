@@ -53,6 +53,7 @@ function played(
 function stepOf(id: string, to: string | null): StepWithRuns {
   return {
     id,
+    kind: "skill",
     does: id,
     next: [{ answer: null, to, taken: true }],
     status: "success",

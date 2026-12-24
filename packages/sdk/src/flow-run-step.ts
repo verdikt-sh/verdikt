@@ -20,6 +20,7 @@ export const stepStatusSchema = z.union([
 
 export const flowRunSkillStepSchema = z.strictObject({
   kind: z.literal("skill"),
+  id: z.string(),
   skill: z.string(),
   args: z.string().nullable(),
   prompt: z.string(),

@@ -125,6 +125,11 @@ steps:
     on_fail: { goto: build, max: 1 }
 `;
 
+const LONG_LOOPED = LOOPED.replaceAll(
+  /(quick|id): test$/gmu,
+  "$1: check-it-all",
+);
+
 const BUILD = `#!/bin/sh
 echo "building"
 "$VERDIKT_COMMAND" output outcome=quick
@@ -173,6 +178,12 @@ const NOTIFIED = CHOSEN.replace(
 
 const BUILD_WAY = `#!/bin/sh
 "$VERDIKT_COMMAND" output note=built
+`;
+
+const LONG_NAME = "a-file-of-the-build-with-a-name-longer-than-the-card.txt";
+
+const LONG_NAMES = `${BUILD_WAY}echo built > "${LONG_NAME}"
+echo built > "another-${LONG_NAME}"
 `;
 
 const SHIP = `#!/bin/sh
@@ -275,11 +286,11 @@ function writePersonalPipedFlow(home: string): void {
   });
 }
 
-function writePersonalLoopedFlow(home: string): void {
+function writePersonalLoopedFlow(home: string, flow = LOOPED): void {
   const verdikt = join(home, ".verdikt");
   mkdirSync(join(verdikt, "flows"), { recursive: true });
   mkdirSync(join(verdikt, "scripts"), { recursive: true });
-  writeFileSync(join(verdikt, "flows", "looped.yaml"), LOOPED);
+  writeFileSync(join(verdikt, "flows", "looped.yaml"), flow);
   for (const [name, script] of [
     ["build.sh", BUILD],
     ["lint.sh", "#!/bin/sh\nexit 0\n"],
@@ -297,13 +308,17 @@ function writePersonalAskedFlow(home: string): void {
   writeFileSync(join(verdikt, "scripts", "greet.sh"), GREET, { mode: 0o755 });
 }
 
-function writePersonalChosenFlow(home: string, flow: string): void {
+function writePersonalChosenFlow(
+  home: string,
+  flow: string,
+  build = BUILD_WAY,
+): void {
   const verdikt = join(home, ".verdikt");
   mkdirSync(join(verdikt, "flows"), { recursive: true });
   mkdirSync(join(verdikt, "scripts"), { recursive: true });
   writeFileSync(join(verdikt, "flows", "chosen.yaml"), flow);
   for (const [name, body] of [
-    ["build-way.sh", BUILD_WAY],
+    ["build-way.sh", build],
     ["ship.sh", SHIP],
     ["answer.sh", ANSWER],
   ] as const) {
@@ -378,6 +393,24 @@ async function bottomOf(bar: Locator): Promise<number> {
   return box.y + box.height;
 }
 
+async function cutIn(card: Locator): Promise<string[]> {
+  return card.evaluate((element) => {
+    const { left, right } = element.getBoundingClientRect();
+    return [...element.querySelectorAll("*")]
+      .filter((child) => {
+        const box = child.getBoundingClientRect();
+        return box.width > 0 && (box.right > right || box.left < left);
+      })
+      .map((child) => child.textContent);
+  });
+}
+
+async function isWhole(label: Locator): Promise<boolean> {
+  return label.evaluate(
+    (element) => element.scrollWidth <= element.clientWidth,
+  );
+}
+
 async function focusTerminal(page: Page): Promise<void> {
   await sessionTerminal(page).locator(".xterm-helper-textarea").focus();
 }
@@ -388,7 +421,7 @@ async function endStepWithMarker(page: Page, reply: string): Promise<void> {
   await page.keyboard.press("Enter");
 }
 
-test("a flow token starts its task named after the argument and its first step's session titled by its skill, goes on at the step-done marker in a new session with a fresh conversation, waits for Next step, and reads Done on its last step", async () => {
+test("a flow token starts its task named after the argument and its first step's session titled by its skill, goes on at the step-done marker in a new session with a fresh conversation, waits for Next step, and reads Done once its last step is over", async () => {
   const platform = repoWithDemoFlow();
   scratch.push(platform);
   await withApp(test.info().outputPath("user-data"), async (app) => {
@@ -477,6 +510,14 @@ test("a flow token starts its task named after the argument and its first step's
     expect(third.args[1]).not.toBe(second.args[1]);
     expect(third.args.slice(-2)).toEqual(["--", `/review ${ARGUMENT}`]);
     await expect(page).not.toHaveURL(secondUrl);
+    await expect(flowStrip(page)).toContainText("Step 3 of 3");
+    await expect(flowStrip(page)).not.toContainText("Done");
+    await expect(
+      flowStrip(page).getByRole("button", { name: /Next step/u }),
+    ).toHaveCount(0);
+
+    await focusTerminal(page);
+    await typeHook(page, "Stop", { last_assistant_message: "All reviewed." });
     await expect(flowStrip(page)).toContainText("Done");
     await expect(flowStrip(page).getByRole("button")).toHaveAccessibleName(
       "Flow actions",
@@ -526,7 +567,7 @@ test("a flow goes from a skill step to a script step that exits 0, then to one t
     await expect(flowStrip(page)).toContainText("Step 1 of 3");
     await expect(
       flowStrip(page).getByRole("button", {
-        name: "Next step: ./scripts/check.sh",
+        name: "Next step: check",
       }),
     ).toBeVisible();
 
@@ -543,6 +584,7 @@ test("a flow goes from a skill step to a script step that exits 0, then to one t
     expect(claudeStarts()).toHaveLength(1);
 
     await expect(flowStrip(page)).toContainText("Step 3 of 3");
+    await expect(stepArea(page)).toContainText("Exited with code 1");
     await expect(flowStrip(page)).not.toContainText("Goes on by itself");
     await expect(flowStrip(page)).not.toContainText("Done");
     await expect(
@@ -551,7 +593,6 @@ test("a flow goes from a skill step to a script step that exits 0, then to one t
     await expect(stepArea(page)).toContainText("./scripts/verify.sh");
     await expect(stepArea(page)).toContainText(`verifying ${ARGUMENT}`);
     await expect(stepArea(page)).toContainText("2 checks failed");
-    await expect(stepArea(page)).toContainText("Exited with code 1");
     await expect(stepArea(page)).toContainText(
       "Read-only log. This step runs a command; there is nothing to answer.",
     );
@@ -641,7 +682,7 @@ test("a version 2 flow follows the answer of a step past the step it skips, goes
       .getByRole("status")
       .filter({ has: page.getByRole("button", { name: "One more round" }) });
     await expect(limit).toContainText(
-      "Went back to build 1 time, as many as its max: allows",
+      "Went back to build 1 time, the most this flow allows",
     );
     await expect(page).toHaveURL(/\/tasks\/[\w-]+\/runs\/[\w-]+\/steps\/3$/u);
     await expect(flowStrip(page)).toContainText("Step 3 of 3");
@@ -653,8 +694,8 @@ test("a version 2 flow follows the answer of a step past the step it skips, goes
       .getByRole("button", { name: /^Step 3 of 3/u })
       .hover();
     const steps = page.getByRole("list", { name: "Steps of the run" });
-    await expect(steps).toContainText("2. ./scripts/lint.sh: Skipped");
-    await expect(steps).toContainText("3. ./scripts/test.sh: Failed");
+    await expect(steps).toContainText("2. lint: Skipped");
+    await expect(steps).toContainText("3. test: Failed");
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await expectNoAccessibilityViolations(page, { electron: true });
@@ -668,7 +709,7 @@ test("a version 2 flow follows the answer of a step past the step it skips, goes
     );
     await expect(flowStrip(page)).toContainText("Step 3 of 3");
     await expect(limit).toContainText(
-      "Went back to build 1 time, as many as its max: allows",
+      "Went back to build 1 time, the most this flow allows",
     );
     await flowStrip(page)
       .getByRole("button", { name: /^test · round 3$/u })
@@ -685,6 +726,39 @@ test("a version 2 flow follows the answer of a step past the step it skips, goes
       flowStrip(page).getByRole("button", { name: /^test · round 2 of 2/u }),
     ).toBeVisible();
     expect(claudeStarts()).toHaveLength(0);
+  });
+});
+
+test("the flow strip keeps the round and the whole name of the next step at every width, and gives up the place of the step first", async () => {
+  const platform = repoWithSkills();
+  scratch.push(platform);
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+    writePersonalLoopedFlow(await homeOf(app), LONG_LOOPED);
+    await prompt(page).fill(`/looped ${ARGUMENT}`);
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await stepSessionRow(page, /^build · 1/u)
+      .getByRole("link")
+      .click();
+
+    const next = flowStrip(page).getByRole("link", {
+      name: "Open step 3: check-it-all",
+    });
+    const round = flowStrip(page).getByRole("button", { name: /^Run 1/u });
+    const place = flowStrip(page).getByRole("button", { name: "Step 1 of 3" });
+    await expect(place).toBeInViewport({ ratio: 1 });
+    for (const width of [1000, 900, 800, 720]) {
+      await page.setViewportSize({ width, height: 600 });
+      for (const label of [next, round]) {
+        await expect(label).toBeInViewport({ ratio: 1 });
+        await expect
+          .poll(() => isWhole(label.locator("span").first()))
+          .toBe(true);
+      }
+    }
+    await expect(place).not.toBeInViewport();
   });
 });
 
@@ -771,6 +845,31 @@ test("a notify: script answers a choose: step with the agent command, and the ru
   });
 });
 
+test("the choice card shows the long file names of its variants whole while the changes of one are open beside it, at every width", async () => {
+  const platform = repoWithSkills();
+  scratch.push(platform);
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+    writePersonalChosenFlow(await homeOf(app), CHOSEN, LONG_NAMES);
+    await prompt(page).fill(`/chosen ${ARGUMENT}`);
+    await page.keyboard.press("ControlOrMeta+Enter");
+
+    await expect(choiceCard(page)).toContainText(LONG_NAME);
+    await choiceCard(page)
+      .getByRole("button", { name: "Changes of plain" })
+      .click();
+    await expect(
+      taskPanel(page).getByRole("region", { name: "Changed files" }),
+    ).toContainText(LONG_NAME);
+    for (const width of [1100, 1280, 1500]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect.poll(() => cutIn(choiceCard(page))).toEqual([]);
+    }
+  });
+});
+
 test("the variants checked at launch each run from the same start, the card shows what each changed, and Keep leaves only the winner's change in the worktree and the others' artifacts as task documents", async () => {
   const platform = repoWithSkills();
   scratch.push(platform);
@@ -820,7 +919,8 @@ test("the variants checked at launch each run from the same start, the card show
         includeHidden: true,
       })
       .click();
-    await expect(taskDocumentRow(page, "task.md")).toBeVisible();
+    await expect(taskPanel(page)).toContainText("No documents yet");
+    await expect(taskDocumentRow(page, "task.md")).toHaveCount(0);
 
     await choiceCard(page).getByRole("radio", { name: "terse" }).check();
     await choiceCard(page).getByRole("button", { name: "Keep terse" }).click();
@@ -980,10 +1080,8 @@ test("the run of a task shows as a read-only graph of the flow it started with, 
     await line.getByRole("button", { name: "Graph", exact: true }).click();
     const graph = line.getByRole("group", { name: "Flow graph" });
     await expect(graph).toContainText("Read only");
-    for (const script of ["build", "lint", "test"]) {
-      await expect(
-        graph.getByRole("button", { name: new RegExp(`${script}\\.sh`, "u") }),
-      ).toBeVisible();
+    for (const name of [/^build\b/u, /^lint\b/u, /^Failed test\b/u]) {
+      await expect(graph.getByRole("button", { name })).toBeVisible();
     }
     await expect(graph.locator("[data-step]")).toHaveCount(3);
     for (const scheme of ["light", "dark"] as const) {
@@ -991,7 +1089,7 @@ test("the run of a task shows as a read-only graph of the flow it started with, 
       await expectNoAccessibilityViolations(page, { electron: true });
     }
 
-    await graph.getByRole("button", { name: /test\.sh/u }).click();
+    await graph.getByRole("button", { name: /^Failed test\b/u }).click();
     const panel = line.getByRole("region", { name: "Step test" });
     await expect(panel).toContainText("Runs · 2");
     await expect(
@@ -1094,7 +1192,7 @@ test("a Codex step runs codex exec once with the review skill, its answer's outp
       const third = await nextClaudeStart(1);
       expect(third.args.at(-1)).toContain("approve");
       expect(codexRuns()).toHaveLength(1);
-      await expect(flowStrip(page)).toContainText("Done");
+      await expect(flowStrip(page)).toContainText("Step 3 of 3");
       const reviewRow = stepSessionRow(page, /\/review.* · Codex(, off)?$/u);
       await expect(reviewRow).toBeVisible();
       await reviewRow.click();

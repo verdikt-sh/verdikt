@@ -41,7 +41,7 @@ import {
   recordedAnswerSchema,
   type sessionTargetSchema,
   type stepRunTargetSchema,
-  stepStatusSchema,
+  type stepStatusSchema,
   stepTargetSchema,
   subFlowRunSchema,
   subStepSchema,
@@ -58,13 +58,18 @@ import {
   type flowStepEdgeSchema,
   type lastFlowChangeSchema,
   flowStepSchema,
+  type stepAttemptSchema,
+  type stepEdgeSchema,
+  type stepRunSchema,
+  type stepsOfRunSchema,
+  stepsOfRunReadSchema,
+  type stepWithRunsSchema,
 } from "./flow-step.js";
 import { startSignInSchema } from "./mcp-server.contract.js";
 import { effortSchema } from "./preference.contract.js";
 import {
   flowSuggestedSchema,
   scriptDiffSchema,
-  stepOutputSchema,
   suggestInputSchema,
   suggestTrustedSchema,
   taskOutputSchema,
@@ -193,50 +198,6 @@ export const taskRunSchema = z.strictObject({
 export const taskRunsSchema = z.strictObject({
   runs: z.array(taskRunSchema),
 });
-
-export const stepAttemptSchema = z.strictObject({
-  attempt: z.number().int().nonnegative(),
-  sessionId: z.string().nullable(),
-  status: runStatusSchema.nullable(),
-  failure: z.string().nullable(),
-  exitCode: z.number().int().nullable(),
-  signal: z.string().nullable(),
-  startedAt: z.string(),
-  endedAt: z.string().nullable(),
-});
-
-export const stepRunSchema = subStepSchema.extend({
-  outputs: z.array(stepOutputSchema),
-  answer: z.string().nullable(),
-  startedAt: z.string(),
-  endedAt: z.string().nullable(),
-  attempts: z.array(stepAttemptSchema),
-});
-
-export const stepEdgeSchema = z.strictObject({
-  answer: z.string().nullable(),
-  to: z.string().nullable(),
-  taken: z.boolean(),
-});
-
-export const stepWithRunsSchema = z.strictObject({
-  id: z.string(),
-  does: z.string(),
-  next: z.array(stepEdgeSchema),
-  status: stepStatusSchema,
-  session: z.enum(["new", "reuse", "fork"]).nullable(),
-  max: z.number().int().nonnegative().nullable(),
-  stepRuns: z.array(stepRunSchema),
-  agent: agentNameSchema.nullable(),
-});
-
-export const stepsOfRunSchema = z.strictObject({
-  startedAt: z.string(),
-  source: flowSourceSchema.nullable(),
-  steps: z.array(stepWithRunsSchema),
-});
-
-export const stepsOfRunReadSchema = stepsOfRunSchema.nullable();
 
 export const flowRunStepReadSchema = z
   .strictObject({

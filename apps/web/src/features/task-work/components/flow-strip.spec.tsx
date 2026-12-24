@@ -21,6 +21,7 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
@@ -231,15 +232,17 @@ function runAt({
     steps: [
       {
         kind: "skill",
+        id: "research",
         skill: "research",
         args: null,
         prompt: "/research",
         transition,
-        status: null,
+        status: transition === "goes-on" ? "running" : null,
         round: 0,
       },
       {
         kind: "skill",
+        id: "implement",
         skill: "implement",
         args: null,
         prompt: "/implement",
@@ -249,6 +252,7 @@ function runAt({
       },
       {
         kind: "skill",
+        id: "review",
         skill: "review",
         args: null,
         prompt: "/review",
@@ -398,7 +402,10 @@ it("says a step goes on by itself, and still offers Next step", async () => {
 
   const strip = await screen.findByRole("region", { name: "Flow" });
   expect(strip).toHaveTextContent("Step 1 of 3");
-  expect(strip).toHaveTextContent("Goes on by itself");
+  await userEvent.hover(within(strip).getByText("Goes on by itself"));
+  expect(await screen.findByRole("tooltip")).toHaveTextContent(
+    "Goes on by itself",
+  );
   expect(
     screen.getByRole("button", { name: "Next step: /implement" }),
   ).toBeInTheDocument();
@@ -500,8 +507,23 @@ it("stays on a step opened again after it ended, though it was still running whe
   );
 });
 
-it("shows Done in place of the count and the button on the last step", async () => {
-  host.run.mockResolvedValue(runAt({ stepIndex: 2 }));
+it.each(["running", "waiting"] as const)(
+  "keeps the place of a last step whose session is not over, instead of Done (%s)",
+  async (status) => {
+    host.run.mockResolvedValue({ ...runAt({ stepIndex: 2 }), status });
+    renderStrip();
+
+    const strip = await screen.findByRole("region", { name: "Flow" });
+    expect(strip).toHaveTextContent("Step 3 of 3");
+    expect(strip).not.toHaveTextContent("Done");
+    expect(
+      screen.queryByRole("button", { name: /next step/iu }),
+    ).not.toBeInTheDocument();
+  },
+);
+
+it("shows Done in place of the count and the button once the last step is over", async () => {
+  host.run.mockResolvedValue({ ...runAt({ stepIndex: 2 }), status: "success" });
   renderStrip();
 
   const strip = await screen.findByRole("region", { name: "Flow" });
@@ -538,6 +560,7 @@ function argsRun(): FlowRun {
     steps: [
       {
         kind: "skill",
+        id: "rpi",
         skill: "rpi",
         args: "create-research-questions flow: design-discussion. $ARGUMENTS",
         prompt:
@@ -548,6 +571,7 @@ function argsRun(): FlowRun {
       },
       {
         kind: "skill",
+        id: "rpi",
         skill: "rpi",
         args: "create-research-questions flow: design-discussion. $ARGUMENTS",
         prompt:
@@ -558,6 +582,7 @@ function argsRun(): FlowRun {
       },
       {
         kind: "skill",
+        id: "rpi",
         skill: "rpi",
         args: "create-research",
         prompt: "/rpi create-research",
@@ -642,6 +667,7 @@ function scriptRun(next: StepTarget | null): FlowRun {
     steps: [
       {
         kind: "skill",
+        id: "implement",
         skill: "implement",
         args: null,
         prompt: "/implement",
@@ -655,11 +681,12 @@ function scriptRun(next: StepTarget | null): FlowRun {
         path: "scripts/check.sh",
         transition: "goes-on",
         outputs: {},
-        status: null,
+        status: "running",
         round: 0,
       },
       {
         kind: "skill",
+        id: "review",
         skill: "review",
         args: null,
         prompt: "/review",
@@ -686,7 +713,7 @@ function scriptRun(next: StepTarget | null): FlowRun {
   };
 }
 
-it("keeps the place of the step, with no button and no Done, when a script step failed the run", async () => {
+it("keeps the place of the step, with no button, no Done and no word on how it goes on, when a script step failed the run", async () => {
   host.runStep.mockResolvedValue({
     run: { ...scriptRun(null), status: "failed", done: true },
     seq: 1,
@@ -702,6 +729,74 @@ it("keeps the place of the step, with no button and no Done, when a script step 
     screen.queryByRole("button", { name: /next step/iu }),
   ).not.toBeInTheDocument();
   expect(screen.queryByRole("link")).not.toBeInTheDocument();
+});
+
+it.each([
+  { paused: false, goesOn: true },
+  { paused: true, goesOn: false },
+])(
+  "keeps the place of a last step that still runs, instead of Done (paused: $paused)",
+  async ({ paused, goesOn }) => {
+    host.runStep.mockResolvedValue({
+      run: { ...scriptRun(null), done: true, paused },
+      seq: 1,
+      taskId: TASK_ID,
+    });
+    renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+    const strip = await screen.findByRole("region", { name: "Flow" });
+    expect(strip).toHaveTextContent("Step 2 of 3");
+    expect(strip).not.toHaveTextContent("Done");
+    expect(strip.textContent.includes("Goes on by itself")).toBe(goesOn);
+  },
+);
+
+it("does not say a step goes on by itself while its flow is paused", async () => {
+  host.runStep.mockResolvedValue({
+    run: { ...scriptRun(null), paused: true },
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  const strip = await screen.findByRole("region", { name: "Flow" });
+  expect(strip).toHaveTextContent("Step 2 of 3");
+  expect(strip).not.toHaveTextContent("Goes on by itself");
+});
+
+it("says Canceled at an earlier step of a flow stopped by hand, and still opens the step after it", async () => {
+  host.runStep.mockResolvedValue({
+    run: {
+      ...scriptRun(null),
+      status: "canceled",
+      done: false,
+      upcoming: 2,
+      next: { kind: "session", sessionId: NEXT_ID },
+    },
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  const strip = await screen.findByRole("region", { name: "Flow" });
+  expect(strip).toHaveTextContent("Canceled");
+  expect(strip).not.toHaveTextContent("Step 2 of 3");
+  expect(
+    within(strip).getByRole("link", { name: /^Open step 3: / }),
+  ).toBeInTheDocument();
+});
+
+it("says Canceled, not Done, for a flow stopped by hand", async () => {
+  host.runStep.mockResolvedValue({
+    run: { ...scriptRun(null), status: "canceled", done: false },
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  const strip = await screen.findByRole("region", { name: "Flow" });
+  expect(strip).toHaveTextContent("Canceled");
+  expect(strip).not.toHaveTextContent("Done");
 });
 
 it("shows a script step through its run, with a Log badge that says how it runs, and no Next step", async () => {
@@ -729,7 +824,7 @@ it("shows a script step through its run, with a Log badge that says how it runs,
   );
 });
 
-it("names a script step by its path, and follows the run to a script step that started", async () => {
+it("names a script step by its name, and follows the run to a script step that started", async () => {
   host.run.mockResolvedValue({
     ...scriptRun(null),
     seq: 0,
@@ -740,7 +835,7 @@ it("names a script step by its path, and follows the run to a script step that s
   const { queryClient, router } = renderStrip();
   expect(
     await screen.findByRole("button", {
-      name: "Next step: ./scripts/check.sh",
+      name: "Next step: tests",
     }),
   ).toBeInTheDocument();
 
@@ -903,6 +998,7 @@ const RESEARCH_ROUNDS: StepsOfRun = {
     {
       agent: "claude",
       id: "research",
+      kind: "skill",
       does: "research",
       next: [{ answer: null, to: "research", taken: true }],
       status: "running",
@@ -1025,7 +1121,7 @@ it("says a loop reached its max:, and goes round once more to the step it goes b
 
   const banner = await screen.findByRole("status");
   expect(banner).toHaveTextContent(
-    "Went back to implement 3 times, as many as its max: allows",
+    "Went back to implement 3 times, the most this flow allows",
   );
   fireEvent.click(screen.getByRole("button", { name: "One more round" }));
 
@@ -1055,7 +1151,7 @@ it("says one more round could not start when the host refuses it", async () => {
     await screen.findByText("One more round could not start."),
   ).toBeInTheDocument();
   expect(screen.getByRole("status")).toHaveTextContent(
-    "Went back to implement 1 time, as many as its max: allows",
+    "Went back to implement 1 time, the most this flow allows",
   );
 });
 
@@ -1185,10 +1281,9 @@ it("asks the question of a suspended step above the strip, and answers it with a
   });
 
   const form = await screen.findByRole("form", { name: "Answer the step" });
-  expect(form).toHaveTextContent("Suspended");
+  expect(form).not.toHaveTextContent("Suspended");
   expect(form).toHaveTextContent("Open the PR as a draft?");
-  const note = screen.getByLabelText("Note for open-pr");
-  expect(note).toHaveAttribute("placeholder", "Note for open-pr (optional)");
+  const note = screen.getByLabelText("Note for open-pr (optional)");
   fireEvent.change(note, { target: { value: " ship it " } });
   fireEvent.click(screen.getByRole("button", { name: "Open as draft" }));
 
@@ -1222,14 +1317,13 @@ it("keeps the answer buttons off until every required field is filled, and shows
   });
 
   const send = await screen.findByRole("button", { name: "Continue" });
-  const scope = screen.getByLabelText("scope");
-  expect(scope).toHaveAttribute("placeholder", "scope *");
+  const scope = screen.getByLabelText("scope *");
   expect(scope).toBeRequired();
   expect(send).toHaveAttribute("aria-disabled", "true");
   expect(send).toHaveAccessibleDescription("Fill in scope first.");
   fireEvent.click(send);
   expect(host.answerStep).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByLabelText("scope"), {
+  fireEvent.change(scope, {
     target: { value: "auth" },
   });
   fireEvent.click(send);
@@ -1242,20 +1336,63 @@ it("keeps the answer buttons off until every required field is filled, and shows
   );
 });
 
+it("sends the lone answer of a question of several fields with Enter, once", async () => {
+  host.answerStep.mockResolvedValue({ handled: true });
+  const field = {
+    type: "text" as const,
+    label: null,
+    required: true,
+    options: [],
+  };
+  renderSuspended({
+    kind: "ask",
+    question: "Which scope?",
+    fields: [
+      { ...field, name: "scope" },
+      { ...field, name: "reason" },
+    ],
+    buttons: ["ok"],
+    continues: true,
+    notify: null,
+  });
+  const user = userEvent.setup();
+
+  await user.type(await screen.findByLabelText("scope *"), "auth{Enter}");
+  expect(host.answerStep).not.toHaveBeenCalled();
+  await user.type(screen.getByLabelText("reason *"), "audit{Enter}");
+
+  await vi.waitFor(() => {
+    expect(host.answerStep).toHaveBeenCalledExactlyOnceWith({
+      runId: "run-1",
+      seq: 1,
+      answer: "ok",
+      fields: { scope: "auth", reason: "audit" },
+    });
+  });
+});
+
 it("shows what a step waiting for approval will send, and follows it to its session once approved", async () => {
   host.approveStep.mockResolvedValue({
     target: { kind: "session", sessionId: NEXT_ID },
   });
   const { router } = renderSuspended({
     kind: "approval",
-    payload: "/open-pr https://github.com/acme/platform/pull/7",
+    payload: "./scripts/open-pr.sh\n\nreview.reviewer: Nora",
     notify: null,
   });
 
   const group = await screen.findByRole("group", { name: "Approve the step" });
-  expect(group).toHaveTextContent(
-    "/open-pr https://github.com/acme/platform/pull/7",
-  );
+  expect(group).toHaveTextContent("Run this step?");
+  expect(
+    within(group).getByRole("region", { name: "What runs" }),
+  ).toHaveTextContent("./scripts/open-pr.sh\n\nreview.reviewer: Nora", {
+    normalizeWhitespace: false,
+  });
+  expect(
+    within(group)
+      .getAllByRole("button")
+      .map((button) => button.textContent),
+  ).toEqual(["Reject", "Approve"]);
   fireEvent.click(screen.getByRole("button", { name: "Approve" }));
 
   await vi.waitFor(() => {
@@ -2042,6 +2179,7 @@ it("restarts the run from a step it played, with that step's input changed", asy
   expect(dialog).toHaveTextContent(
     "Steps 1 to 3 run again, with the flow as it was when the run started.",
   );
+  expect(dialog).toHaveTextContent("Scripts run for real again.");
   expect(
     within(dialog)
       .getAllByRole("listitem")
@@ -2189,6 +2327,7 @@ it("says in the steps of the run what the sub-flow of a step waits for", async (
       {
         agent: null,
         id: "research",
+        kind: "flow",
         does: "/final",
         next: [],
         status: "running",

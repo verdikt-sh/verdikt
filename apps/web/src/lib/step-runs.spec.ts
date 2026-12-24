@@ -73,6 +73,7 @@ function row(step: Partial<StepWithRuns> & { id: string }): StepWithRuns {
   return {
     agent: "claude",
     id: step.id,
+    kind: step.kind ?? (step.session === null ? "script" : "skill"),
     does: step.does ?? step.id,
     next: step.next ?? [],
     status: step.status === undefined ? "success" : step.status,
@@ -185,6 +186,22 @@ describe("stepLines", () => {
       ["review", "session"],
       ["ship", "session"],
     ]);
+  });
+
+  it("names a workflow step by its workflow, as the session it opens", () => {
+    const workflow = row({
+      id: "agents",
+      kind: "workflow",
+      does: "workflow ship-deep",
+      session: null,
+    });
+
+    expect(
+      shownLines({ ...LOOPED, steps: [workflow] }, []).map((line) => [
+        line.name,
+        line.kind,
+      ]),
+    ).toEqual([["workflow ship-deep", "session"]]);
   });
 
   it("names each status, a running step by its round", () => {
@@ -743,6 +760,7 @@ describe("runSummary", () => {
       text: "review · round 2 of 3",
       place: "Step 4 of 5",
       open: { kind: "session", sessionId: "s-review-2" },
+      answers: false,
     });
   });
 
@@ -772,7 +790,12 @@ describe("runSummary", () => {
         },
         LOOPED,
       ),
-    ).toEqual({ text: "Failed at plan", place: null, open: plan.target });
+    ).toEqual({
+      text: "Failed at plan",
+      place: null,
+      open: plan.target,
+      answers: false,
+    });
     expect(
       runSummary(
         {
@@ -786,6 +809,7 @@ describe("runSummary", () => {
       text: "plan · sub-flow waits for a decision",
       place: "Step 1 of 5",
       open: { kind: "step", runId: "child", seq: 0 },
+      answers: false,
     });
   });
 
@@ -820,6 +844,7 @@ describe("runSummary", () => {
       text: "Done",
       place: null,
       open: null,
+      answers: false,
     });
   });
 
@@ -830,6 +855,7 @@ describe("runSummary", () => {
       text: "Failed at tests",
       place: null,
       open: { kind: "step", runId: "run-1", seq: 5 },
+      answers: false,
     });
   });
 });

@@ -25,6 +25,7 @@ function finalRun(parent: FlowRun["parent"]): FlowRun {
     steps: [
       {
         kind: "skill",
+        id: "open-pr",
         skill: "open-pr",
         args: null,
         prompt: "/open-pr",
@@ -34,6 +35,7 @@ function finalRun(parent: FlowRun["parent"]): FlowRun {
       },
       {
         kind: "skill",
+        id: "check",
         skill: "check",
         args: null,
         prompt: "/check",

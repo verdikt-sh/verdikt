@@ -124,6 +124,7 @@ const SHIP_AT_FIRST_STEP = {
   steps: [
     {
       kind: "skill",
+      id: "research",
       skill: "research",
       args: null,
       prompt: "/research",
@@ -133,6 +134,7 @@ const SHIP_AT_FIRST_STEP = {
     },
     {
       kind: "skill",
+      id: "implement",
       skill: "implement",
       args: null,
       prompt: "/implement",
@@ -487,7 +489,7 @@ it("heads the open phase of a workflow step with its place, and lists its agents
     within(screen.getByRole("region", { name: "Flow" })).getByText(
       /^\/ship-compare/,
     ),
-  ).toHaveTextContent("/ship-compare › ship-deep › Verify");
+  ).toHaveTextContent("/ship-compare › workflow ship-deep › Verify");
   expect(
     within(screen.getByRole("region", { name: "Phase agents" })).getByText(
       "check the tests",

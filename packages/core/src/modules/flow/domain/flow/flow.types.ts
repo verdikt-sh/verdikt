@@ -446,6 +446,7 @@ export interface FlowSnapshot {
 
 export interface StepStart {
   seq: number;
+  title: string | null;
   prompt: string;
   model: string;
   effort: SessionEffort;

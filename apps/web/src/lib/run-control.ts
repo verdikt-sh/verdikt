@@ -1,6 +1,6 @@
 import type { FlowRun, FlowRunStep, RunStatus } from "@repo/sdk";
 
-import { runsInSession } from "~/lib/flow-step";
+import { runsInSession, runStepTitleOf } from "~/lib/flow-step";
 import { formatCount } from "~/lib/format";
 import { statusLook } from "~/lib/run-status";
 
@@ -17,6 +17,8 @@ export type RestartPlan = {
   input: string | null;
   confirm: string;
 };
+
+type RunControlled = Pick<FlowRun, "status" | "stop" | "paused">;
 
 export function isOver(status: RunStatus): boolean {
   return statusLook(status).over;
@@ -49,24 +51,27 @@ export function retriedWithOthers(flow: FlowRun): boolean {
   );
 }
 
-export function pauseOffered(flow: FlowRun): boolean {
+export function pauseOffered(flow: RunControlled): boolean {
   return (
     !isOver(flow.status) &&
     flow.status !== "interrupted" &&
     !flow.paused &&
-    !skipOffered(flow)
+    flow.stop?.kind !== "failed" &&
+    flow.stop?.kind !== "needs"
   );
 }
 
-export function resumeOffered(flow: FlowRun): boolean {
+export function resumeOffered(flow: RunControlled): boolean {
   return flow.paused;
 }
 
-export function stopOffered(flow: FlowRun): boolean {
+export function stopOffered(flow: RunControlled): boolean {
   return !isOver(flow.status);
 }
 
-export function againOffered(flow: FlowRun): boolean {
+export function againOffered(
+  flow: Pick<FlowRun, "status" | "parent">,
+): boolean {
   return isOver(flow.status) && flow.parent === null;
 }
 
@@ -83,10 +88,7 @@ export function playedSteps(
 }
 
 export function stepName(step: FlowRunStep): string {
-  if (step.kind === "workflow") {
-    return step.workflow;
-  }
-  return step.kind === "skill" ? step.skill : step.id;
+  return step.kind === "workflow" ? runStepTitleOf(step) : step.id;
 }
 
 function noteOf(step: FlowRunStep, first: boolean): string {

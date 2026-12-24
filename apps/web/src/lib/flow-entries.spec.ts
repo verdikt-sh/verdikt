@@ -84,6 +84,7 @@ function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
     steps: [
       {
         kind: "skill",
+        id: "plan",
         skill: "plan",
         args: null,
         prompt: "/plan",
@@ -93,6 +94,7 @@ function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
       },
       {
         kind: "skill",
+        id: "review",
         skill: "review",
         args: null,
         prompt: "/review",
@@ -102,6 +104,7 @@ function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
       },
       {
         kind: "skill",
+        id: "open-pr",
         skill: "open-pr",
         args: null,
         prompt: "/open-pr",
@@ -245,10 +248,24 @@ describe("the next step", () => {
     expect(nextStepOffered(flowRun({ done: true }))).toBe(false);
   });
 
-  it("reads a skill with its arguments, and a script by its path", () => {
+  it("reads a skill with its arguments, its references cut out, and any step its flow names by that name", () => {
+    const judge = {
+      kind: "skill" as const,
+      id: "judge-2",
+      skill: "judge",
+      args: "Compare ${{ steps.try.dir }}: ${{ steps.try.variants }}",
+      prompt: "/judge",
+      transition: "goes-on" as const,
+      status: null,
+      round: 0,
+    };
+    expect(stepLabel(judge)).toBe("/judge Compare …: …");
+    expect(stepLabel({ ...judge, id: "rank" })).toBe("rank");
+    expect(stepLabel({ ...judge, id: "judge-hard" })).toBe("judge-hard");
     expect(
       stepLabel({
         kind: "skill",
+        id: "fix",
         skill: "fix",
         args: "the $ARGUMENTS",
         prompt: "/fix",
@@ -267,7 +284,7 @@ describe("the next step", () => {
         status: null,
         round: 0,
       }),
-    ).toBe("./scripts/lint.sh");
+    ).toBe("lint");
   });
 });
 

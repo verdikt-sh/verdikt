@@ -375,6 +375,7 @@ describe("SessionService", () => {
     it("starts a session made for a step on the step's prompt and choices, titles it by that prompt, then forgets the prompt once started", async () => {
       await sessions.create(newSession({ prompt: "add a button" }), {
         seq: 0,
+        title: null,
         prompt: "/research add a button",
         agent: "claude",
         model: "haiku",
@@ -394,6 +395,22 @@ describe("SessionService", () => {
       expect((await firstListed())?.title).toBe("/research add a button");
     });
 
+    it("titles a session made for a step by the title the step gives, when its prompt is written for the agent", async () => {
+      await sessions.create(newSession({ prompt: "/ship" }), {
+        seq: 0,
+        title: "workflow ship-deep",
+        prompt: "This session runs one step of a Verdikt flow.",
+        agent: "claude",
+        model: "haiku",
+        effort: "low",
+        instruction: null,
+        conversation: { kind: "new" },
+        environment: {},
+      });
+
+      expect((await firstListed())?.title).toBe("workflow ship-deep");
+    });
+
     it("starts a step in a new session of the same task, with a fresh conversation, the step's prompt, model and effort, and the previous session's permission mode and fast mode", async () => {
       await sessions.create(
         newSession({ permissionMode: "ask", fastMode: true }),
@@ -405,6 +422,7 @@ describe("SessionService", () => {
         sessionId: SECOND,
         step: {
           seq: 1,
+          title: null,
           prompt: "/implement add a button",
           agent: "claude",
           model: "sonnet",
@@ -448,6 +466,7 @@ describe("SessionService", () => {
         laneId: "lane-1",
         step: {
           seq: 1,
+          title: null,
           prompt: "/implement",
           model: "opus",
           effort: "high",
@@ -476,6 +495,7 @@ describe("SessionService", () => {
         sessionId: SECOND,
         step: {
           seq: 1,
+          title: null,
           prompt: "/implement",
           agent: "claude",
           model: "opus",
@@ -502,6 +522,7 @@ describe("SessionService", () => {
     it("tells the first step of a flow waiting for its start too", async () => {
       await sessions.create(newSession(), {
         seq: 0,
+        title: null,
         prompt: "/implement",
         agent: "claude",
         model: "opus",
@@ -520,6 +541,7 @@ describe("SessionService", () => {
         sessionId: SECOND,
         step: {
           seq: 1,
+          title: null,
           prompt: "/implement",
           agent: "claude",
           model: "opus",
@@ -544,6 +566,7 @@ describe("SessionService", () => {
         sessionId: SECOND,
         step: {
           seq: 1,
+          title: null,
           prompt: "/review",
           agent: "claude",
           model: "opus",
@@ -566,6 +589,7 @@ describe("SessionService", () => {
         sessionId: SECOND,
         step: {
           seq: 1,
+          title: null,
           prompt: "/review",
           agent: "claude",
           model: "opus",
@@ -590,6 +614,7 @@ describe("SessionService", () => {
         sessionId: SECOND,
         step: {
           seq: 1,
+          title: null,
           prompt: "/review",
           agent: "claude",
           model: "opus",
@@ -628,6 +653,7 @@ describe("SessionService", () => {
           sessionId: SECOND,
           step: {
             seq: 1,
+            title: null,
             prompt: "/review",
             agent: "claude",
             model: "opus",
@@ -763,6 +789,7 @@ describe("SessionService", () => {
         sessionId: SECOND,
         step: {
           seq: 1,
+          title: null,
           prompt: "/implement",
           agent: "claude",
           model: "opus",
@@ -788,6 +815,7 @@ describe("SessionService", () => {
         sessionId: SECOND,
         step: {
           seq: 1,
+          title: null,
           prompt: "/review",
           agent: "claude",
           model: "opus",
@@ -818,6 +846,7 @@ describe("SessionService", () => {
           sessionId: SECOND,
           step: {
             seq: 1,
+            title: null,
             prompt: "/review",
             agent: "claude",
             model: "opus",
@@ -839,6 +868,7 @@ describe("SessionService", () => {
           sessionId: SECOND,
           step: {
             seq: 1,
+            title: null,
             prompt: "/review",
             agent: "claude",
             model: "opus",
@@ -858,6 +888,7 @@ describe("SessionService", () => {
           sessionId: SECOND,
           step: {
             seq: 1,
+            title: null,
             prompt: "/implement",
             agent: "claude",
             model: "opus",
@@ -1403,6 +1434,7 @@ describe("SessionService", () => {
         sessionId: SECOND,
         step: {
           seq: 1,
+          title: null,
           prompt: "/implement add a button",
           agent: "claude",
           model: "sonnet",

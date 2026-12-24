@@ -243,6 +243,14 @@ describe("DocumentListDomainService", () => {
       });
     });
 
+    it("is not listed when it holds the name of a flow alone", () => {
+      expect(readPrompt("/t08-approval\n")).toBeUndefined();
+      expect(readPrompt("/ship add a rate limit")?.title).toBe(
+        "/ship add a rate limit",
+      );
+      expect(read("notes.md", "/t08-approval").title).toBe("notes.md");
+    });
+
     it("keeps in its excerpt what a first line longer than a title leaves", () => {
       const document = readPrompt(`${"t".repeat(125)}\nmore`);
 

@@ -42,6 +42,7 @@ const RUN: FlowRun = {
   steps: [
     {
       kind: "skill",
+      id: "plan",
       skill: "plan",
       args: null,
       prompt: "/plan",
@@ -164,7 +165,6 @@ function taskRunOf(variants: RunVariant[]): TaskRun {
 
 function changesOf(over: Partial<VariantChanges>): VariantChanges {
   return {
-    ref: null,
     added: 0,
     removed: 0,
     files: [],

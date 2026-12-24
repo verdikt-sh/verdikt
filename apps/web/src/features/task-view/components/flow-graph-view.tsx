@@ -92,7 +92,7 @@ export function FlowGraphView({
   const picked = lines[pickedAt === -1 ? (current ?? 0) : pickedAt] ?? null;
   const pickedStep = picked === null ? undefined : steps.steps[picked.index];
   return (
-    <div className="flex flex-col border-t md:flex-row">
+    <div className="flex flex-col border-t @2xl:flex-row">
       <FlowGraphCanvas
         graph={graph}
         nodes={{

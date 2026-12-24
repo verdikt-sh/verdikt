@@ -70,6 +70,7 @@ const STEPS: StepsOfRun = {
     {
       agent: "claude",
       id: "build",
+      kind: "skill",
       does: "build",
       next: [{ answer: null, to: "test", taken: true }],
       status: "success",
@@ -106,6 +107,7 @@ const STEPS: StepsOfRun = {
     {
       agent: null,
       id: "test",
+      kind: "script",
       does: "scripts/test.sh",
       next: [
         { answer: "pass", to: "ship", taken: false },
@@ -170,6 +172,7 @@ const STEPS: StepsOfRun = {
     {
       agent: "claude",
       id: "ship",
+      kind: "skill",
       does: "ship",
       next: [{ answer: null, to: null, taken: false }],
       status: null,
@@ -288,6 +291,24 @@ it("arrives folded, naming the flow, its current step and its place", async () =
     `/tasks/${TASK_ID}/runs/run-1/steps/2`,
   );
   expect(screen.queryByRole("list", { name: "Steps" })).not.toBeInTheDocument();
+});
+
+it("says Answer on the button of a step that waits for an answer", async () => {
+  renderLine({
+    ...RUN,
+    status: "suspended",
+    steps: RUN.steps.map((step) =>
+      step.seq === 2 ? { ...step, status: "suspended" } : step,
+    ),
+  });
+
+  expect(await screen.findByRole("link", { name: "Answer" })).toHaveAttribute(
+    "href",
+    `/tasks/${TASK_ID}/runs/run-1/steps/2`,
+  );
+  expect(
+    screen.queryByRole("link", { name: "Open step" }),
+  ).not.toBeInTheDocument();
 });
 
 it("unfolds with a click and with →, and folds back with ←", async () => {
@@ -696,6 +717,7 @@ const WAITING_FLOW: FlowRun = {
   steps: [
     {
       kind: "skill",
+      id: "build",
       skill: "build",
       args: null,
       prompt: "/build",
@@ -714,6 +736,7 @@ const WAITING_FLOW: FlowRun = {
     },
     {
       kind: "skill",
+      id: "ship",
       skill: "ship",
       args: null,
       prompt: "/ship",
@@ -983,6 +1006,38 @@ it("draws a dashed node for each lane worktree a step played in, joined into the
   ).toBeVisible();
 });
 
+it("says a choose step whose flow names it merge still keeps one lane", async () => {
+  const [build, test] = STEPS.steps;
+  const played = build?.stepRuns[0];
+  if (build === undefined || test === undefined || played === undefined) {
+    throw new Error("no step");
+  }
+  host.stepsOfRun.mockResolvedValue({
+    ...STEPS,
+    steps: [
+      {
+        ...build,
+        stepRuns: ["api", "ui"].map((label, seq) => ({
+          ...played,
+          seq,
+          item: { index: seq, count: 2, label },
+          lane: { worktree: `build-${label}`, port: null },
+          workspace: "own" as const,
+          merge: null,
+          join: null,
+          agent: null,
+        })),
+      },
+      { ...test, kind: "choose", does: "merge", stepRuns: [] },
+      ...STEPS.steps.slice(2),
+    ],
+  });
+
+  const graph = await showGraph();
+
+  expect(within(graph).getByText("keeps one · merge: winner")).toBeVisible();
+});
+
 it("says a merge step that joins the lanes keeps them all", async () => {
   const [build, test] = STEPS.steps;
   const played = build?.stepRuns[0];
@@ -1003,7 +1058,7 @@ it("says a merge step that joins the lanes keeps them all", async () => {
     ...STEPS,
     steps: [
       { ...build, stepRuns: [lane(0, "api"), lane(1, "ui")] },
-      { ...test, does: "merge", stepRuns: [] },
+      { ...test, kind: "merge", does: "merge", stepRuns: [] },
       ...STEPS.steps.slice(2),
     ],
   });
@@ -1096,6 +1151,7 @@ const WITH_SUB_FLOW: StepsOfRun = {
           ...step,
           agent: null,
           does: "/final",
+          session: null,
           status: "running" as const,
           stepRuns: [
             {
@@ -1254,6 +1310,7 @@ const CHILD_STEPS: StepsOfRun = {
     {
       agent: "claude",
       id: "open-pr",
+      kind: "skill",
       does: "open-pr",
       next: [{ answer: null, to: "tell", taken: true }],
       status: "success",
@@ -1278,6 +1335,7 @@ const CHILD_STEPS: StepsOfRun = {
     {
       agent: null,
       id: "tell",
+      kind: "script",
       does: "scripts/tell.sh",
       next: [{ answer: null, to: null, taken: false }],
       status: "running",

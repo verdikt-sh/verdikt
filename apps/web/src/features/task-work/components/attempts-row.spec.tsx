@@ -72,6 +72,7 @@ function ranStep(attempts: StepAttempt[]): StepsOfRun {
       {
         agent: null,
         id: "check",
+        kind: "script",
         does: "scripts/check.sh",
         next: [],
         status: "failed",

@@ -51,7 +51,6 @@ const VARIANT: Pick<ChoiceVariant, "kind" | "durationMs" | "score" | "why"> = {
 };
 
 const CHANGES: VariantChanges = {
-  ref: "refs/verdikt/runs/task/ship-1/pick/careful",
   added: 12,
   removed: 3,
   files: [
@@ -117,7 +116,7 @@ afterEach(() => {
   host.fileDiff.mockReset();
 });
 
-it("shows the ranked variants of the step, the ref, the artifacts and the changed files, with the first file's diff", async () => {
+it("shows the ranked variants of the step, the artifacts and the changed files, with the first file's diff", async () => {
   show();
 
   const chips = await screen.findByRole("group", { name: "Variants" });
@@ -128,8 +127,8 @@ it("shows the ranked variants of the step, the ref, the artifacts and the change
     within(chips).getByRole("button", { name: "#2 terse" }),
   ).toHaveAttribute("aria-pressed", "false");
   expect(
-    screen.getByText("refs/verdikt/runs/task/ship-1/pick/careful"),
-  ).toBeInTheDocument();
+    screen.queryByText("refs/verdikt/", { exact: false }),
+  ).not.toBeInTheDocument();
   const artifacts = screen.getByRole("region", { name: "Artifacts" });
   expect(artifacts).toHaveTextContent("plan.md");
   const files = screen.getByRole("region", { name: "Changed files" });
@@ -148,6 +147,15 @@ it("shows the ranked variants of the step, the ref, the artifacts and the change
     dir: CAREFUL,
     path: "src/login.ts",
   });
+});
+
+it("shows no empty row in place of the chips once the step has no variant left to compare", async () => {
+  show(".verdikt/runs/ship-1/earlier/careful/");
+
+  await screen.findByRole("region", { name: "Changed files" });
+  expect(
+    screen.queryByRole("group", { name: "Variants" }),
+  ).not.toBeInTheDocument();
 });
 
 it("swaps the tab to the same place of another variant from its chip", async () => {

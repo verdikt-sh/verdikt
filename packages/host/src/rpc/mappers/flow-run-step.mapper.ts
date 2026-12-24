@@ -81,6 +81,7 @@ export function toFlowRunSkillStep(
 ): FlowRunSkillStep {
   return {
     kind: "skill",
+    id: step.id,
     skill: step.skill,
     args: step.args,
     prompt: step.prompt,

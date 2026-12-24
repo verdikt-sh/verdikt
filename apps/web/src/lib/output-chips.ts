@@ -6,7 +6,7 @@ import type {
   TaskRun,
 } from "@repo/sdk";
 
-import type { Noun } from "~/lib/format";
+import { formatCounted, type Noun } from "~/lib/format";
 import type { MessageCode } from "~/lib/messages";
 
 export type OutputChipEntry = {
@@ -23,6 +23,9 @@ type RefreshFailure = Extract<
 >["reason"];
 
 const LABEL_MAX = 32;
+
+const ITEMS: Noun = { one: "item", other: "items" };
+const FIELDS: Noun = { one: "field", other: "fields" };
 
 export const MORE_OUTPUTS: Noun = {
   one: "more output",
@@ -83,7 +86,33 @@ function urlLabel(value: string): string {
   return `${url.host}${url.pathname}`.replace(/\/+$/u, "");
 }
 
-export function outputLabel({ type, value }: StepOutput): string {
+function jsonOf({ type, value }: StepOutput): object | null {
+  if (type !== "text" && type !== "summary") return null;
+  if (!/^\s*[[{]/u.test(value)) return null;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function outputText(output: StepOutput): string {
+  const json = jsonOf(output);
+  return json === null ? output.value : JSON.stringify(json, null, 2);
+}
+
+function jsonLabel(key: string, json: object): string {
+  const held = Array.isArray(json)
+    ? formatCounted(json.length, ITEMS)
+    : formatCounted(Object.keys(json).length, FIELDS);
+  return `${cut(key)} · ${held}`;
+}
+
+export function outputLabel(output: StepOutput): string {
+  const json = jsonOf(output);
+  if (json !== null) return jsonLabel(output.key, json);
+  const { type, value } = output;
   if (type === "url") return cut(urlLabel(value));
   if (type === "file") return cut(value.trim().split("/").at(-1) ?? value);
   return cut(value.trim().split("\n")[0]?.trim() ?? "");

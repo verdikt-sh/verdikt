@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { StatusGlyph } from "~/components/status-glyph";
-import type { PhaseRow as PhaseTreeRow } from "~/features/sidebar/lib/run-rows";
+import type { PhaseRow as PhaseTreeRow } from "~/features/sidebar/lib/phase-rows";
 import { formatCounted, type Noun } from "~/lib/format";
 import { phasePlace, WORKFLOW_STATUS_LOOK } from "~/lib/workflow-status";
 

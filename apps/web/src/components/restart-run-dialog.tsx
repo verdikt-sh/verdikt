@@ -25,8 +25,7 @@ type RestartRunDialogProps = {
   onClose: () => void;
 };
 
-const FOOTNOTE =
-  "Scripts get a new VERDIKT_STEP_RUN_ID and may act again. Not available while a step runs.";
+const FOOTNOTE = "Scripts run for real again.";
 
 export function RestartRunDialog({
   flow,
@@ -107,7 +106,7 @@ export function RestartRunDialog({
             <p className="text-muted-foreground">{FOOTNOTE}</p>
           </div>
         </DialogBody>
-        <DialogFooter className="mt-0">
+        <DialogFooter>
           <DialogClose asChild>
             <Button ref={cancel} variant="ghost" size="sm">
               Cancel

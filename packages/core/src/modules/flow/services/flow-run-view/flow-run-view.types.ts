@@ -11,6 +11,7 @@ import type {
   FrozenScript,
   OutputType,
   RunStatus,
+  SnapshotStep,
   StepSession,
   StepTarget,
   Transition,
@@ -36,6 +37,7 @@ import type { AgentName } from "@repo/core/modules/session/session.service";
 
 export interface FlowRunSkillStepView {
   kind: "skill";
+  id: string;
   skill: string;
   args: string | null;
   prompt: string;
@@ -362,6 +364,7 @@ export interface StepEdgeView {
 
 export interface StepWithRunsView {
   id: string;
+  kind: SnapshotStep["kind"];
   does: string;
   next: StepEdgeView[];
   status: StepStatus;

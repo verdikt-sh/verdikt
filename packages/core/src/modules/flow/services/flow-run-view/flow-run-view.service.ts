@@ -32,7 +32,6 @@ import type {
   OutputRefresher,
   RecordedAnswerView,
   StepEdgeView,
-  StepOutputView,
   StepRunView,
   StepWithRunsView,
   StepsOfRunView,
@@ -100,6 +99,7 @@ export class FlowRunViewService {
       source: run.source,
       steps: run.snapshot.steps.map((step, index): StepWithRunsView => ({
         id: step.id,
+        kind: step.kind,
         does: this.resolution.doesOf(step),
         next: this.edgesOf(run, index),
         status: statuses[index] ?? null,
@@ -116,7 +116,7 @@ export class FlowRunViewService {
             : [
                 {
                   ...stepRun,
-                  outputs: this.outputsOf(step, played),
+                  outputs: this.rows.outputsOf(step, played),
                   answer: run.path().answerAt(played.seq),
                   ...this.held.playedOf(played),
                 },
@@ -244,6 +244,7 @@ export class FlowRunViewService {
     if (step.kind === "skill") {
       return {
         kind: "skill",
+        id: step.id,
         skill: step.skill,
         prompt: this.expansion.promptOf(run.snapshot, start),
         transition: step.transition,
@@ -451,7 +452,8 @@ export class FlowRunViewService {
       return null;
     }
     const shown =
-      this.outputsOf(step, play).find((output) => output.key === key) ?? null;
+      this.rows.outputsOf(step, play).find((output) => output.key === key) ??
+      null;
     const refresh =
       step.outputs?.find((output) => output.key === key)?.refresh ?? null;
     if (shown === null || refresh === null) {
@@ -471,30 +473,13 @@ export class FlowRunViewService {
           ? [last]
           : run.steps.filter((play) => play.parentSeq === last.seq);
       return plays.flatMap((play) =>
-        this.outputsOf(step, play).map((output) => ({
+        this.rows.outputsOf(step, play).map((output) => ({
           ...output,
           seq: play.seq,
           stepId: step.id,
           stepIndex,
         })),
       );
-    });
-  }
-
-  private outputsOf(step: SnapshotStep, play: StepRunEntity): StepOutputView[] {
-    return (step.outputs ?? []).flatMap((declared) => {
-      const value = play.outputs[declared.key] ?? null;
-      return declared.secret || value === null || value === ""
-        ? []
-        : [
-            {
-              key: declared.key,
-              value,
-              type: declared.type,
-              refresh: declared.refresh?.path ?? null,
-              show: declared.show,
-            },
-          ];
     });
   }
 }
