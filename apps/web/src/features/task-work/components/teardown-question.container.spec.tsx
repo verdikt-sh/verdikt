@@ -188,6 +188,21 @@ it("declines the teardown of a task that is off, and closes the question", async
   });
 });
 
+it.each([/Trust and run/u, "Don't run"])(
+  "closes the question on %s before the host answers",
+  async (name) => {
+    host.trust.mockReturnValue(new Promise(() => undefined));
+    host.decline.mockReturnValue(new Promise(() => undefined));
+    openView({ tasks: [task("off")], flowConversations: [] });
+
+    fireEvent.click(await screen.findByRole("button", { name }));
+
+    await vi.waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+  },
+);
+
 it("asks nothing when teardown has nothing to ask", async () => {
   host.get.mockResolvedValue(teardown({ status: "absent", question: null }));
   openView({ tasks: [task("off")], flowConversations: [] });

@@ -320,6 +320,109 @@ it("declines from the question, and says launch did not run, with the way to rev
   expect(await screen.findByRole("dialog")).toBeInTheDocument();
 });
 
+const QUESTION = {
+  kind: "first" as const,
+  fingerprint: "abc",
+  lineCount: 1,
+  content: "pnpm install\n",
+  diff: null,
+};
+
+it("closes the question and waits for launch as soon as it is trusted, before the host answers", async () => {
+  host.get.mockResolvedValue(
+    scriptRun({ status: "waiting", question: QUESTION }),
+  );
+  host.trust.mockReturnValue(new Promise(() => undefined));
+
+  await openWork({ tasks: [task(READY)], flowConversations: [] });
+  fireEvent.click(
+    await screen.findByRole("button", { name: /Trust and run/u }),
+  );
+
+  expect(
+    await screen.findByRole("status", { name: "Loading" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("asks again when the host refuses the trust, and says why", async () => {
+  host.get.mockResolvedValue(
+    scriptRun({ status: "waiting", question: QUESTION }),
+  );
+  const answer = Promise.withResolvers<ScriptRun>();
+  host.trust.mockReturnValue(answer.promise);
+  await openWork({ tasks: [task(READY)], flowConversations: [] });
+  fireEvent.click(
+    await screen.findByRole("button", { name: /Trust and run/u }),
+  );
+  await vi.waitFor(() => {
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  answer.reject(new ORPCError("SCRIPT.WORKTREE_NOT_READY"));
+
+  expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  expect(host.notify).toHaveBeenCalledWith("SCRIPT.WORKTREE_NOT_READY");
+});
+
+it("says launch did not run as soon as it is declined, before the host answers", async () => {
+  host.get.mockResolvedValue(
+    scriptRun({ status: "waiting", question: QUESTION }),
+  );
+  host.decline.mockReturnValue(new Promise(() => undefined));
+
+  await openWork({ tasks: [task(READY)], flowConversations: [] });
+  fireEvent.click(await screen.findByRole("button", { name: "Don't run" }));
+
+  expect(
+    await screen.findByText("launch did not run, so the agent has not started"),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("shows a script asked to run again as under way until the host answers, and asks once", async () => {
+  host.get.mockResolvedValue(
+    scriptRun({
+      status: "failed",
+      end: {
+        failure: "exit",
+        exitCode: 3,
+        signal: null,
+        startedAt: "2026-11-15T10:00:00.000Z",
+        endedAt: "2026-11-15T10:00:01.500Z",
+        pathSeen: null,
+      },
+    }),
+  );
+  host.run.mockReturnValue(new Promise(() => undefined));
+  await openWork({ tasks: [task(READY)], flowConversations: [] });
+  const again = await screen.findByRole("button", { name: "Run again" });
+
+  fireEvent.click(again);
+
+  await vi.waitFor(() => {
+    expect(again).toHaveAttribute("aria-busy", "true");
+  });
+  fireEvent.click(again);
+  expect(host.run).toHaveBeenCalledOnce();
+  expect(screen.getByRole("log")).toBeInTheDocument();
+});
+
+it("shows the review of a declined script as under way until the host answers", async () => {
+  host.get.mockResolvedValue(scriptRun({ status: "declined" }));
+  host.run.mockReturnValue(new Promise(() => undefined));
+  await openWork({ tasks: [task(READY)], flowConversations: [] });
+  const review = await screen.findByRole("button", {
+    name: "Review the script",
+  });
+
+  fireEvent.click(review);
+
+  await vi.waitFor(() => {
+    expect(review).toHaveAttribute("aria-busy", "true");
+  });
+});
+
 it("shows the log of a failed launch, says the agent has not started, and runs it again", async () => {
   host.get.mockResolvedValue(
     scriptRun(

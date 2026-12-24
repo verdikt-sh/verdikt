@@ -16,6 +16,7 @@ type LaunchBarProps = {
   onStop: () => void;
   stopping: boolean;
   newConversation?: React.ReactNode;
+  runningAgain: boolean;
 };
 
 export function LaunchBar({
@@ -25,6 +26,7 @@ export function LaunchBar({
   onStop,
   stopping,
   newConversation,
+  runningAgain,
 }: LaunchBarProps) {
   const long = isLongLaunch(run, useNow());
   if (run.state.status === "running") {
@@ -76,6 +78,7 @@ export function LaunchBar({
         {
           label: newConversation === undefined ? failed.action : "Retry",
           icon: <RotateCw aria-hidden="true" />,
+          busy: runningAgain,
           onClick: onRunAgain,
         },
       ]}

@@ -141,6 +141,24 @@ it("revokes a repo at once, reads the list and the questions of its scripts agai
   expect(rowOf("widget")).toHaveFocus();
 });
 
+it("takes a revoked repo out before the host answers, and puts it back in its place when the host refuses", async () => {
+  const answer = Promise.withResolvers<null>();
+  host.revoke.mockReturnValue(answer.promise);
+  openScripts();
+  await screen.findByText("platform");
+
+  fireEvent.click(screen.getByRole("button", { name: "Revoke platform" }));
+  await vi.waitFor(() => {
+    expect(screen.queryByText("platform")).not.toBeInTheDocument();
+  });
+  expect(rowOf("widget")).toBeInTheDocument();
+  host.trusted.mockReturnValue(new Promise(() => undefined));
+  answer.reject(new ORPCError("REPO.GONE"));
+
+  expect(await screen.findByText("platform")).toBeInTheDocument();
+  expect(screen.getAllByRole("listitem")[0]).toHaveTextContent("platform");
+});
+
 it("keeps the focus in the section once the last trusted repo is revoked", async () => {
   host.revoke.mockResolvedValue(null);
   host.trusted.mockResolvedValue({

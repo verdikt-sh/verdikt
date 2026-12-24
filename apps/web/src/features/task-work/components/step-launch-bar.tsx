@@ -22,6 +22,7 @@ export function StepLaunchBar({
   }
   return (
     <LaunchBar
+      runningAgain={actions.runningAgain}
       run={run}
       failure="SCRIPT.LAUNCH_FAILED_STEP"
       onRunAgain={actions.runAgain}

@@ -28,7 +28,7 @@ function TeardownQuestion({ taskId }: { taskId: string }) {
   const actions = useScriptActions(taskId, TEARDOWN);
   const run = teardown.data;
   const question = run?.state.status === "waiting" ? run.state.question : null;
-  if (run === undefined || question === null) {
+  if (run === undefined || question === null || actions.answered !== null) {
     return null;
   }
   return (

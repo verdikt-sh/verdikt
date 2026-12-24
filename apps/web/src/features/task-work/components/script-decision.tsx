@@ -14,9 +14,17 @@ type ScriptDecisionProps = {
 
 export function ScriptDecision({ run, readAt, actions }: ScriptDecisionProps) {
   const { question } = run.state;
-  if (run.state.status !== "waiting") {
+  if (actions.answered === "trusted") {
+    return <LoadingIndicator />;
+  }
+  if (run.state.status !== "waiting" || actions.answered === "declined") {
     return (
-      <ScriptNotRun run={run} waiting={false} onReview={actions.runAgain} />
+      <ScriptNotRun
+        run={run}
+        waiting={false}
+        reviewing={actions.runningAgain}
+        onReview={actions.runAgain}
+      />
     );
   }
   if (question === null) {
@@ -24,7 +32,12 @@ export function ScriptDecision({ run, readAt, actions }: ScriptDecisionProps) {
   }
   return (
     <>
-      <ScriptNotRun run={run} waiting onReview={actions.runAgain} />
+      <ScriptNotRun
+        run={run}
+        waiting
+        reviewing={actions.runningAgain}
+        onReview={actions.runAgain}
+      />
       <ScriptTrustDialog
         run={run}
         question={question}
