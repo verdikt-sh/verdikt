@@ -54,7 +54,9 @@ function FlowOption({
         </span>
         <span className="ml-auto flex shrink-0 items-center gap-1.5 text-detail-muted">
           <FlowVersionBadge flow={flow} />
-          {stepCountOf(flow.stepCount)}
+          <span className="hidden @xl/launch:inline">
+            {stepCountOf(flow.stepCount)}
+          </span>
         </span>
       </span>
       {flow.description !== null && (
