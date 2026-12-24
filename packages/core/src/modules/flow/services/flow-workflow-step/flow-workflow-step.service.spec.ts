@@ -75,6 +75,11 @@ const EACH = `steps:
       terse
 `;
 
+const EACH_COMPARED = `${EACH}  - choose: \${{ steps.ship-deep.outputs }}
+    id: pick
+    ask: Which one ships?
+`;
+
 describe("FlowWorkflowStepService, through FlowService", () => {
   let bed: FlowBed;
   let sessions: SessionService;
@@ -93,6 +98,7 @@ describe("FlowWorkflowStepService, through FlowService", () => {
       { name: "checked", text: CHECKED },
       { name: "each", text: EACH },
       { name: "compared", text: COMPARED },
+      { name: "each-compared", text: EACH_COMPARED },
     ]);
     bed.flowDisk.putScripts(FLOW_BED_ROOT, { [WORKFLOW_PATH]: WORKFLOW });
     await approved();
@@ -153,7 +159,7 @@ describe("FlowWorkflowStepService, through FlowService", () => {
     });
   }
 
-  async function taskCreated(prompt: string): Promise<void> {
+  async function taskMade(prompt: string): Promise<void> {
     await createFlowTask(bed, {
       inputs: null,
       from: "base",
@@ -162,6 +168,10 @@ describe("FlowWorkflowStepService, through FlowService", () => {
       prompt,
       session: firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),
     });
+  }
+
+  async function taskCreated(prompt: string): Promise<void> {
+    await taskMade(prompt);
     await vi.waitFor(async () => {
       await expect(runOf()).resolves.not.toBeNull();
     });
@@ -495,6 +505,47 @@ describe("FlowWorkflowStepService, through FlowService", () => {
     await bed.module.get(FlowRunQueueService).queued(runId, async () => {});
 
     expect(await statuses()).toEqual(["running"]);
+  });
+
+  it("runs, with no Retry, while a variant whose session ended as it waited is set aside, then plays the next variant", async () => {
+    const flows = bed.module.get(FlowService);
+    const gate = Promise.withResolvers<void>();
+    const setAside = flows.variantSetAside.bind(flows);
+    const asked = vi
+      .spyOn(flows, "variantSetAside")
+      .mockImplementation(async (input) => {
+        await gate.promise;
+        await setAside(input);
+      });
+    await taskMade("/each-compared add a button");
+    const variant = await vi.waitFor(async () => {
+      const sessionId = (await rowsOf())[1]?.session_id ?? "";
+      expect(await sessions.titleOf(sessionId)).not.toBeNull();
+      return sessionId;
+    });
+    await startedAt(1);
+    replied("The workflow runs in the background.");
+    await vi.waitFor(async () => {
+      expect(await statuses()).toEqual(["waiting", "waiting"]);
+    });
+
+    await sessions.ended(variant, { code: 1, signal: null, error: null });
+    await vi.waitFor(() => {
+      expect(asked).toHaveBeenCalledOnce();
+    });
+
+    const run = await repository().bySessionId(variant);
+    expect(run?.status).toBe("running");
+    expect(await statuses()).toEqual(["running", "failed"]);
+    await expect(
+      flows.rerunStep({ runId: run?.id ?? "", seq: 1 }),
+    ).resolves.toBeNull();
+
+    gate.resolve();
+
+    await vi.waitFor(async () => {
+      expect(await statuses()).toEqual(["running", "failed", "running"]);
+    });
   });
 
   it("fails a workflow step whose workflow is no longer approved when it opens, without a session", async () => {

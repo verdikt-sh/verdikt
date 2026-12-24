@@ -23,6 +23,7 @@ import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-ru
 import { FlowStepAnswerService } from "@repo/core/modules/flow/services/flow-step-answer/flow-step-answer.service";
 import { FlowStepFailureService } from "@repo/core/modules/flow/services/flow-step-failure/flow-step-failure.service";
 import { FlowStepOutputService } from "@repo/core/modules/flow/services/flow-step-output/flow-step-output.service";
+import { SessionService } from "@repo/core/modules/session/session.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import {
@@ -79,6 +80,16 @@ steps:
     id: after
 `;
 
+const REVIEWED = `steps:
+  - run: ./scripts/check.sh
+    id: check
+  - flow: /read
+`;
+
+const READ = `steps:
+  - skill: review
+`;
+
 describe("SubFlowService, through FlowService", () => {
   let bed: FlowBed;
   let flows: FlowService;
@@ -96,6 +107,11 @@ describe("SubFlowService, through FlowService", () => {
       { name: "ship", text: SHIP },
       { name: "final", text: FINAL },
       { name: "ship-compare", text: SHIP_COMPARE },
+      { name: "reviewed", text: REVIEWED },
+      { name: "read", text: READ },
+    ]);
+    bed.skillDisk.put(`${FLOW_BED_ROOT}/.claude/skills`, [
+      { folder: "review", text: "" },
     ]);
     const scripts = { "scripts/check.sh": CHECK, "scripts/tag.sh": TAG };
     bed.flowDisk.putScripts(FLOW_BED_ROOT, scripts);
@@ -143,13 +159,13 @@ describe("SubFlowService, through FlowService", () => {
     return found;
   }
 
-  async function launched(): Promise<string> {
+  async function launched(prompt = "/ship v2"): Promise<string> {
     await createFlowTask(bed, {
       inputs: null,
       from: "base",
       orgId: null,
       id: TASK_ID,
-      prompt: "/ship v2",
+      prompt,
       session: firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),
     });
     const { runId } = await scriptStarted("scripts/check.sh");
@@ -570,6 +586,51 @@ steps:
         status: "failed",
         failure: "The sub-flow of this step could not start.",
       });
+    });
+  });
+
+  it("cancels a child run that could not start with no session it never had, and Retry starts another", async () => {
+    const runs = bed.module.get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY);
+    const sessions = bed.module.get(SessionService);
+    const parentId = await launched("/reviewed");
+    const save = runs.save.bind(runs);
+    vi.spyOn(sessions, "create").mockImplementationOnce(() => {
+      vi.spyOn(runs, "save").mockImplementationOnce(() => {
+        vi.mocked(runs.save).mockImplementation(save);
+        return Promise.reject(new Error("the disk is full"));
+      });
+      return Promise.reject(new Error("the worktree cannot be read"));
+    });
+
+    await flows.scriptStepEnded({
+      runId: parentId,
+      seq: 0,
+      status: "success",
+      outputs: {},
+    });
+
+    const child = await vi.waitFor(async () => {
+      const [one] = await runs.childrenOf([parentId]);
+      expect(one?.status).toBe("canceled");
+      return one;
+    });
+    expect(child?.stepAt(0)).toMatchObject({
+      status: "canceled",
+      sessionId: null,
+    });
+    expect((await runs.getById(parentId))?.stepAt(1)).toMatchObject({
+      status: "failed",
+      failure: "The sub-flow of this step could not start.",
+    });
+    bed.clock.advance(1000);
+    await flows.rerunStep({ runId: parentId, seq: 1 });
+    await vi.waitFor(async () => {
+      const again = (await runs.childrenOf([parentId])).find(
+        ({ id }) => id !== child?.id,
+      );
+      expect(again?.status).toBe("running");
+      const sessionId = again?.stepAt(0)?.sessionId ?? "";
+      expect(await sessions.titleOf(sessionId)).not.toBeNull();
     });
   });
 

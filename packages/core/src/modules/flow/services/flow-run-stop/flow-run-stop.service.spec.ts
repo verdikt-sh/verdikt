@@ -1,4 +1,5 @@
 import { EventBus, ofType } from "@nestjs/cqrs";
+import { RunFlowAgainCommand } from "@repo/core/modules/flow/commands/run-flow-again/run-flow-again.command";
 import {
   FLOW_RUN_REPOSITORY,
   type FlowRunRepositoryPort,
@@ -60,6 +61,20 @@ const DEEP = `steps:
     args: deep $ARGUMENTS
 `;
 
+const PAIR = `steps:
+  - skill: research
+  - skill: implement
+`;
+
+const PARENT = `steps:
+  - skill: research
+  - flow: /final
+`;
+
+const FINAL = `steps:
+  - skill: implement
+`;
+
 describe("FlowRunStopService, through FlowRunControlService", () => {
   let bed: FlowBed;
   let sessions: SessionService;
@@ -95,6 +110,9 @@ describe("FlowRunStopService, through FlowRunControlService", () => {
       { name: "skill-lanes", text: SKILL_LANES },
       { name: "script-lanes", text: SCRIPT_LANES },
       { name: "deep", text: DEEP },
+      { name: "pair", text: PAIR },
+      { name: "parent", text: PARENT },
+      { name: "final", text: FINAL },
     ]);
     bed.flowDisk.putScripts(FLOW_BED_ROOT, { [WORKFLOW_PATH]: WORKFLOW });
     const trust = bed.module.get(TrustService);
@@ -186,6 +204,122 @@ describe("FlowRunStopService, through FlowRunControlService", () => {
       steps: ["canceled"],
     });
     expect(told).toEqual([]);
+  });
+
+  function pairMade(): Promise<unknown> {
+    return createFlowTask(bed, {
+      inputs: null,
+      from: "base",
+      orgId: null,
+      id: TASK_ID,
+      prompt: "/pair a button",
+      session: firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),
+    });
+  }
+
+  async function onNext(prompt: string): Promise<() => Promise<unknown>> {
+    await launched(prompt);
+    return () =>
+      bed.module.get(FlowService).next({ sessionId: SESSION_ID, fromStep: 0 });
+  }
+
+  async function onAgain(): Promise<() => Promise<unknown>> {
+    const runId = await launched("/pair a button");
+    await control.stop(runId);
+    await vi.waitFor(async () => {
+      await expect(onSessions()).resolves.toEqual([]);
+    });
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "pair", text: FINAL },
+    ]);
+    bed.clock.advance(1000);
+    return () =>
+      bed.commands.execute(
+        new RunFlowAgainCommand({ runId, from: "base", ab: null }),
+      );
+  }
+
+  describe("a Stop asked while the session of a step is being created", () => {
+    it.each([
+      {
+        path: "first step of a new flow",
+        ready: () => Promise.resolve(pairMade),
+      },
+      { path: "next step", ready: () => onNext("/pair a button") },
+      { path: "lane", ready: () => onNext("/skill-lanes a button") },
+      { path: "step of a child run", ready: () => onNext("/parent a button") },
+      { path: "first step of a run again", ready: onAgain },
+    ])("turns off the late session of the $path", async ({ ready }) => {
+      const act = await ready();
+      const runs = bed.module.get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY);
+      const before = new Set(
+        ((await sessions.forTasks([TASK_ID])).get(TASK_ID) ?? []).map(
+          ({ id }) => id,
+        ),
+      );
+      const gate = Promise.withResolvers<void>();
+      const create = sessions.create.bind(sessions);
+      const creating = vi
+        .spyOn(sessions, "create")
+        .mockImplementation(async (...input) => {
+          await gate.promise;
+          return create(...input);
+        });
+      const save = runs.save.bind(runs);
+      const stops = new Map<string, Promise<boolean>>();
+      vi.spyOn(runs, "save").mockImplementation(async (saved) => {
+        await save(saved);
+        const [run] = [saved].flat();
+        const reserves = run?.steps.some(
+          ({ sessionId }) => sessionId !== null && !before.has(sessionId),
+        );
+        if (run !== undefined && reserves && !stops.has(run.id)) {
+          stops.set(run.id, control.stop(run.id));
+        }
+      });
+
+      const acted = act().catch(() => null);
+      await vi.waitFor(() => {
+        expect(creating).toHaveBeenCalled();
+      });
+      gate.resolve();
+      await acted;
+
+      expect(await Promise.all(stops.values())).toEqual([true]);
+      const [stoppedId = ""] = stops.keys();
+      const run = await runs.getById(stoppedId);
+      const late = creating.mock.calls.map(([{ id }]) => id);
+      expect(run?.status).toBe("canceled");
+      expect(run?.runs().sessionIds()).toEqual(expect.arrayContaining(late));
+      await vi.waitFor(
+        async () => {
+          const on = await onSessions();
+          expect(on.filter((id) => late.includes(id))).toEqual([]);
+        },
+        { timeout: 2000 },
+      );
+    });
+  });
+
+  it("stops a run whose session cannot be looked up, which keeps its session and turns it off", async () => {
+    const runId = await launched("/deep the button");
+    vi.spyOn(sessions, "titleOf").mockRejectedValue(
+      new Error("the database is locked"),
+    );
+
+    await expect(control.stop(runId)).resolves.toBe(true);
+
+    await vi.waitFor(async () => {
+      await expect(onSessions()).resolves.toEqual([]);
+    });
+    await expect(statuses(runId)).resolves.toEqual({
+      run: "canceled",
+      steps: ["canceled"],
+    });
+    const run = await bed.module
+      .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+      .getById(runId);
+    expect(run?.stepAt(0)?.sessionId).toBe(SESSION_ID);
   });
 
   it("cancels every lane, turns off their sessions, and removes their worktrees", async () => {
