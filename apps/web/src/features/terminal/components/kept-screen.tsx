@@ -2,6 +2,7 @@ import { useLayoutEffect, useState } from "react";
 
 import { TERMINAL_SURFACES } from "~/features/terminal/lib/terminal-surface";
 import {
+  hasKeptXterm,
   keepLastScreen,
   showKeptXterm,
 } from "~/features/terminal/lib/xterm-keep";
@@ -31,7 +32,7 @@ export function KeptScreen({ place, lastScreen = null }: KeptScreenProps) {
     if (container === null) {
       return undefined;
     }
-    if (lastScreen === null) {
+    if (lastScreen === null || hasKeptXterm(place)) {
       return showKeptXterm({ place, into: container });
     }
     let left = false;

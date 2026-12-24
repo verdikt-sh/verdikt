@@ -417,6 +417,24 @@ it("writes the last screen the host kept only once the terminal font has loaded,
   });
 });
 
+it("shows at once the screen this page keeps, though the host answered one too", async () => {
+  kept.has.mockReturnValue(true);
+  const { sessionScreenQuery } = await import("~/lib/host-queries");
+  await openSessionRoute("off", (queryClient) => {
+    queryClient.setQueryData(sessionScreenQuery(SESSION_ID).queryKey, () => ({
+      screen: "Done.",
+    }));
+  });
+
+  await vi.waitFor(() => {
+    expect(kept.show).toHaveBeenCalledWith(
+      expect.objectContaining({ place: SESSION_ID }),
+    );
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(kept.keepLast).not.toHaveBeenCalled();
+});
+
 it("reads no last screen from the host for a session that is off whose screen this page keeps", async () => {
   kept.has.mockReturnValue(true);
   await openSessionRoute("off");

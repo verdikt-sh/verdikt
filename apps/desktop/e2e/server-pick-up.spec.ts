@@ -511,6 +511,10 @@ test("on a real server, a session on a member task whose repository I have not a
           await expect
             .poll(() => copiesIn(worktree, first.taskFolder))
             .toMatchObject({ "plan.md": PLAN });
+          await openMemberTask(page, { taskId: first.taskId, title: TITLE });
+          await expect(memberTask(page)).toContainText(
+            "Repository token-store",
+          );
 
           await openMemberTask(page, {
             taskId: second.taskId,

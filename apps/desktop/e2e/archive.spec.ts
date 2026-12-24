@@ -512,3 +512,24 @@ test("restoring a task whose branch was deleted says where its files are kept, a
     expect(git(worktree, "branch", "--show-current").trim()).toBe(branch);
   });
 });
+
+test("a task whose only session is archived opens its page once it is restored", async () => {
+  test.setTimeout(ARCHIVES_A_TASK);
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    const created = await createTask(app, page, ARCHIVED);
+    await sessionRow(page, ARCHIVED).click({ button: "right" });
+    await page
+      .getByRole("menu")
+      .getByRole("menuitem", { name: "Archive session" })
+      .click();
+    await expect(sessionRow(page, ARCHIVED)).toHaveCount(0);
+
+    await archiveFromRow(page, ARCHIVED);
+    await expect.poll(() => existsSync(created.worktree)).toBe(false);
+    await restoreFromArchived(page, ARCHIVED);
+
+    await expect(toast(page, "Task restored")).toBeVisible();
+    await expect(page).toHaveURL(taskView(created.taskId));
+  });
+});
