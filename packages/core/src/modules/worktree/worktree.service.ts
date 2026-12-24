@@ -305,6 +305,10 @@ export class WorktreeService implements OnApplicationBootstrap {
     return this.files.listFiles(taskId);
   }
 
+  public isInitialPrompt(path: string): boolean {
+    return this.files.isInitialPrompt(path);
+  }
+
   public taskFolderNames(input: TaskFolderNamesRequest): Promise<string[]> {
     return this.files.taskFolderNames(input);
   }

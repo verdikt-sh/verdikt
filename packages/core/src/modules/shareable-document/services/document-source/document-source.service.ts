@@ -9,6 +9,8 @@ import { ShareableContentService } from "@repo/core/modules/shareable-document/s
 import type { ShareableTask } from "@repo/core/modules/task/task.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
+const COMMAND_BYTES = 1024;
+
 export interface DocumentSourceFile {
   path: string;
   stamp: string;
@@ -127,6 +129,22 @@ export class DocumentSourceService {
     return file === null
       ? null
       : { bytes: file.bytes, complete: file.complete, stamp: stampOf(file) };
+  }
+
+  public async isCommandAlone({
+    taskId,
+    path,
+    size,
+  }: DocumentReadInput & { size: number }): Promise<boolean> {
+    if (size > COMMAND_BYTES || !this.worktrees.isInitialPrompt(path)) {
+      return false;
+    }
+    const file = await this.read({ taskId, path, maxBytes: COMMAND_BYTES });
+    return (
+      file !== null &&
+      file.complete &&
+      this.documents.isCommandAlone({ path, bytes: file.bytes })
+    );
   }
 
   public async keptFiles(taskId: string): Promise<string[] | null> {

@@ -79,7 +79,10 @@ export class DocumentListDomainService {
     };
   }
 
-  private isCommandAlone({ initialPrompt, head }: DocumentHead): boolean {
+  public isCommandAlone({
+    initialPrompt,
+    head,
+  }: Pick<DocumentHead, "initialPrompt" | "head">): boolean {
     return initialPrompt && isBareCommand(head);
   }
 
