@@ -5,6 +5,7 @@ import {
   type PtyScreenPort,
 } from "@repo/core/modules/pty/adapters/pty-screen/pty-screen.port";
 import type { PtySize } from "@repo/core/modules/pty/adapters/pty/pty.port";
+import { isResumeHint } from "@repo/sdk/terminal-channel";
 import serializeAddon from "@xterm/addon-serialize";
 import unicode11Addon from "@xterm/addon-unicode11";
 import xtermHeadless from "@xterm/headless";
@@ -127,6 +128,9 @@ class XtermPtyScreen implements PtyScreen {
     if (active.type === "alternate") {
       return this.alternate();
     }
+    if (this.left !== null && isResumeHint(this.lines(active))) {
+      return this.left;
+    }
     const shown = this.serializer.serialize({
       scrollback: 0,
       excludeModes: true,
@@ -192,9 +196,14 @@ class XtermPtyScreen implements PtyScreen {
     );
   }
 
-  private isBlank(buffer: Terminal["buffer"]["active"]): boolean {
+  private *lines(buffer: Terminal["buffer"]["active"]) {
     for (let row = 0; row < this.terminal.rows; row += 1) {
-      const line = buffer.getLine(buffer.baseY + row);
+      yield buffer.getLine(buffer.baseY + row);
+    }
+  }
+
+  private isBlank(buffer: Terminal["buffer"]["active"]): boolean {
+    for (const line of this.lines(buffer)) {
       if ((line?.translateToString(true) ?? "").trim() !== "") {
         return false;
       }

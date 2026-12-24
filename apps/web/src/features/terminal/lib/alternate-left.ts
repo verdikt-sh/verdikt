@@ -1,3 +1,4 @@
+import { isResumeHint } from "@repo/sdk/terminal-channel";
 import { SerializeAddon } from "@xterm/addon-serialize";
 import type { IBuffer, Terminal } from "@xterm/xterm";
 
@@ -18,10 +19,16 @@ function switchesScreen(params: ModeParams): boolean {
   );
 }
 
-function isBlank(buffer: IBuffer, rows: number): boolean {
+function linesOf(buffer: IBuffer, rows: number) {
   return Array.from({ length: rows }, (_, row) =>
-    buffer.getLine(buffer.baseY + row)?.translateToString(true),
-  ).every((line) => (line ?? "").trim() === "");
+    buffer.getLine(buffer.baseY + row),
+  );
+}
+
+function isBlank(buffer: IBuffer, rows: number): boolean {
+  return linesOf(buffer, rows).every(
+    (line) => (line?.translateToString(true) ?? "").trim() === "",
+  );
 }
 
 export function keepAlternateLeft(term: Screen) {
@@ -61,7 +68,10 @@ export function keepAlternateLeft(term: Screen) {
       if (left === null || active.type === "alternate") {
         return null;
       }
-      const after = isBlank(active, term.rows) ? "" : `\r\n${shown()}`;
+      const after =
+        isBlank(active, term.rows) || isResumeHint(linesOf(active, term.rows))
+          ? ""
+          : `\r\n${shown()}`;
       const screen = `${CLEAR}${left}${after}`;
       left = null;
       return screen;

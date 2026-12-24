@@ -55,6 +55,16 @@ it("keeps what the program said after it left the alternate screen, below it", a
   expect(term.rows()).toEqual(["the conversation", "It crashed"]);
 });
 
+it("leaves out how to resume the session, which Claude Code says as it exits", async () => {
+  const term = await after(
+    "\u001B[?1049h\u001B[Hthe conversation\u001B[?1049l\r\nResume this session with:\r\nclaude --resume 0190a4c0-0000-7000-9000-000000000001\r\n",
+  );
+
+  await term.putBack();
+
+  expect(term.rows()).toEqual(["the conversation"]);
+});
+
 it("leaves a program that never entered the alternate screen, or is still in it, as it is", async () => {
   const inline = await after("all inline");
   const inside = await after(

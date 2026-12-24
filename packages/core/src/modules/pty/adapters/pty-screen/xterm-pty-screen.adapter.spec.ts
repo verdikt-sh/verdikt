@@ -243,6 +243,16 @@ describe("XtermPtyScreenAdapter", () => {
       ]);
     });
 
+    it("leaves out how to resume the session, which Claude Code says as it exits", async () => {
+      const screen = open(size);
+      await parsed(
+        screen,
+        "\u001B[?1049h\u001B[Hthe conversation\u001B[?1049l\r\nResume this session with:\r\nclaude --resume 0190a4c0-0000-7000-9000-000000000001\r\n",
+      );
+
+      expect(await shownBy(screen.last())).toEqual(["the conversation"]);
+    });
+
     it("forgets the alternate screen left before once the program enters it again", async () => {
       const screen = open(size);
       await parsed(
