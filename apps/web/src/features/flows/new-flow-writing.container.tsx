@@ -11,7 +11,10 @@ import { PageHeader } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { buttonVariants } from "~/components/ui/button";
-import { DiscardFilesButton } from "~/features/flows/components/discard-files-dialog";
+import {
+  DiscardFilesButton,
+  notifyKept,
+} from "~/features/flows/components/discard-files-dialog";
 import { FlowProblem } from "~/features/flows/components/flow-problem";
 import { FlowsBreadcrumb } from "~/features/flows/components/flows-breadcrumb";
 import { NewFlowGraph } from "~/features/flows/components/new-flow-graph";
@@ -70,7 +73,10 @@ function DiscardButton({ flowId, newFlow }: Writing) {
       pending={discard.isPending}
       onDiscard={(files) => {
         discard.mutateAsync({ id: flowId, files }).then(
-          () => navigate({ to: "/flows" }),
+          async (discarded) => {
+            notifyKept(discarded);
+            await navigate({ to: "/flows" });
+          },
           (error: unknown) => {
             notifyFailure(error, "FLOW.LOCAL_NOT_DISCARDED");
           },

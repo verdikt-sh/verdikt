@@ -41,11 +41,19 @@ interface SkillPlaces {
 interface Compared {
   skill: string;
   differences: SkillDifferences;
+  linked: ReadonlySet<string>;
   ownFolders: ReadonlySet<string>;
   folders: string[];
 }
 
 const NO_DIFFERENCES: SkillDifferences = { added: [], gone: [], edited: [] };
+
+function isUnder(path: string, folders: ReadonlySet<string>): boolean {
+  return [...folders].some(
+    (folder) =>
+      folder === path || (folder.endsWith("/") && path.startsWith(folder)),
+  );
+}
 
 function folderOf({ source, path }: PlacedSkillFile): string {
   return source.slice(0, -path.length - 1);
@@ -124,16 +132,25 @@ export class SkillChangeService {
       path.slice(0, path.indexOf("/")),
     );
     return new Map(
-      [...byFolder].map(([folder, files]) => [
-        folder,
-        files.map(({ path, source, bytes, executable }) => ({
+      [...byFolder].map(([folder, files]) => {
+        const placed = files.map(({ path, source, bytes, executable }) => ({
           path: path.slice(folder.length + 1),
           source,
-          linked: false,
+          linked: true,
           bytes,
           executable,
-        })),
-      ]),
+        }));
+        const top = placed.find(({ path }) => path === SKILL_FILE);
+        return [
+          folder,
+          top === undefined
+            ? placed
+            : placed.map((file) => ({
+                ...file,
+                linked: folderOf(file) !== folderOf(top),
+              })),
+        ];
+      }),
     );
   }
 
@@ -149,9 +166,16 @@ export class SkillChangeService {
           this.disk.sourceOf({ root, path: `${PROJECT_SKILLS}/${folder}` }),
         ),
     );
+    const linked = places.flatMap(({ before }) =>
+      (before ?? [])
+        .filter((file) => file.linked)
+        .map(({ source }) => dirname(source)),
+    );
     return this.repos.ignoredPaths({
       root,
-      paths: folders.filter((folder) => folder !== null),
+      paths: [
+        ...new Set([...folders.filter((folder) => folder !== null), ...linked]),
+      ],
     });
   }
 
@@ -163,6 +187,7 @@ export class SkillChangeService {
     const none = {
       skill,
       differences: NO_DIFFERENCES,
+      linked: new Set<string>(),
       ownFolders: new Set<string>(),
       folders: known.map((source) => dirname(source)),
     };
@@ -176,7 +201,7 @@ export class SkillChangeService {
         const path = kind === "folder" ? `${source}/` : source;
         return (
           !known.some((held) => held === source || held.startsWith(path)) &&
-          (ignored === null || ignored.has(path))
+          (ignored === null || isUnder(path, ignored))
         );
       },
     });
@@ -200,6 +225,11 @@ export class SkillChangeService {
     );
     return {
       skill,
+      linked: new Set(
+        [...there.files, ...files]
+          .filter((file) => file.linked)
+          .map(({ source }) => source),
+      ),
       differences: {
         ...differences,
         gone: differences.gone.filter((_, at) => stillThere[at] !== true),
@@ -236,7 +266,12 @@ export class SkillChangeService {
     return new Map(
       compared
         .map(
-          ({ skill, differences, ownFolders }): [string, SkillFileChange[]] => [
+          ({
+            skill,
+            differences,
+            linked,
+            ownFolders,
+          }): [string, SkillFileChange[]] => [
             skill,
             [
               ...differences.added.flatMap((file): SkillFileChange[] => {
@@ -255,12 +290,12 @@ export class SkillChangeService {
               ...differences.gone.map((path): SkillFileChange => ({
                 path,
                 change: "deleted",
-                discarded: true,
+                discarded: !linked.has(path),
               })),
               ...differences.edited.map((path): SkillFileChange => ({
                 path,
                 change: "changed",
-                discarded: true,
+                discarded: !linked.has(path),
               })),
             ]
               .filter(

@@ -7,7 +7,19 @@ import type {
   GitTreeFile,
   GitTreeFileInput,
   GitTreeFilesInput,
+  UncommittedFile,
 } from "@repo/core/modules/git/adapters/git/git.port";
+
+export const MODIFIED: UncommittedFile = {
+  path: "file.txt",
+  status: "modified",
+  added: 1,
+  removed: 1,
+};
+
+export function noFiles(): Promise<Set<string>> {
+  return Promise.resolve(new Set());
+}
 
 export type FakeTreeEntry = string | { link: string };
 

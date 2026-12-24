@@ -203,10 +203,9 @@ export class LocalCopyDomainService {
       [...base, ...workingTree].map((file) => file.definition),
       changedSkills,
     );
-    return [
-      ...new Map(
-        [...flowFiles, ...scripts, ...skills].map((file) => [file.path, file]),
-      ).values(),
-    ];
+    const files = [...flowFiles, ...scripts, ...skills];
+    return files.filter(
+      ({ path }, at) => files.findIndex((file) => file.path === path) === at,
+    );
   }
 }

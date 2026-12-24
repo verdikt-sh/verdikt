@@ -94,6 +94,34 @@ describe.each([
     expect(disk.port.home()).toBe(disk.home);
   });
 
+  it("says where a skill sits, whether a file may be there, and leaves out what it is told to", async () => {
+    const root = disk.root;
+    await disk.write(join(root, "skills"), [
+      { folder: "tdd", text: "Red, then green.\n" },
+    ]);
+    const file = "skills/tdd/SKILL.md";
+
+    await expect(
+      disk.port.sourceOf({ root, path: "skills/tdd" }),
+    ).resolves.toBe("skills/tdd");
+    await expect(
+      disk.port.sourceOf({ root, path: "skills/none" }),
+    ).resolves.toBeNull();
+    await expect(disk.port.mayHoldFile({ root, path: file })).resolves.toBe(
+      true,
+    );
+    await expect(
+      disk.port.mayHoldFile({ root, path: "skills/tdd/none.md" }),
+    ).resolves.toBe(false);
+    await expect(
+      disk.port.folder({
+        path: join(root, "skills/tdd"),
+        linksWithin: root,
+        leavesOut: (source) => source === file,
+      }),
+    ).resolves.toEqual({ kind: "files", files: [] });
+  });
+
   it("finds no skill in a folder that does not exist", async () => {
     await expect(disk.port.files(join(disk.root, "nowhere"))).resolves.toEqual(
       [],

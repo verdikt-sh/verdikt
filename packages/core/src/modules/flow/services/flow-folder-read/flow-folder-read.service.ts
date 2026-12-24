@@ -24,7 +24,6 @@ import {
 } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
 import { FlowLocalFilesService } from "@repo/core/modules/flow/services/flow-local-files/flow-local-files.service";
-import type { GitTreeBlob } from "@repo/core/modules/git/git.service";
 import {
   type McpDeclarations,
   McpServerService,
@@ -54,11 +53,11 @@ interface NamesBefore {
 
 const NO_LOCALS: ReadonlyMap<string, CheckedOutLocalFlow> = new Map();
 
-function presenceOf(blob: GitTreeBlob | null): ScriptPresence {
-  if (blob === null) {
+function presenceOf(mode: ScriptPresence | "unread" | null): ScriptPresence {
+  if (mode === null) {
     return "missing";
   }
-  return blob.mode === "unread" ? "other" : blob.mode;
+  return mode === "unread" ? "other" : mode;
 }
 
 export interface FlowFolder {
@@ -330,7 +329,7 @@ export class FlowFolderReadService {
               path,
               maxBytes: SCRIPT_MAX_BYTES,
             });
-            return [path, presenceOf(blob)];
+            return [path, presenceOf(blob?.mode ?? null)];
           }),
       ),
     );

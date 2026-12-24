@@ -13,17 +13,14 @@ import {
   lines,
   succeeded,
   text,
-  unreadError,
 } from "@repo/core/modules/git/adapters/git/git-output.mapper";
 import {
-  branchRefsOf,
   originUrlOf,
   remoteUrlsOf,
 } from "@repo/core/modules/git/adapters/git/git-remotes.mapper";
 import { GitTreeClient } from "@repo/core/modules/git/adapters/git/git-tree.client";
 import { GitUncommittedClient } from "@repo/core/modules/git/adapters/git/git-uncommitted.client";
 import {
-  branchPlaceOf,
   entriesOf,
   removalOf,
 } from "@repo/core/modules/git/adapters/git/git-worktree.mapper";
@@ -359,27 +356,8 @@ export class CliGitAdapter implements GitPort {
     return this.changes.list(input);
   }
 
-  public async branchPlace({
-    git,
-    root,
-    branch,
-  }: GitBranchInput): Promise<GitBranchPlace | null> {
-    const listed = await this.executable.internal({
-      git,
-      args: ["remote"],
-      cwd: root,
-    });
-    const remotes = succeeded(listed) ? lines(listed) : null;
-    const refs = branchRefsOf(branch, remotes ?? []);
-    const ran = await this.executable.internal({
-      git,
-      args: ["for-each-ref", "--format=%(refname)", ...refs],
-      cwd: root,
-    });
-    if (remotes === null || !succeeded(ran)) {
-      throw unreadError("git could not read where the branch is", ran);
-    }
-    return branchPlaceOf({ branch, remotes, found: lines(ran) });
+  public branchPlace(input: GitBranchInput): Promise<GitBranchPlace | null> {
+    return this.bases.branchPlace(input);
   }
 
   public head(input: GitRepositoryInput): Promise<string | null> {
@@ -418,10 +396,24 @@ export class CliGitAdapter implements GitPort {
     return this.trees.held(input);
   }
 
-  public changedFiles(
+  public setAsideFiles(input: GitPathsInput): Promise<Set<string> | null> {
+    return this.trees.setAside(input);
+  }
+
+  public recasedFiles(
     input: GitChangedFilesInput,
   ): Promise<Set<string> | null> {
-    return this.commits.changedFiles(input);
+    return this.trees.recased(input);
+  }
+
+  public async changedFiles(
+    input: GitChangedFilesInput,
+  ): Promise<Set<string> | null> {
+    const [changed, setAside] = await Promise.all([
+      this.commits.changedFiles(input),
+      this.trees.setAside(input),
+    ]);
+    return changed && setAside && new Set([...changed, ...setAside]);
   }
 
   public treeFile(input: GitTreeFileInput): Promise<GitTreeBlob | null> {

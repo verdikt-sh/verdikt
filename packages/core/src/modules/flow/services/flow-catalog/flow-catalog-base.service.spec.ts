@@ -315,7 +315,7 @@ describe("the project flows of a repo read at its base ref", () => {
       bed.commands.execute(
         new DiscardLocalCommand({ id, files: await localFiles(id) }),
       ),
-    ).resolves.toEqual({ restored: 1, deleted: 0 });
+    ).resolves.toEqual({ restored: 1, deleted: 0, kept: 0 });
     expect(bed.git.restored).toEqual([
       { root: FLOW_BED_ROOT, commit: BASE_COMMIT, paths: ["scripts/build.sh"] },
     ]);
@@ -365,7 +365,7 @@ describe("the project flows of a repo read at its base ref", () => {
       bed.commands.execute(
         new DiscardLocalCommand({ id, files: await localFiles(id) }),
       ),
-    ).resolves.toEqual({ restored: 1, deleted: 1 });
+    ).resolves.toEqual({ restored: 1, deleted: 1, kept: 0 });
     expect(bed.git.restored).toEqual([
       {
         root: FLOW_BED_ROOT,

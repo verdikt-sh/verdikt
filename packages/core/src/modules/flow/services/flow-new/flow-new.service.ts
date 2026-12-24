@@ -151,19 +151,19 @@ export class FlowNewService {
 
   public async of(id: string): Promise<NewFlowView | null> {
     const record = await this.records.getById(id);
-    return record === null
-      ? null
-      : {
-          files: ((await this.places.filesOf(id))?.files ?? []).map(
-            ({ path, change }) => ({ path, change }),
-          ),
-          id: record.flowId,
-          name: record.name,
-          path: record.path,
-          request: record.request,
-          taskId: record.taskId,
-          sessionId: record.sessionId,
-        };
+    if (record === null) {
+      return null;
+    }
+    const files = await this.places.filesOf(id);
+    return {
+      id: record.flowId,
+      name: record.name,
+      path: record.path,
+      request: record.request,
+      taskId: record.taskId,
+      sessionId: record.sessionId,
+      files: files === null ? [] : await this.changes.listed(files),
+    };
   }
 
   public async askedTaskIds(): Promise<string[]> {
@@ -190,13 +190,17 @@ export class FlowNewService {
       });
     }
     const files = await this.places.filesOf(id);
-    const [own] = files?.files ?? [];
     const discarded =
-      files === null || own === undefined
-        ? { restored: 0, deleted: 0 }
-        : listed.some(({ path }) => path === own.path)
-          ? await this.changes.discard({ ...files, listed })
-          : null;
+      files === null
+        ? { restored: 0, deleted: 0, kept: 0 }
+        : await this.changes.discard({ ...files, listed });
+    const left = files?.files.length ?? 0;
+    if (left > 0 && discarded?.restored === 0 && discarded.deleted === 0) {
+      throw new FlowLocalNotDiscardedException(
+        "the files of a new flow changed since they were listed",
+        { metadata: { id } },
+      );
+    }
     if (discarded === null) {
       throw new FlowLocalNotDiscardedException(
         "some files of a new flow could not be removed",

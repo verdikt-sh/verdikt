@@ -17,7 +17,10 @@ import {
   type FakeScriptEntry,
   type FlowTextInput,
 } from "@repo/core/modules/flow/adapters/flow-disk/fake-flow-disk.adapter";
-import type { FlowDiskPort } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
+import {
+  ABSENT_DIGEST,
+  type FlowDiskPort,
+} from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import { FsFlowDiskAdapter } from "@repo/core/modules/flow/adapters/flow-disk/fs-flow-disk.adapter";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -131,6 +134,34 @@ describe.each([
 
   afterEach(async () => {
     await disk.close();
+  });
+
+  it("tells the content of a file apart, its absence, and a place no file can take", async () => {
+    const place = join(disk.root, "told");
+    await disk.writeScript(place, {
+      "a.sh": "echo a\n",
+      "same.sh": "echo a\n",
+      "b.sh": "echo b\n",
+      "linked.sh": { link: "a.sh" },
+      folder: { folder: true },
+    });
+    const [a, same, b, absent, folder] = await Promise.all(
+      ["a.sh", "same.sh", "b.sh", "missing.sh", "folder"].map((path) =>
+        disk.port.digestOf({ place, path }),
+      ),
+    );
+
+    expect(a).toBe(same);
+    expect(b).not.toBe(a);
+    expect(absent).toBe(ABSENT_DIGEST);
+    expect(folder).toBeNull();
+    await expect(
+      Promise.all(
+        ["a.sh", "missing.sh", "linked.sh", "folder"].map((path) =>
+          disk.port.canReplace({ place, path }),
+        ),
+      ),
+    ).resolves.toEqual([true, true, true, false]);
   });
 
   it("knows the home folder of the user", () => {

@@ -29,6 +29,10 @@ export function lines(ran: RunOutput): string[] {
     .filter((line) => line !== "");
 }
 
+export function literalPathInAnyCase(path: string): string {
+  return `:(icase,literal)${path}`;
+}
+
 export function literalPath(path: string): string {
   return `:(literal)${path}`;
 }

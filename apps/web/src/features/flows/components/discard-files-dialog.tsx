@@ -1,8 +1,9 @@
-import type { ListedLocalFile } from "@repo/sdk";
+import type { ListedLocalFile, LocalDiscarded } from "@repo/sdk";
 import { useState } from "react";
 
 import { ConfirmDialog } from "~/components/confirm-dialog";
 import { Button } from "~/components/ui/button";
+import { notify } from "~/lib/notify";
 
 const OUTCOMES = {
   changed: "put back",
@@ -39,6 +40,12 @@ function FileList({ files }: { files: readonly ListedLocalFile[] }) {
   );
 }
 
+export function notifyKept({ kept }: LocalDiscarded): void {
+  if (kept > 0) {
+    notify("FLOW.FILES_CHANGED_SINCE");
+  }
+}
+
 export function DiscardFilesButton({
   label,
   title,
@@ -64,7 +71,11 @@ export function DiscardFilesButton({
         onClick={(event) => {
           setAsked({
             opener: event.currentTarget,
-            files: files.map(({ path, change }) => ({ path, change })),
+            files: files.map(({ path, change, digest }) => ({
+              path,
+              change,
+              digest,
+            })),
           });
         }}
       >

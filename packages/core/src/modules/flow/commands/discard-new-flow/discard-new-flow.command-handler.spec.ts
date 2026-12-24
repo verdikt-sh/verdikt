@@ -58,6 +58,7 @@ describe("DiscardNewFlowCommand", () => {
     await expect(discard("personal::triage")).resolves.toEqual({
       restored: 0,
       deleted: 2,
+      kept: 0,
     });
 
     await expect(bed.flowDisk.files(PERSONAL_FLOWS)).resolves.toEqual([
@@ -77,7 +78,11 @@ describe("DiscardNewFlowCommand", () => {
     bed.git.commitBase({ root: FLOW_BED_ROOT, commit: BASE_COMMIT, tree: {} });
     const { id } = await create("project", "release");
 
-    await expect(discard(id)).resolves.toEqual({ restored: 0, deleted: 1 });
+    await expect(discard(id)).resolves.toEqual({
+      restored: 0,
+      deleted: 1,
+      kept: 0,
+    });
 
     await expect(bed.flowDisk.files(PROJECT_FLOWS)).resolves.toEqual([]);
     await expect(newFlow(id)).resolves.toBeNull();
@@ -102,7 +107,11 @@ describe("DiscardNewFlowCommand", () => {
       },
     ]);
 
-    await expect(discard(id)).resolves.toEqual({ restored: 0, deleted: 1 });
+    await expect(discard(id)).resolves.toEqual({
+      restored: 0,
+      deleted: 1,
+      kept: 0,
+    });
 
     expect(bed.git.restored).toEqual([]);
   });
@@ -112,14 +121,14 @@ describe("DiscardNewFlowCommand", () => {
     const text = "steps:\n  - run: ./scripts/check.sh\n";
     bed.flowDisk.put(PERSONAL_FLOWS, [{ name: "triage", text }]);
     const files = (await newFlow("personal::triage"))?.files ?? [];
-    expect(files).toEqual([{ path: "flows/triage.yaml", change: "new" }]);
+    expect(files).toMatchObject([{ path: "flows/triage.yaml", change: "new" }]);
     bed.flowDisk.putScripts(VERDIKT_HOME, { "scripts/check.sh": "echo\n" });
 
     await expect(
       bed.commands.execute(
         new DiscardNewFlowCommand({ id: "personal::triage", files }),
       ),
-    ).resolves.toEqual({ restored: 0, deleted: 1 });
+    ).resolves.toEqual({ restored: 0, deleted: 1, kept: 0 });
 
     await expect(
       bed.flowDisk.scriptAt({ place: VERDIKT_HOME, path: "scripts/check.sh" }),
@@ -136,7 +145,11 @@ describe("DiscardNewFlowCommand", () => {
     ]);
     bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/shared.sh": "echo\n" });
 
-    await expect(discard(id)).resolves.toEqual({ restored: 0, deleted: 1 });
+    await expect(discard(id)).resolves.toEqual({
+      restored: 0,
+      deleted: 1,
+      kept: 0,
+    });
 
     await expect(
       bed.flowDisk.scriptAt({
@@ -144,6 +157,44 @@ describe("DiscardNewFlowCommand", () => {
         path: "scripts/shared.sh",
       }),
     ).resolves.toEqual({ kind: "file" });
+  });
+
+  it("puts back a new flow the base ref has got since, and never deletes it", async () => {
+    bed.git.addRepository({ root: FLOW_BED_ROOT, originHead: "origin/main" });
+    bed.git.commitBase({ root: FLOW_BED_ROOT, commit: BASE_COMMIT, tree: {} });
+    const { id } = await create("project", "release");
+    const path = ".verdikt/flows/release.yaml";
+    bed.git.commitBase({
+      root: FLOW_BED_ROOT,
+      commit: "f".repeat(40),
+      tree: { [path]: "steps:\n  - ask: Ready?\n" },
+    });
+    bed.flowDisk.put(PROJECT_FLOWS, [
+      { name: "release", text: "steps:\n  - ask: Go?\n" },
+    ]);
+
+    expect((await newFlow(id))?.files).toMatchObject([
+      { path, change: "changed" },
+    ]);
+    await expect(discard(id)).resolves.toEqual({
+      restored: 1,
+      deleted: 0,
+      kept: 0,
+    });
+    await expect(bed.flowDisk.files(PROJECT_FLOWS)).resolves.toHaveLength(1);
+  });
+
+  it("keeps the scripts of a new flow while another flow cannot be read", async () => {
+    await create("personal", "triage");
+    bed.flowDisk.put(PERSONAL_FLOWS, [
+      { name: "triage", text: "steps:\n  - run: ./scripts/deploy.sh\n" },
+      { name: "solo", text: "steps:\n  - run: [\n" },
+    ]);
+    bed.flowDisk.putScripts(VERDIKT_HOME, { "scripts/deploy.sh": "echo\n" });
+
+    expect((await newFlow("personal::triage"))?.files).toMatchObject([
+      { path: "flows/triage.yaml", change: "new" },
+    ]);
   });
 
   it("refuses a flow that is not new, and keeps its file", async () => {

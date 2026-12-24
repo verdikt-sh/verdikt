@@ -199,6 +199,18 @@ export class GitService {
     return this.port.ignoredPaths({ ...input, git: await this.probe() });
   }
 
+  public async setAsideFiles(
+    input: GitFilePathsInput,
+  ): Promise<Set<string> | null> {
+    return this.port.setAsideFiles({ ...input, git: await this.probe() });
+  }
+
+  public async recasedFiles(
+    input: GitFilesChangedInput,
+  ): Promise<Set<string> | null> {
+    return this.port.recasedFiles({ ...input, git: await this.probe() });
+  }
+
   public async heldFiles(
     input: GitFilePathsInput,
   ): Promise<Set<string> | null> {

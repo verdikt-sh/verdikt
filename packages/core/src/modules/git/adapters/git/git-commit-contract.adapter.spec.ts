@@ -299,6 +299,25 @@ describe.each([
       expect(await world.read(repo.root, "p1.md")).toBe("mine\n");
     });
 
+    it("tells the files that differ from a commit", async () => {
+      const repo = await repository({
+        "a.txt": "a\n",
+        "b.txt": "b\n",
+        "gone.txt": "x\n",
+      });
+      const commit = (await world.port.head(repo)) ?? "";
+      await world.write(repo.root, { "a.txt": "changed\n" });
+      await world.remove(repo.root, "gone.txt");
+
+      await expect(
+        world.port.changedFiles({
+          ...repo,
+          commit,
+          paths: ["a.txt", "b.txt", "gone.txt"],
+        }),
+      ).resolves.toEqual(new Set(["a.txt", "gone.txt"]));
+    });
+
     it("merges two changes made from one start, and lists the paths both changed apart", async () => {
       const repo = await repository({ "a.txt": "a\n", "b.txt": "b\n" });
       const start = await snapshotOf(repo);

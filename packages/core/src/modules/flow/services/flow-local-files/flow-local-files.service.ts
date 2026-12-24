@@ -1,5 +1,8 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { sameContent } from "@repo/core/libs/fs/same-content";
+import {
+  largeFileDigestOf,
+  sameContent,
+} from "@repo/core/libs/fs/same-content";
 import { SCRIPT_MAX_BYTES } from "@repo/core/libs/fs/script-file";
 import {
   FLOW_DISK_PORT,
@@ -104,16 +107,15 @@ export class FlowLocalFilesService {
     if (files.length === 0) {
       return locals;
     }
-    const added = files.filter(({ change }) => change === "new").map(pathOf);
-    const [sinceFork, held, replaceable] = await Promise.all([
+    const [sinceFork, removable, replaceable] = await Promise.all([
       this.sinceFork({ root, base, files }),
-      added.length === 0 ? null : this.repos.heldFiles({ root, paths: added }),
+      this.removable({ root, base, files }),
       this.replaceable(root, files),
     ]);
     const mayDiscard = ({ path, change, discarded }: LocalFileChange) =>
       discarded &&
       sinceFork.get(path) === "changed" &&
-      (change === "new" ? held : replaceable)?.has(path) === true;
+      (change === "new" ? removable : replaceable).has(path);
     return new Map(
       [...locals]
         .filter(
@@ -169,9 +171,16 @@ export class FlowLocalFilesService {
         ? null
         : found("changed", false);
     }
-    return onDisk.kind === atBase.mode
-      ? null
-      : found("changed", onDisk.kind !== "too-big");
+    if (
+      onDisk.kind === atBase.mode ||
+      (onDisk.kind === "too-big" &&
+        atBase.bytes !== null &&
+        (await this.disk.digestOf({ place, path })) ===
+          largeFileDigestOf(atBase.bytes))
+    ) {
+      return null;
+    }
+    return found("changed", onDisk.kind !== "too-big");
   }
 
   private async sinceFork({
@@ -220,16 +229,42 @@ export class FlowLocalFilesService {
     );
   }
 
+  private async removable({
+    root,
+    base,
+    files,
+  }: FilesAtInput): Promise<ReadonlySet<string>> {
+    const paths = files.filter(({ change }) => change === "new").map(pathOf);
+    if (paths.length === 0) {
+      return new Set();
+    }
+    const [held, recased] = await Promise.all([
+      this.repos.heldFiles({ root, paths }),
+      this.repos.recasedFiles({ root, commit: base.commit, paths }),
+    ]);
+    return new Set(
+      paths.filter(
+        (path) => held?.has(path) === true && recased?.has(path) === false,
+      ),
+    );
+  }
+
   private async replaceable(
     root: string,
     files: readonly LocalFileChange[],
   ): Promise<ReadonlySet<string>> {
+    const paths = files.filter(({ change }) => change !== "new").map(pathOf);
+    if (paths.length === 0) {
+      return new Set();
+    }
+    const setAside = await this.repos.setAsideFiles({ root, paths });
     const free = await Promise.all(
-      files
-        .filter(({ change }) => change !== "new")
-        .map(async ({ path }) =>
-          (await this.disk.canReplace({ place: root, path })) ? path : null,
-        ),
+      paths.map(async (path) =>
+        setAside?.has(path) === false &&
+        (await this.disk.canReplace({ place: root, path }))
+          ? path
+          : null,
+      ),
     );
     return new Set(free.filter((path) => path !== null));
   }

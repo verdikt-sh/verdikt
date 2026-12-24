@@ -117,7 +117,7 @@ describe("GitTreeClient", () => {
         args[0] === "cat-file"
           ? ranWith(`${OBJECT} blob 1\na\n`)
           : ranWith(
-              args.includes("scripts/a.sh")
+              args.includes(":(literal)scripts/a.sh")
                 ? `100755 blob ${OBJECT}\tscripts/a.sh\0`
                 : `040000 tree ${OBJECT}\tscripts\0`,
             ),

@@ -216,6 +216,8 @@ export interface GitPort {
   treeFiles(input: GitTreeFilesInput): Promise<GitTreeFile[] | null>;
   ignoredPaths(input: GitPathsInput): Promise<Set<string> | null>;
   heldFiles(input: GitPathsInput): Promise<Set<string> | null>;
+  setAsideFiles(input: GitPathsInput): Promise<Set<string> | null>;
+  recasedFiles(input: GitChangedFilesInput): Promise<Set<string> | null>;
   changedFiles(input: GitChangedFilesInput): Promise<Set<string> | null>;
   treeFile(input: GitTreeFileInput): Promise<GitTreeBlob | null>;
   fetch(input: GitRepositoryInput): Promise<boolean>;

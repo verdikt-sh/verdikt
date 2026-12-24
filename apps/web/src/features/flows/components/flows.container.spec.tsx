@@ -711,6 +711,7 @@ const LOCAL_SHIP: FlowDetail = {
         path: ".verdikt/flows/ship.yaml",
         change: "changed",
         discarded: true,
+        digest: "d1",
         diff: {
           added: 1,
           removed: 1,
@@ -721,7 +722,13 @@ const LOCAL_SHIP: FlowDetail = {
           ],
         },
       },
-      { path: "scripts/judge.sh", change: "new", discarded: true, diff: null },
+      {
+        path: "scripts/judge.sh",
+        change: "new",
+        discarded: true,
+        digest: "d1",
+        diff: null,
+      },
     ],
     stepCount: 3,
     problem: null,
@@ -753,6 +760,7 @@ it("opens on the text of the change when only a script or a skill of the flow di
           path: ".claude/skills/plan/SKILL.md",
           change: "new",
           discarded: true,
+          digest: "d1",
           diff: null,
         },
       ],
@@ -771,7 +779,7 @@ it("opens on the text of the change when only a script or a skill of the flow di
 
 it("discards a flow's local changes once the dialog is confirmed", async () => {
   host.get.mockResolvedValue(LOCAL_SHIP);
-  host.discardLocal.mockResolvedValue({ restored: 1, deleted: 1 });
+  host.discardLocal.mockResolvedValue({ restored: 1, deleted: 1, kept: 0 });
   renderAt(detailOf(SHIP_ID));
 
   await userEvent.click(
@@ -788,8 +796,8 @@ it("discards a flow's local changes once the dialog is confirmed", async () => {
   expect(host.discardLocal).toHaveBeenCalledWith({
     id: SHIP_ID,
     files: [
-      { path: ".verdikt/flows/ship.yaml", change: "changed" },
-      { path: "scripts/judge.sh", change: "new" },
+      { path: ".verdikt/flows/ship.yaml", change: "changed", digest: "d1" },
+      { path: "scripts/judge.sh", change: "new", digest: "d1" },
     ],
   });
 });
@@ -803,6 +811,7 @@ it("marks the files Discard keeps, and offers no Discard when it would touch non
           path: ".claude/skills/plan/SKILL.md",
           change: "deleted",
           discarded: false,
+          digest: "d1",
           diff: null,
         },
       ],
@@ -816,7 +825,7 @@ it("marks the files Discard keeps, and offers no Discard when it would touch non
   const section = await screen.findByRole("region", { name: "Local changes" });
   expect(
     within(section).getByRole("group", { name: "Files" }),
-  ).toHaveTextContent(".claude/skills/plan/SKILL.mddeleted · kept");
+  ).toHaveTextContent(".claude/skills/plan/SKILL.mddeleted · left as is");
   expect(
     screen.queryByRole("button", { name: "Discard local changes" }),
   ).not.toBeInTheDocument();

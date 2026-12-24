@@ -145,7 +145,13 @@ const NEW_FLOW: NewFlow = {
   request: "Draft release notes from the merged PRs.",
   taskId: TASK_ID,
   sessionId: SESSION_ID,
-  files: [{ path: ".verdikt/flows/release-notes.yaml", change: "new" }],
+  files: [
+    {
+      path: ".verdikt/flows/release-notes.yaml",
+      change: "new",
+      digest: "d1",
+    },
+  ],
 };
 
 const RELEASE_NOTES: FlowDetail = {
@@ -636,7 +642,7 @@ it("says the check failed at its line", async () => {
 
 it("discards the new flow once confirmed, then goes back to the flows", async () => {
   const user = userEvent.setup();
-  host.discardNew.mockResolvedValue({ restored: 0, deleted: 1 });
+  host.discardNew.mockResolvedValue({ restored: 0, deleted: 1, kept: 0 });
   const view = renderAt(WRITING_AT);
 
   await user.click(await screen.findByRole("button", { name: "Discard" }));

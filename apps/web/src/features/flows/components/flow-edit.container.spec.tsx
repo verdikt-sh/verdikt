@@ -124,6 +124,7 @@ const SHIP: FlowDetail = {
         path: ".verdikt/flows/ship.yaml",
         change: "changed",
         discarded: true,
+        digest: "d1",
         diff: {
           added: 1,
           removed: 1,

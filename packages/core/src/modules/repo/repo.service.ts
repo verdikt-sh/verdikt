@@ -147,6 +147,22 @@ export class RepoService implements OnApplicationBootstrap {
     );
   }
 
+  public setAsideFiles(input: GitFilePathsInput): Promise<Set<string> | null> {
+    return this.unlessGitFails(
+      "the files git leaves alone in a repo could not be told",
+      () => this.git.setAsideFiles(input),
+    );
+  }
+
+  public recasedFiles(
+    input: GitFilesChangedInput,
+  ): Promise<Set<string> | null> {
+    return this.unlessGitFails(
+      "the files a repo's base ref names in another case could not be told",
+      () => this.git.recasedFiles(input),
+    );
+  }
+
   public heldFiles(input: GitFilePathsInput): Promise<Set<string> | null> {
     return this.unlessGitFails(
       "the files git holds in a repo could not be told",

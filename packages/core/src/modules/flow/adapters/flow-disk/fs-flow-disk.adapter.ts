@@ -5,10 +5,12 @@ import { dirname, join } from "node:path";
 import { isNotThere } from "@repo/core/libs/fs/fs-errors";
 import {
   readScriptFile,
+  fileDigestAt,
   isReplaceableFileAt,
   scriptPresenceAt,
 } from "@repo/core/libs/fs/script-file";
 import {
+  ABSENT_DIGEST,
   FLOW_FILE_MAX_BYTES,
   type FlowDiskPort,
   type FlowText,
@@ -87,6 +89,19 @@ export class FsFlowDiskAdapter implements FlowDiskPort {
 
   public readScript({ place, path }: ScriptAtInput): Promise<ScriptBytes> {
     return readScriptFile({ root: place, path });
+  }
+
+  public async digestOf({
+    place,
+    path,
+  }: ScriptAtInput): Promise<string | null> {
+    const read = await fileDigestAt({ root: place, path });
+    if (read.kind === "digest") {
+      return read.target === null
+        ? read.sha256
+        : `${read.sha256} ${read.target}`;
+    }
+    return read.kind === "missing" ? ABSENT_DIGEST : null;
   }
 
   public canReplace({ place, path }: ScriptAtInput): Promise<boolean> {

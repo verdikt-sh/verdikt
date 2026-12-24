@@ -198,7 +198,7 @@ export function toNewFlowRead(flow: NewFlowResponseDto | null): NewFlowRead {
     request: flow.request,
     taskId: flow.taskId,
     sessionId: flow.sessionId,
-    files: flow.files.map(({ path, change }) => ({ path, change })),
+    files: [...flow.files],
   };
 }
 
@@ -291,6 +291,7 @@ function toLocalChanges(changes: LocalChangesResponseDto): LocalChanges {
       path: file.path,
       change: file.change,
       discarded: file.discarded,
+      digest: file.digest,
       diff: file.diff === null ? null : toScriptDiff(file.diff),
     })),
     stepCount: changes.stepCount,
@@ -311,7 +312,11 @@ export function toDiscardLocalCommand(
 export function toLocalDiscarded(
   discarded: DiscardLocalResponseDto,
 ): LocalDiscarded {
-  return { restored: discarded.restored, deleted: discarded.deleted };
+  return {
+    restored: discarded.restored,
+    deleted: discarded.deleted,
+    kept: discarded.kept,
+  };
 }
 
 export function toFlowDetailRead(

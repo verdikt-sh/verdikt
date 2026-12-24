@@ -1,6 +1,7 @@
 import type { Message } from "~/lib/page-messages";
 
 export type FlowCode =
+  | "FLOW.FILES_CHANGED_SINCE"
   | "FLOWS.NOT_LOADED"
   | "FLOWS.EMPTY"
   | "FLOW_START.QUESTION"
@@ -13,6 +14,11 @@ export type FlowCode =
   | "FLOW.NO_BASE_REF";
 
 export const FLOW_MESSAGES = {
+  "FLOW.FILES_CHANGED_SINCE": {
+    text: "Some files were left as they are",
+    detail:
+      "They changed after Discard listed them. Look at them, then discard again.",
+  },
   "FLOWS.NOT_LOADED": { text: "Your flows could not be loaded." },
   "FLOWS.EMPTY": {
     text: "No flow yet. Write one in .verdikt/flows/ of a repo or of your home folder.",

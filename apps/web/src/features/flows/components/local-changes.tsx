@@ -10,7 +10,10 @@ import {
   SegmentedControl,
   SegmentedControlItem,
 } from "~/components/ui/segmented-control";
-import { DiscardFilesButton } from "~/features/flows/components/discard-files-dialog";
+import {
+  DiscardFilesButton,
+  notifyKept,
+} from "~/features/flows/components/discard-files-dialog";
 import {
   ComparisonGraph,
   FlowChangesState,
@@ -151,7 +154,7 @@ export function DiscardLocalButton({
       description={
         files.length === listed.length
           ? "These files go back to the base ref. This can't be undone."
-          : "These files go back to the base ref; the files marked kept stay as they are. This can't be undone."
+          : "These files go back to the base ref; the files marked left as is do not change. This can't be undone."
       }
       files={files}
       pending={discard.isPending}
@@ -159,6 +162,7 @@ export function DiscardLocalButton({
         discard.mutate(
           { id: flow.id, files: asked },
           {
+            onSuccess: notifyKept,
             onError: (error) => {
               notifyFailure(error, "FLOW.LOCAL_NOT_DISCARDED");
             },
@@ -210,7 +214,9 @@ export function LocalChangesCard({ flow }: { flow: FlowDetail }) {
               >
                 <span className="min-w-0 truncate font-mono">{file.path}</span>
                 <span className="ml-1.5 shrink-0 text-detail-muted">
-                  {file.discarded ? countsOf(file) : `${countsOf(file)} · kept`}
+                  {file.discarded
+                    ? countsOf(file)
+                    : `${countsOf(file)} · left as is`}
                 </span>
               </SegmentedControlItem>
             ))}

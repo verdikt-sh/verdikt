@@ -6,7 +6,12 @@ export interface LocalFileChange {
   discarded: boolean;
 }
 
-export type ListedLocalFile = Pick<LocalFileChange, "path" | "change">;
+export interface ListedLocalFile extends Pick<
+  LocalFileChange,
+  "path" | "change"
+> {
+  digest: string | null;
+}
 
 export interface LocalFlow {
   flow: Flow;

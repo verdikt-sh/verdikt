@@ -4,15 +4,20 @@ import {
   lines,
   succeeded,
   text,
+  unreadError,
 } from "@repo/core/modules/git/adapters/git/git-output.mapper";
+import { branchRefsOf } from "@repo/core/modules/git/adapters/git/git-remotes.mapper";
 import {
   BASE_BRANCHES,
   baseBranchOf,
 } from "@repo/core/modules/git/adapters/git/git-tree.mapper";
 import type { GitReadInvocation } from "@repo/core/modules/git/adapters/git/git-uncommitted.client";
+import { branchPlaceOf } from "@repo/core/modules/git/adapters/git/git-worktree.mapper";
 import type {
   GitBaseRef,
   GitBetweenInput,
+  GitBranchInput,
+  GitBranchPlace,
   GitRepositoryInput,
 } from "@repo/core/modules/git/adapters/git/git.port";
 import type { RunOutput } from "@repo/core/modules/process/process.service";
@@ -49,6 +54,29 @@ export class GitBaseClient {
     return (
       (await this.baseRef(input))?.name ?? (await this.currentBranch(input))
     );
+  }
+
+  public async branchPlace({
+    git,
+    root,
+    branch,
+  }: GitBranchInput): Promise<GitBranchPlace | null> {
+    const listed = await this.reads.read({
+      git,
+      args: ["remote"],
+      cwd: root,
+    });
+    const remotes = succeeded(listed) ? lines(listed) : null;
+    const refs = branchRefsOf(branch, remotes ?? []);
+    const ran = await this.reads.read({
+      git,
+      args: ["for-each-ref", "--format=%(refname)", ...refs],
+      cwd: root,
+    });
+    if (remotes === null || !succeeded(ran)) {
+      throw unreadError("git could not read where the branch is", ran);
+    }
+    return branchPlaceOf({ branch, remotes, found: lines(ran) });
   }
 
   public async head({ git, root }: GitRepositoryInput): Promise<string | null> {

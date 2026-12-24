@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import {
   mkdir,
@@ -169,7 +170,11 @@ describe("the local changes of a flow, in a real repo", () => {
       `new ${SKILLS}/review/more.md`,
       `changed ${REVIEW}`,
     ]);
-    await expect(discardListed()).resolves.toEqual({ restored: 1, deleted: 1 });
+    await expect(discardListed()).resolves.toEqual({
+      restored: 1,
+      deleted: 1,
+      kept: 0,
+    });
 
     await expect(shown()).resolves.toEqual([]);
     await expect(textAt(REVIEW)).resolves.toContain("Review once.");
@@ -197,13 +202,17 @@ describe("the local changes of a flow, in a real repo", () => {
     ]);
   });
 
-  it("lists and deletes no new file while git cannot tell which ones it ignores", async () => {
+  it("lists no new file and touches none while git cannot tell which ones it ignores", async () => {
     await put(REVIEW, "---\nname: review\n---\nReview twice.\n");
     await put(`${SKILLS}/review/run.log`, "noise\n");
     gitRefuses("ls-files");
 
-    await expect(shown()).resolves.toEqual([`changed ${REVIEW}`]);
-    await expect(discardListed()).resolves.toEqual({ restored: 1, deleted: 0 });
+    await expect(shown()).resolves.toEqual([`kept changed ${REVIEW}`]);
+    await expect(discardListed()).resolves.toEqual({
+      restored: 0,
+      deleted: 0,
+      kept: 0,
+    });
     expect(existsSync(join(root, SKILLS, "review/run.log"))).toBe(true);
   });
 
@@ -245,7 +254,11 @@ describe("the local changes of a flow, in a real repo", () => {
     const files = await listed();
     await put(`${SKILLS}/review/p1.md`, "mine\n");
 
-    await expect(discard(files)).resolves.toEqual({ restored: 1, deleted: 0 });
+    await expect(discard(files)).resolves.toEqual({
+      restored: 1,
+      deleted: 0,
+      kept: 0,
+    });
 
     await expect(textAt(`${SKILLS}/review/p[1].md`)).resolves.toBe("one\n");
     await expect(textAt(`${SKILLS}/review/p1.md`)).resolves.toBe("mine\n");
@@ -262,7 +275,11 @@ describe("the local changes of a flow, in a real repo", () => {
       `deleted ${REVIEW}`,
       `new ${SKILLS}/reviewing/SKILL.md`,
     ]);
-    await expect(discardListed()).resolves.toEqual({ restored: 1, deleted: 1 });
+    await expect(discardListed()).resolves.toEqual({
+      restored: 1,
+      deleted: 1,
+      kept: 0,
+    });
     await expect(shown()).resolves.toEqual([]);
     await expect(textAt(REVIEW)).resolves.toBe(BASE[REVIEW]);
   });
@@ -283,7 +300,11 @@ describe("the local changes of a flow, in a real repo", () => {
       `deleted ${SKILLS}/review/notes.md`,
       "kept new notes/mine.md",
     ]);
-    await expect(discardListed()).resolves.toEqual({ restored: 1, deleted: 0 });
+    await expect(discardListed()).resolves.toEqual({
+      restored: 1,
+      deleted: 0,
+      kept: 0,
+    });
     await expect(textAt(`${SKILLS}/review/notes.md`)).resolves.toBe("Notes.\n");
     await expect(textAt("notes/mine.md")).resolves.toBe("Mine.\n");
   });
@@ -305,7 +326,11 @@ describe("the local changes of a flow, in a real repo", () => {
       "new .agents/skills/linked/more.md",
       "kept new notes/own/more.md",
     ]);
-    await expect(discardListed()).resolves.toEqual({ restored: 0, deleted: 1 });
+    await expect(discardListed()).resolves.toEqual({
+      restored: 0,
+      deleted: 1,
+      kept: 0,
+    });
   });
 
   it("puts back a skill renamed in place, and deletes no file the base ref holds", async () => {
@@ -318,9 +343,112 @@ describe("the local changes of a flow, in a real repo", () => {
       `changed ${SHIP}`,
       `changed ${REVIEW}`,
     ]);
-    await expect(discardListed()).resolves.toEqual({ restored: 2, deleted: 0 });
+    await expect(discardListed()).resolves.toEqual({
+      restored: 2,
+      deleted: 0,
+      kept: 0,
+    });
     await expect(textAt(`${SKILLS}/review/more.md`)).resolves.toBe("More.\n");
     await expect(textAt(REVIEW)).resolves.toBe(BASE[REVIEW]);
+  });
+
+  it("leaves a listed file edited, made again or rewritten since, and says how many", async () => {
+    await put(REVIEW, "---\nname: review\n---\nReview twice.\n");
+    await put(`${SKILLS}/review/more.md`, "More.\n");
+    await rm(join(root, RUN));
+    const files = await listed();
+    await put(REVIEW, "---\nname: review\n---\nReview thrice.\n");
+    await put(`${SKILLS}/review/more.md`, "Even more.\n");
+    await put(RUN, "echo mine\n");
+
+    await expect(discard(files)).resolves.toEqual({
+      restored: 0,
+      deleted: 0,
+      kept: 3,
+    });
+
+    await expect(textAt(REVIEW)).resolves.toContain("Review thrice.");
+    await expect(textAt(`${SKILLS}/review/more.md`)).resolves.toBe(
+      "Even more.\n",
+    );
+    await expect(textAt(RUN)).resolves.toBe("echo mine\n");
+  });
+
+  it("never deletes a file the base ref holds under a name in another case", async () => {
+    git(root, "mv", RUN, "scripts/Run.sh");
+    git(root, "mv", `${SKILLS}/review`, `${SKILLS}/moving`);
+    git(root, "mv", `${SKILLS}/moving`, `${SKILLS}/Review`);
+    await put(SHIP, "steps:\n  - skill: review\n  - run: ./scripts/Run.sh\n");
+
+    const files = (await listed()).filter(({ discarded }) => discarded);
+
+    expect(files.filter(({ change }) => change === "new")).toEqual([]);
+    await discard(files);
+    await expect(textAt("scripts/Run.sh")).resolves.toBe(BASE[RUN]);
+    await expect(textAt(`${SKILLS}/Review/SKILL.md`)).resolves.toBe(
+      BASE[REVIEW],
+    );
+  });
+
+  it("keeps the files a link the repo holds leads to, changed or deleted", async () => {
+    await put("packages/lib/api.ts", "one\n");
+    await put("packages/lib/old.ts", "old\n");
+    await put(".gitignore", "node_modules\n");
+    await symlink("../../../packages/lib", join(root, SKILLS, "review/lib"));
+    shared();
+    await put("packages/lib/api.ts", "two\n");
+    await rm(join(root, "packages/lib/old.ts"));
+    await put("packages/lib/node_modules/z/index.js", "z\n");
+
+    await expect(shown()).resolves.toEqual([
+      "kept changed packages/lib/api.ts",
+      "kept deleted packages/lib/old.ts",
+    ]);
+    const { folders } = await bed.module
+      .get(SkillService)
+      .changedIn({ names: ["review"], root, commit: "HEAD" });
+    expect(folders).not.toContain("packages/lib/node_modules/z");
+  });
+
+  it("finds at the base ref a script whose name starts with a colon", async () => {
+    await put(SHIP, "steps:\n  - run: ./:x.sh\n");
+    await put(":x.sh", "echo x\n");
+    shared();
+
+    await expect(shown()).resolves.toEqual([]);
+  });
+
+  it("says an edit git was told to look past, and leaves it", async () => {
+    git(root, "update-index", "--skip-worktree", RUN);
+    await put(RUN, "echo mine\n");
+
+    await expect(shown()).resolves.toEqual([`kept changed ${RUN}`]);
+  });
+
+  it("puts back a script the flow names in a skill it only may run", async () => {
+    const inSkill = `${SKILLS}/polish/run.sh`;
+    await put(inSkill, "echo once\n");
+    await put(
+      SHIP,
+      `inputs:\n  parts:\n    type: list\nsteps:\n  - run: ./${inSkill}\n  - skill: review\n    foreach: \${{ inputs.parts }}\n`,
+    );
+    shared();
+    await put(inSkill, "echo mine\n");
+
+    await expect(shown()).resolves.toEqual([`changed ${inSkill}`]);
+  });
+
+  it("sees no change in a large script Git LFS holds", async () => {
+    const large = Buffer.alloc(300 * 1024, "a");
+    const oid = createHash("sha256").update(large).digest("hex");
+    await put(
+      RUN,
+      `version https://git-lfs.github.com/spec/v1\noid sha256:${oid}\nsize ${String(large.length)}\n`,
+    );
+    shared();
+    await writeFile(join(root, RUN), large);
+
+    await expect(shown()).resolves.toEqual([]);
   });
 
   it("deletes nothing when git could not put the changed files back", async () => {
@@ -341,7 +469,11 @@ describe("the local changes of a flow, in a real repo", () => {
     await put(`${SKILLS}/review/more.md`, "More.\n");
     await put(RUN, "echo mine\n");
 
-    await expect(discard(files)).resolves.toEqual({ restored: 1, deleted: 0 });
+    await expect(discard(files)).resolves.toEqual({
+      restored: 1,
+      deleted: 0,
+      kept: 0,
+    });
 
     await expect(textAt(`${SKILLS}/review/more.md`)).resolves.toBe("More.\n");
     await expect(textAt(RUN)).resolves.toBe("echo mine\n");
@@ -386,7 +518,11 @@ describe("the local changes of a flow, in a real repo", () => {
       `changed ${REVIEW}`,
       `kept changed ${SKILLS}/polish/SKILL.md`,
     ]);
-    await expect(discardListed()).resolves.toEqual({ restored: 1, deleted: 0 });
+    await expect(discardListed()).resolves.toEqual({
+      restored: 1,
+      deleted: 0,
+      kept: 0,
+    });
     await expect(textAt(`${SKILLS}/polish/SKILL.md`)).resolves.toContain(
       "Polish twice.",
     );
@@ -401,7 +537,11 @@ describe("the local changes of a flow, in a real repo", () => {
       `deleted ${SKILLS}/review/more.md`,
       `deleted ${REVIEW}`,
     ]);
-    await expect(discardListed()).resolves.toEqual({ restored: 2, deleted: 0 });
+    await expect(discardListed()).resolves.toEqual({
+      restored: 2,
+      deleted: 0,
+      kept: 0,
+    });
     await expect(textAt(REVIEW)).resolves.toBe(BASE[REVIEW]);
   });
 
@@ -410,9 +550,12 @@ describe("the local changes of a flow, in a real repo", () => {
     await put(`${RUN}/mine.txt`, "Mine.\n");
 
     await expect(shown()).resolves.toEqual([`kept changed ${RUN}`]);
-    await expect(discard([{ path: RUN, change: "changed" }])).resolves.toEqual({
+    await expect(
+      discard([{ path: RUN, change: "changed", digest: null }]),
+    ).resolves.toEqual({
       restored: 0,
       deleted: 0,
+      kept: 1,
     });
     await expect(textAt(`${RUN}/mine.txt`)).resolves.toBe("Mine.\n");
   });
@@ -440,9 +583,11 @@ describe("the local changes of a flow, in a real repo", () => {
         `changed ${RUN}`,
         `kept changed ${REVIEW}`,
       ]);
-      await expect(
-        discard((await listed()).map(({ path, change }) => ({ path, change }))),
-      ).resolves.toEqual({ restored: 1, deleted: 0 });
+      await expect(discard(await listed())).resolves.toEqual({
+        restored: 1,
+        deleted: 0,
+        kept: 1,
+      });
       await expect(textAt(REVIEW)).resolves.toBe(BASE[REVIEW]);
     });
 

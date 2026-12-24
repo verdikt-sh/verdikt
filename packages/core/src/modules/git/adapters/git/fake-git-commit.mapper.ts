@@ -104,6 +104,19 @@ export class FakeGitCommits {
     }
   }
 
+  public changed(
+    path: string,
+    { commit, paths }: { commit: string; paths: readonly string[] },
+  ): Set<string> {
+    const tree = this.treeOf(commit);
+    const files = this.worktrees.get(path);
+    return new Set(
+      tree === null || files === undefined
+        ? paths
+        : paths.filter((file) => files.get(file) !== tree.get(file)),
+    );
+  }
+
   public known(commit: string, tree: ReadonlyMap<string, string>): void {
     if (!this.trees.has(commit)) {
       this.trees.set(commit, tree);

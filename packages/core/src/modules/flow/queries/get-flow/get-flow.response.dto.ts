@@ -77,6 +77,7 @@ export interface LocalFileResponseDto {
   path: string;
   change: LocalFileChange["change"];
   discarded: boolean;
+  digest: string | null;
   diff: ScriptDiff | null;
 }
 

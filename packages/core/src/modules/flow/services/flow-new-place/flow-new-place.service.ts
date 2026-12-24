@@ -108,22 +108,24 @@ export class FlowNewPlaceService {
     };
     const isOwn = await this.isRunByNoOther(found);
     if (place.level === "project" && place.repoPath !== null) {
+      const root = place.repoPath;
       const scripts = this.copies
         .scriptsRunBy(flow.definition, place.level)
         .filter(isOwn);
-      const local = locals.get(flow.ref.name) ?? null;
-      return local === null || base === null
-        ? { root: place.repoPath, base: null, files: [own] }
-        : {
-            root: place.repoPath,
-            base,
-            files: [
-              own,
-              ...local.files.filter(
-                ({ path, discarded }) => discarded && scripts.includes(path),
-              ),
-            ],
-          };
+      const local = (locals.get(flow.ref.name)?.files ?? []).filter(
+        ({ path, discarded }) =>
+          discarded && (path === own.path || scripts.includes(path)),
+      );
+      if (base === null) {
+        return { root, base, files: place.base === null ? [own] : [] };
+      }
+      return {
+        root,
+        base,
+        files: flow.draft
+          ? [own, ...local.filter(({ path }) => path !== own.path)]
+          : local,
+      };
     }
     const scripts = await Promise.all(
       this.copies
@@ -155,12 +157,17 @@ export class FlowNewPlaceService {
     flow,
   }: Pick<FoundRead, "place" | "flow">): Promise<(path: string) => boolean> {
     const { flows, locals } = await this.catalog.read(place);
+    const others = [
+      ...flows,
+      ...[...locals.values()].map((local) => local.flow),
+    ].filter((other) => other.ref.name !== flow.ref.name);
+    if (others.some((other) => other.definition === null)) {
+      return () => false;
+    }
     const runByOthers = new Set(
-      [...flows, ...[...locals.values()].map((local) => local.flow)]
-        .filter((other) => other.ref.name !== flow.ref.name)
-        .flatMap((other) =>
-          this.copies.scriptsRunBy(other.definition, place.level),
-        ),
+      others.flatMap((other) =>
+        this.copies.scriptsRunBy(other.definition, place.level),
+      ),
     );
     return (path) => !runByOthers.has(path);
   }

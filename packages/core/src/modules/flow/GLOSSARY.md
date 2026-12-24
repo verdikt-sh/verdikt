@@ -375,7 +375,7 @@ A project flow found only in the repo's working tree, missing from the base ref,
 _Avoid_: draft flow, unmerged flow
 
 **Outdated draft**:
-A local draft the base ref had where the checkout left it and has dropped since, which the Flows page does not mark New (ADR-0250).
+A local draft the base ref had where the checkout left it, and has dropped since (ADR-0250).
 _Avoid_: stale draft, dropped flow
 
 **Local copy**:

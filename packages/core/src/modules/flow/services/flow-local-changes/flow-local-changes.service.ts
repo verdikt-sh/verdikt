@@ -27,10 +27,7 @@ export interface LocalFilesToDiscard extends Omit<LocalFilesAt, "base"> {
 export interface LocalFilesDiscarded {
   restored: number;
   deleted: number;
-}
-
-export function discardKeyOf({ path, change }: ListedLocalFile): string {
-  return `${change === "new" ? "remove" : "restore"}:${path}`;
+  kept: number;
 }
 
 const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true });
@@ -59,12 +56,36 @@ export class FlowLocalChangesService {
   ): Promise<{ files: LocalFileResponseDto[] }> {
     return {
       files: await Promise.all(
-        input.files.map(async (file) => ({
-          ...file,
-          diff: await this.diffOf(input, file),
-        })),
+        input.files.map(async (file) => {
+          const [digest, diff] = await Promise.all([
+            this.disk.digestOf({ place: input.root, path: file.path }),
+            this.diffOf(input, file),
+          ]);
+          return {
+            ...file,
+            discarded: file.discarded && digest !== null,
+            digest,
+            diff,
+          };
+        }),
       ),
     };
+  }
+
+  public async listed({
+    root,
+    files,
+  }: Omit<LocalFilesAt, "base">): Promise<ListedLocalFile[]> {
+    const read = await Promise.all(
+      files
+        .filter((file) => file.discarded)
+        .map(async ({ path, change }) => ({
+          path,
+          change,
+          digest: await this.disk.digestOf({ place: root, path }),
+        })),
+    );
+    return read.filter(({ digest }) => digest !== null);
   }
 
   public async discard({
@@ -73,10 +94,13 @@ export class FlowLocalChangesService {
     files,
     listed,
   }: LocalFilesToDiscard): Promise<LocalFilesDiscarded | null> {
-    const asked = new Set(listed.map(discardKeyOf));
-    const touched = files.filter(
-      (file) => file.discarded && asked.has(discardKeyOf(file)),
+    const now = new Map(
+      (await this.listed({ root, files })).map((file) => [file.path, file]),
     );
+    const touched = listed.filter(({ path, change, digest }) => {
+      const file = now.get(path);
+      return file?.change === change && file.digest === digest;
+    });
     const restore = touched
       .filter((file) => file.change !== "new")
       .map((file) => file.path);
@@ -99,7 +123,11 @@ export class FlowLocalChangesService {
     if (removed.includes(false)) {
       return null;
     }
-    return { restored: restore.length, deleted: removed.length };
+    return {
+      restored: restore.length,
+      deleted: removed.length,
+      kept: listed.length - touched.length,
+    };
   }
 
   private async diffOf(

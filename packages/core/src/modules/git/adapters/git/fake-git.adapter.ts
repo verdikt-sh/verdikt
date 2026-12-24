@@ -24,6 +24,8 @@ import {
   blobIn,
   FAKE_HEAD,
   filesAt,
+  MODIFIED,
+  noFiles,
 } from "@repo/core/modules/git/adapters/git/fake-git-tree.mapper";
 import type {
   AddDetachedWorktreeInput,
@@ -74,13 +76,6 @@ const FAKE_VERSION = "git version 2.50.0";
 const LISTED_FILES = 200;
 export { FAKE_HEAD } from "@repo/core/modules/git/adapters/git/fake-git-tree.mapper";
 const FAILED: GitMerge = { kind: "failed" };
-const MODIFIED: UncommittedFile = {
-  path: "file.txt",
-  status: "modified",
-  added: 1,
-  removed: 1,
-};
-
 export class FakeGitAdapter implements GitPort {
   public readonly executables = new Map<string, string | null>([
     [FAKE_GIT, FAKE_VERSION],
@@ -92,6 +87,8 @@ export class FakeGitAdapter implements GitPort {
   private readonly commits = new FakeGitCommits();
   private readonly ignored = new Map<string, ReadonlySet<string>>();
   private readonly fetches = new Map<string, number>();
+  public readonly setAsideFiles = noFiles;
+  public readonly recasedFiles = noFiles;
   public readonly restored: Omit<GitRestoreInput, "git">[] = [];
 
   public addRepository(input: FakeGitRepositoryInput): void {
@@ -366,7 +363,7 @@ export class FakeGitAdapter implements GitPort {
   }
 
   public changedFiles(input: GitChangedFilesInput): Promise<Set<string>> {
-    return Promise.resolve(new Set(input.paths));
+    return Promise.resolve(this.commits.changed(input.root, input));
   }
 
   public treeFile(input: GitTreeFileInput): Promise<GitTreeBlob | null> {

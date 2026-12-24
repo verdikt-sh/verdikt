@@ -57,6 +57,7 @@ export const localCopySchema = z.strictObject({
 const listedLocalFileSchema = z.strictObject({
   path: z.string(),
   change: z.enum(["changed", "new", "deleted"]),
+  digest: z.string().nullable(),
 });
 
 export const discardFlowFilesInputSchema = z.strictObject({
@@ -79,6 +80,7 @@ export const localChangesSchema = z.strictObject({
 export const localDiscardedSchema = z.strictObject({
   restored: z.number().int().nonnegative(),
   deleted: z.number().int().nonnegative(),
+  kept: z.number().int().nonnegative(),
 });
 
 export const flowOpenedSchema = z.strictObject({

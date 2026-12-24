@@ -5,6 +5,7 @@ import { inBatches } from "@repo/core/libs/async/in-batches";
 import { LruMap } from "@repo/core/libs/cache/lru-map";
 import {
   literalPath,
+  literalPathInAnyCase,
   pathsIn,
   succeeded,
 } from "@repo/core/modules/git/adapters/git/git-output.mapper";
@@ -21,6 +22,7 @@ import {
 } from "@repo/core/modules/git/adapters/git/git-tree.mapper";
 import type { GitReadInvocation } from "@repo/core/modules/git/adapters/git/git-uncommitted.client";
 import type {
+  GitChangedFilesInput,
   GitPathsInput,
   GitRepositoryInput,
   GitTreeBlob,
@@ -70,6 +72,8 @@ const LISTINGS_KEPT = 512;
 type Listing = Promise<GitTreeEntry[] | null>;
 
 const PATHS_AT_ONCE = 500;
+const SET_ASIDE_TAG = /^[a-zS] /u;
+const TAG_LENGTH = 2;
 
 const encoder = new TextEncoder();
 
@@ -97,7 +101,15 @@ class GitObjects {
   ): Promise<GitTreeEntry[] | null> {
     const ran = await this.reads.read({
       git,
-      args: ["ls-tree", ...flags, "-z", "--full-tree", commit, "--", ...paths],
+      args: [
+        "ls-tree",
+        ...flags,
+        "-z",
+        "--full-tree",
+        commit,
+        "--",
+        ...paths.map(literalPath),
+      ],
       cwd: root,
     });
     return succeeded(ran) ? treeEntriesOf(ran.output) : null;
@@ -280,25 +292,75 @@ export class GitTreeClient {
   }
 
   public async held({
+    paths,
+    ...repo
+  }: GitPathsInput): Promise<Set<string> | null> {
+    return this.eachBatch(paths, (some) =>
+      this.listedFiles(repo, { flags: ["--cached", "--others"], paths: some }),
+    );
+  }
+
+  public async setAside({
+    paths,
+    ...repo
+  }: GitPathsInput): Promise<Set<string> | null> {
+    const tagged = await this.eachBatch(paths, (some) =>
+      this.listedFiles(repo, { flags: ["-v", "--cached"], paths: some }),
+    );
+    return (
+      tagged &&
+      new Set(
+        [...tagged]
+          .filter((line) => SET_ASIDE_TAG.test(line))
+          .map((line) => line.slice(TAG_LENGTH)),
+      )
+    );
+  }
+
+  public async recased({
+    commit,
+    paths,
     git,
     root,
-    paths,
-  }: GitPathsInput): Promise<Set<string> | null> {
-    const held = await inBatches(
+  }: GitChangedFilesInput): Promise<Set<string> | null> {
+    const found = await this.eachBatch(paths, async (some) => {
+      const ran = await this.reads.read({
+        git,
+        args: [
+          "ls-files",
+          "-z",
+          "--cached",
+          `--with-tree=${commit}`,
+          "--",
+          ...some.map(literalPathInAnyCase),
+        ],
+        cwd: root,
+      });
+      return succeeded(ran) ? new Set(pathsIn(ran)) : null;
+    });
+    if (found === null) {
+      return null;
+    }
+    const byLowerCase = Map.groupBy(found, (path) => path.toLowerCase());
+    return new Set(
+      paths.filter((path) =>
+        byLowerCase.get(path.toLowerCase())?.some((other) => other !== path),
+      ),
+    );
+  }
+
+  private async eachBatch(
+    paths: readonly string[],
+    read: (some: string[]) => Promise<Set<string> | null>,
+  ): Promise<Set<string> | null> {
+    const answers = await inBatches(
       Array.from({ length: Math.ceil(paths.length / PATHS_AT_ONCE) }, (_, at) =>
         paths.slice(at * PATHS_AT_ONCE, (at + 1) * PATHS_AT_ONCE),
       ),
-      {
-        size: 1,
-        map: (some) =>
-          this.listedFiles(
-            { git, root },
-            { flags: ["--cached", "--others"], paths: some },
-          ),
-      },
+      { size: 1, map: read },
     );
-    const known = held.filter((some) => some !== null);
-    return known.length === held.length
+    const known = answers.filter((some) => some !== null);
+    return known.length === answers.length
       ? new Set(known.flatMap((some) => [...some]))
       : null;
   }

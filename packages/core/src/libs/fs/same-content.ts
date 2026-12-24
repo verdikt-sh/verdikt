@@ -14,6 +14,10 @@ function pointedBy(bytes: Uint8Array): { oid: string; size: number } | null {
     : { oid: match[1] ?? "", size: Number(match[2]) };
 }
 
+export function largeFileDigestOf(held: Uint8Array): string | null {
+  return pointedBy(held)?.oid ?? null;
+}
+
 export function sameContent(held: Uint8Array, onDisk: Uint8Array): boolean {
   if (Buffer.compare(held, onDisk) === 0) {
     return true;

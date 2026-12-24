@@ -38,7 +38,7 @@ Verdikt reads the flows and skills of a repository on the main branch of its rem
 
 A local flow launches without a commit: Verdikt puts the scripts it runs into the task's worktree, and keeps the skills it calls for the run. The header of a step names the version of the skill it runs by the first characters of its digest.
 
-**Discard local changes**, on the page of a flow, lists each file it puts back to the main branch or deletes, and touches no other. It keeps the files marked **kept**: those of a skill the flow only may run, those git ignores, those reached through a link, and those only the main branch changed.
+**Discard local changes**, on the page of a flow, lists each file it puts back to the main branch or deletes, and touches no other. A file edited since the list was shown stays, and Verdikt says so. It also leaves the files marked **left as is**: those of a skill the flow only may run, those git ignores, those reached through a link, and those only the main branch changed.
 
 ## Example
 
