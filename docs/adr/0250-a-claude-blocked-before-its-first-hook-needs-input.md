@@ -8,6 +8,6 @@ In a repository it never ran in, Claude Code opens on "Trust this repository?" a
 
 **A `blocked` report makes a session need input as long as its `claude` has called no hook since it started.** The session is announced like a permission request, once per question, with the text "Claude Code waits for an answer in its terminal before it starts". This amends ADR-0060 on that window alone: from the first hook on, the hooks are the masters again and a `blocked` report changes nothing.
 
-**Any other report ends the wait.** `working`, `idle` or `done` puts the session back to idle, since a refused or accepted question may be followed by no hook at all; a hook gives the status it always gives, and the end of the process ends the wait too.
+**Any other report ends the wait.** `working`, `idle` or `done` puts the session back to idle, since a refused or accepted question may be followed by no hook at all, and a second question before the first hook is announced as the first was; a hook gives the status it always gives, and the end of the process ends the wait too.
 
 Set aside: reading the question on the screen, which the product forbids; reading or writing Claude Code's own list of trusted folders, which is its private file and would answer for the user; applying `blocked` at any moment, which would make a second master beside the hooks.

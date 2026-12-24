@@ -151,6 +151,16 @@ describe("SessionService keeping the last screen of a session", () => {
     await expect(sessions.lastScreen(FIRST)).resolves.toBe("the screen");
   });
 
+  it("shows the end of the conversation over a blank screen an earlier version kept", async () => {
+    await boot();
+    await sessions.create(newSession());
+    await converse();
+
+    await sessions.keepScreen(FIRST, "\u001B[0m\r\n  \u001B[2;1H");
+
+    await expect(sessions.lastScreen(FIRST)).resolves.toContain("⏺ Done.");
+  });
+
   it("shows nothing for a session whose conversation cannot be read, and logs why", async () => {
     await boot([
       {

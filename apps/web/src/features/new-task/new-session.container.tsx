@@ -59,7 +59,14 @@ function NewSessionForm() {
   if (memberTask.isPending) {
     return <LoadingIndicator />;
   }
-  return memberTask.data === undefined || memberTask.data === null ? (
+  if (memberTask.isError) {
+    return (
+      <p className="px-8 pt-7 text-body-muted">
+        {MESSAGES["PAGE.NOT_LOADED"].text}
+      </p>
+    );
+  }
+  return memberTask.data === null ? (
     <NotFound />
   ) : (
     <MemberTaskSession key={taskId} view={memberTask.data} />

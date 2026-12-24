@@ -20,17 +20,18 @@ export function useMemberRepository(taskId: string): MemberRepository {
   const matched = usePickUpRepo(taskId);
   const repos = useRepos();
   const addRepo = useAddRepo();
-  const [chosen, setChosen] = useState<Pick<Repo, "id" | "name"> | null>(null);
+  const [chosenId, setChosenId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const settled = matched.data?.settled === true;
   const own = matched.data?.repo ?? null;
+  const chosen = repos.data?.repos.find(({ id }) => id === chosenId) ?? null;
   const repo = settled ? own : (chosen ?? own);
 
   const add = (): void => {
     addRepo.mutate(undefined, {
       onSuccess: (added) => {
         if (added !== null) {
-          setChosen(added);
+          setChosenId(added.id);
         }
       },
       onError: (error) => {
@@ -41,7 +42,7 @@ export function useMemberRepository(taskId: string): MemberRepository {
 
   return {
     repo,
-    unknown: repo === null && !matched.isPending,
+    unknown: repo === null && matched.isSuccess,
     ask: () => {
       setOpen(true);
     },
@@ -50,9 +51,7 @@ export function useMemberRepository(taskId: string): MemberRepository {
         repos={repos}
         lastRepo={null}
         chosen={repo?.id ?? null}
-        onChoose={(repoId) => {
-          setChosen(repos.data?.repos.find(({ id }) => id === repoId) ?? null);
-        }}
+        onChoose={setChosenId}
         onAdd={add}
         placeholder={CHOOSE}
         opened={{ open, onOpenChange: setOpen }}

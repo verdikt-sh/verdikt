@@ -65,8 +65,8 @@ The uncommitted files a removal would take off the disk, with the lines each add
 _Avoid_: dirty files, diff, changes
 
 **Uncommitted copy**:
-The uncommitted files of an archived task's worktree, new and deleted ones included but not the ignored ones, kept as a commit under `refs/verdikt/archived/<task>` from its archive until its restore (ADR-0247).
-_Avoid_: stash, backup, autosave
+The uncommitted files of an archived task's worktree, ignored ones left out, kept as a commit from its archive until its restore (ADR-0247).
+_Avoid_: stash, autosave
 
 **Recreation**:
 A task's worktree brought back at its same path, locked for its task: one Verdikt removed at archive (ADR-0088), or one whose folder went missing outside Verdikt, on its kept branch or on a new branch from the base when that branch is gone too (ADR-0092). It is the worktree's step of the user's restore, not the whole of it.

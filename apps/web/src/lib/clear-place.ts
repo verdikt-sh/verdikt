@@ -2,17 +2,21 @@ export type Box = { left: number; top: number; right: number; bottom: number };
 
 export type Size = { width: number; height: number };
 
+export type Action = Box & { cost: number };
+
 export type Corner = "top-right" | "bottom-right";
 
 export type Place = { x: number; y: number };
 
-type Search = {
-  size: Size;
+type Asked = {
+  sizes: readonly Size[];
   corner: Corner;
   area: Box;
-  actions: readonly Box[];
+  actions: readonly Action[];
   from: Place;
 };
+
+type Search = Omit<Asked, "sizes"> & { size: Size };
 
 const STEP = 12;
 
@@ -42,9 +46,22 @@ function covers(box: Box, action: Box): boolean {
   );
 }
 
-function coveredAt(place: Place, search: Search): number {
+function costAt(place: Place, search: Search): number {
   const box = boxAt(place, search);
-  return search.actions.filter((action) => covers(box, action)).length;
+  return search.actions
+    .filter((action) => covers(box, action))
+    .reduce((total, { cost }) => total + cost, 0);
+}
+
+function isIn(place: Place, search: Search): boolean {
+  const { left, top, right, bottom } = boxAt(place, search);
+  const { area } = search;
+  return (
+    left >= area.left &&
+    top >= area.top &&
+    right <= area.right &&
+    bottom <= area.bottom
+  );
 }
 
 function placesByDistance({ size, area }: Search): Place[] {
@@ -59,21 +76,37 @@ function placesByDistance({ size, area }: Search): Place[] {
   return places.toSorted((a, b) => a.x + a.y - (b.x + b.y));
 }
 
-export function clearPlace(search: Search): Place {
-  if (coveredAt(search.from, search) === 0) {
-    return search.from;
+function clearPlaceFor(search: Search): Place | null {
+  const { from } = search;
+  if (isIn(from, search) && costAt(from, search) === 0) {
+    return from;
   }
+  return (
+    placesByDistance(search).find((place) => costAt(place, search) === 0) ??
+    null
+  );
+}
+
+function leastCostlyPlace(search: Search): Place {
   let best = AT_CORNER;
-  let fewest = Infinity;
+  let least = costAt(AT_CORNER, search);
   for (const place of placesByDistance(search)) {
-    const covered = coveredAt(place, search);
-    if (covered === 0) {
-      return place;
-    }
-    if (covered < fewest) {
+    const cost = costAt(place, search);
+    if (cost < least) {
       best = place;
-      fewest = covered;
+      least = cost;
     }
   }
   return best;
+}
+
+export function clearPlace({ sizes, ...search }: Asked): Place {
+  for (const size of sizes) {
+    const place = clearPlaceFor({ ...search, size });
+    if (place !== null) {
+      return place;
+    }
+  }
+  const size = sizes.at(-1);
+  return size === undefined ? AT_CORNER : leastCostlyPlace({ ...search, size });
 }

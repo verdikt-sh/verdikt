@@ -32,7 +32,7 @@ export function flowStateOf({ status, step, round }: ActivityFlow): string {
   }
   const said =
     status === "waiting"
-      ? "waiting for input"
+      ? "waiting"
       : status === "suspended"
         ? label
         : round > 0

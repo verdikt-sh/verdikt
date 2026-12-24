@@ -4,6 +4,8 @@ status: accepted
 
 # 0088 — Git alone removes a worktree, and nothing prunes
 
+[ADR-0247](0247-an-archive-keeps-the-uncommitted-files-and-a-restore-puts-them-back.md) has an archive keep the uncommitted files under a ref before the removal.
+
 Archiving a task removes its worktree; restoring it makes the worktree again at the same path. A removal deletes a folder of the user's disk, so it must never delete more than the task's own worktree, never another task's, and never one git cannot see right now because its disk is unmounted. This ADR fixes how a worktree leaves the disk and git's books.
 
 **One removal path: `WorktreeService.remove`.** Every caller goes through it; it takes the task, the repository's root and whether uncommitted work may be discarded, and answers `{ git, disk, stopped }`: whether git still holds the worktree, whether its folder is still there (`gone`, `present`, `unknown`), and why it stopped, if it did. It never throws for a refusal: each reason is a value (`no-worktree`, `outside-worktrees`, `repo-root`, `other-device`, `not-a-folder`, `locked-by-other`, `uncommitted`, `timed-out`, `git-missing`, `git-too-old`, `unknown`).

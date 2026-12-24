@@ -43,11 +43,11 @@ The read-only file this device keeps of a **Member document** it has read or cop
 _Avoid_: cache, blob, document mirror
 
 **Pick up**:
-Taking a **Member task** onto this device to work on it in a worktree of my own, under the member task's id, turned on, with nothing sent to the server. Launching a session on the member task does it; the screens never say it (ADR-0248).
+Taking a **Member task** onto this device to work on it in a worktree of my own, under the member task's id, turned on, with nothing sent to the server.
 _Avoid_: take over, fork, claim, start from
 
 **Put down**:
-Taking a picked-up **Member task** off this device's task list, turned off with its sessions, which are kept, until it is picked up again. The row offers it as "Remove from sidebar".
+Taking a picked-up **Member task** off this device's task list, turned off with its sessions, which are kept, until it is picked up again.
 _Avoid_: drop, release, unpick, hide
 
 **Locked copies**:

@@ -603,6 +603,18 @@ describe("SessionStatusDomainService", () => {
       ).toBe("idle");
     });
 
+    it("needs input again for each question it asks before its first hook", () => {
+      expect(
+        statusAfter([
+          { kind: "started" },
+          { kind: "went-on" },
+          { kind: "blocked" },
+          { kind: "went-on" },
+          { kind: "blocked" },
+        ]),
+      ).toBe("needs-input");
+    });
+
     it("is one no more once a hook reported, whatever it says next", () => {
       expect(
         statusAfter([

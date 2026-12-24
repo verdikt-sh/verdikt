@@ -4,6 +4,7 @@ import {
   chmod,
   mkdir,
   mkdtemp,
+  readFile,
   realpath,
   rm,
   writeFile,
@@ -226,5 +227,54 @@ describe("ArchiveRunService on this device's git and disk", () => {
     const back = place?.path ?? "";
     expect(git(back, "status", "--porcelain")).toBe("?? notes.txt\n");
     expect(await exists(join(back, "later.txt"))).toBe(true);
+  });
+
+  it("keeps what was written since in a worktree still there, on top of the files put back", async () => {
+    const { root } = await start();
+    const repoId = await bed.seedRepo(root);
+    const path = await made({ repoId, index: 1, title: "Fix the login" });
+    const worktrees = bed.module.get(WorktreeService);
+    await writeFile(join(path, "notes.txt"), "kept\n");
+    await writeFile(join(path, "README.md"), "platform\nkept\n");
+    await expect(worktrees.keepUncommitted(TASK)).resolves.toBe(true);
+    await writeFile(join(path, "later.txt"), "written since\n");
+    await writeFile(join(path, "README.md"), "written since\nplatform\nkept\n");
+
+    await expect(worktrees.putBackUncommitted(TASK)).resolves.toBe(true);
+
+    expect(await readFile(join(path, "later.txt"), "utf8")).toBe(
+      "written since\n",
+    );
+    expect(await readFile(join(path, "README.md"), "utf8")).toContain(
+      "written since",
+    );
+    expect(await readFile(join(path, "notes.txt"), "utf8")).toBe("kept\n");
+  });
+
+  it("keeps the commit of uncommitted files that conflict with the branch, since git marks nothing in a binary file", async () => {
+    const { root } = await start();
+    await writeFile(join(root, "logo.bin"), Buffer.from([0, 1, 2]));
+    git(root, "add", "logo.bin");
+    git(root, "commit", "--quiet", "-m", "logo");
+    const repoId = await bed.seedRepo(root);
+    const path = await made({ repoId, index: 1, title: "Fix the login" });
+    const worktrees = bed.module.get(WorktreeService);
+    await writeFile(join(path, "logo.bin"), Buffer.from([0, 9, 9]));
+    await expect(worktrees.keepUncommitted(TASK)).resolves.toBe(true);
+    await writeFile(join(path, "logo.bin"), Buffer.from([0, 5, 5]));
+
+    await expect(worktrees.putBackUncommitted(TASK)).resolves.toBe(true);
+
+    expect(await readFile(join(path, "logo.bin"))).toEqual(
+      Buffer.from([0, 5, 5]),
+    );
+    const [ref = ""] = git(
+      root,
+      "for-each-ref",
+      "--format=%(refname)",
+      `refs/verdikt/conflicted/${TASK}`,
+    ).split("\n");
+    expect(git(root, "ls-tree", ref, "logo.bin")).toContain("logo.bin");
+    expect(git(root, "for-each-ref", "refs/verdikt/archived")).toBe("");
   });
 });

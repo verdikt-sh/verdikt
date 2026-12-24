@@ -333,7 +333,7 @@ it.each<[string, ActivityFlow, string]>([
   [
     "waiting",
     { ...SHIP, status: "waiting" },
-    "implement · waiting for input · step 4 of 8",
+    "implement · waiting · step 4 of 8",
   ],
   ["done", { ...SHIP, status: "success", step: null, index: 8 }, "done"],
 ])("says a flow of the member is %s", async (_state, flow, text) => {

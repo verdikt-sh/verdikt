@@ -13,7 +13,7 @@ import { useClearPlace } from "~/hooks/use-clear-place";
 
 const EDGE_PX = 16;
 
-const PEEK_PX = 14;
+const GAP_PX = 14;
 
 const VISIBLE_TOASTS = 3;
 
@@ -34,13 +34,19 @@ function readToasts() {
   if (list === null || front === null || front === undefined) {
     return null;
   }
-  const behind = list.querySelectorAll('[data-visible="true"]').length - 1;
+  const heights = [
+    ...list.querySelectorAll<HTMLElement>('[data-visible="true"]'),
+  ].map((shown) =>
+    Number.parseFloat(shown.style.getPropertyValue("--initial-height")),
+  );
+  const gaps = Math.max(0, heights.length - 1) * GAP_PX;
+  const width = front.offsetWidth;
   return {
     element: list,
-    size: {
-      width: front.offsetWidth,
-      height: front.offsetHeight + Math.max(0, behind) * PEEK_PX,
-    },
+    sizes: [
+      { width, height: heights.reduce((sum, one) => sum + one, gaps) },
+      { width, height: front.offsetHeight + gaps },
+    ],
     held: front.dataset.expanded === "true",
   };
 }
@@ -57,6 +63,7 @@ function Toaster() {
     <Sonner
       position="bottom-right"
       offset={{ bottom: EDGE_PX + y, right: EDGE_PX + x }}
+      gap={GAP_PX}
       visibleToasts={VISIBLE_TOASTS}
       duration={6000}
       theme="light"

@@ -54,7 +54,7 @@ function FlowLine({ flow }: { flow: ActivityFlow }) {
         <span className="min-w-0 truncate">{PERSONAL_FLOW}</span>
       ) : (
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="shrink-0 font-mono text-foreground">
+          <span className="max-w-full shrink-0 truncate font-mono text-foreground">
             /{flow.name}
           </span>
           <span className="min-w-0 truncate">{flowStateOf(flow)}</span>

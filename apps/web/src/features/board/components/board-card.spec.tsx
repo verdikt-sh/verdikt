@@ -256,7 +256,7 @@ it("says a flow waits for input on its step", async () => {
   await renderCard();
 
   expect(screen.getByTestId("card-activity")).toHaveTextContent(
-    "ask · waiting for input",
+    "ask · waiting",
   );
   expect(screen.getByRole("img", { name: "Needs input" })).toBeInTheDocument();
 });

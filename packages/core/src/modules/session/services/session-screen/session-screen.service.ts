@@ -74,7 +74,9 @@ export class SessionScreenService {
 
   public async last(sessionId: string): Promise<string | null> {
     const kept = await this.screens.getById(sessionId);
-    return kept === null ? this.ofConversation(sessionId) : kept.screen;
+    return kept === null || kept.isBlank()
+      ? this.ofConversation(sessionId)
+      : kept.screen;
   }
 
   public async forget(sessionId: string): Promise<void> {

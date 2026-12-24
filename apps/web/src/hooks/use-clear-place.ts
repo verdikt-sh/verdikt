@@ -1,6 +1,7 @@
-import { useLayoutEffect, useState } from "react";
+import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 
 import {
+  type Action,
   AT_CORNER,
   type Box,
   clearPlace,
@@ -15,10 +16,15 @@ const NOT_DRAWN_YET_MS = 16;
 
 const HEADER_BOTTOM = 52;
 
+const CONTROLS =
+  'button, input, textarea, select, [contenteditable="true"], [role="button"]';
+
+const CONTROL_COST = 100;
+
 const ACTIONS =
   'a[href], button, input, textarea, select, [contenteditable="true"], [role="button"], [role="tab"], [role="option"], [role="menuitem"], [role="treeitem"], [role="combobox"]';
 
-type Notice = { element: Element; size: Size; held: boolean };
+type Notice = { element: Element; sizes: readonly Size[]; held: boolean };
 
 type Asked = {
   shown: boolean;
@@ -47,30 +53,34 @@ function inside({ left, top, right, bottom }: Box, area: Box): boolean {
   );
 }
 
-function actionsIn(area: Box, notice: Element): Box[] {
+function actionsIn(area: Box, notice: Element): Action[] {
   return [...document.querySelectorAll(ACTIONS)].flatMap((element) => {
     if (notice.contains(element)) {
       return [];
     }
-    const box = element.getBoundingClientRect();
+    const { left, top, right, bottom } = element.getBoundingClientRect();
+    const box = { left, top, right, bottom };
     return inside(box, area) &&
       element.checkVisibility({ visibilityProperty: true })
-      ? [box]
+      ? [{ ...box, cost: element.matches(CONTROLS) ? CONTROL_COST : 1 }]
       : [];
   });
 }
 
 export function useClearPlace({ shown, corner, edge, read }: Asked): Place {
   const [place, setPlace] = useState(AT_CORNER);
+  const from = useRef(AT_CORNER);
+  const readNow = useEffectEvent(read);
 
   useLayoutEffect(() => {
     if (!shown) {
       return undefined;
     }
-    let from: Place | null = null;
+    from.current = AT_CORNER;
+    let seen = "";
     let timer: ReturnType<typeof setTimeout>;
     const look = (): void => {
-      const notice = read();
+      const notice = readNow();
       timer = setTimeout(
         look,
         notice === null ? NOT_DRAWN_YET_MS : LOOK_AGAIN_MS,
@@ -79,25 +89,30 @@ export function useClearPlace({ shown, corner, edge, read }: Asked): Place {
         return;
       }
       const area = areaOf(edge);
+      const { sizes } = notice;
+      const actions = actionsIn(area, notice.element);
+      const sight = JSON.stringify([area, sizes, actions]);
+      if (sight === seen) {
+        return;
+      }
+      seen = sight;
       const next = clearPlace({
-        size: notice.size,
+        sizes,
         corner,
         area,
-        actions: actionsIn(area, notice.element),
-        from: from ?? AT_CORNER,
+        actions,
+        from: from.current,
       });
-      if (next.x !== from?.x || next.y !== from.y) {
-        from = next;
-        setPlace((shownAt) =>
-          shownAt.x === next.x && shownAt.y === next.y ? shownAt : next,
-        );
-      }
+      from.current = next;
+      setPlace((shownAt) =>
+        shownAt.x === next.x && shownAt.y === next.y ? shownAt : next,
+      );
     };
     look();
     return () => {
       clearTimeout(timer);
     };
-  }, [shown, corner, edge, read]);
+  }, [shown, corner, edge]);
 
   return shown ? place : AT_CORNER;
 }

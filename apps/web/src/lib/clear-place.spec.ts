@@ -5,24 +5,29 @@ import {
   clearPlace,
   type Corner,
   type Place,
+  type Size,
 } from "~/lib/clear-place";
 
 const AREA = { left: 0, top: 52, right: 1000, bottom: 800 };
 const SIZE = { width: 356, height: 60 };
 
-type Asked = { corner: Corner; from: Place };
+type Asked = { corner: Corner; from: Place; sizes: readonly Size[] };
 
 type Drawn = { left: number; top: number; width: number };
 
 function box({ left, top, width }: Drawn) {
-  return { left, top, right: left + width, bottom: top + 28 };
+  return { left, top, right: left + width, bottom: top + 28, cost: 1 };
 }
 
 function placeAmong(
   actions: ReturnType<typeof box>[],
-  { corner = "top-right", from = AT_CORNER }: Partial<Asked> = {},
+  {
+    corner = "top-right",
+    from = AT_CORNER,
+    sizes = [SIZE],
+  }: Partial<Asked> = {},
 ) {
-  return clearPlace({ size: SIZE, corner, area: AREA, actions, from });
+  return clearPlace({ sizes, corner, area: AREA, actions, from });
 }
 
 it("stays in its corner while no action is there", () => {
@@ -76,4 +81,31 @@ it("covers the fewest actions when the window holds nothing but actions", () => 
   expect(
     rows.filter((row) => row.top < top + SIZE.height && top < row.bottom),
   ).toHaveLength(3);
+});
+
+it("comes back into a window made smaller than its place", () => {
+  expect(placeAmong([], { from: { x: 900, y: 0 } })).toEqual(AT_CORNER);
+});
+
+it("takes the room a hovered stack needs when there is some, else the room of the folded one", () => {
+  const sizes = [{ width: 356, height: 196 }, SIZE];
+  const below = box({ left: 700, top: 200, width: 300 });
+
+  expect(AREA.top + placeAmong([below], { sizes }).y).toBeGreaterThanOrEqual(
+    228,
+  );
+
+  const rows = Array.from({ length: 8 }, (_, row) =>
+    box({ left: 0, top: 130 + row * 90, width: 1000 }),
+  );
+  expect(placeAmong(rows, { sizes })).toEqual(AT_CORNER);
+});
+
+it("covers a link rather than a button when it must cover something", () => {
+  const rows = Array.from({ length: 27 }, (_, row) => ({
+    ...box({ left: 0, top: 52 + row * 28, width: 1000 }),
+    cost: row < 20 ? 100 : 1,
+  }));
+
+  expect(AREA.top + placeAmong(rows).y).toBeGreaterThanOrEqual(612);
 });

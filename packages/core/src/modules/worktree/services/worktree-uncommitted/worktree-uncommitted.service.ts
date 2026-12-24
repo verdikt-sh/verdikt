@@ -16,7 +16,10 @@ import { WorktreeLineService } from "@repo/core/modules/worktree/services/worktr
 
 const ARCHIVED_REFS = "refs/verdikt/archived";
 
+const CONFLICTED_REFS = "refs/verdikt/conflicted";
+
 interface UncommittedPlace {
+  taskId: string;
   root: string;
   ref: string;
   head: string;
@@ -43,13 +46,7 @@ export class WorktreeUncommittedService {
         return false;
       }
       const { root, ref, head } = place;
-      const commit = await this.git.snapshot({
-        root,
-        parent: head,
-        message: "verdikt: uncommitted files of an archived task",
-        whole: { ignored: [] },
-        fromIndex: true,
-      });
+      const commit = await this.snapshotOf(place);
       if (commit === null) {
         return false;
       }
@@ -69,39 +66,51 @@ export class WorktreeUncommittedService {
     return this.inLine(taskId, (place) => this.applied(place));
   }
 
-  private async applied({ root, ref, head }: UncommittedPlace) {
-    const commit = await this.git.commitOf({ root, revision: ref });
-    if (commit === null) {
-      return true;
-    }
-    const to = await this.targetOf({ root, commit, head });
-    return (
-      to !== null &&
-      (await this.git.writeTree({ root, from: head, to })) &&
-      this.git.deleteRefs({ root, prefix: ref })
-    );
+  private snapshotOf({ root, head }: UncommittedPlace): Promise<string | null> {
+    return this.git.snapshot({
+      root,
+      parent: head,
+      message: "verdikt: uncommitted files of an archived task",
+      whole: { ignored: [] },
+      fromIndex: true,
+    });
   }
 
-  private async targetOf({
-    root,
-    commit,
-    head,
-  }: {
-    root: string;
-    commit: string;
-    head: string;
-  }): Promise<string | null> {
-    const base = await this.git.commitOf({ root, revision: `${commit}^` });
-    if (base === null || base === head) {
-      return base === null ? null : commit;
+  private async applied(place: UncommittedPlace): Promise<boolean> {
+    const { root, ref } = place;
+    const kept = await this.git.commitOf({ root, revision: ref });
+    if (kept === null) {
+      return true;
+    }
+    const base = await this.git.commitOf({ root, revision: `${kept}^` });
+    const onDisk = await this.snapshotOf(place);
+    if (base === null || onDisk === null) {
+      return false;
     }
     const merge = await this.git.mergeTrees({
       root,
       base,
-      ours: head,
-      theirs: commit,
+      ours: onDisk,
+      theirs: kept,
     });
-    return merge.kind === "failed" ? null : merge.tree;
+    return (
+      merge.kind !== "failed" &&
+      (merge.kind === "merged" || (await this.keptAside(place, kept))) &&
+      (await this.git.writeTree({ root, from: onDisk, to: merge.tree })) &&
+      this.git.deleteRefs({ root, prefix: ref })
+    );
+  }
+
+  private async keptAside(
+    { root, taskId }: UncommittedPlace,
+    commit: string,
+  ): Promise<boolean> {
+    const ref = `${CONFLICTED_REFS}/${taskId}/${commit}`;
+    this.logger.warn(
+      "uncommitted files put back conflict with the worktree, their commit is kept",
+      { taskId, ref },
+    );
+    return this.git.setRef({ root, ref, commit });
   }
 
   private async inLine(
@@ -121,7 +130,12 @@ export class WorktreeUncommittedService {
         const head = await this.git.head(root);
         return (
           head !== null &&
-          (await work({ root, ref: `${ARCHIVED_REFS}/${taskId}`, head }))
+          (await work({
+            taskId,
+            root,
+            ref: `${ARCHIVED_REFS}/${taskId}`,
+            head,
+          }))
         );
       } catch (error) {
         this.logger.error(

@@ -100,7 +100,6 @@ export class SessionStatusDomainService {
     return {
       ...live,
       status: live.status === "needs-input" ? "idle" : live.status,
-      starting: false,
     };
   }
 
