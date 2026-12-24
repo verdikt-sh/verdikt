@@ -1,5 +1,9 @@
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { ABSENT_FOLDER_RETRY_MS } from "@repo/core/modules/flow/services/flow-folder-watch/flow-folder-watch.service";
+import {
+  FETCH_EVERY_MS,
+  OrganisationPluginService,
+} from "@repo/core/modules/organisation-plugin/organisation-plugin.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import {
   bootFlows,
@@ -63,6 +67,16 @@ describe("the flow catalog watched on disk", () => {
     }, WAIT);
 
     bed.watcher.write(`${PROJECT_FLOWS}/ship.yaml`);
+
+    await expect(first).resolves.toEqual({ done: false, value: {} });
+  });
+
+  it("tells the watchers when the organisation plugin is updated", async () => {
+    const changes = watchCatalog();
+    const first = changes.next();
+
+    bed.clock.advance(FETCH_EVERY_MS);
+    await bed.module.get(OrganisationPluginService).refresh();
 
     await expect(first).resolves.toEqual({ done: false, value: {} });
   });

@@ -1,7 +1,5 @@
-import type {
-  VariantPlace,
-  VariantStep,
-} from "@repo/core/modules/flow/domain/flow/variant.types";
+import type { LaneToSetAside } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
+import type { VariantStep } from "@repo/core/modules/flow/domain/flow/variant.types";
 
 export class FlowLanesEndedEvent {
   public constructor(
@@ -11,7 +9,7 @@ export class FlowLanesEndedEvent {
       seq: number;
       variantStep: VariantStep;
       start: string | null;
-      lanes: { seq: number; place: VariantPlace }[];
+      lanes: LaneToSetAside[];
     },
   ) {}
 }

@@ -6,6 +6,7 @@ import type {
   SnapshotSkillStep,
   SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { forkSkill } from "@repo/core/test-utils/fork-run-testing";
 import { describe, expect, it } from "vitest";
 
 const LAUNCHED = new Date("2026-12-01T10:00:00.000Z");
@@ -79,6 +80,7 @@ const TALK: SnapshotSkillStep = {
   mcp: [],
   agent: null,
 };
+const VARIANTS = { foreach: TRY.foreach, variantStep: TRY.variantStep };
 
 const PERSON = {
   kind: "person" as const,
@@ -648,6 +650,66 @@ describe("FlowRunAggregate, a variant step", () => {
     ).toBe("ignored");
     ready(run);
     expect(ready(run).kind).toBe("ignored");
+  });
+
+  it.each(["the end of its reply", "a prompt", "a Next step"])(
+    "ignores %s once a variant ended, which is being set aside",
+    (late) => {
+      const run = launched({ ...forkSkill("try"), ...VARIANTS }, PICK, SHIP);
+      run.variantsReady({
+        seq: 0,
+        outcome: { kind: "start", commit: "c0" },
+        nextSessionId: "s-first",
+        at: LATER,
+      });
+      run.replyEnded({ seq: 1, marker: false, at: LATER });
+      run.advance({ fromSeq: 1, nextSessionId: null, at: LATER });
+      expect(run.status).toBe("running");
+
+      if (late === "a prompt") {
+        run.workStarted({ seq: 1, at: LATER });
+      } else if (late === "a Next step") {
+        run.advance({ fromSeq: 1, nextSessionId: null, at: LATER });
+      } else {
+        run.replyEnded({ seq: 1, marker: false, at: LATER });
+      }
+
+      expect(run.stepAt(1)?.status).toBe("success");
+      expect(setAside(run, 1).kind).toBe("next");
+    },
+  );
+
+  it("gives no session to a step whose variants could not start when it is rerun", () => {
+    const run = launched({ ...forkSkill("try"), ...VARIANTS }, PICK, SHIP);
+    run.variantsReady({
+      seq: 0,
+      outcome: { kind: "failed", reason: "git failed" },
+      nextSessionId: null,
+      at: LATER,
+    });
+
+    run.rerun({ seq: 0, sessionId: "session-2", at: LATER });
+
+    expect(run.stepAt(0)?.sessionId).toBeNull();
+    expect(run.variantRequest()?.kind).toBe("starting");
+  });
+
+  it("does not rerun a skipped choose step whose variants were skipped, on a paused run", () => {
+    const run = launched(TRY, PICK, SHIP);
+    run.variantsReady({
+      seq: 0,
+      outcome: { kind: "failed", reason: "git failed" },
+      nextSessionId: null,
+      at: LATER,
+    });
+    run.skip({ seq: 0, nextSessionId: null, at: LATER });
+    run.pause(LATER);
+    run.skip({ seq: 1, nextSessionId: null, at: LATER });
+    expect(run.path().stop()).toEqual({ kind: "paused" });
+
+    expect(run.rerun({ seq: 1, sessionId: null, at: LATER })).toBeNull();
+
+    expect(run.status).toBe("waiting");
   });
 
   it("ends the run at once when it is canceled while a variant is set aside", () => {

@@ -431,6 +431,20 @@ describe("FlowRunAggregate, a choose step whose judge decides alone", () => {
     expect(run.status).toBe("waiting");
     expect(run.path().stop()?.kind).toBe("failed");
   });
+
+  it("stops on the judge's choice again on Retry, as it names no variant still", () => {
+    const run = judged("C", DECIDES, SHIP);
+    const seq = run.currentStep()?.seq ?? 0;
+
+    run.rerun({ seq, sessionId: null, at: ANSWERED });
+
+    expect(run.status).toBe("waiting");
+    expect(run.currentStep()).toMatchObject({
+      stepId: "pick",
+      status: "failed",
+    });
+    expect(run.path().stop()?.kind).toBe("failed");
+  });
 });
 
 describe("FlowRunAggregate, an answer's provenance on a confirm: true step", () => {

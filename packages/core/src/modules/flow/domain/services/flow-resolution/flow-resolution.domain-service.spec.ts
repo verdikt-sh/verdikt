@@ -938,6 +938,15 @@ describe("FlowResolutionDomainService", () => {
     );
   });
 
+  it("proposes no dash for the spaces around a flow's name", () => {
+    const [flow] = project(
+      [{ ...file("ship ", definition("research")), file: "ship .yaml" }],
+      ["research"],
+    );
+
+    expect(flow?.problem?.reason).toContain("for instance `ship.yaml`");
+  });
+
   it("lists the organisation flows under the plugin's namespace, launchable with the organisation skills", () => {
     const flows = resolution.offered([
       organisation(
@@ -1253,6 +1262,25 @@ describe("FlowResolutionDomainService", () => {
         ["compare", review],
         ["ship", review],
       ]);
+    });
+
+    it("lists merged flows and local drafts together by name", () => {
+      const { flows } = atBase({
+        base: {
+          files: [
+            file("alpha", definition("review")),
+            file("ship", definition("review")),
+          ],
+          skills: ["review"],
+        },
+        workingTree: {
+          files: [file("check", definition("review"))],
+          skills: [],
+        },
+      });
+      const names = flows.map(({ name }) => name);
+
+      expect(names).toEqual(["alpha", "check", "ship"]);
     });
 
     it("keeps a merged flow the working tree deleted, with no local copy to launch", () => {

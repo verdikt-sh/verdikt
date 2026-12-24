@@ -237,7 +237,10 @@ export class FlowScriptStepService {
   }
 
   public sessionFor(run: FlowRunAggregate, seq: number): string | null {
-    return runsInSession(run.path().snapshotStep(seq)) ? randomUUID() : null;
+    return runsInSession(run.path().snapshotStep(seq)) ||
+      run.resolvesAt(seq) !== null
+      ? randomUUID()
+      : null;
   }
 
   public async opened(

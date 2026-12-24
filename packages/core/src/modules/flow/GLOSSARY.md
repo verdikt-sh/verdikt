@@ -143,7 +143,7 @@ A step run whose session or script ended without a required step output, so its 
 _Avoid_: blocked step, stuck step, failed step
 
 **Rerun the step**:
-A new attempt of the step run its flow run waits on (held, stopped by a failure or a route stop, or interrupted), at the same round: a new session for a skill step, its script, with the same `VERDIKT_STEP_RUN_ID`, for a script step (ADR-0207, ADR-0247). The banner of a failed or interrupted step calls it Retry.
+A new attempt of the step run its flow run waits on (held, stopped by a failure or a route stop, or interrupted), at the same round: a new session for a skill step, its script, with the same `VERDIKT_STEP_RUN_ID`, for a script step (ADR-0207, ADR-0247), its question asked once more, the run **Suspended**, for an ask step (ADR-0215). The banner of a failed or interrupted step calls it Retry.
 _Avoid_: restart, replay
 
 **Attempt**:

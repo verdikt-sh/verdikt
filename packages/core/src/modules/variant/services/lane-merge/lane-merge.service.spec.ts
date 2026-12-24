@@ -18,6 +18,7 @@ import {
 import { GitService } from "@repo/core/modules/git/git.service";
 import { NodeVariantDiskAdapter } from "@repo/core/modules/variant/adapters/variant-disk/node-variant-disk.adapter";
 import { VARIANT_DISK_PORT } from "@repo/core/modules/variant/adapters/variant-disk/variant-disk.port";
+import { VariantArtifactsService } from "@repo/core/modules/variant/services/variant-artifacts/variant-artifacts.service";
 import { CoreVariantModule } from "@repo/core/modules/variant/variant.module";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
@@ -75,7 +76,10 @@ function mergeRefsOf(variants: VariantBed): string[] {
     .filter((ref) => ref.includes(".merge-5"));
 }
 
-function mergeRequest(start: string): FlowMergeRequestedEvent {
+function mergeRequest(
+  start: string,
+  attempt: string | null = null,
+): FlowMergeRequestedEvent {
   return new FlowMergeRequestedEvent({
     runId: RUN_ID,
     taskId: TASK_ID,
@@ -84,6 +88,7 @@ function mergeRequest(start: string): FlowMergeRequestedEvent {
     start,
     lanes: PLACES.map((place) => ({ place, merges: true })),
     laneSeqs: LANE_SEQS,
+    attempt,
   });
 }
 
@@ -139,6 +144,7 @@ describe("LaneMergeService", () => {
         lanes: lanes.map((lane, index) => ({
           seq: lane.seq,
           place: PLACES[index] ?? CAREFUL,
+          failed: false,
         })),
       }),
     );
@@ -164,6 +170,7 @@ describe("LaneMergeService", () => {
         start,
         lanes,
         laneSeqs: LANE_SEQS,
+        attempt: null,
       }),
     );
     await vi.waitFor(() => {
@@ -215,7 +222,11 @@ describe("LaneMergeService", () => {
 
   async function checked(
     report: MergeReport,
-    { leaves = false, calls = 2 }: { leaves?: boolean; calls?: number } = {},
+    {
+      leaves = false,
+      calls = 2,
+      attempt = null,
+    }: { leaves?: boolean; calls?: number; attempt?: string | null } = {},
   ) {
     const lane = report.checked.find((one) => one.outcome === "conflict");
     variants.bed.events.publish(
@@ -230,6 +241,7 @@ describe("LaneMergeService", () => {
         report,
         lane: lane?.lane ?? "",
         leaves,
+        attempt,
       }),
     );
     await vi.waitFor(() => {
@@ -419,6 +431,102 @@ describe("LaneMergeService", () => {
     const again = variants.merged.mock.calls[1]?.[0].outcome;
     expect(lanesOf(again)).toEqual(lanesOf(first));
     expect(taskFiles().get("app.ts")).toBe(written);
+  });
+
+  function documentFailsOnce(): void {
+    vi.spyOn(variants.disk, "copyFile").mockResolvedValueOnce(false);
+  }
+
+  it("keeps what the user wrote since a merge that failed on its documents, when it is retried", async () => {
+    const start = await lanesEnded([
+      { files: { "api.ts": "api\n" }, documents: { "plan.md": "plan\n" } },
+      { files: { "web.ts": "web\n" } },
+    ]);
+    documentFailsOnce();
+    expect((await merged(start))?.outcome.failure).toBe("documents");
+    taskFiles().set("mine.ts", "mine\n");
+    taskFiles().set("web.ts", "web, by hand\n");
+
+    variants.bed.events.publish(mergeRequest(start, "1-0"));
+    await vi.waitFor(() => {
+      expect(variants.merged).toHaveBeenCalledTimes(2);
+    });
+
+    expect(taskFiles().get("mine.ts")).toBe("mine\n");
+    expect(taskFiles().get("api.ts")).toBe("api\n");
+    expect(taskFiles().get("web.ts")).toContain("web, by hand\n");
+  });
+
+  it("keeps what the user wrote since a check that failed, when it is retried", async () => {
+    const report = (await conflicted()) ?? GIT_FAILED;
+    taskFiles().set("app.ts", "careful\nbrief\n");
+    vi.spyOn(
+      variants.bed.module.get(GitService),
+      "setRef",
+    ).mockImplementationOnce(async (input) => {
+      await variants.bed.git.setRef({ ...input, git: "git" });
+      return false;
+    });
+    expect((await checked(report))?.failure).toBe("git");
+    taskFiles().set("app.ts", "both, by hand\n");
+
+    const again = await checked(report, { calls: 3, attempt: "1-0" });
+
+    expect(again?.failure).toBeNull();
+    expect(taskFiles().get("app.ts")).toBe("both, by hand\n");
+    const kept = await variants.bed.module.get(GitService).treeFile({
+      root: variants.worktree,
+      commit: again?.commit ?? "",
+      path: "app.ts",
+      maxBytes: 1024,
+    });
+    expect(new TextDecoder().decode(kept?.bytes ?? new Uint8Array())).toBe(
+      "both, by hand\n",
+    );
+    await vi.waitFor(() => {
+      expect(mergeRefsOf(variants)).toEqual([]);
+    });
+  });
+
+  it("puts the files back once when a lane left out is retried, keeping what the user wrote since", async () => {
+    const report = (await conflicted()) ?? GIT_FAILED;
+    vi.spyOn(
+      variants.bed.module.get(VariantArtifactsService),
+      "changedDocumentsOf",
+    ).mockRejectedValueOnce(new Error("no folder"));
+    expect((await checked(report, { leaves: true }))?.failure).toBe("git");
+    expect(taskFiles().get("app.ts")).toBe("careful\n");
+    taskFiles().set("app.ts", "careful, by hand\n");
+
+    const again = await checked(report, {
+      leaves: true,
+      calls: 3,
+      attempt: "1-0",
+    });
+
+    expect(lanesOf(again)).toEqual([
+      "careful:merged",
+      "terse:merged",
+      "brief:left-out",
+    ]);
+    expect(taskFiles().get("app.ts")).toBe("careful, by hand\n");
+    await vi.waitFor(() => {
+      expect(mergeRefsOf(variants)).toEqual([]);
+    });
+  });
+
+  it("puts the files back on Retry when the first Leave out could not", async () => {
+    const report = (await conflicted()) ?? GIT_FAILED;
+    vi.spyOn(
+      variants.bed.module.get(GitService),
+      "writeTree",
+    ).mockResolvedValueOnce(false);
+    expect((await checked(report, { leaves: true }))?.failure).toBe("git");
+    expect(taskFiles().get("app.ts")).toContain("<<<<<<<");
+
+    await checked(report, { leaves: true, calls: 3, attempt: "1-0" });
+
+    expect(taskFiles().get("app.ts")).toBe("careful\n");
   });
 
   it("merges a request published twice at once a single time", async () => {
@@ -647,8 +755,8 @@ describe("LaneMergeService, on this device's git and disk", () => {
         variantStep: step,
         start,
         lanes: [
-          { seq: 2, place: CAREFUL },
-          { seq: 3, place: TERSE },
+          { seq: 2, place: CAREFUL, failed: false },
+          { seq: 3, place: TERSE, failed: false },
         ],
       }),
     );
@@ -663,6 +771,7 @@ describe("LaneMergeService, on this device's git and disk", () => {
       start,
       lanes: places.map((place) => ({ place, merges: true })),
       laneSeqs: [2, 3],
+      attempt: null,
     };
     return { merged, worktrees, request };
   }

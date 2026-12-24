@@ -127,19 +127,21 @@ export class FlowRunRecoveryService {
   }
 
   private async repaired(run: FlowRunAggregate): Promise<void> {
+    const lanes = run.runningLanes();
     const current = run.currentStep();
-    if (
-      current?.endedAt === null &&
-      current.seq > 0 &&
-      !this.wasPlayed(current) &&
-      !run.isLaneAt(current.seq) &&
-      runsInSession(run.path().snapshotStep(current.seq)) &&
-      (current.sessionId === null ||
-        (await this.sessions.titleOf(current.sessionId)) === null)
-    ) {
-      if (run.takeBack(current.seq, this.clock.now())) {
+    const at = this.clock.now();
+    if (lanes.length > 0) {
+      const lost = await this.withNoSession(run, lanes);
+      if (run.laneSessionsNotCreated(lost, at)) {
         await this.runs.save(run);
       }
+    } else if (
+      current !== null &&
+      (current.seq > 0 || run.parent() !== null) &&
+      (await this.withNoSession(run, [current])).length > 0 &&
+      run.sessionNotCreated(current.seq, at)
+    ) {
+      await this.runs.save(run);
     }
   }
 
@@ -169,6 +171,26 @@ export class FlowRunRecoveryService {
       this.notice.runChanged(run);
     }
     return [];
+  }
+
+  private async withNoSession(
+    run: FlowRunAggregate,
+    steps: readonly StepRunEntity[],
+  ): Promise<number[]> {
+    const lost: number[] = [];
+    for (const { seq, sessionId } of steps) {
+      const playsInSession =
+        runsInSession(run.path().snapshotStep(seq)) ||
+        run.resolvesAt(seq) !== null;
+      if (
+        playsInSession &&
+        (sessionId === null ||
+          (await this.sessions.titleOf(sessionId)) === null)
+      ) {
+        lost.push(seq);
+      }
+    }
+    return lost;
   }
 
   private isGone(run: FlowRunAggregate, seq: number): boolean {

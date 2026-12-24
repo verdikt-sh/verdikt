@@ -111,7 +111,7 @@ describe("LaneWorkspaceService", () => {
     }
   });
 
-  it("marks a lane failed when the task's documents cannot be cloned into it, and starts the others", async () => {
+  it("marks a lane failed when the task's documents cannot be cloned into it, removes its worktree, and starts the others", async () => {
     vi.spyOn(variants.disk, "clone").mockResolvedValueOnce(false);
     const folder = variants.documents.slice(variants.worktree.length + 1);
 
@@ -131,7 +131,9 @@ describe("LaneWorkspaceService", () => {
         ],
       },
     });
-    expect(variants.disk.read(`${(await lanePaths())[1]}/state.json`)).toBe(
+    const lanes = await worktrees.lanesOfTask(TASK_ID);
+    expect(lanes.map(({ seq }) => seq)).toEqual([3]);
+    expect(variants.disk.read(`${lanes[0]?.path ?? ""}/state.json`)).toBe(
       "{}\n",
     );
   });
@@ -156,8 +158,8 @@ describe("LaneWorkspaceService", () => {
         variantStep: OWN,
         start,
         lanes: [
-          { seq: 2, place: CAREFUL },
-          { seq: 3, place: TERSE },
+          { seq: 2, place: CAREFUL, failed: false },
+          { seq: 3, place: TERSE, failed: false },
         ],
       }),
     );
@@ -203,6 +205,38 @@ describe("LaneWorkspaceService", () => {
     });
   });
 
+  it("sets aside what a failed lane left in its worktree, and passes over a failed lane that has none", async () => {
+    const start = await started();
+    const [careful, terse] = await worktrees.lanesOfTask(TASK_ID);
+    variants.bed.git.filesOf(careful?.path ?? "").set("app.ts", "careful\n");
+    await worktrees.removeLanes([terse?.laneId ?? ""]);
+
+    variants.bed.events.publish(
+      new FlowLanesEndedEvent({
+        runId: RUN_ID,
+        taskId: TASK_ID,
+        seq: 1,
+        variantStep: OWN,
+        start,
+        lanes: [
+          { seq: 2, place: CAREFUL, failed: true },
+          { seq: 3, place: TERSE, failed: true },
+        ],
+      }),
+    );
+
+    await vi.waitFor(() => {
+      expect(variants.setAside).toHaveBeenCalledWith({
+        runId: RUN_ID,
+        seq: 1,
+        outcome: { kind: "set-aside" },
+      });
+    });
+    const refs = variants.bed.git.refsOf(variants.worktree);
+    expect(refs).toContain(`${REFS}/careful`);
+    expect(refs).not.toContain(`${REFS}/terse`);
+  });
+
   it("tells the flow the lanes stayed out when a lane's worktree is gone before it is set aside", async () => {
     const start = await started();
     const [careful] = await worktrees.lanesOfTask(TASK_ID);
@@ -215,8 +249,8 @@ describe("LaneWorkspaceService", () => {
         variantStep: OWN,
         start,
         lanes: [
-          { seq: 2, place: CAREFUL },
-          { seq: 3, place: TERSE },
+          { seq: 2, place: CAREFUL, failed: false },
+          { seq: 3, place: TERSE, failed: false },
         ],
       }),
     );
@@ -601,8 +635,8 @@ describe("LaneWorkspaceService, on this device's git and disk", () => {
         variantStep: step,
         start,
         lanes: [
-          { seq: 2, place: CAREFUL },
-          { seq: 3, place: TERSE },
+          { seq: 2, place: CAREFUL, failed: false },
+          { seq: 3, place: TERSE, failed: false },
         ],
       }),
     );

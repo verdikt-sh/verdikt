@@ -21,6 +21,7 @@ import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
 import { FlowStepAnswerService } from "@repo/core/modules/flow/services/flow-step-answer/flow-step-answer.service";
+import { FlowStepFailureService } from "@repo/core/modules/flow/services/flow-step-failure/flow-step-failure.service";
 import { FlowStepOutputService } from "@repo/core/modules/flow/services/flow-step-output/flow-step-output.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
@@ -584,6 +585,35 @@ steps:
         expect.objectContaining({ id: childId, status: "canceled" }),
       ]);
     });
+  });
+
+  it("stops the child run its flow: step still has when that step fails, so Retry starts the only one", async () => {
+    const parentId = await launched();
+    const childId = await onChild(parentId);
+
+    await bed.module.get(FlowStepFailureService).failed({
+      runId: parentId,
+      seq: 1,
+      reason: "The budget of this step could not be watched.",
+      err: null,
+    });
+
+    await vi.waitFor(async () => {
+      await expect(runsOf()).resolves.toEqual([
+        expect.objectContaining({ id: parentId, status: "waiting" }),
+        expect.objectContaining({ id: childId, status: "canceled" }),
+      ]);
+    });
+    bed.clock.advance(1000);
+    await flows.rerunStep({ runId: parentId, seq: 1 });
+    const again = await scriptStarted("scripts/tag.sh", 2);
+    expect(again.runId).not.toBe(childId);
+    const runs = await runsOf();
+    expect(runs.map(({ status }) => status).toSorted()).toEqual([
+      "canceled",
+      "running",
+      "running",
+    ]);
   });
 
   it("stops the parent of a child run that stops, without a word to the user", async () => {

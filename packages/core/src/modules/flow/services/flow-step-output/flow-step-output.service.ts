@@ -6,6 +6,8 @@ import {
   FLOW_RUN_REPOSITORY,
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
+import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import type { StepOutput } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.types";
 import { FlowValueRefusedException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type { StepTarget } from "@repo/core/modules/flow/domain/flow/flow.types";
@@ -28,6 +30,21 @@ export interface StepRunInput {
 export interface EnterOutputInput extends StepRunInput {
   key: string;
   value: string;
+}
+
+function openedAgain(
+  run: FlowRunAggregate,
+  step: StepRunEntity,
+): readonly StepRunEntity[] {
+  const lanes = run.runningLanes();
+  if (lanes.length > 0) {
+    return lanes;
+  }
+  const opensNothing =
+    step.endedAt !== null ||
+    step.items !== null ||
+    run.variantRequest()?.kind === "checking";
+  return opensNothing ? [] : [step];
 }
 
 @Injectable()
@@ -89,10 +106,8 @@ export class FlowStepOutputService implements OnModuleInit {
       if (from !== null) {
         this.notice.changed(from);
       }
-      const lanes = run.runningLanes();
-      const opened = lanes.length > 0 ? lanes : [step];
       const isStartingVariants = run.variantRequest()?.kind === "starting";
-      for (const next of isStartingVariants ? [] : opened) {
+      for (const next of openedAgain(run, step)) {
         await this.scriptSteps.opened(run, { from, next, at });
         const sessionId = earlier.get(next.seq) ?? null;
         if (sessionId !== null && next.sessionId === null) {

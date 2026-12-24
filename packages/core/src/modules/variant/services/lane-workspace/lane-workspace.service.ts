@@ -124,6 +124,13 @@ export class LaneWorkspaceService
         failed.push({ index, reason });
       }
     }
+    if (failed.length > 0) {
+      await this.worktrees.removeLanesOfSteps({
+        taskId,
+        runId,
+        seqs: failed.map(({ index }) => laneSeqOf(seq, index)),
+      });
+    }
     return { kind: "lanes", commit, failed };
   }
 
@@ -220,8 +227,11 @@ export class LaneWorkspaceService
     if (start === null) {
       return { kind: "failed", reason: NO_START };
     }
-    for (const { seq, place } of props.lanes) {
+    for (const { seq, place, failed } of props.lanes) {
       const lane = await this.worktrees.laneAt({ taskId, runId, seq });
+      if (lane === null && failed) {
+        continue;
+      }
       if (lane === null) {
         return { kind: "failed", reason: LANE_GONE };
       }

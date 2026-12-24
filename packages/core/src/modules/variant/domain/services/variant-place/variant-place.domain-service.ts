@@ -24,6 +24,12 @@ export interface VariantDirPlace {
   slug: string;
 }
 
+export interface MergeAttempt {
+  seq: number;
+  lane: string | null;
+  attempt: string | null;
+}
+
 @Injectable()
 export class VariantPlaceDomainService {
   public stepOf(
@@ -64,9 +70,13 @@ export class VariantPlaceDomainService {
 
   public mergeRef(
     step: VariantStepPlace,
-    { seq, lane }: { seq: number; lane: string | null },
+    { seq, lane, attempt }: MergeAttempt,
   ): string {
-    const merge = `${VARIANT_START_FOLDER}.merge-${seq}`;
+    const merge = this.mergeSlug(seq);
+    if (attempt !== null) {
+      const from = lane ?? VARIANT_START_FOLDER;
+      return this.refOf(step, `${merge}.again/${attempt}/${from}`);
+    }
     return this.refOf(step, lane === null ? merge : `${merge}.${lane}`);
   }
 
@@ -86,6 +96,30 @@ export class VariantPlaceDomainService {
     { slug, commit }: { slug: string; commit: string },
   ): string {
     return `${this.refOf(step, `${VARIANT_START_FOLDER}.left.${slug}`)}/${commit}`;
+  }
+
+  public leftOutRef(
+    step: VariantStepPlace,
+    { seq, lane }: { seq: number; lane: string },
+  ): string {
+    return this.refOf(step, `${this.mergeSlug(seq)}.left-out/${lane}`);
+  }
+
+  public mergeRefs(
+    step: VariantStepPlace,
+    { seq, lanes }: { seq: number; lanes: readonly string[] },
+  ): string[] {
+    const merge = this.mergeSlug(seq);
+    return [
+      merge,
+      ...lanes.map((lane) => `${merge}.${lane}`),
+      `${merge}.again/`,
+      `${merge}.left-out/`,
+    ].map((slug) => this.refOf(step, slug));
+  }
+
+  private mergeSlug(seq: number): string {
+    return `${VARIANT_START_FOLDER}.merge-${String(seq)}`;
   }
 
   public startFolder(step: VariantStepPlace): string {

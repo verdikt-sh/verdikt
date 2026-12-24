@@ -2710,6 +2710,160 @@ describe("FlowService", () => {
     await expect(flows.stepOf(ADDED_ID, 0)).resolves.toBeNull();
   });
 
+  it("reads a flow token after leading spaces, and looks for no flow in a prompt that does not start with /", async () => {
+    const files = vi.spyOn(bed.flowDisk, "files");
+    const flows = bed.module.get(FlowService);
+    const asked = {
+      repoId: bed.repoId,
+      choices: {
+        model: "opus",
+        effort: "high" as const,
+        permissionMode: "own" as const,
+        fastMode: false,
+      },
+      inputs: null,
+      from: "base" as const,
+      taskId: null,
+    };
+
+    await expect(
+      flows.expand({ ...asked, prompt: "Fix the login" }),
+    ).resolves.toBeNull();
+    expect(files).not.toHaveBeenCalled();
+    await expect(
+      flows.expand({ ...asked, prompt: "  /ship it" }),
+    ).resolves.toMatchObject({ title: "it" });
+  });
+
+  it("refuses a second session under the id of a flow session, whose run stays as it is", async () => {
+    await launch("/ship add a button");
+    await next(0);
+    const before = await runOf();
+
+    await expect(
+      addFlowSession(bed, {
+        id: SESSION_ID,
+        taskId: TASK_ID,
+        prompt: "/pair the logout",
+        model: "opus",
+        effort: "high",
+        permissionMode: "own",
+        fastMode: false,
+      }),
+    ).rejects.toThrow("a flow run already has this session");
+    await expect(runOf()).resolves.toEqual(before);
+  });
+
+  it("leaves no run of a session that could not be created, so the same id can be used again", async () => {
+    vi.spyOn(sessions, "create").mockRejectedValueOnce(
+      new Error("the session could not be created"),
+    );
+
+    await expect(createTask("/ship add a button")).rejects.toThrow(
+      "the session could not be created",
+    );
+    await expect(runOf()).resolves.toBeNull();
+
+    await createTask("/ship add a button");
+    await expect(runOf()).resolves.toMatchObject({ stepIndex: 0 });
+  });
+
+  it("refuses Next step on a session that runs no flow, and hears no marker of it", async () => {
+    await createTask("Fix the login");
+
+    await expect(next(0)).rejects.toThrow("this session runs no flow");
+    await expect(
+      bed.module.get(FlowService).replyEnded(doneAt(0)),
+    ).resolves.toBe(false);
+  });
+
+  it("says whether the marker started the next step", async () => {
+    await launch("/ship add a button");
+    const flows = bed.module.get(FlowService);
+
+    await expect(
+      flows.replyEnded({ ...doneAt(0), lastAssistantMessage: "A question." }),
+    ).resolves.toBe(false);
+    await expect(flows.replyEnded(doneAt(0))).resolves.toBe(true);
+  });
+
+  it("logs a run left behind by a session that could not be created", async () => {
+    vi.spyOn(bed.module.get(FLOW_RUN_REPOSITORY), "delete").mockRejectedValue(
+      new Error("the run could not be removed"),
+    );
+    vi.spyOn(sessions, "create").mockRejectedValueOnce(
+      new Error("the session could not be created"),
+    );
+
+    await expect(createTask("/ship add a button")).rejects.toThrow(
+      "the session could not be created",
+    );
+    expect(bed.logger.messages("error")).toEqual([
+      "the run of a session not created stays recorded",
+    ]);
+  });
+
+  it("starts all the same, and says so, when the runs cannot be read at start-up", async () => {
+    vi.spyOn(
+      bed.module.get(FLOW_RUN_REPOSITORY),
+      "unfinished",
+    ).mockRejectedValueOnce(new Error("the runs could not be read"));
+
+    await bed.module.get(FlowService).onApplicationBootstrap();
+
+    expect(bed.logger.messages("error")).toEqual([
+      "the unfinished runs stay as the app left them",
+    ]);
+  });
+
+  it("tells a watcher each change once, as it comes, until it leaves", async () => {
+    await launch("/ship add a button");
+    const stop = new AbortController();
+    const changes = bed.module
+      .get(FlowService)
+      .watchRuns({ signal: stop.signal });
+    await expect(changes.next()).resolves.toMatchObject({
+      value: { sessionId: SESSION_ID },
+    });
+
+    const live = changes.next();
+    await next(0);
+    const second = await nextSessionOf();
+    await expect(live).resolves.toMatchObject({
+      value: { sessionId: SESSION_ID },
+    });
+    await expect(changes.next()).resolves.toMatchObject({
+      value: { sessionId: second },
+    });
+
+    const later = changes.next();
+    await next(1, second);
+    await expect(later).resolves.toMatchObject({
+      value: { sessionId: second },
+    });
+    await expect(changes.next()).resolves.toMatchObject({
+      value: { sessionId: await nextSessionOf(second) },
+    });
+
+    const other = changes.next();
+    await addFlowSession(bed, {
+      id: ADDED_ID,
+      taskId: TASK_ID,
+      prompt: "/pair the logout",
+      model: "opus",
+      effort: "high",
+      permissionMode: "own",
+      fastMode: false,
+    });
+    await expect(other).resolves.toMatchObject({
+      value: { sessionId: ADDED_ID },
+    });
+
+    const last = changes.next();
+    stop.abort();
+    await expect(last).resolves.toEqual({ value: undefined, done: true });
+  });
+
   it("creates a plain task when the prompt names no flow", async () => {
     await createTask("/research the login");
 

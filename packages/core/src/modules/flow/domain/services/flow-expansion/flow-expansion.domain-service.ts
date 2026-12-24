@@ -3,7 +3,6 @@ import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { titleOf } from "@repo/core/libs/text/title";
 import {
   FLOW_TOKEN,
-  LAUNCH_TEXT_PLACEHOLDER,
   STEP_DONE_INSTRUCTION,
 } from "@repo/core/modules/flow/domain/flow/flow.catalog";
 import type {
@@ -35,13 +34,11 @@ import {
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { workflowNameOf } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
+import { StepTextVO } from "@repo/core/modules/flow/domain/step-text/step-text.vo";
 import type {
   SessionPermissionMode,
   StepConversation,
 } from "@repo/core/modules/session/domain/session/session.types";
-
-const ARGUMENTS_PLACEHOLDER = /[ \t]*\$ARGUMENTS[ \t]*/gu;
-const BETWEEN_WORDS = /^[ \t].*[ \t]$/u;
 
 export interface FlowChoiceInput {
   prompt: string;
@@ -229,9 +226,11 @@ export class FlowExpansionDomainService {
     const args =
       at.args === null && step.args === null
         ? null
-        : this.references.inlined(
-            this.textOf(at.args ?? step.args, snapshot.argument),
-            {
+        : new StepTextVO({
+            args: at.args ?? step.args,
+            argument: snapshot.argument,
+          }).resolved((written) =>
+            this.references.inlined(written, {
               values: {
                 inputs: snapshot.inputs,
                 outputs: at.outputs,
@@ -242,7 +241,7 @@ export class FlowExpansionDomainService {
               },
               secret: (one) =>
                 this.references.isSecretOutput(one, snapshot.steps),
-            },
+            }),
           );
     return {
       seq,
@@ -367,10 +366,12 @@ export class FlowExpansionDomainService {
     { index, round, outputs, masked, item, args, variants }: StepAt,
   ): StepCommand {
     const step = this.skillStep(snapshot, { index, item });
-    const written = this.textOf(
-      args ?? step.args,
-      masked ? this.references.shownArgument(snapshot) : snapshot.argument,
-    );
+    const stepText = new StepTextVO({
+      args: args ?? step.args,
+      argument: masked
+        ? this.references.shownArgument(snapshot)
+        : snapshot.argument,
+    });
     const values = {
       inputs: snapshot.inputs,
       outputs,
@@ -379,15 +380,30 @@ export class FlowExpansionDomainService {
       item: item === null ? null : { step: step.id, value: item },
       variants,
     };
-    const { text, data } = this.references.substituted(written, values);
-    const shown = this.references.substituted(
-      this.references.withoutData(written),
-      values,
+    const data: OutputData[] = [];
+    const text = stepText.resolved((written) => {
+      const read = this.references.substituted(written, values);
+      data.push(
+        ...read.data.filter(
+          (one) =>
+            !data.some(
+              (known) => known.step === one.step && known.key === one.key,
+            ),
+        ),
+      );
+      return read.text;
+    });
+    const shown = stepText.resolved(
+      (written) =>
+        this.references.substituted(
+          this.references.withoutData(written),
+          values,
+        ).text,
     );
     const secretOf = this.references.secretOf(step.id, snapshot);
     return {
       line: text === "" ? `/${step.skill}` : `/${step.skill} ${text}`,
-      title: data.length === 0 ? null : titleOf(`/${step.skill} ${shown.text}`),
+      title: data.length === 0 ? null : titleOf(`/${step.skill} ${shown}`),
       inputs: [],
       data,
       secret: (one) => masked && secretOf(one),
@@ -464,20 +480,6 @@ export class FlowExpansionDomainService {
 
   private outputsLine(outputs: string): string {
     return `${OUTPUTS_INTRO} It returns ${outputs}. The step does not end while a required one is missing.`;
-  }
-
-  private textOf(args: string | null, argument: string): string {
-    if (args === null) {
-      return argument;
-    }
-    return args
-      .replace(ARGUMENTS_PLACEHOLDER, (placeholder: string) => {
-        if (argument !== "") {
-          return placeholder.replace(LAUNCH_TEXT_PLACEHOLDER, () => argument);
-        }
-        return BETWEEN_WORDS.test(placeholder) ? " " : "";
-      })
-      .trim();
   }
 
   private permissionOf(

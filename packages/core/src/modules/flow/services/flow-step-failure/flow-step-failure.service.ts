@@ -129,7 +129,7 @@ export class FlowStepFailureService implements IEventHandler<SessionEndedEvent> 
     await this.failed(failure);
     const { runId, seq } = failure;
     try {
-      await this.turnedOff(runId, seq);
+      await this.turnedOff(failure);
     } catch (error) {
       this.logger.error("the session of a failed flow step stays on", {
         runId,
@@ -214,9 +214,12 @@ export class FlowStepFailureService implements IEventHandler<SessionEndedEvent> 
     });
   }
 
-  private async turnedOff(runId: string, seq: number): Promise<void> {
+  private async turnedOff({ runId, seq, reason }: StepFailure): Promise<void> {
     const step = (await this.runs.getById(runId))?.stepAt(seq) ?? null;
-    const sessionId = step?.isIn("failed") === true ? step.sessionId : null;
+    const isStopped =
+      step?.isIn("failed") === true ||
+      (step?.isHeld() === true && step.failure === reason);
+    const sessionId = isStopped ? step.sessionId : null;
     if (sessionId !== null && this.sessions.isLive(sessionId)) {
       await this.sessions.turn(sessionId, "off");
     }

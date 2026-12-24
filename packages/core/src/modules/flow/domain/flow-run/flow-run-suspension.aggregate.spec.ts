@@ -172,6 +172,34 @@ describe("FlowRunAggregate, an ask step", () => {
     expect(run.status).toBe("suspended");
   });
 
+  it("asks again when the step is rerun, instead of running with nothing to run", () => {
+    const run = suspendedOn(skill("plan"), ASK, skill("ship"));
+    run.pause(HANDED);
+    const answer = {
+      answerer: PERSON,
+      seq: 1,
+      answer: "go",
+      fields: { scope: "api" },
+      nextSessionId: null,
+      at: ANSWERED,
+    };
+    run.answered(answer);
+    run.saved();
+
+    expect(run.rerun({ seq: 1, sessionId: null, at: ANSWERED })).toMatchObject({
+      seq: 1,
+      status: "suspended",
+      endedAt: null,
+    });
+
+    expect(run.status).toBe("suspended");
+    expect(run.stepAt(1)).toMatchObject({
+      attempt: 1,
+      earlier: [{ attempt: 0, status: "success" }],
+    });
+    expect(run.answered(answer)).toEqual({ kind: "held" });
+  });
+
   it("records the answer and its filled fields as the step's outputs, and goes where its next: sends the answer", () => {
     const run = suspendedOn(skill("plan"), ASK, skill("ship"));
     run.saved();

@@ -333,6 +333,16 @@ describe("FlowRunAggregate over the items of a foreach step", () => {
     ).toBe(false);
   });
 
+  it("gives its session to the skill step after a script step with an empty list", () => {
+    const run = planned([BUMP, REPORT], "[]");
+
+    expect(run.currentStep()).toMatchObject({
+      stepId: "report",
+      status: "running",
+      sessionId: "session-1",
+    });
+  });
+
   it("ends a step with an empty list at once, with each output an empty list, and goes on", () => {
     const run = planned([UPGRADE, REPORT], "[]");
 
@@ -390,5 +400,95 @@ describe("FlowRunAggregate over the items of a foreach step", () => {
     expect(run.runs().sessionBefore(3)).toBe("session-0");
     expect(run.runs().stepBefore(2)?.seq).toBe(0);
     expect(run.runs().stepBefore(3)?.seq).toBe(2);
+  });
+
+  it("runs the foreach step again with its next item, once the one before waited", () => {
+    const run = planned([UPGRADE, REPORT], '["react 19","vite 7"]');
+    run.recordOutput({
+      seq: 2,
+      output: { key: "version", value: "19" },
+      at: HANDED,
+    });
+    run.replyEnded({ seq: 2, marker: false, at: HANDED });
+    expect(run.stepAt(1)?.status).toBe("waiting");
+
+    run.advance({ fromSeq: 2, nextSessionId: "session-2", at: ENDED });
+
+    expect(run.stepAt(3)?.status).toBe("running");
+    expect(run.stepAt(1)?.status).toBe("running");
+  });
+
+  it("runs the foreach step again when a prompt reopens its last item while the run is paused, and Next step ends both", () => {
+    const run = planned([UPGRADE, REPORT], '["react 19"]');
+    run.pause(HANDED);
+    run.recordOutput({
+      seq: 2,
+      output: { key: "version", value: "19" },
+      at: HANDED,
+    });
+    run.advance({ fromSeq: 2, nextSessionId: "session-2", at: HANDED });
+    expect(run.stepAt(1)?.status).toBe("success");
+
+    expect(run.workStarted({ seq: 2, at: ENDED })).toBe(true);
+
+    expect(run.stepAt(1)?.status).toBe("running");
+    expect(run.stepAt(1)?.endedAt).toBeNull();
+
+    run.replyEnded({ seq: 2, marker: false, at: ENDED });
+    run.advance({ fromSeq: 2, nextSessionId: "session-3", at: ENDED });
+
+    expect(rowsOf(run).map(({ seq, status }) => ({ seq, status }))).toEqual([
+      { seq: 0, status: "success" },
+      { seq: 1, status: "success" },
+      { seq: 2, status: "success" },
+    ]);
+    expect(run.path().stop()).toEqual({ kind: "paused" });
+  });
+
+  it("keeps an item played again whose session was not created, interrupted with no session", () => {
+    const run = planned([UPGRADE, REPORT], '["react 19","vite 7"]');
+    run.recordOutput({
+      seq: 2,
+      output: { key: "version", value: "19" },
+      at: HANDED,
+    });
+    run.advance({ fromSeq: 2, nextSessionId: "session-2", at: HANDED });
+    run.interrupt(HANDED);
+    run.rerun({ seq: 3, sessionId: "session-3", at: ENDED });
+
+    expect(run.sessionNotCreated(3, ENDED)).toBe(true);
+
+    expect(run.status).toBe("interrupted");
+    expect(rowsOf(run).at(-1)).toMatchObject({
+      seq: 3,
+      status: "interrupted",
+      sessionId: null,
+    });
+    expect(run.stepAt(2)?.status).toBe("success");
+  });
+
+  it("takes back the step after the items: the last item and its step wait again, and Next step starts that step once more", () => {
+    const run = planned([UPGRADE, REPORT], '["react 19"]');
+    run.recordOutput({
+      seq: 2,
+      output: { key: "version", value: "19" },
+      at: HANDED,
+    });
+    run.advance({ fromSeq: 2, nextSessionId: "session-2", at: HANDED });
+    run.saved();
+
+    expect(run.takeBack(3, ENDED)).toBe(true);
+
+    expect(run.status).toBe("waiting");
+    expect(rowsOf(run).map(({ seq, status }) => ({ seq, status }))).toEqual([
+      { seq: 0, status: "success" },
+      { seq: 1, status: "waiting" },
+      { seq: 2, status: "waiting" },
+    ]);
+    expect(run.stepAt(1)?.endedAt).toBeNull();
+    expect(run.takenBack).toEqual([3]);
+    expect(
+      run.advance({ fromSeq: 2, nextSessionId: "session-3", at: ENDED }),
+    ).toMatchObject({ seq: 3, sessionId: "session-3" });
   });
 });

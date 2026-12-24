@@ -652,6 +652,9 @@ describe("FlowStepToolsService", () => {
         if (found?.session_id == null) {
           throw new Error("the child run has no session yet");
         }
+        await expect(
+          bed.module.get(SessionService).titleOf(found.session_id),
+        ).resolves.not.toBeNull();
         return found.session_id;
       });
       await codeOnBranch({ "tools/issues.mjs": TOOL_CHANGED });

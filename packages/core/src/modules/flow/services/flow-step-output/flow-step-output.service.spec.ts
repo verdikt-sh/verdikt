@@ -48,6 +48,17 @@ const CHECKED = `steps:
   - skill: review
 `;
 
+const FORKED = `steps:
+  - run: ./scripts/check.sh
+    id: try
+    foreach: |
+      careful
+      terse
+  - choose: \${{ steps.try.outputs }}
+    id: pick
+    ask: Which one ships?
+`;
+
 const CODEXED = `steps:
   - skill: implement
     then: goes-on
@@ -83,6 +94,7 @@ describe("FlowStepOutputService, through FlowService", () => {
       { name: "ship", text: SHIP },
       { name: "checked", text: CHECKED },
       { name: "codexed", text: CODEXED },
+      { name: "forked", text: FORKED },
     ]);
     bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/check.sh": CHECK });
     const trust = bed.module.get(TrustService);
@@ -165,6 +177,37 @@ describe("FlowStepOutputService, through FlowService", () => {
       v: 1,
       value: { pr_url: PR_URL },
     });
+  });
+
+  it("asks for the variants again when the step that could not start them is rerun, and starts no script of its own for the step", async () => {
+    const ready = flows.variantsReady.bind(flows);
+    const answers = vi
+      .spyOn(flows, "variantsReady")
+      .mockImplementationOnce((input) =>
+        ready({ ...input, outcome: { kind: "failed", reason: "git failed" } }),
+      );
+    await createFlowTask(bed, {
+      inputs: null,
+      from: "base",
+      orgId: null,
+      id: TASK_ID,
+      prompt: "/forked",
+      session: firstSessionOf(TASK_ID),
+    });
+    const runId = await vi.waitUntil(
+      () => answers.mock.calls[0]?.[0].runId ?? null,
+    );
+    await vi.waitFor(async () => {
+      expect((await stepsOf(runId))[0]?.status).toBe("failed");
+    });
+
+    await flows.rerunStep({ runId, seq: 0 });
+
+    await vi.waitFor(() => {
+      expect(scriptSteps.map(({ props }) => props.seq)).toContain(1);
+    });
+    expect(scriptSteps.map(({ props }) => props.seq)).toEqual([1]);
+    expect(answers).toHaveBeenCalledTimes(2);
   });
 
   it("refuses an output the step of the session does not declare", async () => {

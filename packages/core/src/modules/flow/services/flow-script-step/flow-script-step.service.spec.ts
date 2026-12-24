@@ -1,4 +1,9 @@
 import { EventBus, ofType } from "@nestjs/cqrs";
+import { SkipStepCommand } from "@repo/core/modules/flow/commands/skip-step/skip-step.command";
+import {
+  FLOW_RUN_REPOSITORY,
+  type FlowRunRepositoryPort,
+} from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import {
   FLOW_DB,
   type FlowDb,
@@ -63,6 +68,17 @@ steps:
   - skill: review
 `;
 
+const READ = `steps:
+  - skill: implement
+    then: goes-on
+  - run: ./scripts/check.sh
+    id: check
+    outputs:
+      url: { type: url, required: true }
+  - skill: review
+    args: "look at \${{ steps.check.outputs.url }}"
+`;
+
 describe("FlowScriptStepService, through FlowService", () => {
   let bed: FlowBed;
   let flows: FlowService;
@@ -86,6 +102,7 @@ describe("FlowScriptStepService, through FlowService", () => {
       { name: "checked-last", text: CHECKED_LAST },
       { name: "piped", text: PIPED },
       { name: "looped", text: LOOPED },
+      { name: "read", text: READ },
       { name: "checked-each", text: CHECKED_EACH },
     ]);
     bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/check.sh": CHECK });
@@ -411,5 +428,88 @@ describe("FlowScriptStepService, through FlowService", () => {
 
     const [run] = await statusesOf(runId);
     expect(run.status).toBe("interrupted");
+  });
+
+  it("retries a skill step after a script whose session could not be created, from the last session there is", async () => {
+    await launch("/checked add a button");
+    const runId = await onScript();
+    const sessions = bed.module.get(SessionService);
+    const steps = vi
+      .spyOn(sessions, "startStep")
+      .mockRejectedValueOnce(new Error("the step could not start"));
+    const ended = { runId, seq: 1, status: "success" as const, outputs: {} };
+
+    await flows.scriptStepEnded(ended);
+
+    const [stopped, rows] = await statusesOf(runId);
+    expect(stopped.status).toBe("waiting");
+    expect(rows.at(-1)).toEqual({
+      seq: 2,
+      session_id: null,
+      status: "failed",
+    });
+
+    await expect(flows.rerunStep({ runId, seq: 2 })).resolves.toMatchObject({
+      kind: "session",
+    });
+    expect(steps).toHaveBeenLastCalledWith(SESSION_ID, expect.anything());
+    const [again] = await statusesOf(runId);
+    expect(again.status).toBe("running");
+  });
+
+  it("interrupts at start-up a skill step after a script whose session was never created, the script keeping its result", async () => {
+    await launch("/checked add a button");
+    const runId = await onScript();
+    const repository =
+      bed.module.get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY);
+    const run = await repository.getById(runId);
+    run?.scriptEnded({
+      seq: 1,
+      status: "success",
+      outputs: {},
+      nextSessionId: "lost-session",
+      at: new Date(),
+    });
+    if (run === null) {
+      throw new Error("the run is not stored");
+    }
+    await repository.save(run);
+
+    await flows.onApplicationBootstrap();
+
+    const [stopped, rows] = await statusesOf(runId);
+    expect(stopped.status).toBe("interrupted");
+    expect(rows).toEqual([
+      { seq: 0, session_id: SESSION_ID, status: "success" },
+      { seq: 1, session_id: null, status: "success" },
+      { seq: 2, session_id: null, status: "interrupted" },
+    ]);
+    await expect(flows.rerunStep({ runId, seq: 2 })).resolves.toMatchObject({
+      kind: "session",
+    });
+  });
+
+  it("leaves at start-up a run on its needs stop", async () => {
+    await launch("/read add a button");
+    const runId = await onScript();
+    await flows.scriptStepEnded({
+      runId,
+      seq: 1,
+      status: "failed",
+      outputs: {},
+    });
+    await bed.commands.execute(
+      new SkipStepCommand({ runId, seq: 1, to: null }),
+    );
+    const stopped = await statusesOf(runId);
+    expect(stopped[1].map(({ status }) => status)).toEqual([
+      "success",
+      "canceled",
+      "failed",
+    ]);
+
+    await flows.onApplicationBootstrap();
+
+    await expect(statusesOf(runId)).resolves.toEqual(stopped);
   });
 });
