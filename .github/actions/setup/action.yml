@@ -8,14 +8,43 @@ inputs:
   turbo-cache:
     description: Name of this job's turbo cache, so that jobs running different tasks keep apart.
     required: true
+  save-pnpm-store:
+    description: >
+      "true" in the one job per platform and arch that saves the pnpm store,
+      and it saves it only when no cache holds it for this lockfile yet; every
+      other job only restores it. Without `actions: read`, the job cannot see
+      the caches and saves it each time.
+    default: "false"
 
 runs:
   using: composite
   steps:
+    # pnpm/setup saves the store again under a new key from every job that asks
+    # it to, since the install itself changes the store. The list of caches says
+    # whether this branch or the default one already has the store of this
+    # lockfile; when it cannot be read, the store is saved.
+    - name: Look for the pnpm store of this lockfile
+      id: store
+      if: ${{ inputs.save-pnpm-store == 'true' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        LOCKFILE: ${{ hashFiles('pnpm-lock.yaml') }}
+        DEFAULT_REF: refs/heads/${{ github.event.repository.default_branch }}
+      run: |
+        os_arch="$RUNNER_OS-$(tr '[:upper:]' '[:lower:]' <<< "$RUNNER_ARCH")"
+        found="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/caches?per_page=100&key=pnpm-cache-$os_arch-" \
+          --jq '.actions_caches[] | [.ref, .key] | @tsv' \
+          | awk -F'\t' -v lock="-$LOCKFILE-" -v ref="$GITHUB_REF" -v main="$DEFAULT_REF" \
+            '($1 == ref || $1 == main) && index($2, lock) { n++ } END { print n + 0 }')" || found=0
+        echo "stores of this lockfile: $found"
+        echo "save=$([ "$found" = 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
     - name: Install pnpm, Node.js and the dependencies
       uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
       with:
         cache: true
+        save-cache: ${{ steps.store.outputs.save || 'false' }}
         require-lockfile: true
 
     - name: Restore turbo's cache
