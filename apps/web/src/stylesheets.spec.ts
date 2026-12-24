@@ -116,3 +116,21 @@ it("no stylesheet restyles the lines of a diff, which carry their change as an a
     ),
   ).toEqual([]);
 });
+
+it.each([
+  "--row-top",
+  "--row-height",
+  "--list-height",
+  "--column-width",
+  "--columns-width",
+  "--columns-before",
+])(
+  "moving a virtual list through %s does not restyle what the list holds",
+  (property) => {
+    const css = (sheets["./index.css"] ?? "").replace(/\s+/gu, " ");
+
+    expect(css).toContain(
+      `@property ${property} { syntax: "*"; inherits: false; }`,
+    );
+  },
+);

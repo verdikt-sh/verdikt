@@ -375,6 +375,36 @@
   --text-source--line-height: calc(1.25 / 0.78125);
 }
 
+@property --row-top {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --row-height {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --list-height {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --column-width {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --columns-width {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --columns-before {
+  syntax: "*";
+  inherits: false;
+}
+
 @keyframes glyph-wave {
   0%,
   60%,
