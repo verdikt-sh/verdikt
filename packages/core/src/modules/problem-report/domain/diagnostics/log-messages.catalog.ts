@@ -1,6 +1,11 @@
 export const LOG_MESSAGES: ReadonlySet<string> = new Set([
+  "the last reply of a session could not be waited for",
+  "the last reply of a session was not written in time",
+  "the launches a stopped app cut stay recorded",
+  "the log of a running script could not be kept",
   "the session of a flow step could not be created",
   "a flow step did not start",
+  "the session of a flow step could not go on",
   "the session of a flow step ended before the step",
   "the end of a session could not fail its flow step",
   "a flow step could not go on",
