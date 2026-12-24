@@ -11,6 +11,7 @@ import {
 import { ChangeCounts } from "~/components/change-counts";
 import { Button } from "~/components/ui/button";
 import { VariantDot } from "~/components/variant-dot";
+import { VirtualList } from "~/components/virtual-list";
 import { FileNotShown } from "~/features/reader/components/panel/file-not-shown";
 import { VariantFileDiff } from "~/features/reader/components/variant/variant-file-diff";
 import {
@@ -26,6 +27,8 @@ type VariantChangesReaderProps = {
   path: string;
   onSwap: (from: string, to: string) => void;
 };
+
+const FILE_ROW_HEIGHT = 28;
 
 function chipOf(variant: StepVariant): string {
   return variant.rank === null
@@ -118,14 +121,24 @@ function ArtifactList({
   );
 }
 
+function fileKey(file: VariantChangedFile): string {
+  return file.path;
+}
+
+function fileRowHeight(): number {
+  return FILE_ROW_HEIGHT;
+}
+
 function ChangedFileRow({
   file,
   selected,
   onSelect,
+  onFocus,
 }: {
   file: VariantChangedFile;
   selected: boolean;
   onSelect: () => void;
+  onFocus: () => void;
 }) {
   return (
     <Button
@@ -133,6 +146,7 @@ function ChangedFileRow({
       size="file-band"
       aria-pressed={selected}
       onClick={onSelect}
+      onFocus={onFocus}
     >
       <span className="w-3 shrink-0 font-mono text-detail-muted">
         {file.change}
@@ -202,12 +216,15 @@ function ChangedFiles({
   taskId,
   dir,
   changes,
+  scrollParent,
 }: {
   taskId: string;
   dir: string;
   changes: VariantChanges;
+  scrollParent: HTMLElement | null;
 }) {
   const [picked, setPicked] = useState<string | null>(null);
+  const [focused, setFocused] = useState<string | null>(null);
   const found = changes.files.findIndex((file) => file.path === picked);
   const at = found === -1 ? 0 : found;
   const selected = changes.files[at] ?? null;
@@ -222,16 +239,28 @@ function ChangedFiles({
           {"since the start · "}
           <ChangeCounts added={changes.added} removed={changes.removed} />
         </SectionHeading>
-        {changes.files.map((file) => (
-          <ChangedFileRow
-            key={file.path}
-            file={file}
-            selected={file === selected}
-            onSelect={() => {
-              setPicked(file.path);
-            }}
-          />
-        ))}
+        <VirtualList
+          scrollParent={scrollParent}
+          rows={changes.files}
+          rowKey={fileKey}
+          rowHeight={fileRowHeight}
+          keepMounted={
+            focused === null ? [selected.path] : [selected.path, focused]
+          }
+          keepVisible={null}
+          renderRow={(file) => (
+            <ChangedFileRow
+              file={file}
+              selected={file === selected}
+              onSelect={() => {
+                setPicked(file.path);
+              }}
+              onFocus={() => {
+                setFocused(file.path);
+              }}
+            />
+          )}
+        />
       </section>
       <div className="flex min-h-0 flex-1 flex-col px-4">
         <VariantFileDiff
@@ -260,6 +289,7 @@ export function VariantChangesReader({
   onSwap,
 }: VariantChangesReaderProps) {
   const changes = useVariantChanges({ taskId, dir: path });
+  const [scroll, setScroll] = useState<HTMLElement | null>(null);
   const variants = stepVariantsOf(path, useStepVariants(taskId));
   const slug = variantPathOf(path)?.slug ?? path;
   const label =
@@ -282,9 +312,18 @@ export function VariantChangesReader({
           <VariantChips path={path} variants={variants} onSwap={onSwap} />
         </div>
       )}
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto py-4">
+      <div
+        ref={setScroll}
+        data-testid="variant-scroll"
+        className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto py-4"
+      >
         <ArtifactList changes={changes.data} label={label} />
-        <ChangedFiles taskId={taskId} dir={path} changes={changes.data} />
+        <ChangedFiles
+          taskId={taskId}
+          dir={path}
+          changes={changes.data}
+          scrollParent={scroll}
+        />
       </div>
     </div>
   );

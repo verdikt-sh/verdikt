@@ -20,7 +20,7 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -225,6 +225,8 @@ beforeEach(() => {
   host.trust.mockReset();
   host.trust.mockResolvedValue({ trusted: 1 });
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(256);
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(16);
   host.feeds.length = 0;
   host.get.mockReset();
   host.get.mockResolvedValue(SHIP);
@@ -236,6 +238,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -530,4 +533,73 @@ it("tests a script step from the right panel of Edit this flow, never a removed 
     await within(card).findByRole("button", { name: "Run test" }),
   );
   expect(await within(card).findByText("Running")).toBeVisible();
+});
+
+const LINE_COUNT = 5000;
+
+async function openLongLog(): Promise<HTMLElement> {
+  host.stepTest.mockResolvedValue({
+    ...PASSED,
+    log: {
+      lines: Array.from({ length: LINE_COUNT }, (_, index) => ({
+        n: 15_000 + index,
+        stream: "out" as const,
+        text: `line ${String(15_000 + index)}`,
+      })),
+      dropped: 15_000,
+    },
+  });
+  const card = await openTest();
+  return within(card).findByRole("log", { name: "notify test log" });
+}
+
+function scrollTo(log: HTMLElement, top: number): void {
+  log.scrollTop = top;
+  fireEvent.scroll(log);
+}
+
+function select(from: Node, to: Node): void {
+  act(() => {
+    document.getSelection()?.setBaseAndExtent(from, 0, to, 1);
+    document.dispatchEvent(new Event("selectionchange"));
+  });
+}
+
+it("mounts only the lines of a long log it shows, and reaches the last one", async () => {
+  const log = await openLongLog();
+
+  expect(within(log).getAllByText(/^line /u).length).toBeLessThan(60);
+  expect(log).toHaveTextContent("… 15000 earlier lines");
+  expect(log).toHaveTextContent("line 15000");
+  scrollTo(log, LINE_COUNT * 16);
+
+  expect(within(log).getByText("line 19999")).toBeInTheDocument();
+  expect(within(log).queryByText("line 15000")).not.toBeInTheDocument();
+});
+
+it("keeps every line of a selection while it scrolls away, so a copy takes them all, and lets them go after", async () => {
+  const log = await openLongLog();
+  const first = within(log).getByText("line 15001");
+  select(first, within(log).getByText("line 15003"));
+  scrollTo(log, 3200);
+  select(first, within(log).getByText("line 15200"));
+
+  expect(within(log).getByText("line 15100")).toBeInTheDocument();
+  expect(document.getSelection()?.toString()).toContain("line 15100");
+  scrollTo(log, 40_000);
+  expect(within(log).getByText("line 15001")).toBe(first);
+
+  act(() => {
+    document.getSelection()?.removeAllRanges();
+    document.dispatchEvent(new Event("selectionchange"));
+  });
+  expect(within(log).queryByText("line 15001")).not.toBeInTheDocument();
+});
+
+it("mounts the whole log for a selection of the whole page, so a copy takes every line", async () => {
+  const log = await openLongLog();
+
+  select(document.body, document.body);
+
+  expect(within(log).getAllByText(/^line /u)).toHaveLength(LINE_COUNT);
 });

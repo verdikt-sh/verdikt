@@ -35,7 +35,7 @@ export function ThreadRow({
   const first = thread.comments[0];
   const replies = thread.comments.length - 1;
   return (
-    <li>
+    <div role="listitem">
       <MarkUnreadMenu mine={!markable} onMarkUnread={onMarkUnread}>
         <Button
           variant="file-row"
@@ -85,6 +85,6 @@ export function ThreadRow({
           </span>
         </Button>
       </MarkUnreadMenu>
-    </li>
+    </div>
   );
 }

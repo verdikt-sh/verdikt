@@ -1,7 +1,8 @@
 import type { CommentThread } from "@repo/sdk";
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { CommentsMenu } from "~/features/comments/components/menu/comments-menu";
 
@@ -87,6 +88,17 @@ function menu({
   );
   return calls;
 }
+
+beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", NoResizeObserver);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(70);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 it("lists the open threads, then the outdated ones, then the resolved ones", () => {
   menu();
@@ -277,4 +289,47 @@ it("greys out Mark as unread on a thread I wrote alone", async () => {
 
   expect(item).toHaveAttribute("aria-disabled", "true");
   expect(onMarkUnread).not.toHaveBeenCalled();
+});
+
+function manyThreads(prefix: string, count: number): CommentThread[] {
+  return Array.from({ length: count }, (_, index) =>
+    threadOf(`${prefix}-${String(index)}`, {
+      quote: `${prefix} quote ${String(index)}`,
+      bodies: ["Why?"],
+    }),
+  );
+}
+
+it("mounts only the threads near the screen, keeps the one that has the focus, and reaches the last of each group", () => {
+  const { onChoose, onReopen } = menu({
+    open: manyThreads("open", 500),
+    outdated: [],
+    resolved: manyThreads("done", 500),
+  });
+  const open = screen.getByRole("list", { name: "Open comments" });
+  expect(within(open).getAllByRole("listitem").length).toBeLessThan(40);
+  const first = within(open).getByRole("button", { name: /open quote 0/ });
+  act(() => {
+    first.focus();
+  });
+
+  const scroller = screen.getByTestId("comments-scroll");
+  scroller.scrollTop = 500 * 70;
+  fireEvent.scroll(scroller);
+
+  expect(first).toHaveFocus();
+  fireEvent.click(within(open).getByRole("button", { name: /open quote 499/ }));
+  expect(onChoose).toHaveBeenCalledWith(
+    expect.objectContaining({ id: "open-499" }),
+  );
+  const resolved = screen.getByRole("list", { name: "Resolved comments" });
+  expect(within(resolved).getAllByRole("listitem").length).toBeLessThan(40);
+  fireEvent.click(
+    within(resolved).getByRole("button", {
+      name: 'Reopen the thread on "done quote 499"',
+    }),
+  );
+  expect(onReopen).toHaveBeenCalledWith(
+    expect.objectContaining({ id: "done-499" }),
+  );
 });

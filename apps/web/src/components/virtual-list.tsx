@@ -12,6 +12,7 @@ import {
   useState,
 } from "react";
 
+import { cn } from "~/lib/cn";
 import { USER_SCROLL_INPUTS } from "~/lib/user-scroll-inputs";
 
 type VirtualListProps<Row> = React.ComponentPropsWithoutRef<"div"> & {
@@ -22,6 +23,8 @@ type VirtualListProps<Row> = React.ComponentPropsWithoutRef<"div"> & {
   keepVisible: string | null;
   renderRow: (row: Row) => React.ReactNode;
   scrollParent?: HTMLElement | null;
+  measured?: boolean;
+  gap?: number;
   overscan?: number;
 };
 
@@ -149,6 +152,17 @@ function startOfKeyIn<Row>(
     list.paddingStart;
 }
 
+function heightWithFraction(
+  element: Element,
+  entry: ResizeObserverEntry | undefined,
+): number {
+  return (
+    entry?.borderBoxSize[0]?.blockSize ??
+    (Number.parseFloat(getComputedStyle(element).height) ||
+      (element instanceof HTMLElement ? element.offsetHeight : 0))
+  );
+}
+
 export function VirtualList<Row>({
   rows,
   rowKey,
@@ -157,6 +171,8 @@ export function VirtualList<Row>({
   keepVisible,
   renderRow,
   scrollParent,
+  measured = false,
+  gap = 0,
   overscan = OVERSCAN,
   ...container
 }: VirtualListProps<Row>) {
@@ -192,12 +208,16 @@ export function VirtualList<Row>({
       const row = rows[index];
       return row === undefined ? index : rowKey(row);
     },
+    measureElement: heightWithFraction,
+    gap,
     overscan,
     rangeExtractor: (range) => {
       const indexes = new Set(defaultRangeExtractor(range));
-      for (const key of keepMounted) {
-        const index = indexOf({ rows, rowKey }, key);
-        if (index !== -1) indexes.add(index);
+      if (keepMounted.length > 0) {
+        const kept = new Set(keepMounted);
+        rows.forEach((row, index) => {
+          if (kept.has(rowKey(row))) indexes.add(index);
+        });
       }
       return [...indexes].toSorted((a, b) => a - b);
     },
@@ -222,7 +242,12 @@ export function VirtualList<Row>({
           return row === undefined ? null : (
             <div
               key={item.key}
-              className="absolute inset-x-0 top-(--row-top) h-(--row-height)"
+              data-index={measured ? item.index : undefined}
+              ref={measured ? virtualizer.measureElement : undefined}
+              className={cn(
+                "absolute inset-x-0 top-(--row-top)",
+                !measured && "h-(--row-height)",
+              )}
               style={{
                 "--row-top": `${item.start - scrollMargin}px`,
                 "--row-height": `${item.size}px`,

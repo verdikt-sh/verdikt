@@ -15,7 +15,10 @@ type ResolvedRowProps = {
 export function ResolvedRow({ thread, now, onReopen }: ResolvedRowProps) {
   const first = thread.comments[0];
   return (
-    <li className="flex items-start gap-2 rounded-md px-2 py-1.5">
+    <div
+      role="listitem"
+      className="flex items-start gap-2 rounded-md px-2 py-1.5"
+    >
       <span className="mt-0.5 flex">
         <MemberAvatar name={first?.author.name ?? "Someone"} size="sm" />
       </span>
@@ -45,6 +48,6 @@ export function ResolvedRow({ thread, now, onReopen }: ResolvedRowProps) {
         <RotateCcw aria-hidden="true" />
         Reopen
       </Button>
-    </li>
+    </div>
   );
 }
