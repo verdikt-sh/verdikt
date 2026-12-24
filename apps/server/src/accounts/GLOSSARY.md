@@ -29,7 +29,7 @@ One session of a member, named by the app that opened it.
 _Avoid_: login, client, machine
 
 **Link**:
-A single-use URL the server issues to invite someone, to reset a member's password or for the first admin, which is valid, used or expired.
+A single-use URL the server issues to invite someone, to reset a member's password or for the first admin, which is valid, used or expired; a member has one valid reset link at most, since a new one revokes the older ones, and a revoked link reads as expired.
 _Avoid_: access link, magic link, token URL
 
 **First admin**:

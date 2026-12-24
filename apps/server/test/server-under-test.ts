@@ -49,13 +49,27 @@ export function serverClient(
   baseUrl: string,
   sessionToken: string | null = null,
 ): ServerClient {
+  return clientSending(baseUrl, () =>
+    sessionToken === null ? {} : { authorization: `Bearer ${sessionToken}` },
+  );
+}
+
+export function clientFromManyAddresses(baseUrl: string): ServerClient {
+  let calls = 0;
+  return clientSending(baseUrl, () => {
+    calls += 1;
+    return { "x-forwarded-for": `10.0.1.${calls}` };
+  });
+}
+
+function clientSending(
+  baseUrl: string,
+  headers: () => Record<string, string>,
+): ServerClient {
   return createORPCClient(
     new OpenAPILink(serverContract, {
       url: `${baseUrl}${SERVER_API_PREFIX}`,
-      headers: () =>
-        sessionToken === null
-          ? {}
-          : { authorization: `Bearer ${sessionToken}` },
+      headers,
     }),
   );
 }

@@ -10,6 +10,7 @@ import type {
 } from "~/accounts/database/account.repository";
 import type { MemberRepository } from "~/accounts/database/member.repository";
 import type { OrganizationRepository } from "~/accounts/database/organization.repository";
+import type { ResetLinkRepository } from "~/accounts/database/reset-link.repository";
 import type { LinkAggregate } from "~/accounts/domain/link/link.aggregate";
 import { MemberEntity } from "~/accounts/domain/member/member.entity";
 import type { FirstAdminService } from "~/accounts/first-admin.service";
@@ -62,6 +63,7 @@ function accountsService(
     unused as FirstAdminService,
     new FakeMembers() as unknown as MembersService,
     new FakeOrganizationRepository() as unknown as OrganizationRepository,
+    unused as ResetLinkRepository,
   );
 }
 
@@ -142,9 +144,19 @@ class FakeLinks {
 
   public readonly live = new Set<string>();
 
+  public memberGone = false;
+
   public saveLink(link: LinkAggregate): Promise<void> {
     this.links.push(link);
     return Promise.resolve();
+  }
+
+  public replace(link: LinkAggregate): Promise<boolean> {
+    if (this.memberGone) {
+      return Promise.resolve(false);
+    }
+    this.links.push(link);
+    return Promise.resolve(true);
   }
 
   public findLinkByTokenHash(hash: string): Promise<LinkAggregate | null> {
@@ -201,6 +213,7 @@ function linksOf(members: MemberEntity[] = []) {
       rows as unknown as MemberRepository,
     ),
     new FakeOrganizationRepository() as unknown as OrganizationRepository,
+    links as unknown as ResetLinkRepository,
   );
   return { service, links, clock, members, passwordCredential };
 }
@@ -277,6 +290,15 @@ describe("AccountsService, the links it issues", () => {
       email: "lea@example.com",
       createdBy: "admin",
     });
+  });
+
+  it("says a member removed while their reset was issued is not found", async () => {
+    const { service, links } = linksOf([memberOf("lea")]);
+    links.memberGone = true;
+
+    await expect(
+      service.createReset({ createdBy: "admin", memberId: "lea" }),
+    ).rejects.toMatchObject({ code: "MEMBER.NOT_FOUND" });
   });
 
   it("shows who invited and whom while the link is valid, and neither once it expired", async () => {

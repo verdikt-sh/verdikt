@@ -11,9 +11,11 @@ import {
   type Newcomer,
 } from "~/accounts/database/account.repository";
 import { OrganizationRepository } from "~/accounts/database/organization.repository";
+import { ResetLinkRepository } from "~/accounts/database/reset-link.repository";
 import {
   LinkNotFoundException,
   MemberEmailRequiredException,
+  MemberNotFoundException,
 } from "~/accounts/domain/accounts.exceptions";
 import { LinkTokenVO } from "~/accounts/domain/link/link-token.vo";
 import { LinkAggregate } from "~/accounts/domain/link/link.aggregate";
@@ -77,6 +79,7 @@ export class AccountsService {
     private readonly firstAdmin: FirstAdminService,
     private readonly members: MembersService,
     private readonly organization: OrganizationRepository,
+    private readonly resetLinks: ResetLinkRepository,
   ) {}
 
   public async ensureOrganization(): Promise<void> {
@@ -147,7 +150,9 @@ export class AccountsService {
       createdBy: reset.createdBy,
       at,
     });
-    await this.accounts.saveLink(link);
+    if (!(await this.resetLinks.replace(link))) {
+      throw new MemberNotFoundException();
+    }
     return new LinkUrl(this.config.getPublicUrl()).issued(link, token);
   }
 

@@ -13,6 +13,7 @@ import {
   type LinkRow,
   type MemberRow,
 } from "~/accounts/database/link.mapper";
+import { ResetLinkRepository } from "~/accounts/database/reset-link.repository";
 import {
   LinkNotFoundException,
   LinkUsedException,
@@ -116,7 +117,10 @@ export class AccountRepository {
 
   readonly #devices = new DeviceMapper();
 
-  public constructor(@Inject(ACCOUNTS_DB) private readonly db: AccountsDb) {}
+  public constructor(
+    @Inject(ACCOUNTS_DB) private readonly db: AccountsDb,
+    private readonly resetLinks: ResetLinkRepository,
+  ) {}
 
   public async findLinkByTokenHash(
     tokenHash: string,
@@ -331,6 +335,8 @@ export class AccountRepository {
   public async acceptLink(acceptance: LinkAcceptance): Promise<MemberEntity> {
     try {
       return await this.db.transaction().execute(async (trx) => {
+        const { tokenHash, at } = acceptance;
+        await this.resetLinks.revokeOthersOnAccept({ trx, tokenHash, at });
         const link = await trx
           .updateTable("link")
           .set({ consumed_at: acceptance.at })
