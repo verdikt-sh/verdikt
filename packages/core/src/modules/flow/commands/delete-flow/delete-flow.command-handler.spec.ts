@@ -148,7 +148,9 @@ describe("DeleteFlowCommand", () => {
       .pipe(ofType(FlowDeletedEvent))
       .subscribe((event) => events.push(event));
 
-    await expect(deletable(task.flowId)).resolves.toBe(true);
+    await expect(
+      bed.queries.execute(new GetFlowQuery({ id: task.flowId })),
+    ).resolves.toMatchObject({ deletable: true, isNew: true });
     await deleted(task.flowId);
     following.unsubscribe();
 

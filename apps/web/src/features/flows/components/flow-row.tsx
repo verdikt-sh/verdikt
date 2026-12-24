@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { Fragment } from "react";
 
-import { LocalCopyBadge } from "~/components/local-copy-badge";
 import { Badge } from "~/components/ui/badge";
 import {
   ContextMenu,
@@ -12,6 +11,7 @@ import {
   ContextMenuTrigger,
 } from "~/components/ui/context-menu";
 import { OPEN_IN_EDITOR } from "~/features/flows/components/flow-menu";
+import { FlowStateBadge } from "~/features/flows/components/flow-state-badge";
 import { useOpenFlowInEditor } from "~/features/flows/hooks/use-open-flow-in-editor";
 import { formatCounted, type Noun } from "~/lib/format";
 
@@ -33,16 +33,7 @@ export function FlowRow({ flow }: { flow: FlowEntry }) {
       <span className="flex min-w-0 items-center gap-1.5">
         <span className="truncate font-mono">{flow.token}</span>
         {flow.extension === ".yml" && <Badge variant="file">.yml</Badge>}
-        {flow.isNew ? (
-          <Badge
-            variant="yours"
-            title="Written in Verdikt and not launched yet: nothing is pushed."
-          >
-            New
-          </Badge>
-        ) : (
-          <LocalCopyBadge local={flow.local} />
-        )}
+        <FlowStateBadge flow={flow} />
       </span>
       <span
         className={

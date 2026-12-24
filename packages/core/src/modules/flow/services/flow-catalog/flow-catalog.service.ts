@@ -230,7 +230,9 @@ export class FlowCatalogService implements IEventHandler<
     return places.find((candidate) => candidate.level === level) ?? null;
   }
 
-  public async get(id: string): Promise<FlowDetailResponseDto | null> {
+  public async get(
+    id: string,
+  ): Promise<Omit<FlowDetailResponseDto, "isNew"> | null> {
     const found = await this.find(id);
     if (found === null) {
       return null;
@@ -340,7 +342,7 @@ export class FlowCatalogService implements IEventHandler<
     skills: Skill[];
     servers: McpDeclarations;
     file: string;
-  }): Omit<FlowDetailResponseDto, "localChanges" | "deletable"> {
+  }): Omit<FlowDetailResponseDto, "localChanges" | "deletable" | "isNew"> {
     const { place, flow } = found;
     const known = new Set(skills.map((skill) => skill.name));
     const descriptions = new Map(

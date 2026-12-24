@@ -8,7 +8,7 @@ import { StepTestButton } from "~/features/flows/components/step-test";
 import { modelOf } from "~/lib/choices";
 import { cn } from "~/lib/cn";
 import { EFFORT_LABELS } from "~/lib/effort";
-import { STEP_KINDS, stepTitleOf } from "~/lib/flow-step";
+import { flowStepNameOf, STEP_KINDS } from "~/lib/flow-step";
 
 type StepCardProps = {
   flowId: string;
@@ -32,6 +32,10 @@ function settingsOf({
   return labels.length === 0 ? "Default" : labels.join(" · ");
 }
 
+function noteOf({ problem, description, kind, skill }: FlowStep): string {
+  return problem ?? description ?? (kind === "script" ? skill : "");
+}
+
 export function StepCard({
   flowId,
   index,
@@ -44,7 +48,7 @@ export function StepCard({
       <div className="grid min-h-10 grid-cols-[1.25rem_minmax(0,12rem)_minmax(0,1fr)_auto] items-center gap-2 py-1.5 pr-1 pl-3 text-item">
         <span className="text-note-muted tabular-nums">{index + 1}</span>
         <div className="flex min-w-0 flex-col font-mono">
-          <span className="truncate">{stepTitleOf(step)}</span>
+          <span className="truncate">{flowStepNameOf(step)}</span>
           {step.args === null ? null : (
             <LongText className="text-note-muted">{step.args}</LongText>
           )}
@@ -55,7 +59,7 @@ export function StepCard({
             step.problem !== null && "text-destructive",
           )}
         >
-          {step.problem ?? step.description ?? ""}
+          {noteOf(step)}
         </LongText>
         <span className="flex items-center gap-1.5 px-2 text-note-muted">
           {step.kind === "skill" && (

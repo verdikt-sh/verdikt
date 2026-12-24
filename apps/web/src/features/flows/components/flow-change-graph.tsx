@@ -21,13 +21,9 @@ import {
   STEP_CHANGE_LABELS,
 } from "~/lib/flow-change";
 import { flowGraph } from "~/lib/flow-graph";
-import { STEP_KINDS, stepTitleOf } from "~/lib/flow-step";
+import { flowStepNameOf, STEP_KINDS } from "~/lib/flow-step";
 
 const LINK_CHANGED = "link changed";
-
-function nodeTitleOf(step: ChangedStep): string {
-  return step.kind === "script" ? step.id : stepTitleOf(step);
-}
 
 function ChangeBadge({
   change,
@@ -114,7 +110,7 @@ function StepChangePanel({
   const testable = step.kind === "script" && step.change !== "removed";
   return (
     <section
-      aria-label={`Change of ${nodeTitleOf(step)}`}
+      aria-label={`Change of ${flowStepNameOf(step)}`}
       data-layout={layout}
       className="flex shrink-0 flex-col gap-3 overflow-y-auto p-4 data-[layout=filled]:max-h-1/2 data-[layout=filled]:border-t data-[layout=framed]:w-80 data-[layout=framed]:border-l"
     >
@@ -175,7 +171,7 @@ function ChangeNode({
     >
       <span className="flex min-w-0 items-center gap-1.5">
         <span className="min-w-0 truncate font-mono text-item group-data-[change=removed]/button:line-through">
-          {nodeTitleOf(step)}
+          {flowStepNameOf(step)}
         </span>
         {step.change !== "same" && (
           <ChangeBadge change={step.change} className="ml-auto">

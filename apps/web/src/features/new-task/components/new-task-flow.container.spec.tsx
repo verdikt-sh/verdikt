@@ -125,6 +125,7 @@ const SHIP: FlowDetail = {
   defaults: { model: null, effort: null, permissions: null },
   problemDetail: null,
   deletable: false,
+  isNew: false,
   localChanges: null,
   inputs: [
     {
@@ -379,6 +380,7 @@ const LOCAL_SHIP: FlowDetail = {
   local: LOCAL,
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5" },
   deletable: false,
+  isNew: false,
   localChanges: {
     files: [
       { path: ".verdikt/flows/ship.yaml", change: "changed", diff: null },
@@ -554,6 +556,7 @@ it("does not continue on ↵ with a local copy that cannot start", async () => {
     detail: {
       ...LOCAL_SHIP,
       deletable: false,
+      isNew: false,
       localChanges: { ...localChanges, problem: "Step 2 is broken." },
     },
     at: `/new-task?pick=${encodeURIComponent(SHIP_ID)}`,

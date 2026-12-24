@@ -3,8 +3,8 @@ import { Link } from "@tanstack/react-router";
 import { SquareArrowOutUpRight } from "lucide-react";
 
 import { PageHeader } from "~/components/app-shell/page";
-import { LocalCopyBadge } from "~/components/local-copy-badge";
 import { Button, buttonVariants } from "~/components/ui/button";
+import { FlowStateBadge } from "~/features/flows/components/flow-state-badge";
 import { LongText } from "~/features/flows/components/long-text";
 import { useOpenFlowInEditor } from "~/features/flows/hooks/use-open-flow-in-editor";
 
@@ -32,7 +32,7 @@ export function FlowHeading({ flow }: { flow: FlowDetail }) {
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex items-center gap-2 font-mono">
           <PageHeader scale="view" title={flow.token} />
-          <LocalCopyBadge local={flow.local} />
+          <FlowStateBadge flow={flow} />
         </div>
         {flow.description !== null && (
           <LongText className="text-intro-muted">{flow.description}</LongText>

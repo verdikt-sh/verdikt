@@ -158,6 +158,7 @@ const SHIP: FlowDetail = {
   defaults: { model: null, effort: null, permissions: null },
   problemDetail: null,
   deletable: false,
+  isNew: false,
   localChanges: null,
   inputs: [],
   steps: [

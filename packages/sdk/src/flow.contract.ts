@@ -290,6 +290,7 @@ export const flowDetailSchema = flowSummarySchema.extend({
   source: flowSourceSchema.nullable(),
   localChanges: localChangesSchema.nullable(),
   deletable: z.boolean(),
+  isNew: z.boolean(),
   label: z.string(),
   path: z.string(),
   defaults: flowDefaultsSchema,

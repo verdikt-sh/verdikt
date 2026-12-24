@@ -17,6 +17,12 @@ export function stepTitleOf(step: Pick<FlowStep, "kind" | "skill">): string {
   return step.kind === "skill" ? `/${step.skill}` : step.skill;
 }
 
+export function flowStepNameOf(
+  step: Pick<FlowStep, "id" | "kind" | "skill">,
+): string {
+  return step.kind === "script" ? step.id : stepTitleOf(step);
+}
+
 export function runStepTitleOf(step: FlowRunStep): string {
   if (step.kind === "skill") return `/${step.skill}`;
   if (step.kind === "workflow") return `workflow ${step.workflow}`;

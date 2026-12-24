@@ -315,6 +315,7 @@ export function toFlowDetailRead(
     localChanges:
       flow.localChanges === null ? null : toLocalChanges(flow.localChanges),
     deletable: flow.deletable,
+    isNew: flow.isNew,
     label: flow.label,
     path: flow.path,
     defaults: toFlowDefaults(flow.defaults),

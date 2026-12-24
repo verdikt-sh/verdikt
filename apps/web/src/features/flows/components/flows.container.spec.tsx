@@ -191,6 +191,7 @@ const SHIP: FlowDetail = {
   defaults: { model: null, effort: "high", permissions: "default" },
   problemDetail: null,
   deletable: false,
+  isNew: false,
   localChanges: null,
   inputs: [],
   steps: [
@@ -551,6 +552,19 @@ it("shows a flow read-only: breadcrumb, name, description, place, defaults and s
   ).toEqual(["Open in Zed"]);
 });
 
+it("marks a flow not launched yet New beside its title", async () => {
+  host.get.mockResolvedValue({
+    ...SHIP,
+    isNew: true,
+    local: { files: 1, only: true, branch: "feat/ship" },
+  });
+  renderAt(detailOf(SHIP_ID));
+
+  await screen.findByRole("heading", { level: 1, name: "/ship" });
+  expect(screen.getByText("New")).toBeVisible();
+  expect(screen.queryByText("Local draft")).not.toBeInTheDocument();
+});
+
 it("lists the inputs a flow asks at launch, with their types and whether each is required, optional or has a default", async () => {
   host.get.mockResolvedValue({ ...SHIP, inputs: INPUTS });
   renderAt(detailOf(SHIP_ID));
@@ -589,7 +603,7 @@ it("names a script step by its script, as a script, with no model", async () => 
 
   const steps = await screen.findByRole("list", { name: "Steps" });
   expect(within(steps).getAllByRole("listitem").at(-1)).toHaveTextContent(
-    /^2\.\/scripts\/test\.shScriptTest$/u,
+    /^2test\.\/scripts\/test\.shScriptTest$/u,
   );
 });
 
@@ -698,6 +712,7 @@ const LOCAL_SHIP: FlowDetail = {
   ...SHIP,
   local: { files: 2, only: false, branch: "feat/ship" },
   deletable: false,
+  isNew: false,
   localChanges: {
     files: [
       {
