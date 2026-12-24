@@ -22,6 +22,7 @@ type TerminalViewProps = {
   surface?: TerminalSurface;
   paths: OpenPath;
   shiftEnter?: string;
+  onDrawn?: () => void;
 };
 
 const TERMINAL_TEXT_CLASSES = "font-mono text-body";
@@ -36,6 +37,7 @@ export function TerminalView({
   surface = "code",
   paths,
   shiftEnter,
+  onDrawn,
 }: TerminalViewProps) {
   use(terminalFontLoaded);
   const handle = useTerminalHandle(terminalId);
@@ -56,6 +58,7 @@ export function TerminalView({
     surface,
     paths,
     shiftEnter: shiftEnter ?? null,
+    onDrawn,
   });
   return (
     <main

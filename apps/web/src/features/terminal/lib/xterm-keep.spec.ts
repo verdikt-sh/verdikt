@@ -79,6 +79,7 @@ function create(element: HTMLElement, callbacks: XtermCallbacks): Xterm {
     showWrittenOnly: (only) => {
       xterm.writtenOnly = only;
     },
+    whenDrawn: () => () => undefined,
     dispose: () => {
       xterm.disposed = true;
     },
@@ -427,6 +428,39 @@ it("keeps no last screen from the host over the xterm a place already has", asyn
   expect(made).toHaveLength(1);
   expect(made[0]?.written).toEqual([]);
   expect(keep.hasKeptXterm("s2")).toBe(false);
+});
+
+it("sets the last screen of a place aside for the terminal that opens there, shows it over that one, and frees it once forgotten", async () => {
+  const keep = await freshKeep();
+  const view = container();
+  shown(keep, { place: "s1" }).leave();
+
+  keep.setLastAside({ place: "s1", terminalId: "t2" });
+  const resumed = shown(keep, { place: "s1", terminalId: "t2" });
+  keep.showKeptXterm({ place: keep.lastPlaceOf("s1"), into: view });
+
+  expect(resumed.xterm).toBe(made[1]);
+  expect(made[0]?.element.parentElement).toBe(view);
+  expect(made[0]?.programsForgotten).toBe(0);
+
+  keep.forgetLast("s1");
+
+  expect(made[0]?.disposed).toBe(true);
+  expect(made[0]?.element.isConnected).toBe(false);
+  expect(made[1]?.disposed).toBe(false);
+  expect(keep.hasKeptXterm("s1")).toBe(true);
+});
+
+it("sets aside neither the screen of the terminal itself, nor one on screen", async () => {
+  const keep = await freshKeep();
+  const view = shown(keep, { place: "s1" });
+
+  keep.setLastAside({ place: "s1", terminalId: "t2" });
+  view.leave();
+  keep.setLastAside({ place: "s1", terminalId: "t1" });
+
+  expect(keep.hasKeptXterm("s1")).toBe(true);
+  expect(keep.hasKeptXterm(keep.lastPlaceOf("s1"))).toBe(false);
 });
 
 it("sizes the xterm of a last screen the host kept to the terminal area before it parks it, so the screen keeps the area's rows once shown", async () => {

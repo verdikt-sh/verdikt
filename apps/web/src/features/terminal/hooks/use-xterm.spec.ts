@@ -13,6 +13,7 @@ const NO_PATHS: OpenPath = {
 };
 
 const focus = vi.hoisted(() => vi.fn<() => void>());
+const drawings = vi.hoisted(() => new Set<() => void>());
 const themes = vi.hoisted(() => [] as (() => unknown)[]);
 const platforms = vi.hoisted(() => [] as unknown[]);
 const hovers = vi.hoisted(
@@ -57,6 +58,10 @@ vi.mock("~/features/terminal/lib/xterm-factory", () => ({
       dispose: () => undefined,
       park: () => undefined,
       shelve: () => undefined,
+      whenDrawn: (listener: () => void) => {
+        drawings.add(listener);
+        return () => drawings.delete(listener);
+      },
     };
   },
 }));
@@ -66,6 +71,7 @@ let useXterm: typeof Hook.useXterm;
 beforeEach(async () => {
   vi.resetModules();
   focus.mockReset();
+  drawings.clear();
   themes.length = 0;
   platforms.length = 0;
   hovers.length = 0;
@@ -106,6 +112,28 @@ function attach(
     useXterm(shown, { container, paths: NO_PATHS, ...place }),
   ).unmount;
 }
+
+it("says when the terminal has drawn, for as long as it is shown", () => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const shown = handle();
+  const onDrawn = vi.fn();
+  const { unmount } = renderHook(() =>
+    useXterm(shown, {
+      container,
+      paths: NO_PATHS,
+      keep: null,
+      surface: "page",
+      onDrawn,
+    }),
+  );
+
+  for (const listener of drawings) listener();
+  expect(onDrawn).toHaveBeenCalledOnce();
+
+  unmount();
+  expect(drawings.size).toBe(0);
+});
 
 it("takes the focus when the terminal opens", () => {
   attach();

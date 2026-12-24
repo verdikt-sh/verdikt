@@ -25,7 +25,7 @@ function linesOf(buffer: IBuffer, rows: number) {
   );
 }
 
-function isBlank(buffer: IBuffer, rows: number): boolean {
+export function isBlank(buffer: IBuffer, rows: number): boolean {
   return linesOf(buffer, rows).every(
     (line) => (line?.translateToString(true) ?? "").trim() === "",
   );

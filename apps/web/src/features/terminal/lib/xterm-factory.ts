@@ -5,7 +5,10 @@ import type { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal } from "@xterm/xterm";
 import type { ITheme } from "@xterm/xterm";
 
-import { keepAlternateLeft } from "~/features/terminal/lib/alternate-left";
+import {
+  isBlank,
+  keepAlternateLeft,
+} from "~/features/terminal/lib/alternate-left";
 import { cellSizeOf } from "~/features/terminal/lib/cell-size";
 import {
   createClipboardWriter,
@@ -62,6 +65,7 @@ export type Xterm = {
   unshelve(): void;
   hideCursor(hidden: boolean): void;
   showWrittenOnly(only: boolean): void;
+  whenDrawn(listener: () => void): () => void;
   dispose(): void;
 };
 
@@ -447,6 +451,17 @@ export function createXterm(
           output.write(alternate.takeLeft() ?? "", clipToWritten);
         });
       }
+    },
+    whenDrawn(listener) {
+      const rendering = term.onRender(() => {
+        if (!isBlank(term.buffer.active, term.rows)) {
+          rendering.dispose();
+          listener();
+        }
+      });
+      return () => {
+        rendering.dispose();
+      };
     },
     unpark() {
       if (parked) {

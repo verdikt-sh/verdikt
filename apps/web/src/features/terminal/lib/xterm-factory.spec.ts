@@ -501,6 +501,28 @@ it("clips a still screen under the last row it wrote, the cursor's or the last t
   expect(element.getAttribute("style")).not.toMatch(/max-height|overflow/u);
 });
 
+it("says once that something is drawn, not for a screen a program only cleared", async () => {
+  const xterm = open();
+  const drawn = vi.fn();
+  const stopped = vi.fn();
+  xterm.whenDrawn(drawn);
+  xterm.whenDrawn(stopped)();
+
+  await written(xterm, "\u001B[?1049h\u001B[2J\u001B[H  ");
+  xterm.term.refresh(0, xterm.term.rows - 1);
+  expect(drawn).not.toHaveBeenCalled();
+
+  await written(xterm, "the conversation");
+  await vi.waitFor(() => {
+    expect(drawn).toHaveBeenCalledOnce();
+  });
+  await written(xterm, " goes on");
+  xterm.term.refresh(0, xterm.term.rows - 1);
+
+  expect(drawn).toHaveBeenCalledOnce();
+  expect(stopped).not.toHaveBeenCalled();
+});
+
 it("repaints its whole screen when shown again, even with nothing new to write", () => {
   const xterm = open();
   const refresh = vi.spyOn(xterm.term, "refresh");

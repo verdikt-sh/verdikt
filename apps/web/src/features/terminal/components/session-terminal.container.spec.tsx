@@ -63,7 +63,11 @@ const kept = vi.hoisted(() => ({
     vi.fn<
       (taking: { place: string; into: HTMLElement; screen: string }) => void
     >(),
+  setAside: vi.fn<(asked: { place: string; terminalId: string }) => void>(),
+  forgetLast: vi.fn<(place: string) => void>(),
 }));
+
+const view = vi.hoisted(() => ({ drawn: (): void => undefined }));
 
 vi.mock("~/features/terminal/lib/xterm-keep", () => ({
   showKeptXterm: (taking: { place: string; into: HTMLElement }) =>
@@ -75,6 +79,13 @@ vi.mock("~/features/terminal/lib/xterm-keep", () => ({
     into: HTMLElement;
     screen: string;
   }) => kept.keepLast(taking),
+  lastPlaceOf: (place: string) => `${place}:last`,
+  setLastAside: (asked: { place: string; terminalId: string }) => {
+    kept.setAside(asked);
+  },
+  forgetLast: (place: string) => {
+    kept.forgetLast(place);
+  },
 }));
 
 const font = vi.hoisted(() => ({ loaded: Promise.resolve() }));
@@ -89,6 +100,7 @@ vi.mock("~/features/terminal/components/terminal-view", () => ({
     surface,
     paths,
     shiftEnter,
+    onDrawn,
   }: {
     terminalId: string;
     label?: string;
@@ -96,17 +108,21 @@ vi.mock("~/features/terminal/components/terminal-view", () => ({
     surface?: string;
     paths: { root: string | null };
     shiftEnter?: string;
-  }) => (
-    <main
-      aria-label={label}
-      data-keep={keep}
-      data-surface={surface}
-      data-shift-enter={shiftEnter}
-      data-root={paths.root ?? "none"}
-    >
-      terminal
-    </main>
-  ),
+    onDrawn?: () => void;
+  }) => {
+    view.drawn = () => onDrawn?.();
+    return (
+      <main
+        aria-label={label}
+        data-keep={keep}
+        data-surface={surface}
+        data-shift-enter={shiftEnter}
+        data-root={paths.root ?? "none"}
+      >
+        terminal
+      </main>
+    );
+  },
 }));
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
@@ -202,6 +218,8 @@ beforeEach(() => {
   kept.has.mockReset();
   kept.has.mockReturnValue(false);
   kept.keepLast.mockReset();
+  kept.setAside.mockReset();
+  kept.forgetLast.mockReset();
   font.loaded = Promise.resolve();
   host.lastScreen.mockReset();
   host.lastScreen.mockResolvedValue(null);
@@ -527,16 +545,73 @@ it("keeps the last screen, dimmed, and says Waking while the claude of a session
   expect(screen.getByRole("status")).toHaveTextContent("Waking…");
 });
 
-it("ends the wake once the claude it started shows, so a later claude of the session opens behind the spinner", async () => {
+it("shows the last screen the host kept behind Waking when this page keeps none of it", async () => {
+  host.open.mockReturnValue(new Promise(() => undefined));
+  host.lastScreen.mockResolvedValue({ screen: "Done." });
+
+  await woken();
+  await openSessionRoute("on");
+
+  await vi.waitFor(() => {
+    expect(kept.keepLast).toHaveBeenCalledWith(
+      expect.objectContaining({ place: SESSION_ID, screen: "Done." }),
+    );
+  });
+});
+
+it("covers the claude of a session that was woken with the last screen and Waking until it draws", async () => {
+  host.open.mockResolvedValue(fakeHandle("t1"));
+  await woken();
+  await openSessionRoute("on");
+  await screen.findByText("terminal");
+
+  expect(screen.getByRole("status")).toHaveTextContent("Waking…");
+  expect(kept.setAside).toHaveBeenCalledWith({
+    place: SESSION_ID,
+    terminalId: "t1",
+  });
+  expect(kept.show).toHaveBeenCalledWith(
+    expect.objectContaining({ place: `${SESSION_ID}:last` }),
+  );
+  kept.forgetLast.mockClear();
+
+  act(() => {
+    view.drawn();
+  });
+
+  expect(screen.queryByText("Waking…")).not.toBeInTheDocument();
+  expect(screen.getByText("terminal")).toBeInTheDocument();
+  expect(kept.forgetLast).toHaveBeenCalledWith(SESSION_ID);
+});
+
+it("ends the wake when the claude it started leaves before it draws", async () => {
+  const first = fakeHandle("t1");
+  host.open.mockResolvedValue(first);
+  await woken();
+  await openSessionRoute("on");
+  await screen.findByText("terminal");
+  expect(await isWaking()).toBe(true);
+
+  act(() => {
+    first.exit({ code: 1, signal: null });
+  });
+
+  await vi.waitFor(async () => {
+    expect(await isWaking()).toBe(false);
+  });
+});
+
+it("ends the wake once the claude it started draws, so a later claude of the session opens behind the spinner", async () => {
   const first = fakeHandle("t1");
   host.open.mockResolvedValueOnce(first);
   host.open.mockReturnValueOnce(new Promise(() => undefined));
   await woken();
   await openSessionRoute("on");
   await screen.findByText("terminal");
-  await vi.waitFor(async () => {
-    expect(await isWaking()).toBe(false);
+  act(() => {
+    view.drawn();
   });
+  expect(await isWaking()).toBe(false);
 
   act(() => {
     first.exit({ code: null, signal: "SIGHUP" });
