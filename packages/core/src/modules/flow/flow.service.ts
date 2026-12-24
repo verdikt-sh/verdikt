@@ -96,7 +96,6 @@ import { FlowStepHandoverService } from "@repo/core/modules/flow/services/flow-s
 import {
   type EnterOutputInput,
   FlowStepOutputService,
-  type FlowTasks,
 } from "@repo/core/modules/flow/services/flow-step-output/flow-step-output.service";
 import {
   FlowStepTestService,
@@ -108,6 +107,10 @@ import {
   type SuggesterInput,
   type SuggesterTrustInput,
 } from "@repo/core/modules/flow/services/flow-suggest/flow-suggest.service";
+import {
+  type FlowTasks,
+  FlowTaskTurnService,
+} from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
 import {
   FlowVariantStepService,
   type VariantOutcomeInput,
@@ -207,6 +210,7 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly startCheck: FlowStartCheckService,
     private readonly queue: FlowRunQueueService,
     private readonly stepOutputs: FlowStepOutputService,
+    private readonly taskTurns: FlowTaskTurnService,
     private readonly suggesters: FlowSuggestService,
     private readonly control: FlowRunControlService,
     private readonly stops: FlowRunStopService,
@@ -382,7 +386,7 @@ export class FlowService implements OnApplicationBootstrap {
   }
 
   public turnTasksWith(tasks: FlowTasks): void {
-    this.stepOutputs.turnTasksWith(tasks);
+    this.taskTurns.turnTasksWith(tasks);
   }
 
   public rerunStep(input: RunStepInput): Promise<StepTarget | null> {

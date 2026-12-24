@@ -39,6 +39,7 @@ import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-q
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
 import { FlowStartCheckService } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
 import type { ExpandInput } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
+import { FlowTaskTurnService } from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
 import { TaskScriptsService } from "@repo/core/modules/flow/services/task-scripts/task-scripts.service";
 import { AGENT_DEFAULT_MODEL } from "@repo/core/modules/session/session.service";
 import { SkillService } from "@repo/core/modules/skill/skill.service";
@@ -78,6 +79,7 @@ export class FlowRunAgainService {
     private readonly keys: FlowRunKeyService,
     private readonly taskScripts: TaskScriptsService,
     private readonly skills: SkillService,
+    private readonly tasks: FlowTaskTurnService,
   ) {}
 
   public async earlier(runId: string): Promise<FlowRunAggregate> {
@@ -203,6 +205,7 @@ export class FlowRunAgainService {
     await this.skills.keepVersions(launch.skills);
     const at = run.startsAgainAt(this.clock.now());
     const next = await this.queue.startsIn(run.taskId, async () => {
+      await this.tasks.turnOn(run.taskId);
       const again = FlowRunAggregate.startAgain({
         id: uuidV7(at),
         taskId: run.taskId,

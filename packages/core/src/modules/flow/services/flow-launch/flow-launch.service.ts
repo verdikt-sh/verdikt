@@ -1,11 +1,17 @@
 import { Injectable } from "@nestjs/common";
 import { FlowNotFoundException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
-import type { FlowLaunch } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type {
+  Flow,
+  FlowLaunch,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
   FlowExpansionDomainService,
   type StepAddition,
 } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
-import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
+import {
+  FlowCatalogService,
+  type LaunchableFlows,
+} from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { FlowServerApprovalService } from "@repo/core/modules/flow/services/flow-server-approval/flow-server-approval.service";
 import type { ExpandInput } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
 import { SubFlowFreezeService } from "@repo/core/modules/flow/services/sub-flow-freeze/sub-flow-freeze.service";
@@ -34,8 +40,7 @@ export class FlowLaunchService {
     if (!prompt.trimStart().startsWith("/")) {
       return this.refuseFilledInputs(inputs);
     }
-    const listed = await this.catalog.launchable(repoId, from);
-    const flow = this.expansion.chosen({ prompt, flows: listed.flows });
+    const { flow, listed } = await this.chosenIn({ repoId, prompt, from });
     const origin =
       flow === null ? null : listed.origins.get(this.catalog.idOf(flow.ref));
     if (flow === null || origin === undefined || origin === null) {
@@ -72,6 +77,21 @@ export class FlowLaunchService {
       serverScripts: servers.scripts,
       unread: [...unread, ...servers.unread],
     };
+  }
+
+  private async chosenIn({
+    repoId,
+    prompt,
+    from,
+  }: Pick<ExpandInput, "repoId" | "prompt" | "from">): Promise<{
+    flow: Flow | null;
+    listed: LaunchableFlows;
+  }> {
+    const listed = await this.catalog.launchable(repoId, from);
+    const flow = this.expansion.chosen({ prompt, flows: listed.flows });
+    return from === "base" && flow?.draft === true
+      ? this.chosenIn({ repoId, prompt, from: "local" })
+      : { flow, listed };
   }
 
   private refuseFilledInputs(inputs: ExpandInput["inputs"]): null {

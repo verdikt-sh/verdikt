@@ -12,6 +12,7 @@ import type { StepTarget } from "@repo/core/modules/flow/domain/flow/flow.types"
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
+import { FlowTaskTurnService } from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 
 interface OutputKeys {
@@ -29,18 +30,8 @@ export interface EnterOutputInput extends StepRunInput {
   value: string;
 }
 
-export interface FlowTasks {
-  turnOn(taskId: string): Promise<void>;
-}
-
-const ALWAYS_ON: FlowTasks = {
-  turnOn: () => Promise.resolve(),
-};
-
 @Injectable()
 export class FlowStepOutputService implements OnModuleInit {
-  private tasks: FlowTasks = ALWAYS_ON;
-
   public constructor(
     @Inject(FLOW_RUN_REPOSITORY) private readonly runs: FlowRunRepositoryPort,
     private readonly sessions: SessionService,
@@ -48,6 +39,7 @@ export class FlowStepOutputService implements OnModuleInit {
     private readonly notice: FlowRunNoticeService,
     private readonly queue: FlowRunQueueService,
     private readonly clock: ClockService,
+    private readonly tasks: FlowTaskTurnService,
   ) {}
 
   public onModuleInit(): void {
@@ -57,10 +49,6 @@ export class FlowStepOutputService implements OnModuleInit {
         record: (sessionId, output) => this.recorded(sessionId, output),
       },
     });
-  }
-
-  public turnTasksWith(tasks: FlowTasks): void {
-    this.tasks = tasks;
   }
 
   public async entered({

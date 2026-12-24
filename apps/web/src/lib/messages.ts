@@ -323,8 +323,8 @@ const EXCEPTION_MESSAGES = {
     detail: "Sign in to it, then start the flow again.",
   },
   "FLOW_START.REFUSED": {
-    text: "This flow cannot start with what you typed",
-    detail: "Type what it asks for after its name, then start it again.",
+    text: "This flow cannot start as it is",
+    detail: "Settle what stops it, then start it again.",
   },
   "FLOW.VALUE_REFUSED": {
     text: "This value cannot be recorded",

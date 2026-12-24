@@ -201,6 +201,42 @@ describe("FlowRunAgainService", () => {
     expect(started).not.toBeNull();
   });
 
+  it("turns the task on before its first step starts", async () => {
+    const runId = await shipped();
+    await approved("scripts/ship.sh", SHIP_FIXED);
+    const turned: { taskId: string; started: number }[] = [];
+    flows.turnTasksWith({
+      turnOn: (taskId) => {
+        turned.push({ taskId, started: scriptSteps.length });
+        return Promise.resolve();
+      },
+    });
+
+    await bed.module
+      .get(CommandBus)
+      .execute(new RunFlowAgainCommand({ runId, from: "base", ab: null }));
+
+    await vi.waitFor(() => {
+      expect(scriptSteps).toHaveLength(3);
+    });
+    expect(turned).toEqual([{ taskId: TASK_ID, started: 2 }]);
+  });
+
+  it("starts no run in a task that cannot turn on", async () => {
+    const runId = await shipped();
+    await approved("scripts/ship.sh", SHIP_FIXED);
+    flows.turnTasksWith({
+      turnOn: () => Promise.reject(new Error("the task is archived")),
+    });
+
+    await expect(
+      bed.module
+        .get(CommandBus)
+        .execute(new RunFlowAgainCommand({ runId, from: "base", ab: null })),
+    ).rejects.toThrow("the task is archived");
+    expect(scriptSteps).toHaveLength(2);
+  });
+
   it("asks before a run again about the script the task's branch changed, with its diff, and starts once it is trusted", async () => {
     const runId = await shipped();
     await putOnBranch(bed, {

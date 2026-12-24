@@ -238,6 +238,39 @@ describe("the project flows of a repo read at its base ref", () => {
     expect(fromLocal?.source).toEqual({ kind: "working-tree" });
   });
 
+  it("launches a local draft with the local copy of the flow it runs, from wherever it starts", async () => {
+    bed.flowDisk.put(PROJECT_FLOWS, [
+      { name: "ship", text: `${SHIP}  - skill: review\n    id: again\n` },
+      { name: "release", text: "steps:\n  - flow: /ship\n" },
+    ]);
+    const flows = bed.module.get(FlowService);
+
+    const launches = await Promise.all(
+      (["base", "local"] as const).map((from) =>
+        flows.expand({
+          repoId: bed.repoId,
+          prompt: "/release",
+          choices: CHOICES,
+          inputs: null,
+          from,
+          taskId: null,
+        }),
+      ),
+    );
+
+    for (const launch of launches) {
+      expect(launch?.flow.steps).toMatchObject([
+        {
+          kind: "flow",
+          flow: {
+            source: { kind: "working-tree" },
+            steps: [{ id: "review" }, { id: "again" }],
+          },
+        },
+      ]);
+    }
+  });
+
   it("makes a local copy of a flow whose script differs from the base ref, and puts it back on discard", async () => {
     bed.git.commitBase({
       root: FLOW_BED_ROOT,
