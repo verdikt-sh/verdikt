@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0247 — A flow is written and changed in flow conversations, kept out of the tasks
+# 0259 — A flow is written and changed in flow conversations, kept out of the tasks
 
 A change to a flow opened a checkout task ([ADR-0218](0218-a-local-copy-of-a-flow-sits-beside-its-base-and-is-changed-in-a-checkout-task.md)), and so did a new flow ([ADR-0219](0219-a-new-flow-is-written-by-claude-in-a-checkout-task-or-opened-empty-in-the-editor.md)). The user left the flow for a task to answer Claude, the task list and the organisation's board filled with tasks that were no work to follow, and only the last change of a flow was kept ([ADR-0220](0220-a-flow-change-is-shown-as-a-graph-against-the-file-before-it-or-the-base.md)). A personal flow could not be changed with Claude at all, and a new one needed a connected repository.
 
