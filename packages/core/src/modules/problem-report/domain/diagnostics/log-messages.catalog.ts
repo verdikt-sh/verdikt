@@ -1,4 +1,5 @@
 export const LOG_MESSAGES: ReadonlySet<string> = new Set([
+  "the scripts of a flow could not be brought",
   "the session of a flow step could not be created",
   "a flow step did not start",
   "the session of a flow step ended before the step",
@@ -9,6 +10,9 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the session a flow step leaves stays on",
   "the flow run of a session could not be read",
   "the session of a flow step is in no flow run",
+  "the skills no run needs could not be cleaned",
+  "the skills of a run could not be taken away",
+  "the skills of ended runs could not be taken away",
   "the sub-flow of a stopped run could not be stopped",
   "the scripts of a stopped run could not be stopped",
   "the lane worktrees of a stopped run stay, since a process may still run",
