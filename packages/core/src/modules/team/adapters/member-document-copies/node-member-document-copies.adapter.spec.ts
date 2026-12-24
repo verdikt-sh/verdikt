@@ -5,7 +5,9 @@ import { join } from "node:path";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { NodeMemberDocumentCopiesAdapter } from "@repo/core/modules/team/adapters/member-document-copies/node-member-document-copies.adapter";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("node:fs/promises", { spy: true });
 
 const ORG = "0193f5a0-7c1e-7a00-8000-000000000001";
 
@@ -154,6 +156,8 @@ describe("NodeMemberDocumentCopiesAdapter", () => {
   it("does nothing on the disk when it is built", async () => {
     await mkdir(legacyFolder, { recursive: true });
 
+    vi.clearAllMocks();
+
     const built = new NodeMemberDocumentCopiesAdapter({
       root,
       legacyFolder,
@@ -161,6 +165,8 @@ describe("NodeMemberDocumentCopiesAdapter", () => {
     });
 
     expect(built).toBeInstanceOf(NodeMemberDocumentCopiesAdapter);
+    expect(rm).not.toHaveBeenCalled();
+    expect(mkdir).not.toHaveBeenCalled();
     await expect(stat(legacyFolder)).resolves.toBeDefined();
     await expect(stat(root)).rejects.toMatchObject({ code: "ENOENT" });
   });

@@ -145,6 +145,7 @@ describe("useOpenInTask", () => {
     act(() => {
       result.current.open(ZED);
     });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
     expect(host.openTask).not.toHaveBeenCalled();
   });

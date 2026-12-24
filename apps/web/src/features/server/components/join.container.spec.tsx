@@ -188,9 +188,9 @@ it("announces nothing of what is on this device, since joining shares no Persona
     await screen.findByRole("button", { name: /^Create password and join/u }),
   ).toBeInTheDocument();
   expect(screen.queryByRole("note")).not.toBeInTheDocument();
-  expect(
-    screen.queryByText(/go to the server and become visible/u),
-  ).not.toBeInTheDocument();
+  expect(document.body).toHaveTextContent(
+    /^\+NJoin NorthwindLéa Moreau invited you to Northwind on verdikt\.northwind\.dev\. Create your password to sign in\.EmailYour namePasswordConfirm passwordCreate password and join⌘↵Not now$/u,
+  );
 });
 
 it("goes back to the app when no link waits", async () => {

@@ -470,12 +470,13 @@ function droppedZone(): HTMLElement {
 }
 
 it("shows no drop hint while files are dragged over the list: a file is added by writing it in the task folder", async () => {
-  show();
+  const { asFragment } = show();
   await screen.findByRole("list", { name: "Artifacts" });
+  const shown = asFragment();
 
   fireEvent.dragEnter(droppedZone(), dragged(["Files"]));
+  const leftToTheApp = fireEvent.dragOver(droppedZone(), dragged(["Files"]));
 
-  expect(
-    screen.queryByText("Drop to add to artifacts"),
-  ).not.toBeInTheDocument();
+  expect(leftToTheApp).toBe(true);
+  expect(asFragment()).toEqual(shown);
 });
