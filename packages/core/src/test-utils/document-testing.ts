@@ -28,7 +28,7 @@ export interface DocumentBed extends TaskCreationBed {
   createTask: (input: {
     index: number;
     title: string;
-    orgId?: string;
+    orgId?: string | null;
   }) => Promise<void>;
   turnTask: (input: { index: number; state: TaskState }) => Promise<void>;
   settled: () => Promise<void>;
@@ -86,7 +86,9 @@ export async function bootDocuments({
           inputs: null,
           from: "base",
           orgId:
-            orgId ?? (await bed.module.get(ServerService).shownOrganisation()),
+            orgId === undefined
+              ? await bed.module.get(ServerService).shownOrganisation()
+              : orgId,
           id: documentTaskId(index),
           prompt: title,
           repoId: repo.id,

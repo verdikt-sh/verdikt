@@ -72,6 +72,7 @@ export interface ShareableTask {
 }
 
 export interface TaskSummary extends ShareableTask {
+  orgId: string;
   title: string;
   repoName: string;
   repoRemote: string | null;
@@ -94,6 +95,7 @@ export interface TaskSharing extends TaskOwner {
 function summaryOf(task: TaskAggregate): TaskSummary {
   return {
     taskId: task.id,
+    orgId: task.orgId,
     archived: task.isArchived(),
     title: task.title,
     repoName: task.repoName,

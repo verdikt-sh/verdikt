@@ -29,7 +29,7 @@ it("says the type of an input in plain words, with its choices", () => {
   expect(inputTypeWords({ ...free, types: ["prompt"] })).toBe("Long text");
   expect(inputTypeWords({ ...free, types: ["switch"] })).toBe("On or off");
   expect(inputTypeWords({ ...free, types: ["url", "text"] })).toBe(
-    "Link or Text",
+    "Link or text",
   );
   const sizes = { types: ["choice" as const], options: ["small", "large"] };
   expect(inputTypeWords({ ...sizes, many: false })).toBe("One of small, large");

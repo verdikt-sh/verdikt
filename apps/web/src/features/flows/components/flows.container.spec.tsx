@@ -576,7 +576,7 @@ it("lists the inputs a flow asks at launch, with their types and whether each is
       .map((item) => item.textContent),
   ).toEqual([
     "goalLong textRequired",
-    "issueLink or TextOptional",
+    "issueLink or textOptional",
     "baseBranchDefault main",
   ]);
   expect(screen.getByRole("region", { name: /^Inputs/u })).toHaveTextContent(

@@ -118,8 +118,10 @@ export class StoredBoardService implements BoardPort {
   private async myCards({ viewer, taskIds }: BoardCardsQuery): Promise<Card[]> {
     const asked = taskIds === null ? null : new Set(taskIds);
     const tasks = (await this.tasks.summaries()).filter(
-      ({ taskId, archived }) =>
-        !archived && (asked === null || asked.has(taskId)),
+      ({ taskId, orgId, archived }) =>
+        orgId === viewer.orgId &&
+        !archived &&
+        (asked === null || asked.has(taskId)),
     );
     const ids = tasks.map(({ taskId }) => taskId);
     const [updatedAts, counts, activities] = await Promise.all([

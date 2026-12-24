@@ -58,5 +58,6 @@ export function inputTypeWords(
   if (input.options.length > 0) {
     return `${input.many ? "Any of" : "One of"} ${input.options.join(", ")}`;
   }
-  return input.types.map((type) => TYPE_WORDS[type]).join(" or ");
+  const [first = "", ...others] = input.types.map((type) => TYPE_WORDS[type]);
+  return [first, ...others.map((words) => words.toLowerCase())].join(" or ");
 }

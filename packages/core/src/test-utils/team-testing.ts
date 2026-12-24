@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import type { INestApplicationContext } from "@nestjs/common";
 import { CommentService } from "@repo/core/modules/comment/comment.service";
+import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
 import {
   type FakeServerScriptInput,
@@ -134,6 +135,9 @@ export async function bootTeam({
         email: TEAM_EMAIL,
         password: TEAM_PASSWORD,
       });
+      await bed.module
+        .get(PreferenceService)
+        .attachOrganisation({ orgId: TEAM_ORG, owner: TEAM_ME });
       for (const outbox of bed.module.get(CommentService).syncOutboxes()) {
         await outbox.open(TEAM_ORG);
       }
