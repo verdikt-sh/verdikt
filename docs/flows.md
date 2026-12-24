@@ -30,7 +30,7 @@ Keep one file per name: when both `<name>.yaml` and `<name>.yml` exist, the flow
 
 Each request opens a conversation of its own, listed under **Flow conversations** at the bottom of the sidebar, never among your tasks. Archive one when you are done with it, and bring it back from **Archived**. A flow conversation never goes to your organisation's server.
 
-**Delete this flow…**, in the "…" menu of a flow, lists the files it deletes, the flow and the scripts only it runs, and archives the conversation that wrote it: it is offered for a personal flow, and for a project flow until it is committed. If the flow was edited since the list was shown, it deletes nothing. The runs it played stay readable.
+**Delete this flow…**, in the "…" menu of a flow, lists the files it deletes, the flow and the scripts only it runs, and archives the conversation that wrote it: it is offered for a personal flow, and for a project flow until it is committed. If the flow was edited since the list was shown, it deletes nothing. In a repo with no remote, it deletes the flow only. The runs it played stay readable.
 
 ### Your local copy of a flow
 

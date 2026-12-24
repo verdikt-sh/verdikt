@@ -62,7 +62,7 @@ export function DiscardFilesButton({
 }: {
   label: string;
   title: string;
-  description: string;
+  description: (files: readonly ListedLocalFile[]) => string;
   files: readonly ListedLocalFile[];
   pending: boolean;
   onDiscard: (files: ListedLocalFile[]) => void;
@@ -90,7 +90,7 @@ export function DiscardFilesButton({
       {asked !== null && (
         <ConfirmDialog
           title={title}
-          description={description}
+          description={description(asked.files)}
           confirmLabel="Discard"
           focus={{ opener: asked.opener, moveOn: () => undefined }}
           onClose={() => {

@@ -34,7 +34,7 @@ it("lists the exact files, and discards those alone though the list grew since t
     <DiscardFilesButton
       label="Discard changes"
       title="Discard?"
-      description="These files go back."
+      description={(listed) => `${String(listed.length)} files go back.`}
       files={files}
       pending={false}
       onDiscard={onDiscard}
@@ -48,6 +48,7 @@ it("lists the exact files, and discards those alone though the list grew since t
   rerender(button([SKILL, NOTES, LATER]));
 
   const dialog = await screen.findByRole("dialog");
+  expect(dialog).toHaveTextContent("2 files go back.");
   expect(
     within(dialog)
       .getAllByRole("listitem")

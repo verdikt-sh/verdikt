@@ -84,7 +84,11 @@ export function FlowMenu({ flow }: { flow: MenuFlow }) {
       {asked !== null && (
         <ConfirmDialog
           title={`Delete ${flow.token}?`}
-          description="Its file and the scripts only it runs are deleted. The conversation that wrote it is archived. This can't be undone."
+          description={
+            asked.files.length > 1
+              ? "Its file and the scripts only it runs are deleted. The conversation that wrote it is archived. This can't be undone."
+              : "Only its file is deleted: a script it runs stays. The conversation that wrote it is archived. This can't be undone."
+          }
           confirmLabel="Delete"
           focus={{ opener: asked.opener, moveOn: () => undefined }}
           onClose={() => {

@@ -1,4 +1,5 @@
 import type {
+  FlowDeletionRead,
   FlowDetail,
   FlowList,
   FlowRun,
@@ -15,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   useFlow,
   useFlowCatalogFeed,
+  useFlowDeletion,
   useFlowRun,
   useFlowRunAt,
   useFlows,
@@ -29,6 +31,7 @@ const REPO_ID = "0190a4c0-0000-7000-8000-0000000000aa";
 
 const host = vi.hoisted(() => ({
   get: vi.fn<(input: { id: string }) => Promise<FlowDetail>>(),
+  deletion: vi.fn<(input: { id: string }) => Promise<FlowDeletionRead>>(),
   watchCatalog: vi.fn<() => Promise<AsyncGenerator<Record<string, never>>>>(),
   run: vi.fn<(input: { sessionId: string }) => Promise<FlowRun | null>>(),
   list: vi.fn<(input: { repoId: string }) => Promise<FlowList>>(),
@@ -45,6 +48,7 @@ vi.mock("~/lib/host", async () => {
   return fakeHost({
     flow: {
       get: host.get,
+      deletion: host.deletion,
       watchCatalog: () => host.watchCatalog() as never,
       run: host.run,
       list: host.list,
@@ -403,6 +407,44 @@ describe("usePreloadedFlows", () => {
 });
 
 describe("useFlowCatalogFeed", () => {
+  it("lists the files Delete touches again on the page left open while they are written", async () => {
+    const change = Promise.withResolvers<Record<string, never>>();
+    host.watchCatalog.mockResolvedValue(
+      (async function* changes() {
+        yield await change.promise;
+        await new Promise(() => undefined);
+      })(),
+    );
+    const empty = { files: [] };
+    const written = {
+      files: [
+        {
+          path: ".verdikt/flows/ship.yaml",
+          change: "new" as const,
+          digest: "d1",
+        },
+      ],
+    };
+    host.deletion.mockResolvedValueOnce(empty);
+    host.deletion.mockResolvedValue(written);
+    const { result } = renderHook(
+      () => {
+        useFlowCatalogFeed();
+        return useFlowDeletion({ id: "ship", deletable: true });
+      },
+      { wrapper },
+    );
+    await vi.waitFor(() => {
+      expect(result.current).toEqual(empty.files);
+    });
+
+    change.resolve({});
+
+    await vi.waitFor(() => {
+      expect(result.current).toEqual(written.files);
+    });
+  });
+
   it("reads a flow again when the catalog changed while it was still being read ahead", async () => {
     const change = Promise.withResolvers<Record<string, never>>();
     host.watchCatalog.mockResolvedValue(

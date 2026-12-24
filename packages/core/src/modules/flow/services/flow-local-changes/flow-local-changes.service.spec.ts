@@ -196,6 +196,20 @@ describe("the local changes of a flow, in a real repo", () => {
     ).toBe(true);
   });
 
+  it("asks git which files it ignores only when a skill holds one the base ref lacks", async () => {
+    const run = vi.spyOn(processes.service, "run");
+    const askedIgnored = () =>
+      run.mock.calls.some(([{ args }]) => args.includes("--ignored"));
+
+    await put(REVIEW, "---\nname: review\n---\nReview twice.\n");
+    await expect(shown()).resolves.toEqual([`changed ${REVIEW}`]);
+    expect(askedIgnored()).toBe(false);
+
+    await put(`${SKILLS}/review/run.log`, "noise\n");
+    await expect(shown()).resolves.toEqual([`changed ${REVIEW}`]);
+    expect(askedIgnored()).toBe(true);
+  });
+
   it("neither reads nor watches a folder git ignores in a skill", async () => {
     await put(`${SKILLS}/review/lib/run.sh`, "echo\n");
     await put(`${SKILLS}/review/node_modules/a/index.js`, "a\n");

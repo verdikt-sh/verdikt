@@ -1259,6 +1259,28 @@ it("deletes a flow once it is confirmed, and goes back to the flows", async () =
   });
 });
 
+it("says a script stays when Delete touches the flow's file alone", async () => {
+  const user = userEvent.setup();
+  host.get.mockResolvedValue({ ...SHIP, deletable: true });
+  host.deletion.mockResolvedValue({
+    files: [{ path: "flows/ship.yaml", change: "new", digest: "d1" }],
+  });
+  renderAt(detailOf(SHIP_ID));
+
+  await user.click(await screen.findByRole("button", { name: "More actions" }));
+  const item = await screen.findByRole("menuitem", {
+    name: "Delete this flow…",
+  });
+  await vi.waitFor(() => {
+    expect(item).not.toHaveAttribute("aria-disabled", "true");
+  });
+  await user.click(item);
+
+  expect(
+    await screen.findByRole("dialog", { name: "Delete /ship?" }),
+  ).toHaveTextContent("Only its file is deleted: a script it runs stays.");
+});
+
 it("lists a connected repository without a flow, with a link to write the first one there", async () => {
   const user = userEvent.setup();
   host.groups.mockResolvedValue({ groups: [groupOf("platform")] });
