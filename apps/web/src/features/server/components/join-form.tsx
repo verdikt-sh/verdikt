@@ -1,4 +1,4 @@
-import { accessLinkPasswordSchema, memberNameSchema } from "@repo/sdk";
+import { accessLinkPasswordSchema, memberNameSchema } from "@repo/sdk/server";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 

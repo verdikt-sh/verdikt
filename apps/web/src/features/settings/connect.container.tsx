@@ -1,4 +1,4 @@
-import { accountEmailSchema } from "@repo/sdk";
+import { accountEmailSchema } from "@repo/sdk/server";
 import { useState } from "react";
 
 import { useConnect } from "~/api/server.mutations";

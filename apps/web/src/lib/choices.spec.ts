@@ -1,9 +1,5 @@
-import {
-  type ClaudeModel,
-  type ClaudeModels,
-  effortSchema,
-  permissionModeSchema,
-} from "@repo/sdk";
+import type { ClaudeModel, ClaudeModels } from "@repo/sdk";
+import { effortSchema, permissionModeSchema } from "@repo/sdk/preference";
 import { describe, expect, it } from "vitest";
 
 import {

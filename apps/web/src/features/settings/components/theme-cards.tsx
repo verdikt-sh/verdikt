@@ -1,4 +1,4 @@
-import { type Theme, themeSchema } from "@repo/sdk";
+import { type Theme, themeSchema } from "@repo/sdk/preference";
 
 import {
   RadioGroup,

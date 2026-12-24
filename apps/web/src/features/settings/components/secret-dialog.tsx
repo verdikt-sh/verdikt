@@ -1,8 +1,4 @@
-import {
-  type KeptSecret,
-  type SecretSet,
-  type SetSecretInput,
-} from "@repo/sdk";
+import type { KeptSecret, SecretSet, SetSecretInput } from "@repo/sdk";
 import { useRef, useState } from "react";
 
 import { ErrorLine } from "~/components/error-line";

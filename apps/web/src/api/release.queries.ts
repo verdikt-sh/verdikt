@@ -2,7 +2,7 @@ import {
   type NewerRelease,
   type ReleaseCheck,
   releaseCheckSchema,
-} from "@repo/sdk";
+} from "@repo/sdk/release";
 import {
   useMutation,
   useMutationState,
