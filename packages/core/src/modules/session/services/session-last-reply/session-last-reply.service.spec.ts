@@ -66,6 +66,32 @@ describe("SessionLastReplyService", () => {
     await expect(isWritten()).resolves.toBe(true);
   });
 
+  it("waits for nothing when the user typed a command after the reply was written", async () => {
+    transcript.append(FILE, said("user", "Count"));
+    transcript.append(FILE, said("assistant", "Three."));
+    replies.ended(SESSION, { file: FILE, text: "Three." });
+    await expect(isWritten()).resolves.toBe(true);
+
+    transcript.append(
+      FILE,
+      said("user", "<bash-input>git status</bash-input>"),
+    );
+
+    await expect(isWritten()).resolves.toBe(true);
+  });
+
+  it("waits for the same words said again by the next reply", async () => {
+    transcript.append(FILE, said("user", "Count"));
+    transcript.append(FILE, said("assistant", "Done."));
+    replies.ended(SESSION, { file: FILE, text: "Done." });
+    await expect(isWritten()).resolves.toBe(true);
+
+    replies.forget(SESSION);
+    replies.ended(SESSION, { file: FILE, text: "Done." });
+
+    await expect(isWritten()).resolves.toBe(false);
+  });
+
   it("waits no more once the session works again", async () => {
     transcript.append(FILE, said("user", "Count"));
     replies.ended(SESSION, { file: FILE, text: "Three." });

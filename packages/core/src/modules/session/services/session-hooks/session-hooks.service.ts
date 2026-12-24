@@ -196,7 +196,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     this.sessionOfToken.delete(start.token);
     this.starts.delete(sessionId);
     this.finishes.forget(sessionId);
-    this.lastReplies.forget(sessionId);
+    this.lastReplies.close(sessionId);
     this.usage.forget(sessionId);
   }
 

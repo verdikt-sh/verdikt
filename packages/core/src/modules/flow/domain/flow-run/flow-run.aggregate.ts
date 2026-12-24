@@ -1339,15 +1339,33 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
 
   public sessionEnded({ seq, reason, at }: StepFailInput): boolean {
     const current = this.unfinishedAt(seq);
-    const works =
-      current?.isIn("running") === true ||
-      (current?.isIn("waiting") === true &&
-        this.path().snapshotStep(seq)?.kind === "workflow");
-    if (current === null || !works) {
+    if (current === null || !this.isWorking(current)) {
       return false;
     }
     this.failsNow(current, { reason, at });
     return true;
+  }
+
+  public interruptAt(seq: number, at: Date): boolean {
+    const current = this.unfinishedAt(seq);
+    if (current === null || !this.isWorking(current)) {
+      return false;
+    }
+    for (const step of this.liveLanes() ?? [current]) {
+      if (this.isWorking(step)) {
+        this.runs().marks({ step, status: "interrupted", at });
+      }
+    }
+    this.settles("interrupted", at);
+    return true;
+  }
+
+  private isWorking(step: StepRunEntity): boolean {
+    return (
+      step.isIn("running") ||
+      (step.isIn("waiting") &&
+        this.path().snapshotStep(step.seq)?.kind === "workflow")
+    );
   }
 
   private unfinishedAt(seq: number): StepRunEntity | null {

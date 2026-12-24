@@ -55,6 +55,19 @@ const CHECKED = `steps:
   - skill: review
 `;
 
+const COMPARED = `steps:
+  - skill: implement
+    then: goes-on
+  - workflow: ship-deep
+    id: try
+    foreach: |
+      careful
+      terse
+  - choose: \${{ steps.try.outputs }}
+    id: pick
+    ask: Which one ships?
+`;
+
 const EACH = `steps:
   - workflow: ship-deep
     foreach: |
@@ -79,6 +92,7 @@ describe("FlowWorkflowStepService, through FlowService", () => {
       { name: "shipped", text: SHIPPED },
       { name: "checked", text: CHECKED },
       { name: "each", text: EACH },
+      { name: "compared", text: COMPARED },
     ]);
     bed.flowDisk.putScripts(FLOW_BED_ROOT, { [WORKFLOW_PATH]: WORKFLOW });
     await approved();
@@ -544,6 +558,62 @@ describe("FlowWorkflowStepService, through FlowService", () => {
     const [earlier] = await sessions.conversationsOf(TASK_ID);
     return earlier?.conversationId ?? "";
   }
+
+  it.each([
+    {
+      wait: "whose workflow still runs once its reply ended",
+      written: JSON.stringify({ status: "running" }),
+      said: "The workflow runs in the background.",
+      status: "waiting",
+      late: false,
+    },
+    {
+      wait: "whose workflow has no summary yet",
+      written: "{ not json",
+      said: DONE_REPLY,
+      status: "running",
+      late: true,
+    },
+  ])(
+    "interrupts the workflow variant $wait when its task turns off, ruling none out",
+    async ({ written, said, status, late }) => {
+      await launch("/compared add a button");
+      replied();
+      await vi.waitFor(async () => {
+        expect((await rowsOf())[2]?.session_id).toBeTruthy();
+      });
+      await startedAt(2);
+      bed.receiver.deliver({
+        token,
+        event: "PostToolUse",
+        body: {
+          session_id: CONVERSATION,
+          transcript_path: TRANSCRIPT,
+          tool_name: "Workflow",
+          tool_input: { scriptPath: "/x/workflow.js" },
+          tool_response: { status: "async_launched", runId: RUN },
+        },
+      });
+      await vi.waitFor(async () => {
+        expect((await rowsOf())[2]?.workflow_run_id).toBe(RUN);
+      });
+      writtenNow(`${PROJECTS}/${CONVERSATION}/workflows/${RUN}.json`, written);
+      replied(said);
+      await vi.waitFor(async () => {
+        expect({
+          status: (await statuses())[2],
+          late: bed.logger.entries.some(({ message }) => message === LATE),
+        }).toEqual({ status, late });
+      });
+
+      await bed.module.get(TaskService).turnOff(TASK_ID);
+      await bed.module
+        .get(FlowService)
+        .sessionTurnedOff((await rowsOf())[2]?.session_id ?? "");
+
+      expect((await statuses()).slice(2)).toEqual(["interrupted"]);
+    },
+  );
 
   describe("a Retry or a Restart of a workflow step", () => {
     it("retries it in a new session going on with its conversation, asked to resume its workflow run from a copy placed again", async () => {

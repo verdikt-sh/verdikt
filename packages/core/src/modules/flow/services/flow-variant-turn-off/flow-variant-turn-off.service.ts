@@ -20,10 +20,9 @@ export class FlowVariantTurnOffService {
     seq: number,
   ): Promise<boolean> {
     return (
-      run.stepAt(seq)?.isIn("running") === true &&
       (await this.playsVariant(run, seq)) &&
       !(await this.turns.isOn(run.taskId)) &&
-      run.interrupt(this.clock.now())
+      run.interruptAt(seq, this.clock.now())
     );
   }
 
