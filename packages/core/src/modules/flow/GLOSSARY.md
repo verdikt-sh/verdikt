@@ -183,7 +183,7 @@ Playing again a step the flow run already played, and every step after it, in a 
 _Avoid_: rerun the run, reset, start over
 
 **Paused**:
-Said of a flow run the user asked to hold: its current step ends as it would, and no next step starts until it is resumed (ADR-0216).
+Said of a flow run the user asked to hold: its current step ends as it would, and no next step or variant starts until it is resumed, even after a Skip (ADR-0216, ADR-0247).
 _Avoid_: halted, frozen run
 
 **Stop the flow**:
@@ -267,7 +267,7 @@ The run status of a flow run, and of its step run, stopped on an ask step, on a 
 _Avoid_: blocked, on hold
 
 **Interrupted**:
-The run status of a flow run whose current step was cut off when its claude or its script went away, found at start-up; such a run is not over, and waits until the user continues, reruns or skips the step. A script step is never started again by itself.
+The run status of a flow run whose current step was cut off when its claude or its script went away with the app, found at start-up, or when its task was turned off during an agent step or a variant (ADR-0247); such a run is not over, and waits until the user continues, reruns or skips the step. A script step is never started again by itself.
 _Avoid_: crashed, stale, orphaned
 
 **Hand-over**:

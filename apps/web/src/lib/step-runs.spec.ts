@@ -995,9 +995,12 @@ describe("the attempts of a step run", () => {
     ]);
   });
 
-  it("titles the attempt shown, and marks it among the others", () => {
-    const shown = stepRunsAt({ run: RETRIED, scripts: [], seq: 0, attempt: 0 });
-    expect(shown?.title).toBe("Run 1");
+  it("lists one entry per round in the menu of the step, which leaves its attempts to the row above the log", () => {
+    const shown = stepRunsAt({ run: RETRIED, scripts: [], seq: 0 });
+    expect(shown?.stepRuns.map((one) => [one.seq, one.attempt])).toEqual([
+      [0, null],
+      [3, null],
+    ]);
     expect(shown?.shown).toBe(shown?.stepRuns[0]?.key);
   });
 });

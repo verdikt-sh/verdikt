@@ -6,11 +6,35 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useContinueStep, useSkipStep } from "~/api/flow.mutations";
 import { Banner } from "~/components/ui/banner";
 import { useRerunAction } from "~/features/task-work/hooks/use-rerun-action";
-import { formatCount } from "~/lib/format";
+import { formatCount, formatNames } from "~/lib/format";
 import { messageText } from "~/lib/message-text";
 import { notifyFailure } from "~/lib/notify";
 import { retryOffered } from "~/lib/run-control";
 import { stepLink } from "~/lib/step-link";
+
+function skipLabel({ to, stepIndex, answers }: SkipTarget): string {
+  const place = stepIndex === null ? "End the run" : to;
+  return answers.length === 0 ? place : `${answers.join(", ")} → ${place}`;
+}
+
+function retryDetail(run: FlowRun): string | undefined {
+  if (run.stop?.kind === "failed") {
+    return undefined;
+  }
+  const said = [
+    ...(run.steps[run.stepIndex]?.kind === "script"
+      ? [messageText("FLOW_STEP.MAY_HAVE_ACTED")]
+      : []),
+    ...(run.reruns.length > 1
+      ? [
+          messageText("FLOW_STEP.RETRY_RERUNS", {
+            variants: formatNames(run.reruns),
+          }),
+        ]
+      : []),
+  ];
+  return said.length === 0 ? undefined : said.join(" ");
+}
 
 function SkipQuestion({
   step,
@@ -50,11 +74,11 @@ function SkipQuestion({
         icon={<FastForward aria-hidden="true" />}
         title={messageText("FLOW_STEP.SKIP_TO", { step })}
         actions={[
-          ...targets.map(({ to, stepIndex }) => ({
-            label: stepIndex === null ? "End the run" : to,
+          ...targets.map((target) => ({
+            label: skipLabel(target),
             disabled: busy,
             onClick: () => {
-              onPick(to);
+              onPick(target.to);
             },
           })),
           { label: "Cancel", disabled: busy, onClick: onCancel },
@@ -143,11 +167,8 @@ export function StoppedStepBanner({
           interrupted ? "FLOW_STEP.STEP_INTERRUPTED" : "FLOW_STEP.FAILED",
           { step },
         )}
-        detail={
-          interrupted && run.steps[run.stepIndex]?.kind === "script"
-            ? messageText("FLOW_STEP.MAY_HAVE_ACTED")
-            : undefined
-        }
+        fit={run.reruns.length > 1 ? "wrap" : "line"}
+        detail={retryDetail(run)}
         actions={[
           ...(run.continues ? [continueAction] : []),
           { ...rerunAction, label: "Retry" },

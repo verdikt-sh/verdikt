@@ -54,7 +54,9 @@ export function hasEarlierAttempts(
   return step.stepRuns.some(({ attempts }) => attempts.length > 1);
 }
 
-export function playedAttempts(step: StepWithRuns): PlayedAttempt[] {
+export function playedAttempts(
+  step: Pick<StepWithRuns, "stepRuns">,
+): PlayedAttempt[] {
   const counts = new Map<number | null, number>();
   return step.stepRuns.flatMap(attemptsOf).map((played) => {
     const item = played.stepRun.item?.index ?? null;
@@ -64,14 +66,11 @@ export function playedAttempts(step: StepWithRuns): PlayedAttempt[] {
   });
 }
 
-export function attemptNumberAt(
-  steps: StepsOfRun | null,
-  { seq, attempt }: { seq: number; attempt: number | null },
-): number | null {
-  const played = steps?.steps
-    .flatMap(playedAttempts)
-    .find((one) => one.stepRun.seq === seq && one.attempt === attempt);
-  return played?.number ?? null;
+export function attemptsAt(steps: StepsOfRun, seq: number): PlayedAttempt[] {
+  const stepRun = steps.steps
+    .flatMap(({ stepRuns }) => stepRuns)
+    .find((one) => one.seq === seq);
+  return stepRun === undefined ? [] : playedAttempts({ stepRuns: [stepRun] });
 }
 
 export function earlierAttemptOf(

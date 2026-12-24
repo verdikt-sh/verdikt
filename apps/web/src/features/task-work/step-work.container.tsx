@@ -1,12 +1,7 @@
 import type { FlowRunStep, StepScriptRun, Suspension, Task } from "@repo/sdk";
 import { Navigate, useParams, useSearch } from "@tanstack/react-router";
 
-import {
-  useFlowRunStep,
-  useStepsOfRun,
-  useSubFlowOf,
-  useTaskRuns,
-} from "~/api/flow.queries";
+import { useFlowRunStep, useSubFlowOf, useTaskRuns } from "~/api/flow.queries";
 import { useTaskList } from "~/api/task.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { NotFound } from "~/components/app-shell/not-found";
@@ -33,7 +28,6 @@ import { formatCount } from "~/lib/format";
 import { itemPlayedAt } from "~/lib/item-runs";
 import { MESSAGES } from "~/lib/messages";
 import { statusLook } from "~/lib/run-status";
-import { attemptNumberAt } from "~/lib/step-attempts";
 import { stepLink } from "~/lib/step-link";
 import { leftVariantAt, mergeAt, variantPartAt } from "~/lib/step-runs";
 
@@ -54,8 +48,8 @@ function headOf(step: StepScriptRun): string | null {
   return `${step.worktree}${port}`;
 }
 
-function runOf(number: number | null): string {
-  return number === null ? "" : ` · run ${formatCount(number)}`;
+function runOf(round: number): string {
+  return ` · run ${formatCount(round + 1)}`;
 }
 
 function glyphOf(step: StepScriptRun | null): "working" | "failed" | "idle" {
@@ -170,6 +164,7 @@ export function StepWorkContainer() {
       runId={params.runId}
       seq={seq}
       attempt={attempt}
+      round={run.round}
       step={step}
       merge={mergeAt(runs, { runId: params.runId, seq })}
     />
@@ -181,6 +176,7 @@ function RunStepWork({
   runId,
   seq,
   attempt,
+  round,
   step,
   merge,
 }: {
@@ -188,6 +184,7 @@ function RunStepWork({
   runId: string;
   seq: number;
   attempt: number | null;
+  round: number;
   step: FlowRunStep;
   merge: ReturnType<typeof mergeAt>;
 }) {
@@ -242,6 +239,7 @@ function RunStepWork({
       runId={runId}
       seq={seq}
       attempt={attempt}
+      round={round}
       step={step}
     />
   );
@@ -252,26 +250,25 @@ function StepWork({
   runId,
   seq,
   attempt,
+  round,
   step,
 }: {
   task: Task;
   runId: string;
   seq: number;
   attempt: number | null;
+  round: number;
   step: ScriptStep;
 }) {
   const { id: taskId, title: taskTitle, worktree } = task;
   const worktreeRetry = useRetryWorktree(task);
   const { script, loading, failed } = useStepScriptRun({ runId, seq, attempt });
-  const { steps } = useStepsOfRun(runId);
   return (
     <>
       <StepHeader taskId={taskId} taskTitle={taskTitle}>
         <HeaderTitle>
           {step.id}
-          {script === null
-            ? null
-            : runOf(attemptNumberAt(steps, { seq, attempt }))}
+          {script === null ? null : runOf(round)}
         </HeaderTitle>
         <StatusGlyph status={glyphOf(script)} />
       </StepHeader>

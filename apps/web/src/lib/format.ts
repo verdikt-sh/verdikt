@@ -160,6 +160,13 @@ export function formatCompactCount(value: number): string {
   return COMPACT.format(value).toLowerCase();
 }
 
+export function formatNames(names: readonly string[]): string {
+  if (names.length < 2) {
+    return names.join("");
+  }
+  return `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
+}
+
 export function pluralOf(count: number, noun: Noun): string {
   return PLURAL.select(count) === "one" ? noun.one : noun.other;
 }

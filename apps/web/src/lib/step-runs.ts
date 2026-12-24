@@ -415,26 +415,37 @@ export function stepLines({
   });
 }
 
+function latestAttempts(run: StepsOfRun): StepsOfRun {
+  return {
+    ...run,
+    steps: run.steps.map((step) => ({
+      ...step,
+      stepRuns: step.stepRuns.map((stepRun) => ({
+        ...stepRun,
+        attempts: stepRun.attempts.slice(-1),
+      })),
+    })),
+  };
+}
+
 export function stepRunsAt({
   run,
   scripts,
   seq,
-  attempt = null,
 }: {
   run: StepsOfRun;
   scripts: readonly StepScriptRunRow[];
   seq: number;
-  attempt?: number | null;
 }): StepRunsAt | null {
   const index = run.steps.findIndex((step) =>
     step.stepRuns.some((stepRun) => stepRun.seq === seq),
   );
   const step = run.steps[index];
-  const line = stepLines({ run, scripts, runSteps: [] })[index];
+  const line = stepLines({ run: latestAttempts(run), scripts, runSteps: [] })[
+    index
+  ];
   const viewed = step?.stepRuns.find((stepRun) => stepRun.seq === seq);
-  const shown = line?.stepRuns.find(
-    (stepRun) => stepRun.seq === seq && stepRun.attempt === attempt,
-  );
+  const shown = line?.stepRuns.find((stepRun) => stepRun.seq === seq);
   if (
     step === undefined ||
     line === undefined ||
@@ -448,10 +459,7 @@ export function stepRunsAt({
   return {
     stepId: step.id,
     kind: line.kind,
-    title:
-      round === "" || viewed.attempts.length > 1
-        ? shown.label
-        : withRound(step.id, round),
+    title: round === "" ? shown.label : withRound(step.id, round),
     shown: shown.key,
     stepRuns: line.stepRuns,
   };

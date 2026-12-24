@@ -155,14 +155,7 @@ function renderMenu(seq: number, round = 1) {
     routeTree: createRootRoute({
       component: () => (
         <QueryClientProvider client={queryClient}>
-          <RoundsMenu
-            taskId={TASK_ID}
-            runId="run-1"
-            seq={seq}
-            round={round}
-            attempt={null}
-            sessionId={null}
-          />
+          <RoundsMenu taskId={TASK_ID} runId="run-1" seq={seq} round={round} />
         </QueryClientProvider>
       ),
     }),
@@ -282,14 +275,15 @@ it("says nothing when the host fails to read the runs of a step played once, whi
   ).not.toBeInTheDocument();
 });
 
-it("opens an earlier attempt of a script from the menu, at its own address", async () => {
-  const played = {
-    sessionId: null,
-    failure: null,
-    signal: null,
-    startedAt: "2026-12-18T10:00:00.000Z",
-    endedAt: "2026-12-18T10:00:02.000Z",
-  };
+const ATTEMPT = {
+  sessionId: null,
+  failure: null,
+  signal: null,
+  startedAt: "2026-12-18T10:00:00.000Z",
+  endedAt: "2026-12-18T10:00:02.000Z",
+};
+
+it("has no menu for a step played once, however many attempts it took", async () => {
   host.stepsOfRun.mockResolvedValue({
     ...ONCE,
     steps: [
@@ -301,24 +295,19 @@ it("opens an earlier attempt of a script from the menu, at its own address", asy
             stepId: "check",
             sessionId: null,
             attempts: [
-              { ...played, attempt: 0, status: "failed", exitCode: 1 },
-              { ...played, attempt: 1, status: "success", exitCode: 0 },
+              { ...ATTEMPT, attempt: 0, status: "failed", exitCode: 1 },
+              { ...ATTEMPT, attempt: 1, status: "success", exitCode: 0 },
             ],
           }),
         ],
       }),
     ],
   });
-  const { pathname, search } = renderMenu(0, 0);
-
-  await openMenu(/^Run 2/u);
-  expect(screen.getByRole("menuitemradio", { name: /^Run 2/u })).toBeChecked();
-  fireEvent.click(
-    screen.getByRole("menuitemradio", { name: /^Run 1,\s*exit 1/u }),
-  );
+  renderMenu(0, 0);
 
   await vi.waitFor(() => {
-    expect(pathname()).toBe(`/tasks/${TASK_ID}/runs/run-1/steps/0`);
+    expect(host.stepsOfRun).toHaveBeenCalledWith({ runId: "run-1" });
   });
-  expect(search()).toEqual({ attempt: 0 });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });

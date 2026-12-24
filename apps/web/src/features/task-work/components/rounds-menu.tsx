@@ -16,7 +16,6 @@ import {
 import { useNow } from "~/hooks/use-now";
 import { formatAge } from "~/lib/age";
 import { MESSAGES } from "~/lib/messages";
-import { earlierAttemptOf } from "~/lib/step-attempts";
 import { attemptLink } from "~/lib/step-link";
 import { stepRunsAt, type StepRunLine } from "~/lib/step-runs";
 
@@ -25,8 +24,6 @@ type RoundsMenuProps = {
   runId: string;
   seq: number;
   round: number;
-  attempt: number | null;
-  sessionId: string | null;
 };
 
 export function RoundsMenu({
@@ -34,8 +31,6 @@ export function RoundsMenu({
   runId,
   seq,
   round: shownRound,
-  attempt,
-  sessionId,
 }: RoundsMenuProps) {
   const read = useStepsOfRun(runId);
   const scripts = useScriptRuns(runId);
@@ -53,10 +48,6 @@ export function RoundsMenu({
     run: read.steps,
     scripts: scripts.runs,
     seq,
-    attempt:
-      sessionId === null
-        ? attempt
-        : earlierAttemptOf(read.steps, { seq, sessionId }),
   });
   if (rounds === null) return null;
   return (

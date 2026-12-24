@@ -1688,17 +1688,22 @@ it("asks where the flow goes when what follows a skipped step depends on its ans
     await screen.findByText("Skip step 2. Where does the flow go next?"),
   ).toBeVisible();
   expect(host.skipStep).not.toHaveBeenCalled();
-  expect(screen.getByRole("button", { name: "End the run" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "fix" })).toHaveFocus();
+  expect(
+    screen.getByRole("button", { name: "ok → End the run" }),
+  ).toBeVisible();
+  expect(screen.getByRole("button", { name: "failed → fix" })).toHaveFocus();
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Step 2 failed");
   fireEvent.click(screen.getByRole("button", { name: "Skip" }));
-  fireEvent.keyDown(await screen.findByRole("button", { name: "fix" }), {
-    key: "Escape",
-  });
+  fireEvent.keyDown(
+    await screen.findByRole("button", { name: "failed → fix" }),
+    {
+      key: "Escape",
+    },
+  );
   expect(await screen.findByRole("alert")).toHaveTextContent("Step 2 failed");
   fireEvent.click(screen.getByRole("button", { name: "Skip" }));
-  fireEvent.click(await screen.findByRole("button", { name: "fix" }));
+  fireEvent.click(await screen.findByRole("button", { name: "failed → fix" }));
 
   await vi.waitFor(() => {
     expect(host.skipStep).toHaveBeenCalledExactlyOnceWith({
@@ -1791,6 +1796,47 @@ it("warns that an interrupted script step may already have acted before it is re
   expect(banner).toHaveTextContent("This step may already have acted.");
   expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Skip" })).toBeInTheDocument();
+});
+
+it("says which variants Retry runs again on an interrupted variant that others stand beside", async () => {
+  host.runStep.mockResolvedValue({
+    run: heldScriptRun({
+      status: "interrupted",
+      reruns: ["bad", "left", "right"],
+    }),
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "This step may already have acted. Retry runs bad, left and right again.",
+  );
+});
+
+it("says on a failed variant, which has no Retry of its own, that Retry on an interrupted one runs it again", async () => {
+  host.runStep.mockResolvedValue({
+    run: heldScriptRun({
+      status: "interrupted",
+      skipTo: null,
+      reruns: ["bad", "left", "right"],
+    }),
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  expect(
+    await screen.findByText(
+      "This variant failed. Retry on an interrupted variant runs bad, left and right again.",
+    ),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: "Retry" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Skip" }),
+  ).not.toBeInTheDocument();
 });
 
 it("says which skipped step a step needs the outputs of, and offers only to skip it too", async () => {

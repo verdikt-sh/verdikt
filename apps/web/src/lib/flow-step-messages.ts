@@ -34,6 +34,8 @@ export type FlowStepCode =
   | "FLOW_STEP.FAILED"
   | "FLOW_STEP.STEP_INTERRUPTED"
   | "FLOW_STEP.MAY_HAVE_ACTED"
+  | "FLOW_STEP.RETRY_RERUNS"
+  | "FLOW_STEP.RETRIED_WITH_OTHERS"
   | "FLOW_STEP.SKIP_TO"
   | "FLOW_STEP.END_NOT_KEPT"
   | "FLOW_STEP.VARIANT_FAILED"
@@ -150,6 +152,10 @@ export const FLOW_STEP_MESSAGES = {
   "FLOW_STEP.STEP_INTERRUPTED": { text: "Step {step} was interrupted" },
   "FLOW_STEP.MAY_HAVE_ACTED": {
     text: "This step may already have acted.",
+  },
+  "FLOW_STEP.RETRY_RERUNS": { text: "Retry runs {variants} again." },
+  "FLOW_STEP.RETRIED_WITH_OTHERS": {
+    text: "This variant failed. Retry on an interrupted variant runs {variants} again.",
   },
   "FLOW_STEP.NEEDS": {
     text: "Step {step} needs the outputs of {steps}, which did not run",

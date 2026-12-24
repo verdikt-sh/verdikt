@@ -1,6 +1,6 @@
 import type { FlowRun, StepTarget } from "@repo/sdk";
 import { useNavigate } from "@tanstack/react-router";
-import { Pause, TriangleAlert } from "lucide-react";
+import { Info, Pause, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
 import { useEnterOutput, useOneMoreRound } from "~/api/flow.mutations";
@@ -12,10 +12,10 @@ import { Label } from "~/components/ui/label";
 import { StoppedStepBanner } from "~/features/task-work/components/stopped-step-banner";
 import { useRerunAction } from "~/features/task-work/hooks/use-rerun-action";
 import { useResumeFlow } from "~/hooks/use-resume-flow";
-import { formatCount } from "~/lib/format";
+import { formatCount, formatNames } from "~/lib/format";
 import { messageText } from "~/lib/message-text";
 import { notifyFailure } from "~/lib/notify";
-import { skipOffered } from "~/lib/run-control";
+import { retriedWithOthers, skipOffered } from "~/lib/run-control";
 import { stepLink } from "~/lib/step-link";
 
 export function HeldStepBanner({
@@ -41,6 +41,19 @@ export function HeldStepBanner({
   }
   if (run.paused) {
     return <PausedBanner taskId={taskId} run={run} />;
+  }
+  if (retriedWithOthers(run)) {
+    return (
+      <Banner
+        tone="muted"
+        fit="wrap"
+        role="status"
+        icon={<Info aria-hidden="true" />}
+        title={messageText("FLOW_STEP.RETRIED_WITH_OTHERS", {
+          variants: formatNames(run.reruns),
+        })}
+      />
+    );
   }
   if (run.stop?.kind === "limit") {
     const { max, target } = run.stop;

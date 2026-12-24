@@ -24,6 +24,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
+import { AttemptsRow } from "~/features/task-work/components/attempts-row";
 import { HeldStepBanner } from "~/features/task-work/components/held-step-banner";
 import { LaneBar } from "~/features/task-work/components/lane-bar";
 import { RoundsMenu } from "~/features/task-work/components/rounds-menu";
@@ -166,8 +167,6 @@ export function FlowStrip({
           runId={run.runId}
           seq={run.seq}
           round={run.round}
-          attempt={attempt}
-          sessionId={target.kind === "session" ? target.sessionId : null}
         />
         <FlowProgress
           taskId={taskId}
@@ -191,6 +190,13 @@ export function FlowStrip({
       )}
       <WaitingSubFlowBanner taskId={taskId} runId={run.runId} />
       <LaneBar runId={run.runId} seq={run.seq} />
+      <AttemptsRow
+        taskId={taskId}
+        runId={run.runId}
+        seq={run.seq}
+        attempt={attempt}
+        sessionId={target.kind === "session" ? target.sessionId : null}
+      />
     </>
   );
 }

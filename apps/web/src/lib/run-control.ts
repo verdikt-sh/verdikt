@@ -41,6 +41,14 @@ export function skipOffered(flow: FlowRun): boolean {
   return retryOffered(flow) || flow.stop?.kind === "needs";
 }
 
+export function retriedWithOthers(flow: FlowRun): boolean {
+  return (
+    flow.status === "interrupted" &&
+    flow.skipTo === null &&
+    flow.reruns.length > 0
+  );
+}
+
 export function pauseOffered(flow: FlowRun): boolean {
   return (
     !isOver(flow.status) &&

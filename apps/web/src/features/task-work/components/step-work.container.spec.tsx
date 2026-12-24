@@ -296,6 +296,11 @@ function openStep(list: TaskList, at: number | string = 1) {
 }
 
 it("reads a script step that failed: its title and round, its log with how it ended, and a bar with nothing to answer", async () => {
+  host.runStep.mockResolvedValue({
+    run: { ...RUN, round: 1 },
+    seq: 1,
+    taskId: TASK_ID,
+  });
   host.step.mockResolvedValue(stepRun({}));
   openStep({ tasks: [task()] });
 
