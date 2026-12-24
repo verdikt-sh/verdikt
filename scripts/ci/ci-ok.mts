@@ -1,10 +1,19 @@
-import { isJsonObject, parseJsonObject, stringField } from "../lib/json.mts";
+import {
+  isJsonObject,
+  type JsonObject,
+  objectField,
+  parseJsonArray,
+  parseJsonObject,
+  stringField,
+} from "../lib/json.mts";
 
 const NAME = "ci-ok";
 const PASSED = "success";
 const SKIPPED = "skipped";
+const PLAN = "plan";
 
 export const BLOCKING_JOBS = [
+  PLAN,
   "lint",
   "unit",
   "integration",
@@ -12,39 +21,39 @@ export const BLOCKING_JOBS = [
   "e2e-macos",
 ];
 
-export type JobResults = Record<string, string>;
-
-export function jobResults(needs: string): JobResults {
-  const parsed = parseJsonObject(needs, "the NEEDS variable");
-  return Object.fromEntries(
-    Object.entries(parsed).flatMap(([job, value]) => {
-      const result = isJsonObject(value) ? stringField(value, "result") : null;
-      return result === null ? [] : [[job, result]];
-    }),
+function plannedSkips(needs: JsonObject): string[] {
+  const plan = objectField(needs, PLAN);
+  if (stringField(plan, "result") !== PASSED) return [];
+  const skip = stringField(objectField(plan, "outputs"), "skip");
+  if (skip === null || skip === "") return [];
+  return parseJsonArray(skip, "the plan's skip output").filter(
+    (job) => typeof job === "string",
   );
 }
 
-export function gateProblems(
-  results: JobResults,
-  maySkip: readonly string[],
-): string[] {
+export function gateProblems(needs: JsonObject): string[] {
+  const maySkip = plannedSkips(needs);
   return BLOCKING_JOBS.flatMap((job) => {
-    const result = results[job];
-    if (result === PASSED) return [];
-    if (result === undefined) return [`${job}: no result`];
-    if (result !== SKIPPED) return [`${job}: ${result}`];
-    return maySkip.includes(job)
-      ? []
-      : [`${job}: skipped, though this run needed it`];
+    const found = needs[job];
+    const result = isJsonObject(found) ? stringField(found, "result") : null;
+    if (result === null) return [`${job}: no result`];
+    if (result === SKIPPED) {
+      return maySkip.includes(job)
+        ? []
+        : [`${job}: skipped, though the plan does not leave it out`];
+    }
+    if (result !== PASSED) return [`${job}: ${result}`];
+    const { replaced } = objectField(objectField(needs, job), "outputs");
+    return replaced === "true"
+      ? [`${job}: left to a newer commit, so nothing says this one passed`]
+      : [];
   });
 }
 
 if (process.argv[1] === import.meta.filename) {
-  const results = jobResults(process.env.NEEDS ?? "");
-  const maySkip = (process.env.MAY_SKIP ?? "").split(" ").filter(Boolean);
-  console.log(`${NAME}: ${JSON.stringify(results)}`);
-  console.log(`${NAME}: may be skipped: ${maySkip.join(", ") || "none"}`);
-  const problems = gateProblems(results, maySkip);
+  const needs = parseJsonObject(process.env.NEEDS ?? "", "the NEEDS variable");
+  console.log(`${NAME}: ${JSON.stringify(needs, null, 2)}`);
+  const problems = gateProblems(needs);
   for (const problem of problems) console.error(`${NAME}: ${problem}`);
   if (problems.length > 0) process.exitCode = 1;
 }

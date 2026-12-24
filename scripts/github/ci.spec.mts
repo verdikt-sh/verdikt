@@ -8,6 +8,7 @@ import { test } from "node:test";
 import { parse } from "yaml";
 
 import { BLOCKING_JOBS } from "../ci/ci-ok.mts";
+import { HEAVY_JOBS, MACOS_JOB } from "../ci/plan.mts";
 
 type StepConfig = {
   id?: string;
@@ -23,6 +24,7 @@ type StrategyConfig = {
 };
 
 type JobConfig = {
+  if?: string;
   needs?: string[];
   "runs-on"?: string;
   strategy?: StrategyConfig;
@@ -56,6 +58,40 @@ function job(name: string): JobConfig {
   const found = jobs()[name];
   assert.ok(found, `ci.yml has no job ${name}`);
   return found;
+}
+
+type PlayedStep = {
+  action: string;
+  id: string;
+  gh: string;
+  env: Record<string, string>;
+};
+
+function playStep({ action, id, gh, env }: PlayedStep): { output: string } {
+  const config: { runs: { steps: StepConfig[] } } = parse(
+    read(`.github/actions/${action}/action.yml`),
+  );
+  const script = config.runs.steps.find((step) => step.id === id)?.run;
+  assert.ok(script);
+  const folder = mkdtempSync(join(tmpdir(), "ci-step-"));
+  try {
+    const output = join(folder, "output");
+    writeFileSync(output, "");
+    writeFileSync(join(folder, "gh"), `#!/bin/sh\n${gh}\n`, { mode: 0o755 });
+    const run = spawnSync("bash", ["-eo", "pipefail", "-c", script], {
+      encoding: "utf8",
+      env: {
+        PATH: [folder, process.env.PATH].join(delimiter),
+        GITHUB_REPOSITORY: "acme/app",
+        GITHUB_OUTPUT: output,
+        ...env,
+      },
+    });
+    assert.equal(run.status, 0, run.stderr);
+    return { output: readFileSync(output, "utf8").trim() };
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
 }
 
 test("ci-ok waits for every blocking job, and every other job is known not to block", () => {
@@ -110,41 +146,84 @@ test("one job per platform saves the pnpm store", () => {
   assert.deepEqual(platforms.toSorted(), ["macos-15", "ubuntu-24.04"]);
 });
 
-function savesStore(caches: string[] | null): string {
-  const action: { runs: { steps: StepConfig[] } } = parse(
-    read(".github/actions/setup/action.yml"),
-  );
-  const lookup = action.runs.steps.find((step) => step.id === "store")?.run;
-  assert.ok(lookup);
-  const folder = mkdtempSync(join(tmpdir(), "ci-store-"));
-  try {
-    const listed = join(folder, "listed");
-    const output = join(folder, "output");
-    writeFileSync(listed, (caches ?? []).map((line) => `${line}\n`).join(""));
-    writeFileSync(output, "");
-    writeFileSync(
-      join(folder, "gh"),
-      caches === null ? "#!/bin/sh\nexit 1\n" : `#!/bin/sh\ncat "${listed}"\n`,
-      { mode: 0o755 },
+test("each job the plan may leave out waits for it and reads its answer", () => {
+  for (const name of [...HEAVY_JOBS, MACOS_JOB]) {
+    const { needs, if: condition } = job(name);
+
+    assert.deepEqual(needs, ["plan"]);
+    assert.equal(
+      condition,
+      `\${{ !contains(fromJSON(needs.plan.outputs.skip), '${name}') }}`,
     );
-    const run = spawnSync("bash", ["-eo", "pipefail", "-c", lookup], {
-      encoding: "utf8",
-      env: {
-        PATH: [folder, process.env.PATH].join(delimiter),
-        RUNNER_OS: "Linux",
-        RUNNER_ARCH: "X64",
-        GITHUB_REPOSITORY: "acme/app",
-        GITHUB_REF: "refs/pull/7/merge",
-        GITHUB_OUTPUT: output,
-        DEFAULT_REF: "refs/heads/main",
-        LOCKFILE,
-      },
-    });
-    assert.equal(run.status, 0, run.stderr);
-    return readFileSync(output, "utf8").trim();
-  } finally {
-    rmSync(folder, { recursive: true });
   }
+});
+
+test("the lint never waits for the plan", () => {
+  assert.equal(job("lint").needs, undefined);
+});
+
+for (const name of [MACOS_JOB, "perf"]) {
+  test(`${name} does nothing once a newer commit replaced its own`, () => {
+    const { steps = [] } = job(name);
+    const asks = steps.findIndex((step) => step.id === "latest");
+    const works = steps.slice(asks + 1);
+
+    assert.equal(asks, 1);
+    assert.ok(works.length > 0);
+    for (const step of works) {
+      assert.match(
+        step.if ?? "",
+        /steps\.latest\.outputs\.replaced != 'true' \}\}$/u,
+        step.run ?? step.uses,
+      );
+    }
+  });
+}
+
+test("a run whose macOS job was replaced has no ci-ok, on a push only", () => {
+  assert.match(
+    job("ci-ok").if ?? "",
+    /&& !\(github\.event_name == 'push' && needs\.e2e-macos\.outputs\.replaced == 'true'\) \}\}$/u,
+  );
+});
+
+function replaced(event: string, answer: string | null): string {
+  const { output } = playStep({
+    action: "latest-commit",
+    id: "compare",
+    gh: answer === null ? "exit 1" : `echo ${answer}`,
+    env: {
+      GITHUB_EVENT_NAME: event,
+      GITHUB_REF_NAME: "main",
+      GITHUB_SHA: "58d23e0b",
+    },
+  });
+  return output;
+}
+
+test("only a push that main has moved past is replaced", () => {
+  assert.equal(replaced("push", "ahead"), "replaced=true");
+  assert.equal(replaced("push", "identical"), "replaced=false");
+  assert.equal(replaced("push", "behind"), "replaced=false");
+  assert.equal(replaced("push", null), "replaced=false");
+  assert.equal(replaced("pull_request", "ahead"), "replaced=false");
+  assert.equal(replaced("workflow_dispatch", "ahead"), "replaced=false");
+});
+
+function savesStore(caches: string[] | null): string {
+  const listed = (caches ?? []).join("\n");
+  return playStep({
+    action: "setup",
+    id: "store",
+    gh: caches === null ? "exit 1" : `cat <<'EOF'\n${listed}\nEOF`,
+    env: {
+      RUNNER_OS: "Linux",
+      RUNNER_ARCH: "X64",
+      GITHUB_REF: "refs/pull/7/merge",
+      DEFAULT_REF: "refs/heads/main",
+      LOCKFILE,
+    },
+  }).output;
 }
 
 test("the pnpm store is saved only when no cache this run can read holds it", () => {

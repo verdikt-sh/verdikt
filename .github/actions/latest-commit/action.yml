@@ -1,0 +1,30 @@
+name: Tell whether main has moved on
+description: >
+  A job of main that waits for a macOS runner asks, once it has one, whether a
+  newer commit reached main meanwhile. If so, the newer commit's own run takes
+  over, and the job ends here without failing (ADR-0261).
+
+outputs:
+  replaced:
+    description: >
+      "true" when main is ahead of the commit this push runs on. When GitHub does
+      not answer, or on any other event, it is "false" and the job does its work.
+    value: ${{ steps.compare.outputs.replaced }}
+
+runs:
+  using: composite
+  steps:
+    - id: compare
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        replaced=false
+        if [ "$GITHUB_EVENT_NAME" = push ]; then
+          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$GITHUB_REF_NAME" --jq .status)" || status=unknown
+          if [ "$status" = ahead ]; then
+            replaced=true
+            echo "::notice title=Replaced by a newer commit::$GITHUB_REF_NAME has moved on since $GITHUB_SHA: its newest commit runs this job instead."
+          fi
+        fi
+        echo "replaced=$replaced" >> "$GITHUB_OUTPUT"

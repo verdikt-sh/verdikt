@@ -97,7 +97,7 @@ Verdikt is TypeScript in one pnpm and turbo monorepo: an Electron app (`apps/des
 ```bash
 pnpm install   # also installs the git hooks
 pnpm dev       # the desktop app, with hot reload
-pnpm check     # lint, typecheck and unit tests, as the push hook runs them
+pnpm check     # the whole lint, the typecheck and every unit test
 ```
 
 [`CONTRIBUTING.md`](CONTRIBUTING.md) lists what you need and how a change gets in.

@@ -1,0 +1,23 @@
+---
+status: accepted
+---
+
+# 0261 — Each check runs where it can still change the answer
+
+ADR-0115 runs nearly the same checks at the push, on the pull request and on `main`. A push then ran every unit test before the CI ran them again, a pull request that only edits a page of documentation ran every suite, and several merges in a row each held two of the five macOS runners a free organisation gets, about 20 minutes each.
+
+**The push hook runs the unit tests the change reaches.** `pnpm check:push` still lints what changed and typechecks everything, then `pnpm test:pushed` runs the specs that import, directly or not and across packages, a file changed since `origin/main`; Vitest finds them from the imports. Imports do not tell the reach of a manifest, the lockfile, a config, a migration, a shared test setup, or a file deleted or moved: any of those runs every unit test, and so does a file of a kind nobody listed. A change no test reads, such as documentation, runs none. A spec that reads a source file by its path, without importing it, is missed at the push and caught by the CI.
+
+**A pull request skips the suites its files cannot reach.** The `plan` job lists the files the pull request changes and names the jobs to leave out (`scripts/ci/plan.mts`). Documentation, glossaries, the lint's own rules and the workflows other than the CI skip the unit tests, the integration tests and the end-to-end core. A change to the web or the desktop app alone skips the integration tests, whose packages depend on neither. Anything else, a file of an unknown kind included, runs everything, and the lint and the typecheck always run. A run on `main` or started by hand, and release-please's pull request, skip nothing.
+
+**`ci-ok` accepts a skip only when the plan asked for it.** It reads the plan's own list. A job that failed, was cancelled, has no result, or was skipped outside that list refuses the pull request, and a plan that did not pass excuses no skip.
+
+**On `main`, the macOS jobs run for the newest commit.** The lint, the typecheck and the Linux suites run on every merge. The `end-to-end macOS` and `performance` jobs ask, once they get a runner, whether `main` has moved on since their commit. If so they stop there, green, and the newer commit's run does the work. The replaced run then has no verdict: its `ci-ok` is skipped, which is not red, and not a success either, so `beta.yml`, which wants a successful `ci-ok` on the exact commit, cuts nothing from it. A regression only macOS shows points at the merges since the last commit macOS checked, rather than at one.
+
+**On macOS, only `core` and the desktop app run their unit tests.** They are the two packages whose code reads the platform it runs on. The others took nearly half of the job's unit test time to give Linux's answer again.
+
+**The heavy suites of one machine wait for each other.** Agents work in several worktrees of one machine and each started its suites whenever it was ready, which made all of them slow and turned tests red on load. `pnpm test`, `test:integration`, `test:e2e`, `test:e2e:all`, `perf` and `coverage` now go through `scripts/dev/machine-queue.mts`. The suite that runs listens on a fixed local port, so the system frees the queue when it ends or is killed, with no file left behind to clean. The next one says which suite of which worktree it waits for, and runs anyway after 20 minutes. Naming a spec file skips the queue, and so does the CI.
+
+This replaces, in ADR-0115's "Four levels, the same commands at each", the unit tests of the pre-push hook and that a pull request always runs everything; in ADR-0151's "macOS still runs what only it has", that the macOS job runs `pnpm test` whole; in ADR-0176's "A pull request runs the job only when it is release-please's", that the job runs after each merge, and in its "`ci-ok` lets it be skipped only where it does not run", that `ci-ok` repeats the job's condition; and in ADR-0177's "The figures are measured on each push to `main`", the `performance` job and its report, which a newer commit can replace. All of them stay accepted for the rest. ADR-0179 and ADR-0246 are unchanged.
+
+Rejected: a push hook without unit tests, for the reason ADR-0115 gives; `concurrency` groups on the macOS jobs, which cancel the job that waits, and GitHub shows a cancelled check as a red cross on the commit; counting a replaced run as passed, which would let a beta be cut from a commit macOS never checked; a filter on the paths that start the workflow, which leaves the required check waiting forever on a pull request that starts none; and a lock file for the queue, which has to be recognised as stale when its owner dies.
