@@ -92,15 +92,14 @@ export function FlowProgress({
 }) {
   const next = upcomingStepOf(run);
   const position = <RunPlace taskId={taskId} run={run} />;
-  const playing = playsByItself(run);
-  const goesOn = playing && !run.paused;
+  const goesOn = playsByItself(run) && !run.paused;
   if (run.status === "failed" || retryOffered(run)) {
     return position;
   }
   if (run.status === "canceled" && run.next === null) {
     return position;
   }
-  if (run.done && run.suspension === null && !playing) {
+  if (run.done && run.status === "success") {
     return <RunOver status="success" />;
   }
   if (run.stop !== null || run.suspension !== null) {

@@ -421,7 +421,7 @@ async function endStepWithMarker(page: Page, reply: string): Promise<void> {
   await page.keyboard.press("Enter");
 }
 
-test("a flow token starts its task named after the argument and its first step's session titled by its skill, goes on at the step-done marker in a new session with a fresh conversation, waits for Next step, and reads Done on its last step", async () => {
+test("a flow token starts its task named after the argument and its first step's session titled by its skill, goes on at the step-done marker in a new session with a fresh conversation, waits for Next step, and reads Done once its last step is over", async () => {
   const platform = repoWithDemoFlow();
   scratch.push(platform);
   await withApp(test.info().outputPath("user-data"), async (app) => {
@@ -510,6 +510,14 @@ test("a flow token starts its task named after the argument and its first step's
     expect(third.args[1]).not.toBe(second.args[1]);
     expect(third.args.slice(-2)).toEqual(["--", `/review ${ARGUMENT}`]);
     await expect(page).not.toHaveURL(secondUrl);
+    await expect(flowStrip(page)).toContainText("Step 3 of 3");
+    await expect(flowStrip(page)).not.toContainText("Done");
+    await expect(
+      flowStrip(page).getByRole("button", { name: /Next step/u }),
+    ).toHaveCount(0);
+
+    await focusTerminal(page);
+    await typeHook(page, "Stop", { last_assistant_message: "All reviewed." });
     await expect(flowStrip(page)).toContainText("Done");
     await expect(flowStrip(page).getByRole("button")).toHaveAccessibleName(
       "Flow actions",
@@ -1184,7 +1192,7 @@ test("a Codex step runs codex exec once with the review skill, its answer's outp
       const third = await nextClaudeStart(1);
       expect(third.args.at(-1)).toContain("approve");
       expect(codexRuns()).toHaveLength(1);
-      await expect(flowStrip(page)).toContainText("Done");
+      await expect(flowStrip(page)).toContainText("Step 3 of 3");
       const reviewRow = stepSessionRow(page, /\/review.* · Codex(, off)?$/u);
       await expect(reviewRow).toBeVisible();
       await reviewRow.click();

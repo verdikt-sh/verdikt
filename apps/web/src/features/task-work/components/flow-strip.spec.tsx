@@ -494,8 +494,23 @@ it("stays on a step opened again after it ended, though it was still running whe
   );
 });
 
-it("shows Done in place of the count and the button on the last step", async () => {
-  host.run.mockResolvedValue(runAt({ stepIndex: 2 }));
+it.each(["running", "waiting"] as const)(
+  "keeps the place of a last step whose session is not over, instead of Done (%s)",
+  async (status) => {
+    host.run.mockResolvedValue({ ...runAt({ stepIndex: 2 }), status });
+    renderStrip();
+
+    const strip = await screen.findByRole("region", { name: "Flow" });
+    expect(strip).toHaveTextContent("Step 3 of 3");
+    expect(strip).not.toHaveTextContent("Done");
+    expect(
+      screen.queryByRole("button", { name: /next step/iu }),
+    ).not.toBeInTheDocument();
+  },
+);
+
+it("shows Done in place of the count and the button once the last step is over", async () => {
+  host.run.mockResolvedValue({ ...runAt({ stepIndex: 2 }), status: "success" });
   renderStrip();
 
   const strip = await screen.findByRole("region", { name: "Flow" });
