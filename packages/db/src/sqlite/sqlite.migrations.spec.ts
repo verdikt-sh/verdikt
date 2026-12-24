@@ -192,6 +192,10 @@ function session(id: string) {
   };
 }
 
+function laterSession(id: string, over: object = {}) {
+  return { ...session(id), created_at: LATER, ...over };
+}
+
 function taskRow(id: string) {
   return {
     id,
@@ -1004,7 +1008,17 @@ describe("the SQLite migrations, for the flow conversations", () => {
 
   async function keepTask(
     id: string,
-    { prompt, kind }: { prompt: string; kind: string },
+    {
+      prompt,
+      kind,
+      more = [],
+      task = {},
+    }: {
+      prompt: string;
+      kind: string;
+      more?: object[];
+      task?: object;
+    },
   ): Promise<void> {
     await db
       .insertInto("task")
@@ -1013,6 +1027,7 @@ describe("the SQLite migrations, for the flow conversations", () => {
         visibility: "organization",
         created_at: AT,
         updated_at: AT,
+        ...task,
       })
       .execute();
     await db
@@ -1032,12 +1047,7 @@ describe("the SQLite migrations, for the flow conversations", () => {
       .insertInto("session")
       .values([
         { ...session(`first-${id}`), task_id: id, prompt },
-        {
-          ...session(`later-${id}`),
-          task_id: id,
-          prompt: changePrompt("Something else"),
-          created_at: LATER,
-        },
+        ...more.map((each) => ({ ...each, task_id: id })),
       ])
       .execute();
   }
@@ -1133,6 +1143,205 @@ describe("the SQLite migrations, for the flow conversations", () => {
         written_at: AT,
         created_at: AT,
       },
+    ]);
+  });
+
+  async function conversations(): Promise<unknown[]> {
+    return db
+      .selectFrom("flow_conversation")
+      .innerJoin("task", "task.id", "flow_conversation.task_id")
+      .innerJoin("session", "session.id", "flow_conversation.session_id")
+      .innerJoin("worktree", "worktree.task_id", "task.id")
+      .whereRef("session.task_id", "=", "task.id")
+      .select([
+        "task.id",
+        "task.org_id",
+        "task.owner",
+        "task.title",
+        "task.state",
+        "task.archived_at",
+        "session.id as session_id",
+        "session.state as session_state",
+        "session.archived_at as session_archived_at",
+        "worktree.path",
+        "worktree.kind",
+        "flow_conversation.flow_id",
+        "flow_conversation.request",
+        "flow_conversation.purpose",
+        "flow_conversation.before",
+      ])
+      .orderBy("flow_conversation.created_at", "desc")
+      .execute();
+  }
+
+  const kept = {
+    org_id: NORTHWIND,
+    owner: taskRow(CHANGE).owner,
+    state: "off",
+    archived_at: null,
+    session_state: "off",
+    session_archived_at: null,
+    kind: "checkout",
+    flow_id: "project:/code/platform:change",
+    purpose: "change",
+    before: "steps: []",
+  };
+
+  const firstKept = {
+    ...kept,
+    id: CHANGE,
+    title: "Add a button",
+    session_id: `first-${CHANGE}`,
+    path: `/code/platform#${CHANGE}`,
+    request: "Add a judge",
+  };
+
+  function splitOf(id: string) {
+    return {
+      ...kept,
+      id,
+      title: id,
+      session_id: id,
+      path: `/code/platform#${id}`,
+      request: id,
+    };
+  }
+
+  async function keepChange(before: string): Promise<void> {
+    await db
+      .insertInto("flow_change")
+      .values({
+        flow_id: "project:/code/platform:change",
+        task_id: CHANGE,
+        session_id: `first-${CHANGE}`,
+        before,
+        created_at: AT,
+      })
+      .execute();
+  }
+
+  it("makes a conversation of each session of a task that had two, the most recent first", async () => {
+    await keepTask(CHANGE, {
+      prompt: changePrompt("Add a judge"),
+      kind: "checkout",
+      task: { state: "off" },
+      more: [laterSession("second")],
+    });
+    await keepChange("steps: []");
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(conversations()).resolves.toEqual([
+      splitOf("second"),
+      firstKept,
+    ]);
+  });
+
+  it("keeps each session of a task that had three as it was: on, off or archived, with its upload", async () => {
+    await keepTask(CHANGE, {
+      prompt: changePrompt("Add a judge"),
+      kind: "checkout",
+      task: { state: "on" },
+      more: [
+        laterSession("second", { archived_at: LATER }),
+        laterSession("third", {
+          state: "on",
+          created_at: "2026-11-16T10:00:00.000Z",
+          title: "Say goodbye",
+          prompt: "",
+        }),
+      ],
+    });
+    await keepChange("steps: []");
+    await db
+      .insertInto("task_panel")
+      .values({
+        task_id: CHANGE,
+        panel: "{}",
+        last_session_id: "third",
+        saved_at: 1,
+        created_at: AT,
+        updated_at: AT,
+      })
+      .execute();
+    await db
+      .insertInto("conversation_upload")
+      .values({
+        id: "upload-1",
+        org_id: NORTHWIND,
+        owner: taskRow(CHANGE).owner,
+        conversation_id: "conversation-third",
+        session_id: "third",
+        task_id: CHANGE,
+        file: "/conversations/third.jsonl",
+        copy_id: "copy-1",
+        offset: 0,
+        next_seq: 0,
+        tail_start: 0,
+        state: "sending",
+        created_at: AT,
+        updated_at: AT,
+      })
+      .execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(conversations()).resolves.toEqual([
+      {
+        ...splitOf("third"),
+        state: "on",
+        session_state: "on",
+        title: "Say goodbye",
+        request: "Say goodbye",
+      },
+      { ...splitOf("second"), state: "archived", archived_at: LATER },
+      { ...firstKept, state: "on" },
+    ]);
+    await expect(
+      db.selectFrom("conversation_upload").select("task_id").execute(),
+    ).resolves.toEqual([{ task_id: "third" }]);
+    await expect(
+      db.selectFrom("task_panel").select("last_session_id").execute(),
+    ).resolves.toEqual([{ last_session_id: `first-${CHANGE}` }]);
+  });
+
+  it("archives the conversation of a first session that was archived, and leaves the other open", async () => {
+    await keepTask(CHANGE, {
+      prompt: changePrompt("Add a judge"),
+      kind: "checkout",
+      task: { state: "off" },
+      more: [laterSession("second")],
+    });
+    await keepChange("steps: []");
+    await db
+      .updateTable("session")
+      .set({ archived_at: LATER })
+      .where("id", "=", `first-${CHANGE}`)
+      .execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(conversations()).resolves.toEqual([
+      splitOf("second"),
+      { ...firstKept, state: "archived", archived_at: LATER },
+    ]);
+  });
+
+  it("keeps every session of an archived task among the archived conversations", async () => {
+    await keepTask(CHANGE, {
+      prompt: changePrompt("Add a judge"),
+      kind: "checkout",
+      task: { state: "archived", archived_at: LATER },
+      more: [laterSession("second", { archived_at: AT })],
+    });
+    await keepChange("steps: []");
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    const archived = { state: "archived", archived_at: LATER };
+    await expect(conversations()).resolves.toEqual([
+      { ...splitOf("second"), ...archived },
+      { ...firstKept, ...archived },
     ]);
   });
 

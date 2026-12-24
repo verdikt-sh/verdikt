@@ -41,7 +41,7 @@ const FLOW = "steps:\n  - run: ./scripts/hello.sh\n    id: hello\n";
 const REQUEST = "Rename the first step";
 const SECOND_REQUEST = "Say goodbye at the end";
 const SHOWN = "__verdiktShownNotifications";
-const TWO_APPS_IN_A_WHILE = 240_000;
+const APP_OPENED_TWICE = 240_000;
 const MEMBER = { email: "sam@northwind.dev", password: "member-password-1" };
 const TASK_TITLE = "Shard the token store";
 
@@ -130,6 +130,7 @@ function clickFirstNotification(app: ElectronApplication): Promise<boolean> {
 }
 
 test("two changes asked on one flow keep a conversation each, out of the tasks, and a notification, Undo, Archived and a relaunch each lead where they should", async () => {
+  test.setTimeout(APP_OPENED_TWICE);
   const platform = repoWithFlow();
   const userData = test.info().outputPath("user-data");
   let second = "";
@@ -258,7 +259,7 @@ test.describe("with a server", () => {
   }
 
   test("a flow conversation never reaches the server nor a colleague's board, while a task of the same repository does", async () => {
-    test.setTimeout(TWO_APPS_IN_A_WHILE);
+    test.setTimeout(APP_OPENED_TWICE);
     await withRealServer(async (server) => {
       const ownerToken = await server.createOwner(OWNER);
       await server.accept(await server.createInvitation(ownerToken), MEMBER);
