@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -9,7 +9,7 @@ import {
 } from "@playwright/test";
 import { alive, hardKill, reportedArgv } from "@repo/host/test/process-probe";
 
-import { fakeClaudeState } from "./fake-claude.js";
+import { fakeClaude, fakeClaudeState } from "./fake-claude.js";
 import { withApp } from "./launch-app.js";
 import {
   addGitRepository,
@@ -60,6 +60,25 @@ test.afterEach(() => {
 function keep(made: ScriptRepo): ScriptRepo {
   scratch.push(made);
   return made;
+}
+
+function claudeSlowToResume(): Record<string, string> {
+  const env = fakeClaude();
+  const [fake = ""] = (env.PATH ?? "").split(":");
+  const bin = test.info().outputPath("slow-claude");
+  mkdirSync(bin, { recursive: true });
+  const script = join(bin, "claude");
+  writeFileSync(
+    script,
+    [
+      "#!/bin/sh",
+      'case " $* " in *" --resume "*) sleep 3 ;; esac',
+      `exec '${join(fake, "claude")}' "$@"`,
+      "",
+    ].join("\n"),
+  );
+  chmodSync(script, 0o755);
+  return { ...env, PATH: [bin, env.PATH].join(":") };
 }
 
 function claudes(): number[] {
@@ -204,6 +223,40 @@ test("a session the page comes back on, by the history or after a reload, stays 
     await expect(sessionOffBar(page, TASK_OFF)).toHaveCount(0);
     await expect(sessionTerminal(page)).toBeVisible();
   });
+});
+
+test("a click on a session that is off, in a page that never showed it, keeps its conversation on screen until the resumed claude draws", async () => {
+  const platform = keep(repoWithoutLaunch());
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await startSession(app, page, platform);
+      await expectTerminalText(page, "fake claude");
+      await turnTaskOff(page);
+      await page.reload();
+      await expect(page).toHaveURL(TASK_VIEW);
+
+      await page
+        .getByRole("region", { name: "Sessions" })
+        .getByRole("link", { name: TITLE })
+        .click();
+
+      const waking = page.getByRole("status").filter({ hasText: "Waking…" });
+      const conversation = page.locator("[inert] > div > .xterm");
+      await expect(waking).toBeVisible();
+      await expect(conversation).toBeVisible();
+      await expect(sessionTerminal(page)).toBeVisible();
+      await expect(waking).toBeVisible();
+      await expect(conversation).toBeVisible();
+
+      await expectTerminalText(page, "fake claude");
+      await expect(waking).toHaveCount(0);
+      await expect(conversation).toHaveCount(0);
+      await expect(sessionTerminal(page)).toBeVisible();
+    },
+    { env: claudeSlowToResume() },
+  );
 });
 
 test("a second click while a session wakes resumes it once, behind Waking and its last screen", async () => {
