@@ -26,6 +26,7 @@ import { SkillCatalogDomainService } from "@repo/core/modules/skill/domain/servi
 import { SkillLevelDomainService } from "@repo/core/modules/skill/domain/services/skill-level/skill-level.domain-service";
 import { SkillVersionDomainService } from "@repo/core/modules/skill/domain/services/skill-version/skill-version.domain-service";
 import { ListSkillsQueryHandler } from "@repo/core/modules/skill/queries/list-skills/list-skills.query-handler";
+import { SkillChangeService } from "@repo/core/modules/skill/services/skill-change/skill-change.service";
 import { SkillFilesService } from "@repo/core/modules/skill/services/skill-files/skill-files.service";
 import { SkillVersionService } from "@repo/core/modules/skill/services/skill-version/skill-version.service";
 import { SkillService } from "@repo/core/modules/skill/skill.service";
@@ -71,6 +72,7 @@ import { SkillService } from "@repo/core/modules/skill/skill.service";
     },
     SkillFilesService,
     SkillVersionService,
+    SkillChangeService,
     SkillVersionDomainService,
     SkillCatalogDomainService,
     SkillLevelDomainService,

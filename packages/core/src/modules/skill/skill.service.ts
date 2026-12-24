@@ -30,13 +30,16 @@ import type {
   SkillLevel,
 } from "@repo/core/modules/skill/domain/skill/skill.types";
 import {
+  type ChangedSkillsInput,
+  SkillChangeService,
+} from "@repo/core/modules/skill/services/skill-change/skill-change.service";
+import {
   PROJECT_SKILLS,
   type ProjectSkillsInput,
   SKILL_FILE,
   SkillFilesService,
 } from "@repo/core/modules/skill/services/skill-files/skill-files.service";
 import {
-  type ChangedSkillsInput,
   type FreezeSkillsInput,
   type OpenSkillsInput,
   SkillVersionService,
@@ -75,6 +78,7 @@ export class SkillService {
     private readonly repos: RepoService,
     private readonly files: SkillFilesService,
     private readonly versions: SkillVersionService,
+    private readonly changes: SkillChangeService,
     private readonly catalog: SkillCatalogDomainService,
     private readonly plugins: OrganisationPluginService,
     private readonly levels: SkillLevelDomainService,
@@ -167,7 +171,7 @@ export class SkillService {
   }
 
   public changedIn(input: ChangedSkillsInput): Promise<ChangedSkills> {
-    return this.versions.changedIn(input);
+    return this.changes.changedIn(input);
   }
 
   public keepVersions(skills: readonly FrozenSkill[]): Promise<void> {
