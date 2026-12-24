@@ -253,6 +253,7 @@ test("the arrows move the selection without opening a task, Enter opens its view
       .toBe(off("Implement the middleware"));
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(PINNED_FIRST_SESSION);
+    await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
     await tree(page).focus();
     await expect(async () => {
       const onTask = onOrOff(PINNED_FIRST).test((await activeRow(page)) ?? "");

@@ -35,6 +35,11 @@ import {
 import { useSessionStatusActions } from "~/hooks/use-session-statuses";
 import { takeWake } from "~/lib/session-wake";
 import { rememberLastSession } from "~/lib/task-panels";
+import {
+  askTerminalOf,
+  noteUserAt,
+  userLeftTerminalOf,
+} from "~/lib/terminal-focus";
 
 const FIRST = "0190a4c0-0000-7000-8000-000000000001";
 const SECOND = "0190a4c0-0000-7000-8000-000000000002";
@@ -1698,6 +1703,23 @@ it("lists the flow conversations in their own section, out of the tasks, and fol
   fireEvent.click(header);
   expect(header).toHaveAttribute("aria-expanded", "false");
   expect(within(section).queryByRole("link")).not.toBeInTheDocument();
+});
+
+it("asks for the terminal of the flow conversation the user opens again", async () => {
+  host.list.mockResolvedValue({
+    tasks: [],
+    flowConversations: [conversation()],
+  });
+  renderSidebar();
+  const section = await screen.findByRole("region", {
+    name: "Flow conversations",
+  });
+  askTerminalOf(TALK_SESSION);
+  noteUserAt("elsewhere");
+
+  fireEvent.click(within(section).getByRole("link"));
+
+  expect(userLeftTerminalOf(TALK_SESSION)).toBe(false);
 });
 
 it("keeps the flow conversations folded once the window reloads", async () => {

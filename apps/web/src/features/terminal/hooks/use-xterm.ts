@@ -25,7 +25,7 @@ import type { HoveredLink } from "~/features/terminal/lib/xterm-links";
 import { xtermTheme } from "~/features/terminal/lib/xterm-theme";
 import type { OpenPath } from "~/hooks/use-open-path";
 import { hostPlatform } from "~/lib/host";
-import { showTerminalOf } from "~/lib/terminal-focus";
+import { showTerminalOf, userLeftTerminalOf } from "~/lib/terminal-focus";
 
 type PendingPaste = { shown: readonly PastePart[]; paste(): void };
 
@@ -143,7 +143,8 @@ export function useXterm(
       drawn();
     });
     terminal.current = xterm;
-    if (!keepsFocusOutside(container)) {
+    const left = keep !== null && userLeftTerminalOf(keep);
+    if (!left && !keepsFocusOutside(container)) {
       xterm.focus();
     }
     const stopFocusRequests =

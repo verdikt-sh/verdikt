@@ -1,5 +1,6 @@
 import type { Session, Task } from "@repo/sdk";
 import { exceptionCodeOf } from "@repo/sdk/electron-client";
+import { useEffect } from "react";
 
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
 import { useTurnSession } from "~/api/session.mutations";
@@ -13,6 +14,7 @@ import { useSessionsFailed } from "~/hooks/use-session-statuses";
 import { useShownFlowConversation } from "~/hooks/use-shown-flow-conversation";
 import { useWakeAsked, type WakeAnswer } from "~/hooks/use-wake-asked";
 import { MESSAGES } from "~/lib/messages";
+import { awaitTerminalOf } from "~/lib/terminal-focus";
 
 const RESUME = "Resume the conversation";
 
@@ -43,6 +45,7 @@ function Conversation({ task, session }: { task: Task; session: Session }) {
   const resume = (): void => {
     turn.mutate({ taskId: task.id, sessionId: session.id, state: "on" });
   };
+  useEffect(() => awaitTerminalOf(session.id), [session.id]);
   useWakeAsked(session.id, {
     answer: answerOf({
       off,

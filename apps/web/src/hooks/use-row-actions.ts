@@ -15,6 +15,7 @@ import {
   type RowTarget,
   sessionToMark,
 } from "~/lib/row-actions";
+import { askTerminalAgain } from "~/lib/terminal-focus";
 
 type RunRowActionOptions<Renamed> = {
   context: RowContext;
@@ -53,6 +54,7 @@ export function useRunRowAction<Renamed>({
       return;
     }
     const state = target.session.state === "off" ? "on" : "off";
+    askTerminalAgain(target.session.id);
     turnSession.mutate(
       { taskId: target.task.id, sessionId: target.session.id, state },
       {

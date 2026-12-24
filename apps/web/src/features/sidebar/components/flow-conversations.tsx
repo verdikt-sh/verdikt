@@ -21,6 +21,7 @@ import { useShownConversationId } from "~/hooks/use-shown-flow-conversation";
 import { formatCount } from "~/lib/number-format";
 import { SESSION_STATUS_LOOK } from "~/lib/session-status";
 import { askWake } from "~/lib/session-wake";
+import { askTerminalOf } from "~/lib/terminal-focus";
 
 type ConversationRowProps = {
   conversation: FlowConversation;
@@ -143,6 +144,7 @@ export function FlowConversations() {
               conversation={conversation}
               selected={conversation.task.id === shown}
               onOpen={() => {
+                askTerminalOf(conversation.sessionId);
                 openSessionAgain(conversation.sessionId);
                 askWake(conversation.sessionId);
               }}

@@ -13,6 +13,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { FlowConversationContainer } from "~/features/terminal/flow-conversation.container";
+import { noteUserAt, userLeftTerminalOf } from "~/lib/terminal-focus";
 
 const TALK = "0190a4c0-0000-7000-8000-000000000003";
 const SESSION = "0190a4c0-0000-7000-9000-000000000003";
@@ -135,6 +136,16 @@ it("shows the terminal of the conversation", async () => {
   renderConversation();
 
   expect(await screen.findByLabelText("Terminal")).toHaveTextContent(SESSION);
+});
+
+it("knows the user went elsewhere while its terminal was on its way", async () => {
+  host.tasks.mockResolvedValue(listWith({}));
+  renderConversation();
+  await screen.findByLabelText("Terminal");
+
+  noteUserAt("elsewhere");
+
+  expect(userLeftTerminalOf(SESSION)).toBe(true);
 });
 
 it("says a conversation nobody knows is no longer on this computer", async () => {

@@ -120,8 +120,7 @@ function commitOnBranch(
   const folder = test.info().outputPath("moves-the-branch");
   git(repo, "worktree", "add", folder, branch);
   change(folder);
-  git(folder, "add", "-A");
-  git(folder, "commit", "-m", "the branch moved");
+  commitAll(folder, "the branch moved");
   const commit = git(folder, "rev-parse", "HEAD").trim();
   git(repo, "worktree", "remove", "--force", folder);
   return commit;
@@ -391,8 +390,7 @@ test("a task archived then restored gets back its uncommitted files, changed, ne
     const { repo, worktree } = archived;
     writeFileSync(join(worktree, "gone.txt"), "to delete\n");
     writeFileSync(join(worktree, "changed.txt"), "before\n");
-    git(worktree, "add", "gone.txt", "changed.txt");
-    git(worktree, "commit", "-m", "two files");
+    commitAll(worktree, "two files");
     const branches = git(repo, "branch", "--list");
     rmSync(join(worktree, "gone.txt"));
     writeFileSync(join(worktree, "changed.txt"), "after\n");
@@ -442,8 +440,7 @@ test("restoring a task whose branch moved brings every archived change back, and
     writeFileSync(join(worktree, "text.txt"), "before\n");
     writeFileSync(join(worktree, "gone.txt"), "to delete\n");
     writeFileSync(join(worktree, "kept.txt"), "before\n");
-    git(worktree, "add", "text.txt", "gone.txt", "kept.txt");
-    git(worktree, "commit", "-m", "three files");
+    commitAll(worktree, "three files");
     const branch = git(worktree, "branch", "--show-current").trim();
     const mine = Buffer.from([0, 1, 2, 3, 0, 255]);
     writeFileSync(join(worktree, "text.txt"), "mine\n");
