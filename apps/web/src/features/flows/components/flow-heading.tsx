@@ -29,7 +29,7 @@ export function FlowHeading({ flow }: { flow: FlowDetail }) {
   return (
     <div className="flex items-start gap-4">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex items-center gap-2 font-mono">
+        <div className="flex flex-wrap items-center gap-2 font-mono">
           <PageHeader scale="view" title={flow.token} />
           <FlowVersionBadge flow={flow} />
         </div>
