@@ -46,6 +46,18 @@ describe("a commentThread.save mutation", () => {
     expect(reader.read(threadArgs({ path: "notes.md.bak" }))).toBeNull();
   });
 
+  it("accepts the deletion of a withdrawn thread, whose path and passage are blanked", () => {
+    expect(
+      reader.read(
+        threadArgs({
+          deletedAt: "2026-11-02T10:00:00.000Z",
+          path: "….md",
+          anchor: { unit: "block", exact: "…", prefix: null, suffix: null },
+        }),
+      ),
+    ).not.toBeNull();
+  });
+
   it("accepts the longest path and anchor context, and refuses one more character", () => {
     const longestPath = `${"p".repeat(SYNC_PATH_MAX - 3)}.md`;
     const context = "c".repeat(SYNC_ANCHOR_CONTEXT_MAX);

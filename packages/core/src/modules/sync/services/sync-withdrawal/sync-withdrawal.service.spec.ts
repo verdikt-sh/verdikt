@@ -159,7 +159,7 @@ describe("the flow conversations an earlier version shared", () => {
     const sent = bed.pushed
       .slice(asked)
       .flatMap(({ batch }) => batch.mutations)
-      .map(({ name, args }) => ({ name, args }));
+      .filter(({ args }) => "deletedAt" in args && args.deletedAt !== null);
     const ofName = (name: string) =>
       sent.filter((mutation) => mutation.name === name);
     const anchor = { unit: "block", exact: "…", prefix: null, suffix: null };
@@ -167,7 +167,7 @@ describe("the flow conversations an earlier version shared", () => {
       { args: { title: "…", repoName: "…", repoRemote: null, branch: null } },
     ]);
     expect(ofName("commentThread.save")).toMatchObject([
-      { args: { path: "…", anchor } },
+      { args: { path: "….md", anchor } },
     ]);
     expect(ofName("comment.save")).toMatchObject([{ args: { body: "" } }]);
     expect(

@@ -23,6 +23,8 @@ import {
 
 const WITHDRAWN_TEXT = "…";
 
+const WITHDRAWN_THREAD_PATH = `${WITHDRAWN_TEXT}.md`;
+
 const WITHDRAWN_ANCHOR: CommentThreadSaveArgs["anchor"] = {
   unit: "block",
   exact: WITHDRAWN_TEXT,
@@ -123,7 +125,7 @@ export class SyncWithdrawalService {
         SYNC_MUTATION_NAMES.COMMENT_THREAD_SAVE,
         threads.map((thread) => ({
           ...thread,
-          path: WITHDRAWN_TEXT,
+          path: WITHDRAWN_THREAD_PATH,
           anchor: WITHDRAWN_ANCHOR,
         })),
       ],
