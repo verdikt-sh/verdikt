@@ -50,7 +50,7 @@ const SHIP: FlowDetail = {
   stepCount: 2,
   launchable: true,
   problem: null,
-  local: { files: 1, only: false, branch: "feat/ship" },
+  local: { files: 1, only: false, outdated: false, branch: "feat/ship" },
   deletedLocally: false,
   source: BASE,
   label: "platform",

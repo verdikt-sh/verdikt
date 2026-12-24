@@ -12,4 +12,5 @@ export interface LocalFlow {
 
 export interface CheckedOutLocalFlow extends LocalFlow {
   branch: string | null;
+  outdated: boolean;
 }

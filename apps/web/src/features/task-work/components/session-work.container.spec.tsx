@@ -124,6 +124,7 @@ const SHIP_AT_FIRST_STEP = {
     {
       kind: "skill",
       skill: "research",
+      version: null,
       args: null,
       prompt: "/research",
       transition: "waits",
@@ -133,6 +134,7 @@ const SHIP_AT_FIRST_STEP = {
     {
       kind: "skill",
       skill: "implement",
+      version: null,
       args: null,
       prompt: "/implement",
       transition: "waits",

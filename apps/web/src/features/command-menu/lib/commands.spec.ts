@@ -860,12 +860,12 @@ it("offers a flow whose working tree differs from its base twice, the base first
     flows: [
       {
         ...flowSummary("ship"),
-        local: { files: 2, only: false, branch: "feat/ship" },
+        local: { files: 2, only: false, outdated: false, branch: "feat/ship" },
         deletedLocally: false,
       },
       {
         ...flowSummary("spike"),
-        local: { files: 1, only: true, branch: "feat/ship" },
+        local: { files: 1, only: true, outdated: false, branch: "feat/ship" },
         deletedLocally: false,
       },
     ],

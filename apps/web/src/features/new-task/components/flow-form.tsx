@@ -9,6 +9,7 @@ import { useTrustSuggest } from "~/api/flow.mutations";
 import { useFlow } from "~/api/flow.queries";
 import { PageHeader } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
+import { RunFrom } from "~/components/run-from";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
 import { FieldGroup } from "~/components/ui/field";
@@ -37,8 +38,8 @@ import {
   hasLocalCopy,
   launchFromOf,
   launchProblemOf,
-  localNoteOf,
-  localSourceOf,
+  LOCAL_COPY,
+  offersLocal,
 } from "~/lib/flow-launch-from";
 import { stepCountOf } from "~/lib/flow-node";
 import { messageOf } from "~/lib/messages";
@@ -48,11 +49,15 @@ type FlowFormProps = {
   id: string;
   from: LaunchFrom;
   starting: boolean;
+  onFromChange: (from: LaunchFrom) => void;
   onLaunch: (start: NewTask) => void;
   onClose: () => void;
 };
 
-type LoadedFormProps = Omit<FlowFormProps, "id"> & { flow: FlowDetail };
+type LoadedFormProps = Omit<FlowFormProps, "id"> & {
+  flow: FlowDetail;
+  shown: boolean;
+};
 
 function SuggestedInputRow({
   id,
@@ -172,17 +177,19 @@ function focusField(id: string): void {
 
 function LoadedForm({
   flow,
+  shown,
   from: chosenFrom,
   starting,
+  onFromChange,
   onLaunch,
   onClose,
 }: LoadedFormProps) {
   const from = launchFromOf(flow, chosenFrom);
-  const note = localNoteOf(flow, from);
   const chosen = useTaskRepo(flow.id);
   const { repo, preferences } = chosen;
   const models = useClaudeModels();
-  const [values, setValues] = useState<FormValues>(() => initialValuesOf(flow));
+  const [typed, setTyped] = useState<FormValues>({});
+  const values = { ...initialValuesOf(flow), ...typed };
   const [tried, setTried] = useState(false);
   const formId = useId();
   const fieldIdOf = (input: string): string => `${formId}-${input}`;
@@ -194,6 +201,7 @@ function LoadedForm({
     null;
   const choice = startChoiceOf(preferences.data, models.data);
   const ready =
+    shown &&
     problem === null &&
     repo !== null &&
     offeredIn(flow, chosen) &&
@@ -268,11 +276,7 @@ function LoadedForm({
         {flow.description !== null && (
           <p className="text-body">{flow.description}</p>
         )}
-        {note !== null && (
-          <p role="status" className="text-note-muted">
-            {note}
-          </p>
-        )}
+        <RunFrom flow={flow} from={from} onChange={onFromChange} />
       </div>
       <FlowStepsCard steps={flow.steps} values={values} />
       {flow.inputs.length === 0 ? (
@@ -291,7 +295,7 @@ function LoadedForm({
                 refused[input.name] ?? (tried ? missing[input.name] : undefined)
               }
               onChange={(value) => {
-                setValues((current) => ({ ...current, [input.name]: value }));
+                setTyped((current) => ({ ...current, [input.name]: value }));
               }}
             />
           ))}
@@ -322,7 +326,7 @@ function LoadedForm({
           aria-disabled={starting ? true : undefined}
         >
           {from === "local" && hasLocalCopy(flow)
-            ? `Launch from ${localSourceOf(flow.local)}`
+            ? `Launch from ${LOCAL_COPY}`
             : "Launch"}
           <ShortcutHint id="confirm" tone="on-primary" className="ml-0.5" />
         </Button>
@@ -341,19 +345,26 @@ export function FlowForm({
   id,
   from,
   starting,
+  onFromChange,
   onLaunch,
   onClose,
 }: FlowFormProps) {
-  const { flow, loading, failed } = useFlow(id, from);
-  if (flow === null) {
-    return loading ? null : <FlowNotLoaded failed={failed} />;
+  const base = useFlow(id);
+  const offered = base.flow !== null && offersLocal(base.flow);
+  const local = useFlow(offered ? id : null, "local");
+  const wanted = offered && from === "local" ? local : base;
+  const flow = wanted.flow ?? base.flow;
+  if (flow === null || wanted.failed) {
+    return base.loading ? null : <FlowNotLoaded failed={wanted.failed} />;
   }
   return (
     <LoadedForm
       key={flow.id}
       flow={flow}
+      shown={wanted.flow !== null}
       from={from}
       starting={starting}
+      onFromChange={onFromChange}
       onLaunch={onLaunch}
       onClose={onClose}
     />

@@ -174,6 +174,32 @@ describe("the skills a flow run freezes", () => {
     },
   );
 
+  it.each([
+    { from: "base", skill: "of the base" },
+    { from: "local", skill: "launched" },
+  ] as const)(
+    "gives a flow added to a task from its $from version the skill beside it",
+    async ({ from, skill }) => {
+      onBase({
+        ".verdikt/flows/pair.yaml": PAIR,
+        ".claude/skills/judge/SKILL.md": "of the base",
+      });
+      await launched();
+
+      await addFlowSession(bed, {
+        ...CHOICES,
+        id: ADDED_ID,
+        taskId: TASK_ID,
+        prompt: "/pair the logout",
+        from,
+      });
+
+      await vi.waitFor(async () => {
+        await expect(startOf(ADDED_ID)).resolves.toMatchObject({ skill });
+      });
+    },
+  );
+
   it("gives a sub-flow the skills its parent froze for it", async () => {
     bed.flowDisk.put(FLOWS, [
       { name: "pair", text: PAIR },

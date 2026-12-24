@@ -14,7 +14,10 @@ import type {
   FlowProblemDetailResponseDto,
   LocalChangesResponseDto,
 } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
-import type { FlowEntryResponseDto } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.response.dto";
+import type {
+  FlowChainLinkResponseDto,
+  FlowEntryResponseDto,
+} from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.response.dto";
 
 const ORGANISATION_ID_PREFIX = "organisation::";
 
@@ -28,11 +31,12 @@ interface FlowsOnThisComputer {
 
 const NOT_COMPARED: OnThisComputer = { local: null, deletedLocally: false };
 
-function chainLabelOf(step: Step): string {
+function linkOf(step: Step): FlowChainLinkResponseDto {
   if (step.kind === "script") {
-    return basename(step.path);
+    return { label: basename(step.path), path: step.path };
   }
-  return step.kind === "flow" ? step.flow : stepLabelOf(step);
+  const label = step.kind === "flow" ? step.flow : stepLabelOf(step);
+  return { label, path: null };
 }
 
 @Injectable()
@@ -64,7 +68,12 @@ export class FlowEntryService {
   ): FlowEntryResponseDto["local"] {
     return local === null
       ? null
-      : { files: local.files.length, only: flow.draft, branch: local.branch };
+      : {
+          files: local.files.length,
+          only: flow.draft,
+          outdated: local.outdated,
+          branch: local.branch,
+        };
   }
 
   public entryOf(
@@ -83,7 +92,7 @@ export class FlowEntryService {
       repoPath: ref.repoPath,
       stepCount: steps.length,
       inputCount: inputs.length,
-      chain: steps.map(chainLabelOf),
+      chain: steps.map(linkOf),
       extension: new FlowFileNameVO({ file }).extension() ?? ".yaml",
       launchable: problem === null,
       problem: problem === null ? null : new FlowProblemVO(problem).summary(),

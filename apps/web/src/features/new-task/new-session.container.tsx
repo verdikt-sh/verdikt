@@ -20,11 +20,13 @@ import { NotFound } from "~/components/app-shell/not-found";
 import { HeaderTitle, PageHeader } from "~/components/app-shell/page";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { WorkTitle } from "~/components/work-title";
+import { FlowVersion } from "~/features/new-task/components/flow-version";
 import { ModelNotOffered } from "~/features/new-task/components/model-not-offered";
 import { NewTaskUnavailable } from "~/features/new-task/components/new-task-unavailable";
 import { PreferenceMenus } from "~/features/new-task/components/preference-menus";
 import { PromptBlock } from "~/features/new-task/components/prompt-block";
 import { PromptStage } from "~/features/new-task/components/prompt-stage";
+import { useFlowVersion } from "~/features/new-task/hooks/use-flow-version";
 import { useSessionArrival } from "~/features/new-task/hooks/use-session-arrival";
 import {
   isTooLong,
@@ -87,6 +89,7 @@ function NewSessionForm() {
   const draft = useSessionDraftActions();
   const skills = useSkills(repo?.id ?? null);
   const flows = useFlows(repo?.id ?? null);
+  const version = useFlowVersion(prompt, flows.flows);
   const tooLong = isTooLong(prompt);
   const choices = preferences.data;
   const [effort, setEffort] = useState<Effort | null>(null);
@@ -120,7 +123,7 @@ function NewSessionForm() {
               repoId: repo.id,
               prompt,
               inputs: null,
-              from: "base",
+              from: version.from,
               taskId,
               ...started,
             }
@@ -130,6 +133,7 @@ function NewSessionForm() {
           id: sessionId,
           taskId,
           prompt,
+          from: version.from,
           ...started,
         }),
       refused: {
@@ -228,6 +232,7 @@ function NewSessionForm() {
             />
           }
         />
+        <FlowVersion version={version} />
         {choice?.offered === false ? (
           <ModelNotOffered />
         ) : (

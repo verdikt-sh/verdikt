@@ -82,6 +82,7 @@ export function toFlowRunSkillStep(
   return {
     kind: "skill",
     skill: step.skill,
+    version: step.version === null ? null : { ...step.version },
     args: step.args,
     prompt: step.prompt,
     transition: step.transition,

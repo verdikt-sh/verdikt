@@ -691,6 +691,7 @@ const WAITING_FLOW: FlowRun = {
     {
       kind: "skill",
       skill: "build",
+      version: null,
       args: null,
       prompt: "/build",
       transition: "waits",
@@ -709,6 +710,7 @@ const WAITING_FLOW: FlowRun = {
     {
       kind: "skill",
       skill: "ship",
+      version: null,
       args: null,
       prompt: "/ship",
       transition: "waits",

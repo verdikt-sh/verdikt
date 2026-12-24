@@ -45,9 +45,12 @@ export interface FlowsRead {
   skillFolders: readonly string[];
 }
 
-type ScriptChanges = ReadonlyMap<string, LocalFileChange["change"]>;
+interface NamesBefore {
+  deleted: ReadonlySet<string>;
+  outdated: ReadonlySet<string>;
+}
 
-const NONE_DELETED: ReadonlySet<string> = new Set();
+type ScriptChanges = ReadonlyMap<string, LocalFileChange["change"]>;
 
 const NO_LOCALS: ReadonlyMap<string, CheckedOutLocalFlow> = new Map();
 
@@ -126,7 +129,7 @@ export class FlowFolderReadService {
         }),
         base: null,
         locals: NO_LOCALS,
-        deleted: NONE_DELETED,
+        deleted: new Set(),
         skillFolders: [],
       };
     }
@@ -162,34 +165,52 @@ export class FlowFolderReadService {
       changedScripts,
       changedSkills: skillsRun.changes,
     });
+    const { deleted, outdated } = await this.namesBefore({
+      root: input.repoPath,
+      ...atBase,
+      workingTree,
+    });
     return {
       flows,
       base: atBase.base,
-      locals: await this.checkedOut({ root: input.repoPath, locals }),
-      deleted: await this.deletedFrom(workingTree, {
-        root: input.repoPath,
-        ...atBase,
-      }),
+      locals: await this.checkedOut({ root: input.repoPath, locals, outdated }),
+      deleted,
       skillFolders: skillsRun.folders,
     };
   }
 
-  private async deletedFrom(
-    workingTree: readonly FlowFile[],
-    { root, base, files }: { root: string; base: RepoBase; files: FlowFile[] },
-  ): Promise<ReadonlySet<string>> {
-    const kept = new Set(workingTree.map((file) => file.name));
-    const missing = files.filter((file) => !kept.has(file.name));
-    if (missing.length === 0) {
-      return NONE_DELETED;
+  private async namesBefore({
+    root,
+    base,
+    files,
+    workingTree,
+  }: {
+    root: string;
+    base: RepoBase;
+    files: readonly FlowFile[];
+    workingTree: readonly FlowFile[];
+  }): Promise<NamesBefore> {
+    const shared = new Set(files.map(nameOf));
+    const here = new Set(workingTree.map(nameOf));
+    const missing = [...shared].filter((name) => !here.has(name));
+    const only = [...here].filter((name) => !shared.has(name));
+    if (missing.length === 0 && only.length === 0) {
+      return { deleted: new Set(), outdated: new Set() };
     }
-    const before = await Promise.all(
-      (await this.repos.forkCommits({ root, base })).map((commit) =>
-        this.filesAt({ root, commit }),
-      ),
+    const { head, fork } = await this.repos.forkOf({ root, base });
+    const [atHead, atFork] = await Promise.all(
+      [head, fork].map(async (commit) => {
+        const found =
+          commit === null ? null : await this.filesAt({ root, commit });
+        return new Set((found ?? []).map(nameOf));
+      }),
     );
-    const known = new Set(before.flatMap((at) => at ?? []).map(nameOf));
-    return new Set(missing.map(nameOf).filter((name) => known.has(name)));
+    return {
+      deleted: new Set(
+        missing.filter((name) => atHead?.has(name) || atFork?.has(name)),
+      ),
+      outdated: new Set(only.filter((name) => atFork?.has(name))),
+    };
   }
 
   public async skillsOf({
@@ -223,9 +244,11 @@ export class FlowFolderReadService {
   private async checkedOut({
     root,
     locals,
+    outdated,
   }: {
     root: string;
     locals: ReadonlyMap<string, LocalFlow>;
+    outdated: ReadonlySet<string>;
   }): Promise<ReadonlyMap<string, CheckedOutLocalFlow>> {
     if (locals.size === 0) {
       return NO_LOCALS;
@@ -234,7 +257,7 @@ export class FlowFolderReadService {
     return new Map(
       [...locals].map(([name, local]): [string, CheckedOutLocalFlow] => [
         name,
-        { ...local, branch },
+        { ...local, branch, outdated: outdated.has(name) },
       ]),
     );
   }

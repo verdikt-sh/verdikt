@@ -203,7 +203,7 @@ describe("menuOf", () => {
     description: null,
     stepCount: 3,
     launchable: true,
-    local: { files: 1, only: true, branch: "feat/ship" },
+    local: { files: 1, only: true, outdated: false, branch: "feat/ship" },
     deletedLocally: false,
   };
   const BROKEN = {
@@ -233,7 +233,7 @@ describe("menuOf", () => {
         name: "code-review",
         description: null,
         stepCount: 3,
-        local: { files: 1, only: true, branch: "feat/ship" },
+        local: { files: 1, only: true, outdated: false, branch: "feat/ship" },
         deletedLocally: false,
       },
       { kind: "skill", name: "create-plan", description: null },
@@ -251,7 +251,7 @@ describe("menuOf", () => {
         name: "code-review",
         description: null,
         stepCount: 3,
-        local: { files: 1, only: true, branch: "feat/ship" },
+        local: { files: 1, only: true, outdated: false, branch: "feat/ship" },
         deletedLocally: false,
       },
       { kind: "skill", name: "research-codebase", description: null },
@@ -276,7 +276,10 @@ describe("menuOf", () => {
 describe("localDraftOf", () => {
   const FLOWS = [
     { name: "ship", local: null },
-    { name: "spike", local: { files: 1, only: true, branch: "feat/ship" } },
+    {
+      name: "spike",
+      local: { files: 1, only: true, outdated: false, branch: "feat/ship" },
+    },
   ];
 
   it("names the local draft a prompt starts with", () => {

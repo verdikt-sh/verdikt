@@ -15,12 +15,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog";
+import { versionNameOf } from "~/lib/flow-launch-from";
 import { formatCount } from "~/lib/format";
 import { messageOf } from "~/lib/messages";
 import {
   againNoteOf,
   againSummaryOf,
-  comparedWithOf,
   launchRefusalOf,
   runNumberLabel,
 } from "~/lib/run-again";
@@ -168,7 +168,7 @@ export function AgainComparedWith({
   return (
     <div className="flex flex-col gap-1.5">
       <p className="text-note-muted">
-        Compared with <span className="font-mono">{comparedWithOf(view)}</span>
+        Compared with <span className="font-mono">{versionNameOf(view)}</span>
       </p>
       {flow === null ? null : (
         <RunFrom flow={flow} from={from ?? view.from} onChange={onChange} />

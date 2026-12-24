@@ -102,13 +102,20 @@ export function menuOf({
   ];
 }
 
+export function flowNamedIn<T extends Pick<FlowSummary, "name">>(
+  prompt: string,
+  flows: readonly T[],
+): T | null {
+  const name = LEADING_TOKEN.exec(prompt.trimStart())?.[1];
+  return flows.find((flow) => flow.name === name) ?? null;
+}
+
 export function localDraftOf(
   prompt: string,
   flows: readonly Pick<FlowSummary, "name" | "local">[],
 ): string | null {
-  const name = LEADING_TOKEN.exec(prompt)?.[1];
-  const flow = flows.find((candidate) => candidate.name === name);
-  return flow !== undefined && isLocalDraft(flow) ? flow.name : null;
+  const flow = flowNamedIn(prompt, flows);
+  return flow !== null && isLocalDraft(flow) ? flow.name : null;
 }
 
 export function mayStartAFlow(

@@ -65,6 +65,7 @@ const RUN = {
     {
       kind: "skill",
       skill: "implement",
+      version: null,
       args: null,
       prompt: "/implement",
       transition: "goes-on",
@@ -83,6 +84,7 @@ const RUN = {
     {
       kind: "skill",
       skill: "fix",
+      version: null,
       args: null,
       prompt: "/fix",
       transition: "waits",
@@ -894,6 +896,7 @@ it("says an item refused before its session has none to open, with Retry above, 
           ? {
               kind: "skill",
               skill: "upgrade",
+              version: null,
               args: null,
               prompt: "/upgrade",
               transition: "goes-on",

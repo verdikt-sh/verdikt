@@ -155,7 +155,7 @@ function FlowFormScreen({
   const { launch, starting, dialog } = useLaunch(() => {
     void navigate({
       to: "/new-task",
-      search: { flow: id, repo: repoId },
+      search: { flow: id, from, repo: repoId },
       replace: true,
     });
   });
@@ -165,6 +165,13 @@ function FlowFormScreen({
         id={id}
         from={from}
         starting={starting}
+        onFromChange={(next) => {
+          void navigate({
+            to: "/new-task",
+            search: { flow: id, from: next, repo: repoId },
+            replace: true,
+          });
+        }}
         onLaunch={(start) => {
           launch({ start, flow: true, restore: () => undefined });
         }}

@@ -361,7 +361,7 @@ it("warns that a local draft may be missing from the task's worktree, and still 
     stepCount: 1,
     launchable: true,
     problem: null,
-    local: { files: 1, only: true, branch: "feat/ship" },
+    local: { files: 1, only: true, outdated: false, branch: "feat/ship" },
     deletedLocally: false,
   } as const;
   host.create.mockReturnValue(new Promise(() => undefined));

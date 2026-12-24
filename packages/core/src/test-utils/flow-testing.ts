@@ -160,9 +160,14 @@ export function changeFlow(
 
 export function addFlowSession(
   bed: FlowBed,
-  props: AddSessionProps,
+  {
+    from = "base",
+    ...props
+  }: Omit<AddSessionProps, "from"> & {
+    from?: AddSessionProps["from"];
+  },
 ): Promise<FlowStart> {
-  return bed.commands.execute(new AddSessionCommand(props));
+  return bed.commands.execute(new AddSessionCommand({ from, ...props }));
 }
 
 export function keepConversationFile(

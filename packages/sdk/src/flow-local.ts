@@ -50,6 +50,7 @@ export const launchFromSchema = flowVersionSchema.default("base");
 export const localCopySchema = z.strictObject({
   files: z.number().int().positive(),
   only: z.boolean(),
+  outdated: z.boolean(),
   branch: z.string().nullable(),
 });
 

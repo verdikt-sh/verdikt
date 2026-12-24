@@ -471,6 +471,11 @@ describe("FlowService", () => {
           {
             kind: "skill",
             skill: "research",
+            version: {
+              skill: "research",
+              level: "project",
+              digest: expect.any(String),
+            },
             args: null,
             prompt: "/research add a button",
             transition: "goes-on",
@@ -480,6 +485,11 @@ describe("FlowService", () => {
           {
             kind: "skill",
             skill: "implement",
+            version: {
+              skill: "implement",
+              level: "project",
+              digest: expect.any(String),
+            },
             args: null,
             prompt: "/implement add a button",
             transition: "goes-on",
@@ -489,6 +499,11 @@ describe("FlowService", () => {
           {
             kind: "skill",
             skill: "review",
+            version: {
+              skill: "review",
+              level: "project",
+              digest: expect.any(String),
+            },
             args: null,
             prompt: "/review add a button",
             transition: "waits",

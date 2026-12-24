@@ -17,6 +17,7 @@ export interface FlowSummaryResponseDto {
 export interface LocalCopyResponseDto {
   files: number;
   only: boolean;
+  outdated: boolean;
   branch: string | null;
 }
 

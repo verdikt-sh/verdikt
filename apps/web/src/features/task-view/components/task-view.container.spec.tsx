@@ -1642,6 +1642,7 @@ const FLOW_RUN: FlowRun = {
     {
       kind: "skill",
       skill: "plan",
+      version: null,
       args: null,
       prompt: "/plan",
       transition: "waits",
@@ -1651,6 +1652,7 @@ const FLOW_RUN: FlowRun = {
     {
       kind: "skill",
       skill: "open-pr",
+      version: null,
       args: null,
       prompt: "/open-pr",
       transition: "waits",

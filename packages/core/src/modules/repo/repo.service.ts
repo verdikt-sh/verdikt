@@ -62,6 +62,11 @@ export interface RepoWorktreeInput {
   worktree: string;
 }
 
+export interface RepoFork {
+  head: string | null;
+  fork: string | null;
+}
+
 export const BASE_FETCH_INTERVAL_MS = 5 * 60 * 1000;
 
 @Injectable()
@@ -92,13 +97,15 @@ export class RepoService implements OnApplicationBootstrap {
       : { ref: found.name, commit: found.commit, refFile: found.refFile };
   }
 
-  public async forkCommits({ root, base }: RepoForkInput): Promise<string[]> {
+  public async forkOf({ root, base }: RepoForkInput): Promise<RepoFork> {
     const head = await this.headOf(root);
-    const fork =
-      head === null
-        ? null
-        : await this.mergeBase({ root, from: head, to: base.commit });
-    return [...new Set([head, fork])].filter((commit) => commit !== null);
+    return {
+      head,
+      fork:
+        head === null
+          ? null
+          : await this.mergeBase({ root, from: head, to: base.commit }),
+    };
   }
 
   public async startOf({

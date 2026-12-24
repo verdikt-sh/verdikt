@@ -14,6 +14,8 @@ A flow run froze its steps, scripts and MCP declarations at launch, but only the
 
 **A run launched before this keeps its old way.** Its snapshot names no version, so its sessions find their skills as they did.
 
+The header of a step shows the first characters of the digest of the version it runs, so two runs are told apart at a glance.
+
 A run again compares the versions, so a step whose skill changed runs again though the flow file did not. A frozen organisation skill goes on working in a run under way once the device leaves the organisation.
 
 **A skill that differs makes a local copy.** What a launch from the working tree runs includes its skills, so a project flow whose skill differs there from the base ref has a local copy, as one whose script differs has ([ADR-0218](0218-a-local-copy-of-a-flow-sits-beside-its-base-and-is-changed-in-a-checkout-task.md)). The files of the skill are listed under the path git holds them at, which a link in `.claude/skills` hides, and Discard puts them back; a new file git ignores is not listed. Discarding a new flow leaves the skills alone.

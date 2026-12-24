@@ -122,6 +122,7 @@ describe("LoadAnnotationService", () => {
         {
           kind: "skill",
           skill: "research",
+          version: null,
           args: null,
           prompt: "/research",
           transition: "waits",
@@ -131,6 +132,7 @@ describe("LoadAnnotationService", () => {
         {
           kind: "skill",
           skill: "outline",
+          version: null,
           args: null,
           prompt: "/outline",
           transition: "waits",
@@ -160,6 +162,7 @@ describe("LoadAnnotationService", () => {
         {
           kind: "skill",
           skill: "code-review",
+          version: null,
           args: null,
           prompt: "/code-review",
           transition: "waits",
@@ -202,6 +205,7 @@ describe("LoadAnnotationService", () => {
         {
           kind: "skill",
           skill: "plan,review",
+          version: null,
           args: null,
           prompt: "/plan,review",
           transition: "waits",
@@ -242,6 +246,7 @@ describe("LoadAnnotationService", () => {
         {
           kind: "skill",
           skill: "research",
+          version: null,
           args: null,
           prompt: "/research",
           transition: "waits",
@@ -251,6 +256,7 @@ describe("LoadAnnotationService", () => {
         {
           kind: "skill",
           skill: "outline",
+          version: null,
           args: null,
           prompt: "/outline",
           transition: "waits",
@@ -280,6 +286,7 @@ describe("LoadAnnotationService", () => {
         {
           kind: "skill",
           skill: "research",
+          version: null,
           args: null,
           prompt: "/research",
           transition: "waits",
@@ -289,6 +296,7 @@ describe("LoadAnnotationService", () => {
         {
           kind: "skill",
           skill: "outline",
+          version: null,
           args: null,
           prompt: "/outline",
           transition: "waits",
@@ -341,6 +349,7 @@ describe("LoadAnnotationService", () => {
         {
           kind: "skill",
           skill: "research",
+          version: null,
           args: null,
           prompt: "/research",
           transition: "waits",

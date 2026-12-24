@@ -129,6 +129,7 @@ export function toFlowList(list: ListFlowsResponseDto): FlowList {
           : {
               files: flow.local.files,
               only: flow.local.only,
+              outdated: flow.local.outdated,
               branch: flow.local.branch,
             },
       deletedLocally: flow.deletedLocally,
@@ -221,7 +222,7 @@ export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
         repoPath: flow.repoPath,
         stepCount: flow.stepCount,
         inputCount: flow.inputCount,
-        chain: flow.chain,
+        chain: flow.chain.map(({ label, path }) => ({ label, path })),
         extension: flow.extension,
         launchable: flow.launchable,
         problem: flow.problem,
@@ -231,6 +232,7 @@ export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
             : {
                 files: flow.local.files,
                 only: flow.local.only,
+                outdated: flow.local.outdated,
                 branch: flow.local.branch,
               },
         deletedLocally: flow.deletedLocally,
@@ -327,6 +329,7 @@ export function toFlowDetailRead(
         : {
             files: flow.local.files,
             only: flow.local.only,
+            outdated: flow.local.outdated,
             branch: flow.local.branch,
           },
     deletedLocally: flow.deletedLocally,

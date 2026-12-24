@@ -99,7 +99,7 @@ const ORGANISATION_GROUP: FlowGroups["groups"][number] = {
       repoPath: null,
       stepCount: 1,
       inputCount: 0,
-      chain: ["northwind:review"],
+      chain: [{ label: "northwind:review", path: null }],
       extension: ".yaml",
       launchable: true,
       problem: null,
@@ -118,7 +118,10 @@ const SHIP_ENTRY: FlowEntry = {
   repoPath: ROOT,
   stepCount: 2,
   inputCount: 3,
-  chain: ["research", "implement"],
+  chain: [
+    { label: "research", path: null },
+    { label: "implement", path: null },
+  ],
   extension: ".yaml",
   launchable: true,
   problem: null,
@@ -150,7 +153,7 @@ const GROUPS: FlowGroups = {
           repoPath: null,
           stepCount: 1,
           inputCount: 0,
-          chain: ["deploy"],
+          chain: [{ label: "deploy", path: null }],
           extension: ".yaml",
           launchable: false,
           problem: "Step 1 calls /deploy, a skill this repo does not have.",
@@ -418,12 +421,16 @@ it.each([
   {
     badge: "New",
     why: "Only on this computer: not on the main branch of the remote yet.",
-    flow: { local: { files: 1, only: true, branch: "feat/ship" } },
+    flow: {
+      local: { files: 1, only: true, outdated: false, branch: "feat/ship" },
+    },
   },
   {
     badge: "local changes",
     why: "This working tree differs from the base ref: New task runs the base unless you pick the branch of your checkout.",
-    flow: { local: { files: 1, only: false, branch: "feat/ship" } },
+    flow: {
+      local: { files: 1, only: false, outdated: false, branch: "feat/ship" },
+    },
   },
   {
     badge: "Deleted locally",
@@ -456,6 +463,41 @@ it.each([
     expect(screen.getByText(badge)).toHaveAttribute("title", why);
   },
 );
+
+it("marks nothing on a flow the base ref dropped since the checkout left it", async () => {
+  host.get.mockResolvedValue({
+    ...SHIP,
+    local: { files: 1, only: true, outdated: true, branch: "feat/ship" },
+  });
+  renderAt(detailOf(SHIP_ID));
+
+  await screen.findByRole("heading", { level: 1, name: "/ship" });
+  expect(screen.queryByText("New")).not.toBeInTheDocument();
+});
+
+it("gives the whole path of a script step on hover, whose name the list cuts to its file", async () => {
+  host.groups.mockResolvedValue({
+    groups: GROUPS.groups.map((group) =>
+      group.flows.includes(SHIP_ENTRY)
+        ? {
+            ...group,
+            flows: [
+              {
+                ...SHIP_ENTRY,
+                chain: [{ label: "build.sh", path: "scripts/build.sh" }],
+              },
+            ],
+          }
+        : group,
+    ),
+  });
+  renderAt("/flows");
+
+  expect(await screen.findByText("build.sh")).toHaveAttribute(
+    "title",
+    "scripts/build.sh",
+  );
+});
 
 it("opens the New flow form from the header", async () => {
   const user = userEvent.setup();
@@ -659,7 +701,7 @@ it("marks a flow written in a .yml file, and shows the flow problem of each flow
 
 const LOCAL_SHIP: FlowDetail = {
   ...SHIP,
-  local: { files: 2, only: false, branch: "feat/ship" },
+  local: { files: 2, only: false, outdated: false, branch: "feat/ship" },
   deletedLocally: false,
   localChanges: {
     files: [
@@ -721,7 +763,7 @@ it("discards a flow's local changes once the dialog is confirmed", async () => {
 it("shows a flow the base ref lacks like any other, with no local changes to compare", async () => {
   host.get.mockResolvedValue({
     ...LOCAL_SHIP,
-    local: { files: 2, only: true, branch: "feat/ship" },
+    local: { files: 2, only: true, outdated: false, branch: "feat/ship" },
     deletedLocally: false,
   });
   renderAt(detailOf(SHIP_ID));

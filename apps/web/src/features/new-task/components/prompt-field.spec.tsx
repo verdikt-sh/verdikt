@@ -147,7 +147,7 @@ const FLOWS: MenuFlow[] = [
     description: null,
     stepCount: 1,
     launchable: true,
-    local: { files: 1, only: true, branch: "feat/ship" },
+    local: { files: 1, only: true, outdated: false, branch: "feat/ship" },
     deletedLocally: false,
   },
   {

@@ -111,7 +111,7 @@ const SHIP: FlowDetail = {
   stepCount: 2,
   launchable: true,
   problem: null,
-  local: { files: 1, only: false, branch: "feat/ship" },
+  local: { files: 1, only: false, outdated: false, branch: "feat/ship" },
   deletedLocally: false,
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5f60718" },
   label: "platform",

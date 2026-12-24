@@ -86,7 +86,10 @@ describe("ListFlowGroupsQuery", () => {
         repoPath: FLOW_BED_ROOT,
         stepCount: 2,
         inputCount: 0,
-        chain: ["research", "open-pr"],
+        chain: [
+          { label: "research", path: null },
+          { label: "open-pr", path: null },
+        ],
         extension: ".yaml",
         launchable: false,
         problem: "Step 2 calls /open-pr, a skill this repo does not have.",
@@ -101,7 +104,10 @@ describe("ListFlowGroupsQuery", () => {
     });
     expect(groups[2]?.flows[0]).toMatchObject({
       id: "personal::rpi",
-      chain: ["implement", "bash"],
+      chain: [
+        { label: "implement", path: null },
+        { label: "bash", path: null },
+      ],
       launchable: false,
       problem: 'Step 2 has an unknown type, "bash".',
     });
@@ -145,7 +151,12 @@ describe("ListFlowGroupsQuery", () => {
         chain: [],
         problem: "Both review.yaml and review.yml exist. Keep one.",
       },
-      { name: "ship", extension: ".yml", chain: ["research"], problem: null },
+      {
+        name: "ship",
+        extension: ".yml",
+        chain: [{ label: "research", path: null }],
+        problem: null,
+      },
       {
         name: "typo",
         extension: ".yaml",
@@ -278,7 +289,7 @@ describe("ListFlowGroupsQuery with the organisation plugin", () => {
         repoPath: null,
         stepCount: 1,
         inputCount: 0,
-        chain: ["northwind:review"],
+        chain: [{ label: "northwind:review", path: null }],
         extension: ".yaml",
         launchable: true,
         problem: null,

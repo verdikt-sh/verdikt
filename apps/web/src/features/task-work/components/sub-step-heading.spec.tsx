@@ -25,6 +25,7 @@ function finalRun(parent: FlowRun["parent"]): FlowRun {
       {
         kind: "skill",
         skill: "open-pr",
+        version: null,
         args: null,
         prompt: "/open-pr",
         transition: "goes-on",
@@ -34,6 +35,7 @@ function finalRun(parent: FlowRun["parent"]): FlowRun {
       {
         kind: "skill",
         skill: "check",
+        version: null,
         args: null,
         prompt: "/check",
         transition: "goes-on",

@@ -223,6 +223,7 @@ function runAt({
       {
         kind: "skill",
         skill: "research",
+        version: null,
         args: null,
         prompt: "/research",
         transition,
@@ -232,6 +233,7 @@ function runAt({
       {
         kind: "skill",
         skill: "implement",
+        version: null,
         args: null,
         prompt: "/implement",
         transition: "waits",
@@ -241,6 +243,7 @@ function runAt({
       {
         kind: "skill",
         skill: "review",
+        version: null,
         args: null,
         prompt: "/review",
         transition: "waits",
@@ -366,6 +369,39 @@ it("shows where the run's flow was read: its base ref and commit, or the working
 
   const strip = await screen.findByRole("region", { name: "Flow" });
   expect(strip).toHaveTextContent("/shiporigin/main · a1b2c3d");
+});
+
+it("shows the version of the skill the step runs", async () => {
+  const run = runAt({ stepIndex: 0 });
+  host.run.mockResolvedValue({
+    ...run,
+    steps: run.steps.map((step) =>
+      step.kind === "skill"
+        ? {
+            ...step,
+            version: {
+              skill: step.skill,
+              level: "project" as const,
+              digest: "3fa9c1b7e2".repeat(6),
+            },
+          }
+        : step,
+    ),
+  });
+  renderStrip();
+
+  expect(await screen.findByText("skill 3fa9c1b")).toHaveAttribute(
+    "title",
+    "This step runs the project skill /research as it was when the run started.",
+  );
+});
+
+it("shows no version for a run that kept no skill", async () => {
+  host.run.mockResolvedValue(runAt({ stepIndex: 0 }));
+  renderStrip();
+
+  await screen.findByRole("region", { name: "Flow" });
+  expect(screen.queryByText(/^skill /u)).not.toBeInTheDocument();
 });
 
 it("says so for a run read from the working tree", async () => {
@@ -526,6 +562,7 @@ function argsRun(): FlowRun {
       {
         kind: "skill",
         skill: "rpi",
+        version: null,
         args: "create-research-questions flow: design-discussion. $ARGUMENTS",
         prompt:
           "/rpi create-research-questions flow: design-discussion. TECH-1234 add X",
@@ -536,6 +573,7 @@ function argsRun(): FlowRun {
       {
         kind: "skill",
         skill: "rpi",
+        version: null,
         args: "create-research-questions flow: design-discussion. $ARGUMENTS",
         prompt:
           "/rpi create-research-questions flow: design-discussion. TECH-1234 add X",
@@ -546,6 +584,7 @@ function argsRun(): FlowRun {
       {
         kind: "skill",
         skill: "rpi",
+        version: null,
         args: "create-research",
         prompt: "/rpi create-research",
         transition: "goes-on",
@@ -627,6 +666,7 @@ function scriptRun(next: StepTarget | null): FlowRun {
       {
         kind: "skill",
         skill: "implement",
+        version: null,
         args: null,
         prompt: "/implement",
         transition: "goes-on",
@@ -645,6 +685,7 @@ function scriptRun(next: StepTarget | null): FlowRun {
       {
         kind: "skill",
         skill: "review",
+        version: null,
         args: null,
         prompt: "/review",
         transition: "waits",

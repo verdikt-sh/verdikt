@@ -179,6 +179,11 @@ describe("the flow routes", () => {
         {
           kind: "skill",
           skill: "research",
+          version: {
+            skill: "research",
+            level: "project",
+            digest: expect.any(String),
+          },
           args: null,
           prompt: "/research add a button",
           transition: "waits",
@@ -188,6 +193,11 @@ describe("the flow routes", () => {
         {
           kind: "skill",
           skill: "implement",
+          version: {
+            skill: "implement",
+            level: "project",
+            digest: expect.any(String),
+          },
           args: null,
           prompt: "/implement add a button",
           transition: "waits",
@@ -813,7 +823,10 @@ describe("the flow routes", () => {
             expect.objectContaining({
               id: `project:${ROOT}:ship`,
               inputCount: 0,
-              chain: ["research", "implement"],
+              chain: [
+                { label: "research", path: null },
+                { label: "implement", path: null },
+              ],
             }),
           ],
         }),
@@ -825,7 +838,7 @@ describe("the flow routes", () => {
           flows: [
             expect.objectContaining({
               id: "personal::solo",
-              chain: ["deploy"],
+              chain: [{ label: "deploy", path: null }],
             }),
           ],
         }),

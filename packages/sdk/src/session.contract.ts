@@ -1,6 +1,7 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
+import { launchFromSchema } from "./flow-local.js";
 import { stepTargetSchema } from "./flow-run-step.js";
 import {
   effortSchema,
@@ -46,6 +47,7 @@ export const createSessionInputSchema = sessionChoicesSchema.extend({
   id: z.uuidv7(),
   taskId: z.uuid(),
   prompt: sessionPromptSchema,
+  from: launchFromSchema,
 });
 
 export const sessionCreatedSchema = z.strictObject({

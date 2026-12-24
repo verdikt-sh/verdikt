@@ -17,7 +17,7 @@ export function FlowVersionBadge({
       </Badge>
     );
   }
-  if (flow.local === null) {
+  if (flow.local === null || flow.local.outdated) {
     return null;
   }
   return flow.local.only ? (

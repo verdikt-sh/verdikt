@@ -243,6 +243,7 @@ export class FlowRunViewService {
       return {
         kind: "skill",
         skill: step.skill,
+        version: this.rows.skillVersionOf(run, { step, item: start.item }),
         prompt: this.expansion.promptOf(run.snapshot, start),
         transition: step.transition,
         ...shown,

@@ -116,7 +116,7 @@ describe("the project flows of a repo read at its base ref", () => {
       {
         name: "tidy",
         launchable: true,
-        local: { files: 2, only: true, branch: "feat/ship" },
+        local: { files: 2, only: true, outdated: false, branch: "feat/ship" },
       },
     ]);
     await expect(
@@ -124,7 +124,7 @@ describe("the project flows of a repo read at its base ref", () => {
         new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:tidy`, from: "base" }),
       ),
     ).resolves.toMatchObject({
-      local: { files: 2, only: true, branch: "feat/ship" },
+      local: { files: 2, only: true, outdated: false, branch: "feat/ship" },
       source: { kind: "working-tree" },
       localChanges: {
         files: [
@@ -155,7 +155,7 @@ describe("the project flows of a repo read at its base ref", () => {
       stepCount: 2,
       inputs: [{ name: "who", required: true }],
       steps: [{ id: "review" }, { id: "again" }],
-      local: { files: 1, only: false, branch: "feat/ship" },
+      local: { files: 1, only: false, outdated: false, branch: "feat/ship" },
       source: { kind: "base", ref: "origin/main" },
     });
     expect(local?.localChanges).toEqual(base?.localChanges);
@@ -175,7 +175,7 @@ describe("the project flows of a repo read at its base ref", () => {
       {
         name: "ship",
         description: null,
-        local: { files: 1, only: false, branch: "feat/ship" },
+        local: { files: 1, only: false, outdated: false, branch: "feat/ship" },
       },
     ]);
     await expect(
@@ -294,7 +294,7 @@ describe("the project flows of a repo read at its base ref", () => {
       {
         name: "build",
         launchable: true,
-        local: { files: 1, only: false, branch: "feat/ship" },
+        local: { files: 1, only: false, outdated: false, branch: "feat/ship" },
       },
     ]);
     await expect(
@@ -323,7 +323,7 @@ describe("the project flows of a repo read at its base ref", () => {
       {
         name: "ship",
         launchable: true,
-        local: { files: 2, only: false, branch: "feat/ship" },
+        local: { files: 2, only: false, outdated: false, branch: "feat/ship" },
       },
     ]);
     await expect(
@@ -532,6 +532,25 @@ describe("the project flows of a repo read at its base ref", () => {
     });
   });
 
+  it("says outdated of a flow the base ref dropped since the checkout left it, and not of one committed here only", async () => {
+    bed.flowDisk.put(PROJECT_FLOWS, [
+      { name: "ship", text: SHIP },
+      { name: "old", text: SHIP },
+      { name: "mine", text: SHIP },
+    ]);
+    bed.git.forkAt({
+      root: FLOW_BED_ROOT,
+      commit: "f".repeat(40),
+      tree: { ...MERGED, ".verdikt/flows/old.yaml": SHIP },
+    });
+
+    await expect(offered()).resolves.toMatchObject([
+      { name: "mine", local: { only: true, outdated: false } },
+      { name: "old", launchable: true, local: { only: true, outdated: true } },
+      { name: "ship", local: null },
+    ]);
+  });
+
   it("names a script step of the list by its file alone, and a flow step without its slash", async () => {
     bed.git.commitBase({
       root: FLOW_BED_ROOT,
@@ -547,7 +566,10 @@ describe("the project flows of a repo read at its base ref", () => {
 
     expect(groups[0]?.flows[0]).toMatchObject({
       name: "release",
-      chain: ["build.sh", "ship"],
+      chain: [
+        { label: "build.sh", path: "scripts/build.sh" },
+        { label: "ship", path: null },
+      ],
     });
   });
 

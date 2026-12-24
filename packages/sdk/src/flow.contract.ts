@@ -229,7 +229,9 @@ export const flowFileExtensionSchema = z.enum([".yaml", ".yml"]);
 
 export const flowEntrySchema = flowSummarySchema.extend({
   inputCount: z.number().int().nonnegative(),
-  chain: z.array(z.string()),
+  chain: z.array(
+    z.strictObject({ label: z.string(), path: z.string().nullable() }),
+  ),
   extension: flowFileExtensionSchema,
 });
 

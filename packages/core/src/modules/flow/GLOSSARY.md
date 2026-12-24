@@ -371,7 +371,7 @@ A flow that belongs to the user, changed in its own file, offered in every repo,
 _Avoid_: user flow, global flow
 
 **Local draft**:
-A project flow found only in the repo's working tree, missing from the base ref, which the Flows page marks New (ADR-0190, ADR-0218, ADR-0250).
+A project flow found only in the repo's working tree, missing from the base ref, which the Flows page marks New, unless the base ref had it where the checkout left it (ADR-0190, ADR-0218, ADR-0250).
 _Avoid_: draft flow, unmerged flow
 
 **Local copy**:

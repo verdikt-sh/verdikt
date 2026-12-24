@@ -6,7 +6,6 @@ import type {
   RunAgainView,
 } from "@repo/sdk";
 
-import { shortSourceOf } from "~/lib/flow-launch-from";
 import { STEP } from "~/lib/flow-node";
 import { formatCompactCount, formatCount, formatCounted } from "~/lib/format";
 import { messageOf } from "~/lib/messages";
@@ -45,18 +44,6 @@ export function launchRefusalOf(view: RunAgainView): string | null {
   return view.flowGone
     ? messageOf("FLOW.RUN_AGAIN_FLOW_GONE", { flow: view.flowName }).text
     : null;
-}
-
-export function comparedWithOf({
-  source,
-  level,
-}: Pick<RunAgainView, "source" | "level">): string {
-  if (source !== null) {
-    return source.kind === "base" ? shortSourceOf(source) : "your local copy";
-  }
-  return level === "organisation"
-    ? "the flow of your organisation"
-    : "your personal flow";
 }
 
 export function againNoteOf(reason: AgainReason, earlier: number): string {

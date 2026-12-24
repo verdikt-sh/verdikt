@@ -84,6 +84,7 @@ function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
       {
         kind: "skill",
         skill: "plan",
+        version: null,
         args: null,
         prompt: "/plan",
         transition: "waits",
@@ -93,6 +94,7 @@ function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
       {
         kind: "skill",
         skill: "review",
+        version: null,
         args: null,
         prompt: "/review",
         transition: "waits",
@@ -102,6 +104,7 @@ function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
       {
         kind: "skill",
         skill: "open-pr",
+        version: null,
         args: null,
         prompt: "/open-pr",
         transition: "waits",
@@ -246,6 +249,7 @@ describe("the next step", () => {
       stepLabel({
         kind: "skill",
         skill: "fix",
+        version: null,
         args: "the $ARGUMENTS",
         prompt: "/fix",
         transition: "waits",

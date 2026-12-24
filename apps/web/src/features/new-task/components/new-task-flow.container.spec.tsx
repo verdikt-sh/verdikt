@@ -373,7 +373,7 @@ it("previews a flow card on a click, and continues to its form only on ↵", asy
   expect(view.search()).toMatchObject({ flow: SHIP_ID });
 });
 
-const LOCAL = { files: 2, only: false, branch: "feat/ship" };
+const LOCAL = { files: 2, only: false, outdated: false, branch: "feat/ship" };
 const LOCAL_SHIP: FlowDetail = {
   ...SHIP,
   local: LOCAL,
@@ -415,7 +415,7 @@ it("runs a flow from its base ref unless the checkout's branch is picked, then c
   ).toBeVisible();
   fireEvent.click(
     screen.getByRole("link", {
-      name: /^Continue with \/ship from feat\/ship/u,
+      name: /^Continue with \/ship from your local copy/u,
     }),
   );
 
@@ -425,7 +425,7 @@ it("runs a flow from its base ref unless the checkout's branch is picked, then c
     target: { value: "Fix the login" },
   });
   fireEvent.click(
-    within(form).getByRole("button", { name: /^Launch from feat\/ship/u }),
+    within(form).getByRole("button", { name: /^Launch from your local copy/u }),
   );
 
   await vi.waitFor(() => {
@@ -437,6 +437,37 @@ it("runs a flow from its base ref unless the checkout's branch is picked, then c
   expect(host.create).toHaveBeenCalledWith(
     expect.objectContaining({ prompt: "/ship", from: "local" }),
   );
+});
+
+it("offers the version to run on the form of a flow opened from elsewhere, and keeps what was typed when it changes", async () => {
+  const view = openNewTask({
+    flows: [{ ...SHIP_SUMMARY, local: LOCAL }],
+    detail: LOCAL_SHIP,
+    at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}`,
+  });
+  const form = await screen.findByRole("form", { name: "Inputs of /ship" });
+  const runFrom = within(form).getByRole("group", { name: "Run from" });
+  expect(
+    within(runFrom).getByRole("button", { name: "origin/main · a1b2c3d" }),
+  ).toHaveAttribute("aria-current", "page");
+  expect(
+    within(form).getByRole("button", { name: /^Launch/u }),
+  ).not.toHaveTextContent("local copy");
+  fireEvent.change(screen.getByLabelText(/^Goal/u), {
+    target: { value: "Fix the login" },
+  });
+
+  fireEvent.click(
+    within(runFrom).getByRole("button", { name: "feat/ship · 2 files differ" }),
+  );
+
+  expect(
+    await within(form).findByRole("button", {
+      name: /^Launch from your local copy/u,
+    }),
+  ).toBeEnabled();
+  expect(view.search()).toMatchObject({ flow: SHIP_ID, from: "local" });
+  expect(screen.getByLabelText(/^Goal/u)).toHaveValue("Fix the login");
 });
 
 it("shows the steps and asks for the inputs of the version it launches", async () => {
@@ -466,7 +497,7 @@ it("shows the steps and asks for the inputs of the version it launches", async (
       "Who",
     );
   });
-  fireEvent.click(screen.getByRole("link", { name: /from feat\/ship/u }));
+  fireEvent.click(screen.getByRole("link", { name: /from your local copy/u }));
   await screen.findByRole("form", { name: "Inputs of /ship" });
   expect(screen.getByLabelText(/^Who/u)).toBeInTheDocument();
   expect(screen.queryByLabelText(/^Goal/u)).not.toBeInTheDocument();

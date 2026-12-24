@@ -10,11 +10,13 @@ import type {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { FlowSourceResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import type { AgentName } from "@repo/core/modules/session/session.service";
+import type { SkillVersion } from "@repo/core/modules/skill/skill.service";
 
 export type FlowRunStepResponseDto =
   | {
       kind: "skill";
       skill: string;
+      version: SkillVersion | null;
       args: string | null;
       prompt: string;
       transition: Transition;
