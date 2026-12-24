@@ -343,7 +343,7 @@ function GoesOnByItself() {
   return (
     <span className="flex shrink-0 items-center gap-1 text-muted-foreground">
       <FastForward aria-hidden="true" className="size-3.5" />
-      Goes on by itself
+      <span className="sr-only @xl:not-sr-only">Goes on by itself</span>
     </span>
   );
 }
@@ -455,7 +455,11 @@ function StepPosition({ taskId, run }: { taskId: string; run: FlowRun }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button variant="ghost-muted" size="xs" className="shrink-0">
+        <Button
+          variant="ghost-muted"
+          size="xs"
+          className="hidden shrink-0 @md:inline-flex"
+        >
           {stepCountOf(run)}
         </Button>
       </TooltipTrigger>

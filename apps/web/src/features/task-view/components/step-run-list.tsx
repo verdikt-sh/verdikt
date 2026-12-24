@@ -265,7 +265,9 @@ function StepRow({
           {formatCount(line.index + 1)}
         </span>
         <KindIcon kind={line.kind} />
-        <span className="w-36 shrink-0 truncate font-mono">{line.name}</span>
+        <span className="max-w-36 min-w-36 shrink-0 truncate font-mono @2xl:max-w-64">
+          {line.name}
+        </span>
         <span className="flex min-w-0 flex-1 items-center gap-1.5 text-detail-muted">
           <RunGlyph look={line.look} />
           <span className="truncate">
