@@ -25,11 +25,11 @@ import {
   TooltipTrigger,
 } from "~/components/ui/tooltip";
 import { AttemptsRow } from "~/features/task-work/components/attempts-row";
+import { EndedSubFlowBanner } from "~/features/task-work/components/ended-sub-flow-banner";
 import { FlowProgress } from "~/features/task-work/components/flow-progress";
 import { HeldStepBanner } from "~/features/task-work/components/held-step-banner";
 import { LaneBar } from "~/features/task-work/components/lane-bar";
 import { RoundsMenu } from "~/features/task-work/components/rounds-menu";
-import { RuledOutSubFlowBanner } from "~/features/task-work/components/ruled-out-sub-flow-banner";
 import {
   RunAgainDialogs,
   RunAgainItems,
@@ -157,7 +157,7 @@ export function FlowStrip({
       </section>
       {earlier ? null : <HeldStepBanner taskId={taskId} run={run} />}
       {earlier || run.parent === null || !isOver(run.status) ? null : (
-        <RuledOutSubFlowBanner taskId={taskId} parent={run.parent} />
+        <EndedSubFlowBanner taskId={taskId} parent={run.parent} />
       )}
       <WaitingSubFlowBanner taskId={taskId} runId={run.runId} />
       <LaneBar runId={run.runId} seq={run.seq} />

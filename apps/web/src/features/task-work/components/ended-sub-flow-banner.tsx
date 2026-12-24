@@ -4,7 +4,7 @@ import { useFlowRunAt, useTaskRuns } from "~/api/flow.queries";
 import { HeldStepBanner } from "~/features/task-work/components/held-step-banner";
 import { retryOffered } from "~/lib/run-control";
 
-export function RuledOutSubFlowBanner({
+export function EndedSubFlowBanner({
   taskId,
   parent,
 }: {
@@ -21,7 +21,7 @@ export function RuledOutSubFlowBanner({
   });
   return run !== null &&
     run.stepIndex === parent.stepIndex &&
-    retryOffered(run) ? (
+    (run.paused || retryOffered(run)) ? (
     <HeldStepBanner taskId={taskId} run={run} />
   ) : null;
 }

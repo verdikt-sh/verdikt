@@ -3058,6 +3058,62 @@ it("offers Retry and Skip of the step above on the sub-steps of every variant, o
   });
 });
 
+it("says on the sub-steps of a sub-flow that ended while the flow was pausing that the flow is paused, and resumes it", async () => {
+  host.runStep.mockImplementation((input: unknown) => {
+    const { runId } = input as { runId: string };
+    return Promise.resolve({
+      run:
+        runId === "run-parent"
+          ? {
+              ...heldScriptRun({ stop: { kind: "paused" }, paused: true }),
+              runId,
+            }
+          : {
+              ...heldScriptRun({ status: "success" }),
+              done: true,
+              parent: {
+                runId: "run-parent",
+                seq: 1,
+                flowName: "ship-compare",
+                stepId: "child",
+                stepIndex: 1,
+                stepCount: 3,
+              },
+            },
+      seq: 1,
+      taskId: TASK_ID,
+    });
+  });
+  host.taskRuns.mockResolvedValue({
+    runs: [
+      {
+        ...PARENT_RUN,
+        stop: { kind: "paused" },
+        paused: true,
+        outputs: [],
+        steps: [
+          {
+            ...PLAYED,
+            seq: 1,
+            stepId: "child",
+            target: { kind: "step", runId: "run-parent", seq: 1 },
+            sub: null,
+          },
+        ],
+      },
+    ],
+  });
+  host.resumeRun.mockResolvedValue({ target: null });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  fireEvent.click(await screen.findByRole("button", { name: "Resume" }));
+  await vi.waitFor(() => {
+    expect(host.resumeRun).toHaveBeenCalledExactlyOnceWith({
+      runId: "run-parent",
+    });
+  });
+});
+
 it("shows no sub-step heading on a top-level step", async () => {
   host.run.mockResolvedValue(runAt({ stepIndex: 1 }));
   renderStrip();
