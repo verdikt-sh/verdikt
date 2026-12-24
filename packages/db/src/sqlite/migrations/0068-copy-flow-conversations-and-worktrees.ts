@@ -136,11 +136,13 @@ async function giveOwnTask(
     .set({ task_id: id })
     .where("id", "=", id)
     .execute();
-  await db
-    .updateTable("conversation_upload")
-    .set({ task_id: id })
-    .where("session_id", "=", id)
-    .execute();
+  for (const table of ["conversation_upload", "session_screen"]) {
+    await db
+      .updateTable(table)
+      .set({ task_id: id })
+      .where("session_id", "=", id)
+      .execute();
+  }
 }
 
 async function archiveWithItsSession(
