@@ -98,6 +98,9 @@ describe("the controls of a run", () => {
     expect(retryOffered(flowRun({ stop: { kind: "failed" } }))).toBe(true);
     expect(retryOffered(interruptedRun("interrupted"))).toBe(true);
     expect(retryOffered(interruptedRun("success"))).toBe(false);
+    expect(
+      retryOffered({ ...interruptedRun("interrupted"), skipTo: null }),
+    ).toBe(false);
     expect(retryOffered(flowRun())).toBe(false);
     const needs = flowRun({ stop: { kind: "needs", steps: ["tests"] } });
     expect(retryOffered(needs)).toBe(false);

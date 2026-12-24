@@ -25,6 +25,7 @@ export function isOver(status: RunStatus): boolean {
 function isInterruptedHere(flow: FlowRun): boolean {
   return (
     flow.status === "interrupted" &&
+    flow.skipTo !== null &&
     flow.steps[flow.stepIndex]?.status === "interrupted"
   );
 }

@@ -1108,6 +1108,15 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     return this.props.steps.at(-1) ?? null;
   }
 
+  public stepToOpen(): StepRunEntity | null {
+    const left = this.liveLanes() ?? [];
+    return (
+      left.find((lane) => lane.isIn("interrupted")) ??
+      left[0] ??
+      this.currentStep()
+    );
+  }
+
   public path(): RunPathVO {
     return new RunPathVO({
       steps: this.props.snapshot.steps,

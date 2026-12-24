@@ -58,7 +58,7 @@ const bannerVariants = cva(
       },
       fit: {
         line: "",
-        wrap: "@container py-1.5",
+        wrap: "@container flex-wrap py-1.5",
       },
     },
     compoundVariants: [
@@ -73,7 +73,11 @@ const bannerVariants = cva(
 );
 
 const textVariants = cva("min-w-0 flex-1", {
-  variants: { fit: { line: "truncate", wrap: "" } },
+  variants: { fit: { line: "truncate", wrap: "basis-48" } },
+});
+
+const actionsVariants = cva("flex items-center gap-1.5", {
+  variants: { fit: { line: "shrink-0", wrap: "max-w-full flex-wrap" } },
 });
 
 const detailVariants = cva("text-muted-foreground", {
@@ -152,7 +156,7 @@ function BannerButton({
         />
       )}
       {action.icon}
-      {action.label}
+      <span className="max-w-60 truncate">{action.label}</span>
       {action.external === true && <ArrowUpRight aria-hidden="true" />}
     </Button>
   );
@@ -198,7 +202,7 @@ function Banner({
       </p>
       {aside}
       {actions.length > 0 && (
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className={actionsVariants({ fit })}>
           {actions.map((action, index) => (
             <BannerButton
               key={action.label}

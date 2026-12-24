@@ -248,7 +248,7 @@ export class FlowRunControlService {
         });
       }
       this.notice.runChanged(run);
-      const current = run.currentStep();
+      const current = run.stepToOpen();
       return current === null ? null : run.runs().targetAt(current.seq);
     });
   }

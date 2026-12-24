@@ -1706,7 +1706,7 @@ it("asks where the flow goes when what follows a skipped step depends on its ans
   });
 });
 
-it("offers no Skip on a variant that ended while the others were cut", async () => {
+it("says nothing is interrupted on a variant that ended while the others were cut", async () => {
   host.runStep.mockResolvedValue({
     run: heldScriptRun({ status: "interrupted", skipTo: null }),
     seq: 1,
@@ -1714,10 +1714,8 @@ it("offers no Skip on a variant that ended while the others were cut", async () 
   });
   renderStrip({ kind: "step", runId: "run-1", seq: 1 });
 
-  expect(await screen.findByRole("button", { name: "Retry" })).toBeVisible();
-  expect(
-    screen.queryByRole("button", { name: "Skip" }),
-  ).not.toBeInTheDocument();
+  expect(await screen.findByText("Step 2 of 3")).toBeVisible();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
 it("offers Continue first on an interrupted agent step, which goes on in its own session", async () => {

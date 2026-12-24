@@ -1,4 +1,4 @@
-import type { FlowRunStep, StepScriptRun, Suspension } from "@repo/sdk";
+import type { FlowRunStep, StepScriptRun, Suspension, Task } from "@repo/sdk";
 import { Navigate, useParams, useSearch } from "@tanstack/react-router";
 
 import {
@@ -15,6 +15,7 @@ import { TaskOpenIn } from "~/components/app-shell/task-open-in";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { StatusGlyph } from "~/components/status-glyph";
 import { WorkTitle } from "~/components/work-title";
+import { WorktreeFailed } from "~/components/worktree-failed";
 import { useStepScriptRun } from "~/features/task-work/api/script.queries";
 import { FlowStrip } from "~/features/task-work/components/flow-strip";
 import { JoinBlock } from "~/features/task-work/components/join-block";
@@ -26,6 +27,7 @@ import { StepScriptDiff } from "~/features/task-work/components/step-script-diff
 import { VariantLeft } from "~/features/task-work/components/variant-left";
 import { WorkLine } from "~/features/task-work/components/work-switch";
 import { stepScriptEnding } from "~/features/task-work/lib/script-end";
+import { useRetryWorktree } from "~/hooks/use-retry-worktree";
 import { runStepTitleOf } from "~/lib/flow-step";
 import { formatCount } from "~/lib/format";
 import { itemPlayedAt } from "~/lib/item-runs";
@@ -182,7 +184,7 @@ function RunStepWork({
   step,
   merge,
 }: {
-  task: { id: string; title: string };
+  task: Task;
   runId: string;
   seq: number;
   attempt: number | null;
@@ -236,8 +238,7 @@ function RunStepWork({
   }
   return (
     <StepWork
-      taskId={task.id}
-      taskTitle={task.title}
+      task={task}
       runId={runId}
       seq={seq}
       attempt={attempt}
@@ -247,20 +248,20 @@ function RunStepWork({
 }
 
 function StepWork({
-  taskId,
-  taskTitle,
+  task,
   runId,
   seq,
   attempt,
   step,
 }: {
-  taskId: string;
-  taskTitle: string;
+  task: Task;
   runId: string;
   seq: number;
   attempt: number | null;
   step: ScriptStep;
 }) {
+  const { id: taskId, title: taskTitle, worktree } = task;
+  const worktreeRetry = useRetryWorktree(task);
   const { script, loading, failed } = useStepScriptRun({ runId, seq, attempt });
   const { steps } = useStepsOfRun(runId);
   return (
@@ -281,12 +282,18 @@ function StepWork({
         offersNextStep={false}
       />
       <section aria-label="Step" className="flex min-h-0 flex-1 flex-col">
-        <StepScriptBody
-          script={script}
-          loading={loading}
-          failed={failed}
-          missing={missingOf(step, attempt)}
-        />
+        {worktree.status === "failed" ? (
+          <WorkLine>
+            <WorktreeFailed failure={worktree.failure} {...worktreeRetry} />
+          </WorkLine>
+        ) : (
+          <StepScriptBody
+            script={script}
+            loading={loading}
+            failed={failed}
+            missing={missingOf(step, attempt)}
+          />
+        )}
         {step.status === "running" && attempt === null ? (
           <StepLaunchBar taskId={taskId} starting={script?.starting === true} />
         ) : null}

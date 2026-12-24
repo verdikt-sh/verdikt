@@ -709,6 +709,24 @@ it("shows a script step waiting for approval without reading a script run it has
   expect(host.step).not.toHaveBeenCalled();
 });
 
+it("offers to create the worktree again on a script step whose task never got one", async () => {
+  host.runStep.mockResolvedValue({ run: RUN, seq: 1, taskId: TASK_ID });
+  host.step.mockResolvedValue(null);
+  const failed = task();
+  openStep({
+    tasks: [
+      {
+        ...failed,
+        worktree: { ...failed.worktree, status: "failed", path: null },
+      },
+    ],
+  });
+
+  expect(
+    await screen.findByRole("button", { name: "Try again" }),
+  ).toBeInTheDocument();
+});
+
 it("says the log of an earlier run was not kept when there is none", async () => {
   host.runStep.mockResolvedValue({ run: RUN, seq: 1, taskId: TASK_ID });
   host.step.mockResolvedValue(null);

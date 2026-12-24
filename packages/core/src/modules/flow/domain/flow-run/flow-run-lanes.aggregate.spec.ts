@@ -430,6 +430,7 @@ describe("FlowRunAggregate, the own lanes of a foreach: step", () => {
     expect(run.status).toBe("interrupted");
     expect(run.stepAt(2)?.status).toBe("interrupted");
     expect(run.stepAt(3)?.skippedAt).toEqual(LATER);
+    expect(run.stepToOpen()?.seq).toBe(2);
 
     run.skip({ seq: 2, nextSessionId: null, at: LATER });
 
