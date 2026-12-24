@@ -149,9 +149,9 @@ test("the Flows tab lists the flows of each repo with the inputs they ask, shows
       await group.getByRole("link", { name: /^\/fix/u }).click();
       const inputs = page.getByRole("list", { name: "Inputs" });
       await expect(inputs.getByRole("listitem")).toHaveText([
-        "goalpromptrequired",
-        "issue[url, text]optional",
-        "basebranchdefault main",
+        "goalLong textRequired",
+        "issueLink or textOptional",
+        "baseBranchDefault main",
       ]);
       await expect(page.getByRole("list", { name: "Steps" })).toContainText(
         "Session",
@@ -160,11 +160,9 @@ test("the Flows tab lists the flows of each repo with the inputs they ask, shows
 
       await openFlows(page);
       await ship.hover();
-      const newTask = group
-        .getByRole("listitem")
-        .filter({ has: page.getByRole("link", { name: /^\/ship/u }) })
-        .getByRole("link", { name: "New task" });
-      await expect(newTask).toBeVisible();
+      await expect(group.getByRole("link", { name: "New task" })).toHaveCount(
+        0,
+      );
       await ship.click();
       await expect(
         page.getByRole("heading", { level: 1, name: "/ship" }),
@@ -177,7 +175,7 @@ test("the Flows tab lists the flows of each repo with the inputs they ask, shows
       await expect(page.getByText("Goes on by itself")).toBeVisible();
       await expect(page.getByRole("textbox")).toHaveCount(0);
       await expect(
-        page.getByRole("link", { name: "Edit this flow" }),
+        page.getByRole("link", { name: "Edit with Claude" }),
       ).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Edit on GitHub" }),
@@ -194,7 +192,7 @@ test("the Flows tab lists the flows of each repo with the inputs they ask, shows
   );
 });
 
-test("New flow opens an empty file of the project in the default editor, and the Flows tab marks it New until it is discarded", async () => {
+test("New flow opens an empty file of the project in the default editor, and the Flows tab marks it New until it is deleted", async () => {
   const platform = repoWithShipFlow();
   scratch.push(platform);
   commitAll(platform.root, "add the flows");
@@ -239,10 +237,11 @@ test("New flow opens an empty file of the project in the default editor, and the
       await expect(row.getByText("New", { exact: true })).toBeVisible();
 
       await page.goBack();
-      await page.getByRole("button", { name: "Discard" }).click();
+      await page.getByRole("button", { name: "More actions" }).click();
+      await page.getByRole("menuitem", { name: "Delete" }).click();
       await page
-        .getByRole("dialog")
-        .getByRole("button", { name: /^Discard/u })
+        .getByRole("dialog", { name: "Delete /release-notes?" })
+        .getByRole("button", { name: /^Delete/u })
         .click();
       await expect(group.getByRole("link", { name: /^\/ship/u })).toBeVisible();
       await expect(
@@ -254,7 +253,7 @@ test("New flow opens an empty file of the project in the default editor, and the
   );
 });
 
-test("Edit this flow shows the graph of what the working tree changed in a flow against its base ref, and the change of a step once it is clicked", async () => {
+test("Edit with Claude shows the graph of what the working tree changed in a flow against its base ref, and the change of a step once it is clicked", async () => {
   const platform = repoWithShipFlow();
   scratch.push(platform);
   git(platform.root, "add", "--all");
@@ -294,12 +293,11 @@ test("Edit this flow shows the graph of what the working tree changed in a flow 
       "1 step added",
     );
 
-    await page.getByRole("link", { name: "Edit this flow" }).click();
-    const edit = page.getByRole("main", { name: "Edit flow" });
-    await expect(edit).toContainText("local changes, not pushed");
+    await page.getByRole("link", { name: "Edit with Claude" }).click();
+    const edit = page.getByRole("main", { name: "Edit with Claude" });
     await expect(edit.getByLabel("What changed")).toContainText("1 step added");
     await expect(edit.getByRole("textbox")).toHaveAccessibleName(
-      "What to change in /ship",
+      "What should change in /ship?",
     );
     await expectNoAccessibilityViolations(page, { electron: true });
 
@@ -309,7 +307,7 @@ test("Edit this flow shows the graph of what the working tree changed in a flow 
     ).toContainText("Added");
     await expectNoAccessibilityViolations(page, { electron: true });
 
-    await edit.getByRole("link", { name: "Done" }).click();
+    await edit.getByRole("link", { name: "Open the flow" }).click();
     await expect(
       page.getByRole("heading", { level: 1, name: "/ship" }),
     ).toBeVisible();

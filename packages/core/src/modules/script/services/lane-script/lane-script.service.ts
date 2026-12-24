@@ -118,7 +118,7 @@ export class LaneScriptService implements OnModuleInit {
 
   private async tornDown(lane: LanePlace): Promise<void> {
     this.launches.delete(lane.laneId);
-    const place = await this.worktrees.placeOf(lane.taskId);
+    const place = await this.worktrees.repoPlaceOf(lane.taskId);
     const command =
       place === null
         ? null

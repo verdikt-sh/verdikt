@@ -16,6 +16,8 @@ import { SyncMoveService } from "@repo/core/modules/sync/services/sync-move/sync
 import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outboxes/sync-outboxes.service";
 import { SyncPokeService } from "@repo/core/modules/sync/services/sync-poke/sync-poke.service";
 import { SyncRunnersService } from "@repo/core/modules/sync/services/sync-runners/sync-runners.service";
+import { SyncWithdrawalOutboxService } from "@repo/core/modules/sync/services/sync-withdrawal-outbox/sync-withdrawal-outbox.service";
+import { SyncWithdrawalService } from "@repo/core/modules/sync/services/sync-withdrawal/sync-withdrawal.service";
 import { TaskActivityService } from "@repo/core/modules/task-activity/task-activity.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
@@ -40,6 +42,8 @@ export class SyncLeaveService {
     private readonly clock: ClockService,
     private readonly events: EventBus,
     private readonly moves: SyncMoveService,
+    private readonly withdrawals: SyncWithdrawalService,
+    private readonly withdrawalOutbox: SyncWithdrawalOutboxService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "sync" });
@@ -64,6 +68,7 @@ export class SyncLeaveService {
     } catch (error) {
       this.logger.warn("an organisation could not be left", { err: error });
     }
+    await this.withdrawals.withdrawFlowConversations();
     await this.moves.resume();
   }
 
@@ -72,6 +77,7 @@ export class SyncLeaveService {
     await this.runners.remove(orgId);
     this.pokes.close(orgId);
     await this.outboxes.close(orgId);
+    await this.withdrawalOutbox.forget(orgId);
     await this.preferences.detachOrganisation(orgId);
     const personal = await this.preferences.localIdentity(this.clock.now());
     await this.tasks.leaveOrganisation(orgId, personal);

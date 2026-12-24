@@ -180,6 +180,7 @@ export interface UploadBed {
   task: (taskId: string, orgId: string | null) => Promise<void>;
   converse: (input: { taskId: string; file: string }) => Promise<string>;
   move: (input: { taskId: string; orgId: string }) => Promise<void>;
+  withdraw: (taskId: string) => Promise<void>;
   kept: (file?: string, conversationId?: string) => Promise<void>;
   keptOn: (input: {
     taskId: string;
@@ -333,6 +334,12 @@ export async function bootUploads({
     task,
     converse,
     move: ({ taskId, orgId }) => tasks.moveToOrganisation({ taskId, orgId }),
+    withdraw: async (taskId) =>
+      tasks.returnToPersonal({
+        orgId: FAKE_ORGANISATION_ID,
+        taskIds: [taskId],
+        to: await module.get(PreferenceService).localIdentity(clock.now()),
+      }),
     kept: (file = UPLOAD_FILE, conversationId = UPLOAD_CONVERSATION) =>
       uploads.handle(
         new ConversationKeptEvent(

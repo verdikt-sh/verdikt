@@ -24,7 +24,7 @@ const TYPED = "$ARGUMENTS";
 
 type NamedStep = Pick<FlowStep, "id" | "kind" | "skill">;
 
-export function stepTitleOf(step: Pick<FlowStep, "kind" | "skill">): string {
+function stepTitleOf(step: Pick<FlowStep, "kind" | "skill">): string {
   return step.kind === "skill" ? `/${step.skill}` : step.skill;
 }
 

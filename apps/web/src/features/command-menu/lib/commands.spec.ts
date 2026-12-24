@@ -35,6 +35,7 @@ const ARCHIVED: ArchivedList = {
     id: `a${index}`,
     title: `Rate card export ${index}`,
     repoName: "platform",
+    flowName: null,
     sessionCount: 0,
     documentCount: null,
     launchAsk: "inputs",
@@ -52,6 +53,7 @@ const ARCHIVED: ArchivedList = {
       archivedAt: "2026-11-14T12:00:00.000Z",
     },
   ],
+  flowConversations: [],
 };
 
 function session(

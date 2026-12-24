@@ -104,6 +104,22 @@ export class ConversationUploadRepository implements ConversationUploadRepositor
     });
   }
 
+  public async deleteOfTask({
+    taskId,
+    orgId,
+  }: {
+    taskId: string;
+    orgId: string;
+  }): Promise<void> {
+    await this.db.transaction().execute(async (trx) => {
+      await trx
+        .deleteFrom("conversation_upload")
+        .where("org_id", "=", orgId)
+        .where("task_id", "=", taskId)
+        .execute();
+    });
+  }
+
   public async deleteOfOrganisation(orgId: string): Promise<void> {
     await this.db.transaction().execute(async (trx) => {
       await trx

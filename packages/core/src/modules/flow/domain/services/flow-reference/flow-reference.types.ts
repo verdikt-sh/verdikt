@@ -29,6 +29,7 @@ export interface ReferringStep {
 
 export interface ReferenceProblem {
   step: number;
+  written: string;
   reason: string;
 }
 

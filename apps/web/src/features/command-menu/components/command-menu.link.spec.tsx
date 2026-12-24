@@ -134,7 +134,7 @@ beforeEach(() => {
     call.mockReset();
   }
   host.get.mockResolvedValue(CONNECTED);
-  host.list.mockResolvedValue({ tasks: [TASK] });
+  host.list.mockResolvedValue({ tasks: [TASK], flowConversations: [] });
   host.checkPaths.mockResolvedValue({
     paths: [{ path: "plan.md", kind: "markdown" }],
   });
@@ -178,7 +178,10 @@ async function renderMenu(server: unknown) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
-  queryClient.setQueryData(taskListQuery().queryKey, { tasks: [TASK] });
+  queryClient.setQueryData(taskListQuery().queryKey, {
+    tasks: [TASK],
+    flowConversations: [],
+  });
   queryClient.setQueryData(serverQuery().queryKey, server as never);
   queryClient.setQueryData(
     preferencesQuery().queryKey,

@@ -138,7 +138,7 @@ function openView(list: TaskList) {
 }
 
 it("asks nothing and reads nothing for a task that is on", async () => {
-  openView({ tasks: [task("on")] });
+  openView({ tasks: [task("on")], flowConversations: [] });
 
   expect(await screen.findByText("The task view")).toBeInTheDocument();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -147,7 +147,7 @@ it("asks nothing and reads nothing for a task that is on", async () => {
 
 it("asks to trust the teardown of a task that is off, and trusts the bytes shown", async () => {
   host.trust.mockResolvedValue(teardown({ status: "passed", question: null }));
-  openView({ tasks: [task("off")] });
+  openView({ tasks: [task("off")], flowConversations: [] });
 
   fireEvent.click(
     await screen.findByRole("button", { name: /Trust and run/u }),
@@ -173,7 +173,7 @@ it("declines the teardown of a task that is off, and closes the question", async
   host.decline.mockResolvedValue(
     teardown({ status: "declined", question: null }),
   );
-  openView({ tasks: [task("off")] });
+  openView({ tasks: [task("off")], flowConversations: [] });
 
   fireEvent.click(await screen.findByRole("button", { name: "Don't run" }));
 
@@ -190,7 +190,7 @@ it("declines the teardown of a task that is off, and closes the question", async
 
 it("asks nothing when teardown has nothing to ask", async () => {
   host.get.mockResolvedValue(teardown({ status: "absent", question: null }));
-  openView({ tasks: [task("off")] });
+  openView({ tasks: [task("off")], flowConversations: [] });
 
   await vi.waitFor(() => {
     expect(host.get).toHaveBeenCalled();

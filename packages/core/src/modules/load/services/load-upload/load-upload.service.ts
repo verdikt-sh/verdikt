@@ -245,7 +245,7 @@ export class LoadUploadService
     taskRepos: Map<string, string>;
   }> {
     const [all, tasks] = await Promise.all([
-      this.repos.all(),
+      this.repos.known(),
       this.tasks.summaries(),
     ]);
     const known = await Promise.all(

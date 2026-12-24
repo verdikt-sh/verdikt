@@ -4,13 +4,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   archivedRowHeight,
   archivedRows,
+  flowToName,
   prepareWhenIdle,
 } from "~/features/archived/lib/archived-rows";
+import type { ArchivedFilter } from "~/lib/archived-search";
 
 const RATE_CARD = {
   id: "0190a4c0-0000-7000-8000-000000000001",
   title: "Rate card export",
   repoName: "platform",
+  flowName: null,
   sessionCount: 2,
   documentCount: 4,
   onCheckout: false,
@@ -21,6 +24,7 @@ const LOGIN = {
   id: "0190a4c0-0000-7000-8000-000000000002",
   title: "Fix login redirect loop",
   repoName: "widget",
+  flowName: null,
   sessionCount: 1,
   documentCount: 3,
   onCheckout: false,
@@ -48,25 +52,26 @@ const TOGGLE = {
 const ARCHIVED: ArchivedList = {
   tasks: [RATE_CARD, LOGIN],
   sessions: [BENCHMARK, TOGGLE],
+  flowConversations: [],
 };
 
 describe("archivedRows", () => {
   it("lists every task then every session, each under a label with its count", () => {
-    expect(archivedRows(ARCHIVED, "")).toEqual([
-      { kind: "label", section: "tasks", count: 2 },
-      { kind: "task", task: RATE_CARD, nameMarks: [] },
-      { kind: "task", task: LOGIN, nameMarks: [] },
-      { kind: "label", section: "sessions", count: 2 },
+    expect(archivedRows(ARCHIVED, { query: "", show: "all" })).toEqual([
+      { kind: "label", section: "tasks", count: 2, first: true },
+      { kind: "task", task: RATE_CARD, nameMarks: [], contextMarks: [] },
+      { kind: "task", task: LOGIN, nameMarks: [], contextMarks: [] },
+      { kind: "label", section: "sessions", count: 2, first: false },
       { kind: "session", session: BENCHMARK, nameMarks: [], contextMarks: [] },
       { kind: "session", session: TOGGLE, nameMarks: [], contextMarks: [] },
     ]);
   });
 
   it("keeps the matching rows, counts them, and finds a session by its task", () => {
-    expect(archivedRows(ARCHIVED, "rate")).toEqual([
-      { kind: "label", section: "tasks", count: 1 },
-      { kind: "task", task: RATE_CARD, nameMarks: [[0, 4]] },
-      { kind: "label", section: "sessions", count: 1 },
+    expect(archivedRows(ARCHIVED, { query: "rate", show: "all" })).toEqual([
+      { kind: "label", section: "tasks", count: 1, first: true },
+      { kind: "task", task: RATE_CARD, nameMarks: [[0, 4]], contextMarks: [] },
+      { kind: "label", section: "sessions", count: 1, first: false },
       {
         kind: "session",
         session: BENCHMARK,
@@ -77,8 +82,8 @@ describe("archivedRows", () => {
   });
 
   it("marks the name of a session apart from its task", () => {
-    expect(archivedRows(ARCHIVED, "toggle")).toEqual([
-      { kind: "label", section: "sessions", count: 1 },
+    expect(archivedRows(ARCHIVED, { query: "toggle", show: "all" })).toEqual([
+      { kind: "label", section: "sessions", count: 1, first: true },
       {
         kind: "session",
         session: TOGGLE,
@@ -89,29 +94,83 @@ describe("archivedRows", () => {
   });
 
   it("leaves out a section with no row, and has no row when nothing matches", () => {
-    expect(archivedRows(ARCHIVED, "login")).toEqual([
-      { kind: "label", section: "tasks", count: 1 },
-      { kind: "task", task: LOGIN, nameMarks: [[4, 9]] },
+    expect(archivedRows(ARCHIVED, { query: "login", show: "all" })).toEqual([
+      { kind: "label", section: "tasks", count: 1, first: true },
+      { kind: "task", task: LOGIN, nameMarks: [[4, 9]], contextMarks: [] },
     ]);
-    expect(archivedRows(ARCHIVED, "zzgl")).toEqual([]);
-    expect(archivedRows({ tasks: [], sessions: [] }, "")).toEqual([]);
+    expect(archivedRows(ARCHIVED, { query: "zzgl", show: "all" })).toEqual([]);
+    expect(
+      archivedRows(
+        { tasks: [], sessions: [], flowConversations: [] },
+        { query: "", show: "all" },
+      ),
+    ).toEqual([]);
+  });
+});
+
+const RUN = { ...LOGIN, id: "run", title: "Compare answers", flowName: "ab" };
+
+const CONVERSATION = {
+  id: "0190a4c0-0000-7000-8000-000000000031",
+  flowId: "project:/code/platform:ship",
+  flowName: "ship",
+  request: "Add a judge step",
+  place: "platform",
+  archivedAt: "2026-11-15T12:00:00.000Z",
+};
+
+const MIXED: ArchivedList = {
+  tasks: [RATE_CARD, RUN],
+  flowConversations: [CONVERSATION],
+  sessions: [BENCHMARK],
+};
+
+function sectionsOf(show: ArchivedFilter, query = ""): string[] {
+  return archivedRows(MIXED, { query, show }).flatMap((row) =>
+    row.kind === "label" ? [row.section] : [],
+  );
+}
+
+describe("the sections of the archive", () => {
+  it("sets the flow runs and the flow conversations apart", () => {
+    expect(sectionsOf("all")).toEqual([
+      "tasks",
+      "runs",
+      "conversations",
+      "sessions",
+    ]);
+  });
+
+  it("keeps the section the filter names", () => {
+    expect(sectionsOf("runs")).toEqual(["runs"]);
+    expect(sectionsOf("conversations")).toEqual(["conversations"]);
+    expect(sectionsOf("sessions", "nothing like it")).toEqual([]);
+  });
+
+  it("finds a run and a conversation by their flow", () => {
+    expect(sectionsOf("all", "ab")).toEqual(["runs"]);
+    expect(sectionsOf("all", "ship")).toEqual(["conversations"]);
+    expect(sectionsOf("all", "judge")).toEqual(["conversations"]);
+  });
+
+  it("names the flow of a run only when its title does not", () => {
+    expect(flowToName({ title: "Compare answers", flowName: "ab" })).toBe(
+      "/ab",
+    );
+    expect(flowToName({ title: "/ab the diff", flowName: "ab" })).toBeNull();
+    expect(flowToName({ title: "/abc", flowName: "ab" })).toBe("/ab");
+    expect(flowToName({ title: "Fix it", flowName: null })).toBeNull();
   });
 });
 
 describe("archivedRowHeight", () => {
-  it("leaves the Sessions label a gap above it that the Tasks label does not have", () => {
-    const tasks = archivedRowHeight({
-      kind: "label",
-      section: "tasks",
-      count: 1,
-    });
-    const sessions = archivedRowHeight({
-      kind: "label",
-      section: "sessions",
-      count: 1,
-    });
+  it("leaves a label a gap above it, unless it comes first", () => {
+    const label = { kind: "label", section: "sessions", count: 1 } as const;
 
-    expect(sessions - tasks).toBe(12);
+    expect(
+      archivedRowHeight({ ...label, first: false }) -
+        archivedRowHeight({ ...label, first: true }),
+    ).toBe(12);
   });
 });
 
@@ -136,6 +195,7 @@ describe("prepareWhenIdle", () => {
     const fresh: ArchivedList = {
       tasks: [{ ...RATE_CARD }, { ...LOGIN }],
       sessions: [{ ...BENCHMARK }, { ...TOGGLE }],
+      flowConversations: [],
     };
 
     function slicesToPrepare(): number {
@@ -150,7 +210,11 @@ describe("prepareWhenIdle", () => {
 
     expect(slicesToPrepare()).toBeGreaterThan(1);
     expect(slicesToPrepare()).toBe(1);
-    prepareWhenIdle({ tasks: [{ ...LOGIN }], sessions: [] })();
+    prepareWhenIdle({
+      tasks: [{ ...LOGIN }],
+      sessions: [],
+      flowConversations: [],
+    })();
     expect(cancelIdleCallback).toHaveBeenCalledWith(1);
   });
 });

@@ -23,6 +23,7 @@ import {
   type RepoRepositoryPort,
 } from "@repo/core/modules/repo/database/repo/repo.repository.port";
 import { RepoBaseMovedEvent } from "@repo/core/modules/repo/domain/repo/repo-base-moved.event";
+import type { RepoAggregate } from "@repo/core/modules/repo/domain/repo/repo.aggregate";
 import { RepoGoneException } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
 import { RepoRemoteDomainService } from "@repo/core/modules/repo/domain/services/repo-remote/repo-remote.domain-service";
 
@@ -71,6 +72,10 @@ export interface RepoFork {
 const UNREAD: GitTreeBlob = { mode: "unread", bytes: null };
 
 export const BASE_FETCH_INTERVAL_MS = 5 * 60 * 1000;
+
+function viewOf({ id, root, name }: RepoAggregate): RepoView {
+  return { id, root, name };
+}
 
 @Injectable()
 export class RepoService implements OnApplicationBootstrap {
@@ -138,6 +143,26 @@ export class RepoService implements OnApplicationBootstrap {
       "the files of a repo's base ref could not be read",
       () => this.git.treeFiles(input),
     );
+  }
+
+  public async committedFiles({
+    root,
+    folder,
+  }: Pick<
+    RepoBaseFilesInput,
+    "root" | "folder"
+  >): Promise<ReadonlySet<string> | null> {
+    const files = await this.baseFiles({
+      root,
+      folder,
+      commit: "HEAD",
+      keep: () => true,
+      maxBytes: 0,
+    });
+    if (files !== null) {
+      return new Set(files.map(({ path }) => path));
+    }
+    return (await this.hasNoCommit(root)) ? new Set() : null;
   }
 
   public ignoredPaths(input: GitFilePathsInput): Promise<Set<string> | null> {
@@ -209,7 +234,7 @@ export class RepoService implements OnApplicationBootstrap {
 
   public async onApplicationBootstrap(): Promise<void> {
     try {
-      for (const repo of await this.all()) {
+      for (const repo of await this.connected()) {
         this.fetchBase(repo);
       }
     } catch (error) {
@@ -252,7 +277,7 @@ export class RepoService implements OnApplicationBootstrap {
         metadata: { id },
       });
     }
-    return { id: repo.id, root: repo.root, name: repo.name };
+    return viewOf(repo);
   }
 
   public async matching(identity: RepoIdentity): Promise<RepoView | null> {
@@ -268,7 +293,7 @@ export class RepoService implements OnApplicationBootstrap {
     remote,
     name,
   }: RepoIdentity): Promise<RepoView[]> {
-    const repos = await this.all();
+    const repos = await this.connected();
     if (remote !== null) {
       const remotes = await Promise.all(
         repos.map((repo) => this.remoteOf(repo).catch(() => null)),
@@ -283,13 +308,28 @@ export class RepoService implements OnApplicationBootstrap {
     return repos.filter((repo) => repo.name === name);
   }
 
-  public async all(): Promise<RepoView[]> {
+  public async connected(): Promise<RepoView[]> {
     const repos = await this.repos.findAll();
-    return repos.map((repo) => ({
-      id: repo.id,
-      root: repo.root,
-      name: repo.name,
-    }));
+    return repos.filter((repo) => repo.isConnected()).map(viewOf);
+  }
+
+  public async known(): Promise<RepoView[]> {
+    return (await this.repos.findAll()).map(viewOf);
+  }
+
+  public async atRoot(root: string): Promise<RepoView | null> {
+    const repo = await this.repos.findByRoot(root);
+    return repo === null ? null : viewOf(repo);
+  }
+
+  private async hasNoCommit(root: string): Promise<boolean> {
+    const [head, branch] = await Promise.all([
+      this.unlessGitFails("the commit of a repo could not be read", () =>
+        this.git.head(root),
+      ),
+      this.currentBranch({ root }),
+    ]);
+    return head === null && branch !== null;
   }
 
   private headOf(root: string): Promise<string | null> {

@@ -14,11 +14,14 @@ export function useMoveTask() {
       mutationKey: orpc.task.move.mutationKey(),
       call: (move: MoveTaskInput) => orpc.task.move.call(move),
       apply: (list: TaskList, move) => ({
+        ...list,
         tasks: reorderTasks(list.tasks, move),
       }),
       revert: (list, { input, before }) => {
         const undo = undoMove(before.tasks, input);
-        return undo === null ? list : { tasks: reorderTasks(list.tasks, undo) };
+        return undo === null
+          ? list
+          : { ...list, tasks: reorderTasks(list.tasks, undo) };
       },
     }),
   );

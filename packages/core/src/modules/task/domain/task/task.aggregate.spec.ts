@@ -27,8 +27,19 @@ describe("TaskAggregate", () => {
     expect(task.position).toBe(-1);
   });
 
-  it("cuts the title at 120 characters", () => {
-    expect(create("é".repeat(130)).title).toBe("é".repeat(120));
+  it("cuts a long title after its last whole word", () => {
+    const words = "tell the reviewer about every risk, ".repeat(5);
+
+    const { title } = create(words);
+
+    expect(title.length).toBeLessThanOrEqual(120);
+    expect(title).toBe(
+      "tell the reviewer about every risk, tell the reviewer about every risk, tell the reviewer about every risk, tell the…",
+    );
+  });
+
+  it("cuts one endless word at 120 characters", () => {
+    expect(create("é".repeat(130)).title).toBe(`${"é".repeat(119)}…`);
   });
 
   it("takes a branch once its worktree is ready, and a new place", () => {
@@ -50,7 +61,7 @@ describe("TaskAggregate", () => {
     expect(task.updatedAt).toEqual(LATER);
 
     task.rename("é".repeat(130), LATER);
-    expect(task.title).toBe("é".repeat(120));
+    expect(task.title).toBe(`${"é".repeat(119)}…`);
   });
 
   it("keeps its title and its date when the new title is blank or the same", () => {

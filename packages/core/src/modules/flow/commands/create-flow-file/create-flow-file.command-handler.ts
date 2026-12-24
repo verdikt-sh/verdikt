@@ -1,5 +1,3 @@
-import { join } from "node:path";
-
 import { Injectable } from "@nestjs/common";
 import { CommandHandler, type ICommandHandler } from "@nestjs/cqrs";
 import { CreateFlowFileCommand } from "@repo/core/modules/flow/commands/create-flow-file/create-flow-file.command";
@@ -18,10 +16,8 @@ export class CreateFlowFileCommandHandler implements ICommandHandler<CreateFlowF
   public async execute({
     props,
   }: CreateFlowFileCommand): Promise<CreateFlowFileResponseDto> {
-    const target = await this.newFlows.createEmpty(props);
-    const opened = await this.openIn.openInEditor({
-      path: join(target.dir, target.path),
-    });
-    return { id: target.id, opened };
+    const { id, file } = await this.newFlows.createEmpty(props);
+    const opened = await this.openIn.openInEditor({ path: file });
+    return { id, opened };
   }
 }

@@ -5,12 +5,18 @@ import {
 } from "@repo/core/modules/flow/adapters/flow-disk/fake-flow-disk.adapter";
 import { FLOW_DISK_PORT } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import { FsFlowDiskAdapter } from "@repo/core/modules/flow/adapters/flow-disk/fs-flow-disk.adapter";
+import { DeleteFlowCommand } from "@repo/core/modules/flow/commands/delete-flow/delete-flow.command";
+import type { DeleteFlowResponseDto } from "@repo/core/modules/flow/commands/delete-flow/delete-flow.response.dto";
 import { TrustStepTestCommand } from "@repo/core/modules/flow/commands/trust-step-test/trust-step-test.command";
+import {
+  FLOW_CONVERSATION_REPOSITORY,
+  type FlowConversationRepositoryPort,
+} from "@repo/core/modules/flow/database/flow-conversation/flow-conversation.repository.port";
+import { FlowConversationAggregate } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.aggregate";
 import type { FlowStart } from "@repo/core/modules/flow/flow.service";
 import { GetFlowChangesQuery } from "@repo/core/modules/flow/queries/get-flow-changes/get-flow-changes.query";
 import type { FlowChangesResponseDto } from "@repo/core/modules/flow/queries/get-flow-changes/get-flow-changes.response.dto";
-import { GetNewFlowQuery } from "@repo/core/modules/flow/queries/get-new-flow/get-new-flow.query";
-import type { NewFlowResponseDto } from "@repo/core/modules/flow/queries/get-new-flow/get-new-flow.response.dto";
+import { GetFlowDeletionQuery } from "@repo/core/modules/flow/queries/get-flow-deletion/get-flow-deletion.query";
 import { PrepareStepTestQuery } from "@repo/core/modules/flow/queries/prepare-step-test/prepare-step-test.query";
 import type { PrepareStepTestResponseDto } from "@repo/core/modules/flow/queries/prepare-step-test/prepare-step-test.response.dto";
 import type {
@@ -18,10 +24,14 @@ import type {
   StepTestTrustInput,
 } from "@repo/core/modules/flow/services/flow-step-test/flow-step-test.service";
 import { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
+import { DisconnectRepoCommand } from "@repo/core/modules/repo/commands/disconnect-repo/disconnect-repo.command";
 import { CONVERSATION_STORE_PORT } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
 import { InMemoryConversationStoreAdapter } from "@repo/core/modules/session/adapters/conversation-store/in-memory-conversation-store.adapter";
 import { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
-import { HOOK_RECEIVER_PORT } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
+import {
+  type FlowCheckVerdict,
+  HOOK_RECEIVER_PORT,
+} from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import { FakeWorkflowRunAdapter } from "@repo/core/modules/session/adapters/workflow-run/fake-workflow-run.adapter";
 import { WORKFLOW_RUN_PORT } from "@repo/core/modules/session/adapters/workflow-run/workflow-run.port";
 import {
@@ -29,6 +39,7 @@ import {
   type SessionRepositoryPort,
 } from "@repo/core/modules/session/database/session/session.repository.port";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
+import { SessionHooksService } from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
 import { CLAUDE_PLUGINS_PORT } from "@repo/core/modules/skill/adapters/claude-plugins/claude-plugins.port";
 import { InMemoryClaudePluginsAdapter } from "@repo/core/modules/skill/adapters/claude-plugins/in-memory-claude-plugins.adapter";
 import { InMemorySkillDiskAdapter } from "@repo/core/modules/skill/adapters/skill-disk/in-memory-skill-disk.adapter";
@@ -44,14 +55,23 @@ import {
   ChangeFlowCommand,
   type ChangeFlowProps,
 } from "@repo/core/modules/task/commands/change-flow/change-flow.command";
+import type { FlowConversationTaskResponseDto } from "@repo/core/modules/task/commands/change-flow/change-flow.response.dto";
 import {
   CreateTaskCommand,
   type CreateTaskProps,
 } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import type { CreateTaskResponseDto } from "@repo/core/modules/task/commands/create-task/create-task.response.dto";
+import {
+  NewFlowCommand,
+  type NewFlowProps,
+} from "@repo/core/modules/task/commands/new-flow/new-flow.command";
 import { ListArchivedQuery } from "@repo/core/modules/task/queries/list-archived/list-archived.query";
-import type { ArchivedTask } from "@repo/core/modules/task/queries/list-archived/list-archived.response.dto";
+import type {
+  ArchivedTask,
+  ListArchivedResponseDto,
+} from "@repo/core/modules/task/queries/list-archived/list-archived.response.dto";
 import { ListTasksQuery } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query";
+import type { ListTasksResponseDto } from "@repo/core/modules/task/queries/list-tasks/list-tasks.response.dto";
 import { CoreVariantModule } from "@repo/core/modules/variant/variant.module";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import type { PluginBedOptions } from "@repo/core/test-utils/organisation-plugin-testing";
@@ -151,25 +171,96 @@ export async function taskTitles(bed: FlowBed): Promise<string[]> {
   return tasks.map((task) => task.title);
 }
 
-export function newFlowOf(
+export async function flowConversationsOf(
   bed: FlowBed,
-  id: string,
-): Promise<NewFlowResponseDto | null> {
-  return bed.queries.execute(new GetNewFlowQuery({ id }));
+): Promise<ListTasksResponseDto["flowConversations"]> {
+  const { flowConversations } = await bed.queries.execute(new ListTasksQuery());
+  return flowConversations;
 }
 
 export function flowChangesOf(
   bed: FlowBed,
-  id: string,
+  { id, taskId = null }: { id: string; taskId?: string | null },
 ): Promise<FlowChangesResponseDto | null> {
-  return bed.queries.execute(new GetFlowChangesQuery({ id }));
+  return bed.queries.execute(new GetFlowChangesQuery({ id, taskId }));
 }
 
 export function changeFlow(
   bed: FlowBed,
   props: ChangeFlowProps,
-): Promise<CreateTaskResponseDto> {
+): Promise<FlowConversationTaskResponseDto> {
   return bed.commands.execute(new ChangeFlowCommand(props));
+}
+
+export function writeNewFlow(
+  bed: FlowBed,
+  props: NewFlowProps,
+): Promise<FlowConversationTaskResponseDto> {
+  return bed.commands.execute(new NewFlowCommand(props));
+}
+
+export async function deleteFlow(
+  bed: FlowBed,
+  id: string,
+): Promise<DeleteFlowResponseDto> {
+  const files = await bed.queries.execute(new GetFlowDeletionQuery({ id }));
+  return bed.commands.execute(
+    new DeleteFlowCommand({ id, files: files ?? [] }),
+  );
+}
+
+export function archivedOf(bed: FlowBed): Promise<ListArchivedResponseDto> {
+  return bed.queries.execute(new ListArchivedQuery());
+}
+
+export async function askFlowCheckFrom(
+  bed: FlowBed,
+  {
+    taskId,
+    sessionId,
+    name,
+  }: { taskId: string; sessionId: string; name: string },
+): Promise<FlowCheckVerdict | null> {
+  const hooks = await bed.module.get(SessionHooksService).open(sessionId, {
+    taskId,
+    stepIndex: null,
+    model: null,
+    effort: null,
+    claudeCodeVersion: null,
+  });
+  return bed.receiver.askFlowCheck({
+    token: hooks?.env.VERDIKT_HOOK_TOKEN ?? "",
+    name,
+  });
+}
+
+export async function recordFlowConversation(
+  module: INestApplicationContext,
+  taskId: string,
+): Promise<void> {
+  await module
+    .get<symbol, FlowConversationRepositoryPort>(FLOW_CONVERSATION_REPOSITORY, {
+      strict: false,
+    })
+    .save(
+      FlowConversationAggregate.of({
+        taskId,
+        sessionId: taskId,
+        flowId: `project:${FLOW_BED_ROOT}:ship`,
+        flowName: "ship",
+        level: "project",
+        path: ".verdikt/flows/ship.yaml",
+        request: "Add a review",
+        purpose: "change",
+        before: null,
+        writtenAt: null,
+        at: new Date("2026-11-14T10:00:00.000Z"),
+      }),
+    );
+}
+
+export async function disconnectBedRepo(bed: FlowBed): Promise<void> {
+  await bed.commands.execute(new DisconnectRepoCommand({ repoId: bed.repoId }));
 }
 
 export function addFlowSession(

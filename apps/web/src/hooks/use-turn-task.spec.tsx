@@ -73,7 +73,10 @@ beforeEach(() => {
   queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  queryClient.setQueryData(taskListQuery().queryKey, { tasks: [TASK] });
+  queryClient.setQueryData(taskListQuery().queryKey, {
+    tasks: [TASK],
+    flowConversations: [],
+  });
 });
 
 it("says the task is turning on, and asks the host", async () => {

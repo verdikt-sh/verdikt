@@ -1,4 +1,5 @@
 import type {
+  FlowChangesInput,
   FlowChangesRead,
   FlowDetail,
   FlowGroup,
@@ -6,7 +7,7 @@ import type {
   FlowRunStepRead,
   FlowSummary,
   LaunchFrom,
-  NewFlow,
+  ListedLocalFile,
   RunAgainView,
   StepsOfRunRead,
   StepTarget,
@@ -34,11 +35,11 @@ import {
   flowGroupsQuery,
   flowListQuery,
   flowChangesQuery,
+  flowDeletionQuery,
   flowQuery,
   flowRunQuery,
   flowRunStepQuery,
   flowSuggestQuery,
-  newFlowQuery,
   runAgainQuery,
   stepsOfRunQuery,
   taskListQuery,
@@ -134,27 +135,22 @@ export function usePreloadedFlows(flows: readonly FlowSummary[]): void {
   }, [flows, queryClient]);
 }
 
-export function useFlowChanges(id: string): {
+export function useFlowDeletion({
+  id,
+  deletable,
+}: Pick<FlowDetail, "id" | "deletable">): ListedLocalFile[] | null {
+  const read = useQuery({ ...flowDeletionQuery(id), enabled: deletable });
+  return read.data?.files ?? null;
+}
+
+export function useFlowChanges(input: FlowChangesInput): {
   changes: FlowChangesRead;
   loading: boolean;
   failed: boolean;
 } {
-  const query = useQuery(flowChangesQuery(id));
+  const query = useQuery(flowChangesQuery(input));
   return {
     changes: query.data ?? null,
-    loading: query.isPending,
-    failed: query.isError,
-  };
-}
-
-export function useNewFlow(id: string): {
-  newFlow: NewFlow | null;
-  loading: boolean;
-  failed: boolean;
-} {
-  const query = useQuery(newFlowQuery(id));
-  return {
-    newFlow: query.data ?? null,
     loading: query.isPending,
     failed: query.isError,
   };
@@ -368,6 +364,7 @@ function rereadCatalog(queryClient: QueryClient): void {
     orpc.flow.groups.key(),
     orpc.flow.get.key(),
     orpc.flow.changes.key(),
+    orpc.flow.deletion.key(),
     orpc.flow.list.key(),
     orpc.flow.runAgainView.key(),
     orpc.skill.list.key(),

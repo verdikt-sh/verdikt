@@ -34,9 +34,6 @@ const ASKED = NewFlowAggregate.of({
   flowId: "project:/repos/api:release-notes",
   name: "release-notes",
   path: ".verdikt/flows/release-notes.yaml",
-  request: "Write the release notes",
-  taskId: "0193f5a0-7c1e-7a00-8000-000000000001",
-  sessionId: "0193f5a0-7c1e-7a00-8000-000000000002",
   at: AT,
 });
 
@@ -44,9 +41,6 @@ const WRITTEN_BY_HAND = NewFlowAggregate.of({
   flowId: "personal::triage",
   name: "triage",
   path: "~/.verdikt/flows/triage.yaml",
-  request: null,
-  taskId: null,
-  sessionId: null,
   at: AT,
 });
 
@@ -87,10 +81,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         flowId: WRITTEN_BY_HAND.id,
         name: WRITTEN_BY_HAND.name,
         path: WRITTEN_BY_HAND.path,
-        request: "Triage the new issues",
-        taskId: "0193f5a0-7c1e-7a00-8000-000000000003",
-        sessionId: "0193f5a0-7c1e-7a00-8000-000000000004",
-        at: AT,
+        at: new Date("2026-12-02T10:00:00.000Z"),
       });
       await flows.save(asked);
 

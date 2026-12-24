@@ -13,7 +13,7 @@ let queries: typeof HostQueries;
 const host = vi.hoisted(() => ({
   answers: [] as QuitAnswer[],
   requests: new Set<(subject: QuitSubject) => void>(),
-  list: { tasks: [] } as TaskList,
+  list: { tasks: [], flowConversations: [] } as TaskList,
 }));
 
 const DIALOG = "~/features/session-status/components/quit-confirm-dialog";
@@ -123,13 +123,13 @@ beforeEach(async () => {
   queries = await import("~/lib/host-queries");
   host.answers.length = 0;
   host.requests.clear();
-  host.list = { tasks: [] };
+  host.list = { tasks: [], flowConversations: [] };
 });
 
 it("says it is asking only once the dialog is shown", async () => {
   const loaded = Promise.withResolvers<undefined>();
   dialogLoadsWhen(loaded.promise);
-  show({ tasks: [task(1, [session(1, "working")])] });
+  show({ tasks: [task(1, [session(1, "working")])], flowConversations: [] });
 
   requestQuit();
   await act(() => sleep(DIALOG_LOAD_MS));
@@ -142,7 +142,7 @@ it("says it is asking only once the dialog is shown", async () => {
 
 it("never says it is asking when the dialog does not arrive, so the app quits on its own", async () => {
   dialogLoadsWhen(new Promise(() => undefined));
-  show({ tasks: [task(1, [session(1, "working")])] });
+  show({ tasks: [task(1, [session(1, "working")])], flowConversations: [] });
 
   requestQuit();
   await act(() => sleep(DIALOG_LOAD_MS));

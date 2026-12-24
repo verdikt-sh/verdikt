@@ -173,7 +173,7 @@ describe("WorktreeService", () => {
     const { taskId } = input({ repoId, index: 1 });
 
     const view = await service.onCheckout(
-      { taskId, repoId, repoRoot: ROOT, branch: "main" },
+      { taskId, repoId, folder: ROOT, branch: "main" },
       kept,
     );
     const removal = await service.remove({
@@ -333,7 +333,7 @@ describe("WorktreeService", () => {
       ]);
       await service.create(made, kept);
       await service.onCheckout(
-        { taskId: checkout.taskId, repoId, repoRoot: ROOT, branch: "main" },
+        { taskId: checkout.taskId, repoId, folder: ROOT, branch: "main" },
         kept,
       );
 

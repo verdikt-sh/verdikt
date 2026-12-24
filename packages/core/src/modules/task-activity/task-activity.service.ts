@@ -80,6 +80,10 @@ export class TaskActivityService {
     await this.members.forgetOrganisation(orgId);
   }
 
+  public forgetTasks(taskIds: readonly string[]): Promise<void> {
+    return this.activities.forgetTasks(taskIds);
+  }
+
   public ofTasks(
     taskIds: readonly string[],
   ): Promise<Map<string, TaskActivity>> {

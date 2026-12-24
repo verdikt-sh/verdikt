@@ -7,12 +7,12 @@ import type {
   ScriptStep,
   SkillStep,
   Step,
-  ProblemPlace,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
   JUDGE_CHOICE_OUTPUT,
   OUTCOME_OUTPUT,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { ProblemPlace } from "@repo/core/modules/flow/domain/flow/problem-place.types";
 import { WORKFLOW_OUTPUT } from "@repo/core/modules/flow/domain/flow/workflow-step.types";
 
 export function declaredOf(

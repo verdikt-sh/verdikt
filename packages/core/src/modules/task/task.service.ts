@@ -3,7 +3,7 @@ import {
   Injectable,
   type OnApplicationBootstrap,
 } from "@nestjs/common";
-import type { SyncOutbox } from "@repo/core/libs/sync/sync-outbox";
+import type { SyncOutbox, SyncWriter } from "@repo/core/libs/sync/sync-outbox";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -12,6 +12,7 @@ import type { CreateTaskProps } from "@repo/core/modules/task/commands/create-ta
 import {
   TASK_REPOSITORY,
   type TaskRepositoryPort,
+  type TaskReturn,
 } from "@repo/core/modules/task/database/task/task.repository.port";
 import type {
   TaskAggregate,
@@ -30,6 +31,7 @@ import {
   type TaskListPort,
 } from "@repo/core/modules/task/services/task-list/task-list.port";
 import {
+  type OwnedTask,
   TaskOrganisationService,
   type TaskOrganisationMoveInput,
 } from "@repo/core/modules/task/services/task-organisation/task-organisation.service";
@@ -38,6 +40,7 @@ import {
   TaskOriginService,
 } from "@repo/core/modules/task/services/task-origin/task-origin.service";
 import { TaskOutboxService } from "@repo/core/modules/task/services/task-outbox/task-outbox.service";
+import type { TaskSaveArgs } from "@repo/core/modules/task/services/task-outbox/task-outbox.types";
 import {
   type MemberTaskState,
   type PickedUpTask,
@@ -70,6 +73,7 @@ export interface ShareableTask {
 }
 
 export interface TaskSummary extends ShareableTask {
+  orgId: string;
   title: string;
   repoName: string;
   repoRemote: string | null;
@@ -92,6 +96,7 @@ export interface TaskSharing extends TaskOwner {
 function summaryOf(task: TaskAggregate): TaskSummary {
   return {
     taskId: task.id,
+    orgId: task.orgId,
     archived: task.isArchived(),
     title: task.title,
     repoName: task.repoName,
@@ -225,7 +230,26 @@ export class TaskService implements OnApplicationBootstrap {
 
   public async leaveOrganisation(orgId: string, to: TaskOwner): Promise<void> {
     await this.pickUps.leaveOrganisation(orgId);
-    await this.organisations.returnToPersonal(orgId, to);
+    await this.organisations.returnToPersonal({ orgId, taskIds: null, to });
+  }
+
+  public returnToPersonal(input: TaskReturn): Promise<void> {
+    return this.organisations.returnToPersonal(input);
+  }
+
+  public sharedOwnerOf(taskId: string): Promise<TaskOwnership | null> {
+    return this.organisations.sharedOwnerOf(taskId);
+  }
+
+  public flowConversationOwners(): Promise<OwnedTask[]> {
+    return this.organisations.flowConversationOwners();
+  }
+
+  public rowsOfTasks(
+    writer: SyncWriter,
+    taskIds: readonly string[],
+  ): Promise<TaskSaveArgs[]> {
+    return this.outbox.rowsOfTasks(writer, taskIds);
   }
 
   public syncOutboxes(): readonly SyncOutbox[] {

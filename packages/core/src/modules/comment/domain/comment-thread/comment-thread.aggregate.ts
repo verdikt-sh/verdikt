@@ -158,6 +158,10 @@ export class CommentThreadAggregate extends Entity<CommentThreadProps> {
     return this.#changed;
   }
 
+  public writtenIn(orgId: string): void {
+    this.props.orgId = orgId;
+  }
+
   public reply(input: ReplyInput): void {
     if (this.props.comments.some((comment) => comment.id === input.id)) {
       return;

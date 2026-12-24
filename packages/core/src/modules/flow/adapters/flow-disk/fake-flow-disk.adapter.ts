@@ -35,6 +35,8 @@ export type FakeScriptEntry =
 export class FakeFlowDiskAdapter implements FlowDiskPort {
   private readonly folders = new Map<string, Map<string, FlowTextInput>>();
 
+  public readonly madeFolders = new Set<string>();
+
   private readonly scripts = new Map<string, FakeScriptEntry>();
 
   public putScripts(
@@ -133,6 +135,11 @@ export class FakeFlowDiskAdapter implements FlowDiskPort {
     }
     const files = this.folders.get(dirname(at));
     return Promise.resolve(files?.delete(basename(at)) ?? false);
+  }
+
+  public makeFolder(path: string): Promise<boolean> {
+    this.madeFolders.add(path);
+    return Promise.resolve(true);
   }
 
   public createFile(input: ScriptAtInput): Promise<boolean> {

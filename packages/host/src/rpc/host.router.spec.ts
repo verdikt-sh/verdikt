@@ -428,7 +428,10 @@ describe("host router over a message port", () => {
       expect(asError(elsewhere.error).code).toBe(
         CORE_EXCEPTION_CODES.ARGUMENT_INVALID,
       );
-      expect(await client.task.list()).toEqual({ tasks });
+      expect(await client.task.list()).toEqual({
+        tasks,
+        flowConversations: [],
+      });
     });
 
     it("renames a task, and lists it with its new title", async () => {

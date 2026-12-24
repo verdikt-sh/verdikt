@@ -191,7 +191,10 @@ async function resolveTheirs({
 }: WriteContext): Promise<string> {
   const threadId = rowId(3, index);
   await outbox.open(writer.orgId);
-  await bed.createTask({ index, title: `Task ${String(index)}` });
+  await createTaskOf(
+    { bed, writer },
+    { index, title: `Task ${String(index)}` },
+  );
   await resolveTheirThread(bed.module, {
     ...writer,
     threadId,

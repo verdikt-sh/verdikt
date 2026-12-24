@@ -31,17 +31,20 @@ export class TaskCutLaunchService implements OnModuleInit {
 
   public async onModuleInit(): Promise<void> {
     try {
-      const [prompted, running, edits] = await Promise.all([
+      const [prompted, running, conversations] = await Promise.all([
         this.sessions.unstartedTaskIds(),
         this.flows.unfinishedTaskIds(),
-        this.flows.editTaskIds(),
+        this.flows.conversations(),
       ]);
+      const conversationIds = new Set(
+        conversations.map(({ taskId }) => taskId),
+      );
       const taskIds = [...new Set([...prompted, ...running])];
       const worktrees = await this.worktrees.forTasks(taskIds);
       for (const taskId of taskIds) {
         await this.cleaned(taskId, {
           neverMade:
-            !edits.has(taskId) &&
+            !conversationIds.has(taskId) &&
             worktrees.get(taskId)?.failure === "never-made",
           unstarted: prompted.includes(taskId),
         });

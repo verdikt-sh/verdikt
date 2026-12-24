@@ -41,6 +41,7 @@ import {
 } from "@repo/core/modules/worktree/domain/services/worktree-path/worktree-path.domain-service";
 import type { WorktreeFailure } from "@repo/core/modules/worktree/domain/worktree/worktree.aggregate";
 import type {
+  RepoPlace,
   WorktreePlace,
   WorktreeSettled,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.types";
@@ -167,6 +168,7 @@ export type {
   WorktreeProbeRequest,
 } from "@repo/core/modules/worktree/services/worktree-file/worktree-file.service";
 export type {
+  RepoPlace,
   WorktreePlace,
   WorktreeSettled,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.types";
@@ -477,5 +479,13 @@ export class WorktreeService implements OnApplicationBootstrap {
     return worktree?.isReady() === true
       ? { path: worktree.path, repoId: worktree.repoId }
       : null;
+  }
+
+  public async repoPlaceOf(taskId: string): Promise<RepoPlace | null> {
+    const place = await this.placeOf(taskId);
+    const repoId = place?.repoId ?? null;
+    return place === null || repoId === null
+      ? null
+      : { path: place.path, repoId };
   }
 }

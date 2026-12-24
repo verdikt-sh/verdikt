@@ -10,7 +10,7 @@ type Press = { confirm: () => boolean; layer: Layer };
 const OPEN_DIALOG = "[data-slot=dialog-content][data-state=open]";
 
 const SWALLOWS_ENTER =
-  "[role=menu], [role=listbox], [role=radio], button[aria-haspopup]";
+  "[role=menu], [role=listbox], [role=radio], button[role=combobox], button[aria-haspopup]";
 
 const dialogs: symbol[] = [];
 

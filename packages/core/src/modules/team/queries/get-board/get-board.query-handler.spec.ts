@@ -91,6 +91,18 @@ describe("GetBoardQueryHandler, on SQLite", () => {
     ]);
   });
 
+  it("leaves out my Personal tasks, which the organisation never sees", async () => {
+    await bed.createTask({ index: 1, title: "Buy the milk" });
+    await connectTeam(bed);
+    await bed.createTask({ index: 2, title: "Fix the login" });
+
+    const board = await bed.queries.execute(new GetBoardQuery());
+
+    expect(board.cards.map(({ taskId }) => taskId)).toEqual([
+      documentTaskId(2),
+    ]);
+  });
+
   it("dates my task with no document by its creation", async () => {
     await connectTeam(bed);
     await bed.createTask({ index: 1, title: "Fix the login" });

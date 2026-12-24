@@ -10,7 +10,7 @@ export type WorktreeKind = (typeof WORKTREE_KINDS)[number];
 
 export interface WorktreeTable {
   task_id: string;
-  repo_id: string;
+  repo_id: string | null;
   path: string;
   branch: string;
   status: WorktreeStatus;
@@ -22,7 +22,7 @@ export interface WorktreeTable {
 
 export const WORKTREE_COLUMNS = {
   task_id: { kind: "text", nullable: false, optional: false },
-  repo_id: { kind: "text", nullable: false, optional: false },
+  repo_id: { kind: "text", nullable: true, optional: true },
   path: { kind: "text", nullable: false, optional: false },
   branch: { kind: "text", nullable: false, optional: false },
   status: { kind: "text", nullable: false, optional: false },

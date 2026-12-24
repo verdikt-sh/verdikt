@@ -1,17 +1,20 @@
+import { join, relative } from "node:path";
+
 import { Inject, Injectable } from "@nestjs/common";
-import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
   FLOW_DISK_PORT,
   type FlowDiskPort,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import {
-  FLOW_CHANGE_REPOSITORY,
-  type FlowChangeRepositoryPort,
-} from "@repo/core/modules/flow/database/flow-change/flow-change.repository.port";
-import { FlowChangeAggregate } from "@repo/core/modules/flow/domain/flow-change/flow-change.aggregate";
-import { FLOWS_FOLDER } from "@repo/core/modules/flow/domain/flow/flow.catalog";
+  FLOW_CONVERSATION_REPOSITORY,
+  type FlowConversationRepositoryPort,
+} from "@repo/core/modules/flow/database/flow-conversation/flow-conversation.repository.port";
+import type { FlowTarget } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.types";
 import { FlowNotFoundException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
-import type { FlowDefinition } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type {
+  FlowDefinition,
+  NewFlowLevel,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
 import { StepChangeDomainService } from "@repo/core/modules/flow/domain/services/step-change/step-change.domain-service";
 import type {
@@ -25,7 +28,10 @@ import {
   type FoundRead,
 } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { FlowDetailService } from "@repo/core/modules/flow/services/flow-detail/flow-detail.service";
-import { FlowFolderReadService } from "@repo/core/modules/flow/services/flow-folder-read/flow-folder-read.service";
+import {
+  FlowFolderReadService,
+  flowDirOf,
+} from "@repo/core/modules/flow/services/flow-folder-read/flow-folder-read.service";
 import { FlowLocalChangesService } from "@repo/core/modules/flow/services/flow-local-changes/flow-local-changes.service";
 import {
   type RepoBase,
@@ -33,22 +39,13 @@ import {
 } from "@repo/core/modules/repo/repo.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 
-export interface FlowChangeTarget {
-  repoId: string;
-  name: string;
-  file: string;
-  scripts: string[];
-  before: string | null;
+export interface FlowChangesOf {
+  id: string;
+  taskId: string | null;
 }
 
-export interface FlowChangeAsked {
-  flowId: string;
-  before: string | null;
-  taskId: string;
-  sessionId: string;
-}
-
-interface FlowFileOfRepo {
+interface EditedFile {
+  level: NewFlowLevel;
   place: FoundRead["place"];
   flow: FoundRead["flow"];
   root: string;
@@ -73,8 +70,8 @@ interface Side {
 @Injectable()
 export class FlowChangesService {
   public constructor(
-    @Inject(FLOW_CHANGE_REPOSITORY)
-    private readonly records: FlowChangeRepositoryPort,
+    @Inject(FLOW_CONVERSATION_REPOSITORY)
+    private readonly records: FlowConversationRepositoryPort,
     @Inject(FLOW_DISK_PORT) private readonly disk: FlowDiskPort,
     private readonly catalog: FlowCatalogService,
     private readonly reader: FlowFolderReadService,
@@ -84,48 +81,50 @@ export class FlowChangesService {
     private readonly details: FlowDetailService,
     private readonly stepChanges: StepChangeDomainService,
     private readonly trust: TrustService,
-    private readonly clock: ClockService,
   ) {}
 
-  public async targetOf(id: string): Promise<FlowChangeTarget> {
-    const file = await this.fileOf(id);
-    const repo =
-      file === null
-        ? null
-        : ((await this.repos.all()).find(
-            (candidate) => candidate.root === file.root,
-          ) ?? null);
-    if (file === null || repo === null) {
-      throw new FlowNotFoundException("no flow of a repo has this id");
+  public async targetOf(id: string): Promise<FlowTarget> {
+    const found = await this.fileOf(id);
+    if (found === null) {
+      throw new FlowNotFoundException("no flow to change has this id", {
+        metadata: { id },
+      });
     }
+    const { level, flow, root, path, place } = found;
+    const [before, repo, skills] = await Promise.all([
+      this.localChanges.workingTreeText(root, path),
+      place.repoPath === null ? null : this.repos.atRoot(place.repoPath),
+      this.reader.workingTreeSkillsOf(place),
+    ]);
     return {
-      repoId: repo.id,
-      name: file.flow.ref.name,
-      file: file.path,
-      before: await this.localChanges.workingTreeText(file.root, file.path),
-      scripts: this.copies.scriptsRunBy(
-        file.flow.definition,
-        file.flow.ref.level,
-      ),
+      id,
+      name: flow.ref.name,
+      level,
+      purpose: "change",
+      repoId: repo?.id ?? null,
+      dir: root,
+      file: join(root, path),
+      shown: `${place.shown}${flow.file}`,
+      before,
+      scripts: this.copies.scriptsOf({
+        definition: flow.definition,
+        text: before ?? "",
+        level,
+      }),
+      skills: skills.map(({ name }) => name),
+      copy: null,
     };
   }
 
-  public async asked(change: FlowChangeAsked): Promise<void> {
-    await this.records.save(
-      FlowChangeAggregate.of({ ...change, at: this.clock.now() }),
-    );
-  }
-
-  public async askedTaskIds(): Promise<string[]> {
-    return (await this.records.findAll()).map(({ taskId }) => taskId);
-  }
-
-  public async of(flowId: string): Promise<FlowChangesResponseDto | null> {
-    const source = await this.sourceOf(flowId);
+  public async of({
+    id,
+    taskId,
+  }: FlowChangesOf): Promise<FlowChangesResponseDto | null> {
+    const source = await this.sourceOf(id);
     if (source === null) {
       return null;
     }
-    const [now, atBase, record] = await Promise.all([
+    const [now, atBase, conversation] = await Promise.all([
       this.localChanges.workingTreeText(source.root, source.path),
       source.base === null
         ? null
@@ -134,42 +133,38 @@ export class FlowChangesService {
             commit: source.base.commit,
             path: source.path,
           }),
-      this.records.getById(flowId),
+      taskId === null ? null : this.records.getById(taskId),
     ]);
     const after = this.sideOf(source, now ?? "");
+    const before = conversation?.textBefore() ?? null;
     return {
       baseRef: source.base?.ref ?? null,
       base:
         source.base === null
           ? null
           : this.compared(this.sideOf(source, atBase ?? ""), after),
-      lastChange:
-        record === null
+      sinceRequest:
+        before === null
           ? null
-          : {
-              taskId: record.taskId,
-              sessionId: record.sessionId,
-              askedAt: record.createdAt,
-              comparison: this.compared(
-                this.sideOf(source, record.before ?? ""),
-                after,
-              ),
-            },
+          : this.compared(this.sideOf(source, before), after),
     };
   }
 
-  private async fileOf(id: string): Promise<FlowFileOfRepo | null> {
+  private async fileOf(id: string): Promise<EditedFile | null> {
     const found = await this.catalog.find(id);
-    if (found?.place.level !== "project" || found.place.repoPath === null) {
+    if (found === null || found.place.level === "organisation") {
       return null;
     }
+    const { place, base } = found;
     const flow = found.locals.get(found.flow.ref.name)?.flow ?? found.flow;
+    const root = flowDirOf(place);
     return {
-      place: found.place,
+      level: found.place.level,
+      place,
       flow,
-      root: found.place.repoPath,
-      path: `${FLOWS_FOLDER}/${flow.file}`,
-      base: found.base,
+      root,
+      path: relative(root, join(place.folder, flow.file)),
+      base,
     };
   }
 

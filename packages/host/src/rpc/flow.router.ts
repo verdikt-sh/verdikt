@@ -16,12 +16,12 @@ import {
   toRejectStepCommand,
   toCreateFlowFileCommand,
   toDiscardLocalCommand,
-  toDiscardNewFlowCommand,
+  toDeleteFlowCommand,
+  toFlowDeletionRead,
+  toGetFlowDeletionQuery,
   toFlowFileCreated,
-  toGetNewFlowQuery,
   toFlowChangesRead,
   toGetFlowChangesQuery,
-  toNewFlowRead,
   toFlowDetailRead,
   toLocalDiscarded,
   toFlowGroups,
@@ -193,17 +193,19 @@ export const flowRouter = {
       await context.commandBus.execute(toCreateFlowFileCommand(input)),
     ),
   ),
-  newFlow: os.flow.newFlow.handler(async ({ context, input }) =>
-    toNewFlowRead(await context.queryBus.execute(toGetNewFlowQuery(input))),
-  ),
   changes: os.flow.changes.handler(async ({ context, input }) =>
     toFlowChangesRead(
       await context.queryBus.execute(toGetFlowChangesQuery(input)),
     ),
   ),
-  discardNew: os.flow.discardNew.handler(async ({ context, input }) =>
+  deletion: os.flow.deletion.handler(async ({ context, input }) =>
+    toFlowDeletionRead(
+      await context.queryBus.execute(toGetFlowDeletionQuery(input)),
+    ),
+  ),
+  delete: os.flow.delete.handler(async ({ context, input }) =>
     toLocalDiscarded(
-      await context.commandBus.execute(toDiscardNewFlowCommand(input)),
+      await context.commandBus.execute(toDeleteFlowCommand(input)),
     ),
   ),
   trust: os.flow.trust.handler(async ({ context, input }) =>

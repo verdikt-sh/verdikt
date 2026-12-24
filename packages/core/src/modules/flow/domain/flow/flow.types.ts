@@ -4,6 +4,10 @@ import type {
   SnapshotMergeStep,
 } from "@repo/core/modules/flow/domain/flow/merge.types";
 import type {
+  DefinitionPlaces,
+  ProblemPlace,
+} from "@repo/core/modules/flow/domain/flow/problem-place.types";
+import type {
   FlowStep,
   SnapshotFlowStep,
 } from "@repo/core/modules/flow/domain/flow/sub-flow.types";
@@ -250,6 +254,7 @@ export interface ChooseStep {
 export interface UnknownStep {
   kind: "unknown";
   type: string;
+  place: ProblemPlace | null;
 }
 
 export type Step =
@@ -279,23 +284,7 @@ export interface FlowDefinition extends FlowDefaults {
   inputs: FlowInput[];
   requires: string[];
   steps: Step[];
-}
-
-export interface SourceMark {
-  start: number;
-  end: number;
-}
-
-export interface SourceLine {
-  number: number;
-  text: string;
-  mark: SourceMark | null;
-}
-
-export interface ProblemPlace {
-  line: number;
-  column: number | null;
-  excerpt: SourceLine[];
+  places: DefinitionPlaces;
 }
 
 export interface FlowProblem {

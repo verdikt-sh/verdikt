@@ -16,10 +16,10 @@ describe("TaskTitleDomainService", () => {
   });
 
   it("cuts a long title so its number still shows", () => {
-    const taken = "a".repeat(120);
+    const taken = `${"a".repeat(119)}…`;
 
     expect(titles.free("a".repeat(200), [taken])).toBe(
-      `${"a".repeat(116)} (2)`,
+      `${"a".repeat(115)}… (2)`,
     );
   });
 });

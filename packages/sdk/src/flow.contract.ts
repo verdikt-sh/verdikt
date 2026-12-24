@@ -11,8 +11,8 @@ import {
   listedItemSchema,
   localCopySchema,
   discardFlowFilesInputSchema,
+  flowDeletionReadSchema,
   localDiscardedSchema,
-  newFlowReadSchema,
   prepareFlowInputSchema,
   flowLevelSchema,
   runAgainInputSchema,
@@ -59,7 +59,7 @@ import {
   flowChangesReadSchema,
   type flowChangesSchema,
   type flowStepEdgeSchema,
-  type lastFlowChangeSchema,
+  flowChangesInputSchema,
   flowStepSchema,
   type stepAttemptSchema,
   type stepEdgeSchema,
@@ -290,6 +290,7 @@ export const flowDefaultsSchema = z.strictObject({
 export const flowDetailSchema = flowSummarySchema.extend({
   source: flowSourceSchema.nullable(),
   localChanges: localChangesSchema.nullable(),
+  deletable: z.boolean(),
   label: z.string(),
   path: z.string(),
   defaults: flowDefaultsSchema,
@@ -399,11 +400,9 @@ export const flowContract = {
     .input(discardFlowFilesInputSchema)
     .output(localDiscardedSchema),
   createFile: oc.input(createFlowFileInputSchema).output(flowFileCreatedSchema),
-  newFlow: oc.input(flowIdInputSchema).output(newFlowReadSchema),
-  changes: oc.input(flowIdInputSchema).output(flowChangesReadSchema),
-  discardNew: oc
-    .input(discardFlowFilesInputSchema)
-    .output(localDiscardedSchema),
+  changes: oc.input(flowChangesInputSchema).output(flowChangesReadSchema),
+  deletion: oc.input(flowIdInputSchema).output(flowDeletionReadSchema),
+  delete: oc.input(discardFlowFilesInputSchema).output(localDiscardedSchema),
   trust: oc.input(trustFlowInputSchema).output(flowTrustedSchema),
   suggest: oc.input(suggestInputSchema).output(flowSuggestedSchema),
 };
@@ -490,6 +489,6 @@ export type StepRerun = z.infer<typeof stepRerunSchema>;
 export type FlowChanges = z.infer<typeof flowChangesSchema>;
 export type FlowChangesRead = z.infer<typeof flowChangesReadSchema>;
 export type FlowComparison = z.infer<typeof flowComparisonSchema>;
-export type LastFlowChange = z.infer<typeof lastFlowChangeSchema>;
+export type FlowChangesInput = z.infer<typeof flowChangesInputSchema>;
 export type ChangedStep = z.infer<typeof changedStepSchema>;
 export type ChangedEdge = z.infer<typeof changedEdgeSchema>;

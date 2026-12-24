@@ -23,7 +23,7 @@ import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import {
   type BroughtFile,
-  type WorktreePlace,
+  type RepoPlace,
   WorktreeService,
 } from "@repo/core/modules/worktree/worktree.service";
 
@@ -55,7 +55,7 @@ export class TaskScriptsService {
 
   public async of(taskId: string): Promise<TaskScripts | null> {
     const [place, ownsWorktree] = await Promise.all([
-      this.worktrees.placeOf(taskId),
+      this.worktrees.repoPlaceOf(taskId),
       this.worktrees.ownsFolder(taskId),
     ]);
     if (place === null) {
@@ -129,7 +129,7 @@ export class TaskScriptsService {
 
   private async untouchedIn(
     taskId: string,
-    place: WorktreePlace,
+    place: RepoPlace,
   ): Promise<(script: BroughtScript) => Promise<boolean>> {
     const [{ root }, runs] = await Promise.all([
       this.repos.get(place.repoId),

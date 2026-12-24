@@ -1,12 +1,16 @@
 # Repo
 
-A repo is a git repository of this device that the user added to Verdikt, so that its tasks can get worktrees. `AddRepoCommand` asks the folder picker for a folder, checks with git that it is inside a repository and keeps its root, and announces a repo it had not yet with `RepoAddedEvent`; `ListReposQuery` lists the repos with the first name their branches start with; `RepoService` hands a repo to the task, skill and flow modules. `RepoService.base` names the base ref of a repo and its commit, and `RepoService.baseFiles` reads the files of a folder in that commit for the skill and flow modules; `RepoService.fetchBase` fetches `origin` in the background as the host starts and once a task's worktree is made, at most once every five minutes per repo, and `RepoBaseMovedEvent` announces a base commit that moved (ADR-0190). `ListAgentFilesQuery` lists the agent files of a repo, `AGENTS.md`, `CLAUDE.md` and `.claude/CLAUDE.md` at its root, with their line counts, read in its base commit, or in the commit its checkout is on when it has no base ref, and fails when git cannot read them; Verdikt never reads their text into a session. `OpenAgentFileCommand` opens one of them in the default editor, as the repo's checkout holds it, which may differ from the base commit. Each repo is one row of a table only the host has (ADR-0025).
+A repo is a git repository of this device that the user added to Verdikt, so that its tasks can get worktrees. `AddRepoCommand` asks the folder picker for a folder, checks with git that it is inside a repository and keeps its root, and announces a repo it had not yet with `RepoAddedEvent`; `DisconnectRepoCommand` makes a repo a **Disconnected repo** and announces it with `RepoDisconnectedEvent`, and adding its folder again connects it back under the same id (ADR-0259); `ListReposQuery` lists the repos still connected with the first name their branches start with; `RepoService` hands a repo to the task, skill and flow modules. `RepoService.base` names the base ref of a repo and its commit, and `RepoService.baseFiles` reads the files of a folder in that commit for the skill and flow modules; `RepoService.fetchBase` fetches `origin` in the background as the host starts and once a task's worktree is made, at most once every five minutes per repo, and `RepoBaseMovedEvent` announces a base commit that moved (ADR-0190). `ListAgentFilesQuery` lists the agent files of a repo, `AGENTS.md`, `CLAUDE.md` and `.claude/CLAUDE.md` at its root, with their line counts, read in its base commit, or in the commit its checkout is on when it has no base ref, and fails when git cannot read them; Verdikt never reads their text into a session. `OpenAgentFileCommand` opens one of them in the default editor, as the repo's checkout holds it, which may differ from the base commit. Each repo is one row of a table only the host has (ADR-0025).
 
 ## Language
 
 **Repo**:
 A git repository of this device the user added, whose tasks each get a worktree of it.
 _Avoid_: project, codebase, workspace
+
+**Disconnected repo**:
+A repo the user took out of the lists of repos and flows at a date, whose tasks and sessions go on, and which adding its folder again brings back as it was (ADR-0259).
+_Avoid_: deleted repo, removed repo, archived repo
 
 **Root**:
 The folder of a repo's main checkout, which a repo is known by and its worktrees branch off.

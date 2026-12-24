@@ -65,6 +65,11 @@ import * as replaceFlowRunChainAndSession from "@repo/db/sqlite/migrations/0063-
 import * as addMemberDirectoryEmail from "@repo/db/sqlite/migrations/0064-add-member-directory-email";
 import * as versionFlowRun from "@repo/db/sqlite/migrations/0065-version-flow-run";
 import * as attachAttemptsToTheirStep from "@repo/db/sqlite/migrations/0066-attach-attempts-to-their-step";
+import * as createFlowConversation from "@repo/db/sqlite/migrations/0067-create-flow-conversation";
+import * as copyFlowConversationsAndWorktrees from "@repo/db/sqlite/migrations/0068-copy-flow-conversations-and-worktrees";
+import * as replaceFlowChangeNewFlowAndWorktree from "@repo/db/sqlite/migrations/0069-replace-flow-change-new-flow-and-worktree";
+import * as addRepoDisconnectedAt from "@repo/db/sqlite/migrations/0070-add-repo-disconnected-at";
+import * as createSyncWithdrawal from "@repo/db/sqlite/migrations/0071-create-sync-withdrawal";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -134,4 +139,11 @@ export const sqliteMigrations: Migrations = {
   "0064-add-member-directory-email": addMemberDirectoryEmail,
   "0065-version-flow-run": versionFlowRun,
   "0066-attach-attempts-to-their-step": attachAttemptsToTheirStep,
+  "0067-create-flow-conversation": createFlowConversation,
+  "0068-copy-flow-conversations-and-worktrees":
+    copyFlowConversationsAndWorktrees,
+  "0069-replace-flow-change-new-flow-and-worktree":
+    replaceFlowChangeNewFlowAndWorktree,
+  "0070-add-repo-disconnected-at": addRepoDisconnectedAt,
+  "0071-create-sync-withdrawal": createSyncWithdrawal,
 };

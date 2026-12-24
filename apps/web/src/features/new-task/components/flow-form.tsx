@@ -28,7 +28,6 @@ import { LaunchPane } from "~/features/new-task/components/launch-frame";
 import { ModelNotOffered } from "~/features/new-task/components/model-not-offered";
 import { RepositoryMenu } from "~/features/new-task/components/repository-menu";
 import { StepsPane } from "~/features/new-task/components/steps-pane";
-import { useAddRepository } from "~/features/new-task/hooks/use-add-repository";
 import { useChooseRepo } from "~/features/new-task/hooks/use-choose-repo";
 import { useFlowStart } from "~/features/new-task/hooks/use-flow-start";
 import { useHeldPress } from "~/features/new-task/hooks/use-held-press";
@@ -49,6 +48,7 @@ import {
   useFlowFillActions,
 } from "~/features/new-task/stores/flow-fills";
 import { useConfirm } from "~/hooks/use-confirm";
+import { useConnectRepo } from "~/hooks/use-connect-repo";
 import {
   hasLocalCopy,
   launchFromOf,
@@ -100,7 +100,9 @@ function RepositoryOf({
   chosen: ReturnType<typeof useTaskRepo>;
 }) {
   const choose = useChooseRepo();
-  const addRepository = useAddRepository(choose);
+  const addRepository = useConnectRepo(({ id }) => {
+    choose(id);
+  });
   if (home !== null) {
     return (
       <p className="flex min-w-0 items-center gap-1.5 text-note-muted">

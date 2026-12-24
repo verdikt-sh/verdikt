@@ -47,10 +47,10 @@ export interface CreateWorktreeInput {
   lockedFolder?: string | null;
 }
 
-export interface CheckoutTaskInput extends Pick<
-  CreateWorktreeInput,
-  "taskId" | "repoId" | "repoRoot"
-> {
+export interface CheckoutTaskInput {
+  taskId: string;
+  repoId: string | null;
+  folder: string;
   branch: string | null;
 }
 
@@ -183,7 +183,7 @@ export class WorktreeCreationService {
     const worktree = WorktreeAggregate.onCheckout({
       taskId: input.taskId,
       repoId: input.repoId,
-      path: input.repoRoot,
+      path: input.folder,
       branch: input.branch ?? DETACHED,
       at: this.clock.now(),
     });

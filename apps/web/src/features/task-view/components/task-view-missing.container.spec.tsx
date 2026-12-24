@@ -183,7 +183,10 @@ function openView(task: Task) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  queryClient.setQueryData(taskListQuery().queryKey, { tasks: [task] });
+  queryClient.setQueryData(taskListQuery().queryKey, {
+    tasks: [task],
+    flowConversations: [],
+  });
   const rootRoute = createRootRoute({
     component: () => (
       <TooltipProvider>

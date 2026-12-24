@@ -28,6 +28,19 @@ function organisation(orgId: string, attached: boolean) {
   };
 }
 
+function changePrompt(
+  request: string,
+  path = ".verdikt/flows/change.yaml",
+): string {
+  return [
+    "You are changing the Verdikt flow /change. The user asked:",
+    "",
+    ...request.split("\n").map((line) => `> ${line}`),
+    "",
+    `Files: ${path} and the scripts its steps run: none yet.`,
+  ].join("\n");
+}
+
 describe("the SQLite migrations, for several organisations (ADR-0183)", () => {
   let db: Kysely<any>;
 
@@ -701,55 +714,6 @@ describe("the flow tables, as the app writes them", () => {
       /FOREIGN KEY/u,
     );
   });
-
-  it("keeps a flow draft or a flow change only on a task that exists", async () => {
-    await db
-      .insertInto("new_flow")
-      .values([
-        { flow_id: "f1", name: "ship", path: "/f1", created_at: AT },
-        {
-          flow_id: "f2",
-          name: "ship",
-          path: "/f2",
-          task_id: TASK,
-          created_at: AT,
-        },
-      ])
-      .execute();
-    await db
-      .insertInto("flow_change")
-      .values({
-        flow_id: "f1",
-        task_id: TASK,
-        session_id: "s0",
-        created_at: AT,
-      })
-      .execute();
-
-    await expect(
-      db
-        .insertInto("new_flow")
-        .values({
-          flow_id: "f3",
-          name: "ship",
-          path: "/f3",
-          task_id: "gone",
-          created_at: AT,
-        })
-        .execute(),
-    ).rejects.toThrow(/FOREIGN KEY/u);
-    await expect(
-      db
-        .insertInto("flow_change")
-        .values({
-          flow_id: "f2",
-          task_id: "gone",
-          session_id: "s0",
-          created_at: AT,
-        })
-        .execute(),
-    ).rejects.toThrow(/FOREIGN KEY/u);
-  });
 });
 
 describe("the SQLite migrations, for the sessions and worktrees of a flow", () => {
@@ -1019,5 +983,216 @@ describe("the SQLite migrations, for the runs an older app wrote", () => {
     await expect(
       db.selectFrom("lane_worktree").select(["seq", "parent_seq"]).execute(),
     ).resolves.toEqual([{ seq: 2, parent_seq: 1 }]);
+  });
+});
+
+describe("the SQLite migrations, for the flow conversations", () => {
+  const CHANGE = "0193f5a0-7c1e-7a00-8000-0000000000c1";
+  const EARLIER = "0193f5a0-7c1e-7a00-8000-0000000000c2";
+  const WRITTEN = "0193f5a0-7c1e-7a00-8000-0000000000c3";
+  const ORDINARY = "0193f5a0-7c1e-7a00-8000-0000000000c4";
+  let db: Kysely<any>;
+
+  const newPrompt = [
+    "You are writing a new Verdikt flow, /tidy. The user asked:",
+    "",
+    "> Tidy the branch",
+    "",
+    "Write it in ~/.verdikt/flows/tidy.yaml, at /home/ada/.verdikt/flows/tidy.yaml. A script it runs",
+    "lives beside it, its path relative to /home/ada/.verdikt.",
+  ].join("\n");
+
+  async function keepTask(
+    id: string,
+    { prompt, kind }: { prompt: string; kind: string },
+  ): Promise<void> {
+    await db
+      .insertInto("task")
+      .values({
+        ...taskRow(id),
+        visibility: "organization",
+        created_at: AT,
+        updated_at: AT,
+      })
+      .execute();
+    await db
+      .insertInto("worktree")
+      .values({
+        task_id: id,
+        repo_id: "repo-1",
+        path: `/code/platform#${id}`,
+        branch: "main",
+        status: "ready",
+        kind,
+        created_at: AT,
+        updated_at: AT,
+      })
+      .execute();
+    await db
+      .insertInto("session")
+      .values([
+        { ...session(`first-${id}`), task_id: id, prompt },
+        {
+          ...session(`later-${id}`),
+          task_id: id,
+          prompt: changePrompt("Something else"),
+          created_at: LATER,
+        },
+      ])
+      .execute();
+  }
+
+  beforeEach(async () => {
+    db = new Kysely({
+      dialect: new SqliteDialect({ database: new Database(":memory:") }),
+    });
+    await new DatabaseMigrator(db, migrationsBefore("0067")).migrateToLatest();
+    await db
+      .insertInto("repo")
+      .values({
+        id: "repo-1",
+        root: "/code/platform",
+        name: "platform",
+        created_at: AT,
+        updated_at: AT,
+      })
+      .execute();
+  });
+
+  afterEach(async () => {
+    await db.destroy();
+  });
+
+  it("makes one of every task a published version made to change or write a flow, even those whose flow kept a later one", async () => {
+    await keepTask(CHANGE, {
+      prompt: changePrompt("Add a judge\n\nthat scores"),
+      kind: "checkout",
+    });
+    await keepTask(EARLIER, {
+      prompt: changePrompt("Add a review"),
+      kind: "checkout",
+    });
+    await keepTask(WRITTEN, { prompt: newPrompt, kind: "checkout" });
+    await keepTask(ORDINARY, {
+      prompt: changePrompt("Pasted by hand"),
+      kind: "worktree",
+    });
+    await db
+      .insertInto("flow_change")
+      .values({
+        flow_id: "project:/code/platform:change",
+        task_id: CHANGE,
+        session_id: `first-${CHANGE}`,
+        before: "steps: []",
+        created_at: AT,
+      })
+      .execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    const change = {
+      flow_id: "project:/code/platform:change",
+      flow_name: "change",
+      level: "project",
+      path: ".verdikt/flows/change.yaml",
+      purpose: "change",
+      written_at: AT,
+      created_at: AT,
+    };
+    await expect(
+      db
+        .selectFrom("flow_conversation")
+        .selectAll()
+        .orderBy("task_id")
+        .execute(),
+    ).resolves.toEqual([
+      {
+        ...change,
+        task_id: CHANGE,
+        session_id: `first-${CHANGE}`,
+        request: "Add a judge\n\nthat scores",
+        before: "steps: []",
+      },
+      {
+        ...change,
+        task_id: EARLIER,
+        session_id: `first-${EARLIER}`,
+        request: "Add a review",
+        before: null,
+      },
+      {
+        task_id: WRITTEN,
+        session_id: `first-${WRITTEN}`,
+        flow_id: "personal::tidy",
+        flow_name: "tidy",
+        level: "personal",
+        path: "~/.verdikt/flows/tidy.yaml",
+        request: "Tidy the branch",
+        purpose: "new",
+        before: null,
+        written_at: AT,
+        created_at: AT,
+      },
+    ]);
+  });
+
+  it("keeps the file the flow was changed in when it is a .yml one", async () => {
+    await keepTask(CHANGE, {
+      prompt: changePrompt("Add a judge", ".verdikt/flows/change.yml"),
+      kind: "checkout",
+    });
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(
+      db.selectFrom("flow_conversation").select(["flow_id", "path"]).execute(),
+    ).resolves.toEqual([
+      {
+        flow_id: "project:/code/platform:change",
+        path: ".verdikt/flows/change.yml",
+      },
+    ]);
+  });
+
+  it("keeps the flows still new, and every worktree with its repo", async () => {
+    await keepTask(WRITTEN, { prompt: newPrompt, kind: "checkout" });
+    await db
+      .insertInto("new_flow")
+      .values({
+        flow_id: "personal::tidy",
+        name: "tidy",
+        path: "~/.verdikt/flows/tidy.yaml",
+        request: "Tidy the branch",
+        task_id: WRITTEN,
+        session_id: `first-${WRITTEN}`,
+        created_at: AT,
+      })
+      .execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(
+      db.selectFrom("new_flow").selectAll().execute(),
+    ).resolves.toEqual([
+      {
+        flow_id: "personal::tidy",
+        name: "tidy",
+        path: "~/.verdikt/flows/tidy.yaml",
+        created_at: AT,
+      },
+    ]);
+    await expect(
+      db
+        .selectFrom("worktree")
+        .select(["task_id", "repo_id", "path", "kind"])
+        .execute(),
+    ).resolves.toEqual([
+      {
+        task_id: WRITTEN,
+        repo_id: "repo-1",
+        path: `/code/platform#${WRITTEN}`,
+        kind: "checkout",
+      },
+    ]);
   });
 });

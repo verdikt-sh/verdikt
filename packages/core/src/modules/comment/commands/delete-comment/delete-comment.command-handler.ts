@@ -27,7 +27,8 @@ export class DeleteCommentCommandHandler implements ICommandHandler<DeleteCommen
   }: DeleteCommentCommand): Promise<DeleteCommentResponseDto> {
     const at = this.clock.now();
     const thread = await this.threads.getByIdOrThrow(props.threadId);
-    const naming = await this.authors.naming({ at, orgId: thread.orgId });
+    const naming = await this.authors.namingInThread({ at, thread });
+    thread.writtenIn(naming.author.orgId);
     const { author } = naming;
     thread.deleteComment({ commentId: props.commentId, by: author.id, at });
     await this.threads.save(thread);

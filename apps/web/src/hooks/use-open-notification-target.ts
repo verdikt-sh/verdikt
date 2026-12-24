@@ -1,5 +1,6 @@
 import type { Server, TaskList } from "@repo/sdk";
 import type { NotificationTarget } from "@repo/sdk/notification";
+import type { FlowConversation } from "@repo/sdk/task";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 
@@ -33,6 +34,15 @@ function spaceOfTarget(
   return server.connections.some((kept) => kept.orgId === orgId) ? orgId : null;
 }
 
+function conversationOf(
+  queryClient: QueryClient,
+  taskId: string,
+): FlowConversation | undefined {
+  return queryClient
+    .getQueryData<TaskList>(taskListQuery().queryKey)
+    ?.flowConversations.find(({ task }) => task.id === taskId);
+}
+
 export function useOpenNotificationTarget(): (
   target: NotificationTarget,
 ) => Promise<void> {
@@ -58,6 +68,15 @@ export function useOpenNotificationTarget(): (
       showSpace(space);
     }
     if (target.kind === "session") {
+      const conversation = conversationOf(queryClient, target.taskId);
+      if (conversation !== undefined) {
+        await router.navigate({
+          to: "/flows/$flowId/edit",
+          params: { flowId: conversation.flowId },
+          search: { conversation: target.taskId },
+        });
+        return;
+      }
       await router.navigate({
         to: "/tasks/$taskId/sessions/$sessionId",
         params: { taskId: target.taskId, sessionId: target.sessionId },

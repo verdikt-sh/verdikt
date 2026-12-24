@@ -1,5 +1,6 @@
 import { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
 import type {
+  FlowCheckVerdict,
   FrictionArrival,
   HookReceiverPort,
   HookReport,
@@ -22,6 +23,11 @@ interface Receiver {
     token: string;
     text: string;
   }) => Promise<FrictionOutcome>;
+  flowCheck: (input: {
+    url: string;
+    token: string;
+    name: string;
+  }) => Promise<FlowCheckVerdict | null>;
   diagnostics: (input: {
     url: string;
     token: string;
@@ -75,6 +81,20 @@ function real(): Receiver {
       });
       return answer.status === 403 ? null : answer.text();
     },
+    flowCheck: async ({ url, token, name }) => {
+      const answer = await fetch(`${url}/flow-check`, {
+        method: "POST",
+        headers: {
+          "content-type": "text/plain; charset=utf-8",
+          authorization: `Bearer ${token}`,
+        },
+        body: name,
+      });
+      const text = await answer.text();
+      return answer.status === 403
+        ? null
+        : { passed: answer.status === 200, text };
+    },
     output: async ({ url, token, text }) => {
       const answer = await fetch(`${url}/output`, {
         method: "POST",
@@ -111,6 +131,7 @@ function fake(): Receiver {
       );
     },
     diagnostics: ({ token }) => port.askDiagnostics(token),
+    flowCheck: ({ token, name }) => port.askFlowCheck({ token, name }),
     output: async ({ token, text }) => {
       const channelAnswer = port.deliverOutput({ token, text });
       const answer =
@@ -177,6 +198,12 @@ describe.each([
             }
           : { accepted: true, refusal: null };
       },
+      onFlowCheck: ({ token, name }) =>
+        Promise.resolve(
+          token === "token-off"
+            ? null
+            : { passed: name === "good", text: `${name} was checked` },
+        ),
       onDiagnostics: (token) =>
         Promise.resolve(token === "token-off" ? null : `state of ${token}`),
       onOutput: ({ token, text }) => {
@@ -208,6 +235,7 @@ describe.each([
         onFriction: () => ({ accepted: true, refusal: null }),
         onDiagnostics: () => Promise.resolve(null),
         onOutput: () => Promise.resolve(null),
+        onFlowCheck: () => Promise.resolve(null),
       }),
     ).resolves.toBe(url);
   });
@@ -308,6 +336,26 @@ describe.each([
     await expect(answered("token-off")).resolves.toBeNull();
     await expect(answered("token-b")).resolves.toBeNull();
     await expect(answered("token-z")).resolves.toBeNull();
+  });
+
+  it("answers the check of a flow an admitted token asks for, and any other with nothing", async () => {
+    const { url } = await listening();
+    receiver.port.admit("token-a");
+    receiver.port.admit("token-off");
+
+    const checked = (token: string, name: string) =>
+      receiver.flowCheck({ url, token, name });
+
+    await expect(checked("token-a", "good")).resolves.toEqual({
+      passed: true,
+      text: "good was checked",
+    });
+    await expect(checked("token-a", "bad")).resolves.toEqual({
+      passed: false,
+      text: "bad was checked",
+    });
+    await expect(checked("token-off", "good")).resolves.toBeNull();
+    await expect(checked("token-z", "good")).resolves.toBeNull();
   });
 
   it("refuses the friction of a token it never admitted or revoked", async () => {

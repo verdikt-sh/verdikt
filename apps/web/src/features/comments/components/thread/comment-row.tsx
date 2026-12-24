@@ -1,8 +1,9 @@
 import type { Comment } from "@repo/sdk";
-import { ChevronDown, ChevronUp, Ellipsis, Pencil, Trash2 } from "lucide-react";
+import { Ellipsis, Pencil, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { MemberAvatar } from "~/components/member-avatar";
+import { ShowMore } from "~/components/show-more";
 import { Button } from "~/components/ui/button";
 import {
   DropdownMenu,
@@ -98,14 +99,7 @@ function FoldableText({ body }: { body: string }) {
       </p>
       {overflows ? (
         <div className="pl-5.5">
-          <Button variant="ghost-muted" size="xs" onClick={toggle}>
-            {unfolded ? (
-              <ChevronUp aria-hidden="true" data-icon="inline-start" />
-            ) : (
-              <ChevronDown aria-hidden="true" data-icon="inline-start" />
-            )}
-            {unfolded ? "Show less" : "Show more"}
-          </Button>
+          <ShowMore unfolded={unfolded} onToggle={toggle} />
         </div>
       ) : null}
     </>

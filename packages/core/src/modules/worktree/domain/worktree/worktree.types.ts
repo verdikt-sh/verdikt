@@ -18,6 +18,10 @@ export type NotRemovable =
 
 export interface WorktreePlace {
   path: string;
+  repoId: string | null;
+}
+
+export interface RepoPlace extends WorktreePlace {
   repoId: string;
 }
 

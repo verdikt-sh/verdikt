@@ -41,6 +41,7 @@ const SHIP: FlowDefinition = {
   keep: null,
   onCheckout: false,
   requires: [],
+  places: { steps: null, ids: [], references: [] },
   steps: [
     {
       kind: "skill",

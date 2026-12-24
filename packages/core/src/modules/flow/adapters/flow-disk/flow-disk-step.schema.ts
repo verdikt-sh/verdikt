@@ -391,7 +391,7 @@ export const stepSchema = z
     if (!("skill" in raw)) {
       const type = Object.keys(raw).find((key) => !STEP_KEYS.includes(key));
       if (type !== undefined) {
-        return { kind: "unknown", type };
+        return { kind: "unknown", type, place: null };
       }
       context.addIssue({
         code: "custom",

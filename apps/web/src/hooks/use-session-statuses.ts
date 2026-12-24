@@ -171,6 +171,19 @@ export function useSessionsFailed(sessions: readonly Session[]): boolean {
   );
 }
 
+export function useSessionsNeed(
+  sessions: readonly Session[],
+): "needs-input" | "working" | null {
+  return useSessionStatusStore((state) => {
+    const statuses = sessions.map((session) => latestIn(state, session).status);
+    return statuses.includes("needs-input")
+      ? "needs-input"
+      : statuses.includes("working")
+        ? "working"
+        : null;
+  });
+}
+
 export function readSessionStatusEpoch(): number {
   return useSessionStatusStore.getState().epoch;
 }

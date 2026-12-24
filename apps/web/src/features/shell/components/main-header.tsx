@@ -23,7 +23,7 @@ export function MainHeader({ title, folded, onShow }: MainHeaderProps) {
           }}
         />
       )}
-      <div className="flex min-w-0 flex-1 items-center gap-2">
+      <div className="flex min-w-0 flex-1 items-center gap-2 [&_a]:app-no-drag [&_button]:app-no-drag">
         {title !== undefined && (
           <span className="truncate text-item-title">{title}</span>
         )}

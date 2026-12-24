@@ -455,7 +455,7 @@ export class ScriptService implements IEventHandler<
       if (other.script !== script || other.taskId === taskId) {
         continue;
       }
-      const place = await this.worktrees.placeOf(other.taskId);
+      const place = await this.worktrees.repoPlaceOf(other.taskId);
       if (place === null) {
         continue;
       }
@@ -475,14 +475,17 @@ export class ScriptService implements IEventHandler<
 
   private async read({ taskId, script }: ScriptInput): Promise<ScriptPlace> {
     const place = await this.views.placeOf(taskId);
-    const repo = await this.repos.get(place.repoId);
+    const root =
+      place.repoId === null
+        ? place.path
+        : (await this.repos.get(place.repoId)).root;
     const file: ScriptFile = (await this.worktrees.ownsFolder(taskId))
       ? await this.disk.read({
           worktree: place.path,
           path: this.interpreters.pathOf(script),
         })
       : { kind: "absent" };
-    return { place, root: repo.root, file };
+    return { place, root, file };
   }
 
   private async runOf({

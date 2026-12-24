@@ -102,25 +102,6 @@ export function stepLabelOf(step: Step): string {
   return step.kind === "script" ? `./${step.path}` : step.type;
 }
 
-function scriptReason(
-  step: ScriptStep,
-  { index, presence }: { index: number; presence: ScriptPresence | null },
-): string | null {
-  const runs = `Step ${String(index + 1)} runs ./${step.path}`;
-  switch (presence) {
-    case "file":
-      return null;
-    case "link":
-      return `${runs}, a symbolic link; a run: step runs a regular file.`;
-    case "other":
-      return `${runs}, which is not a regular file.`;
-    case "missing":
-    case null:
-      break;
-  }
-  return `${runs}, which does not exist.`;
-}
-
 export interface BaseSources {
   level: FlowLevel;
   repoPath: string | null;
@@ -361,13 +342,28 @@ export class FlowResolutionDomainService {
 
   private problemOf(
     definition: FlowDefinition | null,
+    sources: KnownSources,
+  ): FlowProblem | null {
+    const problem = this.firstProblemOf(definition, sources);
+    if (problem === null) {
+      return null;
+    }
+    const step = definition?.steps[problem.step ?? -1] ?? null;
+    return { ...problem, place: problem.place ?? step?.place ?? null };
+  }
+
+  private firstProblemOf(
+    definition: FlowDefinition | null,
     { known, scripts, level, servers }: KnownSources,
   ): FlowProblem | null {
     if (definition === null) {
       return FlowProblemVO.ofReason(NOT_READ);
     }
     if (definition.steps.length === 0) {
-      return FlowProblemVO.ofReason(NO_STEP);
+      return {
+        ...FlowProblemVO.ofReason(NO_STEP),
+        place: definition.places.steps,
+      };
     }
     for (const [index, step] of definition.steps.entries()) {
       const problem =
@@ -394,7 +390,10 @@ export class FlowResolutionDomainService {
     const sources = definition.steps.map((step) => this.ids.sourceOf(step));
     const clash = this.ids.clash(sources);
     if (clash !== null) {
-      return FlowProblemVO.ofStep(this.ids.clashReason(clash), clash.step);
+      return {
+        ...FlowProblemVO.ofStep(this.ids.clashReason(clash), clash.step),
+        place: definition.places.ids[clash.step] ?? null,
+      };
     }
     const ids = this.ids.idsOf(sources);
     const wrong = this.references.problem({
@@ -410,7 +409,14 @@ export class FlowResolutionDomainService {
       })),
     });
     if (wrong !== null) {
-      return FlowProblemVO.ofStep(wrong.reason, wrong.step);
+      return {
+        ...FlowProblemVO.ofStep(wrong.reason, wrong.step),
+        place:
+          definition.places.references.find(
+            ({ step, written }) =>
+              step === wrong.step && written === wrong.written,
+          )?.place ?? null,
+      };
     }
     const unchosen =
       this.joins.problemOf(definition.steps, ids) ??
@@ -420,7 +426,7 @@ export class FlowResolutionDomainService {
     }
     const routed = definition.steps.map((step, index) => ({
       id: ids[index] ?? "",
-      place: step.kind === "unknown" ? null : step.place,
+      place: step.place,
       route: step.kind === "unknown" ? null : step.route,
       outputs: (declaredOf(step) ?? []).map(({ key }) => key),
     }));
@@ -459,22 +465,14 @@ export class FlowResolutionDomainService {
           : [],
       ),
     );
-    const problem = problems[0] ?? null;
-    if (problem === null) {
-      return null;
-    }
-    const step = steps[problem.step ?? -1] ?? null;
-    return {
-      ...problem,
-      place: step === null || step.kind === "unknown" ? null : step.place,
-    };
+    return problems[0] ?? null;
   }
 
   private scriptProblem(
     step: ScriptStep,
     { index, scripts }: { index: number; scripts: ScriptPresences },
   ): FlowProblem | null {
-    const reason = scriptReason(step, {
+    const reason = FlowProblemVO.scriptReason(step.path, {
       index,
       presence: scripts.get(step.path) ?? null,
     });

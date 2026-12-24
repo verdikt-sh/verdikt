@@ -13,12 +13,18 @@ const OUTCOMES = {
 
 type Asked = { opener: HTMLElement; files: ListedLocalFile[] };
 
-function FileList({ files }: { files: readonly ListedLocalFile[] }) {
+export function FileList({
+  label,
+  files,
+}: {
+  label: string;
+  files: readonly ListedLocalFile[];
+}) {
   return (
     <div
       role="region"
       tabIndex={0}
-      aria-label="Files Discard touches"
+      aria-label={label}
       className="max-h-48 overflow-y-auto rounded-lg border outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
     >
       <ul>
@@ -94,7 +100,9 @@ export function DiscardFilesButton({
             onDiscard(asked.files);
           }}
         >
-          {asked.files.length > 0 && <FileList files={asked.files} />}
+          {asked.files.length > 0 && (
+            <FileList label="Files Discard touches" files={asked.files} />
+          )}
         </ConfirmDialog>
       )}
     </>

@@ -1,9 +1,11 @@
 import { ofType } from "@nestjs/cqrs";
 import { GitMissingException } from "@repo/core/libs/exceptions/exception";
 import { AddRepoCommand } from "@repo/core/modules/repo/commands/add-repo/add-repo.command";
+import { DisconnectRepoCommand } from "@repo/core/modules/repo/commands/disconnect-repo/disconnect-repo.command";
 import { RepoAddedEvent } from "@repo/core/modules/repo/domain/repo/repo-added.event";
 import { RepoNotARepositoryException } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
 import { ListReposQuery } from "@repo/core/modules/repo/queries/list-repos/list-repos.query";
+import { RepoService } from "@repo/core/modules/repo/repo.service";
 import {
   bootTaskCreation,
   type TaskCreationBed,
@@ -63,6 +65,30 @@ describe("AddRepoCommandHandler", () => {
     ).rejects.toBeInstanceOf(RepoNotARepositoryException);
     await expect(bed.queries.execute(new ListReposQuery())).resolves.toEqual({
       repos: [],
+    });
+  });
+
+  it("brings a disconnected repo back as it was, with its id", async () => {
+    bed.picker.answer(ROOT);
+    bed.picker.answer(ROOT);
+    const first = await bed.commands.execute(new AddRepoCommand());
+    const repoId = first?.id ?? "";
+
+    await bed.commands.execute(new DisconnectRepoCommand({ repoId }));
+
+    await expect(bed.queries.execute(new ListReposQuery())).resolves.toEqual({
+      repos: [],
+    });
+    await expect(bed.module.get(RepoService).get(repoId)).resolves.toEqual({
+      id: repoId,
+      root: ROOT,
+      name: "platform",
+    });
+    await expect(bed.commands.execute(new AddRepoCommand())).resolves.toEqual(
+      first,
+    );
+    await expect(bed.queries.execute(new ListReposQuery())).resolves.toEqual({
+      repos: [first],
     });
   });
 

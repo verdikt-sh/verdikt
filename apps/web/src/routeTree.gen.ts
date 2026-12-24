@@ -27,7 +27,6 @@ import { Route as AppFlowsFlowIdRouteImport } from './routes/_app/flows/$flowId'
 import { Route as AppBoardTasksTaskIdRouteImport } from './routes/_app/board/tasks/$taskId'
 import { Route as AppFlowsFlowIdEditRouteImport } from './routes/_app/flows/$flowId_.edit'
 import { Route as AppFlowsNewIndexRouteImport } from './routes/_app/flows/new/index'
-import { Route as AppFlowsNewFlowIdRouteImport } from './routes/_app/flows/new/$flowId'
 import { Route as AppTasksTaskIdIndexRouteImport } from './routes/_app/tasks/$taskId/index'
 import { Route as AppTasksTaskIdNewSessionRouteImport } from './routes/_app/tasks/$taskId/new-session'
 import { Route as AppTasksTaskIdWorkRouteImport } from './routes/_app/tasks/$taskId/work'
@@ -237,13 +236,6 @@ const AppFlowsNewIndexRoute = AppFlowsNewIndexRouteImport.update({
 } as any).lazy(() =>
   import('./routes/_app/flows/new/index.lazy').then((d) => d.Route),
 )
-const AppFlowsNewFlowIdRoute = AppFlowsNewFlowIdRouteImport.update({
-  id: '/flows/new/$flowId',
-  path: '/flows/new/$flowId',
-  getParentRoute: () => AppRoute,
-} as any).lazy(() =>
-  import('./routes/_app/flows/new/$flowId.lazy').then((d) => d.Route),
-)
 const AppTasksTaskIdIndexRoute = AppTasksTaskIdIndexRouteImport.update({
   id: '/tasks/$taskId/',
   path: '/tasks/$taskId/',
@@ -314,7 +306,6 @@ export interface FileRoutesByFullPath {
   '/flows/': typeof AppFlowsIndexRoute
   '/board/tasks/$taskId': typeof AppBoardTasksTaskIdRoute
   '/flows/$flowId/edit': typeof AppFlowsFlowIdEditRoute
-  '/flows/new/$flowId': typeof AppFlowsNewFlowIdRoute
   '/tasks/$taskId/new-session': typeof AppTasksTaskIdNewSessionRoute
   '/tasks/$taskId/work': typeof AppTasksTaskIdWorkRoute
   '/flows/new/': typeof AppFlowsNewIndexRoute
@@ -348,7 +339,6 @@ export interface FileRoutesByTo {
   '/flows': typeof AppFlowsIndexRoute
   '/board/tasks/$taskId': typeof AppBoardTasksTaskIdRoute
   '/flows/$flowId/edit': typeof AppFlowsFlowIdEditRoute
-  '/flows/new/$flowId': typeof AppFlowsNewFlowIdRoute
   '/tasks/$taskId/new-session': typeof AppTasksTaskIdNewSessionRoute
   '/tasks/$taskId/work': typeof AppTasksTaskIdWorkRoute
   '/flows/new': typeof AppFlowsNewIndexRoute
@@ -385,7 +375,6 @@ export interface FileRoutesById {
   '/_app/flows/': typeof AppFlowsIndexRoute
   '/_app/board/tasks/$taskId': typeof AppBoardTasksTaskIdRoute
   '/_app/flows/$flowId_/edit': typeof AppFlowsFlowIdEditRoute
-  '/_app/flows/new/$flowId': typeof AppFlowsNewFlowIdRoute
   '/_app/tasks/$taskId/new-session': typeof AppTasksTaskIdNewSessionRoute
   '/_app/tasks/$taskId/work': typeof AppTasksTaskIdWorkRoute
   '/_app/flows/new/': typeof AppFlowsNewIndexRoute
@@ -422,7 +411,6 @@ export interface FileRouteTypes {
     | '/flows/'
     | '/board/tasks/$taskId'
     | '/flows/$flowId/edit'
-    | '/flows/new/$flowId'
     | '/tasks/$taskId/new-session'
     | '/tasks/$taskId/work'
     | '/flows/new/'
@@ -456,7 +444,6 @@ export interface FileRouteTypes {
     | '/flows'
     | '/board/tasks/$taskId'
     | '/flows/$flowId/edit'
-    | '/flows/new/$flowId'
     | '/tasks/$taskId/new-session'
     | '/tasks/$taskId/work'
     | '/flows/new'
@@ -492,7 +479,6 @@ export interface FileRouteTypes {
     | '/_app/flows/'
     | '/_app/board/tasks/$taskId'
     | '/_app/flows/$flowId_/edit'
-    | '/_app/flows/new/$flowId'
     | '/_app/tasks/$taskId/new-session'
     | '/_app/tasks/$taskId/work'
     | '/_app/flows/new/'
@@ -706,13 +692,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFlowsNewIndexRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/flows/new/$flowId': {
-      id: '/_app/flows/new/$flowId'
-      path: '/flows/new/$flowId'
-      fullPath: '/flows/new/$flowId'
-      preLoaderRoute: typeof AppFlowsNewFlowIdRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/tasks/$taskId/': {
       id: '/_app/tasks/$taskId/'
       path: '/tasks/$taskId'
@@ -762,7 +741,6 @@ interface AppRouteChildren {
   AppFlowsIndexRoute: typeof AppFlowsIndexRoute
   AppBoardTasksTaskIdRoute: typeof AppBoardTasksTaskIdRoute
   AppFlowsFlowIdEditRoute: typeof AppFlowsFlowIdEditRoute
-  AppFlowsNewFlowIdRoute: typeof AppFlowsNewFlowIdRoute
   AppTasksTaskIdNewSessionRoute: typeof AppTasksTaskIdNewSessionRoute
   AppTasksTaskIdWorkRoute: typeof AppTasksTaskIdWorkRoute
   AppFlowsNewIndexRoute: typeof AppFlowsNewIndexRoute
@@ -782,7 +760,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppFlowsIndexRoute: AppFlowsIndexRoute,
   AppBoardTasksTaskIdRoute: AppBoardTasksTaskIdRoute,
   AppFlowsFlowIdEditRoute: AppFlowsFlowIdEditRoute,
-  AppFlowsNewFlowIdRoute: AppFlowsNewFlowIdRoute,
   AppTasksTaskIdNewSessionRoute: AppTasksTaskIdNewSessionRoute,
   AppTasksTaskIdWorkRoute: AppTasksTaskIdWorkRoute,
   AppFlowsNewIndexRoute: AppFlowsNewIndexRoute,

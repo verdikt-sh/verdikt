@@ -15,11 +15,13 @@ import { useOpenNotificationTarget } from "~/hooks/use-open-notification-target"
 import { useWindowFocused } from "~/hooks/use-window-focused";
 import { onNotification } from "~/lib/host";
 import { taskListQuery } from "~/lib/host-queries";
+import { everyTask } from "~/lib/task-cache";
 
 type ViewedPlace = {
   pathname: string;
   doc: string | null;
   tab: string | null;
+  conversation: string | null;
   orgId: string | null;
 };
 
@@ -47,12 +49,14 @@ function placeOf(location: {
     pathname: location.pathname,
     doc: textIn(location.search, "doc"),
     tab: textIn(location.search, "tab"),
+    conversation: textIn(location.search, "conversation"),
   };
 }
 
 function targetShown(target: NotificationTarget, place: ViewedPlace): boolean {
   if (target.kind === "session") {
     return (
+      place.conversation === target.taskId ||
       place.pathname === `/tasks/${target.taskId}/sessions/${target.sessionId}`
     );
   }
@@ -81,7 +85,7 @@ function targetGone(
 ): boolean {
   if (target.kind === "storage" || list === undefined) return false;
   if (target.kind === "thread" && target.memberTask) return false;
-  const task = list.tasks.find(({ id }) => id === target.taskId);
+  const task = everyTask(list).find(({ id }) => id === target.taskId);
   if (task === undefined) return true;
   return (
     target.kind === "session" &&
@@ -98,6 +102,9 @@ export function NotificationBannersContainer() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const doc = useRouterState({ select: (s) => placeOf(s.location).doc });
   const tab = useRouterState({ select: (s) => placeOf(s.location).tab });
+  const conversation = useRouterState({
+    select: (s) => placeOf(s.location).conversation,
+  });
   const orgId = useShownSpace().current;
   const { data: taskList } = useQuery({ ...taskListQuery(), enabled: false });
 
@@ -124,10 +131,10 @@ export function NotificationBannersContainer() {
   useEffect(() => {
     dismissWhere(
       ({ target }) =>
-        targetShown(target, { pathname, doc, tab, orgId }) ||
+        targetShown(target, { pathname, doc, tab, conversation, orgId }) ||
         targetGone(target, taskList),
     );
-  }, [dismissWhere, pathname, doc, tab, orgId, taskList]);
+  }, [dismissWhere, pathname, doc, tab, conversation, orgId, taskList]);
 
   return (
     <NotificationStack

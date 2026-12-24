@@ -89,6 +89,7 @@ beforeEach(() => {
   });
   queryClient.setQueryData<TaskList>(taskListQuery().queryKey, {
     tasks: [MINE],
+    flowConversations: [],
   });
 });
 

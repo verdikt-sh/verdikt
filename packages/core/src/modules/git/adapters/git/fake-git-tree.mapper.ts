@@ -94,6 +94,7 @@ type FakeBases = ReadonlyMap<
   {
     base: Omit<FakeCommitInput, "root"> | null;
     fork: Omit<FakeCommitInput, "root"> | null;
+    head: FakeTree | null;
   }
 >;
 
@@ -105,7 +106,10 @@ function treeAt(
   if (repository === null) {
     return null;
   }
-  const { base, fork } = repository;
+  const { base, fork, head } = repository;
+  if (commit === "HEAD") {
+    return head ?? fork?.tree ?? base?.tree ?? {};
+  }
   return (
     [base, fork, { commit: FAKE_HEAD, tree: {} }].find(
       (known) => known?.commit === commit,

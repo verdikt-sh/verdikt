@@ -1,8 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { type IQueryHandler, QueryHandler } from "@nestjs/cqrs";
-import { FlowService } from "@repo/core/modules/flow/flow.service";
-import { flowChangeAddition } from "@repo/core/modules/task/domain/task/flow-change.catalog";
-import { flowNewAddition } from "@repo/core/modules/task/domain/task/flow-new.catalog";
+import { FLOW_FORMAT, FlowService } from "@repo/core/modules/flow/flow.service";
+import { flowConversationAddition } from "@repo/core/modules/task/domain/task/flow-conversation.catalog";
 import { GetSessionAdditionsQuery } from "@repo/core/modules/task/queries/get-session-additions/get-session-additions.query";
 import type { GetSessionAdditionsResponseDto } from "@repo/core/modules/task/queries/get-session-additions/get-session-additions.response.dto";
 
@@ -26,11 +25,21 @@ export class GetSessionAdditionsQueryHandler implements IQueryHandler<GetSession
         },
         {
           kind: "flow-change",
-          parts: [{ place: "first-message", text: flowChangeAddition() }],
+          parts: [
+            {
+              place: "first-message",
+              text: flowConversationAddition("change", FLOW_FORMAT),
+            },
+          ],
         },
         {
           kind: "flow-new",
-          parts: [{ place: "first-message", text: flowNewAddition() }],
+          parts: [
+            {
+              place: "first-message",
+              text: flowConversationAddition("new", FLOW_FORMAT),
+            },
+          ],
         },
       ],
     });

@@ -266,7 +266,10 @@ async function mountMenu({
     defaultOptions: { queries: { retry: false } },
   });
   if (tasks !== null) {
-    queryClient.setQueryData(taskListQuery().queryKey, { tasks });
+    queryClient.setQueryData(taskListQuery().queryKey, {
+      tasks,
+      flowConversations: [],
+    });
   }
   queryClient.setQueryData(openInQuery().queryKey, OPEN_IN);
   queryClient.setQueryData(claudeCodeQuery().queryKey, {
@@ -635,7 +638,9 @@ it("records the command run, never what it was run on", async () => {
 });
 
 it("opens the session chosen on Enter", async () => {
-  const { field, pathname } = await renderMenu({ tasks: TASKS });
+  const { field, pathname } = await renderMenu({
+    tasks: TASKS,
+  });
   type(field, "middleware");
 
   fireEvent.keyDown(field, { key: "Enter" });
@@ -700,7 +705,9 @@ it("searches only the tasks of the space shown", async () => {
     ...task(["t9", "Rate card for Northwind"]),
     orgId: "0193f5a0-7c1e-7a00-8000-000000000001",
   };
-  const { field } = await renderMenu({ tasks: [...TASKS, theirs] });
+  const { field } = await renderMenu({
+    tasks: [...TASKS, theirs],
+  });
 
   type(field, "rate");
 
@@ -714,7 +721,7 @@ it("searches only the tasks of the space shown", async () => {
 });
 
 it("reads the task list once when the cache is empty, and searches it", async () => {
-  host.list.mockResolvedValue({ tasks: TASKS });
+  host.list.mockResolvedValue({ tasks: TASKS, flowConversations: [] });
   const { field } = await renderMenu({ tasks: null });
 
   type(field, "middleware");

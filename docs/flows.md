@@ -20,13 +20,17 @@ A flow is one YAML file, ending in `.yaml` or `.yml`; its file name is its name,
 | Personal     | `~/.verdikt/flows/<name>.yaml`         | only you, in every repo                |
 | Organisation | `flows/<name>.yaml` of the plugin repo | every member, as `/<namespace>:<name>` |
 
-Keep one file per name: when both `<name>.yaml` and `<name>.yml` exist, the flow cannot start until you remove one. A personal flow wins over a project flow of the same name. Apart from a new flow, Verdikt only reads flows: change one in its file, through a pull request for a shared one. The organisation's plugin repository is set by `VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY` (see [self-hosting](self-hosting.md)).
+Keep one file per name: when both `<name>.yaml` and `<name>.yml` exist, the flow cannot start until you remove one. A personal flow wins over a project flow of the same name. Verdikt never writes a flow's text itself: change one [with Claude](#write-or-change-a-flow-with-claude) or in its file, and share it through a pull request. An organisation flow is read-only. The organisation's plugin repository is set by `VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY` (see [self-hosting](self-hosting.md)).
 
-### Write a new flow
+### Write or change a flow with Claude
 
-**New flow**, on the Flows page, starts a flow from nothing. Give it a name, choose where it is saved (a repository's `.verdikt/flows/`, or your `~/.verdikt/flows/`, offered in all of them), choose the repository when you have several, start it empty or from a copy of a flow, and say what it should do: **Ask Claude** opens a task in your checkout of the repository, on the branch it is on, where Claude writes the file and its scripts, in the place you chose. Nothing is pushed. The New-flow screen draws the graph as the file fills, then shows Verdikt's check of the file: passed, or failed at its line. **Or write it yourself**: **Open an empty file** creates the empty file and opens it in your editor.
+**New flow**, on the Flows page, starts a flow from nothing. Choose where it is saved: **A repository** (its `.verdikt/flows/`, and which repository when you have several) or **Personal** (your `~/.verdikt/flows/`, offered in all your repositories, with no repository needed). Give it a name, start it empty or from a copy of a flow of that place, and say what it should do. **Ask Claude** opens the flow's **Edit with Claude** page. **Or write it yourself**: **Open an empty file** creates the empty file and opens it in your editor.
 
-**Discard** lists the files it deletes, the flow and the scripts only it runs, and keeps the task. If the flow was edited since the list was shown, it deletes nothing.
+**Edit with Claude**, on the page of a project or a personal flow, asks what should change. The page then keeps the conversation with Claude on the left, its questions and permission requests included, and the graph of the flow on the right, with the steps added, changed and removed since your request. Claude works in your checkout, on the branch it is on, or in `~/.verdikt` for a personal flow, and checks its file with `"$VERDIKT_COMMAND" flow check <name>` until it passes. Nothing is pushed. When Verdikt cannot read a flow, its page shows the line at fault with **Fix with Claude**.
+
+Each request opens a conversation of its own, listed under **Flow conversations** at the bottom of the sidebar, never among your tasks. Archive one when you are done with it, and bring it back from **Archived**. A flow conversation never goes to your organisation's server.
+
+**Delete this flow…**, in the "…" menu of a flow, lists the files it deletes, the flow and the scripts only it runs, and archives the conversation that wrote it: it is offered for a personal flow, and for a project flow until it is committed. If the flow was edited since the list was shown, it deletes nothing. The runs it played stay readable.
 
 ### Your local copy of a flow
 
@@ -351,15 +355,14 @@ A skill step or a `run:` step with `foreach:` plays once for each item of a list
 steps:
   - run: scripts/list-packages.sh # records "$VERDIKT_COMMAND" output packages='["auth","billing"]'
     id: list
-    outputs:
-      - key: packages
+    outputs: { packages: { type: text } }
 
   - skill: upgrade
     foreach: ${{ steps.list.outputs.packages }}
     args: "Upgrade ${{ item }}"
 ```
 
-The list is read when the step starts, from a reference or from text written in the file: a JSON array, or one item per line, blank lines left out. An item may be a JSON object: `${{ item.<field> }}` reads one of its fields, and the task names the item by its `label` field, else by the item itself. In a skill step's `args`, `${{ item }}` is replaced as an output is, by `[item]` with the value in an `<output step="<id>" key="item">` block after the prompt; a script reads it on stdin, in `item`. `${{ item }}` outside a `foreach:` step, or a `foreach:` that reads `${{ item }}` or a later step, keeps the flow listed with its problem. `max_parallel:` may only say `1`: items run side by side only in their own worktrees, with `workspace: own` (see below).
+The list is read when the step starts, from a reference, from a YAML list written in the file, or from text: a JSON array, or one item per line, blank lines left out. An item may be a JSON object: `${{ item.<field> }}` reads one of its fields, and the task names the item by its `label` field, else by the item itself. In a skill step's `args`, `${{ item }}` is replaced as an output is, by `[item]` with the value in an `<output step="<id>" key="item">` block after the prompt; a script reads it on stdin, in `item`. `${{ item }}` outside a `foreach:` step, or a `foreach:` that reads `${{ item }}` or a later step, keeps the flow listed with its problem. `max_parallel:` may only say `1`: items run side by side only in their own worktrees, with `workspace: own` (see below).
 
 Each item is an item run of its own, under the step in the task's sidebar, labelled with its item, with its own session for a skill step and its own log for a script. Every item of a skill step starts from the session of the step before the `foreach:` step, as its `session:` says. Once the last item ends, the step's outputs are, for each key, a JSON list of what each item recorded, in their order (`null` for an item that recorded nothing), so the steps after it read `${{ steps.upgrade.outputs.<key> }}` as one list; an empty list plays no item and gives `[]`. An item that fails fails the step, and its `next:` answers `failed`, with the outputs of the items before it.
 

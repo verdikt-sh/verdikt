@@ -109,6 +109,21 @@ export class TaskOutboxService implements SyncOutbox<TaskSaveArgs> {
     return rows.map(argsOf);
   }
 
+  public async rowsOfTasks(
+    { orgId, owner }: SyncWriter,
+    taskIds: readonly string[],
+  ): Promise<TaskSaveArgs[]> {
+    const rows = await this.db
+      .selectFrom("task")
+      .select(TASK_FIELDS)
+      .where("task.org_id", "=", orgId)
+      .where("task.owner", "=", owner)
+      .where("task.id", "in", taskIds)
+      .orderBy("task.id")
+      .execute();
+    return rows.map(argsOf);
+  }
+
   public async uploadCount(scope: TaskUploadScope): Promise<number> {
     const row = await this.inScope(scope)
       .select((eb) => eb.fn.countAll<number | string>().as("count"))

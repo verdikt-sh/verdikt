@@ -3,9 +3,9 @@ import { Sparkles } from "lucide-react";
 
 import { Badge } from "~/components/ui/badge";
 import { Card } from "~/components/ui/card";
+import { LongText } from "~/features/flows/components/long-text";
 import { StepTestButton } from "~/features/flows/components/step-test";
-import { cn } from "~/lib/cn";
-import { STEP_KINDS, stepTitleOf } from "~/lib/flow-step";
+import { STEP_KINDS, stepNameOf } from "~/lib/flow-step";
 import { stepSettingsOf } from "~/lib/step-settings";
 
 type StepCardProps = {
@@ -16,6 +16,11 @@ type StepCardProps = {
   models: readonly ClaudeModel[] | undefined;
 };
 
+function noteOf({ description, kind, skill }: FlowStep): string {
+  const named = kind === "script" || kind === "workflow";
+  return description ?? (named ? skill : "");
+}
+
 export function StepCard({
   test,
   index,
@@ -25,26 +30,11 @@ export function StepCard({
 }: StepCardProps) {
   return (
     <Card size="snippet">
-      <div
-        className={cn(
-          "grid grid-cols-[1.25rem_minmax(0,12rem)_minmax(0,1fr)_auto] items-center gap-2 pr-1 pl-3 text-item",
-          step.args === null ? "h-10" : "min-h-10 py-1.5",
-        )}
-      >
+      <div className="grid h-10 grid-cols-[1.25rem_minmax(0,12rem)_minmax(0,1fr)_auto] items-center gap-2 pr-1 pl-3 text-item">
         <span className="text-note-muted tabular-nums">{index + 1}</span>
-        <span className="flex min-w-0 flex-col font-mono">
-          <span className="truncate">{stepTitleOf(step)}</span>
-          {step.args === null ? null : (
-            <span className="text-note-muted wrap-break-word">{step.args}</span>
-          )}
-        </span>
-        <span
-          className={cn(
-            "truncate text-note-muted",
-            step.problem !== null && "text-destructive",
-          )}
-        >
-          {step.problem ?? step.description}
+        <span className="truncate font-mono">{stepNameOf(step)}</span>
+        <span title={noteOf(step)} className="truncate text-note-muted">
+          {noteOf(step)}
         </span>
         <span className="flex items-center gap-1.5 px-2 text-note-muted">
           {step.kind === "skill" && (
@@ -63,6 +53,18 @@ export function StepCard({
           )}
         </span>
       </div>
+      {step.problem !== null && (
+        <div className="pr-3 pb-2.5 pl-10">
+          <LongText className="text-note-muted text-destructive">
+            {step.problem}
+          </LongText>
+        </div>
+      )}
+      {step.args !== null && (
+        <div className="pr-3 pb-2.5 pl-10">
+          <LongText className="font-mono text-note-muted">{step.args}</LongText>
+        </div>
+      )}
     </Card>
   );
 }

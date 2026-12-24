@@ -8,7 +8,7 @@ type FlowTables = ModuleTables<
   | "flow_run_step"
   | "flow_step_attempt"
   | "new_flow"
-  | "flow_change"
+  | "flow_conversation"
 >;
 
 export type FlowDb = Kysely<FlowTables>;

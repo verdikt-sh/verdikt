@@ -25,6 +25,7 @@ vi.mock("~/lib/host", async () => {
             { id: "mine", orgId: null },
             { id: "shared", orgId: NORTHWIND },
           ],
+          flowConversations: [],
         }),
     },
   };

@@ -26,10 +26,12 @@ import {
 import { optimisticMutation } from "~/lib/optimistic-mutation";
 import {
   creatingSession,
+  everyTask,
   relightingTask,
   relit,
   unrelit,
   withoutArchivedSession,
+  withEveryTask,
   withoutSession,
   withSessionBack,
   withSessionUnder,
@@ -52,28 +54,26 @@ function withSessionState(
     to: SessionState;
   },
 ): TaskList {
-  return {
-    tasks: list.tasks.map((task) =>
-      task.id === change.taskId
-        ? {
-            ...task,
-            sessions: task.sessions.map((session) =>
-              session.id === change.sessionId &&
-              (change.from === null || session.state === change.from)
-                ? { ...session, state: change.to }
-                : session,
-            ),
-          }
-        : task,
-    ),
-  };
+  return withEveryTask(list, (task) =>
+    task.id === change.taskId
+      ? {
+          ...task,
+          sessions: task.sessions.map((session) =>
+            session.id === change.sessionId &&
+            (change.from === null || session.state === change.from)
+              ? { ...session, state: change.to }
+              : session,
+          ),
+        }
+      : task,
+  );
 }
 
 function sessionOf(
   list: TaskList,
   { taskId, sessionId }: SessionTurn,
 ): Session | undefined {
-  return list.tasks
+  return everyTask(list)
     .find((one) => one.id === taskId)
     ?.sessions.find((one) => one.id === sessionId);
 }
@@ -152,13 +152,11 @@ export function useTurnSession() {
 }
 
 function created(list: TaskList, input: CreateSessionInput): TaskList {
-  const withSession = {
-    tasks: list.tasks.map((task) =>
-      task.id === input.taskId
-        ? { ...task, sessions: [creatingSession(input), ...task.sessions] }
-        : task,
-    ),
-  };
+  const withSession = withEveryTask(list, (task) =>
+    task.id === input.taskId
+      ? { ...task, sessions: [creatingSession(input), ...task.sessions] }
+      : task,
+  );
   return relit(withSession, input.taskId);
 }
 

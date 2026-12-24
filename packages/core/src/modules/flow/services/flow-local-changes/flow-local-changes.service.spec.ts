@@ -15,15 +15,19 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { CreateFlowFileCommand } from "@repo/core/modules/flow/commands/create-flow-file/create-flow-file.command";
+import { DeleteFlowCommand } from "@repo/core/modules/flow/commands/delete-flow/delete-flow.command";
 import {
   DiscardLocalCommand,
   type DiscardLocalProps,
 } from "@repo/core/modules/flow/commands/discard-local/discard-local.command";
-import { DiscardNewFlowCommand } from "@repo/core/modules/flow/commands/discard-new-flow/discard-new-flow.command";
-import { FlowLocalNotDiscardedException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
+import {
+  FlowFileNotDeletedException,
+  FlowLocalNotDiscardedException,
+  FlowNotDeletedException,
+} from "@repo/core/modules/flow/domain/flow/flow.exceptions";
+import { GetFlowDeletionQuery } from "@repo/core/modules/flow/queries/get-flow-deletion/get-flow-deletion.query";
 import { GetFlowQuery } from "@repo/core/modules/flow/queries/get-flow/get-flow.query";
 import type { LocalFileResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
-import { GetNewFlowQuery } from "@repo/core/modules/flow/queries/get-new-flow/get-new-flow.query";
 import { SkillService } from "@repo/core/modules/skill/skill.service";
 import { realFlowDisks } from "@repo/core/test-utils/flow-testing";
 import {
@@ -109,9 +113,8 @@ describe("the local changes of a flow, in a real repo", () => {
     );
   }
 
-  async function newFiles(of: string) {
-    const flow = await bed.queries.execute(new GetNewFlowQuery({ id: of }));
-    return flow?.files ?? [];
+  function deletion(of: string) {
+    return bed.queries.execute(new GetFlowDeletionQuery({ id: of }));
   }
 
   function discard(files: DiscardLocalProps["files"]) {
@@ -423,38 +426,35 @@ describe("the local changes of a flow, in a real repo", () => {
       "../../kept/release.yaml",
       join(root, ".verdikt/flows/release.yaml"),
     );
-    const files = await newFiles(created.id);
+    const files = (await deletion(created.id)) ?? [];
 
     await expect(
-      bed.commands.execute(
-        new DiscardNewFlowCommand({ id: created.id, files }),
-      ),
-    ).rejects.toThrow(FlowLocalNotDiscardedException);
+      bed.commands.execute(new DeleteFlowCommand({ id: created.id, files })),
+    ).rejects.toThrow(FlowFileNotDeletedException);
 
     await expect(textAt("scripts/new.sh")).resolves.toBe("echo new\n");
   });
 
-  it("puts back the script of a new flow the base ref has got and changed since", async () => {
+  it("never deletes a flow the base ref has got since the list", async () => {
     const release = ".verdikt/flows/release.yaml";
     const created = await bed.commands.execute(
       new CreateFlowFileCommand({ repoId, level: "project", name: "release" }),
     );
     await put(release, "steps:\n  - run: ./scripts/new.sh\n");
     await put("scripts/new.sh", "echo new\n");
+    const files = (await deletion(created.id)) ?? [];
+    expect(files.map(({ path }) => path)).toEqual([release, "scripts/new.sh"]);
     shared();
     await behind({
       [release]: "steps:\n  - run: ./scripts/new.sh\n  - ask: Go?\n",
     });
     await put("scripts/new.sh", "echo mine\n");
 
-    const files = await newFiles(created.id);
-    expect(files.map(({ path }) => path)).toEqual(["scripts/new.sh"]);
+    await expect(deletion(created.id)).resolves.toBeNull();
     await expect(
-      bed.commands.execute(
-        new DiscardNewFlowCommand({ id: created.id, files }),
-      ),
-    ).resolves.toEqual({ restored: 1, deleted: 0, kept: 0 });
-    await expect(textAt("scripts/new.sh")).resolves.toBe("echo new\n");
+      bed.commands.execute(new DeleteFlowCommand({ id: created.id, files })),
+    ).rejects.toThrow(FlowNotDeletedException);
+    await expect(textAt("scripts/new.sh")).resolves.toBe("echo mine\n");
   });
 
   it("never deletes a new flow committed here while git cannot name the base ref", async () => {
@@ -466,13 +466,12 @@ describe("the local changes of a flow, in a real repo", () => {
     shared();
     gitRefuses("symbolic-ref", "for-each-ref");
 
-    const files = await newFiles(created.id);
-    expect(files).toEqual([]);
+    await expect(deletion(created.id)).resolves.toBeNull();
     await expect(
       bed.commands.execute(
-        new DiscardNewFlowCommand({ id: created.id, files }),
+        new DeleteFlowCommand({ id: created.id, files: [] }),
       ),
-    ).rejects.toThrow(FlowLocalNotDiscardedException);
+    ).rejects.toThrow(FlowNotDeletedException);
     await expect(textAt(release)).resolves.toContain("Go?");
   });
 
@@ -482,11 +481,9 @@ describe("the local changes of a flow, in a real repo", () => {
       new CreateFlowFileCommand({ repoId, level: "project", name: "release" }),
     );
 
-    const files = await newFiles(created.id);
+    const files = (await deletion(created.id)) ?? [];
     await expect(
-      bed.commands.execute(
-        new DiscardNewFlowCommand({ id: created.id, files }),
-      ),
+      bed.commands.execute(new DeleteFlowCommand({ id: created.id, files })),
     ).resolves.toEqual({ restored: 0, deleted: 1, kept: 0 });
   });
 

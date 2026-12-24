@@ -103,6 +103,7 @@ describe("the archives over the host router", () => {
 
     await expect(client.task.archived()).resolves.toEqual({
       tasks: [],
+      flowConversations: [],
       sessions: [],
     });
   });
@@ -124,8 +125,10 @@ describe("the archives over the host router", () => {
           documentCount: null,
           onCheckout: false,
           archivedAt: "2026-11-14T10:00:00.000Z",
+          flowName: null,
         },
       ],
+      flowConversations: [],
       sessions: [],
     });
     const { tasks } = await client.task.list();

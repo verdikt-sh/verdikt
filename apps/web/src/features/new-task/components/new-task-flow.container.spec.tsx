@@ -150,6 +150,7 @@ const SHIP_SUMMARY: FlowSummary = {
 };
 const SHIP: FlowDetail = {
   ...SHIP_SUMMARY,
+  deletable: false,
   source: null,
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
@@ -205,6 +206,7 @@ const ORG_SHIP_SUMMARY: FlowSummary = {
 };
 const MY_SHIP: FlowDetail = {
   ...SHIP,
+  deletable: false,
   ...MY_SHIP_SUMMARY,
   source: null,
   label: "Personal",
@@ -322,7 +324,10 @@ function openNewTask({
     queryClient.setQueryData(flowQuery(SHIP_ID, "local").queryKey, localDetail);
   }
   queryClient.setQueryData(flowQuery(MY_SHIP_ID).queryKey, MY_SHIP);
-  queryClient.setQueryData(taskListQuery().queryKey, { tasks: [] });
+  queryClient.setQueryData(taskListQuery().queryKey, {
+    tasks: [],
+    flowConversations: [],
+  });
   const rootRoute = createRootRoute({
     component: () => (
       <TooltipProvider>
@@ -504,6 +509,7 @@ const [PLAN, BUILD] = SHIP.steps;
 if (PLAN === undefined || BUILD === undefined) throw new Error("no steps");
 const TEXT_SHIP: FlowDetail = {
   ...SHIP,
+  deletable: false,
   launchAsk: "text",
   inputs: [],
   steps: [{ ...PLAN, takesLaunchText: true }, BUILD],
@@ -1089,6 +1095,7 @@ it("previews a flow card on a click, and continues to its form only on ↵", asy
 const LOCAL = { files: 2, only: false, outdated: false, branch: "feat/ship" };
 const LOCAL_SHIP: FlowDetail = {
   ...SHIP,
+  deletable: false,
   local: LOCAL,
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5" },
   localChanges: {
@@ -1338,6 +1345,7 @@ it("does not continue on ↵ with a local copy that cannot start", async () => {
     flows: [{ ...SHIP_SUMMARY, local: LOCAL }],
     detail: {
       ...LOCAL_SHIP,
+      deletable: false,
       localChanges: { ...localChanges, problem: "Step 2 is broken." },
     },
     at: `/new-task?pick=${encodeURIComponent(SHIP_ID)}`,

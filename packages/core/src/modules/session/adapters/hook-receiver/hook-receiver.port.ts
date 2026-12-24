@@ -48,6 +48,25 @@ export type OnOutput = (
   arrival: OutputArrival,
 ) => Promise<OutputVerdict | null>;
 
+export interface FlowCheckArrival {
+  token: string;
+  name: string;
+}
+
+export interface FlowCheckVerdict {
+  passed: boolean;
+  text: string;
+}
+
+export type CheckFlow = (
+  sessionId: string,
+  name: string,
+) => Promise<FlowCheckVerdict>;
+
+export type OnFlowCheck = (
+  arrival: FlowCheckArrival,
+) => Promise<FlowCheckVerdict | null>;
+
 export type OnHookReport = (report: HookReport) => void;
 
 export type OnFriction = (arrival: FrictionArrival) => FrictionVerdict;
@@ -59,6 +78,7 @@ export interface HookHandlers {
   onFriction: OnFriction;
   onDiagnostics: OnDiagnostics;
   onOutput: OnOutput;
+  onFlowCheck: OnFlowCheck;
 }
 
 export interface HookReceiverPort {

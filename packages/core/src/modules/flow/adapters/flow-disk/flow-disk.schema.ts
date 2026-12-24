@@ -23,14 +23,18 @@ import type {
   FlowDefinition,
   FlowFile,
   FlowProblem,
-  ProblemPlace,
-  SourceLine,
   Step,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
   FLOW_PERMISSIONS,
   FLOW_VERSIONS,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type {
+  ProblemPlace,
+  SourceLine,
+  WrittenReference,
+} from "@repo/core/modules/flow/domain/flow/problem-place.types";
+import { REFERENCE } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { SESSION_EFFORTS } from "@repo/core/modules/session/session.service";
 import {
   type Document,
@@ -40,6 +44,7 @@ import {
   isSeq,
   LineCounter,
   parseDocument,
+  visit,
   type YAMLError,
 } from "yaml";
 import { z } from "zod";
@@ -65,7 +70,7 @@ const flowSchema = z.strictObject({
   steps: z.array(stepSchema).nullable().default(null),
 });
 
-const FLOW_KEYS: readonly string[] = flowSchema.keyof().options;
+export const FLOW_KEYS: readonly string[] = flowSchema.keyof().options;
 
 type Path = readonly PropertyKey[];
 
@@ -96,7 +101,8 @@ function placedStep(
   { index, document, source }: { index: number } & Placing,
 ): Step {
   if (step.kind === "unknown") {
-    return step;
+    const spot = keySpot(document, { path: ["steps", index], key: step.type });
+    return { ...step, place: spotOrNull(source, spot) };
   }
   const route =
     step.route === null
@@ -113,6 +119,35 @@ function placedStep(
   };
 }
 
+function referencesIn(
+  index: number,
+  { document, source }: Placing,
+): WrittenReference[] {
+  const step: unknown = document.getIn(["steps", index], true);
+  if (!isNode(step)) {
+    return [];
+  }
+  const found: WrittenReference[] = [];
+  visit(step, {
+    Scalar: (_key, { range }) => {
+      if (!range) {
+        return;
+      }
+      const [start, end] = range;
+      for (const match of source.text.slice(start, end).matchAll(REFERENCE)) {
+        const offset = start + match.index;
+        const [written] = match;
+        found.push({
+          step: index,
+          written,
+          place: spotOrNull(source, { offset, end: offset + written.length }),
+        });
+      }
+    },
+  });
+  return found;
+}
+
 interface Placing {
   document: Document;
   source: Source;
@@ -125,7 +160,21 @@ function definitionOf(
   const steps = (parsed.steps ?? []).map((step, index) =>
     placedStep(step, { index, document, source }),
   );
-  return { ...parsed, onCheckout: !task, steps };
+  const references = steps.flatMap((_step, index) =>
+    referencesIn(index, { document, source }),
+  );
+  const placeAt = (path: Path): ProblemPlace | null =>
+    spotOrNull(source, nodeSpot(document, path));
+  return {
+    ...parsed,
+    onCheckout: !task,
+    steps,
+    places: {
+      steps: placeAt(["steps"]),
+      ids: steps.map((_step, index) => placeAt(["steps", index, "id"])),
+      references,
+    },
+  };
 }
 
 function sourceLines(text: string): string[] {
@@ -166,7 +215,23 @@ function placeOf(
   return { line, column: column ? col : null, excerpt };
 }
 
-function yamlProblem(error: YAMLError, source: Source): FlowProblem {
+function openQuoteAt(document: Document, offset: number): number | null {
+  let start: number | null = null;
+  visit(document, {
+    Scalar: (_key, { type, range }) => {
+      const quoted = type === "QUOTE_DOUBLE" || type === "QUOTE_SINGLE";
+      if (quoted && range?.[1] === offset) {
+        [start] = range;
+      }
+    },
+  });
+  return start;
+}
+
+function yamlProblem(
+  error: YAMLError,
+  { document, source }: Placing,
+): FlowProblem {
   const [first = ""] = error.message.split("\n");
   const cause = first
     .replace(/ at line \d+, column \d+:?$/u, "")
@@ -176,7 +241,12 @@ function yamlProblem(error: YAMLError, source: Source): FlowProblem {
     cause:
       cause === "" ? null : `${cause.charAt(0).toLowerCase()}${cause.slice(1)}`,
     place: placeOf(source, {
-      at: { offset: error.pos[0], end: null },
+      at: {
+        offset:
+          openQuoteAt(document, error.pos[0]) ??
+          Math.min(error.pos[0], source.text.trimEnd().length),
+        end: null,
+      },
       column: true,
     }),
     step: null,
@@ -300,7 +370,7 @@ export function flowFileOf(
       name,
       file,
       definition: null,
-      problem: yamlProblem(error, source),
+      problem: yamlProblem(error, { document, source }),
     };
   }
   const parsed = flowSchema.safeParse(document.toJS() ?? {});

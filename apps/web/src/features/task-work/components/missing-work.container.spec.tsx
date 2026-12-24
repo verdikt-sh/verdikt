@@ -216,7 +216,7 @@ function missingScreen() {
 }
 
 it("shows the missing worktree in place of the screen of a task turned off", async () => {
-  openWork({ tasks: [TASK] });
+  openWork({ tasks: [TASK], flowConversations: [] });
 
   const alert = await missingScreen();
   expect(
@@ -228,7 +228,7 @@ it("shows the missing worktree in place of the screen of a task turned off", asy
 it("shows the screen of today while the host has not said whether the worktree is there", async () => {
   host.worktreePresence.mockReturnValue(new Promise(() => undefined));
 
-  openWork({ tasks: [{ ...TASK, state: "on" }] });
+  openWork({ tasks: [{ ...TASK, state: "on" }], flowConversations: [] });
 
   expect(await screen.findByText("The task shell")).toBeInTheDocument();
 });
@@ -236,7 +236,7 @@ it("shows the screen of today while the host has not said whether the worktree i
 it("shows the work of a task whose worktree is there", async () => {
   host.worktreePresence.mockResolvedValue(PRESENT);
 
-  openWork({ tasks: [{ ...TASK, state: "on" }] });
+  openWork({ tasks: [{ ...TASK, state: "on" }], flowConversations: [] });
 
   expect(await screen.findByText("The task shell")).toBeInTheDocument();
   await act(() => Promise.resolve());
@@ -258,6 +258,7 @@ it("says a worktree is being created, or failed, without asking whether it is th
         },
       },
     ],
+    flowConversations: [],
   });
 
   expect(await screen.findByText(/Creating the worktree/u)).toBeInTheDocument();
@@ -270,7 +271,7 @@ it("restores the worktree from its branch at the click, then shows its steps", a
   host.restoreRun
     .mockResolvedValueOnce({ run: null, next: 0 })
     .mockResolvedValue({ run: restoreRun({}), next: 1 });
-  openWork({ tasks: [TASK] });
+  openWork({ tasks: [TASK], flowConversations: [] });
 
   fireEvent.click(
     within(await missingScreen()).getByRole("button", { name: "Restore" }),
@@ -295,7 +296,7 @@ it("brings the missing screen back, with a new worktree on the base, when the br
   });
   host.worktreePresence.mockResolvedValue(GONE);
   host.restoreWorktree.mockReturnValue(new Promise(() => undefined));
-  openWork({ tasks: [TASK] });
+  openWork({ tasks: [TASK], flowConversations: [] });
 
   const alert = await missingScreen();
   fireEvent.click(
@@ -319,7 +320,7 @@ it("brings the missing screen back when git refused the new branch", async () =>
     next: 2,
   });
 
-  openWork({ tasks: [TASK] });
+  openWork({ tasks: [TASK], flowConversations: [] });
 
   expect(await missingScreen()).toBeInTheDocument();
 });
@@ -332,7 +333,7 @@ it("says why a restore of the worktree failed for any other cause", async () => 
     next: 2,
   });
 
-  openWork({ tasks: [TASK] });
+  openWork({ tasks: [TASK], flowConversations: [] });
 
   expect(
     await screen.findByText("Its branch is checked out at ~/elsewhere."),
@@ -352,7 +353,7 @@ it("shows the failure, not the missing screen, once the worktree is back", async
   });
   host.worktreePresence.mockResolvedValue(PRESENT);
 
-  openWork({ tasks: [TASK] });
+  openWork({ tasks: [TASK], flowConversations: [] });
 
   expect(
     await screen.findByText("Its branch no longer exists in the repository."),
@@ -369,7 +370,7 @@ it("starts a new worktree on the base again on Try again", async () => {
     next: 2,
   });
   host.restoreWorktree.mockReturnValue(new Promise(() => undefined));
-  openWork({ tasks: [TASK] });
+  openWork({ tasks: [TASK], flowConversations: [] });
 
   const status = await screen.findByRole("status", { name: "Restoring" });
   expect(within(status).getByText("Starting from main")).toBeVisible();
@@ -392,7 +393,7 @@ it("restores the worktree from its branch again on Try again", async () => {
     next: 2,
   });
   host.restoreWorktree.mockReturnValue(new Promise(() => undefined));
-  openWork({ tasks: [TASK] });
+  openWork({ tasks: [TASK], flowConversations: [] });
 
   fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
 

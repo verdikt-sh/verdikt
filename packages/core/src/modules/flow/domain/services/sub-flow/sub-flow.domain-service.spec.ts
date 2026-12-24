@@ -103,6 +103,7 @@ function flowOf(
     onCheckout: false,
     inputs: [],
     requires: [],
+    places: { steps: null, ids: [], references: [] },
     steps,
   };
   return {

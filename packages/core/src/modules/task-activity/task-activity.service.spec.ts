@@ -222,7 +222,11 @@ describe("TaskActivityService, on SQLite", () => {
       toFake: ["setTimeout", "clearTimeout"],
       shouldAdvanceTime: true,
     });
-    await bed.createTask({ index: 1, title: "Fix the login" });
+    await bed.createTask({
+      index: 1,
+      title: "Fix the login",
+      orgId: null,
+    });
     await vi.waitFor(async () => {
       await expect(
         bed.module
@@ -230,9 +234,6 @@ describe("TaskActivityService, on SQLite", () => {
           .getById(documentTaskId(1)),
       ).resolves.not.toBeNull();
     });
-    await bed.module
-      .get(PreferenceService)
-      .attachOrganisation({ orgId: TEAM_ORG, owner: TEAM_ME });
 
     await bed.module
       .get(TaskService)

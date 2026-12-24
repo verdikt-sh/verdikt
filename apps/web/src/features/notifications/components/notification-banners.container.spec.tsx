@@ -125,6 +125,7 @@ function taskList(sessions: readonly string[]): TaskList {
         state: "open",
       },
     ],
+    flowConversations: [],
   } as unknown as TaskList;
 }
 
@@ -156,6 +157,7 @@ async function renderBanners(at = "/") {
       page("/tasks/$taskId/runs/$runId/steps/$seq"),
       page("/board/tasks/$taskId"),
       page("/insights"),
+      page("/flows/$flowId/edit"),
     ]),
     history: createMemoryHistory({ initialEntries: [at] }),
   });
@@ -530,7 +532,10 @@ it("closes a comment's banner when its task is archived or deleted", async () =>
   );
 
   act(() => {
-    queryClient.setQueryData(taskListQuery().queryKey, { tasks: [] });
+    queryClient.setQueryData(taskListQuery().queryKey, {
+      tasks: [],
+      flowConversations: [],
+    });
   });
 
   await vi.waitFor(() => {
@@ -623,6 +628,7 @@ it("opens a session in the space of its task", async () => {
   const list = taskList([SESSION]);
   queryClient.setQueryData(taskListQuery().queryKey, {
     tasks: list.tasks.map((task) => ({ ...task, orgId: NORTHWIND })),
+    flowConversations: [],
   });
   arrive(notification({ title: "Reply" }));
 
@@ -741,5 +747,56 @@ it("shows nothing and stays silent for the suspended step on screen", async () =
   expect(
     screen.queryByRole("group", { name: "/ship" }),
   ).not.toBeInTheDocument();
+  expect(chime.play).not.toHaveBeenCalled();
+});
+
+const SHIP = "project:/code/platform:ship";
+
+function listWithConversation(): TaskList {
+  const list = taskList([SESSION]);
+  return {
+    tasks: [],
+    flowConversations: list.tasks.map((task) => ({
+      task,
+      sessionId: SESSION,
+      flowId: SHIP,
+      flowName: "ship",
+      level: "project",
+      path: ".verdikt/flows/ship.yaml",
+      request: "add a judge step",
+      purpose: "change",
+      written: true,
+      startedAt: "2026-12-01T10:00:00.000Z",
+    })),
+  };
+}
+
+it("opens the page of a flow conversation from its banner", async () => {
+  const { router, queryClient } = await renderBanners();
+  act(() => {
+    queryClient.setQueryData(taskListQuery().queryKey, listWithConversation());
+  });
+  arrive(notification({ title: "Done" }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Open session" }));
+
+  await vi.waitFor(() => {
+    expect(router.state.location.href).toBe(
+      `/flows/${encodeURIComponent(SHIP)}/edit?conversation=${TASK}`,
+    );
+  });
+});
+
+it("shows nothing and stays silent for the flow conversation on screen", async () => {
+  const { queryClient } = await renderBanners(
+    `/flows/${encodeURIComponent(SHIP)}/edit?conversation=${TASK}`,
+  );
+  act(() => {
+    queryClient.setQueryData(taskListQuery().queryKey, listWithConversation());
+  });
+
+  arrive(notification({ title: "Done" }));
+
+  expect(screen.queryByRole("group", { name: "Done" })).not.toBeInTheDocument();
   expect(chime.play).not.toHaveBeenCalled();
 });

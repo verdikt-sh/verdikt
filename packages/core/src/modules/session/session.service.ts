@@ -57,8 +57,8 @@ import {
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
 import {
   type HookAnswersInput,
-  SessionHooksService,
-} from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
+  SessionHookAnswersService,
+} from "@repo/core/modules/session/services/session-hook-answers/session-hook-answers.service";
 import { SessionProgramService } from "@repo/core/modules/session/services/session-program/session-program.service";
 import { SessionPromptService } from "@repo/core/modules/session/services/session-prompt/session-prompt.service";
 import { SessionScreenService } from "@repo/core/modules/session/services/session-screen/session-screen.service";
@@ -111,6 +111,7 @@ export type {
   NewSessionInput,
   SessionStart,
 } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
+export type { FlowCheckVerdict } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 export type { SessionToolGrant } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 export {
   AGENT_DEFAULT_MODEL,
@@ -132,7 +133,7 @@ export class SessionService implements OnApplicationBootstrap {
     private readonly clock: ClockService,
     private readonly writer: SessionWriteService,
     private readonly status: SessionStatusService,
-    private readonly hooks: SessionHooksService,
+    private readonly hookAnswers: SessionHookAnswersService,
     private readonly log: SessionEventLogService,
     private readonly conversations: SessionConversationService,
     private readonly programs: SessionProgramService,
@@ -162,14 +163,14 @@ export class SessionService implements OnApplicationBootstrap {
   }
 
   public answerHooksWith(answers: HookAnswersInput): void {
-    this.hooks.answerHooksWith(answers);
+    this.hookAnswers.answerHooksWith(answers);
     if (answers.outputs !== undefined) {
       this.agents.outputsWith(answers.outputs);
     }
   }
 
   public outputRefusal(output: { key: string; value: string }): string | null {
-    return this.hooks.stepOutputRefusal(output);
+    return this.hookAnswers.stepOutputRefusal(output);
   }
 
   public commandChannel(input: CommandChannelInput): Promise<CommandChannel> {

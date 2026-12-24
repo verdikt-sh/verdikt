@@ -5,7 +5,6 @@ import type {
   TerminalSize,
 } from "@repo/sdk";
 import type { TerminalHandle } from "@repo/sdk/terminal-channel";
-import { useParams } from "@tanstack/react-router";
 import { CircleCheck } from "lucide-react";
 import { useEffect, useRef } from "react";
 
@@ -39,6 +38,7 @@ import {
   useSessionWaking,
 } from "~/hooks/use-session-waking";
 import { openHostTerminal } from "~/lib/host";
+import { everyTask } from "~/lib/task-cache";
 
 const LABEL = "Session";
 
@@ -114,14 +114,26 @@ function useWakingUntilDrawn(
   return waking;
 }
 
-export function SessionTerminalContainer() {
-  const { taskId, sessionId } = useParams({
-    from: "/_app/tasks/$taskId/sessions/$sessionId",
-  });
-  const taskList = useTaskList();
-  const session = taskList.data?.tasks
+function useSessionShown(
+  taskId: string,
+  sessionId: string,
+): { session: Session | undefined; reportedTaskId: string | null } {
+  const { data: list } = useTaskList();
+  const session = (list === undefined ? [] : everyTask(list))
     .find((task) => task.id === taskId)
     ?.sessions.find((one) => one.id === sessionId);
+  const listed = list?.tasks.some(({ id }) => id === taskId) ?? false;
+  return { session, reportedTaskId: listed ? taskId : null };
+}
+
+export function SessionTerminalContainer({
+  taskId,
+  sessionId,
+}: {
+  taskId: string;
+  sessionId: string;
+}) {
+  const { session, reportedTaskId } = useSessionShown(taskId, sessionId);
   const state: SessionState | undefined = session?.state;
   const paths = useOpenPath(taskId);
   const shownId = useShownTerminalId(sessionId);
@@ -195,7 +207,7 @@ export function SessionTerminalContainer() {
       <NotOpened
         ending={ending}
         sessionId={sessionId}
-        taskId={taskId}
+        taskId={reportedTaskId}
         disabledReason={agentLaunchBlock}
         onRetry={() => {
           void actions.open(sessionId, claudeOf(sessionId));
@@ -244,7 +256,7 @@ function NotOpened({
 }: {
   ending: TerminalEnding;
   sessionId: string;
-  taskId: string;
+  taskId: string | null;
   disabledReason: string | null;
   onRetry: () => void;
 }) {
@@ -286,7 +298,7 @@ function NotTrusted({
 }: {
   cause: string;
   sessionId: string;
-  taskId: string;
+  taskId: string | null;
   disabledReason: string | null;
   onTrusted: () => void;
 }) {

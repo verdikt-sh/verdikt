@@ -9,14 +9,18 @@ import { HeaderTitle } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { ArchivedEmpty } from "~/features/archived/components/archived-empty";
+import { ArchivedFilter } from "~/features/archived/components/archived-filter";
 import { ArchivedList } from "~/features/archived/components/archived-list";
 import type { RowRestore } from "~/features/archived/components/archived-row";
 import { ArchivedSearch } from "~/features/archived/components/archived-search";
 import {
+  archivedCount,
   archivedRows,
   prepareWhenIdle,
 } from "~/features/archived/lib/archived-rows";
 import { sessionRestoreTarget, useRestore } from "~/hooks/use-restore";
+import { useRestoreFlowConversation } from "~/hooks/use-restore-flow-conversation";
+import type { ArchivedFilter as Filter } from "~/lib/archived-search";
 import { archivedQuery } from "~/lib/host-queries";
 import { MESSAGES } from "~/lib/messages";
 import { formatCount } from "~/lib/number-format";
@@ -24,16 +28,25 @@ import { formatCount } from "~/lib/number-format";
 function ArchivedBody({
   archived,
   query,
+  show,
+  onShow,
 }: {
   archived: Archived;
   query: string;
+  show: Filter;
+  onShow: (show: Filter) => void;
 }) {
   const restore = useRestore();
+  const restoreConversation = useRestoreFlowConversation();
   const rowRestore: RowRestore = {
     blockReason: useAgentLaunchBlock(),
     onRestore: (row) => {
       if (row.kind === "task") {
         restore({ kind: "task", taskId: row.task.id, title: row.task.title });
+        return;
+      }
+      if (row.kind === "conversation") {
+        restoreConversation(row.conversation);
         return;
       }
       const { session } = row;
@@ -45,19 +58,23 @@ function ArchivedBody({
       );
     },
   };
-  const rows = archivedRows(archived, query);
-  return rows.length === 0 ? (
-    <ArchivedEmpty query={query} />
-  ) : (
-    <ArchivedList rows={rows} restore={rowRestore} />
+  const rows = archivedRows(archived, { query, show });
+  return (
+    <>
+      {archivedCount(archived) > 0 && (
+        <ArchivedFilter show={show} onShow={onShow} />
+      )}
+      {rows.length === 0 ? (
+        <ArchivedEmpty query={query} filtered={show !== "all"} />
+      ) : (
+        <ArchivedList rows={rows} restore={rowRestore} />
+      )}
+    </>
   );
 }
 
 export function ArchivedContainer() {
-  const query = useSearch({
-    from: "/_app/archived",
-    select: (search) => search.aq,
-  });
+  const { aq: query, show } = useSearch({ from: "/_app/archived" });
   const deferredQuery = useDeferredValue(query);
   const navigate = useNavigate();
   const archived = useQuery(archivedQuery());
@@ -74,7 +91,7 @@ export function ArchivedContainer() {
         <HeaderTitle tone="current">Archived</HeaderTitle>
         {data !== null && (
           <span className="text-count-muted tabular-nums">
-            {formatCount(data.tasks.length + data.sessions.length)}
+            {formatCount(archivedCount(data))}
           </span>
         )}
       </HeaderPortal>
@@ -91,7 +108,18 @@ export function ArchivedContainer() {
         />
       </HeaderPortal>
       {data !== null ? (
-        <ArchivedBody archived={data} query={deferredQuery} />
+        <ArchivedBody
+          archived={data}
+          query={deferredQuery}
+          show={show}
+          onShow={(next) => {
+            void navigate({
+              to: "/archived",
+              search: (search) => ({ ...search, show: next }),
+              replace: true,
+            });
+          }}
+        />
       ) : archived.isError ? (
         <div className="px-4 py-3">
           <ErrorLine

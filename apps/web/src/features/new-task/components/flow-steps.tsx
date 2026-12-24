@@ -217,7 +217,7 @@ function StepsGraph({
       <FlowGraphFrame
         graph={graph}
         focusOnShow={false}
-        look="bare"
+        layout="filled"
         besideList={besideList}
       >
         {graph.nodes.map((box, index) => {

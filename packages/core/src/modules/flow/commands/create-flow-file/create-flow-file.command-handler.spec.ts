@@ -3,7 +3,6 @@ import {
   FlowNameRefusedException,
   FlowNameTakenException,
 } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
-import { GetNewFlowQuery } from "@repo/core/modules/flow/queries/get-new-flow/get-new-flow.query";
 import {
   bootFlows,
   FAKE_HOME,
@@ -36,7 +35,7 @@ describe("CreateFlowFileCommand", () => {
     );
   }
 
-  it("writes an empty personal flow file, opens it in the editor and keeps it as a new flow", async () => {
+  it("writes an empty personal flow file and opens it in the editor", async () => {
     await expect(create("personal", "triage")).resolves.toEqual({
       id: "personal::triage",
       opened: expect.objectContaining({ name: "Finder" }),
@@ -51,23 +50,18 @@ describe("CreateFlowFileCommand", () => {
     expect(fakeOpenInOf(bed.module).launcher.plans[0]?.args).toEqual([
       `${PERSONAL_FLOWS}/triage.yaml`,
     ]);
+  });
+
+  it("writes an empty personal flow file with no repository", async () => {
     await expect(
-      bed.queries.execute(new GetNewFlowQuery({ id: "personal::triage" })),
-    ).resolves.toEqual({
-      files: [
-        {
-          path: "flows/triage.yaml",
-          change: "new",
-          digest: expect.any(String),
-        },
-      ],
-      id: "personal::triage",
-      name: "triage",
-      path: "~/.verdikt/flows/triage.yaml",
-      request: null,
-      taskId: null,
-      sessionId: null,
-    });
+      bed.commands.execute(
+        new CreateFlowFileCommand({
+          repoId: null,
+          level: "personal",
+          name: "triage",
+        }),
+      ),
+    ).resolves.toMatchObject({ id: "personal::triage" });
   });
 
   it("writes an empty project flow file in the repo's flows folder", async () => {
@@ -91,17 +85,14 @@ describe("CreateFlowFileCommand", () => {
     expect(fakeOpenInOf(bed.module).launcher.plans).toEqual([]);
   });
 
-  it("refuses the name of a flow already in that folder, and keeps its file", async () => {
-    await expect(create("project", "ship")).rejects.toThrow(
-      FlowNameTakenException,
-    );
+  it("refuses the name of a flow already in that folder, whatever its case, and keeps its file", async () => {
+    for (const name of ["ship", "Ship"]) {
+      await expect(create("project", name)).rejects.toThrow(
+        FlowNameTakenException,
+      );
+    }
     await expect(bed.flowDisk.files(PROJECT_FLOWS)).resolves.toEqual([
       expect.objectContaining({ name: "ship", problem: null }),
     ]);
-    await expect(
-      bed.queries.execute(
-        new GetNewFlowQuery({ id: `project:${FLOW_BED_ROOT}:ship` }),
-      ),
-    ).resolves.toBeNull();
   });
 });

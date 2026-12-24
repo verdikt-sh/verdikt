@@ -1,6 +1,7 @@
 import {
   FAKE_HEAD,
   type FakeCommitInput,
+  type FakeTree,
 } from "@repo/core/modules/git/adapters/git/fake-git-tree.mapper";
 import { baseBranchOf } from "@repo/core/modules/git/adapters/git/git-tree.mapper";
 import type {
@@ -56,6 +57,7 @@ export interface FakeRepository {
   base: FakeCommit | null;
   fork: FakeCommit | null;
   fetched: FakeCommit | null;
+  head: FakeTree | null;
 }
 
 export type FakeCommit = Omit<FakeCommitInput, "root">;
@@ -77,6 +79,7 @@ export function fakeRepositoryOf(
     base: null,
     fork: null,
     fetched: null,
+    head: null,
   };
 }
 
@@ -206,6 +209,14 @@ export function removalIn(
     (worktree) => worktree !== found,
   );
   return "removed";
+}
+
+export function linkedIn(
+  repositories: ReadonlyMap<string, FakeRepository>,
+  { root, path }: { root: string; path: string },
+): RegisteredWorktree | null {
+  const worktrees = repositories.get(root)?.worktrees ?? [];
+  return worktrees.find((worktree) => worktree.path === path) ?? null;
 }
 
 export function registeredIn(

@@ -48,9 +48,6 @@ export class NewFlowRepository implements NewFlowRepositoryPort {
         .onConflict((conflict) =>
           conflict.column("flow_id").doUpdateSet((excluded) => ({
             path: excluded.ref("excluded.path"),
-            request: excluded.ref("excluded.request"),
-            task_id: excluded.ref("excluded.task_id"),
-            session_id: excluded.ref("excluded.session_id"),
             created_at: excluded.ref("excluded.created_at"),
           })),
         )

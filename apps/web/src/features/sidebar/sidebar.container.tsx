@@ -18,6 +18,7 @@ import { useTaskList } from "~/api/task.queries";
 import { useMissingWorktrees } from "~/api/worktree-presence.queries";
 import { useMoveTask } from "~/features/sidebar/api/task.mutations";
 import { ClaudeCodeMissingNotice } from "~/features/sidebar/components/claude-code-missing-notice";
+import { FlowConversations } from "~/features/sidebar/components/flow-conversations";
 import { NewerReleaseNotice } from "~/features/sidebar/components/newer-release-notice";
 import { SidebarMenus } from "~/features/sidebar/components/sidebar-menus";
 import { SidebarNav } from "~/features/sidebar/components/sidebar-nav";
@@ -38,6 +39,7 @@ import {
   taskIsOpen,
   toTreeRows,
   type TreeMove,
+  type TreeRow,
 } from "~/features/sidebar/lib/tree-rows";
 import {
   expandedRowsNow,
@@ -52,6 +54,7 @@ import {
 import { useShownSpace } from "~/hooks/use-current-organisation";
 import { useRunRowAction } from "~/hooks/use-row-actions";
 import { openSessionAgain } from "~/hooks/use-session-statuses";
+import { useShownFlowConversation } from "~/hooks/use-shown-flow-conversation";
 import { useOwnTaskId } from "~/hooks/use-task-on-screen";
 import { inSpace } from "~/lib/in-space";
 import { MESSAGES } from "~/lib/messages";
@@ -122,6 +125,17 @@ function reselectionOf(
             ? holder
             : openRow;
   return { selected, expand: null, collapse: null };
+}
+
+function useSelectedSessionKeptAwake(selected: TreeRow | undefined): void {
+  const conversation = useShownFlowConversation();
+  const sessionId =
+    selected?.kind === "session"
+      ? selected.session.id
+      : (conversation?.sessionId ?? null);
+  useEffect(() => {
+    keepWakeOf(sessionId);
+  }, [sessionId]);
 }
 
 export function SidebarContainer({ footer }: SidebarContainerProps) {
@@ -267,13 +281,7 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
     if (target !== null) runRowAction(target, "mark-unread");
   };
 
-  const selectedRow = rows.find((row) => row.key === selected);
-  const selectedSessionId =
-    selectedRow?.kind === "session" ? selectedRow.session.id : null;
-
-  useEffect(() => {
-    keepWakeOf(selectedSessionId);
-  }, [selectedSessionId]);
+  useSelectedSessionKeptAwake(rows.find((row) => row.key === selected));
 
   return (
     <>
@@ -372,6 +380,7 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
       <div className="mt-auto flex shrink-0 flex-col">
         {newerRelease !== null && <NewerReleaseNotice release={newerRelease} />}
         {agentLaunchBlock !== null && <ClaudeCodeMissingNotice />}
+        <FlowConversations />
         {footer}
       </div>
     </>

@@ -240,7 +240,10 @@ async function openNewTask({
   if (flows !== null) {
     queryClient.setQueryData(flowListQuery(PLATFORM.id).queryKey, flows);
   }
-  queryClient.setQueryData<TaskList>(taskListQuery().queryKey, { tasks: [] });
+  queryClient.setQueryData<TaskList>(taskListQuery().queryKey, {
+    tasks: [],
+    flowConversations: [],
+  });
   const rootRoute = createRootRoute({
     component: () => (
       <TooltipProvider>
@@ -409,6 +412,7 @@ const CHECKED: FlowSummary = {
 
 const CHECKED_DETAIL: FlowDetail = {
   ...CHECKED,
+  deletable: false,
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5" },
   label: "platform",
   path: ".verdikt/flows/checked.yaml",
@@ -1102,17 +1106,29 @@ it("proposes the last repo the host kept, marked Last used", async () => {
   ).not.toBeChecked();
 });
 
-it("falls back on the first repository when the last one is gone", async () => {
-  await openNewTask({
+it("chooses no other repository in place of one that was disconnected, and launches in the one the user picks", async () => {
+  host.create.mockReturnValue(new Promise(() => undefined));
+  const { prompt } = await openNewTask({
     preferences: {
       ...PREFERENCES,
       lastRepo: "0190a4c0-0000-7000-8000-0000000000ff",
     },
   });
+  fireEvent.change(prompt, { target: { value: "Dark mode" } });
 
-  expect(
-    screen.getByRole("button", { name: "Repository: platform" }),
-  ).toBeInTheDocument();
+  fireEvent.click(launchButton());
+  expect(host.create).not.toHaveBeenCalled();
+
+  openMenu("Repository: No repository");
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: "widget" }));
+  await screen.findByRole("button", { name: "Repository: widget" });
+  fireEvent.click(launchButton());
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledWith(
+      expect.objectContaining({ repoId: WIDGET.id }),
+    );
+  });
 });
 
 it("shows the model, the effort and the permission mode the host kept", async () => {

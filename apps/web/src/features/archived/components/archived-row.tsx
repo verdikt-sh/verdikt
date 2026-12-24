@@ -6,7 +6,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
-import type { ArchivedRow as ListRow } from "~/features/archived/lib/archived-rows";
+import {
+  type ArchivedRow as ListRow,
+  flowToName,
+} from "~/features/archived/lib/archived-rows";
 import { useNow } from "~/hooks/use-now";
 import { formatAge } from "~/lib/age";
 import { cn } from "~/lib/cn";
@@ -23,13 +26,14 @@ export type RowRestore = {
 const RESTORE_HINTS = {
   task: "Recreate the worktree, run launch and resume",
   checkout: "Go back to your checkout and resume",
+  conversation: "Put it back in the menu and open it",
   session: "Put it back under its task and open it",
 } as const;
 
 const PLURAL = new Intl.PluralRules("en");
 
 const GRID =
-  "grid h-full grid-cols-[minmax(0,1fr)_96px_168px_84px_84px] items-center gap-3 border-b px-4 hover:bg-accent/50";
+  "grid h-full grid-cols-[minmax(0,1fr)_auto_84px] items-center gap-3 border-b px-4 hover:bg-accent/50 @sm:grid-cols-[minmax(0,1fr)_80px_auto_84px] @2xl:grid-cols-[minmax(0,1fr)_96px_168px_84px_84px]";
 
 const MARKS =
   "[&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-foreground";
@@ -40,13 +44,21 @@ function counted(count: number, noun: string): string {
 }
 
 function contentsOf(row: ItemRow): string {
-  if (row.kind === "session") {
+  if (row.kind !== "task") {
     return "Conversation kept";
   }
   const sessions = counted(row.task.sessionCount, "session");
   return row.task.documentCount === null
     ? sessions
     : `${sessions} · ${counted(row.task.documentCount, "document")}`;
+}
+
+function whereOf(row: ItemRow): { place: string; archivedAt: string } {
+  if (row.kind === "conversation") {
+    return row.conversation;
+  }
+  const { repoName, archivedAt } = row.kind === "task" ? row.task : row.session;
+  return { place: repoName, archivedAt };
 }
 
 function Marked({ text, marks }: { text: string; marks: readonly Span[] }) {
@@ -65,9 +77,30 @@ function Marked({ text, marks }: { text: string; marks: readonly Span[] }) {
 
 function NameCell({ row }: { row: ItemRow }) {
   if (row.kind === "task") {
+    const flow = flowToName(row.task);
     return (
-      <span className="min-w-0 truncate">
-        <Marked text={row.task.title} marks={row.nameMarks} />
+      <span className="flex min-w-0 items-baseline gap-2">
+        <span className="truncate">
+          <Marked text={row.task.title} marks={row.nameMarks} />
+        </span>
+        {flow !== null && (
+          <span className="max-w-1/2 shrink-0 truncate font-mono text-note-muted">
+            <Marked text={flow} marks={row.contextMarks} />
+          </span>
+        )}
+      </span>
+    );
+  }
+  if (row.kind === "conversation") {
+    const { flowName, request } = row.conversation;
+    return (
+      <span className="flex min-w-0 items-baseline gap-2">
+        <span className="max-w-1/2 shrink-0 truncate font-mono">
+          <Marked text={`/${flowName}`} marks={row.contextMarks} />
+        </span>
+        <span className="min-w-0 truncate text-note-muted">
+          <Marked text={request} marks={row.nameMarks} />
+        </span>
       </span>
     );
   }
@@ -127,25 +160,29 @@ export function ArchivedRow({
   restore: RowRestore;
 }) {
   const now = useNow();
-  const item = row.kind === "task" ? row.task : row.session;
+  const { place, archivedAt } = whereOf(row);
 
   return (
-    <div role="listitem" className={cn(GRID, MARKS, "text-item")}>
-      <NameCell row={row} />
-      <span className="flex min-w-0 items-center gap-1.5 text-note-muted">
-        <FolderGit2 aria-hidden="true" className="size-3.5 shrink-0" />
-        <span className="truncate">{item.repoName}</span>
-      </span>
-      <span className="truncate text-note-muted">{contentsOf(row)}</span>
-      <span
-        title="Archived"
-        className="text-right text-note-muted tabular-nums"
-      >
-        {formatAge(new Date(item.archivedAt), now)}
-      </span>
-      <span className="flex justify-end">
-        <RestoreButton row={row} restore={restore} />
-      </span>
+    <div role="listitem" className="@container h-full">
+      <div className={cn(GRID, MARKS, "text-item")}>
+        <NameCell row={row} />
+        <span className="hidden min-w-0 items-center gap-1.5 text-note-muted @sm:flex">
+          <FolderGit2 aria-hidden="true" className="size-3.5 shrink-0" />
+          <span className="truncate">{place}</span>
+        </span>
+        <span className="hidden truncate text-note-muted @2xl:block">
+          {contentsOf(row)}
+        </span>
+        <span
+          title="Archived"
+          className="text-right text-note-muted tabular-nums"
+        >
+          {formatAge(new Date(archivedAt), now)}
+        </span>
+        <span className="flex justify-end">
+          <RestoreButton row={row} restore={restore} />
+        </span>
+      </div>
     </div>
   );
 }

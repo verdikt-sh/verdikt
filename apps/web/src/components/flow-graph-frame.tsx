@@ -12,10 +12,12 @@ import type { FlowGraph, GraphFrame } from "~/lib/flow-graph";
 import { hostPlatform } from "~/lib/host";
 import { commandKeyOn } from "~/lib/shortcut-keys";
 
+export type FlowGraphLayout = "framed" | "filled";
+
 type FlowGraphFrameProps = {
   graph: FlowGraph;
   focusOnShow: boolean;
-  look?: "framed" | "bare";
+  layout?: FlowGraphLayout;
   besideList?: boolean;
   children: ReactNode;
 };
@@ -63,11 +65,11 @@ export function GraphFrameBox({
 export function FlowGraphFrame({
   graph,
   focusOnShow,
-  look = "framed",
+  layout = "framed",
   besideList = false,
   children,
 }: FlowGraphFrameProps) {
-  const bare = look === "bare";
+  const filled = layout === "filled";
   const canvas = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const level = useRef<HTMLSpanElement>(null);
@@ -76,9 +78,10 @@ export function FlowGraphFrame({
     {
       drawing: graph,
       enabled: true,
-      wheel: bare ? "pans" : "zooms-with-a-modifier",
+      wheel: filled ? "pans" : "zooms-with-a-modifier",
       largestFit: LARGEST_FIT,
-      opensAt: bare ? openingOf(graph) : undefined,
+      opensAt: filled ? openingOf(graph) : undefined,
+      fitMargin: filled ? "shrinks" : "fixed",
       besideList,
     },
   );
@@ -89,12 +92,13 @@ export function FlowGraphFrame({
     <div
       role="group"
       aria-label="Flow graph"
+      data-layout={layout}
       className={cn(
         "@container relative flex min-w-0 flex-col",
-        bare ? "h-full flex-1" : "h-105 flex-auto",
+        filled ? "h-full flex-1" : "h-105 flex-auto",
       )}
     >
-      {bare ? (
+      {filled ? (
         <Card size="list" className="absolute right-2 bottom-2 z-10">
           <div className="px-1 py-0.5">
             <ZoomControls zoom={zoom} level={level} />

@@ -20,7 +20,7 @@ export type WorktreeStatus = "creating" | "ready" | "failed";
 export type WorktreeKind = "worktree" | "checkout";
 
 export interface WorktreeProps {
-  repoId: string;
+  repoId: string | null;
   path: string;
   branch: string;
   status: WorktreeStatus;
@@ -34,6 +34,10 @@ export interface StartWorktreeInput {
   path: string;
   branch: string;
   at: Date;
+}
+
+export interface CheckoutInput extends Omit<StartWorktreeInput, "repoId"> {
+  repoId: string | null;
 }
 
 export function isWorktreeFailure(value: string): value is WorktreeFailure {
@@ -57,7 +61,7 @@ export class WorktreeAggregate extends Entity<WorktreeProps> {
     });
   }
 
-  public static onCheckout(input: StartWorktreeInput): WorktreeAggregate {
+  public static onCheckout(input: CheckoutInput): WorktreeAggregate {
     return new WorktreeAggregate({
       id: input.taskId,
       props: {
@@ -77,7 +81,7 @@ export class WorktreeAggregate extends Entity<WorktreeProps> {
     return this.id;
   }
 
-  public get repoId(): string {
+  public get repoId(): string | null {
     return this.props.repoId;
   }
 

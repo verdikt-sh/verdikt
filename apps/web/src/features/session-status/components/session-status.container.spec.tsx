@@ -32,7 +32,7 @@ const host = vi.hoisted(() => ({
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
-    task: { list: () => Promise.resolve({ tasks: [] }) },
+    task: { list: () => Promise.resolve({ tasks: [], flowConversations: [] }) },
     session: {
       view: (input: unknown) => host.view(input),
       watchStatuses: (_input: unknown, options: { signal?: AbortSignal }) =>

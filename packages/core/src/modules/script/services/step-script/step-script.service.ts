@@ -350,7 +350,7 @@ export class StepScriptService
     const { script } = step;
     const [range, repo, views] = await Promise.all([
       this.lanes.rangeFor(step),
-      this.repos.get(place.repoId),
+      place.repoId === null ? null : this.repos.get(place.repoId),
       this.worktrees.forTasks([step.taskId]),
     ]);
     const outputs: Record<string, string> = {};
@@ -383,7 +383,7 @@ export class StepScriptService
             id: step.taskId,
             branch: views.get(step.taskId)?.branch ?? null,
             worktree: place.path,
-            repo: repo.name,
+            repo: repo?.name ?? null,
           },
           ...(step.item === null ? {} : { item: step.item }),
         }),

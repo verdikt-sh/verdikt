@@ -114,7 +114,7 @@ describe("the flow catalog watched on disk", () => {
     await vi.waitFor(() => {
       expect(bed.watcher.watched).toHaveLength(5);
     }, WAIT);
-    const repos = vi.spyOn(bed.module.get(RepoService), "all");
+    const repos = vi.spyOn(bed.module.get(RepoService), "connected");
     const skills = vi.spyOn(bed.skillDisk, "files");
 
     await vi.advanceTimersByTimeAsync(ABSENT_FOLDER_RETRY_MS * 5);

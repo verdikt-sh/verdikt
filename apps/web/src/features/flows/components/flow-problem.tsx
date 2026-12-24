@@ -1,5 +1,6 @@
 import type { FlowProblemDetail, ProblemPlace, SourceLine } from "@repo/sdk";
 import { CircleAlert } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { PageSection } from "~/components/app-shell/page";
 import { Card } from "~/components/ui/card";
@@ -7,6 +8,8 @@ import { InlineCode } from "~/components/ui/inline-code";
 import { cn } from "~/lib/cn";
 
 const FIX_THE_FILE = "Fix the file: the steps come back on their own.";
+const FIX_TO_LAUNCH = "The flow cannot be launched until this is fixed.";
+const PUSH_THE_FIX = "Your local changes fix it, once they are pushed.";
 const DELETE_ONE =
   "Delete one of these files: the steps come back on their own.";
 
@@ -96,7 +99,35 @@ function Where({
   ));
 }
 
-export function FlowProblem({ problem }: { problem: FlowProblemDetail }) {
+function adviceOf({
+  problem,
+  stepsShown,
+  fixedLocally,
+}: {
+  problem: FlowProblemDetail;
+  stepsShown: boolean;
+  fixedLocally: boolean;
+}): string {
+  if (fixedLocally) {
+    return PUSH_THE_FIX;
+  }
+  if (problem.files.length > 1) {
+    return DELETE_ONE;
+  }
+  return stepsShown ? FIX_TO_LAUNCH : FIX_THE_FILE;
+}
+
+export function FlowProblem({
+  problem,
+  stepsShown,
+  fixedLocally = false,
+  fix = null,
+}: {
+  problem: FlowProblemDetail;
+  stepsShown: boolean;
+  fixedLocally?: boolean;
+  fix?: ReactNode;
+}) {
   const [file = ""] = problem.files;
   return (
     <PageSection title="Problem">
@@ -116,9 +147,12 @@ export function FlowProblem({ problem }: { problem: FlowProblemDetail }) {
         {problem.place !== null && (
           <Excerpt file={file} place={problem.place} />
         )}
-        <p className="border-t border-destructive/20 px-3 py-2 text-note-muted">
-          {problem.files.length > 1 ? DELETE_ONE : FIX_THE_FILE}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-destructive/20 px-3 py-2">
+          <p className="text-note-muted">
+            {adviceOf({ problem, stepsShown, fixedLocally })}
+          </p>
+          {fix}
+        </div>
       </Card>
     </PageSection>
   );

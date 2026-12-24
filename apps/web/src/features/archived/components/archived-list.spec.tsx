@@ -14,6 +14,7 @@ const ARCHIVED: Archived = {
       id: "0190a4c0-0000-7000-8000-000000000001",
       title: "Rate card export",
       repoName: "platform",
+      flowName: null,
       sessionCount: 2,
       documentCount: 4,
       onCheckout: false,
@@ -30,12 +31,16 @@ const ARCHIVED: Archived = {
       archivedAt: "2026-11-14T12:00:00.000Z",
     },
   ],
+  flowConversations: [],
 };
 
 function show(restore: RowRestore) {
   render(
     <TooltipProvider>
-      <ArchivedList rows={archivedRows(ARCHIVED, "")} restore={restore} />
+      <ArchivedList
+        rows={archivedRows(ARCHIVED, { query: "", show: "all" })}
+        restore={restore}
+      />
     </TooltipProvider>,
   );
 }

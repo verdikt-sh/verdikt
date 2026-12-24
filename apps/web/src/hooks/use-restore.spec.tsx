@@ -92,6 +92,7 @@ const ARCHIVED: ArchivedList = {
       id: RESTORED,
       title: "rate-limiting",
       repoName: "platform",
+      flowName: null,
       sessionCount: 1,
       documentCount: 2,
       onCheckout: false,
@@ -99,6 +100,7 @@ const ARCHIVED: ArchivedList = {
     },
   ],
   sessions: [],
+  flowConversations: [],
 };
 
 const TARGET: RestoreTarget = {
@@ -242,6 +244,7 @@ beforeEach(() => {
   });
   queryClient.setQueryData(taskListQuery().queryKey, {
     tasks: [task(OTHER, "billing")],
+    flowConversations: [],
   });
   queryClient.setQueryData(archivedQuery().queryKey, ARCHIVED);
 });
@@ -423,7 +426,7 @@ it("drops a read of Archived started before the click, so it cannot bring the ro
   const older = Promise.withResolvers<ArchivedList>();
   host.archived
     .mockReturnValueOnce(older.promise)
-    .mockResolvedValue({ tasks: [], sessions: [] });
+    .mockResolvedValue({ tasks: [], sessions: [], flowConversations: [] });
   const held = Promise.withResolvers<RestoredTask>();
   host.restore.mockReturnValue(held.promise);
   await mount("/archived");
@@ -468,7 +471,7 @@ it("drops a read of the task list started before the answer, so it cannot take t
   await vi.waitFor(() => {
     expect(idsShown()).toEqual([RESTORED, OTHER]);
   });
-  older.resolve({ tasks: [task(OTHER, "billing")] });
+  older.resolve({ tasks: [task(OTHER, "billing")], flowConversations: [] });
   await settled();
 
   expect(idsShown()).toEqual([RESTORED, OTHER]);
@@ -594,6 +597,7 @@ describe("restoring a session", () => {
           archivedAt: "2026-01-01T00:00:00.000Z",
         },
       ],
+      flowConversations: [],
     });
   });
 
@@ -655,6 +659,7 @@ describe("restoring a session", () => {
           archivedAt: "2026-01-01T00:00:00.000Z",
         },
       ],
+      flowConversations: [],
     });
     await settled();
 
@@ -680,7 +685,7 @@ describe("restoring a session", () => {
     await vi.waitFor(() => {
       expect(sessionIdsOf(OTHER)).toEqual([ARCHIVED_SESSION]);
     });
-    older.resolve({ tasks: [task(OTHER, "billing")] });
+    older.resolve({ tasks: [task(OTHER, "billing")], flowConversations: [] });
     await settled();
 
     expect(sessionIdsOf(OTHER)).toEqual([ARCHIVED_SESSION]);
@@ -691,6 +696,7 @@ describe("restoring a session", () => {
     const earlier: Session = { ...RESTORED_SESSION, id: EARLIER };
     queryClient.setQueryData(taskListQuery().queryKey, {
       tasks: [{ ...task(OTHER, "billing"), sessions: [earlier] }],
+      flowConversations: [],
     });
     const fresh = Promise.withResolvers<TaskList>();
     host.list
@@ -711,6 +717,7 @@ describe("restoring a session", () => {
           sessions: [RESTORED_SESSION, earlier],
         },
       ],
+      flowConversations: [],
     });
 
     await vi.waitFor(() => {
@@ -784,6 +791,7 @@ describe("restoring the missing worktree of a task", () => {
     host.worktreePresence.mockReturnValue(new Promise(() => undefined));
     queryClient.setQueryData(taskListQuery().queryKey, {
       tasks: [task(OTHER, "billing"), task(RESTORED, "rate-limiting")],
+      flowConversations: [],
     });
   });
 
@@ -865,7 +873,10 @@ describe("restoring the missing worktree of a task", () => {
 
   it("says a refused restore was not saved, and reads the task list again", async () => {
     host.restoreWorktree.mockRejectedValue(new Error("refused"));
-    host.list.mockResolvedValue({ tasks: [task(RESTORED, "rate-limiting")] });
+    host.list.mockResolvedValue({
+      tasks: [task(RESTORED, "rate-limiting")],
+      flowConversations: [],
+    });
     observe(() => useQuery(taskListQuery()));
     await mount(`/tasks/${RESTORED}/work`);
 

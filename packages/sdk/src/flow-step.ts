@@ -63,17 +63,15 @@ export const flowComparisonSchema = z.strictObject({
   }),
 });
 
-export const lastFlowChangeSchema = z.strictObject({
-  taskId: z.string(),
-  sessionId: z.string(),
-  askedAt: z.iso.datetime(),
-  comparison: flowComparisonSchema.nullable(),
+export const flowChangesInputSchema = z.object({
+  id: z.string().min(1),
+  taskId: z.uuid().nullable(),
 });
 
 export const flowChangesSchema = z.strictObject({
   baseRef: z.string().nullable(),
   base: flowComparisonSchema.nullable(),
-  lastChange: lastFlowChangeSchema.nullable(),
+  sinceRequest: flowComparisonSchema.nullable(),
 });
 
 export const flowChangesReadSchema = flowChangesSchema.nullable();

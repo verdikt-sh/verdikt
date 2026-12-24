@@ -103,7 +103,7 @@ export class FlowSessionStartService {
     { session, launch }: { session: NewSession; launch: FlowLaunch },
   ): Promise<FlowStart> {
     const at = run.startedAt;
-    await this.newFlows.launched(this.catalog.idOf(launch.ref));
+    await this.newFlows.forget(this.catalog.idOf(launch.ref));
     const head = run.currentStep();
     if (head === null || head.sessionId !== session.id) {
       return { session: null, flowStep: this.scriptSteps.startedHead(run, at) };

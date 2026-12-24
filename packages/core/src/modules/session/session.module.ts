@@ -78,6 +78,7 @@ import {
   SESSION_EVENT_LOG_LIMITS,
 } from "@repo/core/modules/session/services/session-event-log/session-event-log.config";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
+import { SessionHookAnswersService } from "@repo/core/modules/session/services/session-hook-answers/session-hook-answers.service";
 import { SessionHooksService } from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
 import {
   DEFAULT_LAST_REPLY_TIMINGS,
@@ -218,6 +219,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionReplyFinishService,
     SessionLastReplyService,
     SessionUsageService,
+    SessionHookAnswersService,
     SessionHooksService,
     SessionWorkflowRunService,
     SessionCommandChannelService,

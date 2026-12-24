@@ -34,6 +34,17 @@ export class FlowRunReadService {
     private readonly held: FlowHeldStepViewService,
   ) {}
 
+  public async flowNamesOf(
+    taskIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    const runs = await this.runs.ofTasks(taskIds);
+    return new Map(
+      runs
+        .toSorted((a, b) => b.startedAt.getTime() - a.startedAt.getTime())
+        .map(({ taskId, ref }) => [taskId, ref.name]),
+    );
+  }
+
   public async taskRuns(taskIds: readonly string[]): Promise<TaskRunView[]> {
     const runs = await this.runs.ofTasks(taskIds);
     const children = await this.runs.childrenOf(runs.map(({ id }) => id));

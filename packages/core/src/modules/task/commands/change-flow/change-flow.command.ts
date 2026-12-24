@@ -1,16 +1,15 @@
 import { Command } from "@nestjs/cqrs";
+import type { FlowConversationTaskResponseDto } from "@repo/core/modules/task/commands/change-flow/change-flow.response.dto";
 import type { CreateTaskSession } from "@repo/core/modules/task/commands/create-task/create-task.command";
-import type { CreateTaskResponseDto } from "@repo/core/modules/task/commands/create-task/create-task.response.dto";
 
 export interface ChangeFlowProps {
   id: string;
-  orgId: string | null;
   flowId: string;
   request: string;
   session: CreateTaskSession;
 }
 
-export class ChangeFlowCommand extends Command<CreateTaskResponseDto> {
+export class ChangeFlowCommand extends Command<FlowConversationTaskResponseDto> {
   public constructor(public readonly props: ChangeFlowProps) {
     super();
   }

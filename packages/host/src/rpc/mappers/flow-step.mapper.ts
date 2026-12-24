@@ -2,16 +2,14 @@ import { GetFlowChangesQuery } from "@repo/core/modules/flow/queries/get-flow-ch
 import type {
   FlowChangesResponseDto,
   FlowComparisonResponseDto,
-  LastFlowChangeResponseDto,
 } from "@repo/core/modules/flow/queries/get-flow-changes/get-flow-changes.response.dto";
 import type { FlowDetailResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import { toScriptDiff } from "@repo/host/rpc/mappers/script.mapper";
 import type {
   FlowChangesRead,
   FlowComparison,
-  FlowIdInput,
+  FlowChangesInput,
   FlowStep,
-  LastFlowChange,
   ProblemPlace,
 } from "@repo/sdk";
 
@@ -50,8 +48,10 @@ export function toProblemPlace(
   };
 }
 
-export function toGetFlowChangesQuery(input: FlowIdInput): GetFlowChangesQuery {
-  return new GetFlowChangesQuery({ id: input.id });
+export function toGetFlowChangesQuery(
+  input: FlowChangesInput,
+): GetFlowChangesQuery {
+  return new GetFlowChangesQuery({ id: input.id, taskId: input.taskId });
 }
 
 export function toFlowChangesRead(
@@ -61,18 +61,10 @@ export function toFlowChangesRead(
   return {
     baseRef: changes.baseRef,
     base: changes.base === null ? null : toFlowComparison(changes.base),
-    lastChange:
-      changes.lastChange === null ? null : toLastChange(changes.lastChange),
-  };
-}
-
-function toLastChange(change: LastFlowChangeResponseDto): LastFlowChange {
-  return {
-    taskId: change.taskId,
-    sessionId: change.sessionId,
-    askedAt: change.askedAt.toISOString(),
-    comparison:
-      change.comparison === null ? null : toFlowComparison(change.comparison),
+    sinceRequest:
+      changes.sinceRequest === null
+        ? null
+        : toFlowComparison(changes.sinceRequest),
   };
 }
 

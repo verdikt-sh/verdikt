@@ -18,7 +18,6 @@ import { NewTaskNote } from "~/features/new-task/components/new-task-note";
 import { PreferenceMenus } from "~/features/new-task/components/preference-menus";
 import { PromptField } from "~/features/new-task/components/prompt-field";
 import { RepositoryMenu } from "~/features/new-task/components/repository-menu";
-import { useAddRepository } from "~/features/new-task/hooks/use-add-repository";
 import { useChooseRepo } from "~/features/new-task/hooks/use-choose-repo";
 import { useFlowVersion } from "~/features/new-task/hooks/use-flow-version";
 import { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
@@ -35,6 +34,7 @@ import {
 } from "~/features/new-task/lib/skill-tokens";
 import { useDraft, useDraftActions } from "~/features/new-task/stores/draft";
 import { useConfirm } from "~/hooks/use-confirm";
+import { useConnectRepo } from "~/hooks/use-connect-repo";
 import { startChoiceOf, withEffort } from "~/lib/choices";
 import { pathOfFile } from "~/lib/dropped-file";
 import { MESSAGES } from "~/lib/messages";
@@ -68,7 +68,9 @@ export function PromptForm({
   const { repos, preferences, lastRepo, repo, flows } = useTaskRepo();
   const models = useClaudeModels();
   const chooseRepo = useChooseRepo();
-  const addRepository = useAddRepository(chooseRepo);
+  const addRepository = useConnectRepo(({ id }) => {
+    chooseRepo(id);
+  });
   const choose = useSavePreference(notifySaveRefused);
   const skills = useSkills(repo?.id ?? null);
   const version = useFlowVersion(prompt, flows.flows);

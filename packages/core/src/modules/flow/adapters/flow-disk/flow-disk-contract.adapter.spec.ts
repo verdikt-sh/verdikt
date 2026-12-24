@@ -204,6 +204,11 @@ describe.each([
           inputs: [],
           onCheckout: false,
           requires: [],
+          places: {
+            steps: expect.objectContaining({ line: 5 }) as unknown,
+            ids: [null, null, null],
+            references: [],
+          },
           keep: null,
           steps: [
             {
@@ -250,7 +255,23 @@ describe.each([
               place: expect.objectContaining({ line: 8 }),
               route: null,
             },
-            { kind: "unknown", type: "bash" },
+            {
+              kind: "unknown",
+              type: "bash",
+              place: {
+                line: 9,
+                column: null,
+                excerpt: [
+                  { number: 7, text: "    effort: high", mark: null },
+                  { number: 8, text: "  - skill: implement", mark: null },
+                  {
+                    number: 9,
+                    text: "  - bash: pnpm test",
+                    mark: { start: 4, end: 8 },
+                  },
+                ],
+              },
+            },
           ],
         },
       },
@@ -928,6 +949,7 @@ describe.each([
           inputs: [],
           onCheckout: false,
           requires: [],
+          places: { steps: null, ids: [], references: [] },
           keep: null,
           steps: [],
         },
@@ -1300,6 +1322,64 @@ describe.each([
         [
           "empty",
           "The flow is not valid at steps.1.foreach: a foreach: list is not empty.",
+        ],
+      ]),
+    );
+  });
+
+  it("reads a foreach: written as a YAML list, of texts and of objects, and refuses an empty one or an empty item", async () => {
+    const flows = join(disk.root, "flows");
+    await disk.write(flows, [
+      {
+        name: "list",
+        text: afterPlan([
+          "  - skill: upgrade",
+          "    foreach: [api, 2]",
+          "  - skill: upgrade",
+          "    foreach:",
+          "      - label: careful",
+          "        model: opus",
+          "        budget: { minutes: 30 }",
+          "      - label: terse",
+          "        args: Say ${{ steps.plan.outputs.packages }}",
+        ]),
+      },
+      {
+        name: "empty",
+        text: afterPlan(["  - skill: upgrade", "    foreach: []"]),
+      },
+      {
+        name: "hole",
+        text: afterPlan(["  - skill: upgrade", "    foreach:", "      -"]),
+      },
+    ]);
+
+    const files = await disk.port.files(flows);
+    const list = files.find(({ name }) => name === "list");
+
+    expect(list?.problem).toBeNull();
+    expect(
+      list?.definition?.steps.map((step) =>
+        step.kind === "skill" ? step.foreach : null,
+      ),
+    ).toEqual([
+      null,
+      '["api",2]',
+      '[{"label":"careful","model":"opus","budget":{"minutes":30}},{"label":"terse","args":"Say ${{ steps.plan.outputs.packages }}"}]',
+    ]);
+    expect(
+      files
+        .filter(({ name }) => name !== "list")
+        .map(({ name, problem }) => [name, problem?.reason]),
+    ).toEqual(
+      expect.arrayContaining([
+        [
+          "empty",
+          "The flow is not valid at steps.1.foreach: a foreach: list is not empty.",
+        ],
+        [
+          "hole",
+          "The flow is not valid at steps.1.foreach.0: a foreach: item is text or a set of fields.",
         ],
       ]),
     );

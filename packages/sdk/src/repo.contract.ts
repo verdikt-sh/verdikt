@@ -14,6 +14,10 @@ export const repoListSchema = z.strictObject({
 
 export const addedRepoSchema = repoSchema.nullable();
 
+export const disconnectRepoInputSchema = z.strictObject({ repoId: z.uuid() });
+
+export const repoDoneSchema = z.null();
+
 export const agentFilesInputSchema = z.strictObject({ repoId: z.uuid() });
 
 export const agentFilesSchema = z.strictObject({
@@ -35,6 +39,7 @@ export const agentFileOpenedSchema = z.strictObject({
 export const repoContract = {
   list: oc.output(repoListSchema),
   add: oc.output(addedRepoSchema),
+  disconnect: oc.input(disconnectRepoInputSchema).output(repoDoneSchema),
   agentFiles: oc.input(agentFilesInputSchema).output(agentFilesSchema),
   openAgentFile: oc
     .input(openAgentFileInputSchema)
@@ -44,6 +49,8 @@ export const repoContract = {
 export type Repo = z.infer<typeof repoSchema>;
 export type RepoList = z.infer<typeof repoListSchema>;
 export type AddedRepo = z.infer<typeof addedRepoSchema>;
+export type DisconnectRepoInput = z.infer<typeof disconnectRepoInputSchema>;
+export type RepoDone = z.infer<typeof repoDoneSchema>;
 export type AgentFilesInput = z.infer<typeof agentFilesInputSchema>;
 export type AgentFiles = z.infer<typeof agentFilesSchema>;
 export type OpenAgentFileInput = z.infer<typeof openAgentFileInputSchema>;

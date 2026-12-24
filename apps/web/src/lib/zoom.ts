@@ -17,13 +17,20 @@ const MAX_SCALE = 6;
 const FIT_MARGIN = 112;
 
 const OPENING_TOP = 34;
+const SHRUNK_SHARE = 3;
+
+export type FitMargin = "fixed" | "shrinks";
 
 const WHEEL_RATE = 0.0022;
 
 const PINCH_RATE = 0.012;
 
-function room(side: number): number {
-  return Math.max(side - FIT_MARGIN, 1);
+function room(side: number, margin: FitMargin): number {
+  const spared =
+    margin === "shrinks"
+      ? Math.min(FIT_MARGIN, side / SHRUNK_SHARE)
+      : FIT_MARGIN;
+  return Math.max(side - spared, 1);
 }
 
 function bounded(k: number, fitK: number): number {
@@ -32,11 +39,12 @@ function bounded(k: number, fitK: number): number {
 
 export function fit(
   canvas: Size,
-  drawing: Size & { largest?: number | undefined },
+  drawing: Size & { largest?: number | undefined; margin?: FitMargin },
 ): View {
+  const margin = drawing.margin ?? "fixed";
   const natural = Math.min(
-    room(canvas.width) / drawing.width,
-    room(canvas.height) / drawing.height,
+    room(canvas.width, margin) / drawing.width,
+    room(canvas.height, margin) / drawing.height,
     drawing.largest ?? MAX_SCALE,
   );
   const k = bounded(natural, natural);
@@ -53,7 +61,7 @@ export function opening(
     readable,
     start,
     ...drawing
-  }: { readable: number; start: Point; largest?: number | undefined } & Size,
+  }: { readable: number; start: Point } & Parameters<typeof fit>[1],
 ): View {
   const whole = fit(canvas, drawing);
   if (whole.k >= readable) {

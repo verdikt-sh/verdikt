@@ -113,6 +113,7 @@ function recording(): Recording {
       return Promise.resolve(had);
     },
     forgetOrganisation: () => Promise.resolve(),
+    forgetTasks: () => Promise.resolve(),
   };
   const clock: Pick<ClockService, "now"> = {
     now: () => new Date("2026-12-18T09:00:00.000Z"),

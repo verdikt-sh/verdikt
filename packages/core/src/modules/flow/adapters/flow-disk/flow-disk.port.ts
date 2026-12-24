@@ -37,5 +37,6 @@ export interface FlowDiskPort {
   digestOf(input: ScriptAtInput): Promise<string | null>;
   canReplace(input: ScriptAtInput): Promise<boolean>;
   removeFile(input: ScriptAtInput): Promise<boolean>;
+  makeFolder(path: string): Promise<boolean>;
   createFile(input: ScriptAtInput): Promise<boolean>;
 }

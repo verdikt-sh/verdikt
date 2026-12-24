@@ -12,6 +12,6 @@ export class GetFlowChangesQueryHandler implements IQueryHandler<GetFlowChangesQ
   public execute({
     props,
   }: GetFlowChangesQuery): Promise<FlowChangesResponseDto | null> {
-    return this.changes.of(props.id);
+    return this.changes.of(props);
   }
 }

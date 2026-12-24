@@ -1,12 +1,12 @@
-import { join } from "node:path";
-
 import { Inject, Injectable } from "@nestjs/common";
 import { KeyedQueue } from "@repo/core/libs/async/keyed-queue";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
+  FLOW_FORMAT,
   type FlowLaunch,
   FlowService,
+  type FlowTarget,
   type StepTarget,
 } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -21,10 +21,10 @@ import {
   type SessionView,
 } from "@repo/core/modules/session/session.service";
 import type { ChangeFlowProps } from "@repo/core/modules/task/commands/change-flow/change-flow.command";
+import type { FlowConversationTaskResponseDto } from "@repo/core/modules/task/commands/change-flow/change-flow.response.dto";
 import type { CreateTaskProps } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import type { CreateTaskResponseDto } from "@repo/core/modules/task/commands/create-task/create-task.response.dto";
 import type { NewFlowProps } from "@repo/core/modules/task/commands/new-flow/new-flow.command";
-import type { NewFlowTaskResponseDto } from "@repo/core/modules/task/commands/new-flow/new-flow.response.dto";
 import {
   PICKED_UP_TASK_REPOSITORY,
   type PickedUpTaskRepositoryPort,
@@ -36,13 +36,10 @@ import {
 import { TaskOrderDomainService } from "@repo/core/modules/task/domain/services/task-order/task-order.domain-service";
 import { TaskTitleDomainService } from "@repo/core/modules/task/domain/services/task-title/task-title.domain-service";
 import {
-  flowChangePrompt,
-  flowChangeTitle,
-} from "@repo/core/modules/task/domain/task/flow-change.catalog";
-import {
-  flowNewPrompt,
-  flowNewTitle,
-} from "@repo/core/modules/task/domain/task/flow-new.catalog";
+  flowConversationPrompt,
+  flowConversationTitle,
+  PERSONAL_PLACE,
+} from "@repo/core/modules/task/domain/task/flow-conversation.catalog";
 import { TaskAggregate } from "@repo/core/modules/task/domain/task/task.aggregate";
 import { TaskMapper } from "@repo/core/modules/task/mappers/task.mapper";
 import {
@@ -71,7 +68,7 @@ interface TaskCreation {
 interface TaskStart {
   id: string;
   orgId: string | null;
-  repo: RepoView;
+  repo: RepoView | null;
   title: string;
   numbered: boolean;
 }
@@ -83,11 +80,13 @@ interface StartedTask {
 }
 
 interface TaskFinish {
-  repo: RepoView;
+  repo: RepoView | null;
   worktree: WorktreeView;
   session: SessionView | null;
   flowStep: StepTarget | null;
 }
+
+type FlowConversationAsk = Pick<ChangeFlowProps, "id" | "request" | "session">;
 
 const TITLING = "titling";
 
@@ -166,16 +165,21 @@ export class TaskCreationService {
       await this.tasks.save(task);
       saved();
     };
-    const place = { taskId: task.id, repoId: repo.id, repoRoot: repo.root };
+    const place = { taskId: task.id, repoId: repo.id };
     const worktree =
       launch?.onCheckout === true
         ? await this.worktrees.onCheckout(
-            { ...place, branch: await this.repos.currentBranch(repo) },
+            {
+              ...place,
+              folder: repo.root,
+              branch: await this.repos.currentBranch(repo),
+            },
             keepTask,
           )
         : await this.worktrees.create(
             {
               ...place,
+              repoRoot: repo.root,
               repoName: repo.name,
               title: task.title,
               prompt,
@@ -187,48 +191,14 @@ export class TaskCreationService {
     return this.finished(started, { repo, worktree, session, flowStep });
   }
 
-  public async changeFlow(
-    props: ChangeFlowProps,
-  ): Promise<CreateTaskResponseDto> {
-    const target = await this.flows.changeTargetOf(props.flowId);
-    const repo = await this.repos.get(target.repoId);
-    const branch = await this.repos.currentBranch(repo);
-    const started = await this.started({
-      ...props,
-      repo,
-      title: flowChangeTitle({ flow: target.name, request: props.request }),
-      numbered: false,
-    });
-    const { task } = started;
-    const session = await this.sessions.create({
-      ...props.session,
-      taskId: task.id,
-      prompt: flowChangePrompt({
-        flow: target.name,
-        request: props.request,
-        flowPath: target.file,
-        scripts: target.scripts,
-        checkout: repo.root,
-        branch,
-      }),
-    });
-    const worktree = await this.onCheckout(task, {
-      repo,
-      branch,
-      record: () =>
-        this.flows.flowChangeAsked({
-          flowId: props.flowId,
-          before: target.before,
-          taskId: task.id,
-          sessionId: session.id,
-        }),
-    });
-    return this.finished(started, {
-      repo,
-      worktree,
-      session,
-      flowStep: null,
-    });
+  public async changeFlow({
+    flowId,
+    ...props
+  }: ChangeFlowProps): Promise<FlowConversationTaskResponseDto> {
+    return this.flowConversation(
+      await this.flows.changeTargetOf(flowId),
+      props,
+    );
   }
 
   public async newFlow({
@@ -237,42 +207,53 @@ export class TaskCreationService {
     name,
     from,
     ...props
-  }: NewFlowProps): Promise<NewFlowTaskResponseDto> {
-    const target = await this.flows.newTargetOf({ repoId, level, name, from });
-    const repo = await this.repos.get(repoId);
-    const branch = await this.repos.currentBranch(repo);
+  }: NewFlowProps): Promise<FlowConversationTaskResponseDto> {
+    return this.flowConversation(
+      await this.flows.newTargetOf({ repoId, level, name, from }),
+      props,
+    );
+  }
+
+  private async flowConversation(
+    target: FlowTarget,
+    props: FlowConversationAsk,
+  ): Promise<FlowConversationTaskResponseDto> {
+    const repo =
+      target.repoId === null ? null : await this.repos.get(target.repoId);
+    const branch = repo === null ? null : await this.repos.currentBranch(repo);
+    if (repo === null) {
+      await this.flows.conversationFolderReady(target);
+    }
     const started = await this.started({
-      ...props,
+      id: props.id,
+      orgId: null,
       repo,
-      title: flowNewTitle({ flow: name, request: props.request }),
+      title: flowConversationTitle(target, props.request),
       numbered: false,
     });
     const { task } = started;
     const session = await this.sessions.create({
       ...props.session,
       taskId: task.id,
-      prompt: flowNewPrompt({
-        flow: name,
+      prompt: flowConversationPrompt({
+        target,
         request: props.request,
-        file: join(target.dir, target.path),
-        shown: target.shown,
-        dir: target.dir,
-        copy: target.copy,
-        checkout: repo.root,
         branch,
+        format: FLOW_FORMAT,
       }),
     });
-    const worktree = await this.onCheckout(task, {
-      repo,
-      branch,
-      record: () =>
-        this.flows.newFlowAsked({
+    const worktree = await this.worktrees.onCheckout(
+      { taskId: task.id, repoId: repo?.id ?? null, folder: target.dir, branch },
+      async () => {
+        await this.flows.conversationStarted({
           target,
           request: props.request,
           taskId: task.id,
           sessionId: session.id,
-        }),
-    });
+        });
+        await this.tasks.save(task);
+      },
+    );
     const created = await this.finished(started, {
       repo,
       worktree,
@@ -306,8 +287,16 @@ export class TaskCreationService {
     if (task === null || task.isArchived()) {
       throw new ArgumentInvalidException("no live task has this id");
     }
-    if (neverMade && !(await this.flows.editTaskIds()).has(taskId)) {
+    const conversation = await this.flows.conversationOf(taskId);
+    if (neverMade && conversation === null) {
       throw new ArgumentInvalidException("no worktree of this task failed");
+    }
+    if (conversation?.level === "personal") {
+      const folder = this.flows.personalFolder();
+      return {
+        kind: "checkout",
+        input: { taskId, repoId: null, folder, branch: null },
+      };
     }
     const repo =
       repoId === null
@@ -319,45 +308,26 @@ export class TaskCreationService {
     if (repo === null) {
       throw new ArgumentInvalidException("no one repo is this task's");
     }
-    const place = { taskId, repoId: repo.id, repoRoot: repo.root };
     if (neverMade) {
       const branch = await this.repos.currentBranch(repo);
-      return { kind: "checkout", input: { ...place, branch } };
+      return {
+        kind: "checkout",
+        input: { taskId, repoId: repo.id, folder: repo.root, branch },
+      };
     }
     const prompt = await this.sessions.firstPromptOf(taskId);
     return {
       kind: "worktree",
       input: {
-        ...place,
+        taskId,
+        repoId: repo.id,
+        repoRoot: repo.root,
         repoName: repo.name,
         title: task.title,
         prompt: prompt ?? task.title,
         brought: await this.flows.broughtOf(taskId),
       },
     };
-  }
-
-  private onCheckout(
-    task: TaskAggregate,
-    {
-      repo,
-      branch,
-      record,
-    }: { repo: RepoView; branch: string | null; record: () => Promise<void> },
-  ): Promise<WorktreeView> {
-    return this.worktrees.onCheckout(
-      { taskId: task.id, repoId: repo.id, repoRoot: repo.root, branch },
-      async () => {
-        await this.tasks.save(task);
-        try {
-          await record();
-        } catch (error) {
-          this.logger.error("the flow a new task edits could not be recorded", {
-            err: error,
-          });
-        }
-      },
-    );
   }
 
   private async started({
@@ -371,7 +341,7 @@ export class TaskCreationService {
     const [ownership, attached, repoRemote] = await Promise.all([
       this.preferences.writeIdentity(at, orgId),
       this.preferences.attachedOrganisations(),
-      this.repos.remoteOf(repo),
+      repo === null ? null : this.repos.remoteOf(repo),
     ]);
     if ((await this.tasks.getById(id)) !== null) {
       throw new ArgumentInvalidException("a task already has this id");
@@ -391,7 +361,7 @@ export class TaskCreationService {
             ].map((known) => known.title),
           )
         : title,
-      repoName: repo.name,
+      repoName: repo?.name ?? PERSONAL_PLACE,
       repoRemote,
       position: this.taskOrder.top(
         existing.map((known) => ({
@@ -410,7 +380,9 @@ export class TaskCreationService {
     { task, attached, at }: StartedTask,
     { repo, worktree, session, flowStep }: TaskFinish,
   ): Promise<CreateTaskResponseDto> {
-    this.repos.fetchBase(repo);
+    if (repo !== null) {
+      this.repos.fetchBase(repo);
+    }
     const kept =
       worktree.branch === null
         ? task

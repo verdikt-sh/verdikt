@@ -66,6 +66,7 @@ describe("FlowReferenceDomainService", () => {
       }),
     ).toEqual({
       step: 1,
+      written: "${{ steps.try.dir }}",
       reason:
         'Step 2 reads ${{ steps.try.dir }}, but step "try" is not a variant step: only a foreach: step a choose: step names has a dir.',
     });
@@ -80,6 +81,7 @@ describe("FlowReferenceDomainService", () => {
       }),
     ).toEqual({
       step: 2,
+      written: "${{ steps.try.variants }}",
       reason:
         "Step 3 reads ${{ steps.try.variants }} in its foreach:, but a list does not read the variants of a step.",
     });

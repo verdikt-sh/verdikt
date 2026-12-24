@@ -280,6 +280,7 @@ async function openNewSession({
       },
       task({ id: OTHER_TASK_ID, state: "on", title: "Dark mode" }),
     ],
+    flowConversations: [],
   });
   queryClient.setQueryData<RepoList>(repoListQuery().queryKey, {
     repos: [PLATFORM, WIDGET],
@@ -771,7 +772,10 @@ it("goes back to the task with Esc while the prompt is empty", async () => {
 
 it("says the task is not found when it is not in the list", async () => {
   const queryClient = new QueryClient();
-  queryClient.setQueryData<TaskList>(taskListQuery().queryKey, { tasks: [] });
+  queryClient.setQueryData<TaskList>(taskListQuery().queryKey, {
+    tasks: [],
+    flowConversations: [],
+  });
   const router = routerAt(() => <Outlet />, TASK_ID);
   render(
     <QueryClientProvider client={queryClient}>
@@ -895,6 +899,7 @@ it("opens the session of a skill at once, asking the host nothing, once the flow
 
 const CHECKED_DETAIL: FlowDetail = {
   ...CHECKED,
+  deletable: false,
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5" },
   localChanges: null,
   label: "widget",

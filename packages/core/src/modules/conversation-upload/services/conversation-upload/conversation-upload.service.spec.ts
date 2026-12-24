@@ -26,6 +26,7 @@ import {
   type UploadBed,
   writeUploadScript,
 } from "@repo/core/test-utils/conversation-upload-testing";
+import { recordFlowConversation } from "@repo/core/test-utils/flow-testing";
 import { CONNECTED_ORGANISATION_ID } from "@repo/core/test-utils/server-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -97,6 +98,23 @@ describe("ConversationUploadService", () => {
     const bed = await boot();
     await bed.connect();
     return bed;
+  }
+
+  async function followed(size: number): Promise<UploadBed> {
+    const bed = await connected();
+    bed.files.write(UPLOAD_FILE, bytesOf(size));
+    await bed.kept();
+    expect(bed.api.chunks).toHaveLength(1);
+    return bed;
+  }
+
+  async function startedAgain(bed: UploadBed): Promise<UploadBed> {
+    await bed.module.close();
+    beds.splice(beds.indexOf(bed), 1);
+    const restarted = await boot({ api: bed.api, files: bed.files });
+    await restarted.server.check(CONNECTED_ORGANISATION_ID);
+    await restarted.settle();
+    return restarted;
   }
 
   beforeEach(async () => {
@@ -738,6 +756,55 @@ describe("ConversationUploadService", () => {
           fields: expect.objectContaining({ orgId: CONNECTED_ORGANISATION_ID }),
         }),
       );
+    });
+  });
+
+  describe("a task the organisation no longer holds", () => {
+    it("forgets the uploads of a flow conversation withdrawn from it, and sends nothing of what its file adds, even after a restart", async () => {
+      const bed = await followed(100);
+      await recordFlowConversation(bed.module, UPLOAD_TASK);
+
+      await bed.withdraw(UPLOAD_TASK);
+      await vi.waitFor(async () => {
+        await expect(bed.rows()).resolves.toEqual([]);
+      });
+      bed.files.append(UPLOAD_FILE, bytesOf(100));
+      await bed.kept();
+      const restarted = await startedAgain(bed);
+      await restarted.kept();
+
+      expect(bed.api.chunks).toHaveLength(1);
+      await expect(restarted.rows()).resolves.toEqual([]);
+    });
+
+    it("sends nothing of a flow conversation still to be withdrawn when the host starts", async () => {
+      const bed = await followed(100);
+      await recordFlowConversation(bed.module, UPLOAD_TASK);
+      bed.files.append(UPLOAD_FILE, bytesOf(100));
+
+      const restarted = await startedAgain(bed);
+      await restarted.kept();
+
+      expect(bed.api.chunks).toHaveLength(1);
+      await expect(restarted.rows()).resolves.toEqual([]);
+    });
+
+    it("stops between two chunks once the task is back in Personal", async () => {
+      const bed = await connected();
+      bed.files.write(UPLOAD_FILE, bytesOf(2.5 * MIB));
+      const release = bed.api.holdChunk();
+      const sending = bed.kept();
+      await vi.waitFor(() => {
+        expect(bed.api.chunks).toHaveLength(1);
+      });
+
+      await bed.withdraw(UPLOAD_TASK);
+      release();
+      await sending;
+      await bed.settle();
+
+      expect(bed.api.chunks).toHaveLength(1);
+      await expect(bed.rows()).resolves.toEqual([]);
     });
   });
 

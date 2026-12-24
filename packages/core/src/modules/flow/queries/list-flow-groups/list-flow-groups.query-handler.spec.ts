@@ -1,6 +1,7 @@
 import { ListFlowGroupsQuery } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.query";
 import {
   bootFlows,
+  disconnectBedRepo,
   FAKE_HOME,
   FLOW_BED_ROOT,
   type FlowBed,
@@ -33,7 +34,7 @@ describe("ListFlowGroupsQuery", () => {
     await bed.module.close();
   });
 
-  it("gives a group per registered repo that has flows, then Personal, and hides the empty ones, a project flow calling no personal skill", async () => {
+  it("gives a group per connected repo, even without a flow, then Personal, a project flow calling no personal skill", async () => {
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
       {
         name: "ship",
@@ -65,6 +66,12 @@ describe("ListFlowGroupsQuery", () => {
       },
       {
         kind: "project",
+        label: "empty",
+        path: ".verdikt/flows/",
+        repoPath: "/code/empty",
+      },
+      {
+        kind: "project",
         label: "platform",
         path: ".verdikt/flows/",
         repoPath: FLOW_BED_ROOT,
@@ -76,7 +83,7 @@ describe("ListFlowGroupsQuery", () => {
         repoPath: null,
       },
     ]);
-    expect(groups[1]?.flows).toEqual([
+    expect(groups[2]?.flows).toEqual([
       {
         id: `project:${FLOW_BED_ROOT}:ship`,
         token: "/ship",
@@ -95,7 +102,8 @@ describe("ListFlowGroupsQuery", () => {
         ],
         extension: ".yaml",
         launchable: false,
-        problem: "Step 2 calls /open-pr, a skill this repo does not have.",
+        problem:
+          "Line 4: step 2 calls /open-pr, a skill this repo does not have.",
         local: null,
         deletedLocally: false,
       },
@@ -103,16 +111,17 @@ describe("ListFlowGroupsQuery", () => {
     expect(groups[0]?.flows[0]).toMatchObject({
       name: "bill",
       launchable: false,
-      problem: "Step 1 calls /research, a skill this repo does not have.",
+      problem:
+        "Line 2: step 1 calls /research, a skill this repo does not have.",
     });
-    expect(groups[2]?.flows[0]).toMatchObject({
+    expect(groups[3]?.flows[0]).toMatchObject({
       id: "personal::rpi",
       chain: [
         { label: "implement", path: null },
         { label: "bash", path: null },
       ],
       launchable: false,
-      problem: 'Step 2 has an unknown type, "bash".',
+      problem: 'Line 3: step 2 has an unknown type, "bash".',
     });
   });
 
@@ -229,10 +238,22 @@ describe("ListFlowGroupsQuery", () => {
     ]);
   });
 
-  it("gives no group when no flow is anywhere", async () => {
-    await expect(
-      bed.queries.execute(new ListFlowGroupsQuery()),
-    ).resolves.toEqual({ groups: [] });
+  it("gives only the empty groups of the connected repos when no flow is anywhere", async () => {
+    const { groups } = await bed.queries.execute(new ListFlowGroupsQuery());
+
+    expect(groups.map(({ label, flows }) => ({ label, flows }))).toEqual([
+      { label: "billing", flows: [] },
+      { label: "empty", flows: [] },
+      { label: "platform", flows: [] },
+    ]);
+  });
+
+  it("drops the group of a repo once it is disconnected", async () => {
+    await disconnectBedRepo(bed);
+
+    const { groups } = await bed.queries.execute(new ListFlowGroupsQuery());
+
+    expect(groups.map(({ label }) => label)).toEqual(["billing", "empty"]);
   });
 });
 
@@ -276,6 +297,12 @@ describe("ListFlowGroupsQuery with the organisation plugin", () => {
         repoPath: null,
       },
       {
+        kind: "project",
+        label: "platform",
+        path: ".verdikt/flows/",
+        repoPath: FLOW_BED_ROOT,
+      },
+      {
         kind: "personal",
         label: "Personal",
         path: "~/.verdikt/flows/",
@@ -303,7 +330,7 @@ describe("ListFlowGroupsQuery with the organisation plugin", () => {
         deletedLocally: false,
       },
     ]);
-    expect(groups[1]?.flows[0]).toMatchObject({
+    expect(groups[2]?.flows[0]).toMatchObject({
       name: "rpi",
       launchable: true,
     });
@@ -315,6 +342,6 @@ describe("ListFlowGroupsQuery with the organisation plugin", () => {
 
     const { groups } = await bed.queries.execute(new ListFlowGroupsQuery());
 
-    expect(groups.map(({ kind }) => kind)).toEqual(["personal"]);
+    expect(groups.map(({ kind }) => kind)).toEqual(["project", "personal"]);
   });
 });

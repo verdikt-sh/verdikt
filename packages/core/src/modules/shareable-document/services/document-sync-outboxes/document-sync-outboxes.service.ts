@@ -60,6 +60,13 @@ export class DocumentSyncOutboxesService {
     return this.#outboxes;
   }
 
+  public ofTasks(
+    writer: SyncWriter,
+    taskIds: readonly string[],
+  ): Promise<DocumentSaveArgs[]> {
+    return this.outbox.ofTasks(writer, taskIds);
+  }
+
   private of(kind: DocumentUploadKind, queue: Queue): DocumentSyncOutbox {
     return {
       name: "document.save",

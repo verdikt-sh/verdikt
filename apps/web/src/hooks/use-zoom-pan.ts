@@ -3,6 +3,7 @@ import { type RefObject, useLayoutEffect, useRef } from "react";
 import { formatPercent } from "~/lib/format";
 import {
   fit,
+  type FitMargin,
   KEY_IN,
   KEY_OUT,
   opening,
@@ -30,16 +31,14 @@ type ZoomPanOptions = {
   largestFit?: number | undefined;
   opensAt?: Opening | undefined;
   besideList?: boolean | undefined;
+  fitMargin?: FitMargin;
 };
 
 type Opening = { readable: number; start: Point };
 
 type Wheel = "zooms" | "zooms-with-a-modifier" | "pans";
 
-type Drawn = Size & {
-  largest?: number | undefined;
-  opensAt?: Opening | undefined;
-};
+type Drawn = Parameters<typeof fit>[1] & { opensAt?: Opening | undefined };
 
 export type ZoomPan = {
   zoomIn: () => void;
@@ -268,6 +267,7 @@ export function useZoomPan(
     largestFit,
     opensAt,
     besideList = false,
+    fitMargin = "fixed",
   }: ZoomPanOptions,
 ): ZoomPan {
   const { canvas, layer, keys, level } = targets;
@@ -292,6 +292,7 @@ export function useZoomPan(
         readable === null
           ? undefined
           : { readable, start: { x: startX, y: startY } },
+      margin: fitMargin,
     });
     controller.current = zoom;
     const stop = listen(elements, { zoom, wheelZooms: wheel, besideList });
@@ -304,6 +305,7 @@ export function useZoomPan(
     width,
     height,
     largestFit,
+    fitMargin,
     readable,
     startX,
     startY,

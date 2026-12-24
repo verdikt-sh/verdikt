@@ -11,18 +11,27 @@ import {
   type WriteIdentity,
 } from "@repo/core/modules/preference/preference.service";
 import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
-import type { PushBatch } from "@repo/core/modules/server/adapters/server-api/server-api.port";
+import type {
+  PushBatch,
+  SyncChange,
+} from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { CoreServerModule } from "@repo/core/modules/server/server.module";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import {
   SHAREABLE_DOCUMENT_DB,
   type ShareableDocumentDb,
 } from "@repo/core/modules/shareable-document/database/shareable-document.tables";
+import { DocumentSettingsService } from "@repo/core/modules/shareable-document/services/document-settings/document-settings.service";
+import {
+  SYNC_ORGANISATION_REPOSITORY,
+  type SyncOrganisationRepositoryPort,
+} from "@repo/core/modules/sync/database/sync-organisation/sync-organisation.repository.port";
 import {
   SYNC_DB,
   type SyncDb,
 } from "@repo/core/modules/sync/database/sync.tables";
 import { SyncEngineService } from "@repo/core/modules/sync/services/sync-engine/sync-engine.service";
+import { SyncPullService } from "@repo/core/modules/sync/services/sync-pull/sync-pull.service";
 import { CoreSyncModule } from "@repo/core/modules/sync/sync.module";
 import {
   TASK_ACTIVITY_DB,
@@ -41,6 +50,7 @@ import {
   type DocumentBed,
 } from "@repo/core/test-utils/document-testing";
 import { withoutComputerName } from "@repo/core/test-utils/server-testing";
+import { LEGACY_DOCUMENT_SETTINGS } from "@repo/server-contract/document-path";
 import { vi } from "vitest";
 
 const OPEN = {
@@ -66,6 +76,13 @@ export interface OrganisationBed extends DocumentBed {
   personal: () => Promise<WriteIdentity>;
   goOffline: () => Promise<void>;
   close: () => Promise<void>;
+}
+
+export function forgetDocumentSettings(
+  { module }: Pick<OrganisationBed, "module">,
+  orgId: string,
+): void {
+  module.get(DocumentSettingsService).follow(orgId, LEGACY_DOCUMENT_SETTINGS);
 }
 
 export async function bootOrganisations({
@@ -143,6 +160,37 @@ export function pushedRows(
         .filter((mutation) => mutation.name === name)
         .map(({ args }) => String(args.id)),
     );
+}
+
+export async function pullPage(
+  bed: Pick<OrganisationBed, "module" | "server">,
+  rows: readonly Omit<SyncChange, "seq">[],
+): Promise<void> {
+  const organisation = await bed.module
+    .get<symbol, SyncOrganisationRepositoryPort>(SYNC_ORGANISATION_REPOSITORY)
+    .findAttachedTo(NORTHWIND_ID);
+  if (organisation === null) {
+    throw new Error("the bed is attached to no organisation");
+  }
+  const from = organisation.cursor;
+  const reached = from + rows.length;
+  vi.spyOn(bed.server, "pullChanges").mockResolvedValueOnce({
+    changes: rows.map((change, index) => ({
+      ...change,
+      seq: from + index + 1,
+    })),
+    cursor: reached,
+    reached,
+    more: false,
+    directory: null,
+    storage: null,
+  });
+  await bed.module.get(SyncPullService).pull({
+    organisation,
+    open: () => true,
+    announced: () => undefined,
+    busy: () => undefined,
+  });
 }
 
 export interface OrganisationTables {

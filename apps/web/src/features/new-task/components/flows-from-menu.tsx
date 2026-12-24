@@ -2,13 +2,13 @@ import { BuildingComplex, FolderGit2, User } from "lucide-react";
 import type { RefObject } from "react";
 
 import { ChoiceMenu } from "~/components/choice-menu";
-import { useAddRepository } from "~/features/new-task/hooks/use-add-repository";
 import type { useFlowsFrom } from "~/features/new-task/hooks/use-flows-from";
 import {
   placeholderOf,
   REPOS_LOAD,
   retryOf,
 } from "~/features/new-task/lib/composer";
+import { useConnectRepo } from "~/hooks/use-connect-repo";
 import type { Choice } from "~/lib/choices";
 
 const PERSONAL: Choice<string> = {
@@ -50,8 +50,8 @@ export function FlowsFromMenu({
 }) {
   const { from, chosen, organisation, choose, chooseRepo } = read;
   const { repos, repo } = chosen;
-  const addRepository = useAddRepository((repoId) => {
-    chooseRepo(repoId);
+  const addRepository = useConnectRepo(({ id }) => {
+    chooseRepo(id);
     filter.current?.focus();
   });
   const Icon = ICONS[from];

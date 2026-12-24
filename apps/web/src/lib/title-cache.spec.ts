@@ -37,6 +37,7 @@ function list(task: string, session: string): TaskList {
         state: "on",
       },
     ],
+    flowConversations: [],
   };
 }
 

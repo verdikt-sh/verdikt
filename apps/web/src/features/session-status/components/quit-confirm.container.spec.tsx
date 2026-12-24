@@ -20,7 +20,7 @@ import { taskListQuery } from "~/lib/host-queries";
 const host = vi.hoisted(() => ({
   answers: [] as QuitAnswer[],
   requests: new Set<(subject: QuitSubject) => void>(),
-  list: { tasks: [] } as TaskList,
+  list: { tasks: [], flowConversations: [] } as TaskList,
 }));
 
 vi.mock("zustand", () => import("~/__tests__/resettable-stores"));
@@ -113,12 +113,13 @@ beforeEach(() => {
   resetStores();
   host.answers.length = 0;
   host.requests.clear();
-  host.list = { tasks: [] };
+  host.list = { tasks: [], flowConversations: [] };
 });
 
 it("answers quit at once when no session is working, and shows nothing", () => {
   show({
     tasks: [task(1, [session(1, "idle"), session(2, "needs-input")])],
+    flowConversations: [],
   });
 
   requestQuit();
@@ -128,7 +129,7 @@ it("answers quit at once when no session is working, and shows nothing", () => {
 });
 
 it("asks when only a script runs, and names it with its task", async () => {
-  show({ tasks: [task(1, [session(1, "idle")])] });
+  show({ tasks: [task(1, [session(1, "idle")])], flowConversations: [] });
   const actions = renderHook(() => useLiveScriptActions()).result.current;
   act(() => {
     actions.replace([
@@ -159,6 +160,7 @@ it("asks about the sessions working by their live status, not the listed one, ma
       task(1, [session(1, "idle"), session(2, "working")]),
       task(2, [session(3, "idle")]),
     ],
+    flowConversations: [],
   });
   const actions = renderHook(() => useSessionStatusActions()).result.current;
   act(() => {
@@ -188,12 +190,15 @@ it("asks about the sessions working by their live status, not the listed one, ma
 });
 
 it("reads the titles from the task list while it asks", async () => {
-  const { queryClient } = show({ tasks: [task(1, [session(1, "working")])] });
+  const { queryClient } = show({
+    tasks: [task(1, [session(1, "working")])],
+    flowConversations: [],
+  });
   requestQuit();
   await screen.findByRole("dialog");
 
   const renamed = { ...session(1, "working"), title: "Renamed" };
-  host.list = { tasks: [task(1, [renamed])] };
+  host.list = { tasks: [task(1, [renamed])], flowConversations: [] };
   act(() => {
     queryClient.setQueryData(taskListQuery().queryKey, host.list);
   });
@@ -204,7 +209,7 @@ it("reads the titles from the task list while it asks", async () => {
 });
 
 it("answers keep when the user keeps working, and closes the dialog", async () => {
-  show({ tasks: [task(1, [session(1, "working")])] });
+  show({ tasks: [task(1, [session(1, "working")])], flowConversations: [] });
   requestQuit();
   await screen.findByRole("dialog");
 
@@ -215,7 +220,7 @@ it("answers keep when the user keeps working, and closes the dialog", async () =
 });
 
 it("answers quit on ⌘↵", async () => {
-  show({ tasks: [task(1, [session(1, "working")])] });
+  show({ tasks: [task(1, [session(1, "working")])], flowConversations: [] });
   requestQuit();
   await screen.findByRole("dialog");
 
@@ -225,7 +230,7 @@ it("answers quit on ⌘↵", async () => {
 });
 
 it("asks about the window when it is the window that closes, and lets it close on Close window", async () => {
-  show({ tasks: [task(1, [session(1, "working")])] });
+  show({ tasks: [task(1, [session(1, "working")])], flowConversations: [] });
 
   requestQuit("window");
 
@@ -241,7 +246,7 @@ it("asks about the window when it is the window that closes, and lets it close o
 });
 
 it("lets the window close at once when no session is working", () => {
-  show({ tasks: [task(1, [session(1, "idle")])] });
+  show({ tasks: [task(1, [session(1, "idle")])], flowConversations: [] });
 
   requestQuit("window");
 
@@ -250,7 +255,7 @@ it("lets the window close at once when no session is working", () => {
 });
 
 it("asks about the app when it quits while the window question is shown", async () => {
-  show({ tasks: [task(1, [session(1, "working")])] });
+  show({ tasks: [task(1, [session(1, "working")])], flowConversations: [] });
   requestQuit("window");
   await screen.findByRole("dialog", { name: "Close the window" });
 
@@ -267,7 +272,7 @@ it("gives the keyboard back to what had it once the user keeps working", async (
   const terminal = document.createElement("textarea");
   document.body.append(terminal);
   terminal.focus();
-  show({ tasks: [task(1, [session(1, "working")])] });
+  show({ tasks: [task(1, [session(1, "working")])], flowConversations: [] });
   requestQuit("window");
   await screen.findByRole("dialog");
   await waitFor(() => {
@@ -283,7 +288,7 @@ it("gives the keyboard back to what had it once the user keeps working", async (
 });
 
 it("stops listening once it leaves the page", () => {
-  const view = show({ tasks: [] });
+  const view = show({ tasks: [], flowConversations: [] });
 
   view.unmount();
 

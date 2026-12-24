@@ -5,6 +5,7 @@ import { SquareArrowOutUpRight } from "lucide-react";
 import { PageHeader } from "~/components/app-shell/page";
 import { FlowVersionBadge } from "~/components/flow-version-badge";
 import { Button, buttonVariants } from "~/components/ui/button";
+import { LongText } from "~/features/flows/components/long-text";
 import { useOpenFlowInEditor } from "~/features/flows/hooks/use-open-flow-in-editor";
 
 function OpenInEditor({ id }: { id: string }) {
@@ -35,19 +36,19 @@ export function FlowHeading({ flow }: { flow: FlowDetail }) {
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <OpenInEditor id={flow.id} />
-          {flow.level === "project" && (
+          {flow.level !== "organisation" && (
             <Link
               to="/flows/$flowId/edit"
               params={{ flowId: flow.id }}
               className={buttonVariants()}
             >
-              Edit this flow
+              Edit with Claude
             </Link>
           )}
         </div>
       </div>
       {flow.description !== null && (
-        <p className="text-intro-muted">{flow.description}</p>
+        <LongText className="text-intro-muted">{flow.description}</LongText>
       )}
       <p className="font-mono text-note-muted">
         {flow.label} · {flow.path}

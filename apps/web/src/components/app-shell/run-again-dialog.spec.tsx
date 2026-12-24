@@ -54,6 +54,7 @@ const SHIP: FlowDetail = {
   problem: null,
   local: { files: 1, only: false, outdated: false, branch: "feat/ship" },
   deletedLocally: false,
+  deletable: false,
   source: BASE,
   label: "platform",
   path: ".verdikt/flows/ship.yaml",

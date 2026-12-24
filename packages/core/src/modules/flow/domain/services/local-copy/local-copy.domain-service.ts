@@ -19,6 +19,19 @@ export interface LocalSources {
   level: FlowLevel;
 }
 
+interface FlowScriptsInput {
+  definition: FlowDefinition | null;
+  text: string;
+  level: FlowLevel;
+}
+
+const COMMENT = /(?:^|\s)#.*$/u;
+
+const SCRIPT_NAMED =
+  /\b(?:run|suggest|refresh|notify|path):\s*["']?\.\/(?<path>[^\s"',{}[\]]+)/gu;
+
+const WORKFLOW_NAMED = /\bworkflow:\s*["']?(?<name>[^\s"',{}[\]/]+)/gu;
+
 @Injectable()
 export class LocalCopyDomainService {
   public constructor(
@@ -120,6 +133,31 @@ export class LocalCopyDomainService {
       ...files,
       ...possible.map((file) => ({ ...file, discarded: false })),
     ];
+  }
+
+  public scriptsOf({ definition, text, level }: FlowScriptsInput): string[] {
+    return [
+      ...new Set([
+        ...this.scriptsRunBy(definition, level),
+        ...this.scriptsNamedIn(text, level),
+      ]),
+    ];
+  }
+
+  private scriptsNamedIn(text: string, level: FlowLevel): string[] {
+    const code = text
+      .split("\n")
+      .map((line) => line.replace(COMMENT, ""))
+      .join("\n");
+    const scripts = [...code.matchAll(SCRIPT_NAMED)].map(
+      ({ groups }) => groups?.path ?? "",
+    );
+    const workflows = [...code.matchAll(WORKFLOW_NAMED)].map(({ groups }) =>
+      this.workflowSteps.pathOf({ workflow: groups?.name ?? "", level }),
+    );
+    return [...scripts, ...workflows].filter(
+      (path) => !path.split("/").includes(".."),
+    );
   }
 
   public changedNamesOf({

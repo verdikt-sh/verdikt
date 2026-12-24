@@ -133,6 +133,7 @@ function workOn(tasks: readonly Task[]): number {
     spaces: { organisations: [], current: null, insightsOf: null },
     flow: null,
     flows: [],
+    flowConversations: [],
   };
   return (
     search(tasksSource(context), "rate").work +
@@ -196,7 +197,10 @@ async function renderHome(
     history: createMemoryHistory({ initialEntries: [at] }),
   });
   const queryClient = new QueryClient();
-  queryClient.setQueryData(taskListQuery().queryKey, { tasks });
+  queryClient.setQueryData(taskListQuery().queryKey, {
+    tasks,
+    flowConversations: [],
+  });
   seed(queryClient);
   render(
     <QueryClientProvider client={queryClient}>
@@ -447,7 +451,10 @@ function connectedWithPlan(queryClient: QueryClient): void {
   });
 }
 
-const WITH_PLAN: Home = { tasks: [IN_WORKTREE], seed: connectedWithPlan };
+const WITH_PLAN: Home = {
+  tasks: [IN_WORKTREE],
+  seed: connectedWithPlan,
+};
 
 function copyRows(): (string | null)[] {
   return within(screen.getByRole("group", { name: "plan.md" }))

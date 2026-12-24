@@ -1,9 +1,9 @@
 import { Injectable } from "@nestjs/common";
 import {
   type DefinedRoute,
-  type ProblemPlace,
   type RouteTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { ProblemPlace } from "@repo/core/modules/flow/domain/flow/problem-place.types";
 import { StepOrderVO } from "@repo/core/modules/flow/domain/step-order/step-order.vo";
 
 export interface RoutedStep {

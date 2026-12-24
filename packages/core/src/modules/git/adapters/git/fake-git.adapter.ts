@@ -13,6 +13,7 @@ import {
   mergeBaseIn,
   originMainOf,
   placeOf,
+  linkedIn,
   type RegisteredWorktree,
   registeredIn,
   removalIn,
@@ -102,6 +103,10 @@ export class FakeGitAdapter implements GitPort {
 
   public forkAt({ root, ...fork }: FakeCommitInput): void {
     this.change(root, { fork });
+  }
+
+  public commitHead({ root, tree }: Omit<FakeCommitInput, "commit">): void {
+    this.change(root, { head: tree });
   }
 
   public pushToOrigin({ root, ...fetched }: FakeCommitInput): void {
@@ -207,8 +212,7 @@ export class FakeGitAdapter implements GitPort {
     const failure = failureOf(repository, {
       input,
       taken: this.takenPaths.has(input.path),
-      stale:
-        repository === null ? null : this.linked(repository.root, input.path),
+      stale: linkedIn(this.repositories, input),
     });
     if (repository !== null && failure === null) {
       if (!repository.branches.includes(input.branch)) {
@@ -254,7 +258,7 @@ export class FakeGitAdapter implements GitPort {
   }
 
   public lockWorktree({ root, path, reason }: GitLockInput): Promise<boolean> {
-    const found = this.linked(root, path);
+    const found = linkedIn(this.repositories, { root, path });
     if (found?.lockReason !== null) {
       return Promise.resolve(false);
     }
@@ -266,7 +270,7 @@ export class FakeGitAdapter implements GitPort {
     root,
     path,
   }: GitWorktreePathInput): Promise<boolean> {
-    const found = this.linked(root, path);
+    const found = linkedIn(this.repositories, { root, path });
     if (found === null) {
       return Promise.resolve(false);
     }
@@ -487,11 +491,6 @@ export class FakeGitAdapter implements GitPort {
     return (
       this.repositoryOf(root) !== null && this.commits.treeOf(commit) !== null
     );
-  }
-
-  private linked(root: string, path: string): RegisteredWorktree | null {
-    const worktrees = this.repositories.get(root)?.worktrees ?? [];
-    return worktrees.find((worktree) => worktree.path === path) ?? null;
   }
 
   private registered(path: string): RegisteredWorktree | null {

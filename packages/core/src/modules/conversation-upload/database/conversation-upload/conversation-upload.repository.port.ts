@@ -15,6 +15,7 @@ export interface ConversationUploadRepositoryPort extends RepositoryPort<Convers
     owner: ConversationUploadOwner,
     since: Date,
   ): Promise<ConversationUploadAggregate[]>;
+  deleteOfTask(task: { taskId: string; orgId: string }): Promise<void>;
   deleteOfOrganisation(orgId: string): Promise<void>;
   deleteOutside(orgIds: readonly string[]): Promise<void>;
 }

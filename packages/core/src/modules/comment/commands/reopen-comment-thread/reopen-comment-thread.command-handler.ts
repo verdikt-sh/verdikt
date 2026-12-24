@@ -27,7 +27,8 @@ export class ReopenCommentThreadCommandHandler implements ICommandHandler<Reopen
   }: ReopenCommentThreadCommand): Promise<ReopenCommentThreadResponseDto> {
     const at = this.clock.now();
     const thread = await this.threads.getByIdOrThrow(props.threadId);
-    const naming = await this.authors.naming({ at, orgId: thread.orgId });
+    const naming = await this.authors.namingInThread({ at, thread });
+    thread.writtenIn(naming.author.orgId);
     thread.reopen(at);
     await this.threads.save(thread);
     return this.#mapper.toResponse(thread, naming);

@@ -199,6 +199,7 @@ function listWith(
         state: "on",
       },
     ],
+    flowConversations: [],
   };
 }
 
@@ -256,7 +257,9 @@ async function openSessionRoute(
         createRoute({
           getParentRoute: () => app,
           path: "/tasks/$taskId/sessions/$sessionId",
-          component: SessionTerminalContainer,
+          component: () => (
+            <SessionTerminalContainer taskId={TASK_ID} sessionId={SESSION_ID} />
+          ),
         }),
         createRoute({
           getParentRoute: () => app,

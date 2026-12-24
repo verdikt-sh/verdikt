@@ -1,0 +1,98 @@
+import { Injectable } from "@nestjs/common";
+import type {
+  Flow,
+  FlowSource,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { CheckedOutLocalFlow } from "@repo/core/modules/flow/domain/flow/local-flow.types";
+import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
+import type { FlowDetailResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
+import { FlowDetailService } from "@repo/core/modules/flow/services/flow-detail/flow-detail.service";
+import { FlowEntryService } from "@repo/core/modules/flow/services/flow-entry/flow-entry.service";
+import type { Place } from "@repo/core/modules/flow/services/flow-place/flow-place.service";
+import type { McpDeclarations } from "@repo/core/modules/mcp-server/mcp-server.service";
+import type { RepoBase } from "@repo/core/modules/repo/repo.service";
+import type { Skill } from "@repo/core/modules/skill/skill.service";
+
+export interface ShownFlow {
+  place: Place;
+  flow: Flow;
+  file: string;
+  base: RepoBase | null;
+  locals: ReadonlyMap<string, CheckedOutLocalFlow>;
+  deleted: ReadonlySet<string>;
+  skills: Skill[];
+  servers: McpDeclarations;
+}
+
+export function flowSourceOf({
+  place,
+  flow,
+  base,
+}: Pick<ShownFlow, "place" | "flow" | "base">): FlowSource | null {
+  if (place.level !== "project") {
+    return null;
+  }
+  return base === null || flow.draft
+    ? { kind: "working-tree" }
+    : { kind: "base", ref: base.ref, commit: base.commit };
+}
+
+@Injectable()
+export class FlowDetailViewService {
+  public constructor(
+    private readonly details: FlowDetailService,
+    private readonly entries: FlowEntryService,
+    private readonly resolution: FlowResolutionDomainService,
+  ) {}
+
+  public detailOf({
+    skills,
+    servers,
+    file,
+    ...found
+  }: ShownFlow): Omit<FlowDetailResponseDto, "localChanges" | "deletable"> {
+    const { place, flow } = found;
+    const known = new Set(skills.map((skill) => skill.name));
+    const descriptions = new Map(
+      skills.map((skill) => [skill.name, skill.description]),
+    );
+    const {
+      chain: _chain,
+      extension: _extension,
+      inputCount: _inputCount,
+      ...summary
+    } = this.entries.entryOf(flow, this.entries.onThisComputer(flow, found));
+    const definition = flow.definition;
+    const steps = this.details.stepsOf({
+      steps: definition?.steps ?? [],
+      descriptions,
+      problemOf: (step, index) =>
+        flow.problem?.step === index
+          ? flow.problem.reason
+          : this.resolution.stepProblem({
+              step,
+              index,
+              skills: known,
+              level: place.level,
+              servers,
+            }),
+    });
+    return {
+      ...summary,
+      source: flowSourceOf(found),
+      label: place.plugin?.repository ?? place.label,
+      path: `${place.shown}${file}`,
+      defaults: {
+        model: definition?.model ?? null,
+        effort: definition?.effort ?? null,
+        permissions: definition?.permissions ?? null,
+      },
+      inputs: this.details.inputsOf(
+        definition?.inputs ?? [],
+        definition?.steps ?? [],
+      ),
+      steps,
+      problemDetail: this.entries.problemDetailOf(flow),
+    };
+  }
+}
