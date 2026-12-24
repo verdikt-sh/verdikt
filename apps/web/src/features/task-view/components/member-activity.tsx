@@ -24,12 +24,14 @@ function FlowPart({ flow }: { flow: ActivityFlow }) {
   const look = statusLook(flow.status);
   return (
     <>
-      <Workflow aria-hidden="true" className="size-3.5 shrink-0" />
-      {flow.name === null ? (
-        <span className="shrink-0">{PERSONAL_FLOW}</span>
-      ) : (
-        <span className="min-w-0 truncate font-mono">/{flow.name}</span>
-      )}
+      <span className="flex min-w-0 items-center gap-2">
+        <Workflow aria-hidden="true" className="size-3.5 shrink-0" />
+        {flow.name === null ? (
+          <span className="shrink-0">{PERSONAL_FLOW}</span>
+        ) : (
+          <span className="min-w-0 truncate font-mono">/{flow.name}</span>
+        )}
+      </span>
       <RunSegments
         index={flow.index}
         count={flow.count}
