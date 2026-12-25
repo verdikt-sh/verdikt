@@ -23,7 +23,11 @@ export interface LintTarget extends OxlintRun {
 
 export const SOURCE = /\.(?:[cm]?[jt]sx?)$/;
 const LINT_SCRIPTS = new Set(["lint", "lint:root"]);
-export const TYPECHECK_SCRIPTS = new Set(["typecheck", "typecheck:root"]);
+export const TYPECHECK_SCRIPTS = new Set([
+  "typecheck",
+  "typecheck:oracles",
+  "typecheck:root",
+]);
 
 function steps(command: string): string[][] {
   return command

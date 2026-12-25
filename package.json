@@ -37,6 +37,8 @@
     "test:e2e": "node scripts/dev/machine-queue.mts turbo run test:e2e --continue --concurrency=1 --",
     "test:e2e:all": "node scripts/dev/machine-queue.mts turbo run test:e2e:all --continue --concurrency=1",
     "test:scripts": "node --import ./scripts/test-env/setup.mts --test --test-reporter=dot \"scripts/**/*.spec.mts\" && vitest run --config scripts/test-env/vitest.config.ts --root .",
+    "oracle:gaps": "tsx scripts/oracle/gap-check.mts",
+    "oracle:night": "node scripts/oracle/night.mts",
     "test:plugins": "node --import ./scripts/test-env/setup.mts --test --test-reporter=dot \"oxlint-plugins/**/*.spec.js\"",
     "lint": "pnpm run lint:docs && pnpm run lint:code",
     "lint:docs": "pnpm run lint:adr && pnpm run lint:glossary && pnpm run lint:doc-references",
