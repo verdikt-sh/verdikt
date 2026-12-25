@@ -58,14 +58,53 @@ const SECRET_ASSIGNMENT = new RegExp(
 const SECRET_FLAG =
   /(--[\w-]{0,32}(?:token|password|passwd|passphrase|secret|api-?key|auth)[\w-]{0,16}\s{1,4})(?!-)(?:"[^"\r\n]*"?|'[^'\r\n]*'?|\S+)|(\s-u\s{1,4}[^\s:]{1,64}:)\S+/gi;
 
-const KNOWN_SECRET =
-  /\b(?:sk-|gh[pousr]_|github_pat_|glpat-|xox[abeoprs]-)[\w-]{16,}|\b[sr]k_(?:live|test)_[A-Za-z0-9]{16,}|\bnpm_[A-Za-z0-9]{36,}|\bhf_[A-Za-z0-9]{30,}|\bAIza[\w-]{35}|\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|(?<![\w-])eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*|\bBearer\s{1,4}[\w.~+/=-]{8,}|hooks\.slack\.com\/services\/[\w/]+|-----BEGIN [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----(?:[^-]|-(?!----))*(?:-----END [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----)?/g;
+const AFTER_ESCAPE = String.raw`(?<=\\[nrtbf]|%[\dA-Fa-f]{2}|\[[\d;]{1,16}m)`;
+
+const WORD_START = String.raw`(?:(?<![A-Za-z0-9])|${AFTER_ESCAPE})`;
+
+const JWT_START = String.raw`(?:(?<![\w-])|${AFTER_ESCAPE}|(?<=(?<![\w-])[\w-]{0,64}[_-]))`;
+
+const PREFIXED_SECRET = [
+  String.raw`(?:sk-|gh[pousr]_|github_pat_|glpat-|xox[abeoprs]-)[\w-]{16,}`,
+  String.raw`[sr]k_(?:live|test)_[A-Za-z0-9]{16,}`,
+  String.raw`npm_[A-Za-z0-9]{36,}`,
+  String.raw`hf_[A-Za-z0-9]{30,}`,
+  String.raw`whsec_[A-Za-z0-9+/=]{24,}`,
+  String.raw`lin_(?:api|oauth)_[A-Za-z0-9]{32,}`,
+  String.raw`ya29\.[\w-]{20,}`,
+  String.raw`AIza[\w-]{35}`,
+  String.raw`(?:AKIA|ASIA)[0-9A-Z]{16}(?![A-Za-z0-9])`,
+  String.raw`Bearer\s{1,4}[\w.~+/=-]{8,}`,
+].join("|");
+
+const JWT = String.raw`eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*`;
+
+const QUERY_KEY = String.raw`(?<=[?&]key=)(?=[^\d\s&]{0,64}\d)[\w.~%+/=-]{20,}`;
+
+const SLACK_WEBHOOK = String.raw`hooks\.slack\.com\/services\/[\w/]+`;
+
+const PRIVATE_KEY = String.raw`-----BEGIN [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----(?:[^-]|-(?!----))*(?:-----END [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----)?`;
+
+const KNOWN_SECRET = new RegExp(
+  `${WORD_START}(?:${PREFIXED_SECRET})|${JWT_START}${JWT}|${QUERY_KEY}|${SLACK_WEBHOOK}|${PRIVATE_KEY}`,
+  "g",
+);
+
+const RESET_TOKEN = linkTokenOf("reset");
 
 const WEAK_KEY = /^(?:token|auth|signature|cookie|authorization)/i;
 
 const NOT_A_SECRET = /^(?:true|false|null|undefined)$/i;
 
 const WORD_LIKE_LENGTH = 16;
+
+export function linkTokenOf(page: "invite" | "reset"): RegExp {
+  const slash = String.raw`(?:\\?\/|%2F)`;
+  return new RegExp(
+    String.raw`(?<=${slash}${page}${slash})[\w-]{43}(?![A-Za-z0-9])`,
+    "gi",
+  );
+}
 
 export function isSecretKey(key: string): boolean {
   const normalized = key.toLowerCase().replaceAll(/[^a-z0-9]/g, "");
@@ -101,6 +140,7 @@ export function redactText(value: unknown): string {
     .replaceAll(SECRET_HEADER, maskAssignment)
     .replaceAll(SECRET_ASSIGNMENT, maskAssignment)
     .replaceAll(SECRET_FLAG, maskFlag)
+    .replaceAll(RESET_TOKEN, REDACTED)
     .replaceAll(KNOWN_SECRET, REDACTED);
 }
 

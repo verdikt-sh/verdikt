@@ -252,6 +252,91 @@ describe("scrub", () => {
     ).toBe("on [device]:22 and [device].");
   });
 
+  it.each<[TextKind, string]>([
+    ["words", "invite"],
+    ["words", "reset"],
+    ["generated", "invite"],
+    ["generated", "reset"],
+  ])("hides, in %s, the token of a link of /%s/", (kind, page) => {
+    const token = "k7Qm-2x_".repeat(6).slice(0, 43);
+    const scrubbed = scrub(
+      `open https://verdikt.example.com/${page}/${token} now`,
+      [],
+      { text: kind },
+    );
+
+    expect(scrubbed).toEqual({
+      text: `open https://verdikt.example.com/${page}/[REDACTED] now`,
+      hidden: [{ kind: "secret", value: null }],
+    });
+    expect(scrub(scrubbed.text, [], { text: kind }).text).toBe(scrubbed.text);
+  });
+
+  it.each([
+    ["?email=ada%40acme.example.com&a=b", "?email=[email]&a=b"],
+    ["?next=email%3Dada%40acme.com", "?next=email%3D[email]"],
+    ["?email=ada%2Bwork%40acme.com now", "?email=[email] now"],
+    [`?email=${"a".repeat(80)}%40acme.com`, "?email=[email]"],
+    ["ssh%3A%2F%2Fgit%40example.com", "ssh%3A%2F%2F[remote]"],
+  ])("hides the URL-encoded address in %j", (text, expected) => {
+    expect(scrub(text, []).text).toBe(expected);
+  });
+
+  it("lists the URL-encoded address it hid as it was written", () => {
+    expect(scrub("?email=ada%40acme.com", []).hidden).toEqual([
+      { kind: "email", value: "ada%40acme.com" },
+    ]);
+  });
+
+  it.each([
+    "https://registry.example.com/%40scope%2Fpkg",
+    "https://cdn.example.com/pkg%401.2.3",
+    "https://cdn.example.com/pkg%401.2.3-beta.1",
+    "?q=50%40home",
+  ])("leaves %s, which holds no address", (text) => {
+    expect(scrub(text, [])).toEqual({ text, hidden: [] });
+  });
+
+  it.each([
+    ["see /opt/acme/plan[1] now", "see [path] now"],
+    ["see /opt/acme/plan(1) now", "see [path] now"],
+    ["see (/opt/acme/plan(1)) now", "see ([path]) now"],
+    ["see [/opt/acme/plan[1]] now", "see [[path]] now"],
+    ["see (/opt/acme/plan), now", "see ([path]), now"],
+    ["see [/opt/acme/plan]. Now", "see [[path]]. Now"],
+  ])("closes the brackets of %j", (text, expected) => {
+    expect(scrub(text, []).text).toBe(expected);
+  });
+
+  it("hides a known value whose accents are written as Unicode escapes", () => {
+    expect(
+      scrub(String.raw`{"by":"Zo\u00eb Petit"}`, [known("member", "Zoë Petit")])
+        .text,
+    ).toBe('{"by":"[member]"}');
+  });
+
+  it("hides a known value whose quotes and slashes JSON escaped", () => {
+    const text = String.raw`{"title":"Fix \"a\/b\" now"}`;
+
+    expect(scrub(text, [known("title", 'Fix "a/b" now')]).text).toBe(
+      '{"title":"[title]"}',
+    );
+  });
+
+  it("keeps the first kind given of a value known twice", () => {
+    expect(
+      scrub("at Acme", [known("organisation", "Acme"), known("repo", "acme")])
+        .hidden,
+    ).toEqual([{ kind: "organisation", value: "Acme" }]);
+  });
+
+  it("never lists a known secret", () => {
+    expect(scrub("with hunter", [known("secret", "hunter")])).toEqual({
+      text: "with [REDACTED]",
+      hidden: [{ kind: "secret", value: null }],
+    });
+  });
+
   it("says a secret was hidden and never which", () => {
     expect(scrub("password=hunter2hunter2", [])).toEqual({
       text: "password=[REDACTED]",

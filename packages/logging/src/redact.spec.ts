@@ -1,6 +1,7 @@
 import { createPinoLogger } from "@repo/logging/logger";
 import {
   isSecretKey,
+  keptLength,
   REDACTED,
   redact,
   redactFields,
@@ -344,6 +345,182 @@ describe("redactText secret families", () => {
     const once = redactText(text);
 
     expect(redactText(once)).toBe(once);
+  });
+});
+
+describe("redactText on a secret known by its shape", () => {
+  const body = "F4k3".repeat(10);
+  const linkToken = "k7Qm-2x_".repeat(6).slice(0, 43);
+  const jwt = `eyJ${body}.eyJ${body}.${body}`;
+
+  it.each([
+    ["a GitHub token after an underscore", `my_ghp_${body} ok`, "my_"],
+    ["a GitHub token after a JSON escape", `a\\nghp_${body} ok`, "a\\n"],
+    ["a GitHub token after a URL escape", `a%20ghp_${body} ok`, "a%20"],
+    [
+      "a GitHub token after a terminal colour",
+      `\u001b[31mghp_${body} ok`,
+      "\u001b[31m",
+    ],
+    ["an Anthropic key after an underscore", `my_sk-ant-${body} ok`, "my_"],
+    ["an npm token after an underscore", `my_npm_${body} ok`, "my_"],
+    ["a JWT after an underscore", `session_${jwt} ok`, "session_"],
+    ["a JWT after a dash", `session-${jwt} ok`, "session-"],
+    ["a JWT after a JSON escape", `a\\n${jwt} ok`, "a\\n"],
+    ["a webhook signing secret", `with whsec_${body} ok`, "with "],
+    ["a Linear key", `with lin_api_${body} ok`, "with "],
+    ["a Linear OAuth token", `with lin_oauth_${body} ok`, "with "],
+    ["a Google access token", `with ya29.a0-${body} ok`, "with "],
+    [
+      "a key in a query",
+      `https://a.test/v1?key=${body} ok`,
+      "https://a.test/v1?key=",
+    ],
+    [
+      "a key later in a query",
+      `https://a.test/v1?a=b&key=${body} ok`,
+      "https://a.test/v1?a=b&key=",
+    ],
+    [
+      "the token of a reset link",
+      `at https://verdikt.example.com/reset/${linkToken} ok`,
+      "at https://verdikt.example.com/reset/",
+    ],
+    [
+      "the token of an encoded reset link",
+      `https%3A%2F%2Fverdikt.example.com%2Freset%2F${linkToken} ok`,
+      "https%3A%2F%2Fverdikt.example.com%2Freset%2F",
+    ],
+    [
+      "the token of a reset link in escaped JSON",
+      String.raw`https:\/\/verdikt.example.com\/reset\/${linkToken} ok`,
+      String.raw`https:\/\/verdikt.example.com\/reset` + "\\/",
+    ],
+  ])("hides %s and nothing around it", (_shape, text, before) => {
+    const once = redactText(text);
+
+    expect(once).toBe(`${before}${REDACTED} ok`);
+    expect(redactText(once)).toBe(once);
+  });
+
+  it("hides an AWS key id between underscores", () => {
+    expect(redactText(`a_AKIA${"F".repeat(16)}_b`)).toBe(`a_${REDACTED}_b`);
+  });
+
+  it("hides the token of a reset link in Markdown emphasis", () => {
+    expect(redactText(`_/reset/${linkToken}_`)).toBe(`_/reset/${REDACTED}_`);
+  });
+
+  it("keeps an invitation link, which the first admin reads in the log of the server", () => {
+    const text = `Open this link: https://verdikt.example.com/invite/${linkToken}`;
+
+    expect(redactText(text)).toBe(text);
+  });
+
+  it.each([
+    "the password is wrong",
+    '{"msg":"the password is required","statusCode":400,"path":"/a"}',
+    "the password is required(401)",
+    "the password is required since 2026",
+    "a password is 12 characters long",
+    "the password is SHA-256 hashed",
+    "https://a.test/list?key=home-page&page=2",
+    "https://a.test/list?key=the-quarterly-review-of-the-cart",
+    "the highs_and_lows_of_the_whole_year",
+    "disk-usage-of-the-whole-machine",
+    "my_task-1234567890abcdefghij",
+    "https://a.test/reset/password-reset.service.ts",
+    "GET /reset/[redacted]",
+    `/reset/${"ab12".repeat(16)}`,
+    `/preset/${linkToken}`,
+    "commit_fbbf60c3eb9ae9173f69b2e3abea79da52221e1a",
+    "uuid_ca4bafb3-9c43-42f9-bdbe-d7458692ef79",
+    "ya29.ts whsec_test lin_api_key",
+  ])("leaves %s alone", (text) => {
+    expect(redactText(text)).toBe(text);
+  });
+});
+
+describe("redactText keeps what surrounds a secret", () => {
+  it.each([
+    ['{"token":"FAKEVALUE1","a":1}', `{"token":"${REDACTED}","a":1}`],
+    [
+      String.raw`{\"token\":\"FAKEVALUE1\",\"a\":1}`,
+      String.raw`{\"token\":\"${REDACTED}\",\"a\":1}`,
+    ],
+    ["run --token FAKEVALUE1 --verbose", `run --token ${REDACTED} --verbose`],
+    [
+      "curl -u admin:FAKEVALUE1 https://a.test",
+      `curl -u admin:${REDACTED} https://a.test`,
+    ],
+    ["https://FAKEVALUE1@a.test/b", `https://${REDACTED}@a.test/b`],
+    ["secret_token: hunter", `secret_token: ${REDACTED}`],
+    ['password="FAKEVALUE1', `password="${REDACTED}"`],
+    ['run --token "FAKE VALUE1" now', `run --token ${REDACTED} now`],
+    ["run --token 'FAKE VALUE1' now", `run --token ${REDACTED} now`],
+    ["https://a.test?next=b@c", "https://a.test?next=b@c"],
+    ["password=trueFAKE1", `password=${REDACTED}`],
+    ["password=FAKE1true", `password=${REDACTED}`],
+    ["token: abc", "token: abc"],
+    ["token: ab1c", `token: ${REDACTED}`],
+    [`token: ${"a".repeat(15)}`, `token: ${"a".repeat(15)}`],
+    [`token: ${"a".repeat(16)}`, `token: ${REDACTED}`],
+  ])("cleans %s", (text, expected) => {
+    expect(redactText(text)).toBe(expected);
+  });
+});
+
+describe("keptLength", () => {
+  it.each([
+    ["a text within the limit", { text: "one two", limit: 7, kept: 7 }],
+    ["a word cut by the limit", { text: "one two", limit: 5, kept: 3 }],
+    [
+      "spaces before the word cut",
+      { text: "one \t\r\n two", limit: 9, kept: 3 },
+    ],
+    ["one word longer than the limit", { text: "onetwo", limit: 3, kept: 0 }],
+    ["a text that starts with a space", { text: " onetwo", limit: 3, kept: 0 }],
+  ])("cuts %s between words", (_text, { text, limit, kept }) => {
+    expect(keptLength(text, limit)).toBe(kept);
+  });
+});
+
+describe("redact on an error", () => {
+  it("copies its own name, and leaves its cause and stack out of its keys", () => {
+    const error = new Error("boom", { cause: "token=FAKEVALUE1" });
+    error.name = "SyncError";
+
+    const output = redact(error);
+
+    expect(output).toMatchObject({ name: "SyncError", message: "boom" });
+    expect(Object.keys(Object(output))).toEqual(["name"]);
+    expect(Reflect.get(Object(output), "cause")).toBe(`token=${REDACTED}`);
+  });
+
+  it("copies an error that is its own cause", () => {
+    const error = new Error("boom");
+    error.cause = error;
+
+    const output = redact(error);
+
+    expect(Reflect.get(Object(output), "cause")).toBe(output);
+  });
+
+  it("leaves an error without a stack without one", () => {
+    const error = new Error("boom");
+    Reflect.set(error, "stack", undefined);
+
+    expect(Reflect.get(Object(redact(error)), "stack")).toBeUndefined();
+  });
+
+  it("copies a list that holds itself", () => {
+    const list: unknown[] = ["token=FAKEVALUE1"];
+    list.push(list);
+
+    const output = redact(list);
+
+    expect(Reflect.get(Object(output), 0)).toBe(`token=${REDACTED}`);
+    expect(Reflect.get(Object(output), 1)).toBe(output);
   });
 });
 
