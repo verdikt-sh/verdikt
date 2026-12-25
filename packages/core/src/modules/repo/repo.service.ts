@@ -24,13 +24,17 @@ import {
 } from "@repo/core/modules/repo/database/repo/repo.repository.port";
 import { RepoBaseMovedEvent } from "@repo/core/modules/repo/domain/repo/repo-base-moved.event";
 import type { RepoAggregate } from "@repo/core/modules/repo/domain/repo/repo.aggregate";
-import { RepoGoneException } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
+import {
+  BranchGoneException,
+  RepoGoneException,
+} from "@repo/core/modules/repo/domain/repo/repo.exceptions";
 import { RepoRemoteDomainService } from "@repo/core/modules/repo/domain/services/repo-remote/repo-remote.domain-service";
 
 export interface RepoView {
   id: string;
   root: string;
   name: string;
+  startRef: string | null;
 }
 
 export interface RepoIdentity {
@@ -42,6 +46,19 @@ export interface RepoBase {
   ref: string;
   commit: string;
   refFile: string;
+}
+
+export interface RepoBranch {
+  ref: string;
+  name: string;
+  place: "remote" | "local";
+  isDefault: boolean;
+  checkedOut: boolean;
+}
+
+export interface RepoStartInput {
+  root: string;
+  ref: string | null;
 }
 
 export interface RepoBaseFilesInput {
@@ -73,8 +90,8 @@ const UNREAD: GitTreeBlob = { mode: "unread", bytes: null };
 
 export const BASE_FETCH_INTERVAL_MS = 5 * 60 * 1000;
 
-function viewOf({ id, root, name }: RepoAggregate): RepoView {
-  return { id, root, name };
+function viewOf({ id, root, name, startRef }: RepoAggregate): RepoView {
+  return { id, root, name, startRef };
 }
 
 @Injectable()
@@ -103,6 +120,48 @@ export class RepoService implements OnApplicationBootstrap {
     return found === null
       ? null
       : { ref: found.name, commit: found.commit, refFile: found.refFile };
+  }
+
+  public async startAt({
+    root,
+    ref,
+  }: RepoStartInput): Promise<RepoBase | null> {
+    if (ref === null) {
+      return this.base({ root });
+    }
+    const found = await this.git.refAt(root, ref);
+    if (found === null) {
+      throw new BranchGoneException("the branch to start from is gone", {
+        metadata: { ref },
+      });
+    }
+    return { ref: found.name, commit: found.commit, refFile: found.refFile };
+  }
+
+  public async branches({
+    root,
+  }: Pick<RepoView, "root">): Promise<RepoBranch[]> {
+    const [listed, base, current] = await Promise.all([
+      this.git.branchRefs(root),
+      this.git.baseRef(root),
+      this.git.currentBranch(root),
+    ]);
+    const branches = listed.map((branch): RepoBranch => {
+      const checkedOut = branch.place === "local" && branch.name === current;
+      return {
+        ...branch,
+        checkedOut,
+        isDefault:
+          base === null
+            ? checkedOut
+            : branch.place === "remote" && branch.name === base.name,
+      };
+    });
+    return branches.toSorted(
+      (left, right) =>
+        Number(left.place === "local") - Number(right.place === "local") ||
+        Number(right.isDefault) - Number(left.isDefault),
+    );
   }
 
   public async forkOf({ root, base }: RepoForkInput): Promise<RepoFork> {
