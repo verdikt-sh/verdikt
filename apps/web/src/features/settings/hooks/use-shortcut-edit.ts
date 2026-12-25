@@ -10,11 +10,6 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import {
-  type KeyLabels,
-  NO_KEY_LABELS,
-  readKeyLabels,
-} from "~/features/settings/lib/key-labels";
-import {
   defaultsOf,
   ownerOf,
   refusalWords,
@@ -38,6 +33,35 @@ type EditedShortcuts = {
   overrides: ShortcutOverrides;
   onChange: (overrides: ShortcutOverrides) => void;
 };
+
+type LabelledKeyboard = {
+  getLayoutMap(): Promise<{ get(code: string): string | undefined }>;
+};
+
+type KeyLabels = (code: string) => string | null;
+
+const NO_KEY_LABELS: KeyLabels = () => null;
+
+function isLabelledKeyboard(value: unknown): value is LabelledKeyboard {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof Reflect.get(value, "getLayoutMap") === "function"
+  );
+}
+
+async function readKeyLabels(): Promise<KeyLabels> {
+  const keyboard: unknown = Reflect.get(navigator, "keyboard");
+  if (!isLabelledKeyboard(keyboard)) {
+    return NO_KEY_LABELS;
+  }
+  try {
+    const labels = await keyboard.getLayoutMap();
+    return (code) => labels.get(code) ?? null;
+  } catch {
+    return NO_KEY_LABELS;
+  }
+}
 
 function isBare(press: KeyPress): boolean {
   return !press.meta && !press.ctrl && !press.alt && !press.shift;
