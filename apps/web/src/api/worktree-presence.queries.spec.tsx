@@ -1,4 +1,4 @@
-import type { WorktreePresence } from "@repo/sdk";
+import type { Task, WorktreePresence } from "@repo/sdk";
 import {
   focusManager,
   QueryClient,
@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import {
+  useMissingWorktree,
   useMissingWorktrees,
   useWorktreePresence,
 } from "~/api/worktree-presence.queries";
@@ -50,6 +51,13 @@ const MISSING: WorktreePresence = {
   kind: "missing",
   shown: "~/Verdikt/worktrees/platform/fix-the-login",
   branch: { name: "verdikt/fix-the-login", state: "kept", base: "main" },
+};
+
+const READY: Task["worktree"] = {
+  kind: "worktree",
+  status: "ready",
+  path: "/worktrees/platform/fix-the-login",
+  failure: null,
 };
 
 beforeEach(() => {
@@ -251,5 +259,33 @@ it.each([
       queryClient.getQueryState(worktreePresenceQuery(TASK_ID).queryKey)
         ?.fetchStatus,
     ).toBe("fetching");
+  },
+);
+
+it.each([
+  { read: "just now", agoMs: 500, reads: 1 },
+  { read: "a few seconds ago", agoMs: A_FEW_SECONDS_MS, reads: 2 },
+])(
+  "a menu that opens on a worktree read $read reads it $reads times in all",
+  async ({ agoMs, reads }) => {
+    vi.useFakeTimers();
+    const queryClient = new QueryClient();
+    await queryClient.query(worktreePresenceQuery(TASK_ID));
+    vi.setSystemTime(Date.now() + agoMs);
+
+    const { result } = renderHook(
+      () => useMissingWorktree({ id: TASK_ID, worktree: READY }),
+      {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={queryClient}>
+            {children}
+          </QueryClientProvider>
+        ),
+      },
+    );
+    await act(() => Promise.resolve());
+
+    expect(result.current).toEqual(MISSING);
+    expect(host.worktreePresence).toHaveBeenCalledTimes(reads);
   },
 );

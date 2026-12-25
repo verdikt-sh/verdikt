@@ -277,6 +277,7 @@ export class InMemoryBoardCatalogAdapter
     if (card === undefined) {
       return [];
     }
+    card.documents = 1 + (card.documents % DOCUMENT_TEXTS.length);
     card.changedAt = this.clock.now();
     return [card.taskId];
   }

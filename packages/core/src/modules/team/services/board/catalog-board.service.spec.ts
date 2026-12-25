@@ -93,9 +93,9 @@ describe("CatalogBoardService, chosen by VERDIKT_FAKE_TEAM", () => {
     expect(task?.documents).toHaveLength(card?.documents ?? -1);
   });
 
-  it("changes the same card at each pass of the engine, dated by the clock", async () => {
+  it("changes what the same card shows at each pass of the engine, dated by the clock", async () => {
     const bed = await boot(CARDS);
-    const { next } = await board(bed);
+    const { next, cards } = await board(bed);
     const clock = vi.spyOn(bed.module.get(ClockService), "now");
     const controller = new AbortController();
     const stream = bed.team.watchBoard(
@@ -118,6 +118,10 @@ describe("CatalogBoardService, chosen by VERDIKT_FAKE_TEAM", () => {
     expect(twice.value.cards.map(({ taskId }) => taskId)).toEqual(
       once.value.cards.map(({ taskId }) => taskId),
     );
+    const shown = [cards[0], once.value.cards[0], twice.value.cards[0]].map(
+      (card) => card?.documents,
+    );
+    expect(new Set(shown).size).toBe(shown.length);
     expect(once.value.cards[0]?.changedAt).toBe(ONCE);
     expect(twice.value.cards[0]?.changedAt).toBe(TWICE);
   });

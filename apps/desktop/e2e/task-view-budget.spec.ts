@@ -5,12 +5,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { cleanCreatedTasks, createTask } from "./created-task.js";
-import {
-  awaitedProcedures,
-  type HostCall,
-  hostCalls,
-  watchHostCalls,
-} from "./host-calls.js";
+import { awaitedProcedures, hostCalls, watchHostCalls } from "./host-calls.js";
 import { withApp } from "./launch-app.js";
 import { fakeClaude } from "./new-task-screen.js";
 import { countCallbacks, rest } from "./rest-budget.js";
@@ -19,6 +14,7 @@ const PROMPT = "Rate limit the public API";
 const ADDED = 199;
 const LAST = "note-199.md";
 const WORKTREE_CHECK = "task.worktreePresence";
+const PANEL_KEPT = "taskPanel.keep";
 
 const OVERSCAN = { grid: 2, list: 5 } as const;
 
@@ -46,10 +42,12 @@ function writeDocuments(folder: string): void {
   }
 }
 
-async function callsBeyondTheWorktreeCheck(page: Page): Promise<HostCall[]> {
-  return (await hostCalls(page)).filter(
-    ({ procedure }) => procedure !== WORKTREE_CHECK,
-  );
+async function proceduresAsked(page: Page): Promise<string[]> {
+  return (await hostCalls(page))
+    .map(({ procedure }) => procedure)
+    .filter(
+      (procedure) => procedure !== WORKTREE_CHECK && procedure !== PANEL_KEPT,
+    );
 }
 
 function scroller(page: Page): Locator {
@@ -145,7 +143,7 @@ test("the view of a task with 200 documents mounts only the rows it shows, asks 
           ),
         )
         .toEqual([]);
-      const asked = (await callsBeyondTheWorktreeCheck(page)).length;
+      const asked = await proceduresAsked(page);
 
       await expectOnlyVisibleRows(page, OVERSCAN.grid);
 
@@ -158,7 +156,7 @@ test("the view of a task with 200 documents mounts only the rows it shows, asks 
       await expect(page).not.toHaveURL(/view=/u);
       await scrollTo(page, "bottom");
       await expect(items(page).filter({ hasText: LAST })).toBeVisible();
-      expect((await callsBeyondTheWorktreeCheck(page)).length).toBe(asked);
+      expect(await proceduresAsked(page)).toEqual(asked);
 
       await page.mouse.move(0, 0);
       await sleep(1000);
