@@ -192,12 +192,16 @@ export class FlowRunControlService {
     const sessionIds = run.steps.flatMap((step) =>
       step.isUnfinished() && step.sessionId !== null ? [step.sessionId] : [],
     );
-    if (!run.cancel(this.clock.now())) {
+    const neverCreated = await this.stops.neverCreated(run.id, sessionIds);
+    if (!run.cancel(this.clock.now(), neverCreated)) {
       return null;
     }
     await this.runs.save(run);
     this.notice.runStopped(run);
-    return { run, sessionIds };
+    return {
+      run,
+      sessionIds: sessionIds.filter((id) => !neverCreated.includes(id)),
+    };
   }
 
   private applied(

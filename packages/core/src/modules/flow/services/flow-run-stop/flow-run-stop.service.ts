@@ -67,6 +67,24 @@ export class FlowRunStopService implements BeforeApplicationShutdown {
     return this.#clearing.track(() => this.clear(canceled));
   }
 
+  public async neverCreated(
+    runId: string,
+    sessionIds: readonly string[],
+  ): Promise<string[]> {
+    try {
+      const titles = await Promise.all(
+        sessionIds.map((sessionId) => this.sessions.titleOf(sessionId)),
+      );
+      return sessionIds.filter((_, index) => titles[index] === null);
+    } catch (error) {
+      this.logger.warn("the sessions of a stopped run could not be looked up", {
+        runId,
+        err: error,
+      });
+      return [];
+    }
+  }
+
   public async laneSessionsEnded({ runId, seqs }: LaneSteps): Promise<void> {
     const run = await this.runs.getById(runId);
     if (run === null) {

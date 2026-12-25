@@ -221,19 +221,23 @@ export class FlowRunAgainService {
         ...start,
       });
       await this.taskScripts.bring(run.taskId, snapshot);
-      await this.runs.save(again);
+      await this.queue.queued(again.id, async () => {
+        await this.runs.save(again);
+        const current = again.currentStep();
+        if (
+          current !== null &&
+          !again.isOver() &&
+          again.variantRequest()?.kind !== "starting"
+        ) {
+          await this.scriptSteps.opened(again, {
+            from: null,
+            next: current,
+            at,
+          });
+        }
+        this.notice.runChanged(again);
+      });
       return again;
-    });
-    await this.queue.queued(next.id, async () => {
-      const current = next.currentStep();
-      if (
-        current !== null &&
-        !next.isOver() &&
-        next.variantRequest()?.kind !== "starting"
-      ) {
-        await this.scriptSteps.opened(next, { from: null, next: current, at });
-      }
-      this.notice.runChanged(next);
     });
     const last = next.currentStep();
     return last === null ? null : next.runs().targetAt(last.seq);

@@ -16,6 +16,7 @@ export const FLOW_LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the skills of a run could not be taken away",
   "the sub-flow of a stopped run could not be stopped",
   "the scripts of a stopped run could not be stopped",
+  "the sessions of a stopped run could not be looked up",
   "the lane worktrees of a stopped run stay, since a process may still run",
   "the archive of a task goes on before its flow runs are cleared",
   "a session of a stopped run could not be turned off",

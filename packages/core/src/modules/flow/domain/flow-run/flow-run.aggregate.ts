@@ -2025,9 +2025,14 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     });
   }
 
-  public cancel(at: Date): boolean {
+  public cancel(at: Date, neverCreated: readonly string[] = []): boolean {
     if (this.isOver()) {
       return false;
+    }
+    for (const step of this.props.steps) {
+      if (step.sessionId !== null && neverCreated.includes(step.sessionId)) {
+        step.losesSession(at);
+      }
     }
     this.endsUnfinished(at);
     this.closes("canceled", at);
@@ -2373,6 +2378,8 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
   private stops(current: StepRunEntity, at: Date): { kind: "held" } {
     this.ends({ current, status: "failed", at });
     if (this.isIn("setting-aside", current.seq)) {
+      this.runs().parentOf(current)?.becomes("running", at);
+      this.settles("running", at);
       return { kind: "held" };
     }
     this.endsParent({ current, status: "failed", at });

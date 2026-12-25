@@ -58,6 +58,15 @@ const TOOLED = `steps:
   - skill: research
     mcp: [linear]
 `;
+const COMPARED = `steps:
+  - skill: research
+    foreach: |
+      careful
+      terse
+  - choose: \${{ steps.research.outputs }}
+    id: pick
+    ask: Which one goes on?
+`;
 const SERVERS = `servers:
   linear:
     command: linear-mcp
@@ -86,6 +95,7 @@ describe("StepTerminalService", () => {
       { name: "pair", text: FLOW },
       { name: "gated", text: GATED },
       { name: "tooled", text: TOOLED },
+      { name: "compared", text: COMPARED },
     ]);
     await fakeMcpOf(bed.module).disk.write(
       { root: FLOW_BED_ROOT, path: ".verdikt/mcp.yaml" },
@@ -163,13 +173,15 @@ describe("StepTerminalService", () => {
     expect(bed.ptys.spawned).toEqual([]);
   });
 
-  async function createTaskAskingToLaunch(): Promise<() => Promise<void>> {
+  async function createTaskAskingToLaunch(
+    prompt = PROMPT,
+  ): Promise<() => Promise<void>> {
     const { scripts, processes } = fakeScriptsOf(bed.module);
     scripts.write(
       `${SCRIPT_TEST_WORKTREES}/add-a-button/.verdikt/launch.sh`,
       LAUNCH,
     );
-    await createTask();
+    await createTask(prompt);
     const fingerprint = await bed.launchIs(TASK_ID, "waiting");
     return async () => {
       await vi.waitFor(async () => {
@@ -327,6 +339,30 @@ describe("StepTerminalService", () => {
     await vi.waitFor(async () => {
       await expect(bed.failureOf(SESSION_ID, 0)).resolves.toBe(`${FAILED}.`);
     });
+  });
+
+  it("runs the flow while a variant found interrupted, whose claude then cannot start, is set aside", async () => {
+    const pass = await createTaskAskingToLaunch("/compared add a button");
+    const setAside = vi.spyOn(bed.flows, "variantSetAside").mockResolvedValue();
+    const runId = await vi.waitFor(async () => {
+      const run = await bed.runOf(TASK_ID);
+      const sessionId = run?.stepAt(1)?.sessionId ?? "";
+      expect(await sessions.firstStartOf(sessionId)).toBe("awaited");
+      return run?.id ?? "";
+    });
+    await bed.recovered(runId);
+    expect((await bed.runOf(TASK_ID))?.status).toBe("interrupted");
+    bed.spawnFails("posix_spawnp failed");
+
+    await pass();
+
+    await vi.waitFor(() => {
+      expect(setAside).toHaveBeenCalledOnce();
+    });
+    const run = await bed.runOf(TASK_ID);
+    expect(run?.stepAt(1)?.failure).toBe(`${FAILED}.`);
+    expect(run?.stepAt(0)?.status).toBe("running");
+    expect(run?.status).toBe("running");
   });
 
   it("fails the step whose MCP server cannot start with the reason of the server", async () => {

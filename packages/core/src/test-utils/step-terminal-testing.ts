@@ -6,8 +6,10 @@ import {
   FLOW_RUN_REPOSITORY,
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
+import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetFlowRunQuery } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query";
+import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
 import { FakePtyRuntimeAdapter } from "@repo/core/modules/pty/adapters/pty-runtime/fake-pty-runtime.adapter";
 import { PTY_PROCESS_LINK } from "@repo/core/modules/pty/adapters/pty-runtime/pty-process-link.port";
 import { PTY_RUNTIME_PORT } from "@repo/core/modules/pty/adapters/pty-runtime/pty-runtime.port";
@@ -35,6 +37,9 @@ export interface StepTerminalBed extends FlowBed {
   claudeAt: (index: number) => Promise<FakePty>;
   nextSessionOf: (sessionId: string) => Promise<string | null>;
   failureOf: (sessionId: string, seq: number) => Promise<string | null>;
+  runOf: (taskId: string) => Promise<FlowRunAggregate | null>;
+  recovered: (runId: string) => Promise<void>;
+  spawnFails: (reason: string) => void;
   launchIs: (taskId: string, status: string) => Promise<string>;
   turnTask: (taskId: string, state: "on" | "off") => Promise<void>;
   answerStep: (
@@ -97,6 +102,20 @@ export async function bootStepTerminals({
       );
       const run = await runs.bySessionId(sessionId);
       return run?.stepAt(seq)?.failure ?? null;
+    },
+    runOf: async (taskId) => {
+      const runs = bed.module.get<symbol, FlowRunRepositoryPort>(
+        FLOW_RUN_REPOSITORY,
+        { strict: false },
+      );
+      return (await runs.ofTasks([taskId]))[0] ?? null;
+    },
+    recovered: (runId) =>
+      bed.module
+        .get(FlowRunRecoveryService, { strict: false })
+        .recovered(runId),
+    spawnFails: (reason) => {
+      ptys.spawnFailure = reason;
     },
     turnTask: (taskId, state) =>
       bed.commands.execute(new TurnTaskCommand({ taskId, state })),

@@ -62,15 +62,16 @@ export class FlowSessionStartService {
       );
     }
     await this.skills.keepVersions(launch.skills);
-    const run = await this.queue.startsIn(session.taskId, () =>
-      this.recorded(session, launch),
-    );
-    return this.queue.queued(run.id, () =>
-      this.headStarted(run, { session, launch }),
-    );
+    return this.queue.startsIn(session.taskId, async () => {
+      const run = await this.prepared(session, launch);
+      return this.queue.queued(run.id, async () => {
+        await this.runs.save(run);
+        return this.headStarted(run, { session, launch });
+      });
+    });
   }
 
-  private async recorded(
+  private async prepared(
     session: NewSession,
     launch: FlowLaunch,
   ): Promise<FlowRunAggregate> {
@@ -94,7 +95,6 @@ export class FlowSessionStartService {
       throw new ArgumentInvalidException(refusal);
     }
     await this.taskScripts.bring(session.taskId, launch.flow);
-    await this.runs.save(run);
     return run;
   }
 
