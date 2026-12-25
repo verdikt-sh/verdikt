@@ -37,6 +37,7 @@ export class ScriptWatchService {
   private readonly opening = new Map<string, Set<() => void>>();
   private readonly opened = new Map<string, number>();
   private ends = Promise.withResolvers<void>();
+  private keeps = Promise.withResolvers<void>();
 
   public constructor(
     private readonly logs: ScriptLogDomainService,
@@ -158,6 +159,15 @@ export class ScriptWatchService {
 
   public anyEnded(): Promise<void> {
     return this.ends.promise;
+  }
+
+  public kept(): void {
+    this.keeps.resolve();
+    this.keeps = Promise.withResolvers<void>();
+  }
+
+  public anyKept(): Promise<void> {
+    return this.keeps.promise;
   }
 
   public lines(key: string, cursor: number): LiveRunLines | null {

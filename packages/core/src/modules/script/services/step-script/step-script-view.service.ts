@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { leftOf } from "@repo/core/libs/async/versioned-stream";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { PortService } from "@repo/core/modules/port/port.service";
 import {
@@ -25,6 +26,10 @@ export interface StepScriptInput {
 
 export interface WatchStepScriptInput extends StepScriptInput {
   after: number;
+}
+
+export interface WatchStepScriptOptions {
+  signal?: AbortSignal | undefined;
 }
 
 interface ScriptPlace {
@@ -65,15 +70,25 @@ export class StepScriptViewService {
     }));
   }
 
-  public async *watchStep({
-    after,
-    ...input
-  }: WatchStepScriptInput): AsyncGenerator<StepScriptRunResponseDto> {
+  public async *watchStep(
+    { after, ...input }: WatchStepScriptInput,
+    { signal }: WatchStepScriptOptions = {},
+  ): AsyncGenerator<StepScriptRunResponseDto> {
+    const left = leftOf(signal);
     let cursor = after;
     let shown: string | null = null;
     let missed = false;
     for (;;) {
+      if (signal?.aborted === true) {
+        return;
+      }
+      const kept = this.watch.anyKept();
       const run = await this.runs.ofStep(input);
+      if (await this.awaitsNext(input, run)) {
+        cursor = 0;
+        await Promise.race([kept, left]);
+        continue;
+      }
       if (run === null) {
         return;
       }
@@ -97,6 +112,21 @@ export class StepScriptViewService {
         await changed;
       }
     }
+  }
+
+  private async awaitsNext(
+    { runId, seq, attempt }: StepScriptInput,
+    run: StepScriptRunAggregate | null,
+  ): Promise<boolean> {
+    return (
+      attempt === null &&
+      run?.status !== "running" &&
+      (await this.flows.awaitsScript({
+        runId,
+        seq,
+        begun: run?.attempt ?? null,
+      }))
+    );
   }
 
   private async placeOf(run: StepScriptRunAggregate): Promise<ScriptPlace> {

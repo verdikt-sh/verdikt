@@ -57,6 +57,7 @@ const WORKTREE = `${SCRIPT_TEST_WORKTREES}/fix-the-login`;
 const PERSONAL = "/fake/home/.verdikt";
 const RUN_ID = "0190a3c2-7b1e-7c00-8000-00000000f10e";
 const FIRST_PID = 5000;
+const SECOND_PID = 5001;
 const MINUTE = 60_000;
 const TOKEN = "xoxb-planted-step-secret-4417";
 const COPY = `${IN_MEMORY_COPIES}1/check.sh`;
@@ -171,6 +172,30 @@ describe("StepScriptService", () => {
     return bed.module
       .get(ScriptService)
       .step({ runId: RUN_ID, seq: 1, attempt });
+  }
+
+  function watched(after = 0) {
+    const views: StepScriptRunResponseDto[] = [];
+    const stop = new AbortController();
+    const over = (async () => {
+      for await (const step of bed.module
+        .get(ScriptService)
+        .watchStep(
+          { runId: RUN_ID, seq: 1, attempt: null, after },
+          { signal: stop.signal },
+        )) {
+        views.push(step);
+      }
+    })();
+    return {
+      lines: () =>
+        views.flatMap(({ log }) => log.lines.map((line) => line.text)),
+      attempts: () => [...new Set(views.map(({ attempt }) => attempt))],
+      stop: () => {
+        stop.abort();
+      },
+      over,
+    };
   }
 
   async function settled(): Promise<StepScriptRunResponseDto> {
@@ -1381,6 +1406,67 @@ describe("StepScriptService", () => {
       exitCode: 1,
       log: { lines: [{ text: "red" }] },
     });
+  });
+
+  it("follows a script asked for before it began, from its first line", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+    vi.spyOn(bed.module.get(FlowService), "awaitsScript").mockResolvedValue(
+      true,
+    );
+    const seen = watched();
+    await expect(view()).resolves.toBeNull();
+
+    start(script);
+    await spawned();
+    bed.processes.write(FIRST_PID, { stream: "out", text: "Hello\n" });
+
+    await vi.waitFor(() => {
+      expect(seen.lines()).toEqual(["Hello"]);
+    });
+    seen.stop();
+  });
+
+  it("follows the next attempt of a script asked for before that attempt began, not the end of the one before", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+    start(script);
+    await spawned();
+    bed.processes.write(FIRST_PID, { stream: "err", text: "red\n" });
+    bed.processes.exit(FIRST_PID, { code: 1, signal: null, error: null });
+    await settled();
+    vi.spyOn(bed.module.get(FlowService), "awaitsScript").mockImplementation(
+      ({ begun }) => Promise.resolve(begun === 0),
+    );
+    const seen = watched(1);
+
+    start(script, { attempt: 1 });
+    await vi.waitFor(() => {
+      expect(bed.processes.spawned).toHaveLength(2);
+    });
+    bed.processes.write(SECOND_PID, { stream: "out", text: "green\n" });
+
+    await vi.waitFor(() => {
+      expect(seen.lines()).toEqual(["green"]);
+    });
+    expect(seen.attempts()).toEqual([1]);
+    seen.stop();
+  });
+
+  it("leaves a step that awaits no script at once", async () => {
+    await boot();
+    vi.spyOn(bed.module.get(FlowService), "awaitsScript").mockResolvedValue(
+      false,
+    );
+    const seen = watched();
+
+    await seen.over;
+
+    expect(seen.attempts()).toEqual([]);
   });
 
   it("marks the step scripts a stopped host left running as interrupted, with their log", async () => {

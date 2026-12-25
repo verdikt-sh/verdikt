@@ -55,6 +55,7 @@ import {
   type LaneSteps,
 } from "@repo/core/modules/flow/services/flow-run-stop/flow-run-stop.service";
 import type {
+  AwaitsScriptInput,
   FlowRunStepRead,
   FlowRunView,
   FlowStepOf,
@@ -404,6 +405,10 @@ export class FlowService implements OnApplicationBootstrap {
 
   public placeOfStep(input: RunStepInput): Promise<StepPlayPlace | null> {
     return this.reads.placeOfStep(input);
+  }
+
+  public awaitsScript(input: AwaitsScriptInput): Promise<boolean> {
+    return this.reads.awaitsScript(input);
   }
 
   public trailOf(input: RunStepInput): Promise<string[]> {
