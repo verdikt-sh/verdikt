@@ -42,6 +42,7 @@ export class WorktreeMapper implements PersistenceMapper<
         kind: row.kind,
         failure:
           failure === null || isWorktreeFailure(failure) ? failure : "unknown",
+        startRef: row.start_ref,
       },
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -58,6 +59,7 @@ export class WorktreeMapper implements PersistenceMapper<
       status: worktree.status,
       kind: worktree.kind,
       failure: worktree.failure,
+      start_ref: worktree.startRef,
       created_at: worktree.createdAt,
       updated_at: worktree.updatedAt,
     };

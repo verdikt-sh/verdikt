@@ -121,6 +121,7 @@ describe("FlowVariantStepService, a lane with no workspace", () => {
     broken(bed, "worktree");
     const ready = vi.spyOn(flows, "variantsReady");
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -241,6 +242,7 @@ describe("FlowVariantStepService, a session that cannot be created", () => {
 
   async function launched(prompt: string): Promise<void> {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,

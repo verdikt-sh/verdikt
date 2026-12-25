@@ -172,6 +172,7 @@ describe("SubFlowService, through FlowService", () => {
 
   async function launched(prompt = "/ship v2"): Promise<string> {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -306,6 +307,7 @@ steps:
       { name: "final", text: FINAL },
     ]);
     await createFlowTask(bed, {
+      startRef: null,
       inputs: { token: "s3cret" },
       from: "base",
       orgId: null,
@@ -349,6 +351,7 @@ steps:
       { name: "final", text: FINAL },
     ]);
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -391,6 +394,7 @@ steps:
       },
     ]);
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -442,6 +446,7 @@ steps:
       { name: "final", text: FINAL },
     ]);
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -1100,6 +1105,7 @@ steps:
 
   it("fails the flow: step, and leaves the parent waiting, when the sub-flow's required input has no value", async () => {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -1132,6 +1138,7 @@ steps:
 
   async function compared(): Promise<string> {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -1221,6 +1228,7 @@ steps:
 
     it("rules out the variant whose sub-flow has a failed step, and plays the next one", async () => {
       await createFlowTask(bed, {
+        startRef: null,
         inputs: null,
         from: "base",
         orgId: null,
@@ -1262,6 +1270,7 @@ steps:
 
     it("rules no variant out when the task turns off, and plays the interrupted one again on a Retry", async () => {
       await createFlowTask(bed, {
+        startRef: null,
         inputs: null,
         from: "base",
         orgId: null,

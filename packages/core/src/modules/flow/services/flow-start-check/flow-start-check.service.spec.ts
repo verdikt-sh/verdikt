@@ -106,6 +106,7 @@ describe("FlowStartCheckService, through FlowService", () => {
 
   async function startAsking(id: string, prompt = "/asking NW-482") {
     await createFlowTask(bed, {
+      startRef: null,
       orgId: null,
       id,
       prompt,
@@ -117,6 +118,7 @@ describe("FlowStartCheckService, through FlowService", () => {
 
   function prepared(prompt: string) {
     return flows.prepare({
+      startRef: null,
       inputs: null,
       from: "base",
       taskId: null,
@@ -336,6 +338,7 @@ steps:
 
     await expect(
       flows.trust({
+        startRef: null,
         inputs: null,
         from: "base",
         taskId: null,
@@ -364,6 +367,7 @@ steps:
 
     await expect(
       flows.trust({
+        startRef: null,
         inputs: null,
         from: "base",
         taskId: null,
@@ -379,6 +383,7 @@ steps:
     shell.runnables.add("/fake/bin/jq");
     const { questions } = await prepared("/checked");
     await flows.trust({
+      startRef: null,
       inputs: null,
       from: "base",
       taskId: null,
@@ -389,6 +394,7 @@ steps:
     });
 
     const created = await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -407,6 +413,7 @@ steps:
   it("adds a flow that starts with a script to a task, with no session and on its first step", async () => {
     shell.runnables.add("/fake/bin/jq");
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -420,6 +427,7 @@ steps:
     });
     const { questions } = await prepared("/checked");
     await flows.trust({
+      startRef: null,
       inputs: null,
       from: "base",
       taskId: null,
@@ -445,6 +453,7 @@ steps:
 
     await expect(
       createFlowTask(bed, {
+        startRef: null,
         inputs: null,
         from: "base",
         orgId: null,
@@ -467,6 +476,7 @@ steps:
 
     await expect(
       createFlowTask(bed, {
+        startRef: null,
         inputs: null,
         from: "base",
         orgId: null,
@@ -496,6 +506,7 @@ steps:
     });
     await expect(
       createFlowTask(bed, {
+        startRef: null,
         inputs: null,
         from: "base",
         orgId: null,
@@ -514,6 +525,7 @@ steps:
 
     await expect(
       flows.prepare({
+        startRef: null,
         taskId: null,
         repoId: bed.repoId,
         prompt: "/asking",
@@ -523,6 +535,7 @@ steps:
       }),
     ).resolves.toMatchObject({ refused: "/asking needs its issue." });
     await createFlowTask(bed, {
+      startRef: null,
       orgId: null,
       id: TASK_ID,
       prompt: "/asking",
@@ -546,6 +559,7 @@ steps:
     ]);
     const start = async (id: string, inputs: Record<string, string>) => {
       await createFlowTask(bed, {
+        startRef: null,
         orgId: null,
         id,
         prompt: "/asking",
@@ -641,6 +655,7 @@ steps:
   it("refuses inputs filled by name for a flow the repository cannot launch, instead of starting a plain session", async () => {
     await expect(
       createFlowTask(bed, {
+        startRef: null,
         orgId: null,
         id: TASK_ID,
         prompt: "/gone",
@@ -705,6 +720,7 @@ steps:
       });
 
       const refused = await createFlowTask(bed, {
+        startRef: null,
         inputs: null,
         from: "base",
         orgId: null,
@@ -728,6 +744,7 @@ steps:
       });
 
       const created = await createFlowTask(bed, {
+        startRef: null,
         inputs: null,
         from: "base",
         orgId: null,
@@ -743,6 +760,7 @@ steps:
   async function startedOnScript(): Promise<FlowStart> {
     shell.runnables.add("/fake/bin/jq");
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -752,6 +770,7 @@ steps:
     });
     const { questions } = await prepared("/checked");
     await flows.trust({
+      startRef: null,
       inputs: null,
       from: "base",
       taskId: null,
@@ -761,6 +780,7 @@ steps:
       questions,
     });
     const launch = await flows.expand({
+      startRef: null,
       inputs: null,
       from: "base",
       taskId: null,

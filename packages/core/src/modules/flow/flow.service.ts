@@ -27,6 +27,7 @@ import type { PrepareStepTestResponseDto } from "@repo/core/modules/flow/queries
 import {
   FlowCatalogService,
   type LaunchableFlows,
+  type LaunchableInput,
   type WatchCatalogOptions,
 } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { FlowChangesService } from "@repo/core/modules/flow/services/flow-changes/flow-changes.service";
@@ -263,8 +264,8 @@ export class FlowService implements OnApplicationBootstrap {
     return this.catalog.watch(options);
   }
 
-  public list(repoId: string): Promise<LaunchableFlows> {
-    return this.catalog.launchable(repoId, "base");
+  public list(input: Omit<LaunchableInput, "from">): Promise<LaunchableFlows> {
+    return this.catalog.launchable({ ...input, from: "base" });
   }
 
   public changeTargetOf(id: string): Promise<FlowTarget> {

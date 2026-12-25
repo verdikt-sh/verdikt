@@ -59,18 +59,6 @@ import {
   toReleaseCheck,
 } from "@repo/host/rpc/mappers/release.mapper";
 import {
-  toAddedRepo,
-  toAddRepoCommand,
-  toDisconnectRepoCommand,
-  toRepoDone,
-  toAgentFileOpened,
-  toAgentFiles,
-  toListAgentFilesQuery,
-  toOpenAgentFileCommand,
-  toListReposQuery,
-  toRepoList,
-} from "@repo/host/rpc/mappers/repo.mapper";
-import {
   toAcceptAccessLinkCommand,
   toCheckServerCommand,
   toConnectServerCommand,
@@ -137,6 +125,7 @@ import { notificationRouter } from "@repo/host/rpc/notification.router";
 import { organisationPluginRouter } from "@repo/host/rpc/organisation-plugin.router";
 import { preferenceRouter } from "@repo/host/rpc/preference.router";
 import { problemReportRouter } from "@repo/host/rpc/problem-report.router";
+import { repoRouter } from "@repo/host/rpc/repo.router";
 import { scriptRouter } from "@repo/host/rpc/script.router";
 import { sessionRouter } from "@repo/host/rpc/session.router";
 import { skillRouter } from "@repo/host/rpc/skill.router";
@@ -268,29 +257,7 @@ export const hostRouter = os.router({
     ...taskRestoreRouter,
   },
   session: sessionRouter,
-  repo: {
-    list: os.repo.list.handler(async ({ context }) =>
-      toRepoList(await context.queryBus.execute(toListReposQuery())),
-    ),
-    add: os.repo.add.handler(async ({ context }) =>
-      toAddedRepo(await context.commandBus.execute(toAddRepoCommand())),
-    ),
-    disconnect: os.repo.disconnect.handler(async ({ context, input }) =>
-      toRepoDone(
-        await context.commandBus.execute(toDisconnectRepoCommand(input)),
-      ),
-    ),
-    agentFiles: os.repo.agentFiles.handler(async ({ context, input }) =>
-      toAgentFiles(
-        await context.queryBus.execute(toListAgentFilesQuery(input)),
-      ),
-    ),
-    openAgentFile: os.repo.openAgentFile.handler(async ({ context, input }) =>
-      toAgentFileOpened(
-        await context.commandBus.execute(toOpenAgentFileCommand(input)),
-      ),
-    ),
-  },
+  repo: repoRouter,
   sync: syncRouter,
   notification: notificationRouter,
   preference: preferenceRouter,

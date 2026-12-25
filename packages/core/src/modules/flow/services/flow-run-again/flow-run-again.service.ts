@@ -148,6 +148,7 @@ export class FlowRunAgainService {
           ? Object.fromEntries(inputs.map(({ name, value }) => [name, value]))
           : null,
       from,
+      startRef: null,
       taskId: run.taskId,
     };
   }
@@ -156,7 +157,12 @@ export class FlowRunAgainService {
     run: FlowRunAggregate,
     { repoId, from }: Pick<ExpandInput, "repoId" | "from">,
   ): Promise<BrokenFlow | null> {
-    const { flows, origins } = await this.catalog.launchable(repoId, from);
+    const { flows, origins } = await this.catalog.launchable({
+      repoId,
+      from,
+      startRef: null,
+      taskId: run.taskId,
+    });
     const flow = flows.find(({ ref }) => ref.name === run.ref.name) ?? null;
     const problem = flow?.problem ?? null;
     if (flow === null || problem === null) {
@@ -179,6 +185,7 @@ export class FlowRunAgainService {
     const plan = launch === null ? null : this.again.modified(run, launch.flow);
     return {
       runId: run.id,
+      taskId: run.taskId,
       flowId: this.catalog.idOf(run.ref),
       flowName: run.snapshot.name,
       number: await this.nextNumberOf(run),

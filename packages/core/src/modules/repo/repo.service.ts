@@ -29,6 +29,7 @@ import {
   RepoGoneException,
 } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
 import { RepoRemoteDomainService } from "@repo/core/modules/repo/domain/services/repo-remote/repo-remote.domain-service";
+import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 export interface RepoView {
   id: string;
@@ -61,6 +62,11 @@ export interface RepoStartInput {
   ref: string | null;
 }
 
+export interface StartRefAsk {
+  startRef: string | null;
+  taskId: string | null;
+}
+
 export interface RepoBaseFilesInput {
   root: string;
   commit: string;
@@ -79,6 +85,7 @@ export interface RepoForkInput {
 export interface RepoWorktreeInput {
   root: string;
   worktree: string;
+  startRef: string | null;
 }
 
 export interface RepoFork {
@@ -103,6 +110,7 @@ export class RepoService implements OnApplicationBootstrap {
     @Inject(REPO_REPOSITORY) private readonly repos: RepoRepositoryPort,
     private readonly git: GitService,
     private readonly remotes: RepoRemoteDomainService,
+    private readonly worktrees: WorktreeService,
     private readonly clock: ClockService,
     private readonly events: EventBus,
     logging: LoggingService,
@@ -136,6 +144,41 @@ export class RepoService implements OnApplicationBootstrap {
       });
     }
     return { ref: found.name, commit: found.commit, refFile: found.refFile };
+  }
+
+  public async startRefOf(
+    { root }: Pick<RepoView, "root">,
+    { startRef, taskId }: StartRefAsk,
+  ): Promise<string | null> {
+    if (taskId === null) {
+      return startRef;
+    }
+    const { startRef: started } = await this.worktrees.startOf(taskId);
+    const found =
+      started === null
+        ? null
+        : await this.unlessGitFails(
+            "the branch a task started from could not be read",
+            () => this.git.refAt(root, started),
+          );
+    return found === null ? null : started;
+  }
+
+  public async isUncommittedOffered({
+    root,
+    ref,
+  }: RepoStartInput): Promise<boolean> {
+    if (ref === null) {
+      return true;
+    }
+    const [base, current] = await Promise.all([
+      this.base({ root }),
+      this.currentBranch({ root }),
+    ]);
+    return (
+      ref === `refs/remotes/${base?.ref ?? ""}` ||
+      ref === `refs/heads/${current ?? ""}`
+    );
   }
 
   public async branches({
@@ -178,10 +221,13 @@ export class RepoService implements OnApplicationBootstrap {
   public async startOf({
     root,
     worktree,
+    startRef,
   }: RepoWorktreeInput): Promise<string | null> {
     const [from, to] = await Promise.all([
       this.headOf(worktree),
-      this.base({ root }).then((base) => base?.commit ?? this.headOf(root)),
+      this.startAt({ root, ref: startRef }).then(
+        (start) => start?.commit ?? this.headOf(root),
+      ),
     ]);
     return from === null || to === null
       ? null

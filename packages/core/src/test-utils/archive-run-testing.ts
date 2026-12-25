@@ -135,6 +135,7 @@ export async function bootRealArchives(
     createTask: async ({ index, title, repoId }) => {
       await bed.commands.execute(
         new CreateTaskCommand({
+          startRef: null,
           inputs: null,
           from: "base",
           orgId: null,

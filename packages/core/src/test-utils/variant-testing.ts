@@ -93,6 +93,7 @@ export async function bootVariants(): Promise<VariantBed> {
   const kept = vi.spyOn(flows, "variantKept").mockResolvedValue();
   const merged = vi.spyOn(flows, "lanesMerged").mockResolvedValue();
   await createFlowTask(bed, {
+    startRef: null,
     inputs: null,
     from: "base",
     id: VARIANT_TASK_ID,

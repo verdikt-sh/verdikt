@@ -375,7 +375,7 @@ A flow the organisation shares through its organisation plugin, offered in every
 _Avoid_: team flow, shared flow, plugin flow
 
 **Project flow**:
-A flow that belongs to one repo and is shared with it, read at the repo's base ref, changed in that repo like its code, and calls the project skills of that repo and the organisation skills, never a personal skill.
+A flow that belongs to one repo and is shared with it, read at the repo's base ref, or at its start branch in New task (ADR-0265), changed in that repo like its code, and calls the project skills of that repo and the organisation skills, never a personal skill.
 _Avoid_: repo flow, local flow
 
 **Personal flow**:
@@ -435,11 +435,11 @@ A flow whose launch from New task makes a checkout task rather than a task with 
 _Avoid_: worktree-less flow, in-place flow
 
 **Launch from**:
-The version of a project flow with a local copy that a launch runs: its base ref or its local copy (ADR-0218).
+The version of a project flow with a local copy that a launch runs: the one of the start branch or its local copy (ADR-0218, ADR-0265).
 _Avoid_: launch source, run origin
 
 **Flow source**:
-Where a project flow was read: the base ref and its commit, or the working tree (ADR-0190, ADR-0202, ADR-0218).
+Where a project flow was read: a branch, the base ref or the start branch, and its commit, or the working tree (ADR-0190, ADR-0202, ADR-0218, ADR-0265).
 _Avoid_: origin, flow location
 
 **Launchable**:

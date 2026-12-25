@@ -12,6 +12,7 @@ export interface ExpandInput {
   choices: FlowChoices;
   inputs: Readonly<Record<string, string>> | null;
   from: FlowLaunchFrom;
+  startRef: string | null;
   taskId: string | null;
 }
 

@@ -117,6 +117,7 @@ describe("FlowRunAgainService", () => {
     from: "base" | "local" = "base",
   ): Promise<string> {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from,
       orgId: null,
@@ -370,6 +371,7 @@ describe("FlowRunAgainService", () => {
       { name: "shipped", text: lanes("      api\n      ui\n") },
     ]);
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,

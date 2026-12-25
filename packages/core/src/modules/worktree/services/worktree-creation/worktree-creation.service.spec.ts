@@ -16,7 +16,11 @@ function taskIdOf(index: number): string {
 
 function create(
   bed: TaskCreationBed,
-  { repoId, index = 1 }: { repoId: string; index?: number },
+  {
+    repoId,
+    index = 1,
+    startRef = null,
+  }: { repoId: string; index?: number; startRef?: string | null },
 ) {
   return bed.module.get(WorktreeService).create(
     {
@@ -26,6 +30,7 @@ function create(
       repoName: "platform",
       title: "Fix the login",
       prompt: "Fix the login",
+      startRef,
     },
     () => Promise.resolve(),
   );
@@ -77,6 +82,35 @@ describe("the creation of a worktree", () => {
     expect(add).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ base: "HEAD", create: true, force: false }),
     );
+  });
+
+  it("starts from the branch asked for, and keeps it with the task", async () => {
+    const startRef = "refs/remotes/origin/feat/login";
+    bed = await bootTaskCreation();
+    bed.git.addRepository({
+      root: ROOT,
+      userName: "Ada Lovelace",
+      remotes: { origin: ["main", "feat/login"] },
+    });
+    const repoId = await bed.seedRepo(ROOT);
+    const add = vi.spyOn(bed.git, "addWorktree");
+
+    await create(bed, { repoId, startRef });
+
+    expect(add).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ base: startRef }),
+    );
+    await expect(
+      bed.module.get(WorktreeService).startOf(taskIdOf(1)),
+    ).resolves.toMatchObject({ repoId, startRef });
+  });
+
+  it("says the base is missing when the branch asked for is gone", async () => {
+    const repoId = await booted();
+
+    await expect(
+      create(bed, { repoId, startRef: "refs/heads/gone" }),
+    ).resolves.toMatchObject({ status: "failed", failure: "base-missing" });
   });
 
   it("announces a worktree once it is ready, and never one that failed", async () => {

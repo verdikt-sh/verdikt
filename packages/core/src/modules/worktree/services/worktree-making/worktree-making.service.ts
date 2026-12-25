@@ -38,6 +38,7 @@ import { WorktreeWaitService } from "@repo/core/modules/worktree/services/worktr
 
 export interface WorktreeRetryRead {
   repoId: string | null;
+  written: { startRef: string | null } | null;
   neverMade: boolean;
 }
 
@@ -98,6 +99,7 @@ export class WorktreeMakingService {
       }
       plan = await planOf({
         repoId: worktree?.repoId ?? null,
+        written: worktree,
         neverMade: worktree === null && !this.unwritten.has(taskId),
       });
       if (plan.kind === "checkout") {

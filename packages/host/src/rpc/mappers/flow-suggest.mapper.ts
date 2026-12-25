@@ -12,6 +12,7 @@ export function toSuggestFlowInputCommand(
 ): SuggestFlowInputCommand {
   return new SuggestFlowInputCommand({
     repoId: input.repoId,
+    startRef: input.startRef,
     flow: input.flow,
     input: input.input,
     query: input.query,

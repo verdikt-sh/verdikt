@@ -44,6 +44,7 @@ type Remotes = Record<string, string[]>;
 
 interface Made {
   remotes?: Remotes;
+  startRef?: string | null;
   index?: number;
   title?: string;
 }
@@ -63,6 +64,7 @@ describe("WorktreeService.recreate", () => {
 
   async function made({
     remotes = {},
+    startRef = null,
     index = 1,
     title = "Fix the login",
   }: Made = {}): Promise<string> {
@@ -82,6 +84,7 @@ describe("WorktreeService.recreate", () => {
         repoName: "platform",
         title,
         prompt: title,
+        startRef,
       },
       kept,
     );
@@ -89,8 +92,11 @@ describe("WorktreeService.recreate", () => {
     return view.path ?? "";
   }
 
-  async function removed(remotes: Remotes = {}): Promise<void> {
-    const path = await made({ remotes });
+  async function removed(
+    remotes: Remotes = {},
+    startRef: string | null = null,
+  ): Promise<void> {
+    const path = await made({ remotes, startRef });
     expect(path).toBe(PATH);
     await expect(
       bed.module.get(WorktreeService).remove({
@@ -234,6 +240,46 @@ describe("WorktreeService.recreate", () => {
     expect(bed.git.worktreesOf(ROOT)).toEqual([
       { path: PATH, branch: BRANCH, lockReason: lockOf(1) },
     ]);
+  });
+
+  it("starts the branch again from the branch its task started from, or from the base once that one is gone", async () => {
+    const startRef = "refs/heads/feat/login";
+    bed = await bootTaskCreation();
+    ({ id: repoId } = await bed.addRepo({
+      root: ROOT,
+      userName: "Ada Lovelace",
+      branches: ["main", "feat/login"],
+    }));
+    const worktrees = bed.module.get(WorktreeService);
+    await worktrees.create(
+      {
+        taskId: taskIdOf(1),
+        repoId,
+        repoRoot: ROOT,
+        repoName: "platform",
+        title: "Fix the login",
+        prompt: "Fix the login",
+        startRef,
+      },
+      kept,
+    );
+    stale();
+    bed.git.dropBranch(ROOT, BRANCH);
+    const at = { taskId: taskIdOf(1), repoRoot: ROOT };
+
+    await expect(worktrees.branchOf(at)).resolves.toMatchObject({
+      base: "feat/login",
+    });
+    const add = vi.spyOn(bed.git, "addWorktree");
+    await recreate("new-from-base");
+    expect(add).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ base: startRef }),
+    );
+
+    bed.git.dropBranch(ROOT, "feat/login");
+    await expect(worktrees.branchOf(at)).resolves.toMatchObject({
+      base: "main",
+    });
   });
 
   it("starts the branch again from the base over its own stale entry whose ref was deleted", async () => {

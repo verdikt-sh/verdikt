@@ -217,8 +217,11 @@ export {
   repoListSchema,
   repoSchema,
   type AddedRepo,
+  type BranchList,
   type Repo,
+  type RepoBranch,
   type RepoList,
+  type StartBranch,
 } from "./repo.contract.js";
 
 export {
