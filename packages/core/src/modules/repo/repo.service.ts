@@ -77,6 +77,8 @@ export interface RepoBaseFilesInput {
 
 export type RepoBaseFile = GitTreeFile;
 
+export type RepoCommitFile = GitTreeBlob;
+
 export interface RepoForkInput {
   root: string;
   base: Pick<RepoBase, "commit">;
@@ -312,7 +314,7 @@ export class RepoService implements OnApplicationBootstrap {
 
   public async baseFile(
     input: GitCommitFileInput,
-  ): Promise<GitTreeBlob | null> {
+  ): Promise<RepoCommitFile | null> {
     const read = await this.unlessGitFails(
       "a file of a repo's base ref could not be read",
       async () => ({ blob: await this.git.treeFile(input) }),

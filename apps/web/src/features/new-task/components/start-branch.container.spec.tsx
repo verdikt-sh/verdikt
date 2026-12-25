@@ -604,6 +604,9 @@ describe("the setup script of a session without a flow", () => {
       name: "Write it with Claude",
     });
     expect(write).toBeDisabled();
+    expect(
+      screen.getByText(/^Your prompt already has text: empty it first\./u),
+    ).toBeVisible();
     await user.click(write);
 
     expect(promptField()).toHaveValue("Fix the login");
@@ -623,13 +626,58 @@ describe("the setup script of a session without a flow", () => {
     expect(about).toHaveTextContent("once it is on origin/next.");
   });
 
-  it("offers to write no script when git could not tell whether there is one", async () => {
-    host.findLaunchScript.mockRejectedValue(new Error("git died"));
+  it("leaves it to the form to say the branch is gone", async () => {
     await openNoFlow();
+    await setupScript("Add one");
+    host.findLaunchScript.mockRejectedValue(
+      new ORPCError("REPO.BRANCH_GONE", { message: "gone" }),
+    );
+    const user = userEvent.setup();
+    await openBranchesFrom(/^Repository: platform/u);
+    await user.click(
+      await screen.findByRole("option", { name: "origin/next" }),
+    );
+
+    await waitFor(() => {
+      expect(host.findLaunchScript).toHaveBeenLastCalledWith({
+        repoId: PLATFORM.id,
+        startRef: NEXT,
+      });
+      expect(
+        screen.queryByRole("button", { name: /^Setup script/u }),
+      ).not.toBeInTheDocument();
+    });
+    expect(screen.queryByText("Could not be read")).not.toBeInTheDocument();
+  });
+
+  it("says the script is not used by a flow that runs in the checkout", async () => {
+    host.findLaunchScript.mockResolvedValue({ found: true });
+    host.flows.mockResolvedValue({
+      flows: [{ ...summary("ship"), onCheckout: true }],
+    });
+    const user = await openNoFlow();
+    await setupScript("launch.sh");
+
+    await user.type(promptField(), "/ship the login");
+
+    expect(await screen.findByText("Not used in your checkout")).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: /^Setup script/u }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("offers to write no script when git could not tell whether there is one, and reads again on demand", async () => {
+    host.findLaunchScript.mockRejectedValue(new Error("git died"));
+    const user = await openNoFlow();
 
     expect(await screen.findByText("Could not be read")).toBeVisible();
     expect(
       screen.queryByRole("button", { name: /^Setup script/u }),
     ).not.toBeInTheDocument();
+    host.findLaunchScript.mockResolvedValue({ found: true });
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await setupScript("launch.sh")).toBeVisible();
   });
 });

@@ -84,6 +84,7 @@ export function PromptForm({
   const skills = useSkills(repo?.id ?? null, start);
   const version = useFlowVersion(prompt, { flows: flows.flows, start });
   const localDraft = localDraftOf(prompt, flows.flows);
+  const onCheckout = flowNamedIn(prompt, flows.flows)?.onCheckout ?? false;
   const tooLong = isTooLong(prompt);
   const choice = startChoiceOf(
     withEffort(preferences.data, effort),
@@ -200,7 +201,7 @@ export function PromptForm({
           <NewTaskNote
             notOffered={choice?.offered === false}
             tooLong={tooLong}
-            onCheckout={flowNamedIn(prompt, flows.flows)?.onCheckout ?? false}
+            onCheckout={onCheckout}
             localDraftName={localDraft}
           />
         }
@@ -219,6 +220,7 @@ export function PromptForm({
           />
           <LaunchScriptRow
             start={startBranch}
+            onCheckout={onCheckout}
             empty={prompt.trim() === ""}
             onWrite={draft.change}
             field={field}

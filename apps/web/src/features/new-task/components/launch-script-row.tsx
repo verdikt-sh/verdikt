@@ -27,6 +27,7 @@ type Writing = {
 
 type LaunchScriptRowProps = Writing & {
   start: StartFrom | null;
+  onCheckout: boolean;
   field: RefObject<HTMLTextAreaElement | null>;
 };
 
@@ -50,8 +51,11 @@ function NoScript({ start, empty, onWrite }: Writing & { start: StartFrom }) {
         Write it with Claude
       </Button>
       <p className="text-note-muted wrap-anywhere">
-        Fills your prompt: you read it, then launch. New tasks use the script
-        once it is on {branch ?? "the branch they start from"}.
+        {empty
+          ? "Fills your prompt: you read it, then launch."
+          : "Your prompt already has text: empty it first."}{" "}
+        New tasks use the script once it is on{" "}
+        {branch ?? "the branch they start from"}.
       </p>
     </>
   );
@@ -99,7 +103,7 @@ function ScriptButton({
           }
         }}
       >
-        <p className="font-mono text-command">.verdikt/launch.sh</p>
+        <p className="font-mono text-item">.verdikt/launch.sh</p>
         {found ? (
           <p className="text-note-muted">
             Runs once in each new worktree, before Claude starts.
@@ -120,19 +124,40 @@ function ScriptButton({
   );
 }
 
-export function LaunchScriptRow({ start, ...rest }: LaunchScriptRowProps) {
-  const { found, failed } = useLaunchScript(
+function NotRead({ onRetry }: { onRetry: () => void }) {
+  const { text, action } = MESSAGES["LAUNCH_SCRIPT.NOT_READ"];
+  return (
+    <span className="flex min-w-0 items-center gap-1 text-note-muted">
+      <span className="truncate">{text}</span>
+      <Button variant="ghost-muted" size="sm" onClick={onRetry}>
+        {action}
+      </Button>
+    </span>
+  );
+}
+
+export function LaunchScriptRow({
+  start,
+  onCheckout,
+  ...rest
+}: LaunchScriptRowProps) {
+  const { found, failed, reread } = useLaunchScript(
     start === null
       ? null
       : { repoId: start.repoId, startRef: start.chosen?.ref ?? null },
   );
+  if (onCheckout) {
+    return (
+      <SettingRow label={LABEL}>
+        <span className="text-note-muted">
+          {MESSAGES["LAUNCH_SCRIPT.NOT_USED"].text}
+        </span>
+      </SettingRow>
+    );
+  }
   return (
     <SettingRow label={LABEL}>
-      {failed && (
-        <span className="text-note-muted">
-          {MESSAGES["LAUNCH_SCRIPT.NOT_READ"].text}
-        </span>
-      )}
+      {failed && <NotRead onRetry={reread} />}
       {start !== null && found !== null && (
         <ScriptButton start={start} found={found} {...rest} />
       )}

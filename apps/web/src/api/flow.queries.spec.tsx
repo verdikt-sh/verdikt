@@ -453,7 +453,7 @@ describe("useFlowCatalogFeed", () => {
     });
   });
 
-  it("tells of a launch.sh the base branch received while the page was open", async () => {
+  it("tells of a launch.sh the base ref received while the page was open", async () => {
     const change = Promise.withResolvers<Record<string, never>>();
     host.watchCatalog.mockResolvedValue(
       (async function* changes() {

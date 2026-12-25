@@ -99,11 +99,16 @@ export function useFlows(
 export function useLaunchScript(at: FindLaunchScriptInput | null): {
   found: boolean | null;
   failed: boolean;
+  reread: () => void;
 } {
   const query = useQuery(launchScriptQuery(at));
   return {
     found: query.isError ? null : (query.data?.found ?? null),
-    failed: query.isError,
+    failed:
+      query.isError && exceptionCodeOf(query.error) !== "REPO.BRANCH_GONE",
+    reread: () => {
+      void query.refetch();
+    },
   };
 }
 

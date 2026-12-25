@@ -3,8 +3,10 @@ import { SCRIPT_MAX_BYTES, strictUtf8 } from "@repo/core/libs/fs/script-file";
 import { FlowScriptUnreadableException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type { FrozenScript } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { ExpandInput } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
-import type { GitTreeBlob } from "@repo/core/modules/git/git.service";
-import { RepoService } from "@repo/core/modules/repo/repo.service";
+import {
+  type RepoCommitFile,
+  RepoService,
+} from "@repo/core/modules/repo/repo.service";
 import {
   LAUNCH_SCRIPT_PATH,
   TrustService,
@@ -52,10 +54,10 @@ export class LaunchScriptService {
     return blob !== null;
   }
 
-  private async readAt({
-    repoId,
-    startRef,
-  }: LaunchScriptPlace): Promise<{ root: string; blob: GitTreeBlob | null }> {
+  private async readAt({ repoId, startRef }: LaunchScriptPlace): Promise<{
+    root: string;
+    blob: RepoCommitFile | null;
+  }> {
     const { root } = await this.repos.get(repoId);
     const start = await this.repos.startAt({ root, ref: startRef });
     const commit = start?.commit ?? (await this.repos.headOf(root));
