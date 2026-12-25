@@ -4,7 +4,7 @@ Verdikt is a desktop app, built on Electron, that runs coding agents on the user
 
 ## What matters most
 
-Verdikt must be fast, efficient and pleasant to use: the bar is Linear. A screen that lags, a click that waits on the network, a needless step or a cluttered view is a bug, not a detail.
+Verdikt must be fast, efficient and pleasant to use: the bar is Linear. A screen that lags, a click that waits on the network, a needless step or a cluttered view is a bug, not a detail. [`CODING_STANDARDS.md`](CODING_STANDARDS.md) says how the code stays fast.
 
 Everything stays modular: a new feature, library, database or client arrives as an addition, not a rewrite. Every technology sits behind a port, every UI talks to the host only through the `packages/sdk` contract, and the core never knows where it runs. When a change forces you to edit what exists instead of adding an adapter or a module, a seam is missing: say so and propose it.
 

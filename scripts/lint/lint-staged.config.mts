@@ -2,6 +2,7 @@ import { relative } from "node:path";
 
 import type { Configuration } from "lint-staged";
 
+import { touchesFirstScreen } from "./first-screen.mts";
 import {
   type LintTarget,
   lintTargetOf,
@@ -31,11 +32,18 @@ export function knipCommands(files: readonly string[]): string[] {
     : [];
 }
 
+function firstScreenCommands(files: readonly string[]): string[] {
+  return files.some((path) => touchesFirstScreen(relative(process.cwd(), path)))
+    ? ["pnpm --loglevel silent lint:first-screen"]
+    : [];
+}
+
 export function checksFor(files: readonly string[]): string[] {
   return [
     `oxfmt --no-error-on-unmatched-pattern ${files.join(" ")}`,
     ...oxlintCommands(files),
     `tsx scripts/lint/personal-info.mts ${files.join(" ")}`,
+    ...firstScreenCommands(files),
     ...knipCommands(files),
   ];
 }

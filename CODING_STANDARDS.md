@@ -7,6 +7,7 @@ How code is written in Verdikt, for what no tool can check. A rule a machine can
 - **Absence is `null`, even when TypeScript infers `undefined`.** An `undefined` that comes from `Map.get`, `find` or `process.env` is converted with `?? null` where it enters our code. `apps/web` is the exception: React works with `undefined` (optional props, `useRef()`, missing context), so the front follows React's conventions.
 - **Behaviour lives in classes.** Exported behaviour belongs to a class its module provides, so the dependency is declared and can be swapped in a test. Keep free functions for code with no owner, such as type guards, types derived from a schema, or helpers under `lib/` and `libs/`.
 - **Every process has an owner that kills it.** The process module kills a process's whole tree, descendants that left its group included, on every exit path (stop, natural exit, error, timeout, quit), and keeps it on record until it is confirmed gone. A test, an e2e helper and a dev script own what they start. The one exception is what the user opens through Open in: the process module owns it for a second at most, then releases it to the user (ADR-0061).
+- **Work waits only behind work on the same thing.** A queue, a lock or a chain of promises is held per session, task or document, never shared by all of them, so a slow one delays nobody else. One queue for several is right only when their order matters, and the code names that order.
 - **A safety rule has one implementation.** A rule that must never drift, such as which processes a kill reaches in a tree, is written once and called from every side that applies it.
 
 ## macOS and Linux
@@ -37,6 +38,7 @@ Where glossaries, the map and ADRs live, and the format the linters hold them to
 - **A port is shaped by its consumers.** Write the methods callers need, never a copy of the vendor API: a port that mirrors one vendor can only ever have that one adapter.
 - **Name what leaks.** When a vendor detail has to cross the port, give it a named type rather than encoding it in a string.
 - **A port exposes capabilities, not a lifecycle.** The adapter handles its own loading and fallbacks, so a caller never knows they exist.
+- **A set is read in one call.** A loop or a `map` never asks the database, git, the disk or the server once per item: the port takes the list and answers for all of it, in batches when the list is long. Asking one by one stays right when each answer decides whether to ask for the next.
 - **A fake adapter passes the same contract spec as the real one.** What both can show is checked by one spec run against both, so a test on the fake says something about the real thing.
 - **Dependencies point inward.** Adapters depend on the application layer, which depends on the domain. When a dependency wants to point outward, pass the data in or move the code.
 - **The domain imports only the domain.** A file under `domain/` imports `libs/`, its own domain and the domain of a module an ADR or glossary links it to, never a port, an adapter, the server contract, a service, `database/` or `mappers/` (`verdikt-core/domain-imports-only-domain`); the one other package it reads is `@repo/sdk/variant-path`, the variant folder layout core, host and UI share. When the domain needs a shape a port or the contract declares, declare it in the domain and let the port import it; when it needs a limit or a value from outside, the service passes it in.
@@ -82,6 +84,7 @@ The app and the self-hosted server ship separately, so any app can meet any serv
 - **One notion, one implementation.** A notion the app shows or computes in several places is written once and labelled once, not copied into each feature.
 - **Reuse the design system before adding to it.** A new look for an existing element is a `cva` variant in its `components/ui/` file; a new file enters `components/ui/` only when nothing there does the job.
 - **Pages scroll in one place.** `min-h-screen` belongs to root layout routes alone, and a nested screen never makes the whole page scroll.
+- **A long list mounts only what shows.** A list whose length comes from the user's data, such as tasks, files, comments or lines of a log, goes through `VirtualList` or `VirtualColumns`, or shows a stated maximum and says how many it leaves out. A list the code itself bounds, such as the tabs of a screen, is a plain `map`.
 - **Navigation is a link.** Navigating on click goes through `Link`, so middle-click, open-in-new-tab and preloading work. Call `navigate()` only where there is no link to click: after a form is submitted, after an action whose result shows on another route, or from the keyboard.
 
 ## Web app: look and copy
@@ -98,6 +101,7 @@ The app and the self-hosted server ship separately, so any app can meet any serv
 
 - **Server data has one owner.** Data fetched from the host or server lives in the data layer only and is never copied into component state.
 - **`api/` has no UI effects.** Code in `api/` neither shows notices nor writes copy; a component reports what happened through a callback, and its container chooses the feedback and the next screen.
+- **A click answers at once.** It shows its result, through `optimisticMutation` when the outcome is known, or a pending state on what was clicked, before the host or the server replies. A failure then takes the result back and says so.
 - **Raw error messages are never shown.** A known error code maps to a message of its own and anything else to one generic unexpected-error message. Errors about what the user typed are the exception.
 - **An error is shown once.** Inline in the form it concerns, otherwise as a transient notice. Every section renders its own loading, error and empty-list states, so a single failing section leaves the rest of the page usable.
 - **Irreversible actions are confirmed.** Deleting or revoking asks for explicit confirmation in a dialog, and a navigation guard stops the user from leaving a screen while a draft is unsaved. A deletion that an Undo in its toast takes back is not irreversible, and happens at once.

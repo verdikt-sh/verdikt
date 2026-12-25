@@ -23,6 +23,11 @@
             "message": "Do not climb to a parent folder with a relative path. Import through the ~/, @/ or @repo/ alias so the import keeps working when files move and can be found by search."
           },
           {
+            "regex": "^@repo/sdk$",
+            "allowTypeImports": true,
+            "message": "`@repo/sdk` mounts every contract, so one value imported from it loads them all. Import the value from the subpath of its contract, such as `@repo/sdk/task`, adding the subpath to the `exports` of packages/sdk/package.json when it is missing; `@repo/sdk` itself is for `import type`."
+          },
+          {
             "regex": "^@repo/(core|db|host)(/|$)",
             "message": "Backend packages are off limits to the frontend. Reach the backend through the oRPC contract exported by @repo/sdk."
           },
