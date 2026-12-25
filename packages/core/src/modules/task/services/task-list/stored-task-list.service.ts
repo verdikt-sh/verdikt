@@ -224,7 +224,7 @@ export class StoredTaskListService implements TaskListPort {
 
   public async move(move: TaskMove): Promise<void> {
     const live = await this.tasks.findAll();
-    await this.writing(
+    await this.#writes.runAll(
       live.map(({ id }) => id),
       () => this.applyMove(move),
     );
@@ -373,8 +373,8 @@ export class StoredTaskListService implements TaskListPort {
   }
 
   public turnOffLeftOn(taskIds: readonly string[]): Promise<void> {
-    return this.holding(this.#turns, taskIds, () =>
-      this.writing(taskIds, () => this.keptOff(taskIds)),
+    return this.#turns.runAll(taskIds, () =>
+      this.#writes.runAll(taskIds, () => this.keptOff(taskIds)),
     );
   }
 
@@ -388,7 +388,7 @@ export class StoredTaskListService implements TaskListPort {
     if (taskIds.length === 0) {
       return;
     }
-    const turned = this.writing(taskIds, () => this.keptOn(taskIds));
+    const turned = this.#writes.runAll(taskIds, () => this.keptOn(taskIds));
     await Promise.all(
       taskIds.map((taskId) => this.#turns.run(taskId, () => turned)),
     );
@@ -461,27 +461,6 @@ export class StoredTaskListService implements TaskListPort {
         this.#writes.run(task.id, () => this.tasks.applyRemote([task])),
       ),
     );
-  }
-
-  private writing(
-    taskIds: readonly string[],
-    work: () => Promise<void>,
-  ): Promise<void> {
-    return this.holding(this.#writes, taskIds, work);
-  }
-
-  private holding(
-    queue: KeyedQueue,
-    taskIds: readonly string[],
-    work: () => Promise<void>,
-  ): Promise<void> {
-    const alone = taskIds
-      .toSorted()
-      .reduceRight<() => Promise<void>>(
-        (next, taskId) => () => queue.run(taskId, next),
-        work,
-      );
-    return alone();
   }
 
   private change(
