@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 import type { ServerDump, ServerRow } from "./real-server.js";
-import { APP_URL, sidebar } from "./server-screen.js";
+import { APP_URL, organizationCard, sidebar } from "./server-screen.js";
 
 export const OWNER = {
   email: "marie@northwind.dev",
@@ -13,8 +13,7 @@ export function syncStatus(page: Page): Locator {
 }
 
 export function serverRow(page: Page): Locator {
-  return page
-    .getByLabel("Organization", { exact: true })
+  return organizationCard(page)
     .locator("> div")
     .filter({ has: page.getByText("Server", { exact: true }) });
 }

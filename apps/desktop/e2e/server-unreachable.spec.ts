@@ -8,6 +8,7 @@ import {
   connectedApp,
   openApp,
   openOrganization,
+  organizationCard,
   sidebar,
   tokenColor,
 } from "./server-screen.js";
@@ -47,8 +48,7 @@ function deviceRow(page: Page, text: string): Locator {
 }
 
 function serverRow(page: Page): Locator {
-  return page
-    .getByLabel("Organization", { exact: true })
+  return organizationCard(page)
     .locator("> div")
     .filter({ has: page.getByText("Server", { exact: true }) });
 }

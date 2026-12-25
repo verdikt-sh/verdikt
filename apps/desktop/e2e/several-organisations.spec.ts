@@ -23,6 +23,7 @@ import {
   openOrganization,
   openOrganizationFromFoot,
   openSpaceMenu,
+  organizationCard,
   reopenApp,
   sidebar,
 } from "./server-screen.js";
@@ -139,9 +140,7 @@ test.describe("against two real servers", () => {
             const page = await openApp(app, "light");
             await openOrganization(app, page);
             await connectTo(page, northwind, OWNER);
-            await expect(
-              page.getByRole("group", { name: "Organization" }),
-            ).toContainText("Northwind");
+            await expect(organizationCard(page)).toContainText("Northwind");
             await leaveSettings(page);
             await expect(shownSpace(page, "Northwind")).toBeVisible();
 

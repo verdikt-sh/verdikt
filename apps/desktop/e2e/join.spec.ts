@@ -18,6 +18,7 @@ import {
   joinScreen,
   openApp,
   openOrganization,
+  organizationCard,
   publicScheme,
   type Theme,
   tokenColor,
@@ -261,9 +262,7 @@ test("a reset link asks for a new password only, and signs the member in", async
 
     await expect(newTaskHeading(page)).toBeVisible();
     await openOrganization(app, page);
-    await expect(
-      page.getByLabel("Organization", { exact: true }),
-    ).toContainText(EMAIL);
+    await expect(organizationCard(page)).toContainText(EMAIL);
   });
 });
 
@@ -286,7 +285,7 @@ test("the first admin types an email, then joins as the owner", async () => {
 
     await expect(newTaskHeading(page)).toBeVisible();
     await openOrganization(app, page);
-    const card = page.getByLabel("Organization", { exact: true });
+    const card = organizationCard(page);
     await expect(card).toContainText("marie@northwind.dev");
     await expect(card).toContainText("Owner");
   });
@@ -386,7 +385,7 @@ test("the form says what is missing, and ⌘↵ creates the password and joins",
 
     await expect(newTaskHeading(page)).toBeVisible();
     await openOrganization(app, page);
-    const card = page.getByLabel("Organization", { exact: true });
+    const card = organizationCard(page);
     await expect(card).toContainText("sam@northwind.dev");
     await expect(card).toContainText("Member");
   });
@@ -424,8 +423,6 @@ test("an invitation that arrives while connected says this Mac is already in Nor
 
     await expect(newTaskHeading(page)).toBeVisible();
     await openOrganization(app, page);
-    await expect(
-      page.getByLabel("Organization", { exact: true }),
-    ).toContainText(EMAIL);
+    await expect(organizationCard(page)).toContainText(EMAIL);
   });
 });

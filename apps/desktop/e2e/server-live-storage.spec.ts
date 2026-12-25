@@ -30,7 +30,12 @@ import {
   useRealPostgres,
   withRealServer,
 } from "./real-server.js";
-import { openApp, openOrganization, openSpaceMenu } from "./server-screen.js";
+import {
+  openApp,
+  openOrganization,
+  openSpaceMenu,
+  organizationCard,
+} from "./server-screen.js";
 import { openSessionView, sessionRow } from "./session-screen.js";
 import { leaveSettings, OWNER, rowsOf, syncStatus } from "./sync-screen.js";
 
@@ -61,7 +66,7 @@ async function connectedPage(
   const page = await openApp(app, "light");
   await openOrganization(app, page);
   await connectTo(page, server, account);
-  await expect(page.getByLabel("Organization", { exact: true })).toBeVisible();
+  await expect(organizationCard(page)).toBeVisible();
   await leaveSettings(page);
   await expect(syncStatus(page)).toHaveText("Synced");
   return page;

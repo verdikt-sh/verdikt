@@ -72,6 +72,12 @@ export async function openOrganization(
   );
 }
 
+export function organizationCard(page: Page): Locator {
+  return page
+    .getByRole("region", { name: "Settings", exact: true })
+    .getByLabel("Organization", { exact: true });
+}
+
 export async function connect(
   page: Page,
   values: { server?: string; password?: string } = {},
@@ -92,7 +98,7 @@ export async function connectedApp(
   const page = await openApp(app, theme);
   await openOrganization(app, page);
   await connect(page);
-  await expect(page.getByLabel("Organization", { exact: true })).toBeVisible();
+  await expect(organizationCard(page)).toBeVisible();
   return page;
 }
 
