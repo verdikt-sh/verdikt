@@ -75,6 +75,37 @@ export class MergeNoteService {
     });
   }
 
+  public async noteChoice(
+    { step, seq }: MergeAt,
+    { from, to, noted }: { from: string; to: string; noted: string | null },
+  ): Promise<void> {
+    if (noted === null) {
+      return this.note({ step, seq }, { from, to });
+    }
+    const root = step.worktree;
+    const chosen = await this.pathsBetween(root, { from, to });
+    const wrote = await this.pathsBetween(root, {
+      from: await this.parentOf(root, noted),
+      to: noted,
+    });
+    const files = await this.taken(root, {
+      onto: to,
+      from: noted,
+      paths: wrote.filter((path) => !chosen.includes(path)),
+    });
+    return this.note({ step, seq }, { from, to: files });
+  }
+
+  public async notedAgain(
+    { step, seq }: MergeAt,
+    noted: string,
+  ): Promise<void> {
+    await this.work.reffed(step.worktree, {
+      ref: this.places.wroteRef(step, seq),
+      commit: noted,
+    });
+  }
+
   public async asWritten(
     { step, seq }: MergeAt,
     paths: readonly string[],

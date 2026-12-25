@@ -277,6 +277,26 @@ function file(
   return { ...LOGO, path: name, names: [name], ...more };
 }
 
+it("still counts the text an agent resolved beside a file a person chose", () => {
+  const [api, docs] = lanesWith("merged", [
+    file("logo.svg", { chosen: "lane" }),
+  ]);
+  const lanes = [api, docs].filter((lane) => lane !== undefined);
+  render(
+    <JoinBlock
+      merge={mergeOf({
+        lanes: lanes.map((lane) =>
+          lane.lane === "docs"
+            ? { ...lane, paths: ["guide.md", "logo.svg"] }
+            : lane,
+        ),
+      })}
+    />,
+  );
+
+  expect(stepTexts()[0]).toContain("docs: 2 conflicts in guide.md, logo.svg");
+});
+
 it("says which version was kept of each file once the merge is done", () => {
   render(
     <JoinBlock
@@ -289,6 +309,7 @@ it("says which version was kept of each file once the merge is done", () => {
             versions: { before: "changed", lane: "changed" },
           }),
           file("d.svg", { chosen: "as-is", versions: null, from: null }),
+          file("g.svg", { chosen: "as-is", edited: true }),
           file("e.svg", {
             chosen: "before",
             versions: { before: "changed", lane: "changed" },
@@ -309,7 +330,8 @@ it("says which version was kept of each file once the merge is done", () => {
       "kept a.svg from docs",
       "deleted b.svg",
       "kept c.svg from api",
-      "kept d.svg as it was in the task",
+      "kept d.svg as the merge left it",
+      "kept g.svg as it was in the task",
       "kept e.svg from the task",
       "kept f.svg as merged so far",
     ].join(" · "),

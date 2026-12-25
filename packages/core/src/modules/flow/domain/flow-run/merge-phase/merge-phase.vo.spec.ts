@@ -19,7 +19,7 @@ const CONFLICT: MergeReport = {
       outcome: "conflict",
       paths: ["docs/api.md"],
       hunks: 2,
-      marked: null,
+      marked: ["docs/api.md"],
       unmarked: [],
       before: "c8",
     },
@@ -136,7 +136,7 @@ describe("MergePhaseVO", () => {
               conflict: {
                 paths: ["docs/api.md"],
                 hunks: 1,
-                marked: null,
+                marked: ["docs/api.md"],
                 unmarked: [],
               },
             },

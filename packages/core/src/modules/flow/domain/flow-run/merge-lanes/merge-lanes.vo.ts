@@ -29,8 +29,7 @@ export class MergeLanesVO extends ValueObject<MergeReport> {
   }
 
   public conflictPaths(): string[] {
-    const conflict = this.conflict();
-    return conflict?.marked ?? conflict?.paths ?? [];
+    return this.conflict()?.marked ?? [];
   }
 
   public waitingForAChoice(): UnmarkedConflict[] {
@@ -83,7 +82,7 @@ export class MergeLanesVO extends ValueObject<MergeReport> {
       ? {
           kind: "resolve",
           lane: lane.lane,
-          paths: lane.marked ?? lane.paths,
+          paths: lane.marked,
           hunks: lane.hunks,
         }
       : { kind: "resolve", lane: lane.lane, paths: [], hunks: 0 };

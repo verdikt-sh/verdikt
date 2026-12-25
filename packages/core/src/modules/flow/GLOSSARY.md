@@ -319,7 +319,7 @@ The conflict of a lane a merge step wrote in the task's files, markers included,
 _Avoid_: open conflict, pending conflict, dirty merge
 
 **Unmarked conflict**:
-A file of an **Unresolved conflict** git wrote no marker in, such as one deleted on a side and changed on the other, a binary one or one renamed apart (ADR-0280). It waits for a **Version choice**.
+One or more files of an **Unresolved conflict** that markers alone cannot settle, such as one deleted on a side and changed on the other, a binary one or ones renamed apart (ADR-0280).
 _Avoid_: silent conflict, tree conflict, binary conflict
 
 **Version choice**:

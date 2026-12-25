@@ -60,7 +60,7 @@ export class MergeChoiceService {
   ): Promise<VersionWritten> {
     const workspace = await this.work.workspaceOf(taskId);
     if (workspace === null) {
-      return "failed";
+      return VariantWorkFailed.because("The task has no worktree.");
     }
     const root = workspace.worktree;
     const step = this.places.stepOf({ worktree: root, taskId }, place);
@@ -73,8 +73,14 @@ export class MergeChoiceService {
       parent: noted ?? before,
       name: "choose a version",
     });
-    const known = { conflict, now, noted, before, theirs };
-    if (!conflict.edited && (await this.unmarked.isEdited(root, known))) {
+    const [read] = await this.unmarked.withEdits(root, {
+      unmarked: [conflict],
+      now,
+      noted,
+      before,
+      theirs,
+    });
+    if (!conflict.edited && read?.edited === true) {
       return "edited";
     }
     const from = version === "before" ? before : theirs;
@@ -99,9 +105,13 @@ export class MergeChoiceService {
     if (to === null) {
       return VariantWorkFailed.because("Git could not read the version.");
     }
-    await this.notes.note({ step, seq }, { from: now, to });
-    return (await this.git.writeTree({ root, from: now, to }))
-      ? "written"
-      : "failed";
+    await this.notes.noteChoice({ step, seq }, { from: now, to, noted });
+    if (await this.git.writeTree({ root, from: now, to })) {
+      return "written";
+    }
+    if (noted !== null) {
+      await this.notes.notedAgain({ step, seq }, noted);
+    }
+    return VariantWorkFailed.because("Git could not write the version.");
   }
 }

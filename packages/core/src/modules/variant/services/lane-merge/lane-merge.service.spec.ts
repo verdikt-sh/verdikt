@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import {
   chmod,
+  mkdir,
   mkdtemp,
   readFile,
   readlink,
@@ -1144,9 +1145,9 @@ describe("LaneMergeService, on this device's git and disk", () => {
       conflicts,
       choose: async (
         version: "before" | "lane" | "as-is",
-        edited = false,
+        { edited = false, path = conflicts[0]?.path } = {},
       ): Promise<VersionWritten | undefined> => {
-        const [conflict] = conflicts;
+        const conflict = conflicts.find((one) => one.path === path);
         if (conflict === undefined) {
           throw new Error("nothing to choose");
         }
@@ -1270,12 +1271,67 @@ describe("LaneMergeService, on this device's git and disk", () => {
     expect(await choose("lane")).toBe("edited");
     expect(await readFile(join(taskPath, "logo.png"), "utf8")).toBe("by hand");
 
-    expect(await choose("as-is", true)).toBe("written");
+    expect(await choose("as-is", { edited: true })).toBe("written");
     expect(await readFile(join(taskPath, "logo.png"), "utf8")).toBe("by hand");
 
-    expect(await choose("lane", true)).toBe("written");
+    expect(await choose("lane", { edited: true })).toBe("written");
     const read = await readFile(join(taskPath, "logo.png"));
     expect([...read]).toEqual([...TERSE_LOGO]);
+  });
+
+  async function twoFilesToChoose() {
+    await writeFile(join(taskPath, "icon.png"), LOGO);
+    await writeFile(join(taskPath, "logo.png"), LOGO);
+    return choosing([
+      { "icon.png": CAREFUL_LOGO, "logo.png": CAREFUL_LOGO },
+      { "icon.png": TERSE_LOGO, "logo.png": TERSE_LOGO },
+    ]);
+  }
+
+  it("still sees a file changed by hand once the version of another file was chosen", async () => {
+    const { choose } = await twoFilesToChoose();
+    await writeFile(join(taskPath, "logo.png"), "by hand");
+
+    expect(await choose("lane", { path: "icon.png" })).toBe("written");
+
+    expect(await choose("lane", { path: "logo.png" })).toBe("edited");
+    expect(await readFile(join(taskPath, "logo.png"), "utf8")).toBe("by hand");
+  });
+
+  it("notes nothing of a chosen version git could not write", async () => {
+    const { choose } = await twoFilesToChoose();
+    const noted = git(root, "for-each-ref", "refs/verdikt");
+    const failing = vi
+      .spyOn(bed.module.get(GitService), "writeTree")
+      .mockResolvedValue(false);
+
+    expect(await choose("lane", { path: "icon.png" })).toBe("failed");
+
+    failing.mockRestore();
+    expect(noted).not.toBe("");
+    expect(git(root, "for-each-ref", "refs/verdikt")).toBe(noted);
+  });
+
+  it("asks for one choice over a file that takes the place of a folder another part changed", async () => {
+    await mkdir(join(taskPath, "docs"));
+    await writeFile(join(taskPath, "docs", "plan.md"), "plan\n");
+    const { merged, request } = await lanesSetAside([{}, {}], async (lanes) => {
+      const [first = "", second = ""] = lanes;
+      await rm(join(first, "docs"), { recursive: true });
+      await writeFile(join(first, "docs"), "one file\n");
+      await writeFile(join(second, "docs", "plan.md"), "terse\n");
+    });
+    bed.events.publish(new FlowMergeRequestedEvent(request));
+    await vi.waitFor(() => {
+      expect(merged).toHaveBeenCalledTimes(1);
+    });
+
+    expect(merged.mock.calls[0]?.[0].outcome.checked[1]).toMatchObject({
+      outcome: "conflict",
+      unmarked: [
+        { names: ["docs", "docs/plan.md"], versions: null, chosen: null },
+      ],
+    });
   });
 
   it("asks for one choice over files renamed apart, with no version to give", async () => {

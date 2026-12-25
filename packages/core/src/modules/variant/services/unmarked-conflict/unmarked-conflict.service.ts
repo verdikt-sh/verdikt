@@ -78,9 +78,14 @@ export class UnmarkedConflictService {
         (isPlain ? simple : tangled).push(file);
       }
     }
+    const isInTangled = ({ path }: GitConflictFile): boolean =>
+      tangled.some(({ name }) => path.startsWith(`${name}/`));
     const unmarked = [
-      ...(await this.simpleOf(input, simple)),
-      ...this.tangledOf(tangled),
+      ...(await this.simpleOf(
+        input,
+        simple.filter((file) => !isInTangled(file)),
+      )),
+      ...this.tangledOf([...tangled, ...simple.filter(isInTangled)]),
     ];
     return { paths, hunks, marked, unmarked };
   }
@@ -90,7 +95,7 @@ export class UnmarkedConflictService {
     { commit, conflict }: { commit: string; conflict: LaneConflict },
   ): Promise<number> {
     let hunks = 0;
-    for (const path of conflict.marked ?? conflict.paths) {
+    for (const path of conflict.marked) {
       hunks += (await this.hunksAt(root, { commit, path })) ?? 1;
     }
     return hunks;
@@ -103,40 +108,28 @@ export class UnmarkedConflictService {
       ...known
     }: { unmarked: readonly UnmarkedConflict[] } & KnownVersions,
   ): Promise<UnmarkedConflict[]> {
-    const read: UnmarkedConflict[] = [];
-    for (const conflict of unmarked) {
-      const edited =
+    const differing = await this.differingFrom(root, known);
+    return unmarked.map((conflict) => ({
+      ...conflict,
+      edited:
         conflict.edited ||
         (conflict.chosen === null &&
-          (await this.isEdited(root, { ...known, conflict })));
-      read.push({ ...conflict, edited });
-    }
-    return read;
+          conflict.versions !== null &&
+          differing.every((paths) => paths.has(conflict.path))),
+    }));
   }
 
-  public async isEdited(
+  private async differingFrom(
     root: string,
-    {
-      conflict,
-      now,
-      noted,
-      before,
-      theirs,
-    }: { conflict: UnmarkedConflict } & KnownVersions,
-  ): Promise<boolean> {
-    if (conflict.versions === null) {
-      return false;
-    }
+    { now, noted, before, theirs }: KnownVersions,
+  ): Promise<Set<string>[]> {
+    const differing: Set<string>[] = [];
     for (const known of [noted, before, theirs]) {
-      if (known === null) {
-        continue;
-      }
-      const differing = await this.pathsBetween(root, { from: now, to: known });
-      if (!differing.has(conflict.path)) {
-        return false;
+      if (known !== null) {
+        differing.push(await this.pathsBetween(root, { from: now, to: known }));
       }
     }
-    return true;
+    return differing;
   }
 
   private async hunksGitWrote(

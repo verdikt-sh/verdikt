@@ -59,7 +59,7 @@ export interface UnmarkedConflict {
 export interface LaneConflict {
   paths: string[];
   hunks: number;
-  marked: string[] | null;
+  marked: string[];
   unmarked: UnmarkedConflict[];
 }
 

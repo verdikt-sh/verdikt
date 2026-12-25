@@ -77,7 +77,7 @@ const DOCS_CONFLICT = {
   outcome: "conflict",
   paths: ["docs/api.md"],
   hunks: 1,
-  marked: null,
+  marked: ["docs/api.md"],
   before: "c8",
 } as const;
 
@@ -85,7 +85,12 @@ const CONFLICT: MergeReport = {
   checked: [
     { lane: "api", outcome: "merged", conflict: null },
     { lane: "web", outcome: "merged", conflict: null },
-    { ...DOCS_CONFLICT, paths: [...DOCS_CONFLICT.paths], unmarked: [] },
+    {
+      ...DOCS_CONFLICT,
+      paths: [...DOCS_CONFLICT.paths],
+      marked: [...DOCS_CONFLICT.marked],
+      unmarked: [],
+    },
   ],
   commit: null,
   failure: null,
@@ -101,7 +106,7 @@ const RESOLVED: MergeReport = {
       conflict: {
         paths: ["docs/api.md"],
         hunks: 1,
-        marked: null,
+        marked: ["docs/api.md"],
         unmarked: [],
       },
     },
@@ -120,7 +125,7 @@ const LEFT_OUT: MergeReport = {
       conflict: {
         paths: ["docs/api.md"],
         hunks: 1,
-        marked: null,
+        marked: ["docs/api.md"],
         unmarked: [],
       },
     },
@@ -434,7 +439,7 @@ describe("FlowRunAggregate, a merge: all step", () => {
             outcome: "conflict",
             paths: ["src/app.ts"],
             hunks: 2,
-            marked: null,
+            marked: ["src/app.ts"],
             unmarked: [],
             before: "c7",
           },
@@ -455,11 +460,16 @@ describe("FlowRunAggregate, a merge: all step", () => {
             conflict: {
               paths: ["src/app.ts"],
               hunks: 2,
-              marked: null,
+              marked: ["src/app.ts"],
               unmarked: [],
             },
           },
-          { ...DOCS_CONFLICT, paths: [...DOCS_CONFLICT.paths], unmarked: [] },
+          {
+            ...DOCS_CONFLICT,
+            paths: [...DOCS_CONFLICT.paths],
+            marked: [...DOCS_CONFLICT.marked],
+            unmarked: [],
+          },
         ],
         commit: null,
         failure: null,

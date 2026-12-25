@@ -125,8 +125,11 @@ function keptText(lane: string, conflict: UnmarkedConflict): string {
   const { names, versions, from, chosen } = conflict;
   const file = formatNames(names);
   if (chosen === null) return `${file} waits for your choice`;
+  if (versions === null) {
+    return `kept ${file} as the merge left ${names.length === 1 ? "it" : "them"}`;
+  }
   if (chosen === "as-is") return `kept ${file} as it was in the task`;
-  if (versions?.[chosen] === "deleted") return `deleted ${file}`;
+  if (versions[chosen] === "deleted") return `deleted ${file}`;
   if (chosen === "lane") return `kept ${file} from ${lane}`;
   if (from === null) return `kept ${file} as merged so far`;
   return `kept ${file} from ${from.kind === "task" ? "the task" : from.lane}`;

@@ -39,7 +39,10 @@ function checkedOf({
   hunks,
   unmarked,
 }: LaneMerge): string {
-  const conflicts = hunks + unmarked.length;
+  const chosen = new Set(unmarked.flatMap(({ names }) => names));
+  const texts = paths.filter((path) => !chosen.has(path)).length;
+  const conflicts =
+    unmarked.length === 0 ? hunks : Math.max(hunks, texts) + unmarked.length;
   if (outcome === "left-out") {
     return `${lane} ${LANE_OUTCOMES["left-out"]}`;
   }

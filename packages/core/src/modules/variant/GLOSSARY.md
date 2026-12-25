@@ -35,7 +35,7 @@ Said of a variant that ended, whatever its end, whose changes are held apart fro
 _Avoid_: stash, park
 
 **Merge note**:
-The run ref that keeps which files a merge step wrote with a conflict and what each held before, so that they can be put back once the run is over (ADR-0226). A file still as noted while it waits for a **Version choice** of the flow context was not changed by hand (ADR-0280).
+The run ref that keeps which files a merge step wrote with a conflict and what each held before, so that they can be put back once the run is over (ADR-0226).
 _Avoid_: merge backup, merge log
 
 **Reset marker**:

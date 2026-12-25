@@ -64,7 +64,7 @@ export const FLOW_RUN_MESSAGES = {
   "FLOW.STEP_NOT_REJECTED": { text: "The step could not be rejected." },
   "FLOW.LANE_NOT_LEFT_OUT": { text: "The part could not be left out." },
   "FLOW.VERSION_NOT_WRITTEN": {
-    text: "The version could not be written. No file was changed.",
+    text: "The version could not be written.",
   },
   "FLOW.VERSION_NOT_OPEN": {
     text: "This file no longer waits for a choice. No file was changed.",

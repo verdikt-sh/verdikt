@@ -325,7 +325,7 @@ describe("FlowRunMapper", () => {
             conflict: {
               paths: ["src/app.ts"],
               hunks: 2,
-              marked: null,
+              marked: ["src/app.ts"],
               unmarked: [],
             },
           },
@@ -334,7 +334,7 @@ describe("FlowRunMapper", () => {
             outcome: "conflict",
             paths: ["docs/api.md"],
             hunks: 1,
-            marked: null,
+            marked: ["docs/api.md"],
             unmarked: [],
             before: "c2",
           },
@@ -350,7 +350,7 @@ describe("FlowRunMapper", () => {
     const again = mapper.toDomain(rows);
 
     expect(before).toEqual([null]);
-    expect(rows.steps[0]?.merge_json).toContain('"v":1');
+    expect(rows.steps[0]?.merge_json).toContain('"v":2');
     expect(again.steps.map(({ merge }) => merge)).toEqual([
       {
         checked: [
@@ -360,7 +360,7 @@ describe("FlowRunMapper", () => {
             conflict: {
               paths: ["src/app.ts"],
               hunks: 2,
-              marked: null,
+              marked: ["src/app.ts"],
               unmarked: [],
             },
           },
@@ -369,7 +369,7 @@ describe("FlowRunMapper", () => {
             outcome: "conflict",
             paths: ["docs/api.md"],
             hunks: 1,
-            marked: null,
+            marked: ["docs/api.md"],
             unmarked: [],
             before: "c2",
           },
@@ -412,7 +412,7 @@ describe("FlowRunMapper", () => {
         outcome: "conflict",
         paths: ["logo.svg"],
         hunks: 0,
-        marked: null,
+        marked: ["logo.svg"],
         unmarked: [],
         before: "c2",
       },
