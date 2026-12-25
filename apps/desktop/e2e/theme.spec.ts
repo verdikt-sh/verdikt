@@ -25,6 +25,7 @@ const NORD_CODE = "rgb(42, 47, 58)";
 const FOLLOW_SYSTEM_THEME: LaunchOptions = { followSystemTheme: true };
 const NORD_BACKGROUND = "#2e3440";
 const EMBER_BACKGROUND = "#171210";
+const THEMES_SHOWN = 18;
 const DARK_AT_START = "__darkAtStart";
 
 type ModeName = "System" | "Light" | "Dark";
@@ -287,6 +288,30 @@ test("a theme previewed changes the sample alone; picked, it paints the page and
     },
     FOLLOW_SYSTEM_THEME,
   );
+});
+
+test("going back through the tiles with Shift+Tab never leaves the focused control behind the sample", async () => {
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await openApp(app);
+    await openAppearance(page);
+    const sample = page.getByTestId("theme-sample");
+    const focused = page.locator(":focus");
+    await tile(page, "Solarized Dark").focus();
+
+    for (let step = 0; step < THEMES_SHOWN; step += 1) {
+      await page.keyboard.press("Shift+Tab");
+      const [control, cover] = [
+        await focused.boundingBox(),
+        await sample.boundingBox(),
+      ];
+      expect(control?.y).toBeGreaterThanOrEqual(
+        (cover?.y ?? 0) + (cover?.height ?? 0) - 1,
+      );
+    }
+    await expect(
+      page.getByRole("radiogroup", { name: "Mode" }).locator(":focus"),
+    ).toHaveCount(1);
+  });
 });
 
 test("a theme chosen before a relaunch paints the window and the first document, reloads included", async () => {
