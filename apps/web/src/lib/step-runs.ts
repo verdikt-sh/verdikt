@@ -1,4 +1,5 @@
 import type {
+  FlowRun,
   StepRun,
   StepScriptRunRow,
   StepsOfRun,
@@ -197,9 +198,17 @@ export function mergeAt(
 ): TaskRunStep["merge"] {
   return (
     runs
+      .flatMap((run) => [run, ...run.steps.flatMap(({ sub }) => sub ?? [])])
       .find((run) => run.runId === runId)
       ?.steps.find((candidate) => candidate.seq === seq)?.merge ?? null
   );
+}
+
+export function conflictedMergeOf(
+  runs: readonly TaskRun[],
+  { runId, conflict }: Pick<FlowRun, "runId" | "conflict">,
+): TaskRunStep["merge"] {
+  return conflict === null ? null : mergeAt(runs, { runId, seq: conflict.seq });
 }
 
 function playsAVariant(step: TaskRunStep | undefined): boolean {

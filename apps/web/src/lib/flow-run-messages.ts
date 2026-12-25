@@ -19,6 +19,8 @@ export type FlowRunCode =
   | "FLOW.STEP_NOT_APPROVED"
   | "FLOW.STEP_NOT_REJECTED"
   | "FLOW.LANE_NOT_LEFT_OUT"
+  | "FLOW.VERSION_NOT_WRITTEN"
+  | "FLOW.VERSION_NOT_OPEN"
   | "FLOW.STEP_FAILED"
   | "FLOW.STEP_FAILED_NAME"
   | "FLOW.PAUSED_NAME"
@@ -61,4 +63,10 @@ export const FLOW_RUN_MESSAGES = {
   "FLOW.STEP_NOT_APPROVED": { text: "The step could not be approved." },
   "FLOW.STEP_NOT_REJECTED": { text: "The step could not be rejected." },
   "FLOW.LANE_NOT_LEFT_OUT": { text: "The part could not be left out." },
+  "FLOW.VERSION_NOT_WRITTEN": {
+    text: "The version could not be written. No file was changed.",
+  },
+  "FLOW.VERSION_NOT_OPEN": {
+    text: "This file no longer waits for a choice. No file was changed.",
+  },
 } as const satisfies Record<FlowRunCode, { text: string }>;

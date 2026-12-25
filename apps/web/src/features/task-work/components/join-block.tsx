@@ -18,10 +18,12 @@ import {
   type Noun,
 } from "~/lib/format";
 import { heldOnAgent, LANE_OUTCOMES, mergeFailureText } from "~/lib/lanes";
+import { filesToChoose, keptVersions } from "~/lib/merge-choice";
 
 type StepState = "done" | "active" | "next";
 
 interface JoinStep {
+  kind: "check" | "merge" | "agent" | "choice" | "next";
   title: string;
   detail: string;
 }
@@ -30,14 +32,21 @@ const CONFLICT: Noun = { one: "conflict", other: "conflicts" };
 
 const HUNK: Noun = { one: "hunk", other: "hunks" };
 
-function checkedOf({ lane, outcome, paths, hunks }: LaneMerge): string {
+function checkedOf({
+  lane,
+  outcome,
+  paths,
+  hunks,
+  unmarked,
+}: LaneMerge): string {
+  const conflicts = hunks + unmarked.length;
   if (outcome === "left-out") {
     return `${lane} ${LANE_OUTCOMES["left-out"]}`;
   }
-  if (outcome === "merged" && hunks === 0) {
+  if (outcome === "merged" && conflicts === 0) {
     return `${lane} clean`;
   }
-  return `${lane}: ${formatCounted(hunks, CONFLICT)} in ${paths.join(", ")}`;
+  return `${lane}: ${formatCounted(conflicts, CONFLICT)} in ${paths.join(", ")}`;
 }
 
 function agentStepOf(merge: RunMerge): JoinStep | null {
@@ -45,39 +54,66 @@ function agentStepOf(merge: RunMerge): JoinStep | null {
   const from = `${agentLabelOf(merge.resolve)}, from resolve:`;
   if (agent !== null && !agent.review) {
     return {
+      kind: "agent",
       title: `An agent resolves ${agent.paths.join(", ")}`,
       detail: `${from} · ${formatCounted(agent.hunks, HUNK)}`,
     };
   }
   return agent !== null || merge.resolve.always
-    ? { title: "An agent reviews the merge", detail: `${from} always` }
+    ? {
+        kind: "agent",
+        title: "An agent reviews the merge",
+        detail: `${from} always`,
+      }
     : null;
+}
+
+function choiceStepOf({ lanes }: RunMerge): JoinStep | null {
+  const files = filesToChoose(lanes);
+  return files.length === 0
+    ? null
+    : {
+        kind: "choice",
+        title: `You choose a version of ${formatNames(files)}`,
+        detail: keptVersions(lanes).join(" · "),
+      };
+}
+
+function resolvingStepsOf(merge: RunMerge): JoinStep[] {
+  const agent = agentStepOf(merge);
+  const choice = choiceStepOf(merge);
+  const resolves = merge.agent !== null && !merge.agent.review;
+  return (resolves ? [agent, choice] : [choice, agent]).filter(
+    (step) => step !== null,
+  );
 }
 
 function stepsOf(merge: RunMerge): JoinStep[] {
   const merged = merge.lanes
     .filter(({ outcome }) => outcome === "merged")
     .map(({ lane }) => lane);
-  const agent = agentStepOf(merge);
-  const steps = [
+  const steps: JoinStep[] = [
     {
+      kind: "check",
       title: "Checked with git merge-tree",
       detail: merge.lanes.map(checkedOf).join(" · "),
     },
     {
+      kind: "merge",
       title:
         merged.length === 0
           ? "Nothing merged into the task"
           : `${formatNames(merged)} merged into the task`,
       detail: "no agent: nothing rewritten, costs nothing",
     },
-    ...(agent === null ? [] : [agent]),
+    ...resolvingStepsOf(merge),
   ];
   return merge.next === null
     ? steps
     : [
         ...steps,
         {
+          kind: "next",
           title: `Then ${merge.next.id} runs`,
           detail:
             merge.next.does === merge.next.id
@@ -87,17 +123,26 @@ function stepsOf(merge: RunMerge): JoinStep[] {
       ];
 }
 
+function heldAt(failure: RunMerge["failure"]): JoinStep["kind"] {
+  if (heldOnAgent(failure)) return "agent";
+  return failure === "choice" ? "choice" : "check";
+}
+
 function activeOf(merge: RunMerge, steps: readonly JoinStep[]): number {
-  const agentAt = 2;
+  const placeOf = (kind: JoinStep["kind"]): number =>
+    Math.max(
+      0,
+      steps.findIndex((step) => step.kind === kind),
+    );
   switch (merge.phase) {
     case "checking":
       return 0;
     case "merging":
       return 1;
     case "resolving":
-      return agentAt;
+      return placeOf("agent");
     case "held":
-      return heldOnAgent(merge.failure) ? agentAt : 0;
+      return placeOf(heldAt(merge.failure));
     case "done":
       return merge.next === null ? steps.length : steps.length - 1;
   }
@@ -140,7 +185,7 @@ export function JoinBlock({ merge }: { merge: RunMerge }) {
             );
           })}
         </ol>
-        {merge.failure === null || heldOnAgent(merge.failure) ? null : (
+        {merge.failure === null || heldAt(merge.failure) !== "check" ? null : (
           <p className="mt-3 text-muted-foreground">
             {mergeFailureText(merge.failure)}
           </p>

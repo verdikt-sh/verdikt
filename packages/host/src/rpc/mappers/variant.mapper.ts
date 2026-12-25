@@ -1,4 +1,8 @@
 import {
+  ChooseVersionCommand,
+  type VersionChoiceOutcome,
+} from "@repo/core/modules/variant/commands/choose-version/choose-version.command";
+import {
   type MergePutBack as MergePutBackAnswer,
   PutBackMergeCommand,
 } from "@repo/core/modules/variant/commands/put-back-merge/put-back-merge.command";
@@ -10,6 +14,7 @@ import { GetVariantCompareQuery } from "@repo/core/modules/variant/queries/get-v
 import { GetVariantFileDiffQuery } from "@repo/core/modules/variant/queries/get-variant-file-diff/get-variant-file-diff.query";
 import type { GetVariantFileDiffResponseDto } from "@repo/core/modules/variant/queries/get-variant-file-diff/get-variant-file-diff.response.dto";
 import type {
+  ChooseVersionInput,
   LeftConflictRead,
   MergePutBack,
   TaskMergeInput,
@@ -19,6 +24,7 @@ import type {
   VariantFileChange,
   VariantDiffRead,
   VariantFileDiffInput,
+  VersionChoice,
 } from "@repo/sdk/variant";
 import { variantDirIn, variantFileIn } from "@repo/sdk/variant-path";
 
@@ -125,4 +131,20 @@ export function toMergePutBack(answer: MergePutBackAnswer): MergePutBack {
         ? null
         : { paths: answer.kept.paths, commit: answer.kept.commit },
   };
+}
+
+export function toChooseVersionCommand(
+  input: ChooseVersionInput,
+): ChooseVersionCommand {
+  return new ChooseVersionCommand({
+    runId: input.runId,
+    seq: input.seq,
+    lane: input.lane,
+    path: input.path,
+    version: input.version,
+  });
+}
+
+export function toVersionChoice(outcome: VersionChoiceOutcome): VersionChoice {
+  return { outcome };
 }
