@@ -230,7 +230,7 @@ export class TaskActivityRecorderService
   }
 
   private async recordBatches(): Promise<void> {
-    await eventLoopTurn();
+    await Promise.resolve();
     while (this.isBehind() && !this.closed) {
       await this.recordBatch(this.nextBatch());
       await eventLoopTurn();
