@@ -17,7 +17,7 @@ A skill that belongs to the user, offered in every repo.
 _Avoid_: user skill, global skill
 
 **Organisation skill**:
-A skill an organisation shared through a plugin repository an earlier Verdikt cloned, named `<namespace>:<skill>`. It is offered nowhere any more, only the runs and uses of before name it (ADR-0268).
+A skill named `<namespace>:<skill>` that a past run or skill use took from an organisation's plugin repository (ADR-0268).
 _Avoid_: team skill, shared skill, plugin skill
 
 **Installed plugin**:
@@ -25,7 +25,7 @@ A Claude Code plugin the user installed from a marketplace, whose skills a sessi
 _Avoid_: marketplace plugin, third-party plugin, extension
 
 **Kept plugin**:
-The folder of an organisation's plugin an earlier Verdikt left on this device, read only for the steps of a run launched from it before skills were frozen.
+The folder of an organisation's plugin still on this device, which holds the skills of a run without skill versions.
 _Avoid_: plugin clone, plugin cache
 
 **Skill version**:

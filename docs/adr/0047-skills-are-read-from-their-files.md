@@ -14,4 +14,4 @@ Typing `/` in the prompt of New task lists the skills the prompt can call, with 
 
 [ADR-0268](0268-flows-skills-and-mcp-servers-come-from-the-repo-or-the-user.md) ends the exception ADR-0162 made for an organisation's plugin: plugin skills are not listed, and the list shows the skills of the repo first, then the personal ones.
 
-[ADR-0180](0180-claude-code-plugin-files-tell-a-skills-level.md) replaces the sentence saying plugin skills are not read, for the level of a called skill only: the host reads Claude Code's files about its installed plugins and marketplaces to tell whether a called `<plugin>:<skill>` is an organisation, project or personal skill; the `/` list still shows no plugin skill.
+[ADR-0180](0180-claude-code-plugin-files-tell-a-skills-level.md) replaces the sentence saying plugin skills are not read, for the level of a called skill only: the host reads Claude Code's files about its installed plugins to tell whether a called `<plugin>:<skill>` is a project or personal skill; the `/` list still shows no plugin skill.

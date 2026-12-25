@@ -41,10 +41,11 @@ export class KeptSkillService {
     );
     for (const { folder } of kept) {
       const skills = join(folder, SKILLS_FOLDER);
-      const place = this.catalog
-        .projectFolders(await this.disk.files(skills))
-        .get(name.slice(separator + 1));
-      if (place !== undefined) {
+      const place =
+        this.catalog
+          .projectFolders(await this.disk.files(skills))
+          .get(name.slice(separator + 1)) ?? null;
+      if (place !== null) {
         return { plugin: folder, file: join(skills, place, SKILL_FILE) };
       }
     }
