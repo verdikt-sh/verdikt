@@ -307,19 +307,27 @@ A `merge: all` step, the join that brings every lane of the `own` step before it
 _Avoid_: join step, combine step
 
 **Merge report**:
-What a merge step did with each of its lanes, merged, in conflict or left out, and why it stopped where it did (ADR-0226).
+What a merge step did with each of its lanes, merged, in conflict or left out, which version was chosen of each **Unmarked conflict**, and why it stopped where it did (ADR-0226, ADR-0280).
 _Avoid_: merge result, merge log
 
 **Resolve session**:
-The session in which an agent of a merge step resolves the conflicts one lane brings into the task's worktree, or reviews the whole merge under `resolve: always`; when the agent fails, a person finishes in it (ADR-0226).
+The session in which an agent of a merge step resolves the conflicts git marked in the files of one lane, or reviews the whole merge under `resolve: always`; when the agent fails, a person finishes in it (ADR-0226).
 _Avoid_: conflict agent, fixer session
 
 **Unresolved conflict**:
-The conflict of a lane a merge step wrote in the task's files, markers included, until a check finds none left or the lane is left out; the step cannot be skipped meanwhile (ADR-0226).
+The conflict of a lane a merge step wrote in the task's files, markers included, until a check finds none left and every **Unmarked conflict** is chosen, or the lane is left out; the step cannot be skipped meanwhile (ADR-0226, ADR-0280).
 _Avoid_: open conflict, pending conflict, dirty merge
 
+**Unmarked conflict**:
+A file of an **Unresolved conflict** git wrote no marker in, such as one deleted on a side and changed on the other, a binary one or one renamed apart (ADR-0280). It waits for a **Version choice**.
+_Avoid_: silent conflict, tree conflict, binary conflict
+
+**Version choice**:
+A person's pick of the version a merge step keeps of an **Unmarked conflict**: the one already merged, the lane's, or the file as it is in the task (ADR-0280). Never made by an agent, and kept in the **Merge report**.
+_Avoid_: conflict answer, side pick
+
 **Left conflict**:
-The conflict a flow run that is over left in the task's files, said on the task until none of them holds a marker (ADR-0226).
+The conflict a flow run that is over left in the task's files, said on the task until none of them holds a marker or is an **Unmarked conflict** nobody chose a version of (ADR-0226, ADR-0280).
 _Avoid_: remaining conflict, leftover markers
 
 **Leave out**:
