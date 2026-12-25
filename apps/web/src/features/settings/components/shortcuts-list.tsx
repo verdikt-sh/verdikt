@@ -1,9 +1,9 @@
 import {
   type Keymap,
-  overridesOn,
+  changesOn,
   SHORTCUT_GROUPS,
   type ShortcutId,
-  type ShortcutOverrides,
+  type ShortcutChanges,
 } from "@repo/sdk/electron-bridge";
 import { useState } from "react";
 
@@ -20,7 +20,7 @@ import {
 
 type ShortcutsListProps = {
   keymap: Keymap;
-  overrides: ShortcutOverrides;
+  changes: ShortcutChanges;
   edit: ShortcutEdit | null;
   onRecord: (id: ShortcutId) => void;
   onCancel: () => void;
@@ -31,7 +31,7 @@ type ShortcutsListProps = {
 
 export function ShortcutsList({
   keymap,
-  overrides,
+  changes,
   edit,
   onRecord,
   onCancel,
@@ -44,7 +44,7 @@ export function ShortcutsList({
   const shown = listedOn(platform).filter((shortcut) =>
     shortcutMatches(shortcut, { query, keymap }),
   );
-  const unchanged = Object.keys(overridesOn(platform, overrides)).length === 0;
+  const unchanged = Object.keys(changesOn(platform, changes)).length === 0;
 
   return (
     <>
@@ -81,7 +81,7 @@ export function ShortcutsList({
                     shortcut={shortcut}
                     keymap={keymap}
                     edit={edit?.id === shortcut.id ? edit : null}
-                    changed={isChanged(shortcut.id, { platform, overrides })}
+                    changed={isChanged(shortcut.id, { platform, changes })}
                     onRecord={() => {
                       onRecord(shortcut.id);
                     }}

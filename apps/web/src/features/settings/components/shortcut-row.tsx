@@ -77,7 +77,7 @@ function Taken({
   }, [asked]);
   return (
     <>
-      <span className="min-w-0 truncate">Used by “{taken.by}”</span>
+      <span className="min-w-0">Used by {taken.by}</span>
       <Button
         ref={button}
         size="xs"

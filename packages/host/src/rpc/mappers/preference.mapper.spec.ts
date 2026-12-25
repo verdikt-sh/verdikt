@@ -4,7 +4,7 @@ import type {
   Model as CoreModel,
   PermissionMode as CorePermissionMode,
   ReportWriter as CoreReportWriter,
-  Shortcuts as CoreShortcuts,
+  ShortcutChanges as CoreShortcutChanges,
   Theme as CoreTheme,
 } from "@repo/core/modules/preference/preference.service";
 import type { HostTheme } from "@repo/host/host-protocol";
@@ -21,7 +21,7 @@ import type {
   SetPreferenceInput,
   Theme,
 } from "@repo/sdk";
-import type { ShortcutOverrides } from "@repo/sdk/preference";
+import type { ShortcutChanges } from "@repo/sdk/preference";
 import { expect, expectTypeOf, it } from "vitest";
 
 const REPO = "0190a3c2-7b1e-7c00-8000-0000000000aa";
@@ -46,7 +46,7 @@ it("names the same writers of a report in the contract and in core", () => {
 });
 
 it("shapes the shortcuts the user changed the same way in the contract and in core", () => {
-  expectTypeOf<ShortcutOverrides>().toEqualTypeOf<CoreShortcuts>();
+  expectTypeOf<ShortcutChanges>().toEqualTypeOf<CoreShortcutChanges>();
 });
 
 const ORGANISATION = "0193f5a0-7c1e-7a00-8000-000000000001";

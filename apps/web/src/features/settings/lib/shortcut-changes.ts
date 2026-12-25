@@ -1,16 +1,19 @@
 import {
   bindingsIn,
   bindingsOn,
+  changesOn,
   type ChordRefusal,
+  isDefaultChord,
+  isKeymapPlatform,
   type Keymap,
+  type KeymapPlatform,
   type KeyPress,
-  overridesOn,
   pressMatchesBinding,
   shareChord,
   type ShortcutBinding,
   type ShortcutChord,
   type ShortcutId,
-  type ShortcutOverrides,
+  type ShortcutChanges,
   SHORTCUTS,
 } from "@repo/sdk/electron-bridge";
 
@@ -26,12 +29,45 @@ export type WantedChords = {
 
 type Change = { keymap: Keymap; wanted: WantedChords };
 
-const TYPED_MODIFIERS: Readonly<Record<string, string>> = {
-  cmd: "⌘",
-  ctrl: "⌃",
-  alt: "⌥",
-  shift: "⇧",
-  enter: "↵",
+type ModifierWord = readonly [typed: string, shown: string];
+
+const MACOS_WORDS: readonly ModifierWord[] = [
+  ["cmd", "⌘"],
+  ["ctrl", "⌃"],
+  ["alt", "⌥"],
+  ["shift", "⇧"],
+  ["⌘", "⌘"],
+  ["⌃", "⌃"],
+  ["⌥", "⌥"],
+  ["⇧", "⇧"],
+];
+
+const LINUX_WORDS: readonly ModifierWord[] = [
+  ["ctrl", "Ctrl"],
+  ["alt", "Alt"],
+  ["shift", "Shift"],
+  ["super", "Super"],
+];
+
+type TypedKeys = { modifiers: ReadonlySet<string>; key: string };
+
+const REFUSAL_WORDS: Readonly<
+  Record<KeymapPlatform, Readonly<Record<ChordRefusal, string>>>
+> = {
+  darwin: {
+    modifier: "Add ⌘",
+    key: "This key cannot be used",
+    system: "macOS keeps this one",
+    menu: "Verdikt’s menu keeps this one",
+    terminal: "The terminal keeps this one",
+  },
+  linux: {
+    modifier: "Add Ctrl",
+    key: "This key cannot be used",
+    system: "The desktop keeps this one",
+    menu: "Verdikt’s menu keeps this one",
+    terminal: "The terminal keeps this one",
+  },
 };
 
 function chordFrom(binding: ShortcutChord): ShortcutChord {
@@ -46,25 +82,31 @@ function collides(binding: ShortcutBinding, wanted: WantedChords): boolean {
   );
 }
 
-function sameChords(
-  chords: readonly ShortcutChord[],
-  others: readonly ShortcutChord[],
+function areDefaults(
+  { chords, press }: Omit<WantedChords, "id">,
+  defaults: readonly ShortcutBinding[],
 ): boolean {
   return (
-    chords.length === others.length &&
+    chords.length === defaults.length &&
     chords.every((chord, index) => {
-      const other = others[index];
-      return other !== undefined && shareChord(chord, other);
+      const original = defaults[index];
+      return (
+        original !== undefined &&
+        (isDefaultChord(chord, original) ||
+          (press !== null &&
+            shareChord(chord, original) &&
+            pressMatchesBinding(press, original)))
+      );
     })
   );
 }
 
 function onPlatform(
-  overrides: ShortcutOverrides,
+  changes: ShortcutChanges,
   own: { platform: string; chords: ReadonlyMap<string, ShortcutChord[]> },
-): ShortcutOverrides {
+): ShortcutChanges {
   const others = Object.fromEntries(
-    Object.entries(overrides).filter(([name]) => name !== own.platform),
+    Object.entries(changes).filter(([name]) => name !== own.platform),
   );
   return own.chords.size === 0
     ? others
@@ -83,89 +125,94 @@ export function defaultsOf(id: ShortcutId, platform: string): WantedChords {
   return { id, chords: chords.map(chordFrom), press: null };
 }
 
-export function ownerOf({ keymap, wanted }: Change): ListedShortcut | null {
-  return (
-    SHORTCUTS.find(
-      ({ id }) =>
-        id !== wanted.id &&
-        bindingsIn(keymap, id).some((binding) => collides(binding, wanted)),
-    ) ?? null
+export function ownersOf({
+  keymap,
+  wanted,
+}: Change): readonly ListedShortcut[] {
+  return SHORTCUTS.filter(
+    ({ id }) =>
+      id !== wanted.id &&
+      bindingsIn(keymap, id).some((binding) => collides(binding, wanted)),
+  );
+}
+
+export function namesOf(shortcuts: readonly ListedShortcut[]): string {
+  return new Intl.ListFormat("en").format(
+    shortcuts.map(({ label }) => `“${label}”`),
   );
 }
 
 export function withChords(
-  overrides: ShortcutOverrides,
+  changes: ShortcutChanges,
   { keymap, wanted }: Change,
-): ShortcutOverrides {
+): ShortcutChanges {
   const { platform } = keymap;
   const chords = new Map<string, ShortcutChord[]>(
-    Object.entries(overridesOn(platform, overrides)).map(([id, kept]) => [
+    Object.entries(changesOn(platform, changes)).map(([id, kept]) => [
       id,
       [...kept],
     ]),
   );
   for (const shortcut of SHORTCUTS) {
     const bindings = bindingsIn(keymap, shortcut.id);
-    const left =
-      shortcut.id === wanted.id
-        ? wanted.chords
-        : bindings.filter((binding) => !collides(binding, wanted));
-    if (shortcut.id !== wanted.id && left.length === bindings.length) {
+    const isWanted = shortcut.id === wanted.id;
+    const left = bindings.filter((binding) => !collides(binding, wanted));
+    if (!isWanted && left.length === bindings.length) {
       continue;
     }
-    if (sameChords(left, bindingsOn(shortcut, platform))) {
+    const kept = isWanted ? wanted : { chords: left, press: null };
+    if (areDefaults(kept, bindingsOn(shortcut, platform))) {
       chords.delete(shortcut.id);
     } else {
-      chords.set(shortcut.id, left.map(chordFrom));
+      chords.set(shortcut.id, kept.chords.map(chordFrom));
     }
   }
-  return onPlatform(overrides, { platform, chords });
+  return onPlatform(changes, { platform, chords });
 }
 
 export function withDefaults(
-  overrides: ShortcutOverrides,
+  changes: ShortcutChanges,
   platform: string,
-): ShortcutOverrides {
-  return onPlatform(overrides, { platform, chords: new Map() });
+): ShortcutChanges {
+  return onPlatform(changes, { platform, chords: new Map() });
 }
 
 export function isChanged(
   id: ShortcutId,
-  { platform, overrides }: { platform: string; overrides: ShortcutOverrides },
+  { platform, changes }: { platform: string; changes: ShortcutChanges },
 ): boolean {
-  return Object.hasOwn(overridesOn(platform, overrides), id);
+  return Object.hasOwn(changesOn(platform, changes), id);
 }
 
 export function refusalWords(
   refusal: ChordRefusal,
   { platform, press }: { platform: string; press: KeyPress },
 ): string {
-  const onMac = platform === "darwin";
-  switch (refusal) {
-    case "modifier":
-      return onMac ? "Add ⌘" : "Add Ctrl";
-    case "key":
-      return "This key cannot be used";
-    case "system":
-      return onMac ? "macOS keeps this one" : "The desktop keeps this one";
-    case "menu":
-      return "Verdikt’s menu keeps this one";
-    case "terminal":
-      return press.shift
-        ? "The terminal keeps this one"
-        : "The terminal keeps this one, add Shift";
-  }
+  const words = isKeymapPlatform(platform)
+    ? REFUSAL_WORDS[platform][refusal]
+    : "This key cannot be used";
+  return refusal === "terminal" && !press.shift ? `${words}, add Shift` : words;
 }
 
-function typedKeys(query: string, platform: string): string {
-  const typed = query.replaceAll(/[\s+]/gu, "");
-  if (platform !== "darwin") {
-    return typed;
+function typedKeys(query: string, platform: string): TypedKeys {
+  const words = platform === "darwin" ? MACOS_WORDS : LINUX_WORDS;
+  const modifiers = new Set<string>();
+  let key = "";
+  for (const token of query.split(/[\s+]+/u)) {
+    let rest = token;
+    let word = words.find(([typed]) => rest.startsWith(typed));
+    while (word !== undefined) {
+      const [typed, shown] = word;
+      modifiers.add(shown);
+      rest = rest.slice(typed.length);
+      word = words.find(([next]) => rest.startsWith(next));
+    }
+    key += rest;
   }
-  return Object.entries(TYPED_MODIFIERS).reduce(
-    (text, [word, symbol]) => text.replaceAll(word, symbol),
-    typed,
-  );
+  return {
+    modifiers,
+    key: platform === "darwin" && key === "enter" ? "↵" : key,
+  };
 }
 
 export function shortcutMatches(
@@ -176,8 +223,16 @@ export function shortcutMatches(
   if (label.toLowerCase().includes(wanted)) {
     return true;
   }
-  const keys = typedKeys(wanted, keymap.platform);
-  return bindingsIn(keymap, id).some((binding) =>
-    chordKeys(binding, keymap.platform).join("").toLowerCase().includes(keys),
-  );
+  const { modifiers, key } = typedKeys(wanted, keymap.platform);
+  if (modifiers.size === 0 && key === "") {
+    return false;
+  }
+  return bindingsIn(keymap, id).some((binding) => {
+    const shown = chordKeys(binding, keymap.platform);
+    const held = new Set(shown.slice(0, -1));
+    return (
+      [...modifiers].every((modifier) => held.has(modifier)) &&
+      (shown.at(-1) ?? "").toLowerCase().includes(key)
+    );
+  });
 }

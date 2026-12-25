@@ -1,4 +1,4 @@
-import { keymapOf, type ShortcutOverrides } from "@repo/sdk/electron-bridge";
+import { keymapOf, type ShortcutChanges } from "@repo/sdk/electron-bridge";
 
 import { useSavePreference } from "~/api/preference.mutations";
 import { usePreferences } from "~/api/preference.queries";
@@ -8,12 +8,12 @@ import { useShortcutEdit } from "~/features/settings/hooks/use-shortcut-edit";
 import { hostPlatform } from "~/lib/host";
 import { notifySaveRefused } from "~/lib/notify";
 
-function EditableShortcuts({ overrides }: { overrides: ShortcutOverrides }) {
+function EditableShortcuts({ changes }: { changes: ShortcutChanges }) {
   const savePreference = useSavePreference(notifySaveRefused);
-  const keymap = keymapOf(hostPlatform ?? "", overrides);
+  const keymap = keymapOf(hostPlatform ?? "", changes);
   const { edit, start, cancel, replace, reset, resetAll } = useShortcutEdit({
     keymap,
-    overrides,
+    changes,
     onChange: (value) => {
       savePreference({ name: "shortcuts", value });
     },
@@ -21,7 +21,7 @@ function EditableShortcuts({ overrides }: { overrides: ShortcutOverrides }) {
   return (
     <ShortcutsList
       keymap={keymap}
-      overrides={overrides}
+      changes={changes}
       edit={edit}
       onRecord={start}
       onCancel={cancel}
@@ -43,7 +43,7 @@ export function ShortcutsContainer() {
         title="Shortcuts"
         description="Click a shortcut to change it. Delete clears it, Esc cancels."
       />
-      <EditableShortcuts overrides={preferences.data.shortcuts} />
+      <EditableShortcuts changes={preferences.data.shortcuts} />
     </Page>
   );
 }

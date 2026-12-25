@@ -33,7 +33,7 @@ export type {
   PreferenceName,
   PreferenceValues,
   ReportWriter,
-  Shortcuts,
+  ShortcutChanges,
   StoredOpenIn,
   Theme,
   WriteIdentity,

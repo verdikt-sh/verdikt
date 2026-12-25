@@ -4,14 +4,15 @@ import {
   type Keymap,
   type KeyPress,
   type ShortcutId,
-  type ShortcutOverrides,
+  type ShortcutChanges,
 } from "@repo/sdk/electron-bridge";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import {
   defaultsOf,
-  ownerOf,
+  namesOf,
+  ownersOf,
   refusalWords,
   type WantedChords,
   withChords,
@@ -30,8 +31,8 @@ export type ShortcutEdit = {
 
 type EditedShortcuts = {
   keymap: Keymap;
-  overrides: ShortcutOverrides;
-  onChange: (overrides: ShortcutOverrides) => void;
+  changes: ShortcutChanges;
+  onChange: (changes: ShortcutChanges) => void;
 };
 
 type LabelledKeyboard = {
@@ -69,7 +70,7 @@ function isBare(press: KeyPress): boolean {
 
 export function useShortcutEdit({
   keymap,
-  overrides,
+  changes,
   onChange,
 }: EditedShortcuts) {
   const [edit, setEdit] = useState<ShortcutEdit | null>(null);
@@ -83,7 +84,7 @@ export function useShortcutEdit({
     setEdit(null);
   };
   const give = (wanted: WantedChords): void => {
-    onChange(withChords(overrides, { keymap, wanted }));
+    onChange(withChords(changes, { keymap, wanted }));
     cancel();
   };
   const replace = (): void => {
@@ -100,8 +101,8 @@ export function useShortcutEdit({
   };
   const reset = (id: ShortcutId): void => {
     const wanted = defaultsOf(id, platform);
-    const owner = ownerOf({ keymap, wanted });
-    if (owner === null) {
+    const owners = ownersOf({ keymap, wanted });
+    if (owners.length === 0) {
       give(wanted);
       return;
     }
@@ -109,11 +110,11 @@ export function useShortcutEdit({
       id,
       recording: false,
       refusal: null,
-      taken: { by: owner.label, wanted },
+      taken: { by: namesOf(owners), wanted },
     });
   };
   const resetAll = (): void => {
-    onChange(withDefaults(overrides, platform));
+    onChange(withDefaults(changes, platform));
     cancel();
   };
 
@@ -128,17 +129,18 @@ export function useShortcutEdit({
     }
     const chord = chordOf(press, labels.current(press.code));
     const wanted = { id: current.id, chords: [chord], press };
-    const owner = ownerOf({ keymap, wanted });
-    if (owner === null) {
-      give(wanted);
-    } else if (owner.editable) {
+    const owners = ownersOf({ keymap, wanted });
+    const fixed = owners.filter(({ editable }) => !editable);
+    if (fixed.length > 0) {
+      refuse(`Reserved for ${namesOf(fixed)}`);
+    } else if (owners.length > 0) {
       setEdit({
         ...current,
         refusal: null,
-        taken: { by: owner.label, wanted },
+        taken: { by: namesOf(owners), wanted },
       });
     } else {
-      refuse(`Reserved for “${owner.label}”`);
+      give(wanted);
     }
   };
   const heard = useEffectEvent((press: KeyPress | null) => {

@@ -1,5 +1,5 @@
 import type { Preferences, SetPreferenceInput } from "@repo/sdk";
-import type { KeyPress, ShortcutOverrides } from "@repo/sdk/electron-bridge";
+import type { KeyPress, ShortcutChanges } from "@repo/sdk/electron-bridge";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -11,7 +11,7 @@ import { TooltipProvider } from "~/components/ui/tooltip";
 import { ShortcutsContainer } from "~/features/settings/shortcuts.container";
 
 const host = vi.hoisted(() => ({
-  shortcuts: {} as ShortcutOverrides,
+  shortcuts: {} as ShortcutChanges,
   refuses: false,
   recordings: [] as boolean[],
   listeners: new Set<(press: KeyPress | null) => void>(),
@@ -255,6 +255,25 @@ it("resets one shortcut, and asks first when its default chord now belongs to an
   expect(
     screen.queryByRole("button", { name: /^Reset (?!all)/ }),
   ).not.toBeInTheDocument();
+});
+
+it("names every command a reset would take a chord from", async () => {
+  const { user } = await openShortcuts();
+  for (const [label, letter] of [
+    ["Back", "t"],
+    ["Forward", "p"],
+  ] as const) {
+    await user.click(chordButton(label));
+    pressCommand(letter);
+    press({ key: "Enter", code: "Enter" });
+    await shows(label, `⌘${letter.toUpperCase()}`);
+  }
+
+  await user.click(
+    await screen.findByRole("button", { name: "Reset Open a file in a tab" }),
+  );
+
+  expect(await screen.findByText("Used by “Back” and “Forward”")).toBeVisible();
 });
 
 it("resets all, and only when something changed", async () => {

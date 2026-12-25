@@ -1,4 +1,4 @@
-import type { ShortcutOverrides } from "@repo/sdk/electron-bridge";
+import type { ShortcutChanges } from "@repo/sdk/electron-bridge";
 import type { QueryClient } from "@tanstack/react-query";
 import {
   createRootRouteWithContext,
@@ -37,13 +37,13 @@ import {
 
 export type RouterContext = { queryClient: QueryClient };
 
-const NO_OVERRIDES: ShortcutOverrides = {};
+const NO_CHANGES: ShortcutChanges = {};
 
 const OPEN_APP_ROUTES: ReadonlySet<string> = new Set(["/_app", "/settings"]);
 
 function UserKeymap({ children }: { children: React.ReactNode }) {
-  const overrides = usePreferences().data?.shortcuts ?? NO_OVERRIDES;
-  return <KeymapProvider overrides={overrides}>{children}</KeymapProvider>;
+  const changes = usePreferences().data?.shortcuts ?? NO_CHANGES;
+  return <KeymapProvider changes={changes}>{children}</KeymapProvider>;
 }
 
 function OpenAppFeeds() {

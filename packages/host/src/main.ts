@@ -36,7 +36,7 @@ import {
   HOST_PTY_CHANNEL,
   HOST_SECRET_ANSWER,
   HOST_SERVICE,
-  HOST_SHORTCUTS,
+  HOST_SHORTCUT_CHANGES,
   HOST_THEME,
   HOST_WAKE,
   type HostFatalReason,
@@ -306,8 +306,8 @@ async function main({
   const announceShortcuts = (): void => {
     preferences
       .get("shortcuts")
-      .then((overrides) => {
-        channel.send({ type: HOST_SHORTCUTS, overrides });
+      .then((changes) => {
+        channel.send({ type: HOST_SHORTCUT_CHANGES, changes });
       })
       .catch((error: unknown) => {
         logger.error("the shortcuts could not be announced", { err: error });

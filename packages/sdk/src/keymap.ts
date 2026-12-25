@@ -1,7 +1,4 @@
-import type {
-  ShortcutChord,
-  ShortcutOverrides,
-} from "./preference.contract.js";
+import type { ShortcutChord, ShortcutChanges } from "./preference.contract.js";
 import {
   bindingsOn,
   type KeyPress,
@@ -25,13 +22,26 @@ type Keeper = Extract<ChordRefusal, "system" | "menu" | "terminal">;
 
 type KeptChord = { by: Keeper; binding: ShortcutBinding };
 
+export type KeymapPlatform = keyof ShortcutChanges;
+
+type PlatformRules = {
+  hasItsModifier: (press: KeyPress) => boolean;
+  keepsMeta: boolean;
+  kept: readonly KeptChord[];
+};
+
+type KeptCheck = {
+  platform: string;
+  isKept: (binding: ShortcutBinding) => boolean;
+};
+
 type RegisteredShortcut = (typeof SHORTCUTS)[number];
 
 type ChordKeys = Omit<ShortcutChord, "match">;
 
 type Choice = {
   shortcut: RegisteredShortcut;
-  platform: string;
+  platform: KeymapPlatform;
   chords: readonly ShortcutChord[];
 };
 
@@ -87,13 +97,12 @@ const PLACE_OF: ReadonlyMap<string, string> = new Map([
     .map(([code, key]) => [key, code] as const),
 ]);
 
-const TYPED_ELSEWHERE: readonly string[] = [
+const TYPED_LETTERS: readonly string[] = [
   ...LETTERS,
   ...LETTERS.map((letter) => letter.toUpperCase()),
-  "+",
-  "-",
-  "=",
 ];
+
+const KEPT_CHARACTERS: ReadonlySet<string> = new Set(["+", "_", "@"]);
 
 const FOREIGN_CHARACTER = /^[^ -~]$/u;
 const LATIN_CHARACTER = /^\p{Script=Latin}$/u;
@@ -110,7 +119,7 @@ function kept(
       binding: {
         key,
         code: place ?? key,
-        match: place === null && key !== "+" ? "code" : "key",
+        match: place === null && !KEPT_CHARACTERS.has(key) ? "code" : "key",
         meta: modifiers.includes("meta"),
         ctrl: modifiers.includes("ctrl"),
         alt: modifiers.includes("alt"),
@@ -142,7 +151,7 @@ const KEPT_ON_LINUX: readonly KeptChord[] = [
   ...kept("terminal", ["ctrl"], `${LETTERS.join(" ")} [ ] \\ / Space`),
   ...kept("terminal", ["ctrl"], `${ARROWS.join(" ")} Backspace Delete`),
   ...kept("terminal", ["ctrl"], "Home End"),
-  ...kept("terminal", ["ctrl", "shift"], ARROWS.join(" ")),
+  ...kept("terminal", ["ctrl", "shift"], `${ARROWS.join(" ")} _ @`),
   ...kept("system", ["ctrl", "alt"], "KeyT KeyL Delete Backspace"),
   ...kept(
     "system",
@@ -152,11 +161,22 @@ const KEPT_ON_LINUX: readonly KeptChord[] = [
   ...kept("system", ["ctrl", "alt", "shift"], ARROWS.join(" ")),
 ];
 
-function hasItsModifier(press: KeyPress, platform: string): boolean {
-  if (platform === "darwin") {
-    return press.meta || (press.ctrl && press.code === "Tab" && !press.alt);
-  }
-  return press.ctrl;
+const RULES: Readonly<Record<KeymapPlatform, PlatformRules>> = {
+  darwin: {
+    hasItsModifier: ({ meta, ctrl, alt, code }) =>
+      meta || (ctrl && code === "Tab" && !alt),
+    keepsMeta: false,
+    kept: KEPT_ON_MACOS,
+  },
+  linux: {
+    hasItsModifier: ({ ctrl }) => ctrl,
+    keepsMeta: true,
+    kept: KEPT_ON_LINUX,
+  },
+};
+
+export function isKeymapPlatform(platform: string): platform is KeymapPlatform {
+  return Object.hasOwn(RULES, platform);
 }
 
 function isKnownKey(code: string): boolean {
@@ -167,24 +187,34 @@ function isKnownKey(code: string): boolean {
   );
 }
 
-export function chordRefusal(
+function chordKeeper(
   press: KeyPress,
-  platform: string,
+  { platform, isKept }: KeptCheck,
 ): ChordRefusal | null {
-  if (!hasItsModifier(press, platform)) {
+  if (!isKeymapPlatform(platform)) {
+    return "key";
+  }
+  const { hasItsModifier, keepsMeta, kept: keptChords } = RULES[platform];
+  if (!hasItsModifier(press)) {
     return "modifier";
   }
-  if (platform !== "darwin" && press.meta) {
+  if (keepsMeta && press.meta) {
     return "system";
   }
   if (!isKnownKey(press.code)) {
     return "key";
   }
-  const keptChords = platform === "darwin" ? KEPT_ON_MACOS : KEPT_ON_LINUX;
-  const keeper = keptChords.find(({ binding }) =>
-    pressMatchesBinding(press, binding),
-  );
-  return keeper?.by ?? null;
+  return keptChords.find(({ binding }) => isKept(binding))?.by ?? null;
+}
+
+export function chordRefusal(
+  press: KeyPress,
+  platform: string,
+): ChordRefusal | null {
+  return chordKeeper(press, {
+    platform,
+    isKept: (binding) => pressMatchesBinding(press, binding),
+  });
 }
 
 function usKeyAt(code: string): string | null {
@@ -232,37 +262,72 @@ export function chordOf(
   };
 }
 
-function bindingFrom(chord: ShortcutChord): ShortcutBinding {
-  const typesElsewhere =
-    chord.match === "code" &&
-    !chord.alt &&
-    Object.hasOwn(PUNCTUATION, chord.code);
-  if (!typesElsewhere) {
-    return { ...chord, yieldsTo: [] };
-  }
-  const yieldsTo = chord.shift
-    ? TYPED_ELSEWHERE
-    : [...TYPED_ELSEWHERE, ...PLACE_OF.keys()];
-  return { ...chord, yieldsTo };
-}
-
-export function shareChord(one: ChordKeys, other: ChordKeys): boolean {
+function sameModifiers(one: ChordKeys, other: ChordKeys): boolean {
   return (
     one.meta === other.meta &&
     one.ctrl === other.ctrl &&
     one.alt === other.alt &&
-    one.shift === other.shift &&
-    one.code === other.code
+    one.shift === other.shift
   );
 }
 
-export function overridesOn(
+function charactersKeptWith(
+  chord: ShortcutChord,
+  platform: KeymapPlatform,
+): string[] {
+  return RULES[platform].kept
+    .filter(
+      ({ binding }) => binding.match === "key" && sameModifiers(binding, chord),
+    )
+    .flatMap(({ binding: { key } }) => [key, key.toUpperCase()]);
+}
+
+function bindingFrom(
+  chord: ShortcutChord,
+  platform: KeymapPlatform,
+): ShortcutBinding {
+  if (chord.match === "key" || chord.alt) {
+    return { ...chord, yieldsTo: [] };
+  }
+  const keptHere = charactersKeptWith(chord, platform);
+  const typesText =
+    chord.code.startsWith("Key") || Object.hasOwn(PUNCTUATION, chord.code);
+  if (!typesText) {
+    return { ...chord, yieldsTo: keptHere };
+  }
+  const plain = chord.shift ? [] : PLACE_OF.keys();
+  return { ...chord, yieldsTo: [...TYPED_LETTERS, ...plain, ...keptHere] };
+}
+
+function isKeptFrom(binding: ShortcutBinding, platform: string): boolean {
+  const refusal = chordKeeper(binding, {
+    platform,
+    isKept: (keptBinding) => pressMatchesBinding(keptBinding, binding),
+  });
+  return refusal !== null;
+}
+
+export function shareChord(one: ChordKeys, other: ChordKeys): boolean {
+  return sameModifiers(one, other) && one.code === other.code;
+}
+
+export function isDefaultChord(
+  chord: ShortcutChord,
+  original: ShortcutBinding,
+): boolean {
+  return (
+    shareChord(chord, original) &&
+    chord.match === original.match &&
+    (original.match === "code" ||
+      chord.key.toLowerCase() === original.key.toLowerCase())
+  );
+}
+
+export function changesOn(
   platform: string,
-  overrides: ShortcutOverrides,
+  changes: ShortcutChanges,
 ): Readonly<Record<string, readonly ShortcutChord[]>> {
-  return platform === "darwin" || platform === "linux"
-    ? (overrides[platform] ?? {})
-    : {};
+  return isKeymapPlatform(platform) ? (changes[platform] ?? {}) : {};
 }
 
 function usableIn(
@@ -271,21 +336,21 @@ function usableIn(
 ): readonly ShortcutBinding[] | null {
   const defaults = bindingsOn(shortcut, platform);
   const usable = chords.flatMap((chord) => {
-    const original =
-      defaults.find((binding) => shareChord(binding, chord)) ?? null;
-    const isUsable =
-      !taken.some((binding) => shareChord(binding, chord)) &&
-      (original !== null || chordRefusal(chord, platform) === null);
-    return isUsable ? [original ?? bindingFrom(chord)] : [];
+    if (taken.some((binding) => shareChord(binding, chord))) {
+      return [];
+    }
+    const original = defaults.find((one) => isDefaultChord(chord, one)) ?? null;
+    if (original !== null) {
+      return [original];
+    }
+    const binding = bindingFrom(chord, platform);
+    return isKeptFrom(binding, platform) ? [] : [binding];
   });
   return chords.length > 0 && usable.length === 0 ? null : usable;
 }
 
-export function keymapOf(
-  platform: string,
-  overrides: ShortcutOverrides,
-): Keymap {
-  const own = overridesOn(platform, overrides);
+export function keymapOf(platform: string, changes: ShortcutChanges): Keymap {
+  const own = changesOn(platform, changes);
   const taken: ShortcutBinding[] = SHORTCUTS.filter(
     (shortcut) => !shortcut.editable,
   ).flatMap((shortcut) => bindingsOn(shortcut, platform));
@@ -295,7 +360,7 @@ export function keymapOf(
       ? (own[shortcut.id] ?? null)
       : null;
     const usable =
-      shortcut.editable && chords !== null
+      shortcut.editable && chords !== null && isKeymapPlatform(platform)
         ? usableIn({ shortcut, platform, chords }, taken)
         : null;
     if (usable !== null) {

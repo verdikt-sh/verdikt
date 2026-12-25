@@ -6,6 +6,7 @@ import {
   type Keymap,
   keymapOf,
   pressMatchesBinding,
+  type ShortcutChord,
   SHORTCUTS,
   type ShortcutId,
 } from "@repo/sdk/electron-bridge";
@@ -459,6 +460,9 @@ const LINUX_TERMINAL_CHORDS: readonly Press[] = [
   control("ArrowRight", "ArrowRight"),
   control("Backspace", "Backspace"),
   control("Delete", "Delete"),
+  controlShift("_", "Minus"),
+  controlShift("_", "Slash"),
+  controlShift("@", "Digit2"),
 ];
 
 const PLATFORM_CASES: readonly PlatformCase[] = [
@@ -604,6 +608,7 @@ const US_CHARACTERS: Characters = {
   ),
   Digit0: ["0", ")"],
   Digit1: ["1", "!"],
+  Digit2: ["2", "@"],
   Digit6: ["6", "^"],
   BracketLeft: ["[", "{"],
   BracketRight: ["]", "}"],
@@ -627,6 +632,7 @@ const AZERTY_CHARACTERS: Characters = {
   KeyM: [",", "?"],
   Digit0: ["à", "0"],
   Digit1: ["&", "1"],
+  Digit2: ["é", "2"],
   Digit6: ["§", "6"],
   BracketLeft: ["^", "¨"],
   BracketRight: ["$", "*"],
@@ -646,6 +652,7 @@ const GERMAN_CHARACTERS: Characters = {
   KeyY: ["z", "Z"],
   KeyZ: ["y", "Y"],
   Digit0: ["0", "="],
+  Digit2: ["2", '"'],
   Digit6: ["6", "&"],
   BracketLeft: ["ü", "Ü"],
   BracketRight: ["+", "*"],
@@ -678,10 +685,55 @@ const RUSSIAN_CHARACTERS: Characters = {
   Comma: ["б", "Б"],
 };
 
+const PLUS_UNSHIFTED: Characters = {
+  ...US_CHARACTERS,
+  Digit0: ["0", "="],
+  Digit2: ["2", '"'],
+  Digit6: ["6", "&"],
+  BracketRight: ["+", "*"],
+  Slash: ["-", "_"],
+  Backquote: ["<", ">"],
+  Minus: ["'", "?"],
+  Period: [".", ":"],
+  Comma: [",", ";"],
+};
+
+const SPANISH_CHARACTERS: Characters = {
+  ...PLUS_UNSHIFTED,
+  BracketLeft: ["`", "^"],
+  Backslash: ["ç", "Ç"],
+  Semicolon: ["ñ", "Ñ"],
+  Quote: ["´", "¨"],
+  Equal: ["¡", "¿"],
+};
+
+const ITALIAN_CHARACTERS: Characters = {
+  ...PLUS_UNSHIFTED,
+  BracketLeft: ["è", "é"],
+  Backslash: ["ù", "§"],
+  Semicolon: ["ò", "ç"],
+  Quote: ["à", "°"],
+  Equal: ["ì", "^"],
+};
+
+const SWEDISH_CHARACTERS: Characters = {
+  ...PLUS_UNSHIFTED,
+  BracketLeft: ["å", "Å"],
+  BracketRight: ["¨", "^"],
+  Backslash: ["'", "*"],
+  Semicolon: ["ö", "Ö"],
+  Quote: ["ä", "Ä"],
+  Minus: ["+", "?"],
+  Equal: ["´", "`"],
+};
+
 const CHARACTERS: readonly { name: string; characters: Characters }[] = [
   { name: "US", characters: US_CHARACTERS },
   { name: "French AZERTY", characters: AZERTY_CHARACTERS },
   { name: "German", characters: GERMAN_CHARACTERS },
+  { name: "Spanish", characters: SPANISH_CHARACTERS },
+  { name: "Italian", characters: ITALIAN_CHARACTERS },
+  { name: "Swedish", characters: SWEDISH_CHARACTERS },
   { name: "Russian", characters: RUSSIAN_CHARACTERS },
 ];
 
@@ -691,12 +743,21 @@ function everyPress(characters: Characters, main: Modifier): Press[] {
     { key: shifted, code, with: [main, "shift"] },
     { key: "Dead", code, with: [main, "alt"] },
     { key: "Dead", code, with: [main, "alt", "shift"] },
+    { key: plain, code, with: ["meta", "control"] },
+    { key: shifted, code, with: ["meta", "control", "shift"] },
   ]);
 }
 
-function givenTo(id: ShortcutId, press: Press, platform: string): Keymap {
+type Recorded = { press: Press; characters: Characters };
+
+function chordRecorded({ press, characters }: Recorded): ShortcutChord {
+  const label = characters[press.code]?.[0] ?? null;
+  return chordOf(pressOf(toInput(press)), label);
+}
+
+function givenToTheMenu(recorded: Recorded, platform: string): Keymap {
   return keymapOf(platform, {
-    [platform]: { [id]: [chordOf(pressOf(toInput(press)), null)] },
+    [platform]: { "command-menu": [chordRecorded(recorded)] },
   });
 }
 
@@ -721,8 +782,10 @@ describe.each(PLATFORM_CASES)(
         (press) =>
           chordRefusal(pressOf(toInput(press)), platform) === null &&
           shortcutsMatching(press, defaults).length === 0 &&
-          shortcutsMatching(press, givenTo("command-menu", press, platform))
-            .length > 0,
+          shortcutsMatching(
+            press,
+            givenToTheMenu({ press, characters }, platform),
+          ).length > 0,
       );
     }
 
@@ -734,7 +797,7 @@ describe.each(PLATFORM_CASES)(
           const [owner] = shortcutsMatching(press, defaults);
           const own = SHORTCUTS.some((shortcut) =>
             bindingsOn(shortcut, platform).some((binding) => {
-              const chord = chordOf(pressed, null);
+              const chord = chordRecorded({ press, characters });
               return (
                 chord.code === binding.code &&
                 chord.meta === binding.meta &&
@@ -750,7 +813,7 @@ describe.each(PLATFORM_CASES)(
             !own &&
             matchShortcut(
               toInput(press),
-              givenTo("command-menu", press, platform),
+              givenToTheMenu({ press, characters }, platform),
             )?.shortcut.id !== "command-menu"
           );
         });
@@ -773,7 +836,10 @@ describe.each(PLATFORM_CASES)(
         ];
         const shared: unknown[] = [];
         for (const recorded of recordable(characters)) {
-          const keymap = givenTo("command-menu", recorded, platform);
+          const keymap = givenToTheMenu(
+            { press: recorded, characters },
+            platform,
+          );
           for (const press of everyLayout) {
             const matching = shortcutsMatching(press, keymap);
             if (matching.length > 1) {

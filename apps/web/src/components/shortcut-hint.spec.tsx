@@ -1,13 +1,13 @@
-import type { ShortcutOverrides } from "@repo/sdk/electron-bridge";
+import type { ShortcutChanges } from "@repo/sdk/electron-bridge";
 import { render } from "@testing-library/react";
 import { expect, it } from "vitest";
 
 import { KeymapProvider } from "~/components/app-shell/keymap-provider";
 import { ShortcutHint } from "~/components/shortcut-hint";
 
-function hint(overrides: ShortcutOverrides, platform = "darwin"): string {
+function hint(changes: ShortcutChanges, platform = "darwin"): string {
   const { container } = render(
-    <KeymapProvider overrides={overrides} platform="darwin">
+    <KeymapProvider changes={changes} platform="darwin">
       <ShortcutHint id="command-menu" platform={platform} />
     </KeymapProvider>,
   );

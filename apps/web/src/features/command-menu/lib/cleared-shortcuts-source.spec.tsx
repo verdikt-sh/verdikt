@@ -1,16 +1,16 @@
 import {
   keymapOf,
   type ShortcutId,
-  type ShortcutOverrides,
+  type ShortcutChanges,
   SHORTCUTS,
 } from "@repo/sdk/electron-bridge";
 import { expect, it } from "vitest";
 
 import { clearedShortcutsSource } from "~/features/command-menu/lib/cleared-shortcuts-source";
 
-function rows(overrides: ShortcutOverrides, platform = "darwin"): ShortcutId[] {
+function rows(changes: ShortcutChanges, platform = "darwin"): ShortcutId[] {
   return clearedShortcutsSource({
-    keymap: keymapOf(platform, overrides),
+    keymap: keymapOf(platform, changes),
   }).rows.map(({ id }) => id);
 }
 

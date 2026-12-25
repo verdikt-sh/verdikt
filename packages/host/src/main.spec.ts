@@ -23,7 +23,7 @@ import {
   HOST_PTY_CHANNEL,
   HOST_READY,
   HOST_SHUTDOWN,
-  HOST_SHORTCUTS,
+  HOST_SHORTCUT_CHANGES,
   HOST_THEME,
   HOST_WAKE,
   isHostToParentMessage,
@@ -365,7 +365,7 @@ describe("host process lifecycle", () => {
         });
       await expect
         .poll(() => outcomes(host).toSorted())
-        .toEqual([HOST_READY, HOST_SHORTCUTS, HOST_THEME]);
+        .toEqual([HOST_READY, HOST_SHORTCUT_CHANGES, HOST_THEME]);
       host.child.kill("SIGTERM");
       await host.exited;
     },
@@ -409,8 +409,8 @@ describe("host process lifecycle", () => {
       await expect
         .poll(() => host.messages)
         .toContainEqual({
-          type: HOST_SHORTCUTS,
-          overrides: { darwin: { find: [] } },
+          type: HOST_SHORTCUT_CHANGES,
+          changes: { darwin: { find: [] } },
         });
       host.child.kill("SIGTERM");
       await host.exited;
@@ -646,7 +646,7 @@ describe("host process lifecycle", () => {
       expect(exit).toEqual({ code: 0, signal: null });
       await expect
         .poll(() => outcomes(host).toSorted())
-        .toEqual([HOST_READY, HOST_SHORTCUTS, HOST_THEME]);
+        .toEqual([HOST_READY, HOST_SHORTCUT_CHANGES, HOST_THEME]);
       expect(host.output()).toContain("database connections closed");
     },
     TEST_TIMEOUT_MS,
@@ -746,7 +746,7 @@ describe("host process lifecycle", () => {
       expect(exit).toEqual({ code: 0, signal: null });
       await expect
         .poll(() => outcomes(host).toSorted())
-        .toEqual([HOST_READY, HOST_SHORTCUTS, HOST_THEME]);
+        .toEqual([HOST_READY, HOST_SHORTCUT_CHANGES, HOST_THEME]);
     },
     TEST_TIMEOUT_MS,
   );

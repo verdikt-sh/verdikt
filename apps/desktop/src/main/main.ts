@@ -339,8 +339,8 @@ function start(): void {
       }
     },
   });
-  supervisor.onShortcuts((overrides) => {
-    const keymap = keymapOf(process.platform, overrides);
+  supervisor.onShortcutChanges((changes) => {
+    const keymap = keymapOf(process.platform, changes);
     shortcuts.follow(keymap);
     menu.follow(keymap);
   });

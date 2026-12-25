@@ -4,10 +4,7 @@ import type {
 } from "./notification.contract.js";
 import type { UpdateBlock } from "./release.contract.js";
 
-export type {
-  ShortcutChord,
-  ShortcutOverrides,
-} from "./preference.contract.js";
+export type { ShortcutChord, ShortcutChanges } from "./preference.contract.js";
 export type {
   Notification,
   NotificationPermission,

@@ -6,7 +6,7 @@ import {
   chordRefusal,
   isKeyPress,
   keymapOf,
-  overridesOn,
+  changesOn,
   shareChord,
   shortcutPressed,
 } from "./keymap.js";
@@ -55,17 +55,17 @@ describe("keymapOf", () => {
   });
 
   it("gives a shortcut the chords the user chose, none when they cleared it, and leaves the other platform alone", () => {
-    const overrides = {
+    const changes = {
       darwin: { "command-menu": [COMMAND_J], find: [] },
     };
 
-    const keymap = keymapOf("darwin", overrides);
+    const keymap = keymapOf("darwin", changes);
     expect(bindingsIn(keymap, "command-menu")).toEqual([
       { ...COMMAND_J, yieldsTo: [] },
     ]);
     expect(bindingsIn(keymap, "find")).toEqual([]);
-    expect(firedBy(press("k", "KeyK", "meta"), "darwin", overrides)).toBeNull();
-    expect(keymapOf("linux", overrides)).toEqual(keymapOf("linux", {}));
+    expect(firedBy(press("k", "KeyK", "meta"), "darwin", changes)).toBeNull();
+    expect(keymapOf("linux", changes)).toEqual(keymapOf("linux", {}));
   });
 
   it("ignores an unknown shortcut, a fixed one and a chord that cannot be one", () => {
@@ -134,8 +134,30 @@ describe("keymapOf", () => {
     });
   });
 
+  it("keeps a chord recorded on a key that types + there, which the menu keeps for its own character alone", () => {
+    const german = chordOf(press("*", "BracketRight", "meta", "shift"), "+");
+    const keymap = keymapOf("darwin", { darwin: { "copy-path": [german] } });
+
+    expect(bindingsIn(keymap, "copy-path")).toEqual([
+      expect.objectContaining({ key: "+", code: "BracketRight" }),
+    ]);
+    expect(
+      shortcutPressed(press("+", "BracketRight", "meta", "shift"), keymap),
+    ).toBeNull();
+  });
+
+  it("fires a chord that types +, where no zoom has its modifiers", () => {
+    const zoomless = press("+", "Equal", "meta", "ctrl", "shift");
+
+    expect(
+      firedBy(zoomless, "darwin", {
+        darwin: { "copy-path": [chordOf(zoomless, "=")] },
+      }),
+    ).toBe("copy-path");
+  });
+
   it("holds nothing on a platform the registry has no chords for", () => {
-    expect(overridesOn("win32", { darwin: { find: [] } })).toEqual({});
+    expect(changesOn("win32", { darwin: { find: [] } })).toEqual({});
     expect(
       firedBy(press("k", "KeyK", "ctrl"), "win32", { darwin: { find: [] } }),
     ).toBeNull();
@@ -195,6 +217,14 @@ describe("chordRefusal", () => {
     expect(chordRefusal(press("q", "KeyQ", "meta"), "darwin")).toBe("system");
     expect(chordRefusal(press("c", "KeyC", "meta"), "darwin")).toBe("menu");
     expect(chordRefusal(press("c", "KeyC", "ctrl"), "linux")).toBe("terminal");
+    for (const [key, code] of [
+      ["_", "Minus"],
+      ["_", "Slash"],
+      ["@", "Digit2"],
+    ] as const) {
+      const typed = press(key, code, "ctrl", "shift");
+      expect(chordRefusal(typed, "linux")).toBe("terminal");
+    }
     expect(chordRefusal(press("Q", "KeyQ", "ctrl", "shift"), "linux")).toBe(
       "menu",
     );

@@ -20,7 +20,7 @@ import {
   HOST_READY,
   HOST_SECRET_ANSWER,
   HOST_SECRET_REQUEST,
-  HOST_SHORTCUTS,
+  HOST_SHORTCUT_CHANGES,
   HOST_THEME,
   type HostFatalReason,
   type HostSecretRequest,
@@ -441,14 +441,17 @@ describe("HostSupervisor", () => {
   it("hands on the shortcuts the user changed", () => {
     const heard: unknown[] = [];
     const supervisor = supervisorWith({});
-    supervisor.onShortcuts((overrides) => heard.push(overrides));
+    supervisor.onShortcutChanges((changes) => heard.push(changes));
     supervisor.start();
-    const overrides = { darwin: { "command-menu": [] } };
+    const changes = { darwin: { "command-menu": [] } };
 
-    forked[0]?.emit("message", { type: HOST_SHORTCUTS, overrides });
-    forked[0]?.emit("message", { type: HOST_SHORTCUTS, overrides: "none" });
+    forked[0]?.emit("message", { type: HOST_SHORTCUT_CHANGES, changes });
+    forked[0]?.emit("message", {
+      type: HOST_SHORTCUT_CHANGES,
+      changes: "none",
+    });
 
-    expect(heard).toEqual([overrides]);
+    expect(heard).toEqual([changes]);
   });
 
   it("hands on a secret request, which does not make the host ready, and posts the answer back", async () => {
