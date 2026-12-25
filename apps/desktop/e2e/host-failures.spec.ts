@@ -50,7 +50,7 @@ const HEADER_HEIGHT_PX = 44;
 const RECONNECTING_AFTER_MS = 2000;
 const HOST_PROCESS_TITLE = "Verdikt Host";
 const FROZEN_HOST_KEY = "frozenHostPid";
-const BANNER_HEIGHT_PX = 36;
+const BANNER_HEIGHT_PX = 40;
 const INVALID_FRAMES = [
   `"garbage"`,
   `42`,
