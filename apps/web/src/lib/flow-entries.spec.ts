@@ -322,6 +322,26 @@ describe("a step's session", () => {
     ).toBe(false);
   });
 
+  it("is not run again when its step ended well and the flow is paused after it", () => {
+    const [first] = flowRun().steps;
+    if (first === undefined) throw new Error("no first step");
+    const paused = (status: FlowRun["steps"][number]["status"]): FlowRun =>
+      flowRun({
+        status: "waiting",
+        paused: true,
+        stop: { kind: "paused" },
+        stepIndex: 0,
+        steps: [{ ...first, status }],
+      });
+    expect(rerunOffered(paused("success"))).toBe(false);
+    expect(
+      rerunOffered({ ...paused("failed"), stop: { kind: "failed" } }),
+    ).toBe(true);
+    expect(
+      rerunOffered({ ...paused("waiting"), stop: null, missing: ["pr"] }),
+    ).toBe(true);
+  });
+
   it("offers to run its step again, then to show it in the graph", () => {
     if (review === undefined) throw new Error("no review step");
     expect(

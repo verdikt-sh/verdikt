@@ -1,4 +1,5 @@
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { FlowStepEndedWellException } from "@repo/core/modules/flow/domain/flow-run/flow-run.exceptions";
 import type {
   FlowSnapshot,
   RouteTarget,
@@ -173,31 +174,55 @@ describe("FlowRunAggregate, an ask step", () => {
   });
 
   it("asks again when the step is rerun, instead of running with nothing to run", () => {
+    const loop = { ...table({ go: { kind: "step", id: "plan" } }), max: 1 };
+    const run = suspendedOn(
+      skill("plan"),
+      { ...ASK, route: loop },
+      skill("ship"),
+    );
+    const answer = {
+      answerer: PERSON,
+      seq: 3,
+      answer: "go",
+      fields: { scope: "api" },
+      nextSessionId: "session-2",
+      at: ANSWERED,
+    };
+    run.answered({ ...answer, seq: 1 });
+    run.advance({ fromSeq: 2, nextSessionId: null, at: ANSWERED });
+    run.answered(answer);
+    expect(run.path().stop()).toMatchObject({ kind: "limit" });
+    run.saved();
+
+    expect(run.rerun({ seq: 3, sessionId: null, at: ANSWERED })).toMatchObject({
+      seq: 3,
+      status: "suspended",
+      endedAt: null,
+    });
+
+    expect(run.status).toBe("suspended");
+    expect(run.stepAt(3)).toMatchObject({
+      attempt: 1,
+      earlier: [{ attempt: 0, status: "success" }],
+    });
+    expect(run.answered(answer)).toEqual({ kind: "held" });
+  });
+
+  it("does not ask again a question answered on a paused run", () => {
     const run = suspendedOn(skill("plan"), ASK, skill("ship"));
     run.pause(HANDED);
-    const answer = {
+    run.answered({
       answerer: PERSON,
       seq: 1,
       answer: "go",
       fields: { scope: "api" },
       nextSessionId: null,
       at: ANSWERED,
-    };
-    run.answered(answer);
-    run.saved();
-
-    expect(run.rerun({ seq: 1, sessionId: null, at: ANSWERED })).toMatchObject({
-      seq: 1,
-      status: "suspended",
-      endedAt: null,
     });
 
-    expect(run.status).toBe("suspended");
-    expect(run.stepAt(1)).toMatchObject({
-      attempt: 1,
-      earlier: [{ attempt: 0, status: "success" }],
-    });
-    expect(run.answered(answer)).toEqual({ kind: "held" });
+    expect(() => run.rerun({ seq: 1, sessionId: null, at: ANSWERED })).toThrow(
+      FlowStepEndedWellException,
+    );
   });
 
   it("records the answer and its filled fields as the step's outputs, and goes where its next: sends the answer", () => {

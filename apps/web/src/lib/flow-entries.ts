@@ -82,8 +82,16 @@ export function nextStepOffered(flow: FlowRun): boolean {
   );
 }
 
+function pausedAfterSuccess(flow: FlowRun): boolean {
+  return (
+    flow.stop?.kind === "paused" &&
+    flow.steps[flow.stepIndex]?.status === "success"
+  );
+}
+
 export function rerunOffered(flow: FlowRun): boolean {
   return (
+    !pausedAfterSuccess(flow) &&
     (flow.status === "waiting" || flow.status === "interrupted") &&
     flow.stop?.kind !== "needs" &&
     flow.stop?.kind !== "limit"
