@@ -37,6 +37,11 @@ import {
 } from "@repo/core/modules/flow/services/flow-conversations/flow-conversations.service";
 import { FlowLaunchService } from "@repo/core/modules/flow/services/flow-launch/flow-launch.service";
 import {
+  FlowLeftConflictService,
+  type LeftConflictInput,
+  type TaskLeftConflict,
+} from "@repo/core/modules/flow/services/flow-left-conflict/flow-left-conflict.service";
+import {
   FlowNewService,
   type NewFlowTargetInput,
 } from "@repo/core/modules/flow/services/flow-new/flow-new.service";
@@ -144,6 +149,7 @@ export type {
   FlowTarget,
 } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.types";
 export type { FlowConversationView } from "@repo/core/modules/flow/services/flow-conversations/flow-conversations.service";
+export type { TaskLeftConflict } from "@repo/core/modules/flow/services/flow-left-conflict/flow-left-conflict.service";
 export type { VariantOutcomeInput } from "@repo/core/modules/flow/services/flow-variant-step/flow-variant-step.service";
 export type {
   Flow,
@@ -233,6 +239,7 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly variantSteps: FlowVariantStepService,
     private readonly failures: FlowStepFailureService,
     private readonly taskScripts: TaskScriptsService,
+    private readonly conflicts: FlowLeftConflictService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -480,6 +487,17 @@ export class FlowService implements OnApplicationBootstrap {
 
   public lanesMerged(input: VariantOutcomeInput<MergeReport>): Promise<void> {
     return this.queued(input.runId, () => this.variantSteps.merged(input));
+  }
+
+  public leftConflicts(taskId: string): Promise<TaskLeftConflict[]> {
+    return this.conflicts.ofTask(taskId);
+  }
+
+  public whileNothingPlays<T>(
+    input: LeftConflictInput,
+    work: () => Promise<T>,
+  ): Promise<T | null> {
+    return this.conflicts.whileNothingPlays(input, work);
   }
 
   public stepOf(sessionId: string, seq: number): Promise<FlowStepOf | null> {

@@ -18,6 +18,7 @@ import {
 import { GitService } from "@repo/core/modules/git/git.service";
 import { NodeVariantDiskAdapter } from "@repo/core/modules/variant/adapters/variant-disk/node-variant-disk.adapter";
 import { VARIANT_DISK_PORT } from "@repo/core/modules/variant/adapters/variant-disk/variant-disk.port";
+import { LeftConflictService } from "@repo/core/modules/variant/services/left-conflict/left-conflict.service";
 import { VariantArtifactsService } from "@repo/core/modules/variant/services/variant-artifacts/variant-artifacts.service";
 import { CoreVariantModule } from "@repo/core/modules/variant/variant.module";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
@@ -858,6 +859,67 @@ describe("LaneMergeService, on this device's git and disk", () => {
     await vi.waitFor(async () => {
       expect(await worktrees.lanesOfTask(TASK_ID)).toEqual([]);
     });
+  });
+
+  it("puts back what a conflict wrote as it was before the merge, and nothing else, keeping the version it replaces in git", async () => {
+    await writeFile(join(taskPath, "app.ts"), "uncommitted\n");
+    await writeFile(join(taskPath, "notes.md"), "notes\n");
+    const { merged, request } = await lanesSetAside([
+      { "app.ts": "careful\n", "new.ts": "new\n" },
+      { "app.ts": "terse\n" },
+    ]);
+    bed.events.publish(new FlowMergeRequestedEvent(request));
+    await vi.waitFor(() => {
+      expect(merged).toHaveBeenCalledTimes(1);
+    });
+    const flows = bed.module.get(FlowService);
+    vi.spyOn(flows, "leftConflicts").mockResolvedValue([
+      {
+        runId: RUN_ID,
+        latest: true,
+        seq: 4,
+        paths: ["app.ts"],
+        lanes: ["careful", "terse"],
+        place: CAREFUL,
+        playedSince: false,
+      },
+    ]);
+    vi.spyOn(flows, "whileNothingPlays").mockImplementation((_, work) =>
+      work(),
+    );
+    const conflicts = bed.module.get(LeftConflictService);
+    await expect(conflicts.of(TASK_ID)).resolves.toStrictEqual({
+      files: ["app.ts"],
+      restorable: true,
+    });
+    const mine = `${await readFile(join(taskPath, "app.ts"), "utf8")}mine\n`;
+    await writeFile(join(taskPath, "app.ts"), mine);
+    await writeFile(join(taskPath, "notes.md"), "mine\n");
+    await writeFile(join(taskPath, "staged.md"), "staged\n");
+    git(taskPath, "add", "staged.md");
+    const index = git(taskPath, "ls-files", "--stage");
+
+    const answer = await conflicts.putBack(TASK_ID);
+
+    expect(answer).toMatchObject({
+      outcome: "put-back",
+      kept: { paths: ["app.ts", "new.ts"] },
+    });
+    expect(await readFile(join(taskPath, "app.ts"), "utf8")).toBe(
+      "uncommitted\n",
+    );
+    await expect(readFile(join(taskPath, "new.ts"))).rejects.toThrow("ENOENT");
+    expect(await readFile(join(taskPath, "notes.md"), "utf8")).toBe("mine\n");
+    expect(git(taskPath, "ls-files", "--stage")).toBe(index);
+    const commit = answer.kept?.commit ?? "";
+    expect(`${git(taskPath, "show", `${commit}:app.ts`)}\n`).toBe(mine);
+    expect(git(root, "for-each-ref", "refs/verdikt/replaced")).toContain(
+      commit,
+    );
+    expect(
+      git(root, "for-each-ref", "refs/verdikt/runs").includes("start.wrote-4"),
+    ).toBe(false);
+    await expect(conflicts.of(TASK_ID)).resolves.toBeNull();
   });
 
   it("merges a conflict the agent resolved in the task's files", async () => {
