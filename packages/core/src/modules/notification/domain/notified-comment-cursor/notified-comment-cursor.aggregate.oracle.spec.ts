@@ -48,7 +48,7 @@ const LAWS: Law[] = [
 ];
 
 const LIMITS =
-  "Numbers are the server's, whole and not negative, drawn close together so equal numbers come often. Persistence, the comment notification service and the entity base's equals are out of reach.";
+  "Numbers are the server's, whole and not negative, drawn close together so equal numbers come often. The notified comments it knows are held by the oracle of the comment notification service (ADR-0248). Persistence, that service and the entity base's equals are out of reach.";
 
 const ORG = "0193f5a0-7c1e-7a00-8000-000000000001";
 const MAX_SEQ = 30;
@@ -179,7 +179,12 @@ function startAs(
     | typeof TouchesOnEveryPull,
 ): Start {
   return ({ orgId, seq, at }) =>
-    new Cursor({ id: orgId, props: { seq }, createdAt: at, updatedAt: at });
+    new Cursor({
+      id: orgId,
+      props: { seq, notified: new Set() },
+      createdAt: at,
+      updatedAt: at,
+    });
 }
 
 const ORACLE: Oracle<History> = {

@@ -1,3 +1,6 @@
+import { isDeepStrictEqual } from "node:util";
+
+import { UNAUTHORIZED } from "@repo/core/modules/server/adapters/server-api/fake-server-api.constants";
 import {
   SERVER_API_PORT,
   type ServerApiPort,
@@ -7,6 +10,7 @@ import { DisconnectCommand } from "@repo/core/modules/sync/commands/disconnect/d
 import { ListTasksQuery } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query";
 import type { PortCalls } from "@repo/core/test-utils/port-calls";
 import { portFailures } from "@repo/core/test-utils/port-failures";
+import type { DecreedAnswer } from "@repo/core/test-utils/port-faults";
 import { ENDED } from "@repo/core/test-utils/port-orders";
 import type {
   PlayedScenario,
@@ -32,6 +36,7 @@ interface Signed {
 export interface ServerSessionSeen {
   signedOut: boolean;
   mayBeSignedOut: boolean;
+  endedByTheServer: boolean;
   atOnce: Signed;
   afterAStart: Signed;
   onServer: readonly string[];
@@ -67,14 +72,17 @@ export const SERVER_SESSION_LAWS: readonly ServiceLaw<ServerSessionSeen>[] = [
   {
     id: "an-unreadable-session-is-not-a-sign-out",
     statement:
-      "a session nobody ended is read again once the keychain answers, its organisation still attached",
+      "a session neither the user nor the server ended is read again once the keychain answers, its organisation still attached",
     authority:
-      'ADR-0172 "A secret the keychain cannot read is a temporary failure, not an absent secret", "Only a disconnect, from the user or because the server ended the session, goes back to solo and detaches"',
-    offence: (seen) =>
-      !seen.mayBeSignedOut &&
-      bothOf(seen).some(({ state }) => state !== "signed-in")
-        ? bothOf(seen)
-        : null,
+      'ADR-0172 "A secret the keychain cannot read is a temporary failure, not an absent secret", "Only a disconnect, from the user or because the server ended the session, goes back to solo and detaches"; ADR-0034 "forgets the session when the server no longer authorizes it"',
+    offence: (seen) => {
+      const { mayBeSignedOut, endedByTheServer } = seen;
+      const isAllowed = ({ state }: Signed): boolean =>
+        state === "signed-in" || (endedByTheServer && state === "signed-out");
+      return mayBeSignedOut || bothOf(seen).every(isAllowed)
+        ? null
+        : bothOf(seen);
+    },
   },
   {
     id: "the-waiting-write-survives",
@@ -83,11 +91,12 @@ export const SERVER_SESSION_LAWS: readonly ServiceLaw<ServerSessionSeen>[] = [
     authority:
       'ADR-0172 "leaves the Outboxes and their waiting writes as they are"; ADR-0183 "My tasks, comments and documents of it go back to Personal"',
     offence: (seen) => {
-      const { onServer, mayBeSignedOut } = seen;
+      const { onServer, mayBeSignedOut, endedByTheServer } = seen;
+      const goesOn = !mayBeSignedOut && !endedByTheServer;
       const isOnDevice = bothOf(seen).every(({ titles }) =>
         titles.includes(RENAMED),
       );
-      return isOnDevice && (mayBeSignedOut || onServer.includes(RENAMED))
+      return isOnDevice && (!goesOn || onServer.includes(RENAMED))
         ? null
         : { onDevice: bothOf(seen), onServer };
     },
@@ -181,6 +190,14 @@ async function startAgain(
   await bed.restart();
 }
 
+function endsTheSession({ call, value }: DecreedAnswer): boolean {
+  return (
+    call.startsWith("SERVER_API.") &&
+    call !== "SERVER_API.signOut" &&
+    isDeepStrictEqual(value, UNAUTHORIZED)
+  );
+}
+
 async function observe(
   world: ServerSessionWorld,
   played: PlayedScenario,
@@ -196,6 +213,7 @@ async function observe(
       played.outcomes[signOut.name] === ENDED &&
       played.outcomes[signIn.name] === undefined,
     mayBeSignedOut: played.outcomes[signOut.name] !== undefined,
+    endedByTheServer: played.answers.some(endsTheSession),
     atOnce,
     afterAStart: await signedOf(world),
     onServer: world.bed.titlesOn(world.bed.orgId),

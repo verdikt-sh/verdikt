@@ -1,6 +1,6 @@
 import { ServerOtherMemberException } from "@repo/core/modules/server/domain/server/server.exceptions";
-import { SyncOrganisationAggregate } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.aggregate";
 import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outboxes/sync-outboxes.service";
+import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
 import {
   dispatch,
   type Driver,
@@ -38,6 +38,12 @@ type Action =
   | { kind: "come back while a push is in flight"; task: number }
   | { kind: "connect" }
   | { kind: "restart" }
+  | {
+      kind: "restore a backup";
+      task: number;
+      sinceBackup: number[];
+      offlineFirst: boolean;
+    }
   | { kind: "tick"; ms: number };
 
 type History = readonly Action[];
@@ -110,6 +116,15 @@ const action: fc.Arbitrary<Action> = fc.oneof(
   { weight: 2, arbitrary: fc.record({ kind: fc.constant("connect") }) },
   { weight: 1, arbitrary: fc.record({ kind: fc.constant("restart") }) },
   {
+    weight: 1,
+    arbitrary: fc.record({
+      kind: fc.constant("restore a backup"),
+      task,
+      sinceBackup: fc.array(task, { minLength: 1, maxLength: 3 }),
+      offlineFirst: fc.boolean(),
+    }),
+  },
+  {
     weight: 2,
     arbitrary: fc.record({ kind: fc.constant("a push given up on goes on") }),
   },
@@ -137,6 +152,9 @@ function titleOf(at: number, writes: number): string {
 function writesIn(step: Action): number[] {
   if (!("task" in step)) {
     return [];
+  }
+  if ("sinceBackup" in step) {
+    return [...step.sinceBackup, step.task];
   }
   return "during" in step ? [step.task, step.during] : [step.task];
 }
@@ -240,6 +258,26 @@ const HANDLERS: Handlers<Action, Subject, Promise<void>> = {
     await bed.restart();
     afterBoot(bed);
   },
+  "restore a backup": async ({ bed, rename, late, afterBoot }, step) => {
+    bed.pushThrough(null);
+    bed.failSaveAfterNextPush(false);
+    await bed.connect();
+    await bed.settle();
+    goOn(late);
+    await bed.backUp();
+    for (const at of step.sinceBackup) {
+      bed.tick();
+      await rename(at);
+      await bed.settle();
+    }
+    await bed.restoreBackup();
+    afterBoot(bed);
+    if (step.offlineFirst) bed.pushThrough(NOTHING_REACHES);
+    await rename(step.task);
+    await bed.settle();
+    bed.pushThrough(null);
+    await bed.settle();
+  },
   tick: ({ bed }, step) => {
     bed.tick(step.ms);
     return Promise.resolve();
@@ -251,7 +289,9 @@ function driverWith(
 ): Driver<History> {
   return async (history, observe) => {
     const bed = await bootSyncDelivery({
-      restarts: history.some(({ kind }) => kind === "restart"),
+      restarts: history.some(
+        ({ kind }) => kind === "restart" || kind === "restore a backup",
+      ),
     });
     try {
       afterBoot(bed);
@@ -319,6 +359,7 @@ function classify(history: History): string[] {
       carries = step.carries;
       written = false;
     }
+    if (step.kind === "restore a backup") carries = "all";
     written ||= writesIn(step).length > 0;
     if (step.kind !== "network" && step.kind !== "tick") states.push(step.kind);
   }
@@ -344,7 +385,7 @@ const ORACLE: Oracle<History> = {
   ],
   laws: LAWS,
   limits:
-    "tasks of one organisation only; no refusal, no pull of what other devices wrote, no thread resolution, no document; a write is dated and saved in one step",
+    "tasks of one organisation only; no refusal, no pull of what other devices wrote, no thread resolution, no document; a write is dated and saved in one step; a backup is taken with nothing waiting",
   checkpoints: {
     "on the device": "keeps-its-own-last-write",
     "on the server": "delivers-every-write-as-it-last-was",
@@ -391,6 +432,23 @@ const ORACLE: Oracle<History> = {
       { kind: "write", task: 1 },
       { kind: "write", task: 2 },
     ],
+    "a backup restored one number behind, then a write": [
+      {
+        kind: "restore a backup",
+        task: 1,
+        sinceBackup: [0],
+        offlineFirst: false,
+      },
+    ],
+    "a backup restored several numbers behind, then a write": [
+      {
+        kind: "restore a backup",
+        task: 0,
+        sinceBackup: [0, 1, 0],
+        offlineFirst: true,
+      },
+      { kind: "write", task: 2 },
+    ],
     "another member between two writes": [
       { kind: "network", carries: "nothing" },
       { kind: "write", task: 0 },
@@ -412,6 +470,7 @@ const ORACLE: Oracle<History> = {
       "come back while a push is in flight",
       "connect",
       "restart",
+      "restore a backup",
       "a push given up on goes on",
       "fail the save after a push",
       "another member is refused",
@@ -422,16 +481,19 @@ const ORACLE: Oracle<History> = {
     {
       name: "takes an answer to an earlier push for its own",
       laws: ["keeps-its-own-last-write", "delivers-every-write-as-it-last-was"],
-      driver: async (history, observe) => {
-        const doubts = vi
-          .spyOn(SyncOrganisationAggregate.prototype, "doubts")
-          .mockReturnValue(false);
-        try {
-          await driverWith()(history, observe);
-        } finally {
-          doubts.mockRestore();
-        }
-      },
+      driver: driverWith((bed) => {
+        const session = bed.core.module.get(SyncSessionService);
+        const push = session.push.bind(session);
+        vi.spyOn(session, "push").mockImplementation(async (input) => {
+          const answer = await push(input);
+          if (!answer.ok) return answer;
+          const results = answer.value.results.map((result) => ({
+            ...result,
+            outcome: "applied" as const,
+          }));
+          return { ok: true, value: { ...answer.value, results } };
+        });
+      }),
     },
     {
       name: "acknowledges whatever the revision",
@@ -479,6 +541,12 @@ exhaustiveSuite<History, History, Action>(ORACLE, {
       task: 0,
     },
     restart: { kind: "restart" },
+    "restore a backup": {
+      kind: "restore a backup",
+      task: 0,
+      sinceBackup: [1],
+      offlineFirst: true,
+    },
   },
   history: ({ start, actions }) => [...start, ...actions],
   admissible: null,

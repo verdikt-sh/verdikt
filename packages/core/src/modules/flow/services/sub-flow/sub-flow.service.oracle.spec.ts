@@ -1,4 +1,6 @@
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { FlowChildRunOverException } from "@repo/core/modules/flow/domain/flow-run/flow-run.exceptions";
+import { nullWhenEndedWell } from "@repo/core/test-utils/ended-well-refusal";
 import {
   forgetRuns,
   launchedFlow,
@@ -130,9 +132,16 @@ const LAWS: Law[] = [
   {
     id: "a-rerun-step-gets-a-new-child",
     statement:
-      "Retry of the flow step a still parent stands on plays the same step run with a new child run, and a restart plays it in a new round with a child of its own; both are refused while the step runs",
+      "Retry plays a failed or interrupted step of a still parent again in the same step run, and starts no child for a flow step that ended well before a pause; a restart plays the flow step in a new round with a child of its own; both are refused while the step runs",
     authority:
-      'ADR-0228: "The child of a flow step is the latest one started since the step was last rerun"; ADR-0216: "Retry reruns the same step run at the same round", "A restart is refused while a step runs, and reopens a run that ended"',
+      'ADR-0228: "The child of a flow step is the latest one started since the step was last rerun"; ADR-0216: "Retry reruns the same step run at the same round", "A restart is refused while a step runs, and reopens a run that ended"; flow GLOSSARY "Rerun the step": "Refused on a step that ended well when its run only waits because it is **Paused**"',
+  },
+  {
+    id: "an-over-child-never-plays-alone",
+    statement:
+      "a restart of a child run that is over is refused and changes nothing, whether its parent went on, waits or ended",
+    authority:
+      'ADR-0228: "A child run that is over is played again only through its parent"; flow GLOSSARY "Restart from a step": "Refused while a step runs, and on a **Child run** that is over"',
   },
   {
     id: "a-skip-starts-no-child",
@@ -153,13 +162,27 @@ const LAWS: Law[] = [
 const LIMITS = [
   "A flow step alone or with two items, whose sub-flow is one script, then a script; one task, SQLite in memory, git and the disks faked.",
   "The app starting again is FlowService's own start in the same process, once everything asked before has settled; a save cut off half-way is the fault scenarios'.",
-  "A child run that is over is not restarted on its own: ADR-0228 does not say what its parent becomes.",
+  "A flow step that failed, whose Retry starts a new child run, is the hand specs': no step fails here with its child gone.",
 ].join(" ");
+
+const OVER_CHILD_RESTARTED = "over child restarted";
+const REFUSED = "refused";
 
 const OVER: ReadonlySet<string> = new Set(["success", "canceled"]);
 
 function isOver({ status }: Run): boolean {
   return OVER.has(status);
+}
+
+function checkpointOf(
+  action: Action,
+  child: { status: string } | null,
+): string {
+  return action.kind === "child restarted" &&
+    child !== null &&
+    OVER.has(child.status)
+    ? OVER_CHILD_RESTARTED
+    : action.kind;
 }
 
 function lastOf(run: Run): Row {
@@ -283,7 +306,11 @@ const PLAYED: Handlers<Action, World, void> = {
   },
   "child restarted": (world) => {
     const child = liveChild(world);
-    if (child === null || child.status === "running") return;
+    if (child === null) {
+      world.states.push("a restart refused on a child that is over");
+      return;
+    }
+    if (child.status === "running") return;
     endsUnfinished(child);
     child.status = "running";
     child.rows.push({ step: "tag", item: null, status: "running" });
@@ -328,12 +355,15 @@ const PLAYED: Handlers<Action, World, void> = {
   "parent retried": (world) => {
     const { parent } = world;
     if (parent.status !== "waiting" && parent.status !== "interrupted") return;
+    if (lastOf(parent).status === "success") {
+      world.states.push("a Retry refused after a step that ended well");
+      return;
+    }
     lastOf(parent).status = "running";
     playOf(parent).status = "running";
     parent.status = "running";
     if (lastOf(parent).step !== "final") return;
     childStarts(world);
-    world.states.push("a new child on Retry");
   },
   "parent skipped": (world) => {
     const { parent } = world;
@@ -383,10 +413,16 @@ function simulate({ start, actions }: History): {
     states: [],
   };
   flowStepStarts(world);
-  const observations = [{ checkpoint: "launched", value: shownWorld(world) }];
+  const observations: Observation[] = [
+    { checkpoint: "launched", value: shownWorld(world) },
+  ];
   for (const action of actions) {
+    const checkpoint = checkpointOf(action, world.children.at(-1) ?? null);
     dispatch(PLAYED, { subject: world, action });
-    observations.push({ checkpoint: action.kind, value: shownWorld(world) });
+    if (checkpoint === OVER_CHILD_RESTARTED) {
+      observations.push({ checkpoint, value: REFUSED });
+    }
+    observations.push({ checkpoint, value: shownWorld(world) });
   }
   return { world, observations };
 }
@@ -433,11 +469,16 @@ function stageOf(bed: SequenceBed, runs: readonly FlowRunAggregate[]): Stage {
   const parent = runs.find((run) => run.parent() === null);
   const child = runs.findLast((run) => run.parent() !== null) ?? null;
   if (parent === undefined) throw new Error("the launch recorded no run");
-  return { bed, parent, child: child?.isOver() === true ? null : child };
+  return { bed, parent, child };
 }
 
 function currentOf(run: FlowRunAggregate): { runId: string; seq: number } {
   return { runId: run.id, seq: run.currentStep()?.seq ?? 0 };
+}
+
+function refusedWhenOver(error: unknown): string {
+  if (error instanceof FlowChildRunOverException) return REFUSED;
+  throw error;
 }
 
 async function scriptEnds(
@@ -464,14 +505,16 @@ const DRIVE: Handlers<Action, Stage, Promise<unknown>> = {
   "child restarted": async ({ bed, child }) =>
     child === null
       ? null
-      : bed.control.restart({ runId: child.id, index: 0, args: null }),
+      : bed.control
+          .restart({ runId: child.id, index: 0, args: null })
+          .catch(refusedWhenOver),
   "parent script ends": (stage, { ok }) =>
     scriptEnds(stage, { run: stage.parent, ok }),
   "parent stopped": ({ bed, parent }) => bed.control.stop(parent.id),
   "parent paused": ({ bed, parent }) => bed.control.pause(parent.id),
   "parent resumed": ({ bed, parent }) => bed.control.resume(parent.id),
   "parent retried": ({ bed, parent }) =>
-    bed.service.rerunStep(currentOf(parent)),
+    bed.service.rerunStep(currentOf(parent)).catch(nullWhenEndedWell),
   "parent skipped": ({ bed, parent }) => bed.control.skip(currentOf(parent)),
   "parent restarted": ({ bed, parent }) =>
     bed.control.restart({ runId: parent.id, index: 0, args: null }),
@@ -493,11 +536,17 @@ function driverWith(heard: (action: Action) => Action | null): Driver<History> {
       for (const action of actions) {
         bed.flows.clock.advance(1000);
         const asked = heard(action);
+        const stage = stageOf(bed, runs);
+        const checkpoint = checkpointOf(action, stage.child);
         if (asked !== null) {
-          await dispatch(DRIVE, { subject: stageOf(bed, runs), action: asked });
+          const answer = await dispatch(DRIVE, {
+            subject: stage,
+            action: asked,
+          });
+          if (answer === REFUSED) observe(checkpoint, REFUSED);
           runs = await settledRuns(bed);
         }
-        observe(action.kind, worldOf(runs));
+        observe(checkpoint, worldOf(runs));
       }
     } finally {
       await forgetRuns(bed);
@@ -550,6 +599,7 @@ const ORACLE: Oracle<History> = {
     "child skipped": "the-step-ends-as-its-child-does",
     "child retried": "the-step-ends-as-its-child-does",
     "child restarted": "the-step-ends-as-its-child-does",
+    [OVER_CHILD_RESTARTED]: "an-over-child-never-plays-alone",
     "parent script ends": "the-step-ends-as-its-child-does",
     "parent stopped": "a-stopped-parent-stops-its-child",
     "parent paused": "a-pause-leaves-the-child-alone",
@@ -602,13 +652,27 @@ const ORACLE: Oracle<History> = {
         "Skip in the parent",
       ),
     },
-    "a parent held by its pause, its flow step played again": {
+    "a child over, then restarted alone, before and after its parent ends": {
+      start: "each",
+      actions: actionsOf(
+        "the child ends well",
+        "the child ends well",
+        "Restart in the child",
+        "the step after ends well",
+        "Restart in the child",
+        "Restart the parent",
+        "Stop the parent",
+        "Restart in the child",
+      ),
+    },
+    "a parent held by its pause, its flow step not played again": {
       start: "one",
       actions: actionsOf(
         "Pause the parent",
         "the child ends well",
         "Retry in the parent",
-        "the child ends well",
+        "Resume the parent",
+        "the step after ends well",
       ),
     },
     "a parent paused while an item plays": {
@@ -636,10 +700,11 @@ const ORACLE: Oracle<History> = {
       "a child skipped to its end",
       "a child retried",
       "a child restarted",
+      "a restart refused on a child that is over",
       "played to the end",
       "a child stopped with its parent",
       "a parent paused while its child plays",
-      "a new child on Retry",
+      "a Retry refused after a step that ended well",
       "a new round",
       "a parent interrupted",
       "a child interrupted",
@@ -651,6 +716,11 @@ const ORACLE: Oracle<History> = {
       name: "a child that never tells how it ended",
       laws: ["the-step-ends-as-its-child-does"],
       driver: deafTo("child script ends"),
+    },
+    {
+      name: "a restart of a child that is over, dropped without a word",
+      laws: ["an-over-child-never-plays-alone"],
+      driver: deafTo("child restarted"),
     },
     {
       name: "a Stop the child does not hear",

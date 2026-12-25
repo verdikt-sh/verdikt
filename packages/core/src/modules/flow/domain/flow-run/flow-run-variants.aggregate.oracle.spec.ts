@@ -1,6 +1,7 @@
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import type { VariantRequest } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
 import type { SnapshotStep } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { nullWhenEndedWell } from "@repo/core/test-utils/ended-well-refusal";
 import {
   FORK_OUTPUT,
   forkChoose,
@@ -139,7 +140,7 @@ const LAWS: Law[] = [
   {
     id: "a-retry-plays-what-did-not-end-well",
     statement:
-      "Retry plays again the variant the run waits on, or every lane that failed or was cut off and the held lane it names, each in the same row, in a new session, with its budget whole; when variants played one after another all left the choice, it plays the step again in a new round; when only the git work failed it asks for that work again, and it does nothing when nothing is to play again",
+      "Retry plays again the variant the run waits on, or every lane that failed or was cut off and the held lane it names, each in the same row, in a new session, with its budget whole; when variants played one after another all left the choice, it plays the step again in a new round; when only the git work failed it asks for that work again, and it does nothing when nothing is to play again, nor on a step that ended well before a pause",
     authority:
       'ADR-0226: "Retry plays every failed lane again"; ADR-0224: "Retry starts the Keep again"; ADR-0216: "Retry reruns the same step run at the same round"; flow GLOSSARY "Rerun the step": "started once more"',
   },
@@ -463,11 +464,13 @@ function skipsVariant(world: World, row: Row): void {
   play.status = "running";
   play.ended = false;
   play.explained = false;
-  world.status = world.paused ? "waiting" : "running";
-  world.waitsForResume = world.paused;
+  world.waitsForResume = world.paused && !world.fork.own;
+  world.status = world.waitsForResume ? "waiting" : "running";
   world.work = "setting aside";
   world.states.push(
-    world.paused ? "a skip that waits for Resume" : "goes on after a skip",
+    world.waitsForResume
+      ? "a skip that waits for Resume"
+      : "goes on after a skip",
   );
 }
 
@@ -580,7 +583,7 @@ const PLAYED: Handlers<Action, World, void> = {
     variantEnds(world, row);
   },
   "set aside": (world, { ok }) => {
-    if (world.work !== "setting aside") return;
+    if (world.work !== "setting aside" || world.waitsForResume) return;
     const play = playOf(world);
     const items = itemsOf(world);
     const last = items.at(-1);
@@ -653,6 +656,10 @@ const PLAYED: Handlers<Action, World, void> = {
     const isStill =
       world.status === "waiting" || world.status === "interrupted";
     if (!isStill || play.needing) return;
+    if (stopOf(world) === "paused" && play.status === "success") {
+      world.states.push("refused after a step that ended well");
+      return;
+    }
     if (play.step === "tries" && cannotFork(world.fork)) {
       ends(play, "failed");
       world.states.push("a step that still cannot fork");
@@ -669,6 +676,10 @@ const PLAYED: Handlers<Action, World, void> = {
       return;
     }
     const row = items.at(-1) ?? play;
+    if (world.waitsForResume) {
+      world.waitsForResume = false;
+      world.work = null;
+    }
     startsAgain(row);
     row.session = world.fork.skill && row.item !== null;
     play.status = "running";
@@ -945,6 +956,7 @@ const DRIVE: Handlers<Action, Play, void> = {
     play.run.budgetReached({ ...answers(play), seq: variantSeq(play, item) });
   },
   "set aside": (play, { ok }) => {
+    if (play.run.variantRequest() === null) return;
     play.run.variantSetAside({
       ...answers(play),
       outcome: ok
@@ -987,11 +999,15 @@ const DRIVE: Handlers<Action, Play, void> = {
         : (run.currentStep()?.seq ?? 0);
     const kind = run.path().snapshotStep(seq)?.kind;
     const input = answers(play);
-    run.rerun({
-      ...input,
-      seq,
-      sessionId: kind === "skill" ? input.nextSessionId : null,
-    });
+    try {
+      run.rerun({
+        ...input,
+        seq,
+        sessionId: kind === "skill" ? input.nextSessionId : null,
+      });
+    } catch (error) {
+      nullWhenEndedWell(error);
+    }
   },
   skip: (play, { item }) => {
     const { run, fork } = play;
@@ -1344,6 +1360,21 @@ const ORACLE: Oracle<History> = {
         "first answered",
       ),
     },
+    "a choice kept on a paused run, not kept again": {
+      fork: SESSION_VARIANTS,
+      actions: actionsOf(
+        "ready",
+        "next step of the first",
+        "set aside",
+        "next step of the second",
+        "set aside",
+        "pause",
+        "first answered",
+        "kept",
+        "retry",
+        "resume",
+      ),
+    },
     "a lane with no worktree, then work not set aside": {
       fork: LANES,
       actions: actionsOf(
@@ -1375,6 +1406,7 @@ const ORACLE: Oracle<History> = {
       "a variant not started",
       "set aside again",
       "retried",
+      "refused after a step that ended well",
       "skipped",
       "one variant skipped",
       "no skip on a variant that ended",

@@ -49,6 +49,8 @@ type Action =
   | { kind: "erase"; name: string }
   | { kind: "deleteFolder" }
   | { kind: "addLane" }
+  | { kind: "commitDetached" }
+  | { kind: "switchBranch" }
   | { kind: "archive"; fails: FailedArchiveStep | null }
   | { kind: "archiveCutAt"; step: HeldArchiveStep }
   | { kind: "archiveOvertakenAt"; step: ArchiveStep }
@@ -83,6 +85,9 @@ interface State {
   archiveRun: RunRow | null;
   restoreRun: RestoreRow | null;
   lanes: number;
+  registered: boolean;
+  head: string;
+  held: string[];
 }
 
 const TASK = scriptTaskId(1);
@@ -92,6 +97,9 @@ const TITLE = "Fix the login";
 const SLUG = "fix-the-login";
 const WORKTREE = `${SCRIPT_TEST_WORKTREES}/${SLUG}`;
 const TASK_FOLDER = `.verdikt/tasks/${SLUG}`;
+const BRANCH = `ada/${SLUG}`;
+const OTHER_BRANCH = "ada/another-way";
+const DETACHED_REFS = `refs/verdikt/detached/${TASK}/`;
 const PROMPT_FILE = "task.md";
 const TEARDOWN_MS = 200;
 const RUNS = 13;
@@ -143,6 +151,13 @@ const LAWS: Law[] = [
       'ADR-0226 "Lane worktrees are removed, forced, at the join that ends their step, when the run is over, and when the task is archived", "the archive removes the lanes itself"',
   },
   {
+    id: "an-archive-loses-no-commit",
+    statement:
+      "a task comes back on the branch or the detached commit its worktree was on; a detached commit has a ref of its own from its archive until its restore, and no longer",
+    authority:
+      'ADR-0090 "An archive never loses a commit"; issue 434 "Whatever `HEAD` points at when the task is archived is kept, and a restore brings the task back on it"',
+  },
+  {
     id: "a-stop-finishes-the-cleanup",
     statement:
       "at the next start the cleanup of an archived task ends, and the archive run of a task that never left the list is deleted",
@@ -170,6 +185,9 @@ function start(): State {
     archiveRun: null,
     restoreRun: null,
     lanes: 0,
+    registered: true,
+    head: BRANCH,
+    held: [],
   };
 }
 
@@ -201,10 +219,24 @@ function keep(state: State): void {
   }
 }
 
+function isDetached(head: string): boolean {
+  return head !== BRANCH && head !== OTHER_BRANCH;
+}
+
+function bringBack(state: State): void {
+  state.worktree = state.worktree ?? {};
+  state.registered = true;
+  state.held = [];
+}
+
 function clean(state: State): void {
   if (state.archiveRun?.step !== "removal") {
     keep(state);
   }
+  if (state.registered && isDetached(state.head)) {
+    state.held = [state.head];
+  }
+  state.registered = false;
   state.worktree = null;
   state.archiveRun = null;
   state.lanes = 0;
@@ -245,7 +277,7 @@ function replay(state: State, fails: FailedRestoreStep | null): void {
     state.restoreRun = { step: "worktree", cause: "locked-by-other" };
     return;
   }
-  state.worktree = state.worktree ?? {};
+  bringBack(state);
   if (fails === "documents") {
     state.restoreRun = { step: "documents", cause: "unknown" };
     return;
@@ -302,6 +334,16 @@ const MODEL: Handlers<Action, { state: State; index: number }, void> = {
   addLane: ({ state }) => {
     if (!state.archived && state.worktree !== null) {
       state.lanes += 1;
+    }
+  },
+  commitDetached: ({ state, index }) => {
+    if (!state.archived && state.worktree !== null) {
+      state.head = `c${String(index)}`;
+    }
+  },
+  switchBranch: ({ state }) => {
+    if (!state.archived && state.worktree !== null) {
+      state.head = OTHER_BRANCH;
     }
   },
   archive: ({ state }, { fails }) => {
@@ -382,7 +424,7 @@ const MODEL: Handlers<Action, { state: State; index: number }, void> = {
         state.archiveRun = null;
         state.restoreRun = { step, cause: null };
         if (step !== "worktree") {
-          state.worktree = state.worktree ?? {};
+          bringBack(state);
         }
         if (step === "launch") {
           putBack(state);
@@ -396,7 +438,7 @@ const MODEL: Handlers<Action, { state: State; index: number }, void> = {
       if (step === "worktree") {
         state.archived = false;
         state.archiveRun = null;
-        state.worktree = state.worktree ?? {};
+        bringBack(state);
         state.restoreRun = { step, cause: null };
       } else {
         replay(state, null);
@@ -433,6 +475,10 @@ function record(
   observe("task", { archived: state.archived, on: state.on });
   observe(`${after}:archive-run`, state.archiveRun);
   observe(`${after}:restore-run`, state.restoreRun);
+  observe("commits", {
+    head: state.worktree === null ? null : state.head,
+    held: state.held,
+  });
   observe(
     "lanes",
     state.archived && state.archiveRun === null ? state.lanes : null,
@@ -459,6 +505,7 @@ interface World {
   readonly bed: ArchiveBed | ArchiveReopenedBed;
   opened: (ArchiveBed | ArchiveReopenedBed)[];
   top: string;
+  commits: Map<string, string>;
   sabotage: (bed: ArchiveBed | ArchiveReopenedBed) => void;
 }
 
@@ -699,7 +746,17 @@ async function readState(world: World): Promise<State> {
   const others = world.first.git
     .worktreesOf(ROOT)
     .filter(({ path }) => path !== WORKTREE);
+  const { git } = world.first;
+  const entry = git.worktreesOf(ROOT).find(({ path }) => path === WORKTREE);
+  const labelOf = (commit: string): string =>
+    world.commits.get(commit) ?? commit;
   return {
+    registered: entry !== undefined,
+    head: entry?.branch ?? labelOf(git.headOf(WORKTREE) ?? ""),
+    held: git
+      .refsOf(ROOT)
+      .filter((ref) => ref.startsWith(DETACHED_REFS))
+      .map((ref) => labelOf(ref.slice(DETACHED_REFS.length))),
     archived,
     on: taskState === "on",
     worktree: present
@@ -774,6 +831,19 @@ const ACT: Handlers<Action, { world: World; index: number }, Promise<void>> = {
         },
       ]);
       expect(lane?.failure).toBeNull();
+    }
+  },
+  commitDetached: async ({ world, index }) => {
+    if (await canWrite(world)) {
+      const { git } = world.first;
+      git.switchTo(WORKTREE, null);
+      git.commitWorktree(WORKTREE);
+      world.commits.set(git.headOf(WORKTREE) ?? "", `c${String(index)}`);
+    }
+  },
+  switchBranch: async ({ world }) => {
+    if (await canWrite(world)) {
+      world.first.git.switchTo(WORKTREE, OTHER_BRANCH);
     }
   },
   archive: async ({ world }, { fails }) => {
@@ -957,6 +1027,11 @@ function oneBedUntilAStop(sabotage: World["sabotage"]): Lend {
       top: "",
       giveBack: async () => {
         await reset();
+        await first.git.deleteRefs({
+          git: "",
+          root: ROOT,
+          prefix: DETACHED_REFS,
+        });
         first.disk.dropFolder(KEPT_DOCUMENTS);
       },
     };
@@ -983,6 +1058,7 @@ function driverWith(
       first,
       opened,
       top,
+      commits: new Map(),
       sabotage,
       get bed() {
         return opened.at(-1) ?? first;
@@ -1010,6 +1086,16 @@ function failsAt(action: Action): string | null {
   return "fails" in action ? (action.fails ?? "none") : null;
 }
 
+function leftOn(head: string, archives: boolean): string[] {
+  if (!archives) {
+    return [];
+  }
+  if (isDetached(head)) {
+    return ["archive-detached"];
+  }
+  return head === OTHER_BRANCH ? ["archive-switched"] : [];
+}
+
 function classify(history: History): string[] {
   const state = start();
   return history.flatMap((action, index) => {
@@ -1022,6 +1108,7 @@ function classify(history: History): string[] {
         ? bringsAWorktreeBack(state)
         : action.kind.startsWith("restore") && startsARestore(state);
     const lanes = state.lanes;
+    const { head } = state;
     dispatch(MODEL, { subject: { state, index }, action });
     if (action.kind === "restoreBlockedOn" && restores) {
       return state.restoreRun === null ? [] : ["restore-blocked"];
@@ -1036,6 +1123,7 @@ function classify(history: History): string[] {
         : []),
       ...(archives && cutShort && wrote ? ["archive-after-a-cut-restore"] : []),
       ...(lanes > state.lanes ? ["archive-with-lanes"] : []),
+      ...leftOn(head, archives),
       ...(state.restoreRun === null ? [] : ["restore-run-left"]),
       ...(state.archiveRun === null ? [] : ["archive-run-left"]),
     ];
@@ -1064,6 +1152,13 @@ const action: fc.Arbitrary<Action> = fc.oneof(
     arbitrary: fc.constant<Action>({ kind: "deleteFolder" }),
   },
   { weight: 2, arbitrary: fc.constant<Action>({ kind: "addLane" }) },
+  {
+    weight: 2,
+    arbitrary: fc.constantFrom<Action>(
+      { kind: "commitDetached" },
+      { kind: "switchBranch" },
+    ),
+  },
   {
     weight: 4,
     arbitrary: fc.record({
@@ -1143,6 +1238,7 @@ function oracleOf(
       documents: "documents-outlive-the-worktree",
       task: "a-task-is-archived-or-restored",
       lanes: "an-archived-task-keeps-no-lane",
+      commits: "an-archive-loses-no-commit",
       "call:archive-run": "the-archive-run-says-what-is-left",
       "call:restore-run": "the-restore-run-says-what-failed",
       "stop:archive-run": "a-stop-finishes-the-cleanup",
@@ -1152,6 +1248,26 @@ function oracleOf(
       fc.array(action, { minLength: 1, maxLength: MAX_ACTIONS }),
     ),
     constructed: {
+      "a detached commit archived, restored, archived again, then left for a branch":
+        [
+          { kind: "commitDetached" },
+          ARCHIVE,
+          RESTORE,
+          ARCHIVE,
+          { kind: "reopen" },
+          RESTORE,
+          { kind: "switchBranch" },
+          ARCHIVE,
+          RESTORE,
+        ],
+      "a detached commit whose worktree was deleted": [
+        { kind: "commitDetached" },
+        { kind: "deleteFolder" },
+        { kind: "restoreWorktree", fails: null },
+        { kind: "deleteFolder" },
+        ARCHIVE,
+        RESTORE,
+      ],
       "two lanes, then an archive tried again after its removal failed": [
         { kind: "addLane" },
         { kind: "addLane" },
@@ -1275,10 +1391,19 @@ function oracleOf(
         "restore-run-left",
         "archive-run-left",
         "archive-with-lanes",
+        "archive-detached",
+        "archive-switched",
       ],
       classify,
     },
     calibrations: [
+      {
+        name: "an archive that keeps no detached commit",
+        laws: ["an-archive-loses-no-commit"],
+        driver: driverWith(({ git }) => {
+          vi.spyOn(git, "setRef").mockResolvedValue(true);
+        }, lending),
+      },
       {
         name: "a cleanup that keeps no document",
         laws: ["no-document-is-lost", "documents-outlive-the-worktree"],
@@ -1357,6 +1482,7 @@ exhaustiveSuite<History, History, Action>(oracleOf(oneBedUntilAStop), {
   },
   actions: {
     "make a lane": { kind: "addLane" },
+    "commit on a detached HEAD": { kind: "commitDetached" },
     "write another document": NOTES,
     "write the document again": PLAN,
     "erase the document": { kind: "erase", name: "plan.md" },
