@@ -33,15 +33,10 @@ import { McpServerService } from "@repo/core/modules/mcp-server/mcp-server.servi
 import { McpApprovalService } from "@repo/core/modules/mcp-server/services/mcp-approval/mcp-approval.service";
 import { McpGrantService } from "@repo/core/modules/mcp-server/services/mcp-grant/mcp-grant.service";
 import { McpSignInService } from "@repo/core/modules/mcp-server/services/mcp-sign-in/mcp-sign-in.service";
-import { CoreOrganisationPluginModule } from "@repo/core/modules/organisation-plugin/organisation-plugin.module";
 import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
 
 @Module({
-  imports: [
-    CoreOrganisationPluginModule,
-    CoreFlowSecretModule,
-    CoreTrustModule,
-  ],
+  imports: [CoreFlowSecretModule, CoreTrustModule],
   providers: [
     {
       provide: MCP_DISK_PORT,

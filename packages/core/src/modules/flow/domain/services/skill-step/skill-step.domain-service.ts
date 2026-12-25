@@ -127,7 +127,6 @@ export class SkillStepDomainService {
   private serverProblem({
     step,
     index,
-    level,
     servers,
   }: SkillStepCheck): string | null {
     const declared = new Set(servers.servers.map((server) => server.name));
@@ -135,11 +134,7 @@ export class SkillStepDomainService {
     if (missing === null) {
       return null;
     }
-    const gives = `Step ${index + 1} gives the agent the MCP server ${missing}`;
-    const reason =
-      level === "organisation"
-        ? `${gives}, which the organisation plugin's mcp.yaml does not declare.`
-        : `${gives}, which neither .verdikt/mcp.yaml nor the organisation plugin's mcp.yaml declares.`;
+    const reason = `Step ${index + 1} gives the agent the MCP server ${missing}, which neither .verdikt/mcp.yaml nor ~/.verdikt/mcp.yaml declares. Add it to .verdikt/mcp.yaml.`;
     return servers.problem === null ? reason : `${reason} ${servers.problem}`;
   }
 }

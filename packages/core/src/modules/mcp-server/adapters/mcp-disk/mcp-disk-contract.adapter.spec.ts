@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 
 import { InMemoryMcpDiskAdapter } from "@repo/core/modules/mcp-server/adapters/mcp-disk/in-memory-mcp-disk.adapter";
 import type { McpDiskPort } from "@repo/core/modules/mcp-server/adapters/mcp-disk/mcp-disk.port";
@@ -63,6 +63,12 @@ describe.each([
     await expect(disk.port.read({ root: disk.root, path: FILE })).resolves.toBe(
       TEXT,
     );
+  });
+
+  it("names the home folder by its absolute path", async () => {
+    const { port } = await create();
+
+    expect(isAbsolute(port.home())).toBe(true);
   });
 
   it("says a file is missing before it is written, then gives its code", async () => {

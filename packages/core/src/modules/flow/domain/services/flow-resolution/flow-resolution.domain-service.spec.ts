@@ -1062,7 +1062,7 @@ describe("FlowResolutionDomainService", () => {
       ).toBeNull();
     });
 
-    it("refuses a server no declaration names, at its step, worded for where the flow lives", () => {
+    it("refuses a server no declaration names, at its step, with both files and where to add it", () => {
       expect(
         serverProblemAt({
           level: "project",
@@ -1071,20 +1071,8 @@ describe("FlowResolutionDomainService", () => {
         }),
       ).toEqual(
         stepReason(
-          "Step 2 gives the agent the MCP server sentry, which neither .verdikt/mcp.yaml nor the organisation plugin's mcp.yaml declares.",
+          "Step 2 gives the agent the MCP server sentry, which neither .verdikt/mcp.yaml nor ~/.verdikt/mcp.yaml declares. Add it to .verdikt/mcp.yaml.",
           1,
-        ),
-      );
-      expect(
-        serverProblemAt({
-          level: "organisation",
-          steps: [["sentry"]],
-          servers: NO_MCP_SERVERS,
-        }),
-      ).toEqual(
-        stepReason(
-          "Step 1 gives the agent the MCP server sentry, which the organisation plugin's mcp.yaml does not declare.",
-          0,
         ),
       );
     });
@@ -1121,7 +1109,7 @@ describe("FlowResolutionDomainService", () => {
         }),
       ).toEqual(
         stepReason(
-          "Step 1 gives the agent the MCP server linear, which neither .verdikt/mcp.yaml nor the organisation plugin's mcp.yaml declares. .verdikt/mcp.yaml: The YAML is not valid.",
+          "Step 1 gives the agent the MCP server linear, which neither .verdikt/mcp.yaml nor ~/.verdikt/mcp.yaml declares. Add it to .verdikt/mcp.yaml. .verdikt/mcp.yaml: The YAML is not valid.",
           0,
         ),
       );

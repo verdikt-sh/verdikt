@@ -126,6 +126,22 @@ it("lists every script of the flow it has not run yet, with its place and its wh
   ).toHaveLength(2);
 });
 
+it("says a server comes from the user's own file", async () => {
+  await open({
+    flow: "read",
+    refused: null,
+    missing: [],
+    secrets: [],
+    questions: [
+      question({ level: "personal", script: "~/.verdikt/mcp.yaml#notes" }),
+    ],
+  });
+
+  const dialog = screen.getByRole("dialog");
+  expect(dialog).toHaveTextContent("~/.verdikt/mcp.yaml#notes");
+  expect(dialog).toHaveTextContent("personal, new");
+});
+
 it("shows what changed in a new version of an organisation script", async () => {
   await open({
     flow: "ship-compare",

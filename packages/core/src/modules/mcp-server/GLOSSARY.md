@@ -1,6 +1,6 @@
 # MCP server
 
-The MCP servers a skill step of a flow may give its agent, declared by name in a repo's `.verdikt/mcp.yaml` or at the root of the organisation plugin's `mcp.yaml`. `McpServerService` reads each declarations file, at the commit of the base ref or of the **Start branch** like the flows (ADR-0265) or in its working tree for a draft, and `McpCatalogDomainService` merges the files a flow sees, the later one winning a name. `McpApprovalService` builds the **Server approval** of a local server, which the flow module asks the user to trust and a step grant checks again (ADR-0235). For each skill step that names servers it opens a **Step grant**: an **MCP gateway** on this device that the step's agent reaches with a **Step token**, and that starts the local servers and forwards to the remote ones with the token of their **Sign-in** (ADR-0222).
+The MCP servers a skill step of a flow may give its agent, declared by name in a repo's `.verdikt/mcp.yaml`, shared through Git, or in the user's own `~/.verdikt/mcp.yaml`, offered in every repo of this device; a name in both goes to the repo's. `McpServerService` reads the repo's file, at the commit of the base ref or of the **Start branch** like the flows (ADR-0265) or in its working tree for a draft, and `McpCatalogDomainService` merges the files a flow sees, the later one winning a name. `McpApprovalService` builds the **Server approval** of a local server, which the flow module asks the user to trust and a step grant checks again (ADR-0235). For each skill step that names servers it opens a **Step grant**: an **MCP gateway** on this device that the step's agent reaches with a **Step token**, and that starts the local servers and forwards to the remote ones with the token of their **Sign-in** (ADR-0222).
 
 ## Language
 
@@ -21,7 +21,7 @@ An MCP server reached at an `https` URL, which the user signs in to with OAuth.
 _Avoid_: HTTP server, hosted server
 
 **Server approval**:
-What the user approves of a local MCP server: its command, args and secret names, and the text of each file they name in the folder it runs in, or the SHA-256 of one that cannot be shown.
+What the user approves of a local MCP server: its command, args and secret names, and the text of each file they name in the folder it runs in, and for a server of the user's own file the code it names elsewhere on the device, or the SHA-256 of one that cannot be shown.
 _Avoid_: server trust, command approval
 
 **Server secret**:

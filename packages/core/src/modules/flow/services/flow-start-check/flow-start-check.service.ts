@@ -15,16 +15,13 @@ import {
 } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type {
   FlowLaunch,
+  FlowLevel,
   FrozenScript,
   SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
 import type { UnreadScript } from "@repo/core/modules/flow/domain/flow/unread-script.types";
-import {
-  type AskedLevel,
-  type AskedScript,
-  AskedScriptsDomainService,
-} from "@repo/core/modules/flow/domain/services/asked-scripts/asked-scripts.domain-service";
+import { AskedScriptsDomainService } from "@repo/core/modules/flow/domain/services/asked-scripts/asked-scripts.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import {
   type McpServer,
@@ -38,7 +35,7 @@ import {
 } from "@repo/core/modules/trust/trust.service";
 
 export interface StartQuestion {
-  level: AskedLevel;
+  level: FlowLevel;
   root: string;
   script: string;
   reason: "new" | "changed";
@@ -180,7 +177,7 @@ export class FlowStartCheckService {
   }
 
   public async questionsOf(
-    scripts: readonly AskedScript[],
+    scripts: readonly FrozenScript[],
   ): Promise<StartQuestion[]> {
     const questions = await Promise.all(
       scripts.map((script) => this.questionOf(script)),
@@ -189,7 +186,7 @@ export class FlowStartCheckService {
   }
 
   public async approve(
-    scripts: readonly AskedScript[],
+    scripts: readonly FrozenScript[],
     questions: readonly StartQuestion[],
   ): Promise<number> {
     const approved = await Promise.all(
@@ -275,12 +272,11 @@ export class FlowStartCheckService {
     );
   }
 
-  private askedOf(launch: FlowLaunch): AskedScript[] {
-    return this.asked.unique([
-      ...this.asked.scriptsOf(launch.flow.steps),
-      ...launch.serverScripts,
-      ...launch.suggestScripts,
-    ]);
+  private askedOf(launch: FlowLaunch): FrozenScript[] {
+    return this.asked.unique(
+      [...this.asked.scriptsOf(launch.flow.steps), ...launch.suggestScripts],
+      launch.serverScripts,
+    );
   }
 
   private secretsOf(launch: FlowLaunch): string[] {
@@ -326,7 +322,9 @@ export class FlowStartCheckService {
     return found;
   }
 
-  private async questionOf(script: AskedScript): Promise<StartQuestion | null> {
+  private async questionOf(
+    script: FrozenScript,
+  ): Promise<StartQuestion | null> {
     const { question } = await this.trusts.check({
       root: script.root,
       script: script.path,

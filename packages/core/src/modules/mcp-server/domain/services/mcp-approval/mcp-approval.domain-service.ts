@@ -36,7 +36,7 @@ export interface McpCodeFile {
 
 export interface McpCodePath {
   path: string;
-  place: "worktree" | "checkout";
+  place: "worktree" | "checkout" | "device";
   isEnvironment: boolean;
   isExact: boolean;
   loadedAs: string[];
@@ -54,7 +54,12 @@ export class McpApprovalDomainService {
   }
 
   public codePathsOf(
-    { command, args }: Pick<LocalMcpServer, "command" | "args">,
+    {
+      command,
+      args,
+      origin,
+      root,
+    }: Pick<LocalMcpServer, "command" | "args" | "origin" | "root">,
     checkout: string,
   ): McpCodePath[] {
     const environment = this.environmentFilesOf(args);
@@ -65,7 +70,11 @@ export class McpApprovalDomainService {
     ];
     const paths = new Map<string, McpCodePath>();
     for (const one of written) {
-      const path = this.pathOf(one, { checkout, environment });
+      const path =
+        this.pathOf(one, { checkout, environment }) ??
+        (origin === "personal"
+          ? this.devicePathOf(one, { home: root, environment })
+          : null);
       if (path !== null) {
         const key = `${path.place}\n${path.path}`;
         paths.set(key, {
@@ -83,6 +92,10 @@ export class McpApprovalDomainService {
       : code.kind === "file" ||
           code.kind === "hidden" ||
           code.kind === "unreadable";
+  }
+
+  public isCode(path: string): boolean {
+    return CODE_ENDING.test(path);
   }
 
   public unreadableIn(files: readonly McpCodeFile[]): string[] {
@@ -181,6 +194,24 @@ export class McpApprovalDomainService {
         ? { name: word, by: "word" }
         : { name: value, by: "option" };
     });
+  }
+
+  private devicePathOf(
+    { name, by }: Written,
+    { home, environment }: { home: string; environment: ReadonlySet<string> },
+  ): McpCodePath | null {
+    if (!posix.isAbsolute(name) || name.includes("\0")) {
+      return null;
+    }
+    const path = posix.normalize(name);
+    const isScript =
+      posix.extname(path) === "" && path.startsWith(posix.join(home, "/"));
+    const isEnvironment =
+      by !== "command" &&
+      (environment.has(name) || this.isEnvironmentName(path));
+    return isEnvironment || isScript || CODE_ENDING.test(path)
+      ? { path, place: "device", isEnvironment, isExact: true, loadedAs: [] }
+      : null;
   }
 
   private pathOf(

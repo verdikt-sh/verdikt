@@ -53,7 +53,7 @@ const WORK = tmpdir();
 const REMOTE: McpServer = {
   kind: "remote",
   name: "notion",
-  origin: "organisation",
+  origin: "personal",
   url: "https://mcp.notion.example/mcp",
 };
 

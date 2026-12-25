@@ -57,6 +57,7 @@ const PLACES = {
     changed: "organisation, changed",
   },
   project: { new: "project, new", changed: "project, changed" },
+  personal: { new: "personal, new", changed: "personal, changed" },
 } as const satisfies Record<
   StartQuestion["level"],
   Record<StartQuestion["reason"], string>

@@ -307,7 +307,7 @@ export const flowDetailReadSchema = flowDetailSchema.nullable();
 export const flowCatalogChangeSchema = z.strictObject({});
 
 export const startQuestionSchema = z.strictObject({
-  level: flowLevelSchema.exclude(["personal"]),
+  level: flowLevelSchema,
   root: z.string(),
   script: z.string(),
   reason: z.enum(["new", "changed"]),

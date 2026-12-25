@@ -3,16 +3,18 @@ import { describe, expect, it } from "vitest";
 
 const approvals = new McpApprovalDomainService();
 const CHECKOUT = "/code/platform";
+const PROJECT = { origin: "project", root: CHECKOUT } as const;
+const PERSONAL = { origin: "personal", root: "/home/ada" } as const;
 
 function pathsOf(command: string, args: string[]): string[] {
   return approvals
-    .codePathsOf({ command, args }, CHECKOUT)
+    .codePathsOf({ command, args, ...PROJECT }, CHECKOUT)
     .map(({ path }) => path);
 }
 
 function loadedFor(command: string, args: string[]): string[] {
   return approvals
-    .codePathsOf({ command, args }, CHECKOUT)
+    .codePathsOf({ command, args, ...PROJECT }, CHECKOUT)
     .flatMap(({ loadedAs }) => loadedAs);
 }
 
@@ -46,6 +48,37 @@ describe("McpApprovalDomainService", () => {
     ).toEqual(["node"]);
   });
 
+  it("names the code a personal server runs outside the repo, and the scripts of the home folder that have no ending", () => {
+    const paths = approvals.codePathsOf(
+      {
+        command: "/opt/homebrew/bin/node",
+        args: [
+          "/opt/mcp.js",
+          "/home/ada/bin/notes",
+          "/home/ada/notes.json",
+          "/home/ada/.env",
+          "../mcp.js",
+          `${CHECKOUT}/tools/run.mjs`,
+        ],
+        ...PERSONAL,
+      },
+      CHECKOUT,
+    );
+
+    expect(
+      paths.map(({ path, place, isEnvironment }) => ({
+        path,
+        place,
+        isEnvironment,
+      })),
+    ).toEqual([
+      { path: "/opt/mcp.js", place: "device", isEnvironment: false },
+      { path: "/home/ada/bin/notes", place: "device", isEnvironment: false },
+      { path: "/home/ada/.env", place: "device", isEnvironment: true },
+      { path: "tools/run.mjs", place: "checkout", isEnvironment: false },
+    ]);
+  });
+
   it("names the paths inside a shell line or a code text", () => {
     expect(
       pathsOf("bash", ["-c", 'node "./tools/issues.mjs" && ./tools/end.sh']),
@@ -67,6 +100,7 @@ describe("McpApprovalDomainService", () => {
         {
           command: "node",
           args: ["./tools/issues", `${CHECKOUT}/tools/run.mjs`],
+          ...PROJECT,
         },
         CHECKOUT,
       ),

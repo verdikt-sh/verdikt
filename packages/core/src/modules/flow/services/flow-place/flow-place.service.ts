@@ -20,7 +20,6 @@ import {
   type McpDeclarations,
   McpServerService,
   NO_MCP_SERVERS,
-  ORGANISATION_MCP_FILE,
   PROJECT_MCP_FILE,
 } from "@repo/core/modules/mcp-server/mcp-server.service";
 import { OrganisationPluginService } from "@repo/core/modules/organisation-plugin/organisation-plugin.service";
@@ -82,16 +81,12 @@ export class FlowPlaceService {
   public async watchTargetsOf(place: Place): Promise<FlowWatchTarget[]> {
     const { level, folder } = place;
     const flows: FlowWatchTarget = { folder, files: "flows" };
-    if (level === "personal") {
+    if (level === "organisation") {
       return [flows];
     }
     const servers: FlowWatchTarget = {
       folder: dirname(folder),
-      files: [
-        basename(
-          level === "project" ? PROJECT_MCP_FILE : ORGANISATION_MCP_FILE,
-        ),
-      ],
+      files: [basename(PROJECT_MCP_FILE)],
     };
     return [flows, servers, ...(await this.refTargetsOf(place))];
   }
@@ -185,12 +180,12 @@ export class FlowPlaceService {
       a.repo.name.localeCompare(b.repo.name, "en"),
     );
     const repos = sorted.map(({ repo }) => repo);
-    const [plugin, organisation, personal, organisationServers, read] =
+    const [plugin, organisation, personal, personalServers, read] =
       await Promise.all([
         this.plugins.currentFolder(),
         this.skills.organisation(),
         this.skills.personal(),
-        this.mcp.organisation(),
+        this.mcp.personal(),
         Promise.all(sorted.map((start) => this.atStartOf(start))),
       ]);
     const bases = read.map(({ base }) => base);
@@ -205,7 +200,7 @@ export class FlowPlaceService {
       shown: PROJECT_FLOWS_SHOWN,
       skills: this.skills.unique([...(byRepo[index] ?? []), ...organisation]),
       servers: this.mcp.merged([
-        organisationServers,
+        personalServers,
         serversByRepo[index] ?? NO_MCP_SERVERS,
       ]),
       plugin: null,
@@ -224,7 +219,7 @@ export class FlowPlaceService {
               heading: plugin.repository,
               shown: `${ORGANISATION_FLOWS_FOLDER}/`,
               skills: this.skills.unique(organisation),
-              servers: organisationServers,
+              servers: NO_MCP_SERVERS,
               plugin: {
                 namespace: plugin.namespace,
                 repository: plugin.repository,
@@ -248,7 +243,7 @@ export class FlowPlaceService {
           ...organisation,
           ...personal,
         ]),
-        servers: this.mcp.merged([organisationServers, ...serversByRepo]),
+        servers: this.mcp.merged([personalServers, ...serversByRepo]),
         plugin: null,
         base: null,
         uncommitted: true,

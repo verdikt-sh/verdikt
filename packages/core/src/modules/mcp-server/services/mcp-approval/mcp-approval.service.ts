@@ -76,6 +76,20 @@ export class McpApprovalService {
     { checkout, worktree }: McpCodePlace,
   ): Promise<McpCodeFile[]> {
     const at = async (one: string): Promise<McpCodeFile> => {
+      if (place === "device") {
+        const code = await this.disk.code({
+          root: "/",
+          path: posix.relative("/", one),
+        });
+        return {
+          path: one,
+          isEnvironment,
+          code:
+            code.kind === "unreadable" && !this.approvals.isCode(one)
+              ? { kind: "missing" }
+              : code,
+        };
+      }
       if (place === "checkout") {
         return {
           path: posix.join(checkout, one),
