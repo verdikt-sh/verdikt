@@ -1,11 +1,11 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { delimiter, resolve } from "node:path";
 
+import { gitWords, mergeBase, PUSH_BASE } from "../lib/pushed.mts";
 import { knipCommands, oxlintCommands } from "./lint-staged.config.mts";
 
 const NAME = "lint-pushed";
-const BASE = "origin/main";
 
 const REPO_GUARDS = [
   "lint:docs",
@@ -43,19 +43,6 @@ export function pushedLintPlan(files: readonly string[]): string[] {
   return [...guards, ...format, ...oxlint, ...knipCommands(files)];
 }
 
-function gitFiles(args: string[]): string[] {
-  return execFileSync("git", [...args, "-z"], { encoding: "utf8" })
-    .split("\0")
-    .filter((path) => path !== "");
-}
-
-function mergeBase(): string | null {
-  const run = spawnSync("git", ["merge-base", "HEAD", BASE], {
-    encoding: "utf8",
-  });
-  return run.status === 0 ? run.stdout.trim() : null;
-}
-
 function main(): void {
   const env = {
     ...process.env,
@@ -63,7 +50,9 @@ function main(): void {
   };
   const base = mergeBase();
   if (base === null) {
-    console.log(`${NAME}: no merge base with ${BASE}, running the whole lint`);
+    console.log(
+      `${NAME}: no merge base with ${PUSH_BASE}, running the whole lint`,
+    );
     const run = spawnSync("pnpm run lint", {
       shell: true,
       stdio: "inherit",
@@ -72,7 +61,7 @@ function main(): void {
     process.exitCode = run.status ?? 1;
     return;
   }
-  const files = gitFiles([
+  const files = gitWords([
     "diff",
     "--name-only",
     "--diff-filter=ACMR",
@@ -82,7 +71,7 @@ function main(): void {
     .filter((path) => existsSync(path))
     .toSorted();
   console.log(
-    `${NAME}: the repo guards, then formatting and linting the ${files.length} file(s) changed since ${BASE}`,
+    `${NAME}: the repo guards, then formatting and linting the ${files.length} file(s) changed since ${PUSH_BASE}`,
   );
   for (const command of pushedLintPlan(files)) {
     const run = spawnSync(command, { shell: true, stdio: "inherit", env });
