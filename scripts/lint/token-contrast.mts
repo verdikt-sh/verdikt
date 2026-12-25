@@ -15,9 +15,15 @@ import {
 
 export const RULE = "token-contrast";
 export const STYLESHEET = "apps/web/src/index.css";
+export const THEMES_STYLESHEET = "apps/web/src/themes.gen.css";
 export const HUE_GAP = 30;
-type Declaration = { value: string; line: number; column: number };
-type Mode = {
+type Declaration = {
+  value: string;
+  file: string;
+  line: number;
+  column: number;
+};
+export type Mode = {
   name: ModeName;
   selector: string;
   tokens: Map<string, Declaration>;
@@ -30,6 +36,9 @@ export type Violation = {
   line: number;
   column: number;
   message: string;
+};
+export type ContrastViolation = Violation & {
+  fix: { token: string; value: string } | null;
 };
 
 const CANVAS: Rgba = { r: 1, g: 1, b: 1, alpha: 1 };
@@ -46,7 +55,10 @@ function positionOf(text: string, at: number) {
   };
 }
 
-function blocksIn(css: string): { block: Block; ancestors: string[] }[] {
+function blocksIn(
+  css: string,
+  file: string,
+): { block: Block; ancestors: string[] }[] {
   const text = css.replace(/\/\*[\s\S]*?\*\//g, (comment) =>
     comment.replace(/[^\n]/g, " "),
   );
@@ -71,6 +83,7 @@ function blocksIn(css: string): { block: Block; ancestors: string[] }[] {
         const [, indent = "", name = "", value = ""] = match;
         current.declarations.set(name, {
           value: value.trim(),
+          file,
           ...positionOf(text, start + indent.length),
         });
       }
@@ -81,43 +94,66 @@ function blocksIn(css: string): { block: Block; ancestors: string[] }[] {
   return found;
 }
 
-function modeOf(prelude: string, ancestors: string[]): ModeName | null {
+function namesOf(prelude: string, ancestors: string[]): ModeName[] {
   const selectors = prelude.split(",").map((selector) => selector.trim());
-  if (selectors.some((selector) => /\.dark(?![\w-])/.test(selector)))
-    return "dark";
-  if (
-    !selectors.some((selector) => selector === ":root" || selector === "html")
-  )
-    return null;
-  return ancestors.some((ancestor) =>
+  const root = selectors.some(
+    (selector) => selector === ":root" || selector === "html",
+  );
+  const systemDark = ancestors.some((ancestor) =>
     /prefers-color-scheme\s*:\s*dark/.test(ancestor),
+  );
+  const names: ModeName[] = [];
+  if (root && !systemDark) names.push("light");
+  if (
+    (root && systemDark) ||
+    selectors.some((selector) => /\.dark(?![\w-])/.test(selector))
   )
-    ? "dark"
-    : "light";
+    names.push("dark");
+  return names;
 }
 
-export function modesOf(css: string): Mode[] {
+export function modesOf(css: string, file = STYLESHEET): Mode[] {
   const light: Mode = { name: "light", selector: ":root", tokens: new Map() };
   let dark: Mode | null = null;
-  for (const { block, ancestors } of blocksIn(css)) {
-    const name = modeOf(block.prelude, ancestors);
-    if (name === null) continue;
-    const mode =
-      name === "dark"
-        ? (dark ??= {
-            name,
-            selector: [...ancestors, block.prelude].join(" "),
-            tokens: new Map(),
-          })
-        : light;
-    for (const [token, declaration] of block.declarations)
-      mode.tokens.set(token, declaration);
+  for (const { block, ancestors } of blocksIn(css, file)) {
+    for (const name of namesOf(block.prelude, ancestors)) {
+      const mode =
+        name === "dark"
+          ? (dark ??= {
+              name,
+              selector: [...ancestors, block.prelude].join(" "),
+              tokens: new Map(),
+            })
+          : light;
+      for (const [token, declaration] of block.declarations)
+        mode.tokens.set(token, declaration);
+    }
   }
   if (!dark) return [light];
   return [
     light,
     { ...dark, tokens: new Map([...light.tokens, ...dark.tokens]) },
   ];
+}
+
+export function themesOf(
+  css: string,
+  { base, file = THEMES_STYLESHEET }: { base: Mode[]; file?: string },
+): Mode[] {
+  const themes: Mode[] = [];
+  for (const { block } of blocksIn(css, file)) {
+    const name = /\[data-(light|dark)-theme="[\w-]+"\]/.exec(
+      block.prelude,
+    )?.[1];
+    const under = base.find((mode) => mode.name === name);
+    if (under === undefined) continue;
+    themes.push({
+      name: under.name,
+      selector: block.prelude,
+      tokens: new Map([...under.tokens, ...block.declarations]),
+    });
+  }
+  return themes;
 }
 
 export function pairsOf(
@@ -293,13 +329,15 @@ function surfaceOf(
   return base === null ? on : over(top, over(base.rgba, ground));
 }
 
-export function tokenContrast(
-  css: string,
-  file = STYLESHEET,
-): { measurements: Measurement[]; violations: Violation[] } {
+export type ContrastReport = {
+  measurements: Measurement[];
+  violations: ContrastViolation[];
+};
+
+export function contrastOf(modes: Mode[]): ContrastReport {
   const measurements: Measurement[] = [];
-  const violations: Violation[] = [];
-  for (const mode of modesOf(css)) {
+  const violations: ContrastViolation[] = [];
+  for (const mode of modes) {
     const colourOf = (token: string): Colour | null => {
       const value = resolveValue(
         mode.tokens,
@@ -312,7 +350,7 @@ export function tokenContrast(
     for (const pair of pairsOf(mode.tokens.keys(), mode.name)) {
       const declaration = mode.tokens.get(pair.foreground);
       const at = {
-        file,
+        file: declaration?.file ?? STYLESHEET,
         line: declaration?.line ?? 1,
         column: declaration?.column ?? 1,
       };
@@ -326,6 +364,7 @@ export function tokenContrast(
         violations.push({
           ...at,
           message: `${mode.name} (${mode.selector}): --${unreadable} is not a colour this lint can read, so ${pair.foreground} on ${nameOf(pair)} cannot be checked. Write it as a CSS colour, such as oklch(L C H) or oklch(L C H / A), or a var() of one.`,
+          fix: null,
         });
         continue;
       }
@@ -341,10 +380,18 @@ export function tokenContrast(
       violations.push({
         ...at,
         message: `${mode.name} (${mode.selector}): ${pair.foreground} on ${nameOf(pair)} is ${formatRatio(ratio)}, WCAG AA needs ${pair.target}:1 for ${kind}. ${fix}`,
+        fix:
+          suggestion === null
+            ? null
+            : { token: pair.foreground, value: suggestion },
       });
     }
   }
   return { measurements, violations };
+}
+
+export function tokenContrast(css: string, file = STYLESHEET): ContrastReport {
+  return contrastOf(modesOf(css, file));
 }
 
 function hueOf(value: string | null): number | null {
@@ -354,9 +401,9 @@ function hueOf(value: string | null): number | null {
   return c < 0.02 || h === undefined ? null : h;
 }
 
-export function brandHues(css: string, file = STYLESHEET): Violation[] {
+export function brandHuesOf(modes: Mode[]): Violation[] {
   const violations: Violation[] = [];
-  for (const mode of modesOf(css)) {
+  for (const mode of modes) {
     const brand = mode.tokens.get("brand");
     if (!brand) continue;
     const valueOf = (token: string) =>
@@ -369,7 +416,7 @@ export function brandHues(css: string, file = STYLESHEET): Violation[] {
       const gap = Math.abs(((brandHue - statusHue + 540) % 360) - 180);
       if (gap >= HUE_GAP) continue;
       violations.push({
-        file,
+        file: brand.file,
         line: brand.line,
         column: brand.column,
         message: `${mode.name} (${mode.selector}): --brand (hue ${Math.round(brandHue)}) is ${Math.round(gap)}° from --${status} (hue ${Math.round(statusHue)}), under the ${HUE_GAP}° that keeps the brand from reading as a status. Move the hue of --${status} or of --brand further apart.`,
@@ -379,20 +426,24 @@ export function brandHues(css: string, file = STYLESHEET): Violation[] {
   return violations;
 }
 
+export function brandHues(css: string, file = STYLESHEET): Violation[] {
+  return brandHuesOf(modesOf(css, file));
+}
+
 function main(): void {
-  const css = readFileSync(STYLESHEET, "utf8");
-  const report = tokenContrast(css);
-  const { measurements } = report;
-  const violations = [...report.violations, ...brandHues(css)];
-  const modes = [...new Set(measurements.map(({ mode }) => mode))];
+  const base = modesOf(readFileSync(STYLESHEET, "utf8"));
+  const themes = themesOf(readFileSync(THEMES_STYLESHEET, "utf8"), { base });
+  const modes = [...base, ...themes];
+  const report = contrastOf(modes);
+  const violations = [...report.violations, ...brandHuesOf(modes)];
   console.log(
-    `${RULE}: ${measurements.length} pair(s) checked in ${STYLESHEET} (${modes.join(", ") || "no mode"})`,
+    `${RULE}: ${report.measurements.length} pair(s) checked in ${STYLESHEET} (${base.map(({ name }) => name).join(", ")}) and ${THEMES_STYLESHEET} (${themes.length} themes)`,
   );
   for (const { file, line, column, message } of violations)
     console.error(`${file}:${line}:${column}: ${message}`);
   if (violations.length > 0) {
     console.error(
-      `\n${RULE}: ${violations.length} colour token problem(s). Each X-foreground is checked on X; muted-foreground, brand, the statuses, the diff inks, the prose inks, the important callout ink and the syntax inks on background, card and code; code-foreground, muted-foreground and each diff ink on its diff background laid over code; the reader's inks, the syntax inks among them, on its diff lines (over code), change-card header, reference hover, highlighted lines and comment highlights (over the page and over code), and each diff ink on its diff background laid over the page; muted-foreground on muted, ring on background, and the hover pairs of HOVER_PAIRS, a tinted background composited at its opacity, in light and dark. Change the lightness of one side until the ratio reaches the target, keeping the hue and chroma. The brand hue also stays ${HUE_GAP}° away from every status hue.`,
+      `\n${RULE}: ${violations.length} colour token problem(s). Each X-foreground is checked on X; muted-foreground, brand, the statuses, the diff inks, the prose inks, the important callout ink and the syntax inks on background, card and code; code-foreground, muted-foreground and each diff ink on its diff background laid over code; the reader's inks, the syntax inks among them, on its diff lines (over code), change-card header, reference hover, highlighted lines and comment highlights (over the page and over code), and each diff ink on its diff background laid over the page; muted-foreground on muted, ring on background, and the hover pairs of HOVER_PAIRS, a tinted background composited at its opacity, in every theme. ${THEMES_STYLESHEET} is generated: change the seed of the theme in scripts/themes/, then run pnpm themes:generate. Change the lightness of one side until the ratio reaches the target, keeping the hue and chroma. The brand hue also stays ${HUE_GAP}° away from every status hue.`,
     );
     process.exitCode = 1;
   }
