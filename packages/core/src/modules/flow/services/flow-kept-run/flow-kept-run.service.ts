@@ -174,6 +174,7 @@ export class FlowKeptRunService implements OnModuleDestroy {
         at: this.clock.now(),
       });
     } else {
+      await this.sessions.turn(sessionId, "on");
       this.notice.changed(sessionId);
     }
   }
@@ -247,7 +248,7 @@ export class FlowKeptRunService implements OnModuleDestroy {
     if (sessionId !== null) {
       return (
         (await this.sessions.titleOf(sessionId)) !== null &&
-        (await this.sessions.firstStartOf(sessionId)) !== "awaited"
+        (await this.sessions.firstStartOf(sessionId)) === "none"
       );
     }
     const kind = run.path().snapshotStep(seq)?.kind;

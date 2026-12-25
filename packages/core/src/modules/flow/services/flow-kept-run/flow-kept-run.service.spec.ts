@@ -173,6 +173,7 @@ describe("FlowKeptRunService", () => {
   }
 
   async function startsAgain(): Promise<void> {
+    await bed.module.get(SessionService).onApplicationBootstrap();
     await flows.onApplicationBootstrap();
   }
 
