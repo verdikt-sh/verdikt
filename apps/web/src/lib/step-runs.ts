@@ -206,9 +206,11 @@ export function mergeAt(
 
 export function conflictedMergeOf(
   runs: readonly TaskRun[],
-  { runId, conflict }: Pick<FlowRun, "runId" | "conflict">,
+  run: Pick<FlowRun, "runId" | "conflict"> | null,
 ): TaskRunStep["merge"] {
-  return conflict === null ? null : mergeAt(runs, { runId, seq: conflict.seq });
+  return run?.conflict
+    ? mergeAt(runs, { runId: run.runId, seq: run.conflict.seq })
+    : null;
 }
 
 function playsAVariant(step: TaskRunStep | undefined): boolean {

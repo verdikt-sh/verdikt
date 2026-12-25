@@ -55,6 +55,7 @@ import {
 } from "~/lib/flow-entries";
 import { shortDigestOf, shortSourceOf } from "~/lib/flow-launch-from";
 import { formatCount } from "~/lib/format";
+import { awaitsAChoice } from "~/lib/merge-choice";
 import {
   againOffered,
   isOver,
@@ -104,7 +105,12 @@ export function FlowStrip({
     attempt !== null ||
     (target.kind === "session" && isEarlierSession(runs, target.sessionId));
   useFollowsTheNextStep({ taskId, target, next: earlier ? undefined : next });
-  const canAdvance = offersNextStep && !earlier && target.kind === "session";
+  const merge = conflictedMergeOf(runs, run);
+  const canAdvance =
+    offersNextStep &&
+    !earlier &&
+    target.kind === "session" &&
+    !awaitsAChoice(merge);
   const entries = flowEntriesOf({ taskId, flow: run, canAdvance });
   const onNext = (): void => {
     if (run !== null && canAdvance && target.kind === "session") {
@@ -176,7 +182,7 @@ export function FlowStrip({
             taskId={taskId}
             run={run}
           />
-          <VersionChoiceBanner run={run} merge={conflictedMergeOf(runs, run)} />
+          <VersionChoiceBanner run={run} merge={merge} />
         </>
       )}
       {earlier || run.parent === null || !isOver(run.status) ? null : (

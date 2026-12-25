@@ -64,6 +64,10 @@ export function openChoiceOf(merge: RunMerge): OpenChoice | null {
   };
 }
 
+export function awaitsAChoice(merge: RunMerge | null): boolean {
+  return merge !== null && openChoiceOf(merge) !== null;
+}
+
 function sideName(from: MergedSide): string {
   return from.kind === "task" ? "The task" : from.lane;
 }
