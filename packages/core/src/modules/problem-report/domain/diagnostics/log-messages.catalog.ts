@@ -273,6 +273,7 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the end of a script could not be read",
   "the start of a merge stayed",
   "the end of a session could not be kept",
+  "the files of a merge could not be put back",
   "the end of an archive could not be written",
   "the export could not be written",
   "the failure of a restore could not be written",
