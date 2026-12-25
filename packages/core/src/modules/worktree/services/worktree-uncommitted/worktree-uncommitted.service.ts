@@ -60,6 +60,9 @@ export class WorktreeUncommittedService {
 
   public async keep(taskId: string): Promise<boolean> {
     const kept = await this.inLine(taskId, async (place) => {
+      if (place === null) {
+        return NOTHING_THERE;
+      }
       const before = await this.applied(place, { overwrites: false });
       if (before === "left") {
         return NOTHING_THERE;
@@ -73,6 +76,9 @@ export class WorktreeUncommittedService {
 
   public putBack(taskId: string): Promise<UncommittedPutBack> {
     return this.inLine(taskId, async (place) => {
+      if (place === null) {
+        return FAILED;
+      }
       const applied = await this.applied(place, { overwrites: true });
       return applied === "left" ? FAILED : applied;
     });
@@ -226,7 +232,7 @@ export class WorktreeUncommittedService {
 
   private async inLine(
     taskId: string,
-    work: (place: UncommittedPlace) => Promise<UncommittedPutBack>,
+    work: (place: UncommittedPlace | null) => Promise<UncommittedPutBack>,
   ): Promise<UncommittedPutBack> {
     const queued = await this.folderOf(taskId);
     if (queued === null) {
@@ -239,6 +245,9 @@ export class WorktreeUncommittedService {
       }
       try {
         const head = await this.git.head(root);
+        if (head === null && (await this.git.findRepository(root)) === null) {
+          return await work(null);
+        }
         return head === null
           ? FAILED
           : await work({

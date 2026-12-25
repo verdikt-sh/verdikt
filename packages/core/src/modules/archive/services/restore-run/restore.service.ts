@@ -107,7 +107,7 @@ export class RestoreService {
     const task = await this.tasks
       .restore(taskId)
       .catch(async (error: unknown) => {
-        await this.runs.delete(run);
+        await this.runner.close(run);
         throw error;
       });
     this.outcomes.set(taskId, this.runner.run(run, { branch: "kept", after }));
@@ -139,7 +139,7 @@ export class RestoreService {
       known ?? RestoreRunAggregate.start({ taskId, sessionId, at, kind, base });
     await this.runs.save(run);
     const task = await this.turnedOff(taskId).catch(async (error: unknown) => {
-      await this.runs.delete(run);
+      await this.runner.close(run);
       throw error;
     });
     const after = this.archiveRuns.teardownSettled(taskId);
@@ -157,15 +157,18 @@ export class RestoreService {
   }
 
   public async load(): Promise<void> {
-    const runs = await this.runs.findAll();
-    await Promise.all(
-      runs.map((run) =>
-        run.survivesRestart(this.clock.now())
-          ? this.runs.save(run)
-          : this.runs.delete(run),
-      ),
-    );
-    this.loaded = true;
+    try {
+      const runs = await this.runs.findAll();
+      await Promise.all(
+        runs.map((run) =>
+          run.survivesRestart(this.clock.now())
+            ? this.runs.save(run)
+            : this.runs.delete(run),
+        ),
+      );
+    } finally {
+      this.loaded = true;
+    }
   }
 
   public async snapshot(

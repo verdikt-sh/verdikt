@@ -1,7 +1,9 @@
-import { dirname, join, relative } from "node:path";
+import { randomUUID } from "node:crypto";
+import { basename, dirname, join, relative } from "node:path";
 
 import {
   firstOfEachPath,
+  isStagedDocument,
   IGNORE_EVERYTHING,
   KEPT_FILES,
   KEPT_MANIFEST,
@@ -12,6 +14,7 @@ import {
   leftCopiesOf,
   TASKS_IGNORE,
   TASKS_PREFIX,
+  UNREAD_SUFFIX,
 } from "@repo/core/modules/worktree/adapters/worktree-disk/kept-documents.schema";
 import type {
   KeepDocumentsInput,
@@ -19,7 +22,9 @@ import type {
   KeptDocuments,
   PutBackDocuments,
   PutBackDocumentsInput,
+  PutBackFailure,
   PutBackFilesInput,
+  PutBackKeptDocuments,
   SkippedDocument,
 } from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
 
@@ -41,7 +46,7 @@ interface Collected {
 
 interface PlacedEntry {
   path: string;
-  content: () => string;
+  content: () => string | null;
 }
 
 function under(folder: string): (entry: string) => boolean {
@@ -105,8 +110,16 @@ export class InMemoryKeptDocumentsClient {
   public async putBack({
     worktree,
     taskId,
-  }: PutBackDocumentsInput): Promise<PutBackDocuments | null> {
+  }: PutBackDocumentsInput): Promise<PutBackKeptDocuments | null> {
     const target = this.targetOf(taskId);
+    const manifest = join(target, KEPT_MANIFEST);
+    if (this.disk.isLocked({ worktree: this.kept, file: manifest })) {
+      return {
+        putBack: [],
+        alreadyThere: [],
+        failed: [{ path: KEPT_MANIFEST, reason: "unreadable" }],
+      };
+    }
     const paths = this.manifestOf(target);
     if (paths === null) {
       return null;
@@ -115,10 +128,24 @@ export class InMemoryKeptDocumentsClient {
       worktree,
       paths.map((path) => ({
         path,
-        content: () =>
-          this.disk.files.get(join(target, KEPT_FILES, path)) ?? "",
+        content: () => {
+          const file = join(target, KEPT_FILES, path);
+          return this.disk.isLocked({ worktree: this.kept, file })
+            ? null
+            : (this.disk.files.get(file) ?? "");
+        },
       })),
     );
+  }
+
+  public async setAside(taskId: string): Promise<string | null> {
+    const from = this.copyOf(taskId);
+    if (from === null) {
+      return null;
+    }
+    const to = join(this.kept, `${taskId}.${randomUUID()}${UNREAD_SUFFIX}`);
+    this.move(from, to);
+    return to;
   }
 
   public async putBackFiles({
@@ -126,30 +153,40 @@ export class InMemoryKeptDocumentsClient {
     files,
   }: PutBackFilesInput): Promise<PutBackDocuments> {
     const decoder = new TextDecoder();
-    return this.place(
+    const { putBack, alreadyThere } = this.place(
       worktree,
       firstOfEachPath(files).map(({ path, content }) => ({
         path,
         content: () => decoder.decode(content),
       })),
     );
+    return { putBack, alreadyThere };
   }
 
   private place(
     worktree: string,
     entries: readonly PlacedEntry[],
-  ): PutBackDocuments {
+  ): PutBackKeptDocuments {
     if (entries.some(({ path }) => path.startsWith(TASKS_PREFIX))) {
       this.writeNew(worktree, {
         path: TASKS_IGNORE,
         content: () => IGNORE_EVERYTHING,
       });
     }
-    const placed: PutBackDocuments = { putBack: [], alreadyThere: [] };
+    const placed: PutBackKeptDocuments = {
+      putBack: [],
+      alreadyThere: [],
+      failed: [],
+    };
     for (const entry of entries) {
+      const { path } = entry;
       const at = this.writeNew(worktree, entry);
-      if (at === "written" || at === "there") {
-        placed[at === "written" ? "putBack" : "alreadyThere"].push(entry.path);
+      if (at === "written") {
+        placed.putBack.push(path);
+      } else if (at === "there") {
+        placed.alreadyThere.push(path);
+      } else {
+        placed.failed.push({ path, reason: at });
       }
     }
     return placed;
@@ -173,7 +210,10 @@ export class InMemoryKeptDocumentsClient {
       entry === full || entry.startsWith(`${full}/`);
     const { files: all, madeFolders, links: allLinks } = this.disk;
     const files = [...all.keys()].filter(
-      (file) => isUnder(file) && !madeFolders.has(file),
+      (file) =>
+        isUnder(file) &&
+        !madeFolders.has(file) &&
+        !isStagedDocument(basename(file)),
     );
     const links = [...allLinks.keys()].filter(isUnder);
     const entries = [...all.keys(), ...madeFolders, ...links];
@@ -207,14 +247,18 @@ export class InMemoryKeptDocumentsClient {
   private targetOf(taskId: string): string {
     const target = this.placeOf(taskId);
     const from = this.copyOf(taskId);
-    const { files } = this.disk;
     if (from !== null && from !== target) {
-      for (const entry of [...files.keys()].filter(under(from))) {
-        files.set(target + entry.slice(from.length), files.get(entry) ?? "");
-        files.delete(entry);
-      }
+      this.move(from, target);
     }
     return target;
+  }
+
+  private move(from: string, to: string): void {
+    const { files } = this.disk;
+    for (const entry of [...files.keys()].filter(under(from))) {
+      files.set(to + entry.slice(from.length), files.get(entry) ?? "");
+      files.delete(entry);
+    }
   }
 
   private copyOf(taskId: string): string | null {
@@ -256,21 +300,36 @@ export class InMemoryKeptDocumentsClient {
   private writeNew(
     worktree: string,
     { path, content }: PlacedEntry,
-  ): "written" | "there" | "refused" | "failed" {
+  ): "written" | "there" | PutBackFailure {
     const root = this.disk.realOf(worktree);
     const parent = this.disk.realOf(dirname(join(worktree, path)));
     if (parent !== root && !parent.startsWith(`${root}/`)) {
-      return "refused";
+      return "unwritable";
     }
     const file = join(parent, path.split("/").at(-1) ?? "");
     const { files, links } = this.disk;
-    if (files.has(file) || links.has(file) || this.disk.hasFolder(file)) {
+    for (const staged of [...files.keys()].filter(
+      (one) => dirname(one) === parent && isStagedDocument(basename(one)),
+    )) {
+      files.delete(staged);
+    }
+    if (links.has(file)) {
+      const real = this.disk.realOf(file);
+      return files.has(real) || this.disk.hasFolder(real)
+        ? "there"
+        : "unwritable";
+    }
+    if (files.has(file) || this.disk.hasFolder(file)) {
       return "there";
     }
-    if (this.disk.isLocked({ worktree, file })) {
-      return "failed";
+    const text = content();
+    if (text === null) {
+      return "unreadable";
     }
-    this.disk.write({ path: file, content: content() });
+    if (this.disk.isLocked({ worktree, file })) {
+      return "unwritable";
+    }
+    this.disk.write({ path: file, content: text });
     return "written";
   }
 }

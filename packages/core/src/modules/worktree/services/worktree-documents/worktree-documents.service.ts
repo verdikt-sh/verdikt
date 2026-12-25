@@ -6,6 +6,7 @@ import {
   type KeptDocuments,
   type PutBackDocuments,
   type PutBackFile,
+  type PutBackKeptDocuments,
   WORKTREE_DISK_PORT,
   type WorktreeDiskPort,
 } from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
@@ -87,10 +88,16 @@ export class WorktreeDocumentsService {
     );
   }
 
-  public putBackDocuments(taskId: string): Promise<PutBackDocuments | null> {
+  public putBackDocuments(
+    taskId: string,
+  ): Promise<PutBackKeptDocuments | null> {
     return this.inLine(taskId, (worktree) =>
       this.disk.putBackDocuments({ worktree, taskId }),
     );
+  }
+
+  public setKeptAside(taskId: string): Promise<string | null> {
+    return this.disk.setKeptAside(taskId);
   }
 
   public putBackFiles({

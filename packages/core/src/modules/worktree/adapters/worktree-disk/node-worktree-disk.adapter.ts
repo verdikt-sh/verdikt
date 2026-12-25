@@ -39,6 +39,7 @@ import {
   type KeptDocuments,
   type PutBackDocuments,
   type PutBackDocumentsInput,
+  type PutBackKeptDocuments,
   type PutBackFilesInput,
   type LaneFolderInput,
   type LaneFolderRemoval,
@@ -386,8 +387,12 @@ export class NodeWorktreeDiskAdapter implements WorktreeDiskPort {
 
   public putBackDocuments(
     input: PutBackDocumentsInput,
-  ): Promise<PutBackDocuments | null> {
+  ): Promise<PutBackKeptDocuments | null> {
     return this.kept.putBack(input);
+  }
+
+  public setKeptAside(taskId: string): Promise<string | null> {
+    return this.kept.setAside(taskId);
   }
 
   public putBackFiles(input: PutBackFilesInput): Promise<PutBackDocuments> {

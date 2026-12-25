@@ -8,6 +8,7 @@ export const KEPT_MANIFEST = "manifest.json";
 export const KEPT_FILES = "files";
 export const STAGED_SUFFIX = ".tmp";
 export const ASIDE_SUFFIX = ".old";
+export const UNREAD_SUFFIX = ".unread";
 export const TASKS_IGNORE = `${TASKS_FOLDER}/.gitignore`;
 export const TASKS_PREFIX = `${TASKS_FOLDER}/`;
 export const IGNORE_EVERYTHING = "*\n";
@@ -30,6 +31,17 @@ export const keptManifestSchema = z.object({
   version: z.literal(1),
   paths: z.array(keptPathSchema),
 });
+
+const STAGED_DOCUMENT =
+  /^\.verdikt-[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}\.tmp$/u;
+
+export function stagedDocumentName(id: string): string {
+  return `.verdikt-${id}${STAGED_SUFFIX}`;
+}
+
+export function isStagedDocument(name: string): boolean {
+  return STAGED_DOCUMENT.test(name);
+}
 
 export type KeptManifest = z.infer<typeof keptManifestSchema>;
 

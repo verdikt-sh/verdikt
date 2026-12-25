@@ -141,6 +141,20 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       expect(all.map((panel) => panel.taskId)).toEqual([TASK]);
     });
 
+    it("deletes one panel, and says when there was none left to delete", async () => {
+      const panel = kept({ paths: ["plan.md"], savedAt: 1, at: FIRST });
+      await panels.save([
+        panel,
+        kept({ taskId: OTHER_TASK, paths: ["a.md"], savedAt: 2, at: FIRST }),
+      ]);
+
+      await expect(panels.delete(panel)).resolves.toBe(true);
+      await expect(panels.delete(panel)).resolves.toBe(false);
+
+      const left = await panels.findAll();
+      expect(left.map(({ taskId }) => taskId)).toEqual([OTHER_TASK]);
+    });
+
     it("forgets the panel of one task and leaves the others", async () => {
       await panels.save([
         kept({ paths: ["plan.md"], savedAt: 1, at: FIRST }),

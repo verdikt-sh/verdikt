@@ -12,8 +12,9 @@ const HEAD_BYTES = 4096;
 
 const FRONT_MATTER =
   /^---[ \t]*\r?\n(?:[\s\S]*?\r?\n)?(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/;
-const UNCLOSED_FRONT_MATTER = /^---[ \t]*\r?\n/;
-const FENCE = /^ {0,3}(?:```|~~~)/;
+const UNCLOSED_FRONT_MATTER =
+  /^---[ \t]*\r?\n[A-Za-z0-9_][\w.-]*[ \t]*:(?:\s|$)/;
+const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 const ATX_HEADING = /^ {0,3}#{1,6}(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
 const RULE = /^ {0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$/;
 const LINE_MARKS =
@@ -24,10 +25,16 @@ const CELL_END = /(?<!\\)\|/;
 const CELL_SEPARATOR = " · ";
 const IMAGE = /!\[([^\]]*)\]\([^)]*\)/g;
 const LINK = /\[([^\]]*)\]\([^)]*\)/g;
-const INLINE_CODE = /`([^`]*)`/g;
+const INLINE_CODE = /(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)/g;
+const CODE_MARKS = /^`+|`+$/g;
+const CODE_EDGE = "\uFFFF";
+const KEPT_CODE = /\uFFFF(\d+)\uFFFF/g;
+const ADDRESS = /<((?:https?:|mailto:|[^\s<>@]+@)[^\s<>]+)>/gi;
+const MARKDOWN_TAG =
+  /<(?:!--[^>]*(?:>|$)|![a-z][^>]*>|\/?[a-z][a-z0-9-]*(?:\s[^<>]*)?\/?>|[a-z][a-z0-9-]*\s[^<>=]*=[^<>]*$)/gi;
 const STRONG = /(\*\*|__|~~)(.+?)\1/g;
 const EMPHASIS = /(^|[^\w*])[*_](?=\S)(.+?)(?<=\S)[*_](?=[^\w*]|$)/g;
-const TAG = /<[^>]*(?:>|$)/g;
+const HTML_TAG = /<[a-z/!?][^>]*(?:>|$)/gi;
 
 const COMMENT = /<!--[\s\S]*?(?:-->|$)/g;
 const HIDDEN_ELEMENTS =
@@ -89,10 +96,11 @@ export class DocumentListDomainService {
   private readingOfKind(
     file: Pick<DocumentHead, "kind" | "head" | "initialPrompt">,
   ): Reading {
+    const head = file.head.slice(0, HEAD_BYTES);
     if (file.kind === "markdown") {
-      return this.readMarkdown(file.head, file.initialPrompt);
+      return this.readMarkdown(head, file.initialPrompt);
     }
-    if (file.kind === "html") return this.readHtml(file.head);
+    if (file.kind === "html") return this.readHtml(head);
     return { title: null, excerpt: "" };
   }
 
@@ -120,13 +128,13 @@ export class DocumentListDomainService {
   private readMarkdown(head: string, initialPrompt: boolean): Reading {
     let title: string | null = null;
     let lines: string[] = [];
-    let fenced = false;
+    let fence: string | null = null;
     let cells: string[] | null = null;
     const source = this.withoutFrontMatter(head).split(/\r?\n/);
     for (const [index, line] of source.entries()) {
       const inTable =
         cells !== null || this.isTableDelimiter(source[index + 1] ?? "");
-      if (!fenced && inTable && line.includes("|")) {
+      if (fence === null && inTable && line.includes("|")) {
         cells = [...(cells ?? []), ...this.cellsOf(line)];
         continue;
       }
@@ -134,11 +142,9 @@ export class DocumentListDomainService {
         lines.push(cells.join(CELL_SEPARATOR));
         cells = null;
       }
-      if (FENCE.test(line)) {
-        fenced = !fenced;
-        continue;
-      }
-      if (fenced || RULE.test(line)) {
+      const open: string | null = fence;
+      fence = this.fenceAfter(line, open);
+      if (open !== null || fence !== null || RULE.test(line)) {
         continue;
       }
       const heading = ATX_HEADING.exec(line);
@@ -177,6 +183,15 @@ export class DocumentListDomainService {
       .filter((cell) => cell !== "");
   }
 
+  private fenceAfter(line: string, open: string | null): string | null {
+    const [, marker = "", rest = ""] = FENCE.exec(line) ?? [];
+    if (open !== null) {
+      return marker.startsWith(open) && rest.trim() === "" ? null : open;
+    }
+    const inline = marker.startsWith("`") && rest.includes("`");
+    return marker === "" || inline ? null : marker;
+  }
+
   private titledByFirstLine(lines: readonly string[]): Reading {
     const first = lines.findIndex((line) => line !== "");
     const line = lines[first];
@@ -201,15 +216,25 @@ export class DocumentListDomainService {
   }
 
   private markdownText(line: string): string {
+    const codes: string[] = [];
     return this.collapse(
       line
         .replace(LINE_MARKS, "")
+        .replaceAll(CODE_EDGE, "")
+        .replaceAll(INLINE_CODE, (span) => {
+          codes.push(span.replaceAll(CODE_MARKS, ""));
+          return `${CODE_EDGE}${String(codes.length - 1)}${CODE_EDGE}`;
+        })
         .replaceAll(IMAGE, "$1")
         .replaceAll(LINK, "$1")
-        .replaceAll(INLINE_CODE, "$1")
+        .replaceAll(ADDRESS, "$1")
+        .replaceAll(MARKDOWN_TAG, " ")
         .replaceAll(STRONG, "$2")
         .replaceAll(EMPHASIS, "$1$2")
-        .replaceAll(TAG, " "),
+        .replaceAll(
+          KEPT_CODE,
+          (_all, code: string) => codes[Number(code)] ?? "",
+        ),
     );
   }
 
@@ -230,18 +255,31 @@ export class DocumentListDomainService {
         body = body.replace(H1_ELEMENT, " ");
       }
     }
-    const text = this.htmlText(body);
-    const excerpt =
-      title !== null && text.startsWith(title)
-        ? text.slice(title.length).trimStart()
-        : text;
-    return { title, excerpt };
+    return {
+      title,
+      excerpt: named === "" ? this.htmlText(body) : this.textAfter(body, named),
+    };
+  }
+
+  private textAfter(body: string, title: string): string {
+    const parts = body.split(HTML_TAG);
+    let said = "";
+    for (const [index, part] of parts.entries()) {
+      said = this.collapse(`${said} ${this.htmlText(part)}`);
+      if (said === title) {
+        return this.htmlText(parts.slice(index + 1).join("<br>"));
+      }
+      if (!title.startsWith(said)) {
+        break;
+      }
+    }
+    return this.htmlText(body);
   }
 
   private htmlText(html: string): string {
     return this.collapse(
       html
-        .replaceAll(TAG, " ")
+        .replaceAll(HTML_TAG, " ")
         .replaceAll(ENTITY, (entity: string, name: string) =>
           this.decode(entity, name),
         ),

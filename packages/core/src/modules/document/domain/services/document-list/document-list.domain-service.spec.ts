@@ -132,6 +132,14 @@ describe("DocumentListDomainService", () => {
       });
     });
 
+    it.each([
+      ["a blank line", "---\n\n# Plan\n\nText"],
+      ["a heading", "---\n# Plan\nText"],
+      ["a blank line, with Windows line ends", "---\r\n\r\n# Plan\r\nText"],
+    ])("starts with a rule when %s follows its first dashes", (_name, head) => {
+      expect(read("plan.md", head)).toEqual({ title: "Plan", excerpt: "Text" });
+    });
+
     it("keeps an empty heading out of its title", () => {
       expect(read("empty.md", "#\n# Real title\nBody")).toEqual({
         title: "Real title",
@@ -140,7 +148,143 @@ describe("DocumentListDomainService", () => {
     });
   });
 
+  describe("the code blocks of a Markdown document", () => {
+    it("end only at a fence of the same mark, at least as long as the one that opened them", () => {
+      expect(
+        read(
+          "howto.md",
+          [
+            "````md",
+            "```sh",
+            "# Not a heading",
+            "```",
+            "# Not one either",
+            "~~~",
+            "````",
+            "# How to",
+            "~~~",
+            "```",
+            "~~~~",
+            "Read on.",
+          ].join("\n"),
+        ),
+      ).toEqual({ title: "How to", excerpt: "Read on." });
+    });
+
+    it("do not end at a fence that names a language, nor start at code within a line", () => {
+      expect(
+        read(
+          "howto.md",
+          [
+            "```run``` it",
+            "# How to",
+            "```",
+            "```js",
+            "x",
+            "```",
+            "Done.",
+          ].join("\n"),
+        ),
+      ).toEqual({ title: "How to", excerpt: "Done." });
+    });
+  });
+
+  describe("the marks of a Markdown document", () => {
+    it.each([
+      ["#hashtag", "plan.md"],
+      ["see # this", "plan.md"],
+      ["    # indented code", "plan.md"],
+      ["####### seven", "plan.md"],
+      ["   ###### six ##", "six"],
+    ])("give %j the title %j", (head, title) => {
+      expect(read("plan.md", head).title).toBe(title);
+    });
+
+    it("leave the text around a rule, dashes within a line and an image without a name", () => {
+      expect(
+        read(
+          "plan.md",
+          [
+            "# Plan",
+            "a --- b",
+            "--- not a rule",
+            "---",
+            "title: shown",
+            "---",
+            "+ added",
+            "2) second",
+            "![](chart.png)end",
+            "snake_case_name and 2 * 3 * 4",
+          ].join("\n"),
+        ).excerpt,
+      ).toBe(
+        "a --- b --- not a rule title: shown added second end snake_case_name and 2 * 3 * 4",
+      );
+    });
+
+    it.each([
+      ["# Latency < 2 ms", "Latency < 2 ms"],
+      ["# a <- b <3", "a <- b <3"],
+      ["# if a <b then c", "if a <b then c"],
+      ["# A <br/>break <!-- note --> here</p>", "A break here"],
+      ['# A <a href="b.md">link</a>', "A link"],
+      ["# `Array<string>` and `__init__`", "Array<string> and __init__"],
+      ["# ``a`b`` and *`_x_`* `", "a`b and _x_ `"],
+      ["# [`a[0]`](a.md) of <https://a.dev/x>", "a[0] of https://a.dev/x"],
+      ["# Write to <ada@acme.dev>", "Write to ada@acme.dev"],
+    ])("give %j the title %j, code and signs kept", (head, title) => {
+      expect(read("plan.md", head).title).toBe(title);
+    });
+
+    it("leave out a tag that goes on to the next line, but its attributes there", () => {
+      expect(read("plan.md", 'Before <img src="a.png"\nafter').excerpt).toBe(
+        "Before after",
+      );
+    });
+
+    it("show the text after its front matter, not the front matter", () => {
+      expect(
+        read("plan.md", "---\ntitle: hidden\n---\nThe body.").excerpt,
+      ).toBe("The body.");
+    });
+  });
+
   describe("an HTML document", () => {
+    it("is titled by a <title>, else an <h1>, written with attributes over several lines", () => {
+      expect(
+        read(
+          "page.html",
+          '<title lang="en">\nThe\npage</title><h1 id="top">\nTop\n</h1><p>Text</p>',
+        ),
+      ).toEqual({ title: "The page", excerpt: "Top Text" });
+      expect(
+        read("page.html", '<h1 id="top">\nTop\n</h1><p>Text</p><h1>Next</h1>'),
+      ).toEqual({ title: "Top", excerpt: "Text Next" });
+      expect(read("page.html", "<title> </title><h1></h1><p>Text</p>")).toEqual(
+        { title: "page.html", excerpt: "Text" },
+      );
+    });
+
+    it("keeps apart the words that tags, a comment or a script separate", () => {
+      expect(
+        read(
+          "page.html",
+          "<p>one</p><p>two</p>three<!-- - -->four<script>x</script>five",
+        ).excerpt,
+      ).toBe("one two three four five");
+    });
+
+    it.each([
+      ["&gt;&QUOT;&apos;", ">\"'"],
+      ["&mdash;&ndash;&hellip;", "—–…"],
+      ["&lsquo;&rsquo;&ldquo;&rdquo;", "‘’“”"],
+      ["&#65;&#x42;&#X43;", "ABC"],
+      ["&#x10FFFF;", "\u{10FFFF}"],
+      ["&#0;&#x110000;&#x;", "&#0;&#x110000;&#x;"],
+    ])("reads %s as %j", (entities, text) => {
+      expect(read("page.html", `<p>${entities}</p>`).excerpt).toBe(text);
+    });
+
     it("is titled by its <title>, and its excerpt is the text of its body", () => {
       expect(
         read(
@@ -157,6 +301,22 @@ describe("DocumentListDomainService", () => {
         title: "Redis & memory",
         excerpt: "Latency < 2 ms, “fast”.",
       });
+    });
+
+    it("keeps a sign that opens no tag", () => {
+      expect(
+        read("page.html", "<h1>a < b</h1><p>I <3 it, a<b>B</b> <- c</p>"),
+      ).toEqual({ title: "a < b", excerpt: "I <3 it, a B <- c" });
+    });
+
+    it.each([
+      ["<title>Plan</title><p>Planning ahead</p>", "Planning ahead"],
+      ["<title>Plan</title><p>Plan the work</p>", "Plan the work"],
+      ["<title>Plan</title><h1>Plan</h1><p>Plan it</p>", "Plan it"],
+      ["<title>The plan</title><h1>The <b>plan</b></h1>Go", "Go"],
+      ["<title>Plan</title><p>Go</p><h1>Plan</h1>", "Go Plan"],
+    ])("skips its title in %s only where it stands alone", (head, excerpt) => {
+      expect(read("page.html", head)).toMatchObject({ excerpt });
     });
 
     it("is titled by its first <h1> when it has no <title>", () => {
@@ -297,6 +457,16 @@ describe("DocumentListDomainService", () => {
     it("has neither title nor excerpt to show when it is empty", () => {
       expect(readPrompt("")).toMatchObject({ title: "task.md", excerpt: "" });
     });
+  });
+
+  it("puts documents written together in the order of their names, however they come", () => {
+    const names = ["d.md", "b.md", "a.md", "c.md", "b.md"];
+
+    for (const files of [names, names.toReversed()]) {
+      expect(
+        list.of(files.map((name) => file(name, ""))).map(({ name }) => name),
+      ).toEqual(["a.md", "b.md", "b.md", "c.md", "d.md"]);
+    }
   });
 
   it("puts the most recently written first, the initial prompt like any other, then by name", () => {

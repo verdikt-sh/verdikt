@@ -18,6 +18,7 @@ import {
   type KeptDocumentReadInput,
   type KeptDocuments,
   type PutBackDocuments,
+  type PutBackKeptDocuments,
   type TaskFileDeletion,
 } from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
 import type { WorktreeFileListing } from "@repo/core/modules/worktree/adapters/worktree-files/worktree-files.port";
@@ -103,6 +104,7 @@ import { WorktreeWaitService } from "@repo/core/modules/worktree/services/worktr
 
 export type {
   BroughtFile,
+  FailedDocument,
   FolderPresence,
   KeptDocumentReadInput,
   KeptDocuments,
@@ -112,7 +114,7 @@ export type {
 } from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
 export type { LanePlace, LaneStep, TaskFolderName, WorktreeFileListing };
 export type { UncommittedConflict } from "@repo/core/modules/worktree/services/worktree-uncommitted/worktree-uncommitted.service";
-export type { CreateWorktreeInput } from "@repo/core/modules/worktree/services/worktree-creation/worktree-creation.service";
+export type { CreateWorktreeInput, WorktreeView };
 export type {
   KeepTaskDocumentsInput,
   KeptFiles,
@@ -156,7 +158,6 @@ export type {
   WorktreeRetryPlan,
   WorktreeRetryRead,
 } from "@repo/core/modules/worktree/services/worktree-making/worktree-making.service";
-export type { WorktreeView } from "@repo/core/modules/worktree/services/worktree-view/worktree-view.service";
 export type {
   TaskFolderEntry,
   TaskFolderNamesRequest,
@@ -392,8 +393,14 @@ export class WorktreeService implements OnApplicationBootstrap {
     return this.documents.keptTaskFolderNames(input);
   }
 
-  public putBackDocuments(taskId: string): Promise<PutBackDocuments | null> {
+  public putBackDocuments(
+    taskId: string,
+  ): Promise<PutBackKeptDocuments | null> {
     return this.documents.putBackDocuments(taskId);
+  }
+
+  public setKeptAside(taskId: string): Promise<string | null> {
+    return this.documents.setKeptAside(taskId);
   }
 
   public putBackFiles(
@@ -422,14 +429,11 @@ export class WorktreeService implements OnApplicationBootstrap {
     return this.lockedCopies.rewrite(input);
   }
 
-  public async lockedFolderOf(
+  public lockedFolderOf(
     taskId: string,
     folder: string | null = null,
   ): Promise<string | null> {
-    const worktree = await this.worktrees.getById(taskId);
-    return worktree?.ownsFolder() === true
-      ? this.lockedCopies.folderOf(worktree.path, folder)
-      : null;
+    return this.lockedCopies.folderOf(taskId, folder);
   }
 
   public settled(

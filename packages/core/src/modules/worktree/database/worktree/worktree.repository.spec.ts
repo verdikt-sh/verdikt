@@ -133,6 +133,28 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       expect(found?.updatedAt).toEqual(DONE);
     });
 
+    it("writes a worktree started again for the same task over the one that failed", async () => {
+      const failed = worktree(1);
+      failed.fail("timed-out", DONE);
+      await worktrees.save(failed);
+      const again = WorktreeAggregate.start({
+        taskId: failed.taskId,
+        repoId: REPO_ID,
+        path: "/home/me/Verdikt/worktrees/platform/fix-1-2",
+        branch: "ada/fix-1-2",
+        at: DONE,
+      });
+
+      await worktrees.save(again);
+
+      await expect(worktrees.getById(failed.taskId)).resolves.toMatchObject({
+        path: again.path,
+        branch: "ada/fix-1-2",
+        status: "creating",
+        failure: null,
+      });
+    });
+
     it("lists every worktree, and those still being made", async () => {
       const ready = worktree(1);
       ready.ready(DONE);

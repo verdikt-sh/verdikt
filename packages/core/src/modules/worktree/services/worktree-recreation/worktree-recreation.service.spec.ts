@@ -496,6 +496,30 @@ describe("WorktreeService.branchOf", () => {
     ).resolves.toBeNull();
   });
 
+  it("has no branch for a worktree that failed, and starts from HEAD in a repo with no branch to name", async () => {
+    bed = await bootTaskCreation();
+    const repo = await bed.addRepo({ root: ROOT, userName: "Ada Lovelace" });
+    const service = bed.module.get(WorktreeService);
+    const input = {
+      repoId: repo.id,
+      repoRoot: ROOT,
+      repoName: "platform",
+      title: "Fix the login",
+      prompt: "Fix the login",
+    };
+    await service.create({ ...input, taskId: taskIdOf(1) }, kept);
+    vi.spyOn(bed.git, "addWorktree").mockResolvedValueOnce("timed-out");
+    await service.create({ ...input, taskId: taskIdOf(2) }, kept);
+    vi.spyOn(bed.git, "defaultBase").mockResolvedValue(null);
+
+    await expect(
+      service.branchOf({ taskId: taskIdOf(2), repoRoot: ROOT }),
+    ).resolves.toBeNull();
+    await expect(
+      service.branchOf({ taskId: taskIdOf(1), repoRoot: ROOT }),
+    ).resolves.toEqual({ name: BRANCH, place: "local", base: "HEAD" });
+  });
+
   it("answers nothing, and logs it, when git cannot say where the branch is", async () => {
     bed = await bootTaskCreation();
     const repo = await bed.addRepo({ root: ROOT, userName: "Ada Lovelace" });
@@ -720,6 +744,7 @@ describe("WorktreeService.recreate on this device's git and disk", () => {
         "docs/notes.md",
       ],
       alreadyThere: [],
+      failed: [],
     });
 
     await expect(

@@ -228,7 +228,11 @@ describe.each([
     const fresh = await emptied();
     await expect(
       disk.port.putBackDocuments({ worktree: fresh, taskId: TASK }),
-    ).resolves.toEqual({ putBack: ["second.md"], alreadyThere: [] });
+    ).resolves.toEqual({
+      putBack: ["second.md"],
+      alreadyThere: [],
+      failed: [],
+    });
     await expect(disk.read(join(fresh, "first.md"))).resolves.toBeNull();
   });
 
@@ -269,7 +273,7 @@ describe.each([
     const fresh = await emptied();
     await expect(
       disk.port.putBackDocuments({ worktree: fresh, taskId: TASK }),
-    ).resolves.toEqual({ putBack: ["first.md"], alreadyThere: [] });
+    ).resolves.toEqual({ putBack: ["first.md"], alreadyThere: [], failed: [] });
     await expect(disk.read(join(fresh, "first.md"))).resolves.toBe("First");
   });
 
@@ -317,6 +321,7 @@ describe.each([
     ).resolves.toEqual({
       putBack: [`${TASK_FOLDER}/task.md`],
       alreadyThere: [],
+      failed: [],
     });
     await expect(
       disk.read(join(fresh, ".verdikt/tasks/.gitignore")),
@@ -334,6 +339,7 @@ describe.each([
     ).resolves.toEqual({
       putBack: [`${TASK_FOLDER}/task.md`, "docs/rates.md"],
       alreadyThere: [],
+      failed: [],
     });
     await expect(disk.read(join(fresh, TASK_FOLDER, "task.md"))).resolves.toBe(
       "Fix the login",
@@ -362,10 +368,54 @@ describe.each([
     ).resolves.toEqual({
       putBack: ["docs/notes.md"],
       alreadyThere: ["docs/rates.md"],
+      failed: [],
     });
     await expect(disk.read(join(fresh, "docs/rates.md"))).resolves.toBe(
       "Checked out rates",
     );
+  });
+
+  it("counts a link to nothing where a kept file goes as not put back", async () => {
+    await writeIn("docs/rates.md", "Rates");
+    await keep(["docs"]);
+    const fresh = await emptied();
+    await disk.link(
+      join(fresh, "docs", "rates.md"),
+      join(disk.root, "nowhere.md"),
+    );
+
+    await expect(
+      disk.port.putBackDocuments({ worktree: fresh, taskId: TASK }),
+    ).resolves.toEqual({
+      putBack: [],
+      alreadyThere: [],
+      failed: [{ path: "docs/rates.md", reason: "unwritable" }],
+    });
+    await expect(disk.read(join(disk.root, "nowhere.md"))).resolves.toBeNull();
+  });
+
+  it("leaves a file staged by a stopped put back out of the copy, and clears it at the next one", async () => {
+    const staged = `${TASK_FOLDER}/.verdikt-0190a3c2-7b1e-4c00-8000-000000000001.tmp`;
+    const mine = [
+      `${TASK_FOLDER}/.0190a3c2-7b1e-4c00-8000-000000000001.tmp`,
+      `${TASK_FOLDER}/.verdikt-notes.tmp`,
+      `${TASK_FOLDER}/task.md`,
+    ];
+    await writeIn(staged, "Half");
+    for (const path of mine) {
+      await writeIn(path, "Mine");
+    }
+
+    await expect(keep([TASK_FOLDER])).resolves.toEqual({
+      kept: mine,
+      skipped: [],
+    });
+    await disk.port.putBackDocuments({ worktree, taskId: TASK });
+
+    await expect(disk.read(join(worktree, staged))).resolves.toBeNull();
+    for (const path of mine) {
+      await expect(disk.read(join(worktree, path))).resolves.toBe("Mine");
+    }
   });
 
   it("puts nothing back through a folder that links out of the worktree", async () => {
@@ -378,10 +428,96 @@ describe.each([
 
     await expect(
       disk.port.putBackDocuments({ worktree: fresh, taskId: TASK }),
-    ).resolves.toEqual({ putBack: [], alreadyThere: [] });
+    ).resolves.toEqual({
+      putBack: [],
+      alreadyThere: [],
+      failed: [{ path: "deep/er/notes.md", reason: "unwritable" }],
+    });
     await expect(disk.port.presence(join(outside, "er"))).resolves.toBe(
       "missing",
     );
+  });
+
+  it.skipIf(RUNS_AS_ROOT)(
+    "names the kept files it could not write, puts back the others, and leaves the copy whole",
+    async () => {
+      await writeIn("docs/notes.md", "Notes");
+      await writeIn("docs/shut/plan.md", "Plan");
+      await keep(["docs"]);
+      const fresh = await emptied();
+      await disk.makeFolder(join(fresh, "docs", "shut"));
+      await disk.lock(join(fresh, "docs", "shut"));
+
+      await expect(
+        disk.port.putBackDocuments({ worktree: fresh, taskId: TASK }),
+      ).resolves.toEqual({
+        putBack: ["docs/notes.md"],
+        alreadyThere: [],
+        failed: [{ path: "docs/shut/plan.md", reason: "unwritable" }],
+      });
+      await expect(disk.port.keptDocuments(TASK)).resolves.toEqual([
+        "docs/notes.md",
+        "docs/shut/plan.md",
+      ]);
+    },
+  );
+
+  it.skipIf(RUNS_AS_ROOT)(
+    "names the kept files it could not read, unless one is there already",
+    async () => {
+      await writeIn("notes.md", "Notes");
+      await writeIn("plan.md", "Plan");
+      await writeIn("rates.md", "Rates");
+      await keep(["notes.md", "plan.md", "rates.md"]);
+      const fresh = await emptied();
+      await disk.write(join(fresh, "rates.md"), "New rates");
+      await disk.lock(join(disk.kept, TASK, "files", "plan.md"));
+      await disk.lock(join(disk.kept, TASK, "files", "rates.md"));
+
+      await expect(
+        disk.port.putBackDocuments({ worktree: fresh, taskId: TASK }),
+      ).resolves.toEqual({
+        putBack: ["notes.md"],
+        alreadyThere: ["rates.md"],
+        failed: [{ path: "plan.md", reason: "unreadable" }],
+      });
+    },
+  );
+
+  it.skipIf(RUNS_AS_ROOT)(
+    "names the manifest when the copy itself cannot be read",
+    async () => {
+      await writeIn("notes.md", "Notes");
+      await keep(["notes.md"]);
+      const fresh = await emptied();
+      await disk.lock(join(disk.kept, TASK, "manifest.json"));
+
+      await expect(
+        disk.port.putBackDocuments({ worktree: fresh, taskId: TASK }),
+      ).resolves.toEqual({
+        putBack: [],
+        alreadyThere: [],
+        failed: [{ path: "manifest.json", reason: "unreadable" }],
+      });
+    },
+  );
+
+  it("sets a copy aside whole, where no later copy clears it", async () => {
+    await writeIn("notes.md", "Notes");
+    await keep(["notes.md"]);
+
+    const aside = await disk.port.setKeptAside(TASK);
+
+    await expect(disk.port.keptDocuments(TASK)).resolves.toBeNull();
+    await writeIn("plan.md", "Plan");
+    await keep(["plan.md"]);
+    await keep(["plan.md"]);
+    await expect(disk.port.keptDocuments(TASK)).resolves.toEqual(["plan.md"]);
+    expect(dirname(aside ?? "")).toBe(disk.kept);
+    await expect(
+      disk.read(join(aside ?? "", "files", "notes.md")),
+    ).resolves.toBe("Notes");
+    await expect(disk.port.setKeptAside("never-kept")).resolves.toBeNull();
   });
 
   it("puts given files back in an empty worktree, under an ignored task folder", async () => {

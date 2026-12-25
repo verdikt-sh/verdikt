@@ -109,6 +109,17 @@ export interface PutBackDocuments {
   alreadyThere: string[];
 }
 
+export type PutBackFailure = "unreadable" | "unwritable";
+
+export interface FailedDocument {
+  path: string;
+  reason: PutBackFailure;
+}
+
+export interface PutBackKeptDocuments extends PutBackDocuments {
+  failed: FailedDocument[];
+}
+
 export interface PutBackFile {
   path: string;
   content: Uint8Array;
@@ -153,6 +164,7 @@ export interface WorktreeDiskPort {
   readKeptDocument(input: KeptDocumentReadInput): Promise<Uint8Array | null>;
   putBackDocuments(
     input: PutBackDocumentsInput,
-  ): Promise<PutBackDocuments | null>;
+  ): Promise<PutBackKeptDocuments | null>;
+  setKeptAside(taskId: string): Promise<string | null>;
   putBackFiles(input: PutBackFilesInput): Promise<PutBackDocuments>;
 }

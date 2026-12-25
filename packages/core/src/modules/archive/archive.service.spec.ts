@@ -22,6 +22,7 @@ import { RepoGoneException } from "@repo/core/modules/repo/domain/repo/repo.exce
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import type { ScriptName } from "@repo/core/modules/script/script.config";
 import { ScriptService } from "@repo/core/modules/script/script.service";
+import { SessionTaskArchivedException } from "@repo/core/modules/session/domain/session/session.exceptions";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TaskPanelService } from "@repo/core/modules/task-panel/task-panel.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
@@ -600,6 +601,150 @@ describe("ArchiveService", () => {
     ]);
   });
 
+  it("fails as unknown, and keeps the worktree, when a step throws", async () => {
+    await boot();
+    await readyTask();
+    vi.spyOn(
+      bed.module.get(WorktreeService),
+      "keepDocuments",
+    ).mockRejectedValueOnce(new Error("the disk is gone"));
+
+    await archive();
+
+    await expect(settled()).resolves.toEqual({ outcome: "failed" });
+    expect(worktreePaths()).toEqual([WORKTREE]);
+    await expect(runs()).resolves.toMatchObject([
+      { step: "documents", failure: "unknown" },
+    ]);
+  });
+
+  it("fails as unknown, not as repo-missing, when the repo could not be read this time", async () => {
+    await boot();
+    await readyTask();
+    const worktrees = bed.module.get(WorktreeService);
+    const keep = worktrees.keepDocuments.bind(worktrees);
+    const get = vi
+      .spyOn(bed.module.get(RepoService), "get")
+      .mockRejectedValue(new RepoGoneException("no repo has this id"));
+    vi.spyOn(worktrees, "keepDocuments").mockImplementationOnce((input) => {
+      get.mockRejectedValue(new Error("the database is locked"));
+      return keep(input);
+    });
+
+    await archive();
+
+    await expect(settled()).resolves.toEqual({ outcome: "failed" });
+    expect(worktreePaths()).toEqual([WORKTREE]);
+    await expect(runs()).resolves.toMatchObject([
+      { step: "removal", failure: "unknown" },
+    ]);
+  });
+
+  it("keeps nothing, and is done, for a task without a task folder", async () => {
+    await boot();
+    await readyTask();
+    const worktrees = bed.module.get(WorktreeService);
+    vi.spyOn(worktrees, "taskFolderOf").mockResolvedValueOnce(null);
+    const kept = vi.spyOn(worktrees, "keepDocuments");
+
+    await archive();
+
+    await expect(settled()).resolves.toEqual({ outcome: "done" });
+    expect(kept).not.toHaveBeenCalled();
+  });
+
+  it("refuses to archive, and keeps the task and no run, when the repo could not be read", async () => {
+    await boot();
+    await readyTask();
+    vi.spyOn(bed.module.get(RepoService), "get").mockRejectedValue(
+      new Error("the database is locked"),
+    );
+
+    await expect(archive()).rejects.toThrow("the database is locked");
+
+    await expect(listedIds()).resolves.toEqual([TASK]);
+    await expect(runs()).resolves.toEqual([]);
+  });
+
+  it("answers done for a task restored since a cleanup that failed", async () => {
+    await boot();
+    await readyTask();
+    vi.spyOn(
+      bed.module.get(WorktreeService),
+      "keepDocuments",
+    ).mockRejectedValueOnce(new Error("the disk is gone"));
+    await archive();
+    await expect(settled()).resolves.toEqual({ outcome: "failed" });
+
+    await bed.restore(1);
+    await bed.restoreSettled(1);
+
+    await expect(settled()).resolves.toEqual({ outcome: "done" });
+  });
+
+  it("writes the run of an archive again once the cleanup before it deleted it, and answers how its own cleanup ends", async () => {
+    await boot();
+    await readyTask();
+    const worktrees = bed.module.get(WorktreeService);
+    const scripts = bed.module.get(ScriptService);
+    const remove = worktrees.remove.bind(worktrees);
+    const teardownEnded = scripts.teardownEnded.bind(scripts);
+    const removing = Promise.withResolvers<undefined>();
+    const removal = Promise.withResolvers<undefined>();
+    const waiting = Promise.withResolvers<undefined>();
+    const teardown = Promise.withResolvers<undefined>();
+    vi.spyOn(worktrees, "remove").mockImplementationOnce(async (input) => {
+      removing.resolve(undefined);
+      await removal.promise;
+      return remove(input);
+    });
+    await archive();
+    await removing.promise;
+    await bed.restore(1);
+    vi.spyOn(scripts, "teardownEnded").mockImplementationOnce(
+      async (taskId, until) => {
+        waiting.resolve(undefined);
+        await teardown.promise;
+        return teardownEnded(taskId, until);
+      },
+    );
+    await archive();
+
+    removal.resolve(undefined);
+    await waiting.promise;
+
+    await expect(runs()).resolves.toMatchObject([
+      { taskId: TASK, step: "teardown", failure: null },
+    ]);
+    const outcome = settled();
+    teardown.resolve(undefined);
+    await expect(outcome).resolves.toEqual({ outcome: "done" });
+    await expect(runs()).resolves.toEqual([]);
+  });
+
+  it("cleans once a task archived while the start still reads the runs", async () => {
+    await boot();
+    await readyTask();
+    const worktrees = bed.module.get(WorktreeService);
+    const findAll = bed.runs.findAll.bind(bed.runs);
+    vi.spyOn(bed.runs, "findAll").mockImplementationOnce(async () => {
+      await delay(50);
+      return findAll();
+    });
+    const keep = worktrees.keepDocuments.bind(worktrees);
+    vi.spyOn(worktrees, "keepDocuments").mockImplementation(async (input) => {
+      await delay(100);
+      return keep(input);
+    });
+    const removed = vi.spyOn(worktrees, "remove");
+
+    bed.archives.onApplicationBootstrap();
+    await archive();
+
+    await expect(settled()).resolves.toEqual({ outcome: "done" });
+    expect(removed).toHaveBeenCalledTimes(1);
+  });
+
   it.each(["port release", "run delete"] as const)(
     "is done once the worktree is deleted, even when the %s fails, and keeps the run for the next start",
     async (step) => {
@@ -736,6 +881,28 @@ describe("ArchiveService", () => {
     await expect(runs()).resolves.toEqual([]);
     await expect(settled()).resolves.toEqual({ outcome: "done" });
     expect(worktreePaths()).toEqual([WORKTREE]);
+  });
+
+  it("restores a session of a task in the list, and refuses one of an archived task", async () => {
+    await boot();
+    await readyTask();
+    const sessions = bed.module.get(SessionService);
+    const sessionId = firstSessionIdOf(TASK);
+    const listed = async (): Promise<string[]> =>
+      ((await sessions.forTasks([TASK])).get(TASK) ?? []).map(({ id }) => id);
+    await sessions.archive(sessionId);
+    await expect(listed()).resolves.toEqual([]);
+
+    await bed.archives.restoreSession({ taskId: TASK, sessionId });
+
+    await expect(listed()).resolves.toEqual([sessionId]);
+    await sessions.archive(sessionId);
+    await archive();
+    await settled();
+    await expect(
+      bed.archives.restoreSession({ taskId: TASK, sessionId }),
+    ).rejects.toBeInstanceOf(SessionTaskArchivedException);
+    await expect(listed()).resolves.toEqual([]);
   });
 
   it("answers settled once the cleaning ends, and done for a task never archived", async () => {
@@ -991,6 +1158,54 @@ describe("ArchiveService after a stop", () => {
     await expect(reopened.runs.findAll()).resolves.toEqual([]);
     expect(worktreePaths()).toEqual([]);
   });
+
+  it.each<"teardown" | "documents">(["teardown", "documents"])(
+    "goes no further than %s once the app stops, and ends at the next start",
+    async (step) => {
+      await bootFirst();
+      const worktrees = first.module.get(WorktreeService);
+      const scripts = first.module.get(ScriptService);
+      const teardownEnded = scripts.teardownEnded.bind(scripts);
+      const keep = worktrees.keepDocuments.bind(worktrees);
+      const reached = Promise.withResolvers<undefined>();
+      const stopped = Promise.withResolvers<undefined>();
+      const holds = async (at: typeof step): Promise<void> => {
+        if (at === step) {
+          reached.resolve(undefined);
+          await stopped.promise;
+        }
+      };
+      vi.spyOn(scripts, "teardownEnded").mockImplementation(
+        async (taskId, until) => {
+          until.signal.addEventListener("abort", () => {
+            stopped.resolve(undefined);
+          });
+          await holds("teardown");
+          return teardownEnded(taskId, until);
+        },
+      );
+      const kept = vi
+        .spyOn(worktrees, "keepDocuments")
+        .mockImplementation(async (input) => {
+          await holds("documents");
+          return keep(input);
+        });
+      const removed = vi.spyOn(worktrees, "remove");
+      await first.archive(1);
+      const outcome = first.archives.settled(TASK);
+      await reached.promise;
+
+      await first.module.close();
+
+      await expect(outcome).resolves.toBe("failed");
+      expect(kept).toHaveBeenCalledTimes(step === "teardown" ? 0 : 1);
+      expect(removed).not.toHaveBeenCalled();
+      const reopened = await reopen();
+      await expect(reopened.settled(1)).resolves.toEqual({ outcome: "done" });
+      expect(worktreePaths()).toEqual([]);
+      await expect(reopened.runs.findAll()).resolves.toEqual([]);
+    },
+  );
 
   it("keeps the documents and deletes the worktree when it stopped at the documents", async () => {
     await bootFirst();

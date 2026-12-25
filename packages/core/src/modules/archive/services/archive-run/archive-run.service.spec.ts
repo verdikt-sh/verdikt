@@ -11,8 +11,9 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
+import { GitService } from "@repo/core/modules/git/git.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
   bootRealArchives,
@@ -29,6 +30,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const TASK = scriptTaskId(1);
+const RUN = "0190a3c2-7b1e-7c00-8000-0000000000a1";
 const SLUG = "fix-the-login";
 const OUTSIDE = "docs/rate-limits.md";
 
@@ -58,6 +60,18 @@ async function exists(path: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+function laneOf(taskId: string) {
+  return {
+    taskId,
+    state: [],
+    runId: RUN,
+    parentSeq: 0,
+    seq: 2,
+    name: "try-careful",
+    commit: "HEAD",
+  };
 }
 
 describe("ArchiveRunService on this device's git and disk", () => {
@@ -118,21 +132,10 @@ describe("ArchiveRunService on this device's git and disk", () => {
     await mkdir(join(archived, "docs"));
     await writeFile(join(archived, OUTSIDE), "# Rate limits\n");
     await writeFile(join(archived, "notes.txt"), "uncommitted\n");
-    await seedFlowRun(bed.module, {
-      runId: "0190a3c2-7b1e-7c00-8000-0000000000a1",
-      taskId: TASK,
-    });
-    const [lane] = await bed.module.get(WorktreeService).addLanes([
-      {
-        state: [],
-        parentSeq: 0,
-        taskId: TASK,
-        runId: "0190a3c2-7b1e-7c00-8000-0000000000a1",
-        seq: 2,
-        name: "try-careful",
-        commit: "HEAD",
-      },
-    ]);
+    await seedFlowRun(bed.module, { runId: RUN, taskId: TASK });
+    const [lane] = await bed.module
+      .get(WorktreeService)
+      .addLanes([laneOf(TASK)]);
     const lanePath = lane?.place.path ?? "";
     const locked = join(lanePath, "locked");
     await mkdir(locked);
@@ -398,5 +401,96 @@ describe("ArchiveRunService on this device's git and disk", () => {
 
     expect((await bed.restoreSettled(1)).outcome).toBe("done");
     expect(await readFile(join(first, "README.md"), "utf8")).toBe("mine\n");
+  });
+
+  it("archives a task whose folder is no longer a worktree of git, and leaves the folder", async () => {
+    const { root } = await start();
+    const repoId = await bed.seedRepo(root);
+    const path = await made({ repoId, index: 1, title: "Fix the login" });
+    git(root, "worktree", "remove", "--force", "--force", path);
+    await mkdir(path, { recursive: true });
+    await writeFile(join(path, "later.txt"), "written since\n");
+
+    await bed.archive(1);
+
+    await expect(bed.settled(1)).resolves.toEqual({ outcome: "done" });
+    expect(await readFile(join(path, "later.txt"), "utf8")).toBe(
+      "written since\n",
+    );
+  });
+
+  it("keeps the documents and the uncommitted files of a restore that could not put the files back, archived again", async () => {
+    const { root } = await start();
+    const repoId = await bed.seedRepo(root);
+    const path = await made({ repoId, index: 1, title: "Fix the login" });
+    const plan = join(path, ".verdikt", "tasks", basename(path), "plan.md");
+    await writeFile(plan, "# Plan\n");
+    await writeFile(join(path, "notes.txt"), "uncommitted\n");
+    await bed.archive(1);
+    expect((await bed.settled(1)).outcome).toBe("done");
+    vi.spyOn(bed.module.get(GitService), "writeTree").mockResolvedValueOnce(
+      false,
+    );
+    await bed.restore(1);
+    expect((await bed.restoreSettled(1)).outcome).toBe("failed");
+    expect((await bed.restoreRun(1)).run?.failure?.cause).toBe(
+      "uncommitted-not-put-back",
+    );
+    const later = join(path, ".verdikt", "tasks", basename(path), "later.md");
+    await mkdir(dirname(later), { recursive: true });
+    await writeFile(later, "# Later\n");
+
+    await bed.archive(1);
+    expect((await bed.settled(1)).outcome).toBe("done");
+    await bed.restore(1);
+
+    expect((await bed.restoreSettled(1)).outcome).toBe("done");
+    expect(await readFile(plan, "utf8")).toBe("# Plan\n");
+    expect(await readFile(later, "utf8")).toBe("# Later\n");
+    expect(await readFile(join(path, "notes.txt"), "utf8")).toBe(
+      "uncommitted\n",
+    );
+    expect(git(root, "for-each-ref", "refs/verdikt")).toBe("");
+  });
+
+  it("fails and keeps the task's worktree while git keeps one of its lane worktrees", async () => {
+    const { root } = await start();
+    const repoId = await bed.seedRepo(root);
+    const archived = await made({ repoId, index: 1, title: "Ship the search" });
+    const worktrees = bed.module.get(WorktreeService);
+    await seedFlowRun(bed.module, { runId: RUN, taskId: TASK });
+    const [lane] = await worktrees.addLanes([laneOf(TASK)]);
+    expect(lane?.failure).toBeNull();
+    vi.spyOn(bed.module.get(GitService), "removeWorktree").mockResolvedValue(
+      "timed-out",
+    );
+
+    await bed.archive(1);
+
+    await expect(bed.settled(1)).resolves.toMatchObject({ outcome: "failed" });
+    expect(await exists(lane?.place.path ?? "")).toBe(true);
+    expect(await exists(archived)).toBe(true);
+    await expect(worktrees.lanesOfTask(TASK)).resolves.toHaveLength(1);
+  });
+
+  it("archives a task whose worktree was deleted by hand, and removes its lane worktree", async () => {
+    const { root } = await start();
+    const repoId = await bed.seedRepo(root);
+    const archived = await made({
+      repoId,
+      index: 1,
+      title: "Split the export",
+    });
+    const worktrees = bed.module.get(WorktreeService);
+    await seedFlowRun(bed.module, { runId: RUN, taskId: TASK });
+    const [lane] = await worktrees.addLanes([laneOf(TASK)]);
+    expect(lane?.failure).toBeNull();
+    await rm(archived, { recursive: true, force: true });
+
+    await bed.archive(1);
+
+    await expect(bed.settled(1)).resolves.toMatchObject({ outcome: "done" });
+    expect(await exists(lane?.place.path ?? "")).toBe(false);
+    expect(git(root, "worktree", "list")).not.toContain(".lanes");
   });
 });

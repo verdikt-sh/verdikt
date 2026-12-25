@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 
 const SLUG_LENGTH = 40;
-const MOST_ATTEMPTS = 100;
+const ATTEMPTS_WHEN_BLOCKED = 100;
 const FALLBACK = "task";
 
 export interface FirstNameInput {
@@ -66,8 +66,11 @@ export class BranchNameDomainService {
     const folders = new Set(
       input.taken.folders.map((name) => name.toLowerCase()),
     );
+    const attempts = branches.includes(firstName)
+      ? ATTEMPTS_WHEN_BLOCKED
+      : branches.length + folders.size + 1;
     let candidate: BranchName = { branch: `${firstName}/${base}`, slug: base };
-    for (let attempt = 1; attempt <= MOST_ATTEMPTS; attempt += 1) {
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
       const slug = attempt === 1 ? base : `${base}-${attempt}`;
       candidate = { branch: `${firstName}/${slug}`, slug };
       const branch = candidate.branch.toLowerCase();
