@@ -588,6 +588,166 @@ describe("SyncEngineService delivers every write as it last was", () => {
     expect(bed.onServer()).toEqual(await bed.onDevice());
   });
 
+  async function titlesOnBothSides(): Promise<string[]> {
+    const onDevice = await bed.onDevice();
+    expect(bed.onServer()).toEqual(onDevice);
+    return onDevice.map(({ text }) => text);
+  }
+
+  async function renamedSinceTheBackup(titles: string[]): Promise<void> {
+    for (const title of titles) {
+      bed.tick();
+      await bed.rename(1, title);
+      await bed.settle();
+    }
+  }
+
+  describe("once the device's database came back from a backup", () => {
+    it("sends the write that waited in the backup, which the server had already applied, without changing it", async () => {
+      await connectedWithTwoTasks();
+      await bed.endSession();
+      bed.tick(1000);
+      await bed.rename(1, "Waiting");
+      await bed.backUp();
+      bed.tick(1000);
+      await bed.connect();
+      await bed.settle();
+
+      await bed.restoreBackup();
+      await bed.settle();
+
+      await expect(titlesOnBothSides()).resolves.toEqual([
+        "Waiting",
+        "Ship the export",
+      ]);
+      expect(bed.onServer()).toHaveLength(2);
+    });
+
+    it.each([
+      ["one number", ["Lost 1"]],
+      ["several numbers", ["Lost 1", "Lost 2", "Lost 3"]],
+    ])("sends a new write, %s behind the server", async (_name, lost) => {
+      await connectedWithTwoTasks();
+      await bed.backUp();
+      await renamedSinceTheBackup(lost);
+
+      await bed.restoreBackup();
+      await bed.rename(2, "Written since");
+      await bed.settle();
+
+      await expect(titlesOnBothSides()).resolves.toEqual([
+        lost.at(-1),
+        "Written since",
+      ]);
+    });
+
+    it("leaves alone a newer write of the row when the one waiting in the backup had never been pushed", async () => {
+      await connectedWithTwoTasks();
+      await bed.endSession();
+      bed.tick(1000);
+      await bed.rename(1, "Waiting");
+      await bed.backUp();
+      bed.tick(1000);
+      await bed.connect();
+      await bed.settle();
+      await renamedSinceTheBackup(["Newer"]);
+      await bed.restoreBackup();
+      await bed.settle();
+
+      await expect(titlesOnBothSides()).resolves.toEqual([
+        "Newer",
+        "Ship the export",
+      ]);
+    });
+
+    it("sends new writes the network did not carry at first, though the server had seen the number of the first", async () => {
+      await connectedWithTwoTasks();
+      await bed.backUp();
+      await renamedSinceTheBackup(["Lost"]);
+
+      await bed.restoreBackup();
+      bed.pushThrough(NOTHING_REACHES);
+      await bed.rename(1, "Since 1");
+      bed.tick();
+      await bed.rename(2, "Since 2");
+      await bed.settle();
+      await bed.restart();
+      bed.pushThrough(null);
+      await bed.settle();
+
+      await expect(titlesOnBothSides()).resolves.toEqual([
+        "Since 1",
+        "Since 2",
+      ]);
+    });
+
+    it("sends a new write whose number the server had refused another one under", async () => {
+      await connectedWithTwoTasks();
+      await bed.backUp();
+      bed.pushThrough(REFUSED);
+      await bed.rename(1, "Refused");
+      await bed.settle();
+      bed.pushThrough(null);
+      await renamedSinceTheBackup(["Lost"]);
+
+      await bed.restoreBackup();
+      await bed.rename(2, "Written since");
+      await bed.settle();
+
+      expect(bed.onServer().map(({ text }) => text)).toContain("Written since");
+    });
+
+    it("keeps what another device of the same member wrote, and sends the new write", async () => {
+      await connectedWithTwoTasks();
+      await bed.backUp();
+      await renamedSinceTheBackup(["Lost"]);
+      bed.tick();
+      bed.renameOnAnotherDevice(1, "From the other device");
+
+      await bed.restoreBackup();
+      await bed.rename(2, "Written since");
+      await bed.settle();
+
+      await expect(titlesOnBothSides()).resolves.toEqual([
+        "From the other device",
+        "Written since",
+      ]);
+    });
+
+    it("leaves alone a newer write when the one waiting in the backup had already been pushed", async () => {
+      await connectedWithTwoTasks();
+      bed.pushThrough(ANSWER_LOST);
+      await bed.rename(1, "Answer lost");
+      await bed.backUp();
+      bed.pushThrough(null);
+      await bed.settle();
+      await renamedSinceTheBackup(["Newer"]);
+
+      await bed.restoreBackup();
+      await bed.settle();
+
+      await expect(titlesOnBothSides()).resolves.toEqual([
+        "Newer",
+        "Ship the export",
+      ]);
+    });
+  });
+
+  it("applies once a write whose answer was lost, and keeps what another device of the same member wrote since", async () => {
+    await connectedWithTwoTasks();
+    bed.pushThrough(ANSWER_LOST);
+    await bed.rename(1, "Answer lost");
+    await bed.settle();
+    bed.tick();
+    bed.renameOnAnotherDevice(1, "From the other device");
+
+    bed.pushThrough(null);
+    await bed.settle();
+
+    expect(bed.onServer()[0]?.text).toBe("From the other device");
+    expect(bed.onServer()).toEqual(await bed.onDevice());
+  });
+
   it("sends the version of a document scanned while the server was refusing the one before it", async () => {
     await connectedWithTwoTasks();
     const path = `${bed.core.taskFolderOf("fix-the-login")}/notes.md`;
