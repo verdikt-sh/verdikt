@@ -69,11 +69,16 @@ export function SecretsContainer() {
     [tryAgain, addButton, shellTitle],
   );
   const readAgain = (): void => {
+    if (secrets.isFetching) {
+      return;
+    }
     followFocus();
     void secrets.refetch();
   };
   const list = secrets.data;
   const place = list?.place ?? null;
+  const readFailed =
+    secrets.isError || (secrets.isPending && secrets.errorUpdateCount > 0);
 
   return (
     <Page>
@@ -81,13 +86,13 @@ export function SecretsContainer() {
         title="Secrets"
         description="Handed to the scripts of your flows that name them. Agents never get one."
       />
-      {secrets.isPending && <LoadingIndicator />}
-      {secrets.isError && (
+      {secrets.isPending && !readFailed && <LoadingIndicator />}
+      {readFailed && (
         <SettingLine title={MESSAGES["SECRET.NOT_LOADED"].text}>
           <Button
             size="sm"
             variant="outline"
-            disabled={secrets.isFetching}
+            aria-disabled={secrets.isFetching}
             ref={tryAgain}
             onClick={readAgain}
           >

@@ -196,17 +196,65 @@ it("adds a secret for every flow, and closes once it is kept", async () => {
   });
 });
 
-it("keeps the focus on Try again when the secrets still cannot be loaded", async () => {
-  host.list.mockRejectedValue(new Error("unread"));
+it("keeps Try again in place, with the focus and off, while the secrets are read again", async () => {
+  const again = Promise.withResolvers<unknown>();
+  host.list
+    .mockRejectedValueOnce(new Error("unread"))
+    .mockReturnValueOnce(again.promise);
   openSecrets();
   const tryAgain = await screen.findByRole("button", { name: "Try again" });
   tryAgain.focus();
   fireEvent.click(tryAgain);
 
   await vi.waitFor(() => {
-    expect(host.list).toHaveBeenCalledTimes(2);
-    expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
+    expect(tryAgain).toHaveAttribute("aria-disabled", "true");
   });
+  expect(tryAgain).toBeInTheDocument();
+  expect(tryAgain).toBeEnabled();
+  expect(tryAgain).toHaveFocus();
+  expect(
+    screen.getByText("Your secrets could not be loaded."),
+  ).toBeInTheDocument();
+  fireEvent.click(tryAgain);
+  expect(host.list).toHaveBeenCalledTimes(2);
+
+  again.reject(new Error("unread"));
+
+  await vi.waitFor(() => {
+    expect(tryAgain).toHaveAttribute("aria-disabled", "false");
+  });
+  expect(tryAgain).toHaveFocus();
+});
+
+it("says a later read failed, above the secrets it already had, until one succeeds", async () => {
+  const { queryClient } = openSecrets();
+  await screen.findByText("SLACK_BOT_TOKEN");
+  const again = Promise.withResolvers<unknown>();
+  host.list
+    .mockRejectedValueOnce(new Error("unread"))
+    .mockReturnValueOnce(again.promise);
+
+  await queryClient.invalidateQueries();
+
+  const tryAgain = await screen.findByRole("button", { name: "Try again" });
+  expect(
+    screen.getByText("Your secrets could not be loaded."),
+  ).toBeInTheDocument();
+  expect(screen.getByText("SLACK_BOT_TOKEN")).toBeInTheDocument();
+  tryAgain.focus();
+  fireEvent.click(tryAgain);
+  await vi.waitFor(() => {
+    expect(tryAgain).toHaveAttribute("aria-disabled", "true");
+  });
+  expect(tryAgain).toBeEnabled();
+  expect(tryAgain).toHaveFocus();
+
+  again.resolve(KEPT);
+
+  await vi.waitFor(() => {
+    expect(tryAgain).not.toBeInTheDocument();
+  });
+  expect(screen.getByRole("button", { name: "Add a secret" })).toHaveFocus();
 });
 
 it("says why a value is refused, and keeps the dialog open", async () => {
