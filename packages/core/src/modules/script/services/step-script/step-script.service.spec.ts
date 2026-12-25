@@ -30,6 +30,10 @@ import { LiveScriptService } from "@repo/core/modules/script/services/live-scrip
 import { ScriptProgressService } from "@repo/core/modules/script/services/script-progress/script-progress.service";
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
 import { StartupTurnOffService } from "@repo/core/modules/script/services/startup-turn-off/startup-turn-off.service";
+import {
+  type StepPlace,
+  StepPlaceService,
+} from "@repo/core/modules/script/services/step-place/step-place.service";
 import { StepScriptViewService } from "@repo/core/modules/script/services/step-script/step-script-view.service";
 import { StepScriptService } from "@repo/core/modules/script/services/step-script/step-script.service";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
@@ -1379,6 +1383,90 @@ describe("StepScriptService", () => {
       ).toBeNull();
     });
     expect(ended).not.toHaveBeenCalled();
+  });
+
+  it("begins no script once Verdikt quits, so that the next start knows it never began", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+    vi.spyOn(bed.module.get(FlowService), "isQuitting").mockReturnValue(true);
+
+    start(script);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    await expect(view()).resolves.toBeNull();
+    expect(bed.processes.spawned).toEqual([]);
+  });
+
+  it.each([
+    ["Verdikt quits", async () => Promise.resolve()],
+    [
+      "the host is torn down",
+      (): Promise<void> =>
+        bed.module.get(ScriptProgressService).onModuleDestroy(),
+    ],
+  ])(
+    "keeps no trace of a script that was still starting when %s",
+    async (_name, tornDown) => {
+      await boot();
+      const script = frozen();
+      bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+      await trusted(script);
+      const place = Promise.withResolvers<StepPlace>();
+      vi.spyOn(
+        bed.module.get(StepPlaceService),
+        "placeAfterLaunch",
+      ).mockReturnValue(place.promise);
+      start(script);
+      await vi.waitFor(async () => {
+        await expect(view()).resolves.toMatchObject({ status: "running" });
+      });
+
+      vi.spyOn(bed.module.get(FlowService), "isQuitting").mockReturnValue(true);
+      await tornDown();
+      place.resolve({ kind: "off", ending: "interrupted" });
+
+      await vi.waitFor(async () => {
+        await expect(view()).resolves.toBeNull();
+      });
+      expect(bed.processes.spawned).toEqual([]);
+      expect(ended).not.toHaveBeenCalled();
+    },
+  );
+
+  it("records the end of a script that ends while Verdikt quits", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+    start(script);
+    await spawned();
+    vi.spyOn(bed.module.get(FlowService), "isQuitting").mockReturnValue(true);
+
+    bed.processes.exit(FIRST_PID, { code: 0, signal: null, error: null });
+
+    expect(await settled()).toMatchObject({ status: "success" });
+    await vi.waitFor(() => {
+      expect(ended).toHaveBeenCalledOnce();
+    });
+  });
+
+  it("tells the flow whether an attempt of a script began", async () => {
+    const tells = vi.spyOn(FlowService.prototype, "tellsBegunScriptsWith");
+    await boot();
+    const began = tells.mock.calls[0]?.[0];
+    const attempt = { runId: RUN_ID, seq: 1, attempt: 0 };
+    await expect(began?.(attempt)).resolves.toBe(false);
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+
+    start(script);
+    await spawned();
+
+    await expect(began?.(attempt)).resolves.toBe(true);
+    await expect(began?.({ ...attempt, attempt: 1 })).resolves.toBe(false);
   });
 
   it("keeps the log and the end of the attempt before when a step runs again", async () => {

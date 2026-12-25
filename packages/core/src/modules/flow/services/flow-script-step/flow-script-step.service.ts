@@ -348,6 +348,9 @@ export class FlowScriptStepService {
     run: FlowRunAggregate,
     failure: StepFailInput,
   ): Promise<boolean> {
+    if (this.sessions.isQuitting()) {
+      return true;
+    }
     if (!run.startFailed(failure)) {
       return false;
     }

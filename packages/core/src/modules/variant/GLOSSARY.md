@@ -37,3 +37,7 @@ _Avoid_: stash, park
 **Reset marker**:
 The run ref that marks a variant already set aside whose worktree is not yet back at the start snapshot; what changed there since is kept under a ref before the reset ends (ADR-0244).
 _Avoid_: reset flag, reset lock
+
+**Keep marker**:
+The run ref that holds what the worktree held before a keep wrote in it, so that a keep a quit cut midway starts over from there; it goes when the keep ends (ADR-0266).
+_Avoid_: keep backup, keep lock

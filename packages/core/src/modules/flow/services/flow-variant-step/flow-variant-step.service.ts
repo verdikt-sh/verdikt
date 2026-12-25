@@ -59,6 +59,10 @@ export class FlowVariantStepService {
 
   public ready(input: VariantOutcomeInput<VariantsReady>): Promise<boolean> {
     const { runId, seq, outcome } = input;
+    const isWhole = outcome.kind !== "lanes" || outcome.failed.length === 0;
+    if (this.isCut(input) || (this.sessions.isQuitting() && !isWhole)) {
+      return Promise.resolve(false);
+    }
     if (outcome.kind === "failed") {
       this.logger.warn("a variant step stops on its worktree", {
         runId,
@@ -72,11 +76,15 @@ export class FlowVariantStepService {
   public async setAside(
     input: VariantOutcomeInput<VariantSetAside>,
   ): Promise<void> {
-    await this.answered(input, (run, answer) => run.variantSetAside(answer));
+    if (!this.isCut(input)) {
+      await this.answered(input, (run, answer) => run.variantSetAside(answer));
+    }
   }
 
   public async kept(input: VariantOutcomeInput<VariantKept>): Promise<void> {
-    await this.answered(input, (run, answer) => run.variantKept(answer));
+    if (!this.isCut(input)) {
+      await this.answered(input, (run, answer) => run.variantKept(answer));
+    }
   }
 
   public async budgetReached({
@@ -109,6 +117,14 @@ export class FlowVariantStepService {
 
   public async merged(input: VariantOutcomeInput<MergeReport>): Promise<void> {
     await this.answered(input, (run, answer) => run.lanesMerged(answer));
+  }
+
+  private isCut({
+    outcome,
+  }: VariantOutcomeInput<
+    VariantsReady | VariantSetAside | VariantKept
+  >): boolean {
+    return outcome.kind === "failed" && this.sessions.isQuitting();
   }
 
   private async answered<Outcome>(

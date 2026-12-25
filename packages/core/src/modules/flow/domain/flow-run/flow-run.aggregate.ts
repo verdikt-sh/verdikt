@@ -457,6 +457,28 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     return chosen !== null && this.variantStepAt(chosen.seq) !== null;
   }
 
+  public variantKeptAt(): Date | null {
+    return (
+      this.props.steps.findLast(
+        (step) =>
+          step.isIn("success") &&
+          !step.isKept() &&
+          this.keepsVariantStep(step.seq),
+      )?.endedAt ?? null
+    );
+  }
+
+  public startsAgainAfterQuit(input: RerunInput): boolean {
+    const [seq, ...others] = this.liveSeqs();
+    return (
+      seq === input.seq &&
+      others.length === 0 &&
+      !this.isLaneAt(seq) &&
+      this.interruptAt(seq, input.at) &&
+      this.rerun(input) !== null
+    );
+  }
+
   public keptLabel(seq: number): string | null {
     return this.stepAt(seq)?.outputs[OUTCOME_OUTPUT] ?? null;
   }
@@ -844,10 +866,11 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       : (this.stepAt(seq)?.status ?? null);
   }
 
-  public sessionFrom(): string | null {
+  public sessionFrom(before = Number.POSITIVE_INFINITY): string | null {
     return (
       this.props.steps.findLast(
-        (step) => step.sessionId !== null && !this.isLane(step),
+        (step) =>
+          step.seq < before && step.sessionId !== null && !this.isLane(step),
       )?.sessionId ?? null
     );
   }

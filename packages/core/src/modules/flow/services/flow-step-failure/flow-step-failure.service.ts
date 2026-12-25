@@ -143,6 +143,9 @@ export class FlowStepFailureService implements IEventHandler<SessionEndedEvent> 
     { runId, seq, reason, err }: StepFailure,
     fail: Fail,
   ): Promise<void> {
+    if (this.sessions.isQuitting()) {
+      return;
+    }
     this.logger.error("a flow step could not go on", {
       runId,
       seq,

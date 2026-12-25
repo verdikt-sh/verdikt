@@ -94,4 +94,8 @@ export const FLOW_LOG_MESSAGES: ReadonlySet<string> = new Set([
   "a lane worktree left behind stays",
   "a lane worktree stays",
   "the reset marker of a variant stayed",
+  "the marker of a kept variant stayed",
+  "the steps cut right after a kept variant stay interrupted",
+  "a flow run a kept variant leads on could not go on",
+  "the launch of a task that goes on could not be asked for",
 ]);

@@ -2,6 +2,7 @@ import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import {
   SCRIPT_RUN_REPOSITORY,
   type ScriptRunRepositoryPort,
@@ -125,6 +126,39 @@ describe("StartupTurnOffService", () => {
     await expect(stateOf(TASK)).resolves.toBe("off");
     await expect(stateOf(OTHER)).resolves.toBe("off");
   });
+
+  it.each([
+    ["starts", undefined],
+    ["starts again under an open app", "restart"],
+  ])(
+    "keeps on, and asks to launch again, the task whose run goes on after a kept variant when Verdikt %s, and has that run go on",
+    async (_name, hostStart) => {
+      await createReady({ index: 2, title: "Add billing" });
+      await first.module.close();
+      bed = await reopenScripts(first, {
+        dialect: database(),
+        init: false,
+        ...(hostStart === undefined
+          ? {}
+          : { env: { VERDIKT_HOST_START: hostStart } }),
+      });
+      const flows = bed.module.get(FlowService);
+      vi.spyOn(flows, "tasksOfKeptRuns").mockReturnValue([TASK]);
+      const turnsOn = vi.spyOn(bed.module.get(TaskService), "turnOn");
+      const goesOn = vi.spyOn(flows, "keptRunsGoOn");
+
+      await bed.module.init();
+
+      await expect(stateOf(TASK)).resolves.toBe("on");
+      await expect(stateOf(OTHER)).resolves.toBe(
+        hostStart === undefined ? "off" : "on",
+      );
+      await vi.waitFor(() => {
+        expect(goesOn).toHaveBeenCalledOnce();
+      });
+      expect(turnsOn.mock.calls).toEqual([[TASK]]);
+    },
+  );
 
   it("leaves the tasks on when the host starts again under an open app", async () => {
     await first.module.close();
