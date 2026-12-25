@@ -64,7 +64,7 @@ export async function queriesOfStart(
     const ready = countsOf(texts());
     await vi.waitFor(
       () => {
-        if (unrecordedIn(options.filename) > 0) {
+        if (taskIdsWithoutActivityIn(options.filename).length > 0) {
           throw new Error("some tasks have no activity yet");
         }
       },
@@ -89,16 +89,15 @@ export async function queriesOfStart(
   }
 }
 
-function unrecordedIn(filename: string): number {
+function taskIdsWithoutActivityIn(filename: string): string[] {
   const database = new DatabaseSync(filename, { readOnly: true });
   try {
-    return Number(
-      database
-        .prepare(
-          "select count(*) as count from task where id not in (select id from task_activity)",
-        )
-        .get()?.count,
-    );
+    return database
+      .prepare(
+        "select id from task where id not in (select id from task_activity)",
+      )
+      .all()
+      .map(({ id }) => String(id));
   } finally {
     database.close();
   }
@@ -222,4 +221,33 @@ export function refuseOneActivity(filename: string): void {
     "create trigger refuse_one before insert on task_activity when new.id = (select min(id) from task) begin select raise(abort, 'refused'); end",
   );
   database.close();
+}
+
+export function keepOneUnreadableActivity(filename: string): string {
+  const database = new Database(filename);
+  try {
+    return String(
+      database
+        .prepare(
+          "insert into task_activity (id, org_id, owner, created_at, updated_at, personal, step_round, step_index, step_count, sessions, working, needs_input, failed) select id, org_id, owner, 'unreadable', 'unreadable', 0, 0, 0, 0, 0, 0, 0, 0 from task order by id limit 1 returning id",
+        )
+        .pluck()
+        .get(),
+    );
+  } finally {
+    database.close();
+  }
+}
+
+export function recordedTasksIn(filename: string): string[] {
+  const database = new Database(filename, { readonly: true });
+  try {
+    return database
+      .prepare("select id from task_activity where sessions = 1")
+      .pluck()
+      .all()
+      .map(String);
+  } finally {
+    database.close();
+  }
 }

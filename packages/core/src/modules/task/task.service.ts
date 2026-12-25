@@ -237,6 +237,10 @@ export class TaskService implements OnApplicationBootstrap {
     return this.list.finishTurnOff(taskId);
   }
 
+  public turnOnUnfinished(): Promise<void> {
+    return this.list.turnOnUnfinished();
+  }
+
   public moveToOrganisation(input: TaskOrganisationMoveInput): Promise<void> {
     return this.organisations.moveToOrganisation(input);
   }

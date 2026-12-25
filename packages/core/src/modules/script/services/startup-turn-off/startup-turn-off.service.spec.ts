@@ -113,6 +113,10 @@ describe("StartupTurnOffService", () => {
     });
   }
 
+  async function openWithoutStarting(): Promise<void> {
+    bed = await reopenScripts(first, { dialect: database(), init: false });
+  }
+
   function stateOf(taskId: string): Promise<string> {
     return bed.module.get(TaskService).stateOf(taskId);
   }
@@ -330,6 +334,85 @@ describe("StartupTurnOffService", () => {
       });
       await expect(stateOf(LAST)).resolves.toBe("on");
       expect(seen).toEqual(["off", "on"]);
+    });
+  });
+
+  describe("when Verdikt quits before every task left on is finished", () => {
+    const LEFT_ON = 30;
+    const stillWaiting = Array.from({ length: LEFT_ON - 10 }, (_, index) =>
+      scriptTaskId(index + 1),
+    );
+    let quit: PromiseWithResolvers<void>;
+    let before: number;
+
+    beforeEach(async () => {
+      quit = Promise.withResolvers();
+      await trustTeardown();
+      for (let index = 2; index <= LEFT_ON; index += 1) {
+        await createReady({ index, title: `Task ${String(index)}` });
+        first.scripts.write(
+          `${SCRIPT_TEST_WORKTREES}/task-${String(index)}/.verdikt/teardown.sh`,
+          TEARDOWN,
+        );
+      }
+      await first.module.close();
+      before = first.processes.spawned.length;
+      await openWithoutStarting();
+    });
+
+    function teardownsRun(): string[] {
+      return first.processes.spawned.slice(before).map(({ cwd }) => cwd);
+    }
+
+    async function quitVerdikt(): Promise<void> {
+      await bed.module.close();
+      quit.resolve();
+    }
+
+    async function finishOnlyTheFirstTen(): Promise<void> {
+      const tasks = bed.module.get(TaskService);
+      const finish = tasks.finishTurnOff.bind(tasks);
+      let asked = 0;
+      vi.spyOn(tasks, "finishTurnOff").mockImplementation(async (taskId) => {
+        asked += 1;
+        if (asked > 10) {
+          await quit.promise;
+        }
+        await finish(taskId);
+      });
+      await bed.module.init();
+      await vi.waitFor(() => {
+        expect(teardownsRun()).toHaveLength(10);
+      });
+    }
+
+    it("runs the teardown of each at the next start, once per task, and every one reads Off", async () => {
+      await finishOnlyTheFirstTen();
+
+      await quitVerdikt();
+      bed = await reopenScripts(first, { dialect: database() });
+
+      await vi.waitFor(() => {
+        expect(teardownsRun()).toHaveLength(LEFT_ON);
+      });
+      expect(new Set(teardownsRun()).size).toBe(LEFT_ON);
+      await expect(bed.module.get(TaskService).turnedOnIds()).resolves.toEqual(
+        [],
+      );
+    });
+
+    it("keeps the state the user gave a task meanwhile", async () => {
+      await finishOnlyTheFirstTen();
+      const tasks = bed.module.get(TaskService);
+      const [turnedOn = "", turnedOff = "", ...others] = stillWaiting;
+      await tasks.turnOn(turnedOn);
+      await tasks.turnOff(turnedOff);
+
+      await quitVerdikt();
+      await openWithoutStarting();
+
+      const leftOn = await bed.module.get(TaskService).turnedOnIds();
+      expect(leftOn.toSorted()).toEqual([turnedOn, ...others].toSorted());
     });
   });
 

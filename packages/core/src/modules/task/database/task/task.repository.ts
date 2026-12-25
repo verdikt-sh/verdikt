@@ -10,6 +10,7 @@ import {
 import type {
   TaskRepositoryPort,
   TaskReturn,
+  TaskTurnTogether,
 } from "@repo/core/modules/task/database/task/task.repository.port";
 import { TaskSavedEvent } from "@repo/core/modules/task/domain/task/task-saved.event";
 import { TaskAggregate } from "@repo/core/modules/task/domain/task/task.aggregate";
@@ -123,17 +124,17 @@ export class TaskRepository implements TaskRepositoryPort {
     return rows.map((row) => this.#mapper.toDomain(row));
   }
 
-  public async turnOff(
+  public async turnTogether(
     ids: readonly AggregateID[],
-    at: Date,
+    { state, at }: TaskTurnTogether,
   ): Promise<TaskAggregate[]> {
     const turned: TaskAggregate[] = [];
     await this.db.transaction().execute(async (trx) => {
       const rows = await trx
         .updateTable("task")
-        .set({ state: "off", updated_at: at })
+        .set({ state, updated_at: at })
         .where("id", "in", ids)
-        .where("state", "=", "on")
+        .where("state", "<>", state)
         .where("deleted_at", "is", null)
         .where("archived_at", "is", null)
         .returningAll()

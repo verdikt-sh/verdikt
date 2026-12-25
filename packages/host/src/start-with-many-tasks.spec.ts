@@ -4,7 +4,9 @@ import { join } from "node:path";
 
 import {
   activitiesIn,
+  keepOneUnreadableActivity,
   queriesOfStart,
+  recordedTasksIn,
   refuseOneActivity,
   type SeedStartInput,
   seedStart,
@@ -115,6 +117,19 @@ describe("a start with many tasks", { timeout: 60_000 }, () => {
       );
     }, SETTLES);
     await next.close();
+  });
+
+  it("records the ninety-nine others of a batch when the stored activity of one cannot be read", async () => {
+    const start = await seeded({ tasks: 50 });
+    const unreadable = keepOneUnreadableActivity(start.filename);
+
+    const app = await startOn(start);
+
+    await vi.waitFor(() => {
+      expect(recordedTasksIn(start.filename)).toHaveLength(99);
+    }, SETTLES);
+    await app.close();
+    expect(recordedTasksIn(start.filename)).not.toContain(unreadable);
   });
 
   it("keeps the activity of every other task when one cannot be written", async () => {

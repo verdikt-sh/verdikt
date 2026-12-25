@@ -372,9 +372,9 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         task(5, 0).id,
       ]);
 
-      const turned = await tasks.turnOff(
+      const turned = await tasks.turnTogether(
         [1, 2, 3, 4].map((index) => task(index, 0).id),
-        LATER,
+        { state: "off", at: LATER },
       );
 
       expect(turned.map(({ id }) => id).toSorted()).toEqual([

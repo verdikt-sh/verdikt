@@ -382,15 +382,39 @@ export class StoredTaskListService implements TaskListPort {
     return this.inTurn(taskId, () => Promise.resolve());
   }
 
+  public async turnOnUnfinished(): Promise<void> {
+    const taskIds = [...this.#unfinished];
+    this.#unfinished.clear();
+    if (taskIds.length === 0) {
+      return;
+    }
+    const turned = this.writing(taskIds, () => this.keptOn(taskIds));
+    await Promise.all(
+      taskIds.map((taskId) => this.#turns.run(taskId, () => turned)),
+    );
+  }
+
+  private async keptOn(taskIds: readonly string[]): Promise<void> {
+    await this.tasks.turnTogether(taskIds, {
+      state: "on",
+      at: this.clock.now(),
+    });
+    await this.pickedUp.turnTogether(taskIds, "on");
+  }
+
   private async keptOff(taskIds: readonly string[]): Promise<void> {
-    for (const { id } of await this.tasks.turnOff(taskIds, this.clock.now())) {
+    const own = await this.tasks.turnTogether(taskIds, {
+      state: "off",
+      at: this.clock.now(),
+    });
+    for (const { id } of own) {
       this.#unfinished.add(id);
     }
     const others = taskIds.filter((id) => !this.#unfinished.has(id));
     if (others.length === 0) {
       return;
     }
-    for (const { id } of await this.pickedUp.turnOff(others)) {
+    for (const { id } of await this.pickedUp.turnTogether(others, "off")) {
       this.#unfinished.add(id);
     }
   }

@@ -154,7 +154,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await tasks.save([first, second, third]);
 
       await expect(
-        tasks.turnOff([first.taskId, second.taskId]),
+        tasks.turnTogether([first.taskId, second.taskId], "off"),
       ).resolves.toMatchObject([{ taskId: first.taskId, state: "off" }]);
 
       const all = await tasks.findAll();

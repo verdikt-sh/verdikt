@@ -36,6 +36,7 @@ export interface TaskListPort {
   turn(turn: TaskTurn): Promise<boolean>;
   turnOffLeftOn(taskIds: readonly string[]): Promise<void>;
   finishTurnOff(taskId: string): Promise<void>;
+  turnOnUnfinished(): Promise<void>;
   pickUp(input: PickUpInput): Promise<TaskResponseDto>;
   putDown(taskId: string): Promise<boolean>;
   followMemberTask(taskId: string, state: MemberTaskState): Promise<void>;

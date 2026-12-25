@@ -1,7 +1,10 @@
+import { setTimeout as delay } from "node:timers/promises";
+
 import {
   type BeforeApplicationShutdown,
   Injectable,
   type OnApplicationBootstrap,
+  type OnModuleDestroy,
 } from "@nestjs/common";
 import { eventLoopTurn } from "@repo/core/libs/async/event-loop-turn";
 import { inBatches } from "@repo/core/libs/async/in-batches";
@@ -18,13 +21,16 @@ import { TaskService } from "@repo/core/modules/task/task.service";
 
 const KEPT_OFF_AT_ONCE = 100;
 const FINISHED_AT_ONCE = 10;
+const LAST_STARTS_MS = 500;
 
 @Injectable()
 export class StartupTurnOffService
-  implements OnApplicationBootstrap, BeforeApplicationShutdown
+  implements OnApplicationBootstrap, OnModuleDestroy, BeforeApplicationShutdown
 {
   private readonly logger: LoggerPort;
+  private readonly closing = new AbortController();
   private readonly shutdown = new AbortController();
+  private finishing = Promise.resolve();
 
   public constructor(
     private readonly tasks: TaskService,
@@ -46,10 +52,25 @@ export class StartupTurnOffService
     const since = this.clock.now();
     try {
       const turnedOff = await this.turnedOff(await this.tasks.turnedOnIds());
-      void this.finish(turnedOff, since);
+      this.finishing = this.finish(turnedOff, since);
     } catch (error) {
       this.logger.error("the tasks left on could not be read", { err: error });
     }
+  }
+
+  public async onModuleDestroy(): Promise<void> {
+    this.closing.abort();
+    try {
+      await this.tasks.turnOnUnfinished();
+    } catch (error) {
+      this.logger.error("the tasks left to turn off could not be turned on", {
+        err: error,
+      });
+    }
+    await Promise.race([
+      this.finishing,
+      delay(LAST_STARTS_MS, null, { ref: false }),
+    ]);
   }
 
   public beforeApplicationShutdown(): void {
@@ -92,7 +113,7 @@ export class StartupTurnOffService
   private async finish(taskIds: readonly string[], since: Date): Promise<void> {
     await inBatches(taskIds, {
       size: FINISHED_AT_ONCE,
-      signal: this.shutdown.signal,
+      signal: this.closing.signal,
       map: async (taskId) => {
         await eventLoopTurn();
         await this.finishOne(taskId, since);

@@ -4,6 +4,7 @@ import type {
   TaskAggregate,
   TaskOwnership,
 } from "@repo/core/modules/task/domain/task/task.aggregate";
+import type { TaskState } from "@repo/core/modules/task/domain/task/task.types";
 
 export const TASK_REPOSITORY = Symbol("TASK_REPOSITORY");
 
@@ -11,10 +12,18 @@ export interface TaskRepositoryPort extends RepositoryPort<TaskAggregate> {
   findArchived(): Promise<TaskAggregate[]>;
   findByIds(ids: readonly AggregateID[]): Promise<TaskAggregate[]>;
   findTurnedOn(): Promise<TaskAggregate[]>;
-  turnOff(ids: readonly AggregateID[], at: Date): Promise<TaskAggregate[]>;
+  turnTogether(
+    ids: readonly AggregateID[],
+    turn: TaskTurnTogether,
+  ): Promise<TaskAggregate[]>;
   applyRemote(tasks: readonly TaskAggregate[]): Promise<void>;
   moveToOrganisation(task: TaskAggregate): Promise<void>;
   returnToPersonal(input: TaskReturn): Promise<void>;
+}
+
+export interface TaskTurnTogether {
+  state: TaskState;
+  at: Date;
 }
 
 export interface TaskReturn {

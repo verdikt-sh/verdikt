@@ -379,6 +379,7 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the task of a session turned on could not turn on",
   "the task of a titled session could not take its short title",
   "the tasks left on could not be read",
+  "the tasks left to turn off could not be turned on",
   "the tasks of other members that left the sync window could not be pruned",
   "the teardown of a task left on could not be read",
   "the teardown of a task left on failed when Verdikt started",

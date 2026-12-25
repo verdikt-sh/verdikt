@@ -400,6 +400,6 @@ export function retryWorktree(
 export function refusePickedUpTurnOff(module: TestingModule): void {
   vi.spyOn(
     module.get<symbol, PickedUpTaskRepositoryPort>(PICKED_UP_TASK_REPOSITORY),
-    "turnOff",
+    "turnTogether",
   ).mockRejectedValue(new Error("boom"));
 }
