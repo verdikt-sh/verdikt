@@ -36,6 +36,7 @@ vi.mock("~/lib/host", async () => {
           reportWriter: "claude",
           reportPostsWithGh: true,
           reportAttachesActions: true,
+          shortcuts: {},
           currentOrganisation: null,
         }),
       set: host.set,

@@ -1,4 +1,5 @@
 import type { TerminalSize } from "@repo/sdk";
+import { type Keymap, keymapOf } from "@repo/sdk/electron-bridge";
 import { type ISearchOptions, SearchAddon } from "@xterm/addon-search";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import type { WebglAddon } from "@xterm/addon-webgl";
@@ -39,6 +40,7 @@ export type XtermCallbacks = {
   onPasteUnsafe(shown: readonly PastePart[], paste: () => void): void;
   onFindResults?(results: FindResults): void;
   shiftEnter?(): string | null;
+  keymap?(): Keymap | null;
 } & LinkCallbacks;
 
 export type FindResults = { current: number; total: number };
@@ -227,7 +229,8 @@ export function createXterm(
   term.open(container);
   const output = guardOutput(term, callbacks);
   term.attachCustomKeyEventHandler(
-    keyHandler(platform, {
+    keyHandler({
+      keymap: () => callbacks.keymap?.() ?? keymapOf(platform ?? "", {}),
       copy: () => {
         if (term.hasSelection()) {
           output.copy(term.getSelection());

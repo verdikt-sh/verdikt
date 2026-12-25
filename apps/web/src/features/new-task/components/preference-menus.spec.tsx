@@ -25,6 +25,7 @@ const PREFERENCES: Preferences = {
   reportWriter: "claude",
   reportPostsWithGh: true,
   reportAttachesActions: true,
+  shortcuts: {},
   currentOrganisation: null,
 };
 

@@ -1,3 +1,4 @@
+import type { ShortcutOverrides } from "@repo/sdk/electron-bridge";
 import type { QueryClient } from "@tanstack/react-query";
 import {
   createRootRouteWithContext,
@@ -7,8 +8,10 @@ import {
 
 import { useFlowCatalogFeed, useFlowRunFeed } from "~/api/flow.queries";
 import { useLiveScriptsFeed } from "~/api/live-scripts.queries";
+import { usePreferences } from "~/api/preference.queries";
 import { useTaskRunningFeed } from "~/api/task-running.queries";
 import { BannerSlotProvider } from "~/components/app-shell/banner-slot";
+import { KeymapProvider } from "~/components/app-shell/keymap-provider";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { CommandMenuContainer } from "~/features/command-menu/command-menu.container";
@@ -34,7 +37,14 @@ import {
 
 export type RouterContext = { queryClient: QueryClient };
 
+const NO_OVERRIDES: ShortcutOverrides = {};
+
 const OPEN_APP_ROUTES: ReadonlySet<string> = new Set(["/_app", "/settings"]);
+
+function UserKeymap({ children }: { children: React.ReactNode }) {
+  const overrides = usePreferences().data?.shortcuts ?? NO_OVERRIDES;
+  return <KeymapProvider overrides={overrides}>{children}</KeymapProvider>;
+}
 
 function OpenAppFeeds() {
   useTaskRunningFeed();
@@ -59,24 +69,26 @@ function RootLayout() {
   });
 
   return (
-    <TooltipProvider>
-      <BannerSlotProvider>
-        <HostConnectionContainer />
-        <ToasterMount />
-        <ShortcutsContainer />
-        <OpenFileContainer />
-        <CommandMenuContainer />
-        <ProblemReportContainer />
-        <ServerCompatibilityContainer />
-        <SyncStatusContainer />
-        <StorageStatusContainer />
-        <NotificationBannersContainer />
-        <TerminalAttachContainer />
-        {open && <OpenAppFeeds />}
-        {open && <StorageBannerContainer />}
-        <Outlet />
-      </BannerSlotProvider>
-    </TooltipProvider>
+    <UserKeymap>
+      <TooltipProvider>
+        <BannerSlotProvider>
+          <HostConnectionContainer />
+          <ToasterMount />
+          <ShortcutsContainer />
+          <OpenFileContainer />
+          <CommandMenuContainer />
+          <ProblemReportContainer />
+          <ServerCompatibilityContainer />
+          <SyncStatusContainer />
+          <StorageStatusContainer />
+          <NotificationBannersContainer />
+          <TerminalAttachContainer />
+          {open && <OpenAppFeeds />}
+          {open && <StorageBannerContainer />}
+          <Outlet />
+        </BannerSlotProvider>
+      </TooltipProvider>
+    </UserKeymap>
   );
 }
 

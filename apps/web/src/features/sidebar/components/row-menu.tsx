@@ -2,6 +2,7 @@ import type { Task } from "@repo/sdk";
 import { FolderInput } from "lucide-react";
 import { Fragment, useRef } from "react";
 
+import { useKeymap } from "~/components/app-shell/keymap-provider";
 import { FlowEntryItems } from "~/components/flow-entry-items";
 import {
   ContextMenuItem,
@@ -17,7 +18,6 @@ import type { RowMenuPoint } from "~/features/sidebar/stores/sidebar";
 import type { MoveTarget } from "~/hooks/use-move-to-organisation";
 import type { RunRowAction } from "~/hooks/use-row-actions";
 import type { FlowEntry, FlowEntryId } from "~/lib/flow-entries";
-import { hostPlatform } from "~/lib/host";
 import { rowActionIcon } from "~/lib/row-action-icons";
 import type { RowAction, RowTarget } from "~/lib/row-actions";
 import { shortcutText } from "~/lib/shortcut-keys";
@@ -95,6 +95,7 @@ export function RowMenu({
   onFlowEntry,
 }: RowMenuProps) {
   const renaming = useRef(false);
+  const keymap = useKeymap();
 
   const moves =
     target?.kind === "task" ? (
@@ -162,9 +163,9 @@ export function RowMenu({
               >
                 <Icon aria-hidden="true" />
                 {action.label}
-                {action.shortcut === null || hostPlatform === null ? null : (
+                {action.shortcut === null ? null : (
                   <ContextMenuShortcut>
-                    {shortcutText(action.shortcut, hostPlatform)}
+                    {shortcutText(action.shortcut, keymap)}
                   </ContextMenuShortcut>
                 )}
               </ContextMenuItem>

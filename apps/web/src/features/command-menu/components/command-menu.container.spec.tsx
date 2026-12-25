@@ -132,6 +132,7 @@ function workOn(tasks: readonly Task[]): number {
     shownDocument: null,
     spaces: { organisations: [], current: null, insightsOf: null },
     flow: null,
+    keymap: null,
     flows: [],
     flowConversations: [],
   };

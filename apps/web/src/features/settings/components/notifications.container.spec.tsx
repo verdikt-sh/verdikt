@@ -29,6 +29,7 @@ const host = vi.hoisted(() => ({
     reportWriter: "claude",
     reportPostsWithGh: true,
     reportAttachesActions: true,
+    shortcuts: {},
     currentOrganisation: null,
   } satisfies Preferences,
 }));

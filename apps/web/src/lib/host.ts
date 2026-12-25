@@ -1,11 +1,16 @@
 import { createTanstackQueryUtils } from "@orpc/tanstack-query";
-import { DOCUMENT_FRAME_URL } from "@repo/sdk/electron-bridge";
+import {
+  DOCUMENT_FRAME_URL,
+  SHORTCUT_MESSAGE,
+} from "@repo/sdk/electron-bridge";
 import type {
   AppLink,
+  KeyPress,
   ProblemReportAsk,
   QuitAnswer,
   QuitSubject,
   ShortcutFired,
+  ShortcutId,
   UpdateBlock,
 } from "@repo/sdk/electron-bridge";
 import {
@@ -59,6 +64,23 @@ export function onShortcut(
   listener: (fired: ShortcutFired) => void,
 ): () => void {
   return connection.onShortcut(listener);
+}
+
+export function fireShortcut(id: ShortcutId): void {
+  window.postMessage(
+    { type: SHORTCUT_MESSAGE, shortcut: { id, index: 0 } },
+    window.location.origin,
+  );
+}
+
+export function recordShortcut(recording: boolean): void {
+  connection.recordShortcut(recording);
+}
+
+export function onShortcutPress(
+  listener: (press: KeyPress | null) => void,
+): () => void {
+  return connection.onShortcutPress(listener);
 }
 
 export function onAppLink(listener: (link: AppLink) => void): () => void {
