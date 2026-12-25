@@ -285,6 +285,29 @@ describe("SyncPullService, run by the sync engine", () => {
     expect(windows.length).toBeGreaterThan(1);
   });
 
+  it("hands the comment module, with each page of a long pull, the cursor of that page beside how far the server reached", async () => {
+    await connectWithTask();
+    const before = await cursor();
+    const applied = vi.spyOn(bed.module.get(CommentService), "applyRemote");
+    const page = pageOf(before, [
+      { table: "comment_thread", row: theirThread() },
+      { table: "task", row: theirTask() },
+    ]);
+
+    vi.mocked(server.pullChanges)
+      .mockResolvedValueOnce(pageOfOne(page))
+      .mockResolvedValueOnce({ ...page, changes: page.changes.slice(1) });
+    sockets.at(-1)?.poke(page.cursor);
+    await until(async () => (await cursor()) === page.cursor);
+
+    expect(
+      applied.mock.calls.map(([rows]) => [rows.cursor, rows.reached]),
+    ).toEqual([
+      [before + 1, before + 2],
+      [before + 2, before + 2],
+    ]);
+  });
+
   async function nextPull(page: PullResult): Promise<void> {
     vi.mocked(server.pullChanges).mockResolvedValueOnce(page);
     sockets.at(-1)?.poke(page.cursor);

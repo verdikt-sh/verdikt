@@ -184,6 +184,7 @@ describe("CommentService", () => {
       orgId: org,
       owner: "0190a3c2-7b1e-7c00-8000-0000000000e1",
       reached: 0,
+      cursor: 0,
       threads: [pulledThread({ threadId: id(40), taskId: COMMENT_TASK_ID })],
       comments: [],
       places: sharedTasks([COMMENT_TASK_ID]),
@@ -223,6 +224,7 @@ describe("CommentService", () => {
         orgId: ORG,
         owner: ME,
         reached: 0,
+        cursor: 0,
         threads: [pulledThread({ threadId: id(10), taskId: COMMENT_TASK_ID })],
         comments: [
           {
@@ -346,6 +348,7 @@ describe("CommentService", () => {
           orgId: "org",
           owner: "someone",
           reached: 0,
+          cursor: 0,
           threads: [
             pulledThread({ threadId: id(10), taskId: COMMENT_TASK_ID }),
             pulledThread({ threadId: id(20), taskId: OTHER_TASK_ID }),
@@ -378,6 +381,7 @@ describe("CommentService", () => {
         orgId: "org",
         owner: "someone",
         reached: 0,
+        cursor: 0,
         threads: [pulledThread({ threadId: id(10), taskId: COMMENT_TASK_ID })],
         comments: [
           {
@@ -417,6 +421,7 @@ describe("CommentService", () => {
         orgId: "org",
         owner: "me",
         reached: 40,
+        cursor: 35,
         threads: [pulledThread({ threadId: id(10), taskId: COMMENT_TASK_ID })],
         comments: [
           {
@@ -431,22 +436,30 @@ describe("CommentService", () => {
       await comments.applyRemote(page);
 
       expect(pulledPages).toEqual([
-        new CommentsPulledEvent("org", 40, [
-          {
-            commentId: id(11),
-            threadId: id(10),
-            taskId: COMMENT_TASK_ID,
-            path: PATH,
-            author: "someone",
-            body: "Written on the other Mac",
-            isReply: false,
-            iWroteInThread: false,
-            documentMine: true,
-            memberTask: false,
-            seq: 31,
-          },
-        ]),
-        new CommentsPulledEvent("org", 40, []),
+        new CommentsPulledEvent("org", {
+          reached: 40,
+          cursor: 35,
+          arrivals: [
+            {
+              commentId: id(11),
+              threadId: id(10),
+              taskId: COMMENT_TASK_ID,
+              path: PATH,
+              author: "someone",
+              body: "Written on the other Mac",
+              isReply: false,
+              iWroteInThread: false,
+              documentMine: true,
+              memberTask: false,
+              seq: 31,
+            },
+          ],
+        }),
+        new CommentsPulledEvent("org", {
+          reached: 40,
+          cursor: 35,
+          arrivals: [],
+        }),
       ]);
     });
 
@@ -455,6 +468,7 @@ describe("CommentService", () => {
         orgId: "org",
         owner: "someone",
         reached: 0,
+        cursor: 0,
         threads: [pulledThread({ threadId: id(20), taskId: OTHER_TASK_ID })],
         comments: [
           {

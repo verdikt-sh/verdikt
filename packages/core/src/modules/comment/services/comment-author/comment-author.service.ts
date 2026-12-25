@@ -1,5 +1,8 @@
 import { Injectable } from "@nestjs/common";
-import { PreferenceService } from "@repo/core/modules/preference/preference.service";
+import {
+  PreferenceService,
+  type WriteIdentity,
+} from "@repo/core/modules/preference/preference.service";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 
@@ -43,7 +46,14 @@ export class CommentAuthorService {
     at,
     orgId,
   }: AuthorNamingInput): Promise<CommentNaming> {
-    const identity = await this.preferences.writeIdentity(at, orgId);
+    return this.named(await this.writer({ at, orgId }));
+  }
+
+  public writer({ at, orgId }: AuthorNamingInput): Promise<WriteIdentity> {
+    return this.preferences.writeIdentity(at, orgId);
+  }
+
+  public async named(identity: WriteIdentity): Promise<CommentNaming> {
     const memberNames = await this.server.memberNames(identity.orgId);
     const author = {
       id: identity.owner,
@@ -53,21 +63,31 @@ export class CommentAuthorService {
     return { author, memberNames };
   }
 
-  public async namingOfTask({
-    at,
-    taskId,
-  }: TaskNamingInput): Promise<CommentNaming> {
-    const owner = await this.tasks.ownerOf(taskId);
-    const orgId = owner?.orgId ?? (await this.server.shownOrganisation());
-    return this.naming({ at, orgId });
+  public async namingOfTask(input: TaskNamingInput): Promise<CommentNaming> {
+    return this.named(await this.writerOfTask(input));
   }
 
-  public async namingInThread({
+  public async writerOfTask({
+    at,
+    taskId,
+  }: TaskNamingInput): Promise<WriteIdentity> {
+    const owner = await this.tasks.ownerOf(taskId);
+    const orgId = owner?.orgId ?? (await this.server.shownOrganisation());
+    return this.writer({ at, orgId });
+  }
+
+  public async namingInThread(
+    input: ThreadNamingInput,
+  ): Promise<CommentNaming> {
+    return this.named(await this.writerInThread(input));
+  }
+
+  public async writerInThread({
     at,
     thread,
-  }: ThreadNamingInput): Promise<CommentNaming> {
+  }: ThreadNamingInput): Promise<WriteIdentity> {
     const owner = await this.tasks.ownerOf(thread.taskId);
-    return this.naming({ at, orgId: owner?.orgId ?? thread.orgId });
+    return this.writer({ at, orgId: owner?.orgId ?? thread.orgId });
   }
 
   public async current(at: Date): Promise<CommentAuthor> {

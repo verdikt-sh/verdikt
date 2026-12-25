@@ -141,6 +141,11 @@ export class CommentThreadAggregate extends Entity<CommentThreadProps> {
     return this.props.deletedAt !== null;
   }
 
+  public get emptied(): boolean {
+    const { comments } = this.props;
+    return comments.length > 0 && comments.every((comment) => comment.deleted);
+  }
+
   public get comments(): readonly CommentEntity[] {
     return this.props.comments;
   }
@@ -180,7 +185,7 @@ export class CommentThreadAggregate extends Entity<CommentThreadProps> {
     const comment = this.#ownLiveComment(input.commentId, input.by);
     comment.delete(input.at);
     this.#markChanged(comment.id);
-    if (this.props.comments.every((each) => each.deleted)) {
+    if (this.emptied) {
       this.props.deletedAt = input.at;
       this.touch(input.at);
       this.#markChanged(this.id);

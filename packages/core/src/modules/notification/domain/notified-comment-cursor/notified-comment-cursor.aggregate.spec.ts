@@ -55,4 +55,16 @@ describe("NotifiedCommentCursorAggregate", () => {
       updatedAt: LATER,
     });
   });
+
+  it("stays as it was, its last change included, at the number it already holds", () => {
+    const cursor = NotifiedCommentCursorAggregate.start({
+      orgId: ORG,
+      seq: 40,
+      at: AT,
+    });
+
+    cursor.advance(40, LATER);
+
+    expect([cursor.seq, cursor.updatedAt]).toEqual([40, AT]);
+  });
 });

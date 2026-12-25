@@ -5,6 +5,7 @@ import { CountOpenCommentThreadsQuery } from "@repo/core/modules/comment/queries
 import {
   bootComments,
   COMMENT_TASK_ID,
+  pullTheirComments,
 } from "@repo/core/test-utils/comment-testing";
 import type { TaskCreationBed } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -62,6 +63,41 @@ describe("CountOpenCommentThreadsQueryHandler", () => {
     const deleted = await open(COMMENT_TASK_ID, "docs/gone.md");
     await bed.commands.execute(new DeleteCommentCommand(deleted));
     await open(OTHER_TASK_ID, "docs/plan.md");
+
+    const { counts } = await bed.queries.execute(
+      new CountOpenCommentThreadsQuery({ taskId: COMMENT_TASK_ID }),
+    );
+
+    expect(counts).toEqual([
+      { path: "README.md", open: 1 },
+      { path: "docs/plan.md", open: 2 },
+    ]);
+  });
+
+  it("counts the open threads another member opened on the document beside mine", async () => {
+    await open(COMMENT_TASK_ID, "docs/plan.md");
+    await pullTheirComments(bed.module, {
+      orgId: "0193f5a0-7c1e-7a00-8000-000000000001",
+      owner: "0190a3c2-7b1e-7c00-8000-0000000000e1",
+      threads: [
+        {
+          threadId: "0190a3c2-7b1e-7c00-8000-0000000000f1",
+          taskId: COMMENT_TASK_ID,
+          path: "docs/plan.md",
+        },
+        {
+          threadId: "0190a3c2-7b1e-7c00-8000-0000000000f3",
+          taskId: COMMENT_TASK_ID,
+          path: "README.md",
+        },
+      ],
+      comments: [
+        {
+          id: "0190a3c2-7b1e-7c00-8000-0000000000f2",
+          threadId: "0190a3c2-7b1e-7c00-8000-0000000000f1",
+        },
+      ],
+    });
 
     const { counts } = await bed.queries.execute(
       new CountOpenCommentThreadsQuery({ taskId: COMMENT_TASK_ID }),

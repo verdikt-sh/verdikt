@@ -35,6 +35,7 @@ import type {
   CommentSaveArgs,
   CommentThreadSaveArgs,
 } from "@repo/core/modules/comment/services/comment-outbox/comment-outbox.types";
+import { CommentOwnerService } from "@repo/core/modules/comment/services/comment-owner/comment-owner.service";
 import { CommentResolutionOutboxService } from "@repo/core/modules/comment/services/comment-resolution-outbox/comment-resolution-outbox.service";
 import { CommentThreadOutboxService } from "@repo/core/modules/comment/services/comment-thread-outbox/comment-thread-outbox.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -85,6 +86,7 @@ export interface RemoteCommentRows {
   orgId: string;
   owner: string;
   reached: number;
+  cursor: number;
   threads: readonly Readonly<Record<string, unknown>>[];
   comments: readonly RemoteCommentChange[];
   places: (taskIds: readonly string[]) => Promise<CommentTaskPlaces>;
@@ -103,6 +105,7 @@ export class CommentService {
     private readonly commentOutbox: CommentOutboxService,
     private readonly resolutions: CommentResolutionOutboxService,
     private readonly authors: CommentAuthorService,
+    private readonly owners: CommentOwnerService,
     private readonly counts: CommentCountService,
     private readonly clock: ClockService,
     private readonly arrivals: CommentArrivalDomainService,
@@ -205,7 +208,11 @@ export class CommentService {
       away,
     });
     this.events.publish(
-      new CommentsPulledEvent(rows.orgId, rows.reached, arrivals),
+      new CommentsPulledEvent(rows.orgId, {
+        reached: rows.reached,
+        cursor: rows.cursor,
+        arrivals,
+      }),
     );
     return new Set(applied.map((thread) => thread.taskId));
   }
@@ -215,11 +222,11 @@ export class CommentService {
   }
 
   public leaveOrganisation(orgId: string, to: CommentWriter): Promise<void> {
-    return this.threads.leaveOrganisation(orgId, to);
+    return this.owners.leaveOrganisation(orgId, to);
   }
 
   public followTasks(tasks: readonly TaskWriter[]): Promise<void> {
-    return this.threads.followTasks(tasks);
+    return this.owners.followTasks(tasks.map(({ taskId }) => taskId));
   }
 
   public async rowsOfTasks(

@@ -338,6 +338,25 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await expect(threads.getById(gone.id)).resolves.toBeNull();
     });
 
+    it("brings a reply left under another organisation back to the one of its task", async () => {
+      const thread = CommentThreadAggregate.open(opening());
+      const reply = nextId();
+      thread.reply({
+        id: reply,
+        body: "Left behind",
+        author: { orgId: nextId(), owner: nextId() },
+        at: REPLIED,
+      });
+      await threads.save(thread);
+
+      await threads.followTasks([{ taskId: TASK_ID, ...AUTHOR }]);
+
+      const kept = await threads.getByIdOrThrow(thread.id);
+      expect(
+        kept.comments.map(({ orgId, owner }) => ({ orgId, owner })),
+      ).toEqual([AUTHOR, AUTHOR]);
+    });
+
     it("writes nothing for threads nothing changed", async () => {
       const opened = CommentThreadAggregate.open(opening());
       await threads.save([opened]);

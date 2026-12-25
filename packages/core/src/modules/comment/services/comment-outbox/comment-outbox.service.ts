@@ -186,7 +186,7 @@ export class CommentOutboxService implements SyncOutbox<CommentSaveArgs> {
           .where("comment_thread.deleted_at", "is", null),
       )
       .$if(since !== null, (query) =>
-        query.where("comment.updated_at", ">", since ?? new Date(0)),
+        query.where("comment.updated_at", ">=", since ?? new Date(0)),
       );
   }
 }

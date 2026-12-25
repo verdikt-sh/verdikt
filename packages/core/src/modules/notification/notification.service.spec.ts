@@ -15,6 +15,10 @@ import { FlowStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/fl
 import { FlowStepSuspendedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-suspended.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { FakeNotifierAdapter } from "@repo/core/modules/notification/adapters/notifier/fake-notifier.adapter";
+import {
+  NOTIFIED_COMMENT_CURSOR_REPOSITORY,
+  type NotifiedCommentCursorRepositoryPort,
+} from "@repo/core/modules/notification/database/notified-comment-cursor/notified-comment-cursor.repository.port";
 import { STEP_FAILED_WITHOUT_REASON } from "@repo/core/modules/notification/domain/services/notification-text/notification-text.domain-service";
 import { CommentNotificationService } from "@repo/core/modules/notification/services/comment-notification/comment-notification.service";
 import { SessionNotificationService } from "@repo/core/modules/notification/services/session-notification/session-notification.service";
@@ -73,11 +77,17 @@ function arrival(
 
 function pullsOn(
   bed: NotificationBed,
-): (reached: number, arrivals?: CommentArrival[]) => Promise<void> {
-  return (reached, arrivals = []) =>
-    bed.module
+): (
+  reached: number | { reached: number; cursor: number },
+  arrivals?: CommentArrival[],
+) => Promise<void> {
+  return (reached, arrivals = []) => {
+    const page =
+      typeof reached === "number" ? { reached, cursor: reached } : reached;
+    return bed.module
       .get(CommentNotificationService)
-      .handle(new CommentsPulledEvent(ORG, reached, arrivals));
+      .handle(new CommentsPulledEvent(ORG, { ...page, arrivals }));
+  };
 }
 
 describe("the notifications", () => {
@@ -132,7 +142,7 @@ describe("the notifications", () => {
   }
 
   function pulled(
-    reached: number,
+    reached: number | { reached: number; cursor: number },
     arrivals: CommentArrival[] = [],
   ): Promise<void> {
     return pullsOn(bed)(reached, arrivals);
@@ -747,6 +757,19 @@ describe("the notifications", () => {
       ]);
     });
 
+    it("names the user's own task when the comment is on one of its documents", async () => {
+      await bed.createTask({ index: 1, title: "Ship the sync" });
+      await pulled(5);
+
+      await pulled(6, [
+        arrival(6, { taskId: documentTaskId(1), memberTask: false }),
+      ]);
+
+      expect(notifier.notified.map(({ subtitle }) => subtitle)).toEqual([
+        "in Ship the sync",
+      ]);
+    });
+
     it("says a reply was posted in a thread the user wrote in, and names an author the directory does not know", async () => {
       await pulled(5);
 
@@ -789,6 +812,64 @@ describe("the notifications", () => {
 
       expect(notifier.notified.map(({ id }) => id)).toEqual([
         `comment:${commentId(10)}`,
+      ]);
+    });
+
+    it("tells the comments of every page of a long pull, whose pages all say how far the server reached", async () => {
+      await pulled(5);
+
+      await pulled({ reached: 1200, cursor: 500 }, [arrival(6)]);
+      await pulled({ reached: 1200, cursor: 699 }, []);
+      await pulled({ reached: 1200, cursor: 1200 }, [arrival(700)]);
+      await pulled(1201, [arrival(1201), arrival(700)]);
+
+      expect(notifier.notified.map(({ body }) => body)).toEqual([
+        "comment 6",
+        "comment 700",
+        "comment 1201",
+      ]);
+    });
+
+    it("says nothing again of a comment edited since, when its task leaves the sync window and comes back", async () => {
+      await pulled(5);
+      await pulled(6, [arrival(6)]);
+      await pulled(9);
+
+      await pulled({ reached: 12, cursor: 9 }, [arrival(9)]);
+
+      expect(notifier.notified.map(({ body }) => body)).toEqual(["comment 6"]);
+    });
+
+    it("still tells the next pull after one that could not be read", async () => {
+      await pulled(5);
+      vi.spyOn(
+        bed.module.get<symbol, NotifiedCommentCursorRepositoryPort>(
+          NOTIFIED_COMMENT_CURSOR_REPOSITORY,
+        ),
+        "getById",
+      ).mockRejectedValueOnce(new Error("the database is locked"));
+
+      await expect(pulled(6, [arrival(6)])).resolves.toBeUndefined();
+      await pulled(7, [arrival(7)]);
+
+      expect(notifier.notified.map(({ body }) => body)).toEqual(["comment 7"]);
+      expect(bed.logger.messages("error")).toContain(
+        "the comments of a pull could not be notified",
+      );
+    });
+
+    it("tells the comments of two pulls handled at once, each one time", async () => {
+      await pulled(5);
+
+      await Promise.all([
+        pulled(7, [arrival(6), arrival(7)]),
+        pulled(8, [arrival(7), arrival(8)]),
+      ]);
+
+      expect(notifier.notified.map(({ body }) => body)).toEqual([
+        "comment 6",
+        "comment 7",
+        "comment 8",
       ]);
     });
 

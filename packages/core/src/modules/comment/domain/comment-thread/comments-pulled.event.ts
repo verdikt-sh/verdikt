@@ -12,10 +12,15 @@ export interface CommentArrival {
   seq: number;
 }
 
+export interface CommentPage {
+  reached: number;
+  cursor: number;
+  arrivals: readonly CommentArrival[];
+}
+
 export class CommentsPulledEvent {
   public constructor(
     public readonly orgId: string,
-    public readonly reached: number,
-    public readonly arrivals: readonly CommentArrival[],
+    public readonly page: CommentPage,
   ) {}
 }
