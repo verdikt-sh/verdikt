@@ -183,7 +183,7 @@ Playing again a step the flow run already played, and every step after it, in a 
 _Avoid_: rerun the run, reset, start over
 
 **Paused**:
-Said of a flow run the user asked to hold: its current step ends as it would, and no next step starts until it is resumed, nor the next variant after one the user skips (ADR-0216, ADR-0247).
+Said of a flow run the user asked to hold: its current step ends as it would, and no next step starts until it is resumed, nor the next variant after one the user skips (ADR-0216, ADR-0247). A child run that ends while paused hands its pause to its parent, which holds before its own next step.
 _Avoid_: halted, frozen run
 
 **Stop the flow**:
