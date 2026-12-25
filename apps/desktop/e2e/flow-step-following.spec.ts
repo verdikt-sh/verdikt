@@ -452,9 +452,7 @@ test("Turn off during an agent step stops it, and Retry takes the run to its end
       await expect.poll(() => claudeStarts()).toHaveLength(1);
       await expectTerminalText(page, "fake claude");
       await turnOff(page, taskId);
-      await stepRow(page, /research/u)
-        .getByRole("link")
-        .click();
+      await runCard(page).getByRole("link", { name: "Open step" }).click();
       await expect(stoppedBanner(page)).toContainText("Step 2 was stopped");
       await shot(page, "session-stopped");
 
