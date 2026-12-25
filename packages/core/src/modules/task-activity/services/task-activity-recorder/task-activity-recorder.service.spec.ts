@@ -87,6 +87,7 @@ interface Recording {
   slowNextSave: (until: Promise<void>) => void;
   leave: () => Promise<void>;
   storedOrgId: () => string | null;
+  storedOrgIds: () => string[];
 }
 
 function recording(followed: readonly string[] = []): Recording {
@@ -249,6 +250,7 @@ function recording(followed: readonly string[] = []): Recording {
       return owners.leaveOrganisation(ORG_ID);
     },
     storedOrgId: () => stored.get(TASK_ID)?.orgId ?? null,
+    storedOrgIds: () => [...stored.values()].map((each) => each.orgId),
   };
 }
 
@@ -445,6 +447,43 @@ describe("TaskActivityRecorderService", () => {
 
       expect(bed.readIds()[1]).toEqual([LAST, ...MANY.slice(100, 199)]);
       expect(bed.readIds().flat()).toHaveLength(MANY.length);
+    });
+
+    it("keeps nothing under an organisation left while a whole batch is being saved, and records the next ones under Personal", async () => {
+      const save = Promise.withResolvers<void>();
+      bed.slowNextSave(save.promise);
+      bed.recorder.onApplicationBootstrap();
+      await pass(0);
+
+      const leaving = bed.leave();
+      await pass(0);
+      save.resolve();
+      await leaving;
+      await pass(0);
+
+      expect(bed.saves).toHaveLength(MANY.length);
+      expect(bed.storedOrgIds()).toEqual(
+        MANY.slice(100).map(() => PERSONAL_ID),
+      );
+    });
+
+    it("records again under Personal the tasks of a batch that failed while its organisation was left", async () => {
+      const [broken = "", ...others] = MANY;
+      const save = Promise.withResolvers<void>();
+      bed.refuse(broken);
+      bed.slowNextSave(save.promise);
+      bed.recorder.onApplicationBootstrap();
+      await pass(0);
+
+      const leaving = bed.leave();
+      await pass(0);
+      save.resolve();
+      await leaving;
+
+      await vi.waitFor(async () => {
+        await pass(0);
+        expect(bed.storedOrgIds()).toEqual(others.map(() => PERSONAL_ID));
+      });
     });
 
     it("stops between two batches when the host stops, and records the rest at the next start", async () => {
