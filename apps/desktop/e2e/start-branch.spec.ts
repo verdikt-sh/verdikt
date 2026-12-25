@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:net";
 import { join } from "node:path";
 
@@ -31,6 +31,7 @@ import {
   type ScriptRepo,
 } from "./script-tasks.js";
 import { reopenApp } from "./server-screen.js";
+import { nextClaudeStart } from "./session-screen.js";
 
 const scratch: ScriptRepo[] = [];
 const servers: Server[] = [];
@@ -325,6 +326,81 @@ test("the form of a flow changes its branch in place, and says when the flow is 
     await expect(
       opened.getByRole("link", { name: "Edit with Claude" }),
     ).toHaveCount(0);
+  });
+});
+
+async function skillGiven(seen: number): Promise<string> {
+  const { args } = await nextClaudeStart(seen);
+  const given = args
+    .filter((_, index) => args[index - 1] === "--plugin-dir")
+    .map((folder) => join(folder, "skills", "guide", "SKILL.md"))
+    .find((file) => existsSync(file));
+  return given === undefined ? "" : readFileSync(given, "utf8");
+}
+
+test("a skill step is given the text its skill has on the start branch", async () => {
+  const platform = repoWithBranches();
+  const { root } = platform;
+  const skill = ".claude/skills/guide/SKILL.md";
+  put(
+    root,
+    ".verdikt/flows/guided.yaml",
+    "description: Follows the guide\nsteps:\n  - skill: guide\n    args: now\n",
+  );
+  put(root, skill, "Follow the guide of main.\n");
+  commitAll(root, "add the guide");
+  git(root, "push", "--quiet", "origin", "main");
+  git(root, "checkout", "--quiet", "-b", "guides");
+  put(root, skill, "Follow the guide of guides.\n");
+  commitAll(root, "change the guide");
+  git(root, "push", "--quiet", "origin", "guides");
+  git(root, "checkout", "--quiet", "main");
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await flowsOf(app, page, platform);
+      for (const [seen, name, text] of [
+        [0, "origin/guides", "Follow the guide of guides."],
+        [1, "origin/main", "Follow the guide of main."],
+      ] as const) {
+        await chooseBranch(page, name);
+        await flowOption(page, "/guided").click();
+        await page.getByRole("button", { name: /^Launch/u }).click();
+        expect(await skillGiven(seen)).toContain(text);
+        await pressNewTask(app);
+      }
+    },
+    { env: fakeClaude() },
+  );
+});
+
+test("the branch takes the room left beside New flow, and a long repository name stays readable in a narrow window", async () => {
+  const platform = repoWithBranches();
+  const long = "a-repository-with-a-name-far-too-long-for-the-button";
+  const parent = join(platform.root, "..");
+  git(parent, "clone", "--quiet", "remote.git", long);
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await flowsOf(app, page, platform);
+    await chooseBranch(page, "origin/next");
+    const button = menuButton(page, "Flows from");
+    const cut = (text: string): Promise<boolean> =>
+      button
+        .getByText(text)
+        .evaluate(({ scrollWidth, clientWidth }) => scrollWidth > clientWidth);
+    expect(await cut("platform")).toBe(false);
+    expect(await cut("origin/next")).toBe(false);
+
+    await flowsOf(app, page, { ...platform, root: join(parent, long) });
+    await chooseBranch(page, "origin/next");
+    await page.setViewportSize({ width: 800, height: 600 });
+    await expect(button).toHaveAccessibleName(
+      `Flows from: ${long} origin/next`,
+    );
+    const name = await button.getByText(long).boundingBox();
+    const whole = await button.boundingBox();
+    expect(name?.width).toBeGreaterThan((whole?.width ?? Infinity) / 2);
   });
 });
 

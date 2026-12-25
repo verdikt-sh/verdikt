@@ -129,10 +129,10 @@ export function FlowList({ list }: { list: FlowPick }) {
       }
       footer={
         <>
-          <div className="-ml-2 min-w-0">
+          <div className="-mr-3 -ml-2.5 min-w-0">
             <FlowsFromMenu read={read} filter={filter} />
           </div>
-          <Button variant="ghost-muted" size="sm" className="-mr-2" asChild>
+          <Button variant="ghost-muted" size="sm" className="-mr-2.5" asChild>
             <Link to="/flows/new">
               <Plus aria-hidden="true" />
               <span className="sr-only @2xl/launch:not-sr-only">New flow</span>
