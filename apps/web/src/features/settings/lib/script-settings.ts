@@ -6,7 +6,8 @@ export const SCRIPT_SETTINGS = settingsOf("scripts", {
     words: "scripts trusted revoke approval flow mcp server personal",
   },
   "write-scripts": {
-    title: "Write your own",
-    words: "script launch.sh teardown.sh VERDIKT_PORT port template worktree",
+    title: "Add scripts to a repository",
+    words:
+      "write launch.sh teardown.sh VERDIKT_PORT port example template worktree",
   },
 });

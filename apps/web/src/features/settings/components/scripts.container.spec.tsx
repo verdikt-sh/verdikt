@@ -39,6 +39,8 @@ vi.mock("~/lib/host", async () => {
   };
 });
 
+const scrolledIntoView = vi.fn<Element["scrollIntoView"]>();
+
 const PLATFORM = "0190a4c0-0000-7000-8000-0000000000a1";
 const WIDGET = "0190a4c0-0000-7000-8000-0000000000a2";
 
@@ -76,7 +78,8 @@ afterEach(() => {
 });
 
 beforeEach(() => {
-  Element.prototype.scrollIntoView = vi.fn<Element["scrollIntoView"]>();
+  scrolledIntoView.mockReset();
+  Element.prototype.scrollIntoView = scrolledIntoView;
   for (const call of Object.values(host)) call.mockReset();
   host.trusted.mockResolvedValue(TRUSTED);
 });
@@ -112,68 +115,66 @@ function rowOf(name: string): HTMLElement {
   return row;
 }
 
-function showHelp(): HTMLElement {
-  return screen.getByRole("button", { name: "Show how scripts work" });
-}
-
-it("explains both scripts and the ports once asked, when a repo is trusted already", async () => {
+it("shows both scripts, when each one runs and the ports, even when a repo is trusted already", async () => {
   openScripts();
   await screen.findByText("platform");
   expect(
     screen.getByRole("heading", { level: 1, name: "Scripts" }),
   ).toBeInTheDocument();
-  expect(showHelp()).toHaveAttribute("aria-expanded", "false");
-  expect(screen.queryByText(".verdikt/launch.sh")).not.toBeInTheDocument();
-
-  fireEvent.click(showHelp());
-
-  expect(screen.getByText(".verdikt/launch.sh")).toBeInTheDocument();
-  expect(screen.getByText(".verdikt/teardown.sh")).toBeInTheDocument();
-  expect(
-    screen.getByText("The first of 20 ports kept for the task."),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByText(/PORT=\$VERDIKT_PORT docker compose up -d/u),
-  ).toBeInTheDocument();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Hide how scripts work" }),
+  const section = within(
+    screen.getByRole("region", { name: "Add scripts to a repository" }),
   );
-  expect(screen.queryByText(".verdikt/launch.sh")).not.toBeInTheDocument();
+
+  expect(section.getByText(".verdikt/launch.sh")).toBeInTheDocument();
+  expect(section.getByText(/^Runs once, before the agent/u)).toBeVisible();
+  expect(section.getByText(".verdikt/teardown.sh")).toBeInTheDocument();
+  expect(section.getByText(/^Runs when the task is turned off/u)).toBeVisible();
+  expect(section.getByText(/^Each task keeps 20 ports/u)).toBeInTheDocument();
+  expect(
+    section.getByText(/PORT=\$VERDIKT_PORT docker compose up -d/u),
+  ).toBeInTheDocument();
+  expect(section.getByText(/docker compose down/u)).toBeInTheDocument();
 });
 
-it("copies the template of launch.sh, and says so on the button", async () => {
-  const writeText = vi.fn(() => Promise.resolve());
-  vi.stubGlobal("navigator", { clipboard: { writeText } });
-  openScripts();
-  await screen.findByText("platform");
-  fireEvent.click(showHelp());
+it.each([
+  { file: ".verdikt/launch.sh", line: "pnpm install --frozen-lockfile" },
+  { file: ".verdikt/teardown.sh", line: "docker compose down" },
+])(
+  "copies the example of $file, and says so on its button",
+  async ({ file, line }) => {
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    openScripts();
+    await screen.findByText("platform");
 
-  fireEvent.click(screen.getByRole("button", { name: "Copy template" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: `Copy example of ${file}` }),
+    );
 
-  expect(
-    await screen.findByRole("button", { name: "Copied" }),
-  ).toBeInTheDocument();
-  expect(writeText).toHaveBeenCalledWith(
-    expect.stringMatching(/^#!\/usr\/bin\/env bash\n/u),
-  );
-  expect(host.notify).not.toHaveBeenCalled();
-});
+    expect(
+      await screen.findByRole("button", { name: "Copied" }),
+    ).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining(line));
+    expect(host.notify).not.toHaveBeenCalled();
+  },
+);
 
-it("tells when the template could not be copied", async () => {
+it("tells when an example could not be copied", async () => {
   vi.stubGlobal("navigator", {
     clipboard: { writeText: () => Promise.reject(new Error("refused")) },
   });
   openScripts();
   await screen.findByText("platform");
-  fireEvent.click(showHelp());
 
-  fireEvent.click(screen.getByRole("button", { name: "Copy template" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Copy example of .verdikt/launch.sh" }),
+  );
 
   await vi.waitFor(() => {
-    expect(host.notify).toHaveBeenCalledWith("SCRIPT.TEMPLATE_NOT_COPIED");
+    expect(host.notify).toHaveBeenCalledWith("SCRIPT.EXAMPLE_NOT_COPIED");
   });
   expect(
-    screen.getByRole("button", { name: "Copy template" }),
+    screen.getByRole("button", { name: "Copy example of .verdikt/launch.sh" }),
   ).toBeInTheDocument();
 });
 
@@ -389,16 +390,16 @@ it("leaves the focus where the user moved it while it read again", async () => {
   host.trusted.mockReturnValue(answer.promise);
   again.focus();
   fireEvent.click(again);
-  const hide = screen.getByRole("button", { name: "Hide how scripts work" });
-  fireEvent.click(hide);
-  const show = showHelp();
-  show.focus();
+  const copy = screen.getByRole("button", {
+    name: "Copy example of .verdikt/launch.sh",
+  });
+  copy.focus();
 
   answer.resolve(TRUSTED);
 
   await screen.findByText("platform");
   await answer.promise;
-  expect(show).toHaveFocus();
+  expect(copy).toHaveFocus();
 });
 
 it("says a later read failed above the list it read before", async () => {
@@ -413,32 +414,11 @@ it("says a later read failed above the list it read before", async () => {
   expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
 });
 
-it("explains the scripts to who asks how they work, even with a repo trusted, until they hide it", async () => {
+it("brings the examples into view for who asks how scripts work", async () => {
   openScripts("/settings/scripts#how-scripts-work");
   await screen.findByText("platform");
-  expect(screen.getByText(".verdikt/launch.sh")).toBeInTheDocument();
 
-  fireEvent.click(
-    screen.getByRole("button", { name: "Hide how scripts work" }),
-  );
-
-  expect(screen.queryByText(".verdikt/launch.sh")).not.toBeInTheDocument();
-});
-
-it("folds the explanation once a repository turns out to be trusted, unless the user opened it", async () => {
-  host.trusted.mockResolvedValue({ ...TRUSTED, repos: [] });
-  const queryClient = openScripts();
-  await screen.findByText(NONE_YET);
-  expect(screen.getByText(".verdikt/launch.sh")).toBeInTheDocument();
-  host.trusted.mockResolvedValue(TRUSTED);
-
-  await queryClient.invalidateQueries();
-
-  await screen.findByText("platform");
-  expect(screen.queryByText(".verdikt/launch.sh")).not.toBeInTheDocument();
-  fireEvent.click(showHelp());
-  await queryClient.invalidateQueries();
-  expect(screen.getByText(".verdikt/launch.sh")).toBeInTheDocument();
+  expect(scrolledIntoView).toHaveBeenCalled();
 });
 
 it.each([

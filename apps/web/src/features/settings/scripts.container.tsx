@@ -90,11 +90,10 @@ export function ScriptsContainer() {
       </SettingGroup>
       {(failed || list !== undefined) && (
         <ScriptsExplained
-          needed={list === undefined || list.repos.length === 0}
           askedFor={askedFor}
           portRangeSize={list?.portRangeSize}
           onNotCopied={() => {
-            notify("SCRIPT.TEMPLATE_NOT_COPIED");
+            notify("SCRIPT.EXAMPLE_NOT_COPIED");
           }}
         />
       )}

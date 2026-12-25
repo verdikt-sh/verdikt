@@ -66,8 +66,8 @@ export const SCRIPT_MESSAGES = {
     text: "The repositories you trust could not be read.",
     action: "Try again",
   },
-  "SCRIPT.TEMPLATE_NOT_COPIED": {
-    text: "Couldn't copy the template",
+  "SCRIPT.EXAMPLE_NOT_COPIED": {
+    text: "Couldn't copy the example",
     detail: "Try again in a moment.",
   },
   "SCRIPT.NOT_PREPARED": {

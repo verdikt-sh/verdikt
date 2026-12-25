@@ -1,114 +1,123 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 import { Button } from "~/components/ui/button";
-import { SettingGroup } from "~/features/settings/components/setting-group";
+import { FilledText } from "~/features/settings/components/filled-text";
+import {
+  SettingGroup,
+  SettingNote,
+} from "~/features/settings/components/setting-group";
 import { SettingLine } from "~/features/settings/components/setting-line";
 import { SCRIPT_SETTINGS } from "~/features/settings/lib/script-settings";
 import { useCopied } from "~/hooks/use-copied";
 import { writeClipboard } from "~/lib/clipboard";
 import { formatCount } from "~/lib/format";
 
-const TEMPLATE = [
-  "#!/usr/bin/env bash",
-  "pnpm install --frozen-lockfile",
-  "cp ../.env.local .env.local",
-  "PORT=$VERDIKT_PORT docker compose up -d",
-].join("\n");
+const EXAMPLES = [
+  {
+    file: ".verdikt/launch.sh",
+    when: "Runs once, before the agent starts. If it fails, the agent does not start.",
+    example: [
+      "#!/usr/bin/env bash",
+      "set -e",
+      "",
+      "# Install the dependencies",
+      "pnpm install --frozen-lockfile",
+      "",
+      "# Copy a file git ignores from your checkout",
+      'git_dir="$(git rev-parse --path-format=absolute --git-common-dir)"',
+      'cp "$(dirname "$git_dir")/.env.local" .env.local',
+      "",
+      "# Start the services on a port of this task",
+      "PORT=$VERDIKT_PORT docker compose up -d",
+    ].join("\n"),
+  },
+  {
+    file: ".verdikt/teardown.sh",
+    when: "Runs when the task is turned off or archived, to stop what launch.sh started.",
+    example: [
+      "#!/usr/bin/env bash",
+      "",
+      "# Stop the services",
+      "docker compose down",
+    ].join("\n"),
+  },
+];
 
 type ScriptsExplainedProps = {
   portRangeSize: number | undefined;
-  needed: boolean;
   askedFor: boolean;
   onNotCopied: () => void;
 };
 
-function Code({ children }: { children: ReactNode }) {
-  return <code className="font-mono text-command">{children}</code>;
-}
+type CopyExampleProps = {
+  file: string;
+  example: string;
+  onNotCopied: () => void;
+};
 
-function CopyTemplate({ onNotCopied }: { onNotCopied: () => void }) {
+function CopyExample({ file, example, onNotCopied }: CopyExampleProps) {
   const { copied, markCopied } = useCopied();
   return (
     <Button
       size="sm"
       variant="outline"
       className="min-w-28"
+      aria-label={copied ? undefined : `Copy example of ${file}`}
       onClick={() => {
-        void writeClipboard({ text: TEMPLATE, html: null }).then((done) => {
+        void writeClipboard({ text: example, html: null }).then((done) => {
           if (done) markCopied();
           else onNotCopied();
         });
       }}
     >
-      {copied ? "Copied" : "Copy template"}
+      {copied ? "Copied" : "Copy example"}
     </Button>
   );
 }
 
-function Explanation({
-  portRangeSize,
-  onNotCopied,
-}: Pick<ScriptsExplainedProps, "portRangeSize" | "onNotCopied">) {
-  return (
-    <>
-      <SettingLine
-        title={<Code>.verdikt/launch.sh</Code>}
-        detail="Runs once, before the agent starts. If it fails, the agent does not start."
-      >
-        <CopyTemplate onNotCopied={onNotCopied} />
-      </SettingLine>
-      <pre className="py-3 font-mono text-note-muted wrap-anywhere whitespace-pre-wrap">
-        {TEMPLATE}
-      </pre>
-      <SettingLine
-        title={<Code>.verdikt/teardown.sh</Code>}
-        detail="Runs when the task is turned off or archived."
-      />
-      <SettingLine
-        title={<Code>$VERDIKT_PORT</Code>}
-        detail={
-          portRangeSize === undefined
-            ? "The first port of a range kept for the task."
-            : `The first of ${formatCount(portRangeSize)} ports kept for the task.`
-        }
-      />
-    </>
-  );
-}
-
 export function ScriptsExplained({
-  needed,
+  portRangeSize,
   askedFor,
-  ...explanation
+  onNotCopied,
 }: ScriptsExplainedProps) {
-  const [picked, setPicked] = useState<boolean | null>(null);
   const shown = useRef<HTMLDivElement>(null);
-  const open = picked ?? (askedFor || needed);
-  const explanationId = useId();
-  const action = open ? "Hide" : "Show";
   useEffect(() => {
     if (askedFor) shown.current?.scrollIntoView({ block: "nearest" });
   }, [askedFor]);
+  const ports =
+    portRangeSize === undefined
+      ? "a range of ports"
+      : `${formatCount(portRangeSize)} ports`;
   return (
     <SettingGroup
       setting={SCRIPT_SETTINGS["write-scripts"]}
-      action={
-        <Button
-          size="sm"
-          variant="ghost-muted"
-          aria-expanded={open}
-          aria-controls={explanationId}
-          aria-label={`${action} how scripts work`}
-          onClick={() => {
-            setPicked(!open);
-          }}
-        >
-          {action}
-        </Button>
-      }
+      note="commit one or both to the repository"
     >
-      <div ref={shown} id={explanationId} className="divide-y divide-border/60">
-        {open && <Explanation {...explanation} />}
+      <div ref={shown}>
+        {EXAMPLES.map(({ file, when, example }) => (
+          <div key={file} className="pb-4">
+            <SettingLine
+              title={<code className="font-mono text-command">{file}</code>}
+              detail={when}
+            >
+              <CopyExample
+                file={file}
+                example={example}
+                onNotCopied={onNotCopied}
+              />
+            </SettingLine>
+            <FilledText
+              label={`Example of ${file}`}
+              text={example}
+              fields={false}
+            />
+          </div>
+        ))}
+        <SettingNote>
+          Each task keeps {ports} of its own.{" "}
+          <code className="font-mono text-command">$VERDIKT_PORT</code> is the
+          first one, so two tasks never use the same port.
+        </SettingNote>
       </div>
     </SettingGroup>
   );
