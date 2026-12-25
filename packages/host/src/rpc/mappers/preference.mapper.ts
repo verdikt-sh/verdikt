@@ -16,6 +16,8 @@ export function toPreferences(
 ): Preferences {
   return {
     theme: preferences.theme,
+    lightTheme: preferences.lightTheme,
+    darkTheme: preferences.darkTheme,
     firstLaunch: preferences.firstLaunch,
     lastRepo: preferences.lastRepo,
     model: preferences.model,

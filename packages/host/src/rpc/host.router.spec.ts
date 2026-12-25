@@ -227,6 +227,8 @@ describe("host router over a message port", () => {
   describe("the preferences", () => {
     const DEFAULTS = {
       theme: "system",
+      lightTheme: "light",
+      darkTheme: "dark",
       firstLaunch: "pending",
       lastRepo: null,
       model: "opus",
@@ -292,6 +294,24 @@ describe("host router over a message port", () => {
       await expect(client.preference.get()).resolves.toEqual({
         ...DEFAULTS,
         theme: "light",
+      });
+    });
+
+    it("sets a light and a dark theme, and refuses one of the other mode", async () => {
+      await client.preference.set({ name: "lightTheme", value: "paper" });
+      await client.preference.set({ name: "darkTheme", value: "nord" });
+
+      const [error] = await safe(
+        client.preference.set(
+          JSON.parse('{"name":"lightTheme","value":"nord"}'),
+        ),
+      );
+
+      expect(asError(error).code).toBe("BAD_REQUEST");
+      await expect(client.preference.get()).resolves.toEqual({
+        ...DEFAULTS,
+        lightTheme: "paper",
+        darkTheme: "nord",
       });
     });
 

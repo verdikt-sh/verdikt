@@ -351,7 +351,7 @@ describe("host process lifecycle", () => {
   );
 
   it(
-    "announces the theme to its parent right after it is ready, System on a new database",
+    "announces the theme to its parent right after it is ready, System with Light and Dark on a new database",
     async () => {
       const host = startHost({});
       await waitForReady(host);
@@ -360,7 +360,7 @@ describe("host process lifecycle", () => {
         .poll(() => host.messages.at(-1))
         .toEqual({
           type: HOST_THEME,
-          theme: "system",
+          theme: { mode: "system", lightTheme: "light", darkTheme: "dark" },
         });
       expect(outcomes(host)).toEqual([HOST_READY, HOST_THEME]);
       host.child.kill("SIGTERM");
@@ -370,7 +370,7 @@ describe("host process lifecycle", () => {
   );
 
   it(
-    "announces the theme stored in its database",
+    "announces the mode and the themes stored in its database",
     async () => {
       const file = new Database(join(directory, "app.db"));
       const now = new Date().toISOString();
@@ -388,6 +388,11 @@ describe("host process lifecycle", () => {
           "insert into preference (name, value, created_at, updated_at) values (?, ?, ?, ?)",
         )
         .run("theme", '{"v":1,"value":"dark"}', now, now);
+      file
+        .prepare(
+          "insert into preference (name, value, created_at, updated_at) values (?, ?, ?, ?)",
+        )
+        .run("darkTheme", '{"v":1,"value":"nord"}', now, now);
       file.close();
       const host = startHost({});
       await waitForReady(host);
@@ -396,7 +401,7 @@ describe("host process lifecycle", () => {
         .poll(() => host.messages.at(-1))
         .toEqual({
           type: HOST_THEME,
-          theme: "dark",
+          theme: { mode: "dark", lightTheme: "light", darkTheme: "nord" },
         });
       host.child.kill("SIGTERM");
       await host.exited;

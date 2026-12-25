@@ -1,6 +1,6 @@
 # Preference
 
-A preference is a value the app keeps for the whole app on this device, such as the theme, the first launch, the choices New task keeps (the last repo, the model, the permission mode and the fast mode), the default effort set in Settings, the notification toggles the notification module reads (each kind and the sound), how a problem report is written, posted and what it attaches, the Open in list, which the `open-in` module writes through this one, the local identity, which this module mints on first need, or the organisation's identity the sync module sets while attached; tasks and comments are written under the **Write identity** these two give. The host keeps it; the page may remember a passed first launch to skip a read. `PreferenceService` reads one, or its default when the user never changed it, and writes one; `GetPreferencesQuery` and `SetPreferenceCommand` serve the page, and `PreferenceChangedEvent` announces each write. Each preference is one row of a table only the host has (ADR-0025).
+A preference is a value the app keeps for the whole app on this device, such as the mode and the two themes, the first launch, the choices New task keeps (the last repo, the model, the permission mode and the fast mode), the default effort set in Settings, the notification toggles the notification module reads (each kind and the sound), how a problem report is written, posted and what it attaches, the Open in list, which the `open-in` module writes through this one, the local identity, which this module mints on first need, or the organisation's identity the sync module sets while attached; tasks and comments are written under the **Write identity** these two give. The host keeps it; the page may remember a passed first launch to skip a read. `PreferenceService` reads one, or its default when the user never changed it, and writes one; `GetPreferencesQuery` and `SetPreferenceCommand` serve the page, and `PreferenceChangedEvent` announces each write. Each preference is one row of a table only the host has (ADR-0025).
 
 ## Language
 
@@ -8,9 +8,21 @@ A preference is a value the app keeps for the whole app on this device, such as 
 A value the app keeps for the whole app on this device, a choice of the user or a step they passed, with a default until it changes.
 _Avoid_: option, user setting
 
+**Mode**:
+The preference that picks which of the two chosen themes the app wears: System, which follows the operating system, Light or Dark; it is stored under the name `theme`.
+_Avoid_: color scheme, appearance
+
 **Theme**:
-The preference that picks the app's colours: System, which follows the operating system, Light or Dark.
-_Avoid_: color scheme, dark mode
+A named set of the app's colours, made for one mode, light or dark, such as Nord or Paper.
+_Avoid_: palette, skin
+
+**Light theme**:
+The preference that names the **Theme** the app wears in light, Light until the user picks another.
+_Avoid_: day theme
+
+**Dark theme**:
+The preference that names the **Theme** the app wears in dark, Dark until the user picks another.
+_Avoid_: night theme
 
 **First launch**:
 The preference that records whether the user has passed the First launch screen on this device.

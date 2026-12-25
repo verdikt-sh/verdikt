@@ -25,8 +25,10 @@ import {
 } from "@repo/core/modules/preference/domain/preference/preference.catalog";
 
 export type {
+  DarkTheme,
   Effort,
   FirstLaunch,
+  LightTheme,
   LocalIdentity,
   Model,
   PermissionMode,
@@ -34,7 +36,7 @@ export type {
   PreferenceValues,
   ReportWriter,
   StoredOpenIn,
-  Theme,
+  ThemeMode,
   WriteIdentity,
 } from "@repo/core/modules/preference/domain/preference/preference.catalog";
 
