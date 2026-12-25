@@ -20,6 +20,7 @@ import {
   useFlowRun,
   useFlowRunAt,
   useFlows,
+  useLaunchScript,
   usePreloadedFlows,
   useWorkflowPhases,
   useWorkflowPhasesOf,
@@ -32,6 +33,7 @@ const REPO_ID = "0190a4c0-0000-7000-8000-0000000000aa";
 const host = vi.hoisted(() => ({
   get: vi.fn<(input: { id: string }) => Promise<FlowDetail>>(),
   deletion: vi.fn<(input: { id: string }) => Promise<FlowDeletionRead>>(),
+  findLaunchScript: vi.fn<() => Promise<{ found: boolean }>>(),
   watchCatalog: vi.fn<() => Promise<AsyncGenerator<Record<string, never>>>>(),
   run: vi.fn<(input: { sessionId: string }) => Promise<FlowRun | null>>(),
   list: vi.fn<(input: { repoId: string }) => Promise<FlowList>>(),
@@ -49,6 +51,7 @@ vi.mock("~/lib/host", async () => {
     flow: {
       get: host.get,
       deletion: host.deletion,
+      findLaunchScript: host.findLaunchScript,
       watchCatalog: () => host.watchCatalog() as never,
       run: host.run,
       list: host.list,
@@ -447,6 +450,34 @@ describe("useFlowCatalogFeed", () => {
 
     await vi.waitFor(() => {
       expect(result.current).toEqual(written.files);
+    });
+  });
+
+  it("tells of a launch.sh the base branch received while the page was open", async () => {
+    const change = Promise.withResolvers<Record<string, never>>();
+    host.watchCatalog.mockResolvedValue(
+      (async function* changes() {
+        yield await change.promise;
+        await new Promise(() => undefined);
+      })(),
+    );
+    host.findLaunchScript.mockResolvedValueOnce({ found: false });
+    host.findLaunchScript.mockResolvedValue({ found: true });
+    const { result } = renderHook(
+      () => {
+        useFlowCatalogFeed();
+        return useLaunchScript({ repoId: REPO_ID, startRef: null });
+      },
+      { wrapper },
+    );
+    await vi.waitFor(() => {
+      expect(result.current.found).toBe(false);
+    });
+
+    change.resolve({});
+
+    await vi.waitFor(() => {
+      expect(result.current.found).toBe(true);
     });
   });
 

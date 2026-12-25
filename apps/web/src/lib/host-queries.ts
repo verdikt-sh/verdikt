@@ -1,4 +1,5 @@
 import type {
+  FindLaunchScriptInput,
   FlowChangesInput,
   LaunchFrom,
   MemberDocumentPathInput,
@@ -321,6 +322,10 @@ export function flowListQuery(
     queryFn: input === skipToken ? skipToken : () => orpc.flow.list.call(input),
     staleTime: Infinity,
   });
+}
+
+export function launchScriptQuery(input: FindLaunchScriptInput | null) {
+  return orpc.flow.findLaunchScript.queryOptions({ input: input ?? skipToken });
 }
 
 export function flowRunQuery(sessionId: string) {

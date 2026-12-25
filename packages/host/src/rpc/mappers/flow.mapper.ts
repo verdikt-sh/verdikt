@@ -10,6 +10,8 @@ import type { OpenFlowResponseDto } from "@repo/core/modules/flow/commands/open-
 import { RerunStepCommand } from "@repo/core/modules/flow/commands/rerun-step/rerun-step.command";
 import { TrustFlowScriptsCommand } from "@repo/core/modules/flow/commands/trust-flow-scripts/trust-flow-scripts.command";
 import type { StepTarget as StepTargetDto } from "@repo/core/modules/flow/flow.service";
+import { FindLaunchScriptQuery } from "@repo/core/modules/flow/queries/find-launch-script/find-launch-script.query";
+import type { FindLaunchScriptResponseDto } from "@repo/core/modules/flow/queries/find-launch-script/find-launch-script.response.dto";
 import { GetFlowDeletionQuery } from "@repo/core/modules/flow/queries/get-flow-deletion/get-flow-deletion.query";
 import type { FlowDeletionResponseDto } from "@repo/core/modules/flow/queries/get-flow-deletion/get-flow-deletion.response.dto";
 import { GetFlowRunStepQuery } from "@repo/core/modules/flow/queries/get-flow-run-step/get-flow-run-step.query";
@@ -47,6 +49,8 @@ import {
 import { toScriptDiff } from "@repo/host/rpc/mappers/script.mapper";
 import type {
   CreateFlowFileInput,
+  FindLaunchScriptInput,
+  LaunchScriptFound,
   FlowFileCreated,
   FlowDeletionRead,
   FlowDefaults,
@@ -385,6 +389,21 @@ export function toPrepareFlowQuery(input: PrepareFlowInput): PrepareFlowQuery {
     startRef: input.startRef,
     taskId: input.taskId,
   });
+}
+
+export function toFindLaunchScriptQuery(
+  input: FindLaunchScriptInput,
+): FindLaunchScriptQuery {
+  return new FindLaunchScriptQuery({
+    repoId: input.repoId,
+    startRef: input.startRef,
+  });
+}
+
+export function toLaunchScriptFound({
+  found,
+}: FindLaunchScriptResponseDto): LaunchScriptFound {
+  return { found };
 }
 
 export function toTrustFlowScriptsCommand(

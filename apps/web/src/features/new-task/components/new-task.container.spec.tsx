@@ -352,7 +352,8 @@ it("asks what we are working on, with the prompt focused and the first repo chos
   expect(
     screen.getByRole("button", { name: "Repository: platform" }),
   ).toBeInTheDocument();
-  expect(screen.getByText("ada/…")).toBeInTheDocument();
+  expect(screen.getByText("Runs in its own worktree.")).toBeInTheDocument();
+  expect(screen.queryByText(/launch\.sh/u)).not.toBeInTheDocument();
 });
 
 it("leaves the fetch of the organisation plugin to the host as it opens", async () => {
@@ -412,6 +413,17 @@ const CHECKED: FlowSummary = {
   local: null,
   deletedLocally: false,
 };
+
+it("says a prompt that starts a flow of the checkout runs there, not in a worktree", async () => {
+  const { prompt } = await openNewTask({
+    flows: { flows: [{ ...CHECKED, onCheckout: true }] },
+  });
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+
+  expect(
+    screen.getByText("Runs in your checkout, with no worktree."),
+  ).toBeInTheDocument();
+});
 
 const CHECKED_DETAIL: FlowDetail = {
   ...CHECKED,
@@ -1172,7 +1184,6 @@ it("adds a repository from the end of the menu, chooses it, and keeps it as the 
     "platform",
     "widget",
   ]);
-  expect(screen.getByText("grace/…")).toBeInTheDocument();
   expect(host.setPreference).toHaveBeenCalledWith({
     name: "lastRepo",
     value: docs.id,

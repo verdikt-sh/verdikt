@@ -119,7 +119,10 @@ import {
   FlowVariantStepService,
   type VariantOutcomeInput,
 } from "@repo/core/modules/flow/services/flow-variant-step/flow-variant-step.service";
-import { LaunchScriptService } from "@repo/core/modules/flow/services/launch-script/launch-script.service";
+import {
+  type LaunchScriptPlace,
+  LaunchScriptService,
+} from "@repo/core/modules/flow/services/launch-script/launch-script.service";
 import { TaskScriptsService } from "@repo/core/modules/flow/services/task-scripts/task-scripts.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -325,6 +328,10 @@ export class FlowService implements OnApplicationBootstrap {
     return launch === null
       ? this.startCheck.prepareTask(await this.launchScripts.of(input))
       : this.startCheck.prepare(launch);
+  }
+
+  public hasLaunchScript(place: LaunchScriptPlace): Promise<boolean> {
+    return this.launchScripts.isAt(place);
   }
 
   public async signIn({

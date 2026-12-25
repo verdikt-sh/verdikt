@@ -9,8 +9,8 @@ A shell script a repo gives Verdikt to run in a task's worktree.
 _Avoid_: hook, setup file, command
 
 **Launch**:
-The script that prepares a worktree, installing what the work needs before its agent starts: a task's when it is first ready and each time the task turns on, a lane worktree's once, before its lane plays.
-_Avoid_: setup, init, bootstrap
+The script that prepares a worktree, installing what the work needs before its agent starts: a task's when it is first ready and each time the task turns on, a lane worktree's once, before its lane plays. New task shows it to the user as the setup script of the repo.
+_Avoid_: init, bootstrap
 
 **Launch end**:
 How a task's launch ended: passed, absent when the repo has no launch, or off when the task turned off first.

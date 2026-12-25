@@ -62,6 +62,7 @@ import { SubFlowDomainService } from "@repo/core/modules/flow/domain/services/su
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { FindLaunchScriptQueryHandler } from "@repo/core/modules/flow/queries/find-launch-script/find-launch-script.query-handler";
 import { GetFlowChangesQueryHandler } from "@repo/core/modules/flow/queries/get-flow-changes/get-flow-changes.query-handler";
 import { GetFlowDeletionQueryHandler } from "@repo/core/modules/flow/queries/get-flow-deletion/get-flow-deletion.query-handler";
 import { GetFlowRunStepQueryHandler } from "@repo/core/modules/flow/queries/get-flow-run-step/get-flow-run-step.query-handler";
@@ -304,6 +305,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     GetFlowChangesQueryHandler,
     GetFlowDeletionQueryHandler,
     PrepareFlowQueryHandler,
+    FindLaunchScriptQueryHandler,
     PrepareStepTestQueryHandler,
     TrustStepTestCommandHandler,
     PrepareStepQueryHandler,

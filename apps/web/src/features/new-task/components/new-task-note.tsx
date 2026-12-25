@@ -1,17 +1,18 @@
+import { RunsWhere } from "~/components/runs-where";
 import { ModelNotOffered } from "~/features/new-task/components/model-not-offered";
 import { TOO_LONG } from "~/features/new-task/lib/composer";
 
 type NewTaskNoteProps = {
   notOffered: boolean;
   tooLong: boolean;
-  firstName: string | null;
+  onCheckout: boolean;
   localDraftName: string | null;
 };
 
 export function NewTaskNote({
   notOffered,
   tooLong,
-  firstName,
+  onCheckout,
   localDraftName,
 }: NewTaskNoteProps) {
   if (notOffered) {
@@ -32,11 +33,5 @@ export function NewTaskNote({
       </p>
     );
   }
-  return (
-    <p className="text-note-muted">
-      A new worktree on{" "}
-      <span className="font-mono">{firstName ?? "you"}/…</span>, then{" "}
-      <span className="font-mono">.verdikt/launch.sh</span>, then Claude.
-    </p>
-  );
+  return <RunsWhere onCheckout={onCheckout} />;
 }

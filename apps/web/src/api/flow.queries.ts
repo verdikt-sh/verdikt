@@ -1,4 +1,5 @@
 import type {
+  FindLaunchScriptInput,
   FlowChangesInput,
   FlowChangesRead,
   FlowDetail,
@@ -41,6 +42,7 @@ import {
   flowRunQuery,
   flowRunStepQuery,
   flowSuggestQuery,
+  launchScriptQuery,
   runAgainQuery,
   stepsOfRunQuery,
   taskListQuery,
@@ -91,6 +93,17 @@ export function useFlows(
         void query.refetch();
       }
     },
+  };
+}
+
+export function useLaunchScript(at: FindLaunchScriptInput | null): {
+  found: boolean | null;
+  failed: boolean;
+} {
+  const query = useQuery(launchScriptQuery(at));
+  return {
+    found: query.isError ? null : (query.data?.found ?? null),
+    failed: query.isError,
   };
 }
 
@@ -394,6 +407,7 @@ function rereadCatalog(queryClient: QueryClient): void {
     orpc.flow.changes.key(),
     orpc.flow.deletion.key(),
     orpc.flow.list.key(),
+    orpc.flow.findLaunchScript.key(),
     orpc.flow.runAgainView.key(),
     orpc.skill.list.key(),
   ]) {

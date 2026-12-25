@@ -118,6 +118,31 @@ describe("the flow routes", () => {
     await app.close();
   });
 
+  it("tells whether launch.sh is at the branch a task would start from, and refuses a branch that is gone", async () => {
+    const { git } = fakeTaskCreationOf(app);
+    git.addRepository({ root: ROOT, remotes: { origin: ["main", "release"] } });
+    git.commitBase({ root: ROOT, commit: "a".repeat(40), tree: {} });
+    git.commitBranch({
+      root: ROOT,
+      ref: "refs/remotes/origin/release",
+      commit: "b".repeat(40),
+      tree: { ".verdikt/launch.sh": CHECK },
+    });
+
+    await expect(client.flow.findLaunchScript({ repoId })).resolves.toEqual({
+      found: false,
+    });
+    await expect(
+      client.flow.findLaunchScript({
+        repoId,
+        startRef: "refs/remotes/origin/release",
+      }),
+    ).resolves.toEqual({ found: true });
+    await expect(
+      client.flow.findLaunchScript({ repoId, startRef: "refs/heads/gone" }),
+    ).rejects.toMatchObject({ code: "REPO.BRANCH_GONE" });
+  });
+
   it("lists the project and personal flows of a repo, launchable or not", async () => {
     await expect(client.flow.list({ repoId })).resolves.toEqual({
       flows: [

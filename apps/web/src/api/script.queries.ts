@@ -5,7 +5,11 @@ import type {
 } from "@repo/sdk";
 import { useQuery } from "@tanstack/react-query";
 
-import { outputStateQuery, scriptRunsQuery } from "~/lib/host-queries";
+import {
+  outputStateQuery,
+  scriptRunsQuery,
+  trustedReposQuery,
+} from "~/lib/host-queries";
 
 const NO_RUNS: readonly StepScriptRunRow[] = [];
 
@@ -20,6 +24,10 @@ export function useScriptRuns(runId: string): {
     loading: query.isPending,
     failed: query.isError,
   };
+}
+
+export function usePortRangeSize(): number | null {
+  return useQuery(trustedReposQuery()).data?.portRangeSize ?? null;
 }
 
 export function useOutputState(

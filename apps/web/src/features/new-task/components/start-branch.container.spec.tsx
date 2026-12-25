@@ -17,7 +17,7 @@ import {
 } from "@tanstack/react-router";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { TooltipProvider } from "~/components/ui/tooltip";
@@ -40,6 +40,7 @@ const host = vi.hoisted(() => ({
   skills: vi.fn<(input: unknown) => Promise<unknown>>(),
   create: vi.fn<(input: unknown) => Promise<unknown>>(),
   prepare: vi.fn<(input: unknown) => Promise<unknown>>(),
+  findLaunchScript: vi.fn<(input: never) => Promise<unknown>>(),
   notify: vi.fn<(...given: unknown[]) => void>(),
   pending: () => new Promise(() => undefined),
 }));
@@ -57,7 +58,15 @@ vi.mock("~/lib/host", async () => {
     preference: { get: host.pending, set: host.pending },
     skill: { list: host.skills },
     claudeCode: { find: host.pending, models: host.pending },
-    flow: { list: host.flows, get: host.flow, prepare: host.prepare },
+    script: {
+      trusted: () => Promise.resolve({ repos: [], portRangeSize: 10 }),
+    },
+    flow: {
+      list: host.flows,
+      get: host.flow,
+      prepare: host.prepare,
+      findLaunchScript: host.findLaunchScript,
+    },
   } as never);
 });
 
@@ -174,6 +183,11 @@ beforeEach(() => {
     signIns: [],
     questions: [],
   });
+  host.findLaunchScript
+    .mockReset()
+    .mockImplementation(async ({ startRef }: Asked) => ({
+      found: startRef === TRY,
+    }));
   host.notify.mockReset();
 });
 
@@ -496,4 +510,126 @@ it("opens New task without asking for the branches", async () => {
   ).toBeVisible();
   expect(await screen.findByRole("option", { name: /ship/u })).toBeVisible();
   expect(host.branches).not.toHaveBeenCalled();
+});
+
+function setupScript(name: string): Promise<HTMLElement> {
+  return screen.findByRole("button", { name: `Setup script: ${name}` });
+}
+
+async function openNoFlow() {
+  openNewTask(`/new-task?flow=${NO_FLOW}`);
+  const user = userEvent.setup();
+  await user.clear(await screen.findByRole("textbox", { name: "Prompt" }));
+  return user;
+}
+
+function promptField(): HTMLElement {
+  return screen.getByRole("textbox", { name: "Prompt" });
+}
+
+describe("the setup script of a session without a flow", () => {
+  it("follows the branch chosen, and says nothing of either while the script of the new branch is read", async () => {
+    const answer = Promise.withResolvers<{ found: boolean }>();
+    const user = await openNoFlow();
+    expect(await setupScript("Add one")).toBeVisible();
+    host.findLaunchScript.mockReturnValue(answer.promise);
+
+    await openBranchesFrom(/^Repository: platform/u);
+    await user.click(await screen.findByRole("option", { name: "try" }));
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("button", { name: /^Setup script/u }),
+      ).not.toBeInTheDocument();
+    });
+    expect(screen.getByText("Setup script")).toBeVisible();
+    expect(host.findLaunchScript).toHaveBeenLastCalledWith({
+      repoId: PLATFORM.id,
+      startRef: TRY,
+    });
+
+    answer.resolve({ found: true });
+
+    expect(await setupScript("launch.sh")).toBeVisible();
+  });
+
+  it("says when launch.sh runs", async () => {
+    host.findLaunchScript.mockResolvedValue({ found: true });
+    const user = await openNoFlow();
+
+    await user.click(await setupScript("launch.sh"));
+
+    const about = await screen.findByRole("dialog", { name: "Setup script" });
+    expect(about).toHaveTextContent(
+      ".verdikt/launch.shRuns once in each new worktree, before Claude starts.",
+    );
+    expect(within(about).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("fills the prompt for Claude to write the script, launches nothing, and gives the prompt the focus", async () => {
+    const user = await openNoFlow();
+    await user.click(await setupScript("Add one"));
+    const about = await screen.findByRole("dialog", { name: "Setup script" });
+    expect(about).toHaveTextContent("This repository has none.");
+    await waitFor(() => {
+      expect(about).toHaveTextContent(
+        "New tasks use the script once it is on origin/main.",
+      );
+    });
+
+    await user.click(
+      within(about).getByRole("button", { name: "Write it with Claude" }),
+    );
+
+    expect(promptField()).toHaveValue(
+      "Write .verdikt/launch.sh for this repository. Verdikt runs it once in each new worktree, before the agent starts. Read the repository to find what a fresh checkout needs: install the dependencies, copy the files git ignores such as .env, start the services. VERDIKT_PORT holds the first of 10 ports kept for the task. Keep it short, make it executable, and run it once to check it.",
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(promptField()).toHaveFocus();
+    expect(host.prepare).not.toHaveBeenCalled();
+    expect(host.create).not.toHaveBeenCalled();
+  });
+
+  it("never replaces a prompt already written", async () => {
+    const user = await openNoFlow();
+    await user.type(
+      await screen.findByRole("textbox", { name: "Prompt" }),
+      "Fix the login",
+    );
+    await user.click(await setupScript("Add one"));
+
+    const write = await screen.findByRole("button", {
+      name: "Write it with Claude",
+    });
+    expect(write).toBeDisabled();
+    await user.click(write);
+
+    expect(promptField()).toHaveValue("Fix the login");
+  });
+
+  it("speaks of the branch, not of the repository, on a branch chosen without the script", async () => {
+    const user = await openNoFlow();
+    await openBranchesFrom(/^Repository: platform/u);
+    await user.click(
+      await screen.findByRole("option", { name: "origin/next" }),
+    );
+
+    await user.click(await setupScript("Add one"));
+
+    const about = await screen.findByRole("dialog", { name: "Setup script" });
+    expect(about).toHaveTextContent("This branch has none.");
+    expect(about).toHaveTextContent("once it is on origin/next.");
+  });
+
+  it("offers to write no script when git could not tell whether there is one", async () => {
+    host.findLaunchScript.mockRejectedValue(new Error("git died"));
+    await openNoFlow();
+
+    expect(await screen.findByText("Could not be read")).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: /^Setup script/u }),
+    ).not.toBeInTheDocument();
+  });
 });
