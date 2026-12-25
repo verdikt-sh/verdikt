@@ -74,7 +74,6 @@ it.each([
     },
     link: "reachable" as const,
     incompatibility,
-    copiesConversations: false,
   };
 
   expect(
