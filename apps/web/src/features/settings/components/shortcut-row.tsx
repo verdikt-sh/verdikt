@@ -138,6 +138,7 @@ export function ShortcutRow({
   const { id, label, editable } = shortcut;
   const { platform } = keymap;
   const button = useRef<HTMLButtonElement>(null);
+  const nameId = useId();
   const keysId = useId();
   const recording = edit?.recording === true;
   const taken = edit?.taken ?? null;
@@ -155,6 +156,9 @@ export function ShortcutRow({
       <span className="min-w-0 flex-1">
         <span className="block truncate">{label}</span>
         {note !== null && <span className="block text-note-muted">{note}</span>}
+      </span>
+      <span id={nameId} hidden>
+        Change the shortcut of {label}
       </span>
       <span
         role="alert"
@@ -179,8 +183,7 @@ export function ShortcutRow({
           ref={button}
           variant="keys"
           size="keys"
-          aria-label={`Change the shortcut of ${label}`}
-          aria-describedby={keysId}
+          aria-labelledby={`${nameId} ${keysId}`}
           data-recording={recording}
           onClick={() => {
             if (!recording) onRecord();
@@ -207,7 +210,7 @@ export function ShortcutRow({
           </span>
         </Button>
       ) : (
-        <span className="flex shrink-0 items-center gap-1.5">
+        <span className="flex h-7 shrink-0 items-center gap-1.5">
           <span className="mr-1.5 text-note-muted">Fixed</span>
           {chords}
         </span>

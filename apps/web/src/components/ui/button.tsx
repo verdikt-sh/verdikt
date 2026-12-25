@@ -100,7 +100,7 @@ const buttonVariants = cva(
         "edge-zone": "h-auto w-4 rounded-none p-0",
         cover: "h-auto p-0",
         chip: "h-auto max-w-72 gap-1.5 rounded-md px-1.5 py-0.5 [&_svg:not([class*='size-'])]:size-3",
-        keys: "h-7 min-w-16 justify-end gap-1.5 rounded-md px-1.5 font-normal data-[recording=true]:px-2.5",
+        keys: "h-7 min-w-16 justify-end gap-1.5 rounded-md px-[5px] font-normal data-[recording=true]:px-2.5",
         "graph-node":
           "size-full flex-col items-stretch justify-center gap-0.5 rounded-md px-2.5",
       },

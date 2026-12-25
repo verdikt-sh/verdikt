@@ -7,6 +7,7 @@ import {
   type ShortcutOverrides,
 } from "@repo/sdk/electron-bridge";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import {
   type KeyLabels,
@@ -133,7 +134,11 @@ export function useShortcutEdit({
     }
   });
   useEffect(() => {
-    const stop = onShortcutPress(heard);
+    const stop = onShortcutPress((press) => {
+      flushSync(() => {
+        heard(press);
+      });
+    });
     return () => {
       stop();
       recordShortcut(false);

@@ -74,10 +74,7 @@ export function ShortcutsList({
         return rows.length === 0 ? null : (
           <div key={group} className="mb-9">
             <PageSection title={group} titleRole="group">
-              <ul
-                aria-label={group}
-                className="divide-y divide-border/60 border-t"
-              >
+              <ul aria-label={group} className="border-t">
                 {rows.map((shortcut) => (
                   <ShortcutRow
                     key={shortcut.id}

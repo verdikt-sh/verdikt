@@ -71,7 +71,7 @@ async function openShortcuts() {
 
 function chordButton(label: string): HTMLElement {
   return screen.getByRole("button", {
-    name: `Change the shortcut of ${label}`,
+    name: (name) => name.startsWith(`Change the shortcut of ${label} `),
   });
 }
 
@@ -122,6 +122,9 @@ it("groups the shortcuts, says which are fixed and keeps the note on Mission Con
       .map((title) => title.textContent),
   ).toEqual(["General", "Window", "Tasks", "Tabs", "Open file", "Flows"]);
   expect(chordButton("Command menu")).toHaveTextContent("⌘K");
+  expect(chordButton("Command menu")).toHaveAccessibleName(
+    "Change the shortcut of Command menu ⌘K",
+  );
   expect(row("Close, or go back")).toHaveTextContent(/Fixed\s*Esc$/);
   expect(row("Go to tab 1 to 8")).toHaveTextContent(/Mission Control/);
   expect(
