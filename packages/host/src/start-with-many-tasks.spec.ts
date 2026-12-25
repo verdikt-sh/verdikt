@@ -18,6 +18,7 @@ const FEW = 10;
 const MANY = 200;
 const ADDED = (MANY - FEW) * 2;
 const AT_MOST_PER_TASK = 0.2;
+const TOLD_TOGETHER = /"(?:picked_up_task|preference|task_activity)"/u;
 
 function host(filename: string): StartOptions {
   return {
@@ -83,7 +84,7 @@ describe("a start with many tasks", { timeout: 60_000 }, () => {
     await expect(grown()).resolves.toEqual([]);
   });
 
-  it("asks the database no more for each task left on before the page is served", async () => {
+  it("asks the database no more for each task left on before the page is served, and tells the board of them together behind it", async () => {
     const few = await seeded({ tasks: FEW, leftOn: true });
     const many = await seeded({ tasks: MANY, leftOn: true });
 
@@ -91,6 +92,11 @@ describe("a start with many tasks", { timeout: 60_000 }, () => {
     const more = await queriesOfStart(many);
 
     expect(grownBetween(fewer.ready, more.ready)).toEqual([]);
+    expect(
+      grownBetween(fewer.settled, more.settled).filter((grown) =>
+        TOLD_TOGETHER.test(grown),
+      ),
+    ).toEqual([]);
   });
 
   it("ends on the same activity when the host stopped before it had recorded every task", async () => {
