@@ -66,6 +66,7 @@ const PLATFORM = {
   name: "platform",
   firstName: "ada",
   root: "/code/platform",
+  startBranch: null,
 };
 
 const WIDGET = {
@@ -73,6 +74,7 @@ const WIDGET = {
   name: "widget",
   firstName: "ada",
   root: "/code/widget",
+  startBranch: null,
 };
 
 const OPEN_IN: OpenInList = {

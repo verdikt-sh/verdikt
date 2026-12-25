@@ -71,7 +71,11 @@ it("reads the skills again when asked, and keeps the old ones until they answer"
   });
 
   expect(result.current.skills).toEqual(TDD.skills);
-  expect(host.list).toHaveBeenCalledWith({ repoId: REPO_ID });
+  expect(host.list).toHaveBeenCalledWith({
+    repoId: REPO_ID,
+    startRef: null,
+    taskId: null,
+  });
   await waitFor(() => {
     expect(result.current.skills.map((skill) => skill.name)).toEqual([
       "tdd",

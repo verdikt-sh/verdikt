@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { useFlow } from "~/api/flow.queries";
 import { flowNamedIn } from "~/features/new-task/lib/skill-tokens";
+import type { StartAsk } from "~/lib/start-ask";
 
 export type PickedVersion = {
   flow: FlowDetail | null;
@@ -12,13 +13,13 @@ export type PickedVersion = {
 
 export function useFlowVersion(
   prompt: string,
-  flows: readonly FlowSummary[],
+  { flows, start }: { flows: readonly FlowSummary[]; start: StartAsk },
 ): PickedVersion {
   const id = flowNamedIn(prompt, flows)?.id ?? null;
   const [chosen, setChosen] = useState<{ id: string; from: LaunchFrom } | null>(
     null,
   );
-  const { flow } = useFlow(id);
+  const { flow } = useFlow(id, { start });
   return {
     flow,
     from: flow !== null && chosen?.id === id ? chosen.from : "base",

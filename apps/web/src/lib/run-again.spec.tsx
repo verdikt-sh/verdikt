@@ -43,6 +43,7 @@ const AB: AbAgainView = {
 function view(rows: RunAgainView["rows"]): RunAgainView {
   return {
     runId: "r1",
+    taskId: "t1",
     flowId: "project:/code:ship",
     flowName: "ship",
     number: 2,

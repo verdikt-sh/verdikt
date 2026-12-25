@@ -41,6 +41,7 @@ export type FlowFormCode =
   | "FLOW_FORM.AT_LEAST"
   | "FLOW_FORM.TOO_LONG"
   | "FLOW_FORM.OTHER_REPO"
+  | "FLOW_FORM.NOT_ON_BRANCH"
   | "FLOW_FORM.REPLACED"
   | "FLOW_FORM.TEXT_MISSING"
   | "FLOW_FORM.PROMPT_MISSING"
@@ -57,6 +58,9 @@ export const FLOW_FORM_MESSAGES = {
   "FLOW_FORM.AT_LEAST": { text: "{min} at least." },
   "FLOW_FORM.TOO_LONG": {
     text: "{limit} characters at most. Put the rest in a file.",
+  },
+  "FLOW_FORM.NOT_ON_BRANCH": {
+    text: "{flow} is not on {branch}. Pick another branch, or another flow.",
   },
   "FLOW_FORM.OTHER_REPO": {
     text: "{flow} is not in {repo}. Choose the repository it lives in.",

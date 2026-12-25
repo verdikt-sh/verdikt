@@ -2,7 +2,9 @@ import { BuildingComplex, FolderGit2, User } from "lucide-react";
 import type { RefObject } from "react";
 
 import { ChoiceMenu } from "~/components/choice-menu";
+import { StartFromItem } from "~/features/new-task/components/start-from-item";
 import type { useFlowsFrom } from "~/features/new-task/hooks/use-flows-from";
+import { useStartBranch } from "~/features/new-task/hooks/use-start-branch";
 import {
   placeholderOf,
   REPOS_LOAD,
@@ -54,6 +56,7 @@ export function FlowsFromMenu({
     chooseRepo(id);
     filter.current?.focus();
   });
+  const start = useStartBranch(from === "repository" ? repo : null);
   const Icon = ICONS[from];
   const shared: Choice<string> = {
     value: ORGANISATION,
@@ -64,6 +67,8 @@ export function FlowsFromMenu({
     <ChoiceMenu
       label="Flows from"
       focusOnceChosen={filter}
+      detail={start?.other ?? null}
+      submenu={start === null ? null : <StartFromItem start={start} />}
       icon={<Icon aria-hidden="true" />}
       placeholder={
         repos.data === undefined

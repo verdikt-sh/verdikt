@@ -74,6 +74,7 @@ function viewFrom(
 ): RunAgainView {
   return {
     runId: "run-1",
+    taskId: "t1",
     flowId: SHIP.id,
     flowName: "ship",
     number: 2,

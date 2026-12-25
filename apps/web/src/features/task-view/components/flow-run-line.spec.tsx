@@ -330,9 +330,7 @@ it("lists every step, who started the run and from which base", async () => {
   await userEvent.click(await line());
 
   expect(
-    await screen.findByText(
-      "Started 45m ago by Alex (you) · origin/main · c0ffee",
-    ),
+    await screen.findByText("Started 45m ago by Alex (you) · origin/main"),
   ).toBeVisible();
   const steps = await screen.findByRole("list", { name: "Steps" });
   const rows = within(steps).getAllByRole("listitem");
@@ -494,7 +492,7 @@ it("says the run was started by you when the author has no name of their own", a
   await userEvent.click(await line());
 
   expect(
-    await screen.findByText("Started 45m ago by you · origin/main · c0ffee"),
+    await screen.findByText("Started 45m ago by you · origin/main"),
   ).toBeVisible();
 });
 

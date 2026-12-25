@@ -23,6 +23,7 @@ import {
 import { LaunchPane } from "~/features/new-task/components/launch-frame";
 import type { FlowPick } from "~/features/new-task/hooks/use-flow-pick";
 import { usePickKeys } from "~/features/new-task/hooks/use-pick-keys";
+import { branchGoneOf } from "~/features/new-task/lib/start-branch-problem";
 import { stepCountOf } from "~/lib/flow-node";
 import { MESSAGES } from "~/lib/messages";
 import { NO_FLOW, NO_FLOW_NAME, NO_FLOW_SUMMARY } from "~/lib/new-task-search";
@@ -67,13 +68,16 @@ function FlowOption({
 }
 
 function ListNotes({ list: { read, rows } }: { list: FlowPick }) {
+  const { from, chosen } = read;
+  const gone =
+    from === "repository" ? branchGoneOf(chosen.repo, chosen.flows) : null;
   return (
     <>
       {read.failed && (
         <div className="px-3 py-2">
           <ErrorLine
             id="flows-error"
-            text={MESSAGES["FLOWS.NOT_LOADED"].text}
+            text={gone ?? MESSAGES["FLOWS.NOT_LOADED"].text}
           />
         </div>
       )}

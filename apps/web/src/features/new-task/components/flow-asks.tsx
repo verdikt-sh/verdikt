@@ -6,7 +6,6 @@ import { Badge } from "~/components/ui/badge";
 import { labelOf } from "~/features/new-task/lib/flow-form";
 import { asksValue, inputNeedLabel, inputNeedOf } from "~/lib/flow-input";
 import { LAUNCH_TEXT_LABEL } from "~/lib/launch-ask";
-import { MESSAGES } from "~/lib/messages";
 
 function Ask({ children }: { children: ReactNode }) {
   return (
@@ -84,13 +83,10 @@ export function AsksFor({ flow }: { flow: FlowSummary }) {
   }
 }
 
-export function FlowNotLoaded({ failed }: { failed: boolean }) {
+export function FlowNotLoaded({ text }: { text: string }) {
   return (
     <div className="p-4">
-      <ErrorLine
-        id="flow-error"
-        text={MESSAGES[failed ? "FLOWS.NOT_LOADED" : "FLOW.NOT_FOUND"].text}
-      />
+      <ErrorLine id="flow-error" text={text} />
     </div>
   );
 }

@@ -335,6 +335,7 @@ const PLATFORM = {
   name: "platform",
   firstName: "ada",
   root: ROOT,
+  startBranch: null,
 };
 
 beforeEach(() => {

@@ -4,6 +4,7 @@ import { useFlows } from "~/api/flow.queries";
 import { usePreferences } from "~/api/preference.queries";
 import { useRepos } from "~/api/repo.queries";
 import { chosenRepoOf, keptRepoOf, repoOfFlow } from "~/lib/chosen-repo";
+import { startAskOf } from "~/lib/start-ask";
 
 type ChosenRepo = {
   repos: ReturnType<typeof useRepos>;
@@ -28,7 +29,7 @@ export function useChosenRepo(
     (named === null
       ? chosenRepoOf(known, lastRepo)
       : keptRepoOf(known, { named, lastRepo }));
-  const flows = useFlows(repo?.id ?? null);
+  const flows = useFlows(repo?.id ?? null, startAskOf(repo));
   return {
     repos,
     preferences,

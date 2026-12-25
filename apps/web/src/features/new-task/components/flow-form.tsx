@@ -1,6 +1,5 @@
 import type { FlowDetail, FlowSummary, LaunchFrom } from "@repo/sdk";
 import { useSearch } from "@tanstack/react-router";
-import { FolderGit2 } from "lucide-react";
 import {
   type RefObject,
   useEffectEvent,
@@ -20,15 +19,14 @@ import {
   NothingToFill,
 } from "~/features/new-task/components/flow-fields";
 import type { ShownView } from "~/features/new-task/components/flow-pane-header";
+import { FormRepository } from "~/features/new-task/components/form-repository";
 import {
   type BackToList,
   FillHeader,
 } from "~/features/new-task/components/launch-breadcrumb";
 import { LaunchPane } from "~/features/new-task/components/launch-frame";
 import { ModelNotOffered } from "~/features/new-task/components/model-not-offered";
-import { RepositoryMenu } from "~/features/new-task/components/repository-menu";
 import { StepsPane } from "~/features/new-task/components/steps-pane";
-import { useChooseRepo } from "~/features/new-task/hooks/use-choose-repo";
 import { useFlowStart } from "~/features/new-task/hooks/use-flow-start";
 import { useHeldPress } from "~/features/new-task/hooks/use-held-press";
 import type { LaunchedFlow } from "~/features/new-task/hooks/use-launched-flow";
@@ -44,11 +42,14 @@ import {
   waitsForSource,
 } from "~/features/new-task/lib/flow-form";
 import {
+  branchGoneOf,
+  flowMissingOf,
+} from "~/features/new-task/lib/start-branch-problem";
+import {
   useFlowFill,
   useFlowFillActions,
 } from "~/features/new-task/stores/flow-fills";
 import { useConfirm } from "~/hooks/use-confirm";
-import { useConnectRepo } from "~/hooks/use-connect-repo";
 import {
   hasLocalCopy,
   launchFromOf,
@@ -92,36 +93,6 @@ function repoProblemOf(
     ? null
     : messageOf("FLOW_FORM.OTHER_REPO", { flow: flow.token, repo: repo.name })
         .text;
-}
-
-function RepositoryOf({
-  chosen: { home, repos, lastRepo, repo },
-}: {
-  chosen: ReturnType<typeof useTaskRepo>;
-}) {
-  const choose = useChooseRepo();
-  const addRepository = useConnectRepo(({ id }) => {
-    choose(id);
-  });
-  if (home !== null) {
-    return (
-      <p className="flex min-w-0 items-center gap-1.5 text-note-muted">
-        <FolderGit2 aria-hidden="true" className="size-3.5 shrink-0" />
-        <span className="truncate">{home.name}</span>
-      </p>
-    );
-  }
-  return (
-    <div className="-ml-2 min-w-0">
-      <RepositoryMenu
-        repos={repos}
-        lastRepo={lastRepo}
-        chosen={repo?.id ?? null}
-        onChoose={choose}
-        onAdd={addRepository}
-      />
-    </div>
-  );
 }
 
 function textErrorOf(
@@ -312,7 +283,7 @@ function FormBody({
       return (
         <FlowFields
           flow={known}
-          repoId={chosen.repo?.id ?? null}
+          repo={chosen.repo}
           values={fill.values}
           errors={
             tried
@@ -362,7 +333,8 @@ export function FlowForm({
     { fields, launch: launchButton },
   );
 
-  const problem = problemOf({ flow, known, from, chosen });
+  const gone = branchGoneOf(chosen.repo, chosen.flows);
+  const problem = gone ?? problemOf({ flow, known, from, chosen });
 
   const unreadNames = (): string[] =>
     (known?.inputs ?? [])
@@ -440,7 +412,7 @@ export function FlowForm({
           header={<FillHeader title="Your inputs" back={back} />}
           footer={
             <>
-              <RepositoryOf chosen={chosen} />
+              <FormRepository chosen={chosen} />
               <Button
                 ref={launchButton}
                 type="submit"
@@ -459,7 +431,9 @@ export function FlowForm({
           }
         >
           {flow === null && !reading ? (
-            <FlowNotLoaded failed={failed} />
+            <FlowNotLoaded
+              text={gone ?? flowMissingOf({ flowId: id, failed }, chosen.home)}
+            />
           ) : (
             <div
               ref={fields}

@@ -34,6 +34,7 @@ import {
 import { useConfirm } from "~/hooks/use-confirm";
 import { continuesWith, launchProblemOf } from "~/lib/flow-launch-from";
 import { launchesFromList } from "~/lib/launch-ask";
+import { MESSAGES } from "~/lib/messages";
 import { NO_FLOW, NO_FLOW_NAME } from "~/lib/new-task-search";
 import type { NewTask } from "~/lib/task-cache";
 
@@ -207,7 +208,11 @@ function FlowPreview({
       }
     >
       {flow === null ? (
-        !loading && <FlowNotLoaded failed={failed} />
+        !loading && (
+          <FlowNotLoaded
+            text={MESSAGES[failed ? "FLOWS.NOT_LOADED" : "FLOW.NOT_FOUND"].text}
+          />
+        )
       ) : (
         <FlowSteps key={flow.id} flow={flow} view={shown.view} besideList />
       )}

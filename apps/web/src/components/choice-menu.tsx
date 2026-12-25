@@ -1,5 +1,11 @@
 import { ChevronDown } from "lucide-react";
-import { type RefObject, useRef } from "react";
+import {
+  createContext,
+  type RefObject,
+  useContext,
+  useRef,
+  useState,
+} from "react";
 
 import { Button } from "~/components/ui/button";
 import {
@@ -26,11 +32,55 @@ type ChoiceMenuProps<Value extends string> = {
   placeholder: string;
   onChoose: (value: Value) => void;
   extras?: readonly { label: string; onSelect: () => void }[];
+  detail?: string | null;
+  submenu?: React.ReactNode;
   more?: { label: string; choices: readonly Choice<Value>[] };
   id?: string;
   focusOnceChosen?: RefObject<HTMLElement | null>;
   opened?: { open: boolean; onOpenChange: (open: boolean) => void };
 };
+
+const CloseMenu = createContext<() => void>(() => undefined);
+
+export function useCloseChoiceMenu(): () => void {
+  return useContext(CloseMenu);
+}
+
+export function ChoiceButton({
+  label,
+  icon,
+  name,
+  detail,
+  ...props
+}: React.ComponentProps<typeof Button> & {
+  label: string;
+  icon: React.ReactNode;
+  name: string;
+  detail: string | null;
+}) {
+  return (
+    <Button
+      variant="ghost-muted"
+      size="prompt-choice"
+      className="max-w-full min-w-0 shrink"
+      aria-label={`${label}: ${detail === null ? name : `${name} ${detail}`}`}
+      {...props}
+    >
+      {icon}
+      <span className="truncate text-foreground">{name}</span>
+      {detail !== null && (
+        <span className="min-w-0 shrink-9999 truncate font-mono text-muted-foreground">
+          {detail}
+        </span>
+      )}
+      <ChevronDown
+        aria-hidden="true"
+        data-icon="inline-end"
+        className="size-3 opacity-60"
+      />
+    </Button>
+  );
+}
 
 function ChoiceItem<Value extends string>({
   choice,
@@ -64,6 +114,8 @@ export function ChoiceMenu<Value extends string>({
   placeholder,
   onChoose,
   extras = [],
+  detail = null,
+  submenu = null,
   more,
   id,
   focusOnceChosen,
@@ -77,40 +129,38 @@ export function ChoiceMenu<Value extends string>({
       : [...choices, { value: chosen, label: chosen, description: null }];
   const offered = [...listed, ...older];
   const current = offered.find((choice) => choice.value === chosen) ?? null;
+  const [shown, setShown] = useState(false);
   const open = useRef(false);
   const chose = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const show = (next: boolean): void => {
+    open.current = next;
+    if (next) {
+      chose.current = false;
+    }
+    setShown(next);
+    opened?.onOpenChange(next);
+  };
+  const closeChosen = (): void => {
+    show(false);
+    chose.current = true;
+  };
+  const name = current?.label ?? placeholder;
   return (
     <DropdownMenu
       modal={false}
-      {...(opened !== undefined && { open: opened.open })}
-      onOpenChange={(next) => {
-        open.current = next;
-        if (next) {
-          chose.current = false;
-        }
-        opened?.onOpenChange(next);
-      }}
+      open={opened?.open ?? shown}
+      onOpenChange={show}
     >
       <DropdownMenuTrigger asChild>
-        <Button
+        <ChoiceButton
           ref={trigger}
           id={id}
-          variant="ghost-muted"
-          size="prompt-choice"
-          className="max-w-full min-w-0 shrink"
-          aria-label={`${label}: ${current?.label ?? placeholder}`}
-        >
-          {icon}
-          <span className="truncate text-foreground">
-            {current?.label ?? placeholder}
-          </span>
-          <ChevronDown
-            aria-hidden="true"
-            data-icon="inline-end"
-            className="size-3 opacity-60"
-          />
-        </Button>
+          label={label}
+          icon={icon}
+          name={name}
+          detail={detail}
+        />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         className="w-72"
@@ -156,6 +206,12 @@ export function ChoiceMenu<Value extends string>({
             </DropdownMenuSub>
           )}
         </DropdownMenuRadioGroup>
+        {submenu !== null && (
+          <>
+            <DropdownMenuSeparator />
+            <CloseMenu value={closeChosen}>{submenu}</CloseMenu>
+          </>
+        )}
         {extras.length > 0 && (
           <>
             {listed.length > 0 && <DropdownMenuSeparator />}
