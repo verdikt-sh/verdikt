@@ -231,7 +231,7 @@ The commands a flow needs on the user's machine before it may start, the command
 _Avoid_: dependencies, prerequisites, needs
 
 **Start question**:
-The single question the start of a flow asks before anything is created, about the scripts and the server approvals the user does not trust yet, the suggest scripts of the flow included (ADR-0250), the commands it requires, the step secrets that are missing and the remote MCP servers not signed in yet; a step whose MCP servers run something not trusted by then asks it again for itself, and a step test asks it for its one script and its secrets (ADR-0205, ADR-0222, ADR-0235, ADR-0250).
+The single question a start asks before anything is created, about `launch.sh` when the start makes a worktree, a task without a flow included (ADR-0267), the scripts and the server approvals the user does not trust yet, the suggest scripts of the flow included (ADR-0250), the commands it requires, the step secrets that are missing and the remote MCP servers not signed in yet; a step whose MCP servers run something not trusted by then asks it again for itself, and a step test asks it for its one script and its secrets (ADR-0205, ADR-0222, ADR-0235, ADR-0250).
 _Avoid_: trust prompt, launch check, preflight
 
 **Step args**:
