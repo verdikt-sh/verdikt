@@ -8,12 +8,20 @@ const SOURCES = [`${CORE}/src/`, `${HOST}/src/`];
 const MODULES = `${CORE}/src/modules/`;
 export const SERVER = "server";
 const SERVER_API = `${MODULES}${SERVER}/adapters/server-api/server-api.port.ts`;
-const PORT = /^Server\w*Port$/u;
+const PORT = /Port$/u;
 const SPEC_OR_HARNESS = /\.spec\.ts$|\/src\/test-utils\//u;
 const NETWORK_GLOBALS = ["fetch", "WebSocket", "EventSource", "XMLHttpRequest"];
 const NETWORK_PACKAGE =
   /^(?:(?:node:)?(?:http|https|http2|net|tls|dgram)|undici|ws|@modelcontextprotocol\/client(?:\/.+)?|@orpc\/openapi-client|@orpc\/client\/(?:fetch|websocket))$/u;
+const LOCAL = /^(?:@repo\/|\.{1,2}\/)/u;
 const ASYNC_ITERATION = /^Async(?:Generator|Iterable|Iterator)/u;
+
+export function isJudged(path: string): boolean {
+  return (
+    SOURCES.some((source) => path.startsWith(source)) &&
+    !SPEC_OR_HARNESS.test(path)
+  );
+}
 
 export type Declared = ts.NamedDeclaration & {
   name: ts.Identifier | ts.PrivateIdentifier;
@@ -89,18 +97,30 @@ function isInType(name: Name): boolean {
   return ts.isTypeNode(parent);
 }
 
+function loadedBy(node: ts.Node): ts.Node | null {
+  if (ts.isImportDeclaration(node)) {
+    const names = node.importClause?.namedBindings;
+    const onlyTypes =
+      node.importClause?.isTypeOnly === true ||
+      (node.importClause?.name === undefined &&
+        names !== undefined &&
+        ts.isNamedImports(names) &&
+        names.elements.every(({ isTypeOnly }) => isTypeOnly));
+    return onlyTypes ? null : node.moduleSpecifier;
+  }
+  if (ts.isExportDeclaration(node)) {
+    return node.isTypeOnly ? null : (node.moduleSpecifier ?? null);
+  }
+  return ts.isCallExpression(node) &&
+    node.expression.kind === ts.SyntaxKind.ImportKeyword
+    ? (node.arguments[0] ?? null)
+    : null;
+}
+
 function loadsNetwork(node: ts.Node): boolean {
-  const source =
-    ts.isImportDeclaration(node) && node.importClause?.isTypeOnly !== true
-      ? node.moduleSpecifier
-      : ts.isExportDeclaration(node) && !node.isTypeOnly
-        ? node.moduleSpecifier
-        : ts.isCallExpression(node) &&
-            node.expression.kind === ts.SyntaxKind.ImportKeyword
-          ? node.arguments[0]
-          : undefined;
+  const source = loadedBy(node);
   return (
-    source !== undefined &&
+    source !== null &&
     ts.isStringLiteralLike(source) &&
     NETWORK_PACKAGE.test(source.text)
   );
@@ -114,7 +134,7 @@ function isWaitable(type: ts.Type): boolean {
   );
 }
 
-function isVoided(call: ts.Node): boolean {
+function isDropped(call: ts.Node): boolean {
   let node = call;
   while (
     ts.isPropertyAccessExpression(node.parent) ||
@@ -122,7 +142,22 @@ function isVoided(call: ts.Node): boolean {
   ) {
     node = node.parent;
   }
-  return ts.isVoidExpression(node.parent);
+  if (ts.isExpressionStatement(node.parent)) return true;
+  while (!ts.isSourceFile(node) && !isDeclared(node)) {
+    if (ts.isVoidExpression(node)) return true;
+    node = node.parent;
+  }
+  return false;
+}
+
+function isPrivate(node: Declared): boolean {
+  return (
+    ts.isPrivateIdentifier(node.name) ||
+    (ts.isMethodDeclaration(node) &&
+      node.modifiers?.some(
+        ({ kind }) => kind === ts.SyntaxKind.PrivateKeyword,
+      ) === true)
+  );
 }
 
 export class CodeMap {
@@ -139,24 +174,34 @@ export class CodeMap {
       rootNames: [
         ...core.fileNames,
         ...configOf(join(root, HOST)).fileNames,
-      ].filter((path) => this.isJudged(path)),
+      ].filter((path) => isJudged(this.nameOf(path))),
       options: core.options,
     });
     this.checker = program.getTypeChecker();
     this.files = new Set(
       program
         .getSourceFiles()
-        .filter(({ fileName }) => this.isJudged(fileName)),
+        .filter(({ fileName }) => isJudged(this.nameOf(fileName))),
     );
     for (const file of this.files) this.index(file);
   }
 
-  private isJudged(file: string): boolean {
-    const path = relative(this.root, file).split(sep).join("/");
-    return (
-      SOURCES.some((source) => path.startsWith(source)) &&
-      !SPEC_OR_HARNESS.test(path)
-    );
+  private nameOf(file: string): string {
+    return relative(this.root, file).split(sep).join("/");
+  }
+
+  private assertFound(node: ts.Node): void {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      node.moduleSpecifier !== undefined &&
+      ts.isStringLiteral(node.moduleSpecifier) &&
+      LOCAL.test(node.moduleSpecifier.text) &&
+      this.checker.getSymbolAtLocation(node.moduleSpecifier) === undefined
+    ) {
+      throw new Error(
+        `${this.at(node)} imports ${node.moduleSpecifier.text}, not found`,
+      );
+    }
   }
 
   private index(node: ts.Node): void {
@@ -165,14 +210,13 @@ export class CodeMap {
       if (same === undefined) this.named.set(node.text, [node]);
       else same.push(node);
     }
+    this.assertFound(node);
     if (loadsNetwork(node)) this.networkImports.push(node);
     ts.forEachChild(node, (child) => this.index(child));
   }
 
   public pathOf(node: ts.Node): string {
-    return relative(this.root, node.getSourceFile().fileName)
-      .split(sep)
-      .join("/");
+    return this.nameOf(node.getSourceFile().fileName);
   }
 
   public at(node: ts.Node): string {
@@ -213,8 +257,11 @@ export class CodeMap {
       .filter((node) => ts.isInterfaceDeclaration(node))
       .filter(({ name }) => PORT.test(name.text))
       .flatMap(({ members }) => [...members])
-      .filter((node) => ts.isMethodSignature(node))
-      .filter((node) => isDeclared(node));
+      .filter((node) => isDeclared(node))
+      .filter(
+        (node) =>
+          this.checker.getTypeAtLocation(node).getCallSignatures().length > 0,
+      );
     if (methods.length === 0) {
       throw new Error(`${SERVER_API} declares no call to the server`);
     }
@@ -243,6 +290,12 @@ export class CodeMap {
     return (this.named.get(target.name.text) ?? [])
       .filter((name) => name !== target.name && this.resolves(name, target))
       .map((name) => ({ node: name, waited: this.isWaited(name) }));
+  }
+
+  public isOnlyStarted(node: Declared): boolean {
+    if (!isPrivate(node)) return false;
+    const accesses = this.accessesTo(node);
+    return accesses.length > 0 && accesses.every(({ waited }) => !waited);
   }
 
   private resolves(name: Name, target: Declared): boolean {
@@ -276,6 +329,6 @@ export class CodeMap {
         : name;
     const call = access.parent;
     if (!ts.isCallExpression(call) || call.expression !== access) return true;
-    return isWaitable(this.checker.getTypeAtLocation(call)) && !isVoided(call);
+    return isWaitable(this.checker.getTypeAtLocation(call)) && !isDropped(call);
   }
 }

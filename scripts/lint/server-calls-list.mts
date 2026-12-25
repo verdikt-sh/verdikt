@@ -20,11 +20,11 @@ export const SERVER_CALLS: ServerCalls = {
   },
   waits: {
     "CleanerService.membersOf > ServerService.namesToHide":
-      "a problem report must hide the members' names, so it asks for them once when this machine holds none (ADR-0197)",
+      "a problem report must hide the members' names, so it asks the server for them when this machine holds none",
     "RestoreRunService.putBackDocuments > SyncService.putBackDocuments":
-      "a restore, which answers before it runs, puts back the documents only the server still has (ADR-0102)",
+      "a restore puts back the documents only the server still has (ADR-0102), after its command has answered (ADR-0091)",
     "ServerMemberDocumentSourceService.fetch > ServerService.readDocument":
-      "the document of another member, which this machine keeps as a file once read (ADR-0111)",
+      "the document of another member, read from the server when this machine holds no copy (ADR-0111)",
   },
   connections: {
     [`${MODULES}/load/adapters/container/docker-engine-container.adapter.ts`]:

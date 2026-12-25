@@ -6,6 +6,7 @@ import {
   type Declared,
   enclosing,
   HOST,
+  isJudged,
   labelOf,
   SERVER,
 } from "./server-calls-code.mts";
@@ -14,14 +15,14 @@ import { SERVER_CALLS, type ServerCalls } from "./server-calls-list.mts";
 const RULE = "server-calls";
 const LIST_FILE = "scripts/lint/server-calls-list.mts";
 const WATCHED =
-  /^(?:packages\/(?:core|host)\/(?:src\/|tsconfig\.json$)|scripts\/lint\/server-calls)/u;
+  /^(?:packages\/(?:core|host)\/tsconfig\.json$|scripts\/lint\/server-calls)/u;
 
 type Reached = { chain: readonly string[]; waited: boolean };
 
 export type ServerCallProblem = { at: string; message: string };
 
 export function touchesServerCalls(file: string): boolean {
-  return WATCHED.test(file) && !/\.spec\.[cm]?tsx?$/u.test(file);
+  return isJudged(file) || (WATCHED.test(file) && !file.endsWith(".spec.mts"));
 }
 
 export function serverCallProblems(
@@ -65,7 +66,8 @@ export function serverCallProblems(
         module === owner ||
         !(waits || direct) ||
         isListed(list.modules, module) ||
-        isListed(list.waits, `${from} > ${labelOf(target)}`)
+        isListed(list.waits, `${from} > ${labelOf(target)}`) ||
+        (!direct && caller !== null && code.isOnlyStarted(caller))
       ) {
         continue;
       }
@@ -88,7 +90,8 @@ export function serverCallProblems(
     if (!isListed(list.connections, code.pathOf(node))) {
       problems.push({
         at: code.at(node),
-        message: "opens a network connection itself",
+        message:
+          "opens a network connection, and is not listed; call the server through the server module, or list this file under connections with what it reaches",
       });
     }
   }
@@ -97,7 +100,7 @@ export function serverCallProblems(
       if (!used.has(name)) {
         problems.push({
           at: LIST_FILE,
-          message: `${name} no longer reaches the network; remove it from the list`,
+          message: `nothing needs ${name} any more; remove it from the list`,
         });
       }
     }
@@ -110,7 +113,7 @@ function main(): void {
   for (const { at, message } of problems) console.error(`${at}: ${message}`);
   if (problems.length > 0) {
     console.error(
-      `\n${RULE}: ${problems.length} problem(s). The screen never waits for the server: read and write what this machine keeps, and let the sync carry a write through an outbox (ADR-0118) and bring back what others wrote. To make a server module send sooner, call a method of it that returns at once, or publish an event. Add an entry to ${LIST_FILE}, with its reason, only for what this machine cannot hold, such as the document of another member.`,
+      `\n${RULE}: ${problems.length} problem(s). The screen never waits for the server: read and write what this machine keeps, and let the sync carry a write through an outbox (ADR-0118) and bring back what others wrote. To have the sync or a sender run sooner, call a method of it that returns at once, or publish an event. Add a wait to ${LIST_FILE}, with its reason, only for what this machine cannot hold, such as the document of another member.`,
     );
     process.exitCode = 1;
     return;

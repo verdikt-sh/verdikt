@@ -229,11 +229,57 @@ describe("server-calls", () => {
   for (const [why, call] of [
     ["starts work it does not wait for", "this.sync.wake()"],
     ["voids what it starts", "void this.sync.putBack('a').catch(() => null)"],
+    ["voids several at once", "void Promise.all([this.sync.putBack('a')])"],
+    [
+      "voids a function that waits",
+      "void (async () => { await this.sync.putBack('a'); })()",
+    ],
+    ["drops the promise", "this.sync.putBack('a').catch(() => null)"],
   ] as const) {
     test(`accepts a caller that ${why}`, () => {
       assert.deepEqual(task(`  public open() {\n    ${call};\n  }`), []);
     });
   }
+
+  const later = (call: string): string[] =>
+    task(
+      `  public open() {\n    ${call};\n  }\n  private async later() {\n    await this.sync.putBack('a');\n  }`,
+    );
+
+  test("accepts a private function that waits when every caller voids it", () => {
+    assert.deepEqual(later("void this.later()"), []);
+  });
+
+  test("refuses a private function that waits when a caller waits for it", () => {
+    const [problem = "", ...others] = later("return this.later()");
+    assert.match(problem, /TaskService\.later waits for the server/u);
+    assert.deepEqual(others, []);
+  });
+
+  test("follows every port of the server api, and a call written as a property", () => {
+    const [problem = "", ...others] = problemsWith({
+      [`${MODULES}/server/adapters/server-api/server-api.port.ts`]: `${BASE[`${MODULES}/server/adapters/server-api/server-api.port.ts`]}
+export interface BlobPort {
+  get: (id: string) => Promise<string>;
+}
+`,
+      [TASK]: `import type { BlobPort } from "@repo/core/modules/server/adapters/server-api/server-api.port";
+export const open = (blobs: BlobPort) => blobs.get("a");
+`,
+    });
+    assert.match(problem, /open calls the server \(open > BlobPort\.get\)/u);
+    assert.deepEqual(others, []);
+  });
+
+  test("throws on an import of the repo it cannot find rather than skip it", () => {
+    assert.throws(
+      () =>
+        problemsWith({
+          [TASK]: 'import type { Gone } from "@repo/core/modules/gone";\n',
+        }),
+      /task\.service\.ts:1 imports @repo\/core\/modules\/gone, not found/u,
+    );
+  });
 
   test("accepts a wait listed with its reason", () => {
     const body = "  public open() {\n    return this.sync.putBack('a');\n  }";
@@ -272,13 +318,20 @@ describe("server-calls", () => {
   ] as const) {
     test(`refuses ${why} in a file that is not listed`, () => {
       const [problem = "", ...others] = problemsWith({ [TASK]: source });
-      assert.match(problem, /^[^ ]*task\.service\.ts:1: opens .* itself/u);
+      assert.match(
+        problem,
+        /^[^ ]*task\.service\.ts:1: opens a network connection, and is not listed/u,
+      );
       assert.deepEqual(others, []);
     });
   }
 
   for (const [why, source] of [
     ["a type of a network module", 'import type { Server } from "node:http";'],
+    [
+      "a type imported inline",
+      'import { type Server } from "node:http";\nexport type A = Server;',
+    ],
     ["the type of fetch", "export type Fetch = typeof fetch;"],
     [
       "a method of ours named fetch",
@@ -309,7 +362,9 @@ describe("server-calls", () => {
       },
     );
     assert.deepEqual(
-      unused.map((problem) => /: (.*) no longer/u.exec(problem)?.[1]),
+      unused.map(
+        (problem) => /: nothing needs (.*) any more/u.exec(problem)?.[1],
+      ),
       ["load", "A.a > B.b", "packages/core/src/a.ts"],
     );
   });
@@ -319,6 +374,7 @@ describe("server-calls", () => {
     assert.ok(touchesServerCalls("packages/host/src/main.ts"));
     assert.ok(touchesServerCalls("scripts/lint/server-calls-list.mts"));
     assert.ok(!touchesServerCalls("packages/core/src/libs/a.spec.ts"));
+    assert.ok(!touchesServerCalls("packages/core/src/test-utils/a.ts"));
     assert.ok(!touchesServerCalls("apps/web/src/lib/host.ts"));
   });
 
