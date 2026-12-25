@@ -23,7 +23,7 @@ function footer(page: Page): Locator {
 }
 
 function footerStatus(page: Page): Locator {
-  return footer(page).getByTitle("Connected to verdikt.northwind.dev");
+  return footer(page).getByTitle(/ · verdikt\.northwind\.dev$/u);
 }
 
 function uploadCard(page: Page): Locator {
@@ -188,16 +188,21 @@ test("the sidebar's foot says Offline once the server stops answering, then Sync
 });
 
 for (const theme of ["light", "dark"] as const) {
-  test(`with no server, the sidebar's foot says the only copy is local, in the ${theme} theme`, async () => {
+  test(`with no server, the sidebar's foot says the work is local only and leads to the settings, in the ${theme} theme`, async () => {
     await withApp(test.info().outputPath("user-data"), async (app) => {
       const page = await openApp(app, theme);
 
-      const said = footer(page).getByText("Only copy is local");
+      const said = footer(page).getByText("Local only");
       await expect(said).toBeVisible();
-      await expect(said).toHaveCSS("font-size", "12px");
+      await expect(said).toHaveCSS("font-size", "11px");
       await expect(footer(page)).toHaveCSS("height", "44px");
-      await expect(footer(page).getByRole("link")).toHaveCount(0);
+
       await expectNoAccessibilityViolations(page, { electron: true });
+
+      await footer(page).getByRole("link", { name: "Settings" }).click();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+        "General",
+      );
     });
   });
 }

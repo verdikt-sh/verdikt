@@ -1,7 +1,9 @@
-import { Flag, HardDrive } from "lucide-react";
-import type { FocusEvent, ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { Flag, HardDrive, Settings } from "lucide-react";
+import type { FocusEvent } from "react";
 
 import { OrganisationTile } from "~/components/organisation-tile";
+import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
 import {
   Tooltip,
@@ -23,7 +25,7 @@ export type SidebarFooterStatus =
   | { state: "syncing" | "synced" | "offline" | "paused" };
 
 type SidebarFooterProps = { onReport: (anchor: DOMRect) => void } & (
-  | { mode: "solo"; action?: ReactNode }
+  | { mode: "solo"; exporting: boolean; onExport: () => void }
   | {
       mode: "connected";
       organisations: readonly MenuOrganisation[];
@@ -49,15 +51,32 @@ export function SidebarFooter(props: SidebarFooterProps) {
   if (props.mode === "solo") {
     return (
       <footer className={FOOTER_CLASS}>
-        <div className="flex min-w-0 flex-1 items-center gap-1.5">
-          <HardDrive
-            aria-hidden="true"
-            className="size-3.5 shrink-0 text-muted-foreground"
-          />
-          <span className="truncate text-note-muted">Only copy is local</span>
-          {props.action}
-        </div>
+        <OrganisationMenu
+          organisations={[]}
+          current={null}
+          personalUnread={false}
+          insightsOf={null}
+          storageAlert={false}
+          onExport={props.exporting ? null : props.onExport}
+          onSwitch={staysInPersonal}
+        >
+          <PersonalName />
+          <span
+            title="The only copy of your work is on this device"
+            className="flex shrink-0 items-center gap-1.5 text-label font-normal text-muted-foreground"
+          >
+            {props.exporting ? (
+              <>
+                <UploadingSpinner className="size-3" />
+                Exporting…
+              </>
+            ) : (
+              "Local only"
+            )}
+          </span>
+        </OrganisationMenu>
         <ReportButton onReport={props.onReport} />
+        <SettingsButton />
       </footer>
     );
   }
@@ -70,18 +89,11 @@ export function SidebarFooter(props: SidebarFooterProps) {
         personalUnread={personalUnread}
         insightsOf={shown?.readsInsights === true ? shown.name : null}
         storageAlert={shown?.storageAlert === true}
+        onExport={null}
         onSwitch={onSwitch}
       >
         {shown === null ? (
-          <>
-            <HardDrive
-              aria-hidden="true"
-              className="size-3.5 shrink-0 text-muted-foreground"
-            />
-            <span className="min-w-0 flex-1 truncate text-row font-medium">
-              Personal
-            </span>
-          </>
+          <PersonalName />
         ) : (
           <>
             <OrganisationTile name={shown.name} />
@@ -91,7 +103,7 @@ export function SidebarFooter(props: SidebarFooterProps) {
             {shown.status !== null && (
               <span
                 data-sync={shown.status.state}
-                title={`Connected to ${shown.server}`}
+                title={`${SYNC_STATUS_LABELS[shown.status.state]} · ${shown.server}`}
                 className="flex shrink-0 items-center gap-1.5 text-label font-normal text-muted-foreground"
               >
                 <SyncStatusNote status={shown.status} />
@@ -101,7 +113,49 @@ export function SidebarFooter(props: SidebarFooterProps) {
         )}
       </OrganisationMenu>
       <ReportButton onReport={props.onReport} />
+      <SettingsButton />
     </footer>
+  );
+}
+
+function staysInPersonal(): void {
+  return undefined;
+}
+
+function PersonalName() {
+  return (
+    <>
+      <HardDrive
+        aria-hidden="true"
+        className="size-3.5 shrink-0 text-muted-foreground"
+      />
+      <span className="min-w-0 flex-1 truncate text-row font-medium">
+        Personal
+      </span>
+    </>
+  );
+}
+
+function SettingsButton() {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          asChild
+          variant="ghost-muted"
+          size="icon-sm"
+          className="-ml-1 shrink-0"
+        >
+          <Link to="/settings/general" aria-label="Settings">
+            <Settings aria-hidden="true" />
+          </Link>
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>
+        <span>Settings</span>
+        <ShortcutHint id="settings" />
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -162,14 +216,7 @@ function SyncStatusNote({ status }: { status: SidebarFooterStatus }) {
         )}
       </span>
       {status.state === "syncing" || status.state === "synced" ? (
-        <span
-          data-widest={SYNC_STATUS_LABELS.syncing}
-          className="inline-grid after:invisible after:[grid-area:1/1] after:content-[attr(data-widest)]"
-        >
-          <span className="[grid-area:1/1]">
-            {SYNC_STATUS_LABELS[status.state]}
-          </span>
-        </span>
+        <span className="sr-only">{SYNC_STATUS_LABELS[status.state]}</span>
       ) : (
         SYNC_STATUS_LABELS[status.state]
       )}

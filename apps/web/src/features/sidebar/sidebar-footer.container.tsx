@@ -6,7 +6,6 @@ import { useStorageStatus } from "~/api/storage-status.queries";
 import { useLeaving } from "~/api/sync.mutations";
 import { useSyncStatus } from "~/api/sync.queries";
 import { useTaskList } from "~/api/task.queries";
-import { ExportButton } from "~/components/export-button";
 import {
   SidebarFooter,
   type SidebarFooterStatus,
@@ -68,13 +67,8 @@ export function SidebarFooterContainer() {
       <SidebarFooter
         mode="solo"
         onReport={reportFrom}
-        action={
-          <ExportButton
-            placement="footer"
-            pending={work.pending}
-            onExport={work.run}
-          />
-        }
+        exporting={work.pending}
+        onExport={work.run}
       />
     );
   }

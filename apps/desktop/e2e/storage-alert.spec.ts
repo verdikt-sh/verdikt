@@ -138,7 +138,7 @@ test("a member is asked to contact an admin, with no dot and no figure", async (
 
       const menu = await openSpaceMenu(page, "Northwind");
       await expect(
-        menu.getByRole("menuitem", { name: "Organization settings" }),
+        menu.getByRole("menuitem", { name: "Manage Northwind" }),
       ).toBeVisible();
       await expect(warningDot(menu)).toHaveCount(0);
       await page.keyboard.press("Escape");

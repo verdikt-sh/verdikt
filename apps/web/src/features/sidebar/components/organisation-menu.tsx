@@ -23,6 +23,7 @@ export type OrganisationMenuProps = {
   personalUnread: boolean;
   insightsOf: string | null;
   storageAlert: boolean;
+  onExport: (() => void) | null;
   onSwitch: (space: string | null) => void;
   children: ReactNode;
 };

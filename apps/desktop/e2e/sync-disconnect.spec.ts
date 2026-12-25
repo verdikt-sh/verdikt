@@ -89,7 +89,7 @@ async function disconnected(page: Page): Promise<void> {
   await expect(connectForm(page)).toBeVisible();
 
   await page.getByRole("link", { name: "Back to app" }).click();
-  await expect(footer(page).getByText("Only copy is local")).toBeVisible();
+  await expect(footer(page).getByText("Local only")).toBeVisible();
   await expect(footer(page).getByText("Northwind")).toHaveCount(0);
 }
 
@@ -159,7 +159,7 @@ test("Disconnect asks first, then goes back to solo on ⌘↵ and keeps the task
           .getByRole("region", { name: "Sessions" })
           .getByRole("link", { name: new RegExp(title, "u") }),
       ).toHaveAttribute("href", `/tasks/${taskId}/sessions/${sessionId}`);
-      await expect(footer(page).getByText("Only copy is local")).toBeVisible();
+      await expect(footer(page).getByText("Local only")).toBeVisible();
       await expect(
         sidebar(page)
           .getByRole("tree", { name: "Tasks" })

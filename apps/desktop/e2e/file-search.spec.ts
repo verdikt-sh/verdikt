@@ -73,7 +73,7 @@ async function makeHarmlessEditorTheDefault(
   }).toPass();
   await page
     .getByRole("navigation", { name: "Settings" })
-    .getByRole("link", { name: "Default editor" })
+    .getByRole("link", { name: "Open in" })
     .click();
   const list = page.getByRole("list", { name: "Open in" });
   await expect(list.getByRole("listitem").first()).toBeVisible();

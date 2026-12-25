@@ -626,7 +626,7 @@ test("a member finds no way to Insights, and is refused at its address", async (
     async (page, app) => {
       const menu = await openSpaceMenu(page, "Northwind");
       await expect(
-        menu.getByRole("menuitem", { name: "Organization settings" }),
+        menu.getByRole("menuitem", { name: "Manage Northwind" }),
       ).toBeVisible();
       await expect(
         menu.getByRole("menuitem", { name: /^Insights/u }),

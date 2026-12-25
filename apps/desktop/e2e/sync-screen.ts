@@ -9,9 +9,7 @@ export const OWNER = {
 };
 
 export function syncStatus(page: Page): Locator {
-  return sidebar(page)
-    .locator("footer")
-    .getByTitle(/^Connected to /u);
+  return sidebar(page).locator("footer").getByTitle(/ · /u);
 }
 
 export function serverRow(page: Page): Locator {

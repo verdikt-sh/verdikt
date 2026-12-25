@@ -72,6 +72,7 @@ vi.mock("~/lib/host", async () => {
     },
   };
   return {
+    hostPlatform: "darwin",
     orpc: createTanstackQueryUtils(client as never),
     hostConnectionStatus: () => "connected",
     onHostConnectionChange: () => () => undefined,
@@ -130,10 +131,7 @@ async function mount({ connection, status }: Seed, at = "/settings") {
 }
 
 function shownStatus(): string | null {
-  return (
-    screen.queryByTitle("Connected to verdikt.northwind.dev")?.textContent ??
-    null
-  );
+  return screen.queryByTitle(/verdikt\.northwind\.dev$/u)?.textContent ?? null;
 }
 
 afterEach(() => {
@@ -146,10 +144,10 @@ it("shows nothing until it knows the server", async () => {
   expect(view.container).toBeEmptyDOMElement();
 });
 
-it("says the only copy is local without a server", async () => {
+it("says the work is local only without a server", async () => {
   await mount({ connection: null, status: { state: "solo" } });
 
-  expect(screen.getByText("Only copy is local")).toBeInTheDocument();
+  expect(screen.getByText("Local only")).toBeInTheDocument();
 });
 
 it("shows the organisation with no status until the status is read", async () => {
@@ -242,13 +240,38 @@ it("keeps Syncing shown for 400 ms before Synced", async () => {
   expect(shownStatus()).toBe("Synced");
 });
 
+async function openMenu(name: RegExp) {
+  fireEvent.pointerDown(await screen.findByRole("button", { name }), {
+    button: 0,
+    ctrlKey: false,
+  });
+  await screen.findByRole("menu");
+}
+
+async function exportFromTheMenu() {
+  await openMenu(/^Personal/);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Export a copy" }));
+}
+
+it("says an export is being written until it ends", async () => {
+  const written = Promise.withResolvers<unknown>();
+  host.run.mockReturnValue(written.promise);
+  await mount({ connection: null, status: { state: "solo" } });
+
+  await exportFromTheMenu();
+
+  expect(await screen.findByText("Exporting…")).toBeInTheDocument();
+  written.resolve({ name: "copy.zip", shownPath: "~/Downloads/copy.zip" });
+  expect(await screen.findByText("Local only")).toBeInTheDocument();
+});
+
 it("exports a copy from the footer without a server, then shows it in Finder from the toast", async () => {
   const name = "verdikt-export-2026-11-13.zip";
   host.run.mockResolvedValue({ name, shownPath: `~/Downloads/${name}` });
   host.reveal.mockResolvedValue(null);
   await mount({ connection: null, status: { state: "solo" } });
 
-  fireEvent.click(screen.getByRole("button", { name: "Export" }));
+  await exportFromTheMenu();
 
   await waitFor(() => {
     expect(notifyWithAction).toHaveBeenCalledWith("EXPORT.DONE", {
@@ -271,7 +294,7 @@ it("says an export that is no longer in Downloads by its code", async () => {
   );
   await mount({ connection: null, status: { state: "solo" } });
 
-  fireEvent.click(screen.getByRole("button", { name: "Export" }));
+  await exportFromTheMenu();
   await waitFor(() => {
     expect(notifyWithAction).toHaveBeenCalledOnce();
   });
@@ -284,9 +307,10 @@ it("says an export that is no longer in Downloads by its code", async () => {
 
 it("offers no export once connected", async () => {
   await mount({ connection: CONNECTION, status: { state: "synced" } });
+  await openMenu(/Northwind/);
 
   expect(
-    screen.queryByRole("button", { name: "Export" }),
+    screen.queryByRole("menuitem", { name: "Export a copy" }),
   ).not.toBeInTheDocument();
 });
 
@@ -310,14 +334,6 @@ async function inNorthwindAndContoso(at?: string) {
     });
   });
   return mounted;
-}
-
-async function openMenu(name: RegExp) {
-  fireEvent.pointerDown(await screen.findByRole("button", { name }), {
-    button: 0,
-    ctrlKey: false,
-  });
-  await screen.findByRole("menu");
 }
 
 it("switches to another organisation from the footer, and shows it", async () => {

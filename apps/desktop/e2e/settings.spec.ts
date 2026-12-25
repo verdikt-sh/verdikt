@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import {
   type ElectronApplication,
   expect,
+  type Locator,
   type Page,
   test,
 } from "@playwright/test";
@@ -28,17 +29,30 @@ test.afterEach(() => {
 });
 
 const SECTIONS = [
+  { name: "General", path: "general" },
   { name: "Appearance", path: "appearance" },
-  { name: "Default editor", path: "editor" },
-  { name: "Shortcuts", path: "shortcuts" },
   { name: "Notifications", path: "notifications" },
-  { name: "Reports", path: "reports" },
+  { name: "Shortcuts", path: "shortcuts" },
+  { name: "Agents", path: "agents" },
+  { name: "Open in", path: "open-in" },
   { name: "Scripts", path: "scripts" },
-  { name: "Claude Code", path: "claude-code" },
-  { name: "Text given to agents", path: "agents" },
-  { name: "Organization", path: "organization" },
-  { name: "About", path: "about" },
+  { name: "Secrets", path: "secrets" },
+  { name: "Organization", link: "Connect…", path: "organization" },
 ] as const;
+
+const MOVED = [
+  { from: "about", to: "general" },
+  { from: "reports", to: "general" },
+  { from: "claude-code", to: "agents" },
+  { from: "editor", to: "open-in" },
+] as const;
+
+function linkTo(nav: Locator, section: (typeof SECTIONS)[number]): Locator {
+  return nav.getByRole("link", {
+    name: "link" in section ? section.link : section.name,
+    exact: true,
+  });
+}
 
 function typed(text: string): KeyEvent[] {
   return [...text].flatMap((keyCode) => [
@@ -86,11 +100,13 @@ function fakeShell(): Record<string, string> {
   );
 }
 
-test("⌘, opens Settings on Organization, which offers Connect in solo", async () => {
+test("⌘, opens Settings on General, whose Connect… leads to the form that connects in solo", async () => {
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await openApp(app);
 
-    await openSettings(app, page, "organization");
+    await openSettings(app, page, "general");
+    await expect(heading(page)).toHaveText("General");
+    await page.getByRole("link", { name: "Connect…" }).click();
 
     await expect(heading(page)).toHaveText("Organization");
     await expect(page.getByRole("button", { name: "Connect" })).toBeEnabled();
@@ -106,35 +122,78 @@ test("⌘, opens Settings on Organization, which offers Connect in solo", async 
 test("each section has its link and its address, and ⌘, reopens the last one visited", async () => {
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await openApp(app);
-    await openSettings(app, page, "organization");
+    await openSettings(app, page, "general");
     const nav = page.getByRole("navigation", { name: "Settings" });
     await expect(
       nav
-        .getByRole("group", { name: "Agents" })
+        .getByRole("group", { name: "Work" })
         .getByRole("link", { name: "Scripts" }),
     ).toBeVisible();
 
-    for (const { name, path } of SECTIONS) {
-      await nav.getByRole("link", { name }).click();
-      await expect(page).toHaveURL(`${APP_URL}settings/${path}`);
-      await expect(heading(page)).toHaveText(name);
-      await expect(nav.getByRole("link", { name })).toHaveAttribute(
+    for (const section of SECTIONS) {
+      await linkTo(nav, section).click();
+      await expect(page).toHaveURL(`${APP_URL}settings/${section.path}`);
+      await expect(heading(page)).toHaveText(section.name);
+      await expect(linkTo(nav, section)).toHaveAttribute(
         "aria-current",
         "page",
       );
     }
     await openSettingsKeys(app);
-    await expect(page).toHaveURL(`${APP_URL}settings/about`);
+    await expect(page).toHaveURL(`${APP_URL}settings/organization`);
 
     await page.getByRole("link", { name: "Back to app" }).click();
     await expect(page).toHaveURL(NEW_TASK_URL);
     await expect(heading(page)).toHaveText(NEW_TASK);
 
-    await openSettings(app, page, "about");
+    await openSettings(app, page, "organization");
     await nav.getByRole("link", { name: "Shortcuts" }).click();
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(NEW_TASK_URL);
     await openSettings(app, page, "shortcuts");
+  });
+});
+
+test("an old address of a section leads to where it went", async () => {
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await openApp(app);
+    for (const { from, to } of MOVED) {
+      await page.goto(`${APP_URL}settings/${from}`);
+      await expect(page).toHaveURL(`${APP_URL}settings/${to}`);
+    }
+  });
+});
+
+test("the search finds a setting from any page, Enter shows it, and Esc clears the search before it closes Settings", async () => {
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await openApp(app);
+    await openSettings(app, page, "general");
+    await page.setViewportSize({ width: 1000, height: 420 });
+    const field = page.getByRole("searchbox", { name: "Search settings" });
+
+    await field.fill("unread");
+    const results = page.getByRole("group", { name: "Results" });
+    await expect(results.getByRole("link").first()).toHaveText(
+      /^Mark as unread/u,
+    );
+    await expectNoAccessibilityViolations(page, { electron: true });
+    await page.keyboard.press("Enter");
+
+    await expect(page).toHaveURL(`${APP_URL}settings/shortcuts`);
+    const row = page
+      .getByRole("listitem")
+      .filter({ hasText: "Mark as unread" });
+    await expect(row).toBeInViewport();
+    await expect
+      .poll(() => row.evaluate((shown) => shown.getAnimations().length))
+      .toBeGreaterThan(0);
+    await expect(field).toBeFocused();
+
+    await page.keyboard.press("Escape");
+    await expect(field).toHaveValue("");
+    await expect(page).toHaveURL(`${APP_URL}settings/shortcuts`);
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(NEW_TASK_URL);
   });
 });
 
@@ -203,9 +262,9 @@ async function openWithoutFlow(page: Page): Promise<void> {
 test("the effort picked in Settings is the one New task proposes, and an effort picked in New task changes that launch only", async () => {
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await openApp(app);
-    await openSettings(app, page, "organization");
+    await openSettings(app, page, "general");
     const nav = page.getByRole("navigation", { name: "Settings" });
-    await nav.getByRole("link", { name: "Claude Code" }).click();
+    await nav.getByRole("link", { name: "Agents" }).click();
     await expect(
       page.getByRole("radio", { name: "High", exact: true }),
     ).toBeChecked();
@@ -230,7 +289,7 @@ test("the effort picked in Settings is the one New task proposes, and an effort 
     await page.getByRole("menuitemradio", { name: "Low", exact: true }).click();
     await expect(effort).toHaveAccessibleName("Effort: Low");
 
-    await openSettings(app, page, "claude-code");
+    await openSettings(app, page, "agents");
     await expect(
       page.getByRole("radio", { name: "Extra high", exact: true }),
     ).toBeChecked();
@@ -242,7 +301,7 @@ test("the effort picked in Settings is the one New task proposes, and an effort 
 test("Notifications starts with every kind and the sound on, and keeps a switched-off kind", async () => {
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await openApp(app);
-    await openSettings(app, page, "organization");
+    await openSettings(app, page, "general");
     const nav = page.getByRole("navigation", { name: "Settings" });
 
     await nav.getByRole("link", { name: "Notifications" }).click();
@@ -275,30 +334,32 @@ test("Notifications starts with every kind and the sound on, and keeps a switche
   });
 });
 
-test("Reports decides who writes a report, where it goes and what it carries", async () => {
+test("Problem reports decides who writes a report, where it goes and what it carries", async () => {
   const userData = test.info().outputPath("user-data");
   fakeGhOf(userData).answer("signed-in");
   await withApp(userData, async (app) => {
     const page = await openApp(app);
-    await openSettings(app, page, "organization");
-    await page
-      .getByRole("navigation", { name: "Settings" })
-      .getByRole("link", { name: "Reports" })
-      .click();
-    const writer = page.getByRole("combobox", { name: "Who writes the issue" });
-    const posts = page.getByRole("switch", {
-      name: "Post with gh when signed in",
+    await openSettings(app, page, "general");
+    const writer = page.getByRole("radiogroup", {
+      name: "Who writes the issue",
     });
-    const actions = page.getByRole("switch", { name: "Attach recent actions" });
-    await expect(writer).toHaveText("Claude");
+    const posts = page.getByRole("switch", {
+      name: "Post with the GitHub CLI",
+    });
+    const actions = page.getByRole("switch", {
+      name: "Attach your last actions",
+    });
+    await expect(writer.getByRole("radio", { name: "Claude" })).toBeChecked();
     await expect(posts).toBeChecked();
     await expect(actions).toBeChecked();
-    await expect(page.getByText("Always off")).toBeVisible();
+    await expect(
+      page.getByText("Your prompts are never attached."),
+    ).toBeVisible();
     await expectNoAccessibilityViolations(page, { electron: true });
 
-    await writer.click();
-    await page.getByRole("option", { name: "Me, as is" }).click();
-    await expect(writer).toHaveText("Me, as is");
+    const me = writer.getByRole("radio", { name: "Me", exact: true });
+    await me.click();
+    await expect(me).toBeChecked();
     await posts.click();
     await expect(posts).not.toBeChecked();
     await actions.click();
@@ -329,12 +390,12 @@ test("Reports decides who writes a report, where it goes and what it carries", a
 });
 
 test(
-  "Shortcuts lists the fixed shortcuts of the platform, About the version and its channel",
+  "Shortcuts lists the fixed shortcuts of the platform, General the version and its channel",
   { tag: MACOS_TAG },
   async () => {
     await withApp(test.info().outputPath("user-data"), async (app) => {
       const page = await openApp(app);
-      await openSettings(app, page, "organization");
+      await openSettings(app, page, "general");
       const nav = page.getByRole("navigation", { name: "Settings" });
 
       await nav.getByRole("link", { name: "Shortcuts" }).click();
@@ -349,7 +410,7 @@ test(
         ),
       ).toBeVisible();
 
-      await nav.getByRole("link", { name: "About" }).click();
+      await nav.getByRole("link", { name: "General" }).click();
       const { version, packaged } = await app.evaluate(
         ({ app: electronApp }) => ({
           version: electronApp.getVersion(),
@@ -358,7 +419,7 @@ test(
       );
       const channel = packaged ? "test" : "dev";
       await expect(
-        page.getByText(`Version ${version} · ${channel} channel`),
+        page.getByText(`Verdikt ${version} · ${channel} channel`),
       ).toBeVisible();
     });
   },
@@ -377,7 +438,7 @@ test("⌘, opens Settings while the terminal has focus, Esc goes back to the tas
 
       await expect(async () => {
         await openSettingsKeys(app);
-        await expect(page).toHaveURL(`${APP_URL}settings/organization`, {
+        await expect(page).toHaveURL(`${APP_URL}settings/general`, {
           timeout: 1000,
         });
       }).toPass();
@@ -395,12 +456,12 @@ test("Settings stays usable 360 px wide, with nothing scrolling sideways", async
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await openApp(app);
     await page.setViewportSize({ width: 360, height: 720 });
-    await openSettings(app, page, "organization");
+    await openSettings(app, page, "general");
     const nav = page.getByRole("navigation", { name: "Settings" });
 
-    for (const { name } of SECTIONS) {
-      await nav.getByRole("link", { name }).click();
-      await expect(heading(page)).toHaveText(name);
+    for (const section of SECTIONS) {
+      await linkTo(nav, section).click();
+      await expect(heading(page)).toHaveText(section.name);
       const overflow = await page.evaluate(() =>
         [document.documentElement, ...document.querySelectorAll("main")].map(
           (element) => element.scrollWidth - element.clientWidth,
@@ -408,7 +469,7 @@ test("Settings stays usable 360 px wide, with nothing scrolling sideways", async
       );
       expect(overflow.every((extra) => extra <= 0)).toBe(true);
     }
-    await nav.getByRole("link", { name: "Organization" }).click();
+    await nav.getByRole("link", { name: "Connect…" }).click();
     const connect = page.getByRole("button", { name: "Connect" });
     await connect.scrollIntoViewIfNeeded();
     await expect(connect).toBeInViewport();
@@ -425,12 +486,12 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.locator("html")).toHaveClass(
         theme === "dark" ? /dark/ : /^(?!.*dark)/,
       );
-      await openSettings(app, page, "organization");
+      await openSettings(app, page, "general");
       const nav = page.getByRole("navigation", { name: "Settings" });
 
-      for (const { name } of SECTIONS) {
-        await nav.getByRole("link", { name }).click();
-        await expect(heading(page)).toHaveText(name);
+      for (const section of SECTIONS) {
+        await linkTo(nav, section).click();
+        await expect(heading(page)).toHaveText(section.name);
         await expectNoAccessibilityViolations(page, { electron: true });
       }
     });

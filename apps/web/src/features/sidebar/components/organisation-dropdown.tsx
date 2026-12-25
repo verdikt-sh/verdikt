@@ -3,6 +3,7 @@ import { ChartColumn, HardDrive } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 import { OrganisationTile } from "~/components/organisation-tile";
+import { ShortcutHint } from "~/components/shortcut-hint";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,12 +32,14 @@ export function OrganisationDropdown({
   personalUnread,
   insightsOf,
   storageAlert,
+  onExport,
   onSwitch,
   trigger,
   startsOpen,
   startsFocused,
 }: OrganisationDropdownProps) {
   const button = useRef<HTMLButtonElement>(null);
+  const shown = organisations.find(({ orgId }) => orgId === current);
 
   useLayoutEffect(() => {
     if (startsFocused) button.current?.focus();
@@ -74,6 +77,12 @@ export function OrganisationDropdown({
           ))}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link to="/settings/general">
+            <span className="flex-1">Settings</span>
+            <ShortcutHint id="settings" />
+          </Link>
+        </DropdownMenuItem>
         {insightsOf !== null && (
           <DropdownMenuItem asChild>
             <Link to="/insights">
@@ -95,13 +104,24 @@ export function OrganisationDropdown({
             </Link>
           </DropdownMenuItem>
         )}
+        {onExport !== null && (
+          <DropdownMenuItem onSelect={onExport}>Export a copy</DropdownMenuItem>
+        )}
+        {shown !== undefined && (
+          <DropdownMenuItem asChild>
+            <Link to="/settings/organization">
+              <span className="truncate">Manage {shown.name}</span>
+            </Link>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem asChild>
-          <Link to="/settings/organization/connect">
-            Join another organization
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to="/settings/organization">Organization settings</Link>
+          {organisations.length === 0 ? (
+            <Link to="/settings/organization">Join an organization</Link>
+          ) : (
+            <Link to="/settings/organization/connect">
+              Join another organization
+            </Link>
+          )}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

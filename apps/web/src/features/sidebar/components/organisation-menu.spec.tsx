@@ -42,6 +42,7 @@ async function showTrigger(
         personalUnread={false}
         insightsOf={null}
         storageAlert={false}
+        onExport={null}
         onSwitch={onSwitch}
         {...props}
       >
@@ -56,6 +57,11 @@ async function showTrigger(
         getParentRoute: () => rootRoute,
         path: "/settings/organization",
         component: pageSaying("Organization settings"),
+      }),
+      createRoute({
+        getParentRoute: () => rootRoute,
+        path: "/settings/general",
+        component: pageSaying("General settings"),
       }),
       createRoute({
         getParentRoute: () => rootRoute,
@@ -202,13 +208,38 @@ it.each([
 
 it.each([
   ["Join another organization", "Connect form"],
-  ["Organization settings", "Organization settings"],
+  ["Manage Northwind", "Organization settings"],
+  [/^Settings/u, "General settings"],
 ])("leads from %s to its page", async (item, page) => {
   await renderMenu();
 
   fireEvent.click(screen.getByRole("menuitem", { name: item }));
 
   expect(await screen.findByText(page)).toBeInTheDocument();
+});
+
+it("manages no organisation while Personal is shown", async () => {
+  await renderMenu({ current: null });
+
+  expect(
+    screen.queryByRole("menuitem", { name: /^Manage/u }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("menuitem", { name: "Join another organization" }),
+  ).toBeInTheDocument();
+});
+
+it("offers to join a first organisation and to export a copy when there is none", async () => {
+  const onExport = vi.fn();
+  await renderMenu({ organisations: [], current: null, onExport });
+
+  expect(
+    screen
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent.replace(/⌘,$/u, "")),
+  ).toEqual(["Settings", "Export a copy", "Join an organization"]);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Export a copy" }));
+  expect(onExport).toHaveBeenCalledOnce();
 });
 
 it("leads to the Insights of the shown organisation, named on the entry", async () => {

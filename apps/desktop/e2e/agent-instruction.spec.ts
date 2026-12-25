@@ -102,26 +102,16 @@ test("claude starts and resumes with the agent instruction, and Settings shows t
     expect(resumed.args.slice(-2)).toEqual([FLAG, instruction]);
 
     await page.goto(`${APP_URL}settings/agents`);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "Text given to agents",
-    );
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Agents");
     const settings = page.getByRole("region", { name: "Settings" });
     await expect(
       settings.getByText(
-        "Verdikt adds text to the sessions it starts. It survives compaction, and your skills and settings stay untouched.",
+        `${instruction.split("\n").length} lines, added to the system prompt`,
       ),
     ).toBeVisible();
-    const common = settings.getByRole("region", {
-      name: "Common to every session",
-    });
-    await expect(
-      common.getByText(
-        `from Verdikt · ${instruction.split("\n").length} lines`,
-      ),
-    ).toBeVisible();
-    await common.getByRole("button", { name: "Show" }).click();
+    await settings.getByRole("button", { name: "Read Every session" }).click();
     const shown = settings.getByRole("region", {
-      name: "Text given to agents",
+      name: "Text given to every session",
     });
     await expect(shown).toBeVisible();
     expect(await shown.textContent()).toBe(instruction);
@@ -148,35 +138,30 @@ test("Settings shows the addition of each type of session, and scrolls a long te
     await page.setViewportSize(SHORT_WINDOW);
     await page.goto(`${APP_URL}settings/agents`);
     const settings = page.getByRole("region", { name: "Settings" });
-    const additions = settings.getByRole("region", {
-      name: "Added for one type of session",
-    });
-    await expect(additions.getByRole("tab")).toHaveText([
-      "Flow step",
-      "Change this flow",
-      "New flow",
-    ]);
+    await settings.getByRole("button", { name: "Read Flow step" }).click();
     await expect(
-      additions.getByRole("region", {
-        name: "Flow step, appended to the system prompt",
+      settings.getByRole("region", {
+        name: "Flow step, added to the system prompt",
       }),
     ).toContainText("{outputs}");
 
-    await additions.getByRole("tab", { name: "Change this flow" }).click();
-    const change = additions.getByRole("region", {
-      name: "Change this flow, sent as the first message",
+    await settings
+      .getByRole("button", { name: "Read Changing a flow" })
+      .click();
+    const change = settings.getByRole("region", {
+      name: "Changing a flow, sent as the first message",
     });
     await expect(change).toContainText("{flow}");
     await expect(
       change.locator("mark").filter({ hasText: "{request}" }),
     ).toHaveCount(1);
+    await expect(
+      settings.getByRole("button", { name: "Read Writing a new flow" }),
+    ).toBeVisible();
 
-    await settings
-      .getByRole("region", { name: "Common to every session" })
-      .getByRole("button", { name: "Show" })
-      .click();
+    await settings.getByRole("button", { name: "Read Every session" }).click();
     const shown = settings.getByRole("region", {
-      name: "Text given to agents",
+      name: "Text given to every session",
     });
     await expect
       .poll(() =>

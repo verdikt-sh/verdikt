@@ -104,11 +104,11 @@ const ADMIN_OF_AN_OLD_SERVER: TestServerScript = {
 };
 
 const SETTINGS_SECTIONS = [
+  "General",
   "Appearance",
-  "Default editor",
+  "Open in",
   "Shortcuts",
-  "Organization",
-  "About",
+  "Northwind",
 ] as const;
 
 const JOIN_LINK = {

@@ -59,10 +59,14 @@ export async function openOrganization(
   await expect(async () => {
     await leaveTheTerminal(page);
     await sendKeys(app, shortcut("settings").slice(0, 1));
-    await expect(page).toHaveURL(`${APP_URL}settings/organization`, {
-      timeout: 1000,
-    });
+    await expect(page).toHaveURL(/\/settings\//u, { timeout: 1000 });
   }).toPass();
+  await page
+    .getByRole("navigation", { name: "Settings" })
+    .getByRole("group", { name: "Organization" })
+    .getByRole("link")
+    .click();
+  await expect(page).toHaveURL(`${APP_URL}settings/organization`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Organization",
   );
@@ -167,7 +171,7 @@ export async function openOrganizationFromFoot(
     )
     .toBe(false);
   const menu = await openSpaceMenu(page, shown);
-  await menu.getByRole("menuitem", { name: "Organization settings" }).click();
+  await menu.getByRole("menuitem", { name: `Manage ${shown}` }).click();
   await expect(page).toHaveURL(`${APP_URL}settings/organization`);
 }
 
