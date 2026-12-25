@@ -164,6 +164,13 @@ describe("the task view's search in the URL", () => {
       graphStep: "review",
       view: "list",
     });
+
+    expect(
+      validateTaskViewSearch({
+        graphStep: "review",
+        view: "list",
+      } as Parameters<typeof validateTaskViewSearch>[0]),
+    ).toEqual({ view: "list", rename: false });
   });
 
   it("does not carry the open graph to the next task", async () => {

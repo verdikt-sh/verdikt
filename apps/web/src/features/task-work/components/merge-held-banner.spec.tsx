@@ -125,8 +125,9 @@ it("says when the part could not be left out", async () => {
 it("shows nothing while the agent resolves", async () => {
   renderBanner({ ...HELD, phase: "resolving", failure: null });
 
-  await vi.waitFor(() => {
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
-  });
+  expect(
+    await screen.findByRole("region", { name: /Notifications/u }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });

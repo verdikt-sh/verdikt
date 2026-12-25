@@ -139,7 +139,7 @@ it("resets the password, then copies the link and keeps it", async () => {
   });
   expect(host.writeText).toHaveBeenCalledExactlyOnceWith(LINK.url);
   view.unmount();
-  await Promise.resolve();
+  await new Promise((resolve) => setTimeout(resolve, 0));
   expect(host.revokeAccessLink).not.toHaveBeenCalled();
 });
 
@@ -252,7 +252,7 @@ it("says the link could not be copied after the reset, and keeps it", async () =
   });
   expect(onCopied).not.toHaveBeenCalled();
   view.unmount();
-  await Promise.resolve();
+  await new Promise((resolve) => setTimeout(resolve, 0));
   expect(host.revokeAccessLink).not.toHaveBeenCalled();
 });
 

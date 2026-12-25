@@ -7,8 +7,6 @@ import { OrganizationContainer } from "~/features/settings/organization.containe
 import { orpc } from "~/lib/host";
 import { notify, notifyWithAction } from "~/lib/notify";
 
-const ANNOUNCED = "Connecting shares what is already on this device";
-
 const host = vi.hoisted(() => ({
   run: vi.fn<() => Promise<unknown>>(),
   reveal: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -120,12 +118,9 @@ it("announces nothing of what is on this device, since connecting shares no Pers
       name: "Connect with an existing account",
     }),
   ).toBeInTheDocument();
-  expect(
-    screen.queryByRole("note", { name: ANNOUNCED }),
-  ).not.toBeInTheDocument();
-  expect(
-    screen.queryByText(/go to the server and become visible/u),
-  ).not.toBeInTheDocument();
+  expect(screen.getByRole("note")).toHaveAccessibleName(
+    "The only copy of your work is on this device.",
+  );
 });
 
 it("exports a copy from the notice, then shows it in Finder from the toast", async () => {

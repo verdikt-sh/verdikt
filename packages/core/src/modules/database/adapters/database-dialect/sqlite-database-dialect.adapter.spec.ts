@@ -481,9 +481,14 @@ describe("SqliteDatabaseDialectAdapter and a full disk", () => {
   });
 
   it("asks nothing of the disk for an in-memory database", async () => {
-    await expect(
-      roomy(":memory:", 0).assertRoomToMigrate(),
-    ).resolves.toBeUndefined();
+    const freeBytes = vi.fn(() => Promise.resolve(0));
+
+    await new SqliteDatabaseDialectAdapter({
+      filename: ":memory:",
+      freeBytes,
+    }).assertRoomToMigrate();
+
+    expect(freeBytes).not.toHaveBeenCalled();
   });
 
   it("reads the room the real disk has", async () => {

@@ -229,6 +229,10 @@ describe("a JSON object line", () => {
     const written = pipeline(chunksOf(`${line}\n`));
 
     expect(written.join("")).not.toContain(secret);
+    expect(written).toEqual([
+      expect.stringContaining("word word"),
+      expect.stringContaining("[TRUNCATED 934501]"),
+    ]);
     for (const each of written) {
       expect(each.length).toBeLessThan(HOST_LINE_MAX_LENGTH + 1024);
     }
@@ -240,6 +244,10 @@ describe("a JSON object line", () => {
       Buffer.from(`${"word ".repeat(12 * 1024)}\n`),
     ]);
 
+    expect(written).toEqual([
+      expect.stringContaining("word word"),
+      expect.stringContaining("[TRUNCATED 57346]"),
+    ]);
     for (const each of written) {
       expect(each.length).toBeLessThan(HOST_LINE_MAX_LENGTH + 1024);
     }

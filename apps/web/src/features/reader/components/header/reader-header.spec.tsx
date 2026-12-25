@@ -81,9 +81,9 @@ describe("ReaderHeader", () => {
   it("says nothing of where a document of mine is listed", () => {
     header();
 
-    expect(screen.queryByText(/In the worktree/u)).not.toBeInTheDocument();
-    expect(screen.queryByText("Added to artifacts")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Read only/u)).not.toBeInTheDocument();
+    expect(shownAt("@container")).toHaveTextContent(
+      /^plan\.md2hRenderedSource$/u,
+    );
   });
 
   it("shows code with no view switch", () => {

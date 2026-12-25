@@ -106,7 +106,7 @@ it("copies the link, keeps it, and says so", async () => {
   });
   expect(host.writeText).toHaveBeenCalledExactlyOnceWith(LINK.url);
   view.unmount();
-  await Promise.resolve();
+  await new Promise((resolve) => setTimeout(resolve, 0));
   expect(host.revokeAccessLink).not.toHaveBeenCalled();
 });
 

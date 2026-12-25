@@ -85,6 +85,10 @@ async function send(...organisations: InsightsStorageStatus[]): Promise<void> {
     host.sends.shift()?.({ organisations, next: 1 });
     await Promise.resolve();
   });
+  await vi.waitFor(() => {
+    expect(host.sends).toHaveLength(1);
+  });
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 }
 
 function open(connection: ServerConnection | null = NORTHWIND, at = "/") {
