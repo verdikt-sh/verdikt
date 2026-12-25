@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { PROJECT_MCP_FILE } from "@repo/core/modules/mcp-server/mcp-server.service";
 import { PortService } from "@repo/core/modules/port/port.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { ScriptInterpreterDomainService } from "@repo/core/modules/script/domain/services/script-interpreter/script-interpreter.domain-service";
@@ -8,6 +9,10 @@ import type {
 } from "@repo/core/modules/script/mappers/trusted-repos.response.dto";
 import { isScriptName } from "@repo/core/modules/script/script.config";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
+
+function isMcpServer(name: string): boolean {
+  return name.startsWith(`${PROJECT_MCP_FILE}#`);
+}
 
 @Injectable()
 export class ScriptTrustService {
@@ -23,22 +28,29 @@ export class ScriptTrustService {
       this.repos.connected(),
       this.trust.trusted(),
     ]);
-    const scripts = new Map(
-      roots.map(({ root, scripts: names }) => [root, names]),
-    );
-    const listed = repos.map((repo): TrustedRepoResponseDto => ({
-      repoId: repo.id,
-      name: repo.name,
-      scripts: (scripts.get(repo.root) ?? [])
-        .filter(isScriptName)
-        .map((script) => ({
-          script,
-          file: this.interpreters.pathOf(script),
-        })),
-    }));
+    const trusted = new Map(roots.map(({ root, scripts }) => [root, scripts]));
+    const listed = repos.flatMap(({ id, name, root }) => {
+      const names = trusted.get(root) ?? [];
+      return names.length === 0
+        ? []
+        : [{ repoId: id, name, ...this.sorted(names) }];
+    });
     return {
-      repos: listed.filter((repo) => repo.scripts.length > 0),
+      repos: listed,
       portRangeSize: this.ports.rangeSize(),
+    };
+  }
+
+  private sorted(
+    names: readonly string[],
+  ): Omit<TrustedRepoResponseDto, "repoId" | "name"> {
+    const others = names.filter((name) => !isScriptName(name)).toSorted();
+    return {
+      scripts: names
+        .filter(isScriptName)
+        .map((script) => ({ script, file: this.interpreters.pathOf(script) })),
+      flowScripts: others.filter((name) => !isMcpServer(name)),
+      mcpServers: others.filter(isMcpServer),
     };
   }
 

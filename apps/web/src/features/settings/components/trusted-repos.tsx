@@ -9,8 +9,18 @@ type TrustedReposProps = {
   onRevoke: (repoId: string) => void;
 };
 
+function counted(count: number, noun: string): string[] {
+  if (count === 0) return [];
+  return [`${count} ${noun}${count === 1 ? "" : "s"}`];
+}
+
 function trustOf(repo: TrustedRepo): string {
-  return `Trusted · ${repo.scripts.map(scriptFileName).join(", ")}`;
+  const trusted = [
+    ...repo.scripts.map(scriptFileName),
+    ...counted(repo.flowScripts.length, "flow script"),
+    ...counted(repo.mcpServers.length, "MCP server"),
+  ];
+  return `Trusted · ${trusted.join(", ")}`;
 }
 
 function focusAfterRevoke(button: HTMLElement): void {
@@ -49,6 +59,15 @@ function TrustedRepoList({ repos, onRevoke }: TrustedReposProps) {
               {repo.name}
             </div>
             <div className="mt-0.5 text-item-detail-muted">{trustOf(repo)}</div>
+            {[...repo.flowScripts, ...repo.mcpServers].map((path) => (
+              <div
+                key={path}
+                className="mt-1 truncate font-mono text-item-detail-muted"
+                title={path}
+              >
+                {path}
+              </div>
+            ))}
           </div>
           <Button
             size="sm"

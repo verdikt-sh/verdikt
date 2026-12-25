@@ -400,6 +400,8 @@ describe("the scripts of a task over the host router", () => {
           repoId: expect.any(String),
           name: "platform",
           scripts: [{ script: "launch", file: ".verdikt/launch.sh" }],
+          flowScripts: [],
+          mcpServers: [],
         },
       ],
       portRangeSize: 10,
