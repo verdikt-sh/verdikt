@@ -21,6 +21,11 @@ const CONNECTION = {
   link: "reachable",
 };
 
+const NAMED = {
+  ...CONNECTION,
+  account: { ...CONNECTION.account, name: "Alex Martin" },
+};
+
 const THIS_MAC = {
   id: "this-device",
   name: "MacBook Pro 14″",
@@ -156,15 +161,18 @@ beforeEach(() => {
   host.syncStatus.mockResolvedValue({ status: { state: "synced" }, next: 1 });
 });
 
+let leavePage = (): void => undefined;
+
 function renderOrganization() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  renderAt({
+  const { unmount } = renderAt({
     path: "/settings/organization",
     queryClient,
     screen: <OrganizationContainer upload={<p>Upload slot</p>} />,
   });
+  leavePage = unmount;
   return { queryClient };
 }
 
@@ -458,6 +466,88 @@ function deviceRow(name: string): HTMLElement {
   return row;
 }
 
+async function expectTryAgainToStay({
+  list,
+  region,
+  text,
+  listed,
+}: {
+  list: typeof host.listDevices;
+  region: string;
+  text: string;
+  listed: unknown;
+}): Promise<void> {
+  const again = Promise.withResolvers<unknown>();
+  const last = Promise.withResolvers<unknown>();
+  list
+    .mockRejectedValueOnce(new ORPCError("SERVER.UNREACHABLE"))
+    .mockReturnValueOnce(again.promise)
+    .mockReturnValueOnce(last.promise);
+  renderOrganization();
+  const group = await screen.findByRole("region", { name: region });
+  const tryAgain = await within(group).findByRole("button", {
+    name: "Try again",
+  });
+  tryAgain.focus();
+  fireEvent.click(tryAgain);
+
+  await waitFor(() => {
+    expect(tryAgain).toHaveAttribute("aria-disabled", "true");
+  });
+  expect(tryAgain).toBeInTheDocument();
+  expect(tryAgain).toHaveFocus();
+  expect(group).toHaveTextContent(text);
+  fireEvent.click(tryAgain);
+  expect(list).toHaveBeenCalledTimes(2);
+
+  again.reject(new ORPCError("SERVER.UNREACHABLE"));
+  await waitFor(() => {
+    expect(tryAgain).toHaveAttribute("aria-disabled", "false");
+  });
+  expect(tryAgain).toHaveFocus();
+  fireEvent.click(tryAgain);
+  last.resolve(listed);
+  await waitFor(() => {
+    expect(tryAgain).not.toBeInTheDocument();
+  });
+}
+
+async function rename(name: string): Promise<void> {
+  const field = await screen.findByRole("textbox", { name: "Your name" });
+  fireEvent.change(field, { target: { value: name } });
+  fireEvent.blur(field);
+}
+
+it("keeps no password in the mutations once the server answered, whether it refuses or connects", async () => {
+  host.connect.mockRejectedValueOnce(
+    new ORPCError("SERVER.SIGN_IN_REFUSED", { message: "refused" }),
+  );
+  const { queryClient } = renderOrganization();
+  const kept = () =>
+    JSON.stringify(
+      queryClient
+        .getMutationCache()
+        .getAll()
+        .map(({ state }) => state.variables),
+    );
+  await connectWith({ server: "verdikt.northwind.dev" });
+  await screen.findByRole("alert");
+
+  await waitFor(() => {
+    expect(kept()).not.toContain("correct-horse");
+  });
+
+  host.connect.mockImplementation(() => {
+    host.get.mockResolvedValue(serverWith(CONNECTION));
+    return Promise.resolve({ orgId: NORTHWIND_ID });
+  });
+  fireEvent.click(screen.getByRole("button", { name: /Try again/ }));
+  expect(await screen.findByText("Mac mini (office)")).toBeInTheDocument();
+  await waitFor(() => {
+    expect(kept()).not.toContain("correct-horse");
+  });
+});
+
 describe("connected", () => {
   beforeEach(() => {
     host.get.mockImplementation(() =>
@@ -554,6 +644,158 @@ describe("connected", () => {
 
     expect(await screen.findByText("Mac mini (office)")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("keeps Try again in place, with the focus and off, while the devices are read again", async () => {
+    await expectTryAgainToStay({
+      list: host.listDevices,
+      region: "Your devices",
+      text: "Your devices could not be loaded.",
+      listed: { devices: [THIS_MAC, MAC_MINI] },
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: "Your devices" }),
+      ).toHaveFocus();
+    });
+  });
+
+  it("says each of two devices that could not be signed out", async () => {
+    const studio = { ...MAC_MINI, id: "studio", name: "Studio" };
+    host.listDevices.mockResolvedValue({
+      devices: [THIS_MAC, MAC_MINI, studio],
+    });
+    const first = Promise.withResolvers<null>();
+    const second = Promise.withResolvers<null>();
+    host.signOutDevice
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    await signOutMacMini();
+    await expectNoDialog();
+    fireEvent.click(screen.getByRole("button", { name: "Sign out Studio" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "Sign out of Studio?",
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Sign out/ }));
+    await waitFor(() => {
+      expect(host.signOutDevice).toHaveBeenCalledTimes(2);
+    });
+
+    first.reject(new ORPCError("SERVER.UNREACHABLE"));
+    second.reject(new ORPCError("SERVER.UNREACHABLE"));
+
+    for (const device of ["Mac mini (office)", "Studio"]) {
+      await waitFor(() => {
+        expect(host.notify).toHaveBeenCalledWith("SERVER.UNREACHABLE", {
+          server: "verdikt.northwind.dev",
+          device,
+        });
+      });
+    }
+  });
+
+  it.each([
+    [
+      "SERVER.UNREACHABLE",
+      { server: "verdikt.northwind.dev", device: "Mac mini (office)" },
+    ],
+    ["SERVER.SESSION_ENDED", { organisation: "Northwind" }],
+  ] as const)(
+    "says %s for a device signed out before the page was left",
+    async (code, values) => {
+      const answer = Promise.withResolvers<null>();
+      host.signOutDevice.mockReturnValue(answer.promise);
+      await signOutMacMini();
+      await waitFor(() => {
+        expect(host.signOutDevice).toHaveBeenCalledOnce();
+      });
+      leavePage();
+
+      answer.reject(new ORPCError(code));
+
+      await waitFor(() => {
+        expect(host.notify).toHaveBeenCalledExactlyOnceWith(code, values);
+      });
+    },
+  );
+
+  it("says each rename that failed, and leaves the field to the last one while it runs", async () => {
+    host.get.mockResolvedValue(serverWith(NAMED));
+    const first = Promise.withResolvers<null>();
+    const second = Promise.withResolvers<null>();
+    host.renameAccount
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    renderOrganization();
+    await rename("Alex M.");
+    await rename("Alex P.");
+    await waitFor(() => {
+      expect(host.renameAccount).toHaveBeenCalledTimes(2);
+    });
+
+    first.reject(new ORPCError("SERVER.UNREACHABLE"));
+    await waitFor(() => {
+      expect(host.notify).toHaveBeenCalledOnce();
+    });
+    expect(screen.getByRole("textbox", { name: "Your name" })).toHaveValue(
+      "Alex P.",
+    );
+    second.reject(new ORPCError("SERVER.UNREACHABLE"));
+
+    await waitFor(() => {
+      expect(host.notify).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.getByRole("textbox", { name: "Your name" })).toHaveValue(
+      "Alex Martin",
+    );
+  });
+
+  it("says that a rename failed once the page is left", async () => {
+    host.get.mockResolvedValue(serverWith(NAMED));
+    const answer = Promise.withResolvers<null>();
+    host.renameAccount.mockReturnValue(answer.promise);
+    renderOrganization();
+    await rename("Alex M.");
+    await waitFor(() => {
+      expect(host.renameAccount).toHaveBeenCalledOnce();
+    });
+    leavePage();
+
+    answer.reject(new ORPCError("SERVER.UNREACHABLE"));
+
+    await waitFor(() => {
+      expect(host.notify).toHaveBeenCalledExactlyOnceWith(
+        "SERVER.UNREACHABLE",
+        { server: "verdikt.northwind.dev" },
+      );
+    });
+  });
+
+  it("hides the name of the account while the server gives none", async () => {
+    renderOrganization();
+
+    expect(
+      await screen.findByText("alex@northwind.dev · Member"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("textbox", { name: "Your name" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["owner", "Owner"],
+    ["admin", "Admin"],
+    ["member", "Member"],
+  ])("calls the %s role %s on the account's own line", async (role, label) => {
+    host.get.mockResolvedValue(
+      serverWith({ ...CONNECTION, account: { ...CONNECTION.account, role } }),
+    );
+    renderOrganization();
+
+    expect(
+      await screen.findByText(`alex@northwind.dev · ${label}`),
+    ).toBeInTheDocument();
   });
 
   it("says that conversations are copied while the server keeps a copy (ADR-0112)", async () => {
@@ -733,10 +975,9 @@ describe("connected", () => {
   });
 });
 
-async function askToRemoveThomas(): Promise<HTMLElement> {
-  renderOrganization();
+async function askToRemove(name: string): Promise<HTMLElement> {
   const actions = await screen.findByRole("button", {
-    name: "Actions for Thomas Petit",
+    name: `Actions for ${name}`,
   });
   actions.focus();
   fireEvent.keyDown(actions, { key: "Enter" });
@@ -744,9 +985,14 @@ async function askToRemoveThomas(): Promise<HTMLElement> {
     await screen.findByRole("menuitem", { name: "Remove from Northwind" }),
   );
   await screen.findByRole("dialog", {
-    name: "Remove Thomas Petit from Northwind?",
+    name: `Remove ${name} from Northwind?`,
   });
   return actions;
+}
+
+function askToRemoveThomas(): Promise<HTMLElement> {
+  renderOrganization();
+  return askToRemove("Thomas Petit");
 }
 
 async function removeThomas(): Promise<number> {
@@ -946,6 +1192,89 @@ describe("connected as an admin", () => {
       ).findByRole("alert"),
     ).toHaveTextContent("Members could not be loaded.");
     expect(host.notify).not.toHaveBeenCalled();
+  });
+
+  it("keeps Try again in place, with the focus and off, while the members are read again", async () => {
+    await expectTryAgainToStay({
+      list: host.listMembers,
+      region: "Members",
+      text: "Members could not be loaded.",
+      listed: { members: MEMBERS },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Invite" })).toHaveFocus();
+    });
+  });
+
+  it("says each of two members who could not be removed", async () => {
+    host.listMembers.mockResolvedValue({
+      members: [
+        ...MEMBERS,
+        { ...MEMBERS[2], id: "ines", name: "Inès Laurent" },
+      ],
+    });
+    const first = Promise.withResolvers<unknown>();
+    const second = Promise.withResolvers<unknown>();
+    host.removeMember
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    await removeThomas();
+    await expectNoDialog();
+    await askToRemove("Inès Laurent");
+    fireEvent.click(screen.getByRole("button", { name: /^Remove/ }));
+    await waitFor(() => {
+      expect(host.removeMember).toHaveBeenCalledTimes(2);
+    });
+
+    first.reject(new ORPCError("SERVER.UNREACHABLE"));
+    second.reject(new ORPCError("SERVER.UNREACHABLE"));
+
+    for (const name of ["Thomas Petit", "Inès Laurent"]) {
+      await waitFor(() => {
+        expect(host.notify).toHaveBeenCalledWith("SERVER.UNREACHABLE", {
+          server: "verdikt.northwind.dev",
+          organisation: "Northwind",
+          name,
+        });
+      });
+    }
+  });
+
+  it.each(["SERVER.UNREACHABLE", "SERVER.NOT_ALLOWED"])(
+    "says %s for a member removed before the page was left",
+    async (code) => {
+      const answer = Promise.withResolvers<unknown>();
+      host.removeMember.mockReturnValue(answer.promise);
+      await removeThomas();
+      await waitFor(() => {
+        expect(host.removeMember).toHaveBeenCalledOnce();
+      });
+      leavePage();
+
+      answer.reject(new ORPCError(code));
+
+      await waitFor(() => {
+        expect(host.notify).toHaveBeenCalledExactlyOnceWith(code, {
+          server: "verdikt.northwind.dev",
+          organisation: "Northwind",
+          name: "Thomas Petit",
+        });
+      });
+    },
+  );
+
+  it("says the user was signed out when removing a member finds the session ended", async () => {
+    host.removeMember.mockRejectedValue(new ORPCError("SERVER.SESSION_ENDED"));
+
+    await removeThomas();
+
+    await waitFor(() => {
+      expect(host.notify).toHaveBeenCalledExactlyOnceWith(
+        "SERVER.SESSION_ENDED",
+        { organisation: "Northwind" },
+      );
+    });
   });
 
   it("lists the members again on Try again", async () => {

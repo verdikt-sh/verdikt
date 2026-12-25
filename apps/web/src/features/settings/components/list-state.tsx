@@ -18,8 +18,12 @@ export function ListState({ text, failed, retrying, onRetry }: ListStateProps) {
           <Button
             variant="outline"
             size="sm"
-            disabled={retrying}
-            onClick={onRetry}
+            aria-disabled={retrying}
+            onClick={() => {
+              if (!retrying) {
+                onRetry();
+              }
+            }}
           >
             Try again
           </Button>

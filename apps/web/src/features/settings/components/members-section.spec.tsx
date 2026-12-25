@@ -53,6 +53,7 @@ function renderSection({
       members={members === "loading" ? undefined : members}
       failed={failed}
       retrying={retrying}
+      listedAt={0}
       organisation="Northwind"
       {...handlers}
     />,
@@ -94,7 +95,10 @@ it("says the members are loading, with Invite already there", () => {
 it("holds Try again while it lists the members again", () => {
   renderSection({ members: "loading", failed: true, retrying: true });
 
-  expect(screen.getByRole("button", { name: "Try again" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Try again" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
 });
 
 it("says the members could not be loaded, and lists them again on Try again", () => {

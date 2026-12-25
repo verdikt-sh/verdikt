@@ -6,6 +6,7 @@ import { Button } from "~/components/ui/button";
 import { ListState } from "~/features/settings/components/list-state";
 import { SettingGroup } from "~/features/settings/components/setting-group";
 import { SettingLine } from "~/features/settings/components/setting-line";
+import { useFocusAfterRead } from "~/features/settings/hooks/use-focus-after-read";
 import { useNeighbourFocus } from "~/features/settings/hooks/use-neighbour-focus";
 import { formatAgo, formatDay } from "~/lib/date-format";
 import { deviceName } from "~/lib/device-name";
@@ -42,6 +43,7 @@ export function DevicesSection({
 }: DevicesSectionProps) {
   const focus = useNeighbourFocus(devices ?? []);
   const title = useRef<HTMLHeadingElement>(null);
+  const followFocus = useFocusAfterRead(listedAt, [title]);
   return (
     <SettingGroup
       title="Your devices"
@@ -55,7 +57,10 @@ export function DevicesSection({
           }
           failed={failed}
           retrying={retrying}
-          onRetry={onRetry}
+          onRetry={() => {
+            followFocus();
+            onRetry();
+          }}
         />
       ) : (
         <ul className="divide-y divide-border/60">

@@ -1,7 +1,7 @@
 import type { Device, Member, ServerConnection } from "@repo/sdk";
 import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import {
   useRemoveMember,
@@ -41,10 +41,12 @@ import {
   useMemberRefusal,
 } from "~/features/settings/hooks/use-member-refusal";
 import { useOrganizationSync } from "~/features/settings/hooks/use-organization-sync";
+import { useReadFailure } from "~/features/settings/hooks/use-read-failure";
 import { useCurrentConnection } from "~/hooks/use-current-connection";
 import { useShowSpace } from "~/hooks/use-current-organisation";
 import { useExport } from "~/hooks/use-export";
 import {
+  noticeSessionEnded,
   useServerCheck,
   useSessionEndedNotice,
 } from "~/hooks/use-server-check";
@@ -63,26 +65,18 @@ type JoinOrLeaveProps = { orgId: string; organisation: string };
 function AccountName({ orgId, name, host }: AccountNameProps) {
   const rename = useRenameAccount();
   const [refusals, setRefusals] = useState(0);
-  return (
-    <AccountNameField
-      key={refusals}
-      name={name}
-      onRename={(next) => {
-        rename.mutate(
-          { orgId, name: next },
-          {
-            onError: (error) => {
-              setRefusals((count) => count + 1);
-              notifyFailure(error, {
-                code: "UNEXPECTED",
-                values: { server: host },
-              });
-            },
-          },
-        );
-      }}
-    />
-  );
+  const asked = useRef(0);
+  const send = (next: string): void => {
+    asked.current += 1;
+    const turn = asked.current;
+    rename.mutateAsync({ orgId, name: next }).catch((error: unknown) => {
+      if (turn === asked.current) {
+        setRefusals((count) => count + 1);
+      }
+      notifyFailure(error, { code: "UNEXPECTED", values: { server: host } });
+    });
+  };
+  return <AccountNameField key={refusals} name={name} onRename={send} />;
 }
 
 function AccountLine({ connection }: { connection: ServerConnection }) {
@@ -177,11 +171,10 @@ export function OrganizationContainer({ upload }: { upload: ReactNode }) {
     setDialog(null);
     setAsked(null);
   }
-  const refusal = useMemberRefusal(members.error);
+  const devicesFailure = useReadFailure(devices);
+  const refusal = useMemberRefusal(members);
   useSessionEndedNotice(devices.error);
-  useSessionEndedNotice(signOutDevice.error);
   useSessionEndedNotice(members.error);
-  useSessionEndedNotice(removeMember.error);
   const unreachable = useShownUnreachable(connection?.link ?? null);
   const { check, checking } = useServerCheck(unreachable);
   const sync = useOrganizationSync();
@@ -192,23 +185,22 @@ export function OrganizationContainer({ upload }: { upload: ReactNode }) {
   if (connection !== null) {
     const shown = connection.orgId;
     const signOut = (device: Device): void => {
-      signOutDevice.mutate(
-        { orgId: shown, deviceId: device.id },
-        {
-          onSuccess: () => {
-            notify("DEVICE.SIGNED_OUT", { device: deviceName(device) });
-          },
-          onError: (error) => {
-            if (exceptionCodeOf(error) !== "SERVER.SESSION_ENDED") {
-              notifyFailure(error, {
-                code: "UNEXPECTED",
-                values: {
-                  server: connection.server.host,
-                  device: deviceName(device),
-                },
-              });
-            }
-          },
+      signOutDevice.mutateAsync({ orgId: shown, deviceId: device.id }).then(
+        () => {
+          notify("DEVICE.SIGNED_OUT", { device: deviceName(device) });
+        },
+        (error: unknown) => {
+          if (exceptionCodeOf(error) === "SERVER.SESSION_ENDED") {
+            noticeSessionEnded(error, connection);
+            return;
+          }
+          notifyFailure(error, {
+            code: "UNEXPECTED",
+            values: {
+              server: connection.server.host,
+              device: deviceName(device),
+            },
+          });
         },
       );
     };
@@ -231,22 +223,19 @@ export function OrganizationContainer({ upload }: { upload: ReactNode }) {
       }
     };
     const remove = (member: Member): void => {
-      removeMember.mutate(
-        { orgId: shown, memberId: member.id },
-        {
-          onSuccess: ({ devicesSignedOut }) => {
-            if (devicesSignedOut === 0) {
-              notify("MEMBER.REMOVED_NO_DEVICE", { name: member.name });
-              return;
-            }
-            notify("MEMBER.REMOVED", {
-              name: member.name,
-              devices: theirDevices(devicesSignedOut),
-            });
-          },
-          onError: (error) => {
-            failed(error, member);
-          },
+      removeMember.mutateAsync({ orgId: shown, memberId: member.id }).then(
+        ({ devicesSignedOut }) => {
+          if (devicesSignedOut === 0) {
+            notify("MEMBER.REMOVED_NO_DEVICE", { name: member.name });
+            return;
+          }
+          notify("MEMBER.REMOVED", {
+            name: member.name,
+            devices: theirDevices(devicesSignedOut),
+          });
+        },
+        (error: unknown) => {
+          failed(error, member);
         },
       );
     };
@@ -263,6 +252,7 @@ export function OrganizationContainer({ upload }: { upload: ReactNode }) {
               members={members.data?.members}
               failed={refusal.listFailed}
               retrying={members.isFetching}
+              listedAt={members.dataUpdatedAt}
               organisation={connection.organisation.name}
               onRetry={() => {
                 void members.refetch();
@@ -301,7 +291,7 @@ export function OrganizationContainer({ upload }: { upload: ReactNode }) {
         {(devices.data !== undefined || !paused) && (
           <DevicesSection
             devices={devices.data?.devices}
-            failed={devices.isError}
+            failed={devicesFailure !== null}
             retrying={devices.isFetching}
             listedAt={devices.dataUpdatedAt}
             onRetry={() => {

@@ -20,7 +20,7 @@ export function renderAt({
   path: string;
   queryClient: QueryClient;
   screen: ReactNode;
-}): void {
+}): { unmount: () => void } {
   const root = createRootRoute({ component: Outlet });
   const router = createRouter({
     history: createMemoryHistory({ initialEntries: [path] }),
@@ -32,7 +32,7 @@ export function renderAt({
       }),
     ]),
   });
-  render(
+  return render(
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <RouterProvider router={router} />

@@ -7,6 +7,7 @@ import { Button } from "~/components/ui/button";
 import { ListState } from "~/features/settings/components/list-state";
 import { MemberRow } from "~/features/settings/components/member-row";
 import { SettingGroup } from "~/features/settings/components/setting-group";
+import { useFocusAfterRead } from "~/features/settings/hooks/use-focus-after-read";
 import { useNeighbourFocus } from "~/features/settings/hooks/use-neighbour-focus";
 import { MESSAGES } from "~/lib/messages";
 import { formatCount } from "~/lib/number-format";
@@ -15,6 +16,7 @@ type MembersSectionProps = {
   members: Member[] | undefined;
   failed: boolean;
   retrying: boolean;
+  listedAt: number;
   organisation: string;
   onRetry: () => void;
   onInvite: (opener: HTMLElement) => void;
@@ -26,6 +28,7 @@ export function MembersSection({
   members,
   failed,
   retrying,
+  listedAt,
   organisation,
   onRetry,
   onInvite,
@@ -34,6 +37,7 @@ export function MembersSection({
 }: MembersSectionProps) {
   const focus = useNeighbourFocus(members ?? []);
   const invite = useRef<HTMLButtonElement>(null);
+  const followFocus = useFocusAfterRead(listedAt, [invite]);
   return (
     <SettingGroup
       title="Members"
@@ -63,7 +67,10 @@ export function MembersSection({
           }
           failed={failed}
           retrying={retrying}
-          onRetry={onRetry}
+          onRetry={() => {
+            followFocus();
+            onRetry();
+          }}
         />
       ) : (
         <ul className="divide-y divide-border/60">
