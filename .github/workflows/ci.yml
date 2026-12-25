@@ -2,7 +2,8 @@
 # blocks a pull request through the `ci-ok` job. Every job runs only once the
 # repository is public, or when started by hand (ADR-0116); what needs no macOS
 # runs on Linux (ADR-0151). Performance and size are measured on each push to
-# main only, never on a pull request nor by hand (ADR-0177).
+# main only, never on a pull request nor by hand (ADR-0177). The unit tests and
+# the end-to-end core run in parts, side by side (ADR-0260).
 # docs/agents/testing.md says how to turn it on and what it needs.
 name: CI
 
@@ -25,6 +26,9 @@ jobs:
     if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
     env:
       VERDIKT_PERSONAL_INFO: ${{ secrets.VERDIKT_PERSONAL_INFO }}
     steps:
@@ -34,6 +38,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           turbo-cache: lint
+          save-pnpm-store: "true"
       - run: pnpm lint
       - run: pnpm typecheck
 
@@ -71,11 +76,18 @@ jobs:
       ADR_BOT_APP_ID: ${{ secrets.ADR_BOT_APP_ID }}
       ADR_BOT_PRIVATE_KEY: ${{ secrets.ADR_BOT_PRIVATE_KEY }}
 
+  # Vitest and Playwright each split a suite by themselves: every spec file is in
+  # exactly one part, a new one included (ADR-0260). A failed part leaves the
+  # others running, so one run lists every failure.
   unit:
-    name: unit tests
+    name: unit tests (${{ matrix.part }}/${{ strategy.job-total }})
     if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     env:
       VERDIKT_TEST_MAX_WORKERS: "100%"
     steps:
@@ -84,8 +96,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
-          turbo-cache: unit
-      - run: pnpm test
+          turbo-cache: unit-${{ matrix.part }}
+      - run: pnpm test --shard=${{ matrix.part }}/${{ strategy.job-total }}
 
   integration:
     name: integration tests
@@ -120,30 +132,35 @@ jobs:
           if-no-files-found: ignore
 
   e2e:
-    name: end-to-end core
+    name: end-to-end core (${{ matrix.part }}/${{ strategy.job-total }})
     if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
-          turbo-cache: e2e
+          turbo-cache: e2e-${{ matrix.part }}
       - name: Restore Playwright's browsers
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - run: pnpm exec playwright install --with-deps chromium
-      - run: xvfb-run --auto-servernum pnpm test:e2e
-      - run: xvfb-run --auto-servernum pnpm test:e2e:all --filter=desktop -- --grep @linux
+      - run: xvfb-run --auto-servernum pnpm test:e2e --shard=${{ matrix.part }}/${{ strategy.job-total }}
+      - if: ${{ !cancelled() && matrix.part == 1 }}
+        run: xvfb-run --auto-servernum pnpm test:e2e:all --filter=desktop -- --grep @linux
       - name: Keep what the failed tests left
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-results
+          name: e2e-results-${{ matrix.part }}
           path: |
             apps/desktop/test-results/
             apps/web/test-results/
@@ -164,6 +181,9 @@ jobs:
       && (github.event_name == 'push' || startsWith(github.head_ref, 'release-please--'))) }}
     runs-on: macos-15
     timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -171,6 +191,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           turbo-cache: e2e-macos
+          save-pnpm-store: "true"
       - uses: ./.github/actions/postgres
       # The unit tests of macOS's own adapters, and the licenses of the
       # packages pnpm installs only on macOS (ADR-0151).
@@ -389,21 +410,23 @@ jobs:
     needs: [lint, unit, integration, e2e, e2e-macos]
     if: ${{ always() && (!github.event.repository.private || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 2
+    timeout-minutes: 5
     steps:
-      # end-to-end macOS may be skipped only when its own condition left it
-      # out: on a pull request that is not release-please's (ADR-0176).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned Node.js
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          install: false
+      # A job run in parts passes only when every part did. end-to-end macOS may
+      # be skipped only when its own condition left it out: on a pull request
+      # that is not release-please's (ADR-0176).
       - name: Every blocking job passed
         env:
-          RESULTS: ${{ needs.lint.result }} ${{ needs.unit.result }} ${{ needs.integration.result }} ${{ needs.e2e.result }}
-          MACOS: ${{ needs.e2e-macos.result }}
-          MACOS_REQUIRED: >-
-            ${{ github.event_name == 'workflow_dispatch'
-            || (!github.event.repository.private
-            && (github.event_name == 'push' || startsWith(github.head_ref, 'release-please--'))) }}
-        run: |
-          echo "results: $RESULTS; end-to-end macOS: $MACOS, required: $MACOS_REQUIRED"
-          for result in $RESULTS; do
-            [ "$result" = success ] || exit 1
-          done
-          [ "$MACOS" = success ] || { [ "$MACOS_REQUIRED" != true ] && [ "$MACOS" = skipped ]; }
+          NEEDS: ${{ toJSON(needs) }}
+          MAY_SKIP: >-
+            ${{ !(github.event_name == 'workflow_dispatch'
+            || github.event_name == 'push'
+            || startsWith(github.head_ref, 'release-please--')) && 'e2e-macos' || '' }}
+        run: node scripts/ci/ci-ok.mts

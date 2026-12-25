@@ -141,6 +141,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           turbo-cache: release-${{ matrix.channel }}-${{ matrix.target.platform }}-${{ matrix.target.arch }}
+          save-pnpm-store: ${{ matrix.channel == 'beta' }}
       # A beta is tagged on main, whose version is still the last stable one:
       # the build takes the tag's version, which the app, its build info and
       # its downloads all read from this file. Git is told to leave the file
