@@ -91,9 +91,9 @@ const LAWS: Law[] = [
   {
     id: "git-merges-the-lanes-in-file-order",
     statement:
-      "a merge step asks git to merge every lane, goes to the next step once each is merged or left out, opens a resolve session on the first lane in conflict, and fails with the reason when git fails",
+      "a merge step asks git to merge every lane, goes to the next step once each is merged or left out, opens a resolve session on the first lane in conflict, and fails with the reason when git fails; once the run is over, an answer that comes late starts nothing, and is kept only when it says a conflict was written in the task's files",
     authority:
-      'ADR-0226: "git checks each one against the task and the lanes merged before it, and merges them in file order, with no agent", "A lane in conflict goes to a resolve session"; ADR-0216: "A failed step stops its run"',
+      'ADR-0226: "git checks each one against the task and the lanes merged before it, and merges them in file order, with no agent", "A lane in conflict goes to a resolve session", "Stop leaves a conflict in the files, and the task says so"; ADR-0216: "A failed step stops its run"',
   },
   {
     id: "the-files-are-checked-at-each-reply",
@@ -285,6 +285,20 @@ function gitFails(world: World, wroteOn: number | null): void {
   world.work = null;
 }
 
+function hearsLate(world: World, git: Git): void {
+  const wroteAConflict =
+    git.says === "conflict" || git.says === "failure while it wrote";
+  if (!isOver(world) || !wroteAConflict) return;
+  const merge = world.rows.findLast(
+    (row) => row.parent === null && row.step === "merge",
+  );
+  if (merge === undefined) throw new Error("the model merges nothing");
+  merge.report = [...LABELS.slice(0, git.item).map(() => "merged"), "conflict"];
+  merge.held = git.says === "conflict" ? null : "git";
+  world.marked = git.item;
+  world.states.push("a conflict written once the run is over");
+}
+
 function holds(world: World, reason: string): void {
   const child = currentOf(world);
   child.held = reason;
@@ -379,8 +393,8 @@ function endsUnfinished(world: World): void {
 
 const PLAYED: Handlers<Action, World, void> = {
   git: (world, { git }) => {
-    if (world.work === null) return;
-    if (git.says === "failure") gitFails(world, null);
+    if (world.work === null) hearsLate(world, git);
+    else if (git.says === "failure") gitFails(world, null);
     else if (git.says === "failure while it wrote") gitFails(world, git.item);
     else if (git.says !== "markers") {
       lanesMerge(world, git.says === "conflict" ? git.item : null);
@@ -853,12 +867,14 @@ function mergingRun(always: boolean): FlowRunAggregate {
   return run;
 }
 
-function driverWith(heard: (action: Action) => Action | null): Driver<History> {
+function driverWith(
+  heard: (action: Action, run: FlowRunAggregate) => Action | null,
+): Driver<History> {
   return ({ always, actions }, observe) => {
     const run = mergingRun(always);
     observe("launched", shownRun({ run, refused: false }));
     for (const [turn, action] of actions.entries()) {
-      const played = heard(action);
+      const played = heard(action, run);
       const play: Play = { run, turn, refused: false };
       if (played !== null) {
         dispatch(DRIVE, { subject: play, action: played });
@@ -1024,6 +1040,20 @@ const ORACLE: Oracle<History> = {
         "skip",
       ),
     },
+    "a conflict git wrote while the run was being stopped": {
+      always: false,
+      actions: asked(
+        "stop",
+        "clean",
+        "git fails",
+        "the second conflicts",
+        "skip",
+        "retry",
+        "git fails while it writes the second",
+        "restart",
+        "clean",
+      ),
+    },
     "git fails, an agent cut off, a skip": {
       always: false,
       actions: asked(
@@ -1073,6 +1103,7 @@ const ORACLE: Oracle<History> = {
       "skip refused once waiting",
       "skip refused once interrupted",
       "git failed while it wrote",
+      "a conflict written once the run is over",
       "no session",
       "a resolve step not started",
       "git asked again",
@@ -1092,6 +1123,13 @@ const ORACLE: Oracle<History> = {
       name: "a skip nobody refuses",
       laws: ["no-unresolved-marker-is-left-by-a-skip"],
       driver: driverWith((action) => (action.kind === "skip" ? null : action)),
+    },
+    {
+      name: "a conflict written once the run is over nobody keeps",
+      laws: ["git-merges-the-lanes-in-file-order"],
+      driver: driverWith((action, run) =>
+        action.kind === "git" && run.isOver() ? null : action,
+      ),
     },
     {
       name: "a reply end nobody checks",
