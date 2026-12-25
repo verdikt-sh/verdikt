@@ -6,6 +6,7 @@ import {
   type Page,
   test,
 } from "@playwright/test";
+import { SHORTCUT_RECORDING_MESSAGE } from "@repo/sdk/electron-bridge";
 
 import { cleanCreatedTasks, goBackTo, openTaskShell } from "./created-task.js";
 import { fakeShellEnv, installFakeClaude } from "./fake-claude.js";
@@ -82,9 +83,26 @@ async function openShortcuts(
   await expect(shortcutOf(page, "Command menu")).toBeVisible();
 }
 
-async function startRecording(page: Page, label: string): Promise<void> {
+async function startRecording(
+  app: ElectronApplication,
+  page: Page,
+  label: string,
+): Promise<void> {
+  const heard = await app.evaluateHandle(({ ipcMain }, channel) => {
+    const recording = new Promise<void>((resolve) => {
+      const onRecording = (_event: unknown, started: unknown): void => {
+        if (started === true) {
+          ipcMain.off(channel, onRecording);
+          resolve();
+        }
+      };
+      ipcMain.on(channel, onRecording);
+    });
+    return { recording };
+  }, SHORTCUT_RECORDING_MESSAGE);
   await shortcutOf(page, label).click();
   await expect(shortcutOf(page, label)).toHaveText("Press keys…");
+  await heard.evaluate(({ recording }) => recording);
 }
 
 function closeWindowAccelerator(app: ElectronApplication): Promise<string> {
@@ -107,7 +125,7 @@ test("a recorded shortcut acts everywhere at once, the terminal included, and is
       const work = page.url();
       await openShortcuts(app, page);
 
-      await startRecording(page, "Command menu");
+      await startRecording(app, page, "Command menu");
       await sendKeys(app, letter("j"));
       await expect(shortcutOf(page, "Command menu")).toHaveText(keys("J"));
 
@@ -148,7 +166,7 @@ test("while a shortcut is recorded no key reaches a command, the page or Setting
     await openShortcuts(app, page);
     await countPageKeys(page);
 
-    await startRecording(page, "Back");
+    await startRecording(app, page, "Back");
     await sendKeys(app, shortcut("command-menu"));
     await expect(page.getByText("Used by “Command menu”")).toBeVisible();
     await sendKeys(app, shortcut("go-to-task"));
@@ -177,7 +195,7 @@ test("a chord in use moves on Enter, the other command stays in the command menu
     await openShortcuts(app, page);
     const sidebar = shortcutOf(page, "Show or hide the sidebar");
 
-    await startRecording(page, "Back");
+    await startRecording(app, page, "Back");
     await sendKeys(app, [...shortcut("toggle-sidebar"), ...chord("Enter", [])]);
     await expect(shortcutOf(page, "Back")).toHaveText(keys("B"));
     await expect(sidebar).toHaveText("Not set");
@@ -211,7 +229,7 @@ test("a command without a shortcut runs from the command menu", async () => {
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await openApp(app);
     await openShortcuts(app, page);
-    await startRecording(page, "Show or hide the sidebar");
+    await startRecording(app, page, "Show or hide the sidebar");
     await sendKeys(app, chord("Backspace", []));
     await expect(shortcutOf(page, "Show or hide the sidebar")).toHaveText(
       "Not set",
@@ -244,7 +262,7 @@ test("Close the tab without a shortcut closes it from the command menu opened in
       await expect(tab(page, "plan.md")).toBeVisible();
       const work = page.url();
       await openShortcuts(app, page);
-      await startRecording(page, "Close the tab");
+      await startRecording(app, page, "Close the tab");
       await sendKeys(app, chord("Backspace", []));
       await expect(shortcutOf(page, "Close the tab")).toHaveText("Not set");
       await goBackTo(page, work);
@@ -270,7 +288,7 @@ test("the recording ends when the window loses the focus and when the page reloa
     const page = await openApp(app);
     await openShortcuts(app, page);
 
-    await startRecording(page, "Back");
+    await startRecording(app, page, "Back");
     await app.evaluate(({ BrowserWindow }) => {
       BrowserWindow.getAllWindows()[0]?.webContents.emit("blur");
     });
@@ -279,7 +297,7 @@ test("the recording ends when the window loses the focus and when the page reloa
     await expect(commandMenu(page)).toBeVisible();
     await sendKeys(app, shortcut("command-menu"));
 
-    await startRecording(page, "Back");
+    await startRecording(app, page, "Back");
     await page.reload();
     await expect(shortcutOf(page, "Back")).toBeVisible();
     await sendKeys(app, shortcut("command-menu"));
@@ -297,7 +315,7 @@ test(
       expect(await closeWindowAccelerator(app)).toBe("Shift+Command+W");
       await openShortcuts(app, page);
 
-      await startRecording(page, "Close the tab");
+      await startRecording(app, page, "Close the tab");
       await sendKeys(app, chord("Backspace", []));
 
       await expect
