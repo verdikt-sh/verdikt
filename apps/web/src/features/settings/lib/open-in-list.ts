@@ -2,7 +2,7 @@ import {
   type CustomCommandItem,
   customCommandItemSchema,
   type OpenInItem,
-} from "@repo/sdk";
+} from "@repo/sdk/open-in";
 
 import { arrangeById } from "~/lib/item-order";
 

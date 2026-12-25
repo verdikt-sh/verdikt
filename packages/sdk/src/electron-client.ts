@@ -14,9 +14,11 @@ import {
   HOST_PORT_REQUEST,
   HOST_RESTART_REQUEST,
   isAppLink,
+  isNotification,
   isProblemReportAsk,
   isReleaseVersion,
   isShortcutFired,
+  isUpdateBlock,
   NOTIFICATION_MESSAGE,
   PROBLEM_REPORT_MESSAGE,
   PROBLEM_REPORT_REQUEST,
@@ -47,9 +49,7 @@ import {
 } from "./exception-codes.js";
 import type { PortLife } from "./exception-codes.js";
 import type { HostContract } from "./index.js";
-import { notificationSchema } from "./notification.contract.js";
 import type { Notification } from "./notification.contract.js";
-import { updateBlockSchema } from "./release.contract.js";
 
 export {
   exceptionCodeOf,
@@ -170,13 +170,11 @@ function fireShortcut(state: ConnectionState, event: MessageEvent): void {
 }
 
 function fireNotification(state: ConnectionState, event: MessageEvent): void {
-  const read = notificationSchema.safeParse(
-    Reflect.get(Object(event.data), "notification"),
-  );
-  if (!read.success) {
+  const shown: unknown = Reflect.get(Object(event.data), "notification");
+  if (!isNotification(shown)) {
     return;
   }
-  notify(state.notificationListeners, read.data);
+  notify(state.notificationListeners, shown);
 }
 
 function copyOfAppLink(link: AppLink): AppLink {
@@ -245,11 +243,9 @@ function readyUpdate(state: ConnectionState, event: MessageEvent): void {
 }
 
 function blockUpdate(state: ConnectionState, event: MessageEvent): void {
-  const read = updateBlockSchema.safeParse(
-    Reflect.get(Object(event.data), "block"),
-  );
-  if (read.success) {
-    state.updateBlocked = read.data;
+  const block: unknown = Reflect.get(Object(event.data), "block");
+  if (isUpdateBlock(block)) {
+    state.updateBlocked = block;
     notify(state.updateListeners);
   }
 }

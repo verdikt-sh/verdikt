@@ -1,10 +1,10 @@
 import { useEffect } from "react";
 
+import { useNewerRelease } from "~/api/release.queries";
 import {
   type ReleaseCheckState,
-  useNewerRelease,
   useReleaseCheckState,
-} from "~/api/release.queries";
+} from "~/features/settings/api/release-check.queries";
 import { useUpdateBlocked } from "~/hooks/use-update-blocked";
 import { useUpdateReady } from "~/hooks/use-update-ready";
 import { hostAvailable, requestUpdate } from "~/lib/host";

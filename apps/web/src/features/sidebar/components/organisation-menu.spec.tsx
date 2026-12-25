@@ -8,6 +8,7 @@ import {
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
+import { settleWithoutAct } from "~/__tests__/settle-without-act";
 import {
   OrganisationMenu,
   type OrganisationMenuProps,
@@ -25,14 +26,17 @@ function pageSaying(text: string) {
   return () => <p>{text}</p>;
 }
 
-async function renderMenu(props: Partial<OrganisationMenuProps> = {}) {
+async function showTrigger(
+  Menu: typeof OrganisationMenu,
+  props: Partial<OrganisationMenuProps> = {},
+) {
   const onSwitch = vi.fn<(space: string | null) => void>();
   const rootRoute = createRootRoute();
   const home = createRoute({
     getParentRoute: () => rootRoute,
     path: "/",
     component: () => (
-      <OrganisationMenu
+      <Menu
         organisations={ORGANISATIONS}
         current={NORTHWIND}
         personalUnread={false}
@@ -42,7 +46,7 @@ async function renderMenu(props: Partial<OrganisationMenuProps> = {}) {
         {...props}
       >
         Northwind
-      </OrganisationMenu>
+      </Menu>
     ),
   });
   const router = createRouter({
@@ -68,9 +72,36 @@ async function renderMenu(props: Partial<OrganisationMenuProps> = {}) {
   });
   render(<RouterProvider router={router} />);
   const trigger = await screen.findByRole("button", { name: /Northwind/ });
+  return { onSwitch, trigger };
+}
+
+async function renderMenu(props: Partial<OrganisationMenuProps> = {}) {
+  const { onSwitch, trigger } = await showTrigger(OrganisationMenu, props);
   fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
   await screen.findByRole("menu");
   return { onSwitch };
+}
+
+async function showTriggerBeforeItsMenu() {
+  vi.resetModules();
+  const arrival = Promise.withResolvers<null>();
+  vi.doMock(
+    "~/features/sidebar/components/organisation-dropdown",
+    async (importOriginal) => {
+      await arrival.promise;
+      return importOriginal();
+    },
+  );
+  const fresh = await import("~/features/sidebar/components/organisation-menu");
+  const { trigger } = await showTrigger(fresh.OrganisationMenu);
+  return {
+    trigger,
+    menuArrives: async () => {
+      arrival.resolve(null);
+      await import("~/features/sidebar/components/organisation-dropdown");
+      await settleWithoutAct();
+    },
+  };
 }
 
 it("lists Personal first, then each organisation, with the shown space checked", async () => {
@@ -211,4 +242,49 @@ it("leaves Insights unmarked while there is room", async () => {
   expect(
     screen.queryByLabelText("Running out of storage"),
   ).not.toBeInTheDocument();
+});
+
+it("shows the same trigger before its menu has loaded", async () => {
+  const { trigger, menuArrives } = await showTriggerBeforeItsMenu();
+  const before = trigger.className;
+
+  expect(trigger).toHaveAttribute("aria-haspopup", "menu");
+  expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await menuArrives();
+
+  const after = screen.getByRole("button", { name: /Northwind/ });
+  expect(after).not.toBe(trigger);
+  expect(after).toHaveClass(before, { exact: true });
+  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+});
+
+it.each<[string, (trigger: HTMLElement) => void]>([
+  [
+    "a press",
+    (trigger) => {
+      fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
+    },
+  ],
+  [
+    "the Enter key",
+    (trigger) => {
+      fireEvent.keyDown(trigger, { key: "Enter" });
+    },
+  ],
+])("opens on %s made before its menu has loaded", async (_, ask) => {
+  const { trigger, menuArrives } = await showTriggerBeforeItsMenu();
+
+  ask(trigger);
+  await menuArrives();
+
+  expect(screen.getByRole("menu")).toBeInTheDocument();
+});
+
+it("keeps the focus the trigger had when its menu loads", async () => {
+  const { trigger, menuArrives } = await showTriggerBeforeItsMenu();
+
+  fireEvent.focus(trigger);
+  await menuArrives();
+
+  expect(screen.getByRole("button", { name: /Northwind/ })).toHaveFocus();
 });

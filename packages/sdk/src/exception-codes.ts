@@ -1,6 +1,5 @@
 import { DynamicLink, ORPCError } from "@orpc/client";
 import type { ClientLink } from "@orpc/client";
-import { z } from "zod";
 
 import { createUuidV7 } from "./uuid-v7.js";
 
@@ -113,18 +112,42 @@ export function exceptionCodeOf(error: unknown): ExceptionCode | null {
   return isExceptionCode(code) ? code : null;
 }
 
-const otherMemberSchema = z.object({
-  orgId: z.string(),
-  organisation: z.string(),
-  name: z.string().nullable(),
-  email: z.string().nullable(),
-});
+export interface OtherMemberData {
+  orgId: string;
+  organisation: string;
+  name: string | null;
+  email: string | null;
+}
 
-export type OtherMemberData = z.infer<typeof otherMemberSchema>;
+interface FlowScriptsData {
+  scripts: string[];
+}
 
-const flowScriptsSchema = z.object({ scripts: z.array(z.string()) });
+function isString(value: unknown): value is string {
+  return typeof value === "string";
+}
 
-type FlowScriptsData = z.infer<typeof flowScriptsSchema>;
+function isStringOrNull(value: unknown): value is string | null {
+  return value === null || isString(value);
+}
+
+function otherMemberIn(data: object): OtherMemberData | null {
+  const orgId: unknown = Reflect.get(data, "orgId");
+  const organisation: unknown = Reflect.get(data, "organisation");
+  const name: unknown = Reflect.get(data, "name");
+  const email: unknown = Reflect.get(data, "email");
+  return isString(orgId) &&
+    isString(organisation) &&
+    isStringOrNull(name) &&
+    isStringOrNull(email)
+    ? { orgId, organisation, name, email }
+    : null;
+}
+
+function flowScriptsIn(data: object): FlowScriptsData | null {
+  const scripts: unknown = Reflect.get(data, "scripts");
+  return Array.isArray(scripts) && scripts.every(isString) ? { scripts } : null;
+}
 
 interface DataByCode {
   "SERVER.OTHER_MEMBER": OtherMemberData;
@@ -132,12 +155,12 @@ interface DataByCode {
   "FLOW_START.SCRIPT_UNREADABLE": FlowScriptsData;
 }
 
-const EXCEPTION_DATA_SCHEMAS: {
-  readonly [C in keyof DataByCode]: z.ZodType<DataByCode[C]>;
+const EXCEPTION_DATA_READERS: {
+  readonly [C in keyof DataByCode]: (data: object) => DataByCode[C] | null;
 } = {
-  "SERVER.OTHER_MEMBER": otherMemberSchema,
-  "FLOW_START.SCRIPT_GONE": flowScriptsSchema,
-  "FLOW_START.SCRIPT_UNREADABLE": flowScriptsSchema,
+  "SERVER.OTHER_MEMBER": otherMemberIn,
+  "FLOW_START.SCRIPT_GONE": flowScriptsIn,
+  "FLOW_START.SCRIPT_UNREADABLE": flowScriptsIn,
 };
 
 export type ExceptionCodeWithData = ExceptionCode & keyof DataByCode;
@@ -151,10 +174,10 @@ export function exceptionDataOf<C extends ExceptionCodeWithData>(
   if (exceptionCodeOf(error) !== code) {
     return null;
   }
-  const parsed = EXCEPTION_DATA_SCHEMAS[code].safeParse(
-    error instanceof ORPCError ? error.data : null,
-  );
-  return parsed.success ? parsed.data : null;
+  const data: unknown = error instanceof ORPCError ? error.data : null;
+  return typeof data === "object" && data !== null
+    ? EXCEPTION_DATA_READERS[code](data)
+    : null;
 }
 
 export class HostUnavailableError extends Error {

@@ -1,4 +1,4 @@
-import type { TaskPanel } from "@repo/sdk/task-panel";
+import { type TaskPanel, taskPanelSchema } from "@repo/sdk/task-panel";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import {
@@ -143,4 +143,55 @@ it("writes the panels at once when the page is hidden, as when the app quits", (
   globalThis.dispatchEvent(new Event("pagehide"));
 
   expect(readTaskPanels().panels).toEqual([panelOf("one", 1)]);
+});
+
+const SCROLL = { x: 0, y: 12.5, fingerprint: "a1" };
+
+function withTab(change: object): object {
+  const panel = panelOf("one", 1);
+  return { ...panel, tabs: panel.tabs.map((tab) => ({ ...tab, ...change })) };
+}
+
+function withPanel(change: object): object {
+  return { ...panelOf("one", 1), ...change };
+}
+
+it.each<[string, unknown]>([
+  ["a whole panel", panelOf("one", 1)],
+  ["no tab", withPanel({ tabs: [] })],
+  ["every field that may be null", withPanel({ active: null, dw: null })],
+  ["a kept scroll", withTab({ scroll: SCROLL })],
+  ["a tab with no view", withTab({ view: null })],
+  ["null", null],
+  ["a list", []],
+  ["a text", "panel"],
+  ["a missing field", { taskId: "one" }],
+  ["an unknown field", withPanel({ extra: true })],
+  ["an empty task", withPanel({ taskId: "" })],
+  ["a task that is no text", withPanel({ taskId: 1 })],
+  ["an active tab that is no text", withPanel({ active: 1 })],
+  ["a full that is no boolean", withPanel({ full: null })],
+  ["a width that is no number", withPanel({ dw: "700" })],
+  ["a search that is no text", withPanel({ search: false })],
+  ["a view above its top", withPanel({ viewPosition: -1 })],
+  ["a last session that is no text", withPanel({ lastSessionId: 3 })],
+  ["a date before 1970", withPanel({ savedAt: -1 })],
+  ["a date with a fraction", withPanel({ savedAt: 1.5 })],
+  ["a tab that is no object", withPanel({ tabs: ["plan.md"] })],
+  ["a tab with an empty path", withTab({ path: "" })],
+  ["a tab with the longest path", withTab({ path: "a".repeat(1024) })],
+  ["a tab with a path too long", withTab({ path: "a".repeat(1025) })],
+  ["a tab with an unknown view", withTab({ view: "diff" })],
+  ["a tab with an unknown field", withTab({ extra: true })],
+  ["a tab whose place is no text", withTab({ at: 4 })],
+  ["a tab whose lines are no text", withTab({ lines: 4 })],
+  ["a tab whose thread is no text", withTab({ thread: 4 })],
+  ["a scroll with no fingerprint", withTab({ scroll: { x: 0, y: 0 } })],
+  ["a scroll that is no number", withTab({ scroll: { ...SCROLL, y: null } })],
+])("reads %s as the contract does", (_, entry) => {
+  localStorage.setItem(KEY, JSON.stringify({ panels: [entry], sent: {} }));
+
+  const read = taskPanelSchema.safeParse(entry);
+
+  expect(readTaskPanels().panels).toEqual(read.success ? [read.data] : []);
 });

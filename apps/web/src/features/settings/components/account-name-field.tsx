@@ -1,4 +1,4 @@
-import { memberNameSchema } from "@repo/sdk";
+import { memberNameSchema } from "@repo/sdk/server";
 import { useRef, useState } from "react";
 
 import { Input } from "~/components/ui/input";
