@@ -82,11 +82,11 @@ export class StepScriptViewService {
       if (signal?.aborted === true) {
         return;
       }
-      const kept = this.watch.anyKept();
+      const saved = this.watch.anySaved();
       const run = await this.runs.ofStep(input);
       if (await this.awaitsNext(input, run)) {
         cursor = 0;
-        await Promise.race([kept, left]);
+        await Promise.race([saved, left]);
         continue;
       }
       if (run === null) {

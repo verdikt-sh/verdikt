@@ -68,7 +68,7 @@ export class FlowKeptRunService implements OnModuleDestroy {
     this.scriptBegan = began;
   }
 
-  public async leaves(run: FlowRunAggregate): Promise<boolean> {
+  public async leadsOn(run: FlowRunAggregate): Promise<boolean> {
     const isTaskOn = !run.isPaused() && (await this.turns.isOn(run.taskId));
     const isLeft =
       run.variantRequest()?.kind === "keeping" ||
@@ -116,7 +116,7 @@ export class FlowKeptRunService implements OnModuleDestroy {
     ) {
       return;
     }
-    const again = run.startsAgainAfterQuit({
+    const again = run.opensAttemptAfterQuit({
       seq,
       sessionId: this.scriptSteps.sessionFor(run, seq),
       laneSessionIds: [],
@@ -222,10 +222,23 @@ export class FlowKeptRunService implements OnModuleDestroy {
   private async variantKeptAt(run: FlowRunAggregate): Promise<Date | null> {
     const parent = run.parent();
     const above =
-      run.variantKeptAt() === null && parent !== null
-        ? await this.runs.getById(parent.runId)
-        : null;
-    return above === null ? run.variantKeptAt() : this.variantKeptAt(above);
+      parent === null ? null : await this.runs.getById(parent.runId);
+    return above === null ? this.lastKeptIn([run]) : this.variantKeptAt(above);
+  }
+
+  private async lastKeptIn(
+    runs: readonly FlowRunAggregate[],
+  ): Promise<Date | null> {
+    if (runs.length === 0) {
+      return null;
+    }
+    const below = await this.lastKeptIn(
+      await this.runs.childrenOf(runs.map(({ id }) => id)),
+    );
+    return [below, ...runs.map((run) => run.variantKeptAt())].reduce(
+      (last, at) => (last === null || (at !== null && at > last) ? at : last),
+      null,
+    );
   }
 
   private async began(run: FlowRunAggregate, seq: number): Promise<boolean> {

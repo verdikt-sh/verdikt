@@ -357,16 +357,20 @@ export class VariantWorkspaceService implements IEventHandler<VariantEvent> {
       return { kind: "kept" };
     }
     const marker = this.places.keepRef(work.step, props.seq);
+    const forget = () => this.forgotten(work, { runId: props.runId, marker });
     try {
-      return await this.applied(work, {
+      const outcome = await this.applied(work, {
         props,
         merge: { start, theirs, marker },
         winner,
       });
-    } finally {
+      await forget();
+      return outcome;
+    } catch (error) {
       if (!this.flows.isQuitting()) {
-        await this.forgotten(work, { runId: props.runId, marker });
+        await forget();
       }
+      throw error;
     }
   }
 

@@ -144,6 +144,12 @@ export class FlowStepFailureService implements IEventHandler<SessionEndedEvent> 
     fail: Fail,
   ): Promise<void> {
     if (this.sessions.isQuitting()) {
+      this.logger.warn("a flow step was cut as Verdikt quit", {
+        runId,
+        seq,
+        reason,
+        err,
+      });
       return;
     }
     this.logger.error("a flow step could not go on", {

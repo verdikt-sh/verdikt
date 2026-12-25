@@ -468,7 +468,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     );
   }
 
-  public startsAgainAfterQuit(input: RerunInput): boolean {
+  public opensAttemptAfterQuit(input: RerunInput): boolean {
     const [seq, ...others] = this.liveSeqs();
     return (
       seq === input.seq &&

@@ -7,6 +7,7 @@ export const FLOW_LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the session of a flow step ended before the step",
   "the end of a session could not fail its flow step",
   "a flow step could not go on",
+  "a flow step was cut as Verdikt quit",
   "a flow step that could not go on stays as it was",
   "the session of a failed flow step stays on",
   "the session a flow step leaves stays on",

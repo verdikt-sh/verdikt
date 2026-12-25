@@ -201,7 +201,7 @@ export class StepScriptService
     this.live.set(run.id, step.taskId);
     try {
       await this.runs.save(run);
-      this.watch.kept();
+      this.watch.saved();
       this.progress.keep(run.id, {
         progressed: async (log) => {
           run.progresses({ log, at: this.clock.now() });

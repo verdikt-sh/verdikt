@@ -84,7 +84,7 @@ export class FlowRunRecoveryService {
       return [];
     }
     if (run.variantRequest() !== null) {
-      await this.keptRuns.leaves(run);
+      await this.keptRuns.leadsOn(run);
       return [];
     }
     try {
@@ -95,7 +95,7 @@ export class FlowRunRecoveryService {
       if (await this.subFlows.stoppedWithParent(run)) {
         return [];
       }
-      if (await this.keptRuns.leaves(run)) {
+      if (await this.keptRuns.leadsOn(run)) {
         return [];
       }
       await this.repaired(run);

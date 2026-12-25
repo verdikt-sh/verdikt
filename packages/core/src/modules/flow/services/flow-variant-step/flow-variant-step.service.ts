@@ -120,11 +120,21 @@ export class FlowVariantStepService {
   }
 
   private isCut({
+    runId,
+    seq,
     outcome,
   }: VariantOutcomeInput<
     VariantsReady | VariantSetAside | VariantKept
   >): boolean {
-    return outcome.kind === "failed" && this.sessions.isQuitting();
+    if (outcome.kind !== "failed" || !this.sessions.isQuitting()) {
+      return false;
+    }
+    this.logger.warn("a flow step was cut as Verdikt quit", {
+      runId,
+      seq,
+      reason: outcome.reason,
+    });
+    return true;
   }
 
   private async answered<Outcome>(

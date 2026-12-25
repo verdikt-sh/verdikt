@@ -410,6 +410,23 @@ describe("VariantWorkspaceService", () => {
     ]);
   });
 
+  it("leaves no marker of a keep that ends while Verdikt quits", async () => {
+    await start();
+    await play(CAREFUL, {
+      file: "careful.ts",
+      text: "careful\n",
+      plan: "careful plan\n",
+    });
+    vi.spyOn(bed.module.get(FlowService), "isQuitting").mockReturnValue(true);
+
+    await keep(CAREFUL);
+
+    expect(bed.git.refsOf(worktree)).toEqual([
+      `${REFS}/careful`,
+      `${REFS}/start`,
+    ]);
+  });
+
   it("keeps what the user changed between a keep git failed and its retry", async () => {
     await start();
     await play(CAREFUL, {

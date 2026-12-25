@@ -52,6 +52,11 @@ const FLOWS = {
   skill: `${VARIANTS}  - skill: implement\n`,
   sub: `${VARIANTS}  - flow: /last\n`,
   last: LAST,
+  chosen: VARIANTS.replace(
+    "steps:\n",
+    "steps:\n  - run: ./scripts/part.sh\n    id: before\n",
+  ),
+  outer: `steps:\n  - flow: /chosen\n  - run: ./scripts/part.sh\n    id: after\n`,
   plain: `steps:\n  - run: ./scripts/part.sh\n    id: first\n  - run: ./scripts/part.sh\n    id: second\n`,
 };
 
@@ -145,9 +150,9 @@ describe("FlowKeptRunService", () => {
     return runId;
   }
 
-  async function keeps(runId: string): Promise<void> {
+  async function keeps(runId: string, choice = CHOICE): Promise<void> {
     const seq = (await storedRun(runId)).currentStep()?.seq ?? 0;
-    expect(seq).toBe(CHOICE);
+    expect(seq).toBe(choice);
     await bed.module.get(FlowStepAnswerService).answered({
       runId,
       seq,
@@ -351,6 +356,35 @@ describe("FlowKeptRunService", () => {
 
     expect((await storedRun(runId)).status).toBe("running");
     expect(started).toEqual([{ runId: child, seq: 0, attempt: 0 }]);
+  });
+
+  it("starts again the step after a sub-flow whose last step kept a variant", async () => {
+    const child = await launched("outer");
+    await scriptEnds(child, 0);
+    await vi.waitFor(() => {
+      expect(started).toHaveLength(3);
+    });
+    await scriptEnds(child, 2);
+    await scriptEnds(child, 3);
+    await vi.waitFor(async () => {
+      expect((await storedRun(child)).status).toBe("suspended");
+    });
+    await keeps(child, CHOICE + 1);
+    const parent = (await storedRun(child)).parent()?.runId ?? "";
+    await vi.waitFor(() => {
+      expect(started.splice(3)).toEqual([
+        { runId: parent, seq: 1, attempt: 0 },
+      ]);
+    });
+    begun.add(`${parent}/1/0`);
+
+    await quits();
+    await startsAgain();
+    await flows.keptRunsGoOn();
+
+    expect(flows.tasksOfKeptRuns()).toEqual([]);
+    expect((await storedRun(parent)).status).toBe("running");
+    expect(started.splice(3)).toEqual([{ runId: parent, seq: 1, attempt: 1 }]);
   });
 
   it("leaves a run paused: the keep ends, nothing starts and its task is not kept on", async () => {
