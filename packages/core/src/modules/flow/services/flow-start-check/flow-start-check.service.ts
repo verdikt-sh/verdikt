@@ -37,7 +37,10 @@ import {
   TrustService,
 } from "@repo/core/modules/trust/trust.service";
 
+export type StartQuestionRole = "launch" | "flow";
+
 export interface StartQuestion {
+  role: StartQuestionRole;
   level: AskedLevel;
   root: string;
   script: string;
@@ -106,8 +109,11 @@ export class FlowStartCheckService {
       flow: null,
       refused: null,
       missing: [],
-      questions: await this.questionsOf(
-        this.asked.unique(launchScript === null ? [] : [launchScript]),
+      questions: this.withRoles(
+        await this.questionsOf(
+          this.asked.unique(launchScript === null ? [] : [launchScript]),
+        ),
+        launchScript,
       ),
       secrets: [],
       signIns: [],
@@ -141,7 +147,7 @@ export class FlowStartCheckService {
       flow: launch.flow.name,
       refused: launch.refused,
       missing,
-      questions,
+      questions: this.withRoles(questions, launch.launchScript),
       secrets,
       signIns,
     };
@@ -266,6 +272,20 @@ export class FlowStartCheckService {
         );
   }
 
+  private withRoles(
+    questions: readonly StartQuestion[],
+    launchScript: FrozenScript | null,
+  ): StartQuestion[] {
+    return questions.map((question) => ({
+      ...question,
+      role:
+        question.root === launchScript?.root &&
+        question.script === launchScript.path
+          ? "launch"
+          : "flow",
+    }));
+  }
+
   private playedOf(launch: FlowLaunch): SnapshotStep[] {
     return launch.flow.steps.flatMap((step) =>
       step.kind === "flow" ? [step, ...step.flow.steps] : [step],
@@ -339,6 +359,7 @@ export class FlowStartCheckService {
     return question === null
       ? null
       : {
+          role: "flow",
           level: script.level,
           root: script.root,
           script: script.path,

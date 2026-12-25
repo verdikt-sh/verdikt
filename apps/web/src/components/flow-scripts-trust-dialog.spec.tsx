@@ -40,6 +40,7 @@ const CHECK_SCRIPT = "#!/bin/sh\njq --version\n";
 
 function question(over: Partial<StartQuestion> = {}): StartQuestion {
   return {
+    role: "flow",
     level: "project",
     root: "/code/platform",
     script: "scripts/check.sh",
@@ -132,7 +133,10 @@ it("says launch.sh prepares the worktree, first among the scripts of the task", 
     refused: null,
     missing: [],
     secrets: [],
-    questions: [question({ script: ".verdikt/launch.sh" }), question()],
+    questions: [
+      question({ role: "launch", script: ".verdikt/launch.sh" }),
+      question(),
+    ],
   });
 
   const dialog = screen.getByRole("dialog");

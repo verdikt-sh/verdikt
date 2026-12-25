@@ -2745,6 +2745,7 @@ it("shows which steps a run again keeps and runs again, and starts it from the b
 });
 
 const CHANGED_SCRIPT = {
+  role: "flow" as const,
   level: "project" as const,
   root: "/code/platform",
   script: "scripts/ship.sh",

@@ -131,6 +131,7 @@ const PASSED: StepTest = {
 };
 
 const QUESTION: StartQuestion = {
+  role: "flow",
   level: "project",
   root: ROOT,
   script: "scripts/slack-post.sh",

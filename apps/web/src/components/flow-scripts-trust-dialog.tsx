@@ -24,8 +24,6 @@ import { MESSAGES } from "~/lib/messages";
 import { THIS_DEVICE } from "~/lib/secret-place";
 import { lackingSecretsOf, unsignedServersOf } from "~/lib/start-check";
 
-const LAUNCH_SCRIPT_PATH = ".verdikt/launch.sh";
-
 type About = "start" | "test";
 
 type FlowScriptsTrustDialogProps = {
@@ -64,8 +62,8 @@ const PLACES = {
   Record<StartQuestion["reason"], string>
 >;
 
-function preparesWorktree({ level, script }: StartQuestion): boolean {
-  return level === "project" && script === LAUNCH_SCRIPT_PATH;
+function preparesWorktree({ role }: StartQuestion): boolean {
+  return role === "launch";
 }
 
 function placeOf(question: StartQuestion): string {

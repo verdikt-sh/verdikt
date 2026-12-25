@@ -308,7 +308,11 @@ function StepWork({
         ) : (
           <StepLaunch
             taskId={taskId}
-            running={step.status === "running" && attempt === null}
+            running={
+              step.status === "running" &&
+              attempt === null &&
+              worktree.status === "ready"
+            }
             starting={script?.starting === true}
           >
             <StepScriptBody

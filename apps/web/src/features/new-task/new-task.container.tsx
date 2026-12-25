@@ -228,7 +228,7 @@ function PromptScreen({
   const navigate = useNavigate();
   const draft = useDraftActions();
   const back = { pick: NO_FLOW, repo };
-  const { launch, dialog } = useLaunch(() => {
+  const { launch, starting, dialog } = useLaunch(() => {
     void navigate({
       to: "/new-task",
       search: { flow: NO_FLOW, repo },
@@ -247,6 +247,7 @@ function PromptScreen({
       <PromptForm
         back={back}
         chosenEffort={chosenEffort}
+        starting={starting}
         onLaunch={(start) => {
           draft.clear();
           launch({

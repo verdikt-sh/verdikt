@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { SCRIPT_MAX_BYTES, strictUtf8 } from "@repo/core/libs/fs/script-file";
+import { FlowScriptUnreadableException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type { FrozenScript } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { ExpandInput } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
@@ -38,6 +39,12 @@ export class LaunchScriptService {
       path: LAUNCH_SCRIPT_PATH,
       maxBytes: SCRIPT_MAX_BYTES,
     });
+    if (blob?.mode === "unread") {
+      throw new FlowScriptUnreadableException(
+        "git could not read launch.sh at the commit the worktree starts from",
+        { metadata: { scripts: [LAUNCH_SCRIPT_PATH] } },
+      );
+    }
     const content =
       blob?.mode === "file" && blob.bytes !== null
         ? strictUtf8(blob.bytes)

@@ -99,7 +99,7 @@ export function useSessionArrival(): Arrive {
       return false;
     }
     const check = await prepare.mutateAsync(arrival.asks).catch(() => null);
-    if (check === null || !startsWithQuestion(check)) {
+    if (left.current || check === null || !startsWithQuestion(check)) {
       return false;
     }
     setAsked({ check, arrival });

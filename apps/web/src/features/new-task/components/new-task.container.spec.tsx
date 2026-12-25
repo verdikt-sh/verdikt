@@ -483,6 +483,7 @@ it("offers the local copy of a flow typed in the prompt, and launches the versio
 });
 
 const CHECK_QUESTION = {
+  role: "flow",
   level: "project",
   root: "/code/platform",
   startBranch: null,
@@ -592,6 +593,7 @@ it("starts a skill typed while the flow list still loads, once the host says it 
 
 const LAUNCH_QUESTION = {
   ...CHECK_QUESTION,
+  role: "launch",
   script: ".verdikt/launch.sh",
   fingerprint: "def",
   content: "#!/bin/sh\npnpm install\n",
@@ -668,6 +670,29 @@ it("asks again when launch.sh changed while the question was read, and creates n
     "Run the script of this task?",
   );
   expect(host.create).not.toHaveBeenCalled();
+});
+
+it("gives the prompt back when the screen is left while the host is asked again about a refused flow", async () => {
+  const again = Promise.withResolvers<unknown>();
+  host.prepare
+    .mockResolvedValueOnce({ ...ASKS_NOTHING, flow: "checked" })
+    .mockReturnValueOnce(again.promise);
+  host.create.mockRejectedValue(new ORPCError("FLOW_START.NOT_TRUSTED"));
+  const { prompt, leave } = await openNewTask({ flows: { flows: [CHECKED] } });
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+  fireEvent.click(launchButton());
+  await vi.waitFor(() => {
+    expect(host.prepare).toHaveBeenCalledTimes(2);
+  });
+
+  leave();
+  again.resolve({ ...ASKS_LAUNCH, flow: "checked" });
+  await again.promise;
+
+  const back = await openNewTask({ draft: "kept" });
+  await vi.waitFor(() => {
+    expect(back.prompt).toHaveValue("/checked the logout");
+  });
 });
 
 it("asks again when the host refuses a flow whose script changed after the check", async () => {

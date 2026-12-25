@@ -840,6 +840,7 @@ it("asks the host about a flow before it adds it, and opens its first script ste
 });
 
 const CHECK_QUESTION = {
+  role: "flow",
   level: "project",
   root: "/code/widget",
   startBranch: null,
@@ -1113,7 +1114,9 @@ it("asks about launch.sh before it makes a worktree for the task of a member, an
     missing: [],
     secrets: [],
     signIns: [],
-    questions: [{ ...CHECK_QUESTION, script: ".verdikt/launch.sh" }],
+    questions: [
+      { ...CHECK_QUESTION, role: "launch", script: ".verdikt/launch.sh" },
+    ],
   });
   const { prompt } = await openOnMemberTask(HERE);
   await screen.findByRole("button", { name: "Repository: widget" });

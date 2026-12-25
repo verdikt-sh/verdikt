@@ -1,4 +1,7 @@
-import { FlowScriptsNotTrustedException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
+import {
+  FlowScriptsNotTrustedException,
+  FlowScriptUnreadableException,
+} from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import {
   type FlowChoices,
   FlowService,
@@ -13,7 +16,7 @@ import {
   taskTitles,
 } from "@repo/core/test-utils/flow-testing";
 import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
 const LAUNCH_PATH = ".verdikt/launch.sh";
@@ -101,6 +104,7 @@ describe("LaunchScriptService, through FlowService", () => {
 
   function launchQuestion(over: Partial<StartQuestion> = {}): StartQuestion {
     return {
+      role: "launch",
       level: "project",
       root: FLOW_BED_ROOT,
       script: LAUNCH_PATH,
@@ -117,7 +121,7 @@ describe("LaunchScriptService, through FlowService", () => {
 
     expect(questions).toEqual([
       launchQuestion(),
-      expect.objectContaining({ script: "scripts/check.sh" }),
+      expect.objectContaining({ role: "flow", script: "scripts/check.sh" }),
     ]);
   });
 
@@ -185,6 +189,17 @@ describe("LaunchScriptService, through FlowService", () => {
     },
   );
 
+  it.each(["/checked", "fix the logout"])(
+    "starts nothing when git cannot read launch.sh, rather than say there is nothing to ask (%s)",
+    async (prompt) => {
+      vi.spyOn(bed.git, "treeFile").mockRejectedValue(new Error("git died"));
+
+      await expect(flows.prepare(asked(prompt))).rejects.toThrow(
+        FlowScriptUnreadableException,
+      );
+    },
+  );
+
   it("creates nothing for a flow while launch.sh is not accepted", async () => {
     await trust.approve({
       root: FLOW_BED_ROOT,
@@ -223,7 +238,7 @@ describe("LaunchScriptService, through FlowService", () => {
     const { questions } = await flows.prepare(asked("/here"));
 
     expect(questions).toEqual([
-      expect.objectContaining({ script: "scripts/check.sh" }),
+      expect.objectContaining({ role: "flow", script: "scripts/check.sh" }),
     ]);
   });
 });

@@ -51,12 +51,14 @@ export type ChosenEffort = {
 type PromptFormProps = {
   back: BackToList;
   chosenEffort: ChosenEffort;
+  starting: boolean;
   onLaunch: (start: NewTask) => void;
 };
 
 export function PromptForm({
   back,
   chosenEffort: { effort, onEffort },
+  starting,
   onLaunch,
 }: PromptFormProps) {
   const prompt = useDraft();
@@ -128,6 +130,7 @@ export function PromptForm({
             </div>
             <Button
               size="sm"
+              aria-busy={starting ? true : undefined}
               disabled={prompt.trim() === "" || gone !== null}
               onClick={launch}
             >
