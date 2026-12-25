@@ -4,6 +4,7 @@ import type {
   SyncOutbox,
   SyncOutboxEntry,
   SyncRow,
+  SyncSent,
   SyncWriter,
 } from "@repo/core/libs/sync/sync-outbox";
 import { ServerService } from "@repo/core/modules/server/server.service";
@@ -30,6 +31,10 @@ export interface WithdrawnRows {
   name: SyncMutationName;
   rows: readonly SyncRow[];
   at: Date;
+}
+
+function isWithdrawn({ revision }: SyncSent): boolean {
+  return revision === WITHDRAWN_REVISION;
 }
 
 @Injectable()
@@ -94,19 +99,27 @@ export class SyncWithdrawalOutboxService {
           : outbox.outboxPage(writer, limit);
       },
       acknowledge: async (writer, sent) => {
-        const kept = sent.filter(
-          ({ revision }) => revision !== WITHDRAWN_REVISION,
+        await outbox.acknowledge(
+          writer,
+          await this.settled(writer, { name, sent }),
         );
-        if (kept.length < sent.length) {
-          await this.sent(writer, { name, ids: sent.map(({ id }) => id) });
-        }
-        await outbox.acknowledge(writer, kept);
       },
       drop: async (writer, ids) => {
         await this.sent(writer, { name, ids });
         await outbox.drop(writer, ids);
       },
     };
+  }
+
+  public async settled(
+    writer: SyncWriter,
+    { name, sent }: { name: SyncMutationName; sent: readonly SyncSent[] },
+  ): Promise<SyncSent[]> {
+    const ids = sent.filter(isWithdrawn).map(({ id }) => id);
+    if (ids.length > 0) {
+      await this.sent(writer, { name, ids });
+    }
+    return sent.filter((each) => !isWithdrawn(each));
   }
 
   private async page(

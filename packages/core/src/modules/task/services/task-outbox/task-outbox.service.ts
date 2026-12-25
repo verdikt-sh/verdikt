@@ -204,7 +204,7 @@ export class TaskOutboxService implements SyncOutbox<TaskSaveArgs> {
         query.where("task.deleted_at", "is", null),
       )
       .$if(since !== null, (query) =>
-        query.where("task.updated_at", ">", since ?? new Date(0)),
+        query.where("task.updated_at", ">=", since ?? new Date(0)),
       );
   }
 }

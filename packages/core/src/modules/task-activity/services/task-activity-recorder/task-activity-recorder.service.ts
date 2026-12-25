@@ -25,6 +25,7 @@ import {
   TaskActivityAggregate,
 } from "@repo/core/modules/task-activity/domain/task-activity/task-activity.aggregate";
 import type { TaskActivity } from "@repo/core/modules/task-activity/domain/task-activity/task-activity.types";
+import { TaskActivityOwnerService } from "@repo/core/modules/task-activity/services/task-activity-owner/task-activity-owner.service";
 import { TaskActivityReadService } from "@repo/core/modules/task-activity/services/task-activity-read/task-activity-read.service";
 import { TaskSavedEvent } from "@repo/core/modules/task/domain/task/task-saved.event";
 import { TaskService } from "@repo/core/modules/task/task.service";
@@ -78,6 +79,7 @@ export class TaskActivityRecorderService
     private readonly rule: TaskActivityDomainService,
     private readonly clock: ClockService,
     private readonly events: EventBus,
+    private readonly owners: TaskActivityOwnerService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "task-activity" });
@@ -186,7 +188,15 @@ export class TaskActivityRecorderService
 
   private async sessionChanged(sessionId: string): Promise<void> {
     if (!this.sessionTasks.has(sessionId)) {
-      await this.learnSessions();
+      try {
+        await this.learnSessions();
+      } catch (error: unknown) {
+        this.logger.warn("the task of a session could not be read", {
+          err: error,
+          sessionId,
+        });
+        return;
+      }
     }
     const taskId = this.sessionTasks.get(sessionId) ?? null;
     if (taskId !== null) {
@@ -220,7 +230,7 @@ export class TaskActivityRecorderService
 
   private async recordEvery(taskIds: readonly string[]): Promise<void> {
     const lives = await this.reader.liveOf(taskIds);
-    const gone = await this.writeEvery(taskIds, lives);
+    const gone = await this.owners.write(() => this.writeEvery(taskIds, lives));
     for (const taskId of gone) {
       await this.record(taskId);
     }
@@ -266,6 +276,14 @@ export class TaskActivityRecorderService
   }
 
   private async record(taskId: string): Promise<void> {
+    const live = (await this.reader.liveOf([taskId])).get(taskId) ?? null;
+    await this.owners.write(() => this.write(taskId, live));
+  }
+
+  private async write(
+    taskId: string,
+    live: TaskActivity | null,
+  ): Promise<void> {
     const sharing = await this.tasks.sharingOf(taskId);
     const stored = await this.activities.getById(taskId);
     if (sharing === null) {
@@ -277,7 +295,6 @@ export class TaskActivityRecorderService
       this.events.publish(new TaskActivitySavedEvent(taskId, stored.orgId));
       return;
     }
-    const live = (await this.reader.liveOf([taskId])).get(taskId) ?? null;
     if (live === null) {
       return;
     }

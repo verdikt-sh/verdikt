@@ -54,9 +54,16 @@ export class SyncRunnersService {
     if (runner === undefined) {
       return;
     }
-    this.runners.delete(orgId);
+    let awaited: Promise<void> | null = null;
+    while (awaited !== runner.latest) {
+      runner.busy.stop();
+      awaited = runner.latest;
+      await awaited;
+    }
     runner.busy.stop();
-    await runner.latest;
+    if (this.runners.get(orgId) === runner) {
+      this.runners.delete(orgId);
+    }
   }
 
   public async close(): Promise<void> {

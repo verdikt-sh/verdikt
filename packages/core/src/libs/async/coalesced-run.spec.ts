@@ -96,4 +96,23 @@ describe("CoalescedRun", () => {
     await expect(run.run()).rejects.toThrow("no worktree");
     await expect(run.run()).rejects.toThrow("no worktree");
   });
+
+  it("never runs twice at once for a caller that asks again as its run ends, while another request waits", async () => {
+    let atOnce = 0;
+    let mostAtOnce = 0;
+    const run = new CoalescedRun(async () => {
+      atOnce += 1;
+      mostAtOnce = Math.max(mostAtOnce, atOnce);
+      await settle();
+      atOnce -= 1;
+    });
+    const askTwice = async (): Promise<void> => {
+      await run.run();
+      await run.run();
+    };
+
+    await Promise.all([askTwice(), run.run()]);
+
+    expect(mostAtOnce).toBe(1);
+  });
 });

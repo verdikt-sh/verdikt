@@ -1,7 +1,9 @@
 import { Injectable } from "@nestjs/common";
+import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { KeyedQueue } from "@repo/core/libs/async/keyed-queue";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
 import {
   type MemberTaskState,
   type PickedUpTask,
@@ -10,8 +12,9 @@ import {
 import { BoardService } from "@repo/core/modules/team/services/board/board.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
 
+@EventsHandler(ServerStateChangedEvent)
 @Injectable()
-export class PickedUpStateService {
+export class PickedUpStateService implements IEventHandler<ServerStateChangedEvent> {
   readonly #queue = new KeyedQueue();
   private readonly logger: LoggerPort;
 
@@ -25,6 +28,12 @@ export class PickedUpStateService {
     board.follow((taskIds) => {
       void this.follow(taskIds);
     });
+  }
+
+  public handle(event: ServerStateChangedEvent): void {
+    if (event.connected) {
+      void this.follow(null);
+    }
   }
 
   public async follow(taskIds: readonly string[] | null): Promise<void> {

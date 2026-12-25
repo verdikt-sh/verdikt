@@ -1,7 +1,6 @@
 const SEPARATOR = 0x2f;
 const FIRST_SURROGATE = 0xd8_00;
 const AFTER_SURROGATES = 0xe0_00;
-const SURROGATE_SPAN = AFTER_SURROGATES - FIRST_SURROGATE;
 const PAST_PLANE = 0x1_00_00;
 
 function rankOf(unit: number): number {
@@ -11,7 +10,7 @@ function rankOf(unit: number): number {
   if (unit >= FIRST_SURROGATE && unit < AFTER_SURROGATES) {
     return unit - FIRST_SURROGATE + PAST_PLANE;
   }
-  return unit >= AFTER_SURROGATES ? unit - SURROGATE_SPAN : unit;
+  return unit;
 }
 
 export function comparePaths(left: string, right: string): number {

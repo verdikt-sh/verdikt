@@ -6,17 +6,20 @@ import { gunzipSync } from "node:zlib";
 import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
 import { ConversationUploadAggregate } from "@repo/core/modules/conversation-upload/domain/conversation-upload/conversation-upload.aggregate";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
+import { SecretStoreService } from "@repo/core/modules/secret-store/secret-store.service";
 import type {
   ConversationChunkUpload,
   PutConversationChunkRefusal,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
+import { ServerOtherMemberException } from "@repo/core/modules/server/domain/server/server.exceptions";
+import { ServerService } from "@repo/core/modules/server/server.service";
 import { OrganisationLeftEvent } from "@repo/core/modules/sync/domain/sync-organisation/organisation-left.event";
 import {
   bootUploads,
   bytesOf,
-  LOCKED_CIPHER,
+  cipherLockedOn,
   MIB,
   REKEYED_CIPHER,
   UPLOAD_CONVERSATION,
@@ -231,7 +234,7 @@ describe("ConversationUploadService", () => {
       });
       await first.module.close();
       beds = beds.filter((bed) => bed !== first);
-      const bed = await boot({ cipher: LOCKED_CIPHER });
+      const bed = await boot({ cipher: cipherLockedOn(PLANTED) });
       await bed.connect();
       bed.files.write(UPLOAD_FILE, Buffer.from(`{"tool":"echo ${PLANTED}"}\n`));
 
@@ -838,6 +841,43 @@ describe("ConversationUploadService", () => {
         ]);
       });
     });
+
+    it("keeps the uploads when the app starts while the keychain cannot be read, and goes on once it can", async () => {
+      const bed = await connected();
+      beds.splice(beds.indexOf(bed), 1);
+      bed.files.write(UPLOAD_FILE, bytesOf(100));
+      bed.api.answers.set(0, UNREACHABLE);
+      await bed.kept();
+      await bed.module.close();
+      const keychain = vi
+        .spyOn(SecretStoreService.prototype, "get")
+        .mockResolvedValue({ state: "unreadable" });
+      const restarted = await boot({ api: bed.api, files: bed.files });
+      await restarted.settle();
+      keychain.mockRestore();
+
+      await restarted.server.check(CONNECTED_ORGANISATION_ID);
+      await restarted.settle();
+
+      expect(bed.api.chunks).toHaveLength(2);
+      expect(bed.api.chunks[1]).toEqual(bed.api.chunks[0]);
+    });
+  });
+
+  it("keeps at start the uploads of an organisation whose session the keychain cannot read beside one it is signed in to", async () => {
+    const bed = await connected();
+    await uploadIn(bed, CONTOSO_ID);
+    await bed.module.close();
+    beds.splice(beds.indexOf(bed), 1);
+    const unreadable = vi
+      .spyOn(ServerService.prototype, "hasUnreadableSession")
+      .mockResolvedValue(true);
+
+    const restarted = await boot({ api: bed.api, files: bed.files });
+    await restarted.settle();
+
+    await expect(orgIdsOf(restarted)).resolves.toEqual([CONTOSO_ID]);
+    unreadable.mockRestore();
   });
 
   describe("stopping the app", () => {
@@ -1001,6 +1041,22 @@ describe("ConversationUploadService", () => {
       await bed.connect("sam@northwind.dev");
 
       expect(bed.api.chunks).toEqual([]);
+    });
+
+    it("sends what waited for a member once they sign in again after another member was refused", async () => {
+      const bed = await connected();
+      bed.files.write(UPLOAD_FILE, bytesOf(100));
+      bed.api.answers.set(0, UNREACHABLE);
+      await bed.kept();
+      await expect(bed.connect("sam@northwind.dev")).rejects.toThrow(
+        ServerOtherMemberException,
+      );
+      expect(bed.api.chunks).toHaveLength(1);
+
+      await bed.connect("alex@northwind.dev");
+
+      expect(bed.api.chunks).toHaveLength(2);
+      expect(bed.api.chunks[1]).toEqual(bed.api.chunks[0]);
     });
 
     it("does not send another organisation's conversations", async () => {

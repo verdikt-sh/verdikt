@@ -24,6 +24,11 @@ export class PluginServerStub {
   public pluginRepository: string | null = PLUGIN_REPOSITORY;
   public signedIn = true;
   public link: ServerConnection["link"] = "reachable";
+  public unreadable = false;
+
+  public hasUnreadableSession(): Promise<boolean> {
+    return Promise.resolve(this.unreadable);
+  }
 
   public connections(): Promise<ServerConnection[]> {
     const connection = this.signedInConnection();

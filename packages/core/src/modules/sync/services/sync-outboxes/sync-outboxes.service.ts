@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import type {
   SyncOutbox,
   SyncRow,
+  SyncSent,
   SyncUploadScope,
   SyncWriter,
 } from "@repo/core/libs/sync/sync-outbox";
@@ -34,6 +35,11 @@ export interface SyncCarryInput {
   rows: readonly SyncRow[];
 }
 
+export interface SyncRefusedInput {
+  outbox: SyncOutbox;
+  sent: readonly SyncSent[];
+}
+
 function isDocumentSave(row: SyncRow): row is DocumentSaveArgs {
   return "contentHash" in row;
 }
@@ -48,7 +54,7 @@ export class SyncOutboxesService {
     private readonly documents: ShareableDocumentService,
     private readonly carrier: SyncDocumentCarryService,
     activities: TaskActivityService,
-    withdrawals: SyncWithdrawalOutboxService,
+    private readonly withdrawals: SyncWithdrawalOutboxService,
   ) {
     const outboxes = [
       ...tasks.syncOutboxes(),
@@ -106,6 +112,21 @@ export class SyncOutboxesService {
       this.outboxes.map((outbox) => outbox.waiting(writer)),
     );
     return counts.some((count) => count > 0);
+  }
+
+  public async refused(
+    writer: SyncWriter,
+    { outbox, sent }: SyncRefusedInput,
+  ): Promise<void> {
+    if (outbox.name === "document.save") {
+      const { name } = outbox;
+      await this.documents.refusedByServer(
+        writer,
+        await this.withdrawals.settled(writer, { name, sent }),
+      );
+      return;
+    }
+    await outbox.acknowledge(writer, sent);
   }
 
   public async totals(input: SyncUploadScope): Promise<SyncUploadTotals> {

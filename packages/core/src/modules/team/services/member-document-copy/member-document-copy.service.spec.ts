@@ -416,6 +416,34 @@ describe("MemberDocumentCopyService, copying the documents in the background", (
     await expect(copiedPaths()).resolves.toEqual(pathsOf(1, 2, 3));
   });
 
+  it("copies a document again when removing the copy it replaced took its file", async () => {
+    const [before] = await shelve(1, () => ({
+      path: ".verdikt/tasks/ship/plan.md",
+    }));
+    const [, after] = await shelve(2, () => ({
+      path: ".verdikt/tasks/ship-2/plan.md",
+    }));
+    if (before === undefined || after === undefined) {
+      throw new Error("the documents were not shelved");
+    }
+    await pull([before]);
+    await service.wake();
+    await pull([after]);
+    await service.wake();
+
+    await pull([{ ...before, deletedAt: ARCHIVED, updatedAt: ARCHIVED }]);
+    await service.wake();
+
+    await expect(copiedPaths()).resolves.toEqual([
+      ".verdikt/tasks/ship-2/plan.md",
+    ]);
+    await expect(
+      bed.module
+        .get<symbol, MemberDocumentCopiesPort>(MEMBER_DOCUMENT_COPIES)
+        .read({ orgId: TEAM_ORG, taskId: theirTaskId(1), file: "plan.md" }),
+    ).resolves.toEqual(new TextEncoder().encode("# Document 2\n"));
+  });
+
   it("skips a document gone from the server or whose content does not match, and copies the others", async () => {
     const documents = await shelve(3, (index) =>
       index === 3 ? { contentHash: "f".repeat(64) } : {},

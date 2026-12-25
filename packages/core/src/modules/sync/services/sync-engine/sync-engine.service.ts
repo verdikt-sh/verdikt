@@ -15,10 +15,7 @@ import {
   PreferenceService,
   type WriteIdentity,
 } from "@repo/core/modules/preference/preference.service";
-import type {
-  SyncMutation,
-  SyncMutationName,
-} from "@repo/core/modules/server/adapters/server-api/server-api.port";
+import type { SyncMutationName } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
 import { DocumentSavedEvent } from "@repo/core/modules/shareable-document/domain/document/document-saved.event";
@@ -41,9 +38,7 @@ import {
   type SyncUploadPosition,
 } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.types";
 import {
-  pairedAnswers,
   refusedIds,
-  type PushAnswered,
   type PushInput,
   type Pushed,
   type UploadedPage,
@@ -53,6 +48,7 @@ import { SyncLeaveService } from "@repo/core/modules/sync/services/sync-leave/sy
 import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outboxes/sync-outboxes.service";
 import { SyncPokeService } from "@repo/core/modules/sync/services/sync-poke/sync-poke.service";
 import { SyncPullService } from "@repo/core/modules/sync/services/sync-pull/sync-pull.service";
+import { SyncPushService } from "@repo/core/modules/sync/services/sync-push/sync-push.service";
 import { SyncRefusalService } from "@repo/core/modules/sync/services/sync-refusal/sync-refusal.service";
 import { SyncRunnersService } from "@repo/core/modules/sync/services/sync-runners/sync-runners.service";
 import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
@@ -98,6 +94,7 @@ export class SyncEngineService
     private readonly pulls: SyncPullService,
     private readonly runners: SyncRunnersService,
     private readonly leaves: SyncLeaveService,
+    private readonly pushes: SyncPushService,
     private readonly refusals: SyncRefusalService,
     private readonly events: EventBus,
     logging: LoggingService,
@@ -126,6 +123,7 @@ export class SyncEngineService
     if (this.runners.isClosed) {
       return;
     }
+    await this.leaves.resumeHeld();
     if (orgId !== null) {
       await this.runners.wake(orgId);
       return;
@@ -148,6 +146,10 @@ export class SyncEngineService
     if (await this.sync.unreadable()) return;
     await this.runners.remove(orgId);
     this.pokes.close(orgId);
+    if ((await this.sync.organisations()).includes(orgId)) {
+      await this.runners.wake(orgId);
+      return;
+    }
     await this.detach(orgId);
     await this.showStatus();
   }
@@ -234,7 +236,7 @@ export class SyncEngineService
       const outbox = this.outboxes.of(position.phase);
       const page = await outbox.uploadPage({
         ...organisation.writer,
-        since: upload?.since ?? null,
+        since: organisation.uploadSince,
         after: position.after,
         limit: PUSH_MUTATIONS_MAX,
       });
@@ -286,7 +288,7 @@ export class SyncEngineService
       return null;
     }
     if (carried.rows.length > 0) {
-      const pushed = await this.push(organisation, {
+      const pushed = await this.pushes.push(organisation, {
         name,
         rows: carried.rows,
       });
@@ -315,10 +317,17 @@ export class SyncEngineService
       });
       if (tooLarge !== null) {
         this.tooLarge(outbox.name, tooLarge.id);
-        await outbox.drop(writer, [tooLarge.id]);
+        await outbox.acknowledge(
+          writer,
+          entries
+            .slice(0, 1)
+            .map(({ args, revision }) => ({ id: args.id, revision })),
+        );
         continue;
       }
-      const sent = entries.slice(0, kept.length);
+      const sent = entries
+        .slice(0, kept.length)
+        .map(({ args, revision }) => ({ id: args.id, revision }));
       const carried = await this.outboxes.carry(organisation, {
         outbox,
         rows: kept,
@@ -330,18 +339,19 @@ export class SyncEngineService
       const pushed =
         rows.length === 0
           ? null
-          : await this.push(organisation, { name: outbox.name, rows });
+          : await this.pushes.push(organisation, { name: outbox.name, rows });
       if (rows.length > 0 && pushed === null) {
         return false;
       }
       const refused = new Set(refusedIds(rows, pushed));
       await outbox.acknowledge(
         writer,
-        sent
-          .filter(({ args }) => !refused.has(args.id))
-          .map(({ args, revision }) => ({ id: args.id, revision })),
+        sent.filter(({ id }) => !refused.has(id)),
       );
-      await outbox.drop(writer, [...refused]);
+      await this.outboxes.refused(writer, {
+        outbox,
+        sent: sent.filter(({ id }) => refused.has(id)),
+      });
       if (pushed !== null) {
         this.pushed(organisation, pushed);
       }
@@ -381,58 +391,6 @@ export class SyncEngineService
     }
   }
 
-  private async push(
-    organisation: SyncOrganisationAggregate,
-    { name, rows, realign = true }: PushInput,
-  ): Promise<Pushed | null> {
-    const mutations: SyncMutation[] = rows.map((args, index) => ({
-      id: organisation.lastMutationId + 1 + index,
-      name,
-      args,
-    }));
-    const answer = await this.sync.push({
-      identity: { orgId: organisation.orgId, owner: organisation.owner },
-      batch: { clientId: organisation.clientId, mutations },
-    });
-    if (answer.ok) {
-      return this.answered(organisation.orgId, {
-        mutations,
-        value: answer.value,
-      });
-    }
-    if (answer.failure === "out-of-order" && realign) {
-      organisation.realign(answer.lastMutationId);
-      await this.organisations.save(organisation);
-      return this.push(organisation, { name, rows, realign: false });
-    }
-    if (answer.failure === "busy") {
-      this.runners.refused(organisation.orgId, answer.retryAfterMs);
-    }
-    this.logger.info("the sync engine waits for the next trigger", {
-      failure: answer.failure,
-    });
-    return null;
-  }
-
-  private answered(orgId: string, answer: PushAnswered): Pushed | null {
-    const paired = pairedAnswers(answer);
-    if (!paired.ok) {
-      this.logger.warn(
-        "the server did not answer every change, so the sync engine waits for the next trigger",
-        { mutation: paired.unanswered },
-      );
-      return null;
-    }
-    this.refusals.answered(orgId, paired.answered);
-    const { value } = answer;
-    return {
-      lastMutationId: value.lastMutationId,
-      outcomes: paired.answered.map(({ outcome }) => outcome),
-      applied: value.results.some(({ outcome }) => outcome === "applied"),
-      reached: value.reached,
-    };
-  }
-
   private async saved(organisation: SyncOrganisationAggregate): Promise<void> {
     await this.organisations.save(organisation);
     await this.showStatus();
@@ -452,10 +410,14 @@ export class SyncEngineService
     if (attached === null) {
       return;
     }
+    const at = this.clock.now();
+    attached.detaching(at);
+    await this.organisations.save(attached);
     await this.outboxes.close(orgId);
     await this.preferences.detachOrganisation(orgId);
-    attached.detach(this.clock.now());
-    await this.saved(attached);
+    attached.detach(at);
+    await this.organisations.save(attached);
+    await this.showStatus();
   }
 
   private async attach(
@@ -482,7 +444,7 @@ export class SyncEngineService
     await this.preferences.attachOrganisation(identity);
     const total = await this.outboxes.totals({
       ...organisation.writer,
-      since: organisation.upload?.since ?? null,
+      since: organisation.uploadSince,
     });
     organisation.restamped(this.clock.now(), total);
     await this.saved(organisation);

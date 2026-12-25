@@ -193,14 +193,18 @@ export class TaskAggregate extends Entity<TaskProps> {
     return TaskAggregate.spaceOf(this.props.orgId, attached) === null;
   }
 
+  public follow({ orgId, owner }: TaskOwnership): void {
+    this.props.orgId = orgId;
+    this.props.owner = owner;
+  }
+
   public moveToOrganisation({ to, attached, at }: TaskOrganisationMove): void {
     if (!this.isPersonal(attached)) {
       throw new TaskNotPersonalException(
         `task ${this.id} already belongs to an organisation`,
       );
     }
-    this.props.orgId = to.orgId;
-    this.props.owner = to.owner;
+    this.follow(to);
     this.touch(at);
   }
 

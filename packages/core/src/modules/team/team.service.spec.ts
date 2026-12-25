@@ -1,0 +1,40 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import {
+  bootTeam,
+  connectTeam,
+  pullTheirs,
+  type TeamBed,
+  theirTask,
+  theirTaskId,
+} from "@repo/core/test-utils/team-testing";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+describe("TeamService, naming a member's task", () => {
+  let directory: string;
+  let bed: TeamBed;
+
+  beforeEach(async () => {
+    directory = await mkdtemp(join(tmpdir(), "verdikt-team-"));
+    bed = await bootTeam({ directory });
+    await connectTeam(bed);
+  });
+
+  afterEach(async () => {
+    await bed.module.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  it("gives the title of a member's task, and null for one this device does not hold", async () => {
+    await pullTheirs(bed, {
+      tasks: [theirTask(1, { title: "Ship the sync" })],
+    });
+
+    await expect(bed.team.titleOf(theirTaskId(1))).resolves.toBe(
+      "Ship the sync",
+    );
+    await expect(bed.team.titleOf(theirTaskId(9))).resolves.toBeNull();
+  });
+});

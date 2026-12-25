@@ -1,6 +1,7 @@
 import { ofType } from "@nestjs/cqrs";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
+import { ServerService } from "@repo/core/modules/server/server.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { CreateTaskCommand } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import { PinTaskCommand } from "@repo/core/modules/task/commands/pin-task/pin-task.command";
@@ -13,9 +14,12 @@ import {
   TASK_REPOSITORY,
   type TaskRepositoryPort,
 } from "@repo/core/modules/task/database/task/task.repository.port";
+import { TaskMovedToOrganisationEvent } from "@repo/core/modules/task/domain/task/task-moved-to-organisation.event";
+import { TaskSavedEvent } from "@repo/core/modules/task/domain/task/task-saved.event";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
 import { ListTasksQuery } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query";
 import { TaskService } from "@repo/core/modules/task/task.service";
+import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
   bootTaskCreation,
   createTaskInRepo,
@@ -23,7 +27,7 @@ import {
   pickUpATask,
   type TaskCreationBed,
 } from "@repo/core/test-utils/task-creation-testing";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
 
@@ -41,6 +45,7 @@ describe("TaskService", () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await bed.module.close();
   });
 
@@ -531,6 +536,144 @@ describe("TaskService", () => {
       await expect(
         tasks.isArchived("0190a3c2-7b1e-7c00-8000-0000000000ff"),
       ).resolves.toBe(false);
+    });
+  });
+
+  it("names the owner, the title and the archive of every task of mine, and nothing of a task it does not have", async () => {
+    const tasks = await created();
+    const identity = await bed.module
+      .get(PreferenceService)
+      .writeIdentity(new Date(), null);
+    const mine = { orgId: identity.orgId, owner: identity.owner };
+    const repo = await bed.addRepo({ root: "/code/other" });
+    await bed.commands.execute(
+      new CreateTaskCommand({
+        orgId: null,
+        id: id(2),
+        prompt: "Add dark mode",
+        repoId: repo.id,
+        inputs: null,
+        from: "base",
+        session: firstSessionOf(id(2)),
+      }),
+    );
+    await tasks.archive(TASK_ID, { documents: 0 });
+
+    await expect(tasks.owners()).resolves.toEqual([
+      { taskId: id(2), ...mine },
+      { taskId: TASK_ID, ...mine },
+    ]);
+    await expect(tasks.shareable()).resolves.toEqual([
+      { taskId: id(2), archived: false },
+      { taskId: TASK_ID, archived: true },
+    ]);
+    await expect(tasks.ownerOf(TASK_ID)).resolves.toEqual(mine);
+    await expect(tasks.titleOf(TASK_ID)).resolves.toBe("Fix the login");
+    await expect(tasks.ownerOf(id(9))).resolves.toBeNull();
+    await expect(tasks.titleOf(id(9))).resolves.toBeNull();
+  });
+
+  it("starts, and logs, when the branches of new tasks cannot be read", async () => {
+    const tasks = await created();
+    await db.updateTable("task").set({ branch: null }).execute();
+    vi.spyOn(bed.module.get(WorktreeService), "forTasks").mockRejectedValueOnce(
+      new Error("the table is locked"),
+    );
+
+    await expect(tasks.onApplicationBootstrap()).resolves.toBeUndefined();
+
+    expect(bed.logger.entries).toContainEqual(
+      expect.objectContaining({
+        level: "error",
+        message: "the branches of new tasks could not be restored",
+      }),
+    );
+  });
+
+  it("writes only the tasks whose branch it gives back at the start", async () => {
+    const tasks = await created();
+    const saved: string[] = [];
+    bed.events
+      .pipe(ofType(TaskSavedEvent))
+      .subscribe(({ taskId }) => saved.push(taskId));
+
+    await tasks.onApplicationBootstrap();
+
+    expect(saved).toEqual([]);
+  });
+
+  describe("moveToOrganisation", () => {
+    const ORG_ID = "0190a3c2-7b1e-7c00-8000-0000000000aa";
+    const OWNER = "0190a3c2-7b1e-7c00-8000-0000000000bb";
+    const CONNECTION: Awaited<ReturnType<ServerService["connection"]>> = {
+      orgId: ORG_ID,
+      session: {
+        organisation: "Northwind",
+        organisationId: ORG_ID,
+        pluginRepository: null,
+        memberId: OWNER,
+        email: "ada@northwind.test",
+        role: "member",
+        documents: null,
+        origin: "https://northwind.test",
+        host: "northwind.test",
+        token: "a-token",
+      },
+      link: "reachable",
+      incompatibility: null,
+    };
+
+    async function connected(): Promise<TaskService> {
+      const tasks = await created();
+      await bed.module
+        .get(PreferenceService)
+        .attachOrganisation({ orgId: ORG_ID, owner: OWNER });
+      vi.spyOn(bed.module.get(ServerService), "connection").mockResolvedValue(
+        CONNECTION,
+      );
+      return tasks;
+    }
+
+    it("announces the move once, with the owners before and after", async () => {
+      const tasks = await connected();
+      const from = await tasks.ownerOf(TASK_ID);
+      const seen: object[] = [];
+      bed.events
+        .pipe(ofType(TaskMovedToOrganisationEvent))
+        .subscribe((event) => seen.push(event));
+
+      await tasks.moveToOrganisation({ taskId: TASK_ID, orgId: ORG_ID });
+      await expect(
+        tasks.moveToOrganisation({ taskId: TASK_ID, orgId: ORG_ID }),
+      ).rejects.toMatchObject({ code: "TASK.NOT_PERSONAL" });
+
+      expect(seen).toEqual([
+        { taskId: TASK_ID, from, to: { orgId: ORG_ID, owner: OWNER } },
+      ]);
+    });
+
+    it("refuses a task it does not have, and an organisation attached but no longer connected", async () => {
+      const tasks = await connected();
+
+      await expect(
+        tasks.moveToOrganisation({ taskId: id(9), orgId: ORG_ID }),
+      ).rejects.toBeInstanceOf(ArgumentInvalidException);
+      vi.mocked(bed.module.get(ServerService).connection).mockResolvedValue(
+        null,
+      );
+      await expect(
+        tasks.moveToOrganisation({ taskId: TASK_ID, orgId: ORG_ID }),
+      ).rejects.toMatchObject({ code: "TASK.ORGANISATION_NOT_CONNECTED" });
+    });
+
+    it("comes back to Personal when I leave the organisation", async () => {
+      const tasks = await connected();
+      const personal = { orgId: "local", owner: "me" };
+      await tasks.moveToOrganisation({ taskId: TASK_ID, orgId: ORG_ID });
+
+      await tasks.leaveOrganisation(ORG_ID, personal);
+
+      await expect(tasks.ownerOf(TASK_ID)).resolves.toEqual(personal);
     });
   });
 

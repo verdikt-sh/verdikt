@@ -39,6 +39,8 @@ interface Gathered {
   failures: readonly unknown[];
 }
 
+const PORT = /:\d+$/u;
+
 type Read = <Value>(source: () => Promise<Value>) => Promise<Value[]>;
 
 @Injectable()
@@ -174,15 +176,26 @@ export class CleanerService {
 
   private async ofServers(read: Read): Promise<KnownValue[]> {
     const [connections = []] = await read(() => this.server.connections());
+    await read(() => this.assertSessionsRead());
     const values = await Promise.all(
       connections.map(async ({ orgId, session }) => [
-        ...known("organisation", [session.organisation, session.host]),
+        ...known("organisation", [
+          session.organisation,
+          session.host,
+          session.host.replace(PORT, ""),
+        ]),
         ...known("email", [session.email]),
         ...ofRemote(session.pluginRepository),
         ...(await read(() => this.membersOf(orgId))).flat(),
       ]),
     );
     return values.flat();
+  }
+
+  private async assertSessionsRead(): Promise<void> {
+    if (await this.server.hasUnreadableSession()) {
+      throw new Error("the sessions to hide could not be read");
+    }
   }
 
   private async membersOf(orgId: string): Promise<KnownValue[]> {

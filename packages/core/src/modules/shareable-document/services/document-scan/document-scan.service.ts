@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
+import { sameDocumentSettings } from "@repo/core/libs/document-kind/document-kind";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
   DocumentService,
@@ -9,10 +10,7 @@ import {
 } from "@repo/core/modules/document/document.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-import {
-  PreferenceService,
-  type WriteIdentity,
-} from "@repo/core/modules/preference/preference.service";
+import type { WriteIdentity } from "@repo/core/modules/preference/preference.service";
 import {
   DOCUMENT_REPOSITORY,
   type DocumentRepositoryPort,
@@ -28,6 +26,7 @@ import {
   DocumentFilesService,
 } from "@repo/core/modules/shareable-document/services/document-files/document-files.service";
 import { DocumentOutboxService } from "@repo/core/modules/shareable-document/services/document-outbox/document-outbox.service";
+import { DocumentOwnerService } from "@repo/core/modules/shareable-document/services/document-owner/document-owner.service";
 import { DocumentSettingsService } from "@repo/core/modules/shareable-document/services/document-settings/document-settings.service";
 import {
   DocumentSourceService,
@@ -79,7 +78,7 @@ export class DocumentScanService
     private readonly files: DocumentFilesService,
     private readonly outbox: DocumentOutboxService,
     private readonly tasks: TaskService,
-    private readonly preferences: PreferenceService,
+    private readonly owners: DocumentOwnerService,
     private readonly clock: ClockService,
     private readonly events: EventBus,
     private readonly signals: DocumentService,
@@ -118,14 +117,14 @@ export class DocumentScanService
       return;
     }
     const archived = await this.tasks.isArchived(taskId);
-    await this.scanTask({ taskId, archived }, true);
+    await this.scanTask({ taskId, archived }, null);
   }
 
   public async inventory(scope: DocumentUploadScope): Promise<number> {
     const shareable = await this.tasks.shareable();
     for (let start = 0; start < shareable.length; start += INVENTORY_BATCH) {
       const batch = shareable.slice(start, start + INVENTORY_BATCH);
-      await Promise.all(batch.map((task) => this.scanTask(task, false)));
+      await Promise.all(batch.map((task) => this.scanTask(task, scope.orgId)));
     }
     return this.outbox.uploadCount(scope);
   }
@@ -182,10 +181,13 @@ export class DocumentScanService
     }
   }
 
-  private scanTask(task: ShareableTask, queued: boolean): Promise<void> {
+  private scanTask(
+    task: ShareableTask,
+    uploading: string | null,
+  ): Promise<void> {
     const { taskId } = task;
     const previous = this.scanning.get(taskId) ?? Promise.resolve();
-    const scanned = previous.then(() => this.scanTaskAlone(task, queued));
+    const scanned = previous.then(() => this.scanTaskAlone(task, uploading));
     const settled = scanned.catch(() => undefined);
     this.scanning.set(taskId, settled);
     void settled.then(() => {
@@ -198,19 +200,15 @@ export class DocumentScanService
 
   private async scanTaskAlone(
     task: ShareableTask,
-    queued: boolean,
+    uploading: string | null,
   ): Promise<void> {
     const files = await this.source.files(task);
     if (files === null) {
       return;
     }
     const at = this.clock.now();
-    const owner = await this.tasks.ownerOf(task.taskId);
-    const identity = await this.preferences.writeIdentity(
-      at,
-      owner?.orgId ?? null,
-    );
-    const settings = this.settings.of(owner?.orgId ?? null);
+    const identity = await this.owners.of(task.taskId);
+    const settings = this.settings.of(identity.orgId);
     const scan = { task, settings, identity, at };
     const [stamps, documents] = await Promise.all([
       this.files.stampsOf(task.taskId),
@@ -246,9 +244,11 @@ export class DocumentScanService
       ...outcomes.flatMap(({ write }) => (write === null ? [] : [write])),
       ...gone,
     ];
-    await (queued
-      ? this.documents.save(writes)
-      : this.documents.saveUnqueued(writes));
+    const owner = await this.owners.save({
+      taskId: task.taskId,
+      documents: writes,
+      uploading,
+    });
     await this.files.stamp(
       task.taskId,
       outcomes.map(({ stamp }) => stamp),
@@ -259,6 +259,11 @@ export class DocumentScanService
     );
     if (writes.length > 0) {
       this.events.publish(new DocumentSavedEvent(task.taskId));
+    }
+    const followed = this.settings.of(owner.orgId);
+    if (!sameDocumentSettings(followed, settings)) {
+      await this.files.forgetRefused([task.taskId]);
+      await this.scanTaskAlone(task, uploading);
     }
   }
 

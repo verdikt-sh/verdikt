@@ -42,6 +42,12 @@ describe("BoardViewDomainService", () => {
     });
   });
 
+  it("keeps null for the members of a page that does not carry them", () => {
+    expect(
+      views.change({ members: null, cards: [], removed: [], next: 7 }),
+    ).toEqual({ members: null, cards: [], removed: [], next: 7 });
+  });
+
   it("writes the dates of a member task as ISO strings, an archive included, and keeps null for a task gone", () => {
     expect(
       views.task({
@@ -92,24 +98,25 @@ describe("BoardViewDomainService", () => {
       title: "spec.pdf",
       excerpt: "",
     };
-    expect(
-      views.task({
-        task: {
-          taskId: "task",
-          title: "Their task",
-          repoName: "verdikt",
-          repoRemote: null,
-          branch: null,
-          state: "off",
-          createdAt: new Date(CREATED),
-          archivedAt: null,
-        },
-        member: { id: "grace", name: "Grace" },
-        activity: null,
-        documents: [pdf],
-        next: 1,
-      })?.documents,
-    ).toEqual([
+    const view = views.task({
+      task: {
+        taskId: "task",
+        title: "Their task",
+        repoName: "verdikt",
+        repoRemote: null,
+        branch: null,
+        state: "off",
+        createdAt: new Date(CREATED),
+        archivedAt: null,
+      },
+      member: { id: "grace", name: "Grace" },
+      activity: null,
+      documents: [pdf],
+      next: 1,
+    });
+
+    expect(view?.task.archivedAt).toBeNull();
+    expect(view?.documents).toEqual([
       {
         id: "spec",
         path: "spec.pdf",

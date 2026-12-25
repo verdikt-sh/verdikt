@@ -27,6 +27,7 @@ import {
   shelveTheirDocument,
   startTheirSession,
   type TeamBed,
+  theirDocument,
   theirTask,
   theirTaskId,
 } from "@repo/core/test-utils/team-testing";
@@ -240,6 +241,32 @@ describe("LockedCopiesService", () => {
     expect(sessions.get(theirTaskId(1))).toMatchObject([{ state: "off" }]);
   });
 
+  it("empties the task folder, not the one named after the worktree, once its member removed every document", async () => {
+    const repoId = await booted();
+    const plan = await shelved({ text: "the plan" });
+    await pullTheirs(bed, {
+      tasks: [theirTask(1), theirTask(2)],
+      documents: [
+        plan,
+        theirDocument(2, {
+          taskId: theirTaskId(2),
+          path: `${TASK_FOLDER}/plan.md`,
+        }),
+      ],
+    });
+    await started(repoId, theirTaskId(2));
+    const created = await started(repoId);
+    const path = created.worktree.path ?? "";
+
+    await pulled([{ ...plan, deletedAt: "2026-11-05T09:00:00.000Z" }]);
+
+    expect(basename(path)).toBe("ship-the-sync-2");
+    expect(writes().at(-1)).toMatchObject({
+      worktreePath: path,
+      content: { folder: "ship-the-sync", files: [], kept: [] },
+    });
+  });
+
   it("leaves the copies of a task I put down as they are", async () => {
     const repoId = await booted();
     await pulled([await shelved({ text: "the plan" })]);
@@ -329,6 +356,57 @@ describe("LockedCopiesService", () => {
 
     expect(writes()).toHaveLength(3);
     expect(texts(2)).toEqual({ "plan.md": "a new plan" });
+  });
+
+  it("writes the copy the server could not give when I picked the task up again, once the server is back", async () => {
+    const repoId = await booted();
+    await pulled([await shelved({ text: "the plan" })]);
+    await started(repoId);
+    await pulled([await shelved({ text: "a new plan" })]);
+    await bed.commands.execute(
+      new PutDownMemberTaskCommand({ taskId: theirTaskId(1) }),
+    );
+    const unavailable = vi
+      .spyOn(bed.module.get(MemberDocumentService), "bytesOfDocument")
+      .mockResolvedValue(null);
+    await started(repoId);
+
+    unavailable.mockRestore();
+    bed.module
+      .get(EventBus)
+      .publish(new ServerStateChangedEvent(CONNECTED_ORGANISATION_ID, true));
+    await settled();
+
+    expect(writes().at(-1)?.content.kept).toEqual([]);
+    expect(texts(writes().length - 1)).toEqual({ "plan.md": "a new plan" });
+  });
+
+  it("writes a copy again when the server came back while its content was still being asked", async () => {
+    const repoId = await booted();
+    await pulled([await shelved({ text: "the plan" })]);
+    await started(repoId);
+    const asked = Promise.withResolvers<void>();
+    const refused = Promise.withResolvers<null>();
+    vi.spyOn(
+      bed.module.get(MemberDocumentService),
+      "bytesOfDocument",
+    ).mockImplementationOnce(() => {
+      asked.resolve();
+      return refused.promise;
+    });
+    await pullTheirs(bed, {
+      tasks: [theirTask(1)],
+      documents: [await shelved({ text: "a new plan" })],
+    });
+    await asked.promise;
+
+    bed.module
+      .get(EventBus)
+      .publish(new ServerStateChangedEvent(CONNECTED_ORGANISATION_ID, true));
+    refused.resolve(null);
+    await settled();
+
+    expect(texts(writes().length - 1)).toEqual({ "plan.md": "a new plan" });
   });
 
   it("reads nothing when the server comes back and no folder waits for it", async () => {

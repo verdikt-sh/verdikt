@@ -9,6 +9,7 @@ import { DocumentSharingQueryHandler } from "@repo/core/modules/shareable-docume
 import { DocumentFactsService } from "@repo/core/modules/shareable-document/services/document-facts/document-facts.service";
 import { DocumentFilesService } from "@repo/core/modules/shareable-document/services/document-files/document-files.service";
 import { DocumentOutboxService } from "@repo/core/modules/shareable-document/services/document-outbox/document-outbox.service";
+import { DocumentOwnerService } from "@repo/core/modules/shareable-document/services/document-owner/document-owner.service";
 import { DocumentScanService } from "@repo/core/modules/shareable-document/services/document-scan/document-scan.service";
 import { DocumentSettingsService } from "@repo/core/modules/shareable-document/services/document-settings/document-settings.service";
 import { DocumentSharingService } from "@repo/core/modules/shareable-document/services/document-sharing/document-sharing.service";
@@ -36,6 +37,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     DocumentFactsService,
     DocumentOutboxService,
     DocumentSourceService,
+    DocumentOwnerService,
     DocumentScanService,
     DocumentSyncOutboxesService,
     ShareableDocumentService,

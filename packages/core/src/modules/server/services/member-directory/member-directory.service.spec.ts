@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { TestingModule } from "@nestjs/testing";
+import { FakeServerApiAdapter } from "@repo/core/modules/server/adapters/server-api/fake-server-api.adapter";
 import {
   FAKE_ORGANISATION_ID,
   memberIdOf,
@@ -315,5 +316,112 @@ describe("MemberDirectoryService, through ServerService", () => {
         ["alex", "Alex Martin"],
       ]),
     );
+  });
+
+  describe("while a read of the directory that began before the change is still running", () => {
+    const ALEX = member("alex", "Alex");
+
+    async function readingAnOldDirectory(
+      joined: NonNullable<FakeServerScriptInput["members"]> = [],
+    ): Promise<{
+      booted: BootedServer;
+      answer: () => void;
+    }> {
+      await script({ members: [...ADA, ...ALEX] });
+      const booted = await connected();
+      await script({ members: [...ADA, ...ALEX, ...joined] });
+      const { server } = booted;
+      const read = FakeServerApiAdapter.prototype.listMemberDirectory;
+      const answered = Promise.withResolvers<void>();
+      const asked = vi
+        .spyOn(booted.server, "listMemberDirectory")
+        .mockImplementationOnce(async (key) => {
+          const old = await read.call(server, key);
+          await answered.promise;
+          return old;
+        });
+      void booted.service.learnMembers({
+        orgId: ORG,
+        owners: new Set(["ghost"]),
+      });
+      await vi.waitFor(() => {
+        expect(asked).toHaveBeenCalledTimes(1);
+      });
+      return {
+        booted,
+        answer: () => {
+          setTimeout(answered.resolve, 20);
+        },
+      };
+    }
+
+    it("shows the new name of a member who renames themself", async () => {
+      const { booted, answer } = await readingAnOldDirectory();
+
+      const renaming = booted.module
+        .get(MemberService)
+        .rename({ orgId: ORG, name: "Alex Martin" });
+      answer();
+      await renaming;
+
+      const names = await booted.service.memberNames(ORG);
+      expect(names.get("alex")).toBe("Alex Martin");
+    });
+
+    it("learns an owner who joined since", async () => {
+      const { booted, answer } = await readingAnOldDirectory();
+      await script({ members: [...ADA, ...ALEX, ...member("grace", "Grace")] });
+
+      const learning = booted.service.learnMembers({
+        orgId: ORG,
+        owners: new Set(["grace"]),
+      });
+      answer();
+      await learning;
+
+      const names = await booted.service.memberNames(ORG);
+      expect(names.get("grace")).toBe("Grace");
+    });
+
+    it("asks nothing more for an owner that read already names", async () => {
+      const { booted, answer } = await readingAnOldDirectory(
+        member("grace", "Grace"),
+      );
+
+      const learning = booted.service.learnMembers({
+        orgId: ORG,
+        owners: new Set(["grace"]),
+      });
+      answer();
+      await learning;
+
+      expect(booted.server.listMemberDirectory).toHaveBeenCalledTimes(1);
+      const names = await booted.service.memberNames(ORG);
+      expect(names.get("grace")).toBe("Grace");
+    });
+
+    it("does not wait for that read when it knows every owner", async () => {
+      const { booted, answer } = await readingAnOldDirectory();
+
+      await expect(
+        booted.service.learnMembers({ orgId: ORG, owners: new Set(["ada"]) }),
+      ).resolves.toBeUndefined();
+
+      answer();
+    });
+
+    it("reads it again for a new number", async () => {
+      const { booted, answer } = await readingAnOldDirectory();
+      const pulledWith = numbering(booted);
+      await pulledWith(4);
+      await script({ members: [...member("ada", "Ada Lovelace"), ...ALEX] });
+
+      const pulling = pulledWith(5);
+      answer();
+      await pulling;
+
+      const names = await booted.service.memberNames(ORG);
+      expect(names.get("ada")).toBe("Ada Lovelace");
+    });
   });
 });

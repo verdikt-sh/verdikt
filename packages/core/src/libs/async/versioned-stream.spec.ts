@@ -118,4 +118,33 @@ describe("VersionedStream", () => {
 
     expect(stream.latest?.next).toBeGreaterThan(before);
   });
+
+  it("says whether a value was new", () => {
+    const stream = new VersionedStream({ same: sameText });
+
+    expect(stream.publish("plan.md")).toBe(true);
+    expect(stream.publish("plan.md")).toBe(false);
+    expect(stream.publish("review.md")).toBe(true);
+  });
+
+  it("wakes every reader at each new value, without a signal, and skips to the latest when several came", async () => {
+    const stream = new VersionedStream({ same: sameText });
+    const readers = [0, 0].map((after) =>
+      stream.changes({ after })[Symbol.asyncIterator](),
+    );
+    const next = async (): Promise<string[]> =>
+      Promise.all(readers.map(async (reader) => (await take(reader)).value));
+
+    const first = next();
+    stream.publish("a");
+    await expect(first).resolves.toEqual(["a", "a"]);
+    const second = next();
+    await new Promise(setImmediate);
+    stream.publish("b");
+    await expect(second).resolves.toEqual(["b", "b"]);
+    stream.publish("c");
+    stream.forget();
+    stream.publish("d");
+    await expect(next()).resolves.toEqual(["d", "d"]);
+  });
 });

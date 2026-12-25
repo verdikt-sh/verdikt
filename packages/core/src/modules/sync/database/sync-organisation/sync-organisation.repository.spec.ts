@@ -218,5 +218,23 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         organisations.findOfOrganisation(NORTHWIND.orgId),
       ).resolves.toEqual([expect.objectContaining({ clientId: "client-1" })]);
     });
+
+    it("keeps a leaving organisation as its leave marked it when a run still under way saves the copy it read before", async () => {
+      await organisations.save(attach(NORTHWIND, "client-1"));
+      const readBefore = await organisations.findAttachedTo(NORTHWIND.orgId);
+      const leaving = await organisations.findOfOrganisation(NORTHWIND.orgId);
+      for (const row of leaving) {
+        row.leave(DETACHED_AT);
+      }
+      await organisations.save(leaving);
+
+      readBefore?.pulled(42, new Date("2026-11-15T10:00:01.000Z"));
+      await organisations.save(readBefore ?? []);
+
+      expect(readBefore?.attached).toBe(true);
+      await expect(
+        organisations.findOfOrganisation(NORTHWIND.orgId),
+      ).resolves.toEqual(leaving);
+    });
   },
 );

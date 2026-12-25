@@ -1,5 +1,6 @@
 import { CommentService } from "@repo/core/modules/comment/comment.service";
 import { SyncLeaveService } from "@repo/core/modules/sync/services/sync-leave/sync-leave.service";
+import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outboxes/sync-outboxes.service";
 import { SyncWithdrawalOutboxService } from "@repo/core/modules/sync/services/sync-withdrawal-outbox/sync-withdrawal-outbox.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import {
@@ -471,6 +472,31 @@ describe("the flow conversations an earlier version shared", () => {
       .select("row_id")
       .execute();
     expect(kept).toHaveLength(rows.length);
+  });
+
+  it("asks no more for a document the server refused to give back", async () => {
+    await bed.connect();
+    const writer = await bed.preferences.writeIdentity(
+      bed.clock.now(),
+      NORTHWIND_ID,
+    );
+    const at = bed.clock.now();
+    await bed.module.get(SyncWithdrawalOutboxService).keep(writer, {
+      name: "document.save",
+      rows: [{ id: "document-1", updatedAt: at.toISOString() }],
+      at,
+    });
+    const outboxes = bed.module.get(SyncOutboxesService);
+    const outbox = outboxes.of("displayed");
+    const [entry] = await outbox.outboxPage(writer, 10);
+
+    await outboxes.refused(writer, {
+      outbox,
+      sent: [{ id: "document-1", revision: entry?.revision ?? -1 }],
+    });
+
+    expect(entry?.args.id).toBe("document-1");
+    await expect(outbox.outboxPage(writer, 10)).resolves.toEqual([]);
   });
 
   it("reads the withdrawals once while there is none, however often the sync runs", async () => {

@@ -12,6 +12,7 @@ import { SessionSecretService } from "@repo/core/modules/server/services/session
 export interface ConnectionState {
   readonly orgId: string;
   readonly generation: number;
+  readonly openedInThisLaunch: boolean;
   session: ServerSession;
   link: ServerLink;
   incompatibility: ServerIncompatibility | null;
@@ -19,7 +20,7 @@ export interface ConnectionState {
   checkedInThisLaunch: Promise<void> | null;
 }
 
-export interface PutConnection {
+interface KeptConnection {
   orgId: string;
   session: ServerSession;
   incompatibility: ServerIncompatibility | null;
@@ -48,19 +49,23 @@ export class ServerConnectionsService {
     return this.peek(orgId);
   }
 
+  public async hasUnreadable(): Promise<boolean> {
+    await this.load();
+    return !this.loaded && this.kept.unreadable();
+  }
+
   public peek(orgId: string): ConnectionState | null {
     return this.states.get(orgId) ?? null;
   }
 
-  public put({
-    orgId,
-    session,
-    incompatibility,
-  }: PutConnection): ConnectionState {
+  public open(orgId: string, session: ServerSession): void {
     this.touch(orgId);
-    const state = this.stateOf({ orgId, session, incompatibility });
-    this.states.set(orgId, state);
-    return state;
+    this.states.set(orgId, {
+      ...this.stateOf({ orgId, session, incompatibility: null }),
+      openedInThisLaunch: true,
+      link: "reachable",
+      checkedInThisLaunch: Promise.resolve(),
+    });
   }
 
   public remove(orgId: string): ConnectionState | null {
@@ -129,10 +134,11 @@ export class ServerConnectionsService {
     orgId,
     session,
     incompatibility,
-  }: PutConnection): ConnectionState {
+  }: KeptConnection): ConnectionState {
     return {
       orgId,
       generation: this.changes,
+      openedInThisLaunch: false,
       session,
       link: "unchecked",
       incompatibility,

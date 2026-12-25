@@ -81,7 +81,7 @@ export class MemberDirectoryService {
   }
 
   public async reread(access: DirectoryAccess): Promise<void> {
-    await this.refresh(access);
+    await this.refreshFromNow(access);
   }
 
   public async follow(
@@ -100,7 +100,11 @@ export class MemberDirectoryService {
     if (seen === undefined && this.#refreshed.has(access.orgId)) {
       return;
     }
-    if ((await this.refresh(access)) === "failed") {
+    const refreshed =
+      seen === undefined
+        ? await this.refresh(access)
+        : await this.refreshFromNow(access);
+    if (refreshed === "failed") {
       this.#numbers.delete(access.orgId);
     }
   }
@@ -128,10 +132,9 @@ export class MemberDirectoryService {
     if (access === null) {
       return;
     }
-    const directory = await this.load(access.orgId);
     const asked = this.askedIn(access.orgId);
-    const unknown = [...owners].filter(
-      (owner) => !directory.knows(owner) && !asked.has(owner),
+    const unknown = (await this.unnamed(access.orgId, [...owners])).filter(
+      (owner) => !asked.has(owner),
     );
     if (unknown.length === 0) {
       return;
@@ -139,11 +142,28 @@ export class MemberDirectoryService {
     for (const owner of unknown) {
       asked.add(owner);
     }
+    await this.#refreshing.get(access.orgId);
+    if ((await this.unnamed(access.orgId, unknown)).length === 0) {
+      return;
+    }
     if ((await this.refresh(access)) === "failed") {
       for (const owner of unknown) {
         asked.delete(owner);
       }
     }
+  }
+
+  private async unnamed(
+    orgId: string,
+    owners: readonly string[],
+  ): Promise<string[]> {
+    const directory = await this.load(orgId);
+    return owners.filter((owner) => !directory.knows(owner));
+  }
+
+  private async refreshFromNow(access: DirectoryAccess): Promise<Refresh> {
+    await this.#refreshing.get(access.orgId);
+    return this.refresh(access);
   }
 
   private refresh(access: DirectoryAccess): Promise<Refresh> {

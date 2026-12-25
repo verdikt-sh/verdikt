@@ -19,10 +19,25 @@ const uploadV1Schema = z.object({
   tasks: sentSchema,
 });
 
-const UPLOAD = versionedJson(uploadV1Schema).nextVersion(
-  uploadV1Schema.extend({ documents: sentSchema }),
+const uploadV2Schema = uploadV1Schema.extend({ documents: sentSchema });
+
+const unansweredSchema = z.object({
+  id: z.number().int().positive(),
+  write: z.string().nullable(),
+});
+
+const progressSchema = uploadV2Schema.extend({
+  unanswered: z.array(unansweredSchema).optional(),
+});
+
+type Progress = z.infer<typeof progressSchema>;
+
+const PROGRESS = versionedJson(uploadV1Schema).nextVersion<Progress>(
+  progressSchema,
   (upload) => ({ ...upload, documents: { sent: 0, total: 0 } }),
 );
+
+const NOTHING_COUNTED = { sent: 0, total: 0 };
 
 const PHASE = z.enum(SYNC_UPLOAD_PHASES);
 
@@ -31,11 +46,18 @@ type UploadColumns = Pick<
   "upload_phase" | "upload_updated_at" | "upload_id" | "upload_json"
 >;
 
-function uploadOf(row: UploadColumns): SyncUploadState | null {
-  if (row.upload_phase === null || row.upload_json === null) {
+function progressOf({ upload_json }: UploadColumns): Progress | null {
+  return upload_json === null ? null : PROGRESS.parse(upload_json);
+}
+
+function uploadOf(
+  row: UploadColumns,
+  progress: Progress | null,
+): SyncUploadState | null {
+  if (row.upload_phase === null || progress === null) {
     return null;
   }
-  const { since, tasks, documents } = UPLOAD.parse(row.upload_json);
+  const { since, tasks, documents } = progress;
   return {
     since: since === null ? null : new Date(since),
     phase: PHASE.parse(row.upload_phase),
@@ -48,23 +70,21 @@ function uploadOf(row: UploadColumns): SyncUploadState | null {
   };
 }
 
-function uploadColumnsOf(upload: SyncUploadState | null): UploadColumns {
-  if (upload === null) {
-    return {
-      upload_phase: null,
-      upload_updated_at: null,
-      upload_id: null,
-      upload_json: null,
-    };
-  }
+function uploadColumnsOf({
+  upload,
+  unanswered,
+}: SyncOrganisationAggregate): UploadColumns {
   return {
-    upload_phase: upload.phase,
-    upload_updated_at: upload.after?.updatedAt ?? null,
-    upload_id: upload.after?.id ?? null,
-    upload_json: UPLOAD.stringify({
-      since: upload.since?.toISOString() ?? null,
-      tasks: upload.tasks,
-      documents: upload.documents,
+    upload_phase: upload?.phase ?? null,
+    upload_updated_at: upload?.after?.updatedAt ?? null,
+    upload_id: upload?.after?.id ?? null,
+    upload_json: PROGRESS.stringify({
+      since: upload?.since?.toISOString() ?? null,
+      tasks: upload?.tasks ?? NOTHING_COUNTED,
+      documents: upload?.documents ?? NOTHING_COUNTED,
+      ...(unanswered === null
+        ? {}
+        : { unanswered: unanswered.map((number) => ({ ...number })) }),
     }),
   };
 }
@@ -76,6 +96,7 @@ export class SyncOrganisationMapper implements PersistenceMapper<
   public toDomain(
     row: Selectable<SyncOrganisationTable>,
   ): SyncOrganisationAggregate {
+    const progress = progressOf(row);
     return new SyncOrganisationAggregate({
       id: row.client_id,
       props: {
@@ -83,8 +104,9 @@ export class SyncOrganisationMapper implements PersistenceMapper<
         owner: row.owner,
         attached: row.attached,
         stage: row.stage,
-        upload: uploadOf(row),
+        upload: uploadOf(row, progress),
         lastMutationId: row.last_mutation_id,
+        unanswered: progress?.unanswered ?? null,
         cursor: row.cursor,
         lastSyncedAt: row.last_synced_at,
         detachedAt: row.detached_at,
@@ -104,7 +126,7 @@ export class SyncOrganisationMapper implements PersistenceMapper<
       client_id: organisation.clientId,
       attached: organisation.attached,
       stage: organisation.stage,
-      ...uploadColumnsOf(organisation.upload),
+      ...uploadColumnsOf(organisation),
       last_mutation_id: organisation.lastMutationId,
       cursor: organisation.cursor,
       last_synced_at: organisation.lastSyncedAt,

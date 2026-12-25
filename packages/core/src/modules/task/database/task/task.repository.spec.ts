@@ -46,6 +46,7 @@ class TaskTableFixtureModule {}
 
 const CREATED = new Date("2026-11-14T10:00:00.123Z");
 const LATER = new Date("2026-11-14T10:05:00.456Z");
+const MOVED_ID = "0190a3c2-7b1e-7c00-8000-000000000000";
 const OWNERSHIP = {
   orgId: "0190a3c2-7b1e-7c00-8000-0000000000aa",
   owner: "0190a3c2-7b1e-7c00-8000-0000000000bb",
@@ -382,6 +383,91 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           { org_id: ORG_ID, task_id: saved.id, revision: 2 },
         ]);
         expect(seen).toEqual([saved.id]);
+      });
+
+      it("moves a task to its organisation without the rest of the copy it read, queued and announced", async () => {
+        const local = { orgId: "local", owner: "me" };
+        await opened();
+        await tasks.save([
+          TaskAggregate.create({
+            id: MOVED_ID,
+            prompt: "Fix the login",
+            repoName: "platform",
+            repoRemote: null,
+            position: 0,
+            ownership: local,
+            at: CREATED,
+          }),
+          task(2, 1),
+        ]);
+        const read = await tasks.getById(MOVED_ID);
+        const renamed = await tasks.getById(MOVED_ID);
+        if (read === null || renamed === null) throw new Error("no task");
+        renamed.rename("My own name", LATER);
+        await tasks.save(renamed);
+        const seen = announced();
+
+        read.moveToOrganisation({
+          to: OWNERSHIP,
+          attached: new Set([ORG_ID]),
+          at: LATER,
+        });
+        await tasks.moveToOrganisation(read);
+        await tasks.moveToOrganisation(read);
+
+        const moved = await tasks.getById(MOVED_ID);
+        expect(moved).toMatchObject({ ...OWNERSHIP, title: "My own name" });
+        expect(moved?.updatedAt).toEqual(LATER);
+        expect(seen).toEqual([MOVED_ID, MOVED_ID]);
+        await expect(entries()).resolves.toEqual([
+          { org_id: ORG_ID, task_id: MOVED_ID, revision: 2 },
+          { org_id: ORG_ID, task_id: task(2, 1).id, revision: 1 },
+        ]);
+      });
+
+      it("gives the tasks of one organisation back to Personal, archived ones too, and drops what waited for it alone", async () => {
+        const other = "0190a3c2-7b1e-7c00-8000-0000000000cc";
+        const local = { orgId: "local", owner: "me" };
+        await opened();
+        await db
+          .insertInto("task_outbox_target")
+          .values({ org_id: other })
+          .execute();
+        const archived = task(2, 1);
+        archived.archive({ documents: 1 }, LATER);
+        const elsewhere = TaskAggregate.create({
+          id: MOVED_ID,
+          prompt: "Dark mode",
+          repoName: "platform",
+          repoRemote: null,
+          position: 2,
+          ownership: { orgId: other, owner: "me elsewhere" },
+          at: CREATED,
+        });
+        await tasks.save([task(1, 0), archived, elsewhere]);
+        const seen = announced();
+
+        await tasks.returnToPersonal({
+          orgId: ORG_ID,
+          taskIds: null,
+          to: local,
+        });
+
+        const rows = [
+          ...(await tasks.findAll()),
+          ...(await tasks.findArchived()),
+        ];
+        expect(
+          rows.map(({ id, orgId, owner }) => ({ id, orgId, owner })),
+        ).toEqual([
+          { id: task(1, 0).id, ...local },
+          { id: MOVED_ID, orgId: other, owner: "me elsewhere" },
+          { id: archived.id, ...local },
+        ]);
+        expect(seen.toSorted()).toEqual([task(1, 0).id, archived.id]);
+        await expect(entries()).resolves.toEqual([
+          { org_id: other, task_id: MOVED_ID, revision: 1 },
+        ]);
       });
 
       it("writes neither the task nor the entry, and announces nothing, when the transaction fails", async () => {

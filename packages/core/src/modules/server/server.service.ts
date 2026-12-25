@@ -119,6 +119,10 @@ export class ServerService {
     return this.kept.unreadable() ? "unreadable" : "signed-out";
   }
 
+  public hasUnreadableSession(): Promise<boolean> {
+    return this.registry.hasUnreadable();
+  }
+
   public async shownOrganisation(): Promise<string | null> {
     const chosen = await this.preferences.get("currentOrganisation");
     return chosen !== null && (await this.registry.get(chosen)) !== null
@@ -127,10 +131,8 @@ export class ServerService {
   }
 
   public async membership(orgId: string): Promise<ServerMembership | null> {
-    const memberId = (await this.registry.get(orgId))?.session.memberId;
-    return memberId === undefined || memberId === null
-      ? null
-      : { organisationId: orgId, memberId };
+    const memberId = (await this.registry.get(orgId))?.session.memberId ?? null;
+    return memberId === null ? null : { organisationId: orgId, memberId };
   }
 
   public async memberNames(
@@ -408,11 +410,11 @@ export class ServerService {
   }
 
   public async disconnect(orgId: string): Promise<void> {
-    await this.registry.get(orgId);
-    const dropped = await this.calls.teardown(orgId);
-    if (dropped !== null) {
-      this.calls.signOutLater(dropped, "the disconnected session");
-    }
+    await this.calls.disconnect(orgId, () => false);
+  }
+
+  public disconnectUnlessOpened(orgId: string): Promise<boolean> {
+    return this.adoption.disconnectUnlessOpened(orgId);
   }
 
   public callInsights<Value, Refusal extends string = never>(

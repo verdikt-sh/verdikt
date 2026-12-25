@@ -9,6 +9,21 @@ describe("uuidV7", () => {
     expect(uuidV7(new Date("2026-11-14T10:00:00.000Z"))).toMatch(UUID_V7);
   });
 
+  it("keeps every random digit, and the version and variant, over many draws", () => {
+    const at = new Date("2026-11-14T10:00:00.000Z");
+    const ids = Array.from({ length: 4000 }, () => uuidV7(at));
+    const digitsAt = (index: number) =>
+      new Set(ids.map((id) => id.charAt(index))).size;
+
+    expect(ids.filter((id) => !UUID_V7.test(id))).toEqual([]);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(digitsAt(14)).toBe(1);
+    expect(digitsAt(19)).toBe(4);
+    expect(
+      [15, 16, 17, 20, 21, 22, 24, 35].filter((index) => digitsAt(index) < 16),
+    ).toEqual([]);
+  });
+
   it("starts with the milliseconds of the time it is given", () => {
     const at = new Date(0x01_23_45_67_89_ab);
 

@@ -97,4 +97,46 @@ describe("ProblemReportVO", () => {
   it("cuts a title without a space at its length", () => {
     expect(drafted("x".repeat(100)).title).toBe(`${"x".repeat(79)}…`);
   });
+
+  it("adds what Claude wrote and the duplicates before the diagnostics, under the user's words", () => {
+    const report = drafted("It broke")
+      .written({
+        title: " Terminal freezes ",
+        type: "Feature",
+        steps: " Open a task ",
+        expected: " It shows ",
+        lead: " The host died ",
+      })
+      .withDuplicates([12, 40]);
+
+    expect(report.title).toBe("Terminal freezes");
+    expect(report.type).toBe("Feature");
+    expect(report.sections).toEqual([
+      { kind: "words", text: "It broke" },
+      {
+        kind: "writing",
+        text: "Open a task\n\nExpected: It shows\n\nLead: The host died",
+      },
+      { kind: "duplicates", text: "- #12\n- #40" },
+      { kind: "diagnostics", text: DIAGNOSTICS.trim() },
+    ]);
+  });
+
+  it("adds no section for what Claude left blank, nor for no duplicate", () => {
+    const report = drafted("It broke", null)
+      .written({
+        title: "It broke",
+        type: "Bug",
+        steps: " ",
+        expected: "",
+        lead: " ",
+      })
+      .withDuplicates([]);
+
+    expect(report.sections).toEqual([{ kind: "words", text: "It broke" }]);
+  });
+
+  it("refuses a blank title", () => {
+    expect(() => drafted(" ")).toThrow("needs a title");
+  });
 });

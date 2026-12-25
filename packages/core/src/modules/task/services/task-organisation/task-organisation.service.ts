@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
+import { KeyedQueue } from "@repo/core/libs/async/keyed-queue";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
@@ -12,8 +13,13 @@ import {
 } from "@repo/core/modules/task/database/task/task.repository.port";
 import { TaskMovedToOrganisationEvent } from "@repo/core/modules/task/domain/task/task-moved-to-organisation.event";
 import { TaskReturnedToPersonalEvent } from "@repo/core/modules/task/domain/task/task-returned-to-personal.event";
-import type { TaskOwnership } from "@repo/core/modules/task/domain/task/task.aggregate";
+import type {
+  TaskAggregate,
+  TaskOwnership,
+} from "@repo/core/modules/task/domain/task/task.aggregate";
 import { OrganisationNotConnectedException } from "@repo/core/modules/task/domain/task/task.exceptions";
+
+const OWNERS = "owners";
 
 export interface TaskOrganisationMoveInput {
   taskId: string;
@@ -26,6 +32,8 @@ export interface OwnedTask extends TaskOwnership {
 
 @Injectable()
 export class TaskOrganisationService {
+  private readonly turns = new KeyedQueue();
+
   public constructor(
     @Inject(TASK_REPOSITORY) private readonly tasks: TaskRepositoryPort,
     private readonly server: ServerService,
@@ -35,7 +43,31 @@ export class TaskOrganisationService {
     private readonly flows: FlowService,
   ) {}
 
-  public async moveToOrganisation({
+  public saveNew(task: TaskAggregate, orgId: string | null): Promise<void> {
+    return this.turns.run(OWNERS, async () => {
+      task.follow(await this.preferences.writeIdentity(task.createdAt, orgId));
+      await this.tasks.save(task);
+    });
+  }
+
+  public moveToOrganisation(input: TaskOrganisationMoveInput): Promise<void> {
+    return this.turns.run(OWNERS, () => this.move(input));
+  }
+
+  public returnToPersonal(input: TaskReturn): Promise<void> {
+    return this.turns.run(OWNERS, () => this.giveBack(input));
+  }
+
+  private async giveBack(input: TaskReturn): Promise<void> {
+    await this.tasks.returnToPersonal(input);
+    this.events.publishAll(
+      (input.taskIds ?? []).map(
+        (taskId) => new TaskReturnedToPersonalEvent(taskId, input.orgId),
+      ),
+    );
+  }
+
+  private async move({
     taskId,
     orgId,
   }: TaskOrganisationMoveInput): Promise<void> {
@@ -66,15 +98,6 @@ export class TaskOrganisationService {
     });
     await this.tasks.moveToOrganisation(task);
     this.events.publish(new TaskMovedToOrganisationEvent(task.id, from, to));
-  }
-
-  public async returnToPersonal(input: TaskReturn): Promise<void> {
-    await this.tasks.returnToPersonal(input);
-    this.events.publishAll(
-      (input.taskIds ?? []).map(
-        (taskId) => new TaskReturnedToPersonalEvent(taskId, input.orgId),
-      ),
-    );
   }
 
   public async sharedOwnerOf(taskId: string): Promise<TaskOwnership | null> {

@@ -100,7 +100,7 @@ export class OrganisationPluginService {
 
   public async sweep(): Promise<void> {
     const database = this.config.findSqlitePath();
-    if (database === null) {
+    if (database === null || (await this.server.hasUnreadableSession())) {
       return;
     }
     const connected = new Set(

@@ -1,6 +1,7 @@
 export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "a kept copy that cannot be read was set aside",
   "kept documents of a task could not be put back",
+  "an organisation waits for the keychain before it is left",
   "the last reply of a session could not be waited for",
   "the last reply of a session was not written in time",
   "the launches a stopped app cut stay recorded",
@@ -374,6 +375,7 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the system did not show a notification",
   "the task file could not be written",
   "the task of a refused comment could not be read",
+  "the task of a session could not be read",
   "the task of a session turned on could not turn on",
   "the task of a titled session could not take its short title",
   "the tasks left on could not be read",

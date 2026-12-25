@@ -1,16 +1,14 @@
 import type { EventBus } from "@nestjs/cqrs";
 import type { ClockService } from "@repo/core/modules/clock/clock.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-import type {
-  SessionService,
-  SessionView,
-} from "@repo/core/modules/session/session.service";
+import type { SessionService } from "@repo/core/modules/session/session.service";
 import type { TaskActivityRepositoryPort } from "@repo/core/modules/task-activity/database/task-activity/task-activity.repository.port";
 import { TaskActivityDomainService } from "@repo/core/modules/task-activity/domain/services/task-activity/task-activity.domain-service";
 import { TaskActivityChangedEvent } from "@repo/core/modules/task-activity/domain/task-activity/task-activity-changed.event";
 import { TaskActivitySavedEvent } from "@repo/core/modules/task-activity/domain/task-activity/task-activity-saved.event";
 import { TaskActivityAggregate } from "@repo/core/modules/task-activity/domain/task-activity/task-activity.aggregate";
 import type { TaskActivity } from "@repo/core/modules/task-activity/domain/task-activity/task-activity.types";
+import { TaskActivityOwnerService } from "@repo/core/modules/task-activity/services/task-activity-owner/task-activity-owner.service";
 import type { TaskActivityReadService } from "@repo/core/modules/task-activity/services/task-activity-read/task-activity-read.service";
 import {
   ACTIVITY_THROTTLE_MS,
@@ -25,7 +23,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
 const ORG_ID = "0193f5a0-7c1e-7a00-8000-000000000001";
-
+const SESSION_ID = "0190a3c2-7b1e-7c00-8000-0000000000c1";
 const PERSONAL_ID = "0193f5a0-7c1e-7a00-8000-000000000009";
 
 const SHARING = {
@@ -42,6 +40,10 @@ const IDLE: TaskActivity = {
   failed: 0,
   unread: 0,
 };
+
+interface SessionStatusChanges {
+  changes: { sessionId: string }[];
+}
 
 interface Saved {
   orgId: string;
@@ -73,7 +75,11 @@ interface Recording {
   storeReads: () => number;
   slowNextRead: (until: Promise<void>) => void;
   deleteTask: () => void;
-  leave: () => void;
+  failNextSummaries: () => void;
+  changeSessionTwice: () => void;
+  slowNextSave: (until: Promise<void>) => void;
+  leave: () => Promise<void>;
+  storedOrgId: () => string | null;
 }
 
 function recording(followed: readonly string[] = []): Recording {
@@ -84,8 +90,27 @@ function recording(followed: readonly string[] = []): Recording {
   const stored = new Map<string, TaskActivityAggregate>();
   let deleted = false;
   let orgId = ORG_ID;
+  let slowSave: Promise<void> | null = null;
   const saves: Saved[] = [];
   const published: unknown[] = [];
+  let summariesFail = false;
+  let booting = true;
+  const statuses = Promise.withResolvers<SessionStatusChanges>();
+  const sessions = {
+    forTasks: (taskIds: readonly string[]) =>
+      Promise.resolve(
+        new Map(
+          booting
+            ? taskIds.map((id) => [id, [{ id: `session of ${id}` }]])
+            : [[TASK_ID, [{ id: SESSION_ID }]]],
+        ),
+      ),
+    watchStatuses: async function* () {
+      yield await statuses.promise;
+      yield await statuses.promise;
+      await new Promise(() => undefined);
+    },
+  };
   const tasks: Pick<TaskService, "sharingOf" | "sharings" | "summaries"> = {
     sharingOf: () => Promise.resolve(deleted ? null : { ...SHARING, orgId }),
     sharings: () =>
@@ -94,20 +119,15 @@ function recording(followed: readonly string[] = []): Recording {
           deleted ? [] : followed.map((id) => [id, { ...SHARING, orgId }]),
         ),
       ),
-    summaries: () =>
-      Promise.resolve(followed.map((taskId) => ({ taskId }) as TaskSummary)),
-  };
-  const sessions: Pick<SessionService, "forTasks" | "watchStatuses"> = {
-    forTasks: (taskIds) =>
-      Promise.resolve(
-        new Map(
-          taskIds.map((id) => [
-            id,
-            [{ id: `session of ${id}` } as SessionView],
-          ]),
-        ),
-      ),
-    watchStatuses: async function* () {},
+    summaries: () => {
+      const fails = summariesFail;
+      summariesFail = false;
+      return fails
+        ? Promise.reject(new Error("database is locked"))
+        : Promise.resolve(
+            followed.map((taskId) => ({ taskId }) as TaskSummary),
+          );
+    },
   };
   const reader: Pick<TaskActivityReadService, "liveOf"> = {
     liveOf: async (taskIds) => {
@@ -131,7 +151,12 @@ function recording(followed: readonly string[] = []): Recording {
       const found = stored.get(id) ?? null;
       return Promise.resolve(found === null ? null : copyOf(found));
     },
-    save: (written) => {
+    save: async (written) => {
+      const until = slowSave;
+      slowSave = null;
+      if (until !== null) {
+        await until;
+      }
       for (const activity of written instanceof TaskActivityAggregate
         ? [written]
         : written) {
@@ -142,10 +167,16 @@ function recording(followed: readonly string[] = []): Recording {
         });
         stored.set(activity.id, copyOf(activity));
       }
-      return Promise.resolve();
     },
     delete: ({ id }) => Promise.resolve(stored.delete(id)),
-    forgetOrganisation: () => Promise.resolve(),
+    forgetOrganisation: (left) => {
+      for (const [id, activity] of stored) {
+        if (activity.orgId === left) {
+          stored.delete(id);
+        }
+      }
+      return Promise.resolve();
+    },
     forgetTasks: () => Promise.resolve(),
   };
   const clock: Pick<ClockService, "now"> = {
@@ -156,14 +187,16 @@ function recording(followed: readonly string[] = []): Recording {
       published.push(event);
     },
   };
+  const owners = new TaskActivityOwnerService(store);
   const recorder = new TaskActivityRecorderService(
     tasks as TaskService,
-    sessions as SessionService,
+    sessions as unknown as SessionService,
     reader as TaskActivityReadService,
     store,
     new TaskActivityDomainService(),
     clock as ClockService,
     events as EventBus,
+    owners,
     new LoggingService(new FakeLoggerAdapter()),
   );
   return {
@@ -178,12 +211,24 @@ function recording(followed: readonly string[] = []): Recording {
     slowNextRead: (until) => {
       slow = until;
     },
+    failNextSummaries: () => {
+      booting = false;
+      summariesFail = true;
+    },
+    changeSessionTwice: () => {
+      statuses.resolve({ changes: [{ sessionId: SESSION_ID }] });
+    },
     deleteTask: () => {
       deleted = true;
     },
+    slowNextSave: (until) => {
+      slowSave = until;
+    },
     leave: () => {
       orgId = PERSONAL_ID;
+      return owners.leaveOrganisation(ORG_ID);
     },
+    storedOrgId: () => stored.get(TASK_ID)?.orgId ?? null,
   };
 }
 
@@ -264,6 +309,45 @@ describe("TaskActivityRecorderService", () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(bed.saves.map(({ shared }) => shared.working)).toEqual([0, 1]);
+  });
+
+  it("records a task under Personal when its organisation is left while its sessions are read", async () => {
+    const read = Promise.withResolvers<void>();
+    bed.slowNextRead(read.promise);
+    bed.recorder.schedule(TASK_ID);
+    await vi.advanceTimersByTimeAsync(0);
+
+    await bed.leave();
+    read.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(bed.saves.map(({ orgId }) => orgId)).toEqual([PERSONAL_ID]);
+  });
+
+  it("forgets an activity that was being saved when its organisation is left", async () => {
+    const save = Promise.withResolvers<void>();
+    bed.slowNextSave(save.promise);
+    bed.recorder.schedule(TASK_ID);
+    await vi.advanceTimersByTimeAsync(0);
+
+    const leaving = bed.leave();
+    save.resolve();
+    await leaving;
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(bed.saves.map(({ orgId }) => orgId)).toEqual([ORG_ID]);
+    expect(bed.storedOrgId()).toBeNull();
+  });
+
+  it("keeps following sessions after their tasks could not be read once", async () => {
+    bed.recorder.onApplicationBootstrap();
+    await vi.advanceTimersByTimeAsync(0);
+    bed.failNextSummaries();
+
+    bed.changeSessionTwice();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(bed.saves).toHaveLength(1);
   });
 
   it("announces a change of my unread sessions without sharing it", async () => {
@@ -352,13 +436,31 @@ describe("TaskActivityRecorderService", () => {
       bed.recorder.onApplicationBootstrap();
       await vi.advanceTimersByTimeAsync(0);
 
-      bed.leave();
+      await bed.leave();
       read.resolve();
       await vi.advanceTimersByTimeAsync(0);
 
       expect(bed.saves.map(({ orgId }) => orgId)).toEqual(
         FOLLOWED.map(() => PERSONAL_ID),
       );
+    });
+
+    it("forgets every activity that was being saved when its organisation is left", async () => {
+      const save = Promise.withResolvers<void>();
+      bed.slowNextSave(save.promise);
+      bed.recorder.onApplicationBootstrap();
+      await vi.advanceTimersByTimeAsync(0);
+
+      const leaving = bed.leave();
+      await vi.advanceTimersByTimeAsync(0);
+      save.resolve();
+      await leaving;
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(bed.saves.map(({ orgId }) => orgId)).toEqual(
+        FOLLOWED.map(() => ORG_ID),
+      );
+      expect(bed.storedOrgId()).toBeNull();
     });
 
     it("announces the first change after the start even when its activity reads the same", async () => {

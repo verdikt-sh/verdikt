@@ -187,7 +187,7 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
       known.keptAgain(kept, at);
     }
     await this.uploads.save(upload);
-    this.due.set(upload.id, owner.orgId);
+    this.due.set(upload.id, keyOf(owner));
   }
 
   private async drain(): Promise<void> {
@@ -217,8 +217,8 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
       return;
     }
     await this.reconcile(owner);
-    for (const [id, dueIn] of this.due) {
-      if (dueIn !== orgId) {
+    for (const [id, dueFor] of this.due) {
+      if (dueFor !== keyOf(owner)) {
         continue;
       }
       if ((await this.attempt(owner, id)) === "stop") {
@@ -229,15 +229,15 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
   }
 
   private async forgetLeft(): Promise<void> {
-    if (!this.swept) {
+    if (!this.swept && !(await this.server.hasUnreadableSession())) {
       const connections = await this.server.connections();
       await this.uploads.deleteOutside(connections.map(({ orgId }) => orgId));
       this.swept = true;
     }
     for (const orgId of this.left) {
       await this.uploads.deleteOfOrganisation(orgId);
-      for (const [id, dueIn] of this.due) {
-        if (dueIn === orgId) {
+      for (const [id, dueFor] of this.due) {
+        if (dueFor.startsWith(`${orgId}/`)) {
           this.due.delete(id);
         }
       }
@@ -325,7 +325,7 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
     const since = new Date(this.clock.now().getTime() - RECONCILE_WITHIN_MS);
     const followed = await this.uploads.findFollowedSince(owner, since);
     for (const upload of followed) {
-      this.due.set(upload.id, owner.orgId);
+      this.due.set(upload.id, key);
     }
     this.reconciled.add(key);
   }

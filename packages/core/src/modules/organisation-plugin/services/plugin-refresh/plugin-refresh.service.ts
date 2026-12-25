@@ -24,7 +24,7 @@ export class PluginRefreshService
     OnApplicationShutdown
 {
   private timer: ReturnType<typeof setInterval> | null = null;
-  private retry: ReturnType<typeof setTimeout> | null = null;
+  private readonly retries = new Set<ReturnType<typeof setTimeout>>();
   private stopped = false;
   private readonly logger: LoggerPort;
 
@@ -57,10 +57,10 @@ export class PluginRefreshService
 
   public onApplicationShutdown(): void {
     this.stopped = true;
-    if (this.retry !== null) {
-      clearTimeout(this.retry);
-      this.retry = null;
+    for (const retry of this.retries) {
+      clearTimeout(retry);
     }
+    this.retries.clear();
     if (this.timer !== null) {
       clearInterval(this.timer);
       this.timer = null;
@@ -91,13 +91,11 @@ export class PluginRefreshService
     if (this.stopped) {
       return;
     }
-    if (this.retry !== null) {
-      clearTimeout(this.retry);
-    }
-    this.retry = setTimeout(() => {
-      this.retry = null;
+    const retry = setTimeout(() => {
+      this.retries.delete(retry);
       this.request();
     }, retryInMs);
-    this.retry.unref();
+    retry.unref();
+    this.retries.add(retry);
   }
 }

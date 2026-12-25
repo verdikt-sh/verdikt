@@ -1,5 +1,6 @@
 import type { SyncOutbox, SyncRow } from "@repo/core/libs/sync/sync-outbox";
 import type {
+  PushBatch,
   PushedMutation,
   SyncMutation,
   SyncMutationName,
@@ -28,6 +29,13 @@ export interface Pushed {
   outcomes: readonly PushedMutation["outcome"][];
   applied: boolean;
   reached: number;
+}
+
+export interface AnsweredPush {
+  batch: PushBatch;
+  rows: readonly SyncRow[];
+  answered: readonly AnsweredMutation[];
+  pushed: Pushed;
 }
 
 export interface UploadPageInput {

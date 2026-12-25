@@ -67,6 +67,14 @@ export class DocumentSyncOutboxesService {
     return this.outbox.ofTasks(writer, taskIds);
   }
 
+  public async refused(
+    writer: SyncWriter,
+    sent: readonly SyncSent[],
+  ): Promise<void> {
+    await this.outbox.acknowledge(writer, sent);
+    await this.scans.forget(sent.map(({ id }) => id));
+  }
+
   private of(kind: DocumentUploadKind, queue: Queue): DocumentSyncOutbox {
     return {
       name: "document.save",

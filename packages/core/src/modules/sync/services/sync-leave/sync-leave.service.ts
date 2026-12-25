@@ -25,6 +25,8 @@ import { TeamService } from "@repo/core/modules/team/team.service";
 @Injectable()
 export class SyncLeaveService {
   private readonly logger: LoggerPort;
+  private held = false;
+  private finishing: Promise<void> | null = null;
 
   public constructor(
     @Inject(SYNC_ORGANISATION_REPOSITORY)
@@ -56,24 +58,51 @@ export class SyncLeaveService {
       row.leave(at);
     }
     await this.organisations.save(rows);
-    await this.leave(orgId);
+    await this.leave(orgId, false);
   }
 
   public async resume(): Promise<void> {
-    try {
-      const leaving = await this.organisations.findLeaving();
-      for (const orgId of new Set(leaving.map((row) => row.orgId))) {
-        await this.leave(orgId);
-      }
-    } catch (error) {
-      this.logger.warn("an organisation could not be left", { err: error });
-    }
+    await this.finish();
     await this.withdrawals.withdrawFlowConversations();
     await this.moves.resume();
   }
 
-  private async leave(orgId: string): Promise<void> {
-    await this.server.disconnect(orgId);
+  public async resumeHeld(): Promise<void> {
+    if (!this.held && this.finishing === null) {
+      return;
+    }
+    this.finishing ??= this.finish().finally(() => {
+      this.finishing = null;
+    });
+    await this.finishing;
+  }
+
+  private async finish(): Promise<void> {
+    try {
+      const leaving = await this.organisations.findLeaving();
+      const waited = this.held;
+      this.held =
+        leaving.length > 0 && (await this.server.hasUnreadableSession());
+      if (this.held) {
+        this.logger.warn(
+          "an organisation waits for the keychain before it is left",
+        );
+        return;
+      }
+      for (const orgId of new Set(leaving.map((row) => row.orgId))) {
+        await this.leave(orgId, waited);
+      }
+    } catch (error) {
+      this.logger.warn("an organisation could not be left", { err: error });
+    }
+  }
+
+  private async leave(orgId: string, waited: boolean): Promise<void> {
+    const keepsSession =
+      waited && !(await this.server.disconnectUnlessOpened(orgId));
+    if (!waited) {
+      await this.server.disconnect(orgId);
+    }
     await this.runners.remove(orgId);
     this.pokes.close(orgId);
     await this.outboxes.close(orgId);
@@ -88,7 +117,10 @@ export class SyncLeaveService {
     for (const row of await this.organisations.findOfOrganisation(orgId)) {
       await this.organisations.delete(row);
     }
-    if ((await this.preferences.get("currentOrganisation")) === orgId) {
+    if (
+      !keepsSession &&
+      (await this.preferences.get("currentOrganisation")) === orgId
+    ) {
       await this.preferences.set("currentOrganisation", null);
     }
     this.events.publish(new OrganisationLeftEvent(orgId));

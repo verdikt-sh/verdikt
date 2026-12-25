@@ -48,14 +48,15 @@ export class DocumentSourceService {
     return this.documents.isDocument(name);
   }
 
+  private async isPresent(taskId: string): Promise<boolean> {
+    return (await this.worktrees.taskFolderPresence(taskId)) === "present";
+  }
+
   public async files({
     taskId,
     archived,
   }: ShareableTask): Promise<DocumentSourceFile[] | null> {
-    if (
-      archived ||
-      (await this.worktrees.taskFolderPresence(taskId)) !== "present"
-    ) {
+    if (archived || !(await this.isPresent(taskId))) {
       return null;
     }
     const [folder, names] = await Promise.all([
@@ -82,6 +83,9 @@ export class DocumentSourceService {
         }),
       }),
     });
+    if (!(await this.isPresent(taskId))) {
+      return null;
+    }
     return stated.flatMap(({ path, file }) =>
       file === null ? [] : [{ path, stamp: stampOf(file), size: file.size }],
     );

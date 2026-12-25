@@ -15,6 +15,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 export class LockedCopiesService {
   readonly #signatures = new Map<string, string>();
   readonly #waiting = new Set<string>();
+  readonly #writing = new Set<string>();
   readonly #queue = new KeyedQueue();
   private readonly logger: LoggerPort;
 
@@ -39,7 +40,7 @@ export class LockedCopiesService {
       await Promise.all(
         pickedUp
           .filter(({ taskId }) => touched === null || touched.has(taskId))
-          .map((task) => this.queued(task.taskId, () => this.written(task))),
+          .map((task) => this.queued(task.taskId, () => this.rewritten(task))),
       );
     } catch (error) {
       this.logger.warn("the locked copies could not be rewritten", {
@@ -48,9 +49,14 @@ export class LockedCopiesService {
     }
   }
 
+  public async complete(taskId: string): Promise<void> {
+    this.#signatures.delete(taskId);
+    await this.rewrite([taskId]);
+  }
+
   public async retry(): Promise<void> {
     await Promise.all(
-      [...this.#waiting].map((taskId) =>
+      [...new Set([...this.#waiting, ...this.#writing])].map((taskId) =>
         this.queued(taskId, async () => {
           if (this.#waiting.has(taskId)) {
             await this.found(taskId);
@@ -67,6 +73,15 @@ export class LockedCopiesService {
         taskId,
       });
     });
+  }
+
+  private async rewritten(task: PickedUpTask): Promise<void> {
+    this.#writing.add(task.taskId);
+    try {
+      await this.written(task);
+    } finally {
+      this.#writing.delete(task.taskId);
+    }
   }
 
   private async found(taskId: string): Promise<void> {

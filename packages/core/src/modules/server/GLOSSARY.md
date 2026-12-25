@@ -17,7 +17,7 @@ The sign-in of one account on this device, which the server granted as a token. 
 _Avoid_: login, auth state
 
 **Unreadable session**:
-A session this device still keeps but the keychain could not read this time, an **Unreadable secret**; the device stays signed in until a **Disconnect** (ADR-0172).
+A session this device still keeps but the keychain could not read this time, an **Unreadable secret**; the device stays signed in until a **Disconnect** (ADR-0172). One can stay unreadable beside another organisation that is signed in: `ServerService.hasUnreadableSession` tells it, so nothing takes the organisation for left.
 _Avoid_: lost session, locked session
 
 **Disconnect**:

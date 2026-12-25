@@ -1,8 +1,10 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
 import type { SyncWriter } from "@repo/core/libs/sync/sync-outbox";
 import type {
+  SyncNumberedWrite,
   SyncPageUploaded,
   SyncStage,
+  SyncUnansweredNumber,
   SyncUploadState,
   SyncUploadTotals,
 } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.types";
@@ -33,6 +35,7 @@ export interface SyncOrganisationProps {
   stage: SyncStage;
   upload: SyncUploadState | null;
   lastMutationId: number;
+  unanswered: readonly SyncUnansweredNumber[] | null;
   cursor: number;
   lastSyncedAt: Date | null;
   detachedAt: Date | null;
@@ -60,6 +63,7 @@ export class SyncOrganisationAggregate extends Entity<SyncOrganisationProps> {
         stage: "restamping",
         upload: uploadFrom(null),
         lastMutationId: 0,
+        unanswered: [],
         cursor: 0,
         lastSyncedAt: null,
         detachedAt: null,
@@ -98,8 +102,19 @@ export class SyncOrganisationAggregate extends Entity<SyncOrganisationProps> {
     return this.props.upload;
   }
 
+  public get uploadSince(): Date | null {
+    const since = this.props.upload?.since ?? null;
+    return since === null && this.props.detachedAt !== null
+      ? new Date(0)
+      : since;
+  }
+
   public get lastMutationId(): number {
     return this.props.lastMutationId;
+  }
+
+  public get unanswered(): readonly SyncUnansweredNumber[] | null {
+    return this.props.unanswered;
   }
 
   public get cursor(): number {
@@ -201,8 +216,47 @@ export class SyncOrganisationAggregate extends Entity<SyncOrganisationProps> {
     this.touch(at);
   }
 
+  public sending(writes: readonly SyncNumberedWrite[]): boolean {
+    if (this.props.unanswered === null) {
+      return false;
+    }
+    const byId = new Map(
+      this.props.unanswered.map((number) => [number.id, number]),
+    );
+    let changed = false;
+    for (const { id, write } of writes) {
+      const known = byId.get(id);
+      const carried =
+        known === undefined || known.write === write ? write : null;
+      if (known === undefined || known.write !== carried) {
+        byId.set(id, { id, write: carried });
+        changed = true;
+      }
+    }
+    this.props.unanswered = [...byId.values()];
+    return changed;
+  }
+
+  public doubts({ id, write }: SyncNumberedWrite): boolean {
+    const number = this.props.unanswered?.find((known) => known.id === id);
+    return number?.write !== write;
+  }
+
   public realign(lastMutationId: number): void {
     this.props.lastMutationId = lastMutationId;
+    this.props.unanswered = (this.props.unanswered ?? []).filter(
+      ({ id }) => id > lastMutationId,
+    );
+  }
+
+  public detaching(at: Date): void {
+    if (!this.props.attached) {
+      return;
+    }
+    const { upload } = this.props;
+    this.props.upload = uploadFrom(upload === null ? at : upload.since);
+    this.props.stage = "restamping";
+    this.touch(at);
   }
 
   public detach(at: Date): void {

@@ -260,6 +260,25 @@ export class ServerCallsService {
 
   public async teardown(orgId: string): Promise<ServerSession | null> {
     await this.kept.forget(orgId);
+    return this.dropped(orgId);
+  }
+
+  public async disconnect(
+    orgId: string,
+    keeps: () => boolean,
+  ): Promise<boolean> {
+    await this.registry.get(orgId);
+    if (!(await this.kept.forgetUnless(orgId, keeps))) {
+      return false;
+    }
+    const dropped = this.dropped(orgId);
+    if (dropped !== null) {
+      this.signOutLater(dropped, "the disconnected session");
+    }
+    return true;
+  }
+
+  private dropped(orgId: string): ServerSession | null {
     const dropped = this.registry.remove(orgId);
     if (dropped === null) {
       return null;

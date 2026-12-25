@@ -72,8 +72,12 @@ export class SessionSecretService {
       if (!current()) {
         return "dropped";
       }
+      const known = await this.known();
+      if (known === null) {
+        return current() ? "unkept" : "dropped";
+      }
       const next = {
-        ...(await this.known()),
+        ...known,
         [orgId]: { ...kept.session, incompatibility: kept.incompatibility },
       };
       const written = await this.secrets.set(
@@ -96,23 +100,33 @@ export class SessionSecretService {
     });
   }
 
-  public forget(orgId: string): Promise<void> {
+  public forget(orgId: string): Promise<boolean> {
+    return this.forgetUnless(orgId, () => false);
+  }
+
+  public forgetUnless(orgId: string, keeps: () => boolean): Promise<boolean> {
     this.generation += 1;
     return this.inTurn(async () => {
+      if (keeps()) {
+        return false;
+      }
       const next = Object.fromEntries(
-        Object.entries(await this.known()).filter(([kept]) => kept !== orgId),
+        Object.entries((await this.known()) ?? {}).filter(
+          ([kept]) => kept !== orgId,
+        ),
       );
       this.stored = next;
       if (Object.keys(next).length === 0) {
         this.lastUnreadable = false;
         await this.secrets.forget(SESSIONS_SECRET);
-        return;
+        return true;
       }
       if (
         !(await this.secrets.set(SESSIONS_SECRET, SESSION_JSON.stringify(next)))
       ) {
         this.logger.warn("the keychain did not forget a server session");
       }
+      return true;
     });
   }
 
@@ -134,11 +148,18 @@ export class SessionSecretService {
     };
   }
 
-  private async known(): Promise<StoredSessions> {
-    if (this.stored === null) {
-      const read = await this.readStored();
-      this.stored = read.state === "kept" ? read.stored : {};
+  private async known(): Promise<StoredSessions | null> {
+    if (this.stored !== null) {
+      return this.stored;
     }
+    let read = await this.readStored();
+    if (read.state === "unreadable") {
+      if (!(await this.secrets.canKeep())) {
+        return null;
+      }
+      read = await this.readStored();
+    }
+    this.stored = read.state === "kept" ? read.stored : {};
     return this.stored;
   }
 
