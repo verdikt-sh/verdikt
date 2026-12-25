@@ -475,6 +475,44 @@ describe("FlowRunAggregate, the own lanes of a foreach: step", () => {
     expect(run.stepAt(2)?.status).toBe("interrupted");
   });
 
+  it.each(["running", "paused"] as const)(
+    "refuses Retry on a %s run while its lanes are set aside after a Skip",
+    (state) => {
+      const run = launched(PARTS, PICK, SHIP);
+      ready(run);
+      ended(run, { seq: 1, status: "failed" });
+      ended(run, { seq: 2 });
+      ended(run, { seq: 3 });
+      run.variantSetAside({
+        seq: 0,
+        outcome: { kind: "failed", reason: "git refused" },
+        nextSessionId: null,
+        at: LATER,
+      });
+      if (state === "paused") {
+        run.pause(LATER);
+      }
+
+      run.skip({ seq: 1, nextSessionId: null, at: LATER });
+
+      expect(run.status).toBe("running");
+      expect(run.variantRequest()).toMatchObject({
+        kind: "setting-aside-lanes",
+        seq: 0,
+      });
+      expect(run.rerunVariantsAt(1)).toEqual([]);
+      expect(run.rerun({ seq: 1, sessionId: null, at: LATER })).toBeNull();
+      expect(run.stepAt(1)?.status).toBe("failed");
+
+      setAside(run, 0);
+
+      expect(run.stepAt(0)?.status).toBe("success");
+      expect(run.currentPlay()?.stepId).toBe(
+        state === "paused" ? "parts" : "pick",
+      );
+    },
+  );
+
   it("fails a step whose referenced list gives more than 6 lanes before any worktree is made", () => {
     const run = launched(
       { ...PARTS, foreach: "a\nb\nc\nd\ne\nf\ng" },

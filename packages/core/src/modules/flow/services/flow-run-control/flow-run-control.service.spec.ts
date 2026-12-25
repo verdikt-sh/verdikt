@@ -7,6 +7,7 @@ import { FlowAskClosedEvent } from "@repo/core/modules/flow/domain/flow-run/flow
 import { FlowRunStoppedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-stopped.event";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import { FlowStepSuspendedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-suspended.event";
+import { FlowVariantsStartingEvent } from "@repo/core/modules/flow/domain/flow-run/flow-variants-starting.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetFlowRunQuery } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query";
 import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
@@ -31,6 +32,19 @@ const CHECKED = `steps:
     then: goes-on
   - run: ./scripts/check.sh
   - skill: review
+`;
+
+const LANES = `steps:
+  - run: ./scripts/check.sh
+    id: try
+    workspace: own
+    foreach: |
+      api
+      ui
+  - choose: \${{ steps.try.outputs }}
+    id: pick
+    ask: Which one?
+    merge: winner
 `;
 
 const ASKED = `version: 2
@@ -67,6 +81,7 @@ describe("FlowRunControlService", () => {
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
       { name: "checked", text: CHECKED },
       { name: "asked", text: ASKED },
+      { name: "lanes", text: LANES },
     ]);
     bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/check.sh": CHECK });
     const trust = bed.module.get(TrustService);
@@ -274,6 +289,52 @@ describe("FlowRunControlService", () => {
     ]);
     expect(target).toEqual({ kind: "session", sessionId: rows[2]?.session_id });
     await expect(control.resume(runId)).resolves.toBeNull();
+  });
+
+  it("refuses Retry on a lane while the lanes of a paused run are set aside after a Skip", async () => {
+    const asked: FlowVariantsStartingEvent[] = [];
+    bed.module
+      .get(EventBus)
+      .pipe(ofType(FlowVariantsStartingEvent))
+      .subscribe((event) => asked.push(event));
+    await createFlowTask(bed, {
+      inputs: null,
+      from: "base",
+      orgId: null,
+      id: TASK_ID,
+      prompt: "/lanes",
+      session: firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),
+    });
+    await vi.waitFor(() => {
+      expect(asked).toHaveLength(1);
+    });
+    const runId = asked[0]?.props.runId ?? "";
+    await flows.variantsReady({
+      runId,
+      seq: 0,
+      outcome: { kind: "lanes", commit: "c0", failed: [] },
+    });
+    const ends = { runId, outputs: {} };
+    await flows.scriptStepEnded({ ...ends, seq: 1, status: "failed" });
+    await flows.scriptStepEnded({ ...ends, seq: 2, status: "success" });
+    await flows.variantSetAside({
+      runId,
+      seq: 0,
+      outcome: { kind: "failed", reason: "git refused" },
+    });
+    await control.pause(runId);
+    await control.skip({ runId, seq: 1 });
+    const started = scriptSteps.length;
+
+    await expect(flows.rerunStep({ runId, seq: 1 })).resolves.toBeNull();
+
+    const [, rows] = await statusesOf(runId);
+    expect(rows.map(({ status }) => status)).toEqual([
+      "running",
+      "failed",
+      "success",
+    ]);
+    expect(scriptSteps).toHaveLength(started);
   });
 
   it("stops the run: its running step and the run end canceled, and its scripts are told to stop", async () => {
